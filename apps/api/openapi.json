@@ -34261,6 +34261,11 @@
             "nullable": true,
             "description": "Pass as `cursor` to read what follows. Null when nothing could be read."
           },
+          "startCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass as `cursor` to read this page again from its first entry. Null when nothing could be read."
+          },
           "atEnd": {
             "type": "boolean",
             "description": "The agent has written nothing after this page yet."
@@ -34289,6 +34294,7 @@
           "vendorUrl",
           "entries",
           "nextCursor",
+          "startCursor",
           "atEnd",
           "hasEarlier",
           "restarted",

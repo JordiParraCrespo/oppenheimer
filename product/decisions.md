@@ -3090,3 +3090,4 @@ one its decision belongs to:
   OpenClaw and Hermes Agent.
 - 2026-11-20: Slack for bots added (`design/channels/slack-for-bots.md`), Channels §7.2's
   Slack with one app per bot instead of one per workspace.
+- 2026-11-28: A session's long messages reach a bot whole (`design/sessions/agent-tools.md` §8, `design/foundations/protocol.md`): a transcript answer stops at its size limit with a resume cursor that picks up at the exact character, instead of quoting 1,500 characters a part and losing a long page's middle; the runner sends a Claude Code text over the chat view's 24 KB cut in pieces the API joins before redacting.

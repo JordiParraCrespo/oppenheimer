@@ -1953,6 +1953,10 @@ export type SessionTranscriptPageResponseDto = {
      */
     nextCursor: string | null;
     /**
+     * Pass as `cursor` to read this page again from its first entry. Null when nothing could be read.
+     */
+    startCursor: string | null;
+    /**
      * The agent has written nothing after this page yet.
      */
     atEnd: boolean;

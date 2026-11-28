@@ -81,6 +81,14 @@ export class SessionTranscriptPageResponseDto implements SessionTranscriptPage {
   })
   nextCursor!: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Pass as `cursor` to read this page again from its first entry. Null when nothing could be read.',
+  })
+  startCursor!: string | null;
+
   @ApiProperty({ description: 'The agent has written nothing after this page yet.' })
   atEnd!: boolean;
 
