@@ -1,6 +1,6 @@
 # Inbox: one place for what needs you
 
-The 2026-10-25 export draws an **Inbox** (`design/version1/Brain.dc.html`):
+The 2026-10-25 export draws an **Inbox** (`Brain.dc.html`):
 a new first rail item with a bell, where sign-in lands. On the left, a
 list of what needs you; on the right, a chat-shaped pane that brings
 those things one at a time, each with the controls to answer it, and a
@@ -404,7 +404,7 @@ network alone; the handler test covers the decision being put back).
 
 ## As built: the Inbox in Plan (2026-10-29)
 
-The 2026-10-29 export (`../../mockups/version1/Inbox.dc.html`, embedded by
+The 2026-10-29 export (`Inbox.dc.html`, embedded by
 `Tasks.dc.html?section=inbox`) moves the Inbox into Plan, and the owner asked
 for it to look like a mail inbox. What changed from §5 and Decided 1:
 
