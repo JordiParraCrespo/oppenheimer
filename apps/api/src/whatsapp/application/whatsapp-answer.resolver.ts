@@ -9,11 +9,13 @@ import type { WhatsappMessagesOwed } from '../database/whatsapp-message.reposito
 import { WhatsappContactWroteDomainEvent } from '../domain/events/whatsapp-contact-wrote.domain-event';
 import { WhatsappOwnerWroteDomainEvent } from '../domain/events/whatsapp-owner-wrote.domain-event';
 import type { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
+import type { WhatsappChatGrantEntity } from '../domain/whatsapp-chat-grant.entity';
 import {
   WHATSAPP_LATE_LINE,
   WHATSAPP_NEW_LINE,
   WHATSAPP_NO_BOT_LINE,
   WHATSAPP_STOP_LINE,
+  WHATSAPP_STOPPED_LINE,
   type WhatsappOwnerCommand,
   whatsappContactAction,
   whatsappHelpLine,
@@ -47,6 +49,8 @@ export type WhatsappDecidedAction =
     }
   /** Someone else, in a chat the number allows, spoke to it: `botId` answers. */
   | { kind: 'contact'; text: string; botId: string }
+  /** A person asked the number to stop writing to them: answered with `WHATSAPP_STOPPED_LINE` (§7.3). */
+  | { kind: 'stop' }
   | { kind: 'ignore' };
 
 /** A batch as intake stores it: the drafts (switches resolved) and what each came to. */
@@ -69,6 +73,12 @@ export interface WhatsappDecidedBatch {
  * bot answers get a fixed line, quoting what they answer. A message that
  * came late (the host was offline) wakes no one: a contact's is stored only,
  * and the owner's newest is answered with one line saying so.
+ *
+ * A person's "stop" in their own chat (`whatsappContactAction`) stops the
+ * chat's grant and is answered by the number with one fixed line; their next
+ * message that is not late clears it and is answered as any other (§7.3).
+ * Both are saved before the batch is stored, so the wake it owes finds the
+ * chat as it now is.
  */
 @Injectable()
 export class WhatsappAnswerResolver {
@@ -90,16 +100,18 @@ export class WhatsappAnswerResolver {
       (action) => action.kind === 'owner' && (action.switchName || action.command === 'help'),
     );
     const bots = needsBots ? await this.ownBots(account) : [];
-    const answerFor = await this.contactBots(account, drafts, raw);
+    const { answerFor, grants } = await this.contactBots(account, drafts, raw);
+    const changed = new Set<WhatsappChatGrantEntity>();
     const actions = new Map<string, WhatsappDecidedAction>();
     const decided = drafts.map((draft, index) => {
       const action = raw[index] ?? { kind: 'ignore' };
       if (action.kind !== 'owner') {
         const late = isLateChannelMessage(draft.sentAt, now);
-        actions.set(
-          keyOf(draft),
-          late ? { kind: 'ignore' } : contactActionOf(account, draft, answerFor),
-        );
+        const grant = grants.get(draft.chatId);
+        const action = contactActionOf(account, draft, answerFor, grant !== undefined);
+        if (grant && action.kind === 'stop' && grant.stop(now)) changed.add(grant);
+        if (grant && action.kind === 'contact' && !late && grant.resume()) changed.add(grant);
+        actions.set(keyOf(draft), late && action.kind === 'contact' ? { kind: 'ignore' } : action);
         return draft;
       }
       const wanted = action.switchName?.toLowerCase();
@@ -115,6 +127,7 @@ export class WhatsappAnswerResolver {
       });
       return bot ? { ...draft, switchesToBotId: bot.id } : draft;
     });
+    for (const grant of changed) await this.grants.save(grant);
     return {
       drafts: decided,
       actionOf: (message) => actions.get(keyOf(message)) ?? { kind: 'ignore' },
@@ -168,6 +181,15 @@ export class WhatsappAnswerResolver {
     let late: WhatsappStoredMessage | null = null;
     for (const message of stored) {
       const action = batch.actionOf(message);
+      if (action.kind === 'stop') {
+        await this.replies.send(
+          account,
+          { chatId: message.chatId, quote: { id: message.externalId, senderId: message.senderId } },
+          WHATSAPP_STOPPED_LINE,
+          null,
+        );
+        continue;
+      }
       if (action.kind !== 'owner' || !message.place) continue;
       if (action.late) {
         late = message;
@@ -202,19 +224,25 @@ export class WhatsappAnswerResolver {
     account: WhatsappAccountEntity,
     drafts: readonly WhatsappMessageDraft[],
     raw: readonly { kind: string }[],
-  ): Promise<ReadonlyMap<string, string>> {
+  ): Promise<{
+    answerFor: ReadonlyMap<string, string>;
+    grants: ReadonlyMap<string, WhatsappChatGrantEntity>;
+  }> {
     const others = drafts.some((draft, index) => raw[index]?.kind !== 'owner' && !draft.fromMe);
-    if (!others || !account.ownerPhone) return new Map();
+    if (!others || !account.ownerPhone) return { answerFor: new Map(), grants: new Map() };
     const grants = await this.grants.findAll({
       organizationId: account.organizationId,
       accountId: account.id,
     });
-    return new Map(
-      grants.flatMap((grant) => {
-        const botId = grant.botId ?? account.answeringBotId;
-        return botId ? [[grant.chatId, botId] as const] : [];
-      }),
-    );
+    return {
+      answerFor: new Map(
+        grants.flatMap((grant) => {
+          const botId = grant.botId ?? account.answeringBotId;
+          return botId ? [[grant.chatId, botId] as const] : [];
+        }),
+      ),
+      grants: new Map(grants.map((grant) => [grant.chatId, grant])),
+    };
   }
 
   /** The bots the number's owner made in its workspace, read as the owner. */
@@ -232,14 +260,20 @@ export class WhatsappAnswerResolver {
   }
 }
 
-/** What a message that is not the owner's own comes to, given who answers each allowed chat. */
+/**
+ * What a message that is not the owner's own comes to, given the chats the
+ * number allows and who answers each: a stop in any allowed person's chat,
+ * even one no bot answers, since a bot's own sends could still reach it.
+ */
 function contactActionOf(
   account: WhatsappAccountEntity,
   draft: WhatsappMessageDraft,
   answerFor: ReadonlyMap<string, string>,
+  allowed: boolean,
 ): WhatsappDecidedAction {
   const botId = answerFor.get(draft.chatId);
-  const action = whatsappContactAction(account, botId !== undefined, draft);
+  const action = whatsappContactAction(account, allowed, draft);
+  if (action.kind === 'stop') return action;
   return action.kind === 'contact' && botId ? { ...action, botId } : { kind: 'ignore' };
 }
 

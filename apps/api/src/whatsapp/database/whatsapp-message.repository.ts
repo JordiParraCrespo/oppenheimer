@@ -210,6 +210,35 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
     return records.map((record) => this.mapper.toDomain(record));
   }
 
+  async findUnanswered(
+    account: WhatsappAccountRef,
+    chatIds: readonly string[],
+    after: number,
+  ): Promise<Set<string>> {
+    if (chatIds.length === 0 || after < 1) return new Set();
+    // Each chat's last `after` messages, by `IDX_whatsapp_message_chat`.
+    const rows: { chatId: string; own: string; total: string }[] = await this.repository.query(
+      `SELECT c."chatId",
+              count(*) FILTER (WHERE last."fromMe") AS own,
+              count(*) AS total
+         FROM unnest($3::varchar[]) AS c("chatId")
+         CROSS JOIN LATERAL (
+           SELECT m."fromMe"
+             FROM whatsapp_message m
+            WHERE m."organizationId" = $1 AND m."accountId" = $2 AND m."chatId" = c."chatId"
+            ORDER BY m."sentAt" DESC
+            LIMIT $4
+         ) last
+        GROUP BY c."chatId"`,
+      [account.organizationId, account.accountId, [...new Set(chatIds)], after],
+    );
+    return new Set(
+      rows
+        .filter((row) => Number(row.total) >= after && Number(row.own) === Number(row.total))
+        .map((row) => row.chatId),
+    );
+  }
+
   async countBotSendsSince(account: WhatsappAccountRef, since: Date): Promise<number> {
     return this.repository
       .createQueryBuilder('message')

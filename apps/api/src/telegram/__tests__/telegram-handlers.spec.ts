@@ -22,7 +22,7 @@ import type { TelegramAccountRepositoryPort } from '../database/telegram-account
 import type { TelegramMessageRepositoryPort } from '../database/telegram-message.repository.port';
 import { TelegramOwnerWroteDomainEvent } from '../domain/events/telegram-owner-wrote.domain-event';
 import { TelegramAccountEntity } from '../domain/telegram-account.entity';
-import type { TelegramMessageDraft } from '../domain/telegram-message.types';
+import type { TelegramMessage, TelegramMessageDraft } from '../domain/telegram-message.types';
 import { TelegramAccountMapper } from '../telegram-account.mapper';
 import { TelegramMessageMapper } from '../telegram-message.mapper';
 
@@ -467,6 +467,25 @@ describe('SendTelegramMessageCommandHandler', () => {
       replyToId: '42',
       botId: 'bot-1',
     });
+
+  // What breaks this: a bot nudging a chat again and again while nobody answers.
+  it('refuses to write first into a chat whose last three messages are the bot’s own', async () => {
+    const linked = account({ status: 'connected' });
+    const own = { fromBot: true } as TelegramMessage;
+    const device = fakeDevice();
+    const silent = fakeMessages({ findInChat: vi.fn(async () => [own, own, own]) });
+    expect(
+      await codeOf(
+        new SendTelegramMessageCommandHandler(
+          fakeAccounts([linked]).repository,
+          silent,
+          device,
+          new TelegramMessageMapper(),
+        ).execute(command(linked.id)),
+      ),
+    ).toBe('TELEGRAM_011');
+    expect(device.send).not.toHaveBeenCalled();
+  });
 
   it('sends through a connected Telegram bot and keeps the message as the bot’s', async () => {
     const linked = account({ status: 'connected' });

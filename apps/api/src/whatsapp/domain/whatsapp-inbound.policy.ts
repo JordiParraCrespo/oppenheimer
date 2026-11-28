@@ -1,3 +1,4 @@
+import { isChannelStop } from '@oppenheimer/shared';
 import type { WhatsappMessageDraft } from './whatsapp-message.types';
 import { sameWhatsappNumber } from './whatsapp-number.policy';
 import { isWhatsappVoiceNote } from './whatsapp-voice-note.policy';
@@ -127,8 +128,18 @@ export function whatsappInboundAction(
  *   or replied to, which left a group set to a bot looking unanswered.
  * - Never the number's own messages, its chat with itself, a chat it does
  *   not allow, or a voice note without a caption, which no one hears yet.
+ *
+ * `stop` is a person's message, in their own chat, that only asks the number
+ * to stop writing to them (`isChannelStop`): it wakes no one, and the chat is
+ * stopped until they write again (§7.3). A group is never stopped this way.
  */
-export type WhatsappContactAction = { kind: 'contact'; text: string } | { kind: 'ignore' };
+export type WhatsappContactAction =
+  | { kind: 'contact'; text: string }
+  | { kind: 'stop' }
+  | { kind: 'ignore' };
+
+/** Sent once, by the number itself, when a person asked it to stop writing to them. */
+export const WHATSAPP_STOPPED_LINE = 'Okay, I will stop. Write here any time if you want me back.';
 
 export function whatsappContactAction(
   account: WhatsappInboundAccount,
@@ -145,6 +156,7 @@ export function whatsappContactAction(
     return { kind: 'ignore' };
   }
   if (isWhatsappVoiceNote(message)) return { kind: 'ignore' };
+  if (message.chatKind === 'direct' && isChannelStop(message.text)) return { kind: 'stop' };
   const text = message.text.trim() || (message.media ? `[${message.media}]` : '');
   return text ? { kind: 'contact', text } : { kind: 'ignore' };
 }

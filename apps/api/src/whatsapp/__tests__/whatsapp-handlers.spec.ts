@@ -1,4 +1,4 @@
-import { WHATSAPP_LATE_LINE } from '../domain/whatsapp-inbound.policy';
+import { WHATSAPP_LATE_LINE, WHATSAPP_STOPPED_LINE } from '../domain/whatsapp-inbound.policy';
 import 'reflect-metadata';
 import type { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope, ScopeResolverPort } from '@oppenheimer/backend-authz';
@@ -119,6 +119,7 @@ function fakeMessages(
     findInChat: vi.fn(async () => []),
     search: vi.fn(async () => []),
     countBotSendsSince: vi.fn(async () => 0),
+    findUnanswered: vi.fn(async () => new Set<string>()),
     ...overrides,
   };
 }
@@ -149,6 +150,7 @@ function answersOf(
 function fakeGrants(allowed: WhatsappChatGrantEntity[] = []): WhatsappChatGrantRepositoryPort {
   return {
     findAll: vi.fn(async () => allowed),
+    save: vi.fn(async () => {}),
     findByChat: vi.fn(async (_of, chatId: string) => {
       const grant = allowed.find((each) => each.chatId === chatId);
       return grant ? Some(grant) : None;
@@ -383,6 +385,29 @@ describe('SendWhatsappMessageCommandHandler', () => {
       botId: 'bot-1',
     });
 
+  // What breaks this: a bot writing again to someone who said "stop", or
+  // nudging a chat again and again while nobody answers.
+  it('refuses to write to a person who asked it to stop, or into a chat that stopped answering', async () => {
+    const linked = account({ status: 'connected' });
+    const device = fakeDevice();
+    const stopped = grant(chat.chatId, 'direct', null);
+    stopped.stop(new Date());
+    const refused = (messages: WhatsappMessageRepositoryPort, grants = fakeGrants()) =>
+      codeOf(
+        new SendWhatsappMessageCommandHandler(
+          fakeAccounts([linked]).repository,
+          messages,
+          device,
+          new WhatsappMessageMapper(),
+          grants,
+        ).execute(command(linked.id)),
+      );
+    expect(await refused(fakeMessages(), fakeGrants([stopped]))).toBe('WHATSAPP_020');
+    const silent = fakeMessages({ findUnanswered: vi.fn(async () => new Set([chat.chatId])) });
+    expect(await refused(silent)).toBe('WHATSAPP_019');
+    expect(device.send).not.toHaveBeenCalled();
+  });
+
   it('sends from a connected number and keeps the message as the bot’s', async () => {
     const linked = account({ status: 'connected' });
     const messages = fakeMessages();
@@ -394,6 +419,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
       messages,
       device,
       new WhatsappMessageMapper(),
+      fakeGrants(),
     );
 
     await expect(handler.execute(command(linked.id))).resolves.toBe('3EB1');
@@ -415,6 +441,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
           fakeMessages(),
           device,
           new WhatsappMessageMapper(),
+          fakeGrants(),
         ).execute(command(pairing.id)),
       ),
     ).toBe('WHATSAPP_007');
@@ -428,6 +455,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
           full,
           device,
           new WhatsappMessageMapper(),
+          fakeGrants(),
         ).execute(command(busy.id)),
       ),
     ).toBe('WHATSAPP_009');
@@ -443,6 +471,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
           fakeMessages(),
           budget,
           new WhatsappMessageMapper(),
+          fakeGrants(),
         ).execute(command(busy.id)),
       ),
     ).toBe('WHATSAPP_009');
@@ -473,6 +502,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
         messages,
         device,
         new WhatsappMessageMapper(),
+        fakeGrants(),
       );
 
       await expect(handler.execute(spoken(linked.id))).resolves.toBe('3EB9');
@@ -500,6 +530,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
             fakeMessages({ countBotSendsSince: vi.fn(async () => 100) }),
             device,
             new WhatsappMessageMapper(),
+            fakeGrants(),
           ).execute(spoken(busy.id)),
         ),
       ).toBe('WHATSAPP_009');
@@ -514,6 +545,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
         messages,
         fakeDevice({ sendVoice: vi.fn(async () => ({ kind: 'not_supported' as const })) }),
         new WhatsappMessageMapper(),
+        fakeGrants(),
       )
         .execute(spoken(linked.id))
         .catch((error) => error);
@@ -533,6 +565,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
             sendVoice: vi.fn(async () => ({ kind: 'failed' as const, code, detail: 'refused' })),
           }),
           new WhatsappMessageMapper(),
+          fakeGrants(),
         )
           .execute(spoken(linked.id))
           .catch((error) => error);
@@ -551,6 +584,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
           fakeMessages(),
           fakeDevice(),
           new WhatsappMessageMapper(),
+          fakeGrants(),
         ).execute(command(theirs.id)),
       ),
     ).toBe('WHATSAPP_001');
@@ -741,6 +775,15 @@ describe('ReceiveWhatsappMessagesCommandHandler, the chats a number allows', () 
     allowed: WhatsappChatGrantEntity[],
     ...messages: ReturnType<typeof inbound>[]
   ) {
+    return (await receiveOn(defaultBot, allowed, fakeDevice(), ...messages)).staged;
+  }
+
+  async function receiveOn(
+    defaultBot: string | null,
+    allowed: WhatsappChatGrantEntity[],
+    device: WhatsappDevicePort,
+    ...messages: ReturnType<typeof inbound>[]
+  ) {
     const staged: unknown[] = [];
     const store = fakeMessages({
       insertMany: vi.fn(
@@ -762,10 +805,41 @@ describe('ReceiveWhatsappMessagesCommandHandler, the chats a number allows', () 
       fakeAccounts([owned(defaultBot)]).repository,
       store,
       new WhatsappMessageMapper(),
-      answersOf(store, [], fakeDevice(), allowed),
+      answersOf(store, [], device, allowed),
     ).execute(new ReceiveWhatsappMessagesCommand({ hostId: HOST, messages }));
-    return staged as WhatsappContactWroteDomainEvent[];
+    return { staged: staged as WhatsappContactWroteDomainEvent[] };
   }
+
+  // What breaks this: a bot answering "stop" with more messages, or a person
+  // who wrote again after a stop left unanswered for good.
+  it('keeps a person’s stop with one line and no wake, and clears it when they write again', async () => {
+    const marta = grant(MARTA, 'direct', null);
+    const device = fakeDevice({
+      send: vi.fn(async () => ({ kind: 'sent' as const, id: 'out', sentAt: new Date() })),
+    });
+    const stop = await receiveOn(
+      'bot-default',
+      [marta],
+      device,
+      inbound('D1', MARTA, { text: 'Deja de escribirme, por favor' }),
+    );
+    expect(stop.staged).toEqual([]);
+    expect(marta.isStopped).toBe(true);
+    await vi.waitFor(() =>
+      expect(device.send).toHaveBeenCalledWith(HOST, MARTA, WHATSAPP_STOPPED_LINE, {
+        id: 'D1',
+        senderId: MARTA,
+      }),
+    );
+
+    const back = await receive(
+      'bot-default',
+      [marta],
+      inbound('D2', MARTA, { text: 'hola otra vez' }),
+    );
+    expect(marta.isStopped).toBe(false);
+    expect(back.map((event) => event.text)).toEqual(['hola otra vez']);
+  });
 
   // What breaks this: the family group's bot left silent on a line that does
   // not mention the number; a person the owner allowed unanswered.

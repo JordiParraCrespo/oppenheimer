@@ -25,7 +25,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * (`WhatsappAnswerResolver`): a "Name: …" is matched against their bots
  * before the batch is stored, each is placed in its chat once it is in, and
  * one that asks the chat's bot something stages `WhatsappOwnerWroteDomainEvent`
- * with it. Fixed lines go after the messages are stored and are not waited
+ * with it. A person's "stop" in a chat it allows is kept on the chat and
+ * answered with one line (§7.3). Fixed lines go after the messages are stored and are not waited
  * on, so a slow host never holds up intake; a resent message acts on nothing
  * again.
  */
@@ -61,7 +62,7 @@ export class ReceiveWhatsappMessagesCommandHandler
       WHATSAPP_PRUNE_BATCH,
     );
     await this.messages.pruneBeyond(ref, WHATSAPP_MESSAGES_KEPT_MAX, WHATSAPP_PRUNE_BATCH);
-    if (stored.some((message) => message.place)) {
+    if (stored.some((message) => message.place || batch.actionOf(message).kind === 'stop')) {
       void this.answers
         .answer(account, stored, batch)
         .catch((error: unknown) =>

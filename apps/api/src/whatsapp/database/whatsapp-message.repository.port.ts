@@ -75,6 +75,16 @@ export interface WhatsappMessageRepositoryPort {
    * none was made (the number's default then answers).
    */
   findSwitchedBot(account: WhatsappAccountRef, chatId: string): Promise<string | null>;
+  /**
+   * Of `chatIds`, those whose last `after` messages are all the number's own,
+   * with nothing from anyone else since (§7.2): the chats that stopped
+   * answering. A chat with fewer messages than that is not one.
+   */
+  findUnanswered(
+    account: WhatsappAccountRef,
+    chatIds: readonly string[],
+    after: number,
+  ): Promise<Set<string>>;
   /** How many messages bots sent from the account since `since`; their answers to the owner are not counted. */
   countBotSendsSince(account: WhatsappAccountRef, since: Date): Promise<number>;
 }

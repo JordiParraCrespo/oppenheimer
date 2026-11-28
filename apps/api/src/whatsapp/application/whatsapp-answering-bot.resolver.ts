@@ -22,7 +22,8 @@ export interface WhatsappAnsweredChat {
  * chat, its latest switch by name, else the number's default; in a chat the
  * number allows, the bot chosen for it, else the default). Null otherwise:
  * the owner switched, changed a bot, stopped allowing the chat or unlinked
- * the number while the turn ran.
+ * the number while the turn ran, or the person asked the number to stop
+ * writing to them (§7.3).
  */
 @Injectable()
 export class WhatsappAnsweringBotResolver {
@@ -53,7 +54,8 @@ export class WhatsappAnsweringBotResolver {
     }
     const grant = await this.grants.findByChat(ref, where.chatId);
     if (grant.isNone()) return null;
-    const { botId, chatKind, chatName } = grant.unwrap();
+    const { botId, chatKind, chatName, isStopped } = grant.unwrap();
+    if (isStopped) return null;
     if ((botId ?? account.answeringBotId) !== where.botId) return null;
     return { account, chat: { chatKind, chatName } };
   }

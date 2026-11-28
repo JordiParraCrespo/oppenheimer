@@ -21,6 +21,7 @@ export class WhatsappChatGrantMapper
     record.chatName = entity.chatName;
     record.botId = entity.botId;
     record.grantedByBotId = entity.grantedByBotId;
+    record.stoppedAt = entity.stoppedAt;
     return record;
   }
 
@@ -37,6 +38,7 @@ export class WhatsappChatGrantMapper
         chatName: record.chatName,
         botId: record.botId,
         grantedByBotId: record.grantedByBotId,
+        stoppedAt: record.stoppedAt,
       },
     });
   }

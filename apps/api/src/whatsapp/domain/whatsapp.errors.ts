@@ -108,4 +108,16 @@ export const WhatsappErrors = {
     message: 'That is as many chats as one number allows',
     httpStatus: 409,
   },
+  /** The bot's last messages in the chat went unanswered: it waits for the person to write (§7.2). */
+  CHAT_UNANSWERED: {
+    code: 'WHATSAPP_019',
+    message: 'That chat has not answered the last messages',
+    httpStatus: 409,
+  },
+  /** The person asked the number to stop writing to them, and has not written since (§7.3). */
+  CHAT_STOPPED: {
+    code: 'WHATSAPP_020',
+    message: 'That person asked not to be written to',
+    httpStatus: 409,
+  },
 } as const satisfies Record<string, ErrorDefinition>;
