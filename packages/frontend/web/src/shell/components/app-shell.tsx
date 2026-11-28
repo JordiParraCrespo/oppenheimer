@@ -11,7 +11,12 @@ import { type ReactNode, useRef, useState } from 'react';
 import { useApplyUserSettings } from '../../i18n';
 import { PaneBarContext, type PaneDrop, PaneDropContext } from '../hooks/use-pane';
 import { type ShellConfig, ShellProvider } from '../hooks/use-shell';
-import { resolveContentPane, screenHasNoSidebar, screenOwnsBar } from '../lib/pane';
+import {
+  resolveContentPane,
+  screenHasNoSidebar,
+  screenHidesTabBar,
+  screenOwnsBar,
+} from '../lib/pane';
 import { AppSidebar } from './app-sidebar';
 import { CommandPalette } from './command-palette';
 import { FloatingSidebarToggle } from './page-bar';
@@ -47,6 +52,7 @@ export function AppShell({ children, ...config }: ShellConfig & { children: Reac
   const pane = useMatches({ select: resolveContentPane });
   const ownBar = useMatches({ select: screenOwnsBar });
   const noSidebar = useMatches({ select: screenHasNoSidebar });
+  const noTabBar = useMatches({ select: screenHidesTabBar });
   const [bar, setBar] = useState<HTMLElement | null>(null);
   // The pane takes a screen's drops (`usePaneDrop`) and draws their outline on
   // its own edge. One object for the shell's life, so a screen's registration
@@ -67,7 +73,13 @@ export function AppShell({ children, ...config }: ShellConfig & { children: Reac
   return (
     <ShellProvider value={config}>
       <SidebarProvider className="h-svh min-h-0">
-        {config.rail}
+        {/* A screen that hides the tab bar (a session) keeps the rail from
+            768px, where it is the column; on a phone the screen gets its room. */}
+        {noTabBar && config.rail ? (
+          <div className="contents max-md:hidden">{config.rail}</div>
+        ) : (
+          config.rail
+        )}
         {noSidebar ? null : <AppSidebar />}
         {/* On a phone the rail is a tab bar floating at the bottom (`Rail`),
             so the column keeps clear of it, on the pane's grey so the room it
@@ -75,7 +87,10 @@ export function AppShell({ children, ...config }: ShellConfig & { children: Reac
         <SidebarInset
           className={cn(
             'flex min-h-0 min-w-0 flex-col',
-            config.rail ? cn(RAIL_BAR_CLEARANCE, 'max-md:bg-canvas-recessed') : undefined,
+            config.rail && !noTabBar
+              ? cn(RAIL_BAR_CLEARANCE, 'max-md:bg-canvas-recessed')
+              : undefined,
+            config.rail && noTabBar ? 'max-md:pb-[env(safe-area-inset-bottom)]' : undefined,
           )}
         >
           {chrome ? <TopBar onSearch={() => setCommandOpen(true)} /> : null}
