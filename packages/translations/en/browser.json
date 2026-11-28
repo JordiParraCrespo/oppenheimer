@@ -4277,7 +4277,11 @@
       "label": "Move through the Inbox",
       "previous": "Previous",
       "next": "Next",
-      "done": "Done"
+      "done": "Done",
+      "stillWaiting": {
+        "session": "Done hides this card only. The agent keeps waiting on your answer in its session.",
+        "approval": "Done hides this card only. The bot keeps waiting on your decision in its chat."
+      }
     },
     "alert": {
       "doneTitle": "{{name}} finished its turn",
@@ -5156,6 +5160,8 @@
     "reviewCommentPosted": "Comment posted.",
     "reviewApproved": "Approved.",
     "reviewApprovedAutoMerge": "Approved. It merges once the required checks pass.",
-    "botDeleted": "“{{name}}” deleted."
+    "botDeleted": "“{{name}}” deleted.",
+    "inboxStillWaiting": "Marked done. The agent is still waiting on your answer.",
+    "inboxStillWaitingSome": "Marked done. {{count}} agents are still waiting on your answer."
   }
 }

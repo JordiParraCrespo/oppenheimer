@@ -28,6 +28,7 @@ import {
   sessionActionAnswer,
   sessionHostId,
   sessionLaunchRefusal,
+  sessionPlaceRefusal,
   sessionSummary,
 } from '../bot-session-tool.mapper';
 import { promptText } from '../domain/bot-prompt-text.policy';
@@ -194,6 +195,10 @@ export class BotSessionToolsFactory implements BotToolArea {
         watch: z.boolean().optional().describe(promptText('sessions/tools.start-session-watch')),
       }),
       summarize: async (input, context) => {
+        // A call that names nowhere to work is refused here, in the turn that made it,
+        // rather than on a card the owner approves only to see it fail.
+        const unplaced = sessionPlaceRefusal(input);
+        if (unplaced) throw new BotToolRefusal(unplaced);
         // A project the owner cannot read still gets a card, naming it by id: the call says why.
         const project = input.project_id
           ? await this.project(context, input.project_id).catch(() => null)

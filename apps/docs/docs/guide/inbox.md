@@ -20,7 +20,7 @@ The deck is made to clear the Inbox one card after another:
 
 On a phone or tablet, swipe a card **right** for Done or **left** for Next. Once a card is answered or put away, the next one takes its place, and the clear deck says how many you cleared.
 
-**Done is not offered while something waits on your answer**: a session whose agent asked a permission or a question, and a bot stopped on an approval. Hiding those would leave the agent stuck, so they leave the deck only when you answer them (or answer in the session itself: **Open session** is always the last answer).
+**Every card has Done**, including a session whose agent asked a permission or a question and a bot stopped on an approval. On those, Done only puts the card away: it does not answer, approve, deny or stop anything, and the agent keeps waiting. The dock says so over the buttons, and a notice says it again once you press Done. Answer it later in the session (**Open session** is always the card's last answer) or in the bot's chat; its next question or approval comes back to the Inbox as a new item.
 
 A **questionnaire** (an agent's multiple-choice questions) goes one question at a time: pick an answer and the next question comes up; for a question that takes several answers, or one you answer in your own words, press **Next question**. After the last, every answer is listed, each one a way back to change it, and **Send answers** sends them all. Nothing reaches the agent before that.
 
@@ -30,8 +30,8 @@ Items are not stored, with one exception: an item is there while its source says
 
 | Item | From | When | What you can do |
 | --- | --- | --- | --- |
-| A session waiting on you | Sessions | its agent is waiting on a permission or an answer (it shows within seconds), it failed to start, or it has been starting for over a minute | An agent's permission prompt or multiple-choice questions are answered right in the Inbox; your answer is typed into its terminal. **Open session** |
-| A bot approval | Bots | a bot stopped on a tool set to ask | **Approve**, **Deny**, or **Open chat** |
+| A session waiting on you | Sessions | its agent is waiting on a permission or an answer (it shows within seconds), it failed to start, or it has been starting for over a minute | An agent's permission prompt or multiple-choice questions are answered right in the Inbox; your answer is typed into its terminal. **Open session**; **Done** puts the card away and leaves the agent waiting |
+| A bot approval | Bots | a bot stopped on a tool set to ask | **Approve**, **Deny**, or **Open chat**; **Done** puts the card away and leaves the bot waiting |
 | A review request (when shown) | Pull requests | someone asked for your review | **Open**, **View on GitHub** |
 | A pull request ready to merge (when shown) | Pull requests | your pull request has nothing holding it | **Merge**, **Open**, **View on GitHub** |
 | A failed automation run | Automations | a run failed in the last 24 hours | **Run again**, **Open run** |
@@ -55,7 +55,7 @@ The list is newest first across every kind; deprioritized items sort last and re
 
 | Action | Effect |
 | --- | --- |
-| **Mark as done** | Takes this occurrence out of the list. Turn on **Show done** in the filter menu to see what you marked done on this visit, struck through. On a task an agent made, it also keeps the task on the board as it is. |
+| **Mark as done** | Takes this occurrence out of the list and answers nothing: a session or a bot still waiting on your answer keeps waiting. Turn on **Show done** in the filter menu to see what you marked done on this visit, struck through. On a task an agent made, it also keeps the task on the board as it is. |
 | **Deprioritize** / **Restore priority** | Sorts it last, labelled Low, or puts it back. |
 | **Snooze 1 hour** / **Snooze until tomorrow** | Hides it until then, in **Snoozed** with **Bring back**. |
 | **Delete** | Hides this occurrence for good. |
