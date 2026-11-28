@@ -96,7 +96,8 @@ describe('SessionChat', () => {
     fireEvent.keyDown(field, { key: 'Enter' });
     expect(send).toHaveBeenCalledWith('Now ship it');
     vi.runAllTimers();
-    expect(send).toHaveBeenLastCalledWith('\r');
+    // Enter, with the card it sends (`SessionChat.connect`).
+    expect(send.mock.lastCall?.[0]).toBe('\r');
 
     // Several lines go as one paste, so their newlines are not Enter.
     fireEvent.change(field, { target: { value: 'One\nTwo' } });
