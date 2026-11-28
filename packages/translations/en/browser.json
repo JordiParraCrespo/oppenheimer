@@ -174,10 +174,64 @@
       "groups": "Search groups",
       "noMatch": "Nothing matches “{{query}}”."
     },
+    "error": "Something went wrong",
+    "comingToMobile": {
+      "title": "Coming to mobile",
+      "pullRequests": "Review the pull requests that need you."
+    },
     "projectFilter": {
       "label": "Project",
       "all": "All projects",
       "none": "No project"
+    },
+    "visual": {
+      "chart": "Chart",
+      "table": "Table",
+      "viewAs": "Show as",
+      "copyData": "Copy data",
+      "copiedData": "Data copied",
+      "expand": "Expand",
+      "showAll": "Show all {{rows}} rows",
+      "showFewer": "Show fewer",
+      "sortBy": "Sort by {{column}}",
+      "checklistDone": "{{done}} of {{total}} done",
+      "progressOf": "of {{target}}",
+      "total": "Total",
+      "empty": "—",
+      "label": "Label",
+      "invalid": "This visual could not be drawn",
+      "chartLabel": "{{title}}, a {{kind}} chart",
+      "kinds": {
+        "bar": "bar",
+        "line": "line",
+        "area": "area"
+      },
+      "html": {
+        "notRun": "Part of this visual is HTML, which this console does not run",
+        "showSource": "Show source",
+        "didNotLoad": "This visual's HTML did not load",
+        "frameTitle": "A visual the agent drew",
+        "failedInside": "Something in this visual failed: {{message}}",
+        "openLinkTitle": "Open this link?",
+        "openLinkBody": "The visual asks to open a page on {{host}}, in a new tab.",
+        "openLink": "Open link"
+      }
+    },
+    "markdown": {
+      "diagram": {
+        "diagram": "Diagram",
+        "source": "Source",
+        "views": "Show the diagram or its source",
+        "title": "Diagram",
+        "copy": "Copy source",
+        "expand": "Open large",
+        "drawing": "Drawing the diagram…",
+        "unreadable": "This diagram couldn’t be drawn, so here is its source.",
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "fit": "Fit to the window",
+        "zoomHint": "Scroll to zoom, drag to move around, double-click to zoom in or back out."
+      }
     }
   },
   "validation": {
@@ -217,6 +271,7 @@
       "TOKEN_007": "That token is not scoped to this organization.",
       "TOKEN_008": "A token can only be scoped to organizations you belong to.",
       "TOKEN_009": "You have reached the maximum number of active API tokens.",
+      "TOKEN_010": "Verify your email address first: open the link we sent you, then try again.",
       "ROLE_001": "That role could not be found.",
       "ROLE_002": "A role with that name already exists.",
       "ROLE_003": "System roles cannot be deleted or renamed.",
@@ -274,7 +329,7 @@
       "GITHUB_001": "We could not find that GitHub installation.",
       "GITHUB_002": "GitHub is not configured on this server.",
       "GITHUB_003": "Another workspace has already connected that GitHub installation.",
-      "GITHUB_004": "GitHub does not show that installation for your account.",
+      "GITHUB_004": "Only the account an installation is on, or an owner of its organization, can connect it here, and GitHub must list it for you. If you are an owner, the GitHub App may be missing the Members: read permission.",
       "GITHUB_005": "That GitHub link has expired. Start the installation again.",
       "GITHUB_006": "Choose a workspace before connecting GitHub.",
       "GITHUB_007": "That GitHub webhook could not be verified.",
@@ -560,7 +615,12 @@
       "SESSIONS_059": "The host refused to change the session's terminals.",
       "SESSIONS_060": "This host's runner can't start a second agent. Update the runner on the host.",
       "BOTS_044": "That message is no longer in this chat.",
-      "BOTS_045": "Only your messages and the bot's words take a reaction."
+      "BOTS_045": "Only your messages and the bot's words take a reaction.",
+      "BOTS_046": "That form is no longer here.",
+      "BOTS_047": "Some values do not fit the form.",
+      "BOTS_048": "That form was already sent, or the bot moved on.",
+      "BOTS_049": "That provider already holds ten keys. Remove one before adding another.",
+      "BOTS_050": "That key is gone. Refresh to see the provider's keys."
     },
     "notFound": {
       "title": "That page does not exist",
@@ -607,7 +667,10 @@
       "noSocialProviders": "Social sign-in is not configured on this deployment. Set GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET or GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET on the API to enable it.",
       "continueWithGithub": "Continue with GitHub",
       "continueWithGoogle": "Continue with Google",
-      "socialFailed": "Could not start social sign-in. Try again, or sign in with your email and password."
+      "socialFailed": "Could not start social sign-in. Try again, or sign in with your email and password.",
+      "continueWithEmail": "Continue with email",
+      "emailTitle": "Sign in",
+      "emailDescription": "Use your work address."
     },
     "register": {
       "title": "Create your account",
@@ -618,7 +681,8 @@
       "hasAccount": "Already have an account?",
       "signIn": "Sign in",
       "failed": "Registration failed",
-      "passwordHint": "Twelve characters minimum."
+      "passwordHint": "Twelve characters minimum.",
+      "phoneDescription": "Your account and your workspace, in two steps."
     },
     "forgotPassword": {
       "title": "Reset your password",
@@ -633,7 +697,8 @@
       "emailLabel": "Work email",
       "resend": "Resend link",
       "differentAddress": "Use a different address",
-      "resendFailed": "Could not send the email again. Try again in a moment."
+      "resendFailed": "Could not send the email again. Try again in a moment.",
+      "notReceived": "Nothing in your inbox? Check spam, or <retry>try again</retry>."
     },
     "resetPassword": {
       "title": "Set a new password",
@@ -697,7 +762,13 @@
     },
     "showPassword": "Show password",
     "legal": "By continuing you agree to our <terms>Terms</terms> and <privacy>Privacy Policy</privacy>.",
-    "passwordsDoNotMatch": "Passwords do not match"
+    "passwordsDoNotMatch": "Passwords do not match",
+    "verifyEmail": {
+      "resend": "Resend verification email",
+      "sending": "Sending…",
+      "sent": "Sent to {{email}}. Open the link in it, then try again.",
+      "failed": "Could not send the email. Try again in a moment."
+    }
   },
   "projects": {
     "dialog": {
@@ -1012,7 +1083,7 @@
           "description": "The agent asks before it runs anything."
         },
         "auto": {
-          "label": "Approve for me",
+          "label": "Auto",
           "description": "Edits and safe commands run; the rest still asks."
         },
         "full": {
@@ -1152,6 +1223,10 @@
       "markUnread": "Mark as unread",
       "markRead": "Mark as read",
       "unreadLabel": "Unread",
+      "mute": "Mute notifications",
+      "unmute": "Unmute notifications",
+      "mutedLabel": "Notifications muted",
+      "notifyTitle": "Notifications & read",
       "hide": "Hide",
       "show": "Show",
       "hidden": "Hidden",
@@ -1176,7 +1251,8 @@
       "openAtVendor": "Opens in {{vendor}}",
       "allHidden": "Every project is hidden. Show them again from the filter menu.",
       "noSessions": "No sessions yet. Start one with New session above.",
-      "noPinned": "No pinned sessions. Pin one from its menu, or turn off Pinned only in the filter menu."
+      "noPinned": "No pinned sessions. Pin one from its menu, or turn off Pinned only in the filter menu.",
+      "noSessionsPhone": "No sessions yet. Start one from the console on your computer; it shows up here."
     },
     "deleteSession": {
       "title": "Delete “{{name}}”?",
@@ -1199,6 +1275,12 @@
       "move": "Move selected to a project",
       "delete": "Delete selected",
       "clear": "Clear selection"
+    },
+    "group": {
+      "actions": "Actions for {{name}}",
+      "hideAll": "Hide all sessions",
+      "showAll": "Show all sessions",
+      "deleteAll": "Delete all sessions…"
     },
     "deleteSessions": {
       "title_one": "Delete {{count}} session?",
@@ -1231,6 +1313,7 @@
       "showAll": "Show all projects",
       "pinnedOnly": "Pinned only",
       "showHidden": "Show hidden sessions",
+      "unattended": "Remind me after 30 minutes unread",
       "newProject": "New project…",
       "allStatuses": "All statuses",
       "statuses": {
@@ -1247,24 +1330,20 @@
     },
     "share": {
       "title": "Share session",
-      "managing": "Sharing",
       "on": "on {{host}}",
       "thisHost": "this host",
       "loadFailed": "Could not load how this session is shared.",
-      "who": "Who",
       "audiences": {
-        "people": "Specific people",
+        "people": "Only people invited",
         "link": "Anyone with the link"
       },
-      "peoplePlaceholder": "Name or email",
+      "peoplePlaceholder": "Add people by email",
       "peopleLabel": "People to share with",
       "invite": "Invite {{email}}",
       "inviteHint": "Outside this workspace · they sign in to open it",
       "inviteEmpty": "Type a full email address to invite someone outside the workspace.",
       "outside": "outside workspace",
       "removePerson": "Remove {{name}}",
-      "peopleRequired": "Add at least one person.",
-      "linkHint": "Anyone who opens the link and signs in can watch. Link access is always view only.",
       "permission": "Permission",
       "access": {
         "read": {
@@ -1276,36 +1355,27 @@
           "hint": "Send prompts and commands. They run as you."
         }
       },
-      "writeLocked": "Write access needs named people. Switch to “Specific people” to grant it.",
-      "writeWarningTitle": "{{who}} will act as you on {{host}}",
+      "writeLocked": "A link only watches. Invite people to let them write.",
+      "writeWarningTitle": "{{who}} will act as you on {{host}}.",
       "writeWarningCount_one": "{{count}} person",
       "writeWarningCount_other": "{{count}} people",
       "writeWarningBody": "Everything they send runs with your credentials and your GitHub token. They can push, delete files and spend your quota.",
-      "writeAck": "I understand they act as me on this host",
-      "ackRequired": "Confirm you understand before giving write access.",
-      "duration": "For how long",
+      "writeAck": "I understand",
       "lifetimes": {
         "1h": "1 hour",
         "8h": "8 hours",
         "24h": "24 hours",
         "7d": "7 days",
-        "never": "Never expires"
+        "never": "Never"
       },
-      "endsRead": "Ends {{date}}. You can stop sharing any time.",
-      "endsWrite": "Ends {{date}}. Write access lasts 24 hours at most.",
-      "neverHint": "Does not expire. Access stays until you stop sharing.",
       "submit": {
-        "people": "Share",
         "link": "Create link",
         "write": "Give write access"
       },
       "submitting": "Sharing…",
       "failed": "The session could not be shared.",
-      "link": "Link",
       "copyLink": "Copy link",
       "copied": "Copied",
-      "linkHintLink": "Anyone who signs in can watch. Never shows write controls.",
-      "linkHintPeople": "Only the people below can open it. Others see “You don’t have access”.",
       "whoHasAccess": "Who has access",
       "you": "{{email}} · you",
       "roles": {
@@ -1316,15 +1386,9 @@
       "anyoneRow": "Anyone with the link",
       "anyoneRowHint": "Must sign in to open",
       "removeAccess": "Remove access",
-      "expired": "ended",
-      "never": "never",
+      "expired": "Ended",
       "stop": "Stop sharing",
       "stopping": "Stopping…",
-      "addPeople": "Add people",
-      "addTitle": "Add people",
-      "addSubmit": "Add",
-      "addHint": "They get the same access as the people already on it: {{role}}, until the share ends.",
-      "done": "Done",
       "updateFailed": "That change did not land. Try again.",
       "status": {
         "share": "Share",
@@ -1332,15 +1396,38 @@
         "write": "Shared · can write",
         "link": "link"
       },
-      "statusTitle": "Share this session"
+      "statusTitle": "Share this session",
+      "inviteSubmit": "Invite",
+      "inviting": "Inviting…",
+      "inviteNarrows": "Inviting someone limits the link to the people you invite.",
+      "live": "Shared",
+      "generalAccess": "General access",
+      "audiencesShort": {
+        "people": "Invited only",
+        "link": "Anyone with link"
+      },
+      "audienceHints": {
+        "people": "Only the people you invite can open it",
+        "peopleFromLink": "Invite someone above to limit the link to them",
+        "link": "Anyone with the link can watch"
+      },
+      "expires": "Expires",
+      "expiresRead": "You can stop sharing any time",
+      "expiresWrite": "Write access lasts a day at most",
+      "writeWarningAnyone": "Whoever you invite will act as you on {{host}}.",
+      "notShared": "Only you can see this session.",
+      "accessHints": {
+        "read": "Watches live, can’t type",
+        "write": "Types into it as you"
+      }
     },
     "shared": {
+      "historyFailed": "Couldn't load the terminal's history.",
       "viewOnly": "View only",
       "canWrite": "Can edit",
       "endsIn": "Ends in {{time}}",
       "leave": "Leave",
       "sharedBy": "Shared by {{name}}",
-      "viewOnlyBy": "View only · shared by {{name}}",
       "state": {
         "live": "Running",
         "stopped": "Stopped"
@@ -1375,7 +1462,8 @@
       "stopped": {
         "title": "This session is stopped",
         "body": "Its terminal isn’t running. Whoever shared it can restart it, and this page will open it again."
-      }
+      },
+      "home": "Oppenheimer home"
     },
     "screen": {
       "loadFailed": "Couldn’t refresh this session."
@@ -1397,7 +1485,7 @@
       "composer": {
         "placeholder": "Message {{agent}}",
         "placeholderAnyAgent": "Message the agent",
-        "suggestion": "{{suggestion}}  ·  Tab to use it",
+        "suggestion": "Tab to use it  ·  {{suggestion}}",
         "send": "Send",
         "stop": "Stop",
         "attach": "Attach files",
@@ -1448,7 +1536,8 @@
       "tasks_other": "{{done}} of {{count}} tasks done",
       "notice": {
         "interrupted": "You stopped this turn",
-        "compacted": "Context compacted"
+        "compacted": "Context compacted",
+        "model": "Model changed to <model>{{model}}</model>"
       },
       "task": {
         "completed": "Background task finished",
@@ -1513,6 +1602,28 @@
         "dismissed": "You dismissed the questions",
         "noAnswer": "No answer read"
       },
+      "permission": {
+        "command": "Run this command?",
+        "edit": "Make this edit?",
+        "write": "Create this file?",
+        "web": "Open this page?",
+        "tool": "Use this tool?",
+        "allowOnce": "Allow once",
+        "alwaysAllow": "Always allow",
+        "deny": "Deny",
+        "denyHint": "Stop, and tell {{agent}} what to do instead",
+        "keys": "{{first}}–{{last}} to choose · Esc to deny",
+        "withNote": "Deny with a note",
+        "note": "What should {{agent}} do instead?",
+        "noteLabel": "Your note for {{agent}}",
+        "noteHint": "Enter to send · Esc to go back",
+        "sendNote": "Deny and send",
+        "back": "Back",
+        "allowed": "Allowed · {{agent}} goes on",
+        "denied": "Denied · {{agent}} stops here",
+        "caution": "Look closely: this can delete or overwrite work",
+        "truncated": "The rest of this change is longer than the chat shows"
+      },
       "explored": {
         "title": "Explored"
       },
@@ -1571,16 +1682,10 @@
       "closeTab": "Close {{name}}",
       "launcher": {
         "title": "Open beside this session",
-        "description": "Keep this session in view while you work on something else.",
         "terminal": "Terminal",
-        "terminalDetail": "A shell in this session's worktree",
-        "session": "Session",
-        "sessionDetail": "Another session, on any host",
-        "bot": "Bot",
-        "botDetail": "Pick one of your bots and chat",
-        "browserDetail": "The session's dev server",
-        "simulatorDetail": "The device the session's agent drives",
-        "desktopDetail": "The host's own screen",
+        "session": "Another session",
+        "sessionDetail": "Any host",
+        "bot": "A bot",
         "back": "Back",
         "sessions": "Pick a session",
         "searchSessions": "Search sessions",
@@ -1589,11 +1694,12 @@
         "searchBots": "Search bots",
         "noBots": "No bot yet. Create one under Employees.",
         "noMatch": "Nothing matches “{{query}}”.",
-        "agent": "Agent",
-        "agentDetail": "Another agent in this worktree",
+        "agent": "Another agent",
+        "agentDetail": "Same worktree",
         "agents": "Pick an agent",
         "agentShares": "It works in this session's worktree, on the same files and git index as the agent already there.",
-        "noAgents": "No agent can start beside this session. Switch one on in Settings → Agents."
+        "noAgents": "No agent can start beside this session. Switch one on in Settings → Agents.",
+        "sideChats": "Side chats"
       },
       "terminal": {
         "name": "Terminal {{index}}",
@@ -1726,6 +1832,36 @@
         "agentTitle": "2. Ask a coding agent",
         "agentBody": "Paste this into Claude Code, or another coding agent, in a checkout of the repository. It adds the hook and its settings, then tells you what to set in claude.ai. Your key isn’t in the prompt: you paste it into claude.ai yourself.",
         "agentLabel": "Prompt for your agent"
+      }
+    },
+    "mobile": {
+      "notFound": "This session is gone. It may have been deleted from another device.",
+      "shareLink": "Share link",
+      "actions": "Session actions",
+      "answerFailed": "The answer didn't reach the agent. Try again.",
+      "needsApproval": "Needs approval",
+      "keys": "Terminal keys",
+      "replyToAgent": "Reply to the agent",
+      "reply": "Reply or run a command",
+      "starting": "Starting the session on its host…",
+      "cloud": "This session runs on {{place}}. Open it there to follow it.",
+      "openCloud": "Open in browser",
+      "failed": "The session could not be started.",
+      "connecting": "Connecting…",
+      "steps_one": "{{count}} step",
+      "steps_other": "{{count}} steps",
+      "loadFailed": "This session could not be loaded."
+    },
+    "tabs": {
+      "label": "Open sessions",
+      "new": "New session",
+      "close": "Close {{name}}",
+      "menu": {
+        "close": "Close tab",
+        "closeOthers": "Close other tabs",
+        "closeLeft": "Close tabs to the left",
+        "closeRight": "Close tabs to the right",
+        "closeAll": "Close all tabs"
       }
     }
   },
@@ -1931,13 +2067,17 @@
       "noModel": "No model matches “{{query}}”.",
       "permission": {
         "label": "Approval level",
+        "ask": {
+          "label": "Ask for approval",
+          "description": "Asks you before anything that reaches outside Oppenheimer."
+        },
         "auto": {
-          "label": "Approve for me",
-          "description": "Edits files and runs commands without asking."
+          "label": "Auto",
+          "description": "A reviewer lets what you asked for run; anything risky still asks."
         },
         "full": {
           "label": "Full access",
-          "description": "Everything, unattended, on the bot’s home host."
+          "description": "Never asks. Everything runs, unattended."
         }
       },
       "saveFailed": "Could not change the bot.",
@@ -1946,6 +2086,22 @@
         "answered": "You answered: {{summary}}",
         "dismissed": "You dismissed: {{summary}}",
         "failed": "Could not send your answers."
+      },
+      "form": {
+        "label": "Form",
+        "submit": "Submit",
+        "sending": "Sending…",
+        "sent": "Sent",
+        "dismiss": "Not now",
+        "required": "Required",
+        "optional": "Optional",
+        "choose": "Choose one",
+        "submitted": "You sent: {{title}}",
+        "dismissed": "You dismissed: {{title}}",
+        "blank": "Left blank",
+        "failed": "Could not send the form.",
+        "fixFields": "Check the highlighted fields.",
+        "loadFailed": "Could not read the form this bot is waiting on."
       },
       "approval": {
         "needsInput": "Needs input",
@@ -2070,8 +2226,8 @@
         "unknown": "something went wrong"
       },
       "openSession": "Open session",
-      "hideToolCalls": "Hide tool calls, routine runs and task updates",
-      "showToolCalls": "Show tool calls, routine runs and task updates",
+      "hideToolCalls": "Hide the bot’s work: tool calls, routine runs, model and time",
+      "showToolCalls": "Show the bot’s work: tool calls, routine runs, model and time",
       "goal": {
         "title": "Goal: {{objective}}",
         "progress": "{{step}} of {{limit}} continuations",
@@ -2148,6 +2304,8 @@
           "summary_other": "{{count}} summaries",
           "ruleReview_one": "{{count}} rule review",
           "ruleReview_other": "{{count}} rule reviews",
+          "autoReview_one": "{{count}} auto review",
+          "autoReview_other": "{{count}} auto reviews",
           "dream_one": "{{count}} memory tidy",
           "dream_other": "{{count}} memory tidies",
           "suggestion_one": "{{count}} suggested reply",
@@ -2495,8 +2653,9 @@
           "changed_other": "{{count}} set by you"
         },
         "preset": {
-          "auto": "Tools you leave on their default follow Approve for me: anything that reaches outside Oppenheimer asks first.",
-          "full": "Tools you leave on their default follow Full access: they run without asking."
+          "ask": "Tools you leave on their default follow Ask for approval: anything that reaches outside Oppenheimer asks first.",
+          "auto": "Tools you leave on their default follow Auto: anything that reaches outside Oppenheimer goes to a reviewer first, which lets what you asked for run and leaves the rest to you. A tool you set to Ask always asks.",
+          "full": "Tools you leave on their default follow Full access: they run without asking, the ones that always ask included. Sending mail, and what you set to Ask or a rule asks for, still wait for your yes."
         },
         "decisions": {
           "allow": "Allow",
@@ -2573,7 +2732,14 @@
         "addCount_one": "Add {{count}} chat",
         "addCount_other": "Add {{count}} chats",
         "telegramTitle": "Telegram · {{name}}",
-        "telegramMeta": "Answers you there. Groups and other people on Telegram come next."
+        "telegramMeta": "Answers you there. Groups and other people on Telegram come next.",
+        "tabs": {
+          "label": "Gateway",
+          "whatsapp": "WhatsApp",
+          "telegram": "Telegram",
+          "slack": "Slack"
+        },
+        "noTelegram": "No Telegram bot answers as this bot yet. Pick it for one in Settings → Telegram."
       },
       "slack": {
         "title": "Slack",
@@ -2642,7 +2808,25 @@
       "manage": "Bots in {{section}}",
       "checkedHint": "Checked bots show in {{section}}.",
       "manageAll": "Manage in {{employees}}",
-      "hide": "Hide from {{section}}"
+      "hide": "Hide from {{section}}",
+      "faceWaiting": "{{name}}, needs you",
+      "faceUnread": "{{name}}, unread",
+      "faceWorking": "{{name}}, working",
+      "more_one": "{{count}} more bot: show the list",
+      "more_other": "{{count}} more bots: show the list"
+    },
+    "mobile": {
+      "search": "Search employees",
+      "loadFailed": "Your employees could not be loaded.",
+      "ungrouped": "Ungrouped",
+      "noMatches": "No employee is called “{{query}}”.",
+      "empty": "No employees yet. Make one in the console on your computer.",
+      "notFound": "This employee is gone. It may have been deleted from another device.",
+      "chatFailed": "The chat could not be loaded.",
+      "actions": "Employee actions",
+      "decideFailed": "The decision didn't reach the bot. Try again.",
+      "answerFailed": "The answer didn't reach the bot. Try again.",
+      "botLoadFailed": "This employee could not be loaded."
     }
   },
   "automations": {
@@ -3045,6 +3229,16 @@
         "github": "GitHub",
         "webhook": "Webhook"
       }
+    },
+    "mobile": {
+      "empty": "No automations yet. Make one in the console on your computer.",
+      "pauseFailed": "The automation could not be paused or resumed.",
+      "runFailed": "The run could not be started.",
+      "duplicateFailed": "The automation could not be duplicated.",
+      "started": "Run started",
+      "nextRun": "Next run · {{when}}",
+      "instructions": "Instructions",
+      "recentRuns": "Recent runs"
     }
   },
   "pullRequests": {
@@ -3639,6 +3833,14 @@
       "high": "High",
       "medium": "Medium",
       "low": "Low"
+    },
+    "mobile": {
+      "actions": "Task actions",
+      "notFound": "This task is gone. It may have been deleted from another device.",
+      "loadFailed": "Couldn’t load the projects and milestones this task is filed under.",
+      "due": "Due",
+      "sessions": "Sessions",
+      "noSessions": "No session works on this task yet. Start one from the console on your computer."
     }
   },
   "calendar": {
@@ -3875,7 +4077,9 @@
   "inbox": {
     "title": "Inbox",
     "list": {
+      "emptyTitle": "Inbox zero",
       "empty": "Nothing needs you.",
+      "noneMatchingTitle": "No matches",
       "noneMatching": "Nothing matching these filters or words needs you.",
       "low": "Low",
       "snoozed": "Snoozed",
@@ -4023,12 +4227,23 @@
       "cleared_one": "You cleared {{count}} item on this visit.",
       "cleared_other": "You cleared {{count}} items on this visit."
     },
+    "unattended": {
+      "short": "{{name}} is waiting to move forward",
+      "title": "{{name}} has sat unread for over 30 minutes",
+      "body": "Its turn ended and nobody has opened it since. Reply here to see what it did and give it the next step, or open the session.",
+      "reply": "Reply here",
+      "hideReply": "Hide reply",
+      "chat": "{{name}}, live"
+    },
     "notice": {
       "title": "{{name}} has news for you"
     },
     "botNotice": {
       "title": "{{bot}} has news for you",
-      "openChat": "Open chat"
+      "openChat": "Open chat",
+      "reply": "Reply here",
+      "hideReply": "Hide chat",
+      "chat": "Chat with {{bot}}"
     },
     "report": {
       "sender": "An agent",
@@ -4063,6 +4278,10 @@
       "previous": "Previous",
       "next": "Next",
       "done": "Done"
+    },
+    "alert": {
+      "doneTitle": "{{name}} finished its turn",
+      "doneBody": "Open the session to see what it did."
     }
   },
   "settings": {
@@ -4207,6 +4426,20 @@
       "unavailable": "This server isn’t set up to store provider keys yet (BOTS_PROVIDER_KEY), so bots can’t answer.",
       "loadFailed": "Couldn’t load the model providers.",
       "keyEnding": "Key ending in {{hint}}",
+      "keyEndingSpent": "Key ending in {{hint}} · out of credit",
+      "keys_one": "{{count}} key",
+      "keys_other": "{{count}} keys",
+      "keysSpent_one": "{{count}} key · {{spent}} out of credit",
+      "keysSpent_other": "{{count}} keys · {{spent}} out of credit",
+      "keyNumber": "Key {{number}}",
+      "keyFirst": "Used now.",
+      "keyNext": "Used when the keys above run out of credit.",
+      "keySpentNote": "Out of credit. Tried again once every key is.",
+      "showKeys": "Show the {{provider}} keys",
+      "hideKeys": "Hide the {{provider}} keys",
+      "addKeyLabel": "Add another {{provider}} key",
+      "removeKeyLabel": "Remove the {{provider}} key ending in {{hint}}",
+      "replaceKeyLabel": "Replace the {{provider}} key ending in {{hint}}",
       "noKey": "No key",
       "add": "Add key",
       "replace": "Replace",
@@ -4236,7 +4469,10 @@
         "label": "API key",
         "save": "Save key",
         "saving": "Saving…",
-        "failed": "Couldn’t save the key."
+        "failed": "Couldn’t save the key.",
+        "addTitle": "Another {{provider}} key",
+        "addDescription": "Paste another API key. Bots on {{provider}} move to it when the keys before it run out of credit.",
+        "replaceDescription": "Paste the API key that replaces the one ending in {{hint}}. Bots on {{provider}} use it from their next message."
       },
       "signedIn": "Signed in · {{hint}}",
       "notConnected": "Not connected",
@@ -4614,7 +4850,11 @@
     "plan": "Plan",
     "pullRequests": "Pull requests",
     "employees": "Employees",
-    "inbox": "Inbox"
+    "account": "Account",
+    "pullRequestsShort": "PRs",
+    "inbox": "Inbox",
+    "employeesShort": "Bots",
+    "automationsShort": "Autos"
   },
   "language": {
     "label": "Language",
@@ -4676,7 +4916,7 @@
         "unstarted": "This GitHub link was not started here. Connect GitHub again.",
         "connectedAll": "Every repository on the account",
         "connectedPending": "Connected",
-        "requested": "Request sent. An owner of the organization has to approve the install on GitHub. Once they have, choose Connect GitHub again and pick the organization to add its repositories here."
+        "requested": "Request sent. An owner of the organization has to approve the install on GitHub, then connect it here themselves: only an owner of the organization can connect its installation."
       },
       "host": {
         "title": "Add your first host",
@@ -4697,7 +4937,9 @@
         "noGithub": "Not connected",
         "noHost": "No host yet",
         "doneLabel": "Done",
-        "failed": "Could not load this. Reload the page to try again."
+        "failed": "Could not load this. Reload the page to try again.",
+        "onComputer": "Connect GitHub and add your first host from the console on your computer. Your sessions show up here once they run.",
+        "open": "Open Oppenheimer"
       }
     }
   },
@@ -4882,6 +5124,8 @@
     "sessionMoved": "“{{name}}” moved to {{project}}.",
     "sessionHidden": "“{{name}}” hidden. Show hidden sessions from the filter menu.",
     "sessionShown": "“{{name}}” shown.",
+    "sessionsHidden": "{{n}} sessions hidden. Show hidden sessions from the filter menu.",
+    "sessionsShown": "{{n}} sessions shown.",
     "sessionsMoved": "{{n}} sessions moved to {{project}}.",
     "projectCreated": "“{{name}}” created.",
     "projectSaved": "“{{name}}” saved.",

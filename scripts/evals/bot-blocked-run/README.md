@@ -6,7 +6,7 @@ sense?
 On 2026-11-12 the owner saw Oppie answer its half-hourly Sentry check with
 "the designated session is still closed" for hours, and asked: "if the
 session is closed create a new one, no?". Since then
-(`product/versions/mvp/25-bots.md` §1, `26-bot-routines.md` §4):
+(`product/design/bots/bots.md` §1, `product/design/bots/bot-routines.md` §4):
 
 - a blocker is the bot's to solve before it is the bot's to report: it asks
   what the blocked step was for and reaches that end another way, when the
@@ -58,7 +58,7 @@ pnpm eval:bot-blocked-run --runs 5
 Each run builds the bot's real system prompt (`composeBotSystemPrompt`) and
 the real routine opening (`routineOpening`). It offers the production
 session tools over the in-memory workspace (`../bot-workspace.ts`), bound
-under Approve for me, so `start_session` raises a card and runs nothing;
+under Auto, so `start_session` raises a card and runs nothing;
 `send_to_session` answers a closed session as the API does (`SESSIONS_005`);
 `notify` and `nothing_to_report` are the production definitions over
 stand-ins. The earlier runs' replies open the message as a list, since the

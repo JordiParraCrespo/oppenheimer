@@ -5,6 +5,8 @@ import {
   HOST_COMPUTER,
   HOST_EXEC,
   HOST_FOLDERS,
+  HOST_SETTINGS,
+  SESSION_CHANGES,
   SESSION_DISPATCH,
   SESSION_PORTS,
   SESSION_SHARED_FILES,
@@ -23,6 +25,8 @@ import { RelayHostBrowserAdapter } from './infrastructure/relay-host-browser.ada
 import { RelayHostComputerAdapter } from './infrastructure/relay-host-computer.adapter';
 import { RelayHostExecAdapter } from './infrastructure/relay-host-exec.adapter';
 import { RelayHostFoldersAdapter } from './infrastructure/relay-host-folders.adapter';
+import { RelayHostSettingsAdapter } from './infrastructure/relay-host-settings.adapter';
+import { RelaySessionChangesAdapter } from './infrastructure/relay-session-changes.adapter';
 import { RelaySessionPortsAdapter } from './infrastructure/relay-session-ports.adapter';
 import { RelaySessionSharedFilesAdapter } from './infrastructure/relay-session-shared-files.adapter';
 import { RelaySessionTerminalAdapter } from './infrastructure/relay-session-terminal.adapter';
@@ -53,8 +57,10 @@ import { LINK_REGISTRY, LINK_REPLIES, PARKED_FILES, STAGED_FILE_READER } from '.
     { provide: HOST_EXEC, useClass: RelayHostExecAdapter },
     { provide: HOST_COMPUTER, useClass: RelayHostComputerAdapter },
     { provide: HOST_BROWSER, useClass: RelayHostBrowserAdapter },
+    { provide: HOST_SETTINGS, useClass: RelayHostSettingsAdapter },
     { provide: SESSION_PORTS, useClass: RelaySessionPortsAdapter },
     { provide: SESSION_WINDOWS, useClass: RelaySessionWindowsAdapter },
+    { provide: SESSION_CHANGES, useClass: RelaySessionChangesAdapter },
     { provide: SESSION_SHARED_FILES, useClass: RelaySessionSharedFilesAdapter },
     { provide: SESSION_TRANSCRIPT, useClass: RelaySessionTranscriptAdapter },
     { provide: SESSION_TERMINAL, useClass: RelaySessionTerminalAdapter },
@@ -72,8 +78,10 @@ import { LINK_REGISTRY, LINK_REPLIES, PARKED_FILES, STAGED_FILE_READER } from '.
     HOST_EXEC,
     HOST_COMPUTER,
     HOST_BROWSER,
+    HOST_SETTINGS,
     SESSION_PORTS,
     SESSION_WINDOWS,
+    SESSION_CHANGES,
     SESSION_SHARED_FILES,
     SESSION_TRANSCRIPT,
     SESSION_TERMINAL,

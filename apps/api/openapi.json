@@ -1500,7 +1500,7 @@
             }
           },
           "403": {
-            "description": "TOKEN_002 / TOKEN_008 — Requested scopes exceed the caller’s own permissions, or the caller is not a member of a requested organization\n\nFLAG_003 — The \"api_token_creation\" feature is switched off for the caller",
+            "description": "TOKEN_010 / TOKEN_002 / TOKEN_008 — The caller’s email address is not verified, requested scopes exceed the caller’s own permissions, or the caller is not a member of a requested organization\n\nFLAG_003 — The \"api_token_creation\" feature is switched off for the caller",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3076,7 +3076,7 @@
             "bearer": []
           }
         ],
-        "summary": "Add an existing user as a member",
+        "summary": "Add an existing user as a member (platform administrators)",
         "tags": [
           "Organization members"
         ]
@@ -4862,7 +4862,7 @@
             }
           },
           "403": {
-            "description": "GITHUB_004 — GitHub does not list that installation for the authorizing account",
+            "description": "GITHUB_004 — The authorizing account is not the installation’s account or an owner of its organization, or GitHub does not list the installation for it",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6096,7 +6096,7 @@
             }
           },
           "403": {
-            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "description": "TOKEN_010 — The caller’s email address is not verified",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8256,6 +8256,7 @@
     },
     "/api/v1/admin/users/{id}/set-password": {
       "post": {
+        "description": "Takes back what a password reset does: signs the account out everywhere, refuses its API tokens and OAuth grants issued before now, and unpairs the hosts and revokes the routine webhook URLs it was issued before its email was verified. ADMIN_008 here means the password was set but those could not be taken back: set it again.",
         "operationId": "setUserPassword",
         "parameters": [
           {
@@ -9927,7 +9928,7 @@
         ]
       },
       "post": {
-        "description": "A new worktree: repositories, each with the branch its checkout is created from; the agent is launched in the first unless `cwdGithubRepoId` says otherwise. There is no branch field: the control plane names the working branch (`sessionBranchName`) and each checkout on the response carries it. Or a folder already on the host (`folder`, an absolute path, never with `checkouts`), where nothing is cloned or written (`product/versions/mvp/24-session-places.md`). Without a `projectId` the session lands in the workspace’s Unassigned project (`product/versions/mvp/03-control-plane.md`). With `teleport`, a Claude Code cloud session’s id, the agent continues that cloud session in the new worktree (`claude --teleport`) instead of starting a conversation; it takes one checkout and no `prompt`.",
+        "description": "A new worktree: repositories, each with the branch its checkout is created from; the agent is launched in the first unless `cwdGithubRepoId` says otherwise. There is no branch field: the control plane names the working branch (`sessionBranchName`) and each checkout on the response carries it. Or a folder already on the host (`folder`, an absolute path, never with `checkouts`), where nothing is cloned or written (`product/design/sessions/session-places.md`). Without a `projectId` the session lands in the workspace’s Unassigned project (`product/design/foundations/control-plane.md`). With `teleport`, a Claude Code cloud session’s id, the agent continues that cloud session in the new worktree (`claude --teleport`) instead of starting a conversation; it takes one checkout and no `prompt`.",
         "operationId": "createSession",
         "parameters": [
           {
@@ -10053,7 +10054,7 @@
     },
     "/api/v1/sessions/cloud": {
       "post": {
-        "description": "The vendor’s own agent (Cursor’s, today) on one repository, from its base branch, on the caller’s key for the vendor (`PUT /cloud-agents/providers/{provider}/credential`), listed with every session in the place `cloud`: no host, terminal or checkout. Its row opens the agent’s page at the vendor, where it is followed up and stopped; its state follows what the vendor says about its run (`product/next-steps/cloud-agents.md`).",
+        "description": "The vendor’s own agent (Cursor’s, today) on one repository, from its base branch, on the caller’s key for the vendor (`PUT /cloud-agents/providers/{provider}/credential`), listed with every session in the place `cloud`: no host, terminal or checkout. Its row opens the agent’s page at the vendor, where it is followed up and stopped; its state follows what the vendor says about its run (`product/design/sessions/cloud-agents.md`).",
         "operationId": "startCloudSession",
         "parameters": [
           {
@@ -12752,7 +12753,7 @@
     },
     "/api/v1/hosts/{id}/folders": {
       "get": {
-        "description": "The sub-directories of one folder on the host, listed by its runner now: names only, hidden ones left out, with the branch of each that is a git repository. Nothing is cached. `recent` is the caller’s own earlier folder sessions on this host (`product/versions/mvp/24-session-places.md`).",
+        "description": "The sub-directories of one folder on the host, listed by its runner now: names only, hidden ones left out, with the branch of each that is a git repository. Nothing is cached. `recent` is the caller’s own earlier folder sessions on this host (`product/design/sessions/session-places.md`).",
         "operationId": "findHostFolders",
         "parameters": [
           {
@@ -12868,7 +12869,7 @@
     },
     "/api/v1/hosts/{id}/folders/search": {
       "get": {
-        "description": "The folders under the host’s home whose name holds `q`, found by its runner now: a walk a few levels deep that skips hidden folders and dependency trees and does not look inside git repositories. Best match first, at most fifty; `truncated` says there may be more (`product/versions/mvp/24-session-places.md`).",
+        "description": "The folders under the host’s home whose name holds `q`, found by its runner now: a walk a few levels deep that skips hidden folders and dependency trees and does not look inside git repositories. Best match first, at most fifty; `truncated` says there may be more (`product/design/sessions/session-places.md`).",
         "operationId": "searchHostFolders",
         "parameters": [
           {
@@ -13256,6 +13257,106 @@
           }
         ],
         "summary": "Open a terminal in a session",
+        "tags": [
+          "Sessions"
+        ]
+      }
+    },
+    "/api/v1/sessions/{id}/changes": {
+      "get": {
+        "description": "What each of the session's checkouts changed, read with git on its host now: every changed file with its status, its line counts and its unified diff. `base` (the default) is everything since the branch left its base, commits and edits not committed yet; `uncommitted` only the edits not committed yet. Untracked files are included. A read is bounded: past 500 files a checkout counts the rest, and patches stop at 64 KiB a file and 256 KiB a read, the files keeping their counts; an answer that would not fit the host's link drops patches, then files, from its last checkout, counting them. Nothing is cached.",
+        "operationId": "findSessionChanges",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "required": false,
+            "in": "query",
+            "description": "What to compare with; `base` when absent",
+            "schema": {
+              "enum": [
+                "base",
+                "uncommitted"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionChangesResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "HOSTS_001 — Host not found\n\nSESSIONS_001 — Session not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSIONS_005 — That session is closed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "SESSIONS_031 — No answer in time",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read a session's changes",
         "tags": [
           "Sessions"
         ]
@@ -15359,7 +15460,7 @@
             }
           },
           "403": {
-            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "description": "TOKEN_010 — The caller’s email address is not verified",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23761,6 +23862,290 @@
         ]
       }
     },
+    "/api/v1/model-providers/{provider}/keys": {
+      "post": {
+        "description": "Stored after the keys there. A call tries them in order and moves to the next when one runs out of credit. Sealed, and never returned.",
+        "operationId": "addModelProviderKey",
+        "parameters": [
+          {
+            "name": "provider",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddModelProviderKeyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_012 — No such model provider",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BOTS_049 — The provider holds as many keys as it can",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BOTS_017 — ChatGPT connects by signing in, not with a key",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "BOTS_011 — Model providers are not configured on this server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add another key for a model provider",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
+    "/api/v1/model-providers/{provider}/keys/{keyId}": {
+      "put": {
+        "description": "In its place among the others, and no longer marked out of credit. Sealed, and never returned.",
+        "operationId": "replaceModelProviderKey",
+        "parameters": [
+          {
+            "name": "provider",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceModelProviderKeyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_050 — Provider key not found\n\nBOTS_012 — No such model provider",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BOTS_017 — ChatGPT connects by signing in, not with a key",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "BOTS_011 — Model providers are not configured on this server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Replace one of a model provider's keys",
+        "tags": [
+          "Bots"
+        ]
+      },
+      "delete": {
+        "description": "The provider's other keys stay. With none left, its bots cannot answer until a key is stored again.",
+        "operationId": "deleteModelProviderKey",
+        "parameters": [
+          {
+            "name": "provider",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_012 — No such model provider",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Forget one of a model provider's keys",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
     "/api/v1/model-providers/{provider}/default": {
       "put": {
         "description": "Only a provider the workspace has a key for. Bots already made keep their provider; a bot created naming none starts on this one, at its default model.",
@@ -25260,7 +25645,7 @@
     },
     "/api/v1/bots/{id}/stream": {
       "get": {
-        "description": "Server-Sent Events. `ready` once subscribed, then a `bot` event per change, its `data` one of: `{ type: \"snapshot\", turnId, block, seq, text }` right after `ready`, once per running turn: the whole block of text it is writing and has not stored, in place of what the reader held for that block; `{ type: \"text\", turnId, block, seq, text }` as a turn writes (`block` counts the blocks the turn stored before it, `seq` its text writes; one at or below what the reader holds is a duplicate); `{ type: \"retrying\", turnId, reason }` while a turn waits on a provider that refused a call; `{ type: \"subagents\", turnId, callId, runs }` where each child of a running `delegate` call is; `{ type: \"message\", turnId, messageId }` when a message is stored; `{ type: \"turn\", turnId, status }` when a turn moves; `{ type: \"approval\", approvalId, status }` and `{ type: \"question\", questionId, status }` when a card is raised or settled. The stored conversation is the record; read it again on `ready`, `message` and `turn`. A `keepalive` holds an idle stream open, and the stream ends after 15 minutes so the redial is authenticated again.",
+        "description": "Server-Sent Events. `ready` once subscribed, then a `bot` event per change, its `data` one of: `{ type: \"snapshot\", turnId, block, seq, text }` right after `ready`, once per running turn: the whole block of text it is writing and has not stored, in place of what the reader held for that block; `{ type: \"text\", turnId, block, seq, text }` as a turn writes (`block` counts the blocks the turn stored before it, `seq` its text writes; one at or below what the reader holds is a duplicate); `{ type: \"retrying\", turnId, reason }` while a turn waits on a provider that refused a call; `{ type: \"subagents\", turnId, callId, runs }` where each child of a running `delegate` call is; `{ type: \"message\", turnId, messageId }` when a message is stored; `{ type: \"turn\", turnId, status }` when a turn moves; `{ type: \"approval\", approvalId, status }` and `{ type: \"question\", questionId, status }` and `{ type: \"form\", formId, status }` when a card is raised or settled. The stored conversation is the record; read it again on `ready`, `message` and `turn`. A `keepalive` holds an idle stream open, and the stream ends after 15 minutes so the redial is authenticated again.",
         "operationId": "streamBot",
         "parameters": [
           {
@@ -25936,6 +26321,273 @@
           }
         ],
         "summary": "Dismiss a bot's questions",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
+    "/api/v1/bots/{id}/form": {
+      "get": {
+        "description": "The form the bot asked you to fill with `ask_form` and is waiting on; null when none waits. A bot has one card up at a time: a form, questions or an approval.",
+        "operationId": "findPendingBotForm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotPendingFormResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_001 — Bot not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A bot's waiting form",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
+    "/api/v1/bots/{id}/forms/{formId}/submit": {
+      "post": {
+        "description": "A value per field id: words, or a number for a number field; null or blank for a field left empty. Each must fit its field. The bot gets a turn that reads them, under the scopes both the asking turn and your credential cover. Nothing else runs.",
+        "operationId": "submitBotForm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "formId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitBotFormRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotFormResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_046 — Form not found\n\nBOTS_001 — Bot not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BOTS_048 — Already sent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BOTS_047 — Values that do not fit",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Submit a bot's form",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
+    "/api/v1/bots/{id}/forms/{formId}/dismiss": {
+      "post": {
+        "description": "Declines to fill it, with a note if you like. The bot gets a turn that is told so, under the scopes both the asking turn and your credential cover, and is asked not to ask again unless you bring it up.",
+        "operationId": "dismissBotForm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "formId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissBotFormRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotFormResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_046 — Form not found\n\nBOTS_001 — Bot not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BOTS_048 — Already sent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Dismiss a bot's form",
         "tags": [
           "Bots"
         ]
@@ -32930,7 +33582,7 @@
               "folder",
               "cloud"
             ],
-            "description": "Where the session runs: `worktree`, a checkout the runner made for each repository, `folder`, a folder already on the host, where nothing is cloned or written (`product/versions/mvp/24-session-places.md`), or `cloud`, a vendor's cloud: Claude Code's, started from the host and living on claude.ai/code, or one the control plane launched with no host (Cursor's, with `cloud` set).",
+            "description": "Where the session runs: `worktree`, a checkout the runner made for each repository, `folder`, a folder already on the host, where nothing is cloned or written (`product/design/sessions/session-places.md`), or `cloud`, a vendor's cloud: Claude Code's, started from the host and living on claude.ai/code, or one the control plane launched with no host (Cursor's, with `cloud` set).",
             "example": "worktree"
           },
           "folderPath": {
@@ -32958,7 +33610,7 @@
               "idle",
               "resolved"
             ],
-            "description": "The derived group the sidebar dot shows, computed from the row by `sessionGroup` (`product/versions/mvp/03-control-plane.md`)."
+            "description": "The derived group the sidebar dot shows, computed from the row by `sessionGroup` (`product/design/foundations/control-plane.md`)."
           },
           "lifecycle": {
             "type": "string",
@@ -32988,7 +33640,7 @@
           "observedSince": {
             "format": "date-time",
             "type": "string",
-            "description": "When the agent entered the state it was last observed in (`blocked`, `working`…); null until a second report of that state is recorded. A blocked wait is named by it (the Inbox, `product/versions/mvp/29-inbox.md` §3).",
+            "description": "When the agent entered the state it was last observed in (`blocked`, `working`…); null until a second report of that state is recorded. A blocked wait is named by it (the Inbox, `product/design/console/inbox.md` §3).",
             "nullable": true
           },
           "stateSeq": {
@@ -33021,6 +33673,12 @@
             "type": "boolean",
             "description": "Hidden from the console’s sidebar until the person shows hidden sessions (`PUT /sessions/{id}/visibility`, or `hidden` at create). Display only: a hidden session runs like any other.",
             "example": false
+          },
+          "unreadReport": {
+            "type": "string",
+            "nullable": true,
+            "description": "The finished turn nobody has read yet (`ready-for-review`, the console’s blue dot), named the same while it stays unread, whatever else the log records: what `POST /sessions/{id}/report/acknowledge` reads. Null when there is none or it was read.",
+            "example": "turn:42"
           },
           "hints": {
             "description": "What the control plane could not do for this request. Empty on a read; `host_offline` means the command was recorded but no link to the host exists, so the work is owed.",
@@ -33108,6 +33766,7 @@
           "checkouts",
           "cloud",
           "hidden",
+          "unreadReport",
           "hints",
           "decision",
           "agentReport",
@@ -34503,6 +35162,153 @@
         "required": [
           "state",
           "windows"
+        ]
+      },
+      "SessionChangedFileDto": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Relative to the checkout’s root, `/`-separated."
+          },
+          "oldPath": {
+            "type": "string",
+            "nullable": true,
+            "description": "Where a renamed or copied file came from."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "added",
+              "modified",
+              "deleted",
+              "renamed",
+              "copied",
+              "type_changed",
+              "untracked"
+            ],
+            "description": "`untracked` is new and never added to git."
+          },
+          "additions": {
+            "type": "number",
+            "description": "Lines added; 0 for a binary file."
+          },
+          "deletions": {
+            "type": "number",
+            "description": "Lines removed; 0 for a binary file."
+          },
+          "binary": {
+            "type": "boolean"
+          },
+          "patch": {
+            "type": "string",
+            "nullable": true,
+            "description": "The file’s unified diff from its `diff --git` line; null when binary or left out."
+          },
+          "patchOmitted": {
+            "type": "boolean",
+            "description": "The patch was left out: too long for one read, or not read in time."
+          }
+        },
+        "required": [
+          "path",
+          "oldPath",
+          "status",
+          "additions",
+          "deletions",
+          "binary",
+          "patch",
+          "patchOmitted"
+        ]
+      },
+      "SessionCheckoutChangesDto": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "`owner/name`."
+          },
+          "checkoutId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "baseBranch": {
+            "type": "string",
+            "nullable": true,
+            "description": "What the session’s branch was cut from."
+          },
+          "base": {
+            "type": "string",
+            "nullable": true,
+            "description": "The commit compared with; null when the branch has no commit yet."
+          },
+          "approximate": {
+            "type": "boolean",
+            "description": "The branch’s history did not reach its base yet (the host is still fetching it), so the base branch’s tip stood in: what the base gained since shows reversed."
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionChangedFileDto"
+            }
+          },
+          "omittedFiles": {
+            "type": "number",
+            "description": "Files past the bound of one read, counted and left out."
+          },
+          "additions": {
+            "type": "number",
+            "description": "Lines added across `files`."
+          },
+          "deletions": {
+            "type": "number",
+            "description": "Lines removed across `files`."
+          }
+        },
+        "required": [
+          "repository",
+          "checkoutId",
+          "baseBranch",
+          "base",
+          "approximate",
+          "files",
+          "omittedFiles",
+          "additions",
+          "deletions"
+        ]
+      },
+      "SessionChangesResponseDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "listed",
+              "host_offline",
+              "not_supported"
+            ],
+            "description": "`listed`: `checkouts` is what the host read now. `host_offline`: the host has no link. `not_supported`: its runner cannot read changes, or the session is not on it."
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "base",
+              "uncommitted"
+            ]
+          },
+          "checkouts": {
+            "description": "One entry per checkout, the first checkout first; none for a folder session.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionCheckoutChangesDto"
+            }
+          }
+        },
+        "required": [
+          "state",
+          "scope",
+          "checkouts"
         ]
       },
       "OpenSessionWindowRequest": {
@@ -36617,8 +37423,7 @@
         "type": "object",
         "properties": {
           "signed": {
-            "type": "boolean",
-            "default": false
+            "type": "boolean"
           }
         }
       },
@@ -40266,11 +41071,12 @@
               null
             ],
             "nullable": true,
-            "description": "The effort level; null runs the model at its own default."
+            "description": "The effort level; null is Auto: turns run at medium on a model whose own default is lower, else at its own default."
           },
           "permission": {
             "type": "string",
             "enum": [
+              "ask",
               "auto",
               "full"
             ],
@@ -40520,6 +41326,7 @@
           "permission": {
             "type": "string",
             "enum": [
+              "ask",
               "auto",
               "full"
             ]
@@ -41016,6 +41823,35 @@
           }
         }
       },
+      "ModelProviderKeyResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "keyHint": {
+            "type": "string",
+            "description": "The key's last four characters, so a person can tell which one it is."
+          },
+          "spentAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "When a call on it was refused because the account behind it is out of credit or quota; null while it is not known to be spent. Calls move on to the next key, and come back to a spent one only once every key is spent."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "keyHint",
+          "spentAt",
+          "updatedAt"
+        ]
+      },
       "ModelProviderCredentialResponseDto": {
         "type": "object",
         "properties": {
@@ -41038,7 +41874,14 @@
           "keyHint": {
             "type": "string",
             "nullable": true,
-            "description": "The key's last four characters, so a person can tell which one is stored."
+            "description": "The first key's last four characters, so a person can tell which one is stored."
+          },
+          "keys": {
+            "description": "Every key stored for the provider, in the order a call tries them while none is spent. A sign-in is one.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelProviderKeyResponseDto"
+            }
           },
           "updatedAt": {
             "type": "string",
@@ -41054,11 +41897,38 @@
           "provider",
           "configured",
           "keyHint",
+          "keys",
           "updatedAt",
           "isDefault"
         ]
       },
       "PutModelProviderCredentialRequest": {
+        "type": "object",
+        "properties": {
+          "apiKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "apiKey"
+        ]
+      },
+      "AddModelProviderKeyRequest": {
+        "type": "object",
+        "properties": {
+          "apiKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "apiKey"
+        ]
+      },
+      "ReplaceModelProviderKeyRequest": {
         "type": "object",
         "properties": {
           "apiKey": {
@@ -41235,6 +42105,57 @@
           "outcome",
           "summary",
           "answers"
+        ]
+      },
+      "BotSubmittedFormValueResponseDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string",
+            "description": "What was sent, in words; empty for a field left blank."
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ]
+      },
+      "BotFormEventResponseDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "form"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "dismissed"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "The form's title."
+          },
+          "values": {
+            "description": "Each field and the value sent, in words; empty when dismissed.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotSubmittedFormValueResponseDto"
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "outcome",
+          "title",
+          "values"
         ]
       },
       "BotRoutineEventResponseDto": {
@@ -41961,6 +42882,12 @@
             "nullable": true,
             "description": "The draft a mail call saved in Gmail (`saved`, `draftId`, `link`, `mail`: the message as planned); null for any other call."
           },
+          "visual": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true,
+            "description": "The visual a `show_visual` call drew (`title`, `subtitle`, `blocks`: the typed blocks of `@oppenheimer/shared/schemas/visual`), checked; null for any other call."
+          },
           "rateLimit": {
             "nullable": true,
             "description": "The system that was limiting our requests when the call ended, and until when: the chat draws the step as a wait, not a failure. Null when no limit stopped it.",
@@ -41982,6 +42909,7 @@
           "subagents",
           "allowedBy",
           "mailDraft",
+          "visual",
           "rateLimit"
         ]
       },
@@ -42057,6 +42985,9 @@
               },
               {
                 "$ref": "#/components/schemas/BotQuestionEventResponseDto"
+              },
+              {
+                "$ref": "#/components/schemas/BotFormEventResponseDto"
               },
               {
                 "$ref": "#/components/schemas/BotRoutineEventResponseDto"
@@ -42661,7 +43592,8 @@
               "summary",
               "rule_review",
               "dream",
-              "suggestion"
+              "suggestion",
+              "auto_review"
             ],
             "description": "Why the bot called its model outside a turn: a goal's review, the conversation's summary, a review of the owner's rules, or a dream of its memory."
           },
@@ -43358,6 +44290,214 @@
           }
         }
       },
+      "BotFormFieldResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What the bot reads the value by."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "text",
+              "textarea",
+              "number",
+              "select",
+              "email",
+              "date"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "placeholder": {
+            "type": "string",
+            "nullable": true,
+            "description": "An example shown in the empty field."
+          },
+          "required": {
+            "type": "boolean",
+            "description": "The form cannot be sent without it."
+          },
+          "default": {
+            "type": "object",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "nullable": true,
+            "description": "What the field starts with: a number for a `number`, words otherwise."
+          },
+          "min": {
+            "type": "number",
+            "nullable": true,
+            "description": "A `number`’s smallest value."
+          },
+          "max": {
+            "type": "number",
+            "nullable": true,
+            "description": "A `number`’s largest value."
+          },
+          "options": {
+            "nullable": true,
+            "description": "A `select`’s options.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "placeholder",
+          "required",
+          "default",
+          "min",
+          "max",
+          "options"
+        ]
+      },
+      "BotFormResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "turnId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The turn whose call asked."
+          },
+          "title": {
+            "type": "string",
+            "description": "What the form is for: its line in the chat."
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "submitLabel": {
+            "type": "string",
+            "nullable": true,
+            "description": "The button’s word; null for the default."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotFormFieldResponseDto"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "submitted",
+              "dismissed",
+              "expired"
+            ]
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "nullable": true
+            },
+            "nullable": true,
+            "description": "A value per field id, once submitted; null for a field left blank."
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "description": "What the person added to a dismissal."
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "turnId",
+          "title",
+          "description",
+          "submitLabel",
+          "fields",
+          "status",
+          "values",
+          "note",
+          "decidedAt",
+          "createdAt"
+        ]
+      },
+      "BotPendingFormResponseDto": {
+        "type": "object",
+        "properties": {
+          "form": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BotFormResponseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "form"
+        ]
+      },
+      "SubmitBotFormRequest": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "type": "number"
+                },
+                {}
+              ]
+            }
+          }
+        },
+        "required": [
+          "values"
+        ]
+      },
+      "DismissBotFormRequest": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        }
+      },
       "ReactToBotMessageRequest": {
         "type": "object",
         "properties": {
@@ -43399,7 +44539,7 @@
           },
           "asks": {
             "type": "boolean",
-            "description": "It reaches outside Oppenheimer: asking is its default under Approve for me."
+            "description": "It reaches outside Oppenheimer: asking is its default under Auto."
           },
           "perCallOnly": {
             "type": "boolean",
@@ -43502,6 +44642,7 @@
           "preset": {
             "type": "string",
             "enum": [
+              "ask",
               "auto",
               "full"
             ],
@@ -44076,6 +45217,12 @@
             "nullable": true,
             "example": "https://github.com/apps/oppenheimer/installations/new",
             "description": "Where Connect GitHub sends the browser, built from the App's slug. `null` when no App is configured — a console must not offer an install page that does not exist. Served here so the browser needs no copy of the slug."
+          },
+          "visual_frame_url": {
+            "type": "string",
+            "nullable": true,
+            "example": "https://visuals.previews.example.com/",
+            "description": "The page a visual's HTML runs in, on an origin of its own under the preview domain; the console frames it. `null` when no preview domain is configured."
           }
         },
         "required": [
@@ -44087,7 +45234,8 @@
           "hosts",
           "bot_providers",
           "session_previews",
-          "github_app_install_url"
+          "github_app_install_url",
+          "visual_frame_url"
         ]
       },
       "DependencyStatusDto": {

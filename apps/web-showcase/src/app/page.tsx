@@ -73,6 +73,7 @@ import { NumberStepperDemo, PillGroupDemo, SwitchDemo } from '../components/cont
 import { PullRequestAnalyticsDemo } from '../components/pr-analytics-demos';
 import { PullRequestDescriptionDemo, PullRequestQueueDemo } from '../components/pull-request-demos';
 import { DragPrimitivesDemo } from '../components/drag-demos';
+import { LauncherDemo } from '../components/launcher-demos';
 import { PlanDialogsDemo, SessionPaneHeaderDemo } from '../components/plan-dialog-demos';
 import { TaskBoardDemo, TaskPriorityIcons, TaskSelectionDemo, TaskStatusDots } from '../components/task-board-demos';
 import {
@@ -198,7 +199,7 @@ export default function Page() {
         id="radius"
         title="Radii"
         meta="rounded-xs · sm · md · lg · xl · pill"
-        desc="Six radii and no others. The rule reads: type into a 10, press a pill, read inside an 18. If a value is not in this list, it is wrong."
+        desc="Six radii and no others. The rule reads: type into a 10, press a pill, read inside a 12. If a value is not in this list, it is wrong."
       >
         <Radii />
       </Spec>
@@ -569,7 +570,7 @@ export default function Page() {
         id="cards"
         title="Card"
         meta="card.tsx"
-        desc="The content container: 18px radius, a subtle hairline, the lit surface on the canvas, no shadow. Header, content and footer carry the 24px padding; padded puts it on the card for a single block."
+        desc="The content container: 12px radius, a subtle hairline, the lit surface on the canvas, no shadow. Header, content and footer carry the 24px padding; padded puts it on the card for a single block."
         code={`<Card><CardHeader><CardTitle>…</CardTitle><CardDescription>…</CardDescription></CardHeader><CardContent>…</CardContent></Card>`}
       >
         <Card className="w-full max-w-90">
@@ -914,7 +915,7 @@ export default function Page() {
         id="textarea"
         title="Textarea"
         meta="textarea.tsx"
-        desc="The multi-line field at the 10px radius, sized to its content from 88px. The code variant is a file edited in place (a bot's SOUL.md and INSTRUCTIONS.md): mono at 13px, the 18px reading radius, at least 320px tall."
+        desc="The multi-line field at the 10px radius, sized to its content from 88px. The code variant is a file edited in place (a bot's SOUL.md and INSTRUCTIONS.md): mono at 13px, the 12px reading radius, at least 320px tall."
         code={`<Textarea placeholder="Session name" />
 <Textarea variant="code" aria-label="INSTRUCTIONS.md" defaultValue={file} />`}
       >
@@ -957,11 +958,11 @@ export default function Page() {
         id="composer"
         title="Composer"
         meta="composer.tsx"
-        desc="The prompt box: an 18px field with a growing textarea, then the foot row, which reads left to right as scope of action, then engine. Bottom left is what the run may touch: attachments and the permission level. Bottom right is who drives it and how hard it thinks: the agent and model, the effort, then mic and the round primary send. Enter submits, Shift+Enter breaks a line; while busy the send button becomes stop. On New session the composer is tabbed: the scope chips sit in a grey band fused to the top of the field, each a borderless ChipSelectTrigger in its tab variant, so host, repositories and branch read as one sentence over the box, which grows to 128px at 15px. New session itself now opens on ComposerPill: one 28px-radius box, Add files at the start of a line that grows, the mic and send at its end, and under it a ComposerChoices row — where it runs and what it may touch on the left, the agent and effort pushed right."
+        desc="The prompt box: a 12px-radius field with a growing textarea, then the foot row, which reads left to right as scope of action, then engine. Bottom left is what the run may touch: attachments and the permission level. Bottom right is who drives it and how hard it thinks: the agent and model, the effort, then mic and the round primary send. Enter submits, Shift+Enter breaks a line; while busy the send button becomes stop. On New session the composer is tabbed: the scope chips sit in a grey band fused to the top of the field, each a borderless ChipSelectTrigger in its tab variant, so host, repositories and branch read as one sentence over the box, which grows to 128px at 15px. New session itself now opens on ComposerPill: one 16px-radius box, Add files at the start of a line that grows, the mic and send at its end, and under it a ComposerChoices row — where it runs and what it may touch on the left, the agent and effort pushed right."
         code={`<Composer value={v} onValueChange={setV} onSubmit={start} onAttach={pick}
   scope={<><ChipSelect variant="tab" … /><RepositorySelect variant="tab" … /></>}
   tools={<PermissionMenu options={levels} value={level} onValueChange={setLevel} />}
-  engine={<><AgentModelSelect agents={harnesses} value={engine} onValueChange={setEngine} /><EffortPicker stops={levels} value={effort} onValueChange={setEffort} /></>} />`}
+  engine={<AgentModelSelect agents={harnesses} value={engine} onValueChange={setEngine} effort={{ stops: levels, value: effort, onValueChange: setEffort }} />} />`}
       >
         <ComposerDemo />
         <ComposerDemo full />
@@ -1033,7 +1034,7 @@ export default function Page() {
         desc="What the agent may do on the host without asking: a muted tool button and three two-line options with their glyphs. Full access is the one level that can change a machine unattended, so it is the only one allowed the warning tone, on the button and on its row."
         code={`<PermissionMenu options={levels} value={level} onValueChange={setLevel} />`}
       >
-        <Swatch label="approve for me">
+        <Swatch label="auto">
           <PermissionDemo />
         </Swatch>
         <Swatch label="full access">
@@ -1081,7 +1082,7 @@ export default function Page() {
         id="dialog"
         title="Dialog"
         meta="dialog.tsx"
-        desc="The one modal surface: 440px by default, 28px radius, the modal shadow, a blurred scrim, a 4px rise. The console's forms are dialogs over it: New project and Project settings at 540px, Add a host at 520px, the automation editor at 640px. Add a host opens from the composer's host chip: one sentence, the agent prompt in a card with Copy prompt and its text behind a fold, the token line with Install manually instead across from it, and Connection rows that resolve in place. Destructive copy states the cost and the button says exactly what it does."
+        desc="The one modal surface: 440px by default, 16px radius, the modal shadow, a blurred scrim, a 4px rise. The console's forms are dialogs over it: New project and Project settings at 540px, Add a host at 520px, the automation editor at 640px. Add a host opens from the composer's host chip: one sentence, the agent prompt in a card with Copy prompt and its text behind a fold, the token line with Install manually instead across from it, and Connection rows that resolve in place. Destructive copy states the cost and the button says exactly what it does."
         code={`<Dialog><DialogTrigger render={<Button />}>Add a host…</DialogTrigger><DialogContent><DialogHeader><DialogTitle>Add a host</DialogTitle>…`}
       >
         <AddHostDialogDemo />
@@ -1092,7 +1093,7 @@ export default function Page() {
         id="dropdown"
         title="DropdownMenu"
         meta="dropdown-menu.tsx"
-        desc="The popover tier: 14px radius, 14px rows, submenus for the filter facets. The console's menus share every part: filters with values; the account menu with its e-mail header, Appearance and Language as pane rows that slide the same menu to their options behind a back row, and a destructive Log out; the permission menu with icon rows and a warning tone."
+        desc="The popover tier: 10px radius, 14px rows, submenus for the filter facets. The console's menus share every part: filters with values; the account menu with its e-mail header, Appearance and Language as pane rows that slide the same menu to their options behind a back row, and a destructive Log out; the permission menu with icon rows and a warning tone."
         code={`<DropdownMenuPaneItem value="Match system" onClick={() => setPane('theme')}><MoonIcon /> Appearance</DropdownMenuPaneItem>
 <DropdownMenuBack onClick={() => setPane('root')}>Appearance</DropdownMenuBack>`}
       >
@@ -1142,7 +1143,7 @@ export default function Page() {
         id="sidebar"
         title="Rail · Sidebar · SessionItem"
         meta="rail.tsx · sidebar.tsx · sidebar-fold-label.tsx · session-item.tsx"
-        desc="The console's chrome. The 56px rail switches between the sessions and routines lists, its tooltips carrying the counts. A list head's label can fold its list: SidebarFoldLabel, whose chevron shows on hover and stays turned right while folded (fold Projects). The sidebar groups sessions under projects: a header per project with a folding chevron, a mono count and hover-only actions (new session here, project settings); search and the facet chips above the groups, and an empty group says so with a link. A session row is a glyph coloured by state and a name; the age shows on hover and on the active row, and gives way to the ellipsis, whose menu is Rename, Move to project… (a pane inside the menu) and Delete, each with its single-key hint. Rename turns the row into an inline input. A session still provisioning is pending: the grey glyph pulses. A row waiting on something says so in a status word that stays in the age's place: a session deleted while its host was offline reads Deleting… with the pulsing glyph, one its host refused to delete reads Not deleted in red. The rail's items and the sessions reorder by dragging, on one DragProvider for the shell: SortableRailItem in the rail's SortableGroup, and SortableSessionItem in a SortableGroup per project, so a session moves up or down in its project or into another one, the empty Client sites included. The projects reorder too: each is a SortableSidebarProjectGroup in a SortableGroup that takes projects, picked up by its header (a click still folds it, its actions never pick it up). Move to project… writes the same order. A click or Enter opens the item; a drag past 5px or Space picks it up. A search hides the rows it does not match and leaves the order whole. Drag Plan to the top, a session into Client sites, or Atlas above XRP Mobile."
+        desc="The console's chrome. The 56px rail switches between the sessions and routines lists, its tooltips carrying the counts. A list head's label can fold its list: SidebarFoldLabel, whose chevron shows on hover and stays turned right while folded (fold Projects). The sidebar groups sessions under projects: a header per project with a folding chevron, a mono count and hover-only actions (new session here, project settings); search and the facet chips above the groups, and an empty group says so with a link. A session row is a glyph coloured by state and a name; the age shows on hover and on the active row, and gives way to the ellipsis, whose menu is Rename, Move to project… (a pane inside the menu) and Delete, each with its single-key hint. Rename turns the row into an inline input. A session still provisioning is pending: the grey glyph pulses. A row waiting on something says so in a status word that stays in the age's place: a session deleted while its host was offline reads Deleting… with the pulsing glyph, one its host refused to delete reads Not deleted in red. The rail's items and the sessions reorder by dragging, on one DragProvider for the shell: SortableRailItem in the rail's SortableGroup, and SortableSessionItem in a SortableGroup per project, so a session moves up or down in its project or into another one, the empty Client sites included. The projects reorder too: each is a SortableSidebarProjectGroup in a SortableGroup that takes projects, picked up by its header (a click still folds it, its actions never pick it up). A whole section of the sidebar (the console's Bots and Sessions) is a SortableSidebarSection in a SortableGroup that takes sidebar-section, picked up the same way by its SidebarListHead, with its SidebarFoldLabel as the control. Move to project… writes the same order. A click or Enter opens the item; a drag past 5px or Space picks it up. A search hides the rows it does not match and leaves the order whole. Drag Plan to the top, a session into Client sites, or Atlas above XRP Mobile."
         bare
       >
         <div className="flex flex-wrap gap-6">
@@ -1275,6 +1276,20 @@ export default function Page() {
         <SessionPaneHeaderDemo />
       </Spec>
 
+      <Spec
+        id="launcher"
+        title="Launcher"
+        meta="launcher.tsx"
+        desc="What an empty pane offers to open: a short column of 42px rows centred in it, each a glyph, a name and, quiet on the right, what is there before it opens. A row whose open is under way is busy: its name says so and shimmers, and it cannot be pressed twice. LauncherHeading names a group the pane offers only sometimes. The session's side pane opens on it."
+        code={`<Launcher>
+  <LauncherItem icon={<SquareTerminalIcon />} onClick={openTerminal}>Terminal</LauncherItem>
+  <LauncherHeading>Only when this console has them</LauncherHeading>
+  <LauncherItem icon={<MonitorIcon />} detail="mac-studio">Desktop</LauncherItem>
+</Launcher>`}
+      >
+        <LauncherDemo />
+      </Spec>
+
       <GroupHead>Routines</GroupHead>
 
       <Spec
@@ -1351,7 +1366,7 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
         id="taskboard"
         title="TaskBoard · MilestoneCard"
         meta="task-board.tsx · milestone-card.tsx · page-header.tsx"
-        desc="Plan's tasks by status, on the drag layer. A column is a SortableGroup with its head (the status on StatusDot, the count in mono, a + to add) over an 18px tray on the hover wash that tints toward the selected wash while a card would land in it; its foot is Add task or the composer. A card has a round Checkbox (green when done, the title struck), the title, two lines of notes, the project and milestone, the due date in mono (red when overdue, full ink when due within a day), the linked session as a chip that opens it, and Start session on hover. A selected card (⌘/Ctrl- or Shift-clicked, to act on with others) takes the selected wash and a ring, and TaskSelectionBar floats at the viewport's foot with how many and what they can do together. The board is one row of however many columns it is given, as wide as its parent. A task's status reads on the run-state dots (TASK_STATUS_STATE: Not started idle, In progress running, In review pending, Done completed). Milestones sit above the board: a 4px bar of the share done, full ink and green at 100%, and the milestone's name is a toggle that narrows the board, its menu beside it. The page opens on PageHeaderRow at its display size. Drag cards within and across columns, check one off, add one, pick a milestone."
+        desc="Plan's tasks by status, on the drag layer. A column is a SortableGroup with its head (the status on StatusDot, the count in mono, a + to add) over a 12px tray on the hover wash that tints toward the selected wash while a card would land in it; its foot is Add task or the composer. A card has a round Checkbox (green when done, the title struck), the title, two lines of notes, the project and milestone, the due date in mono (red when overdue, full ink when due within a day), the linked session as a chip that opens it, and Start session on hover. A selected card (⌘/Ctrl- or Shift-clicked, to act on with others) takes the selected wash and a ring, and TaskSelectionBar floats at the viewport's foot with how many and what they can do together. The board is one row of however many columns it is given, as wide as its parent. A task's status reads on the run-state dots (TASK_STATUS_STATE: Not started idle, In progress running, In review pending, Done completed). Milestones sit above the board: a 4px bar of the share done, full ink and green at 100%, and the milestone's name is a toggle that narrows the board, its menu beside it. The page opens on PageHeaderRow at its display size. Drag cards within and across columns, check one off, add one, pick a milestone."
         code={`<DragProvider {...useSortableGroups(groups, setGroups, save)} overlay={(a) => <TaskCard title={titleOf(a.id)} />}>
   <TaskBoard>
     <TaskColumn id="todo" status="todo" label="Not started" count={4} items={groups.todo} onAdd={add} foot={<TaskColumnAdd onClick={add}>Add task</TaskColumnAdd>}>

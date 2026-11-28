@@ -13,7 +13,7 @@ import { cn } from '../lib/utils';
  *
  * - `ChatTranscript`: the column; turns 20px apart.
  * - `ChatUserMessage`: the person's turn, a bubble at 80% of the column with
- *   the 14px radius at 15px, its line breaks kept (Bots); attachments sit
+ *   the 10px radius at 15px, its line breaks kept (Bots); attachments sit
  *   above it, the time and its actions (copy, edit) under it, on hover.
  * - `ChatAttachment`: a file on a turn, a 44px card with the type's glyph
  *   on a 32px tile, the name over its size in mono; `icon` alone is the
@@ -59,9 +59,9 @@ function ChatUserMessage({
   attachments?: React.ReactNode;
   /**
    * The bubble's fill, chosen by the ground it stands on: `card` lifts off a
-   * bot's recessed chat; `wash` (the chat's grey wash, a code block's) is
-   * for a chat on a card-coloured ground, a session's, where a card would
-   * vanish; `accent` is the selected blue wash.
+   * recessed ground; `wash` (the chat's grey wash, a code block's) is for a
+   * chat on a card-coloured ground, a session's or a bot's, where a card
+   * would vanish; `accent` is the selected blue wash.
    */
   tone?: 'card' | 'wash' | 'accent';
   /** A `ChatReaction`, on the bubble's lower edge, the way a reaction sits on a message. */
@@ -339,6 +339,37 @@ function TurnHeader({
 }
 
 /**
+ * How a table reads in the chat: a framed card, its 10px corners on a
+ * hairline; the header row on the wash over a hairline, hairlines between
+ * rows and columns. One set of rules for a reply's Markdown tables
+ * (`ChatReply`) and every other table the chat draws (`ChatTable`), so the two
+ * never drift apart.
+ */
+const CHAT_TABLE_RULES = cn(
+  '[&_table]:w-full [&_table]:border-separate [&_table]:border-spacing-0 [&_table]:rounded-sm [&_table]:border [&_table]:border-border-subtle [&_table]:text-[14px] [&_table]:leading-normal [&_table]:tabular-nums',
+  '[&_:is(th,td)]:border-border-subtle [&_:is(th,td):not(:last-child)]:border-e [&_:is(th,td)]:px-3 [&_:is(th,td)]:text-start',
+  '[&_th]:border-b [&_th]:bg-chat-wash [&_th]:py-2 [&_th]:font-semibold',
+  '[&_thead_tr:first-child_th:first-child]:rounded-ss-[9px] [&_thead_tr:first-child_th:last-child]:rounded-se-[9px]',
+  '[&_td]:border-b [&_td]:py-2.5 [&_td]:align-top [&_tbody_tr:last-child_td]:border-b-0',
+);
+
+/**
+ * A table in the chat that is not a reply's Markdown (a visual's table): the
+ * `<table>` goes inside, and reads exactly as a reply's tables do, at the
+ * chat's 14px, scrolling sideways in its own box when it is wider than the
+ * column.
+ */
+function ChatTable({ className, ...props }: React.ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="chat-table"
+      className={cn('min-w-0 overflow-x-auto text-fg', CHAT_TABLE_RULES, className)}
+      {...props}
+    />
+  );
+}
+
+/**
  * The agent's answer, unboxed: markdown at 15px on 1.7 across the chat's
  * column, its blocks 14px apart. Pass the rendered markdown as children; it
  * styles the elements the way `Prose` does at a chat's scale: headings a step
@@ -369,13 +400,7 @@ function ChatReply({ className, ...props }: React.ComponentProps<'div'>) {
         '[&_summary]:cursor-pointer [&_summary]:font-medium',
         // Inline code, on the chat's wash (a fenced block is a `ChatCodeBlock`)
         '[&_:not(pre)>code]:rounded-[5px] [&_:not(pre)>code]:bg-chat-wash [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-[0.86em]',
-        // Tables: a framed card, its 10px corners on a hairline; the header
-        // row on the wash over a hairline, hairlines between rows and columns
-        '[&_table]:w-full [&_table]:border-separate [&_table]:border-spacing-0 [&_table]:rounded-sm [&_table]:border [&_table]:border-border-subtle [&_table]:text-[14px] [&_table]:leading-normal [&_table]:tabular-nums',
-        '[&_:is(th,td)]:border-border-subtle [&_:is(th,td):not(:last-child)]:border-e [&_:is(th,td)]:px-3 [&_:is(th,td)]:text-start',
-        '[&_th]:border-b [&_th]:bg-chat-wash [&_th]:py-2 [&_th]:font-semibold',
-        '[&_thead_tr:first-child_th:first-child]:rounded-ss-[9px] [&_thead_tr:first-child_th:last-child]:rounded-se-[9px]',
-        '[&_td]:border-b [&_td]:py-2.5 [&_td]:align-top [&_tbody_tr:last-child_td]:border-b-0',
+        CHAT_TABLE_RULES,
         className,
       )}
       {...props}
@@ -414,7 +439,7 @@ function ChatReaction({
   ...props
 }: Omit<React.ComponentProps<'button'>, 'children'> & { emoji: string }) {
   const classes = cn(
-    'inline-flex h-7 min-w-7 items-center justify-center rounded-full border border-border-subtle bg-card px-1.5 text-[15px] leading-none shadow-sm motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:fade-in-0 motion-safe:duration-200',
+    'inline-flex h-(--control-h-sm) min-w-7 items-center justify-center rounded-full border border-border-subtle bg-card px-1.5 text-[15px] leading-none shadow-sm motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:fade-in-0 motion-safe:duration-200',
     onClick ? 'cursor-pointer transition-transform duration-fast ease-standard hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring' : null,
     className,
   );
@@ -515,5 +540,5 @@ function StreamingCaret({ className }: { className?: string }) {
   );
 }
 
-export { ChatAttachment, ChatCommand, ChatCommandText, ChatMention, ChatReaction, ChatReactionBar, ChatReply, ChatTranscript, ChatUserMessage, MessageTrail, StreamingCaret, TurnHeader };
+export { ChatAttachment, ChatCommand, ChatCommandText, ChatMention, ChatReaction, ChatReactionBar, ChatReply, ChatTable, ChatTranscript, ChatUserMessage, MessageTrail, StreamingCaret, TurnHeader };
 export type { ChatReactionBarLabels, TurnHeaderLabels, TurnState };

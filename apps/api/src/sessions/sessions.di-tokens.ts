@@ -15,6 +15,8 @@ export const HOST_FOLDERS = Symbol('HOST_FOLDERS');
 export const SESSION_PORTS = Symbol('SESSION_PORTS');
 /** The Terminal tab's listing, opening and closing of a session's shells; bound by `links/` like `SESSION_PORTS`. */
 export const SESSION_WINDOWS = Symbol('SESSION_WINDOWS');
+/** What a session's checkouts changed, read off its host for the Review; bound by `links/` like `SESSION_WINDOWS`. */
+export const SESSION_CHANGES = Symbol('SESSION_CHANGES');
 /** A shared file's preview, asked of the session's host; bound by `links/` like `SESSION_PORTS`. */
 export const SESSION_SHARED_FILES = Symbol('SESSION_SHARED_FILES');
 /** A page of a session's conversation, asked of the session's host; bound by `links/` like `SESSION_SHARED_FILES`. */
@@ -25,6 +27,8 @@ export const CLOUD_SESSION_REPLY = Symbol('CLOUD_SESSION_REPLY');
 export const HOST_EXEC = Symbol('HOST_EXEC');
 export const HOST_COMPUTER = Symbol('HOST_COMPUTER');
 export const HOST_BROWSER = Symbol('HOST_BROWSER');
+/** A bot changing what a host lets bots do (`host.settings.set`); bound by `links/`. */
+export const HOST_SETTINGS = Symbol('HOST_SETTINGS');
 /** A bot typing into a blank terminal and reading it back (`terminal.drive`); bound by `links/`. */
 export const SESSION_TERMINAL = Symbol('SESSION_TERMINAL');
 export const RECORD_SESSION_EVENTS = Symbol('RECORD_SESSION_EVENTS');

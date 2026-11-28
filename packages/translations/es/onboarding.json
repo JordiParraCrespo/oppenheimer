@@ -37,7 +37,7 @@
       "unstarted": "Este enlace de GitHub no se inició aquí. Vuelve a conectar GitHub.",
       "connectedAll": "Todos los repositorios de la cuenta",
       "connectedPending": "Conectado",
-      "requested": "Solicitud enviada. Un propietario de la organización tiene que aprobar la instalación en GitHub. Cuando lo haga, elige Conectar GitHub de nuevo y selecciona la organización para añadir sus repositorios aquí."
+      "requested": "Solicitud enviada. Un propietario de la organización tiene que aprobar la instalación en GitHub y después conectarla aquí: solo un propietario de la organización puede conectar su instalación."
     },
     "host": {
       "title": "Añade tu primer host",
@@ -58,7 +58,9 @@
       "noGithub": "Sin conectar",
       "noHost": "Aún sin host",
       "doneLabel": "Listo",
-      "failed": "No se ha podido cargar. Recarga la página para intentarlo de nuevo."
+      "failed": "No se ha podido cargar. Recarga la página para intentarlo de nuevo.",
+      "onComputer": "Conecta GitHub y añade tu primer host desde la consola en tu ordenador. Tus sesiones aparecen aquí en cuanto se ejecutan.",
+      "open": "Abrir Oppenheimer"
     }
   }
 }

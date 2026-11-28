@@ -1,7 +1,9 @@
 {
   "title": "Inbox",
   "list": {
+    "emptyTitle": "Inbox zero",
     "empty": "Nothing needs you.",
+    "noneMatchingTitle": "No matches",
     "noneMatching": "Nothing matching these filters or words needs you.",
     "low": "Low",
     "snoozed": "Snoozed",
@@ -149,12 +151,23 @@
     "cleared_one": "You cleared {{count}} item on this visit.",
     "cleared_other": "You cleared {{count}} items on this visit."
   },
+  "unattended": {
+    "short": "{{name}} is waiting to move forward",
+    "title": "{{name}} has sat unread for over 30 minutes",
+    "body": "Its turn ended and nobody has opened it since. Reply here to see what it did and give it the next step, or open the session.",
+    "reply": "Reply here",
+    "hideReply": "Hide reply",
+    "chat": "{{name}}, live"
+  },
   "notice": {
     "title": "{{name}} has news for you"
   },
   "botNotice": {
     "title": "{{bot}} has news for you",
-    "openChat": "Open chat"
+    "openChat": "Open chat",
+    "reply": "Reply here",
+    "hideReply": "Hide chat",
+    "chat": "Chat with {{bot}}"
   },
   "report": {
     "sender": "An agent",
@@ -189,5 +202,9 @@
     "previous": "Previous",
     "next": "Next",
     "done": "Done"
+  },
+  "alert": {
+    "doneTitle": "{{name}} finished its turn",
+    "doneBody": "Open the session to see what it did."
   }
 }

@@ -4,7 +4,7 @@
 hosts, tell it more, wait on it; create automations; ask a bot; manage the
 board. People use it from a laptop, scripts use it in CI, and an agent in a
 session uses it to hand work to an agent on **another host**. The same
-commands work in each case. The design is `product/next-steps/0.6-mcp-cli-and-agent.md`.
+commands work in each case. The design is `product/design/clients/mcp-cli-and-agent.md`.
 
 ```bash
 pnpm --filter @oppenheimer/cli build
@@ -63,7 +63,7 @@ opp sessions close <id>
 | `opp login \| logout \| whoami` | The credential, and what it can actually do |
 | `opp hosts list \| get` | Your machines, and which are online |
 | `opp projects list` | Projects: repositories, default host and agent |
-| `opp sessions list \| get \| run \| send \| wait \| stop \| close` | Sessions on your hosts |
+| `opp sessions list \| get \| run \| send \| wait \| stop \| restart \| close` | Sessions on your hosts |
 | `opp sessions run --hidden`, `opp sessions hide \| show <id>` | Keep a session out of the console's sidebar, or show it again; it runs the same |
 | `opp automations list \| create \| run \| pause \| resume \| delete` | Tasks that start a session on a schedule |
 | `opp bots list \| chat` | Your bots (the console's Employees): `chat` waits for the answer |
@@ -82,7 +82,7 @@ marks what you may grant. What each command needs:
 | --- | --- |
 | `sessions run` | `sessions:write`, `hosts:read`, `projects:read`, and `repositories:read` for a repository no project holds |
 | `sessions transcript` | `sessions:read` |
-| `sessions send \| stop \| close` | `sessions:write` |
+| `sessions send \| stop \| restart \| close` | `sessions:write` |
 | `automations create` | `automations:write`, `hosts:read`, `projects:read` |
 | `bots chat` | `bots:write` |
 | `tasks add \| move` | `tasks:write` |

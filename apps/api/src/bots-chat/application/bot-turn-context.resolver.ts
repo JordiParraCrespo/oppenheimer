@@ -12,6 +12,7 @@ import {
   botTakesImages,
   isChannelOrigin,
 } from '@oppenheimer/shared';
+import type { TurnCredential } from '../../bots/application/turn-credentials.port';
 import {
   BOT_DOCUMENT_REPOSITORY,
   BOT_MEMORY_FACT_REPOSITORY,
@@ -31,6 +32,7 @@ import {
 import type { BotConversationSummaryRepositoryPort } from '../database/bot-conversation-summary.repository.port';
 import type { BotMessageRepositoryPort } from '../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../database/bot-turn.repository.port';
+import { ownerInstructionsFor, ownerMessagesFor } from '../domain/bot-auto-review.policy';
 import { sendsAsItGoes } from '../domain/bot-channel-turn.policy';
 import { BOT_HISTORY_READ_MAX, botHistory } from '../domain/bot-history.policy';
 import { withEarlierImages } from '../domain/bot-image.policy';
@@ -44,6 +46,7 @@ import { turnReach } from '../domain/bot-turn-reach.policy';
 import type { OwnerHost, OwnerHostsPort } from '../infrastructure/owner-hosts.port';
 import { BotApprovalRequestFactory } from './bot-approval-request.factory';
 import { BotApprovalStartedPolicy, type BotTurnShape } from './bot-approval-started.policy';
+import { BotAutoReviewerFactory } from './bot-auto-reviewer.factory';
 import { BotModelAccessResolver } from './bot-model-access.resolver';
 import { BotOwnerPermissionsResolver } from './bot-owner-permissions.resolver';
 import { BotOwnerScopeResolver } from './bot-owner-scope.resolver';
@@ -78,6 +81,9 @@ export type BotTurnContext = Omit<BotTurnRequest, 'signal' | 'scratchDir' | 'ste
  * provider refusing the account reads nothing and ends at once
  * (`bot-provider-hold.policy.ts`).
  */
+/** A turn ready to run, and the credential it runs on, which a refusal for credit reports (`TurnCredentialsPort.spent`). */
+export type ResolvedBotTurn = BotTurnShape<BotTurnContext> & { credential: TurnCredential };
+
 @Injectable()
 export class BotTurnContextResolver {
   constructor(
@@ -100,6 +106,7 @@ export class BotTurnContextResolver {
     private readonly subagents: BotSubagentRunnerFactory,
     private readonly settings: BotPermissionsResolver,
     private readonly reviewers: BotRuleReviewerFactory,
+    private readonly autoReviewers: BotAutoReviewerFactory,
     private readonly approvalStarted: BotApprovalStartedPolicy,
     private readonly hold: BotTurnHoldPolicy,
     private readonly voiceReplies: BotVoiceReplyResolver,
@@ -107,7 +114,7 @@ export class BotTurnContextResolver {
 
   private readonly logger = new Logger(BotTurnContextResolver.name);
 
-  async resolve(turn: BotTurnEntity, now: Date): Promise<BotTurnShape<BotTurnContext> | null> {
+  async resolve(turn: BotTurnEntity, now: Date): Promise<ResolvedBotTurn | null> {
     if (!(await this.channels.answerable(turn))) return null;
     if (await this.hold.held(turn, now)) return null;
     const { prompt, images, command, message } = await this.opening.resolve(turn);
@@ -142,9 +149,10 @@ export class BotTurnContextResolver {
       preset: bot.permission,
       permissions,
     });
+    const { keyId: _keyId, ...access } = credential;
     const model = {
       provider: turn.provider,
-      ...credential,
+      ...access,
       model: turn.model,
       effort: ENGINE_EFFORTS.includes(turn.effort ?? '') ? (turn.effort as BotEffort) : null,
     };
@@ -176,6 +184,20 @@ export class BotTurnContextResolver {
             botId: bot.id,
           }),
         }),
+        // Auto: the reviewer reads the owner's own words, never the bot's.
+        ...(bot.permission === 'auto' && {
+          autoReviewer: this.autoReviewers.create(
+            model,
+            { organizationId: turn.organizationId, botId: bot.id },
+            {
+              instructions: ownerInstructionsFor(
+                documents.find((document) => document.name === 'instructions'),
+                bot.createdByUserId,
+              ),
+              ownerMessages: ownerMessagesFor(turn, earlier, message),
+            },
+          ),
+        }),
       };
       // A child runs on the turn's model and key, with the turn's read-only
       // tools and its budget: it reaches no further than the bot does.
@@ -186,6 +208,10 @@ export class BotTurnContextResolver {
       });
       tools = this.toolbox.tools({ ...context, subagents }, turn.credentialScopes, held);
     }
+    // The history tells the bot to look at an earlier image again only on a
+    // turn that can: offered the tool, on a model that reads images.
+    const viewsImages =
+      botTakesImages(turn.provider) && tools.some((tool) => tool.name === 'view_image');
     const inMind = memoryInMind(facts, {
       profileChars: BOT_MEMORY_PROFILE_IN_PROMPT_CHARS,
       logChars: BOT_MEMORY_LOG_IN_PROMPT_CHARS,
@@ -217,7 +243,10 @@ export class BotTurnContextResolver {
             : [],
         skills: reach.skills ? skills : [],
       }),
-      history: botHistory(earlier.map(withEarlierImages), summary?.content ?? null),
+      history: botHistory(
+        earlier.map((past) => withEarlierImages(past, viewsImages)),
+        summary?.content ?? null,
+      ),
       message: withTurnContext(
         composeTurnContext({
           now,
@@ -244,7 +273,8 @@ export class BotTurnContextResolver {
       // against the window its last turn reported.
       contextWindow: lastContext?.window ?? null,
     };
-    return this.approvalStarted.shape(message, request);
+    const shape = await this.approvalStarted.shape(message, request);
+    return shape && { ...shape, credential };
   }
 
   /**

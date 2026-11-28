@@ -13,6 +13,7 @@ import { dragIgnore, useSortableControl } from './drag';
 import { Input } from './input';
 import { Separator } from './separator';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../internal/sheet';
+import { SidebarSectionHandle } from '../internal/sidebar-section-handle';
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
 
 const SIDEBAR_COOKIE_NAME = 'sidebar_state';
@@ -355,37 +356,108 @@ function SidebarSearch({
   );
 }
 
+/** Keeps a press on a control inside a sortable section's head from lifting the section. */
+const stopPress = (event: React.PointerEvent) => event.stopPropagation();
+
 /**
  * SidebarListHead — the line over a grouped list: the list's name as a muted
  * uppercase label, its count in mono, then any actions (New project, the
- * filter menu). Both of the console's lists open on one.
+ * filter menu). Both of the console's lists open on one. A folded list can
+ * leave a `summary` beside its label (a Bots heading's faces).
  */
 function SidebarListHead({
   label,
   count,
+  summary,
   className,
   children,
   ...props
 }: Omit<React.ComponentProps<'div'>, 'children'> & {
   label: React.ReactNode;
   count?: React.ReactNode;
+  /** What stands for the list while it is folded (`BotFaces`), in the space between the label and the actions. */
+  summary?: React.ReactNode;
   /** Icon buttons after the count. */
   children?: React.ReactNode;
 }) {
+  // Inside a `SortableSidebarSection` the head is the section's handle.
+  const sortable = React.useContext(SidebarSectionHandle);
   return (
     <div
       data-slot="sidebar-list-head"
-      className={cn('flex items-center gap-2 px-3 pt-0.5 pb-1.5 [&_button]:rounded-nav', className)}
+      className={cn(
+        'flex items-center gap-2 px-3 pt-0.5 pb-1.5 [&_button]:rounded-nav',
+        sortable && 'touch-none',
+        className,
+      )}
       {...props}
+      {...sortable?.handle}
     >
-      <span className="eyebrow min-w-0 flex-1 font-normal tracking-[0.04em] text-fg-muted">
+      <span
+        className={cn(
+          'eyebrow min-w-0 font-normal tracking-[0.04em] text-fg-muted',
+          summary ? 'shrink-0' : 'flex-1',
+        )}
+      >
         {label}
       </span>
+      {summary ? <div className="flex min-w-0 flex-1">{summary}</div> : null}
       {count !== undefined ? (
         <span className="figures text-micro leading-(--leading-body) tracking-normal text-fg-muted">{count}</span>
       ) : null}
-      {children}
+      {sortable && children ? (
+        // A press on the head's actions never picks its section up.
+        <span onPointerDown={stopPress} className="flex shrink-0 items-center gap-2">
+          {children}
+        </span>
+      ) : (
+        children
+      )}
     </div>
+  );
+}
+
+/**
+ * SortableSidebarSection — one of a sidebar's sections (a `SidebarListHead`
+ * and the list under it) that the reader can drag above or below the
+ * others, in a `SortableGroup` that takes `sidebar-section`. Its
+ * `SidebarListHead` is the handle: a press on the head past 5px, or Space on
+ * its `SidebarFoldLabel`, picks the whole section up, while a click still
+ * folds it and the head's actions never pick it up. Lists inside keep their
+ * own drags. While it moves its place is the drop slot. Where the order is
+ * kept is the app's.
+ */
+function SortableSidebarSection({
+  id,
+  label,
+  disabled,
+  className,
+  children,
+  ...props
+}: Omit<React.ComponentProps<'div'>, 'id'> & {
+  id: string;
+  /** The section's name, for the lifted copy and what a screen reader hears. */
+  label: string;
+  disabled?: boolean;
+}) {
+  const { node, control } = useSortableControl({ id, data: { type: 'sidebar-section', label }, disabled });
+  // Only the pointer lifts from the head: Space on the fold label (the
+  // control) lifts from the keyboard, so no key the head's buttons see is
+  // ever stopped, Escape and the console's shortcuts included.
+  const { onPointerDown, onKeyDown: _keys, ref, style, className: slot, ...rest } = node;
+  return (
+    <SidebarSectionHandle.Provider value={{ handle: { onPointerDown }, control }}>
+      <div
+        ref={ref}
+        style={style}
+        data-slot="sortable-sidebar-section"
+        className={cn(slot, 'flex touch-auto flex-col rounded-nav', className)}
+        {...rest}
+        {...props}
+      >
+        {children}
+      </div>
+    </SidebarSectionHandle.Provider>
   );
 }
 
@@ -475,6 +547,8 @@ function SortableSidebarProjectGroup({
  * ink, as a label over its bots rather than a project to open. `marker` is
  * a glyph that stays at the row's end (a lock on the Built-in group, whose
  * bots cannot be moved or renamed), in place of actions it does not have.
+ * `menuOpen` keeps the actions shown while a menu among them is open, the
+ * pointer gone to it.
  */
 function SidebarProjectHeader({
   name,
@@ -485,6 +559,7 @@ function SidebarProjectHeader({
   onOpenChange,
   current,
   actions,
+  menuOpen,
   className,
   ...props
 }: Omit<React.ComponentProps<'div'>, 'children'> & {
@@ -498,6 +573,7 @@ function SidebarProjectHeader({
   marker?: React.ReactNode;
   /** Icon buttons, 22px, shown on hover. */
   actions?: React.ReactNode;
+  menuOpen?: boolean;
 }) {
   // Inside a `SortableSidebarProjectGroup` the header is the group's handle.
   const sortable = React.useContext(ProjectHandle);
@@ -507,6 +583,7 @@ function SidebarProjectHeader({
       data-open={open}
       data-current={current || undefined}
       data-tone={tone}
+      data-menu-open={menuOpen || undefined}
       className={cn(
         'group/project relative mb-1.5 flex h-7 items-center gap-0.5 rounded-nav pr-1 pl-2.5 transition-colors duration-fast hover:bg-hover-surface',
         sortable && 'touch-none',
@@ -545,7 +622,7 @@ function SidebarProjectHeader({
       {actions ? (
         <span
           {...(sortable ? dragIgnore : {})}
-          className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-fast group-hover/project:opacity-100 group-focus-within/project:opacity-100 [&_button]:size-[22px] [&_button]:rounded-nav [&_button]:text-sidebar-muted [&_button:hover]:text-fg [&_svg:not([class*=size-])]:size-3.5">
+          className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-fast group-hover/project:opacity-100 group-focus-within/project:opacity-100 group-data-menu-open/project:opacity-100 [&_button]:size-[22px] [&_button]:rounded-nav [&_button]:text-sidebar-muted [&_button:hover]:text-fg [&_svg:not([class*=size-])]:size-3.5">
           {actions}
         </span>
       ) : null}
@@ -569,7 +646,7 @@ function SidebarEmptyRow({ className, ...props }: React.ComponentProps<'p'>) {
 
 /**
  * SidebarEmptyCard — a list with nothing of the reader's own yet (Employees
- * before the first bot): on the hover wash at the 14px radius, the title at
+ * before the first bot): on the hover wash at the 10px radius, the title at
  * 13.5px medium, a line on what will appear and how, and the one action that
  * starts it. Built-in rows can still list under it. It sits on the list's
  * 12px column, the inset `SidebarProjectGroup` gives the groups under it.
@@ -947,6 +1024,7 @@ export {
   SidebarProjectGroup,
   SidebarProjectHeader,
   SortableSidebarProjectGroup,
+  SortableSidebarSection,
   sortableProjectId,
   SidebarRail,
   SidebarSearch,

@@ -31,7 +31,7 @@ export interface CreateBotInput {
   provider?: BotProvider;
   /** Left out: the creator's, or the provider's default. `null`: the provider's default. */
   model?: string | null;
-  /** Left out: the creator's on the same model. `null`: the model's own default. */
+  /** Left out: the creator's on the same model. `null`: Auto (`botTurnEffort`). */
   effort?: SessionEffort | null;
   permission?: BotPermission;
   group?: string;
@@ -51,7 +51,8 @@ export interface BotCreationPlan {
 
 /** What each level is called on the composer's approval chip. */
 export const BOT_PERMISSION_LABELS: Readonly<Record<BotPermission, string>> = {
-  auto: 'Approve for me',
+  ask: 'Ask for approval',
+  auto: 'Auto',
   full: 'Full access',
 };
 
@@ -250,7 +251,7 @@ export function engineLabelOf(provider: BotProvider, model: string | null): stri
 }
 
 /**
- * `update_bot`'s input (`25-bots.md` §4.6): the bots to change, by id, and
+ * `update_bot`'s input (`product/design/bots/bots.md` §4.6): the bots to change, by id, and
  * what to change on each. A field left out stays as it is.
  */
 export interface UpdateBotsInput {
@@ -261,7 +262,7 @@ export interface UpdateBotsInput {
   provider?: BotProvider;
   /** `null`: the provider's default. */
   model?: string | null;
-  /** `null`: the model's own default. */
+  /** `null`: Auto (`botTurnEffort`). */
   effort?: SessionEffort | null;
   permission?: BotPermission;
   /** A group by id or name; `null` takes them out of their group. */

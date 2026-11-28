@@ -53,6 +53,10 @@ const CreditWindow = 262144
 // runner reads no bigger one and never sends one.
 const MaxFrameBytes = 524288
 
+// HelloCapabilitiesMax is the most capabilities one `hello` may name: the
+// control plane refuses a hello naming more, and the host never links.
+const HelloCapabilitiesMax = 256
+
 // MaxEventPayloadBytes caps an event's JSON payload string, because an event
 // never carries pane text.
 const MaxEventPayloadBytes = 8192
@@ -74,6 +78,20 @@ const ExecOutputMaxBytes = 32768
 // TerminalScreenMaxBytes is how much of a captured screen `terminal.screen`
 // carries: the last bytes.
 const TerminalScreenMaxBytes = 32768
+
+// AttachmentHistoryMaxBytes is how much of a pane `attachment.history.page`
+// carries, as JSON-encoded on the link: its newest whole lines.
+const AttachmentHistoryMaxBytes = 393216
+
+// The bounds of one `session.changes`: the files one checkout names, the
+// bytes one file's patch carries, and the bytes the patches of one answer
+// add up to. Past them a file keeps its counts and loses its patch, and the
+// files past the first are counted and left out.
+const (
+	SessionChangesMaxFiles          = 500
+	SessionChangesFilePatchMaxBytes = 65536
+	SessionChangesPatchMaxBytes     = 262144
+)
 
 // ComputerScreenMaxEdge is the long edge, in pixels, of the image
 // `computer.screen` carries; `computer.act` points in that image.
@@ -97,6 +115,7 @@ const (
 	CapabilityFsFind                   = "fs.find"
 	CapabilityAttachmentChat           = "attachment.chat"
 	CapabilityAttachmentChatOlder      = "attachment.chat.older"
+	CapabilityAttachmentHistory        = "attachment.history"
 	CapabilityDeviceScreen             = "device.screen"
 	CapabilityPortForward              = "port.forward"
 	CapabilityDesktopStream            = "desktop.stream"
@@ -119,7 +138,9 @@ const (
 	CapabilityComputerUse              = "computer.use"
 	CapabilityBrowserUse               = "browser.use"
 	CapabilitySessionWindowsList       = "session.windows.list"
+	CapabilitySessionChangesRead       = "session.changes.read"
 	CapabilitySessionWindowAgent       = "session.window.agent"
+	CapabilityHostSettings             = "host.settings"
 )
 
 // The `type` of every message on the link.
@@ -160,6 +181,8 @@ const (
 	TypeFsFound                 = "fs.found"
 	TypeHostExec                = "host.exec"
 	TypeHostExecResult          = "host.exec.result"
+	TypeHostSettingsSet         = "host.settings.set"
+	TypeHostSettings            = "host.settings"
 	TypeTerminalDrive           = "terminal.drive"
 	TypeTerminalScreen          = "terminal.screen"
 	TypeComputerAct             = "computer.act"
@@ -172,6 +195,8 @@ const (
 	TypeAttachmentPath          = "attachment.path"
 	TypeAttachmentChat          = "attachment.chat"
 	TypeAttachmentChatOlder     = "attachment.chat.older"
+	TypeAttachmentHistory       = "attachment.history"
+	TypeAttachmentHistoryPage   = "attachment.history.page"
 	TypeDeviceAttach            = "device.attach"
 	TypeDeviceInfo              = "device.info"
 	TypeDeviceInput             = "device.input"
@@ -212,6 +237,8 @@ const (
 	TypeSharedPreview           = "shared.preview"
 	TypeTranscriptRead          = "transcript.read"
 	TypeTranscriptPage          = "transcript.page"
+	TypeSessionChangesRead      = "session.changes.read"
+	TypeSessionChanges          = "session.changes"
 )
 
 // MessageTypes is every message type on the link, in the schema's order.
@@ -252,6 +279,8 @@ var MessageTypes = []string{
 	TypeFsFound,
 	TypeHostExec,
 	TypeHostExecResult,
+	TypeHostSettingsSet,
+	TypeHostSettings,
 	TypeTerminalDrive,
 	TypeTerminalScreen,
 	TypeComputerAct,
@@ -264,6 +293,8 @@ var MessageTypes = []string{
 	TypeAttachmentPath,
 	TypeAttachmentChat,
 	TypeAttachmentChatOlder,
+	TypeAttachmentHistory,
+	TypeAttachmentHistoryPage,
 	TypeDeviceAttach,
 	TypeDeviceInfo,
 	TypeDeviceInput,
@@ -304,6 +335,8 @@ var MessageTypes = []string{
 	TypeSharedPreview,
 	TypeTranscriptRead,
 	TypeTranscriptPage,
+	TypeSessionChangesRead,
+	TypeSessionChanges,
 }
 
 // NewMessage returns a pointer to a new struct for a message type, and false
@@ -382,6 +415,10 @@ func NewMessage(messageType string) (any, bool) {
 		return new(HostExec), true
 	case TypeHostExecResult:
 		return new(HostExecResult), true
+	case TypeHostSettingsSet:
+		return new(HostSettingsSet), true
+	case TypeHostSettings:
+		return new(HostSettings), true
 	case TypeTerminalDrive:
 		return new(TerminalDrive), true
 	case TypeTerminalScreen:
@@ -406,6 +443,10 @@ func NewMessage(messageType string) (any, bool) {
 		return new(AttachmentChat), true
 	case TypeAttachmentChatOlder:
 		return new(AttachmentChatOlder), true
+	case TypeAttachmentHistory:
+		return new(AttachmentHistory), true
+	case TypeAttachmentHistoryPage:
+		return new(AttachmentHistoryPage), true
 	case TypeDeviceAttach:
 		return new(DeviceAttach), true
 	case TypeDeviceInfo:
@@ -486,6 +527,10 @@ func NewMessage(messageType string) (any, bool) {
 		return new(TranscriptRead), true
 	case TypeTranscriptPage:
 		return new(TranscriptPage), true
+	case TypeSessionChangesRead:
+		return new(SessionChangesRead), true
+	case TypeSessionChanges:
+		return new(SessionChanges), true
 	}
 	return nil, false
 }
@@ -895,6 +940,26 @@ type HostExecResult struct {
 	DurationMs      int64  `json:"durationMs"`
 }
 
+// HostSettingsSet is the `host.settings.set` message.
+type HostSettingsSet struct {
+	Type      string   `json:"type"`
+	CommandID string   `json:"commandId"`
+	Browser   string   `json:"browser,omitempty"`
+	Computer  string   `json:"computer,omitempty"`
+	ExecMode  string   `json:"execMode,omitempty"`
+	ExecAllow []string `json:"execAllow,omitempty"`
+}
+
+// HostSettings is the `host.settings` message.
+type HostSettings struct {
+	Type      string   `json:"type"`
+	CommandID string   `json:"commandId"`
+	Browser   string   `json:"browser"`
+	Computer  string   `json:"computer"`
+	ExecMode  string   `json:"execMode"`
+	ExecAllow []string `json:"execAllow"`
+}
+
 // TerminalDrive is the `terminal.drive` message.
 type TerminalDrive struct {
 	Type        string   `json:"type"`
@@ -1035,6 +1100,22 @@ type AttachmentChatOlder struct {
 	Type         string `json:"type"`
 	AttachmentID uint32 `json:"attachmentId"`
 	Before       int64  `json:"before"`
+}
+
+// AttachmentHistory is the `attachment.history` message.
+type AttachmentHistory struct {
+	Type         string `json:"type"`
+	AttachmentID uint32 `json:"attachmentId"`
+	Lines        int    `json:"lines"`
+}
+
+// AttachmentHistoryPage is the `attachment.history.page` message.
+type AttachmentHistoryPage struct {
+	Type         string `json:"type"`
+	AttachmentID uint32 `json:"attachmentId"`
+	Text         string `json:"text"`
+	Truncated    bool   `json:"truncated,omitempty"`
+	Failed       bool   `json:"failed,omitempty"`
 }
 
 // DeviceAttach is the `device.attach` message.
@@ -1419,6 +1500,46 @@ type TranscriptPage struct {
 	Restarted    bool     `json:"restarted,omitempty"`
 	Dropped      int      `json:"dropped,omitempty"`
 	Partial      bool     `json:"partial,omitempty"`
+}
+
+// SessionChangesRead is the `session.changes.read` message.
+type SessionChangesRead struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	SessionID string `json:"sessionId"`
+	Scope     string `json:"scope"`
+}
+
+// SessionChanges is the `session.changes` message.
+type SessionChanges struct {
+	Type      string            `json:"type"`
+	CommandID string            `json:"commandId"`
+	SessionID string            `json:"sessionId"`
+	Scope     string            `json:"scope"`
+	Checkouts []CheckoutChanges `json:"checkouts"`
+}
+
+// CheckoutChanges is SessionChanges.Checkouts.
+type CheckoutChanges struct {
+	Repo         string        `json:"repo"`
+	CheckoutID   string        `json:"checkoutId,omitempty"`
+	BaseBranch   string        `json:"baseBranch,omitempty"`
+	Base         string        `json:"base,omitempty"`
+	Approximate  bool          `json:"approximate,omitempty"`
+	Files        []ChangedFile `json:"files"`
+	OmittedFiles int           `json:"omittedFiles,omitempty"`
+}
+
+// ChangedFile is CheckoutChanges.Files.
+type ChangedFile struct {
+	Path         string `json:"path"`
+	OldPath      string `json:"oldPath,omitempty"`
+	Status       string `json:"status"`
+	Additions    int    `json:"additions"`
+	Deletions    int    `json:"deletions"`
+	Binary       bool   `json:"binary,omitempty"`
+	Patch        string `json:"patch,omitempty"`
+	PatchOmitted bool   `json:"patchOmitted,omitempty"`
 }
 
 // SessionSnapshot is `#/$defs/sessionSnapshot`.

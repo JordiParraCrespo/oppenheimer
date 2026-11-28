@@ -1,18 +1,20 @@
 import {
   AgentMark,
   ChatTranscript,
+  cn,
   EmptyState,
-  FloatingChip,
   useStickToBottom,
 } from '@oppenheimer/design-system-web';
-import { ArrowDown, LoaderIcon } from '@oppenheimer/design-system-web/icons';
+import { LoaderIcon } from '@oppenheimer/design-system-web/icons';
 import type { SessionChat as Chat, SessionAgent } from '@oppenheimer/frontend-consumer';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { SessionChatLoading } from '../components/session-chat-loading';
 import { TerminalColumn } from '../components/terminal-column';
+import { ToLatestChip } from '../components/to-latest-chip';
 import { useChatFind } from '../hooks/use-chat-find';
+import { CommandTailContext } from '../hooks/use-command-tail';
 import { useEarlierOnReach } from '../hooks/use-earlier-on-reach';
 import {
   useChatLoading,
@@ -21,6 +23,7 @@ import {
   useChatTurnIds,
 } from '../hooks/use-session-chat';
 import type { ChatAttach } from '../lib/chat-blocks';
+import { TERMINAL_MEASURE } from '../lib/terminal-measure';
 import { SessionChatActivity } from './session-chat-activity';
 import { SessionChatAttachingSend } from './session-chat-attaching-send';
 import { SessionChatFind } from './session-chat-find';
@@ -153,7 +156,12 @@ export function SessionChat({
         <div
           ref={scroller}
           tabIndex={-1}
-          className="min-h-0 flex-1 overflow-y-auto pt-6 pb-4 outline-none [overflow-anchor:none]"
+          // The column's width, as the terminal's grid scrolls in its own: the
+          // scrollbar stands beside the text, not at the pane's far edge.
+          className={cn(
+            TERMINAL_MEASURE,
+            'scrollbar-strong min-h-0 flex-1 overflow-y-auto pt-6 pb-4 outline-none [overflow-anchor:none]',
+          )}
         >
           <TerminalColumn ref={content} className="flex min-h-full flex-col">
             {loading ? (
@@ -175,42 +183,37 @@ export function SessionChat({
                 </EmptyState.Header>
               </EmptyState>
             ) : (
-              <ChatTranscript className="max-w-none">
-                {first > 0 || older !== 'none' ? (
-                  // Keyed by what is left above it and whether a page is
-                  // coming, so a spinner still in view once a page is drawn,
-                  // or once a reconnect let a page asked for go, is a new
-                  // one, seen afresh.
-                  <div
-                    key={`${first}:${older}`}
-                    ref={earlier}
-                    role="status"
-                    aria-label={t('sessions.chat.earlier')}
-                    className="flex justify-center py-2"
-                  >
-                    <LoaderIcon
-                      aria-hidden
-                      className="size-4 text-fg-subtle motion-safe:animate-spin"
-                    />
-                  </div>
-                ) : null}
-                {shown.map((id) => (
-                  <SessionChatTurn key={id} chat={chat} id={id} found={found === id} />
-                ))}
-                <SessionChatSending chat={chat} />
-                <SessionChatActivity chat={chat} />
-              </ChatTranscript>
+              <CommandTailContext.Provider value={chat}>
+                <ChatTranscript className="max-w-none">
+                  {first > 0 || older !== 'none' ? (
+                    // Keyed by what is left above it and whether a page is
+                    // coming, so a spinner still in view once a page is drawn,
+                    // or once a reconnect let a page asked for go, is a new
+                    // one, seen afresh.
+                    <div
+                      key={`${first}:${older}`}
+                      ref={earlier}
+                      role="status"
+                      aria-label={t('sessions.chat.earlier')}
+                      className="flex justify-center py-2"
+                    >
+                      <LoaderIcon
+                        aria-hidden
+                        className="size-4 text-fg-subtle motion-safe:animate-spin"
+                      />
+                    </div>
+                  ) : null}
+                  {shown.map((id) => (
+                    <SessionChatTurn key={id} chat={chat} id={id} found={found === id} />
+                  ))}
+                  <SessionChatSending chat={chat} />
+                  <SessionChatActivity chat={chat} />
+                </ChatTranscript>
+              </CommandTailContext.Provider>
             )}
           </TerminalColumn>
         </div>
-        {atLatest ? null : (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center bg-linear-to-t from-chat-ground via-chat-ground/85 to-transparent pt-12 pb-3">
-            <FloatingChip className="pointer-events-auto" onClick={toLatest}>
-              <ArrowDown />
-              {t('sessions.chat.latest')}
-            </FloatingChip>
-          </div>
-        )}
+        {atLatest ? null : <ToLatestChip onClick={toLatest} />}
       </div>
       {readOnly ? null : (
         <TerminalColumn className="pb-3">

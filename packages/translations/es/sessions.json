@@ -188,7 +188,7 @@
         "description": "El agente pregunta antes de ejecutar nada."
       },
       "auto": {
-        "label": "Aprobar por mí",
+        "label": "Auto",
         "description": "Las ediciones y los comandos seguros se ejecutan; el resto sigue preguntando."
       },
       "full": {
@@ -328,6 +328,10 @@
     "markUnread": "Marcar como no leída",
     "markRead": "Marcar como leída",
     "unreadLabel": "No leída",
+    "mute": "Silenciar notificaciones",
+    "unmute": "Activar notificaciones",
+    "mutedLabel": "Notificaciones silenciadas",
+    "notifyTitle": "Notificaciones y lectura",
     "hide": "Ocultar",
     "show": "Mostrar",
     "hidden": "Oculta",
@@ -352,7 +356,8 @@
     "openAtVendor": "Se abre en {{vendor}}",
     "allHidden": "Todos los proyectos están ocultos. Vuelve a mostrarlos desde el menú de filtros.",
     "noSessions": "Todavía no hay sesiones. Empieza una con Nueva sesión, arriba.",
-    "noPinned": "No hay sesiones fijadas. Fija una desde su menú, o desactiva Solo fijadas en el menú de filtros."
+    "noPinned": "No hay sesiones fijadas. Fija una desde su menú, o desactiva Solo fijadas en el menú de filtros.",
+    "noSessionsPhone": "Aún no hay sesiones. Empieza una desde la consola en tu ordenador; aparecerá aquí."
   },
   "deleteSession": {
     "title": "¿Eliminar «{{name}}»?",
@@ -376,6 +381,12 @@
     "move": "Mover las seleccionadas a un proyecto",
     "delete": "Eliminar las seleccionadas",
     "clear": "Quitar la selección"
+  },
+  "group": {
+    "actions": "Acciones de {{name}}",
+    "hideAll": "Ocultar todas las sesiones",
+    "showAll": "Mostrar todas las sesiones",
+    "deleteAll": "Eliminar todas las sesiones…"
   },
   "deleteSessions": {
     "title_one": "¿Eliminar {{count}} sesión?",
@@ -411,6 +422,7 @@
     "showAll": "Mostrar todos los proyectos",
     "pinnedOnly": "Solo fijadas",
     "showHidden": "Mostrar sesiones ocultas",
+    "unattended": "Recordarme tras 30 minutos sin leer",
     "newProject": "Nuevo proyecto…",
     "allStatuses": "Todos los estados",
     "statuses": {
@@ -427,24 +439,20 @@
   },
   "share": {
     "title": "Compartir sesión",
-    "managing": "Compartida",
     "on": "en {{host}}",
     "thisHost": "este host",
     "loadFailed": "No se pudo cargar cómo se comparte esta sesión.",
-    "who": "Con quién",
     "audiences": {
-      "people": "Personas concretas",
+      "people": "Solo personas invitadas",
       "link": "Cualquiera con el enlace"
     },
-    "peoplePlaceholder": "Nombre o correo",
+    "peoplePlaceholder": "Añade personas por email",
     "peopleLabel": "Personas con quien compartir",
     "invite": "Invitar a {{email}}",
     "inviteHint": "Fuera de este espacio · inician sesión para abrirla",
     "inviteEmpty": "Escribe un correo completo para invitar a alguien de fuera del espacio.",
     "outside": "fuera del espacio",
     "removePerson": "Quitar a {{name}}",
-    "peopleRequired": "Añade al menos una persona.",
-    "linkHint": "Quien abra el enlace e inicie sesión podrá mirar. El acceso por enlace es siempre de solo lectura.",
     "permission": "Permiso",
     "access": {
       "read": {
@@ -456,37 +464,28 @@
         "hint": "Envía prompts y comandos. Se ejecutan como tú."
       }
     },
-    "writeLocked": "El acceso de escritura necesita personas concretas. Cambia a «Personas concretas» para darlo.",
-    "writeWarningTitle": "{{who}} actuará como tú en {{host}}",
+    "writeLocked": "Un enlace solo permite ver. Invita a personas para que puedan escribir.",
+    "writeWarningTitle": "{{who}} actuará como tú en {{host}}.",
     "writeWarningCount_one": "{{count}} persona",
     "writeWarningCount_other": "{{count}} personas",
     "writeWarningCount_many": "{{count}} personas",
     "writeWarningBody": "Todo lo que envíen se ejecuta con tus credenciales y tu token de GitHub. Pueden hacer push, borrar archivos y gastar tu cuota.",
-    "writeAck": "Entiendo que actúan como yo en este host",
-    "ackRequired": "Confirma que lo entiendes antes de dar acceso de escritura.",
-    "duration": "Durante cuánto tiempo",
+    "writeAck": "Lo entiendo",
     "lifetimes": {
       "1h": "1 hora",
       "8h": "8 horas",
       "24h": "24 horas",
       "7d": "7 días",
-      "never": "No caduca"
+      "never": "Nunca"
     },
-    "endsRead": "Termina el {{date}}. Puedes dejar de compartir cuando quieras.",
-    "endsWrite": "Termina el {{date}}. El acceso de escritura dura 24 horas como máximo.",
-    "neverHint": "No caduca. El acceso sigue hasta que dejes de compartir.",
     "submit": {
-      "people": "Compartir",
       "link": "Crear enlace",
       "write": "Dar acceso de escritura"
     },
     "submitting": "Compartiendo…",
     "failed": "No se pudo compartir la sesión.",
-    "link": "Enlace",
     "copyLink": "Copiar enlace",
     "copied": "Copiado",
-    "linkHintLink": "Quien inicie sesión puede mirar. Nunca muestra controles de escritura.",
-    "linkHintPeople": "Solo las personas de abajo pueden abrirla. El resto ve «No tienes acceso».",
     "whoHasAccess": "Quién tiene acceso",
     "you": "{{email}} · tú",
     "roles": {
@@ -497,15 +496,9 @@
     "anyoneRow": "Cualquiera con el enlace",
     "anyoneRowHint": "Debe iniciar sesión para abrirla",
     "removeAccess": "Quitar acceso",
-    "expired": "terminado",
-    "never": "nunca",
+    "expired": "Terminado",
     "stop": "Dejar de compartir",
     "stopping": "Dejando de compartir…",
-    "addPeople": "Añadir personas",
-    "addTitle": "Añadir personas",
-    "addSubmit": "Añadir",
-    "addHint": "Tendrán el mismo acceso que quienes ya están: {{role}}, hasta que termine.",
-    "done": "Hecho",
     "updateFailed": "Ese cambio no se aplicó. Inténtalo de nuevo.",
     "status": {
       "share": "Compartir",
@@ -513,15 +506,38 @@
       "write": "Compartida · puede escribir",
       "link": "enlace"
     },
-    "statusTitle": "Compartir esta sesión"
+    "statusTitle": "Compartir esta sesión",
+    "inviteSubmit": "Invitar",
+    "inviting": "Invitando…",
+    "inviteNarrows": "Invitar a alguien limita el enlace a las personas que invites.",
+    "live": "Compartida",
+    "generalAccess": "Acceso general",
+    "audiencesShort": {
+      "people": "Solo invitados",
+      "link": "Con el enlace"
+    },
+    "audienceHints": {
+      "people": "Solo las personas que invites pueden abrirla",
+      "peopleFromLink": "Invita a alguien arriba para limitar el enlace a esas personas",
+      "link": "Cualquiera con el enlace puede verla"
+    },
+    "expires": "Caduca",
+    "expiresRead": "Puedes dejar de compartir cuando quieras",
+    "expiresWrite": "El acceso de escritura dura un día como máximo",
+    "writeWarningAnyone": "Quien invites actuará como tú en {{host}}.",
+    "notShared": "Solo tú puedes ver esta sesión.",
+    "accessHints": {
+      "read": "Ve en directo, no puede escribir",
+      "write": "Escribe en ella como tú"
+    }
   },
   "shared": {
+    "historyFailed": "No se pudo cargar el historial del terminal.",
     "viewOnly": "Solo ver",
     "canWrite": "Puede editar",
     "endsIn": "Termina en {{time}}",
     "leave": "Salir",
     "sharedBy": "Compartida por {{name}}",
-    "viewOnlyBy": "Solo ver · compartida por {{name}}",
     "state": {
       "live": "En marcha",
       "stopped": "Parada"
@@ -556,7 +572,8 @@
     "stopped": {
       "title": "Esta sesión está parada",
       "body": "Su terminal no está en marcha. Quien la compartió puede reiniciarla, y esta página la volverá a abrir."
-    }
+    },
+    "home": "Inicio de Oppenheimer"
   },
   "screen": {
     "loadFailed": "No se ha podido actualizar esta sesión."
@@ -578,7 +595,7 @@
     "composer": {
       "placeholder": "Escribe a {{agent}}",
       "placeholderAnyAgent": "Escribe al agente",
-      "suggestion": "{{suggestion}}  ·  Tab para usarlo",
+      "suggestion": "Tab para usarlo  ·  {{suggestion}}",
       "send": "Enviar",
       "stop": "Detener",
       "attach": "Adjuntar archivos",
@@ -632,7 +649,8 @@
     "tasks_many": "{{done}} de {{count}} tareas hechas",
     "notice": {
       "interrupted": "Detuviste este turno",
-      "compacted": "Contexto compactado"
+      "compacted": "Contexto compactado",
+      "model": "Modelo cambiado a <model>{{model}}</model>"
     },
     "task": {
       "completed": "Tarea en segundo plano terminada",
@@ -708,6 +726,28 @@
       "dismissed": "Descartaste las preguntas",
       "noAnswer": "No se pudo leer la respuesta"
     },
+    "permission": {
+      "command": "¿Ejecutar este comando?",
+      "edit": "¿Hacer este cambio?",
+      "write": "¿Crear este archivo?",
+      "web": "¿Abrir esta página?",
+      "tool": "¿Usar esta herramienta?",
+      "allowOnce": "Permitir una vez",
+      "alwaysAllow": "Permitir siempre",
+      "deny": "Denegar",
+      "denyHint": "Detener y decirle a {{agent}} qué hacer en su lugar",
+      "keys": "{{first}}–{{last}} para elegir · Esc para denegar",
+      "withNote": "Denegar con una nota",
+      "note": "¿Qué debería hacer {{agent}} en su lugar?",
+      "noteLabel": "Tu nota para {{agent}}",
+      "noteHint": "Enter para enviar · Esc para volver",
+      "sendNote": "Denegar y enviar",
+      "back": "Volver",
+      "allowed": "Permitido · {{agent}} sigue",
+      "denied": "Denegado · {{agent}} se detiene aquí",
+      "caution": "Revísalo bien: puede borrar o sobrescribir trabajo",
+      "truncated": "El resto de este cambio es más largo de lo que muestra el chat"
+    },
     "explored": {
       "title": "Explorado"
     },
@@ -770,16 +810,10 @@
     "closeTab": "Cerrar {{name}}",
     "launcher": {
       "title": "Abrir junto a esta sesión",
-      "description": "Mantén esta sesión a la vista mientras trabajas en otra cosa.",
       "terminal": "Terminal",
-      "terminalDetail": "Una shell en el worktree de esta sesión",
-      "session": "Sesión",
-      "sessionDetail": "Otra sesión, en cualquier host",
-      "bot": "Bot",
-      "botDetail": "Elige uno de tus bots y chatea",
-      "browserDetail": "El servidor de desarrollo de la sesión",
-      "simulatorDetail": "El dispositivo que maneja el agente de la sesión",
-      "desktopDetail": "La pantalla del propio host",
+      "session": "Otra sesión",
+      "sessionDetail": "Cualquier host",
+      "bot": "Un bot",
       "back": "Atrás",
       "sessions": "Elige una sesión",
       "searchSessions": "Buscar sesiones",
@@ -788,11 +822,12 @@
       "searchBots": "Buscar bots",
       "noBots": "Aún no hay bots. Crea uno en Empleados.",
       "noMatch": "Nada coincide con «{{query}}».",
-      "agent": "Agente",
-      "agentDetail": "Otro agente en este worktree",
+      "agent": "Otro agente",
+      "agentDetail": "Mismo worktree",
       "agents": "Elige un agente",
       "agentShares": "Trabaja en el worktree de esta sesión, sobre los mismos archivos e índice de git que el agente que ya está allí.",
-      "noAgents": "Ningún agente puede iniciarse junto a esta sesión. Activa uno en Ajustes → Agentes."
+      "noAgents": "Ningún agente puede iniciarse junto a esta sesión. Activa uno en Ajustes → Agentes.",
+      "sideChats": "Chats laterales"
     },
     "terminal": {
       "name": "Terminal {{index}}",
@@ -927,6 +962,37 @@
       "agentTitle": "2. Pídeselo a un agente de código",
       "agentBody": "Pega esto en Claude Code, u otro agente de código, en una copia del repositorio. Añade el hook y su configuración, y luego te dice qué configurar en claude.ai. Tu clave no va en el prompt: la pegas tú en claude.ai.",
       "agentLabel": "Prompt para tu agente"
+    }
+  },
+  "mobile": {
+    "notFound": "Esta sesión ya no existe. Puede que se haya eliminado desde otro dispositivo.",
+    "shareLink": "Compartir enlace",
+    "actions": "Acciones de la sesión",
+    "answerFailed": "La respuesta no llegó al agente. Vuelve a intentarlo.",
+    "needsApproval": "Necesita aprobación",
+    "keys": "Teclas del terminal",
+    "replyToAgent": "Responde al agente",
+    "reply": "Responde o ejecuta un comando",
+    "starting": "Iniciando la sesión en su host…",
+    "cloud": "Esta sesión se ejecuta en {{place}}. Ábrela allí para seguirla.",
+    "openCloud": "Abrir en el navegador",
+    "failed": "No se pudo iniciar la sesión.",
+    "connecting": "Conectando…",
+    "steps_one": "{{count}} paso",
+    "steps_other": "{{count}} pasos",
+    "steps_many": "{{count}} pasos",
+    "loadFailed": "No se pudo cargar esta sesión."
+  },
+  "tabs": {
+    "label": "Sesiones abiertas",
+    "new": "Nueva sesión",
+    "close": "Cerrar {{name}}",
+    "menu": {
+      "close": "Cerrar pestaña",
+      "closeOthers": "Cerrar las demás pestañas",
+      "closeLeft": "Cerrar pestañas a la izquierda",
+      "closeRight": "Cerrar pestañas a la derecha",
+      "closeAll": "Cerrar todas las pestañas"
     }
   }
 }

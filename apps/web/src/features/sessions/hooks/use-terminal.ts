@@ -1,4 +1,5 @@
 import type { CodingAgentClear } from '@oppenheimer/shared/agents';
+import type { PermissionPromptSpec } from '@oppenheimer/shared/sessions';
 import '@xterm/xterm/css/xterm.css';
 import type {
   SessionChat,
@@ -12,6 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import { DIAL_GRACE_MS, RECONNECTED_FOR_MS } from '../lib/host-link-phase';
 import { mountSessionTerminal } from '../lib/terminal-runtime';
 import { keepTerminalSnapshot, readTerminalSnapshot } from '../lib/terminal-snapshots';
+import type { WatcherHistoryState } from '../lib/watcher-history';
 
 /**
  * Mounts a session terminal (`mountSessionTerminal`) in `containerRef` for the
@@ -68,8 +70,8 @@ export function useTerminal(
     chat?: SessionChat;
     /** How the agent's prompt is emptied before the chat types into it (`clearOf`). */
     chatClear?: CodingAgentClear;
-    /** Where the echo readout is published (`SessionTerminalOptions.latencyKey`). */
-    latencyKey?: string;
+    /** How the agent's permission dialog reads, for the chat to answer it (`permissionPromptOf`). */
+    chatPermission?: PermissionPromptSpec;
   } = {},
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -86,6 +88,8 @@ export function useTerminal(
   const [awaySince, setAwaySince] = useState<number | null>(null);
   // The link came back from being away, for the moment the pane says so.
   const [reconnected, setReconnected] = useState(false);
+  // A watcher's scrollback page, open over the grid or failed (`bindWatcherHistory`).
+  const [history, setHistory] = useState<WatcherHistoryState>(null);
   // Bumped to open a new stream after an end.
   const [generation, setGeneration] = useState(0);
   const streamRef = useRef<SessionStream | null>(null);
@@ -106,7 +110,7 @@ export function useTerminal(
   const snapshotKey = options.snapshotKey;
   const chat = options.chat;
   const chatClear = options.chatClear;
-  const latencyKey = options.latencyKey;
+  const chatPermission = options.chatPermission;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: generation is the re-run key
   useEffect(() => {
@@ -131,16 +135,21 @@ export function useTerminal(
         : undefined,
       onFiles: (files) => onFilesRef.current?.(files),
       typeahead: () => typeaheadRef.current,
-      latencyKey,
       // A reconnect replays the scrollback, so a session that has already run
       // answers this on its first frame and the waiting state never shows.
       onFirstOutput: () => setHasOutput(true),
+      onHistory: setHistory,
       // The chat over the grid says what the agent's spinner says.
       onActivity: chat ? (activity) => chat.setActivity(activity) : undefined,
       // and what it suggests sending next, which the composer offers.
       onSuggestion: chat ? (suggestion) => chat.setSuggestion(suggestion) : undefined,
       // and the feedback it drafted, whose keys the chat offers.
       onFeedback: chat ? (feedback) => chat.setFeedback(feedback) : undefined,
+      // and the permission dialog it waits on, which the chat answers.
+      permission:
+        chat && chatPermission
+          ? { spec: chatPermission, onPermission: (prompt) => chat.setPermission(prompt) }
+          : undefined,
     });
     const offStatus = stream.onStatus((next) => {
       setStatus(next);
@@ -173,6 +182,7 @@ export function useTerminal(
     document.addEventListener('visibilitychange', wake);
 
     return () => {
+      setHistory(null);
       window.removeEventListener('online', wake);
       document.removeEventListener('visibilitychange', wake);
       offStatus();
@@ -183,7 +193,16 @@ export function useTerminal(
       stream.dispose();
       if (streamRef.current === stream) streamRef.current = null;
     };
-  }, [createStream, agentWindow, readOnly, snapshotKey, generation, chat, chatClear, latencyKey]);
+  }, [
+    createStream,
+    agentWindow,
+    readOnly,
+    snapshotKey,
+    generation,
+    chat,
+    chatClear,
+    chatPermission,
+  ]);
 
   const hostId = options.hostId;
   // No host, no list to watch: a shared pane's holder may not be signed in,
@@ -232,6 +251,8 @@ export function useTerminal(
 
   return {
     containerRef,
+    /** A watcher's scrollback page, open or failed; null on the live grid. */
+    history,
     status,
     hasOutput,
     ended,

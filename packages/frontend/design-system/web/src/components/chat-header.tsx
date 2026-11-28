@@ -1,10 +1,13 @@
 'use client';
 
 import { ChevronDownIcon, ChevronUpIcon, PlusIcon, SearchIcon, XIcon } from 'lucide-react';
-import type * as React from 'react';
+import { Button as ButtonPrimitive } from '@base-ui/react/button';
+import * as React from 'react';
 
 import { cn } from '../lib/utils';
+import { dragIgnore, useSortableControl } from './drag';
 import { IconButton } from './icon-button';
+import { Skeleton } from './skeleton';
 
 /**
  * The chat's chrome (Chat Components, Header, find and empty state).
@@ -14,9 +17,11 @@ import { IconButton } from './icon-button';
  *   pill, a role in muted ink), the run state, the view `tabs` (Chat ·
  *   View · Stats), then the actions (open in, terminal, diff, panels).
  * - `ChatHeaderTag`: the 22px mono pill beside the title (a branch).
- * - `ChatTabStrip` · `ChatTab`: open threads as 26px tabs on the hover wash
- *   over the header; the current one on the canvas with its close, each
- *   with the run-state dot when it has one.
+ * - `ChatTabStrip` · `ChatTab`: open things as tabs on the 28px rung, each with its
+ *   mark and the dot of what it needs from the reader; the shown one lit on
+ *   the card inside a hairline, the rest flat, a close on each.
+ *   `ChatTabSkeleton` stands for a tab whose name is still loading, and
+ *   `SortableChatTab` makes the tab inside it one the reader can drag.
  * - `ThreadFindBar`: ⌘F, floating top-right over the header: a 44px pill
  *   field with the close, and once there is a query, a row under it with
  *   previous, next and "2 / 7 results".
@@ -50,12 +55,16 @@ function ChatHeader({
     >
       {leading}
       <span className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="truncate text-[14px] font-medium text-fg">{title}</span>
+        {/* A strip of tabs for a title fills the bar, so its tabs size against the bar and not their names. */}
+        <span className="truncate text-[14px] font-medium text-fg has-[>[data-slot=chat-tab-strip]]:flex-1">{title}</span>
         {meta}
       </span>
       {status ? <span className="flex shrink-0 items-center gap-1.5 text-[12.5px] text-fg-muted">{status}</span> : null}
-      {tabs}
-      {actions ? <span className="flex shrink-0 items-center gap-0.5">{actions}</span> : null}
+      {/* What closes the bar, one group so a bar of tabs can keep it one width on every page. */}
+      <span data-slot="chat-header-end" className="flex shrink-0 items-center justify-end gap-2.5 empty:hidden">
+        {tabs}
+        {actions ? <span className="flex shrink-0 items-center gap-0.5">{actions}</span> : null}
+      </span>
     </header>
   );
 }
@@ -78,80 +87,263 @@ function ChatHeaderTag({ icon, className, children }: { icon?: React.ReactNode; 
 function ChatTabStrip({
   onNew,
   newLabel = 'New tab',
+  label,
+  navigation = false,
   className,
   children,
-}: {
+  ...props
+}: Omit<React.ComponentProps<'nav'>, 'ref' | 'role'> & {
   onNew?: () => void;
   newLabel?: string;
+  /**
+   * What the strip holds, for a screen reader ("Open sessions"). The strip's
+   * ground is the bar's; a bar that is not the canvas names its colour in
+   * `--chat-tab-ground`, so a dot's cutout on a flat tab matches it.
+   */
+  label?: string;
+  /**
+   * The tabs are links to pages (`ChatTab`'s `render`), not panels of this
+   * view: the strip is a `nav` and the shown one is the current page.
+   */
+  navigation?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
+  const Strip = navigation ? 'nav' : 'div';
+  const ref = React.useRef<HTMLElement>(null);
+  // The shown tab is scrolled into the strip whenever the strip's tabs
+  // change: a strip drawn afresh (a new page) starts at its left edge, and
+  // tabs that arrive after it (a list that answers late) can push the shown
+  // one past its right. Only the strip scrolls, never the page around it.
+  React.useEffect(() => {
+    const strip = ref.current;
+    if (!strip) return;
+    const reveal = () => {
+      const tab = strip.querySelector<HTMLElement>('[data-slot="chat-tab"][data-active]');
+      if (!tab) return;
+      const tabBox = tab.getBoundingClientRect();
+      const stripBox = strip.getBoundingClientRect();
+      if (tabBox.right > stripBox.right) strip.scrollLeft += tabBox.right - stripBox.right;
+      else if (tabBox.left < stripBox.left) strip.scrollLeft -= stripBox.left - tabBox.left;
+    };
+    reveal();
+    const watch = new MutationObserver(reveal);
+    watch.observe(strip, { childList: true, subtree: true, attributeFilter: ['data-active'] });
+    return () => watch.disconnect();
+  }, []);
   return (
-    <div
+    <Strip
+      ref={ref as React.Ref<HTMLDivElement>}
       data-slot="chat-tab-strip"
-      role="tablist"
-      className={cn('flex h-9 items-center gap-0.5 overflow-x-auto bg-hover-surface px-1.5 text-[12.5px] [scrollbar-width:none]', className)}
+      role={navigation ? undefined : 'tablist'}
+      aria-label={label}
+      className={cn('flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]', className)}
+      {...props}
     >
       {children}
       {onNew ? (
-        <IconButton size="sm" aria-label={newLabel} onClick={onNew}>
+        <IconButton variant="quiet" size="sm" aria-label={newLabel} onClick={onNew} className="ml-0.5 shrink-0">
           <PlusIcon />
         </IconButton>
       ) : null}
-    </div>
+    </Strip>
   );
 }
 
+/**
+ * The drag contract of the `SortableChatTab` around a tab, which its frame
+ * and its link wear, and where the tab tells it the name it draws.
+ */
+const TabSort = React.createContext<
+  | (ReturnType<typeof useSortableControl> & {
+      setName: (name: string | undefined) => void;
+      onContextMenu?: (event: React.MouseEvent) => void;
+    })
+  | null
+>(null);
+
+/**
+ * Makes the `ChatTab` (or `ChatTabSkeleton`) inside it a sortable item, on
+ * the drag layer: put the tabs in a horizontal `SortableGroup` inside a
+ * `DragProvider`, in the strip. A click or Enter still opens the tab, a drag
+ * past 5px or Space picks it up; its own place is the drop slot, the lifted
+ * copy is the provider's `overlay` (a plain `ChatTab`, outside this), and
+ * the neighbours slide. Its close never picks it up, and on a touch screen
+ * a swipe along the strip scrolls it rather than dragging. It draws nothing of its own, so the strip's
+ * spacing and hairlines are the tabs' as ever. A drag is announced by the
+ * name the tab draws (its text), or `label`. Where the order is kept is
+ * the app's. `onContextMenu` is a right-click anywhere on the tab, its close
+ * included: the app's own menu for it, in place of the browser's.
+ */
+function SortableChatTab({
+  id,
+  label,
+  onContextMenu,
+  children,
+}: {
+  id: string;
+  label?: string;
+  onContextMenu?: (event: React.MouseEvent) => void;
+  children: React.ReactNode;
+}) {
+  // A screen reader hears the name the tab draws, unless the caller names it.
+  const [name, setName] = React.useState<string>();
+  const sortable = useSortableControl({ id, data: { type: 'chat-tab', label: label ?? name } });
+  return (
+    <TabSort.Provider value={{ ...sortable, setName, onContextMenu }}>{children}</TabSort.Provider>
+  );
+}
+
+/** Each kind of dot on a tab's mark, and what a screen reader hears when the caller names nothing. */
+const TAB_ATTENTION = {
+  'needs-you': { label: 'Needs input', className: 'bg-warning' },
+  done: { label: 'Done', className: 'bg-primary' },
+  unread: { label: 'Unread', className: 'bg-primary' },
+} as const;
+
+/**
+ * A tab's frame: one width that shrinks to fit the strip, on the small rung
+ * (the bar of tabs points it at the medium one), the shown one lit on its card
+ * inside a hairline, and a hairline between two tabs that are not shown.
+ */
+const TAB_FRAME = cn(
+  'group/tab relative flex h-(--control-h-sm) min-w-24 shrink basis-40 items-center gap-2.5 rounded-sm border border-transparent pr-1 pl-3 text-sm text-fg-muted transition-colors duration-fast',
+  'data-active:border-border-subtle data-active:bg-(--chat-tab-lit) data-active:font-medium data-active:text-fg',
+  "not-first:before:absolute not-first:before:top-1/2 not-first:before:-translate-y-1/2 not-first:before:-left-0.75 not-first:before:h-3.5 not-first:before:w-px not-first:before:bg-border-subtle not-first:before:content-['']",
+  'data-active:before:hidden [[data-active]+&]:before:hidden',
+);
+
+/**
+ * One open thing in a `ChatTabStrip`: its mark, its name, its close. Every
+ * tab is the same width whatever its name, the way a browser's are: 160px
+ * while the strip has room, then all shrinking alike down to 96px as more
+ * open, past which the strip scrolls; so lighting a tab never moves the
+ * strip. The close of a tab not shown takes no room until it is hovered or
+ * focused, so a narrow tab keeps its name. The shown one is lit, on the card inside a hairline, so on a strip that
+ * stands on the recessed ground it reads as part of the page under it; the rest are flat on the
+ * strip's ground with a hairline between two of them. A long name fades out (`fade-end`) rather than
+ * ending in an ellipsis; a name that fits ends before the fade. What it needs from the reader is a dot on its mark (amber
+ * `needs-you`, blue `done` and `unread`, as a sidebar row draws them), work
+ * in flight its name's shimmer. With `render` (a router `Link`) it is a link
+ * to a page, in a strip that is `navigation`.
+ */
 function ChatTab({
-  dot,
+  icon,
+  attention,
+  attentionLabel,
+  working = false,
   active = false,
   onClose,
   closeLabel = 'Close tab',
+  render,
+  title,
   className,
   children,
   ...props
 }: Omit<React.ComponentProps<'button'>, 'type'> & {
-  /** The run-state dot: `success` running, `warning` needs input. */
-  dot?: 'success' | 'warning' | 'danger';
+  /** The mark before the name: an agent's, a bot's face, a glyph. */
+  icon?: React.ReactNode;
+  attention?: keyof typeof TAB_ATTENTION;
+  attentionLabel?: string;
+  /** Whether what the tab holds is at work: the name shimmers while it is. */
+  working?: boolean;
   active?: boolean;
   onClose?: () => void;
   closeLabel?: string;
+  /** What the tab is: a link (`<Link to=… />`) instead of a button. */
+  render?: React.ReactElement;
 }) {
+  const sortable = React.useContext(TabSort);
+  const setName = sortable?.setName;
+  const name = typeof children === 'string' ? children : undefined;
+  // Tells the `SortableChatTab` around it the name a drag of it is announced by.
+  React.useEffect(() => setName?.(name), [setName, name]);
   return (
     <span
       data-slot="chat-tab"
       data-active={active || undefined}
+      title={title}
+      {...sortable?.node}
+      onContextMenu={sortable?.onContextMenu}
       className={cn(
-        'group/tab flex h-6.5 max-w-50 shrink-0 items-center gap-1.5 rounded-sm px-2.5 text-fg-muted data-active:bg-canvas data-active:text-fg',
-        onClose && active && 'pr-1',
+        TAB_FRAME,
+        'hover:bg-hover-surface hover:text-fg hover:before:hidden [:hover+&]:before:hidden',
+        sortable?.node.className,
+        // On a touch screen a swipe along the strip scrolls it rather than lifting the tab.
+        sortable && 'touch-pan-x',
         className,
       )}
     >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={active}
-        className="flex min-w-0 items-center gap-1.5 outline-none focus-visible:underline"
+      <ButtonPrimitive
+        role={render ? undefined : 'tab'}
+        aria-selected={render ? undefined : active}
+        aria-current={render && active ? 'page' : undefined}
+        render={render}
+        nativeButton={render === undefined}
+        className="flex h-full min-w-0 flex-1 items-center gap-2 text-current no-underline outline-none focus-visible:underline"
         {...props}
+        {...sortable?.control}
       >
-        {dot ? (
-          <span
-            aria-hidden
-            className={cn('size-1.5 shrink-0 rounded-pill', dot === 'success' ? 'bg-success' : dot === 'warning' ? 'bg-warning' : 'bg-danger')}
-          />
+        {icon || attention ? (
+          <span className="relative flex shrink-0 [&_svg]:size-3.5">
+            {icon}
+            {attention ? (
+              <span
+                role="img"
+                aria-label={attentionLabel ?? TAB_ATTENTION[attention].label}
+                className={cn(
+                  'absolute -top-0.75 -right-0.75 size-1.75 rounded-pill ring-2 ring-(--chat-tab-ground) group-data-active/tab:ring-(--chat-tab-lit)',
+                  !icon && 'static',
+                  TAB_ATTENTION[attention].className,
+                )}
+              />
+            ) : null}
+          </span>
         ) : null}
-        <span className="truncate">{children}</span>
-      </button>
-      {onClose && active ? (
-        <button
-          type="button"
+        <span
+          className={cn(
+            'fade-end min-w-0 flex-1 overflow-hidden text-left whitespace-nowrap',
+            working && 'motion-safe:animate-shimmer',
+          )}
+        >
+          {children}
+        </span>
+      </ButtonPrimitive>
+      {onClose ? (
+        <IconButton
+          variant="quiet"
+          size="xs"
           aria-label={closeLabel}
           onClick={onClose}
-          className="flex size-4.5 shrink-0 items-center justify-center rounded-xs text-fg-subtle outline-none hover:bg-hover-surface hover:text-fg focus-visible:ring-2 focus-visible:ring-ring"
+          {...(sortable ? dragIgnore : {})}
+          className="hidden group-focus-within/tab:flex group-hover/tab:flex group-data-active/tab:flex focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <XIcon className="size-3" />
-        </button>
+          <XIcon />
+        </IconButton>
       ) : null}
+    </span>
+  );
+}
+
+/**
+ * A tab whose name has not arrived yet (its list is still loading), on the
+ * tab's own frame, so the strip has its tabs' widths from the first paint
+ * and nothing moves when the name lands. `active` when it stands for the
+ * page on screen.
+ */
+function ChatTabSkeleton({ active = false, className }: { active?: boolean; className?: string }) {
+  // In a sortable strip a placeholder is a tab like the others: it holds its slot and drags by its frame.
+  const sortable = React.useContext(TabSort);
+  return (
+    <span
+      data-slot="chat-tab"
+      data-active={active || undefined}
+      aria-hidden
+      {...sortable?.node}
+      className={cn(TAB_FRAME, sortable?.node.className, sortable && 'touch-pan-x', className)}
+    >
+      <Skeleton shape="sm" className="size-3.5 shrink-0" />
+      <Skeleton className="h-2.5 w-20 min-w-0" />
     </span>
   );
 }
@@ -282,7 +474,7 @@ function ChatTrayButton({
       type="button"
       data-slot="chat-tray-button"
       className={cn(
-        'inline-flex h-7 items-center gap-1.5 rounded-pill px-2.5 text-[13px] text-fg outline-none transition-colors duration-fast hover:bg-hover-surface focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-hover-surface [&_svg]:size-3.5 [&_svg]:shrink-0',
+        'inline-flex h-(--control-h-sm) items-center gap-1.5 rounded-pill px-2.5 text-[13px] text-fg outline-none transition-colors duration-fast hover:bg-hover-surface focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-hover-surface [&_svg]:size-3.5 [&_svg]:shrink-0',
         className,
       )}
       {...props}
@@ -294,5 +486,15 @@ function ChatTrayButton({
   );
 }
 
-export { ChatEmptyState, ChatHeader, ChatHeaderTag, ChatTab, ChatTabStrip, ChatTrayButton, ThreadFindBar };
+export {
+  ChatEmptyState,
+  ChatHeader,
+  ChatHeaderTag,
+  ChatTab,
+  ChatTabSkeleton,
+  ChatTabStrip,
+  ChatTrayButton,
+  SortableChatTab,
+  ThreadFindBar,
+};
 export type { ThreadFindLabels };

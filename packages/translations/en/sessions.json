@@ -188,7 +188,7 @@
         "description": "The agent asks before it runs anything."
       },
       "auto": {
-        "label": "Approve for me",
+        "label": "Auto",
         "description": "Edits and safe commands run; the rest still asks."
       },
       "full": {
@@ -328,6 +328,10 @@
     "markUnread": "Mark as unread",
     "markRead": "Mark as read",
     "unreadLabel": "Unread",
+    "mute": "Mute notifications",
+    "unmute": "Unmute notifications",
+    "mutedLabel": "Notifications muted",
+    "notifyTitle": "Notifications & read",
     "hide": "Hide",
     "show": "Show",
     "hidden": "Hidden",
@@ -352,7 +356,8 @@
     "openAtVendor": "Opens in {{vendor}}",
     "allHidden": "Every project is hidden. Show them again from the filter menu.",
     "noSessions": "No sessions yet. Start one with New session above.",
-    "noPinned": "No pinned sessions. Pin one from its menu, or turn off Pinned only in the filter menu."
+    "noPinned": "No pinned sessions. Pin one from its menu, or turn off Pinned only in the filter menu.",
+    "noSessionsPhone": "No sessions yet. Start one from the console on your computer; it shows up here."
   },
   "deleteSession": {
     "title": "Delete “{{name}}”?",
@@ -375,6 +380,12 @@
     "move": "Move selected to a project",
     "delete": "Delete selected",
     "clear": "Clear selection"
+  },
+  "group": {
+    "actions": "Actions for {{name}}",
+    "hideAll": "Hide all sessions",
+    "showAll": "Show all sessions",
+    "deleteAll": "Delete all sessions…"
   },
   "deleteSessions": {
     "title_one": "Delete {{count}} session?",
@@ -407,6 +418,7 @@
     "showAll": "Show all projects",
     "pinnedOnly": "Pinned only",
     "showHidden": "Show hidden sessions",
+    "unattended": "Remind me after 30 minutes unread",
     "newProject": "New project…",
     "allStatuses": "All statuses",
     "statuses": {
@@ -423,24 +435,20 @@
   },
   "share": {
     "title": "Share session",
-    "managing": "Sharing",
     "on": "on {{host}}",
     "thisHost": "this host",
     "loadFailed": "Could not load how this session is shared.",
-    "who": "Who",
     "audiences": {
-      "people": "Specific people",
+      "people": "Only people invited",
       "link": "Anyone with the link"
     },
-    "peoplePlaceholder": "Name or email",
+    "peoplePlaceholder": "Add people by email",
     "peopleLabel": "People to share with",
     "invite": "Invite {{email}}",
     "inviteHint": "Outside this workspace · they sign in to open it",
     "inviteEmpty": "Type a full email address to invite someone outside the workspace.",
     "outside": "outside workspace",
     "removePerson": "Remove {{name}}",
-    "peopleRequired": "Add at least one person.",
-    "linkHint": "Anyone who opens the link and signs in can watch. Link access is always view only.",
     "permission": "Permission",
     "access": {
       "read": {
@@ -452,36 +460,27 @@
         "hint": "Send prompts and commands. They run as you."
       }
     },
-    "writeLocked": "Write access needs named people. Switch to “Specific people” to grant it.",
-    "writeWarningTitle": "{{who}} will act as you on {{host}}",
+    "writeLocked": "A link only watches. Invite people to let them write.",
+    "writeWarningTitle": "{{who}} will act as you on {{host}}.",
     "writeWarningCount_one": "{{count}} person",
     "writeWarningCount_other": "{{count}} people",
     "writeWarningBody": "Everything they send runs with your credentials and your GitHub token. They can push, delete files and spend your quota.",
-    "writeAck": "I understand they act as me on this host",
-    "ackRequired": "Confirm you understand before giving write access.",
-    "duration": "For how long",
+    "writeAck": "I understand",
     "lifetimes": {
       "1h": "1 hour",
       "8h": "8 hours",
       "24h": "24 hours",
       "7d": "7 days",
-      "never": "Never expires"
+      "never": "Never"
     },
-    "endsRead": "Ends {{date}}. You can stop sharing any time.",
-    "endsWrite": "Ends {{date}}. Write access lasts 24 hours at most.",
-    "neverHint": "Does not expire. Access stays until you stop sharing.",
     "submit": {
-      "people": "Share",
       "link": "Create link",
       "write": "Give write access"
     },
     "submitting": "Sharing…",
     "failed": "The session could not be shared.",
-    "link": "Link",
     "copyLink": "Copy link",
     "copied": "Copied",
-    "linkHintLink": "Anyone who signs in can watch. Never shows write controls.",
-    "linkHintPeople": "Only the people below can open it. Others see “You don’t have access”.",
     "whoHasAccess": "Who has access",
     "you": "{{email}} · you",
     "roles": {
@@ -492,15 +491,9 @@
     "anyoneRow": "Anyone with the link",
     "anyoneRowHint": "Must sign in to open",
     "removeAccess": "Remove access",
-    "expired": "ended",
-    "never": "never",
+    "expired": "Ended",
     "stop": "Stop sharing",
     "stopping": "Stopping…",
-    "addPeople": "Add people",
-    "addTitle": "Add people",
-    "addSubmit": "Add",
-    "addHint": "They get the same access as the people already on it: {{role}}, until the share ends.",
-    "done": "Done",
     "updateFailed": "That change did not land. Try again.",
     "status": {
       "share": "Share",
@@ -508,15 +501,38 @@
       "write": "Shared · can write",
       "link": "link"
     },
-    "statusTitle": "Share this session"
+    "statusTitle": "Share this session",
+    "inviteSubmit": "Invite",
+    "inviting": "Inviting…",
+    "inviteNarrows": "Inviting someone limits the link to the people you invite.",
+    "live": "Shared",
+    "generalAccess": "General access",
+    "audiencesShort": {
+      "people": "Invited only",
+      "link": "Anyone with link"
+    },
+    "audienceHints": {
+      "people": "Only the people you invite can open it",
+      "peopleFromLink": "Invite someone above to limit the link to them",
+      "link": "Anyone with the link can watch"
+    },
+    "expires": "Expires",
+    "expiresRead": "You can stop sharing any time",
+    "expiresWrite": "Write access lasts a day at most",
+    "writeWarningAnyone": "Whoever you invite will act as you on {{host}}.",
+    "notShared": "Only you can see this session.",
+    "accessHints": {
+      "read": "Watches live, can’t type",
+      "write": "Types into it as you"
+    }
   },
   "shared": {
+    "historyFailed": "Couldn't load the terminal's history.",
     "viewOnly": "View only",
     "canWrite": "Can edit",
     "endsIn": "Ends in {{time}}",
     "leave": "Leave",
     "sharedBy": "Shared by {{name}}",
-    "viewOnlyBy": "View only · shared by {{name}}",
     "state": {
       "live": "Running",
       "stopped": "Stopped"
@@ -551,7 +567,8 @@
     "stopped": {
       "title": "This session is stopped",
       "body": "Its terminal isn’t running. Whoever shared it can restart it, and this page will open it again."
-    }
+    },
+    "home": "Oppenheimer home"
   },
   "screen": {
     "loadFailed": "Couldn’t refresh this session."
@@ -573,7 +590,7 @@
     "composer": {
       "placeholder": "Message {{agent}}",
       "placeholderAnyAgent": "Message the agent",
-      "suggestion": "{{suggestion}}  ·  Tab to use it",
+      "suggestion": "Tab to use it  ·  {{suggestion}}",
       "send": "Send",
       "stop": "Stop",
       "attach": "Attach files",
@@ -624,7 +641,8 @@
     "tasks_other": "{{done}} of {{count}} tasks done",
     "notice": {
       "interrupted": "You stopped this turn",
-      "compacted": "Context compacted"
+      "compacted": "Context compacted",
+      "model": "Model changed to <model>{{model}}</model>"
     },
     "task": {
       "completed": "Background task finished",
@@ -689,6 +707,28 @@
       "dismissed": "You dismissed the questions",
       "noAnswer": "No answer read"
     },
+    "permission": {
+      "command": "Run this command?",
+      "edit": "Make this edit?",
+      "write": "Create this file?",
+      "web": "Open this page?",
+      "tool": "Use this tool?",
+      "allowOnce": "Allow once",
+      "alwaysAllow": "Always allow",
+      "deny": "Deny",
+      "denyHint": "Stop, and tell {{agent}} what to do instead",
+      "keys": "{{first}}–{{last}} to choose · Esc to deny",
+      "withNote": "Deny with a note",
+      "note": "What should {{agent}} do instead?",
+      "noteLabel": "Your note for {{agent}}",
+      "noteHint": "Enter to send · Esc to go back",
+      "sendNote": "Deny and send",
+      "back": "Back",
+      "allowed": "Allowed · {{agent}} goes on",
+      "denied": "Denied · {{agent}} stops here",
+      "caution": "Look closely: this can delete or overwrite work",
+      "truncated": "The rest of this change is longer than the chat shows"
+    },
     "explored": {
       "title": "Explored"
     },
@@ -747,16 +787,10 @@
     "closeTab": "Close {{name}}",
     "launcher": {
       "title": "Open beside this session",
-      "description": "Keep this session in view while you work on something else.",
       "terminal": "Terminal",
-      "terminalDetail": "A shell in this session's worktree",
-      "session": "Session",
-      "sessionDetail": "Another session, on any host",
-      "bot": "Bot",
-      "botDetail": "Pick one of your bots and chat",
-      "browserDetail": "The session's dev server",
-      "simulatorDetail": "The device the session's agent drives",
-      "desktopDetail": "The host's own screen",
+      "session": "Another session",
+      "sessionDetail": "Any host",
+      "bot": "A bot",
       "back": "Back",
       "sessions": "Pick a session",
       "searchSessions": "Search sessions",
@@ -765,11 +799,12 @@
       "searchBots": "Search bots",
       "noBots": "No bot yet. Create one under Employees.",
       "noMatch": "Nothing matches “{{query}}”.",
-      "agent": "Agent",
-      "agentDetail": "Another agent in this worktree",
+      "agent": "Another agent",
+      "agentDetail": "Same worktree",
       "agents": "Pick an agent",
       "agentShares": "It works in this session's worktree, on the same files and git index as the agent already there.",
-      "noAgents": "No agent can start beside this session. Switch one on in Settings → Agents."
+      "noAgents": "No agent can start beside this session. Switch one on in Settings → Agents.",
+      "sideChats": "Side chats"
     },
     "terminal": {
       "name": "Terminal {{index}}",
@@ -902,6 +937,36 @@
       "agentTitle": "2. Ask a coding agent",
       "agentBody": "Paste this into Claude Code, or another coding agent, in a checkout of the repository. It adds the hook and its settings, then tells you what to set in claude.ai. Your key isn’t in the prompt: you paste it into claude.ai yourself.",
       "agentLabel": "Prompt for your agent"
+    }
+  },
+  "mobile": {
+    "notFound": "This session is gone. It may have been deleted from another device.",
+    "shareLink": "Share link",
+    "actions": "Session actions",
+    "answerFailed": "The answer didn't reach the agent. Try again.",
+    "needsApproval": "Needs approval",
+    "keys": "Terminal keys",
+    "replyToAgent": "Reply to the agent",
+    "reply": "Reply or run a command",
+    "starting": "Starting the session on its host…",
+    "cloud": "This session runs on {{place}}. Open it there to follow it.",
+    "openCloud": "Open in browser",
+    "failed": "The session could not be started.",
+    "connecting": "Connecting…",
+    "steps_one": "{{count}} step",
+    "steps_other": "{{count}} steps",
+    "loadFailed": "This session could not be loaded."
+  },
+  "tabs": {
+    "label": "Open sessions",
+    "new": "New session",
+    "close": "Close {{name}}",
+    "menu": {
+      "close": "Close tab",
+      "closeOthers": "Close other tabs",
+      "closeLeft": "Close tabs to the left",
+      "closeRight": "Close tabs to the right",
+      "closeAll": "Close all tabs"
     }
   }
 }

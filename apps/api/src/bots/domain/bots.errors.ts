@@ -269,4 +269,34 @@ export const BotErrors = {
     message: 'This message takes no reaction',
     httpStatus: 422,
   },
+  /** A form of another bot, or in another workspace. */
+  FORM_NOT_FOUND: {
+    code: 'BOTS_046',
+    message: 'Form not found',
+    httpStatus: 404,
+  },
+  /** Values that do not fit the form: a required field blank, a number out of bounds, an option it lacks. */
+  FORM_VALUES_INVALID: {
+    code: 'BOTS_047',
+    message: 'The values do not fit the form',
+    httpStatus: 422,
+  },
+  /** A form already submitted, dismissed, or retired by a new message. */
+  FORM_DECIDED: {
+    code: 'BOTS_048',
+    message: 'The form was already sent',
+    httpStatus: 409,
+  },
+  /** A key added to a provider that holds `MODEL_PROVIDER_KEYS_MAX` already. */
+  PROVIDER_KEYS_FULL: {
+    code: 'BOTS_049',
+    message: 'The provider holds as many keys as it can',
+    httpStatus: 409,
+  },
+  /** One of a provider's keys, by id, that the workspace does not have. */
+  PROVIDER_KEY_NOT_FOUND: {
+    code: 'BOTS_050',
+    message: 'Provider key not found',
+    httpStatus: 404,
+  },
 } as const satisfies Record<string, ErrorDefinition>;

@@ -211,13 +211,17 @@
     "noModel": "Ningún modelo coincide con «{{query}}».",
     "permission": {
       "label": "Nivel de aprobación",
+      "ask": {
+        "label": "Pedir aprobación",
+        "description": "Te pregunta antes de todo lo que sale de Oppenheimer."
+      },
       "auto": {
-        "label": "Aprobar por mí",
-        "description": "Edita archivos y ejecuta comandos sin preguntar."
+        "label": "Auto",
+        "description": "Un revisor deja ejecutarse lo que pediste; lo arriesgado sigue preguntando."
       },
       "full": {
         "label": "Acceso total",
-        "description": "Todo, sin supervisión, en la máquina principal del bot."
+        "description": "Nunca pregunta. Todo se ejecuta, sin supervisión."
       }
     },
     "saveFailed": "No se ha podido cambiar el bot.",
@@ -226,6 +230,22 @@
       "answered": "Respondiste: {{summary}}",
       "dismissed": "Descartaste: {{summary}}",
       "failed": "No se pudieron enviar tus respuestas."
+    },
+    "form": {
+      "label": "Formulario",
+      "submit": "Enviar",
+      "sending": "Enviando…",
+      "sent": "Enviado",
+      "dismiss": "Ahora no",
+      "required": "Obligatorio",
+      "optional": "Opcional",
+      "choose": "Elige una opción",
+      "submitted": "Enviaste: {{title}}",
+      "dismissed": "Descartaste: {{title}}",
+      "blank": "En blanco",
+      "failed": "No se pudo enviar el formulario.",
+      "fixFields": "Revisa los campos marcados.",
+      "loadFailed": "No se ha podido leer el formulario que espera este bot."
     },
     "approval": {
       "needsInput": "Necesita tu respuesta",
@@ -351,8 +371,8 @@
       "unknown": "algo salió mal"
     },
     "openSession": "Abrir sesión",
-    "hideToolCalls": "Ocultar llamadas a herramientas, rutinas y cambios de tareas",
-    "showToolCalls": "Mostrar llamadas a herramientas, rutinas y cambios de tareas",
+    "hideToolCalls": "Ocultar el trabajo del bot: herramientas, rutinas, modelo y tiempo",
+    "showToolCalls": "Mostrar el trabajo del bot: herramientas, rutinas, modelo y tiempo",
     "goal": {
       "title": "Objetivo: {{objective}}",
       "progress": "{{step}} de {{limit}} continuaciones",
@@ -437,6 +457,9 @@
         "ruleReview_one": "{{count}} revisión de reglas",
         "ruleReview_other": "{{count}} revisiones de reglas",
         "ruleReview_many": "{{count}} revisiones de reglas",
+        "autoReview_one": "{{count}} revisión automática",
+        "autoReview_other": "{{count}} revisiones automáticas",
+        "autoReview_many": "{{count}} revisiones automáticas",
         "dream_one": "{{count}} orden de memoria",
         "dream_other": "{{count}} órdenes de memoria",
         "dream_many": "{{count}} órdenes de memoria",
@@ -795,8 +818,9 @@
         "changed_many": "{{count}} cambiadas por ti"
       },
       "preset": {
-        "auto": "Las herramientas que dejas en su valor por defecto siguen Aprobar por mí: todo lo que sale de Oppenheimer pregunta antes.",
-        "full": "Las herramientas que dejas en su valor por defecto siguen Acceso total: se ejecutan sin preguntar."
+        "ask": "Las herramientas que dejas en su valor por defecto siguen Pedir aprobación: todo lo que sale de Oppenheimer pregunta antes.",
+        "auto": "Las herramientas que dejas en su valor por defecto siguen Auto: todo lo que sale de Oppenheimer pasa antes por un revisor, que deja ejecutarse lo que pediste y te deja el resto a ti. Una herramienta que pones en Preguntar siempre pregunta.",
+        "full": "Las herramientas que dejas en su valor por defecto siguen Acceso total: se ejecutan sin preguntar, también las que siempre preguntan. Enviar correo, y lo que pones en Preguntar o pide una regla, siguen esperando tu sí."
       },
       "decisions": {
         "allow": "Permitir",
@@ -874,7 +898,14 @@
       "addCount_other": "Añadir {{count}} chats",
       "addCount_many": "Añadir {{count}} chats",
       "telegramTitle": "Telegram · {{name}}",
-      "telegramMeta": "Te responde allí. Los grupos y otras personas en Telegram llegan después."
+      "telegramMeta": "Te responde allí. Los grupos y otras personas en Telegram llegan después.",
+      "tabs": {
+        "label": "Canal",
+        "whatsapp": "WhatsApp",
+        "telegram": "Telegram",
+        "slack": "Slack"
+      },
+      "noTelegram": "Ningún bot de Telegram responde como este bot todavía. Elígelo para uno en Ajustes → Telegram."
     },
     "slack": {
       "title": "Slack",
@@ -943,6 +974,25 @@
     "manage": "Bots en {{section}}",
     "checkedHint": "Los bots marcados aparecen en {{section}}.",
     "manageAll": "Gestionar en {{employees}}",
-    "hide": "Ocultar de {{section}}"
+    "hide": "Ocultar de {{section}}",
+    "faceWaiting": "{{name}}, te necesita",
+    "faceUnread": "{{name}}, sin leer",
+    "faceWorking": "{{name}}, trabajando",
+    "more_one": "{{count}} bot más: mostrar la lista",
+    "more_many": "{{count}} bots más: mostrar la lista",
+    "more_other": "{{count}} bots más: mostrar la lista"
+  },
+  "mobile": {
+    "search": "Buscar empleados",
+    "loadFailed": "No se pudieron cargar tus empleados.",
+    "ungrouped": "Sin grupo",
+    "noMatches": "Ningún empleado se llama «{{query}}».",
+    "empty": "Aún no hay empleados. Crea uno desde la consola en tu ordenador.",
+    "notFound": "Este empleado ya no existe. Puede que se haya eliminado desde otro dispositivo.",
+    "chatFailed": "No se pudo cargar el chat.",
+    "actions": "Acciones del empleado",
+    "decideFailed": "La decisión no llegó al bot. Vuelve a intentarlo.",
+    "answerFailed": "La respuesta no llegó al bot. Vuelve a intentarlo.",
+    "botLoadFailed": "No se pudo cargar este empleado."
   }
 }

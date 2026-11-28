@@ -99,6 +99,16 @@ export interface WorkspaceSpec {
   sessions?: SessionSpec[];
   /** The bot's home host, by name. */
   home?: string;
+  /**
+   * The bot's permission level (default `ask`, Ask for approval: every write
+   * raises a card; `auto` passes no reviewer here, so it raises the card too).
+   */
+  permission?: 'ask' | 'auto' | 'full';
+  /**
+   * What a write does once it runs (under Full access): given the command and
+   * the folded sessions, its result. Without it every write throws.
+   */
+  onCommand?: (command: unknown, sessions: readonly WorkSessionEntity[]) => unknown;
 }
 
 /** What a `run_command` stand-in, or any write stand-in, saw: the calls are scored, not run. */
@@ -378,12 +388,15 @@ export function workspace(spec: WorkspaceSpec): Workspace {
   const links = new BotSessionLinkResolver({
     getOrThrow: () => 'https://app.oppenheimer.local',
   } as unknown as ConstructorParameters<typeof BotSessionLinkResolver>[0]);
-  // A write reaches nothing: the stand-ins in front of every write tool are the eval's.
+  // A write reaches nothing but the case's own stand-in, when it has one.
   const commandBus = {
-    execute: async () => {
+    execute: async (command: unknown) => {
+      if (spec.onCommand) return spec.onCommand(command, sessions);
       throw new Error('The eval runs no command.');
     },
   } as unknown as CommandBus;
+  // A prompt or an answer that ran follows its task; the eval watches nothing.
+  const watches = { follow: async () => '' };
   const home = spec.hosts.find((host) => host.name === spec.home) ?? null;
   const context: BotToolContext = {
     owner,
@@ -393,7 +406,7 @@ export function workspace(spec: WorkspaceSpec): Workspace {
     turnId: 'turn-1',
     homeHostId: home?.id ?? null,
     timeZone: 'Europe/Madrid',
-    permission: 'auto',
+    permission: spec.permission ?? 'ask',
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
     credentialScopes: null,
@@ -403,7 +416,7 @@ export function workspace(spec: WorkspaceSpec): Workspace {
   const areas = [
     new BotHostToolsFactory(queryBus, commandBus, links),
     new BotPlanToolsFactory(queryBus, commandBus),
-    new BotSessionToolsFactory(queryBus, commandBus, {} as never, {} as never, links),
+    new BotSessionToolsFactory(queryBus, commandBus, watches as never, {} as never, links),
   ];
   const definitions = areas.flatMap((area) =>
     area.definitions().map((definition) => ({ group: area.group, definition })),

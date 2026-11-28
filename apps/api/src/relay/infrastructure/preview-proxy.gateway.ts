@@ -25,10 +25,10 @@ import {
   type AttachTicket,
 } from '../../sessions/application/session-lookup.port';
 import {
-  PREVIEW_COOKIE,
   PREVIEW_ENTER_PATH,
   type PreviewAddress,
   previewAddressOf,
+  previewCookieName,
   previewOrigin,
   safePreviewPath,
 } from '../../sessions/domain/session-preview.policy';
@@ -36,7 +36,7 @@ import { BoundedMap } from './bounded-map.util';
 import { BrowserAttachGateway, REAUTHORIZE_INTERVAL_MS } from './browser-attach.gateway';
 import { LinkPortStream, PortRefusedError } from './link-port-stream.util';
 import {
-  cookieValue,
+  cookieValues,
   downstreamHeaders,
   PREVIEW_COOKIE_TTL_MS,
   type PreviewCookieClaim,
@@ -47,6 +47,7 @@ import {
   verifyPreviewCookie,
 } from './preview-http.util';
 import { refuseUpgrade } from './upgrade.util';
+import { isVisualFrameHost, serveVisualFrame } from './visual-frame.util';
 
 /** Readers whose last judgement is remembered, so a page's hundred requests are judged once a minute. */
 const MAX_JUDGED = 1_000;
@@ -77,6 +78,8 @@ type Judged = { at: number; verdict: Promise<{ allowed: boolean; hostId?: string
  *   alive across requests by an agent per session's port; an upgrade is a
  *   stream of its own, piped raw.
  * - **As what:** the app sees `localhost:<port>` (`preview-http.util.ts`).
+ * - **And:** `visuals.<domain>` is not a preview but the static page an
+ *   agent's visual HTML runs in (`visual-frame.util.ts`).
  *
  * Off (no `PREVIEW_BASE_URL`), it listens on nothing.
  */
@@ -118,6 +121,11 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
   /** The previews' server: every preview origin's requests and upgrades, and a 404 for any other host. */
   createServer(): Server {
     const server = createServer((req, res) => {
+      // The visuals origin is a static page, the same for everyone: no reader to judge.
+      if (this.base && isVisualFrameHost(this.base, req.headers.host)) {
+        serveVisualFrame(req, res, this.consoleOrigin);
+        return;
+      }
       const address = this.addressOf(req);
       if (!address) {
         page(res, 404, 'Not a preview of this deployment.');
@@ -307,16 +315,17 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
     req: IncomingMessage,
     address: PreviewAddress,
   ): Promise<{ claim: PreviewCookieClaim; link: RunnerLink } | null> {
-    const value = cookieValue(req.headers.cookie, PREVIEW_COOKIE);
-    const claim = verifyPreviewCookie(this.cookieKey, value, Date.now());
-    if (!claim || !value || claim.sessionId !== address.sessionId || claim.port !== address.port) {
-      return null;
+    const now = Date.now();
+    for (const value of cookieValues(req.headers.cookie, previewCookieName(this.secureCookies))) {
+      const claim = verifyPreviewCookie(this.cookieKey, value, now);
+      if (!claim || claim.sessionId !== address.sessionId || claim.port !== address.port) continue;
+      const verdict = await this.judge(value, claim);
+      if (!verdict.allowed || !verdict.hostId) continue;
+      const link = this.links.find(verdict.hostId);
+      if (!link?.capabilities.includes('port.forward')) continue;
+      return { claim, link };
     }
-    const verdict = await this.judge(value, claim);
-    if (!verdict.allowed || !verdict.hostId) return null;
-    const link = this.links.find(verdict.hostId);
-    if (!link?.capabilities.includes('port.forward')) return null;
-    return { claim, link };
+    return null;
   }
 
   private judge(key: string, claim: PreviewCookieClaim): Judged['verdict'] {

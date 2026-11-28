@@ -3,6 +3,7 @@ import { OutboxMessageSchema } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { ApiTokenOrmEntity } from '../api-tokens/database/api-token.orm-entity';
 import { Account } from '../auth/database/account.orm-entity';
+import { CredentialCutoffOrmEntity } from '../auth/database/credential-cutoff.orm-entity';
 import { OAuthAccessTokenOrmEntity } from '../auth/database/oauth-access-token.orm-entity';
 import { OAuthApplicationOrmEntity } from '../auth/database/oauth-application.orm-entity';
 import { OAuthConsentOrmEntity } from '../auth/database/oauth-consent.orm-entity';
@@ -28,6 +29,7 @@ import { BotApprovalOrmEntity } from '../bots-chat/database/bot-approval.orm-ent
 import { BotAttachmentOrmEntity } from '../bots-chat/database/bot-attachment.orm-entity';
 import { BotConversationOrmEntity } from '../bots-chat/database/bot-conversation.orm-entity';
 import { BotConversationSummaryOrmEntity } from '../bots-chat/database/bot-conversation-summary.orm-entity';
+import { BotFormOrmEntity } from '../bots-chat/database/bot-form.orm-entity';
 import { BotGoalOrmEntity } from '../bots-chat/database/bot-goal.orm-entity';
 import { BotLoopOrmEntity } from '../bots-chat/database/bot-loop.orm-entity';
 import { BotMemoryDreamOrmEntity } from '../bots-chat/database/bot-memory-dream.orm-entity';
@@ -123,6 +125,7 @@ export default new DataSource({
     OAuthApplicationOrmEntity,
     OAuthAccessTokenOrmEntity,
     OAuthConsentOrmEntity,
+    CredentialCutoffOrmEntity,
     RoleOrmEntity,
     AccessGrantOrmEntity,
     GithubInstallationOrmEntity,
@@ -194,6 +197,7 @@ export default new DataSource({
     InboxReportOrmEntity,
     BotApprovalOrmEntity,
     BotQuestionOrmEntity,
+    BotFormOrmEntity,
     BotToolPermissionOrmEntity,
     BotPermissionRuleOrmEntity,
     BotConversationSummaryOrmEntity,

@@ -1700,7 +1700,7 @@ export type SessionResponseDto = {
      */
     agent: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell' | 'cursor';
     /**
-     * Where the session runs: `worktree`, a checkout the runner made for each repository, `folder`, a folder already on the host, where nothing is cloned or written (`product/versions/mvp/24-session-places.md`), or `cloud`, a vendor's cloud: Claude Code's, started from the host and living on claude.ai/code, or one the control plane launched with no host (Cursor's, with `cloud` set).
+     * Where the session runs: `worktree`, a checkout the runner made for each repository, `folder`, a folder already on the host, where nothing is cloned or written (`product/design/sessions/session-places.md`), or `cloud`, a vendor's cloud: Claude Code's, started from the host and living on claude.ai/code, or one the control plane launched with no host (Cursor's, with `cloud` set).
      */
     place: 'worktree' | 'folder' | 'cloud';
     /**
@@ -1713,7 +1713,7 @@ export type SessionResponseDto = {
     cloudSessionId?: string | null;
     launch: SessionLaunchResponseDto;
     /**
-     * The derived group the sidebar dot shows, computed from the row by `sessionGroup` (`product/versions/mvp/03-control-plane.md`).
+     * The derived group the sidebar dot shows, computed from the row by `sessionGroup` (`product/design/foundations/control-plane.md`).
      */
     state: 'working' | 'waiting-on-you' | 'ready-for-review' | 'landing' | 'idle' | 'resolved';
     /**
@@ -1727,7 +1727,7 @@ export type SessionResponseDto = {
     agentSessionId?: string | null;
     lastEventAt?: string | null;
     /**
-     * When the agent entered the state it was last observed in (`blocked`, `working`…); null until a second report of that state is recorded. A blocked wait is named by it (the Inbox, `product/versions/mvp/29-inbox.md` §3).
+     * When the agent entered the state it was last observed in (`blocked`, `working`…); null until a second report of that state is recorded. A blocked wait is named by it (the Inbox, `product/design/console/inbox.md` §3).
      */
     observedSince?: string | null;
     /**
@@ -1747,6 +1747,10 @@ export type SessionResponseDto = {
      * Hidden from the console’s sidebar until the person shows hidden sessions (`PUT /sessions/{id}/visibility`, or `hidden` at create). Display only: a hidden session runs like any other.
      */
     hidden: boolean;
+    /**
+     * The finished turn nobody has read yet (`ready-for-review`, the console’s blue dot), named the same while it stays unread, whatever else the log records: what `POST /sessions/{id}/report/acknowledge` reads. Null when there is none or it was read.
+     */
+    unreadReport: string | null;
     /**
      * What the control plane could not do for this request. Empty on a read; `host_offline` means the command was recorded but no link to the host exists, so the work is owed.
      */
@@ -2302,6 +2306,83 @@ export type SessionWindowsResponseDto = {
      * The session’s tmux windows, in index order.
      */
     windows: Array<SessionTerminalWindowDto>;
+};
+
+export type SessionChangedFileDto = {
+    /**
+     * Relative to the checkout’s root, `/`-separated.
+     */
+    path: string;
+    /**
+     * Where a renamed or copied file came from.
+     */
+    oldPath: string | null;
+    /**
+     * `untracked` is new and never added to git.
+     */
+    status: 'added' | 'modified' | 'deleted' | 'renamed' | 'copied' | 'type_changed' | 'untracked';
+    /**
+     * Lines added; 0 for a binary file.
+     */
+    additions: number;
+    /**
+     * Lines removed; 0 for a binary file.
+     */
+    deletions: number;
+    binary: boolean;
+    /**
+     * The file’s unified diff from its `diff --git` line; null when binary or left out.
+     */
+    patch: string | null;
+    /**
+     * The patch was left out: too long for one read, or not read in time.
+     */
+    patchOmitted: boolean;
+};
+
+export type SessionCheckoutChangesDto = {
+    /**
+     * `owner/name`.
+     */
+    repository: string;
+    checkoutId: string | null;
+    /**
+     * What the session’s branch was cut from.
+     */
+    baseBranch: string | null;
+    /**
+     * The commit compared with; null when the branch has no commit yet.
+     */
+    base: string | null;
+    /**
+     * The branch’s history did not reach its base yet (the host is still fetching it), so the base branch’s tip stood in: what the base gained since shows reversed.
+     */
+    approximate: boolean;
+    files: Array<SessionChangedFileDto>;
+    /**
+     * Files past the bound of one read, counted and left out.
+     */
+    omittedFiles: number;
+    /**
+     * Lines added across `files`.
+     */
+    additions: number;
+    /**
+     * Lines removed across `files`.
+     */
+    deletions: number;
+};
+
+export type SessionChangesResponseDto = {
+    /**
+     * `listed`: `checkouts` is what the host read now. `host_offline`: the host has no link. `not_supported`: its runner cannot read changes, or the session is not on it.
+     */
+    state: 'listed' | 'host_offline' | 'not_supported';
+    scope: 'base' | 'uncommitted';
+    /**
+     * One entry per checkout, the first checkout first; none for a folder session.
+     */
+    checkouts: Array<SessionCheckoutChangesDto>;
 };
 
 export type OpenSessionWindowRequest = {
@@ -4235,13 +4316,13 @@ export type BotResponseDto = {
      */
     model: string | null;
     /**
-     * The effort level; null runs the model at its own default.
+     * The effort level; null is Auto: turns run at medium on a model whose own default is lower, else at its own default.
      */
     effort: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | null;
     /**
      * How far a turn may go without asking.
      */
-    permission: 'auto' | 'full';
+    permission: 'ask' | 'auto' | 'full';
     /**
      * The bot that created it (`create_bot`); null when it was made in the console, or once that bot is deleted.
      */
@@ -4295,7 +4376,7 @@ export type UpdateBotRequest = {
     provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai';
     model?: string | null;
     effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | null;
-    permission?: 'auto' | 'full';
+    permission?: 'ask' | 'auto' | 'full';
     learnAutomatically?: boolean;
     sections?: Array<'sessions' | 'automations' | 'plan' | 'pulls'>;
 };
@@ -4469,6 +4550,19 @@ export type UpdateBotGroupRequest = {
     position?: number;
 };
 
+export type ModelProviderKeyResponseDto = {
+    id: string;
+    /**
+     * The key's last four characters, so a person can tell which one it is.
+     */
+    keyHint: string;
+    /**
+     * When a call on it was refused because the account behind it is out of credit or quota; null while it is not known to be spent. Calls move on to the next key, and come back to a spent one only once every key is spent.
+     */
+    spentAt: string | null;
+    updatedAt: string;
+};
+
 export type ModelProviderCredentialResponseDto = {
     provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'groq' | 'elevenlabs';
     /**
@@ -4476,9 +4570,13 @@ export type ModelProviderCredentialResponseDto = {
      */
     configured: boolean;
     /**
-     * The key's last four characters, so a person can tell which one is stored.
+     * The first key's last four characters, so a person can tell which one is stored.
      */
     keyHint: string | null;
+    /**
+     * Every key stored for the provider, in the order a call tries them while none is spent. A sign-in is one.
+     */
+    keys: Array<ModelProviderKeyResponseDto>;
     updatedAt: string | null;
     /**
      * Whether a new bot starts on this provider: the one the workspace marked, else the key it stored first, else Anthropic. Exactly one row is.
@@ -4487,6 +4585,14 @@ export type ModelProviderCredentialResponseDto = {
 };
 
 export type PutModelProviderCredentialRequest = {
+    apiKey: string;
+};
+
+export type AddModelProviderKeyRequest = {
+    apiKey: string;
+};
+
+export type ReplaceModelProviderKeyRequest = {
     apiKey: string;
 };
 
@@ -4565,6 +4671,27 @@ export type BotQuestionEventResponseDto = {
      * Each question and its answer, in words; empty when dismissed.
      */
     answers: Array<BotAnsweredQuestionResponseDto>;
+};
+
+export type BotSubmittedFormValueResponseDto = {
+    label: string;
+    /**
+     * What was sent, in words; empty for a field left blank.
+     */
+    value: string;
+};
+
+export type BotFormEventResponseDto = {
+    kind: 'form';
+    outcome: 'submitted' | 'dismissed';
+    /**
+     * The form's title.
+     */
+    title: string;
+    /**
+     * Each field and the value sent, in words; empty when dismissed.
+     */
+    values: Array<BotSubmittedFormValueResponseDto>;
 };
 
 export type BotRoutineEventResponseDto = {
@@ -4923,6 +5050,12 @@ export type BotToolStepResponseDto = {
         [key: string]: unknown;
     } | null;
     /**
+     * The visual a `show_visual` call drew (`title`, `subtitle`, `blocks`: the typed blocks of `@oppenheimer/shared/schemas/visual`), checked; null for any other call.
+     */
+    visual: {
+        [key: string]: unknown;
+    } | null;
+    /**
      * The system that was limiting our requests when the call ended, and until when: the chat draws the step as a wait, not a failure. Null when no limit stopped it.
      */
     rateLimit: BotToolStepRateLimitResponseDto | null;
@@ -4956,7 +5089,7 @@ export type BotMessageResponseDto = {
     /**
      * What an event says happened, by `kind`; null on every other role.
      */
-    event: BotApprovalEventResponseDto | BotQuestionEventResponseDto | BotRoutineEventResponseDto | BotPeerMessageEventResponseDto | BotPeerReplyEventResponseDto | BotSessionEventResponseDto | BotPullRequestEventResponseDto | BotGithubAskEventResponseDto | BotTaskEventResponseDto | BotGoalEventResponseDto | BotLoopEventResponseDto | BotCheckBackEventResponseDto | BotDreamEventResponseDto | BotCompactionEventResponseDto | null;
+    event: BotApprovalEventResponseDto | BotQuestionEventResponseDto | BotFormEventResponseDto | BotRoutineEventResponseDto | BotPeerMessageEventResponseDto | BotPeerReplyEventResponseDto | BotSessionEventResponseDto | BotPullRequestEventResponseDto | BotGithubAskEventResponseDto | BotTaskEventResponseDto | BotGoalEventResponseDto | BotLoopEventResponseDto | BotCheckBackEventResponseDto | BotDreamEventResponseDto | BotCompactionEventResponseDto | null;
     /**
      * The images a message of yours carries, in the order attached; read each from `GET /bots/:id/attachments/:attachmentId/content`. Empty on every other role.
      */
@@ -5200,7 +5333,7 @@ export type BotUsageBackgroundResponseDto = {
     /**
      * Why the bot called its model outside a turn: a goal's review, the conversation's summary, a review of the owner's rules, or a dream of its memory.
      */
-    purpose: 'goal_review' | 'summary' | 'rule_review' | 'dream' | 'suggestion';
+    purpose: 'goal_review' | 'summary' | 'rule_review' | 'dream' | 'suggestion' | 'auto_review';
     calls: number;
 };
 
@@ -5494,6 +5627,84 @@ export type DismissBotQuestionRequest = {
     note?: string;
 };
 
+export type BotFormFieldResponseDto = {
+    /**
+     * What the bot reads the value by.
+     */
+    id: string;
+    kind: 'text' | 'textarea' | 'number' | 'select' | 'email' | 'date';
+    label: string;
+    /**
+     * An example shown in the empty field.
+     */
+    placeholder: string | null;
+    /**
+     * The form cannot be sent without it.
+     */
+    required: boolean;
+    /**
+     * What the field starts with: a number for a `number`, words otherwise.
+     */
+    default: string | number | null;
+    /**
+     * A `number`’s smallest value.
+     */
+    min: number | null;
+    /**
+     * A `number`’s largest value.
+     */
+    max: number | null;
+    /**
+     * A `select`’s options.
+     */
+    options: Array<string> | null;
+};
+
+export type BotFormResponseDto = {
+    id: string;
+    /**
+     * The turn whose call asked.
+     */
+    turnId: string;
+    /**
+     * What the form is for: its line in the chat.
+     */
+    title: string;
+    description: string | null;
+    /**
+     * The button’s word; null for the default.
+     */
+    submitLabel: string | null;
+    fields: Array<BotFormFieldResponseDto>;
+    status: 'pending' | 'submitted' | 'dismissed' | 'expired';
+    /**
+     * A value per field id, once submitted; null for a field left blank.
+     */
+    values: {
+        [key: string]: string | number | null;
+    } | null;
+    /**
+     * What the person added to a dismissal.
+     */
+    note: string | null;
+    decidedAt: string | null;
+    createdAt: string;
+};
+
+export type BotPendingFormResponseDto = {
+    form: BotFormResponseDto | null;
+};
+
+export type SubmitBotFormRequest = {
+    values: {
+        [key: string]: string | number | unknown;
+    };
+};
+
+export type DismissBotFormRequest = {
+    note?: string;
+};
+
 export type ReactToBotMessageRequest = {
     emoji: string | null;
 };
@@ -5512,7 +5723,7 @@ export type BotToolPermissionDto = {
      */
     description: string;
     /**
-     * It reaches outside Oppenheimer: asking is its default under Approve for me.
+     * It reaches outside Oppenheimer: asking is its default under Auto.
      */
     asks: boolean;
     /**
@@ -5554,7 +5765,7 @@ export type BotPermissionsResponseDto = {
     /**
      * The preset every tool with no setting follows.
      */
-    preset: 'auto' | 'full';
+    preset: 'ask' | 'auto' | 'full';
     tools: Array<BotToolPermissionDto>;
     /**
      * Newest first.
@@ -5745,6 +5956,10 @@ export type CapabilitiesResponseDto = {
      * Where Connect GitHub sends the browser, built from the App's slug. `null` when no App is configured — a console must not offer an install page that does not exist. Served here so the browser needs no copy of the slug.
      */
     github_app_install_url: string | null;
+    /**
+     * The page a visual's HTML runs in, on an origin of its own under the preview domain; the console frames it. `null` when no preview domain is configured.
+     */
+    visual_frame_url: string | null;
 };
 
 export type DependencyStatusDto = {
@@ -6551,7 +6766,7 @@ export type CreateApiTokenErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * TOKEN_002 / TOKEN_008 — Requested scopes exceed the caller’s own permissions, or the caller is not a member of a requested organization
+     * TOKEN_010 / TOKEN_002 / TOKEN_008 — The caller’s email address is not verified, requested scopes exceed the caller’s own permissions, or the caller is not a member of a requested organization
      *
      * FLAG_003 — The "api_token_creation" feature is switched off for the caller
      */
@@ -8151,7 +8366,7 @@ export type ConnectInstallationErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * GITHUB_004 — GitHub does not list that installation for the authorizing account
+     * GITHUB_004 — The authorizing account is not the installation’s account or an owner of its organization, or GitHub does not list the installation for it
      */
     403: ProblemDetailsDto;
     /**
@@ -8729,7 +8944,7 @@ export type MintPairingTokenErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     * TOKEN_010 — The caller’s email address is not verified
      */
     403: ProblemDetailsDto;
     /**
@@ -12048,6 +12263,53 @@ export type OpenSessionWindowResponses = {
 
 export type OpenSessionWindowResponse = OpenSessionWindowResponses[keyof OpenSessionWindowResponses];
 
+export type FindSessionChangesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * What to compare with; `base` when absent
+         */
+        scope?: 'base' | 'uncommitted';
+    };
+    url: '/api/v1/sessions/{id}/changes';
+};
+
+export type FindSessionChangesErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     *
+     * SESSIONS_001 — Session not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SESSIONS_005 — That session is closed
+     */
+    409: ProblemDetailsDto;
+    /**
+     * SESSIONS_031 — No answer in time
+     */
+    504: ProblemDetailsDto;
+};
+
+export type FindSessionChangesError = FindSessionChangesErrors[keyof FindSessionChangesErrors];
+
+export type FindSessionChangesResponses = {
+    200: SessionChangesResponseDto;
+};
+
+export type FindSessionChangesResponse = FindSessionChangesResponses[keyof FindSessionChangesResponses];
+
 export type CloseSessionWindowData = {
     body?: never;
     path: {
@@ -13057,7 +13319,7 @@ export type IssueRoutineWebhookErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     * TOKEN_010 — The caller’s email address is not verified
      */
     403: ProblemDetailsDto;
     /**
@@ -16934,6 +17196,134 @@ export type PutModelProviderCredentialResponses = {
 
 export type PutModelProviderCredentialResponse = PutModelProviderCredentialResponses[keyof PutModelProviderCredentialResponses];
 
+export type AddModelProviderKeyData = {
+    body: AddModelProviderKeyRequest;
+    path: {
+        provider: string;
+    };
+    query?: never;
+    url: '/api/v1/model-providers/{provider}/keys';
+};
+
+export type AddModelProviderKeyErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_012 — No such model provider
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_049 — The provider holds as many keys as it can
+     */
+    409: ProblemDetailsDto;
+    /**
+     * BOTS_017 — ChatGPT connects by signing in, not with a key
+     */
+    422: ProblemDetailsDto;
+    /**
+     * BOTS_011 — Model providers are not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type AddModelProviderKeyError = AddModelProviderKeyErrors[keyof AddModelProviderKeyErrors];
+
+export type AddModelProviderKeyResponses = {
+    204: void;
+};
+
+export type AddModelProviderKeyResponse = AddModelProviderKeyResponses[keyof AddModelProviderKeyResponses];
+
+export type DeleteModelProviderKeyData = {
+    body?: never;
+    path: {
+        provider: string;
+        keyId: string;
+    };
+    query?: never;
+    url: '/api/v1/model-providers/{provider}/keys/{keyId}';
+};
+
+export type DeleteModelProviderKeyErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_012 — No such model provider
+     */
+    404: ProblemDetailsDto;
+};
+
+export type DeleteModelProviderKeyError = DeleteModelProviderKeyErrors[keyof DeleteModelProviderKeyErrors];
+
+export type DeleteModelProviderKeyResponses = {
+    204: void;
+};
+
+export type DeleteModelProviderKeyResponse = DeleteModelProviderKeyResponses[keyof DeleteModelProviderKeyResponses];
+
+export type ReplaceModelProviderKeyData = {
+    body: ReplaceModelProviderKeyRequest;
+    path: {
+        provider: string;
+        keyId: string;
+    };
+    query?: never;
+    url: '/api/v1/model-providers/{provider}/keys/{keyId}';
+};
+
+export type ReplaceModelProviderKeyErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_050 — Provider key not found
+     *
+     * BOTS_012 — No such model provider
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_017 — ChatGPT connects by signing in, not with a key
+     */
+    422: ProblemDetailsDto;
+    /**
+     * BOTS_011 — Model providers are not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type ReplaceModelProviderKeyError = ReplaceModelProviderKeyErrors[keyof ReplaceModelProviderKeyErrors];
+
+export type ReplaceModelProviderKeyResponses = {
+    204: void;
+};
+
+export type ReplaceModelProviderKeyResponse = ReplaceModelProviderKeyResponses[keyof ReplaceModelProviderKeyResponses];
+
 export type SetDefaultModelProviderData = {
     body?: never;
     path: {
@@ -17973,6 +18363,120 @@ export type DismissBotQuestionResponses = {
 };
 
 export type DismissBotQuestionResponse = DismissBotQuestionResponses[keyof DismissBotQuestionResponses];
+
+export type FindPendingBotFormData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/form';
+};
+
+export type FindPendingBotFormErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindPendingBotFormError = FindPendingBotFormErrors[keyof FindPendingBotFormErrors];
+
+export type FindPendingBotFormResponses = {
+    200: BotPendingFormResponseDto;
+};
+
+export type FindPendingBotFormResponse = FindPendingBotFormResponses[keyof FindPendingBotFormResponses];
+
+export type SubmitBotFormData = {
+    body: SubmitBotFormRequest;
+    path: {
+        id: string;
+        formId: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/forms/{formId}/submit';
+};
+
+export type SubmitBotFormErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_046 — Form not found
+     *
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_048 — Already sent
+     */
+    409: ProblemDetailsDto;
+    /**
+     * BOTS_047 — Values that do not fit
+     */
+    422: ProblemDetailsDto;
+};
+
+export type SubmitBotFormError = SubmitBotFormErrors[keyof SubmitBotFormErrors];
+
+export type SubmitBotFormResponses = {
+    201: BotFormResponseDto;
+};
+
+export type SubmitBotFormResponse = SubmitBotFormResponses[keyof SubmitBotFormResponses];
+
+export type DismissBotFormData = {
+    body: DismissBotFormRequest;
+    path: {
+        id: string;
+        formId: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/forms/{formId}/dismiss';
+};
+
+export type DismissBotFormErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_046 — Form not found
+     *
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_048 — Already sent
+     */
+    409: ProblemDetailsDto;
+};
+
+export type DismissBotFormError = DismissBotFormErrors[keyof DismissBotFormErrors];
+
+export type DismissBotFormResponses = {
+    201: BotFormResponseDto;
+};
+
+export type DismissBotFormResponse = DismissBotFormResponses[keyof DismissBotFormResponses];
 
 export type ReactToBotMessageData = {
     body: ReactToBotMessageRequest;

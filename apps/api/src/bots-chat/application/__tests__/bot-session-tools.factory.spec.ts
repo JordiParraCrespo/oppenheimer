@@ -6,6 +6,7 @@ import { FindHostQuery } from '../../../hosts/queries/find-host/find-host.query'
 import { AnswerSessionDecisionCommand } from '../../../sessions/commands/answer-session-decision/answer-session-decision.command';
 import { CloseSessionCommand } from '../../../sessions/commands/close-session/close-session.command';
 import { CreateSessionCommand } from '../../../sessions/commands/create-session/create-session.command';
+import { RestartSessionCommand } from '../../../sessions/commands/restart-session/restart-session.command';
 import { SendSessionPromptCommand } from '../../../sessions/commands/send-session-prompt/send-session-prompt.command';
 import { StartCloudSessionCommand } from '../../../sessions/commands/start-cloud-session/start-cloud-session.command';
 import { StopSessionCommand } from '../../../sessions/commands/stop-session/stop-session.command';
@@ -26,7 +27,7 @@ import type { BotToolContext } from '../bot-tool.factory';
 /**
  * Starting, prompting, answering and stopping sessions reach the owner's
  * machines, so they ask:
- * under Approve for me nothing is dispatched, a card is raised that names the
+ * under Auto nothing is dispatched, a card is raised that names the
  * agent, the host, the repository and the task, and the model is told;
  * under Full access the sessions' own commands run in the owner's scope,
  * the session marked as the bot's, and the same call in the same turn
@@ -254,7 +255,7 @@ function setup(permission: BotToolContext['permission'], conversationId = 'bot-1
 }
 
 describe('BotSessionToolsFactory', () => {
-  it('asks first under Approve for me: a card naming the agent, host, repository and task, nothing started', async () => {
+  it('asks first under Auto: a card naming the agent, host, repository and task, nothing started', async () => {
     const { commandBus, approvals, call } = setup('auto');
     const result = await call('start_session', { task: 'Fix the test', project_id: PROJECT });
     expect(approvals.request).toHaveBeenCalledWith({
@@ -405,15 +406,22 @@ describe('BotSessionToolsFactory', () => {
     });
   });
 
-  // What breaks this: a grant given for sessions at approve for me, or the
+  // What breaks this: a grant given for sessions at Auto, or the
   // Full access preset, starting an agent with every check off unseen.
-  it('asks for a session at full access on a card of its own, offering only this call, under Full access too', async () => {
-    const { commandBus, approvals, call } = setup('full');
+  it('asks for a session at full access on a card of its own, offering only this call, under Auto', async () => {
+    const { commandBus, approvals, call } = setup('auto');
     await call('start_session', { task: 'x', project_id: PROJECT, permission: 'full' });
     expect(approvals.request).toHaveBeenCalledWith(
       expect.objectContaining({ tool: 'start_session', perCallOnly: true }),
     );
     expect(commandBus.execute).not.toHaveBeenCalled();
+  });
+
+  it('starts a session at full access without a card under Full access, which raises none', async () => {
+    const { commandBus, approvals, call } = setup('full');
+    await call('start_session', { task: 'x', project_id: PROJECT, permission: 'full' });
+    expect(approvals.request).not.toHaveBeenCalled();
+    expect(commandBus.execute).toHaveBeenCalled();
   });
 
   it('refuses a model the agent does not have before any card, naming the ones it has', async () => {
@@ -477,7 +485,7 @@ describe('BotSessionToolsFactory', () => {
       });
     }
 
-    it('asks first under Approve for me, the card naming the cloud, the host, the repository and the task', async () => {
+    it('asks first under Auto, the card naming the cloud, the host, the repository and the task', async () => {
       const { commandBus, approvals, call } = setup('auto');
       await call('start_cloud_session', { task: 'Fix the test', project_id: PROJECT });
       expect(approvals.request.mock.calls[0][0]).toMatchObject({
@@ -714,6 +722,66 @@ describe('BotSessionToolsFactory', () => {
     expect(result.content).not.toContain('when it comes back');
   });
 
+  // What breaks this: a session stopped idle could be brought back only by the
+  // person opening it in the console, so a bot that followed it stalled there.
+  it('restarts a stopped session through the sessions’ own command, and says to prompt once it is back', async () => {
+    const { commandBus, call, session } = setup('full');
+    session.recordEvent({
+      seq: 5,
+      kind: SESSION_EVENT_KINDS.STOPPED,
+      payload: {},
+      occurredAt: new Date(),
+    });
+    const result = await call('restart_session', { session_id: session.id });
+    expect(commandBus.execute).toHaveBeenCalledWith(expect.any(RestartSessionCommand));
+    expect(commandBus.execute.mock.calls[0][0]).toMatchObject({
+      scope: owner,
+      sessionId: session.id,
+    });
+    expect(result.isError).toBeFalsy();
+    expect(result.content).toContain('send your prompt then, not before');
+  });
+
+  it('turns a prompt to a stopped session away with the way back, before any card', async () => {
+    const { commandBus, approvals, call, session } = setup('auto');
+    session.recordEvent({
+      seq: 5,
+      kind: SESSION_EVENT_KINDS.STOPPED,
+      payload: {},
+      occurredAt: new Date(),
+    });
+    const result = await call('send_to_session', { session_id: session.id, text: 'Go on' });
+    expect(result.isError).toBe(true);
+    expect(result.content).toContain('Call restart_session to bring it back');
+    expect(approvals.request).not.toHaveBeenCalled();
+    expect(commandBus.execute).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: a restart drops a close still owed to the host, so a bot
+  // restarting a session the person closed while its host was away undid the close.
+  it('refuses to restart a stopped session whose close is still owed, before any card', async () => {
+    const { commandBus, approvals, call, session } = setup('auto');
+    session.recordEvents([
+      { seq: 5, kind: SESSION_EVENT_KINDS.STOPPED, payload: {}, occurredAt: new Date() },
+      { seq: 6, kind: SESSION_EVENT_KINDS.CLOSE_REQUESTED, payload: {}, occurredAt: new Date() },
+    ]);
+    const result = await call('restart_session', { session_id: session.id });
+    expect(result.isError).toBe(true);
+    expect(result.content).toContain('a restart would cancel it');
+    expect(approvals.request).not.toHaveBeenCalled();
+    expect(commandBus.execute).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: a restart of a running session ends its agent mid-task.
+  it('refuses to restart a session that is not stopped, before any card', async () => {
+    const { commandBus, approvals, call, session } = setup('auto');
+    const result = await call('restart_session', { session_id: session.id });
+    expect(result.isError).toBe(true);
+    expect(result.content).toContain('is not stopped, so there is nothing to restart');
+    expect(approvals.request).not.toHaveBeenCalled();
+    expect(commandBus.execute).not.toHaveBeenCalled();
+  });
+
   it('asks before prompting a session, the card naming the session and the words', async () => {
     const { commandBus, approvals, call, session } = setup('auto');
     await call('send_to_session', { session_id: session.id, text: 'Now run the tests' });
@@ -821,7 +889,7 @@ describe('BotSessionToolsFactory', () => {
   // me the person, on a card of its own past every grant; under Full access
   // the bot. What breaks this: a grant given for answering tests letting a
   // recursive delete through unseen, or a card stopping a Full access bot.
-  it('under Approve for me, puts letting a destructive dialog through on a card offering only this call', async () => {
+  it('under Auto, puts letting a destructive dialog through on a card offering only this call', async () => {
     const { queryBus, commandBus, approvals, call } = setup('auto');
     const destructive = destructiveSession();
     queryBus.execute.mockResolvedValue(destructive);
@@ -854,9 +922,9 @@ describe('BotSessionToolsFactory', () => {
     });
   });
 
-  // What breaks this: under Approve for me, a lookup that fails here and
+  // What breaks this: under Auto, a lookup that fails here and
   // succeeds in the command lets a destructive approval through on a grant.
-  it('under Approve for me, puts an answer whose decision it cannot read on a card of its own', async () => {
+  it('under Auto, puts an answer whose decision it cannot read on a card of its own', async () => {
     const { queryBus, commandBus, approvals, call, session } = setup('auto');
     queryBus.execute.mockRejectedValueOnce(new Error('connection reset'));
     await call('answer_session', { session_id: session.id, decision_id: 'perm-1', option: 0 });

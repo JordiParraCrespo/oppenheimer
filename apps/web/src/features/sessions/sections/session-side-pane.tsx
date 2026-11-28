@@ -29,7 +29,7 @@ import { SideTerminal } from './side-terminal';
 
 /**
  * The side pane beside a session: a tab for each thing opened beside it, and
- * the launcher when none is shown (`product/versions/mvp/32-side-pane.md`).
+ * the launcher when none is shown (`product/design/console/side-pane.md`).
  * A terminal is one of the session's windows past the agent's, listed by its
  * host, so its tabs follow the host: one opened on another device shows here
  * too, and closing its tab closes the window. It runs a plain shell, or a
@@ -141,7 +141,7 @@ export function SessionSidePane({
       aria-label={t('sessions.side.label')}
       className="flex w-110 min-w-90 shrink-0 flex-col border-l border-border-subtle bg-card"
     >
-      <header className="flex min-h-11.5 items-center gap-1 border-b border-border-subtle pr-2">
+      <header className="flex min-h-11.5 items-center gap-1 border-b border-border-subtle px-2">
         <ChatTabStrip
           className="min-w-0 flex-1 bg-transparent"
           onNew={() => side.show(null)}

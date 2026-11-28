@@ -25,5 +25,9 @@
   "plan": "Plan",
   "pullRequests": "Pull requests",
   "employees": "Employees",
-  "inbox": "Inbox"
+  "account": "Account",
+  "pullRequestsShort": "PRs",
+  "inbox": "Inbox",
+  "employeesShort": "Bots",
+  "automationsShort": "Autos"
 }

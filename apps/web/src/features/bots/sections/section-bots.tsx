@@ -1,15 +1,20 @@
-import { SidebarFoldLabel, SidebarListHead } from '@oppenheimer/design-system-web';
+import {
+  SidebarFoldLabel,
+  SidebarFoldPanel,
+  SidebarListHead,
+} from '@oppenheimer/design-system-web';
 import type { BotEntity } from '@oppenheimer/frontend-consumer';
 import { useUpdateBot } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, QueryState } from '@oppenheimer/frontend-web';
 import type { BotSection } from '@oppenheimer/shared/schemas/bot';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SectionBotsRowsSkeleton } from '@/features/bots/components/section-bots-rows-skeleton';
 import { useNewBot } from '@/features/bots/hooks/use-create-bot';
 import { useFoldedBots } from '@/features/bots/hooks/use-folded-bots';
 import { withPlacement } from '@/features/bots/lib/placement';
 import { rememberedBotCount } from '@/features/bots/lib/section-bot-count';
+import { SectionBotFaces } from './section-bot-faces';
 import { SectionBotsList } from './section-bots-list';
 import { SectionBotsMenu } from './section-bots-menu';
 
@@ -22,9 +27,23 @@ import { SectionBotsMenu } from './section-bots-menu';
  * says when one fails. `saving` holds the placements in flight, by bot,
  * until each settles. The heading needs no read and stays in every state;
  * the rows are read under Suspense. The label folds the rows away
- * (`useFoldedBots`), and a fold leaves the plus and its alerts.
+ * (`useFoldedBots`), the panel closing on its height, and a fold leaves the bots' faces beside the label
+ * (`SectionBotFaces`), the plus and its alerts.
+ *
+ * A `search` is drawn at the top of the panel, so it folds away with the
+ * rows and shows only while they do; `query`, its settled value, narrows the
+ * rows. A heading with neither lists every bot (`SearchableSectionBots` is
+ * the one that searches).
  */
-export function SectionBots({ section }: { section: BotSection }) {
+export function SectionBots({
+  section,
+  search,
+  query = '',
+}: {
+  section: BotSection;
+  search?: ReactNode;
+  query?: string;
+}) {
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [saving, setSaving] = useState<ReadonlyMap<string, readonly BotSection[]>>(new Map());
@@ -52,6 +71,11 @@ export function SectionBots({ section }: { section: BotSection }) {
             {t('bots.section.heading')}
           </SidebarFoldLabel>
         }
+        summary={
+          fold.open ? null : (
+            <SectionBotFaces section={section} onUnfold={() => fold.setOpen(true)} />
+          )
+        }
       >
         <SectionBotsMenu
           section={section}
@@ -75,7 +99,8 @@ export function SectionBots({ section }: { section: BotSection }) {
         onDismiss={() => place.reset()}
         className="mx-3 mb-2"
       />
-      {fold.open ? (
+      <SidebarFoldPanel open={fold.open}>
+        {search}
         <QueryState>
           <QueryState.Pending>
             <SectionBotsRowsSkeleton count={rememberedBotCount(section)} />
@@ -86,10 +111,11 @@ export function SectionBots({ section }: { section: BotSection }) {
               section={section}
               onAdd={() => setMenuOpen(true)}
               onHide={(bot) => placeBot(bot, false)}
+              query={query}
             />
           </QueryState.Data>
         </QueryState>
-      ) : null}
+      </SidebarFoldPanel>
     </section>
   );
 }

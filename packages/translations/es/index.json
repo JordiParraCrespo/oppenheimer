@@ -177,10 +177,64 @@
       "groups": "Buscar grupos",
       "noMatch": "Nada coincide con «{{query}}»."
     },
+    "error": "Algo ha ido mal",
+    "comingToMobile": {
+      "title": "Próximamente en el móvil",
+      "pullRequests": "Revisa las pull requests que te necesitan."
+    },
     "projectFilter": {
       "label": "Proyecto",
       "all": "Todos los proyectos",
       "none": "Sin proyecto"
+    },
+    "visual": {
+      "chart": "Gráfico",
+      "table": "Tabla",
+      "viewAs": "Ver como",
+      "copyData": "Copiar datos",
+      "copiedData": "Datos copiados",
+      "expand": "Ampliar",
+      "showAll": "Ver las {{rows}} filas",
+      "showFewer": "Ver menos",
+      "sortBy": "Ordenar por {{column}}",
+      "checklistDone": "{{done}} de {{total}} hechas",
+      "progressOf": "de {{target}}",
+      "total": "Total",
+      "empty": "—",
+      "label": "Etiqueta",
+      "invalid": "No se ha podido dibujar este visual",
+      "chartLabel": "{{title}}, un gráfico de {{kind}}",
+      "kinds": {
+        "bar": "barras",
+        "line": "líneas",
+        "area": "áreas"
+      },
+      "html": {
+        "notRun": "Parte de este visual es HTML, que esta consola no ejecuta",
+        "showSource": "Ver código",
+        "didNotLoad": "El HTML de este visual no se ha cargado",
+        "frameTitle": "Un visual que dibujó el agente",
+        "failedInside": "Algo ha fallado dentro de este visual: {{message}}",
+        "openLinkTitle": "¿Abrir este enlace?",
+        "openLinkBody": "El visual quiere abrir una página de {{host}} en una pestaña nueva.",
+        "openLink": "Abrir enlace"
+      }
+    },
+    "markdown": {
+      "diagram": {
+        "diagram": "Diagrama",
+        "source": "Código",
+        "views": "Ver el diagrama o su código",
+        "title": "Diagrama",
+        "copy": "Copiar el código",
+        "expand": "Abrir en grande",
+        "drawing": "Dibujando el diagrama…",
+        "unreadable": "No se pudo dibujar este diagrama, así que aquí está su código.",
+        "zoomIn": "Acercar",
+        "zoomOut": "Alejar",
+        "fit": "Ajustar a la ventana",
+        "zoomHint": "Desplaza para acercar, arrastra para moverte, doble clic para acercar o volver."
+      }
     }
   },
   "validation": {
@@ -220,6 +274,7 @@
       "TOKEN_007": "Ese token no tiene alcance sobre esta organización.",
       "TOKEN_008": "Un token solo puede limitarse a organizaciones a las que perteneces.",
       "TOKEN_009": "Has alcanzado el número máximo de tokens de API activos.",
+      "TOKEN_010": "Verifica primero tu dirección de correo: abre el enlace que te enviamos y vuelve a intentarlo.",
       "ROLE_001": "No se ha encontrado ese rol.",
       "ROLE_002": "Ya existe un rol con ese nombre.",
       "ROLE_003": "Los roles del sistema no se pueden eliminar ni renombrar.",
@@ -277,7 +332,7 @@
       "GITHUB_001": "No hemos encontrado esa instalación de GitHub.",
       "GITHUB_002": "GitHub no está configurado en este servidor.",
       "GITHUB_003": "Otro espacio de trabajo ya ha conectado esa instalación de GitHub.",
-      "GITHUB_004": "GitHub no muestra esa instalación para tu cuenta.",
+      "GITHUB_004": "Solo la cuenta en la que está una instalación, o un propietario de su organización, puede conectarla aquí, y GitHub tiene que mostrártela. Si eres propietario, puede que a la GitHub App le falte el permiso Members: read.",
       "GITHUB_005": "Ese enlace de GitHub ha caducado. Vuelve a empezar la instalación.",
       "GITHUB_006": "Elige un espacio de trabajo antes de conectar GitHub.",
       "GITHUB_007": "No hemos podido verificar ese webhook de GitHub.",
@@ -563,7 +618,12 @@
       "SESSIONS_059": "El host rechazó cambiar las terminales de la sesión.",
       "SESSIONS_060": "El runner de este host no puede iniciar un segundo agente. Actualiza el runner del host.",
       "BOTS_044": "Ese mensaje ya no está en este chat.",
-      "BOTS_045": "Solo tus mensajes y las palabras del bot admiten una reacción."
+      "BOTS_045": "Solo tus mensajes y las palabras del bot admiten una reacción.",
+      "BOTS_046": "Ese formulario ya no está.",
+      "BOTS_047": "Algunos valores no encajan con el formulario.",
+      "BOTS_048": "Ese formulario ya se envió, o el bot siguió adelante.",
+      "BOTS_049": "Ese proveedor ya tiene diez claves. Quita una antes de añadir otra.",
+      "BOTS_050": "Esa clave ya no está. Actualiza para ver las claves del proveedor."
     },
     "notFound": {
       "title": "Esta página no existe",
@@ -610,7 +670,10 @@
       "noSocialProviders": "El inicio de sesión social no está configurado en este despliegue. Define GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET o GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET en la API para activarlo.",
       "continueWithGithub": "Continuar con GitHub",
       "continueWithGoogle": "Continuar con Google",
-      "socialFailed": "No se pudo iniciar el acceso social. Inténtalo de nuevo o inicia sesión con tu correo y contraseña."
+      "socialFailed": "No se pudo iniciar el acceso social. Inténtalo de nuevo o inicia sesión con tu correo y contraseña.",
+      "continueWithEmail": "Continuar con email",
+      "emailTitle": "Iniciar sesión",
+      "emailDescription": "Usa tu dirección del trabajo."
     },
     "register": {
       "title": "Crea tu cuenta",
@@ -621,7 +684,8 @@
       "hasAccount": "¿Ya tienes una cuenta?",
       "signIn": "Iniciar sesión",
       "failed": "Error en el registro",
-      "passwordHint": "Doce caracteres como mínimo."
+      "passwordHint": "Doce caracteres como mínimo.",
+      "phoneDescription": "Tu cuenta y tu espacio de trabajo, en dos pasos."
     },
     "forgotPassword": {
       "title": "Restablece tu contraseña",
@@ -636,7 +700,8 @@
       "emailLabel": "Correo de trabajo",
       "resend": "Reenviar enlace",
       "differentAddress": "Usar otra dirección",
-      "resendFailed": "No se ha podido reenviar el correo. Inténtalo de nuevo en un momento."
+      "resendFailed": "No se ha podido reenviar el correo. Inténtalo de nuevo en un momento.",
+      "notReceived": "¿No ha llegado nada? Revisa el correo no deseado o <retry>vuelve a intentarlo</retry>."
     },
     "resetPassword": {
       "title": "Crea una nueva contraseña",
@@ -700,7 +765,13 @@
     },
     "showPassword": "Mostrar contraseña",
     "legal": "Al continuar aceptas los <terms>Términos</terms> y la <privacy>Privacidad</privacy>.",
-    "passwordsDoNotMatch": "Las contraseñas no coinciden"
+    "passwordsDoNotMatch": "Las contraseñas no coinciden",
+    "verifyEmail": {
+      "resend": "Reenviar el correo de verificación",
+      "sending": "Enviando…",
+      "sent": "Enviado a {{email}}. Abre el enlace que contiene y vuelve a intentarlo.",
+      "failed": "No se pudo enviar el correo. Inténtalo de nuevo en un momento."
+    }
   },
   "projects": {
     "dialog": {
@@ -1023,7 +1094,7 @@
           "description": "El agente pregunta antes de ejecutar nada."
         },
         "auto": {
-          "label": "Aprobar por mí",
+          "label": "Auto",
           "description": "Las ediciones y los comandos seguros se ejecutan; el resto sigue preguntando."
         },
         "full": {
@@ -1163,6 +1234,10 @@
       "markUnread": "Marcar como no leída",
       "markRead": "Marcar como leída",
       "unreadLabel": "No leída",
+      "mute": "Silenciar notificaciones",
+      "unmute": "Activar notificaciones",
+      "mutedLabel": "Notificaciones silenciadas",
+      "notifyTitle": "Notificaciones y lectura",
       "hide": "Ocultar",
       "show": "Mostrar",
       "hidden": "Oculta",
@@ -1187,7 +1262,8 @@
       "openAtVendor": "Se abre en {{vendor}}",
       "allHidden": "Todos los proyectos están ocultos. Vuelve a mostrarlos desde el menú de filtros.",
       "noSessions": "Todavía no hay sesiones. Empieza una con Nueva sesión, arriba.",
-      "noPinned": "No hay sesiones fijadas. Fija una desde su menú, o desactiva Solo fijadas en el menú de filtros."
+      "noPinned": "No hay sesiones fijadas. Fija una desde su menú, o desactiva Solo fijadas en el menú de filtros.",
+      "noSessionsPhone": "Aún no hay sesiones. Empieza una desde la consola en tu ordenador; aparecerá aquí."
     },
     "deleteSession": {
       "title": "¿Eliminar «{{name}}»?",
@@ -1211,6 +1287,12 @@
       "move": "Mover las seleccionadas a un proyecto",
       "delete": "Eliminar las seleccionadas",
       "clear": "Quitar la selección"
+    },
+    "group": {
+      "actions": "Acciones de {{name}}",
+      "hideAll": "Ocultar todas las sesiones",
+      "showAll": "Mostrar todas las sesiones",
+      "deleteAll": "Eliminar todas las sesiones…"
     },
     "deleteSessions": {
       "title_one": "¿Eliminar {{count}} sesión?",
@@ -1246,6 +1328,7 @@
       "showAll": "Mostrar todos los proyectos",
       "pinnedOnly": "Solo fijadas",
       "showHidden": "Mostrar sesiones ocultas",
+      "unattended": "Recordarme tras 30 minutos sin leer",
       "newProject": "Nuevo proyecto…",
       "allStatuses": "Todos los estados",
       "statuses": {
@@ -1262,24 +1345,20 @@
     },
     "share": {
       "title": "Compartir sesión",
-      "managing": "Compartida",
       "on": "en {{host}}",
       "thisHost": "este host",
       "loadFailed": "No se pudo cargar cómo se comparte esta sesión.",
-      "who": "Con quién",
       "audiences": {
-        "people": "Personas concretas",
+        "people": "Solo personas invitadas",
         "link": "Cualquiera con el enlace"
       },
-      "peoplePlaceholder": "Nombre o correo",
+      "peoplePlaceholder": "Añade personas por email",
       "peopleLabel": "Personas con quien compartir",
       "invite": "Invitar a {{email}}",
       "inviteHint": "Fuera de este espacio · inician sesión para abrirla",
       "inviteEmpty": "Escribe un correo completo para invitar a alguien de fuera del espacio.",
       "outside": "fuera del espacio",
       "removePerson": "Quitar a {{name}}",
-      "peopleRequired": "Añade al menos una persona.",
-      "linkHint": "Quien abra el enlace e inicie sesión podrá mirar. El acceso por enlace es siempre de solo lectura.",
       "permission": "Permiso",
       "access": {
         "read": {
@@ -1291,37 +1370,28 @@
           "hint": "Envía prompts y comandos. Se ejecutan como tú."
         }
       },
-      "writeLocked": "El acceso de escritura necesita personas concretas. Cambia a «Personas concretas» para darlo.",
-      "writeWarningTitle": "{{who}} actuará como tú en {{host}}",
+      "writeLocked": "Un enlace solo permite ver. Invita a personas para que puedan escribir.",
+      "writeWarningTitle": "{{who}} actuará como tú en {{host}}.",
       "writeWarningCount_one": "{{count}} persona",
       "writeWarningCount_other": "{{count}} personas",
       "writeWarningCount_many": "{{count}} personas",
       "writeWarningBody": "Todo lo que envíen se ejecuta con tus credenciales y tu token de GitHub. Pueden hacer push, borrar archivos y gastar tu cuota.",
-      "writeAck": "Entiendo que actúan como yo en este host",
-      "ackRequired": "Confirma que lo entiendes antes de dar acceso de escritura.",
-      "duration": "Durante cuánto tiempo",
+      "writeAck": "Lo entiendo",
       "lifetimes": {
         "1h": "1 hora",
         "8h": "8 horas",
         "24h": "24 horas",
         "7d": "7 días",
-        "never": "No caduca"
+        "never": "Nunca"
       },
-      "endsRead": "Termina el {{date}}. Puedes dejar de compartir cuando quieras.",
-      "endsWrite": "Termina el {{date}}. El acceso de escritura dura 24 horas como máximo.",
-      "neverHint": "No caduca. El acceso sigue hasta que dejes de compartir.",
       "submit": {
-        "people": "Compartir",
         "link": "Crear enlace",
         "write": "Dar acceso de escritura"
       },
       "submitting": "Compartiendo…",
       "failed": "No se pudo compartir la sesión.",
-      "link": "Enlace",
       "copyLink": "Copiar enlace",
       "copied": "Copiado",
-      "linkHintLink": "Quien inicie sesión puede mirar. Nunca muestra controles de escritura.",
-      "linkHintPeople": "Solo las personas de abajo pueden abrirla. El resto ve «No tienes acceso».",
       "whoHasAccess": "Quién tiene acceso",
       "you": "{{email}} · tú",
       "roles": {
@@ -1332,15 +1402,9 @@
       "anyoneRow": "Cualquiera con el enlace",
       "anyoneRowHint": "Debe iniciar sesión para abrirla",
       "removeAccess": "Quitar acceso",
-      "expired": "terminado",
-      "never": "nunca",
+      "expired": "Terminado",
       "stop": "Dejar de compartir",
       "stopping": "Dejando de compartir…",
-      "addPeople": "Añadir personas",
-      "addTitle": "Añadir personas",
-      "addSubmit": "Añadir",
-      "addHint": "Tendrán el mismo acceso que quienes ya están: {{role}}, hasta que termine.",
-      "done": "Hecho",
       "updateFailed": "Ese cambio no se aplicó. Inténtalo de nuevo.",
       "status": {
         "share": "Compartir",
@@ -1348,15 +1412,38 @@
         "write": "Compartida · puede escribir",
         "link": "enlace"
       },
-      "statusTitle": "Compartir esta sesión"
+      "statusTitle": "Compartir esta sesión",
+      "inviteSubmit": "Invitar",
+      "inviting": "Invitando…",
+      "inviteNarrows": "Invitar a alguien limita el enlace a las personas que invites.",
+      "live": "Compartida",
+      "generalAccess": "Acceso general",
+      "audiencesShort": {
+        "people": "Solo invitados",
+        "link": "Con el enlace"
+      },
+      "audienceHints": {
+        "people": "Solo las personas que invites pueden abrirla",
+        "peopleFromLink": "Invita a alguien arriba para limitar el enlace a esas personas",
+        "link": "Cualquiera con el enlace puede verla"
+      },
+      "expires": "Caduca",
+      "expiresRead": "Puedes dejar de compartir cuando quieras",
+      "expiresWrite": "El acceso de escritura dura un día como máximo",
+      "writeWarningAnyone": "Quien invites actuará como tú en {{host}}.",
+      "notShared": "Solo tú puedes ver esta sesión.",
+      "accessHints": {
+        "read": "Ve en directo, no puede escribir",
+        "write": "Escribe en ella como tú"
+      }
     },
     "shared": {
+      "historyFailed": "No se pudo cargar el historial del terminal.",
       "viewOnly": "Solo ver",
       "canWrite": "Puede editar",
       "endsIn": "Termina en {{time}}",
       "leave": "Salir",
       "sharedBy": "Compartida por {{name}}",
-      "viewOnlyBy": "Solo ver · compartida por {{name}}",
       "state": {
         "live": "En marcha",
         "stopped": "Parada"
@@ -1391,7 +1478,8 @@
       "stopped": {
         "title": "Esta sesión está parada",
         "body": "Su terminal no está en marcha. Quien la compartió puede reiniciarla, y esta página la volverá a abrir."
-      }
+      },
+      "home": "Inicio de Oppenheimer"
     },
     "screen": {
       "loadFailed": "No se ha podido actualizar esta sesión."
@@ -1413,7 +1501,7 @@
       "composer": {
         "placeholder": "Escribe a {{agent}}",
         "placeholderAnyAgent": "Escribe al agente",
-        "suggestion": "{{suggestion}}  ·  Tab para usarlo",
+        "suggestion": "Tab para usarlo  ·  {{suggestion}}",
         "send": "Enviar",
         "stop": "Detener",
         "attach": "Adjuntar archivos",
@@ -1467,7 +1555,8 @@
       "tasks_many": "{{done}} de {{count}} tareas hechas",
       "notice": {
         "interrupted": "Detuviste este turno",
-        "compacted": "Contexto compactado"
+        "compacted": "Contexto compactado",
+        "model": "Modelo cambiado a <model>{{model}}</model>"
       },
       "task": {
         "completed": "Tarea en segundo plano terminada",
@@ -1543,6 +1632,28 @@
         "dismissed": "Descartaste las preguntas",
         "noAnswer": "No se pudo leer la respuesta"
       },
+      "permission": {
+        "command": "¿Ejecutar este comando?",
+        "edit": "¿Hacer este cambio?",
+        "write": "¿Crear este archivo?",
+        "web": "¿Abrir esta página?",
+        "tool": "¿Usar esta herramienta?",
+        "allowOnce": "Permitir una vez",
+        "alwaysAllow": "Permitir siempre",
+        "deny": "Denegar",
+        "denyHint": "Detener y decirle a {{agent}} qué hacer en su lugar",
+        "keys": "{{first}}–{{last}} para elegir · Esc para denegar",
+        "withNote": "Denegar con una nota",
+        "note": "¿Qué debería hacer {{agent}} en su lugar?",
+        "noteLabel": "Tu nota para {{agent}}",
+        "noteHint": "Enter para enviar · Esc para volver",
+        "sendNote": "Denegar y enviar",
+        "back": "Volver",
+        "allowed": "Permitido · {{agent}} sigue",
+        "denied": "Denegado · {{agent}} se detiene aquí",
+        "caution": "Revísalo bien: puede borrar o sobrescribir trabajo",
+        "truncated": "El resto de este cambio es más largo de lo que muestra el chat"
+      },
       "explored": {
         "title": "Explorado"
       },
@@ -1605,16 +1716,10 @@
       "closeTab": "Cerrar {{name}}",
       "launcher": {
         "title": "Abrir junto a esta sesión",
-        "description": "Mantén esta sesión a la vista mientras trabajas en otra cosa.",
         "terminal": "Terminal",
-        "terminalDetail": "Una shell en el worktree de esta sesión",
-        "session": "Sesión",
-        "sessionDetail": "Otra sesión, en cualquier host",
-        "bot": "Bot",
-        "botDetail": "Elige uno de tus bots y chatea",
-        "browserDetail": "El servidor de desarrollo de la sesión",
-        "simulatorDetail": "El dispositivo que maneja el agente de la sesión",
-        "desktopDetail": "La pantalla del propio host",
+        "session": "Otra sesión",
+        "sessionDetail": "Cualquier host",
+        "bot": "Un bot",
         "back": "Atrás",
         "sessions": "Elige una sesión",
         "searchSessions": "Buscar sesiones",
@@ -1623,11 +1728,12 @@
         "searchBots": "Buscar bots",
         "noBots": "Aún no hay bots. Crea uno en Empleados.",
         "noMatch": "Nada coincide con «{{query}}».",
-        "agent": "Agente",
-        "agentDetail": "Otro agente en este worktree",
+        "agent": "Otro agente",
+        "agentDetail": "Mismo worktree",
         "agents": "Elige un agente",
         "agentShares": "Trabaja en el worktree de esta sesión, sobre los mismos archivos e índice de git que el agente que ya está allí.",
-        "noAgents": "Ningún agente puede iniciarse junto a esta sesión. Activa uno en Ajustes → Agentes."
+        "noAgents": "Ningún agente puede iniciarse junto a esta sesión. Activa uno en Ajustes → Agentes.",
+        "sideChats": "Chats laterales"
       },
       "terminal": {
         "name": "Terminal {{index}}",
@@ -1762,6 +1868,37 @@
         "agentTitle": "2. Pídeselo a un agente de código",
         "agentBody": "Pega esto en Claude Code, u otro agente de código, en una copia del repositorio. Añade el hook y su configuración, y luego te dice qué configurar en claude.ai. Tu clave no va en el prompt: la pegas tú en claude.ai.",
         "agentLabel": "Prompt para tu agente"
+      }
+    },
+    "mobile": {
+      "notFound": "Esta sesión ya no existe. Puede que se haya eliminado desde otro dispositivo.",
+      "shareLink": "Compartir enlace",
+      "actions": "Acciones de la sesión",
+      "answerFailed": "La respuesta no llegó al agente. Vuelve a intentarlo.",
+      "needsApproval": "Necesita aprobación",
+      "keys": "Teclas del terminal",
+      "replyToAgent": "Responde al agente",
+      "reply": "Responde o ejecuta un comando",
+      "starting": "Iniciando la sesión en su host…",
+      "cloud": "Esta sesión se ejecuta en {{place}}. Ábrela allí para seguirla.",
+      "openCloud": "Abrir en el navegador",
+      "failed": "No se pudo iniciar la sesión.",
+      "connecting": "Conectando…",
+      "steps_one": "{{count}} paso",
+      "steps_other": "{{count}} pasos",
+      "steps_many": "{{count}} pasos",
+      "loadFailed": "No se pudo cargar esta sesión."
+    },
+    "tabs": {
+      "label": "Sesiones abiertas",
+      "new": "Nueva sesión",
+      "close": "Cerrar {{name}}",
+      "menu": {
+        "close": "Cerrar pestaña",
+        "closeOthers": "Cerrar las demás pestañas",
+        "closeLeft": "Cerrar pestañas a la izquierda",
+        "closeRight": "Cerrar pestañas a la derecha",
+        "closeAll": "Cerrar todas las pestañas"
       }
     }
   },
@@ -1978,13 +2115,17 @@
       "noModel": "Ningún modelo coincide con «{{query}}».",
       "permission": {
         "label": "Nivel de aprobación",
+        "ask": {
+          "label": "Pedir aprobación",
+          "description": "Te pregunta antes de todo lo que sale de Oppenheimer."
+        },
         "auto": {
-          "label": "Aprobar por mí",
-          "description": "Edita archivos y ejecuta comandos sin preguntar."
+          "label": "Auto",
+          "description": "Un revisor deja ejecutarse lo que pediste; lo arriesgado sigue preguntando."
         },
         "full": {
           "label": "Acceso total",
-          "description": "Todo, sin supervisión, en la máquina principal del bot."
+          "description": "Nunca pregunta. Todo se ejecuta, sin supervisión."
         }
       },
       "saveFailed": "No se ha podido cambiar el bot.",
@@ -1993,6 +2134,22 @@
         "answered": "Respondiste: {{summary}}",
         "dismissed": "Descartaste: {{summary}}",
         "failed": "No se pudieron enviar tus respuestas."
+      },
+      "form": {
+        "label": "Formulario",
+        "submit": "Enviar",
+        "sending": "Enviando…",
+        "sent": "Enviado",
+        "dismiss": "Ahora no",
+        "required": "Obligatorio",
+        "optional": "Opcional",
+        "choose": "Elige una opción",
+        "submitted": "Enviaste: {{title}}",
+        "dismissed": "Descartaste: {{title}}",
+        "blank": "En blanco",
+        "failed": "No se pudo enviar el formulario.",
+        "fixFields": "Revisa los campos marcados.",
+        "loadFailed": "No se ha podido leer el formulario que espera este bot."
       },
       "approval": {
         "needsInput": "Necesita tu respuesta",
@@ -2118,8 +2275,8 @@
         "unknown": "algo salió mal"
       },
       "openSession": "Abrir sesión",
-      "hideToolCalls": "Ocultar llamadas a herramientas, rutinas y cambios de tareas",
-      "showToolCalls": "Mostrar llamadas a herramientas, rutinas y cambios de tareas",
+      "hideToolCalls": "Ocultar el trabajo del bot: herramientas, rutinas, modelo y tiempo",
+      "showToolCalls": "Mostrar el trabajo del bot: herramientas, rutinas, modelo y tiempo",
       "goal": {
         "title": "Objetivo: {{objective}}",
         "progress": "{{step}} de {{limit}} continuaciones",
@@ -2204,6 +2361,9 @@
           "ruleReview_one": "{{count}} revisión de reglas",
           "ruleReview_other": "{{count}} revisiones de reglas",
           "ruleReview_many": "{{count}} revisiones de reglas",
+          "autoReview_one": "{{count}} revisión automática",
+          "autoReview_other": "{{count}} revisiones automáticas",
+          "autoReview_many": "{{count}} revisiones automáticas",
           "dream_one": "{{count}} orden de memoria",
           "dream_other": "{{count}} órdenes de memoria",
           "dream_many": "{{count}} órdenes de memoria",
@@ -2562,8 +2722,9 @@
           "changed_many": "{{count}} cambiadas por ti"
         },
         "preset": {
-          "auto": "Las herramientas que dejas en su valor por defecto siguen Aprobar por mí: todo lo que sale de Oppenheimer pregunta antes.",
-          "full": "Las herramientas que dejas en su valor por defecto siguen Acceso total: se ejecutan sin preguntar."
+          "ask": "Las herramientas que dejas en su valor por defecto siguen Pedir aprobación: todo lo que sale de Oppenheimer pregunta antes.",
+          "auto": "Las herramientas que dejas en su valor por defecto siguen Auto: todo lo que sale de Oppenheimer pasa antes por un revisor, que deja ejecutarse lo que pediste y te deja el resto a ti. Una herramienta que pones en Preguntar siempre pregunta.",
+          "full": "Las herramientas que dejas en su valor por defecto siguen Acceso total: se ejecutan sin preguntar, también las que siempre preguntan. Enviar correo, y lo que pones en Preguntar o pide una regla, siguen esperando tu sí."
         },
         "decisions": {
           "allow": "Permitir",
@@ -2641,7 +2802,14 @@
         "addCount_other": "Añadir {{count}} chats",
         "addCount_many": "Añadir {{count}} chats",
         "telegramTitle": "Telegram · {{name}}",
-        "telegramMeta": "Te responde allí. Los grupos y otras personas en Telegram llegan después."
+        "telegramMeta": "Te responde allí. Los grupos y otras personas en Telegram llegan después.",
+        "tabs": {
+          "label": "Canal",
+          "whatsapp": "WhatsApp",
+          "telegram": "Telegram",
+          "slack": "Slack"
+        },
+        "noTelegram": "Ningún bot de Telegram responde como este bot todavía. Elígelo para uno en Ajustes → Telegram."
       },
       "slack": {
         "title": "Slack",
@@ -2710,7 +2878,26 @@
       "manage": "Bots en {{section}}",
       "checkedHint": "Los bots marcados aparecen en {{section}}.",
       "manageAll": "Gestionar en {{employees}}",
-      "hide": "Ocultar de {{section}}"
+      "hide": "Ocultar de {{section}}",
+      "faceWaiting": "{{name}}, te necesita",
+      "faceUnread": "{{name}}, sin leer",
+      "faceWorking": "{{name}}, trabajando",
+      "more_one": "{{count}} bot más: mostrar la lista",
+      "more_many": "{{count}} bots más: mostrar la lista",
+      "more_other": "{{count}} bots más: mostrar la lista"
+    },
+    "mobile": {
+      "search": "Buscar empleados",
+      "loadFailed": "No se pudieron cargar tus empleados.",
+      "ungrouped": "Sin grupo",
+      "noMatches": "Ningún empleado se llama «{{query}}».",
+      "empty": "Aún no hay empleados. Crea uno desde la consola en tu ordenador.",
+      "notFound": "Este empleado ya no existe. Puede que se haya eliminado desde otro dispositivo.",
+      "chatFailed": "No se pudo cargar el chat.",
+      "actions": "Acciones del empleado",
+      "decideFailed": "La decisión no llegó al bot. Vuelve a intentarlo.",
+      "answerFailed": "La respuesta no llegó al bot. Vuelve a intentarlo.",
+      "botLoadFailed": "No se pudo cargar este empleado."
     }
   },
   "automations": {
@@ -3116,6 +3303,16 @@
         "github": "GitHub",
         "webhook": "Webhook"
       }
+    },
+    "mobile": {
+      "empty": "Aún no hay automatizaciones. Crea una desde la consola en tu ordenador.",
+      "pauseFailed": "No se pudo pausar ni reanudar la automatización.",
+      "runFailed": "No se pudo iniciar la ejecución.",
+      "duplicateFailed": "No se pudo duplicar la automatización.",
+      "started": "Ejecución iniciada",
+      "nextRun": "Próxima ejecución · {{when}}",
+      "instructions": "Instrucciones",
+      "recentRuns": "Ejecuciones recientes"
     }
   },
   "pullRequests": {
@@ -3715,6 +3912,14 @@
       "high": "Alta",
       "medium": "Media",
       "low": "Baja"
+    },
+    "mobile": {
+      "actions": "Acciones de la tarea",
+      "notFound": "Esta tarea ya no existe. Puede que se haya eliminado desde otro dispositivo.",
+      "loadFailed": "No se pudieron cargar los proyectos y los hitos en los que está archivada esta tarea.",
+      "due": "Vence",
+      "sessions": "Sesiones",
+      "noSessions": "Ninguna sesión trabaja en esta tarea todavía. Inicia una desde la consola en tu ordenador."
     }
   },
   "calendar": {
@@ -3955,7 +4160,9 @@
   "inbox": {
     "title": "Bandeja",
     "list": {
+      "emptyTitle": "Bandeja vacía",
       "empty": "Nada te necesita.",
+      "noneMatchingTitle": "Sin coincidencias",
       "noneMatching": "Nada que coincida con estos filtros o palabras te necesita.",
       "low": "Baja",
       "snoozed": "Pospuestos",
@@ -4107,12 +4314,23 @@
       "cleared_other": "Has despejado {{count}} elementos en esta visita.",
       "cleared_many": "Has despejado {{count}} elementos en esta visita."
     },
+    "unattended": {
+      "short": "{{name}} espera para seguir adelante",
+      "title": "{{name}} lleva más de 30 minutos sin leer",
+      "body": "Su turno terminó y nadie la ha abierto desde entonces. Responde aquí para ver lo que hizo y darle el siguiente paso, o abre la sesión.",
+      "reply": "Responder aquí",
+      "hideReply": "Ocultar respuesta",
+      "chat": "{{name}}, en directo"
+    },
     "notice": {
       "title": "{{name}} tiene novedades para ti"
     },
     "botNotice": {
       "title": "{{bot}} tiene novedades para ti",
-      "openChat": "Abrir chat"
+      "openChat": "Abrir chat",
+      "reply": "Responder aquí",
+      "hideReply": "Ocultar chat",
+      "chat": "Chat con {{bot}}"
     },
     "report": {
       "sender": "Un agente",
@@ -4147,6 +4365,10 @@
       "previous": "Anterior",
       "next": "Siguiente",
       "done": "Hecho"
+    },
+    "alert": {
+      "doneTitle": "{{name}} terminó su turno",
+      "doneBody": "Abre la sesión para ver qué hizo."
     }
   },
   "settings": {
@@ -4292,6 +4514,22 @@
       "unavailable": "Este servidor aún no está preparado para guardar claves de proveedores (BOTS_PROVIDER_KEY), así que los bots no pueden responder.",
       "loadFailed": "No se pudieron cargar los proveedores de modelos.",
       "keyEnding": "Clave que termina en {{hint}}",
+      "keyEndingSpent": "Clave que termina en {{hint}} · sin saldo",
+      "keys_one": "{{count}} clave",
+      "keys_other": "{{count}} claves",
+      "keys_many": "{{count}} claves",
+      "keysSpent_one": "{{count}} clave · {{spent}} sin saldo",
+      "keysSpent_other": "{{count}} claves · {{spent}} sin saldo",
+      "keysSpent_many": "{{count}} claves · {{spent}} sin saldo",
+      "keyNumber": "Clave {{number}}",
+      "keyFirst": "En uso.",
+      "keyNext": "Se usa cuando las claves de arriba se quedan sin saldo.",
+      "keySpentNote": "Sin saldo. Se vuelve a probar cuando todas lo estén.",
+      "showKeys": "Mostrar las claves de {{provider}}",
+      "hideKeys": "Ocultar las claves de {{provider}}",
+      "addKeyLabel": "Añadir otra clave de {{provider}}",
+      "removeKeyLabel": "Quitar la clave de {{provider}} que termina en {{hint}}",
+      "replaceKeyLabel": "Reemplazar la clave de {{provider}} que termina en {{hint}}",
       "noKey": "Sin clave",
       "add": "Añadir clave",
       "replace": "Reemplazar",
@@ -4321,7 +4559,10 @@
         "label": "Clave de la API",
         "save": "Guardar clave",
         "saving": "Guardando…",
-        "failed": "No se pudo guardar la clave."
+        "failed": "No se pudo guardar la clave.",
+        "addTitle": "Otra clave de {{provider}}",
+        "addDescription": "Pega otra clave de API. Los bots de {{provider}} pasan a ella cuando las claves anteriores se quedan sin saldo.",
+        "replaceDescription": "Pega la clave de API que reemplaza la que termina en {{hint}}. Los bots de {{provider}} la usan desde su próximo mensaje."
       },
       "signedIn": "Sesión iniciada · {{hint}}",
       "notConnected": "Sin conectar",
@@ -4705,7 +4946,11 @@
     "plan": "Plan",
     "pullRequests": "Pull requests",
     "employees": "Empleados",
-    "inbox": "Bandeja"
+    "account": "Cuenta",
+    "pullRequestsShort": "PRs",
+    "inbox": "Bandeja",
+    "employeesShort": "Bots",
+    "automationsShort": "Autos"
   },
   "language": {
     "label": "Idioma",
@@ -4767,7 +5012,7 @@
         "unstarted": "Este enlace de GitHub no se inició aquí. Vuelve a conectar GitHub.",
         "connectedAll": "Todos los repositorios de la cuenta",
         "connectedPending": "Conectado",
-        "requested": "Solicitud enviada. Un propietario de la organización tiene que aprobar la instalación en GitHub. Cuando lo haga, elige Conectar GitHub de nuevo y selecciona la organización para añadir sus repositorios aquí."
+        "requested": "Solicitud enviada. Un propietario de la organización tiene que aprobar la instalación en GitHub y después conectarla aquí: solo un propietario de la organización puede conectar su instalación."
       },
       "host": {
         "title": "Añade tu primer host",
@@ -4788,7 +5033,9 @@
         "noGithub": "Sin conectar",
         "noHost": "Aún sin host",
         "doneLabel": "Listo",
-        "failed": "No se ha podido cargar. Recarga la página para intentarlo de nuevo."
+        "failed": "No se ha podido cargar. Recarga la página para intentarlo de nuevo.",
+        "onComputer": "Conecta GitHub y añade tu primer host desde la consola en tu ordenador. Tus sesiones aparecen aquí en cuanto se ejecutan.",
+        "open": "Abrir Oppenheimer"
       }
     }
   },
@@ -4973,6 +5220,8 @@
     "sessionMoved": "«{{name}}» se ha movido a {{project}}.",
     "sessionHidden": "«{{name}}» ocultada. Muestra las sesiones ocultas desde el menú de filtros.",
     "sessionShown": "«{{name}}» visible de nuevo.",
+    "sessionsHidden": "{{n}} sesiones ocultas. Muestra las sesiones ocultas desde el menú de filtros.",
+    "sessionsShown": "{{n}} sesiones mostradas.",
     "sessionsMoved": "{{n}} sesiones se han movido a {{project}}.",
     "projectCreated": "Se ha creado «{{name}}».",
     "projectSaved": "Se ha guardado «{{name}}».",
@@ -5095,6 +5344,10 @@
     },
     "title": "Sesiones de Claude Code",
     "checkNow": "Comprobar ahora",
+    "checked": {
+      "now": "Comprobado ahora mismo",
+      "ago": "Comprobado hace {{age}}"
+    },
     "badge": {
       "none": "Sesiones de Claude Code",
       "needsYou_one": "{{count}} sesión de Claude Code te necesita",
@@ -5162,7 +5415,9 @@
       "runnerUnread": "No se pueden leer las sesiones de tus equipos: {{detail}}",
       "notAUrl": "Eso no es una URL.",
       "permission": "Chrome necesita tu permiso para contactar con {{origin}}.",
-      "refused": "Oppenheimer lo rechazó: {{detail}}"
+      "refused": "Oppenheimer lo rechazó: {{detail}}",
+      "connectTitle": "Conectar con Oppenheimer",
+      "connectHint": "Envía el estado de estas sesiones a tu consola y entérate de las sesiones en tus equipos."
     },
     "runner": {
       "waiting": "{{name}} te está esperando",

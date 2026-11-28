@@ -10,7 +10,8 @@ Flama full-stack starter. The MVP is `apps/api` (control plane), `apps/web`
 (the console), `apps/runner` (the host agent), `apps/docs` and `e2e`; that is
 what `pnpm dev:mvp` starts. Beyond the MVP are `apps/web-showcase`, the
 gallery of the web design system, `apps/extension`, a Chrome extension
-that tracks your Claude Code cloud sessions and tells you which need you, and
+that tracks your Claude Code cloud sessions and tells you which need you,
+`apps/mobile`, the Expo app for 0.5 (a shell so far: sign-in and the tabs), and
 `apps/cli` and `apps/mcp`: `opp` and the MCP server, through which people,
 scripts and agents on other hosts drive the same API (0.6).
 
@@ -25,37 +26,40 @@ lifecycle from the host. `apps/runner/README.md` says what works today.
 
 All research and decisions live in `product/`; start with `product/README.md`.
 
-- The MVP scope is `product/versions/mvp/00-scope.md`, its in-depth design one
-  document per area in `product/versions/mvp/` (decision log in its README);
-  what comes after is `product/next-steps/`. `product/07-mvp.md` is
-  superseded, kept for history.
+- How the product works is `product/design/`, one folder per area (its
+  README is the index); the MVP's scope is
+  `product/design/foundations/scope.md`. What comes next is
+  `product/roadmap.md`. `product/archive/` holds the pre-MVP planning notes,
+  superseded and kept for history; `product/research/` decides nothing.
 - Workspaces are personal: the Better Auth `organization` row is the one
   workspace, created at sign-up with the account as its single owner. No
-  roster, invitations or teams in the console (`product/versions/mvp/08-auth.md`;
+  roster, invitations or teams in the console (`product/design/foundations/auth.md`;
   `AUTHORIZATION.md` is the starter's kernel design, kept as history).
-- When a decision changes, update the note that made it and add a line to
-  the "decisions that changed" list in `product/README.md`. Do not silently
+- When a decision changes, update the note that made it and add a dated
+  line to `product/decisions.md`. Do not silently
   rewrite history in earlier notes. `product/brief.html` is regenerated from
   the notes; keep it in sync when a note changes. `scripts/check-product-sync.mjs`
   fails a branch whose notes changed without both; an edit that changes no
   decision says so in a commit trailer, `Product-Sync: <why>`.
-- The runner is `product/versions/mvp/02-runner.md` and
-  `…/09-runner-install-and-update.md`; the wire is `…/01-protocol.md`.
+- The runner is `product/design/runner/runner.md` and
+  `…/runner-install-and-update.md`; the wire is
+  `product/design/foundations/protocol.md`.
 
 ## Monorepo map
 
 ```
 apps/        api (NestJS control plane) · web (Vite + TanStack Router console)
              runner (Go host agent) · docs (Docusaurus) · extension (Chrome)
-             web-showcase (Next.js gallery of the design system)
+             web-showcase (Next.js gallery of the design system) · mobile (Expo)
              cli (`opp`, commander) · mcp (MCP server, stdio + Streamable HTTP)
 packages/    shared (Zod schemas, types, CASL, scope + flag catalogs, the link protocol)
              auth (Better Auth config) · env (root .env loader) · tsconfig
              http-client (the transport cli and mcp call the API through)
              translations (i18n JSON)
              backend/  agents authz cache core ddd email error-reporting i18n llm queue storage
-             frontend/ core (kernel) · consumer (the console's domain) · web (platform kit)
+             frontend/ core (kernel) · consumer (the console's domain) · web (platform kit) · mobile (Expo kit)
                        api-client (generated) · design-system/web (shadcn/ui + Base UI + Tailwind v4)
+                       design-system/mobile (NativeWind + rn-primitives)
              go/       core config httpx auth health ws postgres selfupdate execx
 deploy/dev/  the dev deployment (README is the runbook) · docker/ Compose · .github/
 ```
@@ -68,7 +72,7 @@ backend/* → api (ddd depends on nothing; agents is the only code that imports 
 translations → web, frontend/web, api (email copy via backend/i18n)
 design-system/web → web, web-showcase, frontend/web
 api-client → frontend/core, frontend/consumer · frontend/core → every frontend package, web
-frontend/consumer, frontend/web → web · go/core → every go module · go/* → runner
+frontend/consumer, frontend/web → web · frontend/mobile, design-system/mobile → mobile · go/core → every go module · go/* → runner
 http-client → cli, mcp
 ```
 
@@ -99,7 +103,7 @@ When you add a file that mentions an optional app (CI, compose,
   `.github/workflows/ci.yml` runs `pnpm ci:local --all` on `main` on a
   schedule; a red run opens a `main-red` issue, which comes before new work.
   Driving a pull request, and the order of its steps, is the `/steward` skill.
-  Every agent pull request is `/ship` (a fix, merged on its own once a fresh
+  Every agent pull request is `/go` (a fix, merged on its own once a fresh
   agent verifies it), `/propose` (merged once the user accepts) or
   `/research` (merged once green), and carries that label. **Every task that
   changes the repository starts with `/cook`**, typed or not: it picks the
@@ -119,6 +123,19 @@ When you add a file that mentions an optional app (CI, compose,
   how to take them is the `/local-stack` skill ("Show a visual change"); the
   pull request's `## Screenshots` section is `/steward`. A change there that
   is not visual records why with `pnpm screens --not-visual "<why>"`.
+- **In a cloud session, a change is run on the local stack before it is
+  pushed.** The SessionStart hook brings the stack up in the background
+  (`scripts/stack/cloud-warmup.sh`); check the change on it with the
+  `/local-stack` skill, then `node scripts/stack/stack.mjs verified "<what you
+  ran and saw>"`. What counts is `CHECKS` in `.agents/hooks/verification.mjs`,
+  held by `.agents/hooks/verify-guard.mjs`; a change nothing running can show
+  records why with `node scripts/stack/stack.mjs skip "<why>"`.
+- **An agentic change is evaluated before it is pushed, on any machine.**
+  What a model is shown or can call (the bots' prompts, tools and policies,
+  the agent engines, the LLM package, every `domain/prompts/`) runs through the
+  evals that cover it, and a new tool or rule gets a failing case first
+  (`scripts/evals/README.md`). A green eval records itself; a change no eval
+  can see records why with `node scripts/evals/record.mjs --skip "<why>"`.
 - **One `.env`, at the repo root.** The root `.env.example` documents every
   variable with a note; a new variable goes there. Never add a per-package
   `.env`. Node apps load it through `@oppenheimer/env` (real env vars win),

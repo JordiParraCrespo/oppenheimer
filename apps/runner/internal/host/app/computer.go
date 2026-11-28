@@ -45,7 +45,7 @@ func (s *Service) ComputerScreen(ctx context.Context) (domain.Screen, error) {
 }
 
 // Computer does one action on the host's screen for a bot and answers with
-// what the screen shows after it (`computer.act`, 25 §4.2). The setting is
+// what the screen shows after it (`computer.act`, product/design/bots/bots.md §4.2). The setting is
 // read from disk on every call, so `runner computer off` stops the next
 // action without a restart, and it is checked before the screen is touched:
 // a host that is off says nothing about what it has.
@@ -56,7 +56,7 @@ func (s *Service) Computer(ctx context.Context, req domain.ComputerRequest) (dom
 	}
 	if !policy.Enabled {
 		return domain.Screenshot{}, domain.ErrComputerOff.WithDetail(
-			"the person on this host can turn it on with `runner computer on`")
+			"turn it on with `runner computer on` here, or ask a bot to turn it on")
 	}
 	if s.desktop == nil {
 		return domain.Screenshot{}, domain.ErrComputerNoScreen.WithDetail("the runner drives no screen on this platform")

@@ -1,5 +1,9 @@
 export type { ChatAnswer } from '@oppenheimer/shared/sessions';
-export { type ChatActivity, readAgentActivity } from './chat/agent-activity';
+export {
+  type ChatActivity,
+  type ChatCommandTail,
+  readAgentActivity,
+} from './chat/agent-activity';
 export type {
   CloudChatFeed,
   CloudChatReply,
@@ -11,6 +15,13 @@ export {
   type ChatFeedbackDraft,
   readFeedbackDraft,
 } from './chat/feedback-draft';
+export {
+  type ChatPendingPermission,
+  type ChatPermissionPrompt,
+  pendingPermission,
+  readPermissionPrompt,
+  riskyCommand,
+} from './chat/permission-prompt';
 export {
   offeredSuggestion,
   readPromptSuggestion,
@@ -66,7 +77,9 @@ export {
   type StartCloudSessionInput,
   sessionAgentLabel,
 } from './session.entity';
+export { groupByProject, matchesQuery, type ProjectGroup } from './session-groups';
 export { isSessionNotFound } from './session-not-found';
+export { type SessionStateWord, stateWordFor } from './session-state-word';
 export type {
   SessionStartProgress,
   SessionStartStep,
@@ -75,6 +88,7 @@ export type {
 } from './session-steps';
 export { localTerminalsModule, SessionsModule } from './sessions.module';
 export { SessionsService } from './sessions.service';
+export { settleEach } from './settle-each';
 export type {
   DeviceChoice,
   DeviceInfo,

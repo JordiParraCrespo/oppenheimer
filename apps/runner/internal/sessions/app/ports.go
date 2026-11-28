@@ -49,8 +49,10 @@ type Terminals interface {
 	// (`Enter`, `C-c`): what a person presses that is not text.
 	PressKeys(ctx context.Context, target string, keys []string) error
 	// CaptureHistory is CaptureBody with up to lines lines of scrollback
-	// above the visible screen.
-	CaptureHistory(ctx context.Context, target string, lines int) (string, error)
+	// above the visible screen. With colours, each line keeps its colours
+	// and attributes as escape sequences, for a reader who scrolls back
+	// through it as the terminal drew it.
+	CaptureHistory(ctx context.Context, target string, lines int, colours bool) (string, error)
 	// Launch replaces the program in a window with command, run in dir: the
 	// program becomes the pane's own process on a fresh screen, and nothing
 	// is typed to start it. An empty command is a plain shell.
@@ -126,6 +128,15 @@ type Worktrees interface {
 	Exists(path string) bool
 	// Dirty reports uncommitted changes in a worktree.
 	Dirty(ctx context.Context, path string) (bool, error)
+	// Changes lists the files a worktree changed against where its branch
+	// meets origin/<baseBranch>, or with uncommitted against its last
+	// commit, untracked files included, without their patches. An untracked
+	// file is counted only while fewer than counted files are named.
+	Changes(ctx context.Context, path, baseBranch string, uncommitted bool, counted int) (domain.CheckoutChanges, error)
+	// Patch reads one changed file's unified diff against base, and reports
+	// false when it is longer than limit bytes: it is then not returned at
+	// all, never cut.
+	Patch(ctx context.Context, path, base string, file domain.ChangedFile, limit int) (patch string, ok bool, err error)
 	// Push publishes the branch, and reports whether there was anything to
 	// push at all.
 	Push(ctx context.Context, path, branch string) (pushed bool, err error)

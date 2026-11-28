@@ -53,6 +53,12 @@ export {
   useRequestBotMemoryDream,
   useUndoBotMemoryDream,
 } from './bot-dream.queries';
+export {
+  type SubmitBotFormVariables,
+  useBotPendingForm,
+  useDismissBotForm,
+  useSubmitBotForm,
+} from './bot-forms.queries';
 export { useBotGoal, useClearBotGoal, useResumeBotGoal } from './bot-goal.queries';
 export { useBotLoop, useClearBotLoop } from './bot-loop.queries';
 export {
@@ -110,6 +116,7 @@ export {
   type UpdateBotFactVariables,
   type UpdateBotVariables,
   useAddBotFact,
+  useBot,
   useBotDocuments,
   useBotGroups,
   useBots,
@@ -187,10 +194,12 @@ export {
   useInboxCount,
   useInboxPullsShown,
   useInboxReportImages,
+  useMutedSessionAlerts,
   usePutInboxMark,
   usePutInboxMarks,
   useRefreshInbox,
   useSuspenseInbox,
+  useUnattendedSessionsShown,
 } from './inbox.queries';
 export {
   type ConnectInstallationVariables,
@@ -213,9 +222,12 @@ export {
   useSuspenseScheduledMail,
 } from './mail.queries';
 export {
+  useAddModelProviderKey,
   useModelProviders,
   usePutModelProviderKey,
   useRemoveModelProviderKey,
+  useRemoveModelProviderKeyById,
+  useReplaceModelProviderKey,
   useSetDefaultModelProvider,
   useSuspenseModelProviders,
 } from './model-providers.queries';
@@ -286,8 +298,10 @@ export {
   type OpenSessionWindowVariables,
   type PutSessionShareVariables,
   type RenameSessionVariables,
+  type SessionsWriteResult,
   type SetSessionHiddenVariables,
   type SetSessionSharePeopleVariables,
+  type SetSessionsHiddenVariables,
   type StopSessionShareVariables,
   useAcknowledgeSessionReport,
   useAnswerSessionDecision,
@@ -305,6 +319,7 @@ export {
   useRenameSession,
   useRestartSession,
   useRetrySession,
+  useSession,
   useSessionOpening,
   useSessionShare,
   useSessionStartProgress,
@@ -312,6 +327,7 @@ export {
   useSessionWindows,
   useSetSessionHidden,
   useSetSessionSharePeople,
+  useSetSessionsHidden,
   useStartCloudSession,
   useStopSessionShare,
   useSuspenseSession,

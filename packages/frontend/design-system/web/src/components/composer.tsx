@@ -8,6 +8,7 @@ import {
   ComposerFrame,
   ComposerRecorder,
   ComposerSendButton,
+  ONE_LINE_FIELD,
   useComposerSend,
 } from '../internal/composer-send';
 import { cn } from '../lib/utils';
@@ -89,7 +90,7 @@ function ComposerNoticeFrame({ notice, children }: { notice?: React.ReactNode; c
 }
 
 /**
- * Composer — the prompt box: an 18px-radius field holding a growing textarea,
+ * Composer — the prompt box: a 12px-radius field holding a growing textarea,
  * then a foot row with the tools. Focus takes the blue border and ring. Enter
  * submits, Shift+Enter inserts a newline; while `busy` the send button becomes
  * a stop button in the same corner.
@@ -110,7 +111,7 @@ function ComposerNoticeFrame({ notice, children }: { notice?: React.ReactNode; c
  *
  * `scope` is New session's tabbed form: the scope chips (`ChipSelectTrigger`,
  * `tab` variant) sit in a grey band fused to the top of the field (control
- * fill, 18px top radii, inset 18px each side). With a band the field is the
+ * fill, 12px top radii, inset 18px each side). With a band the field is the
  * taller one, 128px at 15px, because the sentence above has already said where
  * the work happens.
  *
@@ -297,7 +298,7 @@ function Composer({
 }
 
 /**
- * ComposerPill — New session's prompt: one 28px-radius box holding a line that
+ * ComposerPill — New session's prompt: one 16px-radius box holding a line that
  * grows, with Add files (+) at its start and the mic and the round send at its
  * end, so the box reads as a sentence to finish rather than a form to fill. It
  * stands as tall as a session chat's `ChatComposer` (`inline`), 46px for one
@@ -421,7 +422,8 @@ function ComposerPill({
             disabled={disabled}
             rows={1}
             className={cn(
-              'field-sizing-content max-h-52 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-[15px] leading-[1.55] tracking-[-0.011em] text-fg outline-none placeholder:text-field-placeholder',
+              'field-sizing-content max-h-52 min-w-0 flex-1 resize-none bg-transparent text-fg outline-none placeholder:text-field-placeholder',
+              ONE_LINE_FIELD,
               onAttach || emoji ? 'pl-1' : 'pl-4.5',
             )}
           />
@@ -508,7 +510,7 @@ function ComposerToolButton({
       data-popup-open={open ? '' : undefined}
       aria-expanded={open}
       className={cn(
-        'flex h-(--control-h-sm) shrink-0 items-center gap-[7px] rounded-sm px-2.5 text-sm tracking-[-0.006em] whitespace-nowrap outline-none transition-colors duration-fast ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-hover-surface data-popup-open:bg-hover-surface disabled:pointer-events-none disabled:opacity-40 [&_svg]:shrink-0',
+        'flex h-(--control-h-sm) shrink-0 items-center gap-1.5 rounded-sm px-2 text-sm tracking-[-0.006em] whitespace-nowrap outline-none transition-colors duration-fast ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-hover-surface data-popup-open:bg-hover-surface disabled:pointer-events-none disabled:opacity-40 [&_svg]:shrink-0',
         tone === 'default' && 'text-fg',
         tone === 'muted' && 'text-fg-muted',
         tone === 'warning' && 'text-warning',

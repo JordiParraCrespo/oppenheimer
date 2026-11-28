@@ -5,12 +5,12 @@ question, apply it and say which line you applied; ask only when the
 situation differs from what the line covers, and say how.
 
 When the user answers a question that could come up again, add a line in
-the pull request the task opens, or in a one-line `ship` pull request of
+the pull request the task opens, or in a one-line `go` pull request of
 its own when the task opens none. Keep the user's meaning and the source;
 a later answer replaces the line it contradicts, with the new date.
 
-Product decisions (what the product does) live in `product/README.md`,
-"decisions that changed"; this file holds how the work is done.
+Product decisions (what the product does) live in `product/decisions.md`;
+this file holds how the work is done.
 
 | Date | Question | Answer | Source |
 | --- | --- | --- | --- |
@@ -20,6 +20,7 @@ Product decisions (what the product does) live in `product/README.md`,
 | 2026-11-09 | Ask the same question twice? | Never. Answers are recorded here. | this file's pull request |
 | 2026-11-11 | With no default repositories, how does a GitHub trigger added before any is picked work? | No default project or repository; the card listens on all picked repositories once Where it runs picks them. | this file's pull request |
 | 2026-11-14 | What are the "tracks" a bot subscribes to on the plan? | Not a separate concept: the user wants bots to subscribe to events on a project's tasks (a status move and the rest, each a kind of event). Built as project and milestone watches with a chosen list of task events; the default is status changes plus blocked and unblocked. | this file's pull request |
+| 2026-11-15 | One pull request, or several for work too large to review at once? | Stacked pull requests from now on: each layer based on the one below, one thing each. The steward skill, "Stacked pull requests", says how. | JordiParraCrespo/oppenheimer#869, the user's message after it |
 | 2026-11-15 | In a sandbox whose network blocks Docker Hub and the Go toolchain, push when every other `ci:local` step is green? | Yes: push and open the pull request, the red rows explained as the sandbox's, showcase screenshots standing in for the console's. | this file's pull request |
 | 2026-11-16 | Mimic another app's UI: copy its (permissively licensed) code with its notice, or rebuild the look? | Rebuild the look in our own code, from screenshots; copy none of its code, and name the source app nowhere (code, notices, commits, pull requests). | this file's pull request |
 | 2026-11-17 | How should a composer (New session, bots, a session's chat) look while dictating? | Like a running session's chat: the recorder bar takes the line's place and is the box itself (one edge, no second box, no extra row). | JordiParraCrespo/oppenheimer#896 |
@@ -35,3 +36,13 @@ Product decisions (what the product does) live in `product/README.md`,
 | 2026-11-24 | Controls render at 28, 30, 32 and 34px: how strict is unifying their heights? | Strict: every control (button, field, select, tab, pill, composer button) stands on the 28 / 34 / 42 ramp, through the `--control-h-*` tokens; a 30 or 32 snaps to 28 or 34 by its row, and a check refuses a hard-coded height off it. Done as a campaign with a ledger, one pull request per pass. | this file's pull request |
 | 2026-11-24 | Put the composer's buttons (attach, emoji, mic, send) on the height ramp, at 28 or at 34? | Neither: keep the composer as it was. Both versions looked wrong; its own sizes stay, recorded as `NOT_A_CONTROL` in `scripts/control-height-debt.mjs`. | JordiParraCrespo/oppenheimer#1026 |
 | 2026-11-24 | How is the Chrome extension published and kept up to date? | On the Chrome Web Store as an unlisted item, so Chrome updates installs itself; CI uploads and submits each new `apps/extension` version through the Web Store API. | this file's pull request |
+| 2026-11-24 | Four small chat chips sit off the height ramp (the avatar picker's Shuffle 30, a subagent card's Stop all 24, a reply's source pill 26, a chat error's action 26): snap them to 28? | No: keep them as they are, as deliberate exceptions (`NOT_A_CONTROL`). | the control-height campaign's pass 4 pull request |
+| 2026-11-24 | Should a bot's change to a host's switches (browser, screen, exec) ask for confirmation even under Full access, since content the bot reads could prompt it? | No. Under Full access it runs at once; under Approve for me each call is its own card. The person's word is enough: no guardrail that makes them repeat themselves. | JordiParraCrespo/oppenheimer#1036 |
+| 2026-11-24 | How strict is running a change on the local stack in a cloud session? | Near mandatory: the session starts the stack, and a push of code that runs waits until it was checked there (`stack.mjs verified`), or a reason is recorded (`stack.mjs skip`). | this file's pull request |
+| 2026-11-24 | Must a change to the bots, or anything agentic, be evaluated? | Yes, on any machine: whatever a model is shown or can call runs through the evals that cover it before a push, a new tool or rule with a case of its own; a reason (`record.mjs --skip`) answers a change no eval can see. | this file's pull request |
+| 2026-11-25 | Claude Code now has its own `/ship`: what is our merge-without-asking lane called? | `go`: the skill, the command (`/go <fix>`, `/go 42`) and the label. | JordiParraCrespo/oppenheimer#1070 |
+| 2026-11-26 | A mobile pull request can't be verified on a device in a cloud session (no emulator or simulator): merge it? | Yes, on the checks that can run there (tsc, tests, `expo export` bundles, the diff), with the verifier and the pull request saying plainly the native rendering was not seen on a phone. | JordiParraCrespo/oppenheimer#1084 |
+| 2026-11-26 | Housekeeping `product/`: tidy in place, restructure, or rewrite the notes' prose? | Restructure: design by area, the pre-MVP notes archived, next steps merged into the design, the decision lists in one file, the READMEs real indexes; note bodies untouched beyond links. | this file's pull request |
+| 2026-11-26 | The design exports and the spikes' code in `product/`: keep, delete, or leave? | Keep, but out of the notes: the exports in `product/mockups/`, code and captures in `product/research/spikes/`. | this file's pull request |
+| 2026-11-27 | Where does the plan for a set of tasks live (a product note, or the chat)? | In the chat: each decision is recorded in the pull request that builds it, with no planning note of its own. | this file's pull request |
+| 2026-11-28 | How round should the console's cards and large surfaces be? | Less round: cards `--radius-lg` 12px (was 18), dialogs, the chat composer, New session's prompt and hero cards `--radius-xl` 16px (was 28); popovers and nested panels `--radius-md` 10px (was 14) so nothing nested is rounder than its card. Inputs and pills unchanged. | this file's pull request |

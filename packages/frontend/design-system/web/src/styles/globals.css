@@ -194,6 +194,13 @@
        light mode the terminal is paper, not a dark rectangle in a light app.
        The deep 700s exist because the 500s fall under 4.5:1 as small text. */
     --term-bg: var(--op-white);
+    /* What an open tab's dot is cut out of: the ground its strip stands on. A bar
+       of tabs on another ground (the chrome) points it there. */
+    --chat-tab-ground: var(--canvas);
+    /* The shown tab's card: the lit card on a recessed ground. A bar on a
+       card-coloured ground (the console's tab bar, on the terminal's) points
+       it a step up, `--card-active`, so the shown tab still stands out. */
+    --chat-tab-lit: var(--card);
     --term-fg: var(--op-gray-900);
     --term-dim: var(--op-gray-600);
     --term-border: #e6e6ea;
@@ -430,6 +437,16 @@
     --control-h-sm: 28px;
     --control-h-md: 34px;
     --control-h-lg: 42px;
+    /* The bar a strip of tabs stands in (a session's, New session's): 45px,
+       the owner's call on 2026-11-24, a calm band around the 28px tabs and
+       controls it holds rather than the 48px page bar. */
+    --tab-bar-h: 45px;
+    /* The room the end of a bar of tabs keeps, whatever the page puts there:
+       the widest set any page draws, a session's Terminal / Chat pill, the
+       divider, the side pane and Share, about five small controls. The tabs
+       size against what is left, so they keep their widths moving between a
+       session and a bot, and while a page's controls load. */
+    --tab-bar-end: calc(var(--control-h-sm) * 5);
     --control-pad-sm: 12px;
     --control-pad-md: 16px;
     --control-pad-lg: 22px;
@@ -442,13 +459,13 @@
     --term-status-h: 36px;
 
     /* =====================================================================
-       Radii — six, and no others: type into a 10, press a pill, read in an 18
+       Radii — six, and no others: type into a 10, press a pill, read in a 12
        ================================================================== */
     --radius-xs: 6px; /* swatches, tag dots, inline code */
     --radius-sm: 10px; /* inputs, menu items, small controls */
-    --radius-md: 14px; /* popovers, menus, nested panels */
-    --radius-lg: 18px; /* cards */
-    --radius-xl: 28px; /* modals, hero surfaces, large media */
+    --radius-md: 10px; /* popovers, menus, nested panels */
+    --radius-lg: 12px; /* cards */
+    --radius-xl: 16px; /* modals, hero surfaces, large media */
     --radius-pill: 980px; /* every button, chip, badge, person avatar, tab (a bot avatar is a rounded square) */
     /* The navigation column (every sidebar, the settings nav): its rows, heads,
        search and row actions, whatever their height, so it reads as one list. */
@@ -465,6 +482,10 @@
     --dur-fast: 140ms; /* menus, tooltips */
     --dur-base: 220ms; /* dialogs, sidebar collapse, theme change */
     --dur-slow: 400ms; /* progress and chart fills */
+    /* A bot face's idle beats; `BotFace` starts each face part-way through them. */
+    --bot-blink-beat: 5.2s;
+    --bot-hat-beat: 7s;
+    --bot-glance-beat: 9s;
     /* A dragged item picked up: tilted and a touch larger, as a card off a table. */
     --drag-lift: rotate(1.6deg) scale(1.025);
     --transition-control:
@@ -711,6 +732,17 @@
   }
 }
 
+/* The rail's phone tab bar (`Rail`): under 768px, inside a rail that is not
+   the column at every width. Its items' tab-bar look is written once under
+   this variant, so the breakpoint and the layout it keys on live here. */
+@custom-variant rail-bar {
+  @media (width < 48rem) {
+    [data-slot="rail"][data-layout="responsive"] & {
+      @slot;
+    }
+  }
+}
+
 /* =============================================================================
    Theme mapping — tokens become Tailwind utilities.
    Imported by every app alongside `@import "tailwindcss"`.
@@ -844,6 +876,9 @@
   --animate-appear-fast: op-effort-in 140ms cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-appear: op-effort-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-drag-lift: op-drag-lift var(--dur-fast) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  /* A picture that was being drawn (a reply's diagram) settling into its
+     frame: a fade and the last 1.5% of its scale. */
+  --animate-diagram-in: op-diagram-in 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
   /* The agent chat: a band of full ink sweeps across work in flight, and
      the write head of a streaming reply blinks. Both sit behind
      `motion-safe:`, since reduced motion zeroes durations, not animations. */
@@ -853,6 +888,11 @@
   --animate-agent-glyph: op-agent-glyph 1.2s linear infinite;
   --animate-verb-shimmer: op-verb-shimmer 2.4s linear infinite;
   --animate-caret: op-caret 1s steps(2) infinite;
+  /* A bot's drawn face, idling: it blinks now and then, and its hat sways
+     on a longer beat. Behind `motion-safe:` like the chat's. */
+  --animate-bot-blink: op-bot-blink var(--bot-blink-beat) ease-in-out infinite;
+  --animate-bot-hat: op-bot-hat var(--bot-hat-beat) ease-in-out infinite;
+  --animate-bot-glance: op-bot-glance var(--bot-glance-beat) ease-in-out infinite;
   --ease-out: var(--ease-out);
   --ease-in: var(--ease-in);
   /* `duration-*` reads Tailwind's `--transition-duration-*` namespace. */
@@ -1210,6 +1250,54 @@
   }
 }
 
+/* A blink is the last 4% of the beat: the eyes close to a line and open. */
+@keyframes op-bot-blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+
+/* The hat lifts a hair and tips one way, then settles and tips the other. */
+@keyframes op-bot-hat {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-1px) rotate(-4deg);
+  }
+  50% {
+    transform: translateY(0) rotate(0deg);
+  }
+  75% {
+    transform: translateY(-0.5px) rotate(3deg);
+  }
+}
+
+/* The eyes look one way, back, the other way, back, holding each look. */
+@keyframes op-bot-glance {
+  0%,
+  22%,
+  48%,
+  72%,
+  100% {
+    transform: translate(0, 0);
+  }
+  27%,
+  43% {
+    transform: translate(-2.5px, 0.5px);
+  }
+  77%,
+  93% {
+    transform: translate(2.5px, -0.5px);
+  }
+}
+
 @keyframes op-spin {
   to {
     transform: rotate(360deg);
@@ -1251,6 +1339,16 @@
   from {
     opacity: 0;
     transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes op-diagram-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
   }
   to {
     opacity: 1;
@@ -1371,6 +1469,14 @@
   min-width: 0;
 }
 
+/* A line that may run past its box fades out over its last 16px rather than
+   ending in an ellipsis; the padding it adds is where the fade falls, so a
+   line that fits ends before it (a tab's name). */
+@utility fade-end {
+  padding-inline-end: --spacing(4);
+  mask-image: linear-gradient(90deg, #000 calc(100% - --spacing(4)), transparent);
+}
+
 /* No scrollbar at all, for a list that scrolls but draws its own edges — the
    console's sessions sidebar. The pane still scrolls by wheel, touch and keys. */
 @utility no-scrollbar {
@@ -1391,6 +1497,23 @@
   }
   &::-webkit-scrollbar-thumb {
     border-width: 2px;
+  }
+}
+
+/* The baseline bar in a stronger ink and a longer thumb, for a long reading
+   column on the terminal's ground (a session's chat): there the subtle thumb
+   is a short faint sliver at the far edge of a wide pane, hard to find. */
+@utility scrollbar-strong {
+  &::-webkit-scrollbar-thumb {
+    background-color: var(--fg-muted);
+    min-height: 48px;
+  }
+  &::-webkit-scrollbar-thumb:hover,
+  &::-webkit-scrollbar-thumb:active {
+    background-color: var(--fg);
+  }
+  @supports not selector(::-webkit-scrollbar-thumb) {
+    scrollbar-color: var(--fg-muted) transparent;
   }
 }
 

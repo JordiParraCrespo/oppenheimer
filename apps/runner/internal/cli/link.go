@@ -181,6 +181,10 @@ type attachment struct {
 	// dropped while one waits. Nil unless the attach said chatTail: the
 	// chat is then sent whole, and an ask has nowhere to go.
 	chatOlder chan int64
+	// history is how many lines of scrollback the console asked for, for
+	// the attachment's history reader (`attachment.history`); one at a
+	// time, a second dropped while one is read.
+	history chan int
 }
 
 // stop ends an attachment's PTY, its reads and its direct path. The caller
@@ -338,12 +342,12 @@ func (h *linkHandler) capabilities() []string {
 	named := []string{
 		link.CapabilitySessionImage, link.CapabilitySessionCreateImages, link.CapabilitySessionFiles,
 		link.CapabilityRepositoryPrepare, link.CapabilitySessionFolder, link.CapabilityFsList, link.CapabilityFsFind,
-		link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder,
+		link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory,
 		link.CapabilitySessionCloud, link.CapabilitySessionCloudCodexThreads, link.CapabilitySessionCloudReply,
 		link.CapabilitySessionWatch, link.CapabilitySessionTeleport,
 		link.CapabilitySharedPreview, link.CapabilityTranscriptRead, link.CapabilityHostExec, link.CapabilityTerminalDrive,
-		link.CapabilityComputerUse, link.CapabilityBrowserUse,
-		link.CapabilitySessionWindowsList, link.CapabilitySessionWindowAgent,
+		link.CapabilityComputerUse, link.CapabilityBrowserUse, link.CapabilityHostSettings,
+		link.CapabilitySessionWindowsList, link.CapabilitySessionWindowAgent, link.CapabilitySessionChangesRead,
 	}
 	if h.direct != nil {
 		named = append(named, link.CapabilityAttachmentDirect, link.CapabilityAttachmentDirectProof)
@@ -588,6 +592,18 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 				}
 			}
 		}
+	case link.TypeAttachmentHistory:
+		var m link.AttachmentHistory
+		if msg.Decode(&m) == nil {
+			// A watcher scrolled back: its history reader asks tmux, never
+			// the read loop.
+			if att := h.attachmentByID(m.AttachmentID); att != nil {
+				select {
+				case att.history <- m.Lines:
+				default:
+				}
+			}
+		}
 	case "attachment.credit":
 		var m link.AttachmentCredit
 		if msg.Decode(&m) == nil {
@@ -742,6 +758,11 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 			// the order they were sent.
 			h.lanes.run(laneComputer, func() { h.computerAct(h.life, m) })
 		}
+	case link.TypeHostSettingsSet:
+		var m link.HostSettingsSet
+		if msg.Decode(&m) == nil {
+			h.lanes.run(laneSettings, func() { h.setSettings(m) })
+		}
 	case link.TypeBrowserAct:
 		var m link.BrowserAct
 		if msg.Decode(&m) == nil {
@@ -765,6 +786,14 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 		var m link.TranscriptRead
 		if msg.Decode(&m) == nil {
 			h.lanes.run(laneTranscriptRead, func() { h.transcriptRead(m) })
+		}
+	case link.TypeSessionChangesRead:
+		var m link.SessionChangesRead
+		if msg.Decode(&m) == nil {
+			// The read's time starts now, not when it leaves the lane: the
+			// control plane's wait does, and reads queue behind each other.
+			arrived := time.Now()
+			h.lanes.run(laneChangesRead, func() { h.changesRead(h.life, arrived, m) })
 		}
 	case "host.update":
 		var m link.HostUpdate

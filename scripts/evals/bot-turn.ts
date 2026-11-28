@@ -12,10 +12,12 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type Anthropic from '@anthropic-ai/sdk';
+import { startEvalRecording } from '../../.agents/hooks/verification.mjs';
 import { BotCheckBackToolsFactory } from '../../apps/api/src/bots-chat/application/bot-check-back-tools.factory';
+import { BotFormToolsFactory } from '../../apps/api/src/bots-chat/application/bot-form-tools.factory';
 import { BotGoalToolsFactory } from '../../apps/api/src/bots-chat/application/bot-goal-tools.factory';
 import { BotGuideToolsFactory } from '../../apps/api/src/bots-chat/application/bot-guide-tools.factory';
 import { BotLoopToolsFactory } from '../../apps/api/src/bots-chat/application/bot-loop-tools.factory';
@@ -24,9 +26,18 @@ import { BotQuestionToolsFactory } from '../../apps/api/src/bots-chat/applicatio
 import { BotSelfToolsFactory } from '../../apps/api/src/bots-chat/application/bot-self-tools.factory';
 import { BotSkillToolsFactory } from '../../apps/api/src/bots-chat/application/bot-skill-tools.factory';
 import { alwaysLoaded } from '../../apps/api/src/bots-chat/application/bot-toolbox.factory';
-import { DEFER_TOOLS_ABOVE_CHARS } from '../../packages/backend/agents/src/claude/claude-options';
+import { BotVisualToolsFactory } from '../../apps/api/src/bots-chat/application/bot-visual-tools.factory';
+import {
+  claudeSystemPrompt,
+  DEFER_TOOLS_ABOVE_CHARS,
+} from '../../packages/backend/agents/src/claude/claude-options';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+
+// Every bot eval loads this first: its green exit then records it in
+// `.evals/passed.json` as having checked the agentic code as it was loaded,
+// which answers the verification guard's eval check (`.agents/hooks/verification.mjs`).
+startEvalRecording(join(HERE, '../..'), basename(dirname(process.argv[1] ?? '')));
 
 // The repository root depends on none of these: take each from the
 // workspace package that does, so the versions are the ones the API runs.
@@ -61,6 +72,8 @@ export interface Turn {
   stopped?: string;
   /** How many times the model searched for a deferred tool (Claude Code's `ToolSearch`). */
   searches?: number;
+  /** Tools the model called by the bare name, which Claude Code never ran ("No such tool"). */
+  unprefixed?: string[];
 }
 
 export interface TurnRequest {
@@ -72,6 +85,12 @@ export interface TurnRequest {
   maxTokens?: number;
   /** Sent on the Messages API path; the Agent SDK takes none, so it samples at its default. */
   temperature?: number;
+  /**
+   * A turn that grades another (a judge, a grader): run as the eval set it
+   * up, never under `BOT_EVAL_ADVISOR` or `BOT_EVAL_EFFORT`, which are for
+   * the bot's turns being compared.
+   */
+  grading?: boolean;
 }
 
 export interface Transport {
@@ -191,6 +210,8 @@ function ownToolNames(): ReadonlySet<string> {
     new BotQuestionToolsFactory(none, none),
     new BotNoticeToolsFactory(none, none),
     new BotCheckBackToolsFactory(none, none),
+    new BotVisualToolsFactory(none),
+    new BotFormToolsFactory(none, none),
   ]);
 }
 
@@ -244,22 +265,39 @@ function claudeCode(model: string): Transport['turn'] {
       calls.push(made);
       return { content: [{ type: 'text' as const, text: made.content }], isError: made.isError };
     });
+    // A grading turn runs as the eval set it up; only the bot's turns are compared.
+    const advisor = request.grading ? undefined : EVAL_ADVISOR;
+    const effort = request.grading ? undefined : EVAL_EFFORT;
     const cwd = mkdtempSync(join(tmpdir(), 'bot-eval-'));
     let stopped: string | undefined;
     let searches = 0;
+    const unprefixed: string[] = [];
     try {
       for await (const message of query({
         prompt: request.message,
         options: {
           model,
-          systemPrompt: request.system,
+          // As the engine sends it (`claudeSystemPrompt`): how to call the tools on Claude Code.
+          systemPrompt: claudeSystemPrompt({
+            systemPrompt:
+              advisor && EVAL_ADVISOR_NUDGE
+                ? `${request.system}\n\n${ADVISOR_NUDGE}`
+                : request.system,
+            tools: request.tools,
+          }),
           cwd,
           tools: deferring ? ['ToolSearch'] : [],
           allowedTools: [
             ...request.tools.map((tool) => `mcp__oppenheimer__${tool.name}`),
             ...(deferring ? ['ToolSearch'] : []),
           ],
-          env: { ...process.env, ENABLE_TOOL_SEARCH: deferring ? 'true' : 'false' },
+          env: {
+            ...process.env,
+            ENABLE_TOOL_SEARCH: deferring ? 'true' : 'false',
+            ...(advisor ? { CLAUDE_CODE_ENABLE_EXPERIMENTAL_ADVISOR_TOOL: '1' } : {}),
+          },
+          ...(advisor ? { settings: { advisorModel: advisor } } : {}),
+          ...(effort ? { effort } : {}),
           permissionMode: 'dontAsk',
           mcpServers: { oppenheimer: { type: 'sdk', name: 'oppenheimer', instance: mcp } },
           strictMcpConfig: true,
@@ -272,9 +310,19 @@ function claudeCode(model: string): Transport['turn'] {
           for (const block of message.message.content) {
             if (block.type === 'text') said.push({ text: block.text, after: calls.length });
             if (block.type === 'tool_use' && block.name === 'ToolSearch') searches++;
+            // A call by the bare name never reaches the tool server: Claude Code
+            // answers it "No such tool". Kept apart, so a run can tell it from silence.
+            if (
+              block.type === 'tool_use' &&
+              block.name !== 'ToolSearch' &&
+              !block.name.startsWith('mcp__')
+            ) {
+              unprefixed.push(block.name);
+            }
           }
-        } else if (message.type === 'result' && message.subtype !== 'success') {
-          stopped = message.subtype;
+        } else if (message.type === 'result') {
+          tally(message.modelUsage);
+          if (message.subtype !== 'success') stopped = message.subtype;
         }
       }
     } catch (error) {
@@ -287,9 +335,73 @@ function claudeCode(model: string): Transport['turn'] {
       answer: answerOf(said),
       blocks: said,
       searches,
+      ...(unprefixed.length > 0 ? { unprefixed } : {}),
       ...(stopped ? { stopped } : {}),
     };
   };
+}
+
+/**
+ * Set-ups an eval can be run under on the Claude Code login, to compare
+ * them on the same cases: `BOT_EVAL_ADVISOR` gives the turn an advisor
+ * (Claude Code's `advisorModel`, with `CLAUDE_CODE_ENABLE_EXPERIMENTAL_ADVISOR_TOOL`, the gate it sits behind), and
+ * `BOT_EVAL_EFFORT` an effort level. Either set, the run ends with what each
+ * model spent, the advisor's apart.
+ */
+// biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
+const EVAL_ADVISOR = process.env.BOT_EVAL_ADVISOR;
+// biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
+const EVAL_EFFORT = process.env.BOT_EVAL_EFFORT as
+  | 'low'
+  | 'medium'
+  | 'high'
+  | 'xhigh'
+  | 'max'
+  | undefined;
+/**
+ * `BOT_EVAL_ADVISOR_NUDGE`: with an advisor, one line more in the bot's
+ * system prompt telling it to consult the advisor before it acts, to
+ * measure whether advice it is made to ask for changes what it gets right.
+ */
+// biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
+const EVAL_ADVISOR_NUDGE = process.env.BOT_EVAL_ADVISOR_NUDGE === '1';
+const ADVISOR_NUDGE =
+  'You have an advisor. Before you take an action that changes something (a merge, a session, a message sent, a look set or not set), call the advisor once with what you plan to do, and weigh its answer.';
+const spent = new Map<string, { turns: number; input: number; output: number; usd: number }>();
+
+function tally(usage: Record<string, unknown> | undefined): void {
+  for (const [model, raw] of Object.entries(usage ?? {})) {
+    const counts = raw as {
+      inputTokens: number;
+      outputTokens: number;
+      cacheReadInputTokens: number;
+      cacheCreationInputTokens: number;
+      costUSD: number;
+    };
+    const row = spent.get(model) ?? { turns: 0, input: 0, output: 0, usd: 0 };
+    row.turns += 1;
+    row.input += counts.inputTokens + counts.cacheReadInputTokens + counts.cacheCreationInputTokens;
+    row.output += counts.outputTokens;
+    row.usd += counts.costUSD;
+    spent.set(model, row);
+  }
+}
+
+if (EVAL_ADVISOR || EVAL_EFFORT) {
+  process.on('exit', () => {
+    const setup = [
+      EVAL_EFFORT && `effort ${EVAL_EFFORT}`,
+      EVAL_ADVISOR && `advisor ${EVAL_ADVISOR}`,
+    ]
+      .filter(Boolean)
+      .join(', ');
+    console.log(`\nSpent (${setup}):`);
+    for (const [model, row] of spent) {
+      console.log(
+        `  ${model.padEnd(20)} ${row.turns} runs  ${row.input} in  ${row.output} out  $${row.usd.toFixed(3)} at list`,
+      );
+    }
+  });
 }
 
 /** Runs `work` over `items`, at most `limit` at a time, in order. */

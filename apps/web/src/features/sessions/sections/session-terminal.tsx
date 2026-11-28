@@ -11,10 +11,12 @@ import {
 import { useSessionStream } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { clearOf } from '@oppenheimer/shared/agents';
+import { permissionPromptOf } from '@oppenheimer/shared/sessions';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChatCover } from '../components/chat-cover';
 import { TerminalColumn } from '../components/terminal-column';
+import { TerminalFailure } from '../components/terminal-failure';
 import { TimeAway } from '../components/time-away';
 import { useFilePaste } from '../hooks/use-file-paste';
 import { useChatReading } from '../hooks/use-session-chat';
@@ -72,7 +74,7 @@ export function SessionTerminal({
   reading,
 }: {
   sessionId: string;
-  /** The session's agent: how its prompt is emptied before the chat types into it. */
+  /** The session's agent: how its prompt is emptied before the chat types into it, and how its permission dialog reads. */
   agent: string;
   hostId: string;
   /** The chat this terminal feeds, and how the pane around it reads it. */
@@ -92,12 +94,12 @@ export function SessionTerminal({
   const terminal = useTerminal(createStream, {
     chat,
     chatClear: clearOf(agent),
+    chatPermission: permissionPromptOf(agent),
     onEnd: refresh,
     agentWindow: true,
     onFiles: upload.send,
     hostId,
     snapshotKey: `${sessionId}:${AGENT_WINDOW}`,
-    latencyKey: sessionId,
   });
   const { containerRef, status, hasOutput, ended, retryNow, awaySince } = terminal;
   const phase = hostLinkPhaseOf({
@@ -161,16 +163,7 @@ export function SessionTerminal({
           this reader was refused its terminal. Say why, and let them try
           again rather than sit on "Disconnected". */}
         {ended === 'forbidden' || ended === 'refused' ? (
-          <div className="px-5 pb-3">
-            <ErrorAlert
-              message={t(`sessions.session.ended.${ended}`)}
-              action={
-                <Button variant="ghost" size="sm" onClick={retryNow}>
-                  {t('sessions.session.retry')}
-                </Button>
-              }
-            />
-          </div>
+          <TerminalFailure message={t(`sessions.session.ended.${ended}`)} onRetry={retryNow} />
         ) : null}
 
         {upload.failure || upload.refused ? (

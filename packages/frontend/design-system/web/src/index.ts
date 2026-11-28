@@ -37,6 +37,7 @@ export type {
 export { AvatarColorPicker, AvatarPicker, BotAvatar } from './components/avatar-picker';
 export { Badge, badgeVariants } from './components/badge';
 export { BotFacePicker } from './components/bot-face-picker';
+export { BotFaceItem, BotFaces } from './components/bot-faces';
 export { BotItem, BotItemSkeleton, BotList, SortableBotItem } from './components/bot-item';
 export type { BrandGlyphName } from './components/brand-glyph';
 /* ── MVP design system ──────────────────────────────────────────────────── */
@@ -135,8 +136,10 @@ export {
   ChatHeader,
   ChatHeaderTag,
   ChatTab,
+  ChatTabSkeleton,
   ChatTabStrip,
   ChatTrayButton,
+  SortableChatTab,
   ThreadFindBar,
 } from './components/chat-header';
 export {
@@ -176,6 +179,7 @@ export {
   ChatReaction,
   ChatReactionBar,
   ChatReply,
+  ChatTable,
   ChatTranscript,
   ChatUserMessage,
   MessageTrail,
@@ -190,6 +194,7 @@ export {
   ToolCallLive,
   ToolCallOutput,
   ToolCallRow,
+  ToolCallTail,
 } from './components/chat-work';
 export { Checkbox } from './components/checkbox';
 export type { ChipProps } from './components/chip';
@@ -396,6 +401,7 @@ export { Input, inputVariants } from './components/input';
 export type { JsonTreeAnnotate } from './components/json-tree';
 export { JsonTree } from './components/json-tree';
 export { Kbd } from './components/kbd';
+export { Launcher, LauncherHeading, LauncherItem } from './components/launcher';
 export { Link } from './components/link';
 export { MergePath } from './components/merge-path';
 export { MilestoneCard, MilestoneGrid } from './components/milestone-card';
@@ -570,10 +576,11 @@ export {
   SidebarSeparator,
   SidebarTrigger,
   SortableSidebarProjectGroup,
+  SortableSidebarSection,
   sortableProjectId,
   useSidebar,
 } from './components/sidebar';
-export { SidebarFoldLabel } from './components/sidebar-fold-label';
+export { SidebarFoldLabel, SidebarFoldPanel } from './components/sidebar-fold-label';
 export { Skeleton } from './components/skeleton';
 export type { SlugStatus } from './components/slug-input';
 export { SlugInput } from './components/slug-input';

@@ -1,7 +1,9 @@
 {
   "title": "Bandeja",
   "list": {
+    "emptyTitle": "Bandeja vacía",
     "empty": "Nada te necesita.",
+    "noneMatchingTitle": "Sin coincidencias",
     "noneMatching": "Nada que coincida con estos filtros o palabras te necesita.",
     "low": "Baja",
     "snoozed": "Pospuestos",
@@ -153,12 +155,23 @@
     "cleared_other": "Has despejado {{count}} elementos en esta visita.",
     "cleared_many": "Has despejado {{count}} elementos en esta visita."
   },
+  "unattended": {
+    "short": "{{name}} espera para seguir adelante",
+    "title": "{{name}} lleva más de 30 minutos sin leer",
+    "body": "Su turno terminó y nadie la ha abierto desde entonces. Responde aquí para ver lo que hizo y darle el siguiente paso, o abre la sesión.",
+    "reply": "Responder aquí",
+    "hideReply": "Ocultar respuesta",
+    "chat": "{{name}}, en directo"
+  },
   "notice": {
     "title": "{{name}} tiene novedades para ti"
   },
   "botNotice": {
     "title": "{{bot}} tiene novedades para ti",
-    "openChat": "Abrir chat"
+    "openChat": "Abrir chat",
+    "reply": "Responder aquí",
+    "hideReply": "Ocultar chat",
+    "chat": "Chat con {{bot}}"
   },
   "report": {
     "sender": "Un agente",
@@ -193,5 +206,9 @@
     "previous": "Anterior",
     "next": "Siguiente",
     "done": "Hecho"
+  },
+  "alert": {
+    "doneTitle": "{{name}} terminó su turno",
+    "doneBody": "Abre la sesión para ver qué hizo."
   }
 }

@@ -5,6 +5,7 @@ import { ErrorAlert, PageBar } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ChatViewIcons } from '../components/chat-view-icons';
 import { ChatViewToggle } from '../components/chat-view-toggle';
 import { CloudSessionAway } from '../components/cloud-session-away';
 import { PreviewFrame } from '../components/preview-frame';
@@ -18,7 +19,6 @@ import { useClearUnreadOnOpen } from '../hooks/use-session-unread';
 import { DEFAULT_SESSION_VIEW, type PaneReading, type SessionView } from '../lib/chat-blocks';
 import { createFileHandOff } from '../lib/file-hand-off';
 import type { PreviewTab } from '../lib/preview-open';
-import { LatencyReadout } from './latency-readout';
 import { SessionBar } from './session-bar';
 import { SessionChat } from './session-chat';
 import { SessionCloud } from './session-cloud';
@@ -52,6 +52,7 @@ const SessionSidePane = lazy(() =>
 export function SessionPane({
   sessionId,
   restartOnOpen = false,
+  readOnOpen = true,
   closed,
   bar,
   terminal,
@@ -66,6 +67,12 @@ export function SessionPane({
    */
   restartOnOpen?: boolean;
   /**
+   * Whether drawing the pane reads the session's finished turn (its blue
+   * dot goes). On by default; off where that unread turn is what the pane is
+   * shown for (an Inbox card), so opening it does not take the card away.
+   */
+  readOnOpen?: boolean;
+  /**
    * The live terminal, once the session has one: the screen composes it, with
    * whatever its status bar carries. `reading` is the session's chat and how
    * the pane reads it, held here because the chat is a view of its own, beside the terminal rather than inside it:
@@ -74,8 +81,11 @@ export function SessionPane({
    * and Share when there is no bar to hold them, else nothing.
    */
   terminal: (session: SessionEntity, reading: PaneReading, status: ReactNode) => ReactNode;
-  /** Present: the pane draws the session's bar, led by `back` ("Back to task"). */
-  bar?: { back?: ReactNode };
+  /**
+   * Present: the pane draws the session's bar, led by `back` ("Back to task"),
+   * with the open tabs (`open`) for its title under Sessions.
+   */
+  bar?: { back?: ReactNode; open?: ReactNode };
   /**
    * What the side pane draws for another session and for a bot's chat, from
    * the screen: the first is this pane, which cannot import itself, the second
@@ -119,8 +129,9 @@ export function SessionPane({
   const [files] = useState(createFileHandOff);
   const { data: session, error } = useSuspenseSession(sessionId);
   // Opening a session reads what its last turn left: its blue dot goes.
-  useReadOnOpen(session);
-  useClearUnreadOnOpen(sessionId);
+  useReadOnOpen(session, readOnOpen);
+  // Nor the reader's own Mark as unread, where the turn is kept unread.
+  useClearUnreadOnOpen(sessionId, readOnOpen);
   const previewTabs: PreviewTab[] = [
     ...(browserOffered ? (['browser'] as const) : []),
     ...(simulatorOffered ? (['simulator'] as const) : []),
@@ -155,14 +166,18 @@ export function SessionPane({
   // The view switch and Share have one home, decided here once: the session's
   // bar when the route lets this pane draw one, else the terminal's status
   // line. Nothing below chooses again; each place takes what it is handed.
-  const viewToggle = chatOffered ? <ChatViewToggle view={view} onViewChange={setView} /> : null;
   const { head, statusItems } = bar
     ? {
         head: (
           <SessionBar
             session={session}
             back={bar.back}
-            tabs={session.isLive ? viewToggle : null}
+            open={bar.open}
+            tabs={
+              session.isLive && chatOffered ? (
+                <ChatViewIcons view={view} onViewChange={setView} />
+              ) : null
+            }
             preview={
               session.isLive && sideOffered ? (
                 <PreviewToggle open={preview.open} onToggle={() => preview.toggle(!preview.open)} />
@@ -176,8 +191,7 @@ export function SessionPane({
         head: null,
         statusItems: (
           <>
-            <LatencyReadout sessionId={session.id} />
-            {viewToggle}
+            {chatOffered ? <ChatViewToggle view={view} onViewChange={setView} /> : null}
             <SessionShareButton sessionId={session.id} place="status" />
           </>
         ),
@@ -191,11 +205,13 @@ export function SessionPane({
 
   // A cloud session launched at its vendor has no host and no terminal of
   // ours to attach to or start: it is followed at the vendor. Its bar is its
-  // name alone, with none of a host session's Share or latency.
+  // name alone, with none of a host session's Share.
   if (session.cloud) {
     return (
       <>
-        {bar ? <PageBar title={session.name} /> : null}
+        {bar ? (
+          <PageBar title={bar.open ?? session.name} tone={bar.open ? 'chrome' : 'page'} />
+        ) : null}
         <ErrorAlert error={error} fallback={t('sessions.screen.loadFailed')} />
         <CloudSessionAway session={session} />
       </>

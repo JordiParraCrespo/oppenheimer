@@ -25,5 +25,9 @@
   "plan": "Plan",
   "pullRequests": "Pull requests",
   "employees": "Empleados",
-  "inbox": "Bandeja"
+  "account": "Cuenta",
+  "pullRequestsShort": "PRs",
+  "inbox": "Bandeja",
+  "employeesShort": "Bots",
+  "automationsShort": "Autos"
 }

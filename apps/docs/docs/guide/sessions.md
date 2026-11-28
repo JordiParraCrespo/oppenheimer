@@ -17,7 +17,7 @@ Open **Sessions → New session**. The page is one box ("What should we work on?
 | Host | Your hosts with their online state. An offline host is allowed: the session waits as Queued. |
 | Repositories | For a new worktree, one to five repositories, each on its own base branch. The agent starts in the first. "Manage repository access" opens the GitHub App's settings. |
 | Agent and model | Claude Code, Codex, OpenCode, Grok, Pi, Oh My Pi, Antigravity, ZCode, fx, Hermes, Muse, Qwen Code, or **Blank terminal** (a login shell, nothing launched). Muse takes no task at launch: type the first one in its terminal. Each agent lists its models; older ones are under More models. Star a model to keep it under Favourites. Hermes lists none: it runs the model you set with `hermes model` on the host, and `/model` switches it in the session. Hermes is off until you switch it on in Settings → Agents, and so is Qwen Code, which takes no effort level and whose models are the ones the provider you connected with `/auth` on the host offers. |
-| Permission level | **Ask for approval** (the agent asks before it runs anything), **Approve for me** (edits and safe commands run, the rest asks; the default), **Full access** (nothing is asked; it can change the machine unattended). Hidden for a blank terminal and Hermes, which runs as its own configuration says. |
+| Permission level | **Ask for approval** (the agent asks before it runs anything), **Auto** (edits and safe commands run, the rest asks; the default), **Full access** (nothing is asked; it can change the machine unattended). Hidden for a blank terminal and Hermes, which runs as its own configuration says. |
 | Effort | How long the agent may think, where the model supports levels. |
 
 Write the first task and press Send. You can attach files to the first task (images, PDFs, text files, up to 5 MB each). For a blank terminal the text only names the session.
@@ -69,12 +69,12 @@ The preview toggle opens a pane beside the terminal:
 
 ## Sharing a session
 
-**Share** (in the session bar or the row's menu) gives one address per session, `/s/…`.
+**Share** (the session bar's people icon, or the row's menu) gives one address per session, `/s/…`; guests must sign in.
 
-- **Who**: specific people by email, or anyone with the link; either way they must sign in to Oppenheimer.
-- **Can view**: watch live, for 1 hour up to 7 days, or until you stop.
-- **Can write**: type and send prompts as you, with your credentials. Named people only, at most 24 hours, after you confirm "I understand they act as me on this host".
-- Guests see the terminal and the chat. **Stop sharing** ends access at once.
+- **Invite** people by email, or set **General access** to anyone with the link.
+- **Can view** watches live, for 1 hour up to 7 days, or never expires.
+- **Can write** types as you, with your credentials: invited people only, 24 hours at most, after you confirm "I understand".
+- On a live share each change applies at once and the address stays. **Stop sharing** ends access at once.
 
 ## Stopping, restarting, deleting
 
@@ -99,4 +99,4 @@ A cloud session needs a task and has no terminal here. Follow-ups go to the vend
 
 ## Child sessions and in-session tools
 
-An agent inside a session has a `runner` command (its manual is `runner --skill`). With it the agent can start helper agents on the same host as **child sessions** (`runner sessions run`), message and wait on them, show you a file in the session's chat (`send-file`), send you a line in the Inbox (`notify`), be woken when its pull request's checks finish or it is reviewed (`watch-pr`), and set a wake-up up to 7 days ahead (`wake-in`). In Claude Code, Codex and OpenCode the same commands are also tools of an `oppenheimer` MCP server the runner gives the agent when it starts it, and the agent is told how its session is set up. Child sessions run on the host, end when their parent ends unless started with `--outlive-parent`, and are not shown in the console's sidebar; the parent agent manages and closes them. To start work on another host, an agent uses `opp` ([CLI and MCP](./cli-and-mcp.md)).
+An agent inside a session has a `runner` command (its manual is `runner --skill`). With it the agent can start helper agents on the same host as **child sessions** (`runner sessions run`), message and wait on them, show you a file (`send-file`) or a chart or table (`show`) in its chat, send you a line in the Inbox (`notify`), be woken when its pull request's checks finish or it is reviewed (`watch-pr`), and set a wake-up up to 7 days ahead (`wake-in`). In Claude Code, Codex and OpenCode the same commands are also tools of the `oppenheimer` MCP server the runner gives the agent, and the agent is told how its session is set up. Child sessions run on the host, end when their parent ends unless started with `--outlive-parent`, and are not shown in the console's sidebar; the parent agent manages and closes them. To start work on another host, an agent uses `opp` ([CLI and MCP](./cli-and-mcp.md)).

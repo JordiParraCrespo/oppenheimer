@@ -21,7 +21,13 @@ import {
   deviceSelectSchema,
 } from './devices.js';
 import { hintSchema } from './hint.js';
-import { CHAT_BATCH_MAX_ENTRIES, CHAT_COMMANDS_MAX, CHAT_ENTRY_MAX_BYTES } from './link.js';
+import {
+  ATTACHMENT_HISTORY_MAX_BYTES,
+  ATTACHMENT_HISTORY_MAX_LINES,
+  CHAT_BATCH_MAX_ENTRIES,
+  CHAT_COMMANDS_MAX,
+  CHAT_ENTRY_MAX_BYTES,
+} from './link.js';
 import {
   portCloseSchema,
   portListingSchema,
@@ -48,6 +54,7 @@ import {
   windowAgentSchema,
   windowIndexSchema,
 } from './primitives.js';
+import { sessionChangesReadSchema, sessionChangesSchema } from './session-changes.js';
 import {
   attachedFilesAreValid,
   SESSION_CREATE_MAX_FILES,
@@ -91,6 +98,15 @@ import {
  */
 
 /* ------------------------------------------------------------------ runner → control plane, and the ack */
+
+/**
+ * The most capabilities one `hello` may name. Far above what any runner names
+ * today, on purpose: a runner that names more than the control plane allows
+ * has its whole hello refused and never links, and 0.1.24 went offline on
+ * every host with all its features on when `whatsapp.react` made 33 against a
+ * cap of 32. Raise it well ahead of `RUNNER_CAPABILITIES`; never lower it.
+ */
+export const HELLO_CAPABILITIES_MAX = 256;
 
 /** What a runner can name in `hello.capabilities`. */
 export const RUNNER_CAPABILITIES = [
@@ -139,6 +155,12 @@ export const RUNNER_CAPABILITIES = [
    * answered with the turns before an offset.
    */
   'attachment.chat.older',
+  /**
+   * Answers `attachment.history` with `attachment.history.page`: the pane's
+   * scrollback and screen as tmux holds them, for a watcher to scroll through
+   * in the console without moving the pane anyone else is looking at.
+   */
+  'attachment.history',
   /**
    * Answers `device.attach`: the session has a simulator or emulator of its
    * own on this host, whose screen streams as JPEG frames and which takes
@@ -259,14 +281,14 @@ export const RUNNER_CAPABILITIES = [
   /**
    * Answers `computer.act` with `computer.screen`: a bot looks at this host's
    * screen and uses its mouse and keyboard, when the person on the host turned
-   * that on with `runner computer on` (`product/versions/mvp/25-bots.md` §4.2,
+   * that on with `runner computer on` (`product/design/bots/bots.md` §4.2,
    * "Using a computer").
    */
   'computer.use',
   /**
    * Answers `browser.act` with `browser.page`: a bot drives a browser of its
    * own on this host, when the person on the host turned that on with `runner
-   * browser on` (`product/versions/mvp/25-bots.md` §4.2, "Using a browser").
+   * browser on` (`product/design/bots/bots.md` §4.2, "Using a browser").
    */
   'browser.use',
   /**
@@ -278,12 +300,25 @@ export const RUNNER_CAPABILITIES = [
    */
   'session.windows.list',
   /**
+   * Answers `session.changes.read` with `session.changes`: the files a
+   * session's checkouts changed since the branch left its base, or not
+   * committed yet, with their counts and patches, read with git on the host
+   * for the console's Review. A runner without it is never asked.
+   */
+  'session.changes.read',
+  /**
    * Takes `agent` on `session.window.open`: the new window starts that coding
    * agent in the session's worktree, beside the session's own in window 0. A
    * runner without it would open a plain shell and ignore the field, so the
    * control plane refuses the open before sending it.
    */
   'session.window.agent',
+  /**
+   * Answers `host.settings.set` with `host.settings`: a bot turns this host's
+   * browser, screen or exec policy on or off when the person asked it to
+   * (`product/design/bots/bots.md` §4.2, "The host's switches").
+   */
+  'host.settings',
 ] as const;
 export type RunnerCapability = (typeof RUNNER_CAPABILITIES)[number];
 
@@ -332,7 +367,7 @@ export const helloSchema = z.object({
    * comes. Absent is none.
    */
   /** Open-ended on purpose; read through `knownCapabilities`. */
-  capabilities: z.array(z.string().min(1).max(64)).max(32).default([]),
+  capabilities: z.array(z.string().min(1).max(64)).max(HELLO_CAPABILITIES_MAX).default([]),
 });
 
 export type HelloMessage = z.infer<typeof helloSchema>;
@@ -1055,6 +1090,63 @@ export const hostExecResultSchema = z.object({
 
 export type HostExecResultMessage = z.infer<typeof hostExecResultSchema>;
 
+/** What a host lets bots run, as `runner exec mode` names it. */
+export const HOST_EXEC_MODES = ['off', 'allowlist', 'full'] as const;
+export type HostExecMode = (typeof HOST_EXEC_MODES)[number];
+
+/** A host switch as `runner browser` and `runner computer` take it. */
+export const HOST_SWITCH_STATES = ['on', 'off'] as const;
+export type HostSwitchState = (typeof HOST_SWITCH_STATES)[number];
+
+/** The most programs one `host.settings.set` adds to the exec allowlist. */
+export const HOST_EXEC_ALLOW_MAX = 32;
+
+/** One exec allowlist entry: a program name, or an absolute path or glob. */
+const hostExecAllowEntrySchema = z.string().min(1).max(1_024).regex(/^\S+$/);
+
+/**
+ * Change what this host lets bots do, when the person asked a bot to
+ * (`product/design/bots/bots.md` §4.2, "The host's switches"): the same
+ * files `runner browser`, `runner computer` and `runner exec` write. Each
+ * field is optional and only a field that is given changes: `browser` and
+ * `computer` turn those `on` or `off`, `execMode` sets the exec mode, and
+ * `execAllow` adds programs to the exec allowlist (never removes one). Sent
+ * only to a runner whose `hello` named `host.settings`; answered by
+ * `host.settings` with the same `commandId` and what the host now allows, or
+ * by `command.failed` (`EXEC_005`, `COMPUTER_005`, `BROWSER_005` the file
+ * cannot be written, `EXEC_008` an allowlist entry is not a program name or
+ * an absolute path, `EXEC_009` the allowlist would outgrow its file). Every
+ * check runs before any file is written; a write that fails after another
+ * landed says in its detail what was already saved.
+ */
+export const hostSettingsSetSchema = z.object({
+  type: z.literal('host.settings.set'),
+  commandId: commandIdSchema,
+  browser: z.enum(HOST_SWITCH_STATES).optional(),
+  computer: z.enum(HOST_SWITCH_STATES).optional(),
+  execMode: z.enum(HOST_EXEC_MODES).optional(),
+  execAllow: z.array(hostExecAllowEntrySchema).min(1).max(HOST_EXEC_ALLOW_MAX).optional(),
+});
+
+export type HostSettingsSetMessage = z.infer<typeof hostSettingsSetSchema>;
+
+/** What a host lets bots do after a `host.settings.set`. */
+export const hostSettingsSchema = z.object({
+  type: z.literal('host.settings'),
+  commandId: commandIdSchema,
+  browser: z.enum(HOST_SWITCH_STATES),
+  computer: z.enum(HOST_SWITCH_STATES),
+  execMode: z.enum(HOST_EXEC_MODES),
+  /**
+   * The whole allowlist, as long as the host's file holds (64 KB): `runner
+   * exec allow` bounds neither the count nor an entry, so neither is bounded
+   * here below what that file can carry, or a saved change would read as lost.
+   */
+  execAllow: z.array(z.string().max(65_536)).max(65_536),
+});
+
+export type HostSettingsMessage = z.infer<typeof hostSettingsSchema>;
+
 /**
  * The keys `terminal.drive` may press after its text, by tmux's own names:
  * the ones a person needs to run and leave programs in a shell.
@@ -1194,7 +1286,7 @@ const computerScroll = () => z.number().int().min(-COMPUTER_SCROLL_MAX).max(COMP
 
 /**
  * Use this host's screen, mouse and keyboard, for a bot
- * (`product/versions/mvp/25-bots.md` §4.2, "Using a computer"). The runner
+ * (`product/design/bots/bots.md` §4.2, "Using a computer"). The runner
  * does `action`, lets the screen settle, and answers with what the screen
  * shows:
  *
@@ -1284,7 +1376,7 @@ export const BROWSER_REF_PATTERN = /^e[1-9][0-9]{0,3}$/;
 
 /**
  * Drive a browser of the bot's own on this host
- * (`product/versions/mvp/25-bots.md` §4.2, "Using a browser"). `browser`
+ * (`product/design/bots/bots.md` §4.2, "Using a browser"). `browser`
  * names it: one per bot, started on its first `open` with a profile of its
  * own under the runner home, never the person's. The runner does `action`
  * and answers with the page:
@@ -1549,7 +1641,7 @@ export const attachmentClosedSchema = z.object({
 
 export type AttachmentClosedMessage = z.infer<typeof attachmentClosedSchema>;
 
-/* ------------------------------------------------------------------ the direct path (22) */
+/* ------------------------------------------------------------------ the direct path (`product/design/runner/direct-terminal-path.md`) */
 
 /**
  * An SDP blob, offer or answer, with every ICE candidate in it (no trickle).
@@ -1696,6 +1788,38 @@ export const attachmentChatOlderSchema = z.object({
 
 export type AttachmentChatOlderMessage = z.infer<typeof attachmentChatOlderSchema>;
 
+/**
+ * Asks for up to `lines` lines of an attachment's scrollback, above its
+ * screen: a watcher on a read-only share scrolled up. Its wheel never reaches
+ * tmux (a read-only client), and tmux's copy mode is the pane's, so scrolling
+ * it there would move every reader's view; the console shows this page
+ * instead. Answered with `attachment.history.page`. Sent only to a runner
+ * that named `attachment.history`.
+ */
+export const attachmentHistorySchema = z.object({
+  type: z.literal('attachment.history'),
+  attachmentId: attachmentIdSchema,
+  lines: z.number().int().positive().max(ATTACHMENT_HISTORY_MAX_LINES),
+});
+
+export type AttachmentHistoryMessage = z.infer<typeof attachmentHistorySchema>;
+
+/**
+ * An attachment's scrollback and screen, as `capture-pane -e` reads them:
+ * lines with their colours, the screen's last. `truncated` says the text was
+ * cut at its start to `ATTACHMENT_HISTORY_MAX_BYTES`. `failed` says the host
+ * could not read or send it, so an empty text is not an empty scrollback.
+ */
+export const attachmentHistoryPageSchema = z.object({
+  type: z.literal('attachment.history.page'),
+  attachmentId: attachmentIdSchema,
+  text: z.string().max(ATTACHMENT_HISTORY_MAX_BYTES),
+  truncated: z.boolean().optional(),
+  failed: z.boolean().optional(),
+});
+
+export type AttachmentHistoryPageMessage = z.infer<typeof attachmentHistoryPageSchema>;
+
 /* ------------------------------------------------------------------ the union */
 
 /**
@@ -1742,6 +1866,8 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   fsFoundSchema,
   hostExecSchema,
   hostExecResultSchema,
+  hostSettingsSetSchema,
+  hostSettingsSchema,
   terminalDriveSchema,
   terminalScreenSchema,
   computerActSchema,
@@ -1754,6 +1880,8 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   attachmentPathSchema,
   attachmentChatSchema,
   attachmentChatOlderSchema,
+  attachmentHistorySchema,
+  attachmentHistoryPageSchema,
   deviceAttachSchema,
   deviceInfoSchema,
   deviceInputSchema,
@@ -1794,6 +1922,8 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   sharedPreviewSchema,
   transcriptReadSchema,
   transcriptPageSchema,
+  sessionChangesReadSchema,
+  sessionChangesSchema,
 ]);
 
 export type ProtocolMessage = z.infer<typeof protocolMessageSchema>;

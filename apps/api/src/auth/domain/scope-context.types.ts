@@ -14,6 +14,17 @@ export interface CredentialOwner {
 }
 
 /**
+ * How far a credential bounds a token minted with it: the token it mints may
+ * not outlive `expiresAt` nor work from outside `ipAllowlist`. `null` is no
+ * bound. Each resolver says what its own kind bounds, where it builds the
+ * context, so the mint reads one field and asks no kind.
+ */
+export interface MintingBounds {
+  expiresAt: Date | null;
+  ipAllowlist: readonly string[] | null;
+}
+
+/**
  * What a scoped credential acting **for a person** authorizes: an API token, an
  * OAuth access token, or any other kind a module contributes that stands in for
  * someone.
@@ -42,8 +53,23 @@ export interface UserCredentialContext {
   scopes: Scope[];
   resourceScope: ResourceScope;
   expiresAt: Date | null;
+  /**
+   * When the chain of credentials behind this one began: an OAuth grant's
+   * issue, an API token's `issuedAt` (inherited from the credential that
+   * minted it). The kernel refuses one older than the owner's last password
+   * reset (`predatesCutoff`), and a credential minted with this one inherits
+   * it, so a token minted in a request that raced the reset dies with it.
+   */
+  issuedAt: Date;
+  /**
+   * The addresses and CIDR blocks the credential is accepted from, when its
+   * kind confines it (an API token's allowlist); absent or `null` for any.
+   */
+  ipAllowlist?: readonly string[] | null;
   /** Display prefix of an API token, for logs and error messages. */
   prefix?: string;
+  /** What this credential bounds a token minted with it to. */
+  mintingBounds: MintingBounds;
 }
 
 /**
@@ -65,6 +91,8 @@ export interface HostCredentialContext {
   scopes: Scope[];
   resourceScope: ResourceScope;
   expiresAt: Date | null;
+  /** None: a host holds no `tokens:write`, so it never mints. */
+  mintingBounds: MintingBounds;
 }
 
 /** Any credential that is not a browser session. */
@@ -119,4 +147,17 @@ export function pinnedOrganizationIdOf(context: ScopeContext | null | undefined)
   if (!context || isHostCredential(context)) return null;
   const organizationIds = context.resourceScope.organizationIds;
   return organizationIds?.length === 1 ? organizationIds[0] : null;
+}
+
+/**
+ * When the chain of credentials presenting this request began: a scoped
+ * credential's `issuedAt`, else the browser session's creation (`null` when
+ * neither is known). A credential minted by the request inherits it, so a
+ * password reset that refuses the minter refuses what it minted too.
+ */
+export function credentialIssuedAtOf(request: ScopedRequest): Date | null {
+  const context = request.scopeContext;
+  if (context && !isHostCredential(context)) return context.issuedAt;
+  const createdAt = request.session?.createdAt;
+  return createdAt instanceof Date || typeof createdAt === 'string' ? new Date(createdAt) : null;
 }

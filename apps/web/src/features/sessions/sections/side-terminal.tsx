@@ -8,6 +8,7 @@ import {
 import { useSessionStream } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
+import { TerminalFailure } from '../components/terminal-failure';
 import { TimeAway } from '../components/time-away';
 import { useFilePaste } from '../hooks/use-file-paste';
 import { useTerminal } from '../hooks/use-terminal';
@@ -18,9 +19,8 @@ import { HostLinkFix } from './host-link-fix';
 /**
  * One of the session's shells in the side pane: tmux window `window` (1 and
  * up; 0 is the agent's), in the session's worktree, streamed over the same
- * attach socket as the agent's terminal. A plain shell has no chat to read
- * and no latency readout; a file dropped or pasted on it lands at its prompt,
- * as on the agent's. The grid takes the pane's whole width: the pane is
+ * attach socket as the agent's terminal. A plain shell has no chat to read;
+ * a file dropped or pasted on it lands at its prompt, as on the agent's. The grid takes the pane's whole width: the pane is
  * narrower than the session's column already.
  */
 export function SideTerminal({
@@ -73,16 +73,11 @@ export function SideTerminal({
           <div ref={containerRef} className="isolate size-full" />
         </div>
         {ended === 'forbidden' || ended === 'refused' ? (
-          <div className="px-3 pb-3">
-            <ErrorAlert
-              message={t(`sessions.session.ended.${ended}`)}
-              action={
-                <Button variant="ghost" size="sm" onClick={retryNow}>
-                  {t('sessions.session.retry')}
-                </Button>
-              }
-            />
-          </div>
+          <TerminalFailure
+            message={t(`sessions.session.ended.${ended}`)}
+            onRetry={retryNow}
+            className="px-3 pb-3"
+          />
         ) : null}
         {upload.failure ? (
           <div className="px-3 pb-3">
