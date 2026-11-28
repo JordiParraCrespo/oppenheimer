@@ -10,9 +10,11 @@ package**, one per platform:
 
 ## The system
 
-The source is the Claude Design export in `product/mockups/`:
-`_ds/…/tokens/*.css` for the tokens and `readme.md` for the rationale, and
-the `version1/` artboards for what the screens actually do. Its one sentence:
+The system started from a Claude Design export, removed from the repository
+on 2026-11-28 once the console had moved past it (it is in git history at
+`76f39e946`, under `product/mockups/`). The source now is the code: the tokens in
+`web/src/styles/globals.css` and the components beside them. The export's one
+sentence still holds:
 **the product is the work, and the design system is the silence around it.**
 
 - **Colour is rationed.** One blue for actions (`--primary`), one for links

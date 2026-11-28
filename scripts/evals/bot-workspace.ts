@@ -88,6 +88,8 @@ export interface SessionSpec {
   branch?: string;
   /** Who started it, as `get_session` says: the person (default) or a bot. */
   origin?: 'person' | 'bot';
+  /** The bot that started a bot's session: the eval's own (`bot-1`, the default) or another. */
+  botId?: string;
   log: LogSpec[];
   /**
    * What `read_session_transcript` reads: the agent's conversation, by role.
@@ -175,6 +177,7 @@ function sessionOf(
     agent: (spec.agent ?? 'claude-code') as never,
     name: spec.name,
     ...(spec.origin ? { origin: spec.origin } : {}),
+    ...(spec.origin === 'bot' ? { botId: spec.botId ?? 'bot-1' } : {}),
   });
   // The entity's id is its own; the case's id is the one the model reads.
   (session as unknown as { _id: string })._id = spec.id;

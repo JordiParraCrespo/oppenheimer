@@ -6,7 +6,7 @@ the slices that build it (§5). **Built so far: slices 1 and 3** — the
 control plane's pipeline and the console (`automations.md`). A run is still an ordinary
 session that takes its prompt as a person's does; **the headless drive of
 §Q2–Q3 is the next slice**, and each point below that depends on it says
-so. The tables and modules are listed in `../foundations/api-modules-and-data-model.md`; the console is `automations.md`. The frames (`../../mockups/version1/Routines.dc.html`, drawn inside
+so. The tables and modules are listed in `../foundations/api-modules-and-data-model.md`; the console is `automations.md`. The frames (`Routines.dc.html`, drawn inside
 `SessionsConsole.dc.html`) are the source of truth for what an automation
 *is*; this note decides how the control plane, the runner and the other
 modules make it true.

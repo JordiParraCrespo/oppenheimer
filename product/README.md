@@ -10,7 +10,6 @@ What Oppenheimer is, why, and how each part of it works, kept as notes.
 | [`decisions.md`](decisions.md) | Every decision that replaced an earlier one, dated, so nobody is misled by an older note |
 | [`research/`](research/README.md) | Reads of other products, measurements and proposals not adopted; the code and captures behind them are in `research/spikes/`. A research note decides nothing |
 | [`archive/`](archive/README.md) | The planning notes from before the MVP was scoped; mostly superseded |
-| [`mockups/`](mockups/README.md) | The design exports the console's screens are built from; `version1/Flow.dc.html` is their index |
 
 ## How notes are cited
 
@@ -19,6 +18,11 @@ By path, relative to the note citing it, with `§` for a section:
 notes, a path in backticks that does not start with `../` is relative to
 `product/`. Notes carry no numbers; older lines in `decisions.md` that
 name "the MVP decision log" mean its section "The design".
+
+A frame named in a note or a comment (`SessionsConsole.dc.html`, `Tasks.dc.html`)
+is from the Claude Design exports the console was first built from. They
+were removed on 2026-11-28, once the console had moved past them; read them
+in git history at `76f39e946`, under `product/mockups/`.
 
 ## Changing a note
 

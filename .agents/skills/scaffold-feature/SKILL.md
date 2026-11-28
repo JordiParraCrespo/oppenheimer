@@ -85,10 +85,8 @@ new feature. Before creating anything, answer these:
   uses is dead code on the day it lands. Note it as a follow-up instead.
 
 When something here changes the design and cannot be inferred, ask. Otherwise
-state your assumption in the summary and move on. When a design export
-exists for the screen (`product/mockups/`), it is the layout;
-port its values onto the design system (`/design-export-port`), never around
-it.
+state your assumption in the summary and move on. Build the screen from the
+design system's components and tokens, never around them.
 
 ## 2. The domain leads: the module in the product package
 
