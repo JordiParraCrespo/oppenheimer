@@ -6,6 +6,7 @@ import {
   SESSION_STATES,
   SESSION_TRANSCRIPT_CURSOR_MAX,
   SESSION_TRANSCRIPT_FROM,
+  SESSION_TRANSCRIPT_PAGE_MAX,
   type SessionGroup,
   type SessionTranscriptPage,
 } from '@oppenheimer/shared';
@@ -43,7 +44,10 @@ import {
   sessionReadBudgetSpentRefusal,
   sessionReadCost,
 } from '../domain/bot-session-read-budget.policy';
-import { describeTranscriptPage } from '../domain/bot-session-transcript.policy';
+import {
+  decodeTranscriptResume,
+  describeTranscriptPage,
+} from '../domain/bot-session-transcript.policy';
 import { describeSharedFiles } from '../domain/bot-shared-file.policy';
 import {
   cut,
@@ -405,6 +409,10 @@ export class BotHostToolsFactory implements BotToolArea {
         if (context.budget.overspent(SESSION_READ_BUDGET_KEY, SESSION_READ_CHARS_PER_TURN)) {
           throw new BotToolRefusal(sessionReadBudgetSpentRefusal());
         }
+        // A resume cursor reads its page again from the page's start, at the
+        // most a page holds: however few entries this call asks for, the
+        // re-read reaches past where the last answer stopped.
+        const resume = input.cursor ? decodeTranscriptResume(input.cursor) : null;
         const [session, page] = await Promise.all([
           this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
             new FindSessionQuery({ scope: context.owner, sessionId: input.session_id }),
@@ -413,13 +421,18 @@ export class BotHostToolsFactory implements BotToolArea {
             new FindSessionTranscriptQuery({
               scope: context.owner,
               sessionId: input.session_id,
-              cursor: input.cursor,
-              limit: input.limit,
+              cursor: resume ? resume.cursor : input.cursor,
+              limit: resume ? SESSION_TRANSCRIPT_PAGE_MAX : input.limit,
               from: input.from,
             }),
           ),
         ]);
-        const content = describeTranscriptPage(session, page, context.timeZone);
+        const content = describeTranscriptPage(
+          session,
+          page,
+          context.timeZone,
+          resume ?? undefined,
+        );
         context.budget.spend(SESSION_READ_BUDGET_KEY, sessionReadCost(content));
         return content;
       },
