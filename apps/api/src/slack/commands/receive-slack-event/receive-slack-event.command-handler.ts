@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
+import { isLateChannelMessage } from '@oppenheimer/shared';
 import { SlackLineResolver } from '../../application/slack-line.resolver';
 import type { SlackAccountRepositoryPort } from '../../database/slack-account.repository.port';
 import { SlackOwnerWroteDomainEvent } from '../../domain/events/slack-owner-wrote.domain-event';
@@ -8,6 +9,7 @@ import { SlackErrors } from '../../domain/slack.errors';
 import type { SlackAccountEntity } from '../../domain/slack-account.entity';
 import { hashSlackOwnerCode } from '../../domain/slack-account.entity';
 import {
+  SLACK_LATE_LINE,
   SLACK_LINKED_LINE,
   SLACK_STOP_LINE,
   type SlackEvent,
@@ -15,6 +17,7 @@ import {
   slackInboundAction,
   slackMentionsToName,
   slackTsPosition,
+  slackTsSentAt,
 } from '../../domain/slack-inbound.policy';
 import { isSlackSigned } from '../../domain/slack-signature.policy';
 import { slackChatIdOf } from '../../domain/slack-text.policy';
@@ -32,7 +35,10 @@ import { type ReceivedSlackEvent, ReceiveSlackEventCommand } from './receive-sla
  *
  * An event from the app's workspace is acted on (`slackInboundAction`): the
  * owner's message wakes the bot through `SlackOwnerWroteDomainEvent`, a `link`
- * code records the owner, and anyone else is ignored. Those the owner's
+ * code records the owner, and anyone else is ignored. The owner's message that
+ * reached us more than `CHANNEL_LATE_AFTER_MINUTES` after it was sent (Slack
+ * retried late) wakes nothing and is answered in its thread with
+ * `SLACK_LATE_LINE`. Those the owner's
  * message mentions are read by name, within a short deadline. Slack wants an
  * answer within three seconds, so the lines the app sends back are not
  * waited on.
@@ -79,6 +85,11 @@ export class ReceiveSlackEventCommandHandler
     }
     const position = action.kind === 'owner' ? slackTsPosition(action.ts) : null;
     if (action.kind !== 'owner' || !position || !account.isConnected) return;
+    const sentAt = slackTsSentAt(action.ts);
+    if (sentAt && isLateChannelMessage(sentAt, new Date())) {
+      this.lines.say(account, action.channel, action.threadTs, SLACK_LATE_LINE);
+      return;
+    }
     await this.accounts.publish([
       new SlackOwnerWroteDomainEvent({
         aggregateId: account.id,

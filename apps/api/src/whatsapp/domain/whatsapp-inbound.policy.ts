@@ -45,6 +45,10 @@ export function whatsappHelpLine(botName: string | null): string {
 export const WHATSAPP_NO_BOT_LINE =
   'No bot answers here yet. Choose one in Oppenheimer, under Settings → WhatsApp.';
 
+/** Sent once a batch, quoting the newest of the owner's messages that came late (§7.1). */
+export const WHATSAPP_LATE_LINE =
+  'I was offline when you sent this, so I did not act on it. Send it again if you still need it.';
+
 /** Sent when `/new` closed the conversation. */
 export const WHATSAPP_NEW_LINE = 'Started a new conversation.';
 

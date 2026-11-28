@@ -1,3 +1,4 @@
+import { WHATSAPP_LATE_LINE } from '../domain/whatsapp-inbound.policy';
 import 'reflect-metadata';
 import type { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope, ScopeResolverPort } from '@oppenheimer/backend-authz';
@@ -314,7 +315,7 @@ describe('ReceiveWhatsappMessagesCommandHandler', () => {
     senderName: 'Marta',
     fromMe: false,
     text: 'Are we still on for Tuesday?',
-    sentAt: '2026-10-30T10:00:00Z',
+    sentAt: new Date().toISOString(),
   };
 
   it('keeps the messages for the number on the host, prunes old ones, and acks every key', async () => {
@@ -577,7 +578,7 @@ describe('ReceiveWhatsappMessagesCommandHandler, the owner’s messages', () => 
     senderId: OWNER,
     fromMe: false,
     text,
-    sentAt: '2026-11-09T10:00:00Z',
+    sentAt: new Date().toISOString(),
   });
 
   /**
@@ -657,6 +658,37 @@ describe('ReceiveWhatsappMessagesCommandHandler, the owner’s messages', () => 
     expect(staged[0]).toMatchObject({ botId: DEFAULT_BOT, text: 'Shop: what sold?' });
   });
 
+  // What breaks this: a phone back online after an hour replays the owner's
+  // old messages, and the bot acts on each as if it were said now.
+  it('wakes nobody for the owner’s late messages and says so once, quoting the newest', async () => {
+    const { messages, staged } = storing();
+    const device = fakeDevice({
+      send: vi.fn(async () => ({ kind: 'sent' as const, id: 'out', sentAt: new Date() })),
+    });
+    const hourAgo = new Date(Date.now() - 60 * 60_000).toISOString();
+    await new ReceiveWhatsappMessagesCommandHandler(
+      fakeAccounts([owned()]).repository,
+      messages,
+      new WhatsappMessageMapper(),
+      answersOf(messages, bots(SHOP), device),
+    ).execute(
+      new ReceiveWhatsappMessagesCommand({
+        hostId: HOST,
+        messages: [
+          { ...fromOwner('M0', 'deploy it'), sentAt: hourAgo },
+          { ...fromOwner('M1', 'now please'), sentAt: hourAgo },
+        ],
+      }),
+    );
+
+    expect(staged).toEqual([]);
+    await vi.waitFor(() => expect(device.send).toHaveBeenCalledTimes(1));
+    expect(device.send).toHaveBeenCalledWith(HOST, OWNER, WHATSAPP_LATE_LINE, {
+      id: 'M1',
+      senderId: OWNER,
+    });
+  });
+
   it('answers a bare "Name:" with who the chat talks to now, and wakes nobody', async () => {
     const { staged, drafts, device } = await receive(bots(SHOP), 'Shop:');
     expect(drafts[0]?.switchesToBotId).toBe(SHOP.id);
@@ -700,7 +732,7 @@ describe('ReceiveWhatsappMessagesCommandHandler, the chats a number allows', () 
     senderName: 'Marta',
     fromMe: false,
     text: `message ${id}`,
-    sentAt: '2026-11-20T10:00:00Z',
+    sentAt: new Date().toISOString(),
     ...overrides,
   });
 
@@ -751,6 +783,17 @@ describe('ReceiveWhatsappMessagesCommandHandler, the chats a number allows', () 
       [MARTA, 'bot-default', 'Hi Juno', 'direct'],
     ]);
     expect(staged[0]).toMatchObject({ senderId: MARTA, senderName: 'Marta', chatName: 'Family' });
+  });
+
+  // What breaks this: a contact's hour-old "are you open?" answered as if new.
+  it('keeps a contact’s late message as context and wakes no one', async () => {
+    const hourAgo = new Date(Date.now() - 60 * 60_000).toISOString();
+    const staged = await receive(
+      'bot-default',
+      [grant(MARTA, 'direct', null)],
+      inbound('D1', MARTA, { text: 'are you open?', sentAt: hourAgo }),
+    );
+    expect(staged).toEqual([]);
   });
 
   // What breaks this: "don't answer" in Settings still answering, or a chat

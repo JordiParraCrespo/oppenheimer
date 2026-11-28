@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { SCOPE_RESOLVER, type ScopeResolverPort } from '@oppenheimer/backend-authz';
+import { isLateChannelMessage } from '@oppenheimer/shared';
 import type { BotEntity } from '../../bots/domain/bot.entity';
 import { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';
 import type { WhatsappChatGrantRepositoryPort } from '../database/whatsapp-chat-grant.repository.port';
@@ -9,6 +10,7 @@ import { WhatsappContactWroteDomainEvent } from '../domain/events/whatsapp-conta
 import { WhatsappOwnerWroteDomainEvent } from '../domain/events/whatsapp-owner-wrote.domain-event';
 import type { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
 import {
+  WHATSAPP_LATE_LINE,
   WHATSAPP_NEW_LINE,
   WHATSAPP_NO_BOT_LINE,
   WHATSAPP_STOP_LINE,
@@ -36,6 +38,12 @@ export type WhatsappDecidedAction =
       switchedTo: { id: string; name: string } | null;
       /** A voice note with no caption, heard when the bot is woken. */
       voiceNote: boolean;
+      /**
+       * It reached us more than `CHANNEL_LATE_AFTER_MINUTES` after it was sent:
+       * placed as context, it wakes nothing and gets no line of its own; the
+       * batch's newest late one gets `WHATSAPP_LATE_LINE` (§7.1).
+       */
+      late: boolean;
     }
   /** Someone else, in a chat the number allows, spoke to it: `botId` answers. */
   | { kind: 'contact'; text: string; botId: string }
@@ -58,7 +66,9 @@ export interface WhatsappDecidedBatch {
  * (ignoring case), resolved now so a later rename changes nothing; a name
  * that is no bot's, or several bots', leaves the message as written. The
  * owner's `/help`, `/new`, `/stop`, a bare "Name:" and a message while no
- * bot answers get a fixed line, quoting what they answer.
+ * bot answers get a fixed line, quoting what they answer. A message that
+ * came late (the host was offline) wakes no one: a contact's is stored only,
+ * and the owner's newest is answered with one line saying so.
  */
 @Injectable()
 export class WhatsappAnswerResolver {
@@ -74,6 +84,7 @@ export class WhatsappAnswerResolver {
     account: WhatsappAccountEntity,
     drafts: readonly WhatsappMessageDraft[],
   ): Promise<WhatsappDecidedBatch> {
+    const now = new Date();
     const raw = drafts.map((draft) => whatsappInboundAction(account, draft));
     const needsBots = raw.some(
       (action) => action.kind === 'owner' && (action.switchName || action.command === 'help'),
@@ -84,7 +95,11 @@ export class WhatsappAnswerResolver {
     const decided = drafts.map((draft, index) => {
       const action = raw[index] ?? { kind: 'ignore' };
       if (action.kind !== 'owner') {
-        actions.set(keyOf(draft), contactActionOf(account, draft, answerFor));
+        const late = isLateChannelMessage(draft.sentAt, now);
+        actions.set(
+          keyOf(draft),
+          late ? { kind: 'ignore' } : contactActionOf(account, draft, answerFor),
+        );
         return draft;
       }
       const wanted = action.switchName?.toLowerCase();
@@ -96,6 +111,7 @@ export class WhatsappAnswerResolver {
         text: bot || !action.switchName ? action.text : draft.text.trim(),
         switchedTo: bot ? { id: bot.id, name: bot.name } : null,
         voiceNote: action.voiceNote,
+        late: isLateChannelMessage(draft.sentAt, now),
       });
       return bot ? { ...draft, switchesToBotId: bot.id } : draft;
     });
@@ -127,6 +143,7 @@ export class WhatsappAnswerResolver {
       eventFor: (message, place) => {
         const action = batch.actionOf(message);
         if (action.kind !== 'owner' || action.command === 'help' || !place.botId) return null;
+        if (action.late) return null;
         if (action.command === 'message' && !action.text && !action.voiceNote) return null;
         return eventOf(
           account,
@@ -148,15 +165,28 @@ export class WhatsappAnswerResolver {
     stored: readonly WhatsappStoredMessage[],
     batch: WhatsappDecidedBatch,
   ): Promise<void> {
+    let late: WhatsappStoredMessage | null = null;
     for (const message of stored) {
       const action = batch.actionOf(message);
       if (action.kind !== 'owner' || !message.place) continue;
+      if (action.late) {
+        late = message;
+        continue;
+      }
       const line = fixedLineOf(action, message.place, batch.botNames);
       if (!line) continue;
       await this.replies.send(
         account,
         { chatId: message.chatId, quote: { id: message.externalId, senderId: message.senderId } },
         line,
+        null,
+      );
+    }
+    if (late) {
+      await this.replies.send(
+        account,
+        { chatId: late.chatId, quote: { id: late.externalId, senderId: late.senderId } },
+        WHATSAPP_LATE_LINE,
         null,
       );
     }

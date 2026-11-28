@@ -85,6 +85,10 @@ export const SLACK_LINKED_LINE =
 /** Sent when the owner's `stop` asked the thread's running turn to stop. */
 export const SLACK_STOP_LINE = 'Stopping.';
 
+/** Sent in the thread of an owner's message that reached us late, which wakes nothing (§7.1). */
+export const SLACK_LATE_LINE =
+  'I was offline when you sent this, so I did not act on it. Send it again if you still need it.';
+
 const LINK = /^link\s+([A-Za-z0-9_-]{8,64})$/i;
 const STOP = /^stop[.!]?$/i;
 /** Message subtypes that are still someone writing; any other (an edit, a join) is not. */
@@ -232,6 +236,12 @@ export function slackPlainText(
 export function slackTsPosition(ts: string): string | null {
   const match = /^(\d{1,12})\.(\d{6})$/.exec(ts);
   return match ? `${match[1]}${match[2]}`.replace(/^0+(?=\d)/, '') : null;
+}
+
+/** When a message was sent, from its `ts` (seconds since the epoch); null for a `ts` that is not one. */
+export function slackTsSentAt(ts: string): Date | null {
+  const match = /^(\d{1,12})\.(\d{6})$/.exec(ts);
+  return match ? new Date(Number(match[1]) * 1000 + Math.floor(Number(match[2]) / 1000)) : null;
 }
 
 /** The longest name a mention is read by, in characters. */

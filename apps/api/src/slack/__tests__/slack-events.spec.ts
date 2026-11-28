@@ -1,10 +1,11 @@
+import { SLACK_LATE_LINE } from '../domain/slack-inbound.policy';
 import 'reflect-metadata';
 import { createHmac } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import type { DomainEvent } from '@oppenheimer/backend-ddd';
 import { None, Some } from 'oxide.ts';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SlackBotAppResolver } from '../application/slack-bot-app.resolver';
 import { SLACK_NAMES_DEADLINE_MS, SlackLineResolver } from '../application/slack-line.resolver';
 import { ConnectSlackCommand } from '../commands/connect-slack/connect-slack.command';
@@ -144,6 +145,15 @@ function receiver(rows: SlackAccountEntity[], slack = fakeSlack()) {
 }
 
 describe('a request to a bot’s Slack events address', () => {
+  // The events below were sent at 1700000000–1700000500 (Slack's `ts`); now is just after.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(1_700_000_600_000));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('answers Slack’s url_verification before the app is connected, so the app can be created', async () => {
     const { handler } = receiver([]);
     const command = new ReceiveSlackEventCommand({
@@ -196,6 +206,34 @@ describe('a request to a bot’s Slack events address', () => {
       chatId: 'C1:1700000000.000100',
       position: '1700000000000100',
     });
+  });
+
+  // What breaks this: Slack retrying an hour-old mention, and the bot acting on it as new.
+  it('answers a mention that reached us late with a line in its thread, waking nothing', async () => {
+    vi.setSystemTime(new Date(1_700_003_600_000));
+    const { handler, published, slack } = receiver([app()]);
+    await handler.execute(
+      signed(
+        eventOf({
+          type: 'app_mention',
+          user: OWNER,
+          text: `<@${APP_USER}> what failed last night?`,
+          ts: '1700000000.000100',
+          channel: 'C1',
+        }),
+      ),
+    );
+    expect(published).toEqual([]);
+    await vi.waitFor(() =>
+      expect(slack.post).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          channel: 'C1',
+          threadTs: '1700000000.000100',
+          text: SLACK_LATE_LINE,
+        }),
+      ),
+    );
   });
 
   it('keeps a reply in a thread in that thread’s conversation', async () => {

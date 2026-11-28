@@ -1,3 +1,4 @@
+import { TELEGRAM_LATE_LINE } from '../domain/telegram-inbound.policy';
 import 'reflect-metadata';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
@@ -293,7 +294,7 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
     senderName: 'Marta',
     senderUsername: 'martav',
     text: 'Is the build green?',
-    sentAt: '2026-10-30T10:00:00Z',
+    sentAt: new Date().toISOString(),
   };
 
   it('keeps the messages for the Telegram bot on the host, prunes old ones, and acks every key', async () => {
@@ -367,6 +368,46 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
       text: 'Is the build green?',
     });
     expect(events[1]).toBeNull();
+  });
+
+  // What breaks this: a host that comes back after an hour offline replays the
+  // owner's old messages, and the bot acts on each as if it were said now.
+  it('keeps the owner’s late messages as context and answers the newest once, waking nothing', async () => {
+    const messages = fakeMessages();
+    const linked = account({ status: 'connected' });
+    linked.answerAs('0b3e2a1c-4444-4c5d-8e6f-70819203b4c5');
+    const { code } = linked.openOwnerLink(new Date());
+    linked.claimOwner(code, '123456789', new Date());
+    const send = vi.fn(async () => 1);
+    const answers = new TelegramAnswerResolver(fakeAccounts([linked]).repository, messages, {
+      send,
+    } as unknown as TelegramReplyResolver);
+    const handler = new ReceiveTelegramMessagesCommandHandler(
+      fakeAccounts([linked]).repository,
+      messages,
+      new TelegramMessageMapper(),
+      answers,
+    );
+    const hourAgo = new Date(Date.now() - 60 * 60_000).toISOString();
+    const first = { ...inbound, key: '123456789/40', id: '40', sentAt: hourAgo, text: 'deploy it' };
+    const second = { ...inbound, key: '123456789/41', id: '41', sentAt: hourAgo, text: 'now' };
+
+    await handler.execute(
+      new ReceiveTelegramMessagesCommand({ hostId: HOST, messages: [first, second] }),
+    );
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+
+    const [drafts, owed] = vi.mocked(messages.insertMany).mock.calls[0] ?? [];
+    expect((drafts ?? []).map((draft) => owed?.eventFor(draft)?.('0') ?? null)).toEqual([
+      null,
+      null,
+    ]);
+    expect(send).toHaveBeenCalledWith(
+      linked,
+      expect.objectContaining({ replyToId: '41' }),
+      TELEGRAM_LATE_LINE,
+      null,
+    );
   });
 
   // What breaks this: the owner's first message, sent with the /start that
