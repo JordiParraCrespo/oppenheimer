@@ -474,11 +474,16 @@ export function sessionsToSync(
     // Changed since its last read.
     return recent && (session.updatedAt ?? '') > known.at;
   });
-  // A pass reads a few: the ones replied to first, then the longest unread
-  // (an outdated copy counts as never read), so a cap on a pass rotates
-  // through every session that is due.
-  const order = (session: TrackedSession) =>
-    `${hot.has(session.id) ? 0 : 1}${current(synced[session.id])?.readAt ?? ''}`;
+  // A pass reads a few: the ones replied to first, then the one read longest
+  // ago, an outdated copy as never read, so a cap on a pass rotates through
+  // every session that is due. One whose read failed under these rules
+  // (`tried`) sorts by when it was tried: a log that keeps failing waits
+  // behind the others instead of opening every pass.
+  const order = (session: TrackedSession) => {
+    const sync = synced[session.id];
+    const tried = current(sync) ?? (sync?.tried === CHAT_COPY_VERSION ? sync : undefined);
+    return `${hot.has(session.id) ? 0 : 1}${tried?.readAt ?? ''}`;
+  };
   return due.sort((a, b) => order(a).localeCompare(order(b)));
 }
 
@@ -506,6 +511,11 @@ export interface ChatSync {
   resume?: LogPosition | null;
   /** When it was last read, to read the longest-waiting first. */
   readAt?: string;
+  /**
+   * The copy rules a read that failed was tried under, for a sync not yet
+   * kept under the current ones: it sorts by `readAt` then, not first.
+   */
+  tried?: number;
 }
 
 /**

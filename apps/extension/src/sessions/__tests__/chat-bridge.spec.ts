@@ -388,4 +388,49 @@ describe('a pass over the sessions that are moving', () => {
     expect(secondReads).toBeGreaterThan(0);
     expect((data.chatSync as Record<string, { sent: number }>)[SECOND]?.sent).toBe(1);
   });
+
+  it('keeps a quiet session with an outdated copy due after a read of it fails', async () => {
+    const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60_000).toISOString();
+    const data = fakeStorage({
+      oppenheimer: { apiUrl: 'http://localhost:3001', token: 'oppenheimer_pat_x' },
+      sessions: {
+        [FIRST]: {
+          id: FIRST,
+          title: 'First',
+          state: 'done',
+          reason: null,
+          repo: null,
+          updatedAt: twoDaysAgo,
+        },
+      },
+      // A copy the API dropped: built by older rules, so it is read again.
+      chatSync: { [FIRST]: { sent: 40, at: twoDaysAgo, copy: 1, readAt: twoDaysAgo } },
+    });
+    const event = { payload: { type: 'user', uuid: 'a', message: { content: 'a' } } };
+    let failing = true;
+    let reads = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (!String(input).includes('claude.ai')) return json({ accepted: 1 });
+        // The whole first pass fails, every route; the log answers after.
+        if (failing) throw new TypeError('Failed to fetch');
+        reads += 1;
+        return json({ data: [event] });
+      }),
+    );
+    const bridge = createChatBridge({
+      claudeHeaders: async () => ({}),
+      serial: (task) => task(),
+      postToClaude: async () => ({ status: 500 }),
+    });
+    await bridge.syncPass();
+    failing = false;
+    await bridge.syncPass();
+    // Breaks if a failed read counts as a read under the current rules: a
+    // session still for over a day is then never due again, and its chat,
+    // whose old copy the API dropped, stays empty until it moves.
+    expect(reads).toBeGreaterThan(0);
+    expect((data.chatSync as Record<string, { sent: number }>)[FIRST]?.sent).toBe(1);
+  });
 });
