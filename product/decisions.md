@@ -3113,3 +3113,10 @@ one its decision belongs to:
   OpenClaw and Hermes Agent.
 - 2026-11-20: Slack for bots added (`design/channels/slack-for-bots.md`), Channels §7.2's
   Slack with one app per bot instead of one per workspace.
+- 2026-11-28: safety learned from Linq and dots texting
+  (`design/channels/answering-on-telegram-and-whatsapp.md` §7): a late
+  message wakes no turn, a bot does not write first into a chat that
+  stopped answering, a contact's "stop" is kept, Settings marks those
+  chats, and the owner's WhatsApp on a new phone is held until confirmed;
+  an urgent `notify` also reaches the owner on a channel they chose
+  (`design/bots/bots.md`).
