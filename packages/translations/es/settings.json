@@ -431,6 +431,10 @@
       "group": "Grupo",
       "person": "Persona",
       "you": "Tú",
+      "health": {
+        "unanswered": "Sin respuesta",
+        "stopped": "Pidió que paremos"
+      },
       "noMessages": "Aún sin mensajes",
       "justNow": "Ahora mismo",
       "answerLabel": "Quién responde a {{chat}}",

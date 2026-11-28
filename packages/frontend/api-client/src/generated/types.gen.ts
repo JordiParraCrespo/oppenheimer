@@ -3656,6 +3656,10 @@ export type WhatsappChatRouteResponseDto = {
      * Its grant: the chat is answered, by `botId` (null: the number’s default bot). Null when no one answers it.
      */
     grant: WhatsappChatGrantResponseDto | null;
+    /**
+     * How an allowed chat stands: `stopped` while the person’s request to stop holds, `unanswered` when the number’s last three messages there went unanswered, else `ok`.
+     */
+    health: 'ok' | 'unanswered' | 'stopped';
 };
 
 export type RouteWhatsappChatsRequest = {

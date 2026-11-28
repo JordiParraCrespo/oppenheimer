@@ -425,6 +425,10 @@
       "group": "Group",
       "person": "Person",
       "you": "You",
+      "health": {
+        "unanswered": "Not answering",
+        "stopped": "Asked to stop"
+      },
       "noMessages": "No message yet",
       "justNow": "Just now",
       "answerLabel": "Who answers {{chat}}",

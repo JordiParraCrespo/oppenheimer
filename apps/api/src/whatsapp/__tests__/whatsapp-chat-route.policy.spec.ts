@@ -70,6 +70,27 @@ describe('whatsappChatRoutes', () => {
   });
 });
 
+describe('how an allowed chat stands', () => {
+  // Breaks if Settings shows a stopped person as fine (the owner would ask
+  // the bot to write to them again), or marks a chat it does not allow.
+  it('marks a stopped chat stopped before unanswered, an unanswered one unanswered, and others ok', () => {
+    const stopped = grant(MARTA, 'direct', null);
+    stopped.stop(new Date());
+    const rows = whatsappChatRoutes(
+      account,
+      [seen(FAMILY, 'group', 'Family'), seen('34600111555@s.whatsapp.net', 'direct', 'Pau')],
+      [grant(FAMILY, 'group', 'shop'), stopped],
+      [],
+      new Set([FAMILY, MARTA, '34600111555@s.whatsapp.net']),
+    );
+    expect(rows.map((row) => [row.chatId, row.health])).toEqual([
+      [FAMILY, 'unanswered'],
+      ['34600111555@s.whatsapp.net', 'ok'],
+      [MARTA, 'stopped'],
+    ]);
+  });
+});
+
 describe('the chats a number’s device reports', () => {
   const PADEL = '120363000000000002@g.us';
   const PAU = '34600111444@s.whatsapp.net';

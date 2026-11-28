@@ -39574,6 +39574,15 @@
                 "$ref": "#/components/schemas/WhatsappChatGrantResponseDto"
               }
             ]
+          },
+          "health": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unanswered",
+              "stopped"
+            ],
+            "description": "How an allowed chat stands: `stopped` while the person’s request to stop holds, `unanswered` when the number’s last three messages there went unanswered, else `ok`."
           }
         },
         "required": [
@@ -39582,7 +39591,8 @@
           "chatName",
           "messageCount",
           "lastAt",
-          "grant"
+          "grant",
+          "health"
         ]
       },
       "RouteWhatsappChatsRequest": {

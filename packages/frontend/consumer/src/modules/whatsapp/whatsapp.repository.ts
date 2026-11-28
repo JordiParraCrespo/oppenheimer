@@ -57,6 +57,7 @@ function toChatRoute(
     data.messageCount,
     data.lastAt ? new Date(data.lastAt) : null,
     data.grant ? toGrant(data.grant) : null,
+    data.health,
   );
 }
 

@@ -65,6 +65,7 @@ export class WhatsappChatGrantMapper
     response.messageCount = row.messageCount;
     response.lastAt = row.lastAt?.toISOString() ?? null;
     response.grant = row.grant ? this.toResponse(row.grant) : null;
+    response.health = row.health;
     return response;
   }
 }
