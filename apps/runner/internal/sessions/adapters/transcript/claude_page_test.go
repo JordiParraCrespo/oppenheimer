@@ -183,13 +183,14 @@ func TestAPageOfEscapesFitsTheLinksFrame(t *testing.T) {
 // A reply of megabytes costs a page about what one of a megabyte does: the
 // split never encodes more than an entry's worth per try, and stops at what a
 // page could keep. Regression: each piece encoded the whole rest of the text,
-// so a 16 MB line took minutes of the host's CPU for a 256 KB page.
+// so a 21 MB line took 75 s of the host's CPU for a 256 KB page. The bound
+// is far from both: about 3 s now, under 30 s with the race detector on, 45 s allowed.
 func TestAReplyOfMegabytesIsSplitInBoundedTime(t *testing.T) {
 	text := strings.Repeat("ñandú 🧪 informe ", 1_000_000)
 	projects := write(t, longReply("a0", text))
 	began := time.Now()
 	page := pageOf(t, projects, app.TranscriptPageRequest{})
-	if took := time.Since(began); took > 5*time.Second {
+	if took := time.Since(began); took > 45*time.Second {
 		t.Fatalf("a %d-byte reply took %v to page", len(text), took)
 	}
 	joined, pieces := joinPieces(t, page.Entries)
