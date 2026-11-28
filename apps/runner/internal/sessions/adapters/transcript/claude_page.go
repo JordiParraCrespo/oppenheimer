@@ -69,7 +69,7 @@ func pageBlocks(raw json.RawMessage) ([]pageBlock, bool) {
 		if len(text) <= chatTextMax {
 			return nil, false
 		}
-		return []pageBlock{{text: text}}, true
+		return []pageBlock{longText(text)}, true
 	}
 	var blocks []claudeBlock
 	if json.Unmarshal(raw, &blocks) != nil {
@@ -79,7 +79,7 @@ func pageBlocks(raw json.RawMessage) ([]pageBlock, bool) {
 	long := false
 	for _, block := range blocks {
 		if block.Type == "text" && len(block.Text) > chatTextMax {
-			out = append(out, pageBlock{text: block.Text})
+			out = append(out, longText(block.Text))
 			long = true
 			continue
 		}
@@ -96,6 +96,21 @@ func pageBlocks(raw json.RawMessage) ([]pageBlock, bool) {
 type pageBlock struct {
 	compact *chatBlock
 	text    string
+	// cut is a text over pageTextMax, kept to that: its last piece is
+	// truncated however it ends.
+	cut bool
+}
+
+// pageTextMax is the most of one text a page splits: four times what a page
+// holds (256 KB), so whatever of it a page keeps is whole, and a line of
+// megabytes costs no more to split than this.
+const pageTextMax = 1 << 20
+
+func longText(text string) pageBlock {
+	if len(text) <= pageTextMax {
+		return pageBlock{text: text}
+	}
+	return pageBlock{text: text[:runeEnd(text, pageTextMax)], cut: true}
 }
 
 // pageTextBlock is a piece of a long text as a block: where in the text it
@@ -135,20 +150,27 @@ func packBlocks(out chatEntry, blocks []pageBlock, max int) [][]byte {
 		encoded := encode(append(current[:len(current):len(current)], block))
 		return encoded != nil && len(encoded) <= max
 	}
+	cut := false
 	piece := func(text string, at, end int) pageTextBlock {
-		block := pageTextBlock{chatBlock: chatBlock{Type: "text", Text: text[at:end], Truncated: end < len(text)}}
+		block := pageTextBlock{chatBlock: chatBlock{Type: "text", Text: text[at:end], Truncated: end < len(text) || cut}}
 		if at > 0 {
 			offset := at
 			block.Continues = &offset
 		}
 		return block
 	}
-	// longest is where the longest piece from at that fits beside current ends; at when none does.
+	// longest is where the longest piece from at that fits beside current
+	// ends; at when none does. A piece is never longer than max, which its
+	// entry could not hold, so each probe encodes at most an entry's worth.
 	longest := func(text string, at int) int {
-		if fits(piece(text, at, len(text))) {
-			return len(text)
+		limit := len(text)
+		if limit-at > max {
+			limit = runeEnd(text, at+max)
 		}
-		low, high := at, len(text)
+		if fits(piece(text, at, limit)) {
+			return limit
+		}
+		low, high := at, limit
 		for high-low > 1 {
 			mid := runeEnd(text, low+(high-low)/2)
 			if mid <= low {
@@ -183,6 +205,7 @@ func packBlocks(out chatEntry, blocks []pageBlock, max int) [][]byte {
 			continue
 		}
 		text := block.text
+		cut = block.cut
 		for at := 0; at < len(text); {
 			end := longest(text, at)
 			if end < len(text) && len(current) > 0 {

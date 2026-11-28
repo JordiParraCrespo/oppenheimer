@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
@@ -176,5 +177,24 @@ func TestAPageOfEscapesFitsTheLinksFrame(t *testing.T) {
 	}
 	if len(frame) > 300<<10 {
 		t.Fatalf("the page's entries take %d bytes in a frame", len(frame))
+	}
+}
+
+// A reply of megabytes costs a page about what one of a megabyte does: the
+// split never encodes more than an entry's worth per try, and stops at what a
+// page could keep. Regression: each piece encoded the whole rest of the text,
+// so a 16 MB line took minutes of the host's CPU for a 256 KB page.
+func TestAReplyOfMegabytesIsSplitInBoundedTime(t *testing.T) {
+	text := strings.Repeat("ñandú 🧪 informe ", 1_000_000)
+	projects := write(t, longReply("a0", text))
+	began := time.Now()
+	page := pageOf(t, projects, app.TranscriptPageRequest{})
+	if took := time.Since(began); took > 5*time.Second {
+		t.Fatalf("a %d-byte reply took %v to page", len(text), took)
+	}
+	joined, pieces := joinPieces(t, page.Entries)
+	last := pieces[len(pieces)-1].Message.Content[0]
+	if !strings.HasPrefix(text, joined) || !last.Truncated || page.Dropped == 0 {
+		t.Fatalf("joined %d of %d bytes, last truncated %v, dropped %d", len(joined), len(text), last.Truncated, page.Dropped)
 	}
 }
