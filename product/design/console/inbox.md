@@ -751,8 +751,8 @@ idle the timer starts". Reading a turn used to stop it, and turns are read
 within seconds while a session is on screen, so on that day one turn in
 about forty reached the Inbox. What changed from the items above:
 
-- **An `unattended` item** is an open session at its prompt (idle or blue,
-  not working, not waiting on you, not being deleted) whose last turn ended
+- **An `unattended` item** is a live session at its prompt (idle or blue,
+  not working, not waiting on you, not stopped, not being deleted) whose last turn ended
   thirty minutes ago or more. Reading it does not take it away. It leaves
   when the session goes back to work (its next turn is a new occurrence), or
   when it is marked Done or snoozed. Open session opens it and leaves it

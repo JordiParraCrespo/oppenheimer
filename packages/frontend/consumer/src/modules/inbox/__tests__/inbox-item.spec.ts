@@ -588,11 +588,14 @@ describe('composeInbox: a session left at its prompt, read or not', () => {
     expect(composeInbox(sources({ sessions: [atPrompt('s1', 40)] }), done, NOW).open).toEqual([]);
   });
 
-  it('leaves out a session that went back to work, is waiting on you, or is being deleted', () => {
+  // The regression: a stopped session has no agent to answer, and was listed
+  // until marked Done, every stopped session at once after the backfill.
+  it('leaves out a session that went back to work, was stopped, or is being deleted', () => {
     const view = composeInbox(
       sources({
         sessions: [
           atPrompt('s-work', 60, { state: 'working' }),
+          atPrompt('s-stopped', 60, { stoppedAt: at(50) }),
           atPrompt('s-close', 60, {
             closeRequest: { requestedAt: at(1), acceptUnpushedWork: false },
           }),

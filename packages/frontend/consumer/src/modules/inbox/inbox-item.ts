@@ -188,12 +188,13 @@ function unattendedItemKey(session: SessionEntity): string {
 
 /**
  * When the session came back to its prompt and has sat there since, or null
- * when it is not at its prompt after a turn: working, waiting on you, closing,
- * closed, or never given a turn. Reading the turn does not move it. A row from
- * an API that does not name its last turn counts only while it is unread.
+ * when it is not at its prompt after a turn: working, waiting on you,
+ * stopped, closing, closed, or never given a turn. Reading the turn does not
+ * move it. A row from an API that does not name its last turn counts only
+ * while it is unread.
  */
 function idleSince(session: SessionEntity): Date | null {
-  if (session.lifecycle !== 'open' || session.isClosing) return null;
+  if (!session.isLive || session.isClosing) return null;
   if (session.state !== 'idle' && session.state !== 'ready-for-review') return null;
   if (session.lastReport) return session.lastReport.at;
   return session.state === 'ready-for-review' ? turnEndedAt(session) : null;
