@@ -274,6 +274,7 @@
       "TOKEN_007": "Ese token no tiene alcance sobre esta organización.",
       "TOKEN_008": "Un token solo puede limitarse a organizaciones a las que perteneces.",
       "TOKEN_009": "Has alcanzado el número máximo de tokens de API activos.",
+      "TOKEN_010": "Verifica primero tu dirección de correo: abre el enlace que te enviamos y vuelve a intentarlo.",
       "ROLE_001": "No se ha encontrado ese rol.",
       "ROLE_002": "Ya existe un rol con ese nombre.",
       "ROLE_003": "Los roles del sistema no se pueden eliminar ni renombrar.",
@@ -331,7 +332,7 @@
       "GITHUB_001": "No hemos encontrado esa instalación de GitHub.",
       "GITHUB_002": "GitHub no está configurado en este servidor.",
       "GITHUB_003": "Otro espacio de trabajo ya ha conectado esa instalación de GitHub.",
-      "GITHUB_004": "GitHub no muestra esa instalación para tu cuenta.",
+      "GITHUB_004": "Solo la cuenta en la que está una instalación, o un propietario de su organización, puede conectarla aquí, y GitHub tiene que mostrártela. Si eres propietario, puede que a la GitHub App le falte el permiso Members: read.",
       "GITHUB_005": "Ese enlace de GitHub ha caducado. Vuelve a empezar la instalación.",
       "GITHUB_006": "Elige un espacio de trabajo antes de conectar GitHub.",
       "GITHUB_007": "No hemos podido verificar ese webhook de GitHub.",
@@ -762,7 +763,13 @@
     },
     "showPassword": "Mostrar contraseña",
     "legal": "Al continuar aceptas los <terms>Términos</terms> y la <privacy>Privacidad</privacy>.",
-    "passwordsDoNotMatch": "Las contraseñas no coinciden"
+    "passwordsDoNotMatch": "Las contraseñas no coinciden",
+    "verifyEmail": {
+      "resend": "Reenviar el correo de verificación",
+      "sending": "Enviando…",
+      "sent": "Enviado a {{email}}. Abre el enlace que contiene y vuelve a intentarlo.",
+      "failed": "No se pudo enviar el correo. Inténtalo de nuevo en un momento."
+    }
   },
   "projects": {
     "dialog": {
@@ -1429,6 +1436,7 @@
       }
     },
     "shared": {
+      "historyFailed": "No se pudo cargar el historial del terminal.",
       "viewOnly": "Solo ver",
       "canWrite": "Puede editar",
       "endsIn": "Termina en {{time}}",
@@ -4983,7 +4991,7 @@
         "unstarted": "Este enlace de GitHub no se inició aquí. Vuelve a conectar GitHub.",
         "connectedAll": "Todos los repositorios de la cuenta",
         "connectedPending": "Conectado",
-        "requested": "Solicitud enviada. Un propietario de la organización tiene que aprobar la instalación en GitHub. Cuando lo haga, elige Conectar GitHub de nuevo y selecciona la organización para añadir sus repositorios aquí."
+        "requested": "Solicitud enviada. Un propietario de la organización tiene que aprobar la instalación en GitHub y después conectarla aquí: solo un propietario de la organización puede conectar su instalación."
       },
       "host": {
         "title": "Añade tu primer host",

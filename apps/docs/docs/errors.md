@@ -125,10 +125,24 @@ that does not exist, so session ids cannot be probed.
 | `TOKEN_007` <a id="token_007" /> | This credential is not scoped to that organization                 | 403  |
 | `TOKEN_008` <a id="token_008" /> | A token can only be scoped to organizations its creator belongs to | 403  |
 | `TOKEN_009` <a id="token_009" /> | The maximum number of active API tokens has been reached           | 409  |
+| `TOKEN_010` <a id="token_010" /> | Verify your email address before issuing a credential              | 403  |
 
 `TOKEN_003` is deliberately opaque: unknown, revoked and expired tokens, and
 tokens whose owner is deactivated or banned, share one code so the endpoint
 cannot be used as a probing oracle.
+
+`TOKEN_010` refuses minting an API token, approving or exchanging an OAuth
+(MCP) grant, minting a host pairing token and issuing a routine's webhook URL,
+for an account whose email address is not verified yet, on a deployment that
+delivers email (the `email_delivery` capability: SMTP or Resend configured).
+Without delivery no address can be verified, so the rule does not apply
+there; a host paired or a webhook URL issued that way records that the
+address was unverified, and a later password reset (or an administrator's
+set-password) unpairs that host and revokes that URL.
+Verify the address from the link in the verification email, then try again;
+the link expires after an hour, and the console's alert for this code offers
+**Resend verification email** (Better Auth's
+`POST /api/auth/send-verification-email`).
 
 `TOKEN_002` and `TOKEN_005` carry the offending scopes as extension members
 (`ungrantableScopes` and `missingScopes`) as well as in `detail`.
@@ -354,7 +368,7 @@ session asks.
 | `GITHUB_001` <a id="github_001" /> | GitHub installation not found                                  | 404  |
 | `GITHUB_002` <a id="github_002" /> | The GitHub App is not configured on this server                | 503  |
 | `GITHUB_003` <a id="github_003" /> | That GitHub installation is already connected to another workspace | 409 |
-| `GITHUB_004` <a id="github_004" /> | GitHub does not list that installation for your account         | 403  |
+| `GITHUB_004` <a id="github_004" /> | That installation is not yours to connect                       | 403  |
 | `GITHUB_005` <a id="github_005" /> | GitHub rejected the authorization code                         | 400  |
 | `GITHUB_006` <a id="github_006" /> | GitHub installations are connected inside an organization      | 400  |
 | `GITHUB_007` <a id="github_007" /> | Invalid GitHub webhook signature                               | 400  |
@@ -388,6 +402,18 @@ exchanges the OAuth code GitHub attaches to the install redirect and asks GitHub
 which installations the authorizing account can see. Matching the installation's
 account login against a linked GitHub account instead would refuse every
 organization installation, where that login is the organization and not a user.
+
+Seeing an installation is not enough, because GitHub lists one for anyone with
+explicit access to a single repository it covers: an outside collaborator could
+otherwise connect an organization's whole installation to their own workspace.
+So `GITHUB_004` is also the answer, with a `detail` saying which, when the
+authorizing account does not control the installation's account: a personal
+installation connects only for that same GitHub account, and an organization's
+only for an active owner of it (`GET /user/memberships/orgs/{org}`, role
+`admin`). That read needs the App's **Members: read** organization permission;
+an App registered without it, or an installation whose owner has not accepted
+it, refuses every organization connect with a `detail` naming the permission,
+while personal installations still connect.
 
 `GITHUB_011` is the other half of that proof. The code binds a claim to *a*
 GitHub account, not to the console user whose browser posts it, so a callback
@@ -769,7 +795,8 @@ project, which holds sessions that name none and no automations.
 issued, replaced by a newer URL, revoked, or its routine's webhook trigger removed.
 `011` is a signed URL's request whose `x-oppenheimer-signature` is absent, not
 `t=<unix seconds>,v1=<hex>`, more than five minutes from the server's clock, or not
-the HMAC-SHA256 of `<t>.<body>` under the signing secret. `012` is a body over
+the HMAC-SHA256 of `<t>.<body>` under the signing secret, or a signed request already
+received (sign it again to send it again). `012` is a body over
 256 KiB. `013` is a paused routine: turn it on from its Routines tab. A POST past
 these is `202` with the run's id, even when an hourly cap skipped it.
 
