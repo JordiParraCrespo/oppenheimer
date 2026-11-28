@@ -3024,6 +3024,15 @@ one its decision belongs to:
   hangs on it. A bot may close only a session it started itself; until
   then any bot's session was closable by any bot.
 
+- 2026-11-28: **the Inbox's reminder is timed from the turn's end, read or
+  not** (`design/console/inbox.md`, "The timer starts when the session goes
+  idle"). Since 2026-11-27 a session was an item only while its finished
+  turn stayed unread; reading it, which happens within seconds of a turn
+  ending while the session is on screen, stopped the count. Now every open
+  session left at its prompt thirty minutes after a turn ended is listed
+  until it goes back to work or is marked Done, timed from a stored
+  `reportAt`.
+
 ## The roadmap
 
 - 2026-09-26: directory created with the order 0.2 Git/GitHub, 0.3
