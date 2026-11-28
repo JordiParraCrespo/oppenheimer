@@ -372,7 +372,8 @@ Design for the table at a hundred times today's size.
   so rows arriving mid-request are not swept up) and by batch size, served by
   an index that matches the filter.
 - A new ORM entity is added to the `entities` list in
-  `apps/api/src/config/data-source.ts`.
+  `apps/api/src/config/cli-data-source.ts`, which the TypeORM CLI and the
+  seed share.
 
 ## Review checklist
 
@@ -394,7 +395,7 @@ Before a migration is done, each of these holds:
    safe on a table with rows (no long lock held on a hot table, no unbatched
    backfill).
 10. The ORM entity mirrors the SQL (columns, uniques, checks, index names and
-    partial predicates), and is registered in `data-source.ts`.
+    partial predicates), and is registered in `cli-data-source.ts`.
 11. Every rule of the form "may not be deleted while..." is a `NO ACTION`
     foreign key, not only an application check.
 12. The migration ran on a real Postgres (`check-migration.mjs` in the
