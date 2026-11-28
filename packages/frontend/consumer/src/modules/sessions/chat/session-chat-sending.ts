@@ -33,10 +33,11 @@ const SENDING_FOR_MS = 30_000;
 /**
  * Which sent messages a conversation's prompts have replaced. Each message
  * looks only at the turns after the one that was last when it went (`after`),
- * for a prompt that says its words, however the transcript spaces them; the
- * oldest message takes the first such prompt, and a prompt in `matched`, or
- * taken earlier in this call, takes none. Pure: the caller keeps what was
- * taken.
+ * for a prompt that says its words, however the transcript spaces them; one
+ * with no words (files alone, their paths pasted into the prompt) has none
+ * to look for, and takes the first prompt after it. The oldest message takes
+ * the first such prompt, and a prompt in `matched`, or taken earlier in this
+ * call, takes none. Pure: the caller keeps what was taken.
  */
 export function matchSent<Sent extends Pick<ChatSending, 'id' | 'text'>>(
   sending: readonly Sent[],
@@ -50,13 +51,11 @@ export function matchSent<Sent extends Pick<ChatSending, 'id' | 'text'>>(
     const anchor = after(held.id);
     const start = anchor ? turns.findIndex((turn) => turn.id === anchor) + 1 : 0;
     const words = unspaced(held.text);
+    const says = (text: string) => words === '' || unspaced(text).includes(words);
     const prompt = turns
       .slice(start)
       .find(
-        (turn) =>
-          turn.prompt !== null &&
-          !used(turn.prompt.id) &&
-          unspaced(turn.prompt.text).includes(words),
+        (turn) => turn.prompt !== null && !used(turn.prompt.id) && says(turn.prompt.text),
       )?.prompt;
     if (!prompt) return true;
     taken.set(held.id, prompt.id);

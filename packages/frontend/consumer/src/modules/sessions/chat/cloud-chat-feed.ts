@@ -125,7 +125,7 @@ export class CloudChatFeed {
 
   /** Starts reading and lends the chat its typing; the function returned stops both. */
   start(): () => void {
-    const release = this.chat.connect((data) => this.type(data), undefined, {
+    const release = this.chat.connect((data, sending) => this.type(data, sending), undefined, {
       interruptible: false,
     });
     void this.read(true);
@@ -136,7 +136,7 @@ export class CloudChatFeed {
     };
   }
 
-  private type(data: string): void {
+  private type(data: string, sending?: string): void {
     if (data === ESCAPE) return;
     if (data !== ENTER) {
       this.typed += PASTE_MARKS.reduce((text, mark) => text.split(mark).join(''), data);
@@ -145,12 +145,10 @@ export class CloudChatFeed {
     const text = this.typed.trim();
     this.typed = '';
     if (!text) return;
-    // The chat drew it as on its way when it typed it (`SessionChat.send`);
-    // one that never reached the API is not.
-    const sent = this.chat.snapshot().sending.at(-1)?.id;
     // The next read, on its tick, lists it as waiting: one read at a time.
     this.source.reply(text).catch((error: unknown) => {
-      if (sent) this.chat.unsend(sent);
+      // Its card says it is on its way (`SessionChat.send`); it is not.
+      if (sending) this.chat.unsend(sending);
       this.options.onReplyFailed(error);
     });
   }

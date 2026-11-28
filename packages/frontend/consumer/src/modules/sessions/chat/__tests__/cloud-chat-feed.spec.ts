@@ -81,9 +81,8 @@ describe('CloudChatFeed', () => {
           }),
         ],
       })),
-      reply: vi.fn(async () => {
-        throw new Error('offline');
-      }),
+      // The first reply fails, the next one lands.
+      reply: vi.fn(async () => {}).mockRejectedValueOnce(new Error('offline')),
     };
     const feed = new CloudChatFeed(source, chat, {
       everyMs: 60_000,
@@ -98,6 +97,12 @@ describe('CloudChatFeed', () => {
     await vi.advanceTimersByTimeAsync(500);
     expect(failed).toHaveLength(1);
     expect(chat.snapshot().sending).toEqual([]);
+
+    // One that lands stays on its way until the agent takes it.
+    chat.post('Again');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(failed).toHaveLength(1);
+    expect(chat.snapshot().sending.map((sent) => sent.text)).toEqual(['Again']);
     stop();
   });
 

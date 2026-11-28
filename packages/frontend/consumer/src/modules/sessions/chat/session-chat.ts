@@ -610,7 +610,7 @@ export class SessionChat {
   private readonly subagents = new Subagents(sidechainTurns);
   /** A first load's history, held until it has all come (`ChatState.loading`). */
   private readonly firstLoad = new FirstLoad();
-  private type: ((data: string) => void) | null = null;
+  private type: ((data: string, sending?: string) => void) | null = null;
   /** How the agent's prompt is emptied before a message; null for an agent that needs nothing. */
   private clear: CodingAgentClear | null = null;
   /** Asks the host for the turns before an offset, lent with the input (`connect`). */
@@ -926,13 +926,15 @@ export class SessionChat {
 
   /**
    * Lends the chat a way to type into the session's PTY, and to ask its host
-   * for older turns; the function returned takes them back. `interruptible:
+   * for older turns; the function returned takes them back. The Enter that
+   * sends a message carries the id of its card (`ChatSending`), for a source
+   * that learns the message did not arrive (`unsend`). `interruptible:
    * false` says the source cannot stop a turn (`ChatState.interruptible`).
    * `clear` empties the agent's prompt before a message (`clearOf`, ZCode's
    * Ctrl+U).
    */
   connect(
-    type: (data: string) => void,
+    type: (data: string, sending?: string) => void,
     askOlder?: (before: number) => void,
     { interruptible = true, clear }: { interruptible?: boolean; clear?: CodingAgentClear } = {},
   ): () => void {
@@ -964,9 +966,10 @@ export class SessionChat {
     const empty = message.trim() === '';
     const withFiles = files > 0;
     if (!type || (empty && !withFiles)) return;
+    const sent = this.startSending(empty ? '' : message, files);
     const typeMessage = () => {
       if (!empty) type(message.includes('\n') ? `${PASTE_START}${message}${PASTE_END}` : message);
-      setTimeout(() => type('\r'), SUBMIT_AFTER_TEXT_MS);
+      setTimeout(() => type('\r', sent), SUBMIT_AFTER_TEXT_MS);
     };
     // A prompt can hold text nobody left there (ZCode recalls its last one on
     // an Up arrow), which the message would be sent joined to: the clear keys
@@ -979,7 +982,6 @@ export class SessionChat {
     } else {
       typeMessage();
     }
-    this.startSending(empty ? '' : message, files);
   }
 
   /** Stops drawing a message as on its way: what it went through says it never arrived. */
@@ -995,11 +997,12 @@ export class SessionChat {
    * that turn, at the agent's next call, so the turn going on lets it go; a
    * source that cannot stop the turn holds it for a prompt of its own.
    */
-  private startSending(text: string, files: number): void {
+  private startSending(text: string, files: number): string {
     const last = this.state.turns.at(-1);
     const into = last && this.busy() && this.state.interruptible ? last.steps.length : null;
     const sent = this.sent.start(text, last?.id ?? null, { files, into });
     this.publish({ ...this.state, sending: [...this.state.sending, sent] });
+    return sent.id;
   }
 
   /**

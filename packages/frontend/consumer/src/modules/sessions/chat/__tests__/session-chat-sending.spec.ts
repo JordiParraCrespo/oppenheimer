@@ -34,6 +34,25 @@ describe('matchSent', () => {
     expect(left.map((held) => held.id)).toEqual(['s1']);
   });
 
+  // Files alone have no words: their card takes the next prompt after it, and
+  // only one, so a message with words after them keeps its own.
+  it('gives files sent without words the first prompt after them, and only that one', () => {
+    const { left, taken } = matchSent(
+      [
+        { id: 's1', text: '' },
+        { id: 's2', text: 'and ship it' },
+      ],
+      () => 't1',
+      [turn('t1', 'earlier'), turn('t2', '/tmp/a.png'), turn('t3', 'and ship it')],
+      new Set(),
+    );
+    expect(left).toEqual([]);
+    expect([...taken]).toEqual([
+      ['s1', 'p-t2'],
+      ['s2', 'p-t3'],
+    ]);
+  });
+
   it('gives each prompt to one message, the oldest, and none it was given before', () => {
     const sending = [
       { id: 's1', text: 'continue' },
