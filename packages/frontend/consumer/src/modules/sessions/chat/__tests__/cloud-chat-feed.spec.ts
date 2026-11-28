@@ -72,22 +72,24 @@ describe('CloudChatFeed', () => {
     const chat = new SessionChat();
     const failed: unknown[] = [];
     const source: CloudChatSource = {
-      read: vi.fn(async (): Promise<CloudChatPage> => ({
-        next: 2,
-        replies: [],
-        source: 'hook',
-        lines: [
-          line({ type: 'user', uuid: 'u1', message: { role: 'user', content: 'Ship it' } }),
-          line({
-            type: 'assistant',
-            uuid: 'a1',
-            message: {
-              role: 'assistant',
-              content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'make' } }],
-            },
-          }),
-        ],
-      })),
+      read: vi.fn(
+        async (): Promise<CloudChatPage> => ({
+          next: 2,
+          replies: [],
+          source: 'hook',
+          lines: [
+            line({ type: 'user', uuid: 'u1', message: { role: 'user', content: 'Ship it' } }),
+            line({
+              type: 'assistant',
+              uuid: 'a1',
+              message: {
+                role: 'assistant',
+                content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'make' } }],
+              },
+            }),
+          ],
+        }),
+      ),
       // The first reply fails, the next one lands.
       reply: vi.fn(async () => {}).mockRejectedValueOnce(new Error('offline')),
     };
