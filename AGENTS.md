@@ -211,6 +211,7 @@ pnpm check                # Biome lint + format
 pnpm arch                 # Architecture boundaries (dependency-cruiser), API and frontend
 pnpm check:structure      # Frontend layout contract
 pnpm check:flags          # Feature flags: none past expiry, none declared but unread
+pnpm check:duplication    # Copied code under its budget (scripts/duplication-budget.json)
 # oppenheimer:begin web
 pnpm check:singletons     # One installed copy of each React singleton for apps/web (pnpm-lock.yaml)
 # oppenheimer:end web
