@@ -28,7 +28,10 @@ type pagePiece struct {
 
 // joinPieces is the text of a's long reply put back together from its pieces,
 // failing on a gap or an overlap between two of them.
-func joinPieces(t *testing.T, entries []string, entryMax int) (string, []pagePiece) {
+// entryMax is the entry bound pageOf reads with.
+const entryMax = 64 << 10
+
+func joinPieces(t *testing.T, entries []string) (string, []pagePiece) {
 	t.Helper()
 	var text strings.Builder
 	var pieces []pagePiece
@@ -91,7 +94,7 @@ func TestALongReplyIsSentWholeInPiecesThatJoinExactly(t *testing.T) {
 			if page.Dropped != 0 {
 				t.Fatalf("%d entries dropped", page.Dropped)
 			}
-			joined, pieces := joinPieces(t, page.Entries[1:], 64<<10)
+			joined, pieces := joinPieces(t, page.Entries[1:])
 			if joined != tc.text {
 				t.Fatalf("joined %d bytes of %d", len(joined), len(tc.text))
 			}
@@ -130,7 +133,7 @@ func TestALongPastedPromptIsSentWhole(t *testing.T) {
 		"type": "user", "uuid": "p0", "message": map[string]any{"role": "user", "content": text},
 	})
 	page := pageOf(t, write(t, string(line)), app.TranscriptPageRequest{})
-	if joined, _ := joinPieces(t, page.Entries, 64<<10); joined != text {
+	if joined, _ := joinPieces(t, page.Entries); joined != text {
 		t.Fatalf("joined %d bytes of %d", len(joined), len(text))
 	}
 }
@@ -141,7 +144,7 @@ func TestALongPastedPromptIsSentWhole(t *testing.T) {
 func TestAReplyPastThePagesBytesSaysItWasCut(t *testing.T) {
 	text := strings.Repeat("ñ🧪", 80_000)
 	page := pageOf(t, write(t, longReply("a0", text)), app.TranscriptPageRequest{})
-	joined, pieces := joinPieces(t, page.Entries, 64<<10)
+	joined, pieces := joinPieces(t, page.Entries)
 	last := pieces[len(pieces)-1].Message.Content[0]
 	if page.Dropped == 0 || !last.Truncated || !strings.HasPrefix(text, joined) || len(joined) >= len(text) {
 		t.Fatalf("dropped %d, last truncated %v, joined %d of %d", page.Dropped, last.Truncated, len(joined), len(text))
@@ -154,7 +157,7 @@ func TestAReplyPastThePagesBytesSaysItWasCut(t *testing.T) {
 func TestAReplysPiecesCountAsOneEntryAgainstTheLimit(t *testing.T) {
 	text := strings.Repeat("ñandú 🧪 ", 20_000)
 	page := pageOf(t, write(t, longReply("a0", text), longReply("a1", "short")), app.TranscriptPageRequest{Limit: 1})
-	joined, pieces := joinPieces(t, page.Entries, 64<<10)
+	joined, pieces := joinPieces(t, page.Entries)
 	if joined != text || page.Dropped != 0 || len(pieces) < 3 || pieces[len(pieces)-1].UUID != "a0" {
 		t.Fatalf("joined %d of %d bytes in %d entries, dropped %d", len(joined), len(text), len(pieces), page.Dropped)
 	}
