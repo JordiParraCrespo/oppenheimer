@@ -19,6 +19,9 @@ export type WhatsappOwnerCommand = 'message' | 'new' | 'stop' | 'help';
  *   spare phone or what a bot sent), groups, the number's chat with itself,
  *   anyone who is not the owner, and everyone while no owner is confirmed.
  *   A stranger gets no line on WhatsApp.
+ * - `held`: the owner wrote, but their number moved to another phone since
+ *   they were last confirmed (§7.5): stored, waking no one, until they
+ *   confirm in Settings; told so at most once a day.
  */
 export type WhatsappInboundAction =
   | {
@@ -28,13 +31,20 @@ export type WhatsappInboundAction =
       switchName: string | null;
       voiceNote: boolean;
     }
+  | { kind: 'held' }
   | { kind: 'ignore' };
 
 /** What the account knows of who may talk: its own number and its confirmed owner's. */
 export interface WhatsappInboundAccount {
   phone: string | null;
   ownerPhone: string | null;
+  /** The owner's number moved to another phone since they were last confirmed. */
+  isOwnerHeld?: boolean;
 }
+
+/** Sent at most once a day to a held owner (§7.5), never anything a model wrote. */
+export const WHATSAPP_OWNER_MOVED_LINE =
+  'Your WhatsApp moved to a new phone. Confirm it is you in Oppenheimer, under Settings → WhatsApp, and I will answer again.';
 
 /** The owner's `/help`; names the chat's bot when one answers. */
 export function whatsappHelpLine(botName: string | null): string {
@@ -94,6 +104,7 @@ export function whatsappInboundAction(
   ) {
     return { kind: 'ignore' };
   }
+  if (account.isOwnerHeld) return { kind: 'held' };
   if (isWhatsappVoiceNote(message)) {
     return { kind: 'owner', command: 'message', text: '', switchName: null, voiceNote: true };
   }

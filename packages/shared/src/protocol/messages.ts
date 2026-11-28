@@ -74,6 +74,7 @@ import { transcriptPageSchema, transcriptReadSchema } from './transcript.js';
 import {
   whatsappAckSchema,
   whatsappChatsSchema,
+  whatsappIdentitiesSchema,
   whatsappLinkSchema,
   whatsappMediaGetSchema,
   whatsappMediaSchema,
@@ -1904,6 +1905,7 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   whatsappStateSchema,
   whatsappMessagesSchema,
   whatsappChatsSchema,
+  whatsappIdentitiesSchema,
   whatsappAckSchema,
   whatsappSendSchema,
   whatsappSendVoiceSchema,

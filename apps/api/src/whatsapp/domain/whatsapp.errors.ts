@@ -120,4 +120,10 @@ export const WhatsappErrors = {
     message: 'That person asked not to be written to',
     httpStatus: 409,
   },
+  /** The owner's number moved to another phone and they have not confirmed it is them (§7.5). */
+  OWNER_MOVED: {
+    code: 'WHATSAPP_021',
+    message: 'Your number moved to a new phone; confirm it is you first',
+    httpStatus: 409,
+  },
 } as const satisfies Record<string, ErrorDefinition>;

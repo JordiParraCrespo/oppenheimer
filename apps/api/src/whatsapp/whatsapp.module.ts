@@ -19,6 +19,7 @@ import { NotifyWhatsappOwnerCommandHandler } from './commands/notify-whatsapp-ow
 import { ReactOnWhatsappCommandHandler } from './commands/react-on-whatsapp/react-on-whatsapp.command-handler';
 import { ReceiveWhatsappMessagesCommandHandler } from './commands/receive-whatsapp-messages/receive-whatsapp-messages.command-handler';
 import { RecordWhatsappChatsCommandHandler } from './commands/record-whatsapp-chats/record-whatsapp-chats.command-handler';
+import { RecordWhatsappIdentitiesCommandHandler } from './commands/record-whatsapp-identities/record-whatsapp-identities.command-handler';
 import { RecordWhatsappStateCommandHandler } from './commands/record-whatsapp-state/record-whatsapp-state.command-handler';
 import { RemoveWhatsappAccountCommandHandler } from './commands/remove-whatsapp-account/remove-whatsapp-account.command-handler';
 import { RemoveWhatsappAccountHttpController } from './commands/remove-whatsapp-account/remove-whatsapp-account.http.controller';
@@ -32,6 +33,8 @@ import { RouteWhatsappChatsHttpController } from './commands/route-whatsapp-chat
 import { SeeWhatsappImageCommandHandler } from './commands/see-whatsapp-image/see-whatsapp-image.command-handler';
 import { SendWhatsappMessageCommandHandler } from './commands/send-whatsapp-message/send-whatsapp-message.command-handler';
 import { TranscribeWhatsappVoiceNoteCommandHandler } from './commands/transcribe-whatsapp-voice-note/transcribe-whatsapp-voice-note.command-handler';
+import { TrustWhatsappOwnerCommandHandler } from './commands/trust-whatsapp-owner/trust-whatsapp-owner.command-handler';
+import { TrustWhatsappOwnerHttpController } from './commands/trust-whatsapp-owner/trust-whatsapp-owner.http.controller';
 import { UpdateWhatsappAccountCommandHandler } from './commands/update-whatsapp-account/update-whatsapp-account.command-handler';
 import { UpdateWhatsappAccountHttpController } from './commands/update-whatsapp-account/update-whatsapp-account.http.controller';
 import { UpdateWhatsappChatGrantCommandHandler } from './commands/update-whatsapp-chat-grant/update-whatsapp-chat-grant.command-handler';
@@ -73,6 +76,7 @@ const httpControllers = [
   UpdateWhatsappAccountHttpController,
   RequestWhatsappOwnerHttpController,
   ConfirmWhatsappOwnerHttpController,
+  TrustWhatsappOwnerHttpController,
   RemoveWhatsappAccountHttpController,
   FindWhatsappChatGrantsHttpController,
   FindWhatsappChatRoutesHttpController,
@@ -96,6 +100,8 @@ const commandHandlers: Provider[] = [
   RequestWhatsappOwnerCommandHandler,
   ConfirmWhatsappOwnerCommandHandler,
   NotifyWhatsappOwnerCommandHandler,
+  RecordWhatsappIdentitiesCommandHandler,
+  TrustWhatsappOwnerCommandHandler,
   ReplyOnWhatsappCommandHandler,
   ReactOnWhatsappCommandHandler,
   RemoveWhatsappAccountCommandHandler,

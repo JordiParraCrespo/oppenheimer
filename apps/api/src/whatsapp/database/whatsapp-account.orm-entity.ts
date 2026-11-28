@@ -93,6 +93,18 @@ export class WhatsappAccountOrmEntity {
   @Column({ type: 'smallint', default: 0 })
   ownerCodeAttempts!: number;
 
+  /** When the owner was last confirmed, by code or by "It's me" (`1795880000002-HoldMovedWhatsappOwner`). */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
+  ownerConfirmedAt!: Date | null;
+
+  /** When the owner's number moved to another phone after that; their messages are held. */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
+  ownerMovedAt!: Date | null;
+
+  /** When the held owner was last told so in their chat. */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
+  ownerMovedToldAt!: Date | null;
+
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;
 

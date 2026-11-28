@@ -45,6 +45,16 @@ export interface WhatsappAccountProps {
   ownerCodeExpiresAt: Date | null;
   /** Wrong codes entered for the waiting one. */
   ownerCodeAttempts: number;
+  /** When the owner was last confirmed, by their code or by "It's me"; null with no owner. */
+  ownerConfirmedAt: Date | null;
+  /**
+   * When WhatsApp said the owner's number moved to another phone, after they
+   * were last confirmed (§7.5): their messages are held, and nothing is sent
+   * to them, until they confirm again. Null while it has not.
+   */
+  ownerMovedAt: Date | null;
+  /** When the held owner was last told so in their chat, at most once a day. */
+  ownerMovedToldAt: Date | null;
 }
 
 /** What entering a code came to (`confirmOwner`). */
@@ -98,6 +108,9 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
         ownerCodeHash: null,
         ownerCodeExpiresAt: null,
         ownerCodeAttempts: 0,
+        ownerConfirmedAt: null,
+        ownerMovedAt: null,
+        ownerMovedToldAt: null,
       },
     });
   }
@@ -152,6 +165,54 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
   }
   get ownerCodeAttempts(): number {
     return this.props.ownerCodeAttempts;
+  }
+  get ownerConfirmedAt(): Date | null {
+    return this.props.ownerConfirmedAt;
+  }
+  get ownerMovedAt(): Date | null {
+    return this.props.ownerMovedAt;
+  }
+  get ownerMovedToldAt(): Date | null {
+    return this.props.ownerMovedToldAt;
+  }
+  /** Whether the owner's number moved to another phone since they were last confirmed (§7.5). */
+  get isOwnerHeld(): boolean {
+    return this.props.ownerPhone !== null && this.props.ownerMovedAt !== null;
+  }
+
+  /**
+   * What the runner heard of numbers moving to another phone: the owner's,
+   * later than they were last confirmed and than the move already kept,
+   * holds them. Answers whether it changed anything.
+   */
+  ownerMoved(changes: readonly { phone: string; at: Date }[]): boolean {
+    const owner = this.props.ownerPhone;
+    if (!owner) return false;
+    const confirmed = this.props.ownerConfirmedAt?.getTime() ?? 0;
+    const kept = this.props.ownerMovedAt?.getTime() ?? 0;
+    const latest = changes
+      .filter((change) => sameWhatsappNumber(change.phone, owner))
+      .reduce<Date | null>((last, change) => (!last || change.at > last ? change.at : last), null);
+    if (!latest || latest.getTime() <= confirmed || latest.getTime() <= kept) return false;
+    this.props.ownerMovedAt = latest;
+    return true;
+  }
+
+  /** The owner said it is them, from Settings: their messages are answered again. */
+  trustOwner(now: Date): void {
+    this.props.ownerConfirmedAt = now;
+    this.props.ownerMovedAt = null;
+    this.props.ownerMovedToldAt = null;
+    this.setUpdatedAt(now);
+  }
+
+  /** Whether the held owner is due the line saying so (once a day); marks it told when they are. */
+  tellOwnerMoved(now: Date): boolean {
+    if (!this.isOwnerHeld) return false;
+    const told = this.props.ownerMovedToldAt;
+    if (told && now.getTime() - told.getTime() < 24 * 60 * 60 * 1000) return false;
+    this.props.ownerMovedToldAt = now;
+    return true;
   }
 
   /** Whether a report forgot the owner since it was loaded (`report`). */
@@ -213,6 +274,9 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
       return 'wrong';
     }
     this.props.ownerPhone = ownerPendingPhone;
+    this.props.ownerConfirmedAt = now;
+    this.props.ownerMovedAt = null;
+    this.props.ownerMovedToldAt = null;
     this.forgetOwnerCode();
     this.setUpdatedAt(now);
     return 'confirmed';
@@ -243,6 +307,9 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
     // the owner and any waiting code belong to the number they were named on.
     if (report.phone && this.props.phone && report.phone !== this.props.phone) {
       this.props.ownerPhone = null;
+      this.props.ownerConfirmedAt = null;
+      this.props.ownerMovedAt = null;
+      this.props.ownerMovedToldAt = null;
       this.forgetOwnerCode();
       this.forgotOwner = true;
     }

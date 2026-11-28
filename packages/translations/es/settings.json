@@ -379,6 +379,9 @@
       "failed": "No se ha guardado. Inténtalo de nuevo."
     },
     "owner": {
+      "moved": "WhatsApp dice que {{number}} pasó a un teléfono nuevo. Hasta que confirmes que sigues siendo tú, sus mensajes no se responden y no se le envía nada.",
+      "itsMe": "Soy yo",
+      "trustFailed": "No se pudo confirmar que eres tú. Inténtalo de nuevo.",
       "title": "Tu número",
       "none": "Solo se responde a tu propio número. Este número le envía un código, y tú lo introduces aquí.",
       "codeSent": "Hemos enviado un código a {{number}} desde este número. Introdúcelo aquí. Vale hasta las {{time}}.",

@@ -3586,6 +3586,10 @@ export type WhatsappAccountResponseDto = {
      */
     ownerCodeExpiresAt: string | null;
     /**
+     * When WhatsApp said the owner’s number moved to another phone since they were last confirmed: their messages are held and nothing is sent to them until they confirm it is them (`POST …/owner/trust`). Null while it has not.
+     */
+    ownerMovedAt: string | null;
+    /**
      * When it was first linked.
      */
     linkedAt: string;
@@ -15025,6 +15029,45 @@ export type ConfirmWhatsappOwnerResponses = {
 };
 
 export type ConfirmWhatsappOwnerResponse = ConfirmWhatsappOwnerResponses[keyof ConfirmWhatsappOwnerResponses];
+
+export type TrustWhatsappOwnerData = {
+    body?: never;
+    path: {
+        /**
+         * The linked number.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/whatsapp/accounts/{id}/owner/trust';
+};
+
+export type TrustWhatsappOwnerErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * WHATSAPP_001 — No such linked number
+     */
+    404: ProblemDetailsDto;
+    /**
+     * WHATSAPP_015 — No owner is confirmed on this number
+     */
+    409: ProblemDetailsDto;
+};
+
+export type TrustWhatsappOwnerError = TrustWhatsappOwnerErrors[keyof TrustWhatsappOwnerErrors];
+
+export type TrustWhatsappOwnerResponses = {
+    200: WhatsappAccountResponseDto;
+};
+
+export type TrustWhatsappOwnerResponse = TrustWhatsappOwnerResponses[keyof TrustWhatsappOwnerResponses];
 
 export type FindWhatsappChatGrantsData = {
     body?: never;

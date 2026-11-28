@@ -731,5 +731,29 @@ describe('whatsapp (integration)', () => {
         ownerCodeAttempts: 0,
       });
     });
+
+    // What breaks this: a move to another phone forgotten on the next read (the
+    // owner's new SIM driving the bot), or a fresh code leaving them held.
+    it('keeps the owner’s move to another phone until a new code clears it', async () => {
+      const named = mine.nameOwner(OWNER, new Date());
+      await accounts.saveOwnerCode(mine);
+      const firstHash = mine.ownerCodeHash ?? '';
+      mine.confirmOwner(named?.code ?? '', new Date());
+      await accounts.saveOwner(mine, firstHash);
+      const read = async () => (await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap();
+
+      const held = await read();
+      expect(held.ownerMoved([{ phone: OWNER, at: new Date(Date.now() + 60_000) }])).toBe(true);
+      await accounts.saveOwnerMove(held);
+      expect((await read()).isOwnerHeld).toBe(true);
+
+      const again = await read();
+      const renamed = again.nameOwner(OWNER, new Date());
+      await accounts.saveOwnerCode(again);
+      const hash = again.ownerCodeHash ?? '';
+      again.confirmOwner(renamed?.code ?? '', new Date());
+      await accounts.saveOwner(again, hash);
+      expect((await read()).isOwnerHeld).toBe(false);
+    });
   });
 });

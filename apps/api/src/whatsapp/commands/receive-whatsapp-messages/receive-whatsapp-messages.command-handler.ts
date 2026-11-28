@@ -62,7 +62,8 @@ export class ReceiveWhatsappMessagesCommandHandler
       WHATSAPP_PRUNE_BATCH,
     );
     await this.messages.pruneBeyond(ref, WHATSAPP_MESSAGES_KEPT_MAX, WHATSAPP_PRUNE_BATCH);
-    if (stored.some((message) => message.place || batch.actionOf(message).kind === 'stop')) {
+    const lined = new Set(['stop', 'held']);
+    if (stored.some((message) => message.place || lined.has(batch.actionOf(message).kind))) {
       void this.answers
         .answer(account, stored, batch)
         .catch((error: unknown) =>

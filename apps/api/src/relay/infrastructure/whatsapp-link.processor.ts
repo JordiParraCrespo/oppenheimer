@@ -2,12 +2,14 @@ import { Injectable, Logger } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import type {
   WhatsappChatsMessage,
+  WhatsappIdentitiesMessage,
   WhatsappMessagesMessage,
   WhatsappStateMessage,
 } from '@oppenheimer/shared/protocol';
 import type { RunnerLink } from '../../links/application/link-registry.port';
 import { ReceiveWhatsappMessagesCommand } from '../../whatsapp/commands/receive-whatsapp-messages/receive-whatsapp-messages.command';
 import { RecordWhatsappChatsCommand } from '../../whatsapp/commands/record-whatsapp-chats/record-whatsapp-chats.command';
+import { RecordWhatsappIdentitiesCommand } from '../../whatsapp/commands/record-whatsapp-identities/record-whatsapp-identities.command';
 import { RecordWhatsappStateCommand } from '../../whatsapp/commands/record-whatsapp-state/record-whatsapp-state.command';
 
 /**
@@ -58,6 +60,7 @@ export class WhatsappLinkProcessor {
   private readonly logger = new Logger(WhatsappLinkProcessor.name);
   private readonly intakes = new WeakMap<RunnerLink, LinkIntake>();
   private readonly chatFrames = new WeakMap<RunnerLink, number[]>();
+  private readonly identityFrames = new WeakMap<RunnerLink, number[]>();
 
   constructor(private readonly commandBus: CommandBus) {}
 
@@ -83,6 +86,32 @@ export class WhatsappLinkProcessor {
     this.chatFrames.set(link, taken);
     await this.commandBus.execute(
       new RecordWhatsappChatsCommand({ hostId: link.hostId, chats: message.chats }),
+    );
+  }
+
+  /**
+   * The numbers a host's device heard move to another phone. Bounded like a
+   * chat list: a device sends its whole list on connect and on each change.
+   */
+  async onIdentities(
+    link: RunnerLink,
+    message: WhatsappIdentitiesMessage,
+    now = Date.now(),
+  ): Promise<void> {
+    const taken = (this.identityFrames.get(link) ?? []).filter((at) => at > now - MINUTE_MS);
+    if (taken.length >= WHATSAPP_CHATS_FRAMES_PER_MINUTE) {
+      this.logger.warn({
+        message: 'WhatsApp identity lists over their bound; the frame is dropped',
+        hostId: link.hostId,
+        changes: message.changes.length,
+      });
+      this.identityFrames.set(link, taken);
+      return;
+    }
+    taken.push(now);
+    this.identityFrames.set(link, taken);
+    await this.commandBus.execute(
+      new RecordWhatsappIdentitiesCommand({ hostId: link.hostId, changes: message.changes }),
     );
   }
 

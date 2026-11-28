@@ -1,6 +1,10 @@
 import { NotifyWhatsappOwnerCommand } from '../commands/notify-whatsapp-owner/notify-whatsapp-owner.command';
 import { NotifyWhatsappOwnerCommandHandler } from '../commands/notify-whatsapp-owner/notify-whatsapp-owner.command-handler';
-import { WHATSAPP_LATE_LINE, WHATSAPP_STOPPED_LINE } from '../domain/whatsapp-inbound.policy';
+import {
+  WHATSAPP_LATE_LINE,
+  WHATSAPP_OWNER_MOVED_LINE,
+  WHATSAPP_STOPPED_LINE,
+} from '../domain/whatsapp-inbound.policy';
 import 'reflect-metadata';
 import type { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope, ScopeResolverPort } from '@oppenheimer/backend-authz';
@@ -88,6 +92,7 @@ function fakeAccounts(rows: WhatsappAccountEntity[] = []) {
     saveAnswering: vi.fn(async () => {}),
     saveOwnerCode: vi.fn(async () => {}),
     saveOwner: vi.fn(async () => true),
+    saveOwnerMove: vi.fn(async () => {}),
     delete: vi.fn(async (account) => {
       rows.splice(rows.indexOf(account), 1);
     }),
@@ -145,6 +150,7 @@ function answersOf(
     scopes,
     new WhatsappReplyResolver(device, messages, new WhatsappMessageMapper()),
     fakeGrants(allowed),
+    fakeAccounts().repository,
   );
 }
 
@@ -725,6 +731,39 @@ describe('ReceiveWhatsappMessagesCommandHandler, the owner’s messages', () => 
     });
   });
 
+  // What breaks this: someone holding the owner's SIM in a new phone driving
+  // the bot as the owner, or being told on every message.
+  it('holds the owner once their number moved to another phone, telling them once, until they trust it', async () => {
+    const moved = owned();
+    expect(moved.ownerMoved([{ phone: OWNER, at: new Date(Date.now() + 1_000) }])).toBe(true);
+    const { messages, staged } = storing();
+    const device = fakeDevice({
+      send: vi.fn(async () => ({ kind: 'sent' as const, id: 'out', sentAt: new Date() })),
+    });
+    const handler = new ReceiveWhatsappMessagesCommandHandler(
+      fakeAccounts([moved]).repository,
+      messages,
+      new WhatsappMessageMapper(),
+      answersOf(messages, bots(SHOP), device),
+    );
+    for (const id of ['M0', 'M1']) {
+      await handler.execute(
+        new ReceiveWhatsappMessagesCommand({ hostId: HOST, messages: [fromOwner(id, 'deploy')] }),
+      );
+    }
+
+    expect(staged).toEqual([]);
+    await vi.waitFor(() =>
+      expect(device.send).toHaveBeenCalledWith(HOST, OWNER, WHATSAPP_OWNER_MOVED_LINE, undefined),
+    );
+    expect(device.send).toHaveBeenCalledTimes(1);
+
+    moved.trustOwner(new Date(Date.now() + 2_000));
+    expect(moved.isOwnerHeld).toBe(false);
+    // A replayed older move does not hold them again.
+    expect(moved.ownerMoved([{ phone: OWNER, at: new Date(Date.now() + 1_000) }])).toBe(false);
+  });
+
   it('answers a bare "Name:" with who the chat talks to now, and wakes nobody', async () => {
     const { staged, drafts, device } = await receive(bots(SHOP), 'Shop:');
     expect(drafts[0]?.switchesToBotId).toBe(SHOP.id);
@@ -912,6 +951,11 @@ describe('NotifyWhatsappOwnerCommandHandler', () => {
     await expect(notify('bot-1')).resolves.toBe(1);
     expect(device.send).toHaveBeenCalledWith(HOST, OWNER, 'Down.', undefined);
     await expect(notify('bot-2')).resolves.toBe(0);
+    expect(device.send).toHaveBeenCalledTimes(1);
+
+    // Their number moved to another phone: nothing goes to whoever has it now.
+    linked.ownerMoved([{ phone: OWNER, at: new Date(Date.now() + 1_000) }]);
+    await expect(notify('bot-1')).resolves.toBe(0);
     expect(device.send).toHaveBeenCalledTimes(1);
   });
 });

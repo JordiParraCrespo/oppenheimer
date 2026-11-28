@@ -31,7 +31,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * Outside the owner's own chat, nothing goes to a person who asked the
  * number to stop (`WHATSAPP_020`), nor into a chat whose last
  * `CHANNEL_UNANSWERED_AFTER` messages are the number's own (`WHATSAPP_019`):
- * a bot does not write first where nobody answers (§7.2, §7.3).
+ * a bot does not write first where nobody answers (§7.2, §7.3). Nothing goes
+ * to the owner's own chat while their number is held (`WHATSAPP_021`, §7.5).
  */
 @CommandHandler(SendWhatsappMessageCommand)
 export class SendWhatsappMessageCommandHandler
@@ -67,6 +68,11 @@ export class SendWhatsappMessageCommandHandler
       });
     }
 
+    if (account.isOwner(command.chat.chatId) && account.isOwnerHeld) {
+      throw new AppError(WhatsappErrors.OWNER_MOVED, {
+        detail: 'Nothing goes to it until the owner confirms in Settings → WhatsApp.',
+      });
+    }
     if (!account.isOwner(command.chat.chatId)) {
       const grant = await this.grants.findByChat(ref, command.chat.chatId);
       if (grant.isSome() && grant.unwrap().isStopped) {

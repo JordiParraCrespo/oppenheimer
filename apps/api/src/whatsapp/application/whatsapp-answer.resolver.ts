@@ -4,6 +4,7 @@ import { SCOPE_RESOLVER, type ScopeResolverPort } from '@oppenheimer/backend-aut
 import { isLateChannelMessage } from '@oppenheimer/shared';
 import type { BotEntity } from '../../bots/domain/bot.entity';
 import { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';
+import type { WhatsappAccountRepositoryPort } from '../database/whatsapp-account.repository.port';
 import type { WhatsappChatGrantRepositoryPort } from '../database/whatsapp-chat-grant.repository.port';
 import type { WhatsappMessagesOwed } from '../database/whatsapp-message.repository.port';
 import { WhatsappContactWroteDomainEvent } from '../domain/events/whatsapp-contact-wrote.domain-event';
@@ -14,6 +15,7 @@ import {
   WHATSAPP_LATE_LINE,
   WHATSAPP_NEW_LINE,
   WHATSAPP_NO_BOT_LINE,
+  WHATSAPP_OWNER_MOVED_LINE,
   WHATSAPP_STOP_LINE,
   WHATSAPP_STOPPED_LINE,
   type WhatsappOwnerCommand,
@@ -27,7 +29,7 @@ import type {
   WhatsappMessageDraft,
   WhatsappStoredMessage,
 } from '../domain/whatsapp-message.types';
-import { WHATSAPP_CHAT_GRANT_REPOSITORY } from '../whatsapp.di-tokens';
+import { WHATSAPP_ACCOUNT_REPOSITORY, WHATSAPP_CHAT_GRANT_REPOSITORY } from '../whatsapp.di-tokens';
 import { WhatsappReplyResolver } from './whatsapp-reply.resolver';
 
 /** What a message of a batch came to, once a "Name:" was matched against the owner's bots. */
@@ -51,6 +53,8 @@ export type WhatsappDecidedAction =
   | { kind: 'contact'; text: string; botId: string }
   /** A person asked the number to stop writing to them: answered with `WHATSAPP_STOPPED_LINE` (§7.3). */
   | { kind: 'stop' }
+  /** The owner wrote from a number that moved to another phone: held (§7.5). */
+  | { kind: 'held' }
   | { kind: 'ignore' };
 
 /** A batch as intake stores it: the drafts (switches resolved) and what each came to. */
@@ -88,6 +92,8 @@ export class WhatsappAnswerResolver {
     private readonly replies: WhatsappReplyResolver,
     @Inject(WHATSAPP_CHAT_GRANT_REPOSITORY)
     private readonly grants: WhatsappChatGrantRepositoryPort,
+    @Inject(WHATSAPP_ACCOUNT_REPOSITORY)
+    private readonly accounts: WhatsappAccountRepositoryPort,
   ) {}
 
   async decide(
@@ -105,6 +111,10 @@ export class WhatsappAnswerResolver {
     const actions = new Map<string, WhatsappDecidedAction>();
     const decided = drafts.map((draft, index) => {
       const action = raw[index] ?? { kind: 'ignore' };
+      if (action.kind === 'held') {
+        actions.set(keyOf(draft), { kind: 'held' });
+        return draft;
+      }
       if (action.kind !== 'owner') {
         const late = isLateChannelMessage(draft.sentAt, now);
         const grant = grants.get(draft.chatId);
@@ -179,8 +189,13 @@ export class WhatsappAnswerResolver {
     batch: WhatsappDecidedBatch,
   ): Promise<void> {
     let late: WhatsappStoredMessage | null = null;
+    let held: WhatsappStoredMessage | null = null;
     for (const message of stored) {
       const action = batch.actionOf(message);
+      if (action.kind === 'held') {
+        held = message;
+        continue;
+      }
       if (action.kind === 'stop') {
         await this.replies.send(
           account,
@@ -212,6 +227,15 @@ export class WhatsappAnswerResolver {
         null,
       );
     }
+    if (held && account.tellOwnerMoved(new Date())) {
+      await this.accounts.saveOwnerMove(account);
+      await this.replies.send(
+        account,
+        { chatId: held.chatId, quote: null },
+        WHATSAPP_OWNER_MOVED_LINE,
+        null,
+      );
+    }
   }
 
   /**
@@ -228,7 +252,9 @@ export class WhatsappAnswerResolver {
     answerFor: ReadonlyMap<string, string>;
     grants: ReadonlyMap<string, WhatsappChatGrantEntity>;
   }> {
-    const others = drafts.some((draft, index) => raw[index]?.kind !== 'owner' && !draft.fromMe);
+    const others = drafts.some(
+      (draft, index) => !['owner', 'held'].includes(raw[index]?.kind ?? '') && !draft.fromMe,
+    );
     if (!others || !account.ownerPhone) return { answerFor: new Map(), grants: new Map() };
     const grants = await this.grants.findAll({
       organizationId: account.organizationId,
