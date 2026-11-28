@@ -131,7 +131,7 @@ Start it hidden from the person's sidebar in the console (default false): for wo
 
 <!-- fragment: start-session -->
 
-Starts a coding agent (Claude Code by default) on a host with a task: in a new worktree of one of a project's repositories, or in a folder already on the host. Use it for work that needs a shell or a checkout, as "Working on code through sessions" says; it returns at once with the session's id, and the agent works on its own. If the host is offline the answer says the session is queued: report it as queued, not running. You are subscribed to it unless watch is false. The host defaults to the project's default host, then your home host.
+Starts a coding agent (Claude Code by default) on a host with a task: in a new worktree of one of a project's repositories, or in a folder already on the host. Use it for work that needs a shell or a checkout, as "Working on code through sessions" says; it returns at once with the session's id, and the agent works on its own. If the host is offline the answer says the session is queued: report it as queued, not running. You are subscribed to it unless watch is false. The host defaults to the project's default host, then your home host. Say where to work in one of two ways: project_id (and optionally repository) for a worktree of a project's repository, or folder for a path already on the host. A call with neither starts nothing and is refused at once, before any card, so you can call again in the same turn.
 
 <!-- fragment: start-session-task-message -->
 
@@ -143,7 +143,7 @@ What the agent should do: it starts with only this. At most {{maxBytes}} bytes, 
 
 <!-- fragment: start-session-project-id -->
 
-The project whose repository to work in (from list_projects).
+The project whose repository to work in: the id create_project or list_projects answered, carried over as written. Required unless folder is given; repository alone does not name a project.
 
 <!-- fragment: start-session-repository -->
 
@@ -351,7 +351,11 @@ Remove the worktree even with work never pushed (default false).
 
 <!-- fragment: plan-session-refusal-give-project-id -->
 
-Give a project_id (to work in one of its repositories) or a folder on the host.
+Nothing was started: start_session needs where to work, and this call named neither a project_id (to work in one of its repositories) nor a folder on the host. Call start_session again in this turn with the same task and one of them. If create_project or list_projects already answered the project's id in this conversation, pass that id as project_id. Otherwise call list_projects and use the id of the project the person named; if more than one could fit, or none does, ask the person which they mean rather than picking one.
+
+<!-- fragment: plan-session-refusal-repository-needs-project -->
+
+Nothing was started: repository {{repository}} was given without a project_id, and start_session finds a repository only through the project that holds it. Call start_session again in this turn with the same task, the same repository and that project's id as project_id. If create_project or list_projects already answered it in this conversation, pass that id; otherwise call list_projects and use the project whose repositories include {{repository}}. If more than one holds it, or none does, ask the person which they mean rather than picking one.
 
 <!-- fragment: launch-no-host -->
 
