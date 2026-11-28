@@ -3014,6 +3014,15 @@ one its decision belongs to:
   from claude.ai's own log, the person's messages included, adopting a
   session started elsewhere, and posts console replies on claude.ai as the
   person.
+- 2026-11-28: **a bot closes the sessions it finished with** (`design/bots/bots.md`
+  §2 and §4.2's `close_session`). `close_session` was offered only for a
+  failed session. The owner asked that bots hand heavy work to sessions and
+  subagents, keeping their own context for the conversation, and clean up
+  the sessions they opened once done: a session a bot started is now
+  closed when its work is reported and nothing is left to come back to, and
+  kept, with the reason said, while a review, unpushed work or a follow-up
+  hangs on it. A bot may close only a session it started itself; until
+  then any bot's session was closable by any bot.
 
 ## The roadmap
 
@@ -3104,3 +3113,4 @@ one its decision belongs to:
   OpenClaw and Hermes Agent.
 - 2026-11-20: Slack for bots added (`design/channels/slack-for-bots.md`), Channels §7.2's
   Slack with one app per bot instead of one per workspace.
+- 2026-11-28: **every Inbox card has Done** (`design/console/inbox.md`, "Done on every card"): a waiting session and a pending bot approval get Done on the dock, E and a swipe right like every other card; Done writes only the occurrence's mark (and still takes up a task an agent made), never answers or stops the source, and the dock and a notice say the agent keeps waiting. Reverses 2026-11-24's "no Done while something waits on an answer".

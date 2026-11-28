@@ -288,7 +288,7 @@ export class BotHostToolsFactory implements BotToolArea {
           `- project: ${projectLabel(session.projectId, projects)}`,
           `- host: ${session.hostId ?? promptText('sessions/tools-host.get-session-none-runs-vendors')}`,
           `- agent: ${session.agent}`,
-          `- started by: ${session.origin}`,
+          `- started by: ${startedBy(session, context.botId)}`,
           `- where: ${session.folderPath ? `folder ${session.folderPath}` : `branch ${session.branch ?? 'none yet'}`}`,
           `- last activity: ${formatToolTime(session.lastEventAt, context.timeZone)}`,
           `- stopped: ${session.stoppedAt ? formatToolTime(session.stoppedAt, context.timeZone) : 'no'}`,
@@ -650,4 +650,13 @@ function describeTurn(turn: NonNullable<WorkSessionEntity['latestTurn']>): strin
   }
   if (turn.failureDetail) lines.push(`- failure: ${cut(turn.failureDetail, 500)}`);
   return lines;
+}
+
+/**
+ * Who started a session, as `get_session` says it: a bot's own session is
+ * "you", so it can tell the ones it may close from another bot's.
+ */
+function startedBy(session: { origin: string; botId: string | null }, botId: string): string {
+  if (session.origin !== 'bot') return session.origin;
+  return session.botId === botId ? 'you (this bot)' : 'another bot';
 }

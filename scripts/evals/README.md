@@ -39,6 +39,7 @@ recording), and add a `pnpm eval:<name>` script.
 | Memory: `remember`, the memory sections, `bot-memory.policy.ts` | `pnpm eval:bot-memory` |
 | Skills: saving, fixing, reading them, `bot-skill-tools.factory.ts` | `pnpm eval:bot-skills`, `pnpm eval:bot-capability-skills` |
 | Starting a session: `start_session`, its model, host, repository | `node scripts/evals/bot-session-launch/run.mjs` (its README) |
+| Closing the sessions a bot started once done (`sessions/wake.md`'s `ask-completed`, "Clean up after yourself"), `close_session` | `pnpm eval:bot-session-housekeeping` |
 | Following, searching and unblocking sessions | `pnpm eval:bot-session-follow`, `eval:bot-session-search`, `eval:bot-session-unblock` |
 | Check-backs, loops, waiting on async work | `pnpm eval:bot-check-back` |
 | A routine's run meeting a blocker | `pnpm eval:bot-blocked-run` |

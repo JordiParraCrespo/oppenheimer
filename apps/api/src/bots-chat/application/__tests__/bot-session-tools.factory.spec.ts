@@ -128,8 +128,8 @@ function destructiveSession(): WorkSessionEntity {
   return session;
 }
 
-/** A session a bot started whose host could not start it. */
-function failedBotSession(): WorkSessionEntity {
+/** A session a bot started whose host could not start it: this bot (`bot-1`) by default. */
+function failedBotSession(botId = 'bot-1'): WorkSessionEntity {
   const session = WorkSessionEntity.request({
     organizationId: 'org-1',
     projectId: PROJECT,
@@ -139,6 +139,7 @@ function failedBotSession(): WorkSessionEntity {
     agent: 'claude-code',
     name: 'Bump deps',
     origin: 'bot',
+    botId,
   });
   session.recordEvent({
     seq: 1,
@@ -194,6 +195,7 @@ function cloudSession(
     agent,
     place: 'cloud',
     origin,
+    ...(origin === 'bot' ? { botId: 'bot-1' } : {}),
   });
   if (cloudSessionId) {
     session.recordEvent({
@@ -972,6 +974,21 @@ describe('BotSessionToolsFactory', () => {
       queryBus.execute.mockResolvedValue(cloud);
       const result = await call('close_session', { session_id: cloud.id });
       expect(result.content).toBe(`Session ${cloud.id} is closed.`);
+    });
+
+    // What breaks this: a bot woken by a finished session it only followed
+    // closed it, though another bot had started it and meant to come back.
+    it('refuses a session another bot started, under either permission, closing nothing', async () => {
+      for (const permission of ['auto', 'full'] as const) {
+        const { queryBus, commandBus, approvals, call } = setup(permission);
+        const theirs = failedBotSession('bot-2');
+        queryBus.execute.mockResolvedValue(theirs);
+        const result = await call('close_session', { session_id: theirs.id });
+        expect(result.isError).toBe(true);
+        expect(result.content).toContain('was started by another bot');
+        expect(approvals.request).not.toHaveBeenCalled();
+        expect(commandBus.execute).not.toHaveBeenCalled();
+      }
     });
 
     it('refuses a session the person started, under either permission, closing nothing', async () => {

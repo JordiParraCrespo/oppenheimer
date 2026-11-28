@@ -221,7 +221,10 @@ worker runs it and streams what happens back to the chat.
     host the task failed on, and never moves a task off a host the person
     named: there it names the hosts that could run it and asks; a session it only watches, or a task
     that fails on its own merits, is reported, not retried, as before (the
-    `failed` wake); it
+    `failed` wake); it keeps its own context for the conversation, sending
+    heavy reading to a session or `delegate` and keeping only what they
+    report, and closes a session it started once its work is done and
+    nothing is left to come back to (2026-11-28); it
     works only in a known project's repository or a folder it was given;
     it follows a session already on the task rather than starting a
     second; it says "started", not "done", checks in the same turn that the
@@ -1312,7 +1315,7 @@ agent's, in a session, where Claude Code ships them.
 | `answer_session` | Answer the question or permission dialog a session's agent waits on, through the Inbox's own command (built 2026-10-27). The bot unblocks a session it follows with it rather than sending the person to the session, and says why it answered as it did. Under Full access every answer is the bot's, destructive ones included; under Auto letting a destructive dialog through (a recursive delete, a forced push, a history rewrite, dropping data, `sudo`) is a card of its own offering only that call, past every grant (2026-11-10). It follows the task it unblocked unless `watch` is false, so the task's end wakes the bot (2026-11-10, `bot-subscriptions.md` §3) | ask |
 | `read_session` | A session's recent log in words: tasks and follow-ups with their sender, the agent working, blocked or done, questions, failures, stops. The log only, never the terminal or the agent's conversation (built 2026-10-27; "recent output" was the plan). `after_seq` reads only what followed an entry; `send_to_session` and `answer_session` name the entry their input followed (2026-10-29) | auto |
 | `search_sessions` | Search every session of the workspace, on any host and closed ones included, for words in its name and log (tasks, follow-ups, the agent's results, notes, questions, failures): web-search syntax, best first, at most 2 excerpts per session, each with the session's id for `read_session`; filters `host_id`, `project_id`, `since`. Not the agents' transcripts (2026-11-09; below) | auto |
-| `stop_session` / `close_session` | Stop it, or close and clean up. `close_session` is the sessions' own close (`CloseSessionCommand`: push each branch, remove the worktree; unpushed work kept unless `accept_unpushed_work`) and only for a session whose origin is `bot`; any other is refused before a card, the person's to close. The `failed` wake offers it once the person is told, so a failed start does not stay in the sidebar (built 2026-11-09) | ask |
+| `stop_session` / `close_session` | Stop it, or close and clean up. `close_session` is the sessions' own close (`CloseSessionCommand`: push each branch, remove the worktree; unpushed work kept unless `accept_unpushed_work`) and only for a session this bot started (origin `bot` and its own `botId`, since 2026-11-28; another bot's was allowed before); any other is refused before a card, the person's or that bot's to close, and `get_session` says "started by: you" for a bot's own. The `failed` wake offers it once the person is told, so a failed start does not stay in the sidebar (built 2026-11-09); the `completed` wake has the bot close a session it started once nothing is left to come back to (a read-only look reported, work merged or pushed) and keep one a pull request in review, unpushed work or a likely follow-up still hangs on, saying why (2026-11-28) | ask |
 | `restart_session` | Bring a stopped session back in the worktrees it has, through the sessions' own restart (`RestartSessionCommand`, the console's Restart): what opening it does for a person, so a bot whose session stopped idle (`../runner/runner.md` §5) or with its host carries on rather than sending the person to open it. Only a stopped session on a host; a running, closed or cloud one is refused before a card. `send_to_session` on a stopped session is refused before its card with the way back. Added 2026-11-24 | ask |
 | `list_folders` | Browse a host's folders | auto |
 | `run_command` | Run one program on a host and read its exit code, stdout and stderr in the same turn, only what that host's own policy allows (below; built 2026-11-07) | ask |
@@ -2742,3 +2745,15 @@ The decisions it produced:
   the shorter name. Only the words change, in the bots' approval chip and
   the sessions' permission chip alike: the stored value is still `auto`,
   and what the level does is unchanged.
+- 2026-11-28: **a bot hands the heavy work off and tidies up after it**
+  (§2, "Working on code through sessions"; §4.2's `close_session`). The
+  owner wants a bot's own context kept for the conversation, and its
+  finished sessions out of the sidebar. A bot now sends heavy reading (a
+  whole repository, long logs, what its own tools cannot read) to a session
+  and several separate lookups to `delegate`, asking each for a short
+  report, and `delegate` is also for one lookup that would bring back far
+  more than its answer. A session it started that finished is closed once
+  nothing is left to come back to, and kept, with the reason said, while a
+  pull request in review, unpushed work or a likely follow-up hangs on it;
+  until now only a failed one was closed. A bot may close only a session it
+  started itself: another bot's is now refused too. `pnpm eval:bot-session-housekeeping`.
