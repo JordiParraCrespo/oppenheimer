@@ -32,6 +32,10 @@ Only when the person said they want a second project with a name another already
 
 Makes a project: a name, optionally the repositories its sessions usually work on (ids from list_repositories) and the host and agent a new session is offered. Answers the new project's id. It refuses a name a project already has, archived ones included, so ask the person which they mean before passing allow_same_name. When the person names a project loosely, call list_projects first; never guess between two.
 
+<!-- fragment: create-project-next -->
+
+To start work in its repositories, pass project_id {{id}} to start_session, exactly as written here.
+
 <!-- fragment: create-project-name -->
 
 What the person calls it, as they wrote it.
