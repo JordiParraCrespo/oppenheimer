@@ -154,6 +154,13 @@ export class SentMessages {
     return turn.steps.length > anchor.into || at < turns.length - 1;
   }
 
+  /** Lets one message go, its timer with it: it never reached the agent. */
+  forget(id: string): void {
+    const timer = this.anchors.get(id)?.timer;
+    if (timer) clearTimeout(timer);
+    this.anchors.delete(id);
+  }
+
   /** Lets every message go, its timer with it: the pane that sent them is gone. */
   drop(): void {
     for (const { timer } of this.anchors.values()) if (timer) clearTimeout(timer);

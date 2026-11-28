@@ -14,7 +14,9 @@ import { cn } from '../lib/utils';
  * - `ChatTranscript`: the column; turns 20px apart.
  * - `ChatUserMessage`: the person's turn, a bubble at 80% of the column with
  *   the 14px radius at 15px, its line breaks kept (Bots); attachments sit
- *   above it, the time and its actions (copy, edit) under it, on hover.
+ *   above it, the time and its actions (copy, edit) under it, on hover;
+ *   on a message still on its way (`aria-busy`) the time line, which says
+ *   so, stays shown.
  * - `ChatAttachment`: a file on a turn, a 44px card with the type's glyph
  *   on a 32px tile, the name over its size in mono; `icon` alone is the
  *   preview tile.
@@ -91,7 +93,7 @@ function ChatUserMessage({
         </span>
       ) : null}
       {time || actions ? (
-        <div data-slot="chat-user-message-trail" className="flex items-center gap-0.5 text-fg-subtle opacity-0 transition-opacity duration-fast group-hover/turn:opacity-100 group-focus-within/turn:opacity-100">
+        <div data-slot="chat-user-message-trail" className="flex items-center gap-0.5 text-fg-subtle opacity-0 transition-opacity duration-fast group-hover/turn:opacity-100 group-focus-within/turn:opacity-100 group-aria-busy/turn:opacity-100">
           {time ? <span className="figures pr-1 font-mono text-[11px]">{time}</span> : null}
           {actions}
         </div>

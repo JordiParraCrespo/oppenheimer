@@ -982,6 +982,13 @@ export class SessionChat {
     this.startSending(empty ? '' : message, files);
   }
 
+  /** Stops drawing a message as on its way: what it went through says it never arrived. */
+  unsend(id: string): void {
+    if (!this.state.sending.some((held) => held.id === id)) return;
+    this.sent.forget(id);
+    this.publish({ ...this.state, sending: this.state.sending.filter((held) => held.id !== id) });
+  }
+
   /**
    * Draws a message just typed until its prompt is in the transcript
    * (`SentMessages`). One typed into a terminal's turn under way goes into

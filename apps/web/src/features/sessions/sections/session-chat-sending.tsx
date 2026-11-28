@@ -31,7 +31,7 @@ export function SessionChatSending({ chat }: { chat: Chat }) {
           ) : undefined
         }
       >
-        {sent.text}
+        {sent.text || null}
       </ChatUserMessage>
     </div>
   ));

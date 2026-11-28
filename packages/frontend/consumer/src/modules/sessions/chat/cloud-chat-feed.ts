@@ -144,8 +144,15 @@ export class CloudChatFeed {
     }
     const text = this.typed.trim();
     this.typed = '';
+    if (!text) return;
+    // The chat drew it as on its way when it typed it (`SessionChat.send`);
+    // one that never reached the API is not.
+    const sent = this.chat.snapshot().sending.at(-1)?.id;
     // The next read, on its tick, lists it as waiting: one read at a time.
-    if (text) this.source.reply(text).catch(this.options.onReplyFailed);
+    this.source.reply(text).catch((error: unknown) => {
+      if (sent) this.chat.unsend(sent);
+      this.options.onReplyFailed(error);
+    });
   }
 
   /**
