@@ -119,9 +119,13 @@ export class WhatsappAnswerResolver {
         const late = isLateChannelMessage(draft.sentAt, now);
         const grant = grants.get(draft.chatId);
         const action = contactActionOf(account, draft, answerFor, grant !== undefined);
-        if (grant && action.kind === 'stop' && grant.stop(now)) changed.add(grant);
+        // Only the stop that stopped the chat is answered: a person who says it
+        // again hears nothing more from the number.
+        const stopped = grant !== undefined && action.kind === 'stop' && grant.stop(now);
+        if (stopped) changed.add(grant);
         if (grant && action.kind === 'contact' && !late && grant.resume()) changed.add(grant);
-        actions.set(keyOf(draft), late && action.kind === 'contact' ? { kind: 'ignore' } : action);
+        const quiet = (late && action.kind === 'contact') || (action.kind === 'stop' && !stopped);
+        actions.set(keyOf(draft), quiet ? { kind: 'ignore' } : action);
         return draft;
       }
       const wanted = action.switchName?.toLowerCase();

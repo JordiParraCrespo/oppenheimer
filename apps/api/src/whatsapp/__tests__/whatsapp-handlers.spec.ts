@@ -877,6 +877,11 @@ describe('ReceiveWhatsappMessagesCommandHandler, the chats a number allows', () 
       }),
     );
 
+    // Saying it again hears nothing more from the number.
+    await receiveOn('bot-default', [marta], device, inbound('D1b', MARTA, { text: 'STOP' }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(device.send).toHaveBeenCalledTimes(1);
+
     const back = await receive(
       'bot-default',
       [marta],
