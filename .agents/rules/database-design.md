@@ -3,6 +3,7 @@ paths:
   - "apps/api/src/migrations/**/*"
   - "apps/api/src/**/database/**/*"
   - "apps/api/src/config/data-source.ts"
+  - "apps/api/src/config/cli-data-source.ts"
   - "packages/backend/**/*"
 ---
 

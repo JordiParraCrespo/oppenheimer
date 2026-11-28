@@ -334,31 +334,25 @@ test('a response DTO built outside a mapper is reported; the mapper and the DTO 
   );
 });
 
-test('an ORM entity missing from the seed is reported against each list it is missing from', () => {
-  // A new entity registered with the app but not with the seed's
-  // hand-listed DataSource, so seeding fails at runtime and no test notices.
+test('an ORM entity missing from the seed and CLI entity list is reported', () => {
+  // A new entity registered with the app but not with the hand-listed
+  // entities the seed and the TypeORM CLI share, so seeding fails at runtime
+  // and no test notices.
   const registered = {
-    'config/data-source.ts':
-      "import { WidgetOrmEntity } from '../widget/database/widget.orm-entity';",
-    'database/seed.ts': 'const entities = [WidgetOrmEntity];',
+    'config/cli-data-source.ts': 'export const options = { entities: [WidgetOrmEntity] };',
   };
   assert.deepEqual(check({ ...CONFORMING, ...registered }).outstanding, []);
   assert.deepEqual(
-    kinds(check({ ...CONFORMING, ...registered, 'database/seed.ts': 'const entities = [];' })),
+    kinds(check({ ...CONFORMING, 'config/cli-data-source.ts': 'const entities = [];' })),
     ['orm-entity-unregistered'],
   );
-  assert.deepEqual(
-    kinds(check({ ...CONFORMING, 'config/data-source.ts': '', 'database/seed.ts': '' })),
-    ['orm-entity-unregistered', 'orm-entity-unregistered'],
-  );
-  // Imported but left out of the seed's `entities` array is not registered.
+  // Imported but left out of the `entities` array is not registered.
   assert.deepEqual(
     kinds(
       check({
         ...CONFORMING,
-        ...registered,
-        'database/seed.ts':
-          "import { WidgetOrmEntity } from '../widget/database/widget.orm-entity';\nnew DataSource({ entities: [OtherOrmEntity] });",
+        'config/cli-data-source.ts':
+          "import { WidgetOrmEntity } from '../widget/database/widget.orm-entity';\nexport const options = { entities: [OtherOrmEntity] };",
       }),
     ),
     ['orm-entity-unregistered'],
@@ -368,13 +362,11 @@ test('an ORM entity missing from the seed is reported against each list it is mi
     kinds(
       check({
         ...CONFORMING,
-        ...registered,
         'widget/database/widget-part.orm-entity.ts': 'export class WidgetPartOrm {}',
-        'config/data-source.ts': 'WidgetOrmEntity WidgetPartOrmEntity',
-        'database/seed.ts': 'WidgetOrmEntity WidgetPartOrmEntity',
+        'config/cli-data-source.ts': 'WidgetOrmEntity WidgetPartOrmEntity',
       }),
     ),
-    ['orm-entity-unregistered', 'orm-entity-unregistered'],
+    ['orm-entity-unregistered'],
   );
 });
 

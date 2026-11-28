@@ -155,8 +155,8 @@ export class <Module>Module {}
 ```
 
 Then register `<Module>Module` in `apps/api/src/app.module.ts`, and register
-any new ORM entity in `src/config/data-source.ts` and `src/database/seed.ts`
-as well.
+any new ORM entity in `src/config/cli-data-source.ts` (the TypeORM CLI and
+the seed both read it) as well.
 
 ## After scaffolding
 
