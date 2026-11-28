@@ -33125,6 +33125,25 @@
           "syncedAt"
         ]
       },
+      "SessionLastReportResponseDto": {
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": "string",
+            "description": "The turn, named as `unreadReport` names it.",
+            "example": "turn:42"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string",
+            "description": "When the turn ended: the agent came back to its prompt."
+          }
+        },
+        "required": [
+          "hash",
+          "at"
+        ]
+      },
       "SessionCloseRequestResponseDto": {
         "type": "object",
         "properties": {
@@ -33396,6 +33415,16 @@
             "description": "The finished turn nobody has read yet (`ready-for-review`, the console’s blue dot), named the same while it stays unread, whatever else the log records: what `POST /sessions/{id}/report/acknowledge` reads. Null when there is none or it was read.",
             "example": "turn:42"
           },
+          "lastReport": {
+            "nullable": true,
+            "description": "The last finished turn, whether or not anybody read it: the Inbox reminds you of a session left at its prompt thirty minutes after this. Null before any turn has ended.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SessionLastReportResponseDto"
+              }
+            ]
+          },
           "hints": {
             "description": "What the control plane could not do for this request. Empty on a read; `host_offline` means the command was recorded but no link to the host exists, so the work is owed.",
             "example": [],
@@ -33483,6 +33512,7 @@
           "cloud",
           "hidden",
           "unreadReport",
+          "lastReport",
           "hints",
           "decision",
           "agentReport",

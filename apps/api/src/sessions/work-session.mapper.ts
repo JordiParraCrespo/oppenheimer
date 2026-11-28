@@ -69,6 +69,7 @@ export class WorkSessionMapper
     record.lastObservedState = fold.lastObservedState;
     record.observedSince = fold.observedSince;
     record.reportHash = fold.reportHash;
+    record.reportAt = fold.reportAt;
     record.ackedReportHash = fold.ackedReportHash;
     record.launchModel = fold.launch.model;
     record.launchPermission = fold.launch.permission;
@@ -175,6 +176,7 @@ export class WorkSessionMapper
       lastObservedState: record.lastObservedState,
       observedSince: record.observedSince,
       reportHash: record.reportHash,
+      reportAt: record.reportAt,
       ackedReportHash: record.ackedReportHash,
       launch: {
         model: record.launchModel,
@@ -262,6 +264,7 @@ export class WorkSessionMapper
     dto.cloud = entity.cloudRun ? SessionCloudRunMapper.toResponse(entity.cloudRun) : null;
     dto.hidden = entity.hidden;
     dto.unreadReport = entity.unreadReportHash;
+    dto.lastReport = entity.lastReport;
     return dto;
   }
 

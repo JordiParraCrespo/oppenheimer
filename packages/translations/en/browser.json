@@ -1311,7 +1311,7 @@
       "showAll": "Show all projects",
       "pinnedOnly": "Pinned only",
       "showHidden": "Show hidden sessions",
-      "unattended": "Remind me after 30 minutes unread",
+      "unattended": "Remind me 30 minutes after a session goes idle",
       "newProject": "New project…",
       "allStatuses": "All statuses",
       "statuses": {
@@ -4227,8 +4227,8 @@
     },
     "unattended": {
       "short": "{{name}} is waiting to move forward",
-      "title": "{{name}} has sat unread for over 30 minutes",
-      "body": "Its turn ended and nobody has opened it since. Reply here to see what it did and give it the next step, or open the session.",
+      "title": "{{name}} has sat idle for over 30 minutes",
+      "body": "Its turn ended over 30 minutes ago and it has waited at its prompt since. Reply here to see what it did and give it the next step, or open the session.",
       "reply": "Reply here",
       "hideReply": "Hide reply",
       "chat": "{{name}}, live"

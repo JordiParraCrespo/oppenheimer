@@ -777,7 +777,7 @@ export class WorkSessionRepository
                 "pendingDecision" = $22::jsonb, "launchEnvironment" = $23,
                 "agentReport" = $24::jsonb, "notice" = $25::jsonb,
                 "watchedPulls" = $26::jsonb, "sharedFiles" = $27::jsonb,
-                "launchTeleport" = $28, "hidden" = $29,
+                "launchTeleport" = $28, "hidden" = $29, "reportAt" = $30,
                 "updatedAt" = now()
           WHERE "id" = $1`,
         [
@@ -810,6 +810,7 @@ export class WorkSessionRepository
           JSON.stringify(record.sharedFiles ?? []),
           record.launchTeleport,
           record.hidden,
+          record.reportAt,
         ],
       );
       await this.turns.writeChanged(manager, session);

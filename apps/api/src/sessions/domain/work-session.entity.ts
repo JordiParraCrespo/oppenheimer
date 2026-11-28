@@ -480,6 +480,12 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     return reportHash && reportHash !== ackedReportHash ? reportHash : null;
   }
 
+  /** The last turn's end, read or not: what the Inbox's reminder times from. */
+  get lastReport(): { hash: string; at: Date } | null {
+    const { reportHash, reportAt } = this.props;
+    return reportHash && reportAt ? { hash: reportHash, at: reportAt } : null;
+  }
+
   /** Left out of the console's sidebar until the person shows hidden sessions. */
   get hidden(): boolean {
     return this.props.hidden;
@@ -544,6 +550,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
       lastObservedState: this.props.lastObservedState,
       observedSince: this.props.observedSince,
       reportHash: this.props.reportHash,
+      reportAt: this.props.reportAt,
       ackedReportHash: this.props.ackedReportHash,
       launch: this.props.launch,
       projectId: this.props.projectId,
@@ -579,6 +586,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     this.props.lastObservedState = fold.lastObservedState;
     this.props.observedSince = fold.observedSince;
     this.props.reportHash = fold.reportHash;
+    this.props.reportAt = fold.reportAt;
     this.props.ackedReportHash = fold.ackedReportHash;
     this.props.launch = fold.launch;
     this.props.projectId = fold.projectId ?? this.props.projectId;

@@ -743,6 +743,30 @@ turn it off. This replaces "A long wait is told once more" above:
 - The Inbox is composed in the console, so the item is the console's: the
   Chrome extension and the phone do not list it.
 
+### The timer starts when the session goes idle (2026-11-28)
+
+The owner asked on 2026-11-28 for a reminder for every session, timed from
+the moment its turn ends, whether or not it was opened: "once a session goes
+idle the timer starts". Reading a turn used to stop it, and turns are read
+within seconds while a session is on screen, so on that day one turn in
+about forty reached the Inbox. What changed from the items above:
+
+- **An `unattended` item** is an open session at its prompt (idle or blue,
+  not working, not waiting on you, not being deleted) whose last turn ended
+  thirty minutes ago or more. Reading it does not take it away. It leaves
+  when the session goes back to work (its next turn is a new occurrence), or
+  when it is marked Done or snoozed. Open session opens it and leaves it
+  listed.
+- **Timed from a stored turn end.** The session row keeps when its last
+  turn ended (`reportAt`, beside `reportHash`), backfilled from the log, and
+  the API serves it as `lastReport { hash, at }`. The count no longer moves
+  with a rename or a read, closing the follow-up above.
+- **Closed sessions are not in it.** A session that closed, such as an
+  automation's run, is left out: the console does not read closed sessions,
+  and one cannot be answered. Whether its unread result should be an item
+  is an open question.
+- **The switch** reads "Remind me 30 minutes after a session goes idle".
+
 The same day the owner found the row menu long with Mute in it and asked
 for a sublevel: Mark as unread and Mute notifications moved into a
 **Notifications & read** pane, opened from the menu the way Move to project

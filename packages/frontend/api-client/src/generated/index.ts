@@ -2045,6 +2045,7 @@ export type {
   SessionDecisionQuestionResponseDto,
   SessionEventPageResponseDto,
   SessionEventResponseDto,
+  SessionLastReportResponseDto,
   SessionLaunchResponseDto,
   SessionNoticeResponseDto,
   SessionPageMetaDto,
