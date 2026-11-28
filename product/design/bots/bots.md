@@ -1,6 +1,6 @@
 # Bots: a general bot, end to end
 
-The 2026-10-13 and 2026-10-14 exports (`../../mockups/version1/Bots.dc.html`,
+The 2026-10-13 and 2026-10-14 exports (`Bots.dc.html`,
 `BotSettings.dc.html`, `catalog.js`) draw the **Employees** section: a
 sidebar of bots in groups, a chat with each, and a settings page per bot.
 This note is what gets built first: **one general bot**, one you create
