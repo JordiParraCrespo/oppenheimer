@@ -2257,6 +2257,12 @@ one its decision belongs to:
   history's note gives, only an image a message of that conversation
   carries (§3.1). A turn not offered the tool (a token
   without `bots:read`, a contact's turn) is told what it was before.
+- The design exports (`mockups/`, the Claude Design canvas frames the
+  console was first built from) were last ported on 2026-10-13 and last
+  synced on 2026-11-06; the console moved on in code. On 2026-11-28 the owner
+  had them removed, and the `design-export-port` skill with them: the design
+  system's code is the source now. The frames notes still name are in git
+  history at `76f39e946`.
 
 ## The design
 

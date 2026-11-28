@@ -6,8 +6,8 @@ a calendar that puts Google Calendar beside task due dates and
 automation runs. Plan is in the MVP (decided 1). This note is the
 overview; `plan-product.md`, `plan-tasks-and-goals.md` and `plan-calendar.md` read the design as a product and as a backend.
 
-The frames are `../../mockups/version1/Tasks.dc.html` (Plan) and the
-"Back to task" chip in `../../mockups/version1/SessionsConsole.dc.html`.
+The frames are `Tasks.dc.html` (Plan) and the
+"Back to task" chip in `SessionsConsole.dc.html`.
 They are the source of truth for what Plan *is*; these notes decide how
 the control plane and the console make it true. The product word is
 **Plan** for the section, **task** and **goal** for the things in it.
