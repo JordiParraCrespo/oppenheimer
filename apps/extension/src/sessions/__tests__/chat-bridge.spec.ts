@@ -433,4 +433,37 @@ describe('a pass over the sessions that are moving', () => {
     expect(reads).toBeGreaterThan(0);
     expect((data.chatSync as Record<string, { sent: number }>)[FIRST]?.sent).toBe(1);
   });
+
+  it('keeps saying a claim failed while the sync goes well', async () => {
+    const data = fakeStorage({
+      oppenheimer: { apiUrl: 'http://localhost:3001', token: 'oppenheimer_pat_x' },
+      sessions: {},
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) =>
+        String(input).endsWith('/cloud-replies/claim')
+          ? json(
+              { type: 'about:blank', title: 'Unauthorized', status: 401, detail: 'Token refused' },
+              401,
+            )
+          : json({}),
+      ),
+    );
+    createChatBridge({
+      claudeHeaders: async () => ({}),
+      serial: (task) => task(),
+      postToClaude: async () => ({ status: 500 }),
+    }).run();
+    try {
+      await vi.waitFor(() => expect(data.chatProblem).toBeDefined(), { timeout: 2_000 });
+      // Past the sync loop's next pass: with nothing due it comes every 10 s.
+      await new Promise((resolve) => setTimeout(resolve, 11_500));
+      // Breaks if a clean sync pass clears it: a revoked token would read
+      // as fine most of the time, while no reply is ever taken.
+      expect(data.chatProblem).toBeDefined();
+    } finally {
+      delete data.oppenheimer;
+    }
+  }, 20_000);
 });

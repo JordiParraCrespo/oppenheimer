@@ -94,6 +94,8 @@ export function createChatBridge({
   let refusal: { reason: string; until: number } | null = null;
   /** Why the last pass could not carry a log, said in the popup. */
   let syncProblem: string | null = null;
+  /** Why the last claim of the replies failed, said until one goes through. */
+  let claimProblem: string | null = null;
   /**
    * The loops running now, each on its own: a disconnect ends the reply and
    * hot loops at once while the sync loop may be mid-read, and a reconnect
@@ -115,8 +117,11 @@ export function createChatBridge({
 
   async function sayProblem() {
     if (refusal && Date.now() > refusal.until) refusal = null;
+    // Each loop's own problem, so one that went well never clears another's.
     const problem =
-      syncProblem ?? (refusal ? `claude.ai refused a reply (${refusal.reason})` : null);
+      claimProblem ??
+      syncProblem ??
+      (refusal ? `claude.ai refused a reply (${refusal.reason})` : null);
     if (problem) await writeState({ chatProblem: { at: now(), detail: problem } });
     else await clearChatProblem();
   }
@@ -135,11 +140,14 @@ export function createChatBridge({
           busy || hot.size > 0 ? BUSY_WAIT_SECONDS : IDLE_WAIT_SECONDS,
         );
       } catch (error) {
-        await writeState({
-          chatProblem: { at: now(), detail: String((error as Error).message ?? error) },
-        });
+        claimProblem = String((error as Error).message ?? error);
+        await sayProblem();
         await sleep(RETRY_MS);
         continue;
+      }
+      if (claimProblem !== null) {
+        claimProblem = null;
+        await sayProblem();
       }
       if (replies.length === 0) {
         // The API holds a claim open while it waits; one that answered at once
