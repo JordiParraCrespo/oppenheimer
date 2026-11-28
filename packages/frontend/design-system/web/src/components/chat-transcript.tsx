@@ -13,7 +13,7 @@ import { cn } from '../lib/utils';
  *
  * - `ChatTranscript`: the column; turns 20px apart.
  * - `ChatUserMessage`: the person's turn, a bubble at 80% of the column with
- *   the 14px radius at 15px, its line breaks kept (Bots); attachments sit
+ *   the 10px radius at 15px, its line breaks kept (Bots); attachments sit
  *   above it, the time and its actions (copy, edit) under it, on hover;
  *   on a message still on its way (`aria-busy`) the time line, which says
  *   so, stays shown.
