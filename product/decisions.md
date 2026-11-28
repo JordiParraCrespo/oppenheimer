@@ -3014,6 +3014,15 @@ one its decision belongs to:
   from claude.ai's own log, the person's messages included, adopting a
   session started elsewhere, and posts console replies on claude.ai as the
   person.
+- 2026-11-28: **a bot closes the sessions it finished with** (`design/bots/bots.md`
+  §2 and §4.2's `close_session`). `close_session` was offered only for a
+  failed session. The owner asked that bots hand heavy work to sessions and
+  subagents, keeping their own context for the conversation, and clean up
+  the sessions they opened once done: a session a bot started is now
+  closed when its work is reported and nothing is left to come back to, and
+  kept, with the reason said, while a review, unpushed work or a follow-up
+  hangs on it. A bot may close only a session it started itself; until
+  then any bot's session was closable by any bot.
 
 ## The roadmap
 
