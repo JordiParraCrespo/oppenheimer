@@ -473,6 +473,24 @@ describe('which sessions a pass reads', () => {
     expect(due.slice(0, 2).map((session) => session.id)).toEqual([busy[10]?.id, busy[11]?.id]);
   });
 
+  it('keeps a log never read to its end due, however long its session has been still', () => {
+    // Regression: a long log stopped at the page cap was kept as current
+    // but unfinished, and a session still for over a day was never read on.
+    const unfinished = tracked('session_unfinished01', { updatedAt: '2026-11-20T11:00:00Z' });
+    const synced = {
+      [unfinished.id]: {
+        sent: 10_000,
+        at: '',
+        readAt: '2026-11-27T11:59:00Z',
+        copy: CHAT_COPY_VERSION,
+        resume: { url: 'https://claude.ai/v1/x', cursor: 'c', offset: 10_000 },
+      },
+    };
+    expect(
+      sessionsToSync([unfinished], synced, new Set(), now).map((session) => session.id),
+    ).toEqual([unfinished.id]);
+  });
+
   it('reads a copy built by older rules once, however long its session has been still, and first', () => {
     // Regression: a session that had not moved since the upgrade kept its old
     // copy for good, with its lines out of order and some cut short.

@@ -471,6 +471,9 @@ export function sessionsToSync(
     // A copy built by older rules is due once, however long the session has
     // been still: until it is read again the console keeps no copy of it.
     if (!known) return recent || synced[session.id] !== undefined;
+    // Never read to its end (a long log stopped at the page cap): due until
+    // it is, however long the session has been still.
+    if (known.at === '') return true;
     // Changed since its last read.
     return recent && (session.updatedAt ?? '') > known.at;
   });

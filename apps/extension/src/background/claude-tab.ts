@@ -28,13 +28,16 @@ export const postFromClaudeTab: ClaudePost = async (url, body, headers) => {
   const message: ClaudePostMessage = { type: CLAUDE_POST, url, body, headers };
   // claude.ai's tabs already open first; a tab of its own only when none answers.
   for (const tabId of [...(await openTabs()), 'own' as const]) {
+    // Our tab is not closed under a post: its idle timer stops while one is
+    // on its way and starts again once it has answered.
+    if (tabId === 'own') stopClosing();
     const id = tabId === 'own' ? await openOwnTab().catch(() => null) : tabId;
     if (id === null) break;
     const answer = await ask(id, message);
+    if (id === ownTab) closeLater();
     // No script answered in that tab (opened before the extension, or gone):
     // nothing went, so the next tab is asked.
     if (answer === 'unreachable') continue;
-    if (id === ownTab) closeLater();
     if ('status' in answer) return { status: answer.status };
     throw new Error(answer.error);
   }
@@ -105,6 +108,11 @@ function waitLoaded(tabId: number): Promise<number | null> {
       .then((tab) => tab.status === 'complete' && done(true))
       .catch(() => done(false));
   });
+}
+
+function stopClosing() {
+  if (closeTimer) clearTimeout(closeTimer);
+  closeTimer = null;
 }
 
 function closeLater() {
