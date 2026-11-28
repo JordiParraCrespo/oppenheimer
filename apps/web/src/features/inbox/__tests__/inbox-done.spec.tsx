@@ -2,8 +2,18 @@ import type { InboxItem } from '@oppenheimer/frontend-consumer';
 import type { OppenheimerApp } from '@oppenheimer/frontend-core';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { type ReactNode, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useInboxMarks } from '../hooks/use-inbox-marks';
 import { InboxCurrent } from '../sections/inbox-current';
 
 /**
@@ -67,6 +77,8 @@ vi.mock('../sections/inbox-item-message', () => ({ InboxItemMessage: () => <p>ca
 let calls: { call: string; args: unknown[] }[] = [];
 /** Whether the server refuses the mark. */
 let refuse = false;
+/** Marks the server holds unanswered, to be answered in the order a spec picks. */
+let held: (() => void)[] | null = null;
 
 const kernel = {
   container: {
@@ -79,23 +91,32 @@ const kernel = {
             (...args: unknown[]) => {
               calls.push({ call: `${token.description}.${String(method)}`, args });
               if (refuse) return Promise.reject(new Error('refused'));
-              return Promise.resolve({ itemKey: args[0], mark: args[1], until: null });
+              const saved = { itemKey: args[0], mark: args[1], until: null };
+              if (held) {
+                const queue = held;
+                return new Promise((resolve) => queue.push(() => resolve(saved)));
+              }
+              return Promise.resolve(saved);
             },
         },
       ),
   },
 } as unknown as OppenheimerApp;
 
+function Providers({ children }: { children: ReactNode }) {
+  const [client] = useState(
+    () => new QueryClient({ defaultOptions: { mutations: { retry: false } } }),
+  );
+  return (
+    <QueryClientProvider client={client}>
+      <OppenheimerProvider app={kernel}>{children}</OppenheimerProvider>
+    </QueryClientProvider>
+  );
+}
+
 function deck(item: InboxItem) {
   listing.item = item;
-  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <OppenheimerProvider app={kernel}>
-        <InboxCurrent />
-      </OppenheimerProvider>
-    </QueryClientProvider>,
-  );
+  return render(<InboxCurrent />, { wrapper: Providers });
 }
 
 const asItem = (fields: Record<string, unknown>) =>
@@ -126,6 +147,7 @@ const done = () => screen.getByRole('button', { name: 'inbox.dock.done' });
 beforeEach(() => {
   calls = [];
   refuse = false;
+  held = null;
   info.mockClear();
   // Reduced motion: Done marks at once, with no card animation to wait out.
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -209,5 +231,21 @@ describe('Done on the Inbox deck', () => {
       'InboxRepository.putMark',
       'TasksRepository.triage',
     ]);
+  });
+
+  // Two marks in flight share one mutation, whose per-call callbacks run for
+  // the latest call only: the waiting card's notice rides on its own write.
+  it('keeps the notice of a waiting card marked while another mark is in flight', async () => {
+    held = [];
+    const queue = held;
+    const { result } = renderHook(() => useInboxMarks(), { wrapper: Providers });
+    act(() => result.current.apply('done', waitingSession));
+    act(() => result.current.apply('done', asItem({ kind: 'run', key: 'run:r-1' })));
+    await waitFor(() => expect(queue.length).toBe(2));
+    await act(async () => {
+      for (const answer of queue) answer();
+    });
+    await waitFor(() => expect(info).toHaveBeenCalledTimes(1));
+    expect(info).toHaveBeenCalledWith('inboxStillWaiting');
   });
 });
