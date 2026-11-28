@@ -106,10 +106,12 @@ type pageTextBlock struct {
 }
 
 // packBlocks lays a line's blocks out in as few entries of at most max bytes
-// as hold them, splitting each long text at rune boundaries into the pieces
-// that fit. A piece that cannot fit even alone (a text of escapes) is halved
-// until it does; any other block that cannot is an entry of its own over max,
-// which the page leaves out and counts, as it does an entry of the chat view's.
+// as hold them. A long text goes in pieces cut at rune boundaries, each as
+// long as the entry it is in has room for, so the next piece always opens the
+// next entry: a piece after the first is its entry's first block. A block
+// other than a text that cannot fit even alone is an entry of its own over
+// max, which the page leaves out and counts, as it does an entry of the chat
+// view's; a text that cannot fit a character (never, at 64 KB) is cut there.
 func packBlocks(out chatEntry, blocks []pageBlock, max int) [][]byte {
 	var entries [][]byte
 	var current []any
@@ -133,54 +135,69 @@ func packBlocks(out chatEntry, blocks []pageBlock, max int) [][]byte {
 		encoded := encode(append(current[:len(current):len(current)], block))
 		return encoded != nil && len(encoded) <= max
 	}
-	place := func(block any) bool {
-		if fits(block) {
-			current = append(current, block)
-			return true
+	piece := func(text string, at, end int) pageTextBlock {
+		block := pageTextBlock{chatBlock: chatBlock{Type: "text", Text: text[at:end], Truncated: end < len(text)}}
+		if at > 0 {
+			offset := at
+			block.Continues = &offset
 		}
-		flush()
-		if fits(block) {
-			current = append(current, block)
-			return true
+		return block
+	}
+	// longest is where the longest piece from at that fits beside current ends; at when none does.
+	longest := func(text string, at int) int {
+		if fits(piece(text, at, len(text))) {
+			return len(text)
 		}
-		return false
+		low, high := at, len(text)
+		for high-low > 1 {
+			mid := runeEnd(text, low+(high-low)/2)
+			if mid <= low {
+				mid = low + 1
+				for mid < len(text) && !utf8.RuneStart(text[mid]) {
+					mid++
+				}
+			}
+			if mid >= high {
+				break
+			}
+			if fits(piece(text, at, mid)) {
+				low = mid
+			} else {
+				high = mid
+			}
+		}
+		return low
 	}
 	for _, block := range blocks {
 		if block.compact != nil {
-			if !place(*block.compact) {
-				if encoded := encode([]any{*block.compact}); encoded != nil {
-					entries = append(entries, encoded)
-				}
+			if fits(*block.compact) {
+				current = append(current, *block.compact)
+				continue
+			}
+			flush()
+			if fits(*block.compact) {
+				current = append(current, *block.compact)
+			} else if encoded := encode([]any{*block.compact}); encoded != nil {
+				entries = append(entries, encoded)
 			}
 			continue
 		}
 		text := block.text
 		for at := 0; at < len(text); {
-			size := min(chatTextMax, len(text)-at)
-			for {
-				end := runeEnd(text, at+size)
-				piece := pageTextBlock{chatBlock: chatBlock{Type: "text", Text: text[at:end], Truncated: end < len(text)}}
-				if at > 0 {
-					offset := at
-					piece.Continues = &offset
-				}
-				if place(piece) {
-					at = end
-					break
-				}
-				if size <= utf8.UTFMax {
-					// Not even a character fits an entry of its own: what is
-					// left of the text is cut, as the chat view cuts it.
-					at = len(text)
-					if n := len(current); n > 0 {
-						if last, ok := current[n-1].(pageTextBlock); ok {
-							last.Truncated = true
-							current[n-1] = last
-						}
-					}
-					break
-				}
-				size /= 2
+			end := longest(text, at)
+			if end < len(text) && len(current) > 0 {
+				// Not all of it fits here: it starts an entry of its own, so
+				// every piece after it can open one.
+				flush()
+				end = longest(text, at)
+			}
+			if end == at {
+				break
+			}
+			current = append(current, piece(text, at, end))
+			at = end
+			if at < len(text) {
+				flush()
 			}
 		}
 	}

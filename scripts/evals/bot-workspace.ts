@@ -89,8 +89,18 @@ export interface SessionSpec {
   /** Who started it, as `get_session` says: the person (default) or a bot. */
   origin?: 'person' | 'bot';
   log: LogSpec[];
-  /** What `read_session_transcript` reads: the agent's conversation, by role. */
-  transcript?: { at: string; role: 'user' | 'assistant'; text: string; tool?: string }[];
+  /**
+   * What `read_session_transcript` reads: the agent's conversation, by role.
+   * `filler` puts that many characters of numbered, unremarkable findings
+   * before an entry's text, for a reply too long for one answer.
+   */
+  transcript?: {
+    at: string;
+    role: 'user' | 'assistant';
+    text: string;
+    tool?: string;
+    filler?: number;
+  }[];
 }
 
 export interface WorkspaceSpec {
@@ -363,7 +373,13 @@ export function workspace(spec: WorkspaceSpec): Workspace {
                 isError: false,
                 truncated: false,
               }
-            : { kind: 'text', text: entry.text, tool: null, isError: false, truncated: false },
+            : {
+                kind: 'text',
+                text: `${fillerOf(entry.filler ?? 0)}${entry.text}`,
+                tool: null,
+                isError: false,
+                truncated: false,
+              },
         ],
       }));
       return {
@@ -373,6 +389,8 @@ export function workspace(spec: WorkspaceSpec): Workspace {
         vendorUrl: null,
         entries: entries.slice(-query.limit),
         nextCursor: null,
+        // One page, the same whichever cursor reads it: a resume reads it again.
+        startCursor: 'page-1',
         atEnd: true,
         restarted: false,
         dropped: 0,
@@ -440,4 +458,13 @@ export function workspace(spec: WorkspaceSpec): Workspace {
         };
       }),
   };
+}
+
+/** `size` characters of numbered findings that say nothing worth repeating. */
+function fillerOf(size: number): string {
+  let text = '';
+  for (let n = 1; text.length < size; n++) {
+    text += `Finding ${n}: column ${n} of the sample file parses as expected and matches the schema. `;
+  }
+  return text;
 }

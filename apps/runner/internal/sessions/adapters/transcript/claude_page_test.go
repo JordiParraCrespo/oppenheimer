@@ -41,7 +41,10 @@ func joinPieces(t *testing.T, entries []string, entryMax int) (string, []pagePie
 			t.Fatal(err)
 		}
 		pieces = append(pieces, piece)
-		for _, block := range piece.Message.Content {
+		for n, block := range piece.Message.Content {
+			if block.Continues != nil && n > 0 {
+				t.Fatalf("entry %d has a piece that is not its first block", i)
+			}
 			if block.Type != "text" {
 				continue
 			}
@@ -78,6 +81,7 @@ func TestALongReplyIsSentWholeInPiecesThatJoinExactly(t *testing.T) {
 	for _, tc := range []struct{ name, text string }{
 		{"accents, scripts and emoji", strings.Repeat("Ça marche: és ñandú, 日本語のテキスト, 🧪🚀 done. ", 3_000)},
 		{"text that JSON escapes six-fold", strings.Repeat("<a&b>", 8_000)},
+		{"over the cut, within one entry", strings.Repeat("Informe: el niño comió piña 🍍, 日本語 🧪; ", 900)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			projects := write(t,
@@ -90,9 +94,6 @@ func TestALongReplyIsSentWholeInPiecesThatJoinExactly(t *testing.T) {
 			joined, pieces := joinPieces(t, page.Entries[1:], 64<<10)
 			if joined != tc.text {
 				t.Fatalf("joined %d bytes of %d", len(joined), len(tc.text))
-			}
-			if len(pieces) < 2 {
-				t.Fatalf("a %d-byte reply came in %d entries", len(tc.text), len(pieces))
 			}
 			for i, piece := range pieces {
 				if piece.UUID != "a0" {
