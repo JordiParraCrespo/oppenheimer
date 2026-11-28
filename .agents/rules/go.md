@@ -45,10 +45,11 @@ idioms.
   second entry point would need (the `~/.oppenheimer` layout, which init
   system this platform uses) lives in `internal/cli`, not in a context.
 - A bounded context is `internal/<name>/{domain,app,adapters/*,module.go}`.
-  `domain` imports nothing but `core/problem`, `auth/scope` and the app's
-  `scopes`; `app` adds `auth` and `core`; adapters import their own context
-  and any `packages/go` module. `internal/arch/arch_test.go` fails the build
-  on anything else — add every new context to its `contexts` list.
+  `domain` imports nothing but `core/problem`, `auth/scope`, the pure helpers
+  `core/wiretext` and `core/batch`, and the app's `scopes`; `app` adds `auth`
+  and `core`; adapters import their own context and any `packages/go` module.
+  `internal/arch/arch_test.go` fails the build on anything else — add every
+  new context to its `contexts` list.
 - `packages/go/*` is domain-agnostic. If a shared module needs to know about
   sessions or keys, invert it: declare an interface or callback (`ws.Authorizer`,
   `auth.Verifier`) and let the context supply it.

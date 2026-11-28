@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 const (
@@ -172,7 +173,7 @@ func (s *Service) Link(ctx context.Context) error {
 	s.pairing = false
 	if err != nil {
 		s.mu.Unlock()
-		s.set(domain.Status{State: domain.StateUnlinked, Reason: domain.Fit(err.Error(), 200)})
+		s.set(domain.Status{State: domain.StateUnlinked, Reason: wiretext.Fit(err.Error(), 200)})
 		return nil
 	}
 	s.pairedAt = s.now()
@@ -420,7 +421,7 @@ func (s *Service) LoggedOut(reason string) {
 	s.mu.Lock()
 	s.chats = nil
 	s.mu.Unlock()
-	s.set(domain.Status{State: domain.StateLoggedOut, Reason: domain.Fit(reason, 200)})
+	s.set(domain.Status{State: domain.StateLoggedOut, Reason: wiretext.Fit(reason, 200)})
 }
 
 func (s *Service) set(status domain.Status) {
