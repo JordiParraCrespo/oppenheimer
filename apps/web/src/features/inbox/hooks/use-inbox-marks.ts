@@ -5,13 +5,18 @@ import {
   usePutInboxMarks,
   useTriageTask,
 } from '@oppenheimer/frontend-consumer/react';
+import { notifyNotice } from '@oppenheimer/frontend-web';
 import { INBOX_MARK_ACTIONS, type InboxMarkActionName } from '../lib/inbox-mark-actions';
+import { waitsOnAnswer } from '../lib/inbox-pending';
 
 /**
  * Does an Inbox action (`INBOX_MARK_ACTIONS`) to one item, through its own
  * mark, or to a selection, in one request. `error` is the last write the
  * server refused; the list draws it. An action that also puts a source away
- * (`takesUp`: Delete on a task an agent made) does that too.
+ * (`takesUp`: Delete on a task an agent made) does that too. Done writes the
+ * mark and nothing else to a session or an approval still waiting on an
+ * answer (`waitsOnAnswer`), from the deck, a row or the bulk bar alike, and
+ * a toast says the answer is still owed.
  */
 export function useInboxMarks() {
   // The stable parts only: the mutation result itself is a new object on
@@ -46,6 +51,11 @@ export function useInboxMarks() {
         if (taskId) triage(taskId);
       }
       if (visit) for (const item of items) visit(item);
+      if (action === 'done') {
+        const waiting = items.filter((item) => waitsOnAnswer(item) !== null).length;
+        if (waiting === 1) notifyNotice('inboxStillWaiting');
+        else if (waiting > 1) notifyNotice('inboxStillWaitingSome', { count: String(waiting) });
+      }
     },
   };
 }

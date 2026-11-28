@@ -819,8 +819,29 @@ day:
 - **No Done while something waits on an answer**: a session whose agent is
   blocked (`lifecycle` open), and a bot's approval. Done would hide the card
   and leave the agent stuck; such a card leaves only when answered, and Open
-  session is its last answer, to answer in the terminal.
+  session is its last answer, to answer in the terminal. *Superseded on
+  2026-11-28: every card has Done (below, "Done on every card").*
 - **A swipe**: right is Done (only where Done is offered), left is Next.
+
+### Done on every card (2026-11-28)
+
+The owner found a waiting session with only Open session, Previous and Next,
+and asked for Done on every card. The rule above is reversed:
+
+- **Every card has Done** on the dock, with E and a swipe right, as the row
+  menu and the bulk bar already offered Mark as done for every item.
+- **Done is the occurrence's mark and nothing else**: the same `done` mark as
+  any item. It never answers, approves, denies, cancels or stops what the
+  card is about; the session, the question and the approval are where they
+  were, answered on the session's page or in the bot's chat.
+- **A card whose answer is still owed says so** (`waitsOnAnswer`: a blocked
+  session, a pending approval): a line over the dock, "Done hides this card
+  only. The agent keeps waiting on your answer", which Done names as its
+  description, and a notice after Done from any entry point (the deck, a
+  row, the bulk bar). No confirmation dialog: the press stays one key, and
+  the card is under Show done for the visit.
+- **The next wait comes back**: a session's next decision or block, and a
+  bot's next approval, are new occurrence keys, so a new item.
 - **A questionnaire goes one question at a time**: the bars and "Question 2
   of 3" over it, Back; one pick of a single choice moves on by itself,
   several picks or words of one's own move on with Next question; then the
