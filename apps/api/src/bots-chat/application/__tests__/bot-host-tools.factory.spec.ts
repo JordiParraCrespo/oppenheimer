@@ -691,7 +691,7 @@ describe('BotHostToolsFactory', () => {
       const { call } = setup(answer(page({ status: 'partial', dropped: 2, redactions: 3 })));
       const result = await call('read_session_transcript', { session_id: work.id });
       expect(result.content).toContain('This page is partial');
-      expect(result.content).toContain('2 entries were left out');
+      expect(result.content).toContain('2 entries, or pieces of a long one, were left out');
       expect(result.content).toContain('3 secrets were replaced');
     });
   });

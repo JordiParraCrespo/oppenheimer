@@ -147,3 +147,31 @@ func TestAReplyPastThePagesBytesSaysItWasCut(t *testing.T) {
 		t.Fatalf("dropped %d, last truncated %v, joined %d of %d", page.Dropped, last.Truncated, len(joined), len(text))
 	}
 }
+
+// A reply's pieces count as the one entry its line was against the page's
+// limit, so a bot asking for one entry gets all of the reply. Regression: a
+// page of one entry kept the reply's first piece and dropped the rest.
+func TestAReplysPiecesCountAsOneEntryAgainstTheLimit(t *testing.T) {
+	text := strings.Repeat("ñandú 🧪 ", 20_000)
+	page := pageOf(t, write(t, longReply("a0", text), longReply("a1", "short")), app.TranscriptPageRequest{Limit: 1})
+	joined, pieces := joinPieces(t, page.Entries, 64<<10)
+	if joined != text || page.Dropped != 0 || len(pieces) < 3 || pieces[len(pieces)-1].UUID != "a0" {
+		t.Fatalf("joined %d of %d bytes in %d entries, dropped %d", len(joined), len(text), len(pieces), page.Dropped)
+	}
+}
+
+// A reply of quotes and backslashes, which the link's frame escapes again,
+// is bounded by what it takes there: the page still fits the frame (512 KB).
+// Regression: a page under 256 KB of entries passed the frame's bound once
+// escaped, the runner could not send it, and every read of it timed out.
+func TestAPageOfEscapesFitsTheLinksFrame(t *testing.T) {
+	text := strings.Repeat(`"\`, 60_000)
+	page := pageOf(t, write(t, longReply("a0", text)), app.TranscriptPageRequest{})
+	frame, err := json.Marshal(page.Entries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(frame) > 300<<10 {
+		t.Fatalf("the page's entries take %d bytes in a frame", len(frame))
+	}
+}

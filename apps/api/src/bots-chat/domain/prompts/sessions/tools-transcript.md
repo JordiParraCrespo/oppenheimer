@@ -38,7 +38,7 @@ Its conversation started over since your cursor, so this reads it from its start
 
 <!-- fragment: page-entries-dropped -->
 
-{{dropped}} entries were left out for size.
+{{dropped}} entries, or pieces of a long one, were left out for size.
 
 <!-- fragment: page-earlier-turns -->
 
@@ -62,7 +62,7 @@ More follows: read_session_transcript with cursor "{{nextCursor}}".
 
 <!-- fragment: page-continued -->
 
-This picks up where your last read of the page stopped, at [continued]: nothing before it is repeated.
+This picks up where your last read of the page stopped (at [continued] when that was inside a message): nothing before it is repeated.
 
 <!-- fragment: page-resume -->
 
