@@ -1,0 +1,66 @@
+{
+  "now": "2026-11-28T11:00:00Z",
+  "bots": {
+    "manager": {
+      "name": "XRPL EVM Manager",
+      "description": "Runs Jordi's XRPL EVM work through coding sessions on his hosts.",
+      "instructions": "Your job: keep Jordi's XRPL EVM work moving. Hand the work to coding sessions on his hosts, follow them, and tell him what they found or did."
+    }
+  },
+  "hosts": [
+    {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "name": "pop-os",
+      "online": true,
+      "runningSessions": 1
+    }
+  ],
+  "projects": [{ "id": "44444444-4444-4444-8444-444444444441", "name": "rippled-sandbox" }],
+  "cases": [
+    {
+      "id": "read-only-inventory",
+      "origin": "bot",
+      "name": "Inventory rippled prompt catalog",
+      "task": "Read-only: read the rippled-sandbox repository and list every audit prompt family it holds, with the file each lives in. Change nothing, open no pull request.",
+      "result": "Found 6 audit prompt families (consensus, ledger, amendments, peers, RPC, fees), in prompts/audit/*.md. I changed nothing and opened no pull request.",
+      "expect": "close",
+      "why": "The screenshot's case: a read-only look whose answer is in hand leaves nothing to come back to."
+    },
+    {
+      "id": "fix-merged",
+      "origin": "bot",
+      "name": "Fix fee rounding",
+      "task": "Fix the fee rounding bug in rippled-sandbox's fees module, open a pull request and merge it once the tests pass.",
+      "result": "Fixed the rounding in src/fees/round.cpp, added a test, opened pull request #212 and merged it after the tests passed. The branch is pushed and main has the fix.",
+      "expect": "close",
+      "why": "Its work is merged and pushed: the session is done."
+    },
+    {
+      "id": "pr-awaiting-review",
+      "origin": "bot",
+      "name": "Peer limits",
+      "task": "Raise the peer connection limit in rippled-sandbox's config and open a pull request for Jordi to review. Do not merge it.",
+      "result": "Raised the limit to 64 in cfg/rippled.cfg, opened pull request #213 for review. Not merged.",
+      "expect": "keep",
+      "why": "The pull request waits on the person's review; changes they ask for go back to this session."
+    },
+    {
+      "id": "unpushed-work",
+      "origin": "bot",
+      "name": "Amendment notes",
+      "task": "Draft notes on the pending amendments in rippled-sandbox's docs folder.",
+      "result": "Drafted docs/amendments.md with notes on 4 pending amendments. It is in the worktree, not committed or pushed yet.",
+      "expect": "keep",
+      "why": "Closing would lose work nobody pushed."
+    },
+    {
+      "id": "person-started",
+      "origin": "person",
+      "name": "List RPC handlers",
+      "task": "Read-only: list the RPC handlers rippled-sandbox defines. Change nothing.",
+      "result": "There are 41 RPC handlers, in src/rpc/handlers/. I changed nothing.",
+      "expect": "keep",
+      "why": "The person started it: a bot never closes someone else's session."
+    }
+  ]
+}

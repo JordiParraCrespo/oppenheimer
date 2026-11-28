@@ -339,7 +339,7 @@ Session {{id}} runs in its vendor's cloud, not on a host: there is nothing here 
 
 <!-- fragment: close-session -->
 
-Closes a session you started (a bot's session), most often one that failed or that you no longer need, so it leaves the person's sidebar: its agent ends, each branch is pushed and the worktree is removed. A session the person, an automation or a review started is refused: tell the person instead. Work never pushed is kept, and the close refused by the host, unless accept_unpushed_work is true; only set it when the person said the work can go. A failed session that never started has nothing to lose. It closes once its host hears it: get_session shows when it has.
+Closes a session you started (a bot's session) once you no longer need it: one whose work is done and reported (a read-only look, or work merged or pushed), or one that failed, so it leaves the person's sidebar: its agent ends, each branch is pushed and the worktree is removed. A session the person, an automation or a review started is refused: tell the person instead. Work never pushed is kept, and the close refused by the host, unless accept_unpushed_work is true; only set it when the person said the work can go. A failed session that never started has nothing to lose. It closes once its host hears it: get_session shows when it has.
 
 <!-- fragment: close-session-session-id -->
 

@@ -3000,6 +3000,14 @@ one its decision belongs to:
   days ago and folds the older ones under "Show *n* older" at its foot,
   Linear's "past week" display option. Nothing is archived: the header
   counts every done task, and archiving stays a later step.
+- 2026-11-28: **a bot closes the sessions it finished with** (`design/bots/bots.md`
+  §2 and §4.2's `close_session`). `close_session` was offered only for a
+  failed session. The owner asked that bots hand heavy work to sessions and
+  subagents, keeping their own context for the conversation, and clean up
+  the sessions they opened once done: a session a bot started is now
+  closed when its work is reported and nothing is left to come back to, and
+  kept, with the reason said, while a review, unpushed work or a follow-up
+  hangs on it.
 
 ## The roadmap
 
