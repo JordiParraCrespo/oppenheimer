@@ -4406,6 +4406,10 @@ export type BotResponseDto = {
      */
     learnAutomatically: boolean;
     /**
+     * Where its urgent notices also go, in the owner’s own chat there (only where this bot answers them); null for the Inbox alone.
+     */
+    urgentNoticesTo: 'telegram' | 'whatsapp' | 'slack';
+    /**
      * The console sections whose sidebar lists it beside Employees, in catalog order; empty shows it in Employees only.
      */
     sections: Array<'sessions' | 'automations' | 'plan' | 'pulls'>;
@@ -4452,6 +4456,7 @@ export type UpdateBotRequest = {
     effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | null;
     permission?: 'ask' | 'auto' | 'full';
     learnAutomatically?: boolean;
+    urgentNoticesTo?: 'telegram' | 'whatsapp' | 'slack' | null;
     sections?: Array<'sessions' | 'automations' | 'plan' | 'pulls'>;
 };
 

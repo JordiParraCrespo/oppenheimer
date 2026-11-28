@@ -864,6 +864,15 @@
       }
     },
     "gateways": {
+      "urgent": {
+        "label": "Avisos urgentes",
+        "hint": "Dónde llega también un aviso que marque como urgente, además de tu bandeja: tu propio chat con él allí. Solo envía algo un canal donde te responda.",
+        "inbox": "Solo la bandeja",
+        "telegram": "Telegram",
+        "whatsapp": "WhatsApp",
+        "slack": "Slack",
+        "failed": "No se pudo guardar dónde llegan los avisos urgentes."
+      },
       "title": "Canales",
       "subtitle": "Dónde la gente habla con este bot: los chats de WhatsApp que responde, los bots de Telegram en los que responde y su propia app de Slack.",
       "whatsappFailed": "No se pudieron cargar tus números de WhatsApp.",

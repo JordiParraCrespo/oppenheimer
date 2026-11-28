@@ -9,6 +9,7 @@ import { TelegramChatResolver } from './application/telegram-chat.resolver';
 import { TelegramReplyResolver } from './application/telegram-reply.resolver';
 import { LinkTelegramCommandHandler } from './commands/link-telegram/link-telegram.command-handler';
 import { LinkTelegramHttpController } from './commands/link-telegram/link-telegram.http.controller';
+import { NotifyTelegramOwnerCommandHandler } from './commands/notify-telegram-owner/notify-telegram-owner.command-handler';
 import { OpenTelegramOwnerLinkCommandHandler } from './commands/open-telegram-owner-link/open-telegram-owner-link.command-handler';
 import { OpenTelegramOwnerLinkHttpController } from './commands/open-telegram-owner-link/open-telegram-owner-link.http.controller';
 import { ReceiveTelegramMessagesCommandHandler } from './commands/receive-telegram-messages/receive-telegram-messages.command-handler';
@@ -50,6 +51,7 @@ const commandHandlers: Provider[] = [
   LinkTelegramCommandHandler,
   UpdateTelegramAccountCommandHandler,
   OpenTelegramOwnerLinkCommandHandler,
+  NotifyTelegramOwnerCommandHandler,
   ReplyOnTelegramCommandHandler,
   RemoveTelegramAccountCommandHandler,
   RecordTelegramStateCommandHandler,

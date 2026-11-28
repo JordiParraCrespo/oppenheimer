@@ -41536,6 +41536,16 @@
             "type": "boolean",
             "description": "Whether what it decides to remember is saved without asking."
           },
+          "urgentNoticesTo": {
+            "type": "string",
+            "enum": [
+              "telegram",
+              "whatsapp",
+              "slack"
+            ],
+            "nullable": true,
+            "description": "Where its urgent notices also go, in the owner’s own chat there (only where this bot answers them); null for the Inbox alone."
+          },
           "sections": {
             "type": "array",
             "description": "The console sections whose sidebar lists it beside Employees, in catalog order; empty shows it in Employees only.",
@@ -41587,6 +41597,7 @@
           "permission",
           "createdByBotId",
           "learnAutomatically",
+          "urgentNoticesTo",
           "sections",
           "createdAt",
           "updatedAt",
@@ -41777,6 +41788,16 @@
           },
           "learnAutomatically": {
             "type": "boolean"
+          },
+          "urgentNoticesTo": {
+            "type": "string",
+            "enum": [
+              "telegram",
+              "whatsapp",
+              "slack",
+              null
+            ],
+            "nullable": true
           },
           "sections": {
             "type": "array",

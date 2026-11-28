@@ -1,3 +1,5 @@
+import { NotifyWhatsappOwnerCommand } from '../commands/notify-whatsapp-owner/notify-whatsapp-owner.command';
+import { NotifyWhatsappOwnerCommandHandler } from '../commands/notify-whatsapp-owner/notify-whatsapp-owner.command-handler';
 import { WHATSAPP_LATE_LINE, WHATSAPP_STOPPED_LINE } from '../domain/whatsapp-inbound.policy';
 import 'reflect-metadata';
 import type { QueryBus } from '@nestjs/cqrs';
@@ -881,6 +883,36 @@ describe('ReceiveWhatsappMessagesCommandHandler, the chats a number allows', () 
       inbound('D1', '34655000000@s.whatsapp.net', { senderId: '34655000000@s.whatsapp.net' }),
     );
     expect(stranger).toEqual([]);
+  });
+});
+
+describe('NotifyWhatsappOwnerCommandHandler', () => {
+  const OWNER = '34600999888@s.whatsapp.net';
+
+  // What breaks this: an urgent notice sent from a number this bot does not
+  // answer the owner on, or never reaching the owner's own chat.
+  it('sends the line to the owner’s own chat where this bot answers them, and nowhere else', async () => {
+    const linked = account({ status: 'connected' });
+    const named = linked.nameOwner(OWNER, new Date());
+    linked.confirmOwner(named?.code ?? '', new Date());
+    linked.answerAs('bot-1');
+    const device = fakeDevice({
+      send: vi.fn(async () => ({ kind: 'sent' as const, id: 'out', sentAt: new Date() })),
+    });
+    const messages = fakeMessages();
+    const accounts = fakeAccounts([linked]).repository;
+    const handler = new NotifyWhatsappOwnerCommandHandler(
+      accounts,
+      new WhatsappAnsweringBotResolver(accounts, messages, fakeGrants()),
+      new WhatsappReplyResolver(device, messages, new WhatsappMessageMapper()),
+    );
+    const notify = (botId: string) =>
+      handler.execute(new NotifyWhatsappOwnerCommand({ scope: scopeOf(), botId, text: 'Down.' }));
+
+    await expect(notify('bot-1')).resolves.toBe(1);
+    expect(device.send).toHaveBeenCalledWith(HOST, OWNER, 'Down.', undefined);
+    await expect(notify('bot-2')).resolves.toBe(0);
+    expect(device.send).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -2699,6 +2699,15 @@
         }
       },
       "gateways": {
+        "urgent": {
+          "label": "Urgent notices",
+          "hint": "Where a notice it marks urgent also goes, beside your Inbox: your own chat with it there. Only a channel where it answers you sends anything.",
+          "inbox": "Inbox only",
+          "telegram": "Telegram",
+          "whatsapp": "WhatsApp",
+          "slack": "Slack",
+          "failed": "Could not save where urgent notices go."
+        },
         "title": "Gateways",
         "subtitle": "Where people reach this bot: the WhatsApp chats it answers, the Telegram bots it answers on, and its own Slack app.",
         "whatsappFailed": "Couldn’t load your WhatsApp numbers.",

@@ -1,3 +1,5 @@
+import { NotifySlackOwnerCommand } from '../commands/notify-slack-owner/notify-slack-owner.command';
+import { NotifySlackOwnerCommandHandler } from '../commands/notify-slack-owner/notify-slack-owner.command-handler';
 import { SLACK_LATE_LINE } from '../domain/slack-inbound.policy';
 import 'reflect-metadata';
 import { createHmac } from 'node:crypto';
@@ -463,6 +465,28 @@ describe('a request to a bot’s Slack events address', () => {
         expect.objectContaining({ channel: 'D1', threadTs: null }),
       ),
     );
+  });
+});
+
+describe('a bot’s urgent notice on Slack', () => {
+  // What breaks this: an urgent notice posted in a channel everyone reads, or
+  // sent for an app with no linked owner.
+  it('goes to the owner’s direct message with the bot’s app, and nowhere without an owner', async () => {
+    const slack = fakeSlack();
+    const notify = (account: SlackAccountEntity) =>
+      new NotifySlackOwnerCommandHandler(
+        fakeAccounts([account]).repository,
+        new SlackLineResolver(sealer, slack),
+      ).execute(new NotifySlackOwnerCommand({ scope: scopeOf(), botId: BOT, text: 'Down.' }));
+
+    await expect(notify(app())).resolves.toBe(1);
+    expect(slack.post).toHaveBeenCalledWith(expect.anything(), {
+      channel: OWNER,
+      threadTs: null,
+      text: 'Down.',
+    });
+    await expect(notify(app(null))).resolves.toBe(0);
+    expect(slack.post).toHaveBeenCalledTimes(1);
   });
 });
 

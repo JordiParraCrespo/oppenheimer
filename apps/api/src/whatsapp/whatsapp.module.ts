@@ -15,6 +15,7 @@ import { ConfirmWhatsappOwnerCommandHandler } from './commands/confirm-whatsapp-
 import { ConfirmWhatsappOwnerHttpController } from './commands/confirm-whatsapp-owner/confirm-whatsapp-owner.http.controller';
 import { LinkWhatsappCommandHandler } from './commands/link-whatsapp/link-whatsapp.command-handler';
 import { LinkWhatsappHttpController } from './commands/link-whatsapp/link-whatsapp.http.controller';
+import { NotifyWhatsappOwnerCommandHandler } from './commands/notify-whatsapp-owner/notify-whatsapp-owner.command-handler';
 import { ReactOnWhatsappCommandHandler } from './commands/react-on-whatsapp/react-on-whatsapp.command-handler';
 import { ReceiveWhatsappMessagesCommandHandler } from './commands/receive-whatsapp-messages/receive-whatsapp-messages.command-handler';
 import { RecordWhatsappChatsCommandHandler } from './commands/record-whatsapp-chats/record-whatsapp-chats.command-handler';
@@ -94,6 +95,7 @@ const commandHandlers: Provider[] = [
   UpdateWhatsappAccountCommandHandler,
   RequestWhatsappOwnerCommandHandler,
   ConfirmWhatsappOwnerCommandHandler,
+  NotifyWhatsappOwnerCommandHandler,
   ReplyOnWhatsappCommandHandler,
   ReactOnWhatsappCommandHandler,
   RemoveWhatsappAccountCommandHandler,

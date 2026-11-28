@@ -1,3 +1,5 @@
+import { NotifyTelegramOwnerCommand } from '../commands/notify-telegram-owner/notify-telegram-owner.command';
+import { NotifyTelegramOwnerCommandHandler } from '../commands/notify-telegram-owner/notify-telegram-owner.command-handler';
 import { TELEGRAM_LATE_LINE } from '../domain/telegram-inbound.policy';
 import 'reflect-metadata';
 import type { AccessScope } from '@oppenheimer/backend-authz';
@@ -449,6 +451,33 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
       handler.execute(new ReceiveTelegramMessagesCommand({ hostId: HOST, messages: [inbound] })),
     ).resolves.toEqual([inbound.key]);
     expect(messages.insertMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('NotifyTelegramOwnerCommandHandler', () => {
+  // What breaks this: an urgent notice sent through a Telegram bot another of
+  // the owner's bots answers on, or to anyone but the recorded owner.
+  it('sends the line to the owner’s chat with the Telegram bot this bot answers on', async () => {
+    const linked = account({ status: 'connected' });
+    linked.answerAs('bot-1');
+    const { code } = linked.openOwnerLink(new Date());
+    linked.claimOwner(code, '123456789', new Date());
+    const send = vi.fn(async () => 1);
+    const handler = new NotifyTelegramOwnerCommandHandler(fakeAccounts([linked]).repository, {
+      send,
+    } as unknown as TelegramReplyResolver);
+    const notify = (botId: string) =>
+      handler.execute(new NotifyTelegramOwnerCommand({ scope: scopeOf(), botId, text: 'Down.' }));
+
+    await expect(notify('bot-1')).resolves.toBe(1);
+    expect(send).toHaveBeenCalledWith(
+      linked,
+      { chatId: '123456789', chatName: null, replyToId: null },
+      'Down.',
+      'bot-1',
+    );
+    await expect(notify('bot-2')).resolves.toBe(0);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });
 
