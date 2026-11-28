@@ -93,7 +93,7 @@ A bot can also drive a browser of its own on a host, once you ask it to turn tha
 
 ## Reaching sessions from the Claude app
 
-Run `runner remote-control on` on a host and its Claude Code sessions also open in the Claude app and on claude.ai/code, through Claude Code's own Remote Control, under the claude.ai account that host's `claude` is signed in as. A session picks it up the next time it starts or restarts; one already running keeps how it started. `runner remote-control off` turns it off again, and `runner remote-control` shows which it is and the account. It does nothing for a `claude` signed in with an API key, and on a Team or Enterprise plan an admin has to allow Remote Control.
+`runner remote-control on` makes a host's Claude Code sessions also open in the Claude app, under the claude.ai account its `claude` is signed in as, from their next start or restart. `off` undoes it. It needs a claude.ai login, not an API key.
 
 ## Updates
 
