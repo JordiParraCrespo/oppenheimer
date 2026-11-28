@@ -15,7 +15,9 @@ import { InboxCurrent } from '../sections/inbox-current';
  *
  * The deck is drawn for real, with its marks written through the product
  * package into a kernel that records every call any repository gets: the one
- * call Done may make is the Inbox's own `putMark`. What the list holds and the
+ * call Done may make is the Inbox's own `putMark` (a task an agent made is
+ * the one exception: Done also takes it up, so it stays on the board as it
+ * is and does not wait again). What the list holds and the
  * card's body are given, as the list and the cards have their own specs.
  */
 
@@ -63,6 +65,8 @@ vi.mock('../sections/inbox-item-message', () => ({ InboxItemMessage: () => <p>ca
 
 /** Every call any repository gets, as `Token.method`, with its arguments. */
 let calls: { call: string; args: unknown[] }[] = [];
+/** Whether the server refuses the mark. */
+let refuse = false;
 
 const kernel = {
   container: {
@@ -74,6 +78,7 @@ const kernel = {
             (_, method) =>
             (...args: unknown[]) => {
               calls.push({ call: `${token.description}.${String(method)}`, args });
+              if (refuse) return Promise.reject(new Error('refused'));
               return Promise.resolve({ itemKey: args[0], mark: args[1], until: null });
             },
         },
@@ -120,6 +125,7 @@ const done = () => screen.getByRole('button', { name: 'inbox.dock.done' });
 
 beforeEach(() => {
   calls = [];
+  refuse = false;
   info.mockClear();
   // Reduced motion: Done marks at once, with no card animation to wait out.
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -185,5 +191,23 @@ describe('Done on the Inbox deck', () => {
     await waitFor(() => expect(calls.length).toBe(1));
     expect(calls[0]?.call).toBe('InboxRepository.putMark');
     expect(info).not.toHaveBeenCalled();
+  });
+
+  it('says nothing was done when the server refuses the mark', async () => {
+    refuse = true;
+    deck(waitingSession);
+    fireEvent.click(done());
+    await screen.findByRole('alert');
+    expect(info).not.toHaveBeenCalled();
+  });
+
+  it('takes up a task an agent made, and touches no other source', async () => {
+    deck(asItem({ kind: 'task', key: 'task:t-1', task: { id: 't-1' } }));
+    fireEvent.click(done());
+    await waitFor(() => expect(calls.length).toBe(2));
+    expect(calls.map(({ call }) => call).sort()).toEqual([
+      'InboxRepository.putMark',
+      'TasksRepository.triage',
+    ]);
   });
 });

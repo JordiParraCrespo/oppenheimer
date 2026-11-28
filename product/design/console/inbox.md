@@ -833,7 +833,10 @@ and asked for Done on every card. The rule above is reversed:
 - **Done is the occurrence's mark and nothing else**: the same `done` mark as
   any item. It never answers, approves, denies, cancels or stops what the
   card is about; the session, the question and the approval are where they
-  were, answered on the session's page or in the bot's chat.
+  were, answered on the session's page or in the bot's chat. The one write
+  beyond the mark stays as it was: Done on a task an agent made also takes
+  it up (2026-11-24), so it stays on the board as it is and does not wait
+  again.
 - **A card whose answer is still owed says so** (`waitsOnAnswer`: a blocked
   session, a pending approval): a line over the dock, "Done hides this card
   only. The agent keeps waiting on your answer", which Done names as its

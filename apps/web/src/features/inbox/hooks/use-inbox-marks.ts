@@ -16,7 +16,7 @@ import { waitsOnAnswer } from '../lib/inbox-pending';
  * (`takesUp`: Delete on a task an agent made) does that too. Done writes the
  * mark and nothing else to a session or an approval still waiting on an
  * answer (`waitsOnAnswer`), from the deck, a row or the bulk bar alike, and
- * a toast says the answer is still owed.
+ * once it is stored a notice says the answer is still owed.
  */
 export function useInboxMarks() {
   // The stable parts only: the mutation result itself is a new object on
@@ -39,23 +39,26 @@ export function useInboxMarks() {
       if (items.length === 0) return;
       const { write, visit, takesUp } = INBOX_MARK_ACTIONS[action];
       const { mark, until } = write(items, new Date());
+      // Said once the mark is stored: a refused write puts the card back and
+      // its failure shows, so nothing may say it was done.
+      const waiting =
+        action === 'done' ? items.filter((item) => waitsOnAnswer(item) !== null).length : 0;
+      const onSuccess = () => {
+        if (waiting === 1) notifyNotice('inboxStillWaiting');
+        else if (waiting > 1) notifyNotice('inboxStillWaitingSome', { count: String(waiting) });
+      };
       if (items.length > 1) {
-        putAll({ itemKeys: items.map((item) => item.key), mark, until });
+        putAll({ itemKeys: items.map((item) => item.key), mark, until }, { onSuccess });
       } else if (mark === null) {
         clear(items[0].key);
       } else {
-        put({ itemKey: items[0].key, mark, until });
+        put({ itemKey: items[0].key, mark, until }, { onSuccess });
       }
       for (const item of items) {
         const taskId = takesUp?.(item);
         if (taskId) triage(taskId);
       }
       if (visit) for (const item of items) visit(item);
-      if (action === 'done') {
-        const waiting = items.filter((item) => waitsOnAnswer(item) !== null).length;
-        if (waiting === 1) notifyNotice('inboxStillWaiting');
-        else if (waiting > 1) notifyNotice('inboxStillWaitingSome', { count: String(waiting) });
-      }
     },
   };
 }
