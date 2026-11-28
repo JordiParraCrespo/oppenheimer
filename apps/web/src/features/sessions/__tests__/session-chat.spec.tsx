@@ -1058,7 +1058,9 @@ describe('the queue and the context', () => {
     act(() => vi.runAllTimers());
     expect(typed).toEqual(['Then run the tests', '\r']);
     expect(screen.getByText('And open a PR')).toBeTruthy();
-    expect(screen.queryByText('Then run the tests')).toBeNull();
+    // Out of the queue, and drawn as on its way until the agent takes it.
+    expect(chat.snapshot().queued.map((held) => held.text)).toEqual(['And open a PR']);
+    expect(screen.getByText('Then run the tests').closest('[aria-busy]')).toBeTruthy();
     vi.useRealTimers();
   });
 

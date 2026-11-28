@@ -9,6 +9,7 @@ import { matchSent, SentMessages } from '../session-chat-sending';
 const turn = (id: string, text: string | null) => ({
   id,
   prompt: text === null ? null : { id: `p-${id}`, text },
+  steps: [],
 });
 
 describe('matchSent', () => {

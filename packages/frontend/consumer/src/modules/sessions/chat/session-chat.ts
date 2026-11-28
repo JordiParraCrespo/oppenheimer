@@ -818,6 +818,7 @@ export class SessionChat {
         ? this.sent.landed(state.sending, state.turns)
         : state.sending;
     this.state = sending === state.sending ? state : { ...state, sending };
+    if (this.state.sending.length > 0) this.sent.pace(this.busy());
     for (const listener of this.listeners) listener();
   }
 
@@ -954,13 +955,14 @@ export class SessionChat {
    * terminal: a line as it is, several lines as one paste, then Enter. The
    * chat never reaches the agent any way the terminal could not.
    *
-   * `withFiles` says the message's files are already in the prompt (their
-   * paths, pasted by the host), so the words may be empty: Enter alone sends
+   * `files` says how many of the message's files are already in the prompt
+   * (their paths, pasted by the host), so the words may be empty: Enter alone sends
    * the files. Waiting for those paths is the caller's, who sent them.
    */
-  send(message: string, { withFiles = false }: { withFiles?: boolean } = {}): void {
+  send(message: string, { files = 0 }: { files?: number } = {}): void {
     const type = this.type;
     const empty = message.trim() === '';
+    const withFiles = files > 0;
     if (!type || (empty && !withFiles)) return;
     const typeMessage = () => {
       if (!empty) type(message.includes('\n') ? `${PASTE_START}${message}${PASTE_END}` : message);
@@ -977,14 +979,19 @@ export class SessionChat {
     } else {
       typeMessage();
     }
-    // A source that cannot stop the turn says itself what waits with it, and
-    // one taken into the turn under way opens no prompt to replace it.
-    if (!empty && this.state.interruptible && !this.busy()) this.startSending(message);
+    this.startSending(empty ? '' : message, files);
   }
 
-  /** Draws a message just typed until its prompt is in the transcript (`SentMessages`). */
-  private startSending(text: string): void {
-    const sent = this.sent.start(text, this.state.turns.at(-1)?.id ?? null);
+  /**
+   * Draws a message just typed until its prompt is in the transcript
+   * (`SentMessages`). One typed into a terminal's turn under way goes into
+   * that turn, at the agent's next call, so the turn going on lets it go; a
+   * source that cannot stop the turn holds it for a prompt of its own.
+   */
+  private startSending(text: string, files: number): void {
+    const last = this.state.turns.at(-1);
+    const into = last && this.busy() && this.state.interruptible ? last.steps.length : null;
+    const sent = this.sent.start(text, last?.id ?? null, { files, into });
     this.publish({ ...this.state, sending: [...this.state.sending, sent] });
   }
 
