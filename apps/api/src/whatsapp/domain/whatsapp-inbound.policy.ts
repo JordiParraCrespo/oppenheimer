@@ -20,7 +20,7 @@ export type WhatsappOwnerCommand = 'message' | 'new' | 'stop' | 'help';
  *   anyone who is not the owner, and everyone while no owner is confirmed.
  *   A stranger gets no line on WhatsApp.
  * - `held`: the owner wrote, but their number moved to another phone since
- *   they were last confirmed (§7.5): stored, waking no one, until they
+ *   they were last confirmed: stored, waking no one, until they
  *   confirm in Settings; told so at most once a day.
  */
 export type WhatsappInboundAction =
@@ -42,7 +42,7 @@ export interface WhatsappInboundAccount {
   isOwnerHeld?: boolean;
 }
 
-/** Sent at most once a day to a held owner (§7.5), never anything a model wrote. */
+/** Sent at most once a day to a held owner, never anything a model wrote. */
 export const WHATSAPP_OWNER_MOVED_LINE =
   'Your WhatsApp moved to a new phone. Confirm it is you in Oppenheimer, under Settings → WhatsApp, and I will answer again.';
 
@@ -56,7 +56,7 @@ export function whatsappHelpLine(botName: string | null): string {
 export const WHATSAPP_NO_BOT_LINE =
   'No bot answers here yet. Choose one in Oppenheimer, under Settings → WhatsApp.';
 
-/** Sent once a batch, quoting the newest of the owner's messages that came late (§7.1). */
+/** Sent once a batch, quoting the newest of the owner's messages that came late. */
 export const WHATSAPP_LATE_LINE =
   'I was offline when you sent this, so I did not act on it. Send it again if you still need it.';
 
@@ -142,7 +142,7 @@ export function whatsappInboundAction(
  *
  * `stop` is a person's message, in their own chat, that only asks the number
  * to stop writing to them (`isChannelStop`): it wakes no one, and the chat is
- * stopped until they write again (§7.3). A group is never stopped this way.
+ * stopped until they write again. A group is never stopped this way.
  */
 export type WhatsappContactAction =
   | { kind: 'contact'; text: string }

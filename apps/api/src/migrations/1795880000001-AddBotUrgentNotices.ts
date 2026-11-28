@@ -1,7 +1,7 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
- * Where a bot's urgent notices also go, beside the Inbox (bots.md, `notify`):
+ * Where a bot's urgent notices also go, beside the Inbox:
  * the owner's own chat on Telegram, WhatsApp or Slack, chosen in its settings.
  * Null, the default, keeps them in the Inbox alone. Read with the bot's row,
  * so it needs no index. A nullable column with no default: added without a

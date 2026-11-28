@@ -45,15 +45,15 @@ export type WhatsappDecidedAction =
       /**
        * It reached us more than `CHANNEL_LATE_AFTER_MINUTES` after it was sent:
        * placed as context, it wakes nothing and gets no line of its own; the
-       * batch's newest late one gets `WHATSAPP_LATE_LINE` (§7.1).
+       * batch's newest late one gets `WHATSAPP_LATE_LINE`.
        */
       late: boolean;
     }
   /** Someone else, in a chat the number allows, spoke to it: `botId` answers. */
   | { kind: 'contact'; text: string; botId: string }
-  /** A person asked the number to stop writing to them: answered with `WHATSAPP_STOPPED_LINE` (§7.3). */
+  /** A person asked the number to stop writing to them: answered with `WHATSAPP_STOPPED_LINE`. */
   | { kind: 'stop' }
-  /** The owner wrote from a number that moved to another phone: held (§7.5). */
+  /** The owner wrote from a number that moved to another phone: held. */
   | { kind: 'held' }
   | { kind: 'ignore' };
 
@@ -80,7 +80,7 @@ export interface WhatsappDecidedBatch {
  *
  * A person's "stop" in their own chat (`whatsappContactAction`) stops the
  * chat's grant and is answered by the number with one fixed line; their next
- * message that is not late clears it and is answered as any other (§7.3).
+ * message that is not late clears it and is answered as any other.
  * Both are saved before the batch is stored, so the wake it owes finds the
  * chat as it now is.
  */

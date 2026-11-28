@@ -10,7 +10,7 @@ import { TrustWhatsappOwnerCommand } from './trust-whatsapp-owner.command';
 /**
  * "It's me", from Settings: the owner, signed in, says the number that moved
  * to another phone is still theirs, and its messages are answered again
- * (§7.5). Confirming it again by code does the same. A number with no owner
+ *. Confirming it again by code does the same. A number with no owner
  * confirmed has nothing to trust (`WHATSAPP_015`); one that is not held is
  * left as it is.
  */

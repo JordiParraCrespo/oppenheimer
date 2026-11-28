@@ -14,7 +14,7 @@ export interface WhatsappChatGrantProps {
   /** The bot whose tool allowed it, in the owner's own chat with it; null when allowed in Settings. */
   grantedByBotId: string | null;
   /**
-   * When the person asked the number to stop writing to them (§7.3): nothing
+   * When the person asked the number to stop writing to them: nothing
    * a bot sends goes here until they write again. Null while they have not.
    */
   stoppedAt: Date | null;

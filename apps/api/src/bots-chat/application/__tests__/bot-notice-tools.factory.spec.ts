@@ -15,8 +15,11 @@ import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
 import { BotNoticeChangedDomainEvent } from '../../domain/events/bot-notice-changed.domain-event';
 import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
 import { BotNoticeToolsFactory } from '../bot-notice-tools.factory';
-import type { BotUrgentNoticeOutcome, BotUrgentNoticeResolver } from '../bot-urgent-notice.resolver';
 import type { BotToolContext } from '../bot-tool.factory';
+import type {
+  BotUrgentNoticeOutcome,
+  BotUrgentNoticeResolver,
+} from '../bot-urgent-notice.resolver';
 
 function setup(urgentOutcome: BotUrgentNoticeOutcome = { kind: 'off' }) {
   const stored: BotNoticeEntity[] = [];
@@ -134,7 +137,10 @@ describe('BotNoticeToolsFactory', () => {
 
   // What breaks this: a person who wrote to the bot answered by silence.
   it('offers nothing_to_report only on turns nobody is waiting on', () => {
-    const quiet = new BotNoticeToolsFactory({} as BotNoticeRepositoryPort, {} as BotUrgentNoticeResolver)
+    const quiet = new BotNoticeToolsFactory(
+      {} as BotNoticeRepositoryPort,
+      {} as BotUrgentNoticeResolver,
+    )
       .definitions()
       .find((definition) => definition.name === 'nothing_to_report');
     expect(quiet?.notOn).toEqual([

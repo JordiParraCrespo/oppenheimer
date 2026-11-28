@@ -9,6 +9,7 @@ import { WhatsappAnsweringBotResolver } from './application/whatsapp-answering-b
 import { WhatsappChatResolver } from './application/whatsapp-chat.resolver';
 import { WhatsappChatRoutesResolver } from './application/whatsapp-chat-routes.resolver';
 import { WhatsappReplyResolver } from './application/whatsapp-reply.resolver';
+import { WhatsappSendGuardResolver } from './application/whatsapp-send-guard.resolver';
 import { AllowWhatsappChatCommandHandler } from './commands/allow-whatsapp-chat/allow-whatsapp-chat.command-handler';
 import { AllowWhatsappChatHttpController } from './commands/allow-whatsapp-chat/allow-whatsapp-chat.http.controller';
 import { ConfirmWhatsappOwnerCommandHandler } from './commands/confirm-whatsapp-owner/confirm-whatsapp-owner.command-handler';
@@ -102,6 +103,7 @@ const commandHandlers: Provider[] = [
   NotifyWhatsappOwnerCommandHandler,
   RecordWhatsappIdentitiesCommandHandler,
   TrustWhatsappOwnerCommandHandler,
+  WhatsappSendGuardResolver,
   ReplyOnWhatsappCommandHandler,
   ReactOnWhatsappCommandHandler,
   RemoveWhatsappAccountCommandHandler,

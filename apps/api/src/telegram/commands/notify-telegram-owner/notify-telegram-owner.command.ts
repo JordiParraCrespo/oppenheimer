@@ -3,7 +3,7 @@ import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
 
 /**
  * Send a bot's urgent notice to its owner's own chat on the Telegram bot it
- * answers on (bots.md, `notify`): one line, as a message of its own, never a
+ * answers on: one line, as a message of its own, never a
  * tool's send, so it counts against no daily limit.
  */
 export class NotifyTelegramOwnerCommand extends CommandBase {

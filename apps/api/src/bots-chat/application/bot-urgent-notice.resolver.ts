@@ -16,7 +16,7 @@ export type BotUrgentNoticeOutcome =
 
 /**
  * Sends a bot's urgent notice to its owner's own chat on the channel its
- * settings chose (`urgentNoticesTo`, bots.md `notify`), through that
+ * settings chose (`urgentNoticesTo`), through that
  * channel's module, which sends only where this bot answers the owner. The
  * Inbox line is the caller's and stands whatever this answers: a channel that
  * did not take it is `unreachable`, never a failed notice.

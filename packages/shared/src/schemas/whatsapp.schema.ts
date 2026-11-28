@@ -174,8 +174,7 @@ export type RouteWhatsappChatsDto = z.infer<typeof routeWhatsappChatsSchema>;
 export const WHATSAPP_CHAT_KINDS = ['direct', 'group'] as const;
 
 /**
- * How a chat a number allows stands (answering-on-telegram-and-whatsapp.md
- * §7.4): `ok`, `unanswered` when the number's last
+ * How a chat a number allows stands: `ok`, `unanswered` when the number's last
  * `CHANNEL_UNANSWERED_AFTER` messages there went unanswered, `stopped` when
  * the person asked it to stop writing. A chat it does not allow is `ok`.
  */

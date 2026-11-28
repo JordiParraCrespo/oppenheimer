@@ -455,7 +455,7 @@ export type CreateBotDto = z.infer<typeof createBotSchema>;
 
 /**
  * The channels a bot's urgent notice can also go to, in its owner's own chat
- * there (bots.md, `notify`): only where this bot answers them.
+ * there: only where this bot answers them.
  */
 export const BOT_URGENT_CHANNELS = ['telegram', 'whatsapp', 'slack'] as const;
 export type BotUrgentChannel = (typeof BOT_URGENT_CHANNELS)[number];

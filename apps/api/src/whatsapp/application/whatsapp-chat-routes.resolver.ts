@@ -24,7 +24,7 @@ import { WhatsappChatResolver } from './whatsapp-chat.resolver';
  * One of the caller's numbers and its chats as Settings lists them: the
  * `WHATSAPP_CHAT_ROUTES_MAX` it saw most recently, the groups and contacts
  * its device reports, and every one it allows, each with its grant and how
- * it stands (§7.4). What both the list and a change of who answers read.
+ * it stands. What both the list and a change of who answers read.
  */
 @Injectable()
 export class WhatsappChatRoutesResolver {

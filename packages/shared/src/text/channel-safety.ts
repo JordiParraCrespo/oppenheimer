@@ -1,7 +1,7 @@
 /**
  * A message sent this long before the control plane received it is late: the
  * host was offline, its runner restarted, or the channel retried. It is kept
- * as context and wakes no turn (answering-on-telegram-and-whatsapp.md §7.1).
+ * as context and wakes no turn.
  */
 export const CHANNEL_LATE_AFTER_MINUTES = 15;
 
@@ -13,12 +13,21 @@ export function isLateChannelMessage(sentAt: Date, receivedAt: Date): boolean {
 /**
  * How many of its own messages in a row, with no one else writing between
  * them, a chat may hold before a bot may no longer write there first
- * (§7.2): the chat has stopped answering.
+ *: the chat has stopped answering.
  */
 export const CHANNEL_UNANSWERED_AFTER = 3;
 
 /**
- * The whole messages that ask to stop being written to (§7.3), in the
+ * Whether a chat stopped answering, from whether each of its last
+ * `CHANNEL_UNANSWERED_AFTER` messages (or more) is the bot's own: all of
+ * them are. A chat with fewer messages than that has not.
+ */
+export function isChannelUnanswered(lastAreOwn: readonly boolean[]): boolean {
+  return lastAreOwn.length >= CHANNEL_UNANSWERED_AFTER && lastAreOwn.every(Boolean);
+}
+
+/**
+ * The whole messages that ask to stop being written to, in the
  * languages the console speaks, normalized as `normalizeStop` does. A
  * message that only contains one ("stop by tomorrow?") is not one: a
  * whole-message match never stops a person who was talking. Carriers' other
@@ -87,7 +96,7 @@ function normalizeStop(text: string): string {
     .trim();
 }
 
-/** Whether a message, as a whole, asks the number to stop writing (§7.3). */
+/** Whether a message, as a whole, asks the number to stop writing. */
 export function isChannelStop(text: string): boolean {
   return STOPS.has(normalizeStop(text));
 }

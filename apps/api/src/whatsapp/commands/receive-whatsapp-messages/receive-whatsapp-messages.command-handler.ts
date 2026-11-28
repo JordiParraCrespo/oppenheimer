@@ -26,7 +26,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * before the batch is stored, each is placed in its chat once it is in, and
  * one that asks the chat's bot something stages `WhatsappOwnerWroteDomainEvent`
  * with it. A person's "stop" in a chat it allows is kept on the chat and
- * answered with one line (§7.3). Fixed lines go after the messages are stored and are not waited
+ * answered with one line. Fixed lines go after the messages are stored and are not waited
  * on, so a slow host never holds up intake; a resent message acts on nothing
  * again.
  */

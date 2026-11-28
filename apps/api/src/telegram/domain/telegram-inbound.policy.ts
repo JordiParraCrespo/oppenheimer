@@ -13,7 +13,7 @@ import type { TelegramMessageDraft } from './telegram-message.types';
  * - `late`: the owner wrote, but the message reached us more than
  *   `CHANNEL_LATE_AFTER_MINUTES` after it was sent (the host was offline):
  *   kept as context, it wakes nothing, and the batch's newest is answered
- *   with `TELEGRAM_LATE_LINE` (answering-on-telegram-and-whatsapp.md §7.1).
+ *   with `TELEGRAM_LATE_LINE`.
  * - `stranger`: anyone else in a direct chat; held, with at most one fixed
  *   line a day (`TELEGRAM_STRANGER_LINE`).
  * - `ignore`: the bot's own messages, and every group message: groups are off,

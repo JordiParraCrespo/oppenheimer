@@ -77,7 +77,7 @@ export interface WhatsappMessageRepositoryPort {
   findSwitchedBot(account: WhatsappAccountRef, chatId: string): Promise<string | null>;
   /**
    * Of `chatIds`, those whose last `after` messages are all the number's own,
-   * with nothing from anyone else since (§7.2): the chats that stopped
+   * with nothing from anyone else since: the chats that stopped
    * answering. A chat with fewer messages than that is not one.
    */
   findUnanswered(

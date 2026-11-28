@@ -3,7 +3,7 @@ import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
 
 /**
  * Send a bot's urgent notice to its owner in a direct message from the bot's
- * Slack app (bots.md, `notify`): one line, on its own, outside any thread.
+ * Slack app: one line, on its own, outside any thread.
  */
 export class NotifySlackOwnerCommand extends CommandBase {
   /** The bot's owner, whose own accounts are looked in. */

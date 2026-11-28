@@ -17,7 +17,7 @@ export interface WhatsappChatRouteRow {
   lastAt: Date | null;
   /** The chat's grant: allowed, with its bot (null: the number's default); null when not answered. */
   grant: WhatsappChatGrantEntity | null;
-  /** How an allowed chat stands (§7.4); `ok` for one the number does not allow. */
+  /** How an allowed chat stands; `ok` for one the number does not allow. */
   health: WhatsappChatHealth;
 }
 

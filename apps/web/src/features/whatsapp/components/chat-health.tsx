@@ -8,7 +8,7 @@ const STATE = { unanswered: 'waiting', stopped: 'blocked' } as const;
 /**
  * How an allowed chat stands, as a dot and a word inside the row's tag:
  * nothing while it is fine, so a long list shows only the chats that need
- * the owner's eye (answering-on-telegram-and-whatsapp.md §7.4).
+ * the owner's eye.
  */
 export function ChatHealth({ health }: { health: WhatsappChatHealth }) {
   const { t } = useTranslation();

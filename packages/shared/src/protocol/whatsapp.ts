@@ -218,7 +218,7 @@ export type WhatsappIdentityChange = z.infer<typeof whatsappIdentityChangeSchema
  * in someone else's: whatsmeow's `IdentityChange`), the last change of each,
  * newest first. The runner keeps them on disk and sends the whole list when
  * the device connects and whenever one comes, so it is a state the control
- * plane keeps, never a history (answering-on-telegram-and-whatsapp.md §7.5).
+ * plane keeps, never a history.
  * Not acknowledged; a lost frame is replaced by the next. A linked desktop
  * is not a change. A runner from before it sends none, and nothing is held.
  */

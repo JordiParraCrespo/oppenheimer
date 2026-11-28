@@ -1,3 +1,4 @@
+import { WhatsappSendGuardResolver } from '../application/whatsapp-send-guard.resolver';
 import { NotifyWhatsappOwnerCommand } from '../commands/notify-whatsapp-owner/notify-whatsapp-owner.command';
 import { NotifyWhatsappOwnerCommandHandler } from '../commands/notify-whatsapp-owner/notify-whatsapp-owner.command-handler';
 import {
@@ -407,7 +408,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
           messages,
           device,
           new WhatsappMessageMapper(),
-          grants,
+          new WhatsappSendGuardResolver(messages, grants),
         ).execute(command(linked.id)),
       );
     expect(await refused(fakeMessages(), fakeGrants([stopped]))).toBe('WHATSAPP_020');
@@ -427,7 +428,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
       messages,
       device,
       new WhatsappMessageMapper(),
-      fakeGrants(),
+      new WhatsappSendGuardResolver(messages, fakeGrants()),
     );
 
     await expect(handler.execute(command(linked.id))).resolves.toBe('3EB1');
@@ -449,7 +450,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
           fakeMessages(),
           device,
           new WhatsappMessageMapper(),
-          fakeGrants(),
+          new WhatsappSendGuardResolver(fakeMessages(), fakeGrants()),
         ).execute(command(pairing.id)),
       ),
     ).toBe('WHATSAPP_007');
@@ -463,7 +464,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
           full,
           device,
           new WhatsappMessageMapper(),
-          fakeGrants(),
+          new WhatsappSendGuardResolver(full, fakeGrants()),
         ).execute(command(busy.id)),
       ),
     ).toBe('WHATSAPP_009');
@@ -479,7 +480,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
           fakeMessages(),
           budget,
           new WhatsappMessageMapper(),
-          fakeGrants(),
+          new WhatsappSendGuardResolver(fakeMessages(), fakeGrants()),
         ).execute(command(busy.id)),
       ),
     ).toBe('WHATSAPP_009');
@@ -510,7 +511,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
         messages,
         device,
         new WhatsappMessageMapper(),
-        fakeGrants(),
+        new WhatsappSendGuardResolver(messages, fakeGrants()),
       );
 
       await expect(handler.execute(spoken(linked.id))).resolves.toBe('3EB9');
@@ -538,7 +539,10 @@ describe('SendWhatsappMessageCommandHandler', () => {
             fakeMessages({ countBotSendsSince: vi.fn(async () => 100) }),
             device,
             new WhatsappMessageMapper(),
-            fakeGrants(),
+            new WhatsappSendGuardResolver(
+              fakeMessages({ countBotSendsSince: vi.fn(async () => 100) }),
+              fakeGrants(),
+            ),
           ).execute(spoken(busy.id)),
         ),
       ).toBe('WHATSAPP_009');
@@ -553,7 +557,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
         messages,
         fakeDevice({ sendVoice: vi.fn(async () => ({ kind: 'not_supported' as const })) }),
         new WhatsappMessageMapper(),
-        fakeGrants(),
+        new WhatsappSendGuardResolver(messages, fakeGrants()),
       )
         .execute(spoken(linked.id))
         .catch((error) => error);
@@ -573,7 +577,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
             sendVoice: vi.fn(async () => ({ kind: 'failed' as const, code, detail: 'refused' })),
           }),
           new WhatsappMessageMapper(),
-          fakeGrants(),
+          new WhatsappSendGuardResolver(messages, fakeGrants()),
         )
           .execute(spoken(linked.id))
           .catch((error) => error);
@@ -592,7 +596,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
           fakeMessages(),
           fakeDevice(),
           new WhatsappMessageMapper(),
-          fakeGrants(),
+          new WhatsappSendGuardResolver(fakeMessages(), fakeGrants()),
         ).execute(command(theirs.id)),
       ),
     ).toBe('WHATSAPP_001');

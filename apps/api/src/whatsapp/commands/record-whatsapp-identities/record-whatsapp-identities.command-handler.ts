@@ -7,7 +7,7 @@ import { RecordWhatsappIdentitiesCommand } from './record-whatsapp-identities.co
 /**
  * What a host's device heard of numbers moving to another phone, against the
  * number linked there: the owner's, after they were last confirmed, holds
- * them until they confirm again (§7.5). Every other number's is ignored. A
+ * them until they confirm again. Every other number's is ignored. A
  * host with no number linked is ignored: its state report already unlinks it.
  */
 @CommandHandler(RecordWhatsappIdentitiesCommand)

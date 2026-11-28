@@ -2,7 +2,7 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
  * The owner's WhatsApp number on a new phone is not the owner until they
- * confirm it (answering-on-telegram-and-whatsapp.md §7.5):
+ * confirm it:
  *
  * - `ownerConfirmedAt`, when they were last confirmed, by their code or by
  *   "It's me". An owner confirmed before this column is taken as confirmed

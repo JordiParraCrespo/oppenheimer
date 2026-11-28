@@ -49,7 +49,7 @@ export interface WhatsappAccountProps {
   ownerConfirmedAt: Date | null;
   /**
    * When WhatsApp said the owner's number moved to another phone, after they
-   * were last confirmed (§7.5): their messages are held, and nothing is sent
+   * were last confirmed: their messages are held, and nothing is sent
    * to them, until they confirm again. Null while it has not.
    */
   ownerMovedAt: Date | null;
@@ -175,7 +175,7 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
   get ownerMovedToldAt(): Date | null {
     return this.props.ownerMovedToldAt;
   }
-  /** Whether the owner's number moved to another phone since they were last confirmed (§7.5). */
+  /** Whether the owner's number moved to another phone since they were last confirmed. */
   get isOwnerHeld(): boolean {
     return this.props.ownerPhone !== null && this.props.ownerMovedAt !== null;
   }

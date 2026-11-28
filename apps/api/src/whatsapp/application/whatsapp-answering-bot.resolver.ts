@@ -23,8 +23,8 @@ export interface WhatsappAnsweredChat {
  * number allows, the bot chosen for it, else the default). Null otherwise:
  * the owner switched, changed a bot, stopped allowing the chat or unlinked
  * the number while the turn ran, the person asked the number to stop
- * writing to them (§7.3), or the owner's number moved to another phone and
- * they have not confirmed it is them (§7.5).
+ * writing to them, or the owner's number moved to another phone and
+ * they have not confirmed it is them.
  */
 @Injectable()
 export class WhatsappAnsweringBotResolver {
@@ -49,7 +49,7 @@ export class WhatsappAnsweringBotResolver {
     if (!account.isConnected || !account.ownerPhone) return null;
     const ref = { organizationId: account.organizationId, accountId: account.id };
     if (account.isOwner(where.chatId)) {
-      // The number may be in someone else's hands until the owner confirms (§7.5).
+      // The number may be in someone else's hands until the owner confirms.
       if (account.isOwnerHeld) return null;
       const botId =
         (await this.messages.findSwitchedBot(ref, where.chatId)) ?? account.answeringBotId;

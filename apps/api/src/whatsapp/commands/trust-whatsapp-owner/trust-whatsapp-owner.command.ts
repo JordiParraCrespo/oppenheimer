@@ -1,7 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
 
-/** The owner says the number that moved to another phone is still them (§7.5). */
+/** The owner says the number that moved to another phone is still them. */
 export class TrustWhatsappOwnerCommand extends CommandBase {
   readonly scope: AccessScope;
   readonly accountId: string;

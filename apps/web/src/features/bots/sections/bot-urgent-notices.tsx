@@ -14,7 +14,7 @@ const INBOX = 'inbox';
 
 /**
  * Urgent notices: where a line the bot marks urgent also goes, beside the
- * Inbox, in the owner's own chat on one channel (bots.md, `notify`). It
+ * Inbox, in the owner's own chat on one channel. It
  * applies when picked; a channel this bot does not answer the owner on sends
  * nothing, which the hint says.
  */
