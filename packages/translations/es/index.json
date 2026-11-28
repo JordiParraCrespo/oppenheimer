@@ -274,6 +274,7 @@
       "TOKEN_007": "Ese token no tiene alcance sobre esta organización.",
       "TOKEN_008": "Un token solo puede limitarse a organizaciones a las que perteneces.",
       "TOKEN_009": "Has alcanzado el número máximo de tokens de API activos.",
+      "TOKEN_010": "Verifica primero tu dirección de correo: abre el enlace que te enviamos y vuelve a intentarlo.",
       "ROLE_001": "No se ha encontrado ese rol.",
       "ROLE_002": "Ya existe un rol con ese nombre.",
       "ROLE_003": "Los roles del sistema no se pueden eliminar ni renombrar.",
@@ -331,7 +332,7 @@
       "GITHUB_001": "No hemos encontrado esa instalación de GitHub.",
       "GITHUB_002": "GitHub no está configurado en este servidor.",
       "GITHUB_003": "Otro espacio de trabajo ya ha conectado esa instalación de GitHub.",
-      "GITHUB_004": "GitHub no muestra esa instalación para tu cuenta.",
+      "GITHUB_004": "Solo la cuenta en la que está una instalación, o un propietario de su organización, puede conectarla aquí, y GitHub tiene que mostrártela. Si eres propietario, puede que a la GitHub App le falte el permiso Members: read.",
       "GITHUB_005": "Ese enlace de GitHub ha caducado. Vuelve a empezar la instalación.",
       "GITHUB_006": "Elige un espacio de trabajo antes de conectar GitHub.",
       "GITHUB_007": "No hemos podido verificar ese webhook de GitHub.",
@@ -620,7 +621,9 @@
       "BOTS_045": "Solo tus mensajes y las palabras del bot admiten una reacción.",
       "BOTS_046": "Ese formulario ya no está.",
       "BOTS_047": "Algunos valores no encajan con el formulario.",
-      "BOTS_048": "Ese formulario ya se envió, o el bot siguió adelante."
+      "BOTS_048": "Ese formulario ya se envió, o el bot siguió adelante.",
+      "BOTS_049": "Ese proveedor ya tiene diez claves. Quita una antes de añadir otra.",
+      "BOTS_050": "Esa clave ya no está. Actualiza para ver las claves del proveedor."
     },
     "notFound": {
       "title": "Esta página no existe",
@@ -762,7 +765,13 @@
     },
     "showPassword": "Mostrar contraseña",
     "legal": "Al continuar aceptas los <terms>Términos</terms> y la <privacy>Privacidad</privacy>.",
-    "passwordsDoNotMatch": "Las contraseñas no coinciden"
+    "passwordsDoNotMatch": "Las contraseñas no coinciden",
+    "verifyEmail": {
+      "resend": "Reenviar el correo de verificación",
+      "sending": "Enviando…",
+      "sent": "Enviado a {{email}}. Abre el enlace que contiene y vuelve a intentarlo.",
+      "failed": "No se pudo enviar el correo. Inténtalo de nuevo en un momento."
+    }
   },
   "projects": {
     "dialog": {
@@ -1429,6 +1438,7 @@
       }
     },
     "shared": {
+      "historyFailed": "No se pudo cargar el historial del terminal.",
       "viewOnly": "Solo ver",
       "canWrite": "Puede editar",
       "endsIn": "Termina en {{time}}",
@@ -4504,6 +4514,22 @@
       "unavailable": "Este servidor aún no está preparado para guardar claves de proveedores (BOTS_PROVIDER_KEY), así que los bots no pueden responder.",
       "loadFailed": "No se pudieron cargar los proveedores de modelos.",
       "keyEnding": "Clave que termina en {{hint}}",
+      "keyEndingSpent": "Clave que termina en {{hint}} · sin saldo",
+      "keys_one": "{{count}} clave",
+      "keys_other": "{{count}} claves",
+      "keys_many": "{{count}} claves",
+      "keysSpent_one": "{{count}} clave · {{spent}} sin saldo",
+      "keysSpent_other": "{{count}} claves · {{spent}} sin saldo",
+      "keysSpent_many": "{{count}} claves · {{spent}} sin saldo",
+      "keyNumber": "Clave {{number}}",
+      "keyFirst": "En uso.",
+      "keyNext": "Se usa cuando las claves de arriba se quedan sin saldo.",
+      "keySpentNote": "Sin saldo. Se vuelve a probar cuando todas lo estén.",
+      "showKeys": "Mostrar las claves de {{provider}}",
+      "hideKeys": "Ocultar las claves de {{provider}}",
+      "addKeyLabel": "Añadir otra clave de {{provider}}",
+      "removeKeyLabel": "Quitar la clave de {{provider}} que termina en {{hint}}",
+      "replaceKeyLabel": "Reemplazar la clave de {{provider}} que termina en {{hint}}",
       "noKey": "Sin clave",
       "add": "Añadir clave",
       "replace": "Reemplazar",
@@ -4533,7 +4559,10 @@
         "label": "Clave de la API",
         "save": "Guardar clave",
         "saving": "Guardando…",
-        "failed": "No se pudo guardar la clave."
+        "failed": "No se pudo guardar la clave.",
+        "addTitle": "Otra clave de {{provider}}",
+        "addDescription": "Pega otra clave de API. Los bots de {{provider}} pasan a ella cuando las claves anteriores se quedan sin saldo.",
+        "replaceDescription": "Pega la clave de API que reemplaza la que termina en {{hint}}. Los bots de {{provider}} la usan desde su próximo mensaje."
       },
       "signedIn": "Sesión iniciada · {{hint}}",
       "notConnected": "Sin conectar",
@@ -4983,7 +5012,7 @@
         "unstarted": "Este enlace de GitHub no se inició aquí. Vuelve a conectar GitHub.",
         "connectedAll": "Todos los repositorios de la cuenta",
         "connectedPending": "Conectado",
-        "requested": "Solicitud enviada. Un propietario de la organización tiene que aprobar la instalación en GitHub. Cuando lo haga, elige Conectar GitHub de nuevo y selecciona la organización para añadir sus repositorios aquí."
+        "requested": "Solicitud enviada. Un propietario de la organización tiene que aprobar la instalación en GitHub y después conectarla aquí: solo un propietario de la organización puede conectar su instalación."
       },
       "host": {
         "title": "Añade tu primer host",

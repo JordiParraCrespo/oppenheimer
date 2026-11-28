@@ -1,7 +1,7 @@
 # Agent coordination, tested
 
 > **Research, decides nothing.** Input for the Employees note that does
-> not exist yet (`mockups/README.md` says the `Bots` and
+> not exist yet (the design exports' README said the `Bots` and
 > `BotSettings` frames decide none of it) and for
 > `design/clients/mcp-cli-and-agent.md`, whose first open question is
 > who coordinates.

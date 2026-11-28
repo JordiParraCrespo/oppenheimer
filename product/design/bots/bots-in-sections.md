@@ -1,7 +1,7 @@
 # Bots in the console's sections
 
 **Decided 2026-10-26; slice A built.** The 2026-10-25 export
-(`../../mockups/version1/SessionsConsole.dc.html`, its Automations page
+(`SessionsConsole.dc.html`, its Automations page
 `Routines.dc.html`, `Tasks.dc.html`, `PullRequests.dc.html`) puts a **Bots**
 heading in every console section's sidebar: a plus that makes a bot, then
 rows drawn as in Employees (its drawn face on its colour, name, age, last line).
