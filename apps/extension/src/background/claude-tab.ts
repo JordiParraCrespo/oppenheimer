@@ -29,20 +29,23 @@ export const postFromClaudeTab: ClaudePost = async (url, body, headers) => {
   // claude.ai's tabs already open first; a tab of its own only when none answers.
   for (const tabId of [...(await openTabs()), 'own' as const]) {
     // Our tab is not closed under a post: its idle timer stops while one is
-    // on its way and starts again once it has answered.
+    // on its way, and starts again only once the tab has answered.
     if (tabId === 'own') stopClosing();
     const id = tabId === 'own' ? await openOwnTab().catch(() => null) : tabId;
     if (id === null) {
-      // Our tab did not load: its timer goes again, so it is closed and the
-      // next post opens a fresh one, not waits on this one for good.
-      if (tabId === 'own' && ownTab !== null) closeLater();
+      // Our tab did not load: it goes now, and the next post opens a fresh
+      // one, rather than every retry waiting on this one.
+      if (tabId === 'own') discardOwnTab();
       break;
     }
     const answer = await ask(id, message);
-    if (id === ownTab) closeLater();
     // No script answered in that tab (opened before the extension, or gone):
-    // nothing went, so the next tab is asked.
-    if (answer === 'unreachable') continue;
+    // nothing went, so the next tab is asked. Ours goes, as above.
+    if (answer === 'unreachable') {
+      if (id === ownTab) discardOwnTab();
+      continue;
+    }
+    if (id === ownTab) closeLater();
     if ('status' in answer) return { status: answer.status };
     throw new Error(answer.error);
   }
@@ -113,6 +116,14 @@ function waitLoaded(tabId: number): Promise<number | null> {
       .then((tab) => tab.status === 'complete' && done(true))
       .catch(() => done(false));
   });
+}
+
+/** Closes our tab now and forgets it: one that would not take a post. */
+function discardOwnTab() {
+  stopClosing();
+  const tabId = ownTab;
+  ownTab = null;
+  if (tabId !== null) void chrome.tabs.remove(tabId).catch(() => {});
 }
 
 function stopClosing() {
