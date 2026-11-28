@@ -368,6 +368,39 @@ describe('composeInbox: marks apply to one occurrence', () => {
     expect(view.done.map((item) => item.key)).toEqual(['session:s-1:perm-a']);
   });
 
+  // Done on a card whose answer is still owed writes only its mark: the bot
+  // and the agent keep waiting, the card stays put away while they do, and
+  // their next wait is a new item.
+  it('keeps a pending approval and decision put away while they wait, and lists the next ones', () => {
+    const marks = [mark('approval:a-1', 'done'), mark('session:s-1:perm-a', 'done')];
+    const waiting = composeInbox(
+      sources({
+        approvals: [approval('a-1', 5)],
+        sessions: [session('s-1', { decision: permission('perm-a') })],
+      }),
+      marks,
+      NOW,
+    );
+    expect(waiting.open).toEqual([]);
+    expect(waiting.done.map((item) => item.key).sort()).toEqual([
+      'approval:a-1',
+      'session:s-1:perm-a',
+    ]);
+
+    const next = composeInbox(
+      sources({
+        approvals: [approval('a-1', 5), approval('a-2', 1)],
+        sessions: [session('s-1', { decision: permission('perm-b') })],
+      }),
+      marks,
+      NOW,
+    );
+    expect(next.open.map((item) => item.key).sort()).toEqual([
+      'approval:a-2',
+      'session:s-1:perm-b',
+    ]);
+  });
+
   it('names a blocked session with no decision by when it blocked, as before', () => {
     expect(sessionItemKey(session('s-1', { observedSince: at(3) }))).toBe(
       `session:s-1:${at(3).toISOString()}`,
