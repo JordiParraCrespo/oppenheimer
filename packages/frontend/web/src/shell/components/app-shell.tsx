@@ -75,11 +75,7 @@ export function AppShell({ children, ...config }: ShellConfig & { children: Reac
       <SidebarProvider className="h-svh min-h-0">
         {/* A screen that hides the tab bar (a session) keeps the rail from
             768px, where it is the column; on a phone the screen gets its room. */}
-        {noTabBar && config.rail ? (
-          <div className="contents max-md:hidden">{config.rail}</div>
-        ) : (
-          config.rail
-        )}
+        <div className={cn('contents', noTabBar && 'max-md:hidden')}>{config.rail}</div>
         {noSidebar ? null : <AppSidebar />}
         {/* On a phone the rail is a tab bar floating at the bottom (`Rail`),
             so the column keeps clear of it, on the pane's grey so the room it
