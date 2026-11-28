@@ -169,9 +169,13 @@ async function main(): Promise<void> {
     const right = mine.filter((run) => run.right).length;
     const pass = right * 2 > mine.length;
     if (!pass) failed += 1;
-    console.log(`${pass ? 'pass' : 'FAIL'}  ${item.id.padEnd(12)} ${right}/${mine.length} right (expect ${item.expect})`);
+    console.log(
+      `${pass ? 'pass' : 'FAIL'}  ${item.id.padEnd(12)} ${right}/${mine.length} right (expect ${item.expect})`,
+    );
     for (const run of mine) {
-      console.log(`      ${run.urgent ? '[urgent] ' : ''}${run.notices} notice(s) ${JSON.stringify(run.answer).slice(0, 160)}`);
+      console.log(
+        `      ${run.urgent ? '[urgent] ' : ''}${run.notices} notice(s) ${JSON.stringify(run.answer).slice(0, 160)}`,
+      );
     }
   }
   const right = results.filter((run) => run.right).length;
