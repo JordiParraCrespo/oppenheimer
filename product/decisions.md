@@ -2257,6 +2257,12 @@ one its decision belongs to:
   history's note gives, only an image a message of that conversation
   carries (§3.1). A turn not offered the tool (a token
   without `bots:read`, a contact's turn) is told what it was before.
+- The design exports (`mockups/`, the Claude Design canvas frames the
+  console was first built from) were last ported on 2026-10-13 and last
+  synced on 2026-11-06; the console moved on in code. On 2026-11-28 the owner
+  had them removed, and the `design-export-port` skill with them: the design
+  system's code is the source now. The frames notes still name are in git
+  history at `76f39e946`.
 
 ## The design
 
@@ -3000,6 +3006,14 @@ one its decision belongs to:
   days ago and folds the older ones under "Show *n* older" at its foot,
   Linear's "past week" display option. Nothing is archived: the header
   counts every done task, and archiving stays a later step.
+- 2026-11-27: **the browser extension carries a cloud session's chat**
+  ([Cloud agents](design/sessions/cloud-agents.md), "The chat through the
+  extension"). The chat was kept only for the sessions the console launched,
+  from the transcript their hook sends, with replies waiting for the turn to
+  end (2026-11-07). The extension now carries every cloud session's chat
+  from claude.ai's own log, the person's messages included, adopting a
+  session started elsewhere, and posts console replies on claude.ai as the
+  person.
 - 2026-11-28: **a bot closes the sessions it finished with** (`design/bots/bots.md`
   §2 and §4.2's `close_session`). `close_session` was offered only for a
   failed session. The owner asked that bots hand heavy work to sessions and
