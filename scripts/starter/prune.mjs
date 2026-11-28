@@ -548,6 +548,17 @@ function prune(manifest, removedIds, options) {
     }
   }
 
+  // The duplication budget is a share of every line, so a removed app that
+  // held few copies leaves a higher share behind: set it to what is left.
+  try {
+    execFileSync('node', ['scripts/check-duplication.mjs', '--rebaseline'], {
+      cwd: ROOT,
+      stdio: 'inherit',
+    });
+  } catch {
+    // A project that pruned the check itself has no budget to set.
+  }
+
   // 5. What is left for a human (or the skill) to reconcile by hand.
   const identifiers = [
     ...features.flatMap((id) => manifest.features[id].identifiers),

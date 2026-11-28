@@ -6,8 +6,10 @@
  *
  * A copy is a run of at least `window` meaningful lines that appears more than
  * once, in one file or across files. A line is meaningful once it is trimmed
- * and its whitespace collapsed, and it is not blank, a comment, an import or a
- * lone closing bracket: those repeat everywhere and copy nothing. The share is
+ * and its whitespace collapsed, and it is not blank, a comment, an import or
+ * export list (every name of a multi-line `import { … }`, `export { … }` or Go
+ * `import ( … )` included) or a lone closing bracket: those repeat everywhere
+ * and copy nothing. The share is
  * the meaningful lines inside a copy over every meaningful line, counted apart
  * for production code and for tests, since a test's arrange block repeats by
  * design more than a feature does.
@@ -18,6 +20,11 @@
  *   node scripts/check-duplication.mjs           check against the budget
  *   node scripts/check-duplication.mjs --list    the largest copies outside tests
  *   node scripts/check-duplication.mjs --list --tests   the same, in tests
+ *   node scripts/check-duplication.mjs --rebaseline     set the ceilings to the shares now
+ *
+ * `--rebaseline` is for a tree that lost code, not one that gained copies:
+ * `scripts/starter/prune.mjs` runs it after removing an app, since a share is
+ * over all lines and an app with few copies leaves a higher one behind.
  *
  * A share over its ceiling fails, naming the largest copies. Raising a ceiling
  * is the user's call, in its own commit, with the share it replaces; a share
@@ -25,11 +32,13 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+const BUDGET = join(ROOT, 'scripts/duplication-budget.json');
 
 const SOURCE = /\.(ts|tsx|js|mjs|cjs|go)$/;
 
@@ -40,6 +49,12 @@ const GENERATED =
 const TEST = /(\.(spec|test|e2e)\.[cm]?[jt]sx?$|_test\.go$|\/__tests__\/|\/test\/|\/testdata\/)/;
 
 const TRIVIAL = /^(\/\/|\/\*|\*|#|import\b|\} from |[})\];,]+$)/;
+
+/** The first line of a list of names that runs on to later lines: `import {`, `export type {`, Go's `import (`. */
+const LIST_OPENS = /^(?:(?:import|export)(?: type)?(?: [\w$]+,)? \{|import \()$/;
+
+/** The line that closes it: `} from '…';`, `};`, `}` or `)`. */
+const LIST_CLOSES = /^[})]/;
 
 /** One line as it is compared: trimmed, whitespace collapsed. */
 const normalise = (line) => line.trim().replace(/\s+/g, ' ');
@@ -56,8 +71,17 @@ export function findCopies(files, window) {
   const index = new Map();
   for (const { path, text } of files) {
     const meaningful = [];
+    let inList = false;
     text.split('\n').forEach((raw, i) => {
       const line = normalise(raw);
+      if (inList) {
+        if (LIST_CLOSES.test(line)) inList = false;
+        return;
+      }
+      if (LIST_OPENS.test(line)) {
+        inList = true;
+        return;
+      }
       if (line !== '' && !TRIVIAL.test(line)) meaningful.push({ at: i + 1, line });
     });
     lines.set(path, meaningful);
@@ -165,20 +189,25 @@ export function check(measured, budget, slack = 0.25) {
 }
 
 function trackedSources() {
-  return execFileSync('git', ['ls-files', 'apps', 'packages'], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    maxBuffer: 1e8,
-  })
-    .split('\n')
-    .filter((path) => SOURCE.test(path) && !GENERATED.test(path));
+  return (
+    execFileSync('git', ['ls-files', 'apps', 'packages'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      maxBuffer: 1e8,
+    })
+      .split('\n')
+      .filter((path) => SOURCE.test(path) && !GENERATED.test(path))
+      // A tracked file deleted from the working tree (a prune, a change not yet
+      // staged) has nothing left to copy.
+      .filter((path) => existsSync(join(ROOT, path)))
+  );
 }
 
 const describe = (copy) =>
   `  ${copy.lines} lines  ${copy.a.path}:${copy.a.from}-${copy.a.to}  ≡  ${copy.b.path}:${copy.b.from}-${copy.b.to}`;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const budget = JSON.parse(readFileSync(join(ROOT, 'scripts/duplication-budget.json'), 'utf8'));
+  const budget = JSON.parse(readFileSync(BUDGET, 'utf8'));
   const files = trackedSources().map((path) => ({
     path,
     text: readFileSync(join(ROOT, path), 'utf8'),
@@ -187,6 +216,21 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const measured = shares(perFile);
   const tests = process.argv.includes('--tests');
   const largest = copies.filter((copy) => (isTest(copy.a.path) || isTest(copy.b.path)) === tests);
+
+  if (process.argv.includes('--rebaseline')) {
+    const ceiling = ({ lines, copied }) =>
+      lines === 0 ? 0 : Math.ceil((copied / lines) * 10_000) / 100;
+    const next = {
+      ...budget,
+      production: { maxPercent: ceiling(measured.production) },
+      tests: { maxPercent: ceiling(measured.tests) },
+    };
+    writeFileSync(BUDGET, `${JSON.stringify(next, null, 2)}\n`);
+    console.log(
+      `duplication budget: production ${next.production.maxPercent}%, tests ${next.tests.maxPercent}%`,
+    );
+    process.exit(0);
+  }
 
   if (process.argv.includes('--list')) {
     for (const copy of largest.slice(0, 50)) console.log(describe(copy));

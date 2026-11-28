@@ -88,3 +88,39 @@ test('a share over its ceiling fails; one well under it says the ceiling can com
   assert.deepEqual(under.failures, []);
   assert.deepEqual(under.notes, ['tests: 1% against a budget of 2%; lower maxPercent to 1']);
 });
+
+test('the names of a multi-line import or export list copy nothing', () => {
+  // Two modules importing the same dozen names from one package are not a
+  // copy, and neither are two barrels re-exporting them; counting them made
+  // every new controller "a copy" of the last one.
+  const names = Array.from({ length: 12 }, (_, i) => `  Name${i},`).join('\n');
+  const lists = [
+    `import {\n${names}\n} from '@nestjs/common';`,
+    `import type {\n${names}\n} from './types';`,
+    `export {\n${names}\n} from './components';`,
+    `export {\n${names}\n};`,
+    `import (\n${names.replace(/Name(\d+),/g, '"pkg/name$1"')}\n)`,
+  ].join('\n');
+  const { copies, perFile } = findCopies(
+    [
+      { path: 'apps/a/one.ts', text: lists },
+      { path: 'apps/b/two.ts', text: lists },
+    ],
+    10,
+  );
+  assert.deepEqual(copies, []);
+  assert.equal(perFile.get('apps/a/one.ts').lines, 0);
+});
+
+test('a function that opens with a brace is not a list, and its body still counts', () => {
+  const fn = `export function run() {\n${body('x')}\n}`;
+  const { copies } = findCopies(
+    [
+      { path: 'a.ts', text: fn },
+      { path: 'b.ts', text: fn },
+    ],
+    10,
+  );
+  assert.equal(copies.length, 1);
+  assert.equal(copies[0].lines, 13);
+});
