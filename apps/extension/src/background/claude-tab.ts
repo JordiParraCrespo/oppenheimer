@@ -32,7 +32,12 @@ export const postFromClaudeTab: ClaudePost = async (url, body, headers) => {
     // on its way and starts again once it has answered.
     if (tabId === 'own') stopClosing();
     const id = tabId === 'own' ? await openOwnTab().catch(() => null) : tabId;
-    if (id === null) break;
+    if (id === null) {
+      // Our tab did not load: its timer goes again, so it is closed and the
+      // next post opens a fresh one, not waits on this one for good.
+      if (tabId === 'own' && ownTab !== null) closeLater();
+      break;
+    }
     const answer = await ask(id, message);
     if (id === ownTab) closeLater();
     // No script answered in that tab (opened before the extension, or gone):

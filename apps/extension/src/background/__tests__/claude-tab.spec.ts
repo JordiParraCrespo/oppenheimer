@@ -44,4 +44,48 @@ describe('posting from a claude.ai tab of the extension’s own', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(remove).toHaveBeenCalledWith(7);
   });
+
+  it('closes a tab of its own that stopped loading, and opens a fresh one for the next post', async () => {
+    vi.useFakeTimers();
+    const remove = vi.fn(async () => {});
+    let tabs = 7;
+    let loading = false;
+    const tab: { answer?: (answer: unknown) => void } = {};
+    vi.stubGlobal('chrome', {
+      tabs: {
+        query: async () => [],
+        create: async () => {
+          tabs += 1;
+          loading = false;
+          return { id: tabs };
+        },
+        get: async (id: number) => ({ id, status: loading ? 'loading' : 'complete' }),
+        remove,
+        onUpdated: { addListener: () => {}, removeListener: () => {} },
+        sendMessage: () =>
+          new Promise((resolve) => {
+            tab.answer = resolve;
+          }),
+      },
+    });
+    const { postFromClaudeTab } = await import('../claude-tab');
+
+    const first = postFromClaudeTab('https://claude.ai/v1/x', {}, {});
+    await vi.advanceTimersByTimeAsync(0);
+    tab.answer?.({ status: 200 });
+    await first;
+    // The tab stops loading: the next post waits for it, then gives up.
+    loading = true;
+    const stuck = postFromClaudeTab('https://claude.ai/v1/x', {}, {});
+    await vi.advanceTimersByTimeAsync(21_000);
+    expect(await stuck).toEqual({ status: 0 });
+    // Breaks if its idle timer stays stopped: the dead tab is kept for good
+    // and every later reply is refused.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(remove).toHaveBeenCalledWith(8);
+    const next = postFromClaudeTab('https://claude.ai/v1/x', {}, {});
+    await vi.advanceTimersByTimeAsync(0);
+    tab.answer?.({ status: 200 });
+    expect(await next).toEqual({ status: 200 });
+  });
 });

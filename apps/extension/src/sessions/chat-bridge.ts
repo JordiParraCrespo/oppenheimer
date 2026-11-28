@@ -96,6 +96,8 @@ export function createChatBridge({
   let syncProblem: string | null = null;
   /** Why the last claim of the replies failed, said until one goes through. */
   let claimProblem: string | null = null;
+  /** Why the last read of a session just replied to failed, said while it is hot. */
+  let hotProblem: string | null = null;
   /**
    * The loops running now, each on its own: a disconnect ends the reply and
    * hot loops at once while the sync loop may be mid-read, and a reconnect
@@ -120,6 +122,7 @@ export function createChatBridge({
     // Each loop's own problem, so one that went well never clears another's.
     const problem =
       claimProblem ??
+      hotProblem ??
       syncProblem ??
       (refusal ? `claude.ai refused a reply (${refusal.reason})` : null);
     if (problem) await writeState({ chatProblem: { at: now(), detail: problem } });
@@ -127,6 +130,8 @@ export function createChatBridge({
   }
 
   async function replyLoop() {
+    // A claim that failed before a disconnect is not said again after it.
+    claimProblem = null;
     for (;;) {
       const { oppenheimer, sessions } = await readState();
       if (!oppenheimer) return;
@@ -193,13 +198,24 @@ export function createChatBridge({
 
   /** Reads each session just replied to every few seconds, whatever the sync loop is doing. */
   async function hotLoop() {
+    hotProblem = null;
     for (;;) {
       if (!(await connected())) return;
       const clock = Date.now();
       for (const [id, at] of hot) if (clock - at > HOT_MS) hot.delete(id);
+      // This loop's own problem: a session just replied to whose log will
+      // not come is said while it is hot, whatever the sync loop finds.
+      let problem: string | null = null;
       for (const id of hot.keys()) {
         if (reading.has(id)) continue;
-        await syncOne(id).catch(() => null);
+        const failed = await syncOne(id).catch((error) =>
+          String((error as Error).message ?? error),
+        );
+        problem ??= failed;
+      }
+      if (problem !== hotProblem) {
+        hotProblem = problem;
+        await sayProblem();
       }
       await sleep(hot.size > 0 ? HOT_READ_MS : IDLE_HOT_MS);
     }

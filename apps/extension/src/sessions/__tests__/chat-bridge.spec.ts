@@ -466,4 +466,54 @@ describe('a pass over the sessions that are moving', () => {
       delete data.oppenheimer;
     }
   }, 20_000);
+
+  it('keeps saying a session just replied to cannot be read, while it is hot', async () => {
+    const data = fakeStorage({
+      oppenheimer: { apiUrl: 'http://localhost:3001', token: 'oppenheimer_pat_x' },
+      sessions: {
+        [FIRST]: {
+          id: FIRST,
+          title: 'First',
+          state: 'done',
+          reason: null,
+          repo: null,
+          updatedAt: '2026-11-20T10:00:00Z',
+        },
+      },
+      // Read to its end long ago: only the hot loop reads it now.
+      chatSync: {
+        [FIRST]: { sent: 1, at: '2026-11-20T10:00:00Z', copy: 5, readAt: '2026-11-20T10:00:00Z' },
+      },
+    });
+    let offer = true;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = String(input);
+        if (url.includes('claude.ai')) throw new TypeError('Failed to fetch');
+        if (url.endsWith('/cloud-replies/claim')) {
+          const replies = offer ? [{ id: 'r1', cloudSessionId: FIRST, text: 'hi' }] : [];
+          offer = false;
+          return json({ replies });
+        }
+        return json({ delivered: true });
+      }),
+    );
+    vi.stubGlobal('navigator', { onLine: true });
+    createChatBridge({
+      claudeHeaders: async () => ({}),
+      serial: (task) => task(),
+      postToClaude: async () => ({ status: 200 }),
+    }).run();
+    try {
+      await vi.waitFor(() => expect(data.chatProblem).toBeDefined(), { timeout: 5_000 });
+      // Past the sync loop's next clean pass, which comes every 10 s.
+      await new Promise((resolve) => setTimeout(resolve, 11_500));
+      // Breaks if the hot loop's failure has no slot of its own: the sync
+      // loop, finding nothing wrong, clears it, and the popup reads fine.
+      expect(data.chatProblem).toBeDefined();
+    } finally {
+      delete data.oppenheimer;
+    }
+  }, 25_000);
 });
