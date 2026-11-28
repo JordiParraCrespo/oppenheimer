@@ -3007,7 +3007,8 @@ one its decision belongs to:
   the sessions they opened once done: a session a bot started is now
   closed when its work is reported and nothing is left to come back to, and
   kept, with the reason said, while a review, unpushed work or a follow-up
-  hangs on it.
+  hangs on it. A bot may close only a session it started itself; until
+  then any bot's session was closable by any bot.
 
 ## The roadmap
 

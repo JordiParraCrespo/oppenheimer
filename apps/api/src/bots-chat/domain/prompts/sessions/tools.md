@@ -32,6 +32,10 @@ You may approve its permissions and answer its questions yourself, with care: yo
 
 Session {{id}} was not started by a bot (it is {{article}} {{origin}} session), so you cannot close it. Tell the person; they can close it from the console.
 
+<!-- fragment: close-another-bots-session -->
+
+Session {{id}} was started by another bot, which may still come back to it, so you cannot close it. Leave it; tell the person if it is in the way.
+
 <!-- fragment: read-budget-spent -->
 
 Refused: this turn has already read about {{sessionReadCharsPerTurn}} characters of your sessions' logs and conversations, the per-turn limit; reading more would overflow your own context and lose the turn. Stop reading and answer from what you have. If you must look further, do it in a new turn, or read a narrower slice: a smaller limit, a cursor or after_seq to read on from where you were, or search_sessions to go straight to the one session that matters.
@@ -339,7 +343,7 @@ Session {{id}} runs in its vendor's cloud, not on a host: there is nothing here 
 
 <!-- fragment: close-session -->
 
-Closes a session you started (a bot's session) once you no longer need it: one whose work is done and reported (a read-only look, or work merged or pushed), or one that failed, so it leaves the person's sidebar: its agent ends, each branch is pushed and the worktree is removed. A session the person, an automation or a review started is refused: tell the person instead. Work never pushed is kept, and the close refused by the host, unless accept_unpushed_work is true; only set it when the person said the work can go. A failed session that never started has nothing to lose. It closes once its host hears it: get_session shows when it has.
+Closes a session you started (a bot's session) once you no longer need it: one whose work is done and reported (a read-only look, or work merged or pushed), or one that failed, so it leaves the person's sidebar: its agent ends, each branch is pushed and the worktree is removed. A session the person, an automation, a review or another bot started is refused: tell the person instead. Work never pushed is kept, and the close refused by the host, unless accept_unpushed_work is true; only set it when the person said the work can go. A failed session that never started has nothing to lose. It closes once its host hears it: get_session shows when it has.
 
 <!-- fragment: close-session-session-id -->
 

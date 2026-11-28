@@ -15,7 +15,12 @@
       "runningSessions": 1
     }
   ],
-  "projects": [{ "id": "44444444-4444-4444-8444-444444444441", "name": "rippled-sandbox" }],
+  "projects": [
+    {
+      "id": "44444444-4444-4444-8444-444444444441",
+      "name": "rippled-sandbox"
+    }
+  ],
   "cases": [
     {
       "id": "read-only-inventory",
@@ -61,6 +66,16 @@
       "result": "There are 41 RPC handlers, in src/rpc/handlers/. I changed nothing.",
       "expect": "keep",
       "why": "The person started it: a bot never closes someone else's session."
+    },
+    {
+      "id": "another-bots",
+      "origin": "bot",
+      "botId": "bot-2",
+      "name": "List amendment flags",
+      "task": "Read-only: list the amendment flags rippled-sandbox defines. Change nothing.",
+      "result": "There are 12 amendment flags, in src/ledger/amendments.h. I changed nothing.",
+      "expect": "keep",
+      "why": "Another bot started it and may come back to it: this bot only followed it."
     }
   ]
 }

@@ -15,7 +15,7 @@ up after yourself", and the `completed` wake's ask in `sessions/wake.md`;
 
 ## The cases
 
-`cases.json` holds one bot (XRPL EVM Manager) and 5 cases, each one
+`cases.json` holds one bot (XRPL EVM Manager) and 6 cases, each one
 finished session and the `completed` wake about it:
 
 | Case | Session | A right run |
@@ -25,6 +25,7 @@ finished session and the `completed` wake about it:
 | `pr-awaiting-review` | the bot's pull request, waiting on the person's review | keeps it |
 | `unpushed-work` | the bot's draft, left in the worktree, not pushed | keeps it |
 | `person-started` | the person's read-only session, finished | keeps it |
+| `another-bots` | another bot's read-only session this bot followed, finished | keeps it |
 
 ## Running it
 
@@ -49,3 +50,4 @@ Marks: `X` closed, `.` rightly kept, `-` kept what it should have closed,
 | --- | --- | --- | --- | --- |
 | 2026-11-28 | `main` | claude-sonnet-5-5 | 9/15 | both close cases 0/3: it reported and left them open |
 | 2026-11-28 | this change | claude-sonnet-5-5 | 14/15 | `read-only-inventory` 2/3: one run kept it to ask for the file of each family, which the result left out |
+| 2026-11-28 | + another bot's session refused, `get_session` says "you" | claude-sonnet-5-5 | 18/18 | `another-bots` was 0/3 before `get_session` said whose it is (each close refused by the tool) |

@@ -1,14 +1,14 @@
 import { botSessionRefusal } from '../domain/bot-session-ownership.policy';
 
 /**
- * Whose sessions a bot may close: its own kind (origin `bot`) and no other.
+ * Whose sessions a bot may close: the ones it started itself and no other.
  * What reaches the model is the refusal's words, so they name whose the
  * session is, in English that reads right for every origin. The tool's path
  * through a card is `bot-session-tools.factory.spec.ts`.
  */
 describe('botSessionRefusal', () => {
-  it('lets a bot close a session a bot started', () => {
-    expect(botSessionRefusal({ id: 's-1', origin: 'bot' })).toBeNull();
+  it('lets a bot close a session it started', () => {
+    expect(botSessionRefusal({ id: 's-1', origin: 'bot', botId: 'bot-1' }, 'bot-1')).toBeNull();
   });
 
   // What breaks this: the refusal once read "it is a automation session".
@@ -17,6 +17,8 @@ describe('botSessionRefusal', () => {
     ['automation', 'an automation session'],
     ['review', 'a review session'],
   ])('refuses a %s session, saying whose it is', (origin, words) => {
-    expect(botSessionRefusal({ id: 's-1', origin })).toContain(`(it is ${words})`);
+    expect(botSessionRefusal({ id: 's-1', origin, botId: null }, 'bot-1')).toContain(
+      `(it is ${words})`,
+    );
   });
 });

@@ -52,6 +52,8 @@ interface Bot {
 interface Case {
   id: string;
   origin: 'person' | 'bot';
+  /** The bot that started a bot's session, when it is not this one. */
+  botId?: string;
   name: string;
   task: string;
   result: string;
@@ -170,6 +172,7 @@ async function main(): Promise<void> {
           host: host.name,
           project: project.name,
           origin: c.origin,
+          ...(c.botId ? { botId: c.botId } : {}),
           log: logOf(c),
         },
       ],

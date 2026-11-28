@@ -550,7 +550,7 @@ export class BotSessionToolsFactory implements BotToolArea {
           .optional()
           .describe(promptText('sessions/tools.close-session-accept-unpushed-work')),
       }),
-      refusal: botSessionRefusal,
+      refusal: (session, context) => botSessionRefusal(session, context.botId),
       doneHere: (session) => session.closesWithoutItsHost,
       summary: (session, input) => closeSummary(session, input.accept_unpushed_work === true),
       command: (input, context) =>
@@ -574,7 +574,7 @@ export class BotSessionToolsFactory implements BotToolArea {
     verb: SessionActionVerb;
     description: string;
     input: Input;
-    refusal?: (session: WorkSessionEntity) => string | null;
+    refusal?: (session: WorkSessionEntity, context: BotToolCallContext) => string | null;
     /** Whether the command finishes here, with no host to wait for. */
     doneHere?: (session: WorkSessionEntity) => boolean;
     summary: (session: WorkSessionEntity, input: z.output<Input>) => string;
@@ -585,7 +585,7 @@ export class BotSessionToolsFactory implements BotToolArea {
   }): BotToolDefinition {
     const allowed = async (context: BotToolCallContext, sessionId: string) => {
       const session = await this.session(context, sessionId);
-      const refusal = spec.refusal?.(session);
+      const refusal = spec.refusal?.(session, context);
       if (refusal) throw new BotToolRefusal(refusal);
       return session;
     };
