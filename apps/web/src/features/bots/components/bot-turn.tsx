@@ -13,7 +13,6 @@ import {
   useLocale,
 } from '@oppenheimer/frontend-web';
 import {
-  BOT_PROVIDER_CATALOG,
   type BotAttachment,
   type BotSubagentProgress,
   botModelOf,
@@ -26,18 +25,16 @@ import { BotMessageText } from '@/features/bots/components/bot-message-text';
 import { BotReply } from '@/features/bots/components/bot-reply';
 import { BotSteerMessage } from '@/features/bots/components/bot-steer-message';
 import { BotTurnFailure } from '@/features/bots/components/bot-turn-failure';
-import { BotTurnLive } from '@/features/bots/components/bot-turn-live';
+import { BotTurnLiveLine } from '@/features/bots/components/bot-turn-live-line';
 import { useToolCallsShownInChat } from '@/features/bots/hooks/use-tool-calls-shown';
 import {
   type ChatTurnBlock,
   compactTokens,
-  liveLineFor,
   replyText,
   turnDurationMs,
   turnPhase,
   turnTrail,
 } from '@/features/bots/lib/chat-turns';
-import { runningStep } from '@/features/bots/lib/tool-activity';
 
 /**
  * One turn of the chat: your message as a bubble on the right, its time and
@@ -88,8 +85,9 @@ export function BotTurn({
   block: ChatTurnBlock;
   live: string | undefined;
   /**
-   * Whether this is the turn the bot is on (the running one, else the oldest
-   * queued): only that one draws its live line.
+   * Whether this turn draws the live line: the turn the bot is on (the running
+   * one, else the oldest queued), unless turns queue under it, when the
+   * transcript draws the line below them (`BotTurnLiveLine`).
    */
   current: boolean;
   /**
@@ -118,7 +116,6 @@ export function BotTurn({
   const phase = turn ? turnPhase(turn, block.answer.length > 0 || Boolean(live)) : null;
   const active = turn?.isActive ?? false;
   const text = replyText(block);
-  const step = active ? runningStep(block.answer) : undefined;
   // Queued behind the turn the bot is on: the chat draws one live line, that turn's.
   const behind = active && !current;
   // A turn that ended without a word or a token never reached its model: nothing to trail.
@@ -150,12 +147,6 @@ export function BotTurn({
         .filter(Boolean)
         .join(' · ')
     : undefined;
-  const line = liveLineFor(toolCallsShown, {
-    step,
-    subagents,
-    startedAt: turn?.startedAt ?? null,
-    writing: Boolean(live),
-  });
 
   return (
     <div className="flex flex-col gap-4.5">
@@ -231,21 +222,15 @@ export function BotTurn({
           ),
         )}
         {live ? <BotReply content={live} streaming /> : null}
-        {behind
-          ? null
-          : (working ??
-            (turn && active && line ? (
-              <BotTurnLive
-                queued={turn.status === 'queued'}
-                step={line.step}
-                subagents={line.subagents}
-                writing={Boolean(live)}
-                waitingOn={waitingOn}
-                provider={BOT_PROVIDER_CATALOG[turn.provider].label}
-                since={line.since}
-                seed={turn.startedAt?.getTime() ?? 0}
-              />
-            ) : null))}
+        {behind ? null : (
+          <BotTurnLiveLine
+            block={block}
+            live={live}
+            working={working}
+            waitingOn={waitingOn}
+            subagents={subagents}
+          />
+        )}
         {turn && phase === 'failed' ? (
           <BotTurnFailure
             turn={turn}
