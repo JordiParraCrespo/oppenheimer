@@ -55,10 +55,20 @@ function writeArtifact(queryClient: QueryClient, artifact: ArtifactEntity): void
   );
 }
 
-/** Opens a page's public link; the page and its card read it at once. */
+/**
+ * Opens a page's public link; the page and its card read it at once, unless
+ * the page on screen is already newer: a bot's replace can land while the
+ * share is in flight, and the stream reads the new, unshared page before this
+ * answer, which is the old page with a link the replace closed. Both are read
+ * again after, so the screen settles on what the server holds.
+ */
 export const useShareArtifact = mutation<ArtifactEntity, string>({
   run: (app, id) => app.artifacts.share(id),
-  update: (queryClient, artifact) => writeArtifact(queryClient, artifact),
+  update: (queryClient, artifact) => {
+    const current = queryClient.getQueryData<ArtifactEntity>(artifactsKeys.detail(artifact.id));
+    if (!current || artifact.updatedAt >= current.updatedAt) writeArtifact(queryClient, artifact);
+    return queryClient.invalidateQueries({ queryKey: artifactsKeys.all });
+  },
 });
 
 /** Closes a page's public link; the page and its card lose it at once. */
