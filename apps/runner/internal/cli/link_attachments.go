@@ -32,31 +32,25 @@ func (h *linkHandler) attach(ctx context.Context, m link.SessionAttach, epoch ui
 	readCtx, cancel := context.WithCancel(context.Background())
 	att := &attachment{
 		id: m.AttachmentID, sessionID: m.SessionID, window: m.Window, pty: pty, cancel: cancel,
-		flow: newFlowWindow(), epoch: epoch, input: make(chan []byte, attachmentInput), readOnly: readOnly,
+		flow: link.NewFlowWindow(), epoch: epoch, input: make(chan []byte, attachmentInput), readOnly: readOnly,
 		history: make(chan int, 1),
 	}
 	if m.ChatTail {
 		// The console can ask for older turns, so the chat goes tail first.
 		att.chatOlder = make(chan int64, 1)
 	}
-	h.mu.Lock()
-	if !h.linkUp || h.epoch != epoch {
-		h.mu.Unlock()
+	previous, held, ok := h.streams.Add(m.AttachmentID, epoch, att)
+	if !ok {
 		cancel()
 		_ = pty.Close()
 		return
 	}
-	previous := h.attachments[m.AttachmentID]
-	h.attachments[m.AttachmentID] = att
-	early, hadEarly := h.earlyResize[m.AttachmentID]
-	delete(h.earlyResize, m.AttachmentID)
-	h.mu.Unlock()
 	// The viewport the browser sent while this attachment was still opening.
-	if hadEarly {
+	if early, hadEarly := held.(link.SessionResize); hadEarly {
 		_ = pty.Resize(sessionsapp.Size{Cols: clampSize(early.Cols), Rows: clampSize(early.Rows)})
 	}
 	if previous != nil {
-		previous.stop()
+		stopStream(previous)
 	}
 	go h.pump(readCtx, att)
 	go h.inputPump(readCtx, att)
@@ -211,7 +205,7 @@ func (h *linkHandler) pump(ctx context.Context, att *attachment) {
 	for {
 		// Flow control: the read waits while the browser's window is spent,
 		// so tmux's own buffer, not this process, holds a runaway pane.
-		if !att.flow.acquire(ctx) {
+		if !att.flow.Acquire(ctx) {
 			return
 		}
 		n, err := att.pty.Read(buf)
@@ -220,9 +214,9 @@ func (h *linkHandler) pump(ctx context.Context, att *attachment) {
 			// send it and the browser's credit may come back before this line
 			// would run, and a credit that finds nothing in flight is lost.
 			// A frame that never left gives its reservation back.
-			att.flow.sent(n)
+			att.flow.Sent(n)
 			if sendErr := h.sendOutput(ctx, att, buf[:n]); sendErr != nil {
-				att.flow.credit(n)
+				att.flow.Credit(n)
 				if ctx.Err() != nil {
 					return
 				}
@@ -241,11 +235,7 @@ func (h *linkHandler) pump(ctx context.Context, att *attachment) {
 	}
 	// The PTY ended on its own — the window closed, or tmux went — so the id
 	// is free and the control plane is told.
-	h.mu.Lock()
-	if h.attachments[att.id] == att {
-		delete(h.attachments, att.id)
-	}
-	h.mu.Unlock()
+	h.streams.Release(att.id, att)
 	// Its context ends with it, or inputPump, waiting on it, never returns.
 	att.stop()
 	_ = h.client.Send(link.AttachmentClosed{Type: "attachment.closed", AttachmentID: att.id, Reason: "pty closed"})
@@ -269,18 +259,7 @@ func (h *linkHandler) input(ctx context.Context, m link.SessionInput) {
 // so the attach can apply it as soon as it exists. Only the newest is kept:
 // the browser resends on every change, and what the pane needs is the latest.
 func (h *linkHandler) holdResize(m link.SessionResize) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if _, open := h.attachments[m.AttachmentID]; open {
-		return
-	}
-	// Made here rather than only at construction: the handler is also built as
-	// a literal in tests, and a viewport dropped on a nil map would be a pane
-	// stuck at 80x24 rather than a failure anybody sees.
-	if h.earlyResize == nil {
-		h.earlyResize = map[uint32]link.SessionResize{}
-	}
-	h.earlyResize[m.AttachmentID] = m
+	h.streams.Hold(m.AttachmentID, m)
 }
 
 func (h *linkHandler) resize(m link.SessionResize) bool {
@@ -295,13 +274,7 @@ func (h *linkHandler) resize(m link.SessionResize) bool {
 // release takes att out of the table if it is still there, and reports
 // whether it was — so only one caller goes on to close it.
 func (h *linkHandler) release(att *attachment) bool {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if h.attachments[att.id] != att {
-		return false
-	}
-	delete(h.attachments, att.id)
-	return true
+	return h.streams.Release(att.id, att)
 }
 
 // closeAttachment ends an attachment the host gave up on and tells the
@@ -312,20 +285,17 @@ func (h *linkHandler) closeAttachment(att *attachment, reason string) {
 }
 
 func (h *linkHandler) detach(id uint32) {
-	h.mu.Lock()
-	att := h.attachments[id]
-	delete(h.attachments, id)
-	h.mu.Unlock()
-	if att != nil {
-		att.stop()
+	if st, ok := h.streams.Take(id, isAttachment); ok {
+		st.(*attachment).stop()
 	}
 }
 
 func (h *linkHandler) attachmentByID(id uint32) *attachment {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.attachments[id]
+	att, _ := h.streams.Get(id).(*attachment)
+	return att
 }
+
+func isAttachment(st link.Stream) bool { _, ok := st.(*attachment); return ok }
 
 // Attachment ids are printed in logs as hex, for a person matching them to
 // the control plane's; nothing parses them back.

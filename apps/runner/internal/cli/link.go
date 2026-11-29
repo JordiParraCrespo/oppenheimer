@@ -118,25 +118,11 @@ type linkHandler struct {
 	// not send it twice.
 	codexReporting sync.Map
 
-	mu          sync.Mutex
-	attachments map[uint32]*attachment
-	// screens are the browsers watching a session's device, by attachment id.
-	screens map[uint32]*deviceAttachment
-	// tunnels are the relay's connections to sessions' ports, by attachment id.
-	tunnels map[uint32]*tunnel
-	// opening holds the port attachments still being dialled, true once the
-	// relay hung one up meanwhile: the open sees it and closes what it dialled.
-	opening map[uint32]bool
-	// earlyResize holds a viewport that arrived before its attachment was
-	// registered, by attachment id. The browser sends its size the moment the
-	// socket opens, which is while the host is still opening the PTY; applied
-	// by attach once the attachment exists, so the pane is not left at 80x24.
-	earlyResize map[uint32]link.SessionResize
-	epoch       uint64
-	// linkUp is whether epoch's link is still up. Disconnected clears it
-	// without a new epoch, so an attach finishing after the drop sees that
-	// the link it was for is gone.
-	linkUp bool
+	// streams are the open attachments (terminals, port tunnels, device
+	// screens) and the link they belong to.
+	streams link.Streams
+
+	mu sync.Mutex
 	// decided holds the sessions whose stop the control plane ordered: the
 	// API already wrote that entry, so the observation it causes is not
 	// reported a second time. A stop the host sees on its own — tmux gone
@@ -150,7 +136,7 @@ type attachment struct {
 	window    int
 	pty       sessionsapp.Attachment
 	cancel    context.CancelFunc
-	flow      *flowWindow
+	flow      *link.FlowWindow
 	// epoch is the link that allocated the id, for the log.
 	epoch uint64
 	// input is the keystrokes waiting for the PTY. inputPump writes them, so
@@ -175,8 +161,11 @@ type attachment struct {
 
 // stop ends an attachment's PTY, its reads and its direct path. The caller
 // has already taken it out of the table (or is replacing the table).
+// Credit is the browser's acknowledgement of bytes it consumed.
+func (att *attachment) Credit(bytes int) { att.flow.Credit(bytes) }
+
 func (att *attachment) stop() {
-	att.flow.close()
+	att.flow.Close()
 	att.cancel()
 	_ = att.pty.Close()
 	att.path.close()
@@ -201,14 +190,14 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 	life, endLife := context.WithCancel(ctx)
 	defer endLife()
 	handler := &linkHandler{
-		app: a, identity: identity, logger: logger, attachments: map[uint32]*attachment{}, earlyResize: map[uint32]link.SessionResize{},
+		app: a, identity: identity, logger: logger,
 		decided:   map[string]bool{},
 		bootToken: a.Pairing.BootToken, life: life, endLife: endLife, lanes: newLanes(),
 		direct: direct.NewAnswerer(direct.Options{Logger: logger, Prove: func(transcript []byte) ([]byte, []byte, error) {
 			return a.Pairing.ProveDirect(transcript)
 		}}),
-		devices: a.Devices, screens: map[uint32]*deviceAttachment{},
-		ports: a.Ports, tunnels: map[uint32]*tunnel{}, opening: map[uint32]bool{},
+		devices: a.Devices,
+		ports:   a.Ports,
 		desktop: a.Desktop,
 	}
 	client, err := link.New(link.Options{
@@ -377,20 +366,18 @@ func (h *linkHandler) heartbeatFrom(facts hostdomain.Facts) link.Heartbeat {
 func (h *linkHandler) currentEpoch() uint64 {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.epoch
+	return h.streams.Epoch()
 }
 
 // liveEpoch reports whether epoch's link is the one up.
 func (h *linkHandler) liveEpoch(epoch uint64) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.linkUp && h.epoch == epoch
+	return h.streams.Live(epoch)
 }
 
 func (h *linkHandler) Connected(_ context.Context, epoch uint64) {
-	h.mu.Lock()
-	h.epoch, h.linkUp = epoch, true
-	h.mu.Unlock()
+	h.streams.Connected(epoch)
 	// Whatever was not acked before the drop is sent again; the keys make the
 	// resend free on the other side.
 	h.reporter.Resend()
@@ -403,32 +390,34 @@ func (h *linkHandler) Disconnected(uint64) {
 	// The control plane drained its attachment table when the socket went, so
 	// every PTY here is streaming to nobody: close them, and the browsers
 	// reattach through the next epoch with fresh ids.
-	h.mu.Lock()
-	open := h.attachments
-	h.attachments = map[uint32]*attachment{}
-	screens := h.screens
-	h.screens = map[uint32]*deviceAttachment{}
-	tunnels := h.tunnels
-	h.tunnels = map[uint32]*tunnel{}
-	h.linkUp = false
-	h.mu.Unlock()
-	for _, att := range open {
-		att.stop()
+	for _, st := range h.streams.Disconnected() {
+		stopStream(st)
 	}
-	h.stopScreens(screens)
-	stopTunnels(tunnels)
+}
+
+// stopStream ends an attachment whose link is gone, whatever its kind.
+func stopStream(st link.Stream) {
+	switch st := st.(type) {
+	case *attachment:
+		st.stop()
+	case *deviceAttachment:
+		st.cancel()
+	case *tunnel:
+		st.close()
+	}
 }
 
 // Frame is a browser's keystrokes for an attachment. It runs on the read
 // loop, so it only queues them: the attachment's inputPump writes them to the
 // PTY, whose write blocks once the client behind it stops reading.
 func (h *linkHandler) Frame(_ context.Context, attachmentID uint32, bytes []byte) {
-	if t := h.tunnelByID(attachmentID); t != nil {
+	st := h.streams.Get(attachmentID)
+	if t, ok := st.(*tunnel); ok {
 		h.tunnelFrame(t, bytes)
 		return
 	}
-	att := h.attachmentByID(attachmentID)
-	if att == nil || att.readOnly {
+	att, ok := st.(*attachment)
+	if !ok || att.readOnly {
 		return
 	}
 	// The frame may be a view into the read buffer, which is not ours to keep.
@@ -592,12 +581,8 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 	case "attachment.credit":
 		var m link.AttachmentCredit
 		if msg.Decode(&m) == nil {
-			if att := h.attachmentByID(m.AttachmentID); att != nil {
-				att.flow.credit(m.Bytes)
-			} else if t := h.tunnelByID(m.AttachmentID); t != nil {
-				t.credit(m.Bytes)
-			} else if screen := h.screenByID(m.AttachmentID); screen != nil {
-				screen.credit(m.Bytes)
+			if st := h.streams.Get(m.AttachmentID); st != nil {
+				st.Credit(m.Bytes)
 			}
 		}
 	case link.TypeDeviceAttach:
@@ -644,9 +629,7 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 			// Known as opening from here, so a port.close that overtakes the
 			// dial is not lost.
 			epoch := h.currentEpoch()
-			h.mu.Lock()
-			h.opening[m.AttachmentID] = false
-			h.mu.Unlock()
+			h.streams.Dialing(m.AttachmentID)
 			go func() {
 				if h.liveEpoch(epoch) {
 					h.portOpen(m, epoch)
@@ -664,9 +647,7 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 			// Signing in to the server is a round trip or two: off the read
 			// loop, and known as opening from here, as a port is.
 			epoch := h.currentEpoch()
-			h.mu.Lock()
-			h.opening[m.AttachmentID] = false
-			h.mu.Unlock()
+			h.streams.Dialing(m.AttachmentID)
 			go func() {
 				if h.liveEpoch(epoch) {
 					h.desktopOpen(m, epoch)

@@ -60,8 +60,8 @@ func devicesHandler(t *testing.T, broken map[string]bool) (*linkHandler, *captur
 	sent := &capturedLink{}
 	h := &linkHandler{
 		app: &App{}, logger: logger, client: sent, reporter: link.NewReporter("run-test", sent, logger),
-		attachments: map[uint32]*attachment{}, decided: map[string]bool{},
-		life: context.Background(), lanes: newLanes(),
+		decided: map[string]bool{},
+		life:    context.Background(), lanes: newLanes(),
 		devices: devapp.New(devapp.Options{
 			Devices: []devdomain.Device{
 				{Serial: "UDID-1", Name: "iPhone 17 Pro", Platform: devdomain.IOS},
@@ -69,7 +69,6 @@ func devicesHandler(t *testing.T, broken map[string]bool) (*linkHandler, *captur
 			},
 			Screens: hostScreens{broken: broken},
 		}),
-		screens: map[uint32]*deviceAttachment{},
 	}
 	t.Cleanup(func() { h.lanes.close(time.Second) })
 	h.Connected(context.Background(), 1)

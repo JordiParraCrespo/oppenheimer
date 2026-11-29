@@ -38,7 +38,7 @@ type deviceAttachment struct {
 	replaced chan struct{}
 }
 
-func (d *deviceAttachment) credit(bytes int) {
+func (d *deviceAttachment) Credit(bytes int) {
 	select {
 	case d.credits <- bytes:
 	default:
@@ -61,15 +61,15 @@ func (h *linkHandler) deviceAttach(m link.DeviceAttach, epoch uint64) {
 		return
 	}
 	att := &deviceAttachment{id: m.AttachmentID, sessionID: m.SessionID, life: ctx, cancel: cancel, credits: make(chan int, 64)}
-	h.mu.Lock()
-	if !h.linkUp || h.epoch != epoch {
-		h.mu.Unlock()
+	previous, _, ok := h.streams.Add(att.id, epoch, att)
+	if !ok {
 		cancel()
 		_ = screen.Close()
 		return
 	}
-	h.screens[att.id] = att
-	h.mu.Unlock()
+	if previous != nil {
+		stopStream(previous)
+	}
 
 	h.sendDeviceInfo(att, device)
 	h.startPump(att, screen)
@@ -175,14 +175,12 @@ func (h *linkHandler) followDevice(att *deviceAttachment) {
 
 // screensOf is every attachment watching the session's device.
 func (h *linkHandler) screensOf(sessionID string) []*deviceAttachment {
-	h.mu.Lock()
-	defer h.mu.Unlock()
 	var watching []*deviceAttachment
-	for _, att := range h.screens {
-		if att.sessionID == sessionID {
+	h.streams.Each(func(_ uint32, st link.Stream) {
+		if att, ok := st.(*deviceAttachment); ok && att.sessionID == sessionID {
 			watching = append(watching, att)
 		}
-	}
+	})
 	return watching
 }
 
@@ -310,21 +308,19 @@ func (h *linkHandler) endScreen(att *deviceAttachment, err error) {
 
 // dropScreen forgets and stops an attachment, and reports whether it was open.
 func (h *linkHandler) dropScreen(id uint32) bool {
-	h.mu.Lock()
-	att, ok := h.screens[id]
-	delete(h.screens, id)
-	h.mu.Unlock()
+	st, ok := h.streams.Take(id, isScreen)
 	if ok {
-		att.cancel()
+		st.(*deviceAttachment).cancel()
 	}
 	return ok
 }
 
 func (h *linkHandler) screenByID(id uint32) *deviceAttachment {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.screens[id]
+	att, _ := h.streams.Get(id).(*deviceAttachment)
+	return att
 }
+
+func isScreen(st link.Stream) bool { _, ok := st.(*deviceAttachment); return ok }
 
 // deviceInput applies the browser's input to the device of the session the
 // attachment is for: the session, not the message, names the device.
@@ -340,12 +336,5 @@ func (h *linkHandler) deviceInput(m link.DeviceInput) {
 	})
 	if err != nil {
 		h.logger.Warn("device input failed", slog.String("session", att.sessionID), slog.String("kind", m.Kind), slog.Any("error", err))
-	}
-}
-
-// stopScreens ends every device attachment: the link they streamed on is gone.
-func (h *linkHandler) stopScreens(open map[uint32]*deviceAttachment) {
-	for _, att := range open {
-		att.cancel()
 	}
 }
