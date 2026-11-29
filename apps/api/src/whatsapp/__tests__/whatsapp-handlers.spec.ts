@@ -42,7 +42,11 @@ import type { WhatsappContactWroteDomainEvent } from '../domain/events/whatsapp-
 import type { WhatsappOwnerWroteDomainEvent } from '../domain/events/whatsapp-owner-wrote.domain-event';
 import { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
 import { WhatsappChatGrantEntity } from '../domain/whatsapp-chat-grant.entity';
-import type { WhatsappMessageDraft, WhatsappStoredMessage } from '../domain/whatsapp-message.types';
+import type {
+  WhatsappMessage,
+  WhatsappMessageDraft,
+  WhatsappStoredMessage,
+} from '../domain/whatsapp-message.types';
 import { WhatsappAccountMapper } from '../whatsapp-account.mapper';
 import { WhatsappMessageMapper } from '../whatsapp-message.mapper';
 
@@ -120,6 +124,7 @@ function fakeMessages(
     insertMany: vi.fn(async () => []),
     recordBotSend: vi.fn(async () => {}),
     findById: vi.fn(async () => null),
+    findByExternalId: vi.fn(async () => null),
     findSwitchedBot: vi.fn(async () => null),
     pruneBefore: vi.fn(async () => 0),
     pruneBeyond: vi.fn(async () => 0),
@@ -686,6 +691,51 @@ describe('ReceiveWhatsappMessagesCommandHandler, the owner’s messages', () => 
     expect(staged.map((event) => [event.botId, event.text, event.startsHere])).toEqual([
       [SHOP.id, 'what sold?', true],
       [DEFAULT_BOT, 'and yesterday?', false],
+    ]);
+  });
+
+  // What breaks this: the owner's quoted reply to an older bubble reaching the
+  // bot as a bare line it reads as a correction of the request in flight, or
+  // the lookup leaving the chat or the number it was asked about.
+  it('carries the words of the message the owner’s reply quotes, from the batch or the chat’s store', async () => {
+    const { messages, staged } = storing();
+    vi.mocked(messages.findByExternalId).mockImplementation(async (_ref, chatId, externalId) => {
+      if (chatId !== OWNER) return null;
+      if (externalId === 'BOT-REPLY-1') {
+        return { text: 'Three flights: 08:10 for 120 €, 13:40 for 95 €.' } as WhatsappMessage;
+      }
+      return externalId === 'VOICE-1'
+        ? ({ text: '', transcript: 'Book the 13:40 one' } as WhatsappMessage)
+        : null;
+    });
+    await new ReceiveWhatsappMessagesCommandHandler(
+      fakeAccounts([owned()]).repository,
+      messages,
+      new WhatsappMessageMapper(),
+      answersOf(messages, bots(SHOP)),
+    ).execute(
+      new ReceiveWhatsappMessagesCommand({
+        hostId: HOST,
+        messages: [
+          { ...fromOwner('M0', 'Which one was the cheapest?'), quotedId: 'BOT-REPLY-1' },
+          { ...fromOwner('M1', 'And the hotel?'), quotedId: 'GONE' },
+          fromOwner('M2', 'Thanks'),
+          { ...fromOwner('M3', 'Is that one direct?'), quotedId: 'M2' },
+          // A voice note resent after a reconnect: in the batch with no words, heard before.
+          fromOwner('VOICE-1', ''),
+          { ...fromOwner('M4', 'And a window seat'), quotedId: 'VOICE-1' },
+        ],
+      }),
+    );
+    expect(vi.mocked(messages.findByExternalId).mock.calls[0]?.[0]).toMatchObject({
+      organizationId: ORG,
+    });
+    expect(staged.map((event) => [event.text, event.repliesTo])).toEqual([
+      ['Which one was the cheapest?', 'Three flights: 08:10 for 120 €, 13:40 for 95 €.'],
+      ['And the hotel?', null],
+      ['Thanks', null],
+      ['Is that one direct?', 'Thanks'],
+      ['And a window seat', 'Book the 13:40 one'],
     ]);
   });
 

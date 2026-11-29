@@ -93,7 +93,7 @@ export class WhatsappAccountOrmEntity {
   @Column({ type: 'smallint', default: 0 })
   ownerCodeAttempts!: number;
 
-  /** When the owner was last confirmed, by code or by "It's me" (`1795890000002-HoldMovedWhatsappOwner`). */
+  /** When the owner was last confirmed, by code or by "It's me" (`1795950000002-HoldMovedWhatsappOwner`). */
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
   ownerConfirmedAt!: Date | null;
 

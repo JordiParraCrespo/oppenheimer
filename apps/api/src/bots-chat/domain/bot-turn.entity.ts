@@ -75,6 +75,14 @@ export interface BotTurnProps {
   /** On the turn that delivers an answer, the turn it answers. */
   answersTurnId: string | null;
   /**
+   * An owner's channel turn whose answer is held back: the turn the person's
+   * next message opened, which came in before this one ended and was never
+   * taken into it. That turn says whether its answer replaces this one, and
+   * sends this one first otherwise (`BotHeldReplyResolver`). Decided once,
+   * as the turn ends (`BotTurnRepositoryPort.finish`).
+   */
+  heldForTurnId: string | null;
+  /**
    * Sent as a steer: while it waits, the running turn of the same sender
    * takes its message at its next tool call (`BotSteerPolicy`); one it
    * never reached runs as the turn it is. Only a message of yours steers:
@@ -214,6 +222,7 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
         askedByTurnId: null,
         replyRequested: false,
         answersTurnId: null,
+        heldForTurnId: null,
         steer: false,
         contact: null,
         ...props,
@@ -373,6 +382,14 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
   }
   get answersTurnId(): string | null {
     return this.props.answersTurnId;
+  }
+  get heldForTurnId(): string | null {
+    return this.props.heldForTurnId;
+  }
+
+  /** Its answer waits for the turn `next` opened, as its end found it. */
+  holdReplyFor(next: string): void {
+    this.props.heldForTurnId = next;
   }
   get steer(): boolean {
     return this.props.steer;

@@ -12,6 +12,8 @@ export interface BotTelegramMessage {
   /** Telegram's id of the message, unique in its chat: the reply answers it. */
   messageId: string;
   text: string;
+  /** The words of the earlier message of the chat it replies to, or null (`channelTurn`). */
+  repliesTo?: string | null;
 }
 
 /**
@@ -41,5 +43,6 @@ export function telegramTurn(
     sourceKey: telegramSourceKey(message),
     conversationId: message.conversationId,
     text: message.text,
+    repliesTo: message.repliesTo ?? null,
   });
 }

@@ -81,6 +81,21 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
       .execute();
   }
 
+  async findByExternalId(
+    account: WhatsappAccountRef,
+    chatId: string,
+    externalId: string,
+  ): Promise<WhatsappMessage | null> {
+    // UQ_whatsapp_message_external.
+    const record = await this.repository.findOneBy({
+      organizationId: account.organizationId,
+      accountId: account.accountId,
+      chatId,
+      externalId,
+    });
+    return record ? this.mapper.toDomain(record) : null;
+  }
+
   async findById(account: WhatsappAccountRef, id: string): Promise<WhatsappMessage | null> {
     const record = await this.repository.findOneBy({
       id,

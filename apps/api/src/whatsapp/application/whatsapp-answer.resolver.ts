@@ -55,6 +55,8 @@ export type WhatsappDecidedAction =
        * batch's newest late one gets `WHATSAPP_LATE_LINE`.
        */
       late: boolean;
+      /** The words of the stored message it replies to (`quotedId`), or null. */
+      repliesTo: string | null;
     }
   /** Someone else, in a chat the number allows, spoke to it: `botId` answers. */
   | { kind: 'contact'; text: string; botId: string }
@@ -157,15 +159,47 @@ export class WhatsappAnswerResolver {
         switchedTo: bot ? { id: bot.id, name: bot.name } : null,
         voiceNote: action.voiceNote,
         late: isLateChannelMessage(draft.sentAt, now),
+        repliesTo: null,
       });
       return bot ? { ...draft, switchesToBotId: bot.id } : draft;
     });
     for (const grant of changed) await this.grants.save(grant);
+    await this.quoted(account, decided, actions);
     return {
       drafts: decided,
       actionOf: (message) => actions.get(keyOf(message)) ?? { kind: 'ignore' },
       botNames: new Map(bots.map((bot) => [bot.id, bot.name])),
     };
+  }
+
+  /**
+   * The words of the earlier messages the owner's replies quote, read from
+   * the batch or what the chat stored (theirs, or the bot's answers): a reply is about
+   * that message. One quoting a message no longer kept, or one with no
+   * words, replies to nothing the bot can read.
+   */
+  private async quoted(
+    account: WhatsappAccountEntity,
+    drafts: readonly WhatsappMessageDraft[],
+    actions: Map<string, WhatsappDecidedAction>,
+  ): Promise<void> {
+    const ref = { organizationId: account.organizationId, accountId: account.id };
+    for (const draft of drafts) {
+      const action = actions.get(keyOf(draft));
+      if (action?.kind !== 'owner' || action.command !== 'message' || !draft.quotedId) continue;
+      // The batch first: a message and a reply to it can arrive together. A
+      // voice note resent in the batch has no transcript there, so the store
+      // answers whenever the batch's copy has no words.
+      const inBatch = drafts.find(
+        (each) => each.chatId === draft.chatId && each.externalId === draft.quotedId,
+      );
+      let words = (inBatch?.text || '').trim();
+      if (!words) {
+        const stored = await this.messages.findByExternalId(ref, draft.chatId, draft.quotedId);
+        words = (stored?.text || stored?.transcript || '').trim();
+      }
+      if (words) actions.set(keyOf(draft), { ...action, repliesTo: words });
+    }
   }
 
   /**
@@ -200,6 +234,7 @@ export class WhatsappAnswerResolver {
           action.text,
           action.voiceNote,
           message.media === 'image',
+          action.repliesTo,
         );
       },
     };
@@ -381,6 +416,7 @@ function eventOf(
   text: string,
   voiceNote: boolean,
   image: boolean,
+  repliesTo: string | null,
 ): WhatsappOwnerWroteDomainEvent {
   return new WhatsappOwnerWroteDomainEvent({
     aggregateId: account.id,
@@ -398,5 +434,6 @@ function eventOf(
     text,
     voiceNote,
     image,
+    repliesTo,
   });
 }

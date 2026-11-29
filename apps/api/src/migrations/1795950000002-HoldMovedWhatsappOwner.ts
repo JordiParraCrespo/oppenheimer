@@ -14,8 +14,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * Read with the account's row; no index. Nullable timestamps with no default:
  * added without a rewrite, then one backfill of the confirmed owners.
  */
-export class HoldMovedWhatsappOwner1795890000002 implements MigrationInterface {
-  name = 'HoldMovedWhatsappOwner1795890000002';
+export class HoldMovedWhatsappOwner1795950000002 implements MigrationInterface {
+  name = 'HoldMovedWhatsappOwner1795950000002';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(

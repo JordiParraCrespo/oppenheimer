@@ -7,8 +7,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * through the grant's row (`UQ_whatsapp_chat_grant_chat`), so it needs no
  * index. A nullable timestamp with no default: added without a rewrite.
  */
-export class AddWhatsappChatStop1795890000000 implements MigrationInterface {
-  name = 'AddWhatsappChatStop1795890000000';
+export class AddWhatsappChatStop1795950000000 implements MigrationInterface {
+  name = 'AddWhatsappChatStop1795950000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`ALTER TABLE whatsapp_chat_grant ADD COLUMN "stoppedAt" TIMESTAMPTZ`);

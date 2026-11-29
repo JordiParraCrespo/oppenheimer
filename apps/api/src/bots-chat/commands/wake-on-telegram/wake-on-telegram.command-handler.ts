@@ -33,6 +33,7 @@ export class WakeOnTelegramCommandHandler implements ICommandHandler<WakeOnTeleg
           chatId,
           messageId,
           text: command.text,
+          repliesTo: command.repliesTo,
         }),
     });
   }
