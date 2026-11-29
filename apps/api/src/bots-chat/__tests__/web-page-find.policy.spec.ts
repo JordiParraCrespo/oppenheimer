@@ -43,6 +43,14 @@ describe('findInPage', () => {
     expect(findInPage('nothing here', [], 'Entrance C')).toEqual({ matches: 0, passages: [] });
   });
 
+  it('reads no heading inside a code fence, and holds a match across a long whitespace run to a passage', () => {
+    const text = '# Setup\n```sh\n# not a heading\n```\nrun it';
+    expect(markdownHeadings(text).map((heading) => heading.text)).toEqual(['Setup']);
+    const spread = `alpha${' '.repeat(100_000)}beta`;
+    const [passage] = findInPage(spread, [], 'alpha beta').passages;
+    expect(passage.text.length).toBeLessThanOrEqual(1_202);
+  });
+
   it('never cuts a character in two at a passage’s edge', () => {
     const text = `${'😀'.repeat(300)}needle${'😀'.repeat(300)}`;
     const [passage] = findInPage(text, [], 'needle').passages;

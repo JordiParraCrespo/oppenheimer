@@ -26,13 +26,14 @@ function withoutHidden(html: string): string {
     .replace(/<!--[\s\S]*?-->/g, ' ');
 }
 
+/** The tags that end a block: each becomes a line break. */
+const BLOCK_END = /<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/section|\/article)\b[^>]*>/gi;
+/** Any other tag, as the text is cut into tags: from a `<` to the next `>`. */
+const TAG = /<[^>]+>/g;
+
 /** The readable text of a page: scripts, styles and tags dropped, block breaks kept. */
 function htmlToText(html: string): string {
-  return decodeEntities(
-    withoutHidden(html)
-      .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/section|\/article)\b[^>]*>/gi, '\n')
-      .replace(/<[^>]+>/g, ' '),
-  )
+  return decodeEntities(withoutHidden(html).replace(BLOCK_END, '\n').replace(TAG, ' '))
     .replace(/[ \t\f\v]+/g, ' ')
     .replace(/\n\s*\n+/g, '\n\n')
     .trim();
@@ -43,18 +44,19 @@ const HEADING_CLOSE = '\uE001';
 
 /**
  * The `<h1>`–`<h6>` of a page, each placed where it starts in `text`, the
- * page's text as `htmlToText` made it. The same markup is read again with
- * each heading's tags as markers, and a marker's place is carried over by
- * counting the characters that are not whitespace before it: `htmlToText`
- * only ever drops or folds whitespace, so that count is the same in both,
- * and the text the model is shown is left exactly as it was.
+ * page's text as `htmlToText` made it. The markup is cut into tags again by
+ * the same two expressions in the same order, and each tag that opens or
+ * closes a heading leaves a marker where `htmlToText` left whitespace; a
+ * marker's place is carried over by counting the characters that are not
+ * whitespace before it, which is the same count in both. A stray `<` in the
+ * page's text that swallows a heading's tag swallows it in both, so that
+ * heading is lost, never the ones after it misplaced, and the text the
+ * model is shown is left exactly as it was.
  */
 function htmlHeadings(html: string, text: string): PageHeading[] {
   const marked = withoutHidden(html.replace(/[\uE000\uE001]/g, '\uE002'))
-    .replace(/<h[1-6]\b[^>]*>/gi, HEADING_OPEN)
-    .replace(/<\/h[1-6]\s*>/gi, HEADING_CLOSE)
-    .replace(/<(br|\/p|\/div|\/li|\/tr|\/section|\/article)\b[^>]*>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ');
+    .replace(BLOCK_END, (tag) => (/^<\/h[1-6]\b/i.test(tag) ? HEADING_CLOSE : '\n'))
+    .replace(TAG, (tag) => (/^<h[1-6]\b/i.test(tag) ? HEADING_OPEN : ' '));
   const found: { solid: number; text: string }[] = [];
   let solid = 0;
   let open: { solid: number; parts: string[] } | null = null;

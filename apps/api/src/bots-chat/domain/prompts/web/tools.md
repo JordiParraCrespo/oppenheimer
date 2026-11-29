@@ -67,7 +67,7 @@ No match for {{find}} in the part of the page that was read (the first {{length}
 
 <!-- fragment: web-fetch-no-match-thin -->
 
-Little text came out of this page ({{length}} characters): it may build its content with scripts, which are not run. No match here does not mean the page lacks it; look for another page with the same detail.
+Little text came out of this page ({{length}} characters): it may build its content with scripts, which are not run, or be an error page. It is below. No match here does not mean the page lacks the detail; look for another page with it.
 
 <!-- fragment: show-image -->
 

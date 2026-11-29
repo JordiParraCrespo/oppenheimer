@@ -200,7 +200,11 @@ function found(page: WebPage, find: string): string[] {
   const quoted = JSON.stringify(find);
   if (passages.length === 0) {
     if (/html/i.test(page.contentType) && page.text.length < THIN_PAGE_TEXT) {
-      return [promptText('web/tools.web-fetch-no-match-thin', { length })];
+      return [
+        promptText('web/tools.web-fetch-no-match-thin', { length }),
+        promptText('web/tools.web-fetch-page-below-data'),
+        fenceUntrusted('web_page', page.text),
+      ];
     }
     if (page.truncated) {
       return [promptText('web/tools.web-fetch-no-match-cut', { find: quoted, length })];

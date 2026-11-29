@@ -48,7 +48,12 @@ export function findInPage(text: string, headings: readonly PageHeading[], find:
   for (const match of text.matchAll(pattern)) {
     matches++;
     const start = Math.max(0, match.index - CONTEXT_CHARS);
-    const end = Math.min(text.length, match.index + match[0].length + CONTEXT_CHARS);
+    // A needle's spaces match any run of whitespace, so a match is held to the passage's size too.
+    const end = Math.min(
+      text.length,
+      match.index + match[0].length + CONTEXT_CHARS,
+      start + PASSAGE_MAX,
+    );
     const last = windows.at(-1);
     if (last && start <= last.end && end - last.start <= PASSAGE_MAX) last.end = end;
     else if (windows.length < PAGE_FIND_PASSAGES_MAX) {
@@ -71,8 +76,11 @@ export function findInPage(text: string, headings: readonly PageHeading[], find:
  */
 export function markdownHeadings(text: string): PageHeading[] {
   const headings: PageHeading[] = [];
-  for (const match of text.matchAll(/^#{1,6}[ \t]+(\S[^\n]*)$/gm)) {
-    headings.push({ at: match.index, text: startOf(match[1].trim(), PAGE_FIND_MAX) });
+  let fenced = false;
+  for (const line of text.matchAll(/^.*$/gm)) {
+    if (/^\s*(```|~~~)/.test(line[0])) fenced = !fenced;
+    const heading = fenced ? null : /^#{1,6}[ \t]+(\S.*)$/.exec(line[0]);
+    if (heading) headings.push({ at: line.index, text: startOf(heading[1].trim(), PAGE_FIND_MAX) });
   }
   return headings;
 }
