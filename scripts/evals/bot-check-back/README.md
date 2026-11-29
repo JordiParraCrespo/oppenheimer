@@ -72,6 +72,7 @@ spoke at a check where nothing moved, `S` reported the change and said it,
 | 2026-11-24 | two branches (write and do not call nothing_to_report, or write nothing and call it); read_session and the transcript for progress; the cases carry the agent's transcript | claude-sonnet-5-5 | 33/35 at 5 runs | every case passes; one deploy run set nothing, one quiet look spoke |
 | 2026-11-29 | a kept follow-up (§7.4): `check_back` with condition, deadline and rule, `report_check`, `list_follow_ups`, `cancel_follow_up`; three cases added | claude-sonnet-5-5 | 29/30 at 3 runs | every case passes; one deploy run promised nothing |
 | 2026-11-29 | `done` no longer asks for proof the bot cannot get: a finished session's report counts, with what it rests on in the evidence | claude-sonnet-5-5 | 28/30 at 3 runs | every case passes; `look-done` 3/3 (0/3 with the stricter wording, which reported a finished release as `changed`); one `any-news` run promised it again under other words, a second follow-up; one deploy run promised nothing |
+| 2026-11-29 | `check_back`'s description: promise even while still asking for a detail (a URL, a name) | claude-sonnet-5-5 | 29/30 at 3 runs | every case passes; `deploy-wait` 5/5 alone (1/5 before: the bot asked for the dev API's health URL and promised nothing); one `any-news` run kept a second follow-up |
 
 Two things found on the way, outside the prompt:
 
