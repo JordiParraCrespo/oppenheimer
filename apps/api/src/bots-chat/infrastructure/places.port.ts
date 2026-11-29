@@ -34,7 +34,7 @@ export interface PlacesAccess {
   apiKey: string;
 }
 
-/** Google did not answer, or answered something we could not read. A rate limit is `BOTS_051` instead. */
+/** Google did not answer, or answered something we could not read. A rate limit is `BOTS_052` instead. */
 export class PlacesUnavailableError extends Error {}
 
 /**

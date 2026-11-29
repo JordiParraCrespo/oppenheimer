@@ -14,4 +14,4 @@ schedule, and a named service inside a shop (a carrier's counter) is reported
 as unknown until the operator's own page says otherwise. Searches go only
 where the person said or shared. Both tools use the workspace's own Google
 Places key, added in Settings → Model providers (a new `google_places`
-provider); a rate limit is `BOTS_051`.
+provider); a rate limit is `BOTS_052`.

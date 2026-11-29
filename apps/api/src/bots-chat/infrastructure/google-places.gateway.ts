@@ -81,7 +81,7 @@ const LIMITS = {
  *   page can lower or raise it); no remaining-calls header.
  * - **How it says stop.** `429` with `{ "error": { "status":
  *   "RESOURCE_EXHAUSTED" } }`, sometimes as a `403` for a spent quota; both
- *   pause the bucket and answer `BOTS_051`, which a bot reads as a wait.
+ *   pause the bucket and answer `BOTS_052`, which a bot reads as a wait.
  * - **What a turn costs.** One search and one details call to answer "when
  *   does this shop open", two or three when the first search was ambiguous.
  *
@@ -149,7 +149,7 @@ export class GooglePlacesGateway implements PlacesPort {
 
   /**
    * Every call to Google, through the limiter. A rate limit passes through as
-   * `BOTS_051`; a place Google does not know (`404`, or a malformed id's
+   * `BOTS_052`; a place Google does not know (`404`, or a malformed id's
    * `400`) is null; anything else is `PlacesUnavailableError`, with Google's
    * own words.
    */

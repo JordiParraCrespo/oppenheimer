@@ -456,7 +456,6 @@ function ChatElementsBody() {
         }
       />
       <ChatComposer
-        layout="inline"
         value="Why does the import fail on these?"
         onValueChange={() => {}}
         onSubmit={() => {}}

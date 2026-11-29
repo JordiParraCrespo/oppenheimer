@@ -2,8 +2,10 @@ package domain
 
 import (
 	"encoding/json"
-	"strings"
 	"time"
+
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/batch"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 // TextMaxChars is the longest text one message carries on the link
@@ -204,45 +206,9 @@ func boundedIDs(ids []string, max int) []string {
 	return kept
 }
 
-// CutText fits a text to TextMaxChars, ending a cut one with CutMark.
-// Characters are counted the way the control plane's schema counts them, in
-// UTF-16 code units (a JavaScript string's length), so an emoji is two and a
-// cut text is never refused there. Invalid UTF-8 is replaced first, and a cut
-// never splits a character.
-func CutText(text string) string {
-	text = strings.ToValidUTF8(text, "\uFFFD")
-	if utf16Len(text) <= TextMaxChars {
-		return text
-	}
-	return Fit(text, TextMaxChars-utf16Len(CutMark)) + CutMark
-}
-
-// Fit cuts s to at most n UTF-16 code units, on a character boundary.
-func Fit(s string, n int) string {
-	units := 0
-	for i, r := range s {
-		width := 1
-		if r >= 0x10000 {
-			width = 2
-		}
-		if units+width > n {
-			return s[:i]
-		}
-		units += width
-	}
-	return s
-}
-
-func utf16Len(s string) int {
-	units := 0
-	for _, r := range s {
-		units++
-		if r >= 0x10000 {
-			units++
-		}
-	}
-	return units
-}
+// CutText fits a text to TextMaxChars, ending a cut one with CutMark, counted
+// in UTF-16 code units the way the control plane's schema counts them.
+func CutText(text string) string { return wiretext.Cut(text, TextMaxChars, CutMark) }
 
 // BatchMaxBytes bounds one batch's messages as JSON, well under the link's
 // frame cap (`LINK_MAX_FRAME_BYTES`, 512 KiB): 50 messages of 8,000
@@ -251,25 +217,9 @@ func utf16Len(s string) int {
 const BatchMaxBytes = 384 * 1024
 
 // Batches splits messages, in order, into batches of at most maxCount whose
-// JSON stays under maxBytes. One message larger than maxBytes on its own
-// (which the length cuts make impossible) still goes, alone.
+// JSON stays under maxBytes. One message larger than maxBytes still goes, alone.
 func Batches(messages []Inbound, maxCount, maxBytes int) [][]Inbound {
-	var batches [][]Inbound
-	var current []Inbound
-	size := 0
-	for _, message := range messages {
-		encoded := encodedSize(message)
-		if len(current) > 0 && (len(current) == maxCount || size+encoded > maxBytes) {
-			batches = append(batches, current)
-			current, size = nil, 0
-		}
-		current = append(current, message)
-		size += encoded
-	}
-	if len(current) > 0 {
-		batches = append(batches, current)
-	}
-	return batches
+	return batch.Split(messages, maxCount, maxBytes, encodedSize)
 }
 
 // encodedSize is the message's JSON length, field names included, which

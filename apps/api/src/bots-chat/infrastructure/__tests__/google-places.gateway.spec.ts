@@ -8,7 +8,7 @@ import { PlacesUnavailableError } from '../places.port';
  * told to, since Google bills by the richest field), a shared point as a
  * location bias and nothing else, Google's answers read into the port's
  * shapes, a refusal for quota (`429`, or a `403` saying `RESOURCE_EXHAUSTED`)
- * as `BOTS_051` that pauses the next call before the network, and every
+ * as `BOTS_052` that pauses the next call before the network, and every
  * other failure as `PlacesUnavailableError`.
  */
 
@@ -165,16 +165,16 @@ describe('GooglePlacesGateway', () => {
     ).resolves.toBeNull();
   });
 
-  it('turns a quota refusal into BOTS_051, and the next call waits without the network', async () => {
+  it('turns a quota refusal into BOTS_052, and the next call waits without the network', async () => {
     const fetch = stubFetch(json(429, EXHAUSTED), json(200, {}));
     const places = gateway();
     await expect(
       places.search(ACCESS, { textQuery: 'Correos', near: null }, signal),
     ).rejects.toMatchObject({
-      code: 'BOTS_051',
+      code: 'BOTS_052',
     });
     await expect(places.details(ACCESS, 'ChIJa', { hours: true }, signal)).rejects.toMatchObject({
-      code: 'BOTS_051',
+      code: 'BOTS_052',
     });
     expect(fetch).toHaveBeenCalledTimes(1);
   });
@@ -183,7 +183,7 @@ describe('GooglePlacesGateway', () => {
     stubFetch(json(403, { error: { ...EXHAUSTED.error, code: 403 } }));
     await expect(
       gateway().search(ACCESS, { textQuery: 'Correos', near: null }, signal),
-    ).rejects.toMatchObject({ code: 'BOTS_051' });
+    ).rejects.toMatchObject({ code: 'BOTS_052' });
   });
 
   it('says any other refusal in Google’s words', async () => {
@@ -199,7 +199,7 @@ describe('GooglePlacesGateway', () => {
     await expect(
       places.search(ACCESS, { textQuery: 'Correos', near: null }, signal),
     ).rejects.toMatchObject({
-      code: 'BOTS_051',
+      code: 'BOTS_052',
     });
     await expect(
       places.search({ apiKey: 'workspace-b-key' }, { textQuery: 'Correos', near: null }, signal),

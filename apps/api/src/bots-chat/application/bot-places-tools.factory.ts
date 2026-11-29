@@ -210,7 +210,7 @@ export class BotPlacesToolsFactory implements BotToolArea {
   }
 }
 
-/** A Google failure in words; a rate limit is not one, and passes through as `BOTS_051`. */
+/** A Google failure in words; a rate limit is not one, and passes through as `BOTS_052`. */
 function failed(error: unknown): string {
   if (!(error instanceof PlacesUnavailableError)) throw error;
   return promptText('web/tools-places.failed', { reason: error.message });

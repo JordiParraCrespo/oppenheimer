@@ -12,9 +12,8 @@ import {
 } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import type { BotEntity } from '../bots/domain/bot.entity';
-import type { BotToolContext } from './application/bot-tool.factory';
 import { BotTurnOrmEntity, type BotTurnPlanLimitsRecord } from './database/bot-turn.orm-entity';
-import type { CheckBackLook } from './domain/bot-check-back.policy';
+import type { BotFollowUpEntity } from './domain/bot-follow-up.entity';
 import {
   BOT_CONTACT_CHATS,
   BotTurnEntity,
@@ -187,41 +186,14 @@ export class BotTurnMapper implements Mapper<BotTurnEntity, BotTurnOrmEntity, Bo
     };
   }
 
-  /** A look to stage, from the look the policy planned and the turn that set it. */
-  static toScheduledCheckBack(
-    look: CheckBackLook,
-    turn: Pick<
-      BotToolContext,
-      'botId' | 'organizationId' | 'turnId' | 'credentialScopes' | 'timeZone'
-    >,
-  ): CheckBack {
+  /** What a follow-up's look acts with: the scopes and zone of the turn that promised it. */
+  static toFollowUpTurnReach(
+    followUp: Pick<BotFollowUpEntity, 'organizationId' | 'credentialScopes' | 'timeZone'>,
+  ): Pick<CheckBack, 'organizationId' | 'credentialScopes' | 'timeZone'> {
     return {
-      chainId: look.chainId,
-      step: look.step,
-      chainStartedAt: look.chainStartedAt,
-      about: look.about,
-      at: look.at,
-      botId: turn.botId,
-      organizationId: turn.organizationId,
-      originTurnId: turn.turnId,
-      credentialScopes: turn.credentialScopes,
-      timeZone: turn.timeZone,
-    };
-  }
-
-  /** A look as its job's payload carries it: the look, dates as ISO 8601. */
-  toCheckBackPayload(look: CheckBack): Record<string, unknown> {
-    return {
-      botId: look.botId,
-      organizationId: look.organizationId,
-      originTurnId: look.originTurnId,
-      chainId: look.chainId,
-      step: look.step,
-      chainStartedAt: look.chainStartedAt.toISOString(),
-      about: look.about,
-      at: look.at.toISOString(),
-      credentialScopes: look.credentialScopes ? [...look.credentialScopes] : null,
-      timeZone: look.timeZone,
+      organizationId: followUp.organizationId,
+      credentialScopes: followUp.credentialScopes,
+      timeZone: followUp.timeZone ?? 'UTC',
     };
   }
 
