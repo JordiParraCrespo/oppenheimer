@@ -32,7 +32,6 @@ export function SideAgentComposer({
   return (
     <ComposerEmojiBox draft={draft} setDraft={setDraft}>
       <ChatComposer
-        layout="inline"
         value={draft}
         onValueChange={setDraft}
         onSubmit={() => onSubmit(draft.trim())}
