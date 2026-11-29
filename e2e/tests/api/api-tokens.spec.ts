@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, test } from '@playwright/test';
 import { API_URL } from '../../playwright.config';
-import { newContext, signedUpContext } from '../../support/auth';
+import { getSession, newContext, signedUpContext } from '../../support/auth';
 
 /**
  * Mints a token for the signed-in caller and returns the one-time secret.
@@ -170,9 +170,18 @@ test.describe('Where titles and briefs run is chosen only by a token that reads 
   // session's first prompt and every pull request's diff.
   test('bots:write alone cannot choose the model; with sessions:read and pulls:read it can', async () => {
     const { api } = await signedUpContext('utilscope', { verified: true });
-    const narrow = await mintToken(api, ['bots:write'], 'utility narrow');
-    expect(narrow.status, JSON.stringify(narrow.body)).toBe(201);
-    const asNarrow = await tokenContext(narrow.secret as string);
+    // Bound to the workspace, so the token acts inside it as its owner.
+    const { session } = (await (await getSession(api)).json()) as {
+      session: { activeOrganizationId: string };
+    };
+    const mint = async (scopes: string[]) => {
+      const minted = await api.post('/api/v1/tokens', {
+        data: { name: 'utility model', scopes, organizationIds: [session.activeOrganizationId] },
+      });
+      expect(minted.status(), await minted.text()).toBe(201);
+      return tokenContext(((await minted.json()) as { token: string }).token);
+    };
+    const asNarrow = await mint(['bots:write']);
     const refused = await asNarrow.put('/api/v1/utility-model', {
       data: { provider: 'off', model: null },
       failOnStatusCode: false,
@@ -181,13 +190,7 @@ test.describe('Where titles and briefs run is chosen only by a token that reads 
     expect(((await refused.json()) as { code?: string }).code).toBe('TOKEN_005');
     await asNarrow.dispose();
 
-    const wide = await mintToken(
-      api,
-      ['bots:write', 'sessions:read', 'pulls:read'],
-      'utility wide',
-    );
-    expect(wide.status, JSON.stringify(wide.body)).toBe(201);
-    const asWide = await tokenContext(wide.secret as string);
+    const asWide = await mint(['bots:write', 'sessions:read', 'pulls:read']);
     const saved = await asWide.put('/api/v1/utility-model', {
       data: { provider: 'off', model: null },
       failOnStatusCode: false,
