@@ -47,6 +47,5 @@
   "botDeleted": "“{{name}}” deleted.",
   "inboxStillWaiting": "Marked done. The agent is still waiting on your answer.",
   "inboxStillWaitingSome": "Marked done. {{count}} agents are still waiting on your answer.",
-  "artifactDeleted": "“{{name}}” deleted.",
-  "artifactLinkCopied": "Link copied."
+  "artifactDeleted": "“{{name}}” deleted."
 }

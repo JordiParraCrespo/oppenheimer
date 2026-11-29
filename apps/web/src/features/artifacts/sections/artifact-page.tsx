@@ -1,5 +1,12 @@
-import { Button, Prose } from '@oppenheimer/design-system-web';
-import { Link2, Trash2 } from '@oppenheimer/design-system-web/icons';
+import {
+  Button,
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+  Prose,
+} from '@oppenheimer/design-system-web';
+import { GlobeIcon, LockIcon, Trash2 } from '@oppenheimer/design-system-web/icons';
 import { useBots, useSuspenseArtifact } from '@oppenheimer/frontend-consumer/react';
 import {
   ErrorAlert,
@@ -11,12 +18,14 @@ import {
 } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ArtifactDownloadButton } from '../components/artifact-download-button';
 import { DeleteArtifactDialog } from '../dialogs/delete-artifact';
-import { ShareArtifactDialog } from '../dialogs/share-artifact';
+import { ArtifactSharePanel } from './artifact-share-panel';
 
 /**
  * One artifact, filling the pane under its bar: the title, who published it
- * and when, and Delete. An HTML page runs only in the visuals frame (its own
+ * and when, Share (a popover: who has access, Only you or Anyone with the
+ * link, Copy link), Download and Delete. An HTML page runs only in the visuals frame (its own
  * origin, sandboxed, the network closed); a Markdown page is drawn by the
  * console's renderer, which never renders raw HTML. Neither is ever put into
  * the console's own document as HTML.
@@ -27,7 +36,7 @@ export function ArtifactPage({ artifactId }: { artifactId: string }) {
   const { data: botName } = useBots({
     select: (bots) => bots.find((bot) => bot.id === artifact.botId)?.name,
   });
-  const [open, setOpen] = useState<'share' | 'delete' | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -48,15 +57,22 @@ export function ArtifactPage({ artifactId }: { artifactId: string }) {
         }
         actions={
           <>
-            <Button
-              variant={artifact.shareSlug ? 'secondary' : 'ghost'}
-              size="sm"
-              onClick={() => setOpen('share')}
-            >
-              <Link2 />
-              {artifact.shareSlug ? t('artifacts.list.shared') : t('artifacts.page.share')}
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => setOpen('delete')}>
+            <Popover>
+              <PopoverTrigger
+                render={<Button variant={artifact.shareSlug ? 'secondary' : 'ghost'} size="sm" />}
+              >
+                {artifact.shareSlug ? <GlobeIcon /> : <LockIcon />}
+                {artifact.shareSlug ? t('artifacts.list.shared') : t('artifacts.page.share')}
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                className="max-h-[calc(100dvh-80px)] w-105 max-w-[calc(100vw-24px)] gap-0 p-0"
+              >
+                <ArtifactSharePanel artifact={artifact} Title={PopoverTitle} />
+              </PopoverContent>
+            </Popover>
+            <ArtifactDownloadButton artifact={artifact} />
+            <Button variant="ghost" size="sm" onClick={() => setDeleting(true)}>
               <Trash2 />
               {t('artifacts.page.delete')}
             </Button>
@@ -82,11 +98,8 @@ export function ArtifactPage({ artifactId }: { artifactId: string }) {
           </Prose>
         </PageFrame>
       )}
-      {open === 'share' ? (
-        <ShareArtifactDialog artifact={artifact} onClose={() => setOpen(null)} />
-      ) : null}
-      {open === 'delete' ? (
-        <DeleteArtifactDialog artifact={artifact} onClose={() => setOpen(null)} />
+      {deleting ? (
+        <DeleteArtifactDialog artifact={artifact} onClose={() => setDeleting(false)} />
       ) : null}
     </div>
   );

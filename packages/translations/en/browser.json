@@ -4375,21 +4375,8 @@
       "deleting": "Deleting…",
       "sandboxNote": "Built by a bot. It runs sandboxed, with no access to your account or the network.",
       "share": "Share",
-      "shareTitle": "Share “{{title}}”",
-      "shareBody": "Anyone with the link can read this page, without an account. Its HTML runs sandboxed for them too, with no network.",
-      "shareCreate": "Create public link",
-      "shareCreating": "Creating link…",
-      "shareFailed": "Could not create the link. Try again.",
-      "shareLink": "Public link",
-      "shareCopy": "Copy link",
-      "shareCopied": "Link copied",
-      "shareOpen": "Open",
-      "shareStop": "Stop sharing",
-      "shareStopping": "Stopping…",
-      "shareStopFailed": "Could not stop sharing. Try again.",
-      "shareStopped": "The link no longer opens anything.",
-      "shareOff": "Public links are turned off in this workspace.",
-      "sharedSince": "Shared {{when}}"
+      "sharedSince": "Shared {{when}}",
+      "download": "Download"
     },
     "shared": {
       "home": "Oppenheimer",
@@ -4397,6 +4384,31 @@
       "notFoundTitle": "This link doesn’t open anything",
       "notFound": "It may have been stopped, or the page deleted.",
       "updated": "Updated {{when}}"
+    },
+    "share": {
+      "peopleWithAccess": "People with access",
+      "you": "{{name}} (you)",
+      "youAlone": "You",
+      "owner": "Owner",
+      "generalAccess": "General access",
+      "access": {
+        "private": {
+          "label": "Only you",
+          "hint": "Only you can open it, signed in to this workspace.",
+          "footer": "Only you can open this link"
+        },
+        "link": {
+          "label": "Anyone with the link",
+          "hint": "Anyone with the link can view it, no account needed. Its HTML runs sandboxed, with no network.",
+          "footer": "Anyone with the link can view"
+        }
+      },
+      "sharingOff": "Public links are turned off in this workspace.",
+      "copyLink": "Copy link",
+      "copyPrivateLink": "Copy private link",
+      "copied": "Copied",
+      "failed": "Could not make the link. Try again.",
+      "stopFailed": "Could not stop sharing. Try again."
     }
   },
   "settings": {
@@ -5294,7 +5306,6 @@
     "botDeleted": "“{{name}}” deleted.",
     "inboxStillWaiting": "Marked done. The agent is still waiting on your answer.",
     "inboxStillWaitingSome": "Marked done. {{count}} agents are still waiting on your answer.",
-    "artifactDeleted": "“{{name}}” deleted.",
-    "artifactLinkCopied": "Link copied."
+    "artifactDeleted": "“{{name}}” deleted."
   }
 }

@@ -25,21 +25,8 @@
     "deleting": "Eliminando…",
     "sandboxNote": "La ha creado un bot. Se ejecuta aislada, sin acceso a tu cuenta ni a la red.",
     "share": "Compartir",
-    "shareTitle": "Compartir «{{title}}»",
-    "shareBody": "Cualquiera con el enlace puede leer esta página, sin cuenta. Su HTML también se ejecuta aislado para ellos, sin red.",
-    "shareCreate": "Crear enlace público",
-    "shareCreating": "Creando enlace…",
-    "shareFailed": "No se ha podido crear el enlace. Inténtalo de nuevo.",
-    "shareLink": "Enlace público",
-    "shareCopy": "Copiar enlace",
-    "shareCopied": "Enlace copiado",
-    "shareOpen": "Abrir",
-    "shareStop": "Dejar de compartir",
-    "shareStopping": "Dejando de compartir…",
-    "shareStopFailed": "No se ha podido dejar de compartir. Inténtalo de nuevo.",
-    "shareStopped": "El enlace ya no abre nada.",
-    "shareOff": "Los enlaces públicos están desactivados en este espacio de trabajo.",
-    "sharedSince": "Compartida {{when}}"
+    "sharedSince": "Compartida {{when}}",
+    "download": "Descargar"
   },
   "shared": {
     "home": "Oppenheimer",
@@ -47,5 +34,30 @@
     "notFoundTitle": "Este enlace no abre nada",
     "notFound": "Puede que se haya dejado de compartir o que la página se haya borrado.",
     "updated": "Actualizada {{when}}"
+  },
+  "share": {
+    "peopleWithAccess": "Personas con acceso",
+    "you": "{{name}} (tú)",
+    "youAlone": "Tú",
+    "owner": "Propietario",
+    "generalAccess": "Acceso general",
+    "access": {
+      "private": {
+        "label": "Solo tú",
+        "hint": "Solo tú puedes abrirla, con la sesión iniciada en este espacio de trabajo.",
+        "footer": "Solo tú puedes abrir este enlace"
+      },
+      "link": {
+        "label": "Cualquiera con el enlace",
+        "hint": "Cualquiera con el enlace puede verla, sin cuenta. Su HTML se ejecuta aislado, sin red.",
+        "footer": "Cualquiera con el enlace puede verla"
+      }
+    },
+    "sharingOff": "Los enlaces públicos están desactivados en este espacio de trabajo.",
+    "copyLink": "Copiar enlace",
+    "copyPrivateLink": "Copiar enlace privado",
+    "copied": "Copiado",
+    "failed": "No se ha podido crear el enlace. Inténtalo de nuevo.",
+    "stopFailed": "No se ha podido dejar de compartir. Inténtalo de nuevo."
   }
 }

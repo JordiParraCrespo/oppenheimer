@@ -54,8 +54,14 @@ what we took and what we did not is §5.
   the page's revision, and the write itself is conditioned on the page as
   read, so a revision landing after the approval or between the read and the
   write leaves the page unshared (`ARTIFACTS_004`).
-- **Who shares.** The person, from the page's bar (Share: a dialog that
-  creates the link on their click, shows it to copy or open, and stops it).
+- **Who shares.** The person, from the page's bar: Share opens a popover
+  with who has access (the person, as owner) and General access, **Only
+  you** or **Anyone with the link**, which opens or closes the link the
+  moment it is picked; its foot says what the link does and copies it (a
+  private page's own console address, a shared page's public one). Beside
+  it, **Download** saves the page as written, `.html` or `.md`. No Export
+  tab and no invite by email: Orca has neither (it shares from a "Share as
+  artifact" popover, public links only, and has no artifact export).
   A bot, with `share_artifact`, only a page it published, and only from the
   person's yes on its card under every preset (`asks: 'card'`): sharing
   carries the page out of Oppenheimer. `unshare_artifact` narrows who reads
