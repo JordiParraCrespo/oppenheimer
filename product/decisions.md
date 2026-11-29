@@ -2027,6 +2027,13 @@ one its decision belongs to:
   filter menu, for each session that comes to wait on the reader and each
   agent notice, in a tab they are not looking at (`design/console/inbox.md`, "A
   notification in this browser").
+- `design/sessions/agent-tools.md` §3 left the wake in a session's chat as
+  the prompt it typed, so every pull request event and wake note showed as
+  if the person had sent it. On 2026-11-29 the owner asked for the wake
+  and not the line: the chat leaves out every line the host frames as
+  `<oppenheimer from=…>` (a pull request's event, a wake the agent set, a
+  child's report), and the agent's answer reads on in the turn before it.
+  The terminal still shows the line as typed.
 - `design/console/inbox.md`, "Its own page, and a deck" (2026-11-24),
   put Done, Snooze, Deprioritize and Delete over the card and Later on it,
   with E, S, L and a swipe left for Later. The same day the owner asked for
