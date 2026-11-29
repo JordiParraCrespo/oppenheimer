@@ -771,6 +771,128 @@ describe('BotSessionToolsFactory', () => {
     });
   });
 
+  describe('start_cloud_sessions', () => {
+    const batch = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        task: `Review module ${index + 2}`,
+        project_id: PROJECT,
+        name: `Payments-0${index + 2}`,
+      }));
+
+    /** Each create answers its own session, which reads back with its own claude.ai id. */
+    function startsEach(setupResult: ReturnType<typeof setup>, failing?: number) {
+      let made = 0;
+      const running = { now: 0, most: 0 };
+      setupResult.commandBus.execute.mockImplementation(async () => {
+        const number = ++made;
+        running.now += 1;
+        running.most = Math.max(running.most, running.now);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        running.now -= 1;
+        if (number === failing) throw new Error('Host build-02 refused the checkout');
+        return { sessionId: `session-${number}`, hints: [] as string[], seq: 0 };
+      });
+      setupResult.queryBus.execute.mockImplementation(async (query: unknown) => {
+        if (query instanceof FindHostQuery) return { host: { name: 'build-02' }, online: true };
+        if (query instanceof FindSessionQuery) {
+          return cloudSession(`session_cloud_${query.sessionId}`);
+        }
+        return project;
+      });
+      return running;
+    }
+
+    // What breaks this: a batch that raises one card per session again, so
+    // the person approves seven cards to start seven sessions.
+    it('asks once under Auto, one card naming every session, and starts nothing', async () => {
+      const { commandBus, approvals, call } = setup('auto');
+      await call('start_cloud_sessions', { sessions: batch(3) });
+      expect(approvals.request).toHaveBeenCalledTimes(1);
+      expect(approvals.request.mock.calls[0][0]).toMatchObject({
+        tool: 'start_cloud_sessions',
+        summary:
+          'Start 3 Claude Code cloud sessions from build-02 in acme/xrp-mobile: 1. Payments-02; 2. Payments-03; 3. Payments-04',
+        subject: { kind: 'project', key: PROJECT, label: 'XRP Mobile' },
+      });
+      expect(commandBus.execute).not.toHaveBeenCalled();
+    });
+
+    // What breaks this: the batch waiting on each start before the next, so
+    // seven starts take seven waits rather than one.
+    it('starts every session side by side and answers one line each, in order, with its link', async () => {
+      const started = setup('full');
+      const running = startsEach(started);
+      const result = await started.call('start_cloud_sessions', { sessions: batch(3) });
+      expect(running.most).toBe(3);
+      const lines = result.content.split('\n');
+      expect(lines[0]).toContain('Started 3 cloud sessions side by side');
+      expect(lines.slice(1)).toEqual([
+        expect.stringMatching(/^1\. Payments-02: .*claude\.ai\/code\/session_cloud_session-\d/),
+        expect.stringMatching(/^2\. Payments-03: .*claude\.ai\/code\//),
+        expect.stringMatching(/^3\. Payments-04: .*claude\.ai\/code\//),
+      ]);
+      expect(started.watches.follow).toHaveBeenCalledTimes(3);
+    });
+
+    it('refuses the whole call before any card when one entry cannot start, naming it', async () => {
+      const { commandBus, approvals, call } = setup('auto');
+      const sessions = batch(3);
+      sessions[1] = { ...sessions[1], repository: 'acme/other' } as (typeof sessions)[number];
+      const result = await call('start_cloud_sessions', { sessions });
+      expect(result.isError).toBe(true);
+      expect(result.content).toContain('Entry 2 (Payments-03) cannot start');
+      expect(approvals.request).not.toHaveBeenCalled();
+      expect(commandBus.execute).not.toHaveBeenCalled();
+    });
+
+    it('keeps going when one start fails, that line saying why', async () => {
+      const started = setup('full');
+      startsEach(started, 2);
+      const result = await started.call('start_cloud_sessions', { sessions: batch(3) });
+      expect(result.isError).toBeFalsy();
+      expect(result.content).toContain('2. Payments-03: did not start: Host build-02 refused');
+      expect(result.content).toMatch(/1\. Payments-02: .*claude\.ai/);
+      expect(result.content).toMatch(/3\. Payments-04: .*claude\.ai/);
+    });
+
+    // What breaks this: every entry of an approved batch keyed by the one
+    // approval, so the second start is read as a retry of the first and
+    // only one session starts.
+    it('keys each entry of an approved batch on its own, so identical entries start two sessions', async () => {
+      const started = setup('full');
+      startsEach(started);
+      const definition = new BotSessionToolsFactory(
+        started.queryBus as unknown as QueryBus,
+        started.commandBus as unknown as CommandBus,
+        started.watches as unknown as BotSessionWatchResolver,
+        new BotSessionWaitResolver(started.queryBus as unknown as QueryBus),
+        new BotSessionLinkResolver({ getOrThrow: () => 'https://console.example' } as Pick<
+          ConfigService,
+          'getOrThrow'
+        > as ConfigService),
+      )
+        .definitions()
+        .find((candidate) => candidate.name === 'start_cloud_sessions');
+      const same = { task: 'Same brief', project_id: PROJECT };
+      await definition?.runApproved(
+        { sessions: [same, same], wait_seconds: 0 },
+        { ...context('auto', started.approvals), approvalId: 'approval-9' },
+        new AbortController().signal,
+      );
+      const keys = started.commandBus.execute.mock.calls.map(
+        (each) => (each[0] as CreateSessionCommand).idempotencyKey,
+      );
+      expect(keys).toEqual(['bot:approval:approval-9:0', 'bot:approval:approval-9:1']);
+    });
+
+    it('takes at most the batch cap, so the card stays readable', async () => {
+      const { commandBus, call } = setup('full');
+      const result = await call('start_cloud_sessions', { sessions: batch(11) });
+      expect(result.isError).toBe(true);
+      expect(commandBus.execute).not.toHaveBeenCalled();
+    });
+  });
+
   it('stops a session through the sessions’ own command, in the owner’s scope', async () => {
     const { commandBus, call } = setup('full');
     await call('stop_session', { session_id: HOME });

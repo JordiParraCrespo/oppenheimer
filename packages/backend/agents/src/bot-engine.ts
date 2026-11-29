@@ -71,6 +71,12 @@ export interface BotEngineTool {
    * usual.
    */
   deferrable?: boolean;
+  /**
+   * The tool only reads: it starts, changes and sends nothing. An engine that
+   * runs calls side by side only when they are safe to (Claude Code, through
+   * MCP's `readOnlyHint`) may run several of these at once.
+   */
+  readOnly?: boolean;
   /** A throw is reported to the model as an error result; it never ends the turn. */
   run(input: unknown, context: BotEngineToolCall): Promise<BotEngineToolResult>;
 }

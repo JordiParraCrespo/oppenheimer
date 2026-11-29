@@ -1,9 +1,12 @@
+import type { ProjectEntity } from '../../../projects/domain/project.entity';
 import { SessionCloudRunEntity } from '../../../sessions/domain/session-cloud-run.entity';
 import { SESSION_EVENT_KINDS } from '../../../sessions/domain/session-state.policy';
 import { WorkSessionEntity } from '../../../sessions/domain/work-session.entity';
 import {
   type CloudSessionPlan,
   cloudLinkOf,
+  cloudSessionsItemLabel,
+  cloudSessionsSummary,
   cloudStartAnswer,
   describeCloudSession,
 } from '../bot-cloud-session.policy';
@@ -103,5 +106,40 @@ describe('the cloud half of a session', () => {
     expect(answer).toContain(
       'so try another online host that has claude (list_hosts shows it installed; whether it is signed in shows only when it starts)',
     );
+  });
+});
+
+/**
+ * The batch's card line: one place said once when every session shares it,
+ * each session's own place beside it when they do not, and a long name cut
+ * on code points so the stored summary never holds half an emoji.
+ */
+describe('a batch of cloud sessions on its card', () => {
+  const project = {
+    id: 'project-1',
+    repositories: [{ repositoryFullName: 'acme/app', isDefault: true }],
+  } as unknown as ProjectEntity;
+
+  it('names the place each session runs when they differ', () => {
+    const summary = cloudSessionsSummary([
+      { input: { task: 'a', project_id: 'project-1', name: 'One' }, project, hostName: 'build-02' },
+      {
+        input: { task: 'b', project_id: 'project-1', name: 'Two', agent: 'cursor' },
+        project,
+        hostName: null,
+      },
+    ]);
+    expect(summary).toBe(
+      'Start 2 cloud sessions: 1. One (Claude Code from build-02 in acme/app); 2. Two (Cursor in acme/app, on your Cursor key)',
+    );
+  });
+
+  it('cuts a long name on code points, never inside an emoji', () => {
+    const label = cloudSessionsItemLabel({
+      task: 'x',
+      project_id: 'p',
+      name: `${'a'.repeat(46)}🚀🚀🚀`,
+    });
+    expect(label).toBe(`${'a'.repeat(46)}🚀…`);
   });
 });

@@ -221,16 +221,86 @@ export function cloudSessionSummary(
   project: ProjectEntity | null,
   hostName: string | null,
 ): string {
+  const { label, where, key } = cloudSessionPlace(input, project, hostName);
+  return `Start a ${label} cloud session${where}${key}: ${clippedTask(input.task)}`;
+}
+
+/**
+ * Where a call's session would run, as the card says it: the cloud's name,
+ * the host and repository (" from build-02 in acme/app"), and for a cloud
+ * launched on the owner's key, that key and the model.
+ */
+function cloudSessionPlace(
+  input: StartCloudSessionInput,
+  project: ProjectEntity | null,
+  hostName: string | null,
+): { label: string; where: string; key: string } {
   const agent = cloudAgentOf(input);
   const { label } = CLOUD_RULES[agent];
   const repository = project ? repositoryOf(project, input.repository) : null;
-  const where = repository ? ` in ${repository}` : ` in project ${input.project_id}`;
-  const task = clippedTask(input.task);
+  const inRepository = repository ? ` in ${repository}` : ` in project ${input.project_id}`;
   if (isLaunchedCloud(agent)) {
     const model = input.model ? `, model ${input.model}` : '';
-    return `Start a ${label} cloud session${where}, on your ${label} key${model}: ${task}`;
+    return { label, where: inRepository, key: `, on your ${label} key${model}` };
   }
-  return `Start a ${label} cloud session from ${hostName ?? 'no host yet'}${where}: ${task}`;
+  return { label, where: ` from ${hostName ?? 'no host yet'}${inRepository}`, key: '' };
+}
+
+/** The most sessions one `start_cloud_sessions` call starts: one card the owner can still read. */
+export const CLOUD_SESSIONS_MAX = 10;
+
+/** How many of a `start_cloud_sessions` call's starts run at once. */
+export const CLOUD_SESSIONS_CONCURRENCY = 5;
+
+/** How much of a session's name or task one line of the batch's card keeps. */
+const BATCH_ITEM_LABEL_MAX = 48;
+
+/** One session of a `start_cloud_sessions` call, as its card and its answer read it. */
+export interface CloudSessionsItem {
+  input: StartCloudSessionInput;
+  project: ProjectEntity | null;
+  hostName: string | null;
+}
+
+/**
+ * A session's short name in a batch: the name the call gave it, else its
+ * task, cut on code points so an emoji is never split.
+ */
+export function cloudSessionsItemLabel(input: StartCloudSessionInput): string {
+  const text = (input.name ?? input.task).replace(/\s+/g, ' ').trim();
+  const points = Array.from(text);
+  return points.length > BATCH_ITEM_LABEL_MAX
+    ? `${points.slice(0, BATCH_ITEM_LABEL_MAX - 1).join('')}…`
+    : text;
+}
+
+/**
+ * The Needs input card's line for a batch: "Start 3 Claude Code cloud
+ * sessions from build-02 in acme/app: 1. Payments-02; 2. …" when every
+ * session runs in one place, each session's place beside it when they do not.
+ * The whole call, every task in full, is folded under the card.
+ */
+export function cloudSessionsSummary(items: readonly CloudSessionsItem[]): string {
+  const places = items.map(({ input, project, hostName }) =>
+    cloudSessionPlace(input, project, hostName),
+  );
+  const first = places[0];
+  const shared =
+    first !== undefined &&
+    places.every(
+      (place) =>
+        place.label === first.label && place.where === first.where && place.key === first.key,
+    );
+  const lines = items.map(({ input }, index) => {
+    const place = places[index];
+    const own = shared || !place ? '' : ` (${place.label}${place.where}${place.key})`;
+    return `${index + 1}. ${cloudSessionsItemLabel(input)}${own}`;
+  });
+  const head =
+    shared && first
+      ? `Start ${items.length} ${first.label} cloud sessions${first.where}${first.key}`
+      : `Start ${items.length} cloud sessions`;
+  return `${head}: ${lines.join('; ')}`;
 }
 
 /**
