@@ -140,6 +140,7 @@
   "GET /v1/organizations/:orgId/invitations": ["invitations:read"],
   "GET /v1/organizations/:orgId/members": ["members:read"],
   "GET /v1/organizations/:orgId/members/me": ["members:read"],
+  "GET /v1/places-usage": ["bots:read"],
   "GET /v1/plan/stats": ["tasks:read"],
   "GET /v1/profile": ["profile:read"],
   "GET /v1/profile/sessions": ["profile:read"],

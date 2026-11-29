@@ -378,7 +378,9 @@
     "BOTS_048": "That form was already sent, or the bot moved on.",
     "BOTS_049": "That provider already holds ten keys. Remove one before adding another.",
     "BOTS_050": "That key is gone. Refresh to see the provider's keys.",
-    "BOTS_051": "That follow-up is gone. Refresh to see the bot's follow-ups."
+    "BOTS_051": "That follow-up is gone. Refresh to see the bot's follow-ups.",
+    "BOTS_052": "Google Places is busy. Try again in a moment.",
+    "BOTS_053": "The weather service is busy. Try again in a moment."
   },
   "notFound": {
     "title": "That page does not exist",

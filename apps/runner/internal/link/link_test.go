@@ -337,6 +337,46 @@ func TestCarriesFramesAndControlMessagesBothWays(t *testing.T) {
 	})
 }
 
+// An attachment's attachment.closed is sent after the frames queued before
+// it. The control plane forgets the attachment on the close, so a close that
+// jumped the queue (as other control frames do) dropped the frames still
+// waiting: a preview's download stalled short of its end.
+func TestSendsAnAttachmentsCloseAfterTheFramesQueuedBeforeIt(t *testing.T) {
+	cp := newControlPlane(t)
+	c := client(t, cp, &recorder{}, "token")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go c.Run(ctx)
+	conn := <-cp.conns
+	conn.SetReadLimit(link.MaxFrameBytes)
+	eventually(t, "link", c.Live)
+
+	const frames = 32
+	chunk := make([]byte, 64*1024)
+	for range frames {
+		if err := c.SendFrame(ctx, 7, chunk); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := c.Send(link.AttachmentClosed{Type: "attachment.closed", AttachmentID: 7, Reason: "port closed"}); err != nil {
+		t.Fatal(err)
+	}
+	for received := 0; ; {
+		kind, data := readUntil(t, conn, "a frame or the close", notHeartbeat)
+		if kind == websocket.MessageBinary {
+			received++
+			continue
+		}
+		if messageType(data) != "attachment.closed" {
+			t.Fatalf("unexpected message %s", data)
+		}
+		if received != frames {
+			t.Fatalf("attachment.closed arrived after %d of %d frames", received, frames)
+		}
+		return
+	}
+}
+
 // readUntil reads what the runner sends until accept takes a message, and
 // fails the test if none does within 2 s. The runner heartbeats every
 // Heartbeat interval on its own clock, so a heartbeat can land between
