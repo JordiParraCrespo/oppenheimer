@@ -2608,6 +2608,7 @@
           "running": "Running",
           "quiet": "Ran, nothing to tell you",
           "replied": "Ran and wrote in the chat",
+          "notified": "Ran and sent you an Inbox notice",
           "completed": "Ran",
           "failed": "Failed",
           "cancelled": "Stopped",

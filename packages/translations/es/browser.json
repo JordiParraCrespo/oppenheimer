@@ -2673,6 +2673,7 @@
           "running": "En curso",
           "quiet": "Se ejecutó, nada que contarte",
           "replied": "Se ejecutó y escribió en el chat",
+          "notified": "Se ejecutó y te envió un aviso a la bandeja",
           "completed": "Se ejecutó",
           "failed": "Falló",
           "cancelled": "Detenida",

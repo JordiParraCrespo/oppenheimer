@@ -33,6 +33,14 @@ describe('routineRunLine', () => {
     });
   });
 
+  it('says a quiet run that sent a notice notified you, not that it had nothing to tell', () => {
+    expect(routineRunLine(run({ report: 'quiet', notice: 'sent' }), t)).toEqual({
+      state: 'completed',
+      text: 'bots.settings.routines.outcome.notified',
+      notice: null,
+    });
+  });
+
   it('says a refused notice was not delivered, and turns the run red', () => {
     expect(routineRunLine(run({ report: 'replied', notice: 'failed' }), t)).toEqual({
       state: 'failed',

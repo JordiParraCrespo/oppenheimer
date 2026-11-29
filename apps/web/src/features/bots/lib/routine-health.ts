@@ -23,6 +23,14 @@ export function routineRunLine(
         notice,
       };
     case 'completed':
+      // A quiet turn that notified did tell you something: it reads as notified, not quiet.
+      if (run.report === 'quiet' && run.notice === 'sent') {
+        return {
+          state: 'completed',
+          text: t('bots.settings.routines.outcome.notified'),
+          notice: null,
+        };
+      }
       return {
         state: run.notice === 'failed' ? 'failed' : 'completed',
         text: t(`bots.settings.routines.outcome.${run.report ?? 'completed'}`),
