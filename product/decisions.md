@@ -3131,3 +3131,4 @@ one its decision belongs to:
   chats, and the owner's WhatsApp on a new phone is held until confirmed;
   an urgent `notify` also reaches the owner on a channel they chose
   (`design/bots/bots.md`).
+- 2026-11-29: `web_fetch` finds in a page (`design/bots/bots.md`, the tools table): an optional literal `find` searches the whole text read, past the start the tool shows, and answers at most five passages with their headings; a page fetched without it answers exactly as before. Every turn offering it is told that search finds sources and the page verifies them, to take a detail from the source responsible for it, cite it, and call what it could not confirm unverified (`scripts/evals/bot-web-research`).
