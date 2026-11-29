@@ -66,7 +66,8 @@ export class WorldWeatherGateway
    * matches names in the language it is asked in, so "Burdeos" finds
    * Bordeaux only in Spanish and "Lisbon" Lisbon only in English. The two
    * answers are merged by id, each place named as English names it when
-   * both found it; one failing still answers with the other.
+   * both found it. One failing fails the lookup: the other alone could name
+   * the wrong town.
    */
   async locate(location: string, signal: AbortSignal): Promise<WeatherPlaceLookup> {
     const answers = await Promise.allSettled(
@@ -85,11 +86,11 @@ export class WorldWeatherGateway
       (answer) => answer.status === 'rejected' && upstreamRateLimitOf(answer.reason),
     );
     if (limited?.status === 'rejected') throw limited.reason;
-    const found = answers.flatMap((answer) => (answer.status === 'fulfilled' ? answer.value : []));
+    // Half an answer is no answer: with Spanish down, "Burdeos" is only the Philippine town.
     const failed = answers.find((answer) => answer.status === 'rejected');
-    if (found.length === 0 && failed?.status === 'rejected') {
+    if (failed?.status === 'rejected')
       return { kind: 'failed', reason: this.reasonOf(failed.reason) };
-    }
+    const found = answers.flatMap((answer) => (answer.status === 'fulfilled' ? answer.value : []));
     return {
       kind: 'found',
       places: firstOfEach(found),
@@ -153,9 +154,18 @@ export class WorldWeatherGateway
   }
 }
 
-/** One entry per place, as the first language named it: English names win, Spanish ones fill in. */
+/**
+ * One entry per place, as the first language named it (English names win,
+ * Spanish ones fill in), keeping every name it was found by.
+ */
 function firstOfEach(places: readonly WorldWeatherPlace[]): WorldWeatherPlace[] {
   const byId = new Map<string, WorldWeatherPlace>();
-  for (const place of places) if (!byId.has(place.id)) byId.set(place.id, place);
+  for (const place of places) {
+    const seen = byId.get(place.id);
+    byId.set(
+      place.id,
+      seen ? { ...seen, names: [...new Set([...seen.names, ...place.names])] } : place,
+    );
+  }
   return [...byId.values()];
 }

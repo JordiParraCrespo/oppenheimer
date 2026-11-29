@@ -117,6 +117,10 @@ export interface WorldWeatherPlace {
   /** The gazetteer's id for it (GeoNames). */
   id: string;
   name: string;
+  /** Every name the lookup knew it by, one per language asked ("Lisbon", "Lisboa"). */
+  names: readonly string[];
+  /** Its postcodes, when the gazetteer gave them: in Spain the first two digits are the province. */
+  postcodes: readonly string[];
   /** Its first-level region (a state, a district), when the gazetteer gave one. */
   area: string | null;
   country: string;
@@ -295,7 +299,7 @@ export function pickWorldPlace(
   found: readonly WorldWeatherPlace[],
 ): PlaceResolution<WorldWeatherPlace> {
   const name = normalizePlaceName(location.split(',')[0] ?? '');
-  const exact = found.filter((place) => normalizePlaceName(place.name) === name);
+  const exact = found.filter((place) => isNamed(place, name));
   const pool = [...new Map((exact.length > 0 ? exact : found).map((p) => [p.id, p])).values()];
   if (pool.length === 0) return { kind: 'unknown', suggestions: [] };
   const [only] = pool;
@@ -331,12 +335,12 @@ export function choosePlace(
   const qualified = /[,(]/.test(location) || /^\s*\d{5}\s*$/.test(location);
   if (spanish.kind === 'unknown') {
     if (!world) return spanish;
-    const found = pickWorldPlace(location, world);
+    const found = inSpainWhereItIs(pickWorldPlace(location, world));
     return found.kind === 'unknown' && spanish.suggestions.length > 0 ? spanish : found;
   }
   if (spanish.kind === 'ambiguous' || qualified || !world) return spanish;
   const name = normalizePlaceName(location);
-  const namesakes = world.filter((place) => normalizePlaceName(place.name) === name);
+  const namesakes = world.filter((place) => isNamed(place, name));
   const inSpain = Math.max(
     0,
     ...namesakes
@@ -349,4 +353,80 @@ export function choosePlace(
     .sort((a, b) => (b.population ?? 0) - (a.population ?? 0));
   if (rivals.length === 0) return spanish;
   return { kind: 'ambiguous', candidates: [spanish.place, ...rivals].slice(0, PLACE_CHOICES_MAX) };
+}
+
+function isNamed(place: WorldWeatherPlace, normalized: string): boolean {
+  return place.names.some((name) => normalizePlaceName(name) === normalized);
+}
+
+/** Edits (insert, delete, change) between two short names. */
+function editsBetween(a: string, b: string): number {
+  let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(
+        (previous[j] ?? 0) + 1,
+        (row[j - 1] ?? 0) + 1,
+        (previous[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    }
+    previous = row;
+  }
+  return previous[b.length] ?? 0;
+}
+
+/** Near spellings of one name across languages: "Seville" and "Sevilla", not "Sevilleja". */
+const SPELLING_EDITS_MAX = 2;
+
+/**
+ * A place the lookup found in Spain, as the municipality AEMET forecasts:
+ * "Seville" is Sevilla, answered with its official forecast and warnings,
+ * not a model's. Its province is its postcode's first two digits; within
+ * it, the municipality of the same name, or the one name a near spelling
+ * away. One that matches no single municipality is unknown, with the
+ * province's closest names as suggestions: a place in Spain is never
+ * answered as if no official source covered it.
+ */
+function municipalityOf(place: WorldWeatherPlace): PlaceResolution<AnyWeatherPlace> {
+  const province = place.postcodes.find((code) => /^\d{5}$/.test(code))?.slice(0, 2);
+  const inProvince = [...catalogueOf().byId.values()].filter(
+    (municipality) => municipality.provinceCode === province,
+  );
+  const spellings = place.names.map(normalizePlaceName);
+  const spelledAs = (municipality: WeatherPlace) => spellingsOf(municipality.name);
+  const exact = inProvince.filter((m) => spelledAs(m).some((s) => spellings.includes(s)));
+  const near = inProvince.filter((m) =>
+    spelledAs(m).some((s) =>
+      spellings.some(
+        (asked) =>
+          asked.slice(0, 3) === s.slice(0, 3) && editsBetween(asked, s) <= SPELLING_EDITS_MAX,
+      ),
+    ),
+  );
+  const [match] = exact.length === 1 ? exact : near.length === 1 ? near : [];
+  if (match) return { kind: 'place', place: match };
+  return {
+    kind: 'unknown',
+    suggestions: (exact.length > 0 ? exact : near).slice(0, PLACE_CHOICES_MAX),
+  };
+}
+
+function inSpainWhereItIs(
+  resolution: PlaceResolution<WorldWeatherPlace>,
+): PlaceResolution<AnyWeatherPlace> {
+  if (resolution.kind === 'place') {
+    return resolution.place.countryCode === 'ES' ? municipalityOf(resolution.place) : resolution;
+  }
+  if (resolution.kind === 'ambiguous') {
+    return {
+      kind: 'ambiguous',
+      candidates: resolution.candidates.map((candidate) => {
+        if (candidate.countryCode !== 'ES') return candidate;
+        const inSpain = municipalityOf(candidate);
+        return inSpain.kind === 'place' ? inSpain.place : candidate;
+      }),
+    };
+  }
+  return resolution;
 }

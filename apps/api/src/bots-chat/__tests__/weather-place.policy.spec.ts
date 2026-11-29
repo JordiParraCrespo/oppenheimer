@@ -155,6 +155,13 @@ describe('choosePlace', () => {
     });
   });
 
+  it('answers a Spanish city found by its English name from AEMET, as its municipality', () => {
+    expect(choose('Seville')).toMatchObject({
+      kind: 'place',
+      place: { source: 'aemet', id: '41091' },
+    });
+  });
+
   it('finds a foreign city by its Spanish name', () => {
     expect(choose('Burdeos')).toMatchObject({
       kind: 'place',

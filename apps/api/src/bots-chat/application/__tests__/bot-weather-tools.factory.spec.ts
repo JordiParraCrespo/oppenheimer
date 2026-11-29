@@ -270,6 +270,28 @@ describe('weather_forecast', () => {
     expect(content).not.toContain('Philippines');
   });
 
+  it('answers Seville with AEMET’s forecast and warnings for Sevilla, not a model’s', async () => {
+    serveAemet();
+    const content = await ask('Seville', '2026-11-30T10:00', '2026-11-30T12:00');
+    expect(content).toContain("AEMET (Spain's official weather service) forecast for Sevilla");
+    expect(content).toContain('Official warnings (AEMET Meteoalerta) for the province of Sevilla');
+    expect(content).not.toContain('no official warnings source');
+  });
+
+  it('says a lookup that only half answered could not be made, never the wrong town', async () => {
+    const fetchDouble = vi.fn(async (input: string | URL | Request) => {
+      const url = new URL(String(input));
+      if (url.searchParams.get('language') === 'es') return new Response('down', { status: 503 });
+      return new Response(GEOCODING_ANSWERS[`en:${url.searchParams.get('name')}`] ?? '{}');
+    });
+    vi.stubGlobal('fetch', fetchDouble);
+    const content = await ask('Burdeos', '2026-11-30T10:00', '2026-11-30T12:00');
+    expect(content).toContain(
+      'The place "Burdeos" could not be looked up: Open-Meteo answered 503.',
+    );
+    expect(content).not.toContain('Philippines');
+  });
+
   it('answers the lookup’s 429 as a wait, not as an unknown place', async () => {
     serveAemet({
       Lisbon: () =>

@@ -74,6 +74,10 @@ export class WorldWeatherMapper {
         source: 'world',
         id: String(id),
         name,
+        names: [name],
+        postcodes: list(result.postcodes).filter(
+          (code): code is string => typeof code === 'string',
+        ),
         area: text(result.admin1),
         country,
         countryCode: text(result.country_code),
