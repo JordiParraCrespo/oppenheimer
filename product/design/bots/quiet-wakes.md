@@ -13,7 +13,7 @@ following pull requests and sessions, with screenshots of its chat:
    This can come second.
 
 This note changes `bot-subscriptions.md` §4 ("The chat draws the opening as
-one line"), §7.1 and §7.3, and `bots.md` §2's queue (`BotQueueLanes`).
+one line"), §4.2, §7.1 and §7.3, and `bots.md` §4.6's queue (`BotQueueLanes`).
 
 ## 1. What the screenshots show
 
@@ -104,8 +104,12 @@ the lanes of `bots.md` §4.6); the lanes stay as they are.
   and the bot answers once: one message for everything that moved, nothing
   when nothing did.
   - **Only turns with the same rights fold.** That means the same
-    `requestedBy`, credential scopes and time zone, as `takesSteer` already
-    requires before a message joins a running turn. A wake with other
+    `requestedBy`, credential scopes and conversation, which is what
+    `takesSteer` (`bot-steer.policy.ts`) checks before a message joins a
+    running turn, and also the same time zone, a new condition. The same
+    conversation matters because a §7.4 follow-up answers in the
+    conversation that promised it: a Telegram promise must not be answered
+    in the console. A wake with other
     scopes runs on its own, so a folded turn never holds more than each
     wake was given ("a scope grants no more than its name").
   - **Each wake keeps its own row.** The first turn runs, and the others
@@ -138,8 +142,8 @@ lost: they are the card's Activity (§5). The export keeps them all, as it
 does today.
 
 What the wake is told changes too (the bot's wake prompts,
-`apps/api/src/bots-chat/domain/prompts/sessions/wake.md`, `wake-failed.md`
-and `wake-task.md`, `github/wake-pull-request.md` and
+`apps/api/src/bots-chat/domain/prompts/sessions/wake.md` and
+`wake-failed.md`, `plan/wake-task.md`, `github/wake-pull-request.md` and
 `core/wake-check-back.md`): no opening line about
 what it is about to check, and no fact that is true of every pull request
 here (no GitHub checks, no deploy verified) unless the person asked about
@@ -188,8 +192,11 @@ with an `event`, and its turn already has an end. One new read,
 `GET /v1/bots/:id/events`, pages them with the outcome joined, behind
 `bots:read`. It is not `GET /v1/bot-activity`, which already answers which
 bots are working or waiting on you. The card follows the workspace event
-stream's `botTurn.changed`, which every wake's turn already raises, so no
-new event and no poll.
+stream's `botTurn.changed`, which every wake's turn raises when it is
+queued and when it ends. Some feed rows raise no turn change: a loop or
+goal line outside any turn, a routine's skipped run. For those, one new
+event, `botEvent.created`, is raised when such a message is stored,
+behind `bots:read` like `botTurn.changed`. No poll.
 
 **On a phone** the bar button opens the same sections as a sheet, and
 the feed fills the screen.
@@ -204,8 +211,8 @@ the feed fills the screen.
    rerun.
 2. **Your task first** (§3): hold, yield and fold in the turn queue, with
    the wake prompts and their eval.
-3. **The card and the feed** (§5): the read, the event, the card, the
-   pane.
+3. **The card and the feed** (§5): the read, `botEvent.created`, the
+   card, the pane.
 
 ## 7. Questions, each with the default taken
 

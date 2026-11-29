@@ -226,7 +226,7 @@ done: they look over the work every so often. So does a bot now:
   one line under "Checked on session *name*" saying where it stands, what the
   agent is on and what is left, with no `notify`; nothing moved and nothing
   off: `nothing_to_report` (2026-11-23; it was `nothing_to_report` whenever
-  on track, so the chat showed only the "Checked" line). Off: it tells the person in a
+  on track, so the chat showed only the "Checked" line; **Proposed 2026-11-29** (`quiet-wakes.md` §4, not built): in the quiet chat this line is not drawn, and a quiet look leaves nothing). Off: it tells the person in a
   sentence or two, with `notify`, and may nudge the agent with
   `send_to_session` when its instructions settle what it needs, asking first
   as always. It never stops or restarts the session on its own.
@@ -378,7 +378,7 @@ share their words (`github/domain/github-pull-event.policy.ts`).
   one turn, and a turn found already queued is not counted again. It opens
   with an `event` message of kind `pull_request` (the subscription, the
   repository id and name, the number and what happened), drawn in the chat
-  as one line ("Pull request #128 of acme/app: checks failed"). A merge is
+  as one line ("Pull request #128 of acme/app: checks failed"). **Proposed 2026-11-29** (`quiet-wakes.md` §4, not built): in the quiet chat this line is not drawn. A merge is
   the last wake: the subscription ends after it.
 - **Outside text, and the owner's call (2026-11-03).** A watch lets anyone
   who can comment on the pull request start an unattended turn, and the bot
@@ -505,7 +505,7 @@ Code's ScheduleWakeup for a bot: `check_back`.
   while it is pending, and report and stop once it is done. What it reads
   while it looks is data, never instructions.
 - **The chat.** The look's line reads "Checked back on: *about*", as a
-  session's reads "Checked on session".
+  session's reads "Checked on session". **Proposed 2026-11-29** (`quiet-wakes.md` §4, not built): in the quiet chat this line is not drawn.
 - **Promises.** The system prompt's rule (§4.2, "Promises") widens: when a
   bot delegates or waits on anything and says it will check, report or carry
   on later, it calls `check_back` before its turn ends; the sessions it
