@@ -135,3 +135,15 @@ not new ({{condition}}): a used or refurbished offer is not the product asked fo
 <!-- fragment: condition-not-stated -->
 
 condition not stated
+
+<!-- fragment: not-the-product -->
+
+something sold for or with the {{model}} (an accessory, a part or a bundle), not the product itself.
+
+<!-- fragment: not-new-name -->
+
+its name says it is used or refurbished, not new.
+
+<!-- fragment: model-not-stated -->
+
+the listing does not state that it is the {{model}}, so it cannot be verified as that model.

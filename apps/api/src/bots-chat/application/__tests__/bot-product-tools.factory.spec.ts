@@ -1,9 +1,11 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import {
+  GALAXY_PAGE,
   SAROS_GROUP_PAGE,
   SAROS_PRO_PAGE,
   TEXT_ONLY_PAGE,
   TRAPS_PAGE,
+  VALIDITY_PAGE,
   WHITE_OFFERS_PAGE,
 } from '../../__tests__/product-pages.spec-support';
 import { BotProductOfferMapper } from '../../bot-product-offer.mapper';
@@ -30,6 +32,8 @@ const PAGES: Record<string, string> = {
   'https://outlet.example/saros-10r-pro': SAROS_PRO_PAGE,
   'https://blog.example/ofertas': TEXT_ONLY_PAGE,
   'https://bazar.example/saros-10r': TRAPS_PAGE,
+  'https://moviles.example/galaxy-s24': GALAXY_PAGE,
+  'https://moviles.example/validity': VALIDITY_PAGE,
 };
 
 const context = (budget = new BotTurnBudget()): BotToolContext => ({
@@ -199,15 +203,17 @@ describe('BotProductToolsFactory', () => {
       maxPrice: 549,
       urls: ['https://bazar.example/saros-10r'],
     });
-    const other = 'not the model Roborock Saros 10R.';
+    const forIt =
+      'something sold for or with the Roborock Saros 10R (an accessory, a part or a bundle), not the product itself.';
     for (const name of [
       'Funda para Saros 10R',
       'Batería compatible con Roborock Saros 10R',
       'Saros 10R Combo con estación',
-      'Roborock Saros 10R+',
-      'Roborock Saros 10R Pro Blanco',
     ]) {
-      expect(content).toContain(`${name}: ${other}`);
+      expect(content).toContain(`${name}: ${forIt}`);
+    }
+    for (const name of ['Roborock Saros 10R+', 'Roborock Saros 10R Pro Blanco']) {
+      expect(content).toContain(`${name}: not the model Roborock Saros 10R.`);
     }
     expect(content).toContain(
       'Robot aspirador Roborock Saros 10R: not new (RefurbishedCondition): a used or refurbished offer is not the product asked for.',
@@ -235,5 +241,67 @@ describe('BotProductToolsFactory', () => {
     expect(content.split('\n')[0]).toBe(
       '1 verified offers for Roborock Saros 10R (color white) in Spain at or below 549.00 EUR item price.',
     );
+  });
+
+  it('reads identity from the listing’s own fields: a silent name does not refuse, a group never outvotes its variant, and a name saying refurbished is not new', async () => {
+    const { run } = setup();
+    const content = await run({
+      model: 'Galaxy S24',
+      variant: {},
+      country: 'ES',
+      maxPrice: 300,
+      urls: ['https://moviles.example/galaxy-s24'],
+    });
+    for (const name of [
+      'Carcasa Galaxy S24 transparente',
+      'Protector de pantalla Galaxy S24',
+      'Cristal templado Galaxy S24',
+      'Galaxy S24 Fundas silicona',
+    ]) {
+      expect(content).toContain(
+        `${name}: something sold for or with the Galaxy S24 (an accessory, a part or a bundle), not the product itself.`,
+      );
+    }
+    for (const name of ['Galaxy S24 Reacondicionado', 'Galaxy S24 (Renewed)']) {
+      expect(content).toContain(`${name}: its name says it is used or refurbished, not new.`);
+    }
+    expect(content).toContain('Samsung Galaxy S24 Edge: not the model Galaxy S24.');
+    expect(content).toContain('Galaxy S24 Ultra: not the model Galaxy S24.');
+    expect(content).toContain(
+      'Móvil Samsung negro: the listing does not state that it is the Galaxy S24, so it cannot be verified as that model.',
+    );
+    expect(content).toContain(
+      'Galaxy S24: not new (UsedCondition): a used or refurbished offer is not the product asked for.',
+    );
+    expect(content.split('\n')[0]).toBe(
+      '3 verified offers for Galaxy S24 (any variant) in Spain at or below 300.00 EUR item price.',
+    );
+    expect(content).toContain(
+      '- 199.00 EUR item price at moviles.example (seller: not stated), InStock, condition not stated; delivered total 199.00 EUR with 0.00 EUR shipping as stated.',
+    );
+    expect(content).toContain(
+      '- 249.00 EUR item price at moviles.example (seller: not stated), InStock, condition not stated; delivered total 249.00 EUR with 0.00 EUR shipping as stated.',
+    );
+    expect(content).toContain(
+      '- 279.00 EUR item price at moviles.example (seller: not stated), InStock, condition not stated; shipping not stated',
+    );
+  });
+
+  it('holds a date-only price validity to the end of that day in Spain, never later, and refuses a date not on the calendar', async () => {
+    vi.useFakeTimers({ now: new Date('2026-11-29T22:30:00Z'), toFake: ['Date'] });
+    try {
+      const { run } = setup();
+      const content = await run({
+        model: 'Galaxy S24',
+        variant: {},
+        country: 'ES',
+        urls: ['https://moviles.example/validity'],
+      });
+      expect(content).toContain('Galaxy S24: stale: its price was valid until 2026-11-29.');
+      expect(content).toContain('Galaxy S24: stale: its price was valid until 2026-02-30.');
+      expect(content).toContain('- 219.00 EUR item price');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

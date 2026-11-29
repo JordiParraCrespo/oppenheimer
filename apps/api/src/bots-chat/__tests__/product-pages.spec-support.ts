@@ -152,7 +152,13 @@ const WHITE_IN_STOCK = (price: number | string, more: Record<string, unknown> = 
  * bound read as the price, and a free rate that is only the Canaries'.
  */
 export const TRAPS_PAGE = page(
-  { '@type': 'Product', name: 'Funda para Saros 10R', color: 'Blanco', offers: WHITE_IN_STOCK(19) },
+  {
+    '@type': 'Product',
+    name: 'Funda para Saros 10R',
+    brand: { '@type': 'Brand', name: 'Roborock' },
+    color: 'Blanco',
+    offers: WHITE_IN_STOCK(19),
+  },
   {
     '@type': 'Product',
     name: 'Batería compatible con Roborock Saros 10R',
@@ -162,6 +168,7 @@ export const TRAPS_PAGE = page(
   {
     '@type': 'Product',
     name: 'Saros 10R Combo con estación',
+    brand: { '@type': 'Brand', name: 'Roborock' },
     color: 'Blanco',
     offers: WHITE_IN_STOCK(399),
   },
@@ -228,3 +235,84 @@ export const TRAPS_PAGE = page(
     ],
   },
 );
+
+const IN_STOCK = (price: number, more: Record<string, unknown> = {}) => ({
+  '@type': 'Offer',
+  price,
+  priceCurrency: 'EUR',
+  availability: 'https://schema.org/InStock',
+  ...more,
+});
+
+const FREE_TO_SPAIN = (value: unknown, destinations: unknown) => ({
+  '@type': 'OfferShippingDetails',
+  shippingRate: { '@type': 'MonetaryAmount', value, currency: 'EUR' },
+  shippingDestination: destinations,
+});
+
+/**
+ * What a second review found the name rules let through or refused
+ * wrongly: accessories and refurbished items named beside the model, an
+ * "Edge" model, a variant with only its own model under a group's name,
+ * a listing whose name is silent but whose model field names it, a used
+ * condition stated on the product as `{ "@id" }`, and free shipping to Spain
+ * written as "0.0" or beside another country's region.
+ */
+export const GALAXY_PAGE = page(
+  ...[
+    'Carcasa Galaxy S24 transparente',
+    'Protector de pantalla Galaxy S24',
+    'Cristal templado Galaxy S24',
+    'Galaxy S24 Fundas silicona',
+    'Galaxy S24 Reacondicionado',
+    'Galaxy S24 (Renewed)',
+    'Samsung Galaxy S24 Edge',
+    'Móvil Samsung negro',
+  ].map((name) => ({ '@type': 'Product', name, offers: IN_STOCK(149) })),
+  {
+    '@type': 'ProductGroup',
+    name: 'Galaxy S24',
+    hasVariant: [{ '@type': 'Product', model: 'Galaxy S24 Ultra', offers: IN_STOCK(189) }],
+  },
+  {
+    '@type': 'Product',
+    name: 'Galaxy S24',
+    sku: 'S24-USED',
+    itemCondition: { '@id': 'https://schema.org/UsedCondition' },
+    offers: IN_STOCK(159),
+  },
+  {
+    '@type': 'Product',
+    name: 'Smartphone con IA Galaxy S24',
+    offers: IN_STOCK(199, {
+      shippingDetails: FREE_TO_SPAIN('0.0', { '@type': 'DefinedRegion', addressCountry: 'ES' }),
+    }),
+  },
+  {
+    '@type': 'Product',
+    name: 'Samsung Galaxy S24 negro, compatible con cargador inalámbrico',
+    offers: IN_STOCK(249, {
+      shippingDetails: FREE_TO_SPAIN(0, [
+        { '@type': 'DefinedRegion', addressCountry: 'ES' },
+        { '@type': 'DefinedRegion', addressCountry: 'PT', addressRegion: 'PT-20' },
+      ]),
+    }),
+  },
+  {
+    '@type': 'Product',
+    name: 'Robot aspirador Samsung negro',
+    model: 'Galaxy S24',
+    offers: IN_STOCK(279),
+  },
+);
+
+/** One listing, priced until a day that ended, a day not on the calendar, and later. */
+export const VALIDITY_PAGE = page({
+  '@type': 'Product',
+  name: 'Galaxy S24',
+  offers: [
+    IN_STOCK(199, { priceValidUntil: '2026-11-29' }),
+    IN_STOCK(209, { priceValidUntil: '2026-02-30' }),
+    IN_STOCK(219, { priceValidUntil: '2026-11-30' }),
+  ],
+});

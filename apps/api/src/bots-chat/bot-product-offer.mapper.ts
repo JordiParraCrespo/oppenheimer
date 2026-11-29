@@ -101,16 +101,23 @@ function listingOf(node: Json, group: ProductListing | null): ProductListing {
     .map(asRecord)
     .filter((offer): offer is Json => offer !== null);
   const range = offers.some((offer) => typesOf(offer).includes('AggregateOffer'));
+  const condition = schemaName(node.itemCondition);
   return {
     name: text(node.name) ?? group?.name ?? null,
+    ownName: text(node.name),
+    groupName: group?.name ?? null,
     brand: nameOf(node.brand) ?? group?.brand ?? null,
-    model: text(node.model) ?? nameOf(node.model) ?? group?.model ?? null,
+    model: text(node.model) ?? nameOf(node.model),
+    mpn: text(node.mpn),
+    groupModel: group ? (group.model ?? group.groupModel) : null,
     sku: text(node.sku),
     gtin: text(node.gtin) ?? text(node.gtin13) ?? text(node.gtin14) ?? text(node.gtin12) ?? null,
     attributes: attributesOf(node),
     url: text(node.url),
     pricing: range ? 'range' : 'variant',
-    offers: offers.map(offerOf),
+    offers: offers
+      .map(offerOf)
+      .map((offer) => ({ ...offer, condition: offer.condition ?? condition })),
   };
 }
 
@@ -158,34 +165,29 @@ function sellingPriceOf(value: unknown): Json | null {
   return (
     specifications.find((specification) => {
       const type = schemaName(specification.priceType);
-      return type === null || !/strikethrough|listprice|msrp|srp/i.test(type);
+      return type === null || !/strikethrough|listprice|msrp|srp|minimumadvertised/i.test(type);
     }) ?? null
   );
 }
 
 function shippingOf(details: Json): ListingShipping {
   const rate = asRecord(asList(details.shippingRate)[0]);
-  const destinations = asList(details.shippingDestination);
-  const regional = destinations.some((destination) => {
+  const destinations = asList(details.shippingDestination).flatMap((destination) => {
     const region = asRecord(destination);
-    return Boolean(
+    // Part of a country only when the page names the part: an empty region is none.
+    const regional = Boolean(
       region &&
-        (region.addressRegion ??
-          region.postalCode ??
-          region.postalCodePrefix ??
-          region.postalCodeRange),
+        [region.addressRegion, region.postalCode, region.postalCodePrefix, region.postalCodeRange]
+          .flatMap(asList)
+          .some((part) => text(part) !== null || asRecord(part) !== null),
     );
-  });
-  const countries = destinations.flatMap((destination) => {
-    const region = asRecord(destination);
     return asList(region?.addressCountry ?? destination)
       .map((country) => text(country) ?? nameOf(country))
       .filter((country): country is string => country !== null)
-      .map((country) => country.toUpperCase());
+      .map((country) => ({ country: country.toUpperCase(), regional }));
   });
   return {
-    countries,
-    regional,
+    destinations,
     rate: rate ? amountOf(rate.value) : null,
     currency: rate ? text(rate.currency) : null,
     doesNotShip: details.doesNotShip === true || details.doesNotShip === 'true',
@@ -201,15 +203,17 @@ function priceOf(value: unknown): number | null {
   return price > 0 ? price : null;
 }
 
-/** A shipping rate: a price, where 0 is a stated free shipping. */
+/** A shipping rate: a price, where a stated zero is free shipping. */
 function amountOf(value: unknown): number | null {
-  if (value === 0 || value === '0' || value === '0.00' || value === '0,00') return 0;
+  if (value === 0) return 0;
+  if (typeof value === 'string' && /^\s*0+(?:[.,]0+)?\s*$/.test(value)) return 0;
   return priceOf(value);
 }
 
-/** `https://schema.org/InStock` as `InStock`. */
+/** `https://schema.org/InStock` as `InStock`, written as text or as `{ "@id": … }`. */
 function schemaName(value: unknown): string | null {
-  const said = text(value);
+  const record = asRecord(value);
+  const said = record ? (text(record['@id']) ?? text(record.name)) : text(value);
   if (!said) return null;
   return said.replace(/^https?:\/\/schema\.org\//i, '').replace(/^schema:/i, '') || null;
 }
