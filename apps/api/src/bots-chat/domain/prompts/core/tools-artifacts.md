@@ -66,7 +66,7 @@ Leave it out: filled in when the call is checked, so the person approves the pag
 
 <!-- fragment: changed -->
 
-Not shared: the page changed after the person approved sharing it, so it stays private. Ask them again with `share_artifact` if they still want the new version public.
+Not shared: the page changed, or its link was stopped, after the person approved sharing it, so it stays private. Ask them again with `share_artifact` if they still want it public.
 
 <!-- fragment: shared -->
 

@@ -19,7 +19,10 @@ import { ShareArtifactCommand } from './share-artifact.command';
  * card) must still be the page, and the write itself is conditioned on the
  * page as read, so a bot's revision landing in between leaves it unshared
  * (`ARTIFACTS_004`). Of two shares at once, the loser reads the winner's
- * address back.
+ * address back. An approval opens one link: the approvals queue runs a job
+ * again when it died after the share and before its result was saved, and
+ * that run must not reopen a link the person stopped meanwhile, so it is
+ * refused the same way, and the write is conditioned on it too.
  */
 @CommandHandler(ShareArtifactCommand)
 export class ShareArtifactCommandHandler implements ICommandHandler<ShareArtifactCommand, string> {
@@ -29,7 +32,7 @@ export class ShareArtifactCommandHandler implements ICommandHandler<ShareArtifac
   ) {}
 
   async execute(command: ShareArtifactCommand): Promise<string> {
-    const { organizationId, artifactId, botId, revision } = command;
+    const { organizationId, artifactId, botId, revision, approvalId } = command;
     requireOrganization(organizationId);
     for (const key of ['artifacts', 'artifact_sharing'] as const) {
       if (!this.flags.isEnabled(key, { organizationId })) {
@@ -38,12 +41,14 @@ export class ShareArtifactCommandHandler implements ICommandHandler<ShareArtifac
     }
     const artifact = await this.load(organizationId, artifactId, botId);
     const decided = revision ?? artifact.revision;
-    if (artifact.revision !== decided) throw changed(artifactId);
+    if (artifact.revision !== decided || artifact.spentBy(approvalId)) throw changed(artifactId);
     if (artifact.shareSlug !== null) return artifact.shareSlug;
-    const minted = artifact.share();
-    if (await this.artifacts.saveShare(artifact)) return minted;
+    const minted = artifact.share(approvalId);
+    if (await this.artifacts.saveShare(artifact, approvalId)) return minted;
     const current = await this.load(organizationId, artifactId, botId);
-    if (current.revision !== decided || current.shareSlug === null) throw changed(artifactId);
+    if (current.revision !== decided || current.shareSlug === null || current.spentBy(approvalId)) {
+      throw changed(artifactId);
+    }
     return current.shareSlug;
   }
 

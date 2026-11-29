@@ -24,6 +24,11 @@ export interface ArtifactProps {
   /** The public link's address, `/a/<slug>`; null while it is not shared. */
   shareSlug: string | null;
   sharedAt: Date | null;
+  /**
+   * The bot approval that opened the last link, if one did; kept when the
+   * link is stopped, so one approval opens one link however often it runs.
+   */
+  shareApprovalId: string | null;
 }
 
 /** 16 random bytes: a 22-character address nobody can guess, as a shared session's. */
@@ -68,6 +73,7 @@ export class ArtifactEntity extends AggregateRoot<ArtifactProps> {
         ...ArtifactEntity.trimmed(page),
         shareSlug: null,
         sharedAt: null,
+        shareApprovalId: null,
       },
     });
     artifact.validate();
@@ -108,17 +114,34 @@ export class ArtifactEntity extends AggregateRoot<ArtifactProps> {
   get sharedAt(): Date | null {
     return this.props.sharedAt;
   }
+  get shareApprovalId(): string | null {
+    return this.props.shareApprovalId;
+  }
+
+  /**
+   * Whether `approvalId` already opened a link to this page that has since
+   * closed: run again, that approval must open nothing.
+   */
+  spentBy(approvalId: string | null): boolean {
+    return (
+      approvalId !== null &&
+      this.props.shareApprovalId === approvalId &&
+      this.props.shareSlug === null
+    );
+  }
 
   /**
    * Opens a public link to the page, read by anyone who has it. Already
    * shared, it keeps its address, so sharing twice gives the same link.
-   * Answers the address.
+   * A share a bot's approved card makes names its approval. Answers the
+   * address.
    */
-  share(now: Date = new Date()): string {
+  share(approvalId: string | null = null, now: Date = new Date()): string {
     if (this.props.shareSlug !== null) return this.props.shareSlug;
     const slug = randomBytes(SHARE_SLUG_BYTES).toString('base64url');
     this.props.shareSlug = slug;
     this.props.sharedAt = now;
+    if (approvalId !== null) this.props.shareApprovalId = approvalId;
     this.announce('shared');
     return slug;
   }

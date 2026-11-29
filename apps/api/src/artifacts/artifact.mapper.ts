@@ -24,6 +24,7 @@ export class ArtifactMapper
     record.content = storableText(entity.content);
     record.shareSlug = entity.shareSlug;
     record.sharedAt = entity.sharedAt;
+    record.shareApprovalId = entity.shareApprovalId;
     return record;
   }
 
@@ -40,6 +41,7 @@ export class ArtifactMapper
         content: record.content,
         shareSlug: record.shareSlug,
         sharedAt: record.sharedAt,
+        shareApprovalId: record.shareApprovalId,
       },
     });
   }

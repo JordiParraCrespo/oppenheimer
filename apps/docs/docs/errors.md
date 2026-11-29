@@ -1082,7 +1082,8 @@ opens nothing: never shared, sharing stopped, the page deleted, or sharing
 turned off for its workspace. It says no more than that. `ARTIFACTS_004`
 refuses a share when the page was replaced after the share was decided (a
 bot's approved card, or the moment it was read), so a link never opens to a
-version nobody approved.
+version nobody approved, and a bot's approval run a second time after the link
+it opened was stopped, so one approval opens one link.
 
 ## Inbox
 

@@ -170,6 +170,7 @@ export class BotArtifactToolsFactory implements BotToolArea {
                 artifactId: input.artifact_id,
                 botId: context.botId,
                 revision: input.revision ?? null,
+                approvalId: context.approvalId ?? null,
               }),
             );
           } catch (error) {

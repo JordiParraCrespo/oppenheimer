@@ -61,7 +61,13 @@ export class ShareArtifactHttpController {
   ): Promise<ArtifactResponseDto> {
     const organizationId = tenantOrganizationIdOf(request);
     await this.commandBus.execute(
-      new ShareArtifactCommand({ organizationId, artifactId, botId: null, revision: null }),
+      new ShareArtifactCommand({
+        organizationId,
+        artifactId,
+        botId: null,
+        revision: null,
+        approvalId: null,
+      }),
     );
     const artifact = await this.queryBus.execute<FindArtifactQuery, ArtifactEntity>(
       new FindArtifactQuery(organizationId, artifactId),

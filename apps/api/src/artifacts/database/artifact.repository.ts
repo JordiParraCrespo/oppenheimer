@@ -92,16 +92,18 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
     return rows.map((row) => this.mapper.toSummary(row));
   }
 
-  async saveShare(artifact: ArtifactEntity): Promise<boolean> {
+  async saveShare(artifact: ArtifactEntity, approvalId: string | null): Promise<boolean> {
     const record = this.mapper.toPersistence(artifact);
     const shared = await this.outbox.transaction(async (manager) => {
       // PK_artifact. `"shareSlug" IS NULL` keeps the first link the only one; the page
       // as it was read keeps a revision that landed in between from going public
-      // unapproved. Raw, so `updatedAt` stays the page's last change.
+      // unapproved; an approval that already opened a link (the row still names it)
+      // opens no second one. Raw, so `updatedAt` stays the page's last change.
       const [, affected]: [unknown[], number] = await manager.query(
-        `UPDATE artifact SET "shareSlug" = $1, "sharedAt" = $2
+        `UPDATE artifact SET "shareSlug" = $1, "sharedAt" = $2, "shareApprovalId" = $8
           WHERE id = $3 AND "organizationId" = $4 AND "shareSlug" IS NULL
-            AND title = $5 AND format = $6 AND content = $7`,
+            AND title = $5 AND format = $6 AND content = $7
+            AND ($9::uuid IS NULL OR "shareApprovalId" IS DISTINCT FROM $9::uuid)`,
         [
           record.shareSlug,
           record.sharedAt,
@@ -110,6 +112,8 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
           record.title,
           record.format,
           record.content,
+          record.shareApprovalId,
+          approvalId,
         ],
       );
       if (affected !== 1) return false;

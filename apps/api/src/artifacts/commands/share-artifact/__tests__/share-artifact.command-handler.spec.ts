@@ -9,9 +9,12 @@ import { ShareArtifactCommandHandler } from '../share-artifact.command-handler';
 /**
  * Sharing an artifact by public link: one link per page, kept while it is
  * shared, so two shares at once never hand out a link that opens nothing;
- * a bot shares only a page it published; and a link never opens to a
+ * a bot shares only a page it published; a link never opens to a
  * version nobody decided on, whether the page changed after a bot's card was
- * approved or between the share's read and its write.
+ * approved or between the share's read and its write; and one approval opens
+ * one link: run again (the approvals queue retries a job that died after the
+ * share and before its result was saved), it never reopens a link the person
+ * stopped since.
  */
 const ID = '6f0c2b1e-8d4a-4f7e-9c1a-2b3d4e5f6a7b';
 
@@ -19,6 +22,7 @@ function artifact({
   botId = 'bot-1',
   shareSlug = null as string | null,
   content = '# Deploys',
+  shareApprovalId = null as string | null,
 } = {}) {
   return ArtifactEntity.create({
     id: ID,
@@ -30,6 +34,7 @@ function artifact({
       content,
       shareSlug,
       sharedAt: shareSlug ? new Date() : null,
+      shareApprovalId,
     },
   });
 }
@@ -48,9 +53,19 @@ function setup(reads: (ArtifactEntity | null)[], { won = true, off = [] as strin
     artifacts as unknown as ArtifactRepositoryPort,
     flags as unknown as FlagEvaluatorPort,
   );
-  const share = (botId: string | null = null, revision: string | null = null) =>
+  const share = (
+    botId: string | null = null,
+    revision: string | null = null,
+    approvalId: string | null = null,
+  ) =>
     handler.execute(
-      new ShareArtifactCommand({ organizationId: 'org-1', artifactId: ID, botId, revision }),
+      new ShareArtifactCommand({
+        organizationId: 'org-1',
+        artifactId: ID,
+        botId,
+        revision,
+        approvalId,
+      }),
     );
   return { artifacts, share };
 }
@@ -58,6 +73,37 @@ function setup(reads: (ArtifactEntity | null)[], { won = true, off = [] as strin
 const code = (error: unknown) => (error instanceof AppError ? error.code : error);
 
 describe('ShareArtifactCommandHandler', () => {
+  it('records the approval that opened the link', async () => {
+    const { artifacts, share } = setup([artifact()]);
+
+    await share('bot-1', null, 'approval-1');
+
+    expect(artifacts.saveShare.mock.calls[0][0].shareApprovalId).toBe('approval-1');
+  });
+
+  it('never reopens a link the person stopped when the same approval runs again', async () => {
+    const { artifacts, share } = setup([artifact({ shareApprovalId: 'approval-1' })]);
+
+    await expect(share('bot-1', null, 'approval-1').catch(code)).resolves.toBe('ARTIFACTS_004');
+    expect(artifacts.saveShare).not.toHaveBeenCalled();
+  });
+
+  it('answers the same link when the same approval runs again while it is open', async () => {
+    const { artifacts, share } = setup([
+      artifact({ shareApprovalId: 'approval-1', shareSlug: 'q3Yx8vK2mP0aL7nR4tW9sB' }),
+    ]);
+
+    await expect(share('bot-1', null, 'approval-1')).resolves.toBe('q3Yx8vK2mP0aL7nR4tW9sB');
+    expect(artifacts.saveShare).not.toHaveBeenCalled();
+  });
+
+  it('lets a new approval share a page an earlier one shared and the person stopped', async () => {
+    const { artifacts, share } = setup([artifact({ shareApprovalId: 'approval-1' })]);
+
+    await expect(share('bot-1', null, 'approval-2')).resolves.toMatch(/^[A-Za-z0-9_-]{22}$/);
+    expect(artifacts.saveShare.mock.calls[0][0].shareApprovalId).toBe('approval-2');
+  });
+
   it('mints a 22-character address and stores it', async () => {
     const { artifacts, share } = setup([artifact()]);
 

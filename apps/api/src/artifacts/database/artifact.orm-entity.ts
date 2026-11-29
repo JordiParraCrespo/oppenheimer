@@ -46,6 +46,14 @@ export class ArtifactOrmEntity {
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
   sharedAt!: Date | null;
 
+  /**
+   * The bot approval whose share opened the last link, kept when the link is
+   * stopped, so that approval run again opens nothing. No foreign key: the
+   * approval may be pruned, and the id still names a share that happened.
+   */
+  @Column({ type: 'uuid', nullable: true })
+  shareApprovalId!: string | null;
+
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;
 

@@ -25,10 +25,11 @@ export interface ArtifactRepositoryPort {
   /**
    * Opens the artifact's link if it has none yet and the page is still the
    * one read. Whether this call opened it: of two shares at once one wins,
-   * and a revision in between leaves the page unshared. Every write here
-   * stages the artifact's events with it.
+   * and a revision in between leaves the page unshared, and so does an
+   * `approvalId` that already opened a link to it. Every write here stages
+   * the artifact's events with it.
    */
-  saveShare(artifact: ArtifactEntity): Promise<boolean>;
+  saveShare(artifact: ArtifactEntity, approvalId: string | null): Promise<boolean>;
 
   /** Closes the artifact's link. Whether the artifact is still there. */
   saveUnshare(artifact: ArtifactEntity): Promise<boolean>;

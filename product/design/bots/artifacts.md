@@ -68,7 +68,10 @@ what we took and what we did not is §5.
   A share is also bound to the page it was decided on: a bot's card carries
   the page's revision, and the write itself is conditioned on the page as
   read, so a revision landing after the approval or between the read and the
-  write leaves the page unshared (`ARTIFACTS_004`).
+  write leaves the page unshared (`ARTIFACTS_004`). One approval opens one
+  link: the page keeps the approval that opened its link (`shareApprovalId`,
+  kept when the link is stopped), so the approvals queue running a job again
+  after the person stopped that link opens nothing.
 - **Who shares.** The person, from the page's bar: Share opens a popover
   with who has access (the person, as owner) and General access, **Only
   you** or **Anyone with the link**, which opens or closes the link the
