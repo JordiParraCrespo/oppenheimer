@@ -1,25 +1,20 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { BotFollowUpResolver } from '../../application/bot-follow-up.resolver';
+import { BotFollowUpResolver, type CheckBot } from '../../application/bot-follow-up.resolver';
 import { BotModelAccessResolver } from '../../application/bot-model-access.resolver';
 import { BotOwnerScopeResolver } from '../../application/bot-owner-scope.resolver';
-import { BotTurnMapper } from '../../bot-turn.mapper';
-import {
-  BOT_FOLLOW_UP_REPOSITORY,
-  BOT_STREAM,
-  BOT_TURN_REPOSITORY,
-} from '../../bots-chat.di-tokens';
+import { BOT_FOLLOW_UP_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotFollowUpRepositoryPort } from '../../database/bot-follow-up.repository.port';
-import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { checkBackTurn } from '../../domain/bot-check-back.policy';
 import type { BotFollowUpEntity } from '../../domain/bot-follow-up.entity';
 import {
   followUpExpiryIsHeard,
   followUpJobAction,
   nextFollowUpJob,
 } from '../../domain/bot-follow-up.policy';
-import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { WakeOnFollowUpCommand } from './wake-on-follow-up.command';
+
+/** How many times a due job decides again after another writer moved the row first. */
+const CLAIM_TRIES = 3;
 
 /**
  * A follow-up's job, due now, read against the row as it is
@@ -37,75 +32,70 @@ export class WakeOnFollowUpCommandHandler implements ICommandHandler<WakeOnFollo
 
   constructor(
     @Inject(BOT_FOLLOW_UP_REPOSITORY) private readonly followUps: BotFollowUpRepositoryPort,
-    @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
-    @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
     private readonly access: BotModelAccessResolver,
     private readonly owners: BotOwnerScopeResolver,
     private readonly ending: BotFollowUpResolver,
-    private readonly mapper: BotTurnMapper,
   ) {}
 
   async execute({ job, metadata }: WakeOnFollowUpCommand): Promise<void> {
-    const followUp = await this.followUps.findOne(job.organizationId, job.followUpId);
-    const action = followUp ? followUpJobAction(followUp, job) : 'skip';
-    if (!followUp || action === 'skip') {
-      this.logger.log({ message: 'Follow-up job skipped', ...job, status: followUp?.status });
+    const first = await this.followUps.findOne(job.organizationId, job.followUpId);
+    if (!first || followUpJobAction(first, job) === 'skip') {
+      this.logger.log({ message: 'Follow-up job skipped', ...job, status: first?.status });
       return;
     }
-    const bot = await this.access.findBot(followUp.organizationId, followUp.botId);
+    const bot = await this.access.findBot(first.organizationId, first.botId);
     const ownerUserId = bot?.createdByUserId ?? null;
-    const owner = bot ? await this.owners.resolve(followUp.organizationId, ownerUserId) : null;
+    const owner = bot ? await this.owners.resolve(first.organizationId, ownerUserId) : null;
     if (!bot || !ownerUserId || !owner) {
-      await this.ending.cancel(followUp.organizationId, followUp.botId, followUp.id, null);
+      await this.ending.cancel(first.organizationId, first.botId, first.id, null);
       this.logger.log({ message: 'Follow-up cancelled: the bot or its owner is gone', ...job });
       return;
     }
-    const now = new Date();
-    if (action === 'expire' || action === 'requeue_expiry') {
-      if (action === 'expire') {
-        followUp.expire(now);
-        if (!(await this.followUps.write(followUp, null, metadata.correlationId))) return;
-      }
-      if (!followUpExpiryIsHeard(followUp.notify)) return;
-      await this.queue(followUp, bot, ownerUserId, followUp.looks, 'expired', metadata);
-      return;
+    for (let tries = 1; ; tries += 1) {
+      const followUp =
+        tries === 1 ? first : await this.followUps.findOne(job.organizationId, job.followUpId);
+      const action = followUp ? followUpJobAction(followUp, job) : 'skip';
+      if (!followUp || action === 'skip') return;
+      if (await this.act(followUp, action, job, bot, ownerUserId, metadata)) return;
+      // Another writer moved the row (a check's report, a cancel): decide
+      // again on what it holds now, and past the tries let the worker retry
+      // the job, never drop it, or the follow-up would have nothing due.
+      if (tries >= CLAIM_TRIES) throw new Error(`Follow-up ${job.followUpId} kept moving`);
     }
-    if (action === 'look') {
-      const next = nextFollowUpJob(followUp, job.step, now);
-      followUp.claimLook(next.at);
-      if (!(await this.followUps.write(followUp, next, metadata.correlationId))) return;
-    }
-    await this.queue(followUp, bot, ownerUserId, job.step, 'look', metadata);
   }
 
-  /**
-   * Queues the look's (or the expiry's) turn, then reads the follow-up again:
-   * one cancelled meanwhile has its checks stopped, this turn with them, so
-   * a cancel that read the queue before the turn was in it still holds.
-   */
-  private async queue(
+  /** Does what the job's action asks; false when its write lost to another writer. */
+  private async act(
     followUp: BotFollowUpEntity,
-    bot: Parameters<BotTurnMapper['toCheckBackTurnProps']>[1],
+    action: Exclude<ReturnType<typeof followUpJobAction>, 'skip'>,
+    job: WakeOnFollowUpCommand['job'],
+    bot: CheckBot,
     ownerUserId: string,
-    step: number,
-    kind: 'look' | 'expired',
     metadata: WakeOnFollowUpCommand['metadata'],
-  ): Promise<void> {
-    const { turn, opening } = checkBackTurn(
-      this.mapper.toCheckBackTurnProps(
-        BotTurnMapper.toFollowUpTurnReach(followUp),
-        bot,
-        ownerUserId,
-      ),
-      { chainId: followUp.id, step, chainStartedAt: followUp.createdAt, about: followUp.target },
-      { kind, followUp },
-    );
-    const queued = await this.turns.enqueueOnce(turn, opening, metadata.correlationId, null);
-    if (queued.outcome === 'staged' || queued.outcome === 'waiting') {
-      await this.stream.publish(bot.id, { type: 'turn', turnId: queued.turnId, status: 'queued' });
+  ): Promise<boolean> {
+    if (action === 'expire') {
+      followUp.expire(new Date());
+      if (!(await this.followUps.write(followUp, null, metadata.correlationId))) return false;
     }
-    if (kind !== 'look') return;
-    const now = await this.followUps.findOne(followUp.organizationId, followUp.id);
-    if (now?.status === 'cancelled') await this.ending.stopChecks(now, metadata.correlationId);
+    if (action === 'expire' || action === 'requeue_expiry') {
+      if (!followUpExpiryIsHeard(followUp.notify)) return true;
+      await this.ending.queueCheck(
+        followUp,
+        { bot, ownerUserId, step: followUp.looks, kind: 'expired' },
+        metadata.correlationId,
+      );
+      return true;
+    }
+    if (action === 'look') {
+      const next = nextFollowUpJob(followUp, job.step, new Date());
+      followUp.claimLook(next.at);
+      if (!(await this.followUps.write(followUp, next, metadata.correlationId))) return false;
+    }
+    await this.ending.queueCheck(
+      followUp,
+      { bot, ownerUserId, step: job.step, kind: 'look' },
+      metadata.correlationId,
+    );
+    return true;
   }
 }

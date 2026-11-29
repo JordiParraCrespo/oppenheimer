@@ -39,6 +39,7 @@ import { BotCheckBackToolsFactory } from '../../../apps/api/src/bots-chat/applic
 import { BotFollowUpResolver } from '../../../apps/api/src/bots-chat/application/bot-follow-up.resolver';
 import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-notice-tools.factory';
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/bot-tool.factory';
+import { BotTurnMapper } from '../../../apps/api/src/bots-chat/bot-turn.mapper';
 import {
   checkBackPrompt,
   checkBackTurn,
@@ -173,7 +174,12 @@ function followUpTools(
   const factory = new BotCheckBackToolsFactory(
     { findOpening: async () => opening } as never,
     store,
-    new BotFollowUpResolver(store, turns as never, { publish: async () => undefined }),
+    new BotFollowUpResolver(
+      store,
+      turns as never,
+      { publish: async () => undefined },
+      new BotTurnMapper(),
+    ),
   );
   return FOLLOW_UP_TOOLS.map((name) => {
     const definition = factory.definitions().find((d) => d.name === name);

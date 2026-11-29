@@ -62,12 +62,9 @@ function setup(options: { bot?: typeof BOT | null; member?: boolean } = {}) {
   const repository = turns as unknown as BotTurnRepositoryPort;
   const handler = new WakeOnFollowUpCommandHandler(
     store,
-    repository,
-    stream,
     access as unknown as BotModelAccessResolver,
     owners as unknown as BotOwnerScopeResolver,
-    new BotFollowUpResolver(store, repository, stream),
-    new BotTurnMapper(),
+    new BotFollowUpResolver(store, repository, stream, new BotTurnMapper()),
   );
   const run = (job: FollowUpJob) => handler.execute(new WakeOnFollowUpCommand({ job }));
 
@@ -142,6 +139,29 @@ describe('WakeOnFollowUpCommandHandler', () => {
       `check_back:${first.followUpId}:0`,
       `check_back:${first.followUpId}:1`,
     ]);
+  });
+
+  // What breaks this: a check's report landing between the job's read and
+  // its claim, the claim losing on the version, and the job returning as
+  // done, so the follow-up is active with nothing ever due again.
+  it('decides again when a report moved the row first, and still looks and stages the next', async () => {
+    const { store, queued, run, promise } = setup();
+    const job = await promise();
+    const write = store.write.bind(store);
+    let raced = false;
+    vi.spyOn(store, 'write').mockImplementation(async (followUp, next) => {
+      if (!raced) {
+        raced = true;
+        const report = store.stored(job.followUpId);
+        report.record('unchanged', { state: null, evidence: null }, new Date());
+        await write(report, null);
+      }
+      return write(followUp, next);
+    });
+    await run(job);
+    expect(store.stored(job.followUpId)).toMatchObject({ looks: 1, lastOutcome: 'unchanged' });
+    expect(store.jobs.at(-1)).toMatchObject({ step: 1, kind: 'look' });
+    expect(queued).toHaveLength(1);
   });
 
   // What breaks this: a confirmation of verified health followed by more

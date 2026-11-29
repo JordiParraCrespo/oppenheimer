@@ -1,10 +1,15 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { BotTurnMapper } from '../bot-turn.mapper';
 import { BOT_FOLLOW_UP_REPOSITORY, BOT_STREAM, BOT_TURN_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotFollowUpRepositoryPort } from '../database/bot-follow-up.repository.port';
 import type { BotTurnRepositoryPort } from '../database/bot-turn.repository.port';
+import { checkBackTurn } from '../domain/bot-check-back.policy';
 import type { BotFollowUpEntity } from '../domain/bot-follow-up.entity';
 import { followUpKeyPrefix } from '../domain/bot-follow-up.policy';
 import type { BotStreamPort } from '../infrastructure/bot-stream.port';
+
+/** The bot a check's turn is queued on, as the turn mapper reads it. */
+export type CheckBot = Parameters<BotTurnMapper['toCheckBackTurnProps']>[1];
 
 /** How many times a write that lost to another writer is made again on a fresh read. */
 const WRITE_TRIES = 3;
@@ -24,7 +29,38 @@ export class BotFollowUpResolver {
     @Inject(BOT_FOLLOW_UP_REPOSITORY) private readonly followUps: BotFollowUpRepositoryPort,
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
+    private readonly mapper: BotTurnMapper,
   ) {}
+
+  /**
+   * Queues a check's turn (a look, or the telling of an expiry), keyed so a
+   * job delivered twice queues one, then reads the follow-up again: one
+   * cancelled meanwhile has its checks stopped, this turn with them, so a
+   * cancel that read the queue before the turn was in it still holds.
+   */
+  async queueCheck(
+    followUp: BotFollowUpEntity,
+    check: { bot: CheckBot; ownerUserId: string; step: number; kind: 'look' | 'expired' },
+    correlationId: string | null,
+  ): Promise<void> {
+    const { bot, ownerUserId, step, kind } = check;
+    const { turn, opening } = checkBackTurn(
+      this.mapper.toCheckBackTurnProps(
+        BotTurnMapper.toFollowUpTurnReach(followUp),
+        bot,
+        ownerUserId,
+      ),
+      { chainId: followUp.id, step, chainStartedAt: followUp.createdAt, about: followUp.target },
+      { kind, followUp },
+    );
+    const queued = await this.turns.enqueueOnce(turn, opening, correlationId, null);
+    if (queued.outcome === 'staged' || queued.outcome === 'waiting') {
+      await this.stream.publish(bot.id, { type: 'turn', turnId: queued.turnId, status: 'queued' });
+    }
+    if (kind !== 'look') return;
+    const now = await this.followUps.findOne(followUp.organizationId, followUp.id);
+    if (now?.status === 'cancelled') await this.stopChecks(now, correlationId);
+  }
 
   /**
    * Cancels the bot's follow-up: `cancelled` when this call ended it,
@@ -42,7 +78,12 @@ export class BotFollowUpResolver {
     for (let tries = 1; ; tries += 1) {
       const followUp = await this.followUps.findOne(organizationId, followUpId);
       if (!followUp || followUp.botId !== botId) return { outcome: 'missing' };
-      if (!followUp.active) return { outcome: 'ended', followUp };
+      if (!followUp.active) {
+        // A cancel whose clean-up failed after the row committed is made
+        // again: stopping checks that are already stopped changes nothing.
+        if (followUp.status === 'cancelled') await this.stopChecks(followUp, correlationId);
+        return { outcome: 'ended', followUp };
+      }
       followUp.cancel(new Date());
       if (await this.followUps.write(followUp, null, correlationId)) {
         await this.stopChecks(followUp, correlationId);

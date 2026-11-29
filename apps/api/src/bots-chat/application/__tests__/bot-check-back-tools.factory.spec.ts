@@ -12,6 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotTurnOrigin } from '@oppenheimer/shared';
 import { FollowUpStore } from '../../__tests__/follow-up-store.spec-support';
+import { BotTurnMapper } from '../../bot-turn.mapper';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import { BotMessageEntity } from '../../domain/bot-message.entity';
@@ -66,7 +67,12 @@ function setup() {
   const factory = new BotCheckBackToolsFactory(
     messages as unknown as BotMessageRepositoryPort,
     store,
-    new BotFollowUpResolver(store, turns as unknown as BotTurnRepositoryPort, stream),
+    new BotFollowUpResolver(
+      store,
+      turns as unknown as BotTurnRepositoryPort,
+      stream,
+      new BotTurnMapper(),
+    ),
   );
   const tools = new Map(factory.definitions().map((tool) => [tool.name, tool]));
 
@@ -404,6 +410,17 @@ describe('BotCheckBackToolsFactory', () => {
         `check_back:${id}:`,
       );
       expect(turns.findRunningIn).toHaveBeenCalledWith('org-1', 'bot-1');
+    });
+
+    // What breaks this: a cancel whose clean-up failed after the row
+    // committed, retried, and answered as done without stopping the checks.
+    it('stops the checks again when a cancel is retried after its clean-up failed', async () => {
+      const { turns, promise, turn } = setup();
+      const id = await promise();
+      turns.findQueuedBySourcePrefix.mockRejectedValueOnce(new Error('db down'));
+      expect((await turn()('cancel_follow_up', { follow_up_id: id })).isError).toBe(true);
+      await turn()('cancel_follow_up', { follow_up_id: id });
+      expect(turns.findQueuedBySourcePrefix).toHaveBeenCalledTimes(2);
     });
 
     it("refuses another bot's follow-up, or one that does not exist, and changes nothing", async () => {
