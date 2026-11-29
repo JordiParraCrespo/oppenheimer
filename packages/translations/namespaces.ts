@@ -24,6 +24,7 @@ export const namespaces = namespaceList as unknown as readonly [
   'calendar',
   'hosts',
   'inbox',
+  'artifacts',
   'settings',
   'nav',
   'language',

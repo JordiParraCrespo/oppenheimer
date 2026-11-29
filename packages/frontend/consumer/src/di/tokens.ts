@@ -4,6 +4,7 @@ import { TOKENS as KERNEL_TOKENS } from '@oppenheimer/frontend-core';
 export const TOKENS = {
   ...KERNEL_TOKENS,
   PermissionsRepository: Symbol.for('PermissionsRepository'),
+  ArtifactsRepository: Symbol.for('ArtifactsRepository'),
   AutomationsRepository: Symbol.for('AutomationsRepository'),
   BotsRepository: Symbol.for('BotsRepository'),
   HostsRepository: Symbol.for('HostsRepository'),

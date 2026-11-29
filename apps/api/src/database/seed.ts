@@ -3,6 +3,7 @@ import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { ROLES, type Role } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { ApiTokenOrmEntity } from '../api-tokens/database/api-token.orm-entity';
+import { ArtifactOrmEntity } from '../artifacts/database/artifact.orm-entity';
 import { Account } from '../auth/database/account.orm-entity';
 import { CredentialCutoffOrmEntity } from '../auth/database/credential-cutoff.orm-entity';
 import { OAuthAccessTokenOrmEntity } from '../auth/database/oauth-access-token.orm-entity';
@@ -207,6 +208,7 @@ const dataSource = new DataSource({
     BotModelCallOrmEntity,
     InboxMarkOrmEntity,
     InboxReportOrmEntity,
+    ArtifactOrmEntity,
     BotApprovalOrmEntity,
     BotQuestionOrmEntity,
     BotFormOrmEntity,

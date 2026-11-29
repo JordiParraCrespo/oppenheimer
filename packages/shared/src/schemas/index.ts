@@ -1,5 +1,6 @@
 export * from './admin.schema.js';
 export * from './api-token.schema.js';
+export * from './artifact.schema.js';
 export * from './auth.schema.js';
 export * from './authz.schema.js';
 export * from './automation.schema.js';

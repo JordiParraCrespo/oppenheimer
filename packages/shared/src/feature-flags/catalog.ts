@@ -221,6 +221,32 @@ export const FEATURE_FLAGS = {
     client: true,
     expiresAt: '2026-12-31',
   },
+  /**
+   * Artifacts: pages a bot builds and keeps in the workspace. The kill switch
+   * for the whole surface: the `publish_artifact` tool, the `/v1/artifacts`
+   * routes and the rail item. Whether an HTML artifact runs is `visual_html`'s.
+   */
+  artifacts: {
+    description: 'Let bots publish pages to Artifacts, and show the Artifacts tab.',
+    kind: 'ops',
+    owner: 'console',
+    type: 'boolean',
+    defaultValue: true,
+    client: true,
+  },
+  /**
+   * Public links to artifacts: the kill switch for sharing a page with anyone
+   * who has its address. Off, Share is gone, `share_artifact` refuses, and every
+   * link opens nothing until it is back on; the links themselves are kept.
+   */
+  artifact_sharing: {
+    description: 'Let a workspace share an artifact by a public link anyone can open.',
+    kind: 'ops',
+    owner: 'console',
+    type: 'boolean',
+    defaultValue: true,
+    client: true,
+  },
 } as const satisfies Record<string, FlagDefinition>;
 
 export type FeatureFlagKey = keyof typeof FEATURE_FLAGS;

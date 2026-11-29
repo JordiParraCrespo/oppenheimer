@@ -1027,6 +1027,24 @@ account cannot use, say), or answering something that is not Ogg/Opus audio of
 at most two minutes, or Ogg/Opus that decodes to silence; `VOICE_010` is it rate limiting the key, with
 `Retry-After`. `VOICE_011` is an empty text or one longer than 600 characters.
 
+## Artifacts
+
+Pages a bot published to the workspace's Artifacts. See
+`product/design/bots/artifacts.md`.
+
+| Code                                 | Title                                                        | HTTP |
+| ------------------------------------ | ------------------------------------------------------------ | ---- |
+| `ARTIFACTS_001` <a id="artifacts_001" /> | Artifact not found                                       | 404  |
+| `ARTIFACTS_002` <a id="artifacts_002" /> | This workspace keeps no more artifacts                   | 409  |
+| `ARTIFACTS_003` <a id="artifacts_003" /> | This link opens nothing                                  | 404  |
+
+`ARTIFACTS_001` is also the answer for another workspace's artifact, and, to a
+bot replacing a page, for one another bot published. A workspace keeps at most
+200 artifacts: `ARTIFACTS_002` refuses a new one until one is deleted.
+`ARTIFACTS_003` is a public link (`POST /v1/shared-artifacts/lookup`) that
+opens nothing: never shared, sharing stopped, the page deleted, or sharing
+turned off for its workspace. It says no more than that.
+
 ## Inbox
 
 The marks a person leaves on Inbox items: done, low, snoozed until a time,

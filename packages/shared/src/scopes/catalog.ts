@@ -38,6 +38,7 @@ export const SCOPE_RESOURCES = [
   'flags',
   'inbox',
   'inbox-reports',
+  'artifacts',
 ] as const;
 export type ScopeResource = (typeof SCOPE_RESOURCES)[number];
 
@@ -749,6 +750,28 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
         scope: 'inbox-reports:write',
         label: 'Edit',
         description: "Send a report with pictures to the workspace's Inbox",
+        policies: [],
+      },
+    },
+  },
+  {
+    resource: 'artifacts',
+    label: 'Artifacts',
+    description:
+      'Pages the workspace’s bots built (reports, tables, write-ups), kept in the console’s Artifacts.',
+    // Bots publish through their own tool; a credential reads them and
+    // removes them. No role grants it, so no CASL rule backs it.
+    levels: {
+      read: {
+        scope: 'artifacts:read',
+        label: 'Read',
+        description: 'List the workspace’s artifacts and read their pages',
+        policies: [],
+      },
+      write: {
+        scope: 'artifacts:write',
+        label: 'Edit',
+        description: 'Share artifacts by public link, stop sharing them, and delete them',
         policies: [],
       },
     },

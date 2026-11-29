@@ -411,6 +411,9 @@
       "HOSTS_008": "The host is not connected, so its runner cannot be updated now. It checks for updates itself when it reconnects.",
       "HOSTS_009": "Someone else changed this host while you were saving. Reload it and try again.",
       "HOSTS_010": "The desktop could not be opened just now. Try again in a moment.",
+      "ARTIFACTS_001": "That artifact is not here any more. Reload Artifacts.",
+      "ARTIFACTS_002": "This workspace keeps 200 artifacts. Delete one to make room.",
+      "ARTIFACTS_003": "This link doesn’t open anything. It may have been stopped or the page deleted.",
       "INBOX_002": "That Inbox item can’t be marked. Reload the Inbox and try again.",
       "INBOX_003": "A snooze has to end in the future. Pick a later time.",
       "INBOX_004": "That item has no mark any more. Reload the Inbox.",
@@ -4288,6 +4291,57 @@
       "doneBody": "Open the session to see what it did."
     }
   },
+  "artifacts": {
+    "title": "Artifacts",
+    "description": "Pages your bots built for you: reports, tables, write-ups. Ask a bot for a page to keep and it lands here.",
+    "list": {
+      "emptyTitle": "No artifacts yet",
+      "empty": "Ask a bot for a report or a page to keep, and it shows up here.",
+      "failed": "Could not load Artifacts.",
+      "byBot": "{{bot}}",
+      "deletedBot": "A deleted bot",
+      "html": "Page",
+      "markdown": "Document",
+      "shared": "Shared"
+    },
+    "page": {
+      "back": "Artifacts",
+      "failed": "Could not load this page.",
+      "notFoundTitle": "This page is gone",
+      "notFound": "It was deleted, or it was never in this workspace.",
+      "updated": "Updated {{when}}",
+      "updatedNow": "Updated just now",
+      "delete": "Delete",
+      "deleteTitle": "Delete “{{title}}”?",
+      "deleteBody": "The page is removed from Artifacts. It cannot be brought back; the bot can publish it again.",
+      "deleteConfirm": "Delete page",
+      "deleting": "Deleting…",
+      "sandboxNote": "Built by a bot. It runs sandboxed, with no access to your account or the network.",
+      "share": "Share",
+      "shareTitle": "Share “{{title}}”",
+      "shareBody": "Anyone with the link can read this page, without an account. Its HTML runs sandboxed for them too, with no network.",
+      "shareCreate": "Create public link",
+      "shareCreating": "Creating link…",
+      "shareFailed": "Could not create the link. Try again.",
+      "shareLink": "Public link",
+      "shareCopy": "Copy link",
+      "shareCopied": "Link copied",
+      "shareOpen": "Open",
+      "shareStop": "Stop sharing",
+      "shareStopping": "Stopping…",
+      "shareStopFailed": "Could not stop sharing. Try again.",
+      "shareStopped": "The link no longer opens anything.",
+      "shareOff": "Public links are turned off in this workspace.",
+      "sharedSince": "Shared {{when}}"
+    },
+    "shared": {
+      "home": "Oppenheimer",
+      "byline": "Shared from Oppenheimer · built by a bot",
+      "notFoundTitle": "This link doesn’t open anything",
+      "notFound": "It may have been stopped, or the page deleted.",
+      "updated": "Updated {{when}}"
+    }
+  },
   "settings": {
     "nav": {
       "back": "Back to console",
@@ -4858,7 +4912,8 @@
     "pullRequestsShort": "PRs",
     "inbox": "Inbox",
     "employeesShort": "Bots",
-    "automationsShort": "Autos"
+    "automationsShort": "Autos",
+    "artifacts": "Artifacts"
   },
   "language": {
     "label": "Language",
@@ -5162,6 +5217,8 @@
     "reviewApprovedAutoMerge": "Approved. It merges once the required checks pass.",
     "botDeleted": "“{{name}}” deleted.",
     "inboxStillWaiting": "Marked done. The agent is still waiting on your answer.",
-    "inboxStillWaitingSome": "Marked done. {{count}} agents are still waiting on your answer."
+    "inboxStillWaitingSome": "Marked done. {{count}} agents are still waiting on your answer.",
+    "artifactDeleted": "“{{name}}” deleted.",
+    "artifactLinkCopied": "Link copied."
   }
 }

@@ -27,6 +27,7 @@ import { AuthModule as BetterAuthModule } from '@thallesp/nestjs-better-auth';
 import type Redis from 'ioredis';
 import { AdminModule } from './admin/admin.module';
 import { ApiTokensModule } from './api-tokens/api-tokens.module';
+import { ArtifactsModule } from './artifacts/artifacts.module';
 import { AuthModule } from './auth/auth.module';
 import { ScopesGuard } from './auth/guards/scopes.guard';
 import { withAuthClientIp } from './auth/infrastructure/auth-client-ip.util';
@@ -304,6 +305,7 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
     BotsChatModule,
     VoiceModule,
     InboxModule,
+    ArtifactsModule,
     RelayModule,
     HealthModule,
     QueueModule,

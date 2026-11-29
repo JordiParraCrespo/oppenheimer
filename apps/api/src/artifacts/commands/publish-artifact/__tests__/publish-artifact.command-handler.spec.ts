@@ -1,0 +1,103 @@
+import { AppError } from '@oppenheimer/backend-core';
+import { ARTIFACTS_PER_WORKSPACE_MAX } from '@oppenheimer/shared';
+import { None, Some } from 'oxide.ts';
+import type { ArtifactRepositoryPort } from '../../../database/artifact.repository.port';
+import { ArtifactEntity } from '../../../domain/artifact.entity';
+import { PublishArtifactCommand } from '../publish-artifact.command';
+import { PublishArtifactCommandHandler } from '../publish-artifact.command-handler';
+
+/**
+ * `publish_artifact`: a new page takes a place under the workspace's cap, and
+ * a revision reaches only a page the same bot published. A bot that could
+ * name another bot's artifact id would otherwise rewrite that bot's page.
+ */
+function setup(stored: ArtifactEntity | null, { room = true, revised = true } = {}) {
+  const artifacts = {
+    insertWithin: vi.fn(async (_artifact: ArtifactEntity, _cap: number) => room),
+    revise: vi.fn(async (_artifact: ArtifactEntity, _botId: string) => revised),
+    findOne: vi.fn(async (_organizationId: string, _id: string) => (stored ? Some(stored) : None)),
+  } satisfies Partial<ArtifactRepositoryPort>;
+  const handler = new PublishArtifactCommandHandler(artifacts as unknown as ArtifactRepositoryPort);
+  const publish = (botId: string, artifactId: string | null) =>
+    handler.execute(
+      new PublishArtifactCommand({
+        organizationId: 'org-1',
+        botId,
+        artifactId,
+        title: '  Deploys, week 47 ',
+        format: 'markdown',
+        content: '| Day | Deploys |\n| --- | --- |\n| Mon | 4 |',
+      }),
+    );
+  return { artifacts, publish };
+}
+
+function storedBy(botId: string | null): ArtifactEntity {
+  return ArtifactEntity.create({
+    id: '6f0c2b1e-8d4a-4f7e-9c1a-2b3d4e5f6a7b',
+    props: {
+      organizationId: 'org-1',
+      botId,
+      title: 'Deploys',
+      format: 'html',
+      content: '<p>old</p>',
+      shareSlug: null,
+      sharedAt: null,
+    },
+  });
+}
+
+const code = (error: unknown) => (error instanceof AppError ? error.code : error);
+
+describe('PublishArtifactCommandHandler', () => {
+  it('stores a new page under the workspace cap, its title trimmed', async () => {
+    const { artifacts, publish } = setup(null);
+
+    const result = await publish('bot-1', null);
+
+    expect(result.revised).toBe(false);
+    const [artifact, cap] = artifacts.insertWithin.mock.calls[0];
+    expect(cap).toBe(ARTIFACTS_PER_WORKSPACE_MAX);
+    expect(artifact).toMatchObject({ botId: 'bot-1', title: 'Deploys, week 47' });
+    expect(artifact.id).toBe(result.artifactId);
+  });
+
+  it('refuses a new page once the workspace is full (ARTIFACTS_002)', async () => {
+    const { publish } = setup(null, { room: false });
+
+    await expect(publish('bot-1', null).catch(code)).resolves.toBe('ARTIFACTS_002');
+  });
+
+  it('replaces a page the same bot published, conditioned on that bot', async () => {
+    const { artifacts, publish } = setup(storedBy('bot-1'));
+
+    const result = await publish('bot-1', '6f0c2b1e-8d4a-4f7e-9c1a-2b3d4e5f6a7b');
+
+    expect(result).toEqual({ artifactId: '6f0c2b1e-8d4a-4f7e-9c1a-2b3d4e5f6a7b', revised: true });
+    expect(artifacts.insertWithin).not.toHaveBeenCalled();
+    const [artifact, botId] = artifacts.revise.mock.calls[0];
+    expect(botId).toBe('bot-1');
+    expect(artifact).toMatchObject({ format: 'markdown', title: 'Deploys, week 47' });
+  });
+
+  it.each([
+    ['another bot published it', storedBy('bot-2')],
+    ['its bot was deleted', storedBy(null)],
+    ['there is none in the workspace', null],
+  ])('answers not found when %s (ARTIFACTS_001)', async (_why, stored) => {
+    const { artifacts, publish } = setup(stored);
+
+    await expect(
+      publish('bot-1', '6f0c2b1e-8d4a-4f7e-9c1a-2b3d4e5f6a7b').catch(code),
+    ).resolves.toBe('ARTIFACTS_001');
+    expect(artifacts.revise).not.toHaveBeenCalled();
+  });
+
+  it('answers not found when the page is deleted between the read and the write', async () => {
+    const { publish } = setup(storedBy('bot-1'), { revised: false });
+
+    await expect(
+      publish('bot-1', '6f0c2b1e-8d4a-4f7e-9c1a-2b3d4e5f6a7b').catch(code),
+    ).resolves.toBe('ARTIFACTS_001');
+  });
+});

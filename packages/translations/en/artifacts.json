@@ -1,0 +1,51 @@
+{
+  "title": "Artifacts",
+  "description": "Pages your bots built for you: reports, tables, write-ups. Ask a bot for a page to keep and it lands here.",
+  "list": {
+    "emptyTitle": "No artifacts yet",
+    "empty": "Ask a bot for a report or a page to keep, and it shows up here.",
+    "failed": "Could not load Artifacts.",
+    "byBot": "{{bot}}",
+    "deletedBot": "A deleted bot",
+    "html": "Page",
+    "markdown": "Document",
+    "shared": "Shared"
+  },
+  "page": {
+    "back": "Artifacts",
+    "failed": "Could not load this page.",
+    "notFoundTitle": "This page is gone",
+    "notFound": "It was deleted, or it was never in this workspace.",
+    "updated": "Updated {{when}}",
+    "updatedNow": "Updated just now",
+    "delete": "Delete",
+    "deleteTitle": "Delete “{{title}}”?",
+    "deleteBody": "The page is removed from Artifacts. It cannot be brought back; the bot can publish it again.",
+    "deleteConfirm": "Delete page",
+    "deleting": "Deleting…",
+    "sandboxNote": "Built by a bot. It runs sandboxed, with no access to your account or the network.",
+    "share": "Share",
+    "shareTitle": "Share “{{title}}”",
+    "shareBody": "Anyone with the link can read this page, without an account. Its HTML runs sandboxed for them too, with no network.",
+    "shareCreate": "Create public link",
+    "shareCreating": "Creating link…",
+    "shareFailed": "Could not create the link. Try again.",
+    "shareLink": "Public link",
+    "shareCopy": "Copy link",
+    "shareCopied": "Link copied",
+    "shareOpen": "Open",
+    "shareStop": "Stop sharing",
+    "shareStopping": "Stopping…",
+    "shareStopFailed": "Could not stop sharing. Try again.",
+    "shareStopped": "The link no longer opens anything.",
+    "shareOff": "Public links are turned off in this workspace.",
+    "sharedSince": "Shared {{when}}"
+  },
+  "shared": {
+    "home": "Oppenheimer",
+    "byline": "Shared from Oppenheimer · built by a bot",
+    "notFoundTitle": "This link doesn’t open anything",
+    "notFound": "It may have been stopped, or the page deleted.",
+    "updated": "Updated {{when}}"
+  }
+}

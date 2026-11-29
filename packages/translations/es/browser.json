@@ -414,6 +414,9 @@
       "HOSTS_008": "El host no está conectado, así que su runner no se puede actualizar ahora. Busca actualizaciones por su cuenta al volver a conectarse.",
       "HOSTS_009": "Alguien cambió este host mientras lo guardabas. Vuelve a cargarlo e inténtalo de nuevo.",
       "HOSTS_010": "No se pudo abrir el escritorio ahora mismo. Vuelve a intentarlo en un momento.",
+      "ARTIFACTS_001": "Ese artefacto ya no está aquí. Recarga Artefactos.",
+      "ARTIFACTS_002": "Este espacio de trabajo guarda 200 artefactos. Borra uno para hacer sitio.",
+      "ARTIFACTS_003": "Este enlace no abre nada. Puede que se haya dejado de compartir o que la página se haya borrado.",
       "INBOX_002": "Ese elemento de la bandeja de entrada no se puede marcar. Recarga la bandeja e inténtalo de nuevo.",
       "INBOX_003": "Una posposición tiene que terminar en el futuro. Elige una hora posterior.",
       "INBOX_004": "Ese elemento ya no tiene marca. Recarga la bandeja de entrada.",
@@ -4375,6 +4378,57 @@
       "doneBody": "Abre la sesión para ver qué hizo."
     }
   },
+  "artifacts": {
+    "title": "Artefactos",
+    "description": "Páginas que tus bots han creado para ti: informes, tablas, resúmenes. Pide a un bot una página para guardar y aparecerá aquí.",
+    "list": {
+      "emptyTitle": "Aún no hay artefactos",
+      "empty": "Pide a un bot un informe o una página para guardar y aparecerá aquí.",
+      "failed": "No se han podido cargar los artefactos.",
+      "byBot": "{{bot}}",
+      "deletedBot": "Un bot eliminado",
+      "html": "Página",
+      "markdown": "Documento",
+      "shared": "Compartida"
+    },
+    "page": {
+      "back": "Artefactos",
+      "failed": "No se ha podido cargar esta página.",
+      "notFoundTitle": "Esta página ya no está",
+      "notFound": "Se ha eliminado, o nunca estuvo en este espacio de trabajo.",
+      "updated": "Actualizada {{when}}",
+      "updatedNow": "Actualizada ahora mismo",
+      "delete": "Eliminar",
+      "deleteTitle": "¿Eliminar «{{title}}»?",
+      "deleteBody": "La página se quita de Artefactos. No se puede recuperar; el bot puede volver a publicarla.",
+      "deleteConfirm": "Eliminar página",
+      "deleting": "Eliminando…",
+      "sandboxNote": "La ha creado un bot. Se ejecuta aislada, sin acceso a tu cuenta ni a la red.",
+      "share": "Compartir",
+      "shareTitle": "Compartir «{{title}}»",
+      "shareBody": "Cualquiera con el enlace puede leer esta página, sin cuenta. Su HTML también se ejecuta aislado para ellos, sin red.",
+      "shareCreate": "Crear enlace público",
+      "shareCreating": "Creando enlace…",
+      "shareFailed": "No se ha podido crear el enlace. Inténtalo de nuevo.",
+      "shareLink": "Enlace público",
+      "shareCopy": "Copiar enlace",
+      "shareCopied": "Enlace copiado",
+      "shareOpen": "Abrir",
+      "shareStop": "Dejar de compartir",
+      "shareStopping": "Dejando de compartir…",
+      "shareStopFailed": "No se ha podido dejar de compartir. Inténtalo de nuevo.",
+      "shareStopped": "El enlace ya no abre nada.",
+      "shareOff": "Los enlaces públicos están desactivados en este espacio de trabajo.",
+      "sharedSince": "Compartida {{when}}"
+    },
+    "shared": {
+      "home": "Oppenheimer",
+      "byline": "Compartida desde Oppenheimer · creada por un bot",
+      "notFoundTitle": "Este enlace no abre nada",
+      "notFound": "Puede que se haya dejado de compartir o que la página se haya borrado.",
+      "updated": "Actualizada {{when}}"
+    }
+  },
   "settings": {
     "nav": {
       "back": "Volver a la consola",
@@ -4954,7 +5008,8 @@
     "pullRequestsShort": "PRs",
     "inbox": "Bandeja",
     "employeesShort": "Bots",
-    "automationsShort": "Autos"
+    "automationsShort": "Autos",
+    "artifacts": "Artefactos"
   },
   "language": {
     "label": "Idioma",
@@ -5258,6 +5313,8 @@
     "reviewApprovedAutoMerge": "Aprobada. Se hará merge cuando pasen los checks obligatorios.",
     "botDeleted": "Se ha eliminado «{{name}}».",
     "inboxStillWaiting": "Marcado como hecho. El agente sigue esperando tu respuesta.",
-    "inboxStillWaitingSome": "Marcado como hecho. {{count}} agentes siguen esperando tu respuesta."
+    "inboxStillWaitingSome": "Marcado como hecho. {{count}} agentes siguen esperando tu respuesta.",
+    "artifactDeleted": "Se ha eliminado «{{name}}».",
+    "artifactLinkCopied": "Enlace copiado."
   }
 }

@@ -42,8 +42,10 @@ function frameMessage(data: unknown): FrameMessage | null {
  * its errors and the links it asks to open taken back, from that frame's
  * window alone. A page that never says it is ready fails after 15 seconds;
  * the frame loads at once (never lazily), so that clock and its load start together.
+ * With `page`, the frame's page fills the shell and scrolls inside it (an
+ * artifact): its height is the caller's to set, and a size only says it drew.
  */
-export function useVisualFrame(html: string, firstHeight: number) {
+export function useVisualFrame(html: string, firstHeight: number, { page = false } = {}) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(firstHeight);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -57,7 +59,7 @@ export function useVisualFrame(html: string, firstHeight: number) {
     const onMessage = (event: MessageEvent) => {
       if (!frameWindow() || event.source !== frameWindow()) return;
       const message = frameMessage(event.data);
-      if (message?.type === 'ready') post({ type: 'render', html, ...visualTheme() });
+      if (message?.type === 'ready') post({ type: 'render', html, page, ...visualTheme() });
       if (message?.type === 'size') {
         setHeight(Math.max(40, Math.min(VISUAL_FRAME_MAX_HEIGHT, Math.ceil(message.height))));
         setState('ready');
@@ -82,7 +84,7 @@ export function useVisualFrame(html: string, firstHeight: number) {
       theme.disconnect();
       window.clearTimeout(timeout);
     };
-  }, [html]);
+  }, [html, page]);
 
   return { frame, height, state, error, link, closeLink: () => setLink(null) };
 }

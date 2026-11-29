@@ -1,0 +1,151 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import {
+  AggregateRoot,
+  ArgumentInvalidException,
+  ArgumentNotProvidedException,
+  type CreateEntityProps,
+} from '@oppenheimer/backend-ddd';
+import {
+  ARTIFACT_CONTENT_MAX,
+  ARTIFACT_FORMATS,
+  ARTIFACT_TITLE_MAX,
+  type ArtifactFormat,
+} from '@oppenheimer/shared';
+
+export interface ArtifactProps {
+  organizationId: string;
+  /** The bot that published it; null once that bot is deleted, and then no bot may revise it. */
+  botId: string | null;
+  title: string;
+  format: ArtifactFormat;
+  /** The bot's HTML or Markdown, as it wrote it: never run on the console's origin. */
+  content: string;
+  /** The public link's address, `/a/<slug>`; null while it is not shared. */
+  shareSlug: string | null;
+  sharedAt: Date | null;
+}
+
+/** 16 random bytes: a 22-character address nobody can guess, as a shared session's. */
+const SHARE_SLUG_BYTES = 16;
+
+/** An artifact as the list shows it: everything but its content, and how long that is. */
+export interface ArtifactSummary {
+  id: string;
+  botId: string | null;
+  title: string;
+  format: ArtifactFormat;
+  length: number;
+  shareSlug: string | null;
+  sharedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** What a publish or a revision carries. */
+export interface ArtifactPage {
+  title: string;
+  format: ArtifactFormat;
+  content: string;
+}
+
+/**
+ * A page a bot built and kept in its workspace. Only the bot that published
+ * it revises it; the person reads and deletes it. Its content is whatever
+ * the bot wrote, so its safety is where it is drawn, not what it holds.
+ */
+export class ArtifactEntity extends AggregateRoot<ArtifactProps> {
+  static create(create: CreateEntityProps<ArtifactProps>): ArtifactEntity {
+    return new ArtifactEntity(create);
+  }
+
+  static publish(organizationId: string, botId: string, page: ArtifactPage): ArtifactEntity {
+    const artifact = new ArtifactEntity({
+      id: randomUUID(),
+      props: {
+        organizationId,
+        botId,
+        ...ArtifactEntity.trimmed(page),
+        shareSlug: null,
+        sharedAt: null,
+      },
+    });
+    artifact.validate();
+    return artifact;
+  }
+
+  get organizationId(): string {
+    return this.props.organizationId;
+  }
+  get botId(): string | null {
+    return this.props.botId;
+  }
+  get title(): string {
+    return this.props.title;
+  }
+  get format(): ArtifactFormat {
+    return this.props.format;
+  }
+  get content(): string {
+    return this.props.content;
+  }
+  get shareSlug(): string | null {
+    return this.props.shareSlug;
+  }
+  get sharedAt(): Date | null {
+    return this.props.sharedAt;
+  }
+
+  /**
+   * Opens a public link to the page, read by anyone who has it. Already
+   * shared, it keeps its address, so sharing twice gives the same link.
+   * Answers the address.
+   */
+  share(now: Date = new Date()): string {
+    if (this.props.shareSlug !== null) return this.props.shareSlug;
+    const slug = randomBytes(SHARE_SLUG_BYTES).toString('base64url');
+    this.props.shareSlug = slug;
+    this.props.sharedAt = now;
+    return slug;
+  }
+
+  /** Closes the public link: its address opens nothing, and a later share gets a new one. */
+  unshare(): void {
+    this.props.shareSlug = null;
+    this.props.sharedAt = null;
+  }
+
+  /** Whether `botId` may revise it: the bot that published it, while it exists. */
+  isPublishedBy(botId: string): boolean {
+    return this.props.botId !== null && this.props.botId === botId;
+  }
+
+  revise(page: ArtifactPage): void {
+    Object.assign(this.props, ArtifactEntity.trimmed(page));
+    this.validate();
+  }
+
+  private static trimmed(page: ArtifactPage): ArtifactPage {
+    return { title: page.title.trim(), format: page.format, content: page.content };
+  }
+
+  public validate(): void {
+    const { props } = this;
+    if (!props.organizationId) {
+      throw new ArgumentNotProvidedException('An artifact is a workspace’s');
+    }
+    if (props.title.length === 0 || props.title.length > ARTIFACT_TITLE_MAX) {
+      throw new ArgumentInvalidException(`A title is 1 to ${ARTIFACT_TITLE_MAX} characters`);
+    }
+    if ((props.shareSlug === null) !== (props.sharedAt === null)) {
+      throw new ArgumentInvalidException('A shared artifact has an address and a time');
+    }
+    if (!ARTIFACT_FORMATS.includes(props.format)) {
+      throw new ArgumentInvalidException(`${props.format} is not an artifact format`);
+    }
+    if (props.content.trim().length === 0 || props.content.length > ARTIFACT_CONTENT_MAX) {
+      throw new ArgumentInvalidException(
+        `An artifact holds 1 to ${ARTIFACT_CONTENT_MAX} characters`,
+      );
+    }
+  }
+}

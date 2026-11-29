@@ -1,0 +1,39 @@
+import type { Option } from 'oxide.ts';
+import type { ArtifactEntity, ArtifactSummary } from '../domain/artifact.entity';
+
+export interface ArtifactRepositoryPort {
+  /**
+   * Stores a new artifact if the workspace keeps fewer than `cap`, counted
+   * under a lock per workspace so two publishes never both take the last
+   * place. Whether it was stored.
+   */
+  insertWithin(artifact: ArtifactEntity, cap: number): Promise<boolean>;
+
+  /**
+   * Writes a revision if the artifact is still there and still the bot's
+   * that revises it. Whether it was: a delete or the bot's own delete in
+   * between leaves nothing to revise.
+   */
+  revise(artifact: ArtifactEntity, botId: string): Promise<boolean>;
+
+  /** One artifact of the workspace, with its content; another workspace's is not found. */
+  findOne(organizationId: string, id: string): Promise<Option<ArtifactEntity>>;
+
+  /** The workspace's artifacts without their content, last changed first, at most `limit`. */
+  findSummaries(organizationId: string, limit: number): Promise<ArtifactSummary[]>;
+
+  /**
+   * Opens the artifact's link if it has none yet. Whether this call opened
+   * it: of two shares at once one wins, and the other reads the address back.
+   */
+  saveShare(artifact: ArtifactEntity): Promise<boolean>;
+
+  /** Closes the artifact's link. Whether the artifact is still there. */
+  saveUnshare(artifact: ArtifactEntity): Promise<boolean>;
+
+  /** The shared artifact at a public address, in whichever workspace; none when not shared. */
+  findByShareSlug(slug: string): Promise<Option<ArtifactEntity>>;
+
+  /** Deletes one artifact of the workspace. Whether there was one. */
+  delete(organizationId: string, id: string): Promise<boolean>;
+}

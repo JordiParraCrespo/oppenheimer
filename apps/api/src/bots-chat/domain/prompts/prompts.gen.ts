@@ -177,6 +177,25 @@ export type PromptId =
   | "core/system-what-you-can-do.and-a-browser"
   | "core/tools-approval.asked-for-approval"
   | "core/tools-approval.waiting-for-approval"
+  | "core/tools-artifacts.publish-artifact"
+  | "core/tools-artifacts.publish-artifact-title"
+  | "core/tools-artifacts.publish-artifact-format"
+  | "core/tools-artifacts.publish-artifact-content"
+  | "core/tools-artifacts.publish-artifact-id"
+  | "core/tools-artifacts.published"
+  | "core/tools-artifacts.revised"
+  | "core/tools-artifacts.not-found"
+  | "core/tools-artifacts.too-many"
+  | "core/tools-artifacts.artifacts-spent"
+  | "core/tools-artifacts.off"
+  | "core/tools-artifacts.share-artifact"
+  | "core/tools-artifacts.share-artifact-id"
+  | "core/tools-artifacts.shared"
+  | "core/tools-artifacts.unshare-artifact"
+  | "core/tools-artifacts.unshare-artifact-id"
+  | "core/tools-artifacts.unshared"
+  | "core/tools-artifacts.sharing-off"
+  | "core/tools-artifacts.none-of-yours"
   | "core/tools-check-back.check-back"
   | "core/tools-check-back.check-back-about"
   | "core/tools-check-back.check-back-minutes"
@@ -1322,6 +1341,15 @@ export interface PromptSlots {
   "core/system-what-you-can-do.body": { lines: string; closing: string };
   "core/tools-approval.asked-for-approval": { summary: string };
   "core/tools-approval.waiting-for-approval": { pendingSummary: string };
+  "core/tools-artifacts.publish-artifact": { contentMax: string; artifactsPerTurn: string };
+  "core/tools-artifacts.published": { title: string; artifactId: string };
+  "core/tools-artifacts.revised": { title: string; artifactId: string };
+  "core/tools-artifacts.not-found": { artifactId: string };
+  "core/tools-artifacts.too-many": { artifactsMax: string };
+  "core/tools-artifacts.artifacts-spent": { artifactsPerTurn: string };
+  "core/tools-artifacts.shared": { title: string; link: string };
+  "core/tools-artifacts.unshared": { title: string };
+  "core/tools-artifacts.none-of-yours": { artifactId: string };
   "core/tools-check-back.check-back": { backoff: string; maxGapMinutes: string; horizonHours: string };
   "core/tools-check-back.check-back-set": { at: string; look: string };
   "core/tools-check-back.check-back-already-set": { at: string };
@@ -1947,6 +1975,25 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "core/system-what-you-can-do.and-a-browser": "`use_browser` drives a browser of your own on one of the person's hosts, and only where that host allows it.",
   "core/tools-approval.asked-for-approval": "Not done yet: this needs the person's approval, so it is now waiting on an approval card in the chat (\"{{summary}}\"). Nothing has run. End your turn now: say in one sentence what you asked for and that you will carry on once they answer. Do not try to do it another way meanwhile.",
   "core/tools-approval.waiting-for-approval": "Not done: an earlier request of yours is still waiting for the person's approval (\"{{pendingSummary}}\"), and only one can wait at a time. End your turn now and say you are waiting for their answer.",
+  "core/tools-artifacts.publish-artifact": "Publishes a page to the workspace's Artifacts, where the person opens it from the console's rail and finds it again later: a report, a write-up, a table of findings, a dashboard of figures you gathered, a plan. Use it when the person asks for a page, a report or a document to keep, or when your answer is a long piece they will come back to; answer in the chat for anything short, and use `show_visual` for figures that belong in this reply. Never make up data: publish only what you read or computed.\n\nGive a `title`, a `format` and the `content`. Prefer `markdown` for prose, lists and tables. Use `html` for a page Markdown cannot draw (a laid-out dashboard, a chart in inline SVG, a small interactive table): a complete page or a fragment, with inline `<style>` and `<script>`. It runs in a sandbox with the network closed: no fetch, no script, style, image or font from a URL, no frames and no forms; put images in as `data:` URLs or inline SVG. The app's theme is in CSS variables (`--fg`, `--fg-muted`, `--background`, `--card`, `--border`, `--primary`, `--chart-1` to `--chart-5`); use them so the page reads in light and dark. Links open only after the person confirms.\n\nAt most {{contentMax}} characters a page and {{artifactsPerTurn}} publishes a turn. To change a page you published, call again with its `artifact_id` and the whole new content: it replaces the page, keeping its place. You cannot change another bot's page. After publishing, tell the person in one line that it is in Artifacts; do not paste the page into the chat.",
+  "core/tools-artifacts.publish-artifact-title": "What the page is, in a few words: \"Deploys, week 47\".",
+  "core/tools-artifacts.publish-artifact-format": "`markdown` for prose, lists and tables; `html` for a page Markdown cannot draw.",
+  "core/tools-artifacts.publish-artifact-content": "The whole page, in the format given.",
+  "core/tools-artifacts.publish-artifact-id": "The id of a page you published, to replace it; leave it out for a new page.",
+  "core/tools-artifacts.published": "Published to Artifacts: \"{{title}}\" (artifact {{artifactId}}). Tell the person in one line that it is there; to change it later, call again with this id.",
+  "core/tools-artifacts.revised": "Updated in Artifacts: \"{{title}}\" (artifact {{artifactId}}). Tell the person in one line.",
+  "core/tools-artifacts.not-found": "Not published: there is no artifact {{artifactId}} of yours to replace. Leave `artifact_id` out to publish a new page.",
+  "core/tools-artifacts.too-many": "Not published: this workspace keeps {{artifactsMax}} artifacts, the most it may. Ask the person to delete some in Artifacts, or replace one of yours with its `artifact_id`.",
+  "core/tools-artifacts.artifacts-spent": "Not published: this turn has already published {{artifactsPerTurn}} pages, the most one turn may.",
+  "core/tools-artifacts.off": "Not published: Artifacts are turned off in this workspace. Answer in the chat instead.",
+  "core/tools-artifacts.share-artifact": "Opens a public link to one of your artifacts: anyone who has the link reads the page, without an account. Use it only when the person asks for a link, or to share or publish a page with someone. Being asked to send, show, give or update a page is not that: the page is already theirs in Artifacts, so say where it is, and offer a link only if they want to pass it on. It always asks the person first, on a card. Sharing a page that is already shared answers the link it has. When it is approved, give the person the link.",
+  "core/tools-artifacts.share-artifact-id": "The id of the artifact to share, one you published.",
+  "core/tools-artifacts.shared": "Shared: \"{{title}}\" is public at {{link}}. Give the person this link; anyone who has it reads the page until the sharing is stopped.",
+  "core/tools-artifacts.unshare-artifact": "Stops sharing one of your artifacts: its public link opens nothing from now on, and sharing it again gives a new link. Use it when the person asks to stop sharing a page or to take a link down. It does not delete the page.",
+  "core/tools-artifacts.unshare-artifact-id": "The id of the artifact to stop sharing, one you published.",
+  "core/tools-artifacts.unshared": "Stopped sharing \"{{title}}\": its link opens nothing now. Tell the person in one line.",
+  "core/tools-artifacts.sharing-off": "Not shared: public links to artifacts are turned off in this workspace. The page stays in Artifacts, where the person can read it.",
+  "core/tools-artifacts.none-of-yours": "There is no artifact {{artifactId}} of yours: you can share or stop sharing only a page you published. The person can share any page from Artifacts.",
   "core/tools-check-back.check-back": "Wakes you later with a turn of your own to look at something you delegated or wait on (a session, a pull request, a deploy, a person, a cloud run, a host update): anything you told the person you would check, report on or carry on with later. Call it before your turn ends whenever you say so; nothing else brings you back. Sessions you start, prompt or unblock are followed and looked at already: use it for anything else, or to look at a session at a time the task needs. Without minutes the looks back off: {{backoff}}, then every {{maxGapMinutes}} minutes, for {{horizonHours}} hours from the first. One per turn. In the turn it wakes, call it again while the thing is still pending; when it is done, do not.",
   "core/tools-check-back.check-back-about": "What you are waiting on and what to look at, in your words, with the ids you need: \"release session 3f2a…: verify runner 0.1.21 is on dev stable with all four downloads\".",
   "core/tools-check-back.check-back-minutes": "When to look, in minutes from now, when the task suggests a time (a build that takes 20 minutes). Leave it out for the usual backoff.",

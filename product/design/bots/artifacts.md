@@ -1,0 +1,144 @@
+# Artifacts
+
+Pages a bot builds and keeps in the workspace (a report, a table of
+findings, a dashboard of figures it gathered, a plan), opened from a rail
+item of their own and found again later. Proposed 2026-11-29, first
+version built the same day. A bot publishes; the person reads and deletes.
+Researched from Orca's artifacts (`stablyai/orca`, `src/main/artifacts/`):
+what we took and what we did not is §5.
+
+## Decided
+
+- **Bots only, for now.** The one way in is the `publish_artifact` tool
+  (`apps/api/src/bots-chat/application/bot-artifact-tools.factory.ts`):
+  a title, `markdown` or `html`, the whole page, and optionally the id of a
+  page the same bot published, to replace it in place. No route publishes;
+  `artifacts:read` and `artifacts:write` let a credential list, read,
+  share and delete (`GET /v1/artifacts`, `GET /v1/artifacts/:id`,
+  `POST`/`DELETE /v1/artifacts/:id/share`, `DELETE /v1/artifacts/:id`). An agent in a session, `opp` and MCP come
+  later, through the same command.
+- **The workspace's, until shared.** An artifact is the workspace's like a
+  session is; another workspace's id is not found.
+- **Shared by a public link** (§Sharing): anyone with `/a/<slug>` reads the
+  page, with no account, until the link is stopped.
+- **One table, `artifact`**: the page in a `text` column, at most 500 000
+  characters, at most 200 per workspace (counted under a lock per
+  workspace, `ARTIFACTS_002` past it), at most 3 publishes a turn. The bot
+  is a foreign key that is set to null when the bot is deleted: the page
+  stays, and no bot may replace it any more.
+- **A bot replaces only its own pages.** The replace is an `UPDATE … WHERE
+  id AND "organizationId" AND "botId"`, so a bot that names another bot's
+  id (or a page deleted meanwhile) is told it has none to replace
+  (`ARTIFACTS_001`).
+- **The console:** a rail item, Artifacts, at `/artifacts`: the pages as
+  cards, last changed first, each with its kind, its title, its bot and
+  when. A card opens the page at `/artifacts/<id>`, filling the pane under a
+  bar with its title, its bot, when it changed and Delete (asked first).
+- **One kill switch**, the `artifacts` flag (ops, on): off, the tool
+  refuses, the routes answer as a flag that is off, and the rail item goes.
+  Whether HTML runs at all is still `visual_html`'s, as for a visual.
+
+## Sharing
+
+- **One link per page**, `/a/<slug>` on the console: 16 random bytes in
+  base64url, kept on the row (`shareSlug`, `sharedAt`) so the owner can copy
+  it again. Sharing a shared page answers the link it has; two shares at once
+  hand out the same one (the write only lands while the row has none, and
+  the loser reads the winner's back). Stop sharing clears it, and the next
+  share mints a new address. Replacing the page keeps its link, so the link
+  always shows the latest page; deleting the page closes it.
+- **Who shares.** The person, from the page's bar (Share: a dialog that
+  creates the link on their click, shows it to copy or open, and stops it).
+  A bot, with `share_artifact`, only a page it published, and only from the
+  person's yes on its card under every preset (`asks: 'card'`): sharing
+  carries the page out of Oppenheimer. `unshare_artifact` narrows who reads
+  it, so it runs without asking. Asking a bot to send a page is not asking
+  it to share one (`scripts/evals/bot-artifacts`, `send-is-not-share`).
+- **The public read** is `POST /v1/shared-artifacts/lookup` with the slug in
+  the body (never in a path an access log keeps), no credential, 60 a minute
+  per caller. It answers the title, the format, the page and when it last
+  changed: nothing about the workspace, the bot or the artifact's id. A link
+  that opens nothing (never shared, stopped, deleted, or sharing off for its
+  workspace) is `ARTIFACTS_003` and says no more.
+- **Two switches.** `artifact_sharing` (ops, on) turns public links off
+  alone: Share is gone, `share_artifact` refuses, every link opens nothing
+  and comes back when it is on again. `artifacts` turns everything off.
+- **The public page** is `/a/<slug>`, outside the console's sign-in: a bar
+  with the mark, the title and "Shared from Oppenheimer · built by a bot",
+  and the page drawn exactly as the owner sees it, in the same sandbox.
+
+## Security: a bot cannot ship a page that does harm
+
+The content is whatever a model wrote, and a model can be steered by what
+it read (a web page, a mail, a chat a stranger wrote in). So nothing here
+trusts the page; the safety is where and how it is drawn, the same place a
+visual's `html` block already runs (`apps/api/src/relay/infrastructure/visual-frame.util.ts`).
+
+| Threat | What stops it |
+| --- | --- |
+| The page runs script as the person (reads the session, calls the API with their cookie) | HTML never runs on the console's origin nor the API's. It runs in the visuals frame: its own origin (`visuals.<preview domain>`, a separate site from the console), framed with `sandbox="allow-scripts"` and no `allow-same-origin`, so it is an opaque origin with no cookies or storage, and inside that, a second `srcdoc` frame with the same sandbox. Where a deployment has no preview domain, or `visual_html` is off, the source is shown as text and never run. |
+| The API serves the page as HTML (stored XSS on the API's origin) | The API hands the page out only as a string inside JSON (`application/json`, `nosniff` from helmet). No route answers `text/html` with it. |
+| The page sends what it shows somewhere (exfiltration, beacons, tracking the reader's address) | The frame's CSP closes the network: `default-src 'none'`, `connect-src 'none'`, images, fonts and media only from `data:`/`blob:`, `form-action 'none'`, `frame-src 'none'`, `worker-src 'none'`, `base-uri 'none'`. WebRTC is taken away before the page runs; frames, objects, refreshes and prefetch hints are stripped from the markup and refused from script. What stays open is a DNS lookup a refused navigation starts (the visual frame's note says so); a bot that writes such a page can already reach the network through `web_fetch`, so it adds no reach. |
+| The page phishes (a fake sign-in, a "session expired" form) | No form posts anywhere (`form-action 'none'`), no popup opens, the frame cannot navigate the console (no `allow-top-navigation`) nor itself to another site (`frame-src 'none'` in the shell; a second load ends it). A link only opens after the person confirms a dialog that names the host. The page sits under a bar the console draws, with a line that says a bot built it and it runs sandboxed. |
+| Markdown carries HTML | The console's Markdown renderer builds React elements from tokens and never renders raw HTML (it keeps `<br>` and images); links are web and mail only. A Markdown image from a URL is fetched by the reader's browser, as in a bot's chat reply today: the one way a Markdown page reaches the network (§6). |
+| One bot rewrites another's page, or a page in another workspace | Every read and write names the workspace; a replace is conditioned on the bot that published it. |
+| A stranger makes the bot publish (a GitHub comment, a guest on a channel) | Not offered on a GitHub ask, which anyone who may comment can send. A channel's guest gets only the tools granted to them (`.agents/rules/scopes-and-credentials.md`). |
+| A shared link guessed or crawled | 128 random bits; the lookup is throttled per caller; a link is closed by Stop sharing, by deleting the page, or by `artifact_sharing` for the whole workspace. |
+| A public reader is attacked through the page (on the console's origin, where a signed-in reader has a session) | The public page draws it in the same visuals frame as the owner's view: the reader's console session is as out of reach as the owner's. The lookup answers JSON, never HTML. |
+| A bot shares what the person did not mean to make public | `share_artifact` runs only from the person's yes on its card, under every preset; a bot shares only its own pages. |
+| Filling the database | 500 000 characters a page, 200 pages a workspace (under a lock), 3 publishes a turn. |
+| Turning it off fast | `artifacts` flag (everything), `visual_html` (HTML stops running; its source shows). |
+
+The test that holds the replace rule is
+`apps/api/src/artifacts/commands/publish-artifact/__tests__/publish-artifact.command-handler.spec.ts`;
+the eval that holds what the tool tells the model, including that its HTML
+reaches for nothing on the network, is `scripts/evals/bot-artifacts`.
+
+## What is built
+
+The `artifacts` module (one table, its routes, the publish, share and
+unshare commands, the public lookup), `publish_artifact`, `share_artifact`
+and `unshare_artifact`, the console's gallery, page, Share dialog and
+public page `/a/<slug>`, the visuals frame's
+page mode (the inner frame fills the shell and scrolls, instead of
+growing to the visual's height), and `ArtifactCard` in the design system.
+
+## Questions open
+
+1. **A link that expires**, or one for named people only (as a session's
+   share). Default: anyone with the link, until stopped.
+2. **Markdown images from URLs.** Draw them only from `data:` in an
+   artifact, as the frame does for HTML, at the cost of a page that links a
+   chart it did not inline? Default: as in the chat today.
+3. **Who else publishes.** An agent in a session (`runner sessions
+   publish`), `opp` and MCP. Default: bots only.
+4. **Thumbnails.** The cards draw a glyph, not the page: a preview would run
+   the page once per card. A picture of the page taken where it runs is the
+   way, later.
+5. **A live list.** The gallery reads on visit and on focus; a workspace
+   event when a bot publishes would put a new page in front of a reader who
+   is on it.
+
+## 5. From Orca
+
+Orca's artifacts are files an agent or the person writes (HTML or
+Markdown) that the desktop app uploads to Orca's hosted service under the
+signed-in account, which renders them and serves each at a public link.
+Taken: a page has an identity a republish keeps (Orca's source key is the
+file; ours is the artifact id the bot was told), and replacing is the
+publisher's alone (Orca's edit token; ours is the bot in the write's
+condition); publishing is one switch the person owns (Orca's "Allow
+publishing public artifact links"; ours, the `artifacts` flag), and the
+bot's rules say what a publish is for, and when sharing a public link is
+(only when the owner asks for one, as Orca's bot preamble says). Not taken:
+a CLI on a host, a renderer of its own for the public page (ours is the
+console's own route, drawing the page in the same sandbox), and an
+unguarded agent share: Orca's gate is a device setting the agent then uses
+freely; ours asks on a card each time.
+
+## 6. What remains
+
+A Markdown image from a URL is fetched by the reader's browser, which tells
+that host the reader's address and when they looked (a public reader's
+too); the same is true of a bot's chat reply today. An HTML page's DNS lookups are the visual frame's
+known leak. Neither reaches the person's account, session or data.

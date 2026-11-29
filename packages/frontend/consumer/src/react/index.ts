@@ -1,4 +1,12 @@
 export {
+  useDeleteArtifact,
+  useShareArtifact,
+  useSuspenseArtifact,
+  useSuspenseArtifacts,
+  useSuspenseSharedArtifact,
+  useUnshareArtifact,
+} from './artifacts.queries';
+export {
   type PauseAutomationVariables,
   type RunAutomationVariables,
   type UpdateAutomationVariables,

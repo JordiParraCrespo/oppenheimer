@@ -29,5 +29,6 @@
   "pullRequestsShort": "PRs",
   "inbox": "Inbox",
   "employeesShort": "Bots",
-  "automationsShort": "Autos"
+  "automationsShort": "Autos",
+  "artifacts": "Artifacts"
 }
