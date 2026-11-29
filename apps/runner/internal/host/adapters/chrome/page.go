@@ -91,21 +91,21 @@ const describe = `
     }
     return false;
   }
-  // focusCommits is whether a key that submits (Enter, or Space on a
-  // button) commits from where the focus is: a consequential control, a
-  // frame, or, for Enter, a field that sends: one in a form that does not
-  // say it only gets, and a single-line or editable box outside a form,
-  // which a page sends on Enter (a chat's message box). A multi-line field
-  // in no form takes Enter as a new line.
+  // focusCommits is whether a key that submits (Enter with any modifier, or
+  // Space on a button) commits from where the focus is: a consequential
+  // control, a frame, or, for Enter, any field one types into, a multi-line
+  // one included (a chat sends on Enter or Ctrl+Enter), unless its form says
+  // it only gets (a search). A new line goes in with type, never with a key.
   function focusCommits(enter) {
     var el = document.activeElement;
     if (!el || el === document.body) return false;
     if (el.tagName === 'IFRAME' || el.tagName === 'FRAME') return true;
     if (consequentialOf(el)) return true;
     if (!enter) return false;
+    if (el.isContentEditable) return true;
+    if (roleOf(el) !== 'textbox' && el.tagName !== 'SELECT') return false;
     var form = formOf(el);
-    if (form) return !onlyGets(form) && el.tagName !== 'TEXTAREA';
-    return el.isContentEditable || roleOf(el) === 'textbox' && el.tagName !== 'TEXTAREA';
+    return !form || !onlyGets(form);
   }
   // wouldCommit is the policy, once: a control by its ref, what lies under
   // a point of the picture, or a key press where the focus is.

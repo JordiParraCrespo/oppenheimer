@@ -440,6 +440,9 @@ const tricky = `<!doctype html><title>Tricky</title>
 <iframe id="frame" srcdoc="<button>Pay</button>" style="width:200px;height:60px"></iframe>
 <a id="es" href="#" onclick="document.getElementById('out').innerText = 'comprado'">Comprar ahora</a>
 <div id="chat" contenteditable="true" aria-label="Message" style="width:200px;height:30px;border:1px solid"></div>
+<textarea id="compose" aria-label="Reply" onkeydown="if (event.key === 'Enter') document.getElementById('out').innerText = 'reply sent'"></textarea>
+<form method="post" action="/x"><div role="button" aria-label="Continue to review" style="display:inline-block;padding:4px">
+  <button onclick="event.preventDefault(); document.getElementById('out').innerText = 'nested pressed'">Finish</button></div></form>
 <form method="get" action="/search"><label for="q">Search</label><input id="q" name="q"></form>
 <p id="out"></p>`
 
@@ -459,7 +462,7 @@ func TestEveryWayToPressAConsequentialControlNeedsASubmit(t *testing.T) {
 
 	current := opened(t, ctx, browsers, address+"/")
 	for _, element := range current.Elements {
-		want := element.Name == "Continue" || element.Name == "Comprar ahora"
+		want := element.Name == "Continue" || element.Name == "Comprar ahora" || element.Name == "Finish"
 		if element.Consequential != want {
 			t.Fatalf("%s %q consequential = %v, want %v", element.Ref, element.Name, element.Consequential, want)
 		}
@@ -489,6 +492,7 @@ func TestEveryWayToPressAConsequentialControlNeedsASubmit(t *testing.T) {
 	for _, field := range []struct{ ref, why string }{
 		{refOf(t, current, "textbox", "Card name"), "a form its script sends"},
 		{refOf(t, current, "textbox", "Message"), "a message box"},
+		{refOf(t, current, "textbox", "Reply"), "a textarea that sends on Enter"},
 	} {
 		typing := request(domain.BrowserType)
 		typing.Ref, typing.Snapshot, typing.Text = field.ref, current.Snapshot, "x"
@@ -503,11 +507,17 @@ func TestEveryWayToPressAConsequentialControlNeedsASubmit(t *testing.T) {
 			t.Fatalf("Enter in %s = %v, want ErrBrowserConsequential", field.why, err)
 		}
 	}
+	// A ref to a wrapper whose middle is a consequential control inside it.
+	wrapper := request(domain.BrowserClick)
+	wrapper.Ref, wrapper.Snapshot = refOf(t, current, "button", "Continue to review"), current.Snapshot
+	if _, err := browsers.Act(ctx, wrapper); !errors.Is(err, domain.ErrBrowserConsequential) {
+		t.Fatalf("a click on a wrapper around Finish = %v, want ErrBrowserConsequential", err)
+	}
 	read, err := browsers.Act(ctx, request(domain.BrowserRead))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, said := range []string{"sent by script", "div pressed", "comprado"} {
+	for _, said := range []string{"sent by script", "div pressed", "comprado", "reply sent", "nested pressed"} {
 		if strings.Contains(read.Text, said) {
 			t.Fatalf("a refused press pressed: %q", said)
 		}

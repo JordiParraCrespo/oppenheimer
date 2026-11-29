@@ -682,6 +682,11 @@ func (i *instance) refuseCommitting(ctx context.Context, req domain.BrowserReque
 		if i.listed[req.Ref].consequential {
 			return fmt.Errorf("%w: %s submits; use submit, which asks the person", domain.ErrBrowserConsequential, req.Ref)
 		}
+		// The press lands where the point is, which may be a control inside
+		// the one the ref names: what lies there is checked as well.
+		if err := i.refuseCommitting(ctx, domain.BrowserRequest{}, x, y, ""); err != nil {
+			return err
+		}
 		kind, a, what = "ref", req.Ref, req.Ref
 	default:
 		kind, a, b = "point", strconv.Itoa(x), strconv.Itoa(y)
