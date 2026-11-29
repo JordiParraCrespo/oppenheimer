@@ -27,7 +27,7 @@ export function HostPreferencesDialog({
   const { t } = useTranslation();
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent closeLabel={t('common.close')}>
+      <DialogContent size="form" closeLabel={t('common.close')}>
         <DialogHeader>
           <DialogTitle>{t('hosts.preferences.title', { name: host.name })}</DialogTitle>
           <DialogDescription>{t('hosts.preferences.description')}</DialogDescription>
