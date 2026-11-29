@@ -1,6 +1,7 @@
 import type { ConfigService } from '@nestjs/config';
 import { LlmError, type LlmService } from '@oppenheimer/backend-llm';
 import { describe, expect, it, vi } from 'vitest';
+import type { UtilityLlm, UtilityLlmPort } from '../../../bots/application/utility-llm.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import type { SessionFold } from '../../domain/session-state.policy';
 import type { WorkSessionEntity } from '../../domain/work-session.entity';
@@ -19,6 +20,7 @@ function session(nameSource: NameSource = null): WorkSessionEntity {
     id: 'session-1',
     slug: 'bold-otter-3f9a7k',
     hostId: 'host-1',
+    organizationId: 'org-1',
     place: 'host',
     nameSource,
   } as WorkSessionEntity;
@@ -74,8 +76,22 @@ function transcript(...entries: string[]): SessionTranscriptPort {
 
 const noTranscript = (): SessionTranscriptPort => ({ read: vi.fn() });
 
+/** The workspace on automatic: the server's model when it has one, else none. */
+const serverModel = (client: LlmService): UtilityLlmPort => ({
+  for: async () => (client.isConfigured() ? { llm: client, sampling: true } : null),
+});
+
+function namer(
+  sessions: WorkSessionRepositoryPort,
+  transcripts: SessionTranscriptPort,
+  client: LlmService,
+  values: ConfigService,
+): SessionNamingResolver {
+  return new SessionNamingResolver(sessions, transcripts, serverModel(client), values);
+}
+
 const resolverWith = (client: LlmService, values?: Record<string, unknown>) =>
-  new SessionNamingResolver(repository(), noTranscript(), client, config(values));
+  namer(repository(), noTranscript(), client, config(values));
 
 describe('SessionNamingResolver.propose', () => {
   it('takes the model’s title, asked within the naming deadline', async () => {
@@ -91,7 +107,6 @@ describe('SessionNamingResolver.propose', () => {
     expect(client.complete).toHaveBeenCalledWith(
       expect.objectContaining({
         model: 'a-small-model',
-        timeoutMs: 1_500,
         temperature: 0,
         messages: [
           {
@@ -102,6 +117,10 @@ describe('SessionNamingResolver.propose', () => {
         ],
       }),
     );
+    // The deadline covers finding the model too, so the call gets what is left of it.
+    const { timeoutMs } = vi.mocked(client.complete).mock.calls[0][0];
+    expect(timeoutMs).toBeGreaterThan(1_000);
+    expect(timeoutMs).toBeLessThanOrEqual(1_500);
   });
 
   it('asks the provider’s default model when naming names none of its own', async () => {
@@ -141,6 +160,63 @@ describe('SessionNamingResolver.propose', () => {
     expect(noModel.complete).not.toHaveBeenCalled();
   });
 
+  it('names on the workspace’s own model, with no sampling settings, ahead of SESSION_NAMER_MODEL', async () => {
+    const client = llm(answer('Wallet empty state'));
+    const own: UtilityLlm = { llm: client, model: 'claude-haiku', sampling: false };
+    const resolver = new SessionNamingResolver(
+      repository(),
+      noTranscript(),
+      { for: async () => own },
+      config({ 'sessions.namerModel': 'server-namer' }),
+    );
+
+    await expect(resolver.propose(session(), 'the wallet is empty')).resolves.toEqual({
+      name: 'Wallet empty state',
+      source: 'model',
+    });
+    const request = vi.mocked(client.complete).mock.calls[0][0];
+    expect(request.model).toBe('claude-haiku');
+    expect(request).not.toHaveProperty('temperature');
+    expect(request).not.toHaveProperty('maxTokens');
+  });
+
+  it('names from the prompt within the deadline when finding the model is slow', async () => {
+    const client = llm(answer('never'));
+    const stuck: UtilityLlmPort = { for: () => new Promise(() => {}) };
+    const resolver = new SessionNamingResolver(
+      repository(),
+      noTranscript(),
+      stuck,
+      config({ 'sessions.namerTimeoutMs': 20 }),
+    );
+
+    const started = Date.now();
+    await expect(resolver.propose(session(), 'add dark mode')).resolves.toEqual({
+      name: 'Add dark mode',
+      source: 'prompt',
+    });
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(client.complete).not.toHaveBeenCalled();
+  });
+
+  it('sends the prompt nowhere when the workspace chose no model, and names it from its words', async () => {
+    const client = llm(answer('never'));
+    const off = vi.fn(async () => null);
+    const resolver = new SessionNamingResolver(
+      repository(),
+      noTranscript(),
+      { for: off },
+      config(),
+    );
+
+    await expect(resolver.propose(session(), 'add dark mode')).resolves.toEqual({
+      name: 'Add dark mode',
+      source: 'prompt',
+    });
+    expect(off).toHaveBeenCalledWith('org-1', expect.any(Date));
+    expect(client.complete).not.toHaveBeenCalled();
+  });
+
   it('proposes nothing for a session somebody already named', async () => {
     const client = llm(answer('never'));
     await expect(
@@ -153,12 +229,7 @@ describe('SessionNamingResolver.propose', () => {
 describe('SessionNamingResolver.record', () => {
   it('records the proposal with who chose it, keyed on the prompt', async () => {
     const sessions = repository();
-    const resolver = new SessionNamingResolver(
-      sessions,
-      noTranscript(),
-      llm(answer('x')),
-      config(),
-    );
+    const resolver = namer(sessions, noTranscript(), llm(answer('x')), config());
 
     await resolver.record(session(), { name: 'Add dark mode', source: 'prompt' }, 'cmd-1:prompt');
 
@@ -175,12 +246,7 @@ describe('SessionNamingResolver.record', () => {
   it('never fails the caller over a name it could not write', async () => {
     const sessions = repository();
     vi.mocked(sessions.appendEvents).mockRejectedValue(new Error('lock timeout'));
-    const resolver = new SessionNamingResolver(
-      sessions,
-      noTranscript(),
-      llm(answer('x')),
-      config(),
-    );
+    const resolver = namer(sessions, noTranscript(), llm(answer('x')), config());
 
     await expect(
       resolver.record(session(), { name: 'Add dark mode', source: 'prompt' }, 'k'),
@@ -212,7 +278,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
   it('renames a derived title from the person’s prompts, conditional on it still being derived', async () => {
     const sessions = repository();
     const client = llm(answer('Wallet list empty on mobile'));
-    const resolver = new SessionNamingResolver(sessions, twoPrompts(), client, config());
+    const resolver = namer(sessions, twoPrompts(), client, config());
 
     await resolver.nameFromBatch(session('model'), answered);
 
@@ -255,10 +321,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
         isCompactSummary: true,
       }),
     );
-    await new SessionNamingResolver(sessions, noise, client, config()).nameFromBatch(
-      session('model'),
-      answered,
-    );
+    await namer(sessions, noise, client, config()).nameFromBatch(session('model'), answered);
     expect(client.complete).not.toHaveBeenCalled();
     expect(sessions.appendEventsIf).not.toHaveBeenCalled();
   });
@@ -277,12 +340,10 @@ describe('SessionNamingResolver.nameFromBatch', () => {
         .mockResolvedValueOnce(page([line('user', 'the wallet list one')], 1, true)),
     };
     const sessions = repository();
-    await new SessionNamingResolver(
-      sessions,
-      reader,
-      llm(answer('Wallet list')),
-      config(),
-    ).nameFromBatch(session('model'), answered);
+    await namer(sessions, reader, llm(answer('Wallet list')), config()).nameFromBatch(
+      session('model'),
+      answered,
+    );
     expect(vi.mocked(reader.read).mock.calls[1]?.[2]).toEqual({
       limit: 200,
       conversation: 'c1',
@@ -302,10 +363,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
       line('user', 'now fix what you found'),
     );
     const client = llm(answer('Auth module review fixes'));
-    await new SessionNamingResolver(sessions, commands, client, config()).nameFromBatch(
-      session('prompt'),
-      answered,
-    );
+    await namer(sessions, commands, client, config()).nameFromBatch(session('prompt'), answered);
     expect(vi.mocked(client.complete).mock.calls[0][0].messages[0].content).toContain(
       '1. /review the auth module',
     );
@@ -339,7 +397,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
         }),
     };
     const sessions = repository();
-    await new SessionNamingResolver(sessions, reader, llm(answer('never')), config()).nameFromBatch(
+    await namer(sessions, reader, llm(answer('never')), config()).nameFromBatch(
       session('model'),
       answered,
     );
@@ -350,10 +408,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
     const sessions = repository();
     const client = llm(answer('never'));
     const onePrompt = transcript(line('user', 'fix the bug'), line('assistant', 'Done.'));
-    await new SessionNamingResolver(sessions, onePrompt, client, config()).nameFromBatch(
-      session('model'),
-      answered,
-    );
+    await namer(sessions, onePrompt, client, config()).nameFromBatch(session('model'), answered);
     expect(client.complete).not.toHaveBeenCalled();
     expect(sessions.appendEventsIf).not.toHaveBeenCalled();
   });
@@ -363,10 +418,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
     async (source) => {
       const reader = twoPrompts();
       const client = llm(answer('never'));
-      await new SessionNamingResolver(repository(), reader, client, config()).nameFromBatch(
-        session(source),
-        answered,
-      );
+      await namer(repository(), reader, client, config()).nameFromBatch(session(source), answered);
       expect(reader.read).not.toHaveBeenCalled();
       expect(client.complete).not.toHaveBeenCalled();
     },
@@ -375,7 +427,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
   it('leaves the name when no model is configured', async () => {
     const reader = twoPrompts();
     const sessions = repository();
-    await new SessionNamingResolver(
+    await namer(
       sessions,
       reader,
       llm(answer('never'), { configured: false }),
@@ -390,7 +442,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
     const working = [
       { kind: 'agent.observed', payload: { state: 'working' } },
     ] as unknown as WorkSessionEventEntity[];
-    await new SessionNamingResolver(repository(), reader, llm(answer('x')), config()).nameFromBatch(
+    await namer(repository(), reader, llm(answer('x')), config()).nameFromBatch(
       session('model'),
       working,
     );

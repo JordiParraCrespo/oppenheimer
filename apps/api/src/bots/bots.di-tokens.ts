@@ -13,3 +13,9 @@ export const BOT_LOOKUP = Symbol('BOT_LOOKUP');
 export const CHATGPT_AUTH = Symbol('CHATGPT_AUTH');
 /** The credential a turn runs on, whatever its provider takes (`TurnCredentialsPort`). */
 export const TURN_CREDENTIALS = Symbol('TURN_CREDENTIALS');
+/** The workspace's utility model choice (`UtilityModelSettingsRepositoryPort`). */
+export const UTILITY_MODEL_SETTINGS_REPOSITORY = Symbol('UTILITY_MODEL_SETTINGS_REPOSITORY');
+/** The model a workspace's titles and briefs run on (`UtilityLlmPort`). */
+export const UTILITY_LLM = Symbol('UTILITY_LLM');
+/** The bot engine a workspace's utility calls run through on its own credential. */
+export const UTILITY_ENGINE = Symbol('UTILITY_ENGINE');

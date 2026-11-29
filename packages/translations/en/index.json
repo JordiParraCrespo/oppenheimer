@@ -1246,7 +1246,7 @@
       "move": "Move to project…",
       "moveTitle": "Move to project",
       "moveCurrent": "Current",
-      "moveNone": "No other project holds this session's repository.",
+      "moveNone": "No other project has this repository",
       "delete": "Delete",
       "writeFailed": "That change did not land. Try again.",
       "loadFailed": "Could not load your sessions.",
@@ -1322,7 +1322,8 @@
       "showAll": "Show all projects",
       "pinnedOnly": "Pinned only",
       "showHidden": "Show hidden sessions",
-      "unattended": "Remind me 30 minutes after a session goes idle",
+      "unattended": "Idle reminder",
+      "unattendedAfter": "30 min",
       "newProject": "New project…",
       "allStatuses": "All statuses",
       "statuses": {
@@ -4170,7 +4171,7 @@
       "showDone": "Show done",
       "showPulls": "Show pull requests",
       "alerts": "Notify me in this browser",
-      "alertsBlocked": "Notifications are blocked in this browser",
+      "alertsBlocked": "Notifications blocked",
       "clear": "Clear filters",
       "remove": "Clear filter",
       "typeChip": "Type: {{value}}",
@@ -4481,7 +4482,8 @@
       "tabs": {
         "label": "Model providers views",
         "providers": "Providers",
-        "voice": "Voice"
+        "voice": "Voice",
+        "utility": "Titles & briefs"
       },
       "unavailable": "This server isn’t set up to store provider keys yet (BOTS_PROVIDER_KEY), so bots can’t answer.",
       "loadFailed": "Couldn’t load the model providers.",
@@ -4596,6 +4598,18 @@
           "save": "Use this voice",
           "saving": "Saving…"
         }
+      },
+      "utility": {
+        "description": "The model that names your sessions from their first prompts and writes the brief of each pull request on the review deck. Automatic uses this server’s model. One of your own providers runs on your key, so your prompts and code go only to that provider. Off sends nothing: sessions are named from their prompt’s words, and a pull request shows its description.",
+        "title": "Titles and briefs",
+        "meta": "Names a session from what you typed, and briefs a pull request from its title, description and changes.",
+        "providerLabel": "Titles and briefs provider",
+        "modelLabel": "Titles and briefs model",
+        "automatic": "Automatic: this server’s model",
+        "automaticNone": "Automatic: none on this server",
+        "off": "Off: send nothing",
+        "saveFailed": "Couldn’t save what titles and briefs run on.",
+        "loadFailed": "Couldn’t load what titles and briefs run on."
       }
     },
     "cloudAgents": {

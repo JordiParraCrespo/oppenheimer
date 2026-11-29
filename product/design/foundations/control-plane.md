@@ -362,6 +362,23 @@ session's lock. Without a model nothing is renamed: the prompt's own words
 already named it. What leaves the host is still only what the person wrote,
 with secrets taken out.
 
+**The model is the workspace's choice** (decided 2026-11-29). Settings →
+Model providers has a third tab, Titles & briefs (`?tab=utility`), with one
+row: Automatic, the server's own model (`LLM_*`, `SESSION_NAMER_MODEL`),
+as before there was a choice; one of the workspace's own bot providers and
+one of its models, run on the workspace's credential through a bot engine
+at low effort, so the prompts go only to the provider it pays for; or Off,
+which sends nothing and names every session from its prompt's words. A
+chosen provider is the only place anything goes: one the workspace cannot
+use, for whatever reason (no credential yet, the server holding no sealing
+key, a ChatGPT refresh another replica holds), is no model until it can be,
+never the server's; so is a choice that cannot be read. A workspace that
+chose its own provider or Off is never sent to the server's model by a
+failure. On the create path the naming deadline covers finding the model,
+a credential's refresh included. The choice is one row per workspace (`utility_model_settings`), read
+on each title; `UTILITY_LLM` in the bots module resolves it for the
+sessions and pull-requests modules.
+
 **A session moves between projects as one event, and nothing else moves.**
 `POST /sessions/{id}/move` appends `session.moved` (`{ from, to }`; an entry
 written while the payload was `{ projectId, fromProjectId }` still folds),

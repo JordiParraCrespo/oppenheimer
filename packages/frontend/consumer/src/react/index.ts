@@ -232,6 +232,8 @@ export {
   useReplaceModelProviderKey,
   useSetDefaultModelProvider,
   useSuspenseModelProviders,
+  useSuspenseUtilityModel,
+  useUpdateUtilityModel,
 } from './model-providers.queries';
 export {
   type ClaimPersonalWorkspaceVariables,

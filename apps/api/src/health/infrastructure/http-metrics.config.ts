@@ -42,6 +42,7 @@ export const apiHttpMetricsOptions: HttpMetricsOptions = {
     { templatePrefix: '/v1/bot-memory', group: 'bots' },
     { templatePrefix: '/v1/model-providers', group: 'bots' },
     { templatePrefix: '/v1/places-usage', group: 'bots' },
+    { templatePrefix: '/v1/utility-model', group: 'bots' },
     { templatePrefix: '/v1/voice', group: 'voice' },
     { templatePrefix: '/v1/inbox', group: 'inbox' },
     { templatePrefix: '/v1/tasks', group: 'tasks' },

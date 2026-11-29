@@ -38,7 +38,7 @@
     "showDone": "Show done",
     "showPulls": "Show pull requests",
     "alerts": "Notify me in this browser",
-    "alertsBlocked": "Notifications are blocked in this browser",
+    "alertsBlocked": "Notifications blocked",
     "clear": "Clear filters",
     "remove": "Clear filter",
     "typeChip": "Type: {{value}}",

@@ -23,12 +23,17 @@ const schema = z.object({
 });
 
 export const calendarConfig = registerAs('calendar', () =>
-  parseEnv('calendar', schema, {
-    tokenKey: 'CALENDAR_TOKEN_KEY',
-    googleAuthUrl: 'CALENDAR_GOOGLE_AUTH_URL',
-    googleOauthBaseUrl: 'CALENDAR_GOOGLE_OAUTH_URL',
-    googleApiBaseUrl: 'CALENDAR_GOOGLE_API_URL',
-  }),
+  parseEnv(
+    'calendar',
+    schema,
+    {
+      tokenKey: 'CALENDAR_TOKEN_KEY',
+      googleAuthUrl: 'CALENDAR_GOOGLE_AUTH_URL',
+      googleOauthBaseUrl: 'CALENDAR_GOOGLE_OAUTH_URL',
+      googleApiBaseUrl: 'CALENDAR_GOOGLE_API_URL',
+    },
+    { tokenKey: 'calendar' },
+  ),
 );
 
 /** A key `CALENDAR_TOKEN_KEY` can hold: 32 bytes, base64. */

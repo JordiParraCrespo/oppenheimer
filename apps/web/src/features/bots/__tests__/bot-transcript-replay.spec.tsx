@@ -13,8 +13,8 @@ import { releaseWeek } from './replay/release-week.recording';
  * this: a turn's steps drawn out of the order they ran (two reads not
  * folded into one Explored line), a stored paragraph
  * drawn again beside the live text that wrote it, the write head or the live
- * line left on a turn that ended or drawn anywhere but above the composer,
- * a running `delegate` call's children hidden
+ * line left on a turn that ended or drawn above a turn queued behind it, a
+ * running `delegate` call's children hidden
  * until it ends, an event this build cannot read dropped instead of shown as
  * its first line, or a failed turn that does not say why.
  */
@@ -318,7 +318,7 @@ describe('a turn recorded while it ran, replayed', () => {
     ]);
   });
 
-  it('pins one live line above the composer while a turn your yes opened waits behind the running one', async () => {
+  it('draws one live line, at the foot, while a turn your yes opened waits behind the running one', async () => {
     const yes = {
       id: 'm9',
       turnId: 't10',
@@ -359,10 +359,7 @@ describe('a turn recorded while it ran, replayed', () => {
     expect(screen.getAllByRole('status').map(words)).toEqual([
       'bots.chat.turn.musing.pondering{} 12s',
     ]);
-    // The line is pinned above the composer, under the event that queued the
-    // next turn, never in the scrolling transcript above it.
-    const dock = chat.container.querySelector<HTMLElement>('[data-replay="dock"]');
-    expect(dock && words(dock)).toBe('bots.chat.turn.musing.pondering{} 12s');
+    // The line stays the chat's last, under the event that queued the next turn, not above it.
     expect(outline(chat.container).slice(-3)).toEqual([
       '── bots.chat.event.approved{"summary":"Run the release checklist"} ──',
       'bot (queued)',
