@@ -4558,8 +4558,9 @@
         "xai": "Modelos Grok, a través de la API de xAI.",
         "groq": "Transcripción con Whisper, rápida, a través de la API de Groq.",
         "elevenlabs": "Transcripción y voces naturales, a través de la API de ElevenLabs.",
-        "google_places": "Comercios locales, sus sucursales y horarios, para los bots, a través de la API de Places de Google. Se factura a tu proyecto de Google Cloud."
+        "google_places": "Comercios locales, sus sucursales y horarios, para los bots, a través de la API de Places de Google en tu propio proyecto de Google Cloud, dentro de sus llamadas gratuitas de cada mes."
       },
+      "placesUsage": "Este mes: {{searches}} de {{searchesFree}} búsquedas gratuitas, {{hours}} de {{hoursFree}} consultas de horarios gratuitas. Los bots se detienen en las llamadas gratuitas de Google, así que esta clave nunca se factura; vuelven el {{resetsOn}}.",
       "dialog": {
         "title": "Clave de {{provider}}",
         "description": "Pega la clave de la API. Sustituye a la guardada y los bots de {{provider}} la usan desde su siguiente mensaje.",

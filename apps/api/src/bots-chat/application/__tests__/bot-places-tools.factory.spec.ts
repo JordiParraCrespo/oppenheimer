@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { TurnCredentialsPort } from '../../../bots/application/turn-credentials.port';
+import type { PlacesUsageRepositoryPort } from '../../database/places-usage.repository.port';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
 import { placeCandidatesOf, placeDetailsOf } from '../../infrastructure/google-places.util';
@@ -123,11 +124,16 @@ function setup(details: PlaceDetails | null = placeDetailsOf(PHARMACY), configur
     has: vi.fn<TurnCredentialsPort['has']>(async () => configured),
     forTurn: vi.fn<TurnCredentialsPort['forTurn']>(async () => KEY),
   };
+  const usage = {
+    reserve: vi.fn<PlacesUsageRepositoryPort['reserve']>(async () => true),
+    findMonth: vi.fn<PlacesUsageRepositoryPort['findMonth']>(async () => ({})),
+  };
   const [search, lookup] = new BotPlacesToolsFactory(
     places,
     credentials as unknown as TurnCredentialsPort,
+    usage,
   ).definitions();
-  return { places, credentials, search, lookup };
+  return { places, credentials, usage, search, lookup };
 }
 
 beforeEach(() => {
@@ -232,6 +238,23 @@ describe('places_search', () => {
     await search.bind(context()).run({ query: 'Correos' }, { signal });
     expect(credentials.forTurn).toHaveBeenCalledWith('org-1', 'google_places', expect.any(Date));
     expect(places.search.mock.calls[0]?.[0]).toBe(KEY);
+  });
+
+  it('counts a search against the month’s free searches before calling Google', async () => {
+    const { usage, search } = setup();
+    await search.bind(context()).run({ query: 'Correos' }, { signal });
+    expect(usage.reserve).toHaveBeenCalledWith('org-1', '2026-12-01', 'text_search_pro', 5000);
+  });
+
+  it('refuses a search once the month’s free searches are used, never reaching Google', async () => {
+    const { places, usage, search } = setup();
+    usage.reserve.mockResolvedValueOnce(false);
+    const { content, isError } = await search.bind(context()).run({ query: 'Correos' }, { signal });
+    expect(isError).toBe(false);
+    expect(content).toContain('free Google Places searches for 2026-12 are used up (5000 a month');
+    expect(content).toContain('They come back on 2027-01-01.');
+    expect(content).toContain('web search');
+    expect(places.search).not.toHaveBeenCalled();
   });
 
   it('says a Google failure in words', async () => {
@@ -397,6 +420,27 @@ describe('place_details', () => {
       'Usual Monday hours, local to the place: from 09:00, staying open past midnight (it closes on a later day).',
     );
     expect(content).not.toContain('18:00 (next day)');
+  });
+
+  it('counts a lookup with hours as Enterprise, and one without as Pro', async () => {
+    const { usage, lookup } = setup();
+    await lookup.bind(context()).run({ placeId: 'ChIJfarmaciasol' }, { signal });
+    await lookup.bind(context()).run({ placeId: 'ChIJfarmaciasol', hours: false }, { signal });
+    expect(usage.reserve.mock.calls.map((call) => [call[2], call[3]])).toEqual([
+      ['place_details_enterprise', 1000],
+      ['place_details_pro', 5000],
+    ]);
+  });
+
+  it('refuses hours once the month’s free lookups with hours are used, and says what still works', async () => {
+    const { places, usage, lookup } = setup();
+    usage.reserve.mockResolvedValueOnce(false);
+    const { content } = await lookup
+      .bind(context())
+      .run({ placeId: 'ChIJfarmaciasol' }, { signal });
+    expect(content).toContain('lookups with hours for 2026-12 are used up (1000 a month');
+    expect(content).toContain('hours set to false still gives the address');
+    expect(places.details).not.toHaveBeenCalled();
   });
 
   it('asks Google for no hours when the turn needs none', async () => {

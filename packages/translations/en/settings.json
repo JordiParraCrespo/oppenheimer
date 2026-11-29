@@ -176,8 +176,9 @@
       "xai": "Grok models, through xAI’s API.",
       "groq": "Whisper transcription, fast, through Groq’s API.",
       "elevenlabs": "Transcription and lifelike voices, through ElevenLabs’ API.",
-      "google_places": "Local businesses, their branches and opening hours, for bots, through Google’s Places API. Billed to your Google Cloud project."
+      "google_places": "Local businesses, their branches and opening hours, for bots, through Google’s Places API on your own Google Cloud project, kept within its free calls each month."
     },
+    "placesUsage": "This month: {{searches}} of {{searchesFree}} free searches, {{hours}} of {{hoursFree}} free lookups with hours. Bots stop at Google’s free calls, so this key is never billed; they come back on {{resetsOn}}.",
     "dialog": {
       "title": "{{provider}} key",
       "description": "Paste the API key. It replaces the one stored, and bots on {{provider}} use it from their next message.",

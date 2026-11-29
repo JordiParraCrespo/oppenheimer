@@ -40,8 +40,11 @@ billed calls per question for each case, a question's price at list price,
 how many questions a month Google's free calls cover, and a month's bill at
 300, 1,000, 3,000 and 10,000 questions. Prices are `PRICES` in `run.ts`,
 read from Google's pricing list on 2026-11-29: update them there when Google
-changes them. The bill is the workspace's, on its own Google Cloud project:
-the key is the one it adds in Settings → Model providers.
+changes them. Since 2026-11-29 a workspace is never billed: bots stop at Google's free
+calls each month (`places_usage`), so the month's bill at the volumes
+below is what those questions would cost if the cap were lifted. What the
+free calls cover, about 1,666 questions like these a month, is the point
+where lookups with hours stop until the month starts again.
 
 ```bash
 pnpm eval:bot-places                              # every case, 3 runs each

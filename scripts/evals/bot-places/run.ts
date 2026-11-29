@@ -32,6 +32,7 @@ import { fileURLToPath } from 'node:url';
 import type { TurnCredentialsPort } from '../../../apps/api/src/bots/application/turn-credentials.port';
 import { BotPlacesToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-places-tools.factory';
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/bot-tool.factory';
+import type { PlacesUsageRepositoryPort } from '../../../apps/api/src/bots-chat/database/places-usage.repository.port';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
 import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/bot-turn-budget.policy';
@@ -183,6 +184,12 @@ function placesPort(
   return { port, billed };
 }
 
+/** The month's free calls, never used up in these cases: the cap's refusals are the unit spec's. */
+const USAGE = {
+  reserve: async () => true,
+  findMonth: async () => ({}),
+} as unknown as PlacesUsageRepositoryPort;
+
 /** The workspace's key, as Settings → Model providers would hand it to a call. */
 const CREDENTIALS = {
   has: async () => true,
@@ -207,7 +214,7 @@ function context(): BotToolContext {
 }
 
 function placesTools(port: PlacesPort): EvalTool[] {
-  const bound = new BotPlacesToolsFactory(port, CREDENTIALS)
+  const bound = new BotPlacesToolsFactory(port, CREDENTIALS, USAGE)
     .definitions()
     .map((d) => d.bind(context()));
   return bound.map((tool) => ({

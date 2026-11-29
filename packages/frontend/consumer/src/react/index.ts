@@ -224,6 +224,7 @@ export {
 export {
   useAddModelProviderKey,
   useModelProviders,
+  usePlacesUsage,
   usePutModelProviderKey,
   useRemoveModelProviderKey,
   useRemoveModelProviderKeyById,

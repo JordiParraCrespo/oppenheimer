@@ -63,6 +63,7 @@ import {
   mailPlanSchema,
 } from '@oppenheimer/shared/schemas/mail';
 import type { ModelProvider } from '@oppenheimer/shared/schemas/model-provider';
+import type { PlacesUsage } from '@oppenheimer/shared/schemas/places-usage';
 import { parseVisual, type Visual } from '@oppenheimer/shared/schemas/visual';
 import { inject, injectable, optional } from 'inversify';
 import { TOKENS } from '../../di/tokens';
@@ -801,6 +802,13 @@ export class BotsRepository {
     return callApi(BotsErrors.CLEAR_LOOP_FAILED, async (api) => {
       await api.result(heyApiSdk.clearBotLoop({ path: { id } }));
     });
+  }
+
+  /** The workspace's Google Places calls this month, each kind beside its free calls (`/places-usage`). */
+  findPlacesUsage(): Promise<PlacesUsage> {
+    return callApi(BotsErrors.FETCH_PLACES_USAGE_FAILED, (api) =>
+      api.body(heyApiSdk.findPlacesUsage()),
+    );
   }
 
   /** What the bot's chat has spent (`/usage`): its turns by model, its calls outside them by purpose. */

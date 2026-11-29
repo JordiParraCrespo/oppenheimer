@@ -41,6 +41,7 @@ import { BotQuestionOrmEntity } from '../bots-chat/database/bot-question.orm-ent
 import { BotSubscriptionOrmEntity } from '../bots-chat/database/bot-subscription.orm-entity';
 import { BotToolPermissionOrmEntity } from '../bots-chat/database/bot-tool-permission.orm-entity';
 import { BotTurnOrmEntity } from '../bots-chat/database/bot-turn.orm-entity';
+import { PlacesUsageOrmEntity } from '../bots-chat/database/places-usage.orm-entity';
 import { CalendarConnectionOrmEntity } from '../calendar/database/calendar-connection.orm-entity';
 import { CalendarEventOrmEntity } from '../calendar/database/calendar-event.orm-entity';
 import { CloudAgentCredentialOrmEntity } from '../cloud-agents/database/cloud-agent-credential.orm-entity';
@@ -195,6 +196,7 @@ export const cliDataSourceOptions = {
     BotLoopOrmEntity,
     BotNoticeOrmEntity,
     BotModelCallOrmEntity,
+    PlacesUsageOrmEntity,
     InboxMarkOrmEntity,
     InboxReportOrmEntity,
     BotApprovalOrmEntity,

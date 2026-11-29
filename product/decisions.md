@@ -3044,6 +3044,8 @@ one its decision belongs to:
 
 - 2026-11-29: **a workspace's Google Places key lives in Settings, not in the deployment's environment** (`design/bots/bots.md` §4.7). The first build read one deployment key (`BOTS_GOOGLE_PLACES_KEY`); the owner asked for it in Settings. It is now a Model providers row like Groq's and ElevenLabs', a key sealed per workspace, so Google bills each workspace's own project and each key is its own rate-limit bucket. The eval prices the tools: about $0.044 a question at list price over its five kinds of question, and about 1,600 questions a month within Google's free calls.
 
+- 2026-11-29: **bots never spend past Google's free Places calls** (`design/bots/bots.md` §4.7). The owner chose a hard cap at the free tier over a budget. Every Places call is counted before it is sent, per workspace, SKU and Google's Pacific billing month; one past the free calls is refused and the bot falls back to web search; Settings shows the month's count. It replaces the same day's "billed to the workspace's own project" with "kept within its free calls".
+
 ## The roadmap
 
 - 2026-09-26: directory created with the order 0.2 Git/GitHub, 0.3

@@ -48,6 +48,19 @@ A named service at the place the person asked about, in their words ("the DHL co
 
 This workspace has no Google Places key. Use web search to find the business, and web_fetch to read its own page. If the person wants exact branches and hours, tell them they can add a Google Places key in Settings → Model providers.
 
+<!-- fragment: free-searches-used-up -->
+<!-- The owner chose that bots never spend past Google's free calls (2026-11-29): the call is refused before it reaches Google. -->
+
+Refused: this workspace's free Google Places searches for {{month}} are used up ({{free}} a month, the most Oppenheimer makes so its Google Cloud project is never billed). They come back on {{resetsOn}}. Find the business with web search instead, and tell the person the Places searches are used up for the month if they ask why.
+
+<!-- fragment: free-lookups-used-up -->
+
+Refused: this workspace's free Google Places lookups for {{month}} are used up ({{free}} a month, the most Oppenheimer makes so its Google Cloud project is never billed). They come back on {{resetsOn}}. Use what places_search returned, or the business's own page with web_fetch.
+
+<!-- fragment: free-hours-used-up -->
+
+Refused: this workspace's free Google Places lookups with hours for {{month}} are used up ({{free}} a month, the most Oppenheimer makes so its Google Cloud project is never billed). They come back on {{resetsOn}}. place_details with hours set to false still gives the address and Maps link; for opening hours, read the business's own page with web_fetch and say where they came from.
+
 <!-- fragment: searches-refused-turn-has -->
 
 Refused: this turn has already searched {{searchesPerTurn}} times, the limit. Answer with what you have, or ask the person which branch they mean.

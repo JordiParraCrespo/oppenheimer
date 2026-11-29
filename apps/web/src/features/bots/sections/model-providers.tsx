@@ -26,6 +26,7 @@ import { ModelProviderKeyDialog } from '../dialogs/model-provider-key';
 import { groupModelProviders } from '../lib/model-provider-groups';
 import { modelProviderKeyNotes } from '../lib/model-provider-key-note';
 import type { ModelProviderKeyTarget } from '../lib/model-provider-key-target';
+import { PlacesUsageLine } from './places-usage-line';
 
 /**
  * The providers, bots', voice-only ones (Groq, ElevenLabs) and a bot's tools' (Google Places), in two cards: Connected (a key or a sign-in) above, Not
@@ -115,7 +116,16 @@ export function ModelProviders() {
                   <SettingsListRow
                     align="center"
                     data-testid="model-provider"
-                    meta={t(`settings.modelProviders.providers.${row.provider}`)}
+                    meta={
+                      row.provider === 'google_places' && row.configured ? (
+                        <>
+                          {t(`settings.modelProviders.providers.${row.provider}`)}
+                          <PlacesUsageLine />
+                        </>
+                      ) : (
+                        t(`settings.modelProviders.providers.${row.provider}`)
+                      )
+                    }
                     kind={
                       <ModelProviderStatus
                         signIn={signIn}

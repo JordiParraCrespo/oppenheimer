@@ -1,11 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { PLACES_FREE_CALLS, type PlacesSku } from '@oppenheimer/shared';
 import { z } from 'zod/v4';
 import type {
   TurnCredential,
   TurnCredentialsPort,
 } from '../../bots/application/turn-credentials.port';
 import { TURN_CREDENTIALS } from '../../bots/bots.di-tokens';
-import { PLACES } from '../bots-chat.di-tokens';
+import { PLACES, PLACES_USAGE_REPOSITORY } from '../bots-chat.di-tokens';
+import type { PlacesUsageRepositoryPort } from '../database/places-usage.repository.port';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { fenceUntrusted } from '../domain/bot-tool-text.policy';
 import {
@@ -15,6 +17,7 @@ import {
   isLocalDate,
   placeToday,
 } from '../domain/place-hours.policy';
+import { placesBillingMonthOf, placesSkuOf } from '../domain/places-usage.policy';
 import {
   type PlaceCandidate,
   type PlaceDetails,
@@ -30,6 +33,23 @@ export const PLACE_SEARCHES_PER_TURN = 4;
 export const PLACE_LOOKUPS_PER_TURN = 4;
 /** The widest circle a shared location biases a search to, as Google allows it. */
 const RADIUS_MAX_METERS = 50_000;
+
+/** The refusal each kind of call reads once the month's free calls of that kind are used up. */
+const USED_UP = {
+  text_search_pro: 'web/tools-places.free-searches-used-up',
+  place_details_pro: 'web/tools-places.free-lookups-used-up',
+  place_details_enterprise: 'web/tools-places.free-hours-used-up',
+} as const satisfies Record<PlacesSku, string>;
+
+/** `YYYY-MM-DD` of an instant in the person's zone. */
+function localDateOf(at: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(at);
+}
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -90,7 +110,29 @@ export class BotPlacesToolsFactory implements BotToolArea {
   constructor(
     @Inject(PLACES) private readonly places: PlacesPort,
     @Inject(TURN_CREDENTIALS) private readonly credentials: TurnCredentialsPort,
+    @Inject(PLACES_USAGE_REPOSITORY) private readonly usage: PlacesUsageRepositoryPort,
   ) {}
+
+  /**
+   * Counts the call against the workspace's free Google Places calls for
+   * the month: null when it was counted, or the refusal the model reads when
+   * the month's free calls of that kind are used up, so the call is never
+   * sent and Google never bills the workspace for it.
+   */
+  private async freeCallRefused(
+    organizationId: string,
+    sku: PlacesSku,
+    timeZone: string,
+  ): Promise<string | null> {
+    const billing = placesBillingMonthOf(new Date());
+    const free = PLACES_FREE_CALLS[sku];
+    if (await this.usage.reserve(organizationId, billing.firstDay, sku, free)) return null;
+    return promptText(USED_UP[sku], {
+      month: billing.month,
+      free: String(free),
+      resetsOn: localDateOf(billing.resetsAt, timeZone),
+    });
+  }
 
   /**
    * The workspace's Google Places key (Settings → Model providers), opened for
@@ -128,6 +170,12 @@ export class BotPlacesToolsFactory implements BotToolArea {
               searchesPerTurn: String(PLACE_SEARCHES_PER_TURN),
             });
           }
+          const refused = await this.freeCallRefused(
+            context.organizationId,
+            placesSkuOf({ kind: 'search' }),
+            context.timeZone,
+          );
+          if (refused) return refused;
           const { search, line } = searchOf(input);
           let found: PlaceCandidate[];
           try {
@@ -179,6 +227,12 @@ export class BotPlacesToolsFactory implements BotToolArea {
               lookupsPerTurn: String(PLACE_LOOKUPS_PER_TURN),
             });
           }
+          const refused = await this.freeCallRefused(
+            context.organizationId,
+            placesSkuOf({ kind: 'details', hours: input.hours }),
+            context.timeZone,
+          );
+          if (refused) return refused;
           let place: PlaceDetails | null;
           try {
             place = await this.places.details(
