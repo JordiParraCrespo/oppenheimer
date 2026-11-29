@@ -1,16 +1,15 @@
 package cli
 
 import (
-	"bytes"
 	"context"
 	"log/slog"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link/linktest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/adapters/botapi"
 	tgapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/app"
 	tgdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/domain"
@@ -31,22 +30,7 @@ func (refusingBotAPI) SendMessage(context.Context, string, string, string, strin
 }
 
 // syncBuffer is a log the handler's lanes write to while the test reads it.
-type syncBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-func (b *syncBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
-}
-
-func (b *syncBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.String()
-}
+type syncBuffer = linktest.Log
 
 func telegramHandler(t *testing.T, offered bool) (*linkHandler, *capturedLink, *syncBuffer) {
 	t.Helper()

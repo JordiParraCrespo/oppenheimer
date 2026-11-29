@@ -69,4 +69,8 @@ var (
 	ErrBrowserPersonHas = problem.New("BROWSER_008", http.StatusLocked, "The person on the host has the browser")
 	// A handoff on a host with no screen to show the browser on.
 	ErrBrowserNoHandoff = problem.New("BROWSER_009", http.StatusFailedDependency, "This host has no screen to hand the browser over on")
+	// The account's "Show sessions in the Claude app" (`host.settings.set`'s
+	// remoteControl, `runner remote-control`). The codes are the protocol's.
+	ErrRemoteControlUnsupported = problem.New("REMOTE_001", http.StatusFailedDependency, "This host's Claude Code cannot use Remote Control")
+	ErrRemoteControlPolicyFile  = problem.New("REMOTE_002", http.StatusInternalServerError, "The host's remote control setting cannot be read or written")
 )

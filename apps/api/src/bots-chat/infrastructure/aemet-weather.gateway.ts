@@ -31,7 +31,7 @@ const CAP_TTL_SECONDS = 3_600;
  * AEMET does not publish a limit for these files on www.aemet.es (OpenData's
  * REST API, which needs a key, is metered separately and is not used). All
  * of it is one client, so one bucket: a `429` pauses it on every replica and
- * answers `BOTS_052`, which the bot reads as a wait. One call costs at most
+ * answers `BOTS_053`, which the bot reads as a wait. One call costs at most
  * 2 + {@link WARNINGS_READ_MAX} requests, most of them cached; four in flight
  * per process, and past twenty waiting a call is refused rather than hung.
  */

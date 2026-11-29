@@ -54,6 +54,7 @@ describe('ProfileMapper', () => {
           density: 'compact',
           weeklyDigest: false,
           productUpdates: true,
+          claudeRemoteControl: true,
         },
       });
 

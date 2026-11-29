@@ -1470,6 +1470,13 @@
             "maxLength": 1024,
             "pattern": "^\\S+$"
           }
+        },
+        "remoteControl": {
+          "type": "string",
+          "enum": [
+            "on",
+            "off"
+          ]
         }
       },
       "required": [
@@ -1516,6 +1523,13 @@
             "type": "string",
             "maxLength": 65536
           }
+        },
+        "remoteControl": {
+          "type": "string",
+          "enum": [
+            "on",
+            "off"
+          ]
         }
       },
       "required": [
@@ -4153,7 +4167,8 @@
       "session.windows.list",
       "session.changes.read",
       "session.window.agent",
-      "host.settings"
+      "host.settings",
+      "host.remote-control"
     ],
     "helloCapabilitiesMax": 256,
     "maxEventPayloadBytes": 8192,

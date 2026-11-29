@@ -139,6 +139,7 @@
     "PROFILE_CLIENT_011": "That image is too large. Pick one under 2 MB.",
     "PROFILE_CLIENT_012": "We could not send the confirmation to that address.",
     "PROFILE_CLIENT_013": "We could not delete your account. Nothing was removed.",
+    "PROFILE_CLIENT_014": "We could not change Show sessions in the Claude app. It is as it was.",
     "FLAG_001": "That feature flag does not exist.",
     "FLAG_002": "Those targeting rules are not valid for this flag.",
     "FLAG_003": "This feature is not available right now.",
@@ -374,7 +375,8 @@
     "BOTS_049": "That provider already holds ten keys. Remove one before adding another.",
     "BOTS_050": "That key is gone. Refresh to see the provider's keys.",
     "BOTS_051": "That follow-up is gone. Refresh to see the bot's follow-ups.",
-    "BOTS_052": "The weather service is busy. Try again in a moment."
+    "BOTS_052": "Google Places is busy. Try again in a moment.",
+    "BOTS_053": "The weather service is busy. Try again in a moment."
   },
   "notFound": {
     "title": "That page does not exist",

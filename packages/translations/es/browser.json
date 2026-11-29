@@ -395,6 +395,7 @@
       "PROFILE_CLIENT_011": "Esa imagen es demasiado grande. Elige una de menos de 2 MB.",
       "PROFILE_CLIENT_012": "No hemos podido enviar la confirmación a esa dirección.",
       "PROFILE_CLIENT_013": "No hemos podido eliminar tu cuenta. No se ha borrado nada.",
+      "PROFILE_CLIENT_014": "No hemos podido cambiar Mostrar las sesiones en la app de Claude. Sigue como estaba.",
       "FLAG_001": "Ese feature flag no existe.",
       "FLAG_002": "Esas reglas de segmentación no son válidas para este flag.",
       "FLAG_003": "Esta funcionalidad no está disponible en este momento.",
@@ -630,7 +631,8 @@
       "BOTS_049": "Ese proveedor ya tiene diez claves. Quita una antes de añadir otra.",
       "BOTS_050": "Esa clave ya no está. Actualiza para ver las claves del proveedor.",
       "BOTS_051": "Ese seguimiento ya no está. Actualiza para ver los seguimientos del bot.",
-      "BOTS_052": "El servicio del tiempo está ocupado. Inténtalo de nuevo en un momento."
+      "BOTS_052": "Google Places está ocupado. Vuelve a intentarlo en un momento.",
+      "BOTS_053": "El servicio del tiempo está ocupado. Inténtalo de nuevo en un momento."
     },
     "notFound": {
       "title": "Esta página no existe",
@@ -4564,7 +4566,7 @@
     },
     "modelProviders": {
       "title": "Proveedores de modelos",
-      "description": "Las claves con las que funcionan tus bots y la voz. Cada bot usa la clave de su proveedor; Groq y ElevenLabs sirven solo para la voz. Una clave se guarda cifrada y no se vuelve a mostrar. Los bots nuevos empiezan con el proveedor predeterminado.",
+      "description": "Las claves con las que funcionan tus bots y la voz. Cada bot usa la clave de su proveedor; Groq y ElevenLabs sirven solo para la voz; Google Places permite a los bots consultar comercios locales y sus horarios. Una clave se guarda cifrada y no se vuelve a mostrar. Los bots nuevos empiezan con el proveedor predeterminado.",
       "tabs": {
         "label": "Vistas de proveedores de modelos",
         "providers": "Proveedores",
@@ -4610,8 +4612,11 @@
         "chatgpt": "Modelos GPT, con tu suscripción de ChatGPT en lugar de una clave de API.",
         "xai": "Modelos Grok, a través de la API de xAI.",
         "groq": "Transcripción con Whisper, rápida, a través de la API de Groq.",
-        "elevenlabs": "Transcripción y voces naturales, a través de la API de ElevenLabs."
+        "elevenlabs": "Transcripción y voces naturales, a través de la API de ElevenLabs.",
+        "google_places": "Comercios locales, sus sucursales y horarios, para los bots, a través de la API de Places de Google en tu propio proyecto de Google Cloud; Oppenheimer no hace más llamadas de las que Google da gratis cada mes."
       },
+      "placesUsageFailed": "No se pudo cargar el uso de Google Places de este mes.",
+      "placesUsage": "Este mes: {{searches}} de {{searchesFree}} búsquedas gratuitas, {{hours}} de {{hoursFree}} consultas de horarios gratuitas. Oppenheimer se detiene en las llamadas gratuitas de Google; cualquier otro uso de esta clave o de su cuenta de facturación también cuenta. Vuelven el {{resetsOn}}.",
       "dialog": {
         "title": "Clave de {{provider}}",
         "description": "Pega la clave de la API. Sustituye a la guardada y los bots de {{provider}} la usan desde su siguiente mensaje.",
@@ -4971,9 +4976,18 @@
     },
     "agents": {
       "title": "Agentes",
+      "tabs": {
+        "label": "Vistas de agentes",
+        "new-session": "Nueva sesión",
+        "claude-code": "Claude Code"
+      },
+      "pageHint": "Los agentes que ejecutan tus sesiones y cómo se inician.",
       "hint": "Qué agentes ofrece Nueva sesión en este dispositivo. Una sesión que ya usa uno que ocultes lo conserva.",
       "show": "Mostrar {{agent}} en Nueva sesión",
-      "lastShown": "Nueva sesión necesita al menos un agente que ofrecer."
+      "lastShown": "Nueva sesión necesita al menos un agente que ofrecer.",
+      "remoteControl": "Mostrar las sesiones en la app de Claude",
+      "remoteControlHint": "Tus hosts inician las sesiones de Claude Code con Remote Control, así que también se abren en la app de Claude y en claude.ai/code. Una sesión lo toma en su próximo inicio o reinicio. Necesita Claude Code con sesión iniciada en claude.ai en el host.",
+      "remoteControlFailed": "No se ha podido cambiar Mostrar las sesiones en la app de Claude."
     },
     "about": {
       "title": "Acerca de",

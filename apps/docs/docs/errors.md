@@ -877,7 +877,8 @@ See `product/design/bots/bots.md`.
 | `BOTS_049` <a id="bots_049" />       | The provider holds as many keys as it can | 409  |
 | `BOTS_050` <a id="bots_050" />       | Provider key not found | 404  |
 | `BOTS_051` <a id="bots_051" />       | Follow-up not found | 404  |
-| `BOTS_052` <a id="bots_052" />       | The weather service is busy; try again shortly | 429  |
+| `BOTS_052` <a id="bots_052" />       | Google Places is busy; try again shortly | 429  |
+| `BOTS_053` <a id="bots_053" />       | The weather service is busy; try again shortly | 429  |
 
 `BOTS_001`, `BOTS_003` and `BOTS_008` are also returned for a bot, group or fact in
 another workspace.
@@ -1003,7 +1004,12 @@ does not hold (removed meanwhile, or another provider's). `BOTS_051` is a
 follow-up, by id, that the bot does not hold (another bot's, or cleared with
 its chat).
 
-`BOTS_052` is a weather provider (AEMET, Open-Meteo's place lookup or MET
+`BOTS_052` is a bot's `places_search` or `place_details` that Google Places
+refused for rate or quota, or that found too many lookups already waiting.
+No route answers it: the bot reads it as a wait, with the time it may look
+again, and carries on with what it has.
+
+`BOTS_053` is a weather provider (AEMET, Open-Meteo's place lookup or MET
 Norway) refusing a bot's `weather_forecast` reads for rate (or too many of
 them waiting), with `Retry-After`. The bot reads it as a wait, not
 as a forecast.
@@ -1453,6 +1459,8 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | `BROWSER_007` <a id="browser_007" />   | The page changed since it was read           | 409  |
 | `BROWSER_008` <a id="browser_008" />   | The person on the host has the browser       | 423  |
 | `BROWSER_009` <a id="browser_009" />   | This host has no screen to hand the browser over on | 424 |
+| `REMOTE_001` <a id="remote_001" />    | This host's Claude Code cannot use Remote Control | 424 |
+| `REMOTE_002` <a id="remote_002" />    | The host's remote control setting cannot be read or written | 500 |
 | `PAIR_001` <a id="pair_001" />         | This host is not paired yet                  | 428  |
 | `PAIR_002` <a id="pair_002" />         | This host is already paired                  | 409  |
 | `PAIR_003` <a id="pair_003" />         | The registration token was rejected          | 401  |

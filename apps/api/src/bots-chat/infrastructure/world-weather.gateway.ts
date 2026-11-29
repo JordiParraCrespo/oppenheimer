@@ -34,7 +34,7 @@ const FORECAST_TTL_SECONDS = 1_800;
  * it, and answers 429 (throttled) or 403 (not identified). One call costs
  * one lookup and one forecast, both cached; four in flight per process.
  * A refusal for rate pauses that provider's one bucket and answers
- * `BOTS_052`, which the bot reads as a wait.
+ * `BOTS_053`, which the bot reads as a wait.
  */
 const LIMITS = { maxInFlight: 4, maxQueued: 20, maxWaitMs: 5_000 };
 const BUCKET = 'client';
