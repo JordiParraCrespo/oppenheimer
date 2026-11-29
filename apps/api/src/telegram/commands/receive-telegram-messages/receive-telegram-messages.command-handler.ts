@@ -56,9 +56,10 @@ export class ReceiveTelegramMessagesCommandHandler
     const actions = await this.answers.decide(account, drafts);
     const actionOf = (draft: TelegramMessageDraft): TelegramInboundAction =>
       actions.get(`${draft.chatId}/${draft.externalId}`) ?? { kind: 'ignore' };
+    const quoted = await this.answers.quoted(account, drafts, actionOf);
     const inserted = await this.messages.insertMany(drafts, {
       ownerTelegramId: account.ownerTelegramId,
-      eventFor: (draft) => this.owed(account, draft, actionOf(draft)),
+      eventFor: (draft) => this.owed(account, draft, actionOf(draft), quoted.get(draft) ?? null),
     });
     const ref = { organizationId: account.organizationId, accountId: account.id };
     await this.messages.pruneBefore(
@@ -88,6 +89,7 @@ export class ReceiveTelegramMessagesCommandHandler
     account: TelegramAccountEntity,
     draft: TelegramMessageDraft,
     action: TelegramInboundAction,
+    repliesTo: string | null,
   ): ((lastNewId: string) => TelegramOwnerWroteDomainEvent) | null {
     const answeringBotId = account.answeringBotId;
     if (action.kind !== 'owner' || !answeringBotId) return null;
@@ -103,6 +105,7 @@ export class ReceiveTelegramMessagesCommandHandler
         conversationStartsAt: lastNewId,
         command: action.command,
         text: action.text,
+        repliesTo,
       });
   }
 }

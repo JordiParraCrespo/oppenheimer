@@ -5,7 +5,12 @@ import { AppError, type RefusalReader, UpstreamLimiter } from '@oppenheimer/back
 import { SlackErrors } from '../domain/slack.errors';
 import type { SlackIdentity } from '../domain/slack-account.entity';
 import { isSlackFileUrl, slackUserName } from '../domain/slack-inbound.policy';
-import type { SlackAppAccess, SlackPosted, SlackWebApiPort } from './slack-web-api.port';
+import type {
+  SlackAppAccess,
+  SlackChannelInfo,
+  SlackPosted,
+  SlackWebApiPort,
+} from './slack-web-api.port';
 
 const TIMEOUT_MS = 15_000;
 /** A name looked up while Slack waits for its event's answer: short, or the id stands. */
@@ -65,7 +70,9 @@ const REFUSED_TOKEN = new Set([
  *   (`<app bucket>:users`, `<app bucket>:reactions`), as Slack counts per
  *   method, so neither can spend the forty posts a minute an answer needs.
  *   An image the owner shares is one download from the file host, at most
- *   four a message, in `<app bucket>:files`.
+ *   four a message, in `<app bucket>:files`. A routine watching channels
+ *   reads each one once when it is saved and once when a run it fired
+ *   starts (`conversations.info`, Tier 3), in `<app bucket>:conversations`.
  */
 @Injectable()
 export class SlackWebApiGateway implements SlackWebApiPort {
@@ -185,6 +192,35 @@ export class SlackWebApiGateway implements SlackWebApiPort {
     return response.bytes;
   }
 
+  async channel(access: SlackAppAccess, channelId: string): Promise<SlackChannelInfo | null> {
+    const conversations = { ...access, bucket: `${access.bucket}:conversations` };
+    // A read method: Slack takes its arguments form-encoded, not as JSON.
+    const body = await this.call(
+      conversations,
+      'conversations.info',
+      { channel: channelId },
+      1,
+      TIMEOUT_MS,
+      'form',
+    ).catch((error: unknown) => {
+      if (error instanceof AppError && error.extensions.upstreamCode === 'channel_not_found') {
+        return null;
+      }
+      throw error;
+    });
+    if (!body) return null;
+    const channel = recordOf(body.channel);
+    const id = stringOf(channel.id);
+    if (!id) return null;
+    return {
+      id,
+      name: stringOf(channel.name)?.slice(0, 200) ?? null,
+      isMember: channel.is_member === true,
+      isArchived: channel.is_archived === true,
+      isChannel: channel.is_im !== true && channel.is_mpim !== true,
+    };
+  }
+
   /** One file's answer, its bytes already read up to `maxBytes` (null past it) when it succeeded. */
   private async fetchFile(
     access: SlackAppAccess,
@@ -217,6 +253,7 @@ export class SlackWebApiGateway implements SlackWebApiPort {
     payload: Record<string, unknown>,
     cost = 1,
     timeoutMs = TIMEOUT_MS,
+    encoding: 'json' | 'form' = 'json',
   ): Promise<Record<string, unknown>> {
     const url = `${this.configService.get<string>('slack.apiUrl') ?? 'https://slack.com/api'}/${method}`;
     const { response, errorBody } = await this.limiter
@@ -227,9 +264,20 @@ export class SlackWebApiGateway implements SlackWebApiPort {
             method: 'POST',
             headers: {
               Authorization: `Bearer ${access.botToken}`,
-              'Content-Type': 'application/json; charset=utf-8',
+              'Content-Type':
+                encoding === 'form'
+                  ? 'application/x-www-form-urlencoded'
+                  : 'application/json; charset=utf-8',
             },
-            body: JSON.stringify(payload),
+            body:
+              encoding === 'form'
+                ? new URLSearchParams(
+                    Object.entries(payload).map(([key, value]): [string, string] => [
+                      key,
+                      String(value),
+                    ]),
+                  ).toString()
+                : JSON.stringify(payload),
             signal: AbortSignal.timeout(timeoutMs),
           }),
         readRefusal,

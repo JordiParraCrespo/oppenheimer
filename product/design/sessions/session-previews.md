@@ -137,7 +137,7 @@ state, polled while the pane is open. Behind `session_browser_preview`.
   (3011), so the API's request path (Nest, Better Auth, its middleware)
   never sees a preview's request, and the preview proxy owns all of its
   own. The flow control is the link's one credit window, written down once
-  in the protocol (`ports.ts`) and kept by `flowWindow` on the runner and
+  in the protocol (`ports.ts`) and kept by `link.FlowWindow` on the runner and
   `CreditWindow` on the control plane.
 - `PREVIEW_BASE_URL` turns it on (the `session_previews` capability); the
   local stack sets `http://preview.localhost:3011`, the dev deployment a

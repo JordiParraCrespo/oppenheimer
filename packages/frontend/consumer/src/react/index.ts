@@ -216,6 +216,7 @@ export {
   useCancelScheduledMail,
   useConnectGmail,
   useDisconnectGmail,
+  useGmailConnections,
   useRenameGmailConnection,
   useStartGmailConnection,
   useSuspenseGmailConnections,
@@ -224,6 +225,7 @@ export {
 export {
   useAddModelProviderKey,
   useModelProviders,
+  usePlacesUsage,
   usePutModelProviderKey,
   useRemoveModelProviderKey,
   useRemoveModelProviderKeyById,
@@ -400,6 +402,7 @@ export {
   useRouteWhatsappChats,
   useSuspenseWhatsappChats,
   useSuspenseWhatsappSettings,
+  useTrustWhatsappOwner,
   useUnlinkWhatsapp,
 } from './whatsapp.queries';
 export { useWorkspaceEvents } from './workspace-events';

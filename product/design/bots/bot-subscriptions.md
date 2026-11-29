@@ -488,7 +488,8 @@ Code's ScheduleWakeup for a bot: `check_back`.
   queued with `enqueueOnce` keyed `check_back:<chain>:<step>`, so a turn
   retried or a job delivered twice queues one turn. There is no table, so no
   cap on the chains a bot has pending: each needs a call in each look to
-  go on and none outlives a day, about fifteen short turns at most.
+  go on and none outlives a day, about fifteen short turns at most. **Changed 2026-11-29 (§7.4):** a promise is
+  a row now, and its looks go on without a call in each.
 - **The wake.** `WakeOnCheckBackCommand` re-resolves the bot and its owner
   (`BotOwnerScopeResolver`) and does nothing when either is gone. The turn is
   of origin `check_back`, in the background lane like a subscription's, as
@@ -506,6 +507,69 @@ Code's ScheduleWakeup for a bot: `check_back`.
   bot delegates or waits on anything and says it will check, report or carry
   on later, it calls `check_back` before its turn ends; the sessions it
   starts, prompts or unblocks are followed and looked at already.
+
+### 7.4 As built: a promise is a kept follow-up (2026-11-29, #1150)
+
+§7.3's chains were only delayed jobs: each look went on only if the bot
+remembered to call `check_back` again, a later turn could start a second
+chain for the same thing, the person could neither see one nor stop it, and
+the end of the day was a refusal the bot had to explain. A promise is now a
+row, `bot_follow_up`, and the looks are the same `bot-check-backs` jobs on
+the outbox: no scheduler of its own, no heartbeat.
+
+- **The promise.** `check_back { about, condition?, deadline?, notify?,
+  minutes? }` stores one follow-up: what to look at (`about`), what counts as
+  done (`condition`), when the person hears (`notify`: `changes`, the
+  default, every verified change and the end; `outcome`, only the end;
+  `success`, only when it is done), and a deadline, at most 24 hours away (the
+  horizon a chain had), with the promising turn's scopes, zone and
+  conversation. The row and its first job are one transaction, and the tool
+  says it is kept only once they committed. One active row per bot and
+  condition (`UQ_bot_follow_up_active_condition`, on a digest of the folded
+  target and condition): promising the same thing again stores nothing and
+  answers where the first stands; a different condition on the same target
+  is a row of its own.
+- **The checks.** Each due job is read against the row (`followUpJobAction`):
+  a job whose count the row holds claims the look, stages the next job on
+  the backoff (held to the deadline) in the same versioned write, and only
+  then queues the look's turn, keyed `check_back:<follow-up>:<count>`, so a
+  job delivered twice is one look and a look's turn that reports nothing
+  still has its next check set. An ended follow-up, or a job the row moved
+  past, does nothing. A bot gone or an owner who left cancels it.
+- **What a check found.** The look reports with `report_check { outcome,
+  state?, evidence? }`: `done` (with evidence) completes it; `changed`
+  records the state it saw; `unchanged` records that it looked; `unverified`
+  (the source could not be read) records the look and leaves the last
+  verified state as it was, never read as a "no" and never ending it early.
+  Its answer says whether the person hears it, and one they do not hear
+  (`unchanged`, `unverified`, a change under `outcome` or `success`) ends the
+  turn quiet, as `nothing_to_report` does, taking back what the turn wrote
+  before. A second report of a follow-up already done, and any report after
+  it was cancelled, takes nothing and is quiet too: one confirmation, once.
+- **The deadline.** The look due at the deadline stages the expiry ten
+  minutes later; if nothing verified it done by then, it expires, and,
+  unless it tells only a success, a turn keyed `check_back:<follow-up>:expired`
+  tells the person, with the last verified state or that none was.
+- **Cancel.** From the chat (`cancel_follow_up`, the bot asked to stop) or
+  `POST /v1/bots/:id/follow-ups/:followUpId/cancel` (`bots:write`): the row
+  ends, a check queued is cancelled, one running is asked to stop. A due
+  job queues a look and then reads the row again, cancelling the look if a
+  cancel landed meanwhile; a look that runs anyway finds the follow-up
+  ended at `report_check` and is quiet.
+- **Reading them.** `list_follow_ups` (the bot answers "any news?" from it,
+  without promising again) and `GET /v1/bots/:id/follow-ups` (`bots:read`):
+  active first, then the newest ended, each with its status (`active`,
+  `completed`, `cancelled`, `expired`), condition, rule, last outcome, last
+  verified state and when, evidence, next check and deadline.
+- **Where it answers.** The promise records the conversation it was made
+  in; its looks run in the bot's console chat, as every look did. A promise
+  made on Telegram, WhatsApp or Slack is told in the console, not back on
+  that channel: answering there is a later slice.
+- **Not yet.** A list in the console (the API serves it; no screen reads it
+  yet), and a follow-up that rides a session or pull request subscription
+  when its events cover the condition (the timed check comes first). Looks
+  staged before follow-ups were rows still wake the bot as §7.3 says, for
+  the day they have left.
 
 ## 8. Visibility
 
@@ -569,6 +633,13 @@ Code's ScheduleWakeup for a bot: `check_back`.
   §4.2's "Promises" ("nothing else brings a bot back but the hourly
   heartbeat"): a bot that says it will come back to anything now sets the
   look that brings it back.
+- 2026-11-29 (#1150): **a promise is a kept follow-up** (§7.4): `check_back`
+  stores one row per condition, whose checks go on by themselves from the
+  existing queue, report a structured outcome (unchanged, changed, done with
+  evidence, unverified), stay quiet unless the person's rule says they hear
+  it, confirm a success once, and can be read and cancelled. It changes
+  §7.3's "there is no table" and "a chain needs a call in each look to go
+  on".
 - 2026-11-03: **a bot follows a pull request** (§7.1). The wake is the
   GitHub event's metadata, not a re-read as the owner: it changes §1's
   "the event is thin, the read is fresh" for this kind, because the pull

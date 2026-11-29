@@ -46,7 +46,7 @@ const props = () => ({
   effort: null,
 });
 
-function queued(text: string, voiceNote: boolean, image = false) {
+function queued(text: string, voiceNote: boolean, image = false, repliesTo: string | null = null) {
   return whatsappTurn(props(), {
     conversationId: randomUUID(),
     whatsappAccountId,
@@ -54,6 +54,7 @@ function queued(text: string, voiceNote: boolean, image = false) {
     text,
     voiceNote,
     image,
+    repliesTo,
   });
 }
 
@@ -96,6 +97,26 @@ describe('BotOpeningMediaResolver', () => {
     expect(opening.pendingMedia).toBeNull();
     expect(opening.attachments).toEqual([]);
     expect(messages.saveReading).toHaveBeenCalledWith(opening);
+  });
+
+  // What breaks this: a voice note or a photo sent as a reply to an older
+  // message answered without knowing which message it replies to, because
+  // the words read from the media replace the opening the quote was on.
+  it('keeps the message a voice note or a photo replies to, quoted before what the media says', async () => {
+    const voice = queued('', true, false, 'Three flights:\n08:10 for 120 €');
+    expect(voice.opening.content).toBe(WHATSAPP_VOICE_NOTE_OPENING);
+    await setup().resolver.read(voice.turn, voice.opening);
+    expect(voice.opening.content).toBe(
+      '> Three flights:\n> 08:10 for 120 €\n\n[voice note, 0:12] Call the bank',
+    );
+
+    const photo = queued('Is this the one?', false, true, 'The red jacket, 40 €');
+    expect(photo.opening.content).toBe('Is this the one?');
+    await setup({ words: 'Is this the one?' }, 'whatsapp_image').resolver.read(
+      photo.turn,
+      photo.opening,
+    );
+    expect(photo.opening.content).toBe('> The red jacket, 40 €\n\nIs this the one?');
   });
 
   // What breaks this: a WhatsApp image the bot cannot see because it never

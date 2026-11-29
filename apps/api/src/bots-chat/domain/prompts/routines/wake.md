@@ -27,6 +27,10 @@ Your routine "{{name}}" was changed.
 
 Your routine "{{name}}" was paused.
 
+<!-- fragment: paused-no-slack -->
+
+Your routine "{{name}}" was paused: your Slack app can no longer read a channel it watches (disconnected, uninstalled or its token refused, removed from the channel, or the channel archived). It stays paused until the person fixes that and turns it back on.
+
 <!-- fragment: paused-no-provider -->
 
 Your routine "{{name}}" was paused: your model provider has no key or sign-in, so it could not run.

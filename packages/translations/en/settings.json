@@ -131,7 +131,7 @@
   },
   "modelProviders": {
     "title": "Model providers",
-    "description": "The keys your bots and voice run on. Each bot uses its provider’s key; Groq and ElevenLabs serve voice only. A key is stored encrypted and never shown again. New bots start on the default provider.",
+    "description": "The keys your bots and voice run on. Each bot uses its provider’s key; Groq and ElevenLabs serve voice only; Google Places lets bots look up local businesses and their hours. A key is stored encrypted and never shown again. New bots start on the default provider.",
     "tabs": {
       "label": "Model providers views",
       "providers": "Providers",
@@ -175,8 +175,11 @@
       "chatgpt": "GPT models, on your ChatGPT subscription instead of an API key.",
       "xai": "Grok models, through xAI’s API.",
       "groq": "Whisper transcription, fast, through Groq’s API.",
-      "elevenlabs": "Transcription and lifelike voices, through ElevenLabs’ API."
+      "elevenlabs": "Transcription and lifelike voices, through ElevenLabs’ API.",
+      "google_places": "Local businesses, their branches and opening hours, for bots, through Google’s Places API on your own Google Cloud project; Oppenheimer makes no more calls than Google gives free each month."
     },
+    "placesUsageFailed": "Couldn’t load this month’s Google Places usage.",
+    "placesUsage": "This month: {{searches}} of {{searchesFree}} free searches, {{hours}} of {{hoursFree}} free lookups with hours. Oppenheimer stops at Google’s free calls; other use of this key or its billing account counts against them too. They come back on {{resetsOn}}.",
     "dialog": {
       "title": "{{provider}} key",
       "description": "Paste the API key. It replaces the one stored, and bots on {{provider}} use it from their next message.",
@@ -374,6 +377,9 @@
       "failed": "That did not save. Try again."
     },
     "owner": {
+      "moved": "WhatsApp says {{number}} moved to a new phone. Until you confirm it is still you, its messages are not answered and nothing is sent to it.",
+      "itsMe": "It's me",
+      "trustFailed": "Could not confirm it is you. Try again.",
       "title": "Your number",
       "none": "Only your own number is answered. This number sends it a code, and you enter the code here.",
       "codeSent": "We sent a code to {{number}} from this number. Enter it here. It works until {{time}}.",
@@ -425,6 +431,10 @@
       "group": "Group",
       "person": "Person",
       "you": "You",
+      "health": {
+        "unanswered": "Not answering",
+        "stopped": "Asked to stop"
+      },
       "noMessages": "No message yet",
       "justNow": "Just now",
       "answerLabel": "Who answers {{chat}}",
@@ -523,9 +533,18 @@
   },
   "agents": {
     "title": "Agents",
+    "tabs": {
+      "label": "Agents views",
+      "new-session": "New session",
+      "claude-code": "Claude Code"
+    },
+    "pageHint": "The agents your sessions run, and how they start.",
     "hint": "Which agents New session offers on this device. A session that already runs one you hide keeps it.",
     "show": "Show {{agent}} in New session",
-    "lastShown": "New session needs one agent to offer."
+    "lastShown": "New session needs one agent to offer.",
+    "remoteControl": "Show sessions in the Claude app",
+    "remoteControlHint": "Your hosts start Claude Code sessions with Remote Control, so they also open in the Claude app and on claude.ai/code. A session takes it at its next start or restart. Needs Claude Code signed in to claude.ai on the host.",
+    "remoteControlFailed": "Show sessions in the Claude app could not be changed."
   },
   "about": {
     "title": "About",

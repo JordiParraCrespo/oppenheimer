@@ -1,0 +1,107 @@
+// Package linkhandler is the host's own commands on the link: a bot running
+// a program (`host.exec`), using the screen (`computer.act`) or a browser
+// (`browser.act`), changing the host's switches (`host.settings.set`), and
+// the folder picker's listings (`fs.list`, `fs.find`). Each goes through the
+// host service, which reads this host's own policy first.
+package linkhandler
+
+import (
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+)
+
+// Lanes. A command runs off the read loop on the lane its kind needs.
+const (
+	// laneExec is one lane per command id: a command runs the moment it
+	// arrives, never queued behind another (the host service bounds how many
+	// at once), so the control plane's wait for it is the run's own timeout.
+	// Only a retry of the same id waits behind it.
+	laneExec = "exec:"
+	// laneComputer is the one lane every `computer.act` runs on: there is one
+	// mouse, so actions happen in the order they were sent.
+	laneComputer = "computer"
+	// laneBrowser prefixes the lane of one bot's browser, so its actions keep
+	// their order and two bots never wait on each other.
+	laneBrowser = "browser:"
+	// laneSettings is one lane for the host: two changes write the same files
+	// in the order they were sent.
+	laneSettings = "settings"
+	// laneFsList is a lane of its own: a slow disk delays the next listing,
+	// never a session.
+	laneFsList = "fs:list"
+	// laneFsFind is apart from listings: a search walks for up to a moment,
+	// and stepping through folders must not wait on it.
+	laneFsFind = "fs:find"
+)
+
+// shotsRemembered is how many screenshots and pages are kept for a retry:
+// each is large, and a retry of an approved call follows its first try
+// closely, so a few are enough.
+const shotsRemembered = 4
+
+// Handler routes the host's commands to the host service.
+type Handler struct {
+	host *app.Service
+	port link.Port
+	// execs, shots and pages answer a retried command with what it already
+	// did, instead of running, clicking or browsing a second time.
+	execs link.Replays[link.HostExecResult]
+	shots link.Replays[link.ComputerScreen]
+	pages link.Replays[link.BrowserPage]
+}
+
+var _ link.Route = (*Handler)(nil)
+
+func New(host *app.Service, port link.Port) *Handler {
+	return &Handler{host: host, port: port}
+}
+
+func (h *Handler) Types() []string {
+	return []string{
+		link.TypeHostExec, link.TypeComputerAct, link.TypeBrowserAct, link.TypeHostSettingsSet,
+		link.TypeFsList, link.TypeFsFind,
+	}
+}
+
+// Capabilities is empty: what the host offers is named in the hello's fixed
+// list, which every runner sends.
+func (h *Handler) Capabilities() []string { return nil }
+
+func (h *Handler) LinkUp() {}
+
+// Handle runs each command on the daemon's context, not the link's: a run
+// outlives the link it was asked on and answers on the next.
+func (h *Handler) Handle(msg link.Message) {
+	switch msg.Type {
+	case link.TypeHostExec:
+		var m link.HostExec
+		if msg.Decode(&m) == nil {
+			h.port.Run(laneExec+m.CommandID, func() { h.exec(h.port.Life(), m) })
+		}
+	case link.TypeComputerAct:
+		var m link.ComputerAct
+		if msg.Decode(&m) == nil {
+			h.port.Run(laneComputer, func() { h.computerAct(h.port.Life(), m) })
+		}
+	case link.TypeBrowserAct:
+		var m link.BrowserAct
+		if msg.Decode(&m) == nil {
+			h.port.Run(laneBrowser+m.Browser, func() { h.browserAct(h.port.Life(), m) })
+		}
+	case link.TypeHostSettingsSet:
+		var m link.HostSettingsSet
+		if msg.Decode(&m) == nil {
+			h.port.Run(laneSettings, func() { h.setSettings(m) })
+		}
+	case link.TypeFsList:
+		var m link.FsList
+		if msg.Decode(&m) == nil {
+			h.port.Run(laneFsList, func() { h.listFolders(m) })
+		}
+	case link.TypeFsFind:
+		var m link.FsFind
+		if msg.Decode(&m) == nil {
+			h.port.Run(laneFsFind, func() { h.findFolders(m) })
+		}
+	}
+}

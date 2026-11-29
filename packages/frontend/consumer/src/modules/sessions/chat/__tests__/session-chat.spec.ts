@@ -264,6 +264,68 @@ describe('toTurns', () => {
     expect(turns[0]?.steps).toEqual([]);
   });
 
+  it("leaves out the lines the host types to wake the agent, and keeps the agent's answer", () => {
+    const turns = toTurns([
+      user('u1', 'Open the pull request'),
+      assistant('a1', [{ type: 'text', text: 'Opened #1115.' }]),
+      user(
+        'w',
+        '<oppenheimer from="github" event="comment" repo="acme/app" pull="1115">Pull request #1115 of acme/app: new comment by @pau-g. Read it with gh pr view 1115 --repo acme/app --comments before you act on it.</oppenheimer>',
+      ),
+      assistant('a2', [{ type: 'text', text: 'Nothing to act on.' }]),
+      user('c', '<oppenheimer from="k2x7" state="done"></oppenheimer>'),
+    ]);
+    expect(turns).toHaveLength(1);
+    expect(turns[0]?.prompt?.text).toBe('Open the pull request');
+    expect(kinds(turns[0]?.steps ?? [])).toEqual(['reply', 'reply']);
+  });
+
+  it('keeps the wait before a wake out of the turn: its clock is the time the agent worked', () => {
+    const turns = toTurns([
+      user('u1', 'Open the pull request'),
+      assistant('a1', [{ type: 'text', text: 'Opened #1115.' }], '2026-10-21T09:00:30.000Z'),
+      // Three hours later, a review: the turn sat settled all that time.
+      user('w', '<oppenheimer from="github" event="review" pull="1115">Review</oppenheimer>', {
+        timestamp: '2026-10-21T12:00:30.000Z',
+      }),
+      assistant('a2', [{ type: 'text', text: 'Addressed it.' }], '2026-10-21T12:01:00.000Z'),
+    ]);
+    expect(turns[0]?.idleMs).toBe(3 * 60 * 60 * 1000);
+    // A wake that lands while the agent is still at work adds no wait.
+    const busy = toTurns([
+      user('u1', 'Open the pull request'),
+      assistant('a1', [
+        { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'gh pr create' } },
+      ]),
+      user('w', '<oppenheimer from="github" event="comment" pull="1115">Comment</oppenheimer>', {
+        timestamp: '2026-10-21T09:05:00.000Z',
+      }),
+    ]);
+    expect(busy[0]?.idleMs).toBeUndefined();
+    // Nor does a second wake before the agent wrote anything since the first.
+    const twice = toTurns([
+      user('u1', 'Open the pull request'),
+      assistant('a1', [{ type: 'text', text: 'Opened #1115.' }], '2026-10-21T09:00:30.000Z'),
+      user('w1', '<oppenheimer from="github" event="comment" pull="1115">One</oppenheimer>', {
+        timestamp: '2026-10-21T10:00:30.000Z',
+      }),
+      user('w2', '<oppenheimer from="github" event="comment" pull="1115">Two</oppenheimer>', {
+        timestamp: '2026-10-21T10:00:50.000Z',
+      }),
+    ]);
+    expect(twice[0]?.idleMs).toBe(60 * 60 * 1000);
+  });
+
+  it('reads the agent as working from the moment the host wakes it, before it writes', () => {
+    const turns = toTurns([
+      user('u1', 'Open the pull request'),
+      assistant('a1', [{ type: 'text', text: 'Opened #1115.' }]),
+      user('w', '<oppenheimer from="schedule" wake="3f9a">Check the deploy</oppenheimer>'),
+    ]);
+    expect(turns).toHaveLength(1);
+    expect(turns[0]?.working).toBe(true);
+  });
+
   it('reads pasted text without the tags the CLI wraps it in', () => {
     const turns = toTurns([
       user(
@@ -939,9 +1001,9 @@ describe('typing into the session', () => {
     const chat = new SessionChat();
     const typed: string[] = [];
     chat.connect((data) => typed.push(data));
-    chat.send('', { withFiles: true });
+    chat.send('', { files: 2 });
     vi.runAllTimers();
-    chat.send('What is in these?', { withFiles: true });
+    chat.send('What is in these?', { files: 1 });
     vi.runAllTimers();
     expect(typed).toEqual(['\r', 'What is in these?', '\r']);
     vi.useRealTimers();
@@ -963,7 +1025,7 @@ describe('typing into the session', () => {
     vi.advanceTimersByTime(99);
     expect(typed).toEqual(['\u0015']);
     vi.runAllTimers();
-    chat.send('What is in these?', { withFiles: true });
+    chat.send('What is in these?', { files: 1 });
     vi.runAllTimers();
     expect(typed).toEqual(['\u0015', 'Now ship it', '\r', 'What is in these?', '\r']);
     vi.useRealTimers();
@@ -1037,8 +1099,9 @@ describe('a message on its way', () => {
     vi.useRealTimers();
   });
 
-  // The agent takes it at its next call, with no prompt of its own to replace the card.
-  it('shows nothing on its way for a message sent into the turn under way', () => {
+  // A message sent into the turn under way showed nothing until the agent
+  // took it: the agent takes it at its next call, where it opens no prompt.
+  it('shows a message sent into the turn under way until the turn goes on', () => {
     vi.useFakeTimers();
     const chat = new SessionChat();
     chat.connect(() => {});
@@ -1046,15 +1109,54 @@ describe('a message on its way', () => {
     chat.post('Also the docs');
     const [queued] = chat.snapshot().queued;
     chat.sendQueued(queued?.id ?? '');
+    expect(chat.snapshot().sending.map((sent) => sent.text)).toEqual(['Also the docs']);
+
+    // The agent works on for longer than the wait: it is still on its way.
+    vi.advanceTimersByTime(60_000);
+    expect(chat.snapshot().sending).toHaveLength(1);
+    chat.apply({
+      entries: [JSON.stringify(assistant('a1', [{ type: 'text', text: 'On it.' }]))],
+    });
     expect(chat.snapshot().sending).toEqual([]);
     vi.useRealTimers();
   });
 
-  it('leaves a source that cannot stop the turn to say what waits with it', () => {
+  // A cloud session's reply waits for the turn to end; the chat drew nothing for it.
+  it('shows a message for a source that cannot stop the turn until its own prompt comes', () => {
+    vi.useFakeTimers();
     const chat = new SessionChat();
     chat.connect(() => {}, undefined, { interruptible: false });
+    chat.apply({ reset: true, entries: [JSON.stringify(user('u1', 'Fix it'))] });
     chat.post('Hello');
+    expect(chat.snapshot().sending.map((sent) => sent.text)).toEqual(['Hello']);
+    chat.apply({
+      entries: [
+        JSON.stringify(
+          assistant('a1', [
+            { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'pnpm test' } },
+          ]),
+        ),
+      ],
+    });
+    vi.advanceTimersByTime(60_000);
+    expect(chat.snapshot().sending).toHaveLength(1);
+    chat.apply({ entries: [JSON.stringify(user('u2', 'Hello'))] });
     expect(chat.snapshot().sending).toEqual([]);
+    vi.useRealTimers();
+  });
+
+  // Files alone drew no card: nothing showed until the agent wrote the prompt down.
+  it('shows files sent without words, counted, until their prompt comes', () => {
+    vi.useFakeTimers();
+    const chat = new SessionChat();
+    chat.connect(() => {});
+    chat.send('', { files: 2 });
+    expect(chat.snapshot().sending.map(({ text, files }) => ({ text, files }))).toEqual([
+      { text: '', files: 2 },
+    ]);
+    chat.apply({ entries: [JSON.stringify(user('u1', '/tmp/a.png /tmp/b.png'))] });
+    expect(chat.snapshot().sending).toEqual([]);
+    vi.useRealTimers();
   });
 });
 

@@ -8,11 +8,13 @@ import {
   BOT_PERMISSIONS,
   BOT_PROVIDERS,
   BOT_SECTIONS,
+  BOT_URGENT_CHANNELS,
   type BotAvatarColor,
   type BotFace,
   type BotPermission,
   type BotProvider,
   type BotSection,
+  type BotUrgentChannel,
 } from '@oppenheimer/shared';
 import { SESSION_EFFORTS, type SessionEffort } from '@oppenheimer/shared/agents';
 
@@ -101,6 +103,14 @@ export class BotResponseDto {
 
   @ApiProperty({ description: 'Whether what it decides to remember is saved without asking.' })
   learnAutomatically!: boolean;
+
+  @ApiProperty({
+    enum: BOT_URGENT_CHANNELS,
+    nullable: true,
+    description:
+      'Where its urgent notices also go, in the owner’s own chat there (only where this bot answers them); null for the Inbox alone.',
+  })
+  urgentNoticesTo!: BotUrgentChannel | null;
 
   @ApiProperty({
     enum: BOT_SECTIONS,

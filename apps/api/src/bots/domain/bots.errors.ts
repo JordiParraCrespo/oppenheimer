@@ -299,4 +299,16 @@ export const BotErrors = {
     message: 'Provider key not found',
     httpStatus: 404,
   },
+  /** A follow-up a bot promised (`check_back`), by id, that the bot does not hold. */
+  FOLLOW_UP_NOT_FOUND: {
+    code: 'BOTS_051',
+    message: 'Follow-up not found',
+    httpStatus: 404,
+  },
+  /** Google Places refused a bot's lookup for rate or quota, or too many lookups were waiting. */
+  PLACES_RATE_LIMITED: {
+    code: 'BOTS_052',
+    message: 'Google Places is busy; try again shortly',
+    httpStatus: 429,
+  },
 } as const satisfies Record<string, ErrorDefinition>;

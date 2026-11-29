@@ -341,6 +341,14 @@ test.describe('Bots', () => {
         isDefault: false,
         keys: [],
       },
+      {
+        provider: 'google_places',
+        configured: false,
+        keyHint: null,
+        updatedAt: null,
+        isDefault: false,
+        keys: [],
+      },
     ]);
 
     const secret = `zai-${randomUUID()}-wxyz`;

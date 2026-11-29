@@ -63,6 +63,59 @@ app per bot too (`../../research/orca-bots.md`).
   the turn run after.
 - **Once:** a retry, or a DM mention that arrives as both events, is one turn,
   keyed by the app, channel and message timestamp.
+- **A watched channel (2026-11-29):** a new message in a public or private
+  channel the app is in (`message.channels`, `message.groups`) is read only
+  for a routine that watches that channel (§2a), never as a chat.
+
+## 2a. Routines that watch channels
+
+A bot's routine can run on each new message in channels its own app is in,
+as one more source of the inbound-events hub
+(`design/automations/automations-architecture.md`): issue #1146.
+
+- **Set up in chat**, with the routine tool: the channel ids, optionally one
+  person (a Slack user id) whose messages count, and whether replies in a
+  thread count too (off by default). The workspace is the one the bot's
+  app is installed in.
+- **Checked twice.** On save, `conversations.info` for each channel: the app
+  connected, with the channel scopes, not archived, not a DM, and a member.
+  Anything else refuses the save (`AUTOMATIONS_016`), naming each channel and
+  the fix. When a run starts the channel is asked again, and access lost
+  since (a revoked app, removed from the channel, another app connected)
+  skips the run as `slack_access` and pauses the routine
+  (`slack_access_lost`), in case Slack's own notice never comes.
+- **Access lost pauses.** Slack sends nothing from a channel the app cannot
+  read, so a routine left on would look healthy and never run. The app's
+  token refused (the first time), the app disconnected, Slack's
+  `app_uninstalled` or `tokens_revoked`, or `channel_left`, `group_left`,
+  the channel archived or deleted for a watched channel pauses the routines
+  watching it with `slack_access_lost`, which the routine's card on the
+  Routines tab and the bot's chat say; the person fixes it and resumes.
+  Resuming asks Slack about each channel again (`AUTOMATIONS_016` if one
+  is still unreadable, and the routine stays paused) and moves the routine's
+  triggers to the bot's app as it is now: an app disconnected and connected
+  again is a new app.
+- **What counts.** A message someone writes, a shared file, a reply also
+  sent to the channel, another integration's post. Left out: DMs and group
+  DMs, edits, deletions, joins and other subtypes, reactions, the app's own
+  messages (so a routine cannot wake itself) and a message that mentions the
+  app, which stays a mention its chat answers (§3).
+- **Kept only when watched.** The endpoint asks whether a live routine
+  watches the channel before anything is stored; a message in any other
+  channel is dropped.
+- **Once.** The hub refuses a delivery twice by Slack's event id and by the
+  message (app, channel, timestamp), and a run is keyed by the message, so a
+  retry fires nothing.
+- **Untrusted.** The words reach the bot only inside the run's
+  untrusted-data envelope; filters read ids, never text.
+- **Quiet.** The run is a routine's turn, not a Slack chat's: nothing it
+  writes is posted to Slack, and with nothing to say it ends with
+  `nothing_to_report`, which leaves no message and notifies nobody.
+- **The manifest** asks for `channels:history`, `groups:history`,
+  `channels:read` and `groups:read`, the two message events, and the events
+  that end its reading (`app_uninstalled`, `tokens_revoked`, a channel left,
+  archived or deleted); an app made
+  before them reads as `missing_scope` until reinstalled from it.
 
 ## 3. Who may ask
 
@@ -154,6 +207,10 @@ owner's only.
 
 ## 6. Open
 
+0. Channel watches take other bots' and integrations' posts (an alerts
+   channel is the case for one). Leave them out too, as the first slice's
+   issue only required for the app's own?
+
 1. A Slack channel's turn has the owner's tools (§4). Narrow it as a group's
    turn is narrowed on Telegram and WhatsApp, or keep it, since only the owner
    can ask?
@@ -179,3 +236,10 @@ owner's only.
 - 2026-11-24: the bot reacts on Slack itself, with its `react` tool, beside
   the automatic 👀 (§4, "The bot's own reactions"); until then the tool
   worked in the console chat only.
+- 2026-11-29: a routine can watch channels its bot's app is in (§2a): new
+  messages only, optionally one author's, thread replies by choice; access
+  checked on save and again when a run starts, and access lost (refused,
+  disconnected, taken out of a channel) pauses the routines with the reason;
+  kept only when watched,
+  deduplicated by event and by message, untrusted, and quiet (nothing posted
+  back). Four read scopes and two message events added to the manifest.

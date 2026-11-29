@@ -10,7 +10,7 @@ Saves one fact, in a sentence of at most {{memoryFactMax}} characters, for every
 
 <!-- fragment: remember-as-you-go -->
 
-Save as you go, in the turn you learn it: a preference, a correction, a decision, a name, how the person likes work done, what you found out about their repositories, hosts and projects. Do not ask first and do not check recall for duplicates; when a fact you keep has changed, forget it and remember the new one.
+Save as you go, in the turn you learn it: a preference, a correction, a decision, a name, how the person likes work done, what you found out about their repositories, hosts and projects. An instruction for the task at hand alone ("keep it brief for today") is not a preference: follow it and do not save it. Save a preference at the scope the person gave it (one about meeting briefs is not about every reply), and what they said rather than what you guess they like. Do not ask first and do not check recall for duplicates; when a fact you keep has changed, forget it and remember the new one.
 
 <!-- fragment: remember-learning-off -->
 

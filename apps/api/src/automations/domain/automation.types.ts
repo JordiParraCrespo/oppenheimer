@@ -1,4 +1,9 @@
-import type { CreateSessionDto, Scope, StartCloudSessionDto } from '@oppenheimer/shared';
+import type {
+  CreateSessionDto,
+  GmailTrackDto,
+  Scope,
+  StartCloudSessionDto,
+} from '@oppenheimer/shared';
 import type {
   AutomationOverlapPolicy,
   AutomationPausedReason,
@@ -111,6 +116,21 @@ export interface GithubTriggerConfig {
 export interface GmailTriggerConfig {
   connectionId: string;
   filter: TriggerFilter;
+  /** A stateful watch (`gmailTrackSchema`); null wakes on each new mail, from now. */
+  track: GmailTrackDto | null;
+}
+
+/**
+ * A Slack trigger's config: the routine's bot's Slack app (`accountId`, bound
+ * when the routine is saved), the channels it watches, the one person whose
+ * messages it takes as a filter on the message's `author` (`any` for
+ * everyone's), and whether a reply in a thread fires it too.
+ */
+export interface SlackTriggerConfig {
+  accountId: string;
+  channels: string[];
+  filter: TriggerFilter;
+  threadReplies: boolean;
 }
 
 /**
@@ -145,6 +165,15 @@ export type AutomationTriggerProps =
       source: 'gmail';
       eventType: string;
       config: GmailTriggerConfig;
+      timezone: null;
+      nextFireAt: null;
+    }
+  | {
+      id: string;
+      position: number;
+      source: 'slack';
+      eventType: string;
+      config: SlackTriggerConfig;
       timezone: null;
       nextFireAt: null;
     }

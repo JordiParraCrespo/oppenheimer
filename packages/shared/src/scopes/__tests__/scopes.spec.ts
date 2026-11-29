@@ -85,7 +85,7 @@ describe('the control plane’s scopes', () => {
   });
 
   it.each([
-    ['hosts', 'Host', ['host-desktops:read']],
+    ['hosts', 'Host', ['host-desktops:read', 'claude-app:read']],
     ['projects', 'Project', []],
     // A cloud session's chat is read on the same rule as the session.
     ['sessions', 'Session', ['cloud-chat:read']],
@@ -166,6 +166,15 @@ describe('expandScopes', () => {
     expect([...expandScopes(['hosts:write'])].sort()).toEqual(['hosts:read', 'hosts:write']);
     const desktops = PERMISSION_GROUPS.find((group) => group.resource === 'host-desktops');
     expect(desktops?.sensitive).toBe(true);
+  });
+
+  // "Show sessions in the Claude app" lets the claude.ai account each host is
+  // signed in to drive its Claude Code sessions: a grant of its own, which a
+  // `hosts:write` token does not carry.
+  it('keeps the Claude app switch out of hosts:write', () => {
+    expect(expandScopes(['hosts:write']).has('claude-app:write')).toBe(false);
+    const claudeApp = PERMISSION_GROUPS.find((group) => group.resource === 'claude-app');
+    expect(claudeApp?.sensitive).toBe(true);
   });
 
   it('makes write imply read on the same resource', () => {

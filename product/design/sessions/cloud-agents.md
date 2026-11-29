@@ -468,6 +468,60 @@ answered `{"ok":true,…}` and the idle session ran the message.
   handed back). Recording the account on the session is the fix if that
   turns out to happen.
 
+## Remote Control for host sessions (2026-11-26)
+
+The owner asked what else Claude's remote session surfaces offer beyond
+`claude --cloud`. Read again on 2026-11-26: there is still no public API
+for a person's claude.ai cloud sessions; the scheduled-task fire endpoint is
+the one HTTP route (experimental, a token per task). Of what is left, Remote
+Control was picked first: the person's host sessions also open in the
+Claude app, and no credential crosses Oppenheimer. Decided:
+
+- **The host's switch, off by default.** `runner remote-control on|off`
+  writes `~/.oppenheimer/remote-control.json`, beside the bots' switches.
+  It is read at each launch of a session's window 0, the first and every
+  restart, so a change reaches a session at its next start, never one
+  already running. A file that cannot be read is off: a launch never fails
+  on it.
+- **What it launches.** Claude Code only, with `--remote-control <name>`,
+  the session's name on the host (`<repository>/<slug>`), else its id. The
+  name is always given: the flag takes an optional one and would otherwise
+  take the first task. Another window's Claude Code gets none, so a session
+  registers once.
+- **Whose account.** The one the host's `claude` is signed in as; `runner
+  remote-control` prints it. A `claude` signed in with an API key rather
+  than a claude.ai account has no Remote Control: the flag is ignored and
+  the session starts as before (checked in a cloud session, whose `claude`
+  answers "Unknown command: /remote-control").
+- **Not yet.** An "Open in the Claude app" link would read the session's
+  URL off the screen, and is not built. Codex's `remote-control` is
+  experimental and left alone. What it costs per session (one open
+  connection from each `claude`) is to be measured on a host signed in to
+  claude.ai.
+
+### One switch for the account (2026-11-29)
+
+The owner did not want a command to run on each host, nor a switch per host:
+"better to have it in general". So it is the account's:
+
+- **Settings, Agents, "Show sessions in the Claude app".** Stored on the
+  account's preferences (`user_settings."claudeRemoteControl"`, off), set
+  through its own route, `PUT /v1/profile/claude-remote-control`, behind
+  `claude-app:write`, a sensitive scope of its own like `host-desktops`:
+  turning it on lets the claude.ai account each host is signed in to drive
+  its Claude Code sessions, so neither `profile:write` nor `hosts:write`
+  carries it.
+- **Every host follows it.** The change raises an event the hosts module
+  sends to each paired host online, as `host.settings.set`'s
+  `remoteControl`; a host that was away is sent it at its next hello. Only a
+  runner that names `host.remote-control` in its hello is sent the field.
+  The runner keeps writing the same file, so the launch above is unchanged.
+- **A `claude` that cannot take it refuses.** The runner asks `claude
+  --help` before writing `on` and answers `REMOTE_001` without writing:
+  that host's sessions start as before, and the refusal is logged.
+- **`runner remote-control` only shows it.** `on` and `off` there would be
+  overwritten at the next connection, so they point at the console.
+
 ## The chat through the extension (2026-11-27)
 
 The owner could read the agent's turns of a Claude Code cloud session in the
