@@ -409,6 +409,7 @@ export class AutomationMapper {
     dto.triggers = entity.triggers.map((trigger) => this.triggerToResponse(trigger));
     const [last] = digest?.lastRuns ?? [];
     dto.lastRun = last ? this.runs.toSummary(last) : null;
+    dto.recentRuns = (digest?.lastRuns ?? []).map((run) => this.runs.toRoutineRun(run));
     dto.webhook = webhook ? this.webhookToResponse(webhook) : null;
     dto.createdAt = entity.createdAt;
     dto.updatedAt = entity.updatedAt;

@@ -1,6 +1,12 @@
 import type { AppError } from '@oppenheimer/frontend-core';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
-import type { AutomationPausedReason, AutomationRunStatus } from '@oppenheimer/shared/automations';
+import type {
+  AutomationPausedReason,
+  AutomationRunStatus,
+  AutomationSkipReason,
+  RoutineNoticeOutcome,
+  RoutineRunReport,
+} from '@oppenheimer/shared/automations';
 import type {
   BotAuthor,
   BotAvatarColor,
@@ -329,6 +335,20 @@ export interface BotRoutineLastRun {
 }
 
 /**
+ * One recent run of a routine as its card's history reads it: whether it ran
+ * (`status`, and why not), how its turn ended for the reader (`report`), and
+ * what became of the Inbox notices it sent (`notice`), each on its own.
+ */
+export interface BotRoutineRun {
+  id: string;
+  status: AutomationRunStatus;
+  skipReason: AutomationSkipReason | null;
+  report: RoutineRunReport | null;
+  notice: RoutineNoticeOutcome | null;
+  createdAt: Date;
+}
+
+/**
  * A routine's webhook URL as the Routines tab shows it after it was issued:
  * the start of its token, never the URL or the secret, which are shown once.
  */
@@ -367,6 +387,8 @@ export class BotRoutineEntity {
     public readonly updatedAt: Date,
     /** Its URL once issued; null before, or after it was revoked. */
     public readonly webhook: BotRoutineWebhook | null = null,
+    /** Its latest runs, newest first, skipped ones included. */
+    public readonly recentRuns: readonly BotRoutineRun[] = [],
     /** Why it is paused; null when it is not. */
     public readonly pausedReason: AutomationPausedReason | null = null,
   ) {}
@@ -379,6 +401,17 @@ export class BotRoutineEntity {
   /** A run is queued or its turn is running. */
   get isRunning(): boolean {
     return this.status === 'running';
+  }
+
+  /** The Gmail accounts its triggers wait on, each once: whose health its card shows. */
+  get watchedGmailConnectionIds(): string[] {
+    return [
+      ...new Set(
+        this.triggers.flatMap((trigger) =>
+          trigger.source === 'gmail' ? [trigger.connectionId] : [],
+        ),
+      ),
+    ];
   }
 
   /** It runs on something posted to its URL, so the tab offers one. */

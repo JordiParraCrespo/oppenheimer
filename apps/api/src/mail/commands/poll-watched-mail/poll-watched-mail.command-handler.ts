@@ -8,7 +8,7 @@ import { MailTrackResolver } from '../../application/mail-track.resolver';
 import { MailWatchResolver } from '../../application/mail-watch.resolver';
 import type { GmailConnectionRepositoryPort } from '../../database/gmail-connection.repository.port';
 import type { GmailConnectionEntity } from '../../domain/gmail-connection.entity';
-import { watchedConnections } from '../../domain/mail-watch.policy';
+import { watchedConnections, watchFailureOf } from '../../domain/mail-watch.policy';
 import { GMAIL_DELIVERY_EVENT } from '../../infrastructure/gmail-event-normalizer.util';
 import { GMAIL_CONNECTION_REPOSITORY } from '../../mail.di-tokens';
 import { PollWatchedMailCommand } from './poll-watched-mail.command';
@@ -25,7 +25,9 @@ import { PollWatchedMailCommand } from './poll-watched-mail.command';
  * read is dropped. History Gmail no longer keeps starts again from now. A
  * tracked watch is read apart, after the mark (`MailTrackResolver`): it alone
  * catches up on a bounded window, as one wake. One account failing does not
- * stop the others.
+ * stop the others. Each read, or its failure, is recorded once per account
+ * (`gmail_watch_check`), so its routines can tell an empty mailbox from one
+ * nobody could read; nothing per message is kept.
  */
 @CommandHandler(PollWatchedMailCommand)
 export class PollWatchedMailCommandHandler
@@ -69,6 +71,10 @@ export class PollWatchedMailCommandHandler
             connectionId: connection.id,
             error: error instanceof Error ? error.message : String(error),
           });
+          // Best effort: the next minute's read records the account again.
+          await this.connections
+            .recordWatchFailure(connection.id, command.now, watchFailureOf(error))
+            .catch(() => undefined);
           return 0;
         }
       }),
@@ -96,7 +102,16 @@ export class PollWatchedMailCommandHandler
     }
     // Only from the mark it read: a read that overlapped another moves nothing.
     if (read.to !== read.from) await this.connections.markHistory(connection, read.to);
-    const told = await this.track.track(connection, subject.tracked, read, now);
-    return (read.delivery?.messages.length ?? 0) + told;
+    await this.connections.recordWatchRead(connection.id, now, read.historyReset);
+    const tracked = await this.track.track(connection, subject.tracked, read, now);
+    // A tracked watch that could not read its mail leaves the account failing, not checked.
+    if (tracked.failure) {
+      await this.connections.recordWatchFailure(
+        connection.id,
+        now,
+        watchFailureOf(tracked.failure),
+      );
+    }
+    return (read.delivery?.messages.length ?? 0) + tracked.told;
   }
 }

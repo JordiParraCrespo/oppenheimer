@@ -40,6 +40,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
 	filestore "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/files"
 	gitadapter "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/git"
+	sessionslink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/manifest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/slashcommands"
 	sessionstate "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/state"
@@ -91,9 +92,9 @@ type App struct {
 	// `claude` (link_cloud.go); nil is the real CLI.
 	Cloud CloudStarter
 	// CloudReplies sends a reply to a Claude Code cloud session with the
-	// host's own `claude -p … --cloud <id>` (link_cloud_reply.go); nil is the
+	// host's own `claude -p … --cloud <id>` (sessions/adapters/linkhandler); nil is the
 	// real CLI.
-	CloudReplies CloudReplier
+	CloudReplies sessionslink.CloudReplier
 	// CodexCloud starts threads in Codex cloud with the host's own ChatGPT
 	// sign-in and reads their status (link_cloud_codex.go); nil is Codex
 	// cloud itself.

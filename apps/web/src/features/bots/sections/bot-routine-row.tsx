@@ -1,10 +1,16 @@
 import { RoutineCard } from '@oppenheimer/design-system-web';
 import { Clock, GitPullRequest, Hash, Mail, Webhook } from '@oppenheimer/design-system-web/icons';
 import { type BotRoutineEntity, pausedReasonText } from '@oppenheimer/frontend-consumer';
-import { useRunBotRoutine, useSetBotRoutineEnabled } from '@oppenheimer/frontend-consumer/react';
+import {
+  useGmailConnections,
+  useRunBotRoutine,
+  useSetBotRoutineEnabled,
+} from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RoutineGmailHealth } from '@/features/bots/components/routine-gmail-health';
+import { RoutineRecentRuns } from '@/features/bots/components/routine-recent-runs';
 import { DeleteBotRoutineDialog } from '@/features/bots/dialogs/delete-bot-routine';
 import { EditBotRoutineDialog } from '@/features/bots/dialogs/edit-bot-routine';
 import { routineMoment, routineWhen } from '@/features/bots/lib/routine-text';
@@ -22,7 +28,9 @@ const ROUTINE_ICONS = {
 /**
  * One routine as a card: its switch, Run now, Edit and Delete. Edit opens a
  * dialog to change its name and prompt by hand; when it runs is still the
- * chat's, and the dialog sends you there for it.
+ * chat's, and the dialog sends you there for it. Under it, apart from each
+ * other: how the Gmail accounts it waits on are doing (read only when it
+ * watches one), and its recent runs with their reports and notices.
  */
 export function BotRoutineRow({ botId, routine }: { botId: string; routine: BotRoutineEntity }) {
   const { t } = useTranslation();
@@ -32,6 +40,9 @@ export function BotRoutineRow({ botId, routine }: { botId: string; routine: BotR
   const toggle = useSetBotRoutineEnabled();
   const run = useRunBotRoutine();
   const [first] = routine.triggers;
+  const watched = routine.watchedGmailConnectionIds;
+  const gmail = useGmailConnections({ enabled: watched.length > 0 });
+  const moment = (at: Date) => routineMoment(at, locale);
 
   return (
     <div className="flex flex-col gap-2">
@@ -54,6 +65,24 @@ export function BotRoutineRow({ botId, routine }: { botId: string; routine: BotR
         }
         onEdit={() => setEditing(true)}
         onDelete={() => setDeleting(true)}
+        details={
+          watched.length > 0 || routine.recentRuns.length > 0 ? (
+            <>
+              {gmail.data ? (
+                <RoutineGmailHealth
+                  connectionIds={watched}
+                  connections={gmail.data}
+                  moment={moment}
+                />
+              ) : null}
+              <ErrorAlert
+                error={gmail.error}
+                fallback={t('bots.settings.routines.health.loadFailed')}
+              />
+              <RoutineRecentRuns runs={routine.recentRuns} moment={moment} />
+            </>
+          ) : undefined
+        }
         labels={{
           active: t('bots.settings.routines.switch', { name: routine.name }),
           pause: t('bots.settings.routines.pause'),

@@ -617,6 +617,23 @@ export const AUTOMATION_RUN_STATUSES = [
 ] as const;
 export type AutomationRunStatus = (typeof AUTOMATION_RUN_STATUSES)[number];
 
+/**
+ * How a bot routine's completed turn ended for the person, read from what the
+ * turn kept: `replied` when it
+ * left words in the chat, `quiet` when it left none (`nothing_to_report`, or
+ * only tools). Null for any other run, and while it runs.
+ */
+export const ROUTINE_RUN_REPORTS = ['quiet', 'replied'] as const;
+export type RoutineRunReport = (typeof ROUTINE_RUN_REPORTS)[number];
+
+/**
+ * What became of the Inbox notices a routine's turn sent (`notify`), apart
+ * from how the turn ended: `sent` once one was stored for the Inbox, `failed`
+ * when every one it tried was refused. Null when it sent none.
+ */
+export const ROUTINE_NOTICE_OUTCOMES = ['sent', 'failed'] as const;
+export type RoutineNoticeOutcome = (typeof ROUTINE_NOTICE_OUTCOMES)[number];
+
 /** The statuses the runs list shows unless asked otherwise: the ones that became sessions. */
 export const LISTED_RUN_STATUSES = [
   'queued',

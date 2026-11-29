@@ -764,6 +764,37 @@
         "signHow": "Envía x-oppenheimer-signature: t=<segundos unix>,v1=<HMAC-SHA256 en hex de «<t>.<cuerpo>» con este secreto>. Se rechazan las peticiones de hace más de cinco minutos.",
         "done": "Listo",
         "failed": "No se pudo crear la URL."
+      },
+      "recent": "Ejecuciones recientes",
+      "outcome": {
+        "queued": "En cola",
+        "running": "En curso",
+        "quiet": "Se ejecutó, nada que contarte",
+        "replied": "Se ejecutó y escribió en el chat",
+        "notified": "Se ejecutó y te envió un aviso a la bandeja",
+        "completed": "Se ejecutó",
+        "failed": "Falló",
+        "cancelled": "Detenida",
+        "expired": "Caducó antes de ejecutarse"
+      },
+      "notice": {
+        "sent": "Aviso enviado a la bandeja",
+        "failed": "El aviso no llegó a la bandeja"
+      },
+      "health": {
+        "gmail": "Gmail",
+        "account": "Gmail · {{account}}",
+        "ok": "Revisado {{when}}",
+        "unchecked": "Aún sin revisar",
+        "disconnected": "Desconectada: vuelve a conectarla en Ajustes → Correo. No se está revisando el correo.",
+        "failing": {
+          "disconnected": "No se puede leer desde {{when}}: vuelve a conectarla en Ajustes → Correo.",
+          "rate_limited": "Se alcanzó el límite de Gmail a las {{when}}; el correo nuevo espera a la próxima revisión.",
+          "unavailable": "No se puede leer desde {{when}}; se reintenta cada minuto."
+        },
+        "historyReset": "Revisado {{when}}. Gmail perdió su historial a las {{reset}}, así que el correo anterior no se revisó.",
+        "missing": "Esta cuenta de Gmail ya no está conectada. Pídele al bot en el chat que vigile otra.",
+        "loadFailed": "No se pudo leer cómo está la cuenta de Gmail de esta rutina."
       }
     },
     "homeHost": {

@@ -213,6 +213,12 @@ export interface ChatTurn {
   contextTokens: number | null;
   startedAt: Date | null;
   lastAt: Date | null;
+  /**
+   * How long the turn sat settled before the host woke its agent again, in
+   * milliseconds, added up over its wakes: not time the agent worked, so a
+   * clock of the turn's work leaves it out. Absent for none.
+   */
+  idleMs?: number;
   /** The last turn, while the agent has not answered in words or a call is open. */
   working: boolean;
 }
@@ -1425,6 +1431,13 @@ function buildTurns(
       case 'woken': {
         const turn = turns.at(-1);
         if (turn) {
+          // Settled since its last step: the wait until this wake was nobody's work.
+          // A wake before the agent wrote since the last one finds it at work.
+          const fresh = woken.get(turn) === turn.steps.length;
+          const settled = !fresh && (!isWorking(turn) || answered.has(turn));
+          if (settled && reading.at && turn.lastAt && reading.at > turn.lastAt) {
+            turn.idleMs = (turn.idleMs ?? 0) + (reading.at.getTime() - turn.lastAt.getTime());
+          }
           answered.delete(turn);
           woken.set(turn, turn.steps.length);
           if (reading.at) turn.lastAt = reading.at;
