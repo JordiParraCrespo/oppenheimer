@@ -319,6 +319,14 @@ export const RUNNER_CAPABILITIES = [
    * (`product/design/bots/bots.md` §4.2, "The host's switches").
    */
   'host.settings',
+  /**
+   * Takes the preference fields on `host.settings.set` and answers
+   * `host.settings` with `preferences`: what idle stop, agent updates,
+   * WhatsApp, Telegram, the device screen width and the release channel are
+   * on this host, set from the console (`product/design/runner/runner.md`,
+   * "A host's preferences"). A runner without it is sent none of them.
+   */
+  'host.preferences',
 ] as const;
 export type RunnerCapability = (typeof RUNNER_CAPABILITIES)[number];
 
@@ -1098,6 +1106,45 @@ export type HostExecMode = (typeof HOST_EXEC_MODES)[number];
 export const HOST_SWITCH_STATES = ['on', 'off'] as const;
 export type HostSwitchState = (typeof HOST_SWITCH_STATES)[number];
 
+/**
+ * A host preference that is a switch: `default` clears the host's own choice,
+ * so the runner's default (on) applies again.
+ */
+export const HOST_PREFERENCE_SWITCHES = ['default', 'on', 'off'] as const;
+export type HostPreferenceSwitch = (typeof HOST_PREFERENCE_SWITCHES)[number];
+
+/** The release channels a host can follow. */
+export const HOST_RELEASE_CHANNELS = ['stable', 'beta'] as const;
+export type HostReleaseChannel = (typeof HOST_RELEASE_CHANNELS)[number];
+
+/**
+ * How long an idle session runs before the host stops it: `default` (the
+ * runner's, 2h), `off` (never), or a whole number of minutes or hours (`90m`,
+ * `4h`), the form `RUNNER_IDLE_STOP` takes.
+ */
+export const HOST_IDLE_STOP_PATTERN = /^(default|off|[1-9][0-9]{0,3}[mh])$/;
+
+/**
+ * The widest a device's screen goes to the console: `default` (720), `full`
+ * (the device's own), or pixels from 160 to 4096, the form
+ * `RUNNER_DEVICE_SCREEN_WIDTH` takes.
+ */
+export const HOST_DEVICE_SCREEN_WIDTH_PATTERN = /^(default|full|[1-9][0-9]{2,3})$/;
+
+/**
+ * The preferences a host's `preferences` block can say were set on the host
+ * itself, by the variable of that name in the runner's environment: those win
+ * over the console's, which cannot change them.
+ */
+export const HOST_PREFERENCE_NAMES = [
+  'idleStop',
+  'agentUpdates',
+  'whatsapp',
+  'telegram',
+  'deviceScreenWidth',
+] as const;
+export type HostPreferenceName = (typeof HOST_PREFERENCE_NAMES)[number];
+
 /** The most programs one `host.settings.set` adds to the exec allowlist. */
 export const HOST_EXEC_ALLOW_MAX = 32;
 
@@ -1126,6 +1173,20 @@ export const hostSettingsSetSchema = z.object({
   computer: z.enum(HOST_SWITCH_STATES).optional(),
   execMode: z.enum(HOST_EXEC_MODES).optional(),
   execAllow: z.array(hostExecAllowEntrySchema).min(1).max(HOST_EXEC_ALLOW_MAX).optional(),
+  /**
+   * The host's preferences, from the console; sent only to a runner whose
+   * `hello` named `host.preferences`. Each one given replaces the host's
+   * saved choice (`default` clears it); one the host's own environment sets
+   * is left as it is and named in the answer's `pinned`. The release channel
+   * takes effect on the next update check, the rest when the runner restarts,
+   * which it does on its own after answering when one of them changed.
+   */
+  idleStop: z.string().max(8).regex(HOST_IDLE_STOP_PATTERN).optional(),
+  agentUpdates: z.enum(HOST_PREFERENCE_SWITCHES).optional(),
+  whatsapp: z.enum(HOST_PREFERENCE_SWITCHES).optional(),
+  telegram: z.enum(HOST_PREFERENCE_SWITCHES).optional(),
+  deviceScreenWidth: z.string().max(8).regex(HOST_DEVICE_SCREEN_WIDTH_PATTERN).optional(),
+  releaseChannel: z.enum(HOST_RELEASE_CHANNELS).optional(),
 });
 
 export type HostSettingsSetMessage = z.infer<typeof hostSettingsSetSchema>;
@@ -1143,6 +1204,25 @@ export const hostSettingsSchema = z.object({
    * here below what that file can carry, or a saved change would read as lost.
    */
   execAllow: z.array(z.string().max(65_536)).max(65_536),
+  /**
+   * What the host's preferences are now, each as it is in effect (the
+   * environment's, else the saved choice, else `default`), from a runner
+   * that named `host.preferences`.
+   */
+  preferences: z
+    .object({
+      idleStop: z.string().max(16),
+      agentUpdates: z.enum(HOST_PREFERENCE_SWITCHES),
+      whatsapp: z.enum(HOST_PREFERENCE_SWITCHES),
+      telegram: z.enum(HOST_PREFERENCE_SWITCHES),
+      deviceScreenWidth: z.string().max(16),
+      releaseChannel: z.enum(HOST_RELEASE_CHANNELS),
+      /** The ones set by the runner's environment on the host, which the console cannot change. */
+      pinned: z.array(z.enum(HOST_PREFERENCE_NAMES)).max(HOST_PREFERENCE_NAMES.length),
+      /** Whether the runner restarts now to apply a change this message answers. */
+      restarting: z.boolean(),
+    })
+    .optional(),
 });
 
 export type HostSettingsMessage = z.infer<typeof hostSettingsSchema>;

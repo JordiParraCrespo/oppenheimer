@@ -212,6 +212,24 @@ func (s *Service) SetWorkspaces(path string) (domain.Identity, error) {
 	return s.mutate(func(i *domain.Identity) { i.WorkspacesPath = path })
 }
 
+// SetPreferences records the host's settings chosen from the console: each
+// name to its value, and an empty value clears that one. The caller has
+// already checked every value against the form its variable takes.
+func (s *Service) SetPreferences(changes map[string]string) (domain.Identity, error) {
+	return s.mutate(func(i *domain.Identity) {
+		for name, value := range changes {
+			if value == "" {
+				delete(i.Preferences, name)
+				continue
+			}
+			if i.Preferences == nil {
+				i.Preferences = map[string]string{}
+			}
+			i.Preferences[name] = value
+		}
+	})
+}
+
 // MarkRevoked records that the control plane unpaired this host. The first
 // time is the one that stands.
 func (s *Service) MarkRevoked() (domain.Identity, error) {
