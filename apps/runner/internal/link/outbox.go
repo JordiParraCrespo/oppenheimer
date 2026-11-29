@@ -23,7 +23,9 @@ var errOutboxClosed = errors.New("link: outbox closed")
 // outbox is what the one writer drains, in the order that keeps a terminal
 // responsive: every control frame first, then one PTY frame per attachment in
 // turn. A single FIFO would put a keystroke's echo behind another pane's build
-// log; round-robin bounds that wait to one frame per busy attachment.
+// log; round-robin bounds that wait to one frame per busy attachment. An
+// attachment's close is the one control frame queued in its turn instead
+// (pushControlAfter).
 //
 // PTY frames are never dropped: a producer blocks while its attachment's queue
 // is full, which stalls that pane's reads and nothing else. Dropping would cut
@@ -60,6 +62,30 @@ func (o *outbox) pushControl(frame []byte) error {
 		return ErrBackpressure
 	}
 	o.control = append(o.control, frame)
+	o.wakeWriterLocked()
+	return nil
+}
+
+// pushControlAfter queues a control frame behind the frames attachment id
+// already has waiting, or with the control frames when it has none. It is for
+// an attachment's last word (attachment.closed): the control plane forgets the
+// attachment when it reads it, so frames still queued behind it would be lost.
+// It never blocks, and may take the queue one past attachmentQueue.
+func (o *outbox) pushControlAfter(id uint32, frame []byte) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.closed {
+		return errOutboxClosed
+	}
+	queue, waiting := o.queues[id]
+	if !waiting {
+		if len(o.control) >= controlQueue {
+			return ErrBackpressure
+		}
+		o.control = append(o.control, frame)
+	} else {
+		o.queues[id] = append(queue, frame)
+	}
 	o.wakeWriterLocked()
 	return nil
 }
@@ -147,7 +173,7 @@ func (o *outbox) popLocked() ([]byte, bool) {
 	} else {
 		delete(o.queues, id)
 	}
-	if len(queue) == attachmentQueue {
+	if len(queue) >= attachmentQueue {
 		o.wakeProducersLocked()
 	}
 	return frame, true

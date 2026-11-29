@@ -67,6 +67,7 @@
     "eval:bot-places": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-places/run.ts",
     "eval:bot-product-lookup": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-product-lookup/run.ts",
     "eval:bot-react": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-react/run.ts",
+    "eval:bot-weather": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-weather/run.ts",
     "eval:bot-urgent-notice": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-urgent-notice/run.ts",
     "eval:bot-earlier-image": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-earlier-image/run.ts",
     "eval:bot-web-research": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-web-research/run.ts",
