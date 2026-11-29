@@ -50,20 +50,24 @@ export function channelTurn(
     /**
      * The words of the earlier message it is an explicit reply to (quoted on
      * the channel), or null: it is about that message, not a correction of
-     * the request being worked on, so it waits for a turn of its own. Not
-     * carried on a voice note, an image or a `/command`, which wait for their
-     * own turn anyway.
+     * the request being worked on, so it waits for a turn of its own. A voice
+     * note or an image carries it with its pending media; a `/command` opens
+     * as written.
      */
     repliesTo?: string | null;
   },
 ): { turn: BotTurnEntity; opening: BotMessageEntity } {
   const contact = message.contact ?? null;
   const attachments = message.attachments ?? [];
+  const quote = message.repliesTo?.trim() || null;
   // A voice note's or an image's opening is replaced by what the media says
-  // when the turn reads it, so it would lose the quote: it opens without one.
-  // So does a skill's `/command`, which is read from the opening's start.
+  // when the turn reads it, so its quote waits with the media
+  // (`BotOpeningMediaResolver` puts it back). A skill's `/command`, read from
+  // the opening's start, opens as written.
+  const pendingMedia =
+    message.pendingMedia && quote ? { ...message.pendingMedia, quote } : message.pendingMedia;
   const quotes = !message.pendingMedia && parseBotSlashCommand(message.text) === null;
-  const repliesTo = quotes ? message.repliesTo?.trim() || null : null;
+  const repliesTo = quotes ? quote : null;
   const turn = BotTurnEntity.queue({
     ...props,
     conversationId: message.conversationId,
@@ -72,7 +76,7 @@ export function channelTurn(
     sourceKey: message.sourceKey,
     steer:
       contact === null &&
-      repliesTo === null &&
+      quote === null &&
       !message.pendingMedia &&
       maySteer(true, message.text, attachments.length),
     contact,
@@ -86,7 +90,7 @@ export function channelTurn(
     content: repliesTo === null ? message.text : quoting(repliesTo, message.text),
     steps: [],
     position: 0,
-    pendingMedia: message.pendingMedia ?? null,
+    pendingMedia: pendingMedia ?? null,
     attachments,
   });
   return { turn, opening };
@@ -102,6 +106,11 @@ function quoting(repliesTo: string, text: string): string {
     .map((line) => `> ${line}`)
     .join('\n');
   return `${quote}\n\n${text}`;
+}
+
+/** What a read media message says, after the message it replied to when it was a reply. */
+export function withQuote(words: string, quote: string | undefined): string {
+  return quote ? quoting(quote, words) : words;
 }
 
 /**
