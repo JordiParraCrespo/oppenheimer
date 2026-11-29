@@ -9,6 +9,7 @@ import { QueueModule } from '../queue/queue.module';
 import { GmailCallResolver } from './application/gmail-call.resolver';
 import { GmailConnectStateResolver } from './application/gmail-connect-state.resolver';
 import { MailComposeResolver } from './application/mail-compose.resolver';
+import { MailTrackResolver } from './application/mail-track.resolver';
 import { MailWatchResolver } from './application/mail-watch.resolver';
 import { CancelScheduledMailCommandHandler } from './commands/cancel-scheduled-mail/cancel-scheduled-mail.command-handler';
 import { CancelScheduledMailHttpController } from './commands/cancel-scheduled-mail/cancel-scheduled-mail.http.controller';
@@ -34,6 +35,8 @@ import { GmailConnectionOrmEntity } from './database/gmail-connection.orm-entity
 import { GmailConnectionRepository } from './database/gmail-connection.repository';
 import { MailSendOrmEntity } from './database/mail-send.orm-entity';
 import { MailSendRepository } from './database/mail-send.repository';
+import { MailWatchStateOrmEntity } from './database/mail-watch-state.orm-entity';
+import { MailWatchStateRepository } from './database/mail-watch-state.repository';
 import { GmailConnectionMapper } from './gmail-connection.mapper';
 
 import { DocumentAttachmentReaderAdapter } from './infrastructure/document-attachment-reader.adapter';
@@ -46,9 +49,11 @@ import {
   GMAIL_PROVIDER,
   MAIL_SEND_REPOSITORY,
   MAIL_TOKEN_SEALER,
+  MAIL_WATCH_STATE_REPOSITORY,
 } from './mail.di-tokens';
 import { MailResource } from './mail.resource';
 import { MailSendMapper } from './mail-send.mapper';
+import { MailWatchStateMapper } from './mail-watch-state.mapper';
 import { FindGmailConnectionQueryHandler } from './queries/find-gmail-connection/find-gmail-connection.query-handler';
 import { FindGmailConnectionsHttpController } from './queries/find-gmail-connections/find-gmail-connections.http.controller';
 import { FindGmailConnectionsQueryHandler } from './queries/find-gmail-connections/find-gmail-connections.query-handler';
@@ -118,7 +123,11 @@ const queryHandlers: Provider[] = [
   imports: [
     CqrsModule,
     QueueModule,
-    TypeOrmModule.forFeature([GmailConnectionOrmEntity, MailSendOrmEntity]),
+    TypeOrmModule.forFeature([
+      GmailConnectionOrmEntity,
+      MailSendOrmEntity,
+      MailWatchStateOrmEntity,
+    ]),
     AuthzKernelModule.forFeature([MailResource]),
     InboundEventsModule,
   ],
@@ -131,10 +140,13 @@ const queryHandlers: Provider[] = [
     GmailCallResolver,
     MailComposeResolver,
     MailWatchResolver,
+    MailTrackResolver,
+    MailWatchStateMapper,
     MailSendMapper,
     MailMinuteProcessor,
     ...InboundEventsModule.contributeSources([GmailEventSource]),
     { provide: MAIL_SEND_REPOSITORY, useClass: MailSendRepository },
+    { provide: MAIL_WATCH_STATE_REPOSITORY, useClass: MailWatchStateRepository },
     { provide: GMAIL_CONNECTION_REPOSITORY, useClass: GmailConnectionRepository },
     { provide: GMAIL_PROVIDER, useClass: GmailGateway },
     configKeySealer(MAIL_TOKEN_SEALER, {

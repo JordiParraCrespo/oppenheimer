@@ -767,6 +767,7 @@ export type PromptId =
   | "routines/tools-automation.run-history-window-completed-failed"
   | "routines/tools-automation.describe-trigger-gmail-mail-received"
   | "routines/tools-automation.describe-trigger-webhook"
+  | "routines/tools-automation.describe-trigger-gmail-track"
   | "routines/tools-automation.describe-trigger-every-new-message"
   | "routines/tools-automation.describe-digest-runs-none-last"
   | "routines/tools-automation.describe-digest-runs-last-days"
@@ -785,6 +786,8 @@ export type PromptId =
   | "routines/tools.github-trigger-branch"
   | "routines/tools.gmail-trigger-account"
   | "routines/tools.gmail-trigger-query"
+  | "routines/tools.describe-call-gmail-track"
+  | "routines/tools.gmail-trigger-track"
   | "routines/tools.webhook-trigger"
   | "routines/tools.webhook-trigger-twice"
   | "routines/tools.describe-webhook-issued"
@@ -1589,12 +1592,14 @@ export interface PromptSlots {
   "routines/tools-automation.run-history-runs-last-match": { window: string };
   "routines/tools-automation.run-history-window-completed-failed": { completed: string; failed: string; running: string; all: string };
   "routines/tools-automation.describe-trigger-gmail-mail-received": { connectionId: string; query: string };
+  "routines/tools-automation.describe-trigger-gmail-track": { keyAfter: string; states: string; days: string };
   "routines/tools-automation.describe-digest-runs-none-last": { runHistoryDays: string };
   "routines/tools-automation.describe-digest-runs-last-days": { runCount: string; runHistoryDays: string; running: string };
   "routines/tools-automation.describe-place-claude-codes-cloud": { hostId: string };
   "routines/tools-automation.describe-place-s-cloud-owners": { place: string };
   "routines/tools-loop.schedule-loop": { loopSelfPacedMaxMinutes: string };
   "routines/tools-loop.schedule-loop-loop-runs-every": { intervalMinutes: string };
+  "routines/tools.describe-call-gmail-track": { keyAfter: string; watched: string; states: string };
   "routines/tools.routine-of": { routineId: string };
   "routines/tools.routine-triggers-refusal": { index: string; value: string };
   "routines/wake-loop.run": { shown: string; cadence: string; prompt: string };
@@ -2576,6 +2581,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "routines/tools-automation.run-history-window-completed-failed": "In this window: {{completed}} completed, {{failed}} failed, {{running}} running, of {{all}}.",
   "routines/tools-automation.describe-trigger-gmail-mail-received": "gmail mail_received in account {{connectionId}}{{query}}",
   "routines/tools-automation.describe-trigger-webhook": "something posted to its webhook URL",
+  "routines/tools-automation.describe-trigger-gmail-track": ", following each {{keyAfter}} by state ({{states}}) and catching up on the last {{days}} days after a gap",
   "routines/tools-automation.describe-trigger-every-new-message": "(every new message in the inbox)",
   "routines/tools-automation.describe-digest-runs-none-last": "Runs: none in the last {{runHistoryDays}} days.",
   "routines/tools-automation.describe-digest-runs-last-days": "Runs: {{runCount}} in the last {{runHistoryDays}} days{{running}}. Latest:",
@@ -2594,6 +2600,8 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "routines/tools.github-trigger-branch": "Only for this branch; any branch when absent.",
   "routines/tools.gmail-trigger-account": "The Gmail account to watch: its id, address or name.",
   "routines/tools.gmail-trigger-query": "Only mail matching this Gmail search (from:billing@x.com is:important); any new mail when absent.",
+  "routines/tools.describe-call-gmail-track": "the state of each {{keyAfter}} in {{watched}} ({{states}})",
+  "routines/tools.gmail-trigger-track": "Follow items by state instead of waking on each mail, for things like parcels or orders: the routine wakes when an item's state changes, never for a reminder repeating it, and on its first watch, a re-enable or a gap it reads the last reconcile_days of matching mail once, as one wake. key_after is the words just before an item's id in a subject (Shipment, Tracking number); states are the words that say its state, most advanced first (delivered, out for delivery, shipped). Leave out for a watch on new mail.",
   "routines/tools.webhook-trigger": "Runs when something is posted to the routine's webhook URL (a deploy pipeline, Sentry, a form). You never see the URL: the person issues it, and its optional signing secret, on the Routines tab. One per routine. What was posted reaches you as outside data.",
   "routines/tools.webhook-trigger-twice": "A routine has one webhook URL, so at most one webhook trigger.",
   "routines/tools.describe-webhook-issued": "webhook URL issued",
