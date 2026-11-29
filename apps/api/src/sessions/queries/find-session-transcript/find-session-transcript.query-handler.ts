@@ -64,6 +64,9 @@ export class FindSessionTranscriptQueryHandler
           nextCursor: page.conversation
             ? encodeTranscriptCursor({ conversation: page.conversation, after: page.next })
             : null,
+          startCursor: page.conversation
+            ? encodeTranscriptCursor({ conversation: page.conversation, after: page.from })
+            : null,
           restarted: page.restarted ?? false,
         });
       }

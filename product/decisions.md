@@ -2247,6 +2247,13 @@ one its decision belongs to:
   registrable domain of its own, because one app can still set a
   `Domain=` cookie every other preview is sent
   (`research/security-review-2026-11.md`).
+- `design/bots/bots.md` ("Keys stay in Oppenheimer") stored one key per
+  workspace and provider, and a spent key failed every turn until it was
+  replaced. On 2026-11-28 the owner asked for more than one key, with the
+  next one taken once a key's funds run out: a key provider holds up to
+  ten, in order, and a turn the provider refuses for credit before it wrote
+  anything runs again on the next key ("A provider can hold several keys,
+  and a spent one hands over").
 
 - `design/bots/bots.md` said a bot cannot see an earlier message's images
   and asks you to send one again. On 2026-11-28 a bot asked about an image
@@ -2256,6 +2263,12 @@ one its decision belongs to:
   history's note gives, only an image a message of that conversation
   carries (§3.1). A turn not offered the tool (a token
   without `bots:read`, a contact's turn) is told what it was before.
+- The design exports (`mockups/`, the Claude Design canvas frames the
+  console was first built from) were last ported on 2026-10-13 and last
+  synced on 2026-11-06; the console moved on in code. On 2026-11-28 the owner
+  had them removed, and the `design-export-port` skill with them: the design
+  system's code is the source now. The frames notes still name are in git
+  history at `76f39e946`.
 
 ## The design
 
@@ -2999,6 +3012,32 @@ one its decision belongs to:
   days ago and folds the older ones under "Show *n* older" at its foot,
   Linear's "past week" display option. Nothing is archived: the header
   counts every done task, and archiving stays a later step.
+- 2026-11-27: **the browser extension carries a cloud session's chat**
+  ([Cloud agents](design/sessions/cloud-agents.md), "The chat through the
+  extension"). The chat was kept only for the sessions the console launched,
+  from the transcript their hook sends, with replies waiting for the turn to
+  end (2026-11-07). The extension now carries every cloud session's chat
+  from claude.ai's own log, the person's messages included, adopting a
+  session started elsewhere, and posts console replies on claude.ai as the
+  person.
+- 2026-11-28: **a bot closes the sessions it finished with** (`design/bots/bots.md`
+  §2 and §4.2's `close_session`). `close_session` was offered only for a
+  failed session. The owner asked that bots hand heavy work to sessions and
+  subagents, keeping their own context for the conversation, and clean up
+  the sessions they opened once done: a session a bot started is now
+  closed when its work is reported and nothing is left to come back to, and
+  kept, with the reason said, while a review, unpushed work or a follow-up
+  hangs on it. A bot may close only a session it started itself; until
+  then any bot's session was closable by any bot.
+
+- 2026-11-28: **the Inbox's reminder is timed from the turn's end, read or
+  not** (`design/console/inbox.md`, "The timer starts when the session goes
+  idle"). Since 2026-11-27 a session was an item only while its finished
+  turn stayed unread; reading it, which happens within seconds of a turn
+  ending while the session is on screen, stopped the count. Now every open
+  session left at its prompt thirty minutes after a turn ended is listed
+  until it goes back to work or is marked Done, timed from a stored
+  `reportAt`.
 
 ## The roadmap
 
@@ -3089,3 +3128,7 @@ one its decision belongs to:
   OpenClaw and Hermes Agent.
 - 2026-11-20: Slack for bots added (`design/channels/slack-for-bots.md`), Channels §7.2's
   Slack with one app per bot instead of one per workspace.
+- 2026-11-28: **every Inbox card has Done** (`design/console/inbox.md`, "Done on every card"): a waiting session and a pending bot approval get Done on the dock, E and a swipe right like every other card; Done writes only the occurrence's mark (and still takes up a task an agent made), never answers or stops the source, and the dock and a notice say the agent keeps waiting. Reverses 2026-11-24's "no Done while something waits on an answer".
+- 2026-11-28: A session's long messages reach a bot whole (`design/sessions/agent-tools.md` §8, `design/foundations/protocol.md`): a transcript answer stops at its size limit with a resume cursor that picks up at the exact character, instead of quoting 1,500 characters a part and losing a long page's middle; the runner sends a Claude Code text over the chat view's 24 KB cut in pieces the API joins before redacting.
+- 2026-11-29: `web_fetch` finds in a page (`design/bots/bots.md`, the tools table): an optional literal `find` searches the whole text read, past the start the tool shows, and answers at most five passages with their headings; a page fetched without it answers exactly as before. Every turn offering it is told that search finds sources and the page verifies them, to take a detail from the source responsible for it, cite it, and call what it could not confirm unverified (`scripts/evals/bot-web-research`).
+- 2026-11-29: **the owner's channel chat hears one line, then the outcome, and a correction replaces a stale answer** (`design/channels/answering-on-telegram-and-whatsapp.md` §4, issue #1147): a question answered without tools gets only its answer; work gets one acknowledgement before its first tool call (later steps stay in the console, a steer earns one more line); a message the work never took holds back that answer, and the next turn says with `[replaces]` whether its answer replaces it, else the held answer goes first; a quoted reply to an earlier message answers that message and steers nothing; a contact's turn never sends as it goes. A group's bot also keeps out of a question about it that one person answered for another (§6, slice 5).

@@ -55,7 +55,9 @@ export function planSession(
 ): { body: CreateSessionDto; hostId: string } | { refusal: string } {
   if (!input.folder && !project) {
     return {
-      refusal: promptText('sessions/tools.plan-session-refusal-give-project-id'),
+      refusal:
+        sessionPlaceRefusal(input) ??
+        promptText('sessions/tools.plan-session-refusal-give-project-id'),
     };
   }
   const hostId = sessionHostId(input, project, homeHostId);
@@ -174,6 +176,23 @@ export function sessionLaunchRefusal(
 ): string | null {
   const launch = planBotSessionLaunch(sessionAgentOf(input, project), input);
   return 'refusal' in launch ? launch.refusal : null;
+}
+
+/**
+ * Why a `start_session` call names nowhere to work (no project_id and no
+ * folder), or null when it names one. Read off the input alone, so it holds
+ * before any card and before any lookup: no project is ever picked for the
+ * call, and the words tell the model how to call again in the same turn.
+ */
+export function sessionPlaceRefusal(
+  input: Pick<StartSessionInput, 'project_id' | 'folder' | 'repository'>,
+): string | null {
+  if (input.project_id || input.folder) return null;
+  return input.repository
+    ? promptText('sessions/tools.plan-session-refusal-repository-needs-project', {
+        repository: input.repository,
+      })
+    : promptText('sessions/tools.plan-session-refusal-give-project-id');
 }
 
 /** The agent a `start_session` call runs: the one named, the project's default, Claude Code. */

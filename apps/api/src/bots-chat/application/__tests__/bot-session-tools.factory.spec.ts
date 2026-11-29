@@ -128,8 +128,8 @@ function destructiveSession(): WorkSessionEntity {
   return session;
 }
 
-/** A session a bot started whose host could not start it. */
-function failedBotSession(): WorkSessionEntity {
+/** A session a bot started whose host could not start it: this bot (`bot-1`) by default. */
+function failedBotSession(botId = 'bot-1'): WorkSessionEntity {
   const session = WorkSessionEntity.request({
     organizationId: 'org-1',
     projectId: PROJECT,
@@ -139,6 +139,7 @@ function failedBotSession(): WorkSessionEntity {
     agent: 'claude-code',
     name: 'Bump deps',
     origin: 'bot',
+    botId,
   });
   session.recordEvent({
     seq: 1,
@@ -194,6 +195,7 @@ function cloudSession(
     agent,
     place: 'cloud',
     origin,
+    ...(origin === 'bot' ? { botId: 'bot-1' } : {}),
   });
   if (cloudSessionId) {
     session.recordEvent({
@@ -358,6 +360,70 @@ describe('BotSessionToolsFactory', () => {
       ([command]) => (command as CreateSessionCommand).idempotencyKey,
     );
     expect(first).toBe(second);
+  });
+
+  // The regression: a bot that had just created a project called start_session
+  // for its repository without project_id. The refusal came only after the
+  // owner approved the card, in another turn, with no way forward in its words.
+  describe('a call that names nowhere to work', () => {
+    it('is refused in the same turn under Auto, before any card, starting nothing and picking no project', async () => {
+      const { queryBus, commandBus, approvals, call } = setup('auto');
+      const result = await call('start_session', { task: 'Fix the test' });
+      expect(result.isError).toBe(true);
+      expect(result.content).toContain('Nothing was started');
+      expect(result.content).toContain('Call start_session again in this turn');
+      expect(result.content).toContain('ask the person which they mean rather than picking one');
+      expect(approvals.request).not.toHaveBeenCalled();
+      expect(commandBus.execute).not.toHaveBeenCalled();
+      // No project is looked up, so none can be chosen for the bot.
+      expect(queryBus.execute).not.toHaveBeenCalled();
+    });
+
+    it('names the repository it was given and asks for the project that holds it, picking none', async () => {
+      const { queryBus, commandBus, approvals, call } = setup('auto');
+      const result = await call('start_session', {
+        task: 'Fix the test',
+        repository: 'acme/xrp-mobile',
+      });
+      expect(result.isError).toBe(true);
+      expect(result.content).toContain('repository acme/xrp-mobile was given without a project_id');
+      expect(approvals.request).not.toHaveBeenCalled();
+      expect(commandBus.execute).not.toHaveBeenCalled();
+      expect(queryBus.execute).not.toHaveBeenCalled();
+    });
+
+    it('is refused under Full access too, and the retry with the project starts exactly one session', async () => {
+      const { commandBus, call } = setup('full');
+      const refused = await call('start_session', {
+        task: 'Fix the test',
+        repository: 'acme/xrp-mobile',
+      });
+      expect(refused.isError).toBe(true);
+      expect(commandBus.execute).not.toHaveBeenCalled();
+      const started = await call('start_session', {
+        task: 'Fix the test',
+        repository: 'acme/xrp-mobile',
+        project_id: PROJECT,
+      });
+      expect(started.isError).toBeFalsy();
+      expect(started.content).toContain('Started session session-1');
+      expect(commandBus.execute).toHaveBeenCalledTimes(1);
+      expect((commandBus.execute.mock.calls[0][0] as CreateSessionCommand).input).toMatchObject({
+        projectId: PROJECT,
+        checkouts: [{ githubRepoId: 42 }],
+      });
+    });
+
+    it('lets the retry with the project raise its card in the same turn under Auto', async () => {
+      const { approvals, call } = setup('auto');
+      await call('start_session', { task: 'Fix the test' });
+      await call('start_session', { task: 'Fix the test', project_id: PROJECT });
+      expect(approvals.request).toHaveBeenCalledTimes(1);
+      expect(approvals.request.mock.calls[0][0].input).toEqual({
+        task: 'Fix the test',
+        project_id: PROJECT,
+      });
+    });
   });
 
   it('refuses a repository the project does not hold, as an error naming the ones it does, starting nothing', async () => {
@@ -972,6 +1038,21 @@ describe('BotSessionToolsFactory', () => {
       queryBus.execute.mockResolvedValue(cloud);
       const result = await call('close_session', { session_id: cloud.id });
       expect(result.content).toBe(`Session ${cloud.id} is closed.`);
+    });
+
+    // What breaks this: a bot woken by a finished session it only followed
+    // closed it, though another bot had started it and meant to come back.
+    it('refuses a session another bot started, under either permission, closing nothing', async () => {
+      for (const permission of ['auto', 'full'] as const) {
+        const { queryBus, commandBus, approvals, call } = setup(permission);
+        const theirs = failedBotSession('bot-2');
+        queryBus.execute.mockResolvedValue(theirs);
+        const result = await call('close_session', { session_id: theirs.id });
+        expect(result.isError).toBe(true);
+        expect(result.content).toContain('was started by another bot');
+        expect(approvals.request).not.toHaveBeenCalled();
+        expect(commandBus.execute).not.toHaveBeenCalled();
+      }
     });
 
     it('refuses a session the person started, under either permission, closing nothing', async () => {

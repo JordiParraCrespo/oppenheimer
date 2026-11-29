@@ -28,6 +28,7 @@ import {
   sessionActionAnswer,
   sessionHostId,
   sessionLaunchRefusal,
+  sessionPlaceRefusal,
   sessionSummary,
 } from '../bot-session-tool.mapper';
 import { promptText } from '../domain/bot-prompt-text.policy';
@@ -194,6 +195,10 @@ export class BotSessionToolsFactory implements BotToolArea {
         watch: z.boolean().optional().describe(promptText('sessions/tools.start-session-watch')),
       }),
       summarize: async (input, context) => {
+        // A call that names nowhere to work is refused here, in the turn that made it,
+        // rather than on a card the owner approves only to see it fail.
+        const unplaced = sessionPlaceRefusal(input);
+        if (unplaced) throw new BotToolRefusal(unplaced);
         // A project the owner cannot read still gets a card, naming it by id: the call says why.
         const project = input.project_id
           ? await this.project(context, input.project_id).catch(() => null)
@@ -550,7 +555,7 @@ export class BotSessionToolsFactory implements BotToolArea {
           .optional()
           .describe(promptText('sessions/tools.close-session-accept-unpushed-work')),
       }),
-      refusal: botSessionRefusal,
+      refusal: (session, context) => botSessionRefusal(session, context.botId),
       doneHere: (session) => session.closesWithoutItsHost,
       summary: (session, input) => closeSummary(session, input.accept_unpushed_work === true),
       command: (input, context) =>
@@ -574,7 +579,7 @@ export class BotSessionToolsFactory implements BotToolArea {
     verb: SessionActionVerb;
     description: string;
     input: Input;
-    refusal?: (session: WorkSessionEntity) => string | null;
+    refusal?: (session: WorkSessionEntity, context: BotToolCallContext) => string | null;
     /** Whether the command finishes here, with no host to wait for. */
     doneHere?: (session: WorkSessionEntity) => boolean;
     summary: (session: WorkSessionEntity, input: z.output<Input>) => string;
@@ -585,7 +590,7 @@ export class BotSessionToolsFactory implements BotToolArea {
   }): BotToolDefinition {
     const allowed = async (context: BotToolCallContext, sessionId: string) => {
       const session = await this.session(context, sessionId);
-      const refusal = spec.refusal?.(session);
+      const refusal = spec.refusal?.(session, context);
       if (refusal) throw new BotToolRefusal(refusal);
       return session;
     };

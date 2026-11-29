@@ -418,7 +418,7 @@
     "showAll": "Show all projects",
     "pinnedOnly": "Pinned only",
     "showHidden": "Show hidden sessions",
-    "unattended": "Remind me after 30 minutes unread",
+    "unattended": "Remind me 30 minutes after a session goes idle",
     "newProject": "New project…",
     "allStatuses": "All statuses",
     "statuses": {

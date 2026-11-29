@@ -21,7 +21,7 @@ import type { TelegramAccountRepositoryPort } from '../database/telegram-account
 import type { TelegramMessageRepositoryPort } from '../database/telegram-message.repository.port';
 import { TelegramOwnerWroteDomainEvent } from '../domain/events/telegram-owner-wrote.domain-event';
 import { TelegramAccountEntity } from '../domain/telegram-account.entity';
-import type { TelegramMessageDraft } from '../domain/telegram-message.types';
+import type { TelegramMessage, TelegramMessageDraft } from '../domain/telegram-message.types';
 import { TelegramAccountMapper } from '../telegram-account.mapper';
 import { TelegramMessageMapper } from '../telegram-message.mapper';
 
@@ -104,6 +104,7 @@ function fakeMessages(
     search: vi.fn(async () => []),
     countBotSendsSince: vi.fn(async () => 0),
     wroteInChatSince: vi.fn(async () => false),
+    findByExternalId: vi.fn(async () => null),
     ...overrides,
   };
 }
@@ -367,6 +368,48 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
       text: 'Is the build green?',
     });
     expect(events[1]).toBeNull();
+  });
+
+  // What breaks this: the owner's reply to an older bubble reaching the bot as
+  // a bare line it reads as a correction of the request in flight, or quoting
+  // a message of another chat.
+  it('carries the words of the message the owner’s reply quotes, from the batch or the chat’s store', async () => {
+    const messages = fakeMessages({
+      findByExternalId: vi.fn(async (_ref, chatId: string, externalId: string) =>
+        chatId === '123456789' && externalId === '40'
+          ? ({ text: 'CI is red on main: 2 tests fail.' } as TelegramMessage)
+          : null,
+      ),
+    });
+    const linked = account({ status: 'connected' });
+    linked.answerAs('0b3e2a1c-4444-4c5d-8e6f-70819203b4c5');
+    const { code } = linked.openOwnerLink(new Date());
+    linked.claimOwner(code, '123456789', new Date());
+    const quoting = { ...inbound, text: 'Which tests?', replyToId: '40' };
+    const lost = { ...inbound, key: '123456789/44', id: '44', text: 'And now?', replyToId: '9' };
+    const sameBatch = {
+      ...inbound,
+      key: '123456789/45',
+      id: '45',
+      text: 'Is it flaky?',
+      replyToId: '44',
+    };
+    await new ReceiveTelegramMessagesCommandHandler(
+      fakeAccounts([linked]).repository,
+      messages,
+      new TelegramMessageMapper(),
+      fakeAnswers(fakeAccounts([linked]).repository, messages),
+    ).execute(
+      new ReceiveTelegramMessagesCommand({ hostId: HOST, messages: [quoting, lost, sameBatch] }),
+    );
+
+    const [drafts, owed] = vi.mocked(messages.insertMany).mock.calls[0] ?? [];
+    const events = (drafts ?? []).map((draft) => owed?.eventFor(draft)?.('0') ?? null);
+    expect(events.map((event) => [event?.text, event?.repliesTo])).toEqual([
+      ['Which tests?', 'CI is red on main: 2 tests fail.'],
+      ['And now?', null],
+      ['Is it flaky?', 'And now?'],
+    ]);
   });
 
   // What breaks this: the owner's first message, sent with the /start that

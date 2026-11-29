@@ -157,8 +157,8 @@
   },
   "unattended": {
     "short": "{{name}} espera para seguir adelante",
-    "title": "{{name}} lleva más de 30 minutos sin leer",
-    "body": "Su turno terminó y nadie la ha abierto desde entonces. Responde aquí para ver lo que hizo y darle el siguiente paso, o abre la sesión.",
+    "title": "{{name}} lleva más de 30 minutos inactiva",
+    "body": "Su turno terminó hace más de 30 minutos y espera desde entonces. Responde aquí para ver lo que hizo y darle el siguiente paso, o abre la sesión.",
     "reply": "Responder aquí",
     "hideReply": "Ocultar respuesta",
     "chat": "{{name}}, en directo"
@@ -205,7 +205,11 @@
     "label": "Moverse por la bandeja",
     "previous": "Anterior",
     "next": "Siguiente",
-    "done": "Hecho"
+    "done": "Hecho",
+    "stillWaiting": {
+      "session": "Hecho solo oculta esta tarjeta. El agente sigue esperando tu respuesta en su sesión.",
+      "approval": "Hecho solo oculta esta tarjeta. El bot sigue esperando tu decisión en su chat."
+    }
   },
   "alert": {
     "doneTitle": "{{name}} terminó su turno",

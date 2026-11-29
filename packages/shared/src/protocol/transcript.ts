@@ -86,6 +86,14 @@ export type TranscriptReadMessage = z.infer<typeof transcriptReadSchema>;
  * in Claude Code's shape as `attachment.chat` carries them, already cut to
  * the chat's own bounds on the host. `entries` is always an array, empty
  * for a page with nothing in it, never null.
+ *
+ * A Claude Code text over the chat view's cut is not cut on a page: it comes
+ * whole, in pieces across consecutive entries of its line (the same `uuid`).
+ * Each piece after the first is its entry's first block and carries
+ * `continues`, the byte of the text it starts at; every piece but the last is
+ * `truncated`. The control plane joins them back where each starts where the
+ * text so far ends, and keeps one after a gap (a piece past the page's
+ * bounds) apart, cut (`session-transcript.mapper.ts`).
  */
 export const transcriptPageSchema = z.object({
   type: z.literal('transcript.page'),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type ContentPane, resolveContentPane, screenOwnsBar } from './pane';
+import { type ContentPane, resolveContentPane, screenHidesTabBar, screenOwnsBar } from './pane';
 
 /**
  * Which pane the shell draws is decided by the route, and the rule is the one
@@ -45,5 +45,14 @@ describe('screenOwnsBar', () => {
   it('leaves the bar to the shell unless a route in the chain claims it', () => {
     expect(screenOwnsBar([{ staticData: {} }, { staticData: {} }])).toBe(false);
     expect(screenOwnsBar([{ staticData: {} }, { staticData: { bar: 'own' as const } }])).toBe(true);
+  });
+});
+
+describe('screenHidesTabBar', () => {
+  it('keeps the phone tab bar unless a route in the chain hides it, as a session does', () => {
+    expect(screenHidesTabBar([{ staticData: {} }, { staticData: {} }])).toBe(false);
+    expect(
+      screenHidesTabBar([{ staticData: {} }, { staticData: { tabBar: 'hidden' as const } }]),
+    ).toBe(true);
   });
 });

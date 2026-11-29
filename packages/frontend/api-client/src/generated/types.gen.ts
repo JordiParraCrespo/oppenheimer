@@ -1616,6 +1616,17 @@ export type SessionCloudRunResponseDto = {
     syncedAt: string;
 };
 
+export type SessionLastReportResponseDto = {
+    /**
+     * The turn, named as `unreadReport` names it.
+     */
+    hash: string;
+    /**
+     * When the turn ended: the agent came back to its prompt.
+     */
+    at: string;
+};
+
 export type SessionCloseRequestResponseDto = {
     /**
      * When the close was asked for.
@@ -1751,6 +1762,10 @@ export type SessionResponseDto = {
      * The finished turn nobody has read yet (`ready-for-review`, the console’s blue dot), named the same while it stays unread, whatever else the log records: what `POST /sessions/{id}/report/acknowledge` reads. Null when there is none or it was read.
      */
     unreadReport: string | null;
+    /**
+     * The last finished turn, whether or not anybody read it: the Inbox reminds you of a session left at its prompt thirty minutes after this. Null before any turn has ended.
+     */
+    lastReport: SessionLastReportResponseDto | null;
     /**
      * What the control plane could not do for this request. Empty on a read; `host_offline` means the command was recorded but no link to the host exists, so the work is owed.
      */
@@ -1953,6 +1968,10 @@ export type SessionTranscriptPageResponseDto = {
      */
     nextCursor: string | null;
     /**
+     * Pass as `cursor` to read this page again from its first entry. Null when nothing could be read.
+     */
+    startCursor: string | null;
+    /**
      * The agent has written nothing after this page yet.
      */
     atEnd: boolean;
@@ -2095,6 +2114,68 @@ export type AppendedCloudTranscriptResponseDto = {
     accepted: number;
 };
 
+export type RecordCloudEventsRequest = {
+    cloudSessionId: string;
+    title?: string;
+    events: Array<{
+        id: string;
+        line: string;
+    }>;
+    from: number;
+};
+
+export type RecordedCloudEventsResponseDto = {
+    /**
+     * The session the events are kept under; null for one closed in the console.
+     */
+    sessionId?: string | null;
+    /**
+     * How many of the events were new; one already held is not.
+     */
+    accepted: number;
+};
+
+export type ClaimCloudRepliesRequest = {
+    wait?: number;
+};
+
+export type ClaimedCloudReplyResponseDto = {
+    id: string;
+    /**
+     * The claude.ai session to post it to (`session_…`).
+     */
+    cloudSessionId: string;
+    /**
+     * What the person typed, to post as their message.
+     */
+    text: string;
+};
+
+export type ClaimedCloudRepliesResponseDto = {
+    /**
+     * Oldest first.
+     */
+    replies: Array<ClaimedCloudReplyResponseDto>;
+};
+
+export type ReleaseCloudReplyRequest = {
+    reason?: string;
+};
+
+export type ReleasedCloudReplyResponseDto = {
+    /**
+     * Whether it was the caller’s claim, now handed back.
+     */
+    released: boolean;
+};
+
+export type ConfirmedCloudReplyResponseDto = {
+    /**
+     * Whether it was the caller’s claim, still held, now final.
+     */
+    delivered: boolean;
+};
+
 export type TakeCloudReplyRequest = {
     cloudSessionId: string;
     wait?: number;
@@ -2128,9 +2209,9 @@ export type CloudChatReplyResponseDto = {
      */
     collectedAt?: string | null;
     /**
-     * How it reached the agent: `hook`, the session’s Stop hook took it at the end of a turn; `host`, a host signed in to the session’s claude.ai account sent it, which wakes an idle session. Null while it waits.
+     * How it reached the agent: `hook`, the session’s Stop hook took it at the end of a turn; `host`, a host signed in to the session’s claude.ai account sent it, which wakes an idle session; `browser`, the browser extension posted it on claude.ai as its author, which the session runs at once. Null while it waits.
      */
-    deliveredVia?: 'hook' | 'host';
+    deliveredVia?: 'hook' | 'host' | 'browser';
 };
 
 export type CloudChatResponseDto = {
@@ -2142,6 +2223,14 @@ export type CloudChatResponseDto = {
      * The number to ask from next.
      */
     next: number;
+    /**
+     * How many lines the copy holds before `next`. A reader that has read fewer since it read with no `from` missed lines that landed below what it read (a stretch of the log sent after a newer one): read again with no `from`.
+     */
+    held: number;
+    /**
+     * Where the lines come from: `hook`, the transcript the session’s hook sends; `browser`, the session’s log on claude.ai, which the browser extension reads. When it changes, the lines are numbered anew: read again from 0.
+     */
+    source: 'hook' | 'browser';
     /**
      * The replies typed here, oldest first.
      */
@@ -4550,6 +4639,19 @@ export type UpdateBotGroupRequest = {
     position?: number;
 };
 
+export type ModelProviderKeyResponseDto = {
+    id: string;
+    /**
+     * The key's last four characters, so a person can tell which one it is.
+     */
+    keyHint: string;
+    /**
+     * When a call on it was refused because the account behind it is out of credit or quota; null while it is not known to be spent. Calls move on to the next key, and come back to a spent one only once every key is spent.
+     */
+    spentAt: string | null;
+    updatedAt: string;
+};
+
 export type ModelProviderCredentialResponseDto = {
     provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'groq' | 'elevenlabs';
     /**
@@ -4557,9 +4659,13 @@ export type ModelProviderCredentialResponseDto = {
      */
     configured: boolean;
     /**
-     * The key's last four characters, so a person can tell which one is stored.
+     * The first key's last four characters, so a person can tell which one is stored.
      */
     keyHint: string | null;
+    /**
+     * Every key stored for the provider, in the order a call tries them while none is spent. A sign-in is one.
+     */
+    keys: Array<ModelProviderKeyResponseDto>;
     updatedAt: string | null;
     /**
      * Whether a new bot starts on this provider: the one the workspace marked, else the key it stored first, else Anthropic. Exactly one row is.
@@ -4568,6 +4674,14 @@ export type ModelProviderCredentialResponseDto = {
 };
 
 export type PutModelProviderCredentialRequest = {
+    apiKey: string;
+};
+
+export type AddModelProviderKeyRequest = {
+    apiKey: string;
+};
+
+export type ReplaceModelProviderKeyRequest = {
     apiKey: string;
 };
 
@@ -11463,6 +11577,126 @@ export type AppendCloudTranscriptResponses = {
 
 export type AppendCloudTranscriptResponse = AppendCloudTranscriptResponses[keyof AppendCloudTranscriptResponses];
 
+export type RecordCloudEventsData = {
+    body: RecordCloudEventsRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sessions/cloud-events';
+};
+
+export type RecordCloudEventsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * SESSIONS_054 — The session with that id is not a Claude Code cloud session
+     */
+    409: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
+};
+
+export type RecordCloudEventsError = RecordCloudEventsErrors[keyof RecordCloudEventsErrors];
+
+export type RecordCloudEventsResponses = {
+    200: RecordedCloudEventsResponseDto;
+};
+
+export type RecordCloudEventsResponse = RecordCloudEventsResponses[keyof RecordCloudEventsResponses];
+
+export type ClaimCloudRepliesData = {
+    body: ClaimCloudRepliesRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sessions/cloud-replies/claim';
+};
+
+export type ClaimCloudRepliesErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
+};
+
+export type ClaimCloudRepliesError = ClaimCloudRepliesErrors[keyof ClaimCloudRepliesErrors];
+
+export type ClaimCloudRepliesResponses = {
+    200: ClaimedCloudRepliesResponseDto;
+};
+
+export type ClaimCloudRepliesResponse = ClaimCloudRepliesResponses[keyof ClaimCloudRepliesResponses];
+
+export type ReleaseCloudReplyData = {
+    body: ReleaseCloudReplyRequest;
+    path: {
+        replyId: string;
+    };
+    query?: never;
+    url: '/api/v1/sessions/cloud-replies/{replyId}/release';
+};
+
+export type ReleaseCloudReplyErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type ReleaseCloudReplyError = ReleaseCloudReplyErrors[keyof ReleaseCloudReplyErrors];
+
+export type ReleaseCloudReplyResponses = {
+    200: ReleasedCloudReplyResponseDto;
+};
+
+export type ReleaseCloudReplyResponse = ReleaseCloudReplyResponses[keyof ReleaseCloudReplyResponses];
+
+export type ConfirmCloudReplyData = {
+    body?: never;
+    path: {
+        replyId: string;
+    };
+    query?: never;
+    url: '/api/v1/sessions/cloud-replies/{replyId}/delivered';
+};
+
+export type ConfirmCloudReplyErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type ConfirmCloudReplyError = ConfirmCloudReplyErrors[keyof ConfirmCloudReplyErrors];
+
+export type ConfirmCloudReplyResponses = {
+    200: ConfirmedCloudReplyResponseDto;
+};
+
+export type ConfirmCloudReplyResponse = ConfirmCloudReplyResponses[keyof ConfirmCloudReplyResponses];
+
 export type CollectCloudReplyData = {
     body: TakeCloudReplyRequest;
     path?: never;
@@ -11550,7 +11784,7 @@ export type FindCloudChatData = {
          */
         limit?: number;
         /**
-         * The number of the first line to read: a read’s `next`, or 0
+         * The number of the first line to read: a read’s `next`; absent, the copy’s first line (`start`)
          */
         from?: number;
     };
@@ -17170,6 +17404,134 @@ export type PutModelProviderCredentialResponses = {
 };
 
 export type PutModelProviderCredentialResponse = PutModelProviderCredentialResponses[keyof PutModelProviderCredentialResponses];
+
+export type AddModelProviderKeyData = {
+    body: AddModelProviderKeyRequest;
+    path: {
+        provider: string;
+    };
+    query?: never;
+    url: '/api/v1/model-providers/{provider}/keys';
+};
+
+export type AddModelProviderKeyErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_012 — No such model provider
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_049 — The provider holds as many keys as it can
+     */
+    409: ProblemDetailsDto;
+    /**
+     * BOTS_017 — ChatGPT connects by signing in, not with a key
+     */
+    422: ProblemDetailsDto;
+    /**
+     * BOTS_011 — Model providers are not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type AddModelProviderKeyError = AddModelProviderKeyErrors[keyof AddModelProviderKeyErrors];
+
+export type AddModelProviderKeyResponses = {
+    204: void;
+};
+
+export type AddModelProviderKeyResponse = AddModelProviderKeyResponses[keyof AddModelProviderKeyResponses];
+
+export type DeleteModelProviderKeyData = {
+    body?: never;
+    path: {
+        provider: string;
+        keyId: string;
+    };
+    query?: never;
+    url: '/api/v1/model-providers/{provider}/keys/{keyId}';
+};
+
+export type DeleteModelProviderKeyErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_012 — No such model provider
+     */
+    404: ProblemDetailsDto;
+};
+
+export type DeleteModelProviderKeyError = DeleteModelProviderKeyErrors[keyof DeleteModelProviderKeyErrors];
+
+export type DeleteModelProviderKeyResponses = {
+    204: void;
+};
+
+export type DeleteModelProviderKeyResponse = DeleteModelProviderKeyResponses[keyof DeleteModelProviderKeyResponses];
+
+export type ReplaceModelProviderKeyData = {
+    body: ReplaceModelProviderKeyRequest;
+    path: {
+        provider: string;
+        keyId: string;
+    };
+    query?: never;
+    url: '/api/v1/model-providers/{provider}/keys/{keyId}';
+};
+
+export type ReplaceModelProviderKeyErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_050 — Provider key not found
+     *
+     * BOTS_012 — No such model provider
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_017 — ChatGPT connects by signing in, not with a key
+     */
+    422: ProblemDetailsDto;
+    /**
+     * BOTS_011 — Model providers are not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type ReplaceModelProviderKeyError = ReplaceModelProviderKeyErrors[keyof ReplaceModelProviderKeyErrors];
+
+export type ReplaceModelProviderKeyResponses = {
+    204: void;
+};
+
+export type ReplaceModelProviderKeyResponse = ReplaceModelProviderKeyResponses[keyof ReplaceModelProviderKeyResponses];
 
 export type SetDefaultModelProviderData = {
     body?: never;

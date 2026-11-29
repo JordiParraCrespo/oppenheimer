@@ -12,6 +12,7 @@ import {
   botTakesImages,
   isChannelOrigin,
 } from '@oppenheimer/shared';
+import type { TurnCredential } from '../../bots/application/turn-credentials.port';
 import {
   BOT_DOCUMENT_REPOSITORY,
   BOT_MEMORY_FACT_REPOSITORY,
@@ -46,6 +47,7 @@ import type { OwnerHost, OwnerHostsPort } from '../infrastructure/owner-hosts.po
 import { BotApprovalRequestFactory } from './bot-approval-request.factory';
 import { BotApprovalStartedPolicy, type BotTurnShape } from './bot-approval-started.policy';
 import { BotAutoReviewerFactory } from './bot-auto-reviewer.factory';
+import { BotHeldReplyResolver } from './bot-held-reply.resolver';
 import { BotModelAccessResolver } from './bot-model-access.resolver';
 import { BotOwnerPermissionsResolver } from './bot-owner-permissions.resolver';
 import { BotOwnerScopeResolver } from './bot-owner-scope.resolver';
@@ -80,6 +82,9 @@ export type BotTurnContext = Omit<BotTurnRequest, 'signal' | 'scratchDir' | 'ste
  * provider refusing the account reads nothing and ends at once
  * (`bot-provider-hold.policy.ts`).
  */
+/** A turn ready to run, and the credential it runs on, which a refusal for credit reports (`TurnCredentialsPort.spent`). */
+export type ResolvedBotTurn = BotTurnShape<BotTurnContext> & { credential: TurnCredential };
+
 @Injectable()
 export class BotTurnContextResolver {
   constructor(
@@ -106,11 +111,12 @@ export class BotTurnContextResolver {
     private readonly approvalStarted: BotApprovalStartedPolicy,
     private readonly hold: BotTurnHoldPolicy,
     private readonly voiceReplies: BotVoiceReplyResolver,
+    private readonly held: BotHeldReplyResolver,
   ) {}
 
   private readonly logger = new Logger(BotTurnContextResolver.name);
 
-  async resolve(turn: BotTurnEntity, now: Date): Promise<BotTurnShape<BotTurnContext> | null> {
+  async resolve(turn: BotTurnEntity, now: Date): Promise<ResolvedBotTurn | null> {
     if (!(await this.channels.answerable(turn))) return null;
     if (await this.hold.held(turn, now)) return null;
     const { prompt, images, command, message } = await this.opening.resolve(turn);
@@ -145,9 +151,10 @@ export class BotTurnContextResolver {
       preset: bot.permission,
       permissions,
     });
+    const { keyId: _keyId, ...access } = credential;
     const model = {
       provider: turn.provider,
-      ...credential,
+      ...access,
       model: turn.model,
       effort: ENGINE_EFFORTS.includes(turn.effort ?? '') ? (turn.effort as BotEffort) : null,
     };
@@ -254,6 +261,7 @@ export class BotTurnContextResolver {
           voiceReplyMaxChars,
           channel: isChannelOrigin(turn.origin) ? turn.origin : null,
           asItGoes: sendsAsItGoes(turn),
+          heldReply: await this.held.before(turn),
         }),
         composeTurnMessage(
           reach.skills ? command : null,
@@ -268,7 +276,8 @@ export class BotTurnContextResolver {
       // against the window its last turn reported.
       contextWindow: lastContext?.window ?? null,
     };
-    return this.approvalStarted.shape(message, request);
+    const shape = await this.approvalStarted.shape(message, request);
+    return shape && { ...shape, credential };
   }
 
   /**

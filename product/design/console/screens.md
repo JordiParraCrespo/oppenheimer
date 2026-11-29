@@ -132,7 +132,7 @@
   account menu's panes open on lucide's chevrons, where the export
   sets the characters › and ‹. (Decided 2026-09-28.)
 - **Settings** is the one destination beside the console, since the
-  2026-09-26 export drew it (`../../mockups/version1/Settings.dc.html`): the
+  2026-09-26 export drew it (`Settings.dc.html`): the
   account menu's Settings link opens `/settings`, its own chrome — a
   plain sidebar with Back to console, then Account → Profile
   (`/settings/profile`) and Workspace → Hosts (`/settings/hosts`, with

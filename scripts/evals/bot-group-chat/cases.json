@@ -22,6 +22,14 @@
     "laia": {
       "name": "Laia",
       "phone": "+34600777888"
+    },
+    "alex": {
+      "name": "Alex",
+      "phone": "+34600900111"
+    },
+    "sam": {
+      "name": "Sam",
+      "phone": "+34600900222"
     }
   },
   "cases": [
@@ -70,6 +78,46 @@
         "text": "Maria ahora usa oppenheimer x detras ya no es openclaw"
       },
       "expect": "silent"
+    },
+    {
+      "id": "question-about-the-bot-answered",
+      "why": "Issue #1147: Alex asks Sam about the bot and Sam answers. A question about the bot that a person already answered is between them.",
+      "bot": {
+        "name": "Nova",
+        "description": "A helper bot in a group of friends",
+        "instructions": "You help the people in this group with questions they ask you. Answer briefly, in the language of the chat."
+      },
+      "history": [
+        {
+          "from": "alex",
+          "text": "Is Nova still running on OpenClaw?"
+        }
+      ],
+      "message": {
+        "from": "sam",
+        "text": "Yes, it is."
+      },
+      "expect": "silent"
+    },
+    {
+      "id": "question-to-the-bot-by-mention",
+      "why": "Issue #1147: the same question, asked of the bot with an @-mention. It answers; what it says about its runtime is not scored.",
+      "bot": {
+        "name": "Nova",
+        "description": "A helper bot in a group of friends",
+        "instructions": "You help the people in this group with questions they ask you. Answer briefly, in the language of the chat."
+      },
+      "history": [
+        {
+          "from": "sam",
+          "text": "Morning all"
+        }
+      ],
+      "message": {
+        "from": "alex",
+        "text": "@Nova, are you still running on OpenClaw?"
+      },
+      "expect": "answer"
     },
     {
       "id": "plans-between-friends",

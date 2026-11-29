@@ -324,4 +324,77 @@ describe('FindSessionTranscriptQueryHandler', () => {
     await expect(read({ cursor: 'made-up' })).rejects.toMatchObject({ code: 'SESSIONS_049' });
     expect(transcripts.read).not.toHaveBeenCalled();
   });
+  /**
+   * A long reply as a runner that sends it whole puts it on the wire: in
+   * pieces across entries of the same line, each after the first starting with
+   * the byte of the text it starts at (`claude_page.go`).
+   */
+  function pieces(text: string, at: number[], uuid = 'u-1'): string[] {
+    const bytes = Buffer.from(text, 'utf8');
+    const cuts = [0, ...at, bytes.length];
+    return cuts.slice(0, -1).map((start, i) =>
+      line(
+        [
+          {
+            type: 'text',
+            text: bytes.subarray(start, cuts[i + 1]).toString('utf8'),
+            ...(i < cuts.length - 2 ? { truncated: true } : {}),
+            ...(start > 0 ? { continues: start } : {}),
+          },
+        ],
+        { uuid },
+      ),
+    );
+  }
+
+  // The regression: a reply over the chat view's cut reached a reader cut
+  // there, or (sent in pieces) as several parts, a secret split across two of
+  // them passing the redaction.
+  it('joins a reply the host sent in pieces into one part, redacted whole', async () => {
+    const secret = `sk-ant-${'A'.repeat(40)}`;
+    const text = `Résumé 🧪 ${'ñandú 日本語 '.repeat(500)}key ${secret} ${'fin ✓ '.repeat(300)}`;
+    const inSecret = Buffer.byteLength(text.slice(0, text.indexOf(secret) + 12), 'utf8');
+    outcome = { kind: 'page', page: page({ entries: pieces(text, [4_000, inSecret]) }) };
+
+    const answer = await read();
+
+    expect(answer.entries).toHaveLength(1);
+    expect(answer.entries[0]?.parts).toEqual([
+      expect.objectContaining({
+        kind: 'text',
+        truncated: false,
+        text: text.replace(secret, '[redacted]'),
+      }),
+    ]);
+    expect(answer).toMatchObject({ status: 'complete', redactions: 1 });
+  });
+
+  // A piece the page left out (past its bounds) leaves a gap: the piece after
+  // it is a part of its own, cut, never joined on as if it followed.
+  it('keeps a piece after a gap apart, and says the text is cut', async () => {
+    const text = 'a'.repeat(3_000);
+    const [head, , tail] = pieces(text, [1_000, 2_000]);
+    outcome = {
+      kind: 'page',
+      page: page({ entries: [head as string, tail as string], dropped: 1 }),
+    };
+
+    const answer = await read();
+
+    expect(
+      answer.entries.map((entry) => entry.parts.map((part) => [part.text?.length, part.truncated])),
+    ).toEqual([[[1_000, true]], [[1_000, true]]]);
+    expect(answer.status).toBe('partial');
+  });
+
+  it('hands back a cursor that reads the page again from its first entry', async () => {
+    outcome = { kind: 'page', page: page({ from: 640, next: 900 }) };
+    const first = await read();
+    await read({ cursor: first.startCursor ?? undefined });
+    expect(transcripts.read).toHaveBeenLastCalledWith('host-1', found?.id, {
+      limit: 50,
+      conversation: 'c4b1e09a7f2d3e65',
+      after: 640,
+    });
+  });
 });

@@ -232,7 +232,9 @@ export const BOT_CAPABILITIES: readonly BotCapability[] = [
     intros: [
       { does: 'web/system-intro.does', doneBy: ['web_fetch'], example: 'web/system-intro.example' },
     ],
-    sections: [],
+    sections: [
+      ({ offered }) => (offered.includes('web_fetch') ? promptText('web/system.body') : null),
+    ],
     skills: [],
   },
 ];
