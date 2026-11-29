@@ -6,7 +6,8 @@
 // layer that the table below allows; the bounded contexts live under
 // internal/ and may never import each other.
 //
-//   - `<ctx>/domain` imports only core/problem, auth/scope and the scope catalog.
+//   - `<ctx>/domain` imports only core/problem, auth/scope, the pure helpers
+//     core/wiretext and core/batch, and the scope catalog.
 //   - `<ctx>/app` adds auth (the Principal) and core — never an adapter,
 //     never another context.
 //   - `<ctx>/adapters/*` import their own context's app and domain, the wire
@@ -118,10 +119,10 @@ func violatesShared(from, to string) string {
 	_, layer := split(from)
 	switch layer {
 	case "domain":
-		if to == "core/problem" || to == "auth/scope" {
+		if to == "core/problem" || to == "auth/scope" || to == "core/wiretext" || to == "core/batch" {
 			return ""
 		}
-		return "domain may only use core/problem and auth/scope from the shared toolkit"
+		return "domain may only use core/problem, auth/scope, core/wiretext and core/batch from the shared toolkit"
 	case "app":
 		if to == "auth" || to == "auth/scope" || strings.HasPrefix(to, "core/") {
 			return ""

@@ -16,6 +16,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 // WhatsApp's lanes: pairing waits minutes for a scan, so it has one of its
@@ -186,7 +187,7 @@ func (h *Handler) media(m link.WhatsappMediaGet) {
 	}
 	_ = h.port.Send(link.WhatsappMedia{
 		Type: link.TypeWhatsappMedia, CommandID: m.CommandID,
-		Mimetype: domain.Fit(mimetype, 128), Data: base64.StdEncoding.EncodeToString(data),
+		Mimetype: wiretext.Fit(mimetype, 128), Data: base64.StdEncoding.EncodeToString(data),
 	})
 }
 
@@ -246,7 +247,7 @@ var _ app.Publisher = publisher{}
 func (p publisher) State(status domain.Status) {
 	out := link.WhatsappState{
 		Type: link.TypeWhatsappState, State: string(status.State),
-		Qr: status.QR, Phone: status.Phone, Name: domain.Fit(status.Name, 200), Reason: domain.Fit(status.Reason, 200),
+		Qr: status.QR, Phone: status.Phone, Name: wiretext.Fit(status.Name, 200), Reason: wiretext.Fit(status.Reason, 200),
 	}
 	if !status.QRExpiresAt.IsZero() {
 		expires := status.QRExpiresAt.UTC()
@@ -260,7 +261,7 @@ func (p publisher) Chats(batch []domain.KnownChat) {
 	out := link.WhatsappChats{Type: link.TypeWhatsappChats, Chats: make([]link.WhatsappKnownChat, 0, len(batch))}
 	for _, c := range batch {
 		out.Chats = append(out.Chats, link.WhatsappKnownChat{
-			ChatID: c.ChatID, ChatKind: string(c.Kind), ChatName: domain.Fit(c.Name, 200),
+			ChatID: c.ChatID, ChatKind: string(c.Kind), ChatName: wiretext.Fit(c.Name, 200),
 		})
 	}
 	// A list lost to a link that is down goes again with the next LinkUp.
@@ -272,7 +273,7 @@ func (p publisher) Messages(batch []domain.Inbound) bool {
 	for _, m := range batch {
 		out.Messages = append(out.Messages, link.WhatsappInbound{
 			Key: m.Key, ID: m.ID, ChatID: m.ChatID, ChatKind: string(m.ChatKind),
-			ChatName: domain.Fit(m.ChatName, 200), SenderID: m.SenderID, SenderName: domain.Fit(m.SenderName, 200),
+			ChatName: wiretext.Fit(m.ChatName, 200), SenderID: m.SenderID, SenderName: wiretext.Fit(m.SenderName, 200),
 			FromMe: m.FromMe, Text: m.Text, Media: m.Media, QuotedID: m.QuotedID,
 			QuotedSenderID: m.QuotedSenderID, Mentions: m.Mentions,
 			VoiceSeconds: m.VoiceSeconds, SentAt: m.SentAt,
