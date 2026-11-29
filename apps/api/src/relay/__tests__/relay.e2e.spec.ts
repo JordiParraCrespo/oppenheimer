@@ -572,6 +572,74 @@ describe('the runner and the relay, end to end', () => {
     90_000,
   );
 
+  // A submit over the real link (`product/design/bots/bots.md` §4.2, "Signing
+  // in and submitting"): the page names its state and the control that
+  // orders, a plain click on it is refused, a submit on a total the page no
+  // longer shows places nothing, and one on the page as it is places one
+  // order, confirmed by the receipt. A made-up shop on loopback.
+  it.skipIf(!['google-chrome', 'chromium', 'chromium-browser'].some(onPath))(
+    'submits in the bot’s browser only what the page still shows, once, with its confirmation',
+    async () => {
+      await until('the runner link', () => w.registry.find(HOST), 30_000);
+      let orders = 0;
+      const site = createServer((request, response) => {
+        response.setHeader('content-type', 'text/html');
+        if (request.method === 'POST') {
+          orders += 1;
+          response.end(
+            `<!doctype html><title>Receipt</title><h1>Order confirmed</h1><p>R-${orders}</p>`,
+          );
+          return;
+        }
+        response.end(
+          '<!doctype html><title>Checkout</title><p>Total: 49.00 EUR</p>' +
+            '<form method="post" action="/order"><button>Place order</button></form>',
+        );
+      });
+      await new Promise<void>((r) => site.listen(0, '127.0.0.1', () => r()));
+      const url = `http://127.0.0.1:${(site.address() as AddressInfo).port}/`;
+      const browser = new RelayHostBrowserAdapter(w.registry, w.replies);
+      try {
+        writeFileSync(join(w.home, 'browser.json'), '{"enabled":true}\n', { mode: 0o600 });
+        const opened = await browser.act(HOST, { browser: 'juno', action: 'open', url });
+        if (opened.kind !== 'page') throw new Error(`no page: ${JSON.stringify(opened)}`);
+        const place = opened.page.elements?.find((element) => element.name === 'Place order');
+        expect(place).toMatchObject({ role: 'button', consequential: true });
+        expect(opened.page.snapshot).toMatch(/^p\d+$/);
+        const ref = place?.ref ?? '';
+        const snapshot = opened.page.snapshot ?? '';
+
+        await expect(
+          browser.act(HOST, { browser: 'juno', action: 'click', ref, snapshot }),
+        ).resolves.toMatchObject({ kind: 'failed', code: 'BROWSER_006' });
+        const submit = {
+          browser: 'juno',
+          action: 'submit' as const,
+          ref,
+          snapshot,
+          label: 'Place order',
+          confirm: 'Order confirmed',
+        };
+        await expect(
+          browser.act(HOST, { ...submit, details: ['Total: 42.00 EUR'] }),
+        ).resolves.toMatchObject({ kind: 'failed', code: 'BROWSER_007' });
+        expect(orders).toBe(0);
+
+        await expect(
+          browser.act(HOST, { ...submit, details: ['Total: 49.00 EUR'] }),
+        ).resolves.toMatchObject({
+          kind: 'page',
+          page: { title: 'Receipt', submitted: 'confirmed' },
+        });
+        expect(orders).toBe(1);
+        await browser.act(HOST, { browser: 'juno', action: 'close' });
+      } finally {
+        await new Promise<void>((r) => site.close(() => r()));
+      }
+    },
+    90_000,
+  );
+
   it('removed with a clean-up, closes the stopped session and deletes its worktree', async () => {
     const worktrees = () =>
       readdirSync(join(w.scratch, 'workspaces'), { recursive: true, encoding: 'utf8' }).filter(
