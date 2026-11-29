@@ -109,26 +109,14 @@ export class BotPlacesToolsFactory implements BotToolArea {
               searchesPerTurn: String(PLACE_SEARCHES_PER_TURN),
             });
           }
-          const search: PlaceSearch = {
-            textQuery:
-              input.near?.kind === 'area' ? `${input.query} in ${input.near.area}` : input.query,
-            near:
-              input.near?.kind === 'shared_location'
-                ? {
-                    latitude: input.near.latitude,
-                    longitude: input.near.longitude,
-                    radiusMeters: input.near.radiusMeters,
-                  }
-                : null,
-            ...(input.languageCode ? { languageCode: input.languageCode } : {}),
-          };
+          const { search, line } = searchOf(input);
           let found: PlaceCandidate[];
           try {
             found = await this.places.search(search, signal);
           } catch (error) {
             return failed(error);
           }
-          return [searchedLine(input), ...candidatesText(found)].join('\n');
+          return [line, ...candidatesText(found)].join('\n');
         },
       }),
       defineBotTool({
@@ -207,27 +195,44 @@ function failed(error: unknown): string {
   return promptText('web/tools-places.failed', { reason: error.message });
 }
 
-function searchedLine(input: {
+/**
+ * Where a search looks, decided once: the request Google is sent and the
+ * line that tells the model where it looked come from the same branch.
+ */
+function searchOf(input: {
   query: string;
   near?:
     | { kind: 'area'; area: string }
     | { kind: 'shared_location'; latitude: number; longitude: number; radiusMeters: number };
-}): string {
-  if (input.near?.kind === 'area') {
-    return promptText('web/tools-places.searched-in-area', {
-      query: input.query,
-      area: input.near.area,
-    });
+  languageCode?: string;
+}): { search: PlaceSearch; line: string } {
+  const language = input.languageCode ? { languageCode: input.languageCode } : {};
+  const near = input.near;
+  if (near?.kind === 'area') {
+    return {
+      search: { textQuery: `${input.query} in ${near.area}`, near: null, ...language },
+      line: promptText('web/tools-places.searched-in-area', {
+        query: input.query,
+        area: near.area,
+      }),
+    };
   }
-  if (input.near?.kind === 'shared_location') {
-    return promptText('web/tools-places.searched-near-shared', {
-      query: input.query,
-      radiusMeters: String(input.near.radiusMeters),
-      latitude: String(input.near.latitude),
-      longitude: String(input.near.longitude),
-    });
+  if (near?.kind === 'shared_location') {
+    const { latitude, longitude, radiusMeters } = near;
+    return {
+      search: { textQuery: input.query, near: { latitude, longitude, radiusMeters }, ...language },
+      line: promptText('web/tools-places.searched-near-shared', {
+        query: input.query,
+        radiusMeters: String(radiusMeters),
+        latitude: String(latitude),
+        longitude: String(longitude),
+      }),
+    };
   }
-  return promptText('web/tools-places.searched', { query: input.query });
+  return {
+    search: { textQuery: input.query, near: null, ...language },
+    line: promptText('web/tools-places.searched', { query: input.query }),
+  };
 }
 
 /** The results, fenced, then what a name several of them share means. */
