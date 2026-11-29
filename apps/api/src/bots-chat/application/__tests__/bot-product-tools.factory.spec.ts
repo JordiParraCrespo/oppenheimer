@@ -2,6 +2,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import {
   GALAXY_PAGE,
   HOSTILE_PAGE,
+  PLAN_PAGE,
   POLO_PAGE,
   SAROS_GROUP_PAGE,
   SAROS_PRO_PAGE,
@@ -39,6 +40,7 @@ const PAGES: Record<string, string> = {
   'https://moviles.example/validity': VALIDITY_PAGE,
   'https://moda.example/polo': POLO_PAGE,
   'https://club.example/saros-10r': TERMS_PAGE,
+  'https://plan.example/galaxy-s24': PLAN_PAGE,
 };
 
 const context = (budget = new BotTurnBudget()): BotToolContext => ({
@@ -370,5 +372,23 @@ describe('BotProductToolsFactory', () => {
     // As a browser reads it: one script, open until the first </script>, which is not JSON.
     expect(blocks).toHaveLength(1);
     expect(BotProductOfferMapper.listingsOf(blocks)).toEqual([]);
+  });
+
+  it('never takes a plan’s monthly payment for the item’s price, and holds every start date an offer states', async () => {
+    const { run } = setup();
+    const content = await run({
+      model: 'Galaxy S24',
+      variant: {},
+      country: 'ES',
+      maxPrice: 549,
+      urls: ['https://plan.example/galaxy-s24'],
+    });
+    expect(content).toContain(
+      "Samsung Galaxy S24: a payment in a plan or a subscription (a price per month or with a billing term), not the item's price.",
+    );
+    expect(content).toContain('Samsung Galaxy S24: its price only holds from 2099-01-01.');
+    expect(content.split('\n')[0]).toBe(
+      'No verified offer for Galaxy S24 (any variant) in Spain at or below 549.00 EUR. The cheapest verified one is 649.00 EUR at plan.example. Say that no offer meets the limit.',
+    );
   });
 });

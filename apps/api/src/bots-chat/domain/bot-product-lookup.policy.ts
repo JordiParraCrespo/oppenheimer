@@ -213,7 +213,10 @@ export interface ListingOffer {
   priceValidUntil: string | null;
   /** When the price specification the price came from stops holding, or starts. */
   priceValidThrough: string | null;
-  priceValidFrom: string | null;
+  /** When the offer, and the price specification its price came from, start to hold. */
+  priceValidFrom: readonly string[];
+  /** The price is one payment of a plan or a subscription, not the item's price. */
+  periodic: boolean;
   /** The price is a members' tier (`validForMemberTier`), not anyone's. */
   membersOnly: boolean;
   /** Where the offer holds (`eligibleRegion`), upper case; null when not stated. */
@@ -576,12 +579,13 @@ function verifyOffer(
       return promptText('web/tools-product-lookup.stale', { until: said });
     }
   }
-  if (offer.priceValidFrom) {
-    const from = new Date(offer.priceValidFrom);
+  for (const said of offer.priceValidFrom) {
+    const from = new Date(said);
     if (Number.isNaN(from.getTime()) || from.getTime() > now.getTime()) {
-      return promptText('web/tools-product-lookup.not-yet-valid', { from: offer.priceValidFrom });
+      return promptText('web/tools-product-lookup.not-yet-valid', { from: said });
     }
   }
+  if (offer.periodic) return promptText('web/tools-product-lookup.periodic-price');
   if (offer.membersOnly) return promptText('web/tools-product-lookup.members-only');
   const inMarket = (region: string) =>
     region === query.market.code || marketOf(region)?.code === query.market.code;

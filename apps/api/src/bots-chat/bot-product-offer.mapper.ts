@@ -169,7 +169,10 @@ function offerOf(offer: Json): ListingOffer {
     seller: nameOf(offer.seller),
     priceValidUntil: text(offer.priceValidUntil),
     priceValidThrough: priced ? text(priced.validThrough) : null,
-    priceValidFrom: text(priced?.validFrom) ?? text(offer.validFrom),
+    priceValidFrom: [text(offer.validFrom), priced ? text(priced.validFrom) : null].filter(
+      (from): from is string => from !== null,
+    ),
+    periodic: priced !== null && isPeriodic(priced),
     membersOnly:
       stated(offer.validForMemberTier) || (priced !== null && stated(priced.validForMemberTier)),
     eligibleRegions: stated(offer.eligibleRegion) ? regionsOf(offer.eligibleRegion) : null,
@@ -198,6 +201,25 @@ function sellingPriceOf(value: unknown): Json | null {
   // Anyone's price before a members' one; a members' price alone is kept, and marked.
   return (
     selling.find((specification) => !stated(specification.validForMemberTier)) ?? selling[0] ?? null
+  );
+}
+
+/**
+ * Whether a price specification is a payment in a plan or a subscription
+ * rather than the whole price: it states a billing term, or a price per
+ * unit of time (UN/CEFACT `MON`, `ANN`, `WEE`, `DAY`, or "mes", "month").
+ */
+function isPeriodic(specification: Json): boolean {
+  if (stated(specification.billingDuration) || stated(specification.billingIncrement)) return true;
+  const unit = [
+    text(specification.unitCode),
+    text(specification.unitText),
+    text(specification.referenceQuantity),
+  ]
+    .filter((said): said is string => said !== null)
+    .join(' ');
+  return /\b(MON|ANN|WEE|DAY|month|monthly|mes|mensual|year|yearly|año|anual|week|semana)\b/i.test(
+    unit,
   );
 }
 

@@ -159,3 +159,7 @@ a members' price (a loyalty or subscription tier), not one anyone can buy at.
 <!-- fragment: not-for-market -->
 
 the offer states it does not hold in {{market}}.
+
+<!-- fragment: periodic-price -->
+
+a payment in a plan or a subscription (a price per month or with a billing term), not the item's price.

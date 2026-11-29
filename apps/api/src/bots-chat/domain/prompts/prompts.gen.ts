@@ -1391,6 +1391,7 @@ export type PromptId =
   | "web/tools-product-lookup.not-yet-valid"
   | "web/tools-product-lookup.members-only"
   | "web/tools-product-lookup.not-for-market"
+  | "web/tools-product-lookup.periodic-price"
   | "web/tools-subagents.stopped-at-limit"
   | "web/tools-subagents.failed-without-saying"
   | "web/tools-subagents.report-some-failed"
@@ -3483,6 +3484,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "web/tools-product-lookup.not-yet-valid": "its price only holds from {{from}}.",
   "web/tools-product-lookup.members-only": "a members' price (a loyalty or subscription tier), not one anyone can buy at.",
   "web/tools-product-lookup.not-for-market": "the offer states it does not hold in {{market}}.",
+  "web/tools-product-lookup.periodic-price": "a payment in a plan or a subscription (a price per month or with a billing term), not the item's price.",
   "web/tools-subagents.stopped-at-limit": "Stopped after {{subagentTimeLimitSeconds}} seconds, its limit.",
   "web/tools-subagents.failed-without-saying": "It failed without saying why.",
   "web/tools-subagents.report-some-failed": "{{runsCount}} subagent{{suffix}} ran; {{failed}} did not complete.",

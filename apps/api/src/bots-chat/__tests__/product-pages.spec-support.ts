@@ -408,3 +408,40 @@ export const TERMS_PAGE = page({
  * thousands of unclosed JSON-LD script openings, then one real block.
  */
 export const HOSTILE_PAGE = `${'<script type="application/ld+json">'.repeat(50_000)}`;
+
+/**
+ * Two prices that are not the item's price now: a monthly instalment of a
+ * payment plan, and an offer that starts later whose price specification
+ * already holds. One plain offer holds.
+ */
+export const PLAN_PAGE = page({
+  '@type': 'Product',
+  name: 'Samsung Galaxy S24',
+  offers: [
+    {
+      '@type': 'Offer',
+      priceCurrency: 'EUR',
+      availability: 'https://schema.org/InStock',
+      priceSpecification: {
+        '@type': 'UnitPriceSpecification',
+        price: 30,
+        priceCurrency: 'EUR',
+        billingDuration: 24,
+        unitCode: 'MON',
+      },
+    },
+    {
+      '@type': 'Offer',
+      priceCurrency: 'EUR',
+      availability: 'https://schema.org/InStock',
+      validFrom: '2099-01-01',
+      priceSpecification: {
+        '@type': 'UnitPriceSpecification',
+        price: 499,
+        priceCurrency: 'EUR',
+        validFrom: '2020-01-01',
+      },
+    },
+    IN_STOCK(649),
+  ],
+});
