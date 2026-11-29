@@ -3,8 +3,9 @@ import { OnEvent } from '@nestjs/event-emitter';
 import { followedPullEvent } from '../../../github/domain/github-pull-event.policy';
 import { ExternalEventReceivedDomainEvent } from '../../../inbound-events/domain/events/external-event-received.domain-event';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
-import { githubWakeText, wakeIds } from '../../domain/session-wake.policy';
+import { githubWakeText, isOwnersOwnWord, wakeIds } from '../../domain/session-wake.policy';
 import { SESSION_WAKES, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
+import { SessionOwnerLoginResolver } from '../session-owner-login.resolver';
 import type { SessionWakesPort } from '../session-wakes.port';
 
 /**
@@ -12,7 +13,9 @@ import type { SessionWakesPort } from '../session-wakes.port';
  * whose agent asked to be woken by that pull request (`pull.watched`). Each
  * gets one wake, keyed by the
  * stored event, so the outbox's redelivery wakes nobody twice. Our own app's
- * events wake nobody: they are what the sessions did.
+ * events wake nobody: they are what the sessions did. Nor does a comment or
+ * review under the session owner's own GitHub login (`isOwnersOwnWord`): the
+ * agent posts with their token, so that is most often the agent itself.
  */
 @Injectable()
 export class GithubPullWakesDomainEventHandler {
@@ -21,6 +24,7 @@ export class GithubPullWakesDomainEventHandler {
     private readonly sessions: WorkSessionRepositoryPort,
     @Inject(SESSION_WAKES)
     private readonly wakes: SessionWakesPort,
+    private readonly ownerLogins: SessionOwnerLoginResolver,
   ) {}
 
   // `suppressErrors: false`: by default Nest logs a listener's rejection and
@@ -49,9 +53,26 @@ export class GithubPullWakesDomainEventHandler {
       githubRepoId,
       number,
     );
+    const actor = event.actorLogin ?? null;
+    // Only a comment or a review can be the owner's own word: nothing else
+    // reads a login, and each owner's is read once.
+    const spoken = actor !== null && (type === 'comment' || type === 'review');
+    const logins = new Map<string, Promise<string | null>>();
+    const ownerLogin = (userId: string) => {
+      if (!spoken) return Promise.resolve(null);
+      const read = logins.get(userId) ?? this.ownerLogins.loginOf(event.organizationId, userId);
+      logins.set(userId, read);
+      return read;
+    };
+    const owned = await Promise.all(
+      watching.map(async (session) =>
+        isOwnersOwnWord(type, actor, await ownerLogin(session.createdByUserId)),
+      ),
+    );
+    const woken = watching.filter((_, index) => !owned[index]);
     // Each wake on its own outbox row: the stages do not depend on each other.
     await Promise.all(
-      watching.map((session) =>
+      woken.map((session) =>
         this.wakes.schedule(
           {
             sessionId: session.id,

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import type { WorkSessionEntity } from '../../domain/work-session.entity';
 import { GithubPullWakesDomainEventHandler } from '../event-handlers/github-pull-wakes.domain-event-handler';
+import type { SessionOwnerLoginResolver } from '../session-owner-login.resolver';
 import type { SessionWakesPort } from '../session-wakes.port';
 
 /**
@@ -10,20 +11,29 @@ import type { SessionWakesPort } from '../session-wakes.port';
  * nobody.
  */
 
-function harness(watching: string[]) {
+function harness(watching: string[], ownerLogin: string | null = 'pau-g') {
   const sessions = {
     findWatchingPullForSystem: vi.fn().mockResolvedValue(
       watching.map(
         (id) =>
           ({
             id,
+            createdByUserId: 'user-pau',
             checkouts: [{ githubRepoId: '821374923', repositoryFullName: 'acme-labs/xrp-mobile' }],
           }) as unknown as WorkSessionEntity,
       ),
     ),
   } as unknown as WorkSessionRepositoryPort;
   const wakes = { schedule: vi.fn().mockResolvedValue(undefined) } as unknown as SessionWakesPort;
-  return { handler: new GithubPullWakesDomainEventHandler(sessions, wakes), sessions, wakes };
+  const logins = {
+    loginOf: vi.fn().mockResolvedValue(ownerLogin),
+  } as unknown as SessionOwnerLoginResolver;
+  return {
+    handler: new GithubPullWakesDomainEventHandler(sessions, wakes, logins),
+    sessions,
+    wakes,
+    logins,
+  };
 }
 
 const event = (overrides: Record<string, unknown> = {}) => ({
@@ -73,6 +83,52 @@ describe('GithubPullWakesDomainEventHandler', () => {
       expect(sessions.findWatchingPullForSystem).not.toHaveBeenCalled();
       expect(wakes.schedule).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe("GithubPullWakesDomainEventHandler, the owner's own words", () => {
+  // The regression: an agent comments on its pull request with `gh`, which
+  // posts under its owner's login, and its own comment wakes it again.
+  const comment = (actorLogin: string) =>
+    event({
+      eventType: 'comment',
+      actorLogin,
+      attributes: { number: 128, authorAssociation: 'OWNER' },
+    });
+
+  it("wakes nobody on a comment or review under the session owner's login, in any case", async () => {
+    for (const own of [
+      comment('pau-g'),
+      comment('Pau-G'),
+      event({
+        eventType: 'review',
+        actorLogin: 'pau-g',
+        attributes: { number: 128, state: 'commented', authorAssociation: 'OWNER' },
+      }),
+    ]) {
+      const { handler, wakes, logins } = harness(['s-1'], 'pau-g');
+      await handler.handle(own);
+      expect(logins.loginOf).toHaveBeenCalledWith('org-acme', 'user-pau');
+      expect(wakes.schedule).not.toHaveBeenCalled();
+    }
+  });
+
+  it("still wakes on someone else's comment, and when the owner's login is not known", async () => {
+    for (const [wake, ownerLogin] of [
+      [comment('marta-r'), 'pau-g'],
+      [comment('pau-g'), null],
+    ] as const) {
+      const { handler, wakes } = harness(['s-1'], ownerLogin);
+      await handler.handle(wake);
+      expect(wakes.schedule).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("wakes on a check whoever ran it, without reading the owner's login", async () => {
+    const { handler, wakes, logins } = harness(['s-1', 's-2'], 'github-actions[bot]');
+    await handler.handle(event());
+    expect(logins.loginOf).not.toHaveBeenCalled();
+    expect(wakes.schedule).toHaveBeenCalledTimes(2);
   });
 });
 

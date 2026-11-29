@@ -115,7 +115,10 @@ command is taught to every agent by `runner --skill`
   automation can fire on them too: `check_passed` (a check suite that
   completed `success`; statuses stay failures only) and `review` (a
   submitted review whatever its state; before, only one that mentioned the
-  app became anything). Our own app's events wake nobody.
+  app became anything). Our own app's events wake nobody, nor (2026-11-29)
+  does a comment or review under the session owner's own GitHub login: the
+  agent posts with their token through `gh`, so that is most often the
+  agent's own comment, and waking it on it spent a turn on nothing.
 - **The wake.** One line per open, running session that watches it, made
   only of the event's metadata — its kind, the number, a check's
   conclusion and name, a review's state, the actor's login, each held to
