@@ -51,7 +51,7 @@ func (i *instance) submit(ctx context.Context, req domain.BrowserRequest) (domai
 	if err := i.click(ctx, at.x, at.y); err != nil {
 		// The press may have reached the page: whether it went through is
 		// not known, so it is not tried again.
-		return domain.BrowserPage{Submitted: domain.SubmitUnconfirmed}, nil
+		return domain.BrowserPage{Submitted: domain.SubmitUnconfirmed}, nil //nolint:nilerr // the outcome is the answer
 	}
 	outcome := domain.SubmitUnconfirmed
 	deadline := time.Now().Add(submitWait)
