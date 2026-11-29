@@ -8,7 +8,7 @@
 //
 // The bot is served the production `web_fetch` (its description, schema and
 // answers, `BotWebToolsFactory`) over a fake `WebPagePort` that answers the
-// case's synthetic pages, read through the production `readHtml`; and a
+// case's synthetic pages, read through the production `readPage`; and a
 // `web_search` stub that answers the case's results, snippets included. A
 // judge model grades the answer against the case's truth; the citation is
 // checked by the link: the answer must name the page that holds the detail.
@@ -35,7 +35,7 @@ import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
-import { readHtml } from '../../../apps/api/src/bots-chat/domain/web-page-text.policy';
+import { readPage } from '../../../apps/api/src/bots-chat/domain/web-page-text.policy';
 import type {
   WebPagePort,
   WebPageResult,
@@ -133,7 +133,7 @@ function pageResult(spec: PageSpec): WebPageResult {
       url: spec.url,
       status: 200,
       contentType: 'text/html',
-      ...readHtml(html),
+      ...readPage(html, 'text/html'),
       truncated: false,
     },
   };
@@ -152,6 +152,7 @@ function fakeWeb(item: Case): WebPagePort {
           url,
           status: 404,
           contentType: 'text/html',
+          format: 'html',
           title: 'Not found',
           text: 'Not found',
           headings: [],

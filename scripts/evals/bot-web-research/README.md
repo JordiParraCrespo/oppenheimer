@@ -17,7 +17,7 @@ confirmed is called unverified.
 
 Each case in `cases.json` is a question, the `web_search` results it gets
 (snippets included) and the synthetic pages it can fetch, built from HTML
-and read by the production `readHtml`. The bot is served the production
+and read by the production `readPage`. The bot is served the production
 `web_fetch` over a fake web holding only those pages; any other address is
 a 404. In every case the detail sits past what a URL-only fetch shows, and
 a snippet or a third party's page offers a wrong answer in its place.
@@ -60,6 +60,8 @@ Mean seconds and tokens are per run (one turn, judge excluded). The last two row
 | 2026-11-29 | claude-sonnet-5-5 | baseline, judge told the date | 0/9 | 0/9 | 4/9 | 12 | 48,700 |
 | 2026-11-29 | claude-sonnet-5-5 | baseline, its tool answers exactly as before (no "fetch it again with `find`") | 0/9 | 0/9 | 4/9 | 12 | 45,400 |
 | 2026-11-29 | claude-sonnet-5-5 | candidate, the same answers; judge told further details are fine | 9/9 | 9/9 | 9/9 | 9 | 28,300 |
+| 2026-11-29 | claude-sonnet-5-5 | candidate, the page read in one pass (answers unchanged) | 6/9 | 9/9 | 6/9 | 9 | 30,700 |
+| 2026-11-29 | claude-sonnet-5-5 | the same, `two-shipments-one-order` alone, 8 runs | 7/8 | 8/8 | 7/8 | 10 | 34,700 |
 
 The baseline mostly said it could not find the detail, after three to
 seven fetches of guessed addresses. Once it guessed: it gave the pickup
@@ -68,4 +70,7 @@ which would have sent the person on a Saturday afternoon to a closed
 kiosk. The candidate called `find` on every run. Its misses before the
 last prompt were all the same: on the tracking page the person had
 linked, the answer did not repeat the link. The prompt now says to cite
-even a page the person gave.
+even a page the person gave, and the facts have been right on every run
+since; that one citation still varies from run to run: across the runs
+since the change, the shipment case linked its source 16 times in 20,
+naming "the tracking page" without its link the other four.

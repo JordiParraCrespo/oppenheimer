@@ -1,101 +1,161 @@
 import { startOf } from './bot-tool-text.policy';
-import { PAGE_FIND_MAX, type PageHeading } from './web-page-find.policy';
 
-/** What `web_fetch` reads out of an HTML page. */
-export interface HtmlRead {
+/** The longest heading kept: a page's heading past it is cut. */
+const HEADING_TEXT_MAX = 200;
+
+/** A heading of the page, where it starts in the page's text. */
+export interface PageHeading {
+  at: number;
+  text: string;
+}
+
+/** What `web_fetch` read of a page's body: how it was read, its title, its text and its headings in that text. */
+export interface PageRead {
+  format: 'html' | 'text';
   title: string | null;
   text: string;
   headings: PageHeading[];
 }
 
-/** An HTML page's title, its readable text, and its headings placed in that text. */
-export function readHtml(html: string): HtmlRead {
-  const text = htmlToText(html);
-  return { title: titleOf(html), text, headings: htmlHeadings(html, text) };
+/**
+ * A text page's body as `web_fetch` reads it: HTML (by its content type)
+ * as its readable text, with its title and `<h1>`–`<h6>`, anything else
+ * as it came, with the headings it marks as Markdown does.
+ */
+export function readPage(body: string, contentType: string): PageRead {
+  if (/html/i.test(contentType)) return { format: 'html', ...readHtml(body) };
+  return { format: 'text', title: null, text: body, headings: markdownHeadings(body) };
 }
-
-function titleOf(html: string): string | null {
-  const match = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
-  return match ? decodeEntities(match[1]).replace(/\s+/g, ' ').trim() || null : null;
-}
-
-/** `html` with the parts that are never read (scripts, styles, comments) taken out. */
-function withoutHidden(html: string): string {
-  return html
-    .replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<!--[\s\S]*?-->/g, ' ');
-}
-
-/** The tags that end a block: each becomes a line break. */
-const BLOCK_END = /<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/section|\/article)\b[^>]*>/gi;
-/** Any other tag, as the text is cut into tags: from a `<` to the next `>`. */
-const TAG = /<[^>]+>/g;
-
-/** The readable text of a page: scripts, styles and tags dropped, block breaks kept. */
-function htmlToText(html: string): string {
-  return decodeEntities(withoutHidden(html).replace(BLOCK_END, '\n').replace(TAG, ' '))
-    .replace(/[ \t\f\v]+/g, ' ')
-    .replace(/\n\s*\n+/g, '\n\n')
-    .trim();
-}
-
-const HEADING_OPEN = '\uE000';
-const HEADING_CLOSE = '\uE001';
 
 /**
- * The `<h1>`–`<h6>` of a page, each placed where it starts in `text`, the
- * page's text as `htmlToText` made it. The markup is cut into tags again by
- * the same two expressions in the same order, and each tag that opens or
- * closes a heading leaves a marker where `htmlToText` left whitespace; a
- * marker's place is carried over by counting the characters that are not
- * whitespace before it, which is the same count in both. A stray `<` in the
- * page's text that swallows a heading's tag swallows it in both, so that
- * heading is lost, never the ones after it misplaced, and the text the
- * model is shown is left exactly as it was.
+ * An HTML page's title, its readable text, and its headings placed in that
+ * text, in one walk: the markup goes through the steps that make its text
+ * (hidden parts out, tags cut, entities decoded, whitespace folded) and the
+ * place where each heading opens and closes is carried through every step,
+ * so a heading's place is where its words ended up. A stray `<` in the
+ * page's text that swallows a heading's tag leaves that heading where its
+ * words are; no heading after it moves.
  */
-function htmlHeadings(html: string, text: string): PageHeading[] {
-  const marked = withoutHidden(html.replace(/[\uE000\uE001]/g, '\uE002'))
-    .replace(BLOCK_END, (tag) => (/^<\/h[1-6]\b/i.test(tag) ? HEADING_CLOSE : '\n'))
-    .replace(TAG, (tag) => (/^<h[1-6]\b/i.test(tag) ? HEADING_OPEN : ' '));
-  const found: { solid: number; text: string }[] = [];
-  let solid = 0;
-  let open: { solid: number; parts: string[] } | null = null;
-  for (const piece of marked.split(/([\uE000\uE001])/)) {
-    if (piece === HEADING_OPEN) open = { solid, parts: [] };
-    else if (piece === HEADING_CLOSE) {
-      const words = open?.parts.join(' ').replace(/\s+/g, ' ').trim();
-      if (open && words) found.push({ solid: open.solid, text: startOf(words, PAGE_FIND_MAX) });
-      open = null;
-    } else {
-      const decoded = decodeEntities(piece);
-      open?.parts.push(decoded);
-      solid += decoded.replace(/\s+/g, '').length;
-    }
-  }
+export function readHtml(html: string): Omit<PageRead, 'format'> {
+  let read: Tracked = { text: html, marks: headingTags(html).flat() };
+  for (const [pattern, to] of TEXT_STEPS) read = step(read, pattern, to);
+  const { text, marks } = read;
   const headings: PageHeading[] = [];
-  let seen = 0;
-  let next = 0;
-  for (let at = 0; at < text.length && next < found.length; at++) {
-    if (/\s/.test(text[at])) continue;
-    while (next < found.length && found[next].solid === seen) {
-      headings.push({ at, text: found[next].text });
-      next++;
+  for (let index = 0; index < marks.length; index += 2) {
+    const inside = text.slice(marks[index], marks[index + 1]);
+    const words = inside.replace(/\s+/g, ' ').trim();
+    if (!words) continue;
+    const at = marks[index] + (inside.length - inside.trimStart().length);
+    headings.push({ at, text: startOf(words, HEADING_TEXT_MAX) });
+  }
+  return { title: titleOf(html), text, headings };
+}
+
+/**
+ * The headings of a plain-text page that marks them as Markdown does
+ * (`# Title`, `## Section`), where each starts; a `#` line inside fenced
+ * code is code, not a heading.
+ */
+export function markdownHeadings(text: string): PageHeading[] {
+  const headings: PageHeading[] = [];
+  let fenced = false;
+  for (const line of text.matchAll(/^.*$/gm)) {
+    if (/^\s*(```|~~~)/.test(line[0])) fenced = !fenced;
+    const heading = fenced ? null : /^#{1,6}[ \t]+(\S.*)$/.exec(line[0]);
+    if (heading) {
+      headings.push({ at: line.index, text: startOf(heading[1].trim(), HEADING_TEXT_MAX) });
     }
-    seen++;
   }
   return headings;
 }
 
-function decodeEntities(text: string): string {
-  return text
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, code: string) => {
-      const point = Number(code);
-      return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : ' ';
-    })
-    .replace(/&amp;/g, '&');
+type Step = readonly [RegExp, string | ((match: string, ...groups: string[]) => string)];
+
+/** The entities a page's text is decoded from, `&amp;` last so `&amp;lt;` stays `&lt;`. */
+const DECODE_STEPS: readonly Step[] = [
+  [/&nbsp;/g, ' '],
+  [/&lt;/g, '<'],
+  [/&gt;/g, '>'],
+  [/&quot;/g, '"'],
+  [/&#39;|&apos;/g, "'"],
+  [/&#(\d+);/g, (_, code) => decodeCodePoint(code)],
+  [/&amp;/g, '&'],
+];
+
+/**
+ * What makes an HTML page's text, in order: the parts never read
+ * (scripts, styles, comments) out, a block's end a line break, any other
+ * tag (from a `<` to the next `>`) a space, the entities decoded, runs of
+ * spaces folded, blank lines folded, the ends trimmed.
+ */
+const TEXT_STEPS: readonly Step[] = [
+  [/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, ' '],
+  [/<!--[\s\S]*?-->/g, ' '],
+  [/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/section|\/article)\b[^>]*>/gi, '\n'],
+  [/<[^>]+>/g, ' '],
+  ...DECODE_STEPS,
+  [/[ \t\f\v]+/g, ' '],
+  [/\n\s*\n+/g, '\n\n'],
+  [/^\s+|\s+$/g, ''],
+];
+
+/** Text being rewritten, and places in it kept as the text changes around them, in order. */
+interface Tracked {
+  text: string;
+  marks: number[];
+}
+
+/**
+ * `pattern` replaced in `read.text`, each mark moved with the text: past
+ * a replaced stretch it shifts by what the stretch gained or lost, inside
+ * one it lands at the end of what replaced it.
+ */
+function step(read: Tracked, pattern: RegExp, to: Step[1]): Tracked {
+  const edits: { start: number; end: number; length: number }[] = [];
+  const text = read.text.replace(pattern, (match: string, ...rest: unknown[]) => {
+    const start = rest.at(-2) as number;
+    const replaced = typeof to === 'string' ? to : to(match, ...(rest.slice(0, -2) as string[]));
+    edits.push({ start, end: start + match.length, length: replaced.length });
+    return replaced;
+  });
+  let next = 0;
+  let shift = 0;
+  const marks = read.marks.map((mark) => {
+    while (next < edits.length && edits[next].end <= mark) {
+      shift += edits[next].length - (edits[next].end - edits[next].start);
+      next++;
+    }
+    const edit = edits[next];
+    return edit && edit.start < mark ? edit.start + shift + edit.length : mark + shift;
+  });
+  return { text, marks };
+}
+
+/** Where each heading's words start and end in `html`: after its opening tag, before its closing one. */
+function headingTags(html: string): [number, number][] {
+  const pairs: [number, number][] = [];
+  let open: number | null = null;
+  for (const tag of html.matchAll(/<(\/?)h[1-6]\b[^>]*>/gi)) {
+    if (!tag[1]) open = tag.index + tag[0].length;
+    else if (open !== null) {
+      pairs.push([open, tag.index]);
+      open = null;
+    }
+  }
+  return pairs;
+}
+
+function titleOf(html: string): string | null {
+  const match = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+  if (!match) return null;
+  const decoded = DECODE_STEPS.reduce(
+    (title, [pattern, to]) => step({ text: title, marks: [] }, pattern, to).text,
+    match[1],
+  );
+  return decoded.replace(/\s+/g, ' ').trim() || null;
+}
+
+function decodeCodePoint(code: string): string {
+  const point = Number(code);
+  return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : ' ';
 }

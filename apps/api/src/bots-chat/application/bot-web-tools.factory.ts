@@ -11,10 +11,13 @@ import type { BotAttachmentRepositoryPort } from '../database/bot-attachment.rep
 import { BotAttachmentEntity, isBotImageMimeType } from '../domain/bot-attachment.entity';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { SHOWN_IMAGES_PER_TURN, shownImageName } from '../domain/bot-shown-image.policy';
-import { fenceUntrusted, startOf } from '../domain/bot-tool-text.policy';
-import { findInPage, PAGE_FIND_MAX, PAGE_FIND_PASSAGES_MAX } from '../domain/web-page-find.policy';
+import {
+  PAGE_FIND_MAX,
+  PAGE_FIND_PASSAGES_MAX,
+  webFetchAnswer,
+} from '../domain/web-page-find.policy';
 import type { BotAttachmentFilesPort } from '../infrastructure/bot-attachment-files.port';
-import type { WebPage, WebPagePort } from '../infrastructure/web-page.port';
+import type { WebPagePort } from '../infrastructure/web-page.port';
 import {
   type BotToolArea,
   type BotToolCallContext,
@@ -24,13 +27,6 @@ import {
 
 /** Pages one turn may fetch. */
 export const WEB_FETCHES_PER_TURN = 10;
-/** The most of a page's text the model is handed. */
-const PAGE_TEXT_MAX = 20_000;
-/** What a find that matched nothing shows of the page's start, so the bot can tell it is the page it meant. */
-const NO_MATCH_START_MAX = 1_500;
-/** Less text than this from an HTML page reads as a page its scripts build, not one with nothing in it. */
-const THIN_PAGE_TEXT = 500;
-
 /** One image `show_image` is asked to show. */
 const shownImageInput = z.object({
   url: z.url().max(2_000).describe(promptText('web/tools.shown-image-url')),
@@ -89,18 +85,10 @@ export class BotWebToolsFactory implements BotToolArea {
             return `${result.kind === 'refused' ? 'Refused' : 'Failed'}: ${result.reason}`;
           }
           const { page } = result;
-          const fetched = `Fetched ${page.url} (status ${page.status}, ${page.contentType})${page.title ? `: "${page.title}"` : ''}.`;
-          if (input.find) return [fetched, ...found(page, input.find)].join('\n');
-          const cut = page.text.length > PAGE_TEXT_MAX || page.truncated;
-          const text = startOf(page.text, PAGE_TEXT_MAX);
           return [
-            fetched,
-            promptText('web/tools.web-fetch-page-below-data'),
-            fenceUntrusted('web_page', text),
-            cut ? promptText('web/tools.web-fetch-page-longer-only') : '',
-          ]
-            .filter(Boolean)
-            .join('\n');
+            `Fetched ${page.url} (status ${page.status}, ${page.contentType})${page.title ? `: "${page.title}"` : ''}.`,
+            ...webFetchAnswer(page, input.find),
+          ].join('\n');
         },
       }),
       defineBotTool({
@@ -187,53 +175,4 @@ export class BotWebToolsFactory implements BotToolArea {
     }
     return attachment.toMessageAttachment();
   }
-}
-
-/**
- * What `web_fetch` with `find` answers: the passages of the whole page's
- * text around it, fenced as data, or which kind of no-match it is, since
- * "not on the page" is only true of a page read whole whose text came out.
- */
-function found(page: WebPage, find: string): string[] {
-  const { matches, passages } = findInPage(page.text, page.headings, find);
-  const length = page.text.length.toLocaleString('en-US');
-  const quoted = JSON.stringify(find);
-  if (passages.length === 0) {
-    if (/html/i.test(page.contentType) && page.text.length < THIN_PAGE_TEXT) {
-      return [
-        promptText('web/tools.web-fetch-no-match-thin', { length }),
-        promptText('web/tools.web-fetch-page-below-data'),
-        fenceUntrusted('web_page', page.text),
-      ];
-    }
-    if (page.truncated) {
-      return [promptText('web/tools.web-fetch-no-match-cut', { find: quoted, length })];
-    }
-    return [
-      promptText('web/tools.web-fetch-no-match', { find: quoted, length }),
-      promptText('web/tools.web-fetch-page-below-data'),
-      fenceUntrusted('web_page', startOf(page.text, NO_MATCH_START_MAX)),
-    ];
-  }
-  const body = passages
-    .map((passage, index) => {
-      const where = `[${index + 1}] at character ${passage.at.toLocaleString('en-US')}${passage.heading ? `, under the heading "${passage.heading}"` : ''}:`;
-      return `${where}\n${passage.text}`;
-    })
-    .join('\n\n');
-  return [
-    promptText('web/tools.web-fetch-found', {
-      find: quoted,
-      matches: String(matches),
-      suffix: matches === 1 ? '' : 's',
-      length,
-      readHow: promptText(
-        page.truncated ? 'web/tools.web-fetch-read-start' : 'web/tools.web-fetch-read-whole',
-      ),
-      shown: String(passages.length),
-      shownSuffix: passages.length === 1 ? '' : 's',
-    }),
-    promptText('web/tools.web-fetch-page-below-data'),
-    fenceUntrusted('web_page', body),
-  ];
 }

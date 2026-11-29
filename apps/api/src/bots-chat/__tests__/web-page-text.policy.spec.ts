@@ -32,7 +32,7 @@ describe('readHtml', () => {
     expect(headings[1].at).toBeGreaterThan(text.indexOf('Welcome.'));
   });
 
-  it('places the headings after a stray "<" in the text under their own sections', () => {
+  it('keeps each heading where its words are when a stray "<" in the text swallows a heading’s tag', () => {
     const { text, headings } = readHtml(
       '<h2>Stop A</h2><p>Fares: children < 12 free</p><h2>Stop B</h2><p>Bus 10:15</p><h2>Stop C</h2><p>Bus 11:40</p>',
     );
@@ -40,7 +40,7 @@ describe('readHtml', () => {
       expect(text.slice(heading.at).startsWith(heading.text)).toBe(true);
     const above = (at: number) => headings.filter((heading) => heading.at <= at).at(-1)?.text;
     expect(above(text.indexOf('11:40'))).toBe('Stop C');
-    expect(above(text.indexOf('10:15'))).not.toBe('Stop C');
+    expect(above(text.indexOf('10:15'))).toBe('Stop B');
   });
 
   it('ignores marker characters a page carries itself', () => {

@@ -5,8 +5,7 @@ import { isIP, type LookupFunction } from 'node:net';
 import { Injectable } from '@nestjs/common';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { isPublicAddress, refuseUrl } from '../domain/web-address.policy';
-import { markdownHeadings } from '../domain/web-page-find.policy';
-import { readHtml } from '../domain/web-page-text.policy';
+import { readPage } from '../domain/web-page-text.policy';
 import type { WebImageResult, WebPagePort, WebPageResult } from './web-page.port';
 
 /** Redirects followed before giving up. */
@@ -157,17 +156,13 @@ export class GuardedWebPageAdapter implements WebPagePort {
     if (!TEXT_TYPES.test(contentType)) {
       return { kind: 'refused', reason: promptText('web/tools.page-reason', { contentType }) };
     }
-    const raw = response.body.toString('utf8');
-    const read = /html/i.test(contentType)
-      ? readHtml(raw)
-      : { title: null, text: raw, headings: markdownHeadings(raw) };
     return {
       kind: 'page',
       page: {
         url: url.toString(),
         status: response.status,
         contentType,
-        ...read,
+        ...readPage(response.body.toString('utf8'), contentType),
         truncated: response.truncated,
       },
     };
