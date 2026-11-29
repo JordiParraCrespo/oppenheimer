@@ -1415,6 +1415,10 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | `BROWSER_003` <a id="browser_003" />   | The action does not fit the page             | 400  |
 | `BROWSER_004` <a id="browser_004" />   | The browser or the page failed               | 424  |
 | `BROWSER_005` <a id="browser_005" />   | The host's browser setting cannot be read    | 500  |
+| `BROWSER_006` <a id="browser_006" />   | That control submits something consequential | 409  |
+| `BROWSER_007` <a id="browser_007" />   | The page changed since it was read           | 409  |
+| `BROWSER_008` <a id="browser_008" />   | The person on the host has the browser       | 423  |
+| `BROWSER_009` <a id="browser_009" />   | This host has no screen to hand the browser over on | 424 |
 | `PAIR_001` <a id="pair_001" />         | This host is not paired yet                  | 428  |
 | `PAIR_002` <a id="pair_002" />         | This host is already paired                  | 409  |
 | `PAIR_003` <a id="pair_003" />         | The registration token was rejected          | 401  |

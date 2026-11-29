@@ -92,12 +92,13 @@ func TestABotReadsAPageAndActsOnItsRefs(t *testing.T) {
 
 	// Typing into a ref replaces what the field held.
 	typing := request(domain.BrowserType)
-	typing.Ref, typing.Text = search, "red shoes"
-	if _, err := browsers.Act(ctx, typing); err != nil {
+	typing.Ref, typing.Snapshot, typing.Text = search, page.Snapshot, "red shoes"
+	typed, err := browsers.Act(ctx, typing)
+	if err != nil {
 		t.Fatal(err)
 	}
 	click := request(domain.BrowserClick)
-	click.Ref = refOf(t, page, "button", "Search now")
+	click.Ref, click.Snapshot = refOf(t, typed, "button", "Search now"), typed.Snapshot
 	if _, err := browsers.Act(ctx, click); err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +111,7 @@ func TestABotReadsAPageAndActsOnItsRefs(t *testing.T) {
 	}
 
 	// A link that would open a new tab opens here, where the bot can see it.
-	click.Ref = refOf(t, read, "link", "Pricing")
+	click.Ref, click.Snapshot = refOf(t, read, "link", "Pricing"), read.Snapshot
 	priced, err := browsers.Act(ctx, click)
 	if err != nil {
 		t.Fatal(err)
@@ -121,7 +122,7 @@ func TestABotReadsAPageAndActsOnItsRefs(t *testing.T) {
 
 	// A ref from the page before is refused, not clicked somewhere else.
 	stale := request(domain.BrowserClick)
-	stale.Ref = "e99"
+	stale.Ref, stale.Snapshot = "e99", priced.Snapshot
 	if _, err := browsers.Act(ctx, stale); !errors.Is(err, domain.ErrBrowserRef) {
 		t.Fatalf("a stale ref = %v, want ErrBrowserRef", err)
 	}
@@ -254,7 +255,7 @@ func TestAPageCannotForgeItsReadingOrSaveAFileAndAStalePidKillsNothing(t *testin
 	}
 
 	click := request(domain.BrowserClick)
-	click.Ref = refOf(t, page, "link", "Get the file")
+	click.Ref, click.Snapshot = refOf(t, page, "link", "Get the file"), page.Snapshot
 	if _, err := browsers.Act(ctx, click); err != nil {
 		t.Fatal(err)
 	}
