@@ -24,6 +24,7 @@ internal/
   cli/                        composition root of the host agent's subcommands
   server/                     composition root of `runner serve`
   host/ pairing/ service/ sessions/ telegram/ updates/ whatsapp/   the host-agent contexts
+  link/ direct/               the wire: the control-plane link and the direct path
   config/                     the variables this service reads → Config
   scopes/                     this service's scope catalog on auth/scope
   apikeys/                    bounded context: credentials
@@ -67,12 +68,21 @@ decodes the TypeScript samples strictly into the structs and holds the host's
 `Facts` to the schema's `hostFacts`, and CI fails on a committed copy the
 build would rewrite.
 
-Two are still to come: `link` (the one outbound WebSocket: dial, auth,
-multiplexed streams, heartbeat, epoch-guarded reconnect) and `credentials`
-(the per-session GitHub token the helper hands git — the helper's own half is
-built, and answers "I have none" until the link can mint one). `apikeys` is
-the template's inbound credential surface and goes once `link` makes it
-redundant.
+`link` is the one outbound WebSocket (dial, auth, multiplexed streams,
+heartbeat, epoch-guarded reconnect) and `direct` the browser's direct path
+beside it. Both are **wire packages**, transport rather than contexts: they
+carry a context's domain types (the host's `Facts`) and decide nothing. What a
+message does belongs to the context it is about. A context takes its own
+messages through a `link.Route` in `<ctx>/adapters/linkhandler`, holding the
+link only as a `link.Port` (send, fail a command, run on a lane, the daemon's
+lifetime); `internal/cli` builds each route and dispatches to it by message
+type. `telegram` and `whatsapp` are there; the other `cli/link_<feature>.go`
+files move the same way, one context at a time.
+
+`credentials` is still to come (the per-session GitHub token the helper hands
+git — the helper's own half is built, and answers "I have none" until the
+link can mint one). `apikeys` is the template's inbound credential surface
+and goes once `link` makes it redundant.
 
 Two contexts never import each other. Where one needs another — `updates`
 restarting the service, `link` reading the host's facts — the consumer
@@ -98,13 +108,16 @@ on a different `net.Listener`.
 | ------------- | ---------------------------------------------------------------- | -------------------------------- |
 | `domain`      | `core/problem` (its catalog entries), `auth/scope`, `scopes`     | anything else                    |
 | `app`         | its own `domain`, `auth`, `core/*`, `scopes`                     | adapters, other contexts         |
-| `adapters`    | its own `app` and `domain`, any `packages/go` module, `scopes`   | other contexts, `server`         |
+| `adapters`    | its own `app` and `domain`, the wire, any `packages/go` module, `scopes` | other contexts, `server`   |
 | `module.go`   | its own context, any `packages/go` module                        | other contexts                   |
-| `server`      | everything                                                       | —                                |
+| wire (`link`, `direct`) | each other, a context's `domain`, any `packages/go` module | a context's `app` or adapters |
+| `server`, `cli` | everything                                                     | —                                |
 | `packages/go` | other `packages/go` modules                                      | any app                          |
 
-`internal/arch/arch_test.go` enforces the table. It walks every non-test file,
-parses imports only, and fails with the offending file and rule. Its
+`internal/arch/arch_test.go` enforces the table. It walks every file, tests
+included, parses imports only, and fails with the offending file and rule. A
+test is held to its package's row, except that it may import anything in its
+own context (the fakes, the adapters it drives) and any shared module. Its
 `confined` table also keeps a third-party module in the one adapter that owns
 what it speaks to: whatsmeow in `whatsapp/adapters/whatsmeow`, and
 `modernc.org/sqlite` there and in `sessions/adapters/transcript`, which reads
@@ -185,7 +198,9 @@ socket with `1001 Going Away` before the HTTP drain.
 3. `internal/<name>/adapters/<kind>/` — one package per technology. The REST
    adapter mounts its own scope groups; the memory adapter is the default
    repository so tests need nothing external.
-4. `internal/<name>/module.go` — `Options` + `New` + `Mount`.
+4. `internal/<name>/module.go` — `Options` + `New` + `Mount`. A context the
+   control plane drives over the link adds `adapters/linkhandler`, a
+   `link.Route` the composition root registers.
 5. Add the context name to `contexts` in `internal/arch/arch_test.go` and
    its scopes to `internal/scopes` (the grammar is `packages/go/auth/scope`).
 6. Wire it in `internal/server/server.go`.
