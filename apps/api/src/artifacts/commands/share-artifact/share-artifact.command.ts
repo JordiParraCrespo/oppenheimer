@@ -10,11 +10,14 @@ export class ShareArtifactCommand extends CommandBase {
   readonly artifactId: string;
   /** The bot that asks, held to its own pages; null for the person. */
   readonly botId: string | null;
+  /** The page's revision when the share was decided (a bot's card); null to share it as it is. */
+  readonly revision: string | null;
 
   constructor(props: CommandProps<ShareArtifactCommand>) {
     super(props);
     this.organizationId = props.organizationId;
     this.artifactId = props.artifactId;
     this.botId = props.botId;
+    this.revision = props.revision;
   }
 }

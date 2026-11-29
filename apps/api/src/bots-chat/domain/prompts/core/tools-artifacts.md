@@ -60,6 +60,14 @@ Opens a public link to one of your artifacts: anyone who has the link reads the 
 
 The id of the artifact to share, one you published.
 
+<!-- fragment: share-artifact-revision -->
+
+Leave it out: filled in when the call is checked, so the person approves the page as it is.
+
+<!-- fragment: changed -->
+
+Not shared: the page changed after the person approved sharing it, so it stays private. Ask them again with `share_artifact` if they still want the new version public.
+
 <!-- fragment: shared -->
 
 Shared: "{{title}}" is public at {{link}}. Give the person this link; anyone who has it reads the page until the sharing is stopped.

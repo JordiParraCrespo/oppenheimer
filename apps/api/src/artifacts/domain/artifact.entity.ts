@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   AggregateRoot,
   ArgumentInvalidException,
@@ -11,6 +11,7 @@ import {
   ARTIFACT_TITLE_MAX,
   type ArtifactFormat,
 } from '@oppenheimer/shared';
+import { ArtifactChangedDomainEvent } from './events/artifact-changed.domain-event';
 
 export interface ArtifactProps {
   organizationId: string;
@@ -70,7 +71,20 @@ export class ArtifactEntity extends AggregateRoot<ArtifactProps> {
       },
     });
     artifact.validate();
+    artifact.announce('published');
     return artifact;
+  }
+
+  /**
+   * The page as it stands, in a few characters: its title, format and
+   * content, hashed. A share approved for one revision is refused once the
+   * page is another, so a card never opens a link to words it did not show.
+   */
+  get revision(): string {
+    const { title, format, content } = this.props;
+    return createHash('sha256')
+      .update(JSON.stringify([title, format, content]))
+      .digest('hex');
   }
 
   get organizationId(): string {
@@ -105,13 +119,21 @@ export class ArtifactEntity extends AggregateRoot<ArtifactProps> {
     const slug = randomBytes(SHARE_SLUG_BYTES).toString('base64url');
     this.props.shareSlug = slug;
     this.props.sharedAt = now;
+    this.announce('shared');
     return slug;
   }
 
   /** Closes the public link: its address opens nothing, and a later share gets a new one. */
   unshare(): void {
+    if (this.props.shareSlug === null) return;
     this.props.shareSlug = null;
     this.props.sharedAt = null;
+    this.announce('unshared');
+  }
+
+  /** The person deletes the page: its link closes with it. */
+  remove(): void {
+    this.announce('deleted');
   }
 
   /** Whether `botId` may revise it: the bot that published it, while it exists. */
@@ -129,7 +151,19 @@ export class ArtifactEntity extends AggregateRoot<ArtifactProps> {
     const wasShared = this.props.shareSlug !== null;
     this.unshare();
     this.validate();
+    this.announce('revised');
     return wasShared;
+  }
+
+  private announce(what: string): void {
+    this.addEvent(
+      new ArtifactChangedDomainEvent({
+        aggregateId: this.id,
+        organizationId: this.props.organizationId,
+        artifactId: this.id,
+        reason: `artifact ${this.id}: ${what}`,
+      }),
+    );
   }
 
   private static trimmed(page: ArtifactPage): ArtifactPage {

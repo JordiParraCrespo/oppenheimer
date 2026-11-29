@@ -23,7 +23,7 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
 
   async insertWithin(artifact: ArtifactEntity, cap: number): Promise<boolean> {
     const record = this.mapper.toPersistence(artifact);
-    return this.outbox.transaction(async (manager) => {
+    const inserted = await this.outbox.transaction(async (manager) => {
       await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
         `artifact:${artifact.organizationId}`,
       ]);
@@ -33,25 +33,34 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
         .count({ where: { organizationId: artifact.organizationId } });
       if (count >= cap) return false;
       await manager.getRepository(ArtifactOrmEntity).insert(record);
+      await this.outbox.stageEvents(manager, artifact.domainEvents);
       return true;
     });
+    if (inserted) artifact.clearEvents();
+    return inserted;
   }
 
   async revise(artifact: ArtifactEntity, botId: string): Promise<boolean> {
     const record = this.mapper.toPersistence(artifact);
-    // PK_artifact; the bot in the condition is what keeps a revision the publisher's,
-    // and the link closes in the same write as the new page.
-    const result = await this.repository.update(
-      { id: artifact.id, organizationId: artifact.organizationId, botId },
-      {
-        title: record.title,
-        format: record.format,
-        content: record.content,
-        shareSlug: record.shareSlug,
-        sharedAt: record.sharedAt,
-      },
-    );
-    return result.affected === 1;
+    const revised = await this.outbox.transaction(async (manager) => {
+      // PK_artifact; the bot in the condition is what keeps a revision the publisher's,
+      // and the link closes in the same write as the new page.
+      const result = await manager.getRepository(ArtifactOrmEntity).update(
+        { id: artifact.id, organizationId: artifact.organizationId, botId },
+        {
+          title: record.title,
+          format: record.format,
+          content: record.content,
+          shareSlug: record.shareSlug,
+          sharedAt: record.sharedAt,
+        },
+      );
+      if (result.affected !== 1) return false;
+      await this.outbox.stageEvents(manager, artifact.domainEvents);
+      return true;
+    });
+    if (revised) artifact.clearEvents();
+    return revised;
   }
 
   async findOne(organizationId: string, id: string): Promise<Option<ArtifactEntity>> {
@@ -84,24 +93,47 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
   }
 
   async saveShare(artifact: ArtifactEntity): Promise<boolean> {
-    // PK_artifact; `"shareSlug" IS NULL` keeps the first link the only one. Raw, so
-    // `updatedAt` stays the page's last change and the gallery's order holds.
-    const [, affected]: [unknown[], number] = await this.repository.query(
-      `UPDATE artifact SET "shareSlug" = $1, "sharedAt" = $2
-        WHERE id = $3 AND "organizationId" = $4 AND "shareSlug" IS NULL`,
-      [artifact.shareSlug, artifact.sharedAt, artifact.id, artifact.organizationId],
-    );
-    return affected === 1;
+    const record = this.mapper.toPersistence(artifact);
+    const shared = await this.outbox.transaction(async (manager) => {
+      // PK_artifact. `"shareSlug" IS NULL` keeps the first link the only one; the page
+      // as it was read keeps a revision that landed in between from going public
+      // unapproved. Raw, so `updatedAt` stays the page's last change.
+      const [, affected]: [unknown[], number] = await manager.query(
+        `UPDATE artifact SET "shareSlug" = $1, "sharedAt" = $2
+          WHERE id = $3 AND "organizationId" = $4 AND "shareSlug" IS NULL
+            AND title = $5 AND format = $6 AND content = $7`,
+        [
+          record.shareSlug,
+          record.sharedAt,
+          record.id,
+          record.organizationId,
+          record.title,
+          record.format,
+          record.content,
+        ],
+      );
+      if (affected !== 1) return false;
+      await this.outbox.stageEvents(manager, artifact.domainEvents);
+      return true;
+    });
+    if (shared) artifact.clearEvents();
+    return shared;
   }
 
   async saveUnshare(artifact: ArtifactEntity): Promise<boolean> {
-    // PK_artifact.
-    const [, affected]: [unknown[], number] = await this.repository.query(
-      `UPDATE artifact SET "shareSlug" = NULL, "sharedAt" = NULL
-        WHERE id = $1 AND "organizationId" = $2`,
-      [artifact.id, artifact.organizationId],
-    );
-    return affected === 1;
+    const unshared = await this.outbox.transaction(async (manager) => {
+      // PK_artifact.
+      const [, affected]: [unknown[], number] = await manager.query(
+        `UPDATE artifact SET "shareSlug" = NULL, "sharedAt" = NULL
+          WHERE id = $1 AND "organizationId" = $2`,
+        [artifact.id, artifact.organizationId],
+      );
+      if (affected !== 1) return false;
+      await this.outbox.stageEvents(manager, artifact.domainEvents);
+      return true;
+    });
+    if (unshared) artifact.clearEvents();
+    return unshared;
   }
 
   async findByShareSlug(slug: string): Promise<Option<ArtifactEntity>> {
@@ -110,9 +142,17 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async delete(organizationId: string, id: string): Promise<boolean> {
-    // PK_artifact.
-    const result = await this.repository.delete({ id, organizationId });
-    return result.affected === 1;
+  async delete(artifact: ArtifactEntity): Promise<boolean> {
+    const deleted = await this.outbox.transaction(async (manager) => {
+      // PK_artifact.
+      const result = await manager
+        .getRepository(ArtifactOrmEntity)
+        .delete({ id: artifact.id, organizationId: artifact.organizationId });
+      if (result.affected !== 1) return false;
+      await this.outbox.stageEvents(manager, artifact.domainEvents);
+      return true;
+    });
+    if (deleted) artifact.clearEvents();
+    return deleted;
   }
 }

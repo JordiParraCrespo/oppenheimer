@@ -50,6 +50,10 @@ what we took and what we did not is §5.
   (perhaps steered by a mail or a web page it read) must not put new words
   behind it unasked; the bot is told, and sharing again is the person's yes
   again, at a new address. Deleting the page closes it too.
+  A share is also bound to the page it was decided on: a bot's card carries
+  the page's revision, and the write itself is conditioned on the page as
+  read, so a revision landing after the approval or between the read and the
+  write leaves the page unshared (`ARTIFACTS_004`).
 - **Who shares.** The person, from the page's bar (Share: a dialog that
   creates the link on their click, shows it to copy or open, and stops it).
   A bot, with `share_artifact`, only a page it published, and only from the
@@ -121,9 +125,9 @@ growing to the visual's height), and `ArtifactCard` in the design system.
 4. **Thumbnails.** The cards draw a glyph, not the page: a preview would run
    the page once per card. A picture of the page taken where it runs is the
    way, later.
-5. **A live list.** The gallery reads on visit and on focus; a workspace
-   event when a bot publishes would put a new page in front of a reader who
-   is on it.
+5. **Live, built.** Every change (published, replaced, shared, unshared,
+   deleted) raises `artifact.changed` on the workspace's event stream, which
+   re-reads an open gallery and an open page.
 
 ## 5. From Orca
 

@@ -1037,13 +1037,17 @@ Pages a bot published to the workspace's Artifacts. See
 | `ARTIFACTS_001` <a id="artifacts_001" /> | Artifact not found                                       | 404  |
 | `ARTIFACTS_002` <a id="artifacts_002" /> | This workspace keeps no more artifacts                   | 409  |
 | `ARTIFACTS_003` <a id="artifacts_003" /> | This link opens nothing                                  | 404  |
+| `ARTIFACTS_004` <a id="artifacts_004" /> | This page changed; look at it again before sharing       | 409  |
 
 `ARTIFACTS_001` is also the answer for another workspace's artifact, and, to a
 bot replacing a page, for one another bot published. A workspace keeps at most
 200 artifacts: `ARTIFACTS_002` refuses a new one until one is deleted.
 `ARTIFACTS_003` is a public link (`POST /v1/shared-artifacts/lookup`) that
 opens nothing: never shared, sharing stopped, the page deleted, or sharing
-turned off for its workspace. It says no more than that.
+turned off for its workspace. It says no more than that. `ARTIFACTS_004`
+refuses a share when the page was replaced after the share was decided (a
+bot's approved card, or the moment it was read), so a link never opens to a
+version nobody approved.
 
 ## Inbox
 

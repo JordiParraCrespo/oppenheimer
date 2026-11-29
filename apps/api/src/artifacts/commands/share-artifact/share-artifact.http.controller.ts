@@ -40,7 +40,7 @@ export class ShareArtifactHttpController {
   @HttpCode(200)
   @NoPolicy('shares an artifact of the workspace the credential acts in')
   @RequireScopes('artifacts:write')
-  @RequireFlag('artifacts')
+  // One flag per route (the guard reads a single key); the handler checks `artifacts` too.
   @RequireFlag('artifact_sharing')
   @ApiOperation({
     summary: 'Share an artifact by link',
@@ -50,13 +50,18 @@ export class ShareArtifactHttpController {
   @ApiResponse({ status: 200, type: ArtifactResponseDto })
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   @ApiProblemResponse({ status: 404, description: 'Artifact not found', code: 'ARTIFACTS_001' })
+  @ApiProblemResponse({
+    status: 409,
+    description: 'The page changed meanwhile',
+    code: 'ARTIFACTS_004',
+  })
   async share(
     @Req() request: ScopedRequest,
     @Param('id', new ParseUUIDPipe()) artifactId: string,
   ): Promise<ArtifactResponseDto> {
     const organizationId = tenantOrganizationIdOf(request);
     await this.commandBus.execute(
-      new ShareArtifactCommand({ organizationId, artifactId, botId: null }),
+      new ShareArtifactCommand({ organizationId, artifactId, botId: null, revision: null }),
     );
     const artifact = await this.queryBus.execute<FindArtifactQuery, ArtifactEntity>(
       new FindArtifactQuery(organizationId, artifactId),

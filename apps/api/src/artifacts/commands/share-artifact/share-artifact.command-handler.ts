@@ -2,6 +2,9 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import type { FlagEvaluatorPort } from '../../../feature-flags/application/flag-evaluator.port';
+import { FeatureFlagErrors } from '../../../feature-flags/domain/feature-flags.errors';
+import { FLAG_EVALUATOR } from '../../../feature-flags/feature-flags.di-tokens';
 import { ARTIFACT_REPOSITORY } from '../../artifacts.di-tokens';
 import type { ArtifactRepositoryPort } from '../../database/artifact.repository.port';
 import type { ArtifactEntity } from '../../domain/artifact.entity';
@@ -9,22 +12,38 @@ import { ArtifactsErrors } from '../../domain/artifacts.errors';
 import { ShareArtifactCommand } from './share-artifact.command';
 
 /**
- * Opens an artifact's public link and answers its address. Already shared,
- * it answers the address it has; of two shares at once, the one that loses
- * reads the winner's back, so both callers hand out the one link that works.
+ * Opens an artifact's public link and answers its address, while both
+ * `artifacts` and `artifact_sharing` are on for the workspace. Already
+ * shared, it answers the address it has. The link opens only to the page as
+ * it was decided on: a revision given with the command (a bot's approved
+ * card) must still be the page, and the write itself is conditioned on the
+ * page as read, so a bot's revision landing in between leaves it unshared
+ * (`ARTIFACTS_004`). Of two shares at once, the loser reads the winner's
+ * address back.
  */
 @CommandHandler(ShareArtifactCommand)
 export class ShareArtifactCommandHandler implements ICommandHandler<ShareArtifactCommand, string> {
-  constructor(@Inject(ARTIFACT_REPOSITORY) private readonly artifacts: ArtifactRepositoryPort) {}
+  constructor(
+    @Inject(ARTIFACT_REPOSITORY) private readonly artifacts: ArtifactRepositoryPort,
+    @Inject(FLAG_EVALUATOR) private readonly flags: FlagEvaluatorPort,
+  ) {}
 
-  async execute({ organizationId, artifactId, botId }: ShareArtifactCommand): Promise<string> {
+  async execute(command: ShareArtifactCommand): Promise<string> {
+    const { organizationId, artifactId, botId, revision } = command;
     requireOrganization(organizationId);
+    for (const key of ['artifacts', 'artifact_sharing'] as const) {
+      if (!this.flags.isEnabled(key, { organizationId })) {
+        throw new AppError(FeatureFlagErrors.FEATURE_DISABLED, { detail: `${key} is off` });
+      }
+    }
     const artifact = await this.load(organizationId, artifactId, botId);
+    const decided = revision ?? artifact.revision;
+    if (artifact.revision !== decided) throw changed(artifactId);
     if (artifact.shareSlug !== null) return artifact.shareSlug;
     const minted = artifact.share();
     if (await this.artifacts.saveShare(artifact)) return minted;
     const current = await this.load(organizationId, artifactId, botId);
-    if (current.shareSlug === null) throw notFound(artifactId);
+    if (current.revision !== decided || current.shareSlug === null) throw changed(artifactId);
     return current.shareSlug;
   }
 
@@ -43,4 +62,10 @@ export class ShareArtifactCommandHandler implements ICommandHandler<ShareArtifac
 
 function notFound(artifactId: string): AppError {
   return new AppError(ArtifactsErrors.ARTIFACT_NOT_FOUND, { detail: `No artifact ${artifactId}` });
+}
+
+function changed(artifactId: string): AppError {
+  return new AppError(ArtifactsErrors.ARTIFACT_CHANGED, {
+    detail: `Artifact ${artifactId} changed since the share was decided`,
+  });
 }

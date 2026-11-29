@@ -14,10 +14,13 @@ export class DeleteArtifactCommandHandler implements ICommandHandler<DeleteArtif
 
   async execute({ organizationId, artifactId }: DeleteArtifactCommand): Promise<void> {
     requireOrganization(organizationId);
-    if (!(await this.artifacts.delete(organizationId, artifactId))) {
-      throw new AppError(ArtifactsErrors.ARTIFACT_NOT_FOUND, {
-        detail: `No artifact ${artifactId}`,
-      });
-    }
+    const notFound = new AppError(ArtifactsErrors.ARTIFACT_NOT_FOUND, {
+      detail: `No artifact ${artifactId}`,
+    });
+    const found = await this.artifacts.findOne(organizationId, artifactId);
+    if (found.isNone()) throw notFound;
+    const artifact = found.unwrap();
+    artifact.remove();
+    if (!(await this.artifacts.delete(artifact))) throw notFound;
   }
 }

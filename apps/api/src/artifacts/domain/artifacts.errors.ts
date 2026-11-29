@@ -19,4 +19,13 @@ export const ArtifactsErrors = {
     message: 'This link opens nothing',
     httpStatus: 404,
   },
+  /**
+   * The page was replaced after the share was decided (a bot's card, or the
+   * moment it was read): a link never opens to words nobody approved.
+   */
+  ARTIFACT_CHANGED: {
+    code: 'ARTIFACTS_004',
+    message: 'This page changed; look at it again before sharing',
+    httpStatus: 409,
+  },
 } as const satisfies Record<string, ErrorDefinition>;

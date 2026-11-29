@@ -23,8 +23,10 @@ export interface ArtifactRepositoryPort {
   findSummaries(organizationId: string, limit: number): Promise<ArtifactSummary[]>;
 
   /**
-   * Opens the artifact's link if it has none yet. Whether this call opened
-   * it: of two shares at once one wins, and the other reads the address back.
+   * Opens the artifact's link if it has none yet and the page is still the
+   * one read. Whether this call opened it: of two shares at once one wins,
+   * and a revision in between leaves the page unshared. Every write here
+   * stages the artifact's events with it.
    */
   saveShare(artifact: ArtifactEntity): Promise<boolean>;
 
@@ -34,6 +36,6 @@ export interface ArtifactRepositoryPort {
   /** The shared artifact at a public address, in whichever workspace; none when not shared. */
   findByShareSlug(slug: string): Promise<Option<ArtifactEntity>>;
 
-  /** Deletes one artifact of the workspace. Whether there was one. */
-  delete(organizationId: string, id: string): Promise<boolean>;
+  /** Deletes the artifact. Whether it was still there. */
+  delete(artifact: ArtifactEntity): Promise<boolean>;
 }

@@ -1,5 +1,6 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
+import type { FlagEvaluatorPort } from '../../../../feature-flags/application/flag-evaluator.port';
 import type { ArtifactRepositoryPort } from '../../../database/artifact.repository.port';
 import { ArtifactEntity } from '../../../domain/artifact.entity';
 import { ShareArtifactCommand } from '../share-artifact.command';
@@ -8,11 +9,17 @@ import { ShareArtifactCommandHandler } from '../share-artifact.command-handler';
 /**
  * Sharing an artifact by public link: one link per page, kept while it is
  * shared, so two shares at once never hand out a link that opens nothing;
- * and a bot shares only a page it published.
+ * a bot shares only a page it published; and a link never opens to a
+ * version nobody decided on, whether the page changed after a bot's card was
+ * approved or between the share's read and its write.
  */
 const ID = '6f0c2b1e-8d4a-4f7e-9c1a-2b3d4e5f6a7b';
 
-function artifact({ botId = 'bot-1', shareSlug = null as string | null } = {}) {
+function artifact({
+  botId = 'bot-1',
+  shareSlug = null as string | null,
+  content = '# Deploys',
+} = {}) {
   return ArtifactEntity.create({
     id: ID,
     props: {
@@ -20,14 +27,14 @@ function artifact({ botId = 'bot-1', shareSlug = null as string | null } = {}) {
       botId,
       title: 'Deploys',
       format: 'markdown',
-      content: '# Deploys',
+      content,
       shareSlug,
       sharedAt: shareSlug ? new Date() : null,
     },
   });
 }
 
-function setup(reads: (ArtifactEntity | null)[], won = true) {
+function setup(reads: (ArtifactEntity | null)[], { won = true, off = [] as string[] } = {}) {
   const queue = [...reads];
   const artifacts = {
     findOne: vi.fn(async () => {
@@ -36,9 +43,15 @@ function setup(reads: (ArtifactEntity | null)[], won = true) {
     }),
     saveShare: vi.fn(async (_artifact: ArtifactEntity) => won),
   } satisfies Partial<ArtifactRepositoryPort>;
-  const handler = new ShareArtifactCommandHandler(artifacts as unknown as ArtifactRepositoryPort);
-  const share = (botId: string | null = null) =>
-    handler.execute(new ShareArtifactCommand({ organizationId: 'org-1', artifactId: ID, botId }));
+  const flags = { isEnabled: vi.fn((key: string) => !off.includes(key)) };
+  const handler = new ShareArtifactCommandHandler(
+    artifacts as unknown as ArtifactRepositoryPort,
+    flags as unknown as FlagEvaluatorPort,
+  );
+  const share = (botId: string | null = null, revision: string | null = null) =>
+    handler.execute(
+      new ShareArtifactCommand({ organizationId: 'org-1', artifactId: ID, botId, revision }),
+    );
   return { artifacts, share };
 }
 
@@ -61,11 +74,39 @@ describe('ShareArtifactCommandHandler', () => {
     expect(artifacts.saveShare).not.toHaveBeenCalled();
   });
 
-  it('hands out the winner’s address when another share landed first', async () => {
-    const { share } = setup([artifact(), artifact({ shareSlug: 'WinnerWinnerWinner0123' })], false);
+  it('hands out the winner’s address when another share of the same page landed first', async () => {
+    const { share } = setup([artifact(), artifact({ shareSlug: 'WinnerWinnerWinner0123' })], {
+      won: false,
+    });
 
     await expect(share()).resolves.toBe('WinnerWinnerWinner0123');
   });
+
+  it('refuses when a revision landed between the read and the write (ARTIFACTS_004)', async () => {
+    const { share } = setup([artifact(), artifact({ content: '# Replaced by the bot' })], {
+      won: false,
+    });
+
+    await expect(share().catch(code)).resolves.toBe('ARTIFACTS_004');
+  });
+
+  it('refuses a bot’s approved card once the page is another version (ARTIFACTS_004)', async () => {
+    const approved = artifact().revision;
+    const { artifacts, share } = setup([artifact({ content: '# Replaced after the card' })]);
+
+    await expect(share('bot-1', approved).catch(code)).resolves.toBe('ARTIFACTS_004');
+    expect(artifacts.saveShare).not.toHaveBeenCalled();
+  });
+
+  it.each([['artifacts'], ['artifact_sharing']])(
+    'refuses while %s is off for the workspace (FLAG_003)',
+    async (flag) => {
+      const { artifacts, share } = setup([artifact()], { off: [flag] });
+
+      await expect(share().catch(code)).resolves.toBe('FLAG_003');
+      expect(artifacts.findOne).not.toHaveBeenCalled();
+    },
+  );
 
   it("refuses a bot another bot's page (ARTIFACTS_001), and lets the person share it", async () => {
     await expect(

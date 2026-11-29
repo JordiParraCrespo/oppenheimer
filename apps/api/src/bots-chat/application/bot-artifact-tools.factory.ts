@@ -51,6 +51,11 @@ const publishArtifactInput = z.object({
 
 const shareInput = z.object({
   artifact_id: z.uuid().describe(promptText('core/tools-artifacts.share-artifact-id')),
+  revision: z
+    .string()
+    .max(64)
+    .optional()
+    .describe(promptText('core/tools-artifacts.share-artifact-revision')),
 });
 
 const unshareInput = z.object({
@@ -139,10 +144,10 @@ export class BotArtifactToolsFactory implements BotToolArea {
         sharesOutside: true,
         description: promptText('core/tools-artifacts.share-artifact'),
         input: shareInput,
-        // Another bot's page, or one gone, raises no card.
+        // Another bot's page, or one gone, raises no card; the card is for the page as it is now.
         normalize: async (input, context) => {
-          await this.ownArtifact(input.artifact_id, context);
-          return input;
+          const artifact = await this.ownArtifact(input.artifact_id, context);
+          return { ...input, revision: artifact.revision };
         },
         summarize: async (input, context) => {
           const artifact = await this.ownArtifact(input.artifact_id, context);
@@ -164,6 +169,7 @@ export class BotArtifactToolsFactory implements BotToolArea {
                 organizationId: context.organizationId,
                 artifactId: input.artifact_id,
                 botId: context.botId,
+                revision: input.revision ?? null,
               }),
             );
           } catch (error) {
@@ -230,6 +236,9 @@ function refusalOf(
   if (!(error instanceof AppError)) return error;
   if (error.code === ArtifactsErrors.ARTIFACT_NOT_FOUND.code) {
     return new BotToolRefusal(promptText(notFound, { artifactId: artifactId ?? '' }));
+  }
+  if (error.code === ArtifactsErrors.ARTIFACT_CHANGED.code) {
+    return new BotToolRefusal(promptText('core/tools-artifacts.changed'));
   }
   if (error.code === ArtifactsErrors.TOO_MANY_ARTIFACTS.code) {
     return new BotToolRefusal(

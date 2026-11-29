@@ -417,6 +417,7 @@
       "ARTIFACTS_001": "Ese artefacto ya no está aquí. Recarga Artefactos.",
       "ARTIFACTS_002": "Este espacio de trabajo guarda 200 artefactos. Borra uno para hacer sitio.",
       "ARTIFACTS_003": "Este enlace no abre nada. Puede que se haya dejado de compartir o que la página se haya borrado.",
+      "ARTIFACTS_004": "Esta página ha cambiado. Vuelve a mirarla y compártela después.",
       "INBOX_002": "Ese elemento de la bandeja de entrada no se puede marcar. Recarga la bandeja e inténtalo de nuevo.",
       "INBOX_003": "Una posposición tiene que terminar en el futuro. Elige una hora posterior.",
       "INBOX_004": "Ese elemento ya no tiene marca. Recarga la bandeja de entrada.",

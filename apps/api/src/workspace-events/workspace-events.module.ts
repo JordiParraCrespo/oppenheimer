@@ -7,6 +7,7 @@ import { BotNoticeChangesDomainEventHandler } from './application/event-handlers
 import { BotTurnChangesDomainEventHandler } from './application/event-handlers/bot-turn-changes.domain-event-handler';
 import { HostChangesDomainEventHandler } from './application/event-handlers/host-changes.domain-event-handler';
 import { InboxMarkChangesDomainEventHandler } from './application/event-handlers/inbox-mark-changes.domain-event-handler';
+import { ArtifactChangesDomainEventHandler } from './application/event-handlers/artifact-changes.domain-event-handler';
 import { InboxReportChangesDomainEventHandler } from './application/event-handlers/inbox-report-changes.domain-event-handler';
 import { PlanChangesDomainEventHandler } from './application/event-handlers/plan-changes.domain-event-handler';
 import { ProjectChangesDomainEventHandler } from './application/event-handlers/project-changes.domain-event-handler';
@@ -43,6 +44,7 @@ import { WORKSPACE_EVENT_BUS } from './workspace-events.di-tokens';
     BotTurnChangesDomainEventHandler,
     InboxMarkChangesDomainEventHandler,
     InboxReportChangesDomainEventHandler,
+    ArtifactChangesDomainEventHandler,
   ],
 })
 export class WorkspaceEventsModule {}
