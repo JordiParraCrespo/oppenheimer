@@ -4163,7 +4163,7 @@
     "preferences": {
       "menu": "Ajustes…",
       "title": "Ajustes de {{name}}",
-      "description": "Se consultan ahora al runner del host. Un cambio se guarda en el host y su runner se reinicia para aplicarlo; las sesiones siguen en marcha.",
+      "description": "Se consultan ahora al runner del host. Un cambio se guarda en el host y se aplica cuando su runner se reinicia, cosa que un runner instalado hace por su cuenta; las sesiones siguen en marcha.",
       "loadFailed": "No se pudieron leer los ajustes del host.",
       "saveFailed": "No se pudieron cambiar los ajustes del host.",
       "restarting": "El runner se está reiniciando para aplicarlo.",

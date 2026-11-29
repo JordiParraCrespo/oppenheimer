@@ -4080,7 +4080,7 @@
     "preferences": {
       "menu": "Settings…",
       "title": "Settings for {{name}}",
-      "description": "Asked of the host's runner now. A change is saved on the host, and its runner restarts to apply it; sessions keep running.",
+      "description": "Asked of the host's runner now. A change is saved on the host and takes effect when its runner restarts, which an installed runner does on its own; sessions keep running.",
       "loadFailed": "Couldn’t read the host’s settings.",
       "saveFailed": "Couldn’t change the host’s settings.",
       "restarting": "The runner is restarting to apply it.",
