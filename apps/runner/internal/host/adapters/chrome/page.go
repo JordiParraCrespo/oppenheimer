@@ -51,6 +51,9 @@ const describe = `
     return cut(label || el.getAttribute('placeholder') || el.getAttribute('title') ||
       el.getAttribute('alt') || el.getAttribute('name') || '');
   }
+  // submitsForm is whether pressing el sends a form, from what it is, not
+  // what its role says: a button's default is to submit, and a role of
+  // tab or switch on it changes nothing about that.
   function submitsForm(el) {
     var tag = el.tagName;
     var type = (el.getAttribute('type') || '').toLowerCase();
@@ -61,15 +64,17 @@ const describe = `
     return el.form || (el.closest && el.closest('form')) || null;
   }
   // Only a form that says it gets (a search) is known to send nothing that
-  // commits: one with no method is often sent by the page's own script.
-  function onlyGets(form) {
-    return (form.getAttribute('method') || '').toLowerCase() === 'get';
+  // commits: one with no method is often sent by the page's own script. A
+  // submitter's own formmethod overrides its form's.
+  function onlyGets(form, submitter) {
+    var method = (submitter && submitter.getAttribute('formmethod')) || form.getAttribute('method') || '';
+    return method.toLowerCase() === 'get';
   }
   function consequentialOf(el) {
-    var role = roleOf(el);
-    if (role !== 'button' && role !== 'link' && role !== 'menuitem') return false;
     var form = formOf(el);
-    if (submitsForm(el) && form && !onlyGets(form)) return true;
+    if (submitsForm(el) && form && !onlyGets(form, el)) return true;
+    var role = roleOf(el);
+    if (role !== 'button' && role !== 'link' && role !== 'menuitem' && !submitsForm(el)) return false;
     return WEIGHTY.test(nameOf(el));
   }
   // weightyAt is whether pressing what is under a point could commit

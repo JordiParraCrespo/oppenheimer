@@ -59,6 +59,9 @@ const (
 
 var refPattern = regexp.MustCompile(`^e[1-9][0-9]{0,3}$`)
 
+// worldName is the script world of the runner's own on every page.
+const worldName = "oppenheimer"
+
 const profileFlag = "--user-data-dir="
 
 // candidates are the programs tried, in order, when Options names none.
@@ -245,6 +248,10 @@ type instance struct {
 	listed   map[string]control
 	// held is set while the person on the host has the browser.
 	held *handoff
+	// kept is the tab's session storage on each origin it was on, for a
+	// handoff to carry across the browser's restarts.
+	kept     keptTabs
+	contexts contextOrigins
 	// personHas is read by the browser's event reader, which holds no lock.
 	personHas atomic.Bool
 }
@@ -351,6 +358,17 @@ func (i *instance) start(ctx context.Context, program, display string) error {
 	if err := i.call(startCtx, "Page.enable", nil, nil); err != nil {
 		return err
 	}
+	// Each page hands over its tab storage as it writes it (keepScript), for
+	// a handoff to carry.
+	if err := i.call(startCtx, "Runtime.addBinding", map[string]any{"name": keepBinding}, nil); err != nil {
+		return err
+	}
+	if err := i.call(startCtx, "Runtime.enable", nil, nil); err != nil {
+		return err
+	}
+	if err := i.call(startCtx, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": keepScript}, nil); err != nil {
+		return err
+	}
 	if headed {
 		return nil
 	}
@@ -419,7 +437,20 @@ func runsOnProfile(command, dir string) bool {
 
 // onEvent answers a page's dialog at once: an alert left open stops every
 // later question to the page.
-func (i *instance) onEvent(session, method string, _ json.RawMessage) {
+func (i *instance) onEvent(session, method string, params json.RawMessage) {
+	switch method {
+	case "Runtime.executionContextCreated":
+		i.contexts.created(params)
+		return
+	case "Runtime.executionContextsCleared":
+		i.contexts.cleared()
+		return
+	case "Runtime.bindingCalled":
+		if tab, ok := i.contexts.keptFrom(params); ok {
+			i.kept.keep(tab)
+		}
+		return
+	}
 	if method != "Page.javascriptDialogOpening" {
 		return
 	}
@@ -493,7 +524,7 @@ func (i *instance) eval(ctx context.Context, expression string) (string, error) 
 		ExecutionContextID int `json:"executionContextId"`
 	}
 	if err := i.call(ctx, "Page.createIsolatedWorld",
-		map[string]any{"frameId": tree.FrameTree.Frame.ID, "worldName": "oppenheimer"}, &world); err != nil {
+		map[string]any{"frameId": tree.FrameTree.Frame.ID, "worldName": worldName}, &world); err != nil {
 		return "", err
 	}
 	var out struct {
@@ -808,6 +839,7 @@ func (i *instance) read(ctx context.Context, req domain.BrowserRequest) (domain.
 		})
 	}
 	page.Text, page.TextTruncated = cutText(listed.Text, req.MaxTextBytes)
+	i.kept.keep(i.tabStorage(ctx, i.session))
 	if req.Picture || req.Action == domain.BrowserScreenshot {
 		if page.JPEG, err = i.picture(ctx, req.PictureMaxBytes); err != nil {
 			return domain.BrowserPage{}, err

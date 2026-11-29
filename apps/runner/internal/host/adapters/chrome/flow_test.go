@@ -361,7 +361,7 @@ document.addEventListener('DOMContentLoaded', function () { document.getElementB
 		t.Fatal(err)
 	}
 	for deadline := time.Now().Add(10 * time.Second); ; {
-		if last, _, _ := inst.held.where(); strings.HasSuffix(last, "/account") {
+		if last, _ := inst.held.where(); strings.HasSuffix(last, "/account") {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -441,6 +441,10 @@ const tricky = `<!doctype html><title>Tricky</title>
 <a id="es" href="#" onclick="document.getElementById('out').innerText = 'comprado'">Comprar ahora</a>
 <div id="chat" contenteditable="true" aria-label="Message" style="width:200px;height:30px;border:1px solid"></div>
 <textarea id="compose" aria-label="Reply" onkeydown="if (event.key === 'Enter') document.getElementById('out').innerText = 'reply sent'"></textarea>
+<form method="post" action="/z" onsubmit="event.preventDefault(); document.getElementById('out').innerText = 'tab submitted'">
+  <button role="tab">Next step</button></form>
+<form method="get" action="/z" onsubmit="event.preventDefault(); document.getElementById('out').innerText = 'override submitted'">
+  <button formmethod="post">Go on</button></form>
 <form method="post" action="/y" onsubmit="event.preventDefault(); document.getElementById('out').innerText = 'combobox sent'">
   <label for="city">City</label><input id="city" role="combobox"></form>
 <form method="post" action="/x"><div role="button" aria-label="Continue to review" style="display:inline-block;padding:4px">
@@ -464,7 +468,8 @@ func TestEveryWayToPressAConsequentialControlNeedsASubmit(t *testing.T) {
 
 	current := opened(t, ctx, browsers, address+"/")
 	for _, element := range current.Elements {
-		want := element.Name == "Continue" || element.Name == "Comprar ahora" || element.Name == "Finish"
+		want := element.Name == "Continue" || element.Name == "Comprar ahora" || element.Name == "Finish" ||
+			element.Name == "Next step" || element.Name == "Go on"
 		if element.Consequential != want {
 			t.Fatalf("%s %q consequential = %v, want %v", element.Ref, element.Name, element.Consequential, want)
 		}
@@ -510,6 +515,16 @@ func TestEveryWayToPressAConsequentialControlNeedsASubmit(t *testing.T) {
 			t.Fatalf("Enter in %s = %v, want ErrBrowserConsequential", field.why, err)
 		}
 	}
+	// A submit button whose role says tab, and one whose formmethod posts
+	// from a form that gets: what they do is what counts, not what they say.
+	for _, name := range []string{"Next step", "Go on"} {
+		role := map[string]string{"Next step": "tab", "Go on": "button"}[name]
+		press := request(domain.BrowserClick)
+		press.Ref, press.Snapshot = refOf(t, current, role, name), current.Snapshot
+		if _, err := browsers.Act(ctx, press); !errors.Is(err, domain.ErrBrowserConsequential) {
+			t.Fatalf("a click on %q = %v, want ErrBrowserConsequential", name, err)
+		}
+	}
 	// A ref to a wrapper whose middle is a consequential control inside it.
 	wrapper := request(domain.BrowserClick)
 	wrapper.Ref, wrapper.Snapshot = refOf(t, current, "button", "Continue to review"), current.Snapshot
@@ -520,7 +535,7 @@ func TestEveryWayToPressAConsequentialControlNeedsASubmit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, said := range []string{"sent by script", "div pressed", "comprado", "reply sent", "nested pressed", "combobox sent"} {
+	for _, said := range []string{"sent by script", "div pressed", "comprado", "reply sent", "nested pressed", "combobox sent", "tab submitted", "override submitted"} {
 		if strings.Contains(read.Text, said) {
 			t.Fatalf("a refused press pressed: %q", said)
 		}
@@ -645,5 +660,94 @@ func TestAPageStateIsNeverNamedTwice(t *testing.T) {
 	}
 	if other := New(Options{Dir: t.TempDir()}); other.states.Load() == browsers.states.Load() {
 		t.Fatal("two runners start their page states at the same number")
+	}
+}
+
+// An OAuth sign-in starts on the app, which keeps its state in the tab, and
+// sends the tab on to an identity provider on another origin, where the bot
+// hands it over. The app's state must still be there when the provider sends
+// the tab back to the app's callback, after two restarts of the browser. The
+// regression is a sign-in that fails at the callback because only the
+// provider's origin was carried.
+func TestAnOAuthHandoffKeepsTheAppsStateAcrossOrigins(t *testing.T) {
+	display := startXvfb(t)
+	browsers := browsersFor(t, Options{Display: display})
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+
+	idp := http.NewServeMux()
+	idpURL := serve(t, idp)
+	app := http.NewServeMux()
+	appURL := serve(t, app)
+	app.HandleFunc("GET /start", page(`<!doctype html><title>App</title><script>
+sessionStorage.setItem('state', 's-' + Math.random());
+location.href = '`+idpURL+`/authorize?state=' + encodeURIComponent(sessionStorage.getItem('state'));
+</script>`))
+	app.HandleFunc("GET /callback", page(`<!doctype html><title>Callback</title><p id="r"></p><script>
+var sent = new URLSearchParams(location.search).get('state');
+document.getElementById('r').innerText =
+  sent && sent === sessionStorage.getItem('state') ? 'Signed in to the app' : 'State lost';
+</script>`))
+	idp.HandleFunc("GET /authorize", func(w http.ResponseWriter, r *http.Request) {
+		state := r.URL.Query().Get("state")
+		_, _ = fmt.Fprintf(w, `<!doctype html><title>Identity</title>
+<form method="post" action="/authorize"><input type="hidden" name="state" value=%q>
+<label for="u">User</label><input id="u" name="u"><button>Sign in</button></form>`, state)
+	})
+	idp.HandleFunc("POST /authorize", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, appURL+"/callback?state="+r.FormValue("state"), http.StatusSeeOther)
+	})
+
+	login := opened(t, ctx, browsers, appURL+"/start")
+	if !strings.HasPrefix(login.URL, idpURL) {
+		// The app's redirect may land a moment after the open's answer.
+		_ = sleep(ctx, time.Second)
+		if login, _ = browsers.Act(ctx, request(domain.BrowserRead)); !strings.HasPrefix(login.URL, idpURL) {
+			t.Fatalf("the app did not send the tab to the provider: %s", login.URL)
+		}
+	}
+	if _, err := browsers.Act(ctx, request(domain.BrowserHandoff)); err != nil {
+		t.Fatal(err)
+	}
+	inst := browsers.instances["juno"]
+	inst.waitLoaded(ctx)
+	if _, err := inst.eval(ctx, `(function () {
+  document.getElementById('u').value = 'fixture-person';
+  document.querySelector('form').submit();
+  return 'ok';
+})()`); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(10 * time.Second); ; {
+		if last, _ := inst.held.where(); strings.HasPrefix(last, appURL+"/callback") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the window never came back to the app")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	time.Sleep(2 * watchEvery)
+	var targets struct {
+		TargetInfos []struct {
+			TargetID string `json:"targetId"`
+			Type     string `json:"type"`
+		} `json:"targetInfos"`
+	}
+	if err := inst.conn.call(ctx, "", "Target.getTargets", nil, &targets); err != nil {
+		t.Fatal(err)
+	}
+	for _, info := range targets.TargetInfos {
+		if info.Type == "page" {
+			_ = inst.conn.call(ctx, "", "Target.closeTarget", map[string]any{"targetId": info.TargetID}, nil)
+		}
+	}
+	<-inst.held.done
+	back, err := browsers.Act(ctx, request(domain.BrowserRead))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(back.Text, "Signed in to the app") {
+		t.Fatalf("after the handoff the app's callback says %q", back.Text)
 	}
 }

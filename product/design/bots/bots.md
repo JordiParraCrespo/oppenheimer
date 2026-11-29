@@ -1569,14 +1569,20 @@ for the dynamic tasks left.
   all). The bot is refused every action (`BROWSER_008`) until the person
   closes the window; its next action carries on headless at the page they
   left, with their cookies (session cookies included) and the tab's session
-  storage (where an OAuth flow keeps its PKCE verifier) carried across each
-  restart in memory. Nothing they type passes through the runner or reaches
+  storage on every origin it was on (where an OAuth flow keeps its state
+  and PKCE verifier, often on the app's origin before the tab goes on to
+  the identity provider) carried across each restart in memory. The
+  storage is reported as each page writes it, by a script that runs before
+  the page's own, and filed under the origin the browser names for the
+  writing page, so a page can only ever report its own origin's. A page can
+  see that script, as it can see any automation. Nothing they type passes through the runner or reaches
   the chat. Same tab means the same profile at the same page, cookies and session
   storage: a headless Chrome cannot be shown, so the window is a second
   start of it, and the tab's history does not carry.
 - **Browsing is not submitting.** The page marks a control that submits
-  something consequential: a form's submit control unless the form says it
-  only gets (a search), or a control named buy, pay, order, book, send,
+  something consequential: what submits a form (judged by what the element
+  is, whatever its ARIA role says) unless the method it sends with, its own
+  `formmethod` first, is `get` (a search), or a control named buy, pay, order, book, send,
   post, delete, sign up and the like, in English, Spanish, Catalan, German,
   French, Italian and Portuguese. `click` on one is refused (`BROWSER_006`),
   and so is what the runner cannot judge: a click at a point that lands in

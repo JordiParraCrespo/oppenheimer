@@ -32,7 +32,8 @@ type handoff struct {
 	mu   sync.Mutex
 	last string
 	jar  []cookie
-	tab  tabState
+	// kept is the instance's: the window's pages keep their storage there too.
+	kept *keptTabs
 }
 
 // returned is whether the person closed the window.
@@ -45,12 +46,11 @@ func (h *handoff) returned() bool {
 	}
 }
 
-// where is the last web address the window showed, and the cookies and
-// tab storage it held then.
-func (h *handoff) where() (string, []cookie, tabState) {
+// where is the last web address the window showed, and the cookies it held then.
+func (h *handoff) where() (string, []cookie) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.last, h.jar, h.tab
+	return h.last, h.jar
 }
 
 // screen is how start is told where the window goes.
@@ -81,7 +81,8 @@ func (i *instance) handOff(ctx context.Context, b *Browsers) (domain.BrowserPage
 		return domain.BrowserPage{}, fmt.Errorf("%w: the browser is on no web page to hand over", domain.ErrBrowserNotOpen)
 	}
 	jar := i.cookies(ctx)
-	tab := i.tabStorage(ctx, i.session)
+	i.kept.keep(i.tabStorage(ctx, i.session))
+	tabs := i.kept.all()
 	program, err := b.Available()
 	if err != nil {
 		return domain.BrowserPage{}, err
@@ -92,11 +93,11 @@ func (i *instance) handOff(ctx context.Context, b *Browsers) (domain.BrowserPage
 		return domain.BrowserPage{}, err
 	}
 	i.setCookies(ctx, jar)
-	if err := i.openWith(ctx, address, tab); err != nil {
+	if err := i.openWith(ctx, address, tabs); err != nil {
 		i.stop()
 		return domain.BrowserPage{}, err
 	}
-	held := &handoff{done: make(chan struct{}), last: address, jar: jar, tab: tab}
+	held := &handoff{done: make(chan struct{}), last: address, jar: jar, kept: &i.kept}
 	i.held = held
 	i.personHas.Store(true)
 	i.listed = nil
@@ -135,10 +136,10 @@ func watch(conn *cdp, session string, held *handoff) {
 				if jar != nil {
 					held.jar = jar
 				}
-				if read {
-					held.tab = tab
-				}
 				held.mu.Unlock()
+				if read {
+					held.kept.keep(tab)
+				}
 			}
 			break
 		}
@@ -155,7 +156,8 @@ func watch(conn *cdp, session string, held *handoff) {
 // the page they left, with their cookies. A browser started for an open goes
 // where the open says instead.
 func (i *instance) takeBack(ctx context.Context, b *Browsers, req domain.BrowserRequest) error {
-	address, jar, tab := i.held.where()
+	address, jar := i.held.where()
+	tabs := i.kept.all()
 	i.stop()
 	i.held = nil
 	i.personHas.Store(false)
@@ -173,20 +175,42 @@ func (i *instance) takeBack(ctx context.Context, b *Browsers, req domain.Browser
 	if req.Action == domain.BrowserOpen {
 		return nil
 	}
-	return i.openWith(ctx, address, tab)
+	return i.openWith(ctx, address, tabs)
 }
 
-// tabState is a tab's session storage, for the origin it was on: a sign-in
-// often keeps its state there (an OAuth transaction, a PKCE verifier, a
-// token), and a new browser starts with none. Like the cookies it is held
-// in memory across the restart only, never written or sent on the link.
+// tabState is a tab's session storage on one origin: a sign-in often keeps
+// its state there (an OAuth transaction, a PKCE verifier, a token), and a
+// new browser starts with none. Like the cookies it is held in memory
+// across a restart only, never written or sent on the link.
 type tabState struct {
 	Origin string            `json:"origin"`
 	Items  map[string]string `json:"items"`
 }
 
+// tabStorages is a tab's session storage on every origin it was read on, so
+// an app's OAuth state survives a handoff made after it sent the tab on to
+// its identity provider: the callback comes back to the app's origin.
+type tabStorages map[string]map[string]string
+
 // tabStorageMax bounds what is carried: a page fills its storage at will.
 const tabStorageMax = 1 << 20
+
+// with is the storages with tab's origin as it is now; what would take them
+// past tabStorageMax leaves them as they were.
+func (s tabStorages) with(tab tabState) tabStorages {
+	if !webAddress(tab.Origin) {
+		return s
+	}
+	next := tabStorages{}
+	for origin, items := range s {
+		next[origin] = items
+	}
+	next[tab.Origin] = tab.Items
+	if raw, err := json.Marshal(next); err != nil || len(raw) > tabStorageMax {
+		return s
+	}
+	return next
+}
 
 const tabStorageScript = `(function () {
   var items = {};
@@ -202,6 +226,119 @@ func (i *instance) tabStorage(ctx context.Context, session string) tabState {
 	defer cancel()
 	tab, _ := tabStorageOf(callCtx, i.conn, session)
 	return tab
+}
+
+// keptTabs is the tab's session storage on every origin it was on, kept
+// as each page is left (keepScript) and as it is read. Guarded: the
+// browser's event reader writes it.
+type keptTabs struct {
+	mu   sync.Mutex
+	tabs tabStorages
+}
+
+func (k *keptTabs) keep(tab tabState) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.tabs = k.tabs.with(tab)
+}
+
+func (k *keptTabs) all() tabStorages {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.tabs
+}
+
+// keepBinding is what keepScript calls with a page's session storage.
+const keepBinding = "oppenheimerKeepTab"
+
+// keepScript runs on every page, before the page's own scripts, and hands
+// the runner the page's session storage each time the page writes it. An
+// app that keeps its OAuth state and sends the tab on to its identity
+// provider in the same breath leaves no other trace of it, and the browser
+// gives no way to read an origin's storage once the tab has left it. It
+// runs in the page's world, where the writes are, so the page can call the
+// binding too; what it sends is filed under the origin the browser names
+// for the calling context, never one the page names, so a page can only
+// ever say what its own origin's storage holds, which it could write anyway.
+const keepScript = `(function () {
+  var keep = window.` + keepBinding + `;
+  if (typeof keep !== 'function') return;
+  var proto = Storage.prototype;
+  function report(store) {
+    if (store !== window.sessionStorage) return;
+    try {
+      var items = {};
+      for (var i = 0; i < store.length; i++) {
+        var key = store.key(i);
+        items[key] = store.getItem(key);
+      }
+      keep(JSON.stringify(items));
+    } catch (e) {}
+  }
+  ['setItem', 'removeItem', 'clear'].forEach(function (name) {
+    var original = proto[name];
+    proto[name] = function () {
+      var result = original.apply(this, arguments);
+      report(this);
+      return result;
+    };
+  });
+  try { report(window.sessionStorage); } catch (e) {}
+})();`
+
+// contextOrigins is the origin the browser names for each script context of
+// the page, from its own events: what keepScript reports is filed under it.
+type contextOrigins struct {
+	mu   sync.Mutex
+	byID map[int]string
+}
+
+// contextsMax bounds the map: a page can make frames at will.
+const contextsMax = 256
+
+func (c *contextOrigins) created(params json.RawMessage) {
+	var event struct {
+		Context struct {
+			ID     int    `json:"id"`
+			Origin string `json:"origin"`
+		} `json:"context"`
+	}
+	if json.Unmarshal(params, &event) != nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.byID == nil || len(c.byID) >= contextsMax {
+		c.byID = map[int]string{}
+	}
+	c.byID[event.Context.ID] = event.Context.Origin
+}
+
+func (c *contextOrigins) cleared() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.byID = nil
+}
+
+// keptFrom is a page's storage as keepScript reported it, under the origin
+// of the context that called.
+func (c *contextOrigins) keptFrom(params json.RawMessage) (tabState, bool) {
+	var called struct {
+		Name      string `json:"name"`
+		Payload   string `json:"payload"`
+		ContextID int    `json:"executionContextId"`
+	}
+	if json.Unmarshal(params, &called) != nil || called.Name != keepBinding || len(called.Payload) > tabStorageMax {
+		return tabState{}, false
+	}
+	c.mu.Lock()
+	origin := c.byID[called.ContextID]
+	c.mu.Unlock()
+	items := map[string]string{}
+	if !webAddress(origin) || json.Unmarshal([]byte(called.Payload), &items) != nil {
+		return tabState{}, false
+	}
+	return tabState{Origin: origin, Items: items}, true
 }
 
 // tabStorageOf reads the session storage of the page session is attached to;
@@ -227,37 +364,28 @@ func tabStorageOf(ctx context.Context, conn *cdp, session string) (tabState, boo
 }
 
 // openWith goes to address with the tab's session storage put back first,
-// before the page's own scripts run, for its origin only. The script that
-// puts it back is removed once the page has loaded.
-func (i *instance) openWith(ctx context.Context, address string, tab tabState) error {
-	identifier := ""
-	if len(tab.Items) > 0 {
-		items, err := json.Marshal(tab.Items)
+// before the page's own scripts run, on each origin it was kept for. The
+// script that puts it back stays for the browser's start, so a callback
+// that comes back to an earlier origin finds what that origin kept.
+func (i *instance) openWith(ctx context.Context, address string, tabs tabStorages) error {
+	if len(tabs) > 0 {
+		kept, err := json.Marshal(tabs)
 		if err != nil {
 			return err
 		}
-		origin, _ := json.Marshal(tab.Origin)
-		source := "(function (origin, items) { if (location.origin !== origin) return;" +
+		source := "(function (kept) { var items = kept[location.origin]; if (!items) return;" +
 			" for (var key in items) if (sessionStorage.getItem(key) === null) sessionStorage.setItem(key, items[key]); })(" +
-			string(origin) + "," + string(items) + ");"
-		var added struct {
-			Identifier string `json:"identifier"`
-		}
-		if err := i.call(ctx, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": source}, &added); err != nil {
+			string(kept) + ");"
+		if err := i.call(ctx, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": source}, nil); err != nil {
 			return err
 		}
-		identifier = added.Identifier
 	}
 	if err := i.call(ctx, "Page.navigate", map[string]any{"url": address}, nil); err != nil {
 		return err
 	}
 	i.waitLoaded(ctx)
-	if identifier != "" {
-		_ = i.call(ctx, "Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": identifier}, nil)
-	}
 	return nil
 }
-
 func webAddress(raw string) bool {
 	parsed, err := url.Parse(raw)
 	return err == nil && parsed.Host != "" && (parsed.Scheme == "http" || parsed.Scheme == "https")
