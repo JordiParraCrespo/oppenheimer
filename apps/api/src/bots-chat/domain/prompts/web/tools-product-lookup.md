@@ -147,3 +147,15 @@ its name says it is used or refurbished, not new.
 <!-- fragment: model-not-stated -->
 
 the listing does not state that it is the {{model}}, so it cannot be verified as that model.
+
+<!-- fragment: not-yet-valid -->
+
+its price only holds from {{from}}.
+
+<!-- fragment: members-only -->
+
+a members' price (a loyalty or subscription tier), not one anyone can buy at.
+
+<!-- fragment: not-for-market -->
+
+the offer states it does not hold in {{market}}.

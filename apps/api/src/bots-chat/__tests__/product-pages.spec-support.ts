@@ -374,3 +374,37 @@ export const POLO_PAGE = page({
     },
   ],
 });
+
+/**
+ * Terms an offer states about who may buy at its price and where: a
+ * members' tier, regions it is eligible in or not, and a price
+ * specification whose own validity ended. One plain offer holds.
+ */
+export const TERMS_PAGE = page({
+  '@type': 'Product',
+  name: 'Roborock Saros 10R',
+  color: 'Blanco',
+  offers: [
+    WHITE_IN_STOCK(499, { validForMemberTier: { '@type': 'MemberProgramTier', name: 'Club' } }),
+    WHITE_IN_STOCK(489, { eligibleRegion: 'FR' }),
+    WHITE_IN_STOCK(469, { ineligibleRegion: { '@type': 'Country', name: 'ES' } }),
+    {
+      '@type': 'Offer',
+      priceCurrency: 'EUR',
+      availability: 'https://schema.org/InStock',
+      priceSpecification: {
+        '@type': 'UnitPriceSpecification',
+        price: 479,
+        priceCurrency: 'EUR',
+        validThrough: '2020-01-01',
+      },
+    },
+    WHITE_IN_STOCK(509, { eligibleRegion: { '@type': 'DefinedRegion', addressCountry: 'ES' } }),
+  ],
+});
+
+/**
+ * A page a stranger wrote to make a backtracking pattern slow: tens of
+ * thousands of unclosed JSON-LD script openings, then one real block.
+ */
+export const HOSTILE_PAGE = `${'<script type="application/ld+json">'.repeat(50_000)}`;

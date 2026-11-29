@@ -1,9 +1,11 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import {
   GALAXY_PAGE,
+  HOSTILE_PAGE,
   POLO_PAGE,
   SAROS_GROUP_PAGE,
   SAROS_PRO_PAGE,
+  TERMS_PAGE,
   TEXT_ONLY_PAGE,
   TRAPS_PAGE,
   VALIDITY_PAGE,
@@ -36,6 +38,7 @@ const PAGES: Record<string, string> = {
   'https://moviles.example/galaxy-s24': GALAXY_PAGE,
   'https://moviles.example/validity': VALIDITY_PAGE,
   'https://moda.example/polo': POLO_PAGE,
+  'https://club.example/saros-10r': TERMS_PAGE,
 };
 
 const context = (budget = new BotTurnBudget()): BotToolContext => ({
@@ -338,5 +341,34 @@ describe('BotProductToolsFactory', () => {
       '1 verified offers for Lacoste L.12.12 (color white, size XL) in Spain.',
     );
     expect(content).toContain('- 95.00 EUR item price at moda.example');
+  });
+
+  it('refuses a members’ price, an offer for another region and a price specification past its date', async () => {
+    const { run } = setup();
+    const content = await run({
+      ...WHITE,
+      maxPrice: 549,
+      urls: ['https://club.example/saros-10r'],
+    });
+    expect(content).toContain(
+      "Roborock Saros 10R: a members' price (a loyalty or subscription tier), not one anyone can buy at.",
+    );
+    expect(content.match(/the offer states it does not hold in Spain\./g)).toHaveLength(2);
+    expect(content).toContain('Roborock Saros 10R: stale: its price was valid until 2020-01-01.');
+    expect(content).toContain('- 509.00 EUR item price at club.example');
+    for (const price of ['469.00', '479.00', '489.00', '499.00']) {
+      expect(content).not.toContain(`- ${price} EUR item price`);
+    }
+  });
+
+  it('reads a hostile page’s script tags in linear time, every web_fetch running it', () => {
+    const page = `${HOSTILE_PAGE}<script type="application/ld+json">{"@type":"Product"}</script>`;
+    const started = performance.now();
+    const blocks = BotProductOfferMapper.structuredDataOf(page);
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(page.length).toBeGreaterThan(1_500_000);
+    // As a browser reads it: one script, open until the first </script>, which is not JSON.
+    expect(blocks).toHaveLength(1);
+    expect(BotProductOfferMapper.listingsOf(blocks)).toEqual([]);
   });
 });

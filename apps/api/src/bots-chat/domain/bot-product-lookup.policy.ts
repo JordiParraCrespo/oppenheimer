@@ -211,6 +211,15 @@ export interface ListingOffer {
   availability: string | null;
   seller: string | null;
   priceValidUntil: string | null;
+  /** When the price specification the price came from stops holding, or starts. */
+  priceValidThrough: string | null;
+  priceValidFrom: string | null;
+  /** The price is a members' tier (`validForMemberTier`), not anyone's. */
+  membersOnly: boolean;
+  /** Where the offer holds (`eligibleRegion`), upper case; null when not stated. */
+  eligibleRegions: readonly string[] | null;
+  /** Where it does not (`ineligibleRegion`). */
+  ineligibleRegions: readonly string[];
   /** The schema.org item condition's own name (`NewCondition`), or null when not stated. */
   condition: string | null;
   shipping: readonly ListingShipping[];
@@ -560,11 +569,27 @@ function verifyOffer(
       currency,
     });
   }
-  if (offer.priceValidUntil) {
-    const until = endOf(offer.priceValidUntil, query.market);
+  for (const said of [offer.priceValidUntil, offer.priceValidThrough]) {
+    if (!said) continue;
+    const until = endOf(said, query.market);
     if (until === null || until.getTime() < now.getTime()) {
-      return promptText('web/tools-product-lookup.stale', { until: offer.priceValidUntil });
+      return promptText('web/tools-product-lookup.stale', { until: said });
     }
+  }
+  if (offer.priceValidFrom) {
+    const from = new Date(offer.priceValidFrom);
+    if (Number.isNaN(from.getTime()) || from.getTime() > now.getTime()) {
+      return promptText('web/tools-product-lookup.not-yet-valid', { from: offer.priceValidFrom });
+    }
+  }
+  if (offer.membersOnly) return promptText('web/tools-product-lookup.members-only');
+  const inMarket = (region: string) =>
+    region === query.market.code || marketOf(region)?.code === query.market.code;
+  if (
+    (offer.eligibleRegions !== null && !offer.eligibleRegions.some(inMarket)) ||
+    offer.ineligibleRegions.some(inMarket)
+  ) {
+    return promptText('web/tools-product-lookup.not-for-market', { market: query.market.name });
   }
   if (offer.condition !== null && !NEW_CONDITION.test(offer.condition)) {
     return promptText('web/tools-product-lookup.not-new', { condition: offer.condition });

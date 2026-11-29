@@ -9,8 +9,10 @@ const BLOCKS_MAX = 20;
 /** Listings kept from one page, at most: a category page lists many. */
 const LISTINGS_MAX = 40;
 
-const JSON_LD =
-  /<script\b[^>]*\btype\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi;
+/** A JSON-LD script's type, read inside one opening tag. */
+const JSON_LD_TYPE = /\btype\s*=\s*["']?application\/ld\+json\b/;
+/** The longest opening tag read: a longer one is not a script's. */
+const TAG_MAX = 1_000;
 
 /** Fields schema.org names a variant attribute by. */
 const ATTRIBUTE_FIELDS = ['color', 'size', 'material', 'pattern'] as const;
@@ -25,12 +27,31 @@ const ATTRIBUTE_FIELDS = ['color', 'size', 'material', 'pattern'] as const;
  * since those say who the product is, not what it costs.
  */
 export class BotProductOfferMapper {
-  /** The JSON-LD blocks in a page's HTML, as their text. */
+  /**
+   * The JSON-LD blocks in a page's HTML, as their text. It runs on every
+   * page `web_fetch` reads, which a stranger writes, so it is one pass
+   * forward with `indexOf` and never a backtracking pattern over the page:
+   * each `<script` is looked at once, whatever follows it.
+   */
   static structuredDataOf(html: string): string[] {
+    // ASCII-only lower case keeps every index the same as in `html`.
+    const lower = html.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
     const blocks: string[] = [];
-    for (const match of html.matchAll(JSON_LD)) {
-      if (blocks.length >= BLOCKS_MAX) break;
-      blocks.push(match[1].trim());
+    let from = 0;
+    while (blocks.length < BLOCKS_MAX) {
+      const open = lower.indexOf('<script', from);
+      if (open === -1) break;
+      const next = lower.charAt(open + 7);
+      const tagEnd = lower.indexOf('>', open);
+      if (tagEnd === -1) break;
+      from = tagEnd + 1;
+      if (!/[\s>/]/.test(next) || tagEnd - open > TAG_MAX) continue;
+      const close = lower.indexOf('</script', tagEnd);
+      if (close === -1) break;
+      if (JSON_LD_TYPE.test(lower.slice(open, tagEnd))) {
+        blocks.push(html.slice(tagEnd + 1, close).trim());
+      }
+      from = close + 8;
     }
     return blocks;
   }
@@ -138,6 +159,8 @@ function attributesOf(node: Json): Record<string, string> {
 
 function offerOf(offer: Json): ListingOffer {
   const specification = sellingPriceOf(offer.priceSpecification);
+  // The specification's own terms hold only when it is where the price came from.
+  const priced = offer.price === undefined || offer.price === null ? specification : null;
   return {
     price: priceOf(offer.price ?? specification?.price),
     currency: text(offer.priceCurrency) ?? (specification && text(specification.priceCurrency)),
@@ -145,6 +168,12 @@ function offerOf(offer: Json): ListingOffer {
     condition: schemaName(offer.itemCondition),
     seller: nameOf(offer.seller),
     priceValidUntil: text(offer.priceValidUntil),
+    priceValidThrough: priced ? text(priced.validThrough) : null,
+    priceValidFrom: text(priced?.validFrom) ?? text(offer.validFrom),
+    membersOnly:
+      stated(offer.validForMemberTier) || (priced !== null && stated(priced.validForMemberTier)),
+    eligibleRegions: stated(offer.eligibleRegion) ? regionsOf(offer.eligibleRegion) : null,
+    ineligibleRegions: regionsOf(offer.ineligibleRegion),
     shipping: asList(offer.shippingDetails)
       .map(asRecord)
       .filter((details): details is Json => details !== null)
@@ -159,15 +188,41 @@ function offerOf(offer: Json): ListingOffer {
  * what it is.
  */
 function sellingPriceOf(value: unknown): Json | null {
-  const specifications = asList(value)
+  const selling = asList(value)
     .map(asRecord)
-    .filter((specification): specification is Json => specification !== null);
-  return (
-    specifications.find((specification) => {
+    .filter((specification): specification is Json => specification !== null)
+    .filter((specification) => {
       const type = schemaName(specification.priceType);
       return type === null || !/strikethrough|listprice|msrp|srp|minimumadvertised/i.test(type);
-    }) ?? null
+    });
+  // Anyone's price before a members' one; a members' price alone is kept, and marked.
+  return (
+    selling.find((specification) => !stated(specification.validForMemberTier)) ?? selling[0] ?? null
   );
+}
+
+/** Whether a field is there at all, whatever its shape. */
+function stated(value: unknown): boolean {
+  return asList(value).some((item) => item !== '' && item !== false);
+}
+
+/**
+ * The places an `eligibleRegion` names, as the page writes them (a code, a
+ * `Country`, a `DefinedRegion`), upper case. A place in a shape it cannot
+ * read is kept as `?`, which matches no market, so it fails toward "not
+ * for this market".
+ */
+function regionsOf(value: unknown): string[] {
+  return asList(value).flatMap((region) => {
+    const record = asRecord(region);
+    const named = record
+      ? (text(record.addressCountry) ??
+        nameOf(record.addressCountry) ??
+        text(record.identifier) ??
+        text(record.name))
+      : text(region);
+    return [named ? named.toUpperCase() : '?'];
+  });
 }
 
 function shippingOf(details: Json): ListingShipping {
