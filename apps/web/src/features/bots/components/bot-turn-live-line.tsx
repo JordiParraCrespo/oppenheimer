@@ -8,9 +8,9 @@ import { runningStep } from '@/features/bots/lib/tool-activity';
 /**
  * What the turn the bot is on is doing now: the work it started that still
  * runs (`working`), else its live line (`BotTurnLive`), as `liveLineFor`
- * decides it; nothing once it has ended. `BotTurn` draws it under the turn's
- * answer; when turns queue behind it (an event that came in while it ran),
- * the transcript draws it under them instead, so it stays the chat's last line.
+ * decides it; nothing once it has ended. The transcript draws it for the
+ * turn the bot is on, pinned above the composer (`BotLiveLineDock`), so it
+ * is the chat's last line whatever turns queue behind it.
  */
 export function BotTurnLiveLine({
   block,
