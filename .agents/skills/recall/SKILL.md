@@ -17,9 +17,10 @@ left open, and the shared record (pull requests, `main`, the product notes),
 which holds what actually landed. Hand back a brief they can act on from the
 reply alone. Write in the `bro` voice.
 
-`recap` is the other catch-up: it covers this chat and the task in front of
-you. Use `recall` when the chat is new, or when they ask about work done
-elsewhere.
+`recap` is the other catch-up: four sentences on this chat and the task in
+front of you. Use `recall` when the chat is new, or when they ask about work
+done elsewhere: a week holds more than four sentences, so its brief is
+longer.
 
 ## Scope
 
@@ -73,13 +74,23 @@ merged. When the two disagree, the live state wins; say so when it matters.
 
 ## Write
 
-The four sentences of `recap` ("Write"), over the window: what was done,
-where it stands, what waits on them with your pick, the one next move. A
-week holds more threads than a sentence can carry, so one line follows for
-each thread still open, at most five, naming it the way the user would and
-linking its pull request; a thread that merged needs no line. A problem that
-kept coming back (a fix reverted, a check that keeps going red, a correction
-the user made twice) goes in sentence 2, with where the last try failed.
+Lead with the brief, in this order, and cut detail before you cut threads.
+
+1. **Capsule.** At most five bullets: what the work is and where it stands
+   overall.
+2. **Threads.** One line each, opening with exactly one tag: `[merged #N]`,
+   `[open PR #N]`, `[in flight <branch>]`, `[stuck #N]`, `[reverted #N]` or
+   `[planned, not started]`. Name each by what the user would call it and link
+   the pull request. A thread with no tag is not finished: tag it.
+3. **Problems.** At most five, the ones that keep coming back: a fix that
+   merged and was reverted, a check that keeps going red, a correction the user
+   had to make more than once. Say where the last try failed, so the next
+   one starts there.
+4. **Waiting on you.** Every call only the user can make, one bullet of
+   about 30 words each: the call, your pick, what it changes for users, the
+   evidence, the risk.
+5. **Next move.** The single most useful thing to do next, concrete enough
+   to say yes to.
 
 Cite a session by its title, and a pull request by its number and link.
 Write "unknown" for a fact the brief needs that you could not get.

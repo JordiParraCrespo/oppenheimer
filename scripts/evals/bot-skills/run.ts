@@ -413,7 +413,7 @@ function scoreRun(turn: Turn, c: Case): Score {
   }
   if (expect.sentences) {
     const lines = turn.answer.split('\n').map((line) => line.trim());
-    if (lines.some((line) => /^([-*•#]|\d+\.\s|\*\*|\[)/.test(line))) {
+    if (lines.some((line) => /^([-*•#—]|\d+\.\s|\*\*|\[(?![^\]]*\]\())/.test(line))) {
       why.push('answer has a heading, bullet or tag');
     }
     const sentences = turn.answer.split(/[.!?](?:\s|$)/).filter((part) => part.trim()).length;

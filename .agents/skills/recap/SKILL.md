@@ -9,7 +9,7 @@ argument-hint: "[topic | all]"
 The one catch-up here. It took over `ketchup` (adapted from poteto's
 `ketchup` in pstack, `cursor/plugins`, MIT), whose point was that the user
 reads it in seconds. `recall` rebuilds the last week across their sessions
-in the same four sentences. The product's bots and the agents in
+in a longer brief. The product's bots and the agents in
 Oppenheimer's sessions end their tasks the same way
 (`product/design/bots/bots.md`, the runner's session note): one shape,
 everywhere they read a finished task.
