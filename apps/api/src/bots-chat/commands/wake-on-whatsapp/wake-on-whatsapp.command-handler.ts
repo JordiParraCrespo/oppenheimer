@@ -40,6 +40,7 @@ export class WakeOnWhatsappCommandHandler implements ICommandHandler<WakeOnWhats
           text: command.text,
           voiceNote: command.command === 'message' && command.voiceNote,
           image: command.command === 'message' && command.image,
+          repliesTo: command.repliesTo,
         }),
     });
   }

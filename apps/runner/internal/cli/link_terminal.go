@@ -19,7 +19,7 @@ import (
 const laneTerminal = "terminal:"
 
 func (h *linkHandler) driveTerminal(ctx context.Context, m link.TerminalDrive) {
-	if left, ok := h.drives.get(m.CommandID); ok {
+	if left, ok := h.drives.Get(m.CommandID); ok {
 		_ = h.client.Send(left)
 		return
 	}
@@ -49,6 +49,6 @@ func (h *linkHandler) driveTerminal(ctx context.Context, m link.TerminalDrive) {
 		Type: link.TypeTerminalScreen, CommandID: m.CommandID,
 		Screen: screen, Matched: result.Matched, WaitedMs: result.Waited.Milliseconds(),
 	}
-	h.drives.put(m.CommandID, left)
+	h.drives.Put(m.CommandID, left)
 	_ = h.client.Send(left)
 }

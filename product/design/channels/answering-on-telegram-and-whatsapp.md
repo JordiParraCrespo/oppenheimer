@@ -188,7 +188,7 @@ apart, as OpenClaw and Hermes do.
   `send_telegram_message` or `send_whatsapp_message`, which asks.
 - **While it works** (2026-11-20, the owner: "first respond, later perform
   the task, and then come back with the result"): on the owner's own chat,
-  each block the bot writes before a tool call is sent as the call begins,
+  each block the bot writes before a tool call is sent as the call begins (since 2026-11-29 only the first, below),
   and the bot is asked to open work that takes tools with one line saying
   what it will do ("On it, checking your sessions"). What the owner writes
   meanwhile, words alone, steers the running turn at its next tool call, as
@@ -199,6 +199,42 @@ apart, as OpenClaw and Hermes do.
   longer for a wait on a session. Telegram's typing action and a line after
   fifteen seconds of silence are not built; WhatsApp shows nothing
   (whatsapp.md §2).
+- **One line, then the outcome** (2026-11-29, issue #1147): what the bot can
+  answer without tools gets only its answer. Work that takes tools gets one
+  short line before it starts, and only that one: what the bot writes
+  between later calls stays in the console, so the chat never reads as the
+  work's log (`SaidAsItGoes`). A message steered in mid-work earns one more
+  line, its answer. A line the turn stored twice (a model call retried
+  after it) goes once. The turn ends with the result or with what blocked
+  it. A contact's turn never sends as it goes: a group reads everything sent
+  to it, so nothing found on the way to the answer reaches it.
+- **A correction before the answer went** (2026-11-29, issue #1147: "I'm at
+  the north entrance", then "South entrance, sorry", got two routes). When
+  the owner writes again while their last request is being worked on, and
+  the work never takes what they wrote (it came after its last tool call),
+  that turn's answer is held, not sent. The turn the new message opens is
+  told the held answer (`core/turn-context.held-reply`); when its answer
+  replaces it (a detail changed, "I meant…"), it opens with `[replaces]`
+  and the chat gets one updated answer. Otherwise the held answer goes
+  first, as it was, then the new one: an unrelated follow-up never swallows
+  an answer, and nothing is merged. What was already sent stays sent, and
+  nothing done is undone. An answer is held only for the person's very next
+  message (past what the turn took), and only when that is words alone: a
+  voice note, an image or a quoted reply in between lets it go, so no
+  answer is ever left held with nothing to release it. The hold is decided
+  once, as the turn ends, under the lock that queuing a message takes too,
+  and stored on the turn (`bot_turn."heldForTurnId"`), so its delivery, the
+  next turn's context and that turn's delivery read one decision however
+  late each runs.
+- **A reply to an earlier message** (2026-11-29): a message the owner sends
+  as a quoted reply to an older bubble is about that bubble. Its turn opens
+  with the quoted words, never steers the work under way and holds nothing
+  back. The words are read from what the chat stored (the owner's message
+  or the bot's answer); a bubble no longer kept is quoted as nothing. A
+  voice note or an image sent as a reply keeps its quote with its pending
+  media, since what it says replaces its opening when the turn reads it,
+  and the quote goes back before those words (2026-11-29). A skill's
+  `/command` sent as a reply opens as written, so the skill still runs.
 - **Reactions** (2026-11-24, the owner: "better the agent decide"): the
   bot's `react` tool reacts on WhatsApp to the message that opened its
   turn, from the number, as its reply is sent: in a chat the bot answers,
@@ -340,8 +376,80 @@ per-chat "Always allow" for sends are unchanged.
    out by replying only `[silent]`, which is sent to no one; the turn and
    its reply stay in the conversation, so the next turn reads that it kept
    out. Measured by `scripts/evals/bot-group-chat`: without the line the bot
-   answered 5 of 5 lines that were not for it.*
+   answered 5 of 5 lines that were not for it.
+   *2026-11-29 (issue #1147): "a question about you someone else has just
+   answered" now reads "a question about you one of them asked another and
+   that person has answered, even if you would put it differently": the
+   bot had cut in to correct Sam's answer to Alex about it. Two cases in the
+   eval, one asked of the bot by mention, one answered by a person.*
 6. **Voice notes**, transcribed through voice's providers, on both.
+
+## 7. Safety learned from texting providers (2026-11-28)
+
+From [Lessons from Linq and dots texting](../../research/lessons-from-linq-and-dots-texting.md):
+what a texting provider does to keep an agent from harming a line, or a
+person, applied to ours. None of it uses a model; each rule is a policy in
+the channel's module.
+
+### 7.1 A late message is context, not a turn
+
+A message sent more than **15 minutes** before it reached the control plane
+(`CHANNEL_LATE_AFTER_MINUTES`) wakes no turn: the host was offline, the
+runner restarted, or Slack retried late. It is still stored, so the next
+turn reads it; only the wake is dropped. The owner gets one fixed line per
+batch, quoting the newest late message of theirs: "I was offline when you
+sent this, so I did not act on it. Send it again if you still need it." A
+contact's late message gets nothing. Telegram, WhatsApp and Slack alike
+(Slack's `ts` is when it was sent). Linq marks the same messages
+`reconciled_at` and says to suppress auto-replies.
+
+### 7.2 A bot does not write first into a chat that stopped answering
+
+A bot's own send (`send_whatsapp_message`, `send_telegram_message`) into a
+chat other than the owner's own is refused while the number's **last three
+messages** in that chat are all its own, with nothing from anyone else
+since (`CHANNEL_UNANSWERED_AFTER`). The bot is told the chat has not
+answered and to wait for it. A reply in a turn that a message woke is never
+refused: someone just wrote. Linq: "When a recipient stops replying, slow
+down and then stop."
+
+### 7.3 A contact's "stop" is kept
+
+In a person's chat the number allows, a message that is only a stop
+("stop", "unsubscribe", "stop messaging me", "leave me alone", "para",
+"deja de escribirme", "no me escribas"…, `isChannelStop`, matched on the
+whole message, ignoring case, accents and punctuation) wakes no turn. The
+number sends one fixed line, never a model's ("Okay, I will stop. Write
+here any time if you want me back."), and the chat is marked stopped
+(`whatsapp_chat_grant."stoppedAt"`). While stopped, nothing a bot sends
+goes there: a tool's send is refused, a reply is dropped. The person's next
+message that is not itself a stop clears it and is answered as usual: no
+opt-in word to learn, as Linq does. Groups are not stopped this way; the
+owner stops a group in Settings. Linq blocks the exact keywords and leaves
+"please stop messaging me" to the application; we take both halves.
+
+### 7.4 Settings shows each chat's health
+
+Settings → WhatsApp → a number marks each chat it allows: **Stopped**
+(§7.3), **Not answering** (§7.2: the bot's last three messages there went
+unanswered), or nothing when it is fine. Linq's chat health, without its
+scores: two facts the owner can act on.
+
+### 7.5 The owner's number on a new phone is not the owner yet
+
+WhatsApp tells a linked device when a contact's number moves to another
+phone (whatsmeow's `IdentityChange`): a new phone, or the SIM in someone
+else's. The runner keeps the last such change per number it heard (up to
+200, on disk) and sends them with `whatsapp.identities` when the device
+connects and when one comes, a state the control plane keeps, like
+`whatsapp.chats`. When the owner's number moved after the owner last
+confirmed it, the owner's messages are held: stored, waking no turn, with
+one fixed line a day ("Your WhatsApp moved to a new phone. Confirm it is
+you in Oppenheimer, under Settings → WhatsApp, and I will answer again.").
+Settings shows the number as **Moved to a new phone** with **It's me**,
+which confirms it again. A linked desktop is not a move. Linq's
+`device_status: new` says the same for iMessage; Telegram and Slack sign
+their users in themselves and have no such signal.
 
 ## Open questions
 
@@ -376,3 +484,8 @@ per-chat "Always allow" for sends are unchanged.
 - 2026-11-24: a bot reacts on WhatsApp with its `react` tool, in the chats it
   answers, without asking, as its reply goes (§4, "Reactions"); until then
   the tool worked in the console chat only.
+- 2026-11-28: from Linq and dots texting (§7): a late message wakes no
+  turn and the owner is told once; a bot does not write first into a chat
+  whose last three messages are its own; a contact's "stop" is kept until
+  they write again; Settings marks stopped and unanswered chats; the
+  owner's number on a new phone is held until they confirm it.

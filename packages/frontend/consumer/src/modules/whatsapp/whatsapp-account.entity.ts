@@ -41,6 +41,11 @@ export class WhatsappAccountEntity {
     public readonly ownerPendingNumber: string | null = null,
     /** When that code stops working; the API keeps it past then, so the console decides. */
     public readonly ownerCodeExpiresAt: Date | null = null,
+    /**
+     * When WhatsApp said the reader's own number moved to another phone since
+     * it was confirmed: its messages are held until they say it is them.
+     */
+    public readonly ownerMovedAt: Date | null = null,
   ) {}
 
   /**

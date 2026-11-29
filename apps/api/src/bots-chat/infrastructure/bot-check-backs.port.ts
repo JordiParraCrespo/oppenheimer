@@ -1,9 +1,11 @@
 import type { Scope } from '@oppenheimer/shared';
 
 /**
- * One look a bot asked for with `check_back`, as its job carries it: the
+ * A look staged before follow-ups were rows, as its job carries it: the
  * chain and step, what it is about, and what the turn that set it acted
- * with, so the look's turn reaches no further than that turn did.
+ * with, so the look's turn reaches no further than that turn did. No new
+ * one is staged (`check_back` keeps a follow-up row now); the worker still
+ * wakes the bot for those already queued.
  */
 export interface CheckBack {
   botId: string;
@@ -22,12 +24,4 @@ export interface CheckBack {
   credentialScopes: readonly Scope[] | null;
   /** The setting turn's IANA zone. */
   timeZone: string;
-}
-
-/**
- * Owes a bot a look at `look.at`, durably: the look's turn is queued once the
- * time comes, across a restart.
- */
-export interface BotCheckBacksPort {
-  schedule(look: CheckBack, correlationId: string | null): Promise<void>;
 }

@@ -30,6 +30,7 @@ import type { OwnerHostsPort } from '../../infrastructure/owner-hosts.port';
 import type { BotApprovalRequestFactory } from '../bot-approval-request.factory';
 import { BotApprovalStartedPolicy } from '../bot-approval-started.policy';
 import type { BotAutoReviewerFactory } from '../bot-auto-reviewer.factory';
+import type { BotHeldReplyResolver } from '../bot-held-reply.resolver';
 import { BotModelAccessResolver } from '../bot-model-access.resolver';
 import type { BotOwnerPermissionsResolver } from '../bot-owner-permissions.resolver';
 import type { BotOwnerScopeResolver } from '../bot-owner-scope.resolver';
@@ -193,6 +194,8 @@ function setup(
       { execute: async () => true } as unknown as QueryBus,
       {} as CommandBus,
     ),
+    // No answer is held back here (`deliver-channel-reply.command-handler.spec.ts`).
+    { before: async () => null } as unknown as BotHeldReplyResolver,
   );
   const turnFrom = (timeZone: string | null) =>
     BotTurnEntity.queue({

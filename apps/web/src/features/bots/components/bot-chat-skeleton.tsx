@@ -50,7 +50,6 @@ export function BotChatSkeleton({ tabs }: { tabs?: ReactNode }) {
         <div className="px-3 pb-3 @2xl:px-8 @2xl:pb-4">
           <div className="mx-auto flex w-full max-w-190 flex-col gap-2">
             <ChatComposer
-              layout="inline"
               inert
               disabled
               value=""

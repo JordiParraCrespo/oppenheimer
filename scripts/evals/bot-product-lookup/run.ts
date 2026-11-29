@@ -109,6 +109,8 @@ function productLookup(): EvalTool {
           contentType: 'text/html',
           title: null,
           text: '',
+          format: 'html',
+          headings: [],
           structuredData: BotProductOfferMapper.structuredDataOf(html),
           truncated: false,
         },

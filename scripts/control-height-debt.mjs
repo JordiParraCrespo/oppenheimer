@@ -163,7 +163,7 @@ export const NOT_A_CONTROL = new Map([
   [
     'packages/frontend/design-system/web/src/components/chat-composer.tsx',
     {
-      count: 2,
+      count: 1,
       why: 'the composer, kept as the user wants it: its own sizes for attach, emoji, mic and send on its line, and the context meter (decided on JordiParraCrespo/oppenheimer#1026; .agents/answers.md)',
     },
   ],

@@ -66,6 +66,8 @@ function setup() {
           contentType: 'text/html',
           title: 'Tienda',
           text: 'Comprar',
+          format: 'html',
+          headings: [],
           structuredData: BotProductOfferMapper.structuredDataOf(html),
           truncated: false,
         },

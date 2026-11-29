@@ -21,8 +21,6 @@ import (
 	portsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/app"
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
-	tgapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/app"
-	waapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/app"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
 
@@ -46,8 +44,6 @@ const (
 	laneHostUpdate    = "host:update"
 	laneHostPreflight = "host:preflight"
 	laneRepoPrepare   = "repo:"
-	laneFsList        = "fs:list"
-	laneFsFind        = "fs:find"
 	lanePortList      = "port:list:"
 	laneCloudReply    = "cloud:reply:"
 )
@@ -66,16 +62,9 @@ type linkSender interface {
 // (they outlive no epoch).
 type linkHandler struct {
 	app *App
-	// execs answers a retried `host.exec` with the run it already made.
-	execs replays[link.HostExecResult]
 	// drives answers a retried `terminal.drive` with the screen it already
 	// left, instead of typing its text a second time.
-	drives replays[link.TerminalScreen]
-	// shots answers a retried `computer.act` with the screen it already
-	// left, instead of clicking a second time.
-	shots replays[link.ComputerScreen]
-	// pages answers a retried `browser.act` with the page it already left.
-	pages    replays[link.BrowserPage]
+	drives   link.Replays[link.TerminalScreen]
 	identity pairdomain.Identity
 	logger   *slog.Logger
 	client   linkSender
@@ -117,12 +106,10 @@ type linkHandler struct {
 	// desktopPointerEvery is how often a watched desktop reads the host's
 	// pointer; zero is the default, `desktopPointerEvery` (link_desktop.go).
 	desktopPointerEvery time.Duration
-	// whatsapp is the host's WhatsApp linked device (link_whatsapp.go); nil
-	// is a host that offers none, and its hello does not name the capability.
-	whatsapp *waapp.Service
-	// telegram is the host's Telegram bot (link_telegram.go); nil is a host
-	// that offers none, and its hello does not name the capability.
-	telegram *tgapp.Service
+	// routes are the contexts that take their own messages off the link
+	// (link_routes.go), in the order their capabilities are named.
+	routes      []link.Route
+	routeByType map[string]link.Route
 	// cloudStarts holds the sessions whose cloud start (`claude --cloud`, a
 	// Codex cloud thread) is running or done (link_cloud.go), so a create sent
 	// again does not start a second.
@@ -252,6 +239,7 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 	a.Credentials = handler.credentials
 	a.Sessions.SetPublisher(handler)
 	a.Link = client
+	handler.startHost()
 	handler.startWhatsApp(logger)
 	handler.startTelegram(logger)
 	go handler.retryEvents(life)
@@ -346,7 +334,7 @@ func (h *linkHandler) capabilities() []string {
 		link.CapabilitySessionCloud, link.CapabilitySessionCloudCodexThreads, link.CapabilitySessionCloudReply,
 		link.CapabilitySessionWatch, link.CapabilitySessionTeleport,
 		link.CapabilitySharedPreview, link.CapabilityTranscriptRead, link.CapabilityHostExec, link.CapabilityTerminalDrive,
-		link.CapabilityComputerUse, link.CapabilityBrowserUse, link.CapabilityHostSettings,
+		link.CapabilityComputerUse, link.CapabilityBrowserUse, link.CapabilityBrowserVerified, link.CapabilityHostSettings,
 		link.CapabilitySessionWindowsList, link.CapabilitySessionWindowAgent, link.CapabilitySessionChangesRead,
 	}
 	if h.direct != nil {
@@ -361,12 +349,8 @@ func (h *linkHandler) capabilities() []string {
 	if h.desktop != nil {
 		named = append(named, link.CapabilityDesktopStream)
 	}
-	if h.whatsapp != nil {
-		named = append(named, link.CapabilityWhatsapp, link.CapabilityWhatsappVoice, link.CapabilityWhatsappVoiceSend,
-			link.CapabilityWhatsappImage, link.CapabilityWhatsappReact)
-	}
-	if h.telegram != nil {
-		named = append(named, link.CapabilityTelegram)
+	for _, r := range h.routes {
+		named = append(named, r.Capabilities()...)
 	}
 	return named
 }
@@ -410,8 +394,9 @@ func (h *linkHandler) Connected(_ context.Context, epoch uint64) {
 	// Whatever was not acked before the drop is sent again; the keys make the
 	// resend free on the other side.
 	h.reporter.Resend()
-	h.whatsAppLinkUp()
-	h.telegramLinkUp()
+	for _, r := range h.routes {
+		r.LinkUp()
+	}
 }
 
 func (h *linkHandler) Disconnected(uint64) {
@@ -730,52 +715,12 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 			// other stores and every session go on meanwhile.
 			h.lanes.run(laneRepoPrepare+m.WorkspaceID+"/"+m.RepositoryFullName, func() { h.prepareRepository(h.life, m) })
 		}
-	case link.TypeFsList:
-		var m link.FsList
-		if msg.Decode(&m) == nil {
-			// Off the read loop like any command, on a lane of its own: a
-			// slow disk delays the next listing, never a session.
-			h.lanes.run(laneFsList, func() { h.listFolders(m) })
-		}
-	case link.TypeHostExec:
-		var m link.HostExec
-		if msg.Decode(&m) == nil {
-			// Up to its timeout, on the daemon's context like an update: a
-			// run outlives the link it was asked on and answers on the next.
-			h.lanes.run(laneExec+m.CommandID, func() { h.exec(h.life, m) })
-		}
 	case link.TypeTerminalDrive:
 		var m link.TerminalDrive
 		if msg.Decode(&m) == nil {
 			// One lane per session, so two drives of one terminal type in
 			// the order they were sent and never into each other.
 			h.lanes.run(laneTerminal+m.SessionID, func() { h.driveTerminal(h.life, m) })
-		}
-	case link.TypeComputerAct:
-		var m link.ComputerAct
-		if msg.Decode(&m) == nil {
-			// One lane for the host: there is one mouse, so actions happen in
-			// the order they were sent.
-			h.lanes.run(laneComputer, func() { h.computerAct(h.life, m) })
-		}
-	case link.TypeHostSettingsSet:
-		var m link.HostSettingsSet
-		if msg.Decode(&m) == nil {
-			h.lanes.run(laneSettings, func() { h.setSettings(m) })
-		}
-	case link.TypeBrowserAct:
-		var m link.BrowserAct
-		if msg.Decode(&m) == nil {
-			// One lane per bot's browser, so its actions keep their order
-			// and two bots never wait on each other.
-			h.lanes.run(laneBrowser+m.Browser, func() { h.browserAct(h.life, m) })
-		}
-	case link.TypeFsFind:
-		var m link.FsFind
-		if msg.Decode(&m) == nil {
-			// Its own lane, apart from listings: a search walks for up to a
-			// moment, and stepping through folders must not wait on it.
-			h.lanes.run(laneFsFind, func() { h.findFolders(m) })
 		}
 	case link.TypeSharedPreviewGet:
 		var m link.SharedPreviewGet
@@ -804,12 +749,11 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 			// between links is only logged, as a create's is.
 			h.lanes.run(laneHostUpdate, func() { h.update(h.life, m) })
 		}
-	case link.TypeWhatsappLink, link.TypeWhatsappUnlink, link.TypeWhatsappSend, link.TypeWhatsappAck,
-		link.TypeWhatsappMediaGet, link.TypeWhatsappSendVoice, link.TypeWhatsappReact:
-		h.whatsAppMessage(msg)
-	case link.TypeTelegramLink, link.TypeTelegramUnlink, link.TypeTelegramSend, link.TypeTelegramAck:
-		h.telegramMessage(msg)
 	default:
+		if r, ok := h.routeByType[msg.Type]; ok {
+			r.Handle(msg)
+			return
+		}
 		h.logger.Warn("unknown message from the control plane", slog.String("type", msg.Type))
 	}
 }

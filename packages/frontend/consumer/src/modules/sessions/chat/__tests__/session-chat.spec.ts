@@ -264,6 +264,32 @@ describe('toTurns', () => {
     expect(turns[0]?.steps).toEqual([]);
   });
 
+  it("leaves out the lines the host types to wake the agent, and keeps the agent's answer", () => {
+    const turns = toTurns([
+      user('u1', 'Open the pull request'),
+      assistant('a1', [{ type: 'text', text: 'Opened #1115.' }]),
+      user(
+        'w',
+        '<oppenheimer from="github" event="comment" repo="acme/app" pull="1115">Pull request #1115 of acme/app: new comment by @pau-g. Read it with gh pr view 1115 --repo acme/app --comments before you act on it.</oppenheimer>',
+      ),
+      assistant('a2', [{ type: 'text', text: 'Nothing to act on.' }]),
+      user('c', '<oppenheimer from="k2x7" state="done"></oppenheimer>'),
+    ]);
+    expect(turns).toHaveLength(1);
+    expect(turns[0]?.prompt?.text).toBe('Open the pull request');
+    expect(kinds(turns[0]?.steps ?? [])).toEqual(['reply', 'reply']);
+  });
+
+  it('reads the agent as working from the moment the host wakes it, before it writes', () => {
+    const turns = toTurns([
+      user('u1', 'Open the pull request'),
+      assistant('a1', [{ type: 'text', text: 'Opened #1115.' }]),
+      user('w', '<oppenheimer from="schedule" wake="3f9a">Check the deploy</oppenheimer>'),
+    ]);
+    expect(turns).toHaveLength(1);
+    expect(turns[0]?.working).toBe(true);
+  });
+
   it('reads pasted text without the tags the CLI wraps it in', () => {
     const turns = toTurns([
       user(
@@ -939,9 +965,9 @@ describe('typing into the session', () => {
     const chat = new SessionChat();
     const typed: string[] = [];
     chat.connect((data) => typed.push(data));
-    chat.send('', { withFiles: true });
+    chat.send('', { files: 2 });
     vi.runAllTimers();
-    chat.send('What is in these?', { withFiles: true });
+    chat.send('What is in these?', { files: 1 });
     vi.runAllTimers();
     expect(typed).toEqual(['\r', 'What is in these?', '\r']);
     vi.useRealTimers();
@@ -963,7 +989,7 @@ describe('typing into the session', () => {
     vi.advanceTimersByTime(99);
     expect(typed).toEqual(['\u0015']);
     vi.runAllTimers();
-    chat.send('What is in these?', { withFiles: true });
+    chat.send('What is in these?', { files: 1 });
     vi.runAllTimers();
     expect(typed).toEqual(['\u0015', 'Now ship it', '\r', 'What is in these?', '\r']);
     vi.useRealTimers();
@@ -1037,8 +1063,9 @@ describe('a message on its way', () => {
     vi.useRealTimers();
   });
 
-  // The agent takes it at its next call, with no prompt of its own to replace the card.
-  it('shows nothing on its way for a message sent into the turn under way', () => {
+  // A message sent into the turn under way showed nothing until the agent
+  // took it: the agent takes it at its next call, where it opens no prompt.
+  it('shows a message sent into the turn under way until the turn goes on', () => {
     vi.useFakeTimers();
     const chat = new SessionChat();
     chat.connect(() => {});
@@ -1046,15 +1073,54 @@ describe('a message on its way', () => {
     chat.post('Also the docs');
     const [queued] = chat.snapshot().queued;
     chat.sendQueued(queued?.id ?? '');
+    expect(chat.snapshot().sending.map((sent) => sent.text)).toEqual(['Also the docs']);
+
+    // The agent works on for longer than the wait: it is still on its way.
+    vi.advanceTimersByTime(60_000);
+    expect(chat.snapshot().sending).toHaveLength(1);
+    chat.apply({
+      entries: [JSON.stringify(assistant('a1', [{ type: 'text', text: 'On it.' }]))],
+    });
     expect(chat.snapshot().sending).toEqual([]);
     vi.useRealTimers();
   });
 
-  it('leaves a source that cannot stop the turn to say what waits with it', () => {
+  // A cloud session's reply waits for the turn to end; the chat drew nothing for it.
+  it('shows a message for a source that cannot stop the turn until its own prompt comes', () => {
+    vi.useFakeTimers();
     const chat = new SessionChat();
     chat.connect(() => {}, undefined, { interruptible: false });
+    chat.apply({ reset: true, entries: [JSON.stringify(user('u1', 'Fix it'))] });
     chat.post('Hello');
+    expect(chat.snapshot().sending.map((sent) => sent.text)).toEqual(['Hello']);
+    chat.apply({
+      entries: [
+        JSON.stringify(
+          assistant('a1', [
+            { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'pnpm test' } },
+          ]),
+        ),
+      ],
+    });
+    vi.advanceTimersByTime(60_000);
+    expect(chat.snapshot().sending).toHaveLength(1);
+    chat.apply({ entries: [JSON.stringify(user('u2', 'Hello'))] });
     expect(chat.snapshot().sending).toEqual([]);
+    vi.useRealTimers();
+  });
+
+  // Files alone drew no card: nothing showed until the agent wrote the prompt down.
+  it('shows files sent without words, counted, until their prompt comes', () => {
+    vi.useFakeTimers();
+    const chat = new SessionChat();
+    chat.connect(() => {});
+    chat.send('', { files: 2 });
+    expect(chat.snapshot().sending.map(({ text, files }) => ({ text, files }))).toEqual([
+      { text: '', files: 2 },
+    ]);
+    chat.apply({ entries: [JSON.stringify(user('u1', '/tmp/a.png /tmp/b.png'))] });
+    expect(chat.snapshot().sending).toEqual([]);
+    vi.useRealTimers();
   });
 });
 

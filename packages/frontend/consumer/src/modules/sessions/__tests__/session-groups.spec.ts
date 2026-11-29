@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sessionCheckout, sessionEntity } from '../../../testing';
-import { ProjectEntity } from '../../projects/project.entity';
+import { projectEntity, sessionCheckout, sessionEntity } from '../../../testing';
 import type { SessionEntity } from '../session.entity';
 import { groupByProject, matchesQuery } from '../session-groups';
 
@@ -9,26 +8,6 @@ import { groupByProject, matchesQuery } from '../session-groups';
  * the phone's Sessions tab: a project keeps its place, a session whose
  * project is gone still shows, and the search narrows on the name.
  */
-const project = (id: string, repos: string[]) =>
-  new ProjectEntity(
-    id,
-    id,
-    id,
-    id === 'unassigned',
-    null,
-    null,
-    repos.map((githubRepoId) => ({
-      id: `${id}-${githubRepoId}`,
-      installationId: 'inst',
-      githubRepoId,
-      fullName: `acme/${githubRepoId}`,
-      isDefault: true,
-      baseBranch: 'main',
-    })),
-    new Date(),
-    new Date(),
-  );
-
 const session = (id: string, projectId: string, repos: string[], name = id): SessionEntity =>
   sessionEntity({
     id,
@@ -40,7 +19,7 @@ const session = (id: string, projectId: string, repos: string[], name = id): Ses
 describe('groupByProject', () => {
   it('keeps the projects’ order, includes empty ones, and files orphans last', () => {
     const groups = groupByProject(
-      [project('b', ['1']), project('a', ['2'])],
+      [projectEntity('b', ['1']), projectEntity('a', ['2'])],
       [session('s1', 'a', ['2']), session('s2', 'gone', ['3']), session('s3', 'b', ['1'])],
     );
     expect(groups.map((group) => group.project?.id ?? null)).toEqual(['b', 'a', null]);
@@ -49,7 +28,7 @@ describe('groupByProject', () => {
       ['s1'],
       ['s2'],
     ]);
-    expect(groupByProject([project('empty', [])], [])[0]?.sessions).toEqual([]);
+    expect(groupByProject([projectEntity('empty', [])], [])[0]?.sessions).toEqual([]);
   });
 });
 
