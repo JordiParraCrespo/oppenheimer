@@ -10,9 +10,22 @@ const describe = `
     '[role=button],[role=link],[role=checkbox],[role=radio],[role=tab],[role=menuitem],' +
     '[role=option],[role=switch],[role=textbox],[role=combobox],[contenteditable=""],[contenteditable=true]';
   // Words a control that commits money, a booking or a message is named
-  // with. A heuristic that fails safe: a control it wrongly names only
-  // needs a submit, which asks the person.
-  var WEIGHTY = /\b(buy|pay|purchase|order|checkout|check out|book|reserve|subscribe|donate|transfer|send|post|publish|confirm|place|complete|delete|sign up|register)\b/i;
+  // with, in the languages the product's people write in. A word list
+  // misses what it does not name, so it is one of three signs, not the
+  // only one: a form's submit control counts unless its form says it only
+  // gets (a search), and a click or Enter the runner cannot place is refused.
+  var WEIGHTY = new RegExp('(^|[^\\p{L}])(' + [
+    'buy', 'pay', 'purchase', 'order', 'checkout', 'check out', 'book', 'reserve', 'subscribe',
+    'donate', 'transfer', 'send', 'post', 'publish', 'confirm', 'place', 'complete', 'delete',
+    'remove', 'sign up', 'register', 'submit', 'proceed',
+    'comprar', 'compra', 'pagar', 'paga', 'reservar', 'reserva', 'pedido', 'pedir', 'enviar',
+    'envía', 'publicar', 'confirmar', 'eliminar', 'borrar', 'suscribirse', 'tramitar', 'finalizar',
+    'comprar ara', 'pagament', 'enviar ara', 'confirma',
+    'kaufen', 'bezahlen', 'bestellen', 'buchen', 'senden', 'absenden', 'löschen', 'abonnieren',
+    'acheter', 'payer', 'commander', 'réserver', 'envoyer', 'publier', 'supprimer', 'confirmer', 'valider',
+    'acquista', 'pagare', 'prenota', 'invia', 'ordina', 'elimina', 'conferma',
+    'finalizar compra', 'encomendar'
+  ].join('|') + ')(?![\\p{L}])', 'iu');
   function cut(text) { return (text || '').replace(/\s+/g, ' ').trim().slice(0, 200); }
   function roleOf(el) {
     var role = el.getAttribute('role');
@@ -44,15 +57,39 @@ const describe = `
     if (tag === 'BUTTON') return type === '' || type === 'submit';
     return tag === 'INPUT' && (type === 'submit' || type === 'image');
   }
-  function postsOf(el) {
-    var form = el.form || (el.closest && el.closest('form'));
-    return Boolean(form) && (form.getAttribute('method') || 'get').toLowerCase() === 'post';
+  function formOf(el) {
+    return el.form || (el.closest && el.closest('form')) || null;
+  }
+  // Only a form that says it gets (a search) is known to send nothing that
+  // commits: one with no method is often sent by the page's own script.
+  function onlyGets(form) {
+    return (form.getAttribute('method') || '').toLowerCase() === 'get';
   }
   function consequentialOf(el) {
     var role = roleOf(el);
     if (role !== 'button' && role !== 'link' && role !== 'menuitem') return false;
-    if (submitsForm(el) && postsOf(el)) return true;
+    var form = formOf(el);
+    if (submitsForm(el) && form && !onlyGets(form)) return true;
     return WEIGHTY.test(nameOf(el));
+  }
+  // weightyAt is whether pressing what is under a point could commit
+  // something. What the runner cannot read counts: a frame (payment fields
+  // often are one), and anything clickable it does not list, judged by its
+  // words; a label presses its control.
+  function weightyAt(hit) {
+    if (!hit) return false;
+    if (hit.tagName === 'IFRAME' || hit.tagName === 'FRAME' || hit.tagName === 'EMBED' || hit.tagName === 'OBJECT') return true;
+    var label = hit.closest('label');
+    if (label && label.control && consequentialOf(label.control)) return true;
+    var listed = hit.closest(SELECTOR);
+    if (listed && consequentialOf(listed)) return true;
+    for (var el = hit; el && el !== document.body; el = el.parentElement) {
+      if (WEIGHTY.test(cut(el.innerText || el.getAttribute('aria-label') || ''))) {
+        if (el === hit || el.onclick || el.hasAttribute('onclick') || el.hasAttribute('tabindex') ||
+            getComputedStyle(el).cursor === 'pointer') return true;
+      }
+    }
+    return false;
   }
 `
 
@@ -127,19 +164,24 @@ const pointScript = `(function (ref, role, name) {` + describe + `
 // pointedScript is whether a click at a point of the picture would land on a
 // consequential control.
 const pointedScript = `(function (x, y) {` + describe + `
-  var hit = document.elementFromPoint(x, y);
-  var el = hit && hit.closest(SELECTOR);
-  return Boolean(el) && consequentialOf(el);
+  return weightyAt(document.elementFromPoint(x, y));
 })`
 
-// focusedScript is whether a key that submits (Enter, or Space on a button)
-// would submit something consequential from where the focus is: a
-// consequential control, or a field of a form that posts.
+// focusedScript is whether a key that submits (Enter, or Space on a
+// button) would submit something consequential from where the focus is: a
+// consequential control, a frame, or, for Enter, any field that sends: one
+// in a form that does not say it only gets, and a single-line or editable
+// box outside a form, which a page sends on Enter (a chat's message box).
+// A multi-line field in no form takes Enter as a new line.
 const focusedScript = `(function (enter) {` + describe + `
   var el = document.activeElement;
   if (!el || el === document.body) return false;
+  if (el.tagName === 'IFRAME' || el.tagName === 'FRAME') return true;
   if (consequentialOf(el)) return true;
-  return enter && roleOf(el) === 'textbox' && el.tagName !== 'TEXTAREA' && postsOf(el);
+  if (!enter) return false;
+  var form = formOf(el);
+  if (form) return !onlyGets(form) && el.tagName !== 'TEXTAREA';
+  return el.isContentEditable || roleOf(el) === 'textbox' && el.tagName !== 'TEXTAREA';
 })`
 
 // clearScript empties the field a ref names before text is typed into it,

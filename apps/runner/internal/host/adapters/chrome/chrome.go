@@ -618,7 +618,13 @@ type point struct {
 // ref, and one that kept it but changed says something else now), and one
 // something else covers, where the click would land on that instead.
 func (i *instance) pointOf(ctx context.Context, req domain.BrowserRequest) (point, error) {
-	if req.Snapshot != "" && req.Snapshot != snapshotName(i.snapshot) {
+	// Refs are numbered by position, so a ref without its page state could
+	// name another control on a later page: it is refused, not guessed.
+	if req.Snapshot == "" {
+		return point{}, fmt.Errorf("%w: give the page state %s was read from as snapshot (the page is at %s)",
+			domain.ErrBrowserStale, req.Ref, snapshotName(i.snapshot))
+	}
+	if req.Snapshot != snapshotName(i.snapshot) {
 		return point{}, fmt.Errorf("%w: %s is from page state %s, the page is at %s now (read it again)",
 			domain.ErrBrowserStale, req.Ref, req.Snapshot, snapshotName(i.snapshot))
 	}

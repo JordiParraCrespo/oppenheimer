@@ -557,7 +557,12 @@ describe('the runner and the relay, end to end', () => {
         expect(image.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
         expect(image.length).toBeLessThanOrEqual(256 * 1024);
 
-        await browser.act(HOST, { browser: 'juno', action: 'click', ref: button?.ref });
+        await browser.act(HOST, {
+          browser: 'juno',
+          action: 'click',
+          ref: button?.ref,
+          snapshot: opened.page.snapshot,
+        });
         const read = await browser.act(HOST, { browser: 'juno', action: 'read' });
         if (read.kind !== 'page') throw new Error(`no page: ${JSON.stringify(read)}`);
         expect(read.page.text).toContain('clicked 1 time');

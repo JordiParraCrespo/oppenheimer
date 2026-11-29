@@ -2,7 +2,7 @@
 
 <!-- fragment: use-browser -->
 
-Does one thing in a browser of your own on one of the person's hosts and returns the page: its title and address, and everything on it you can act on (links, buttons, fields), each with a ref such as e7. Use it for a website that needs a real browser: one that runs scripts, a form to fill, a local dev server on that host. Start with action "open" and a url; then "click" or "type" with the ref of what you mean, and read the page that comes back before the next step. "read" also returns the page's text; "screenshot" shows how it looks. Every answer names its page state (such as p12): give it as `snapshot` with any ref from that answer, and use only the refs of the latest answer; a ref from an older one, or one whose control changed since, is refused. A control marked as submitting (buy, pay, book, send, a form that posts) cannot be clicked here: that is submit_in_browser, which the person approves. When a site asks to sign in, use action "handoff": the person signs in themselves in a window on the host. The browser is yours alone, with its own profile: it is not the person's browser and holds none of their logins. For a public page you only need to read, fetching it is cheaper. Browsers are off for bots on a host until turned on (set_host_settings says when you may). The host defaults to your home host.
+Does one thing in a browser of your own on one of the person's hosts and returns the page: its title and address, and everything on it you can act on (links, buttons, fields), each with a ref such as e7. Use it for a website that needs a real browser: one that runs scripts, a form to fill, a local dev server on that host. Start with action "open" and a url; then "click" or "type" with the ref of what you mean, and read the page that comes back before the next step. "read" also returns the page's text; "screenshot" shows how it looks. Every answer names its page state (such as p12): give it as `snapshot` with any ref from that answer, and use only the refs of the latest answer; a ref from an older one, or one whose control changed since, is refused. A control marked as submitting (buy, pay, book, send, a form's submit) cannot be clicked or sent with Enter here: that is submit_in_browser, which the person approves. When a site asks to sign in, use action "handoff": the person signs in themselves in a window on the host. The browser is yours alone, with its own profile: it is not the person's browser and holds none of their logins. For a public page you only need to read, fetching it is cheaper. Browsers are off for bots on a host until turned on (set_host_settings says when you may). The host defaults to your home host.
 
 <!-- fragment: use-browser-action -->
 
@@ -18,7 +18,7 @@ The ref of an element, from the page you were last answered with.
 
 <!-- fragment: use-browser-snapshot -->
 
-The page state the ref is from, such as p12, as the answer you took the ref from names it. Give it with every ref.
+The page state the ref is from, such as p12, as the answer you took the ref from names it. Give it with every ref: a ref without it is refused.
 
 <!-- fragment: use-browser-scroll-y -->
 

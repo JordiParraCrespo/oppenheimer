@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -101,6 +102,14 @@ func TestAStaleRefCannotClickAReplacementControl(t *testing.T) {
 		t.Fatalf("a ref from %s on %s = %v, want ErrBrowserStale", first.Snapshot, again.Snapshot, err)
 	}
 
+	// Refs are numbered by position: one with no page state could name a
+	// control of a later page, so it is refused rather than guessed.
+	bare := request(domain.BrowserClick)
+	bare.Ref = refOf(t, again, "button", "Add small mug")
+	if _, err := browsers.Act(ctx, bare); !errors.Is(err, domain.ErrBrowserStale) {
+		t.Fatalf("a ref with no snapshot = %v, want ErrBrowserStale", err)
+	}
+
 	// The page changes under the bot without being read again.
 	if err := sleep(ctx, 2*time.Second); err != nil {
 		t.Fatal(err)
@@ -180,7 +189,7 @@ func TestASubmitIsBoundToWhatWasApproved(t *testing.T) {
 		t.Fatalf("a plain click on Place order = %v, want ErrBrowserConsequential", err)
 	}
 	typed := request(domain.BrowserType)
-	typed.Ref, typed.Text = refOf(t, reviewed, "textbox", "Note"), "leave at the door"
+	typed.Ref, typed.Snapshot, typed.Text = refOf(t, reviewed, "textbox", "Note"), reviewed.Snapshot, "leave at the door"
 	afterTyping, err := browsers.Act(ctx, typed)
 	if err != nil {
 		t.Fatal(err)
@@ -197,7 +206,7 @@ func TestASubmitIsBoundToWhatWasApproved(t *testing.T) {
 
 	// The bot changes the total after the approval was given.
 	express := request(domain.BrowserClick)
-	express.Ref = refOf(t, afterTyping, "button", "Express shipping")
+	express.Ref, express.Snapshot = refOf(t, afterTyping, "button", "Express shipping"), afterTyping.Snapshot
 	changed, err := browsers.Act(ctx, express)
 	if err != nil {
 		t.Fatal(err)
@@ -312,7 +321,7 @@ func TestASignInHandoffResumesOnTheSameTab(t *testing.T) {
 	}
 	// Signing in is the person's: the bot cannot press it.
 	press := request(domain.BrowserClick)
-	press.Ref = refOf(t, login, "button", "Sign in")
+	press.Ref, press.Snapshot = refOf(t, login, "button", "Sign in"), login.Snapshot
 	if _, err := browsers.Act(ctx, press); !errors.Is(err, domain.ErrBrowserConsequential) {
 		t.Fatalf("the bot pressing Sign in = %v, want ErrBrowserConsequential", err)
 	}
@@ -399,5 +408,106 @@ func TestAHandoffNeedsAScreen(t *testing.T) {
 	}
 	if _, err := browsers.Act(ctx, request(domain.BrowserRead)); err != nil {
 		t.Fatalf("the bot lost its browser: %v", err)
+	}
+}
+
+// tricky is a page whose controls commit without saying so the way a plain
+// form does: a checkout its own script sends, a "button" that is a div, a
+// payment frame, a label in Spanish, a chat box that sends on Enter. Beside
+// them, a search form that only gets, which Enter may still send.
+const tricky = `<!doctype html><title>Tricky</title>
+<form id="js" onsubmit="event.preventDefault(); document.getElementById('out').innerText = 'sent by script'">
+  <label for="card">Card name</label><input id="card"><button type="submit">Continue</button></form>
+<div id="div" onclick="document.getElementById('out').innerText = 'div pressed'"
+  style="cursor:pointer;width:200px;height:40px;background:#ccc">Place order</div>
+<iframe id="frame" srcdoc="<button>Pay</button>" style="width:200px;height:60px"></iframe>
+<a id="es" href="#" onclick="document.getElementById('out').innerText = 'comprado'">Comprar ahora</a>
+<div id="chat" contenteditable="true" aria-label="Message" style="width:200px;height:30px;border:1px solid"></div>
+<form method="get" action="/search"><label for="q">Search</label><input id="q" name="q"></form>
+<p id="out"></p>`
+
+// Every way to press one of them without a submit card is refused, and the
+// page shows nothing pressed; the search that only gets still runs on
+// Enter. The regressions are each of the paths around the first version's
+// check: Enter in a form a script sends, a click by point on an unlisted
+// div or into a frame, a label in another language, Enter in a message box.
+func TestEveryWayToPressAConsequentialControlNeedsASubmit(t *testing.T) {
+	browsers := browsersFor(t, Options{})
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", page(tricky))
+	mux.HandleFunc("/search", page(`<!doctype html><title>Results</title><p>No cables</p>`))
+	address := serve(t, mux)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+
+	current := opened(t, ctx, browsers, address+"/")
+	for _, element := range current.Elements {
+		want := element.Name == "Continue" || element.Name == "Comprar ahora"
+		if element.Consequential != want {
+			t.Fatalf("%s %q consequential = %v, want %v", element.Ref, element.Name, element.Consequential, want)
+		}
+	}
+	centre := func(id string) (int, int) {
+		raw, err := browsers.instances["juno"].eval(ctx, `(function () {
+  var box = document.getElementById(`+strconv.Quote(id)+`).getBoundingClientRect();
+  return Math.round(box.left + box.width / 2) + ',' + Math.round(box.top + box.height / 2);
+})()`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var x, y int
+		if _, err := fmt.Sscanf(raw, "%d,%d", &x, &y); err != nil {
+			t.Fatal(err)
+		}
+		return x, y
+	}
+	for _, id := range []string{"div", "frame", "es"} {
+		click := request(domain.BrowserClick)
+		click.X, click.Y = centre(id)
+		click.Pointed = true
+		if _, err := browsers.Act(ctx, click); !errors.Is(err, domain.ErrBrowserConsequential) {
+			t.Fatalf("a click at %s = %v, want ErrBrowserConsequential", id, err)
+		}
+	}
+	for _, field := range []struct{ ref, why string }{
+		{refOf(t, current, "textbox", "Card name"), "a form its script sends"},
+		{refOf(t, current, "textbox", "Message"), "a message box"},
+	} {
+		typing := request(domain.BrowserType)
+		typing.Ref, typing.Snapshot, typing.Text = field.ref, current.Snapshot, "x"
+		typed, err := browsers.Act(ctx, typing)
+		if err != nil {
+			t.Fatal(err)
+		}
+		current = typed
+		enter := request(domain.BrowserKey)
+		enter.Keys = []string{"enter"}
+		if _, err := browsers.Act(ctx, enter); !errors.Is(err, domain.ErrBrowserConsequential) {
+			t.Fatalf("Enter in %s = %v, want ErrBrowserConsequential", field.why, err)
+		}
+	}
+	read, err := browsers.Act(ctx, request(domain.BrowserRead))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, said := range []string{"sent by script", "div pressed", "comprado"} {
+		if strings.Contains(read.Text, said) {
+			t.Fatalf("a refused press pressed: %q", said)
+		}
+	}
+
+	search := request(domain.BrowserType)
+	search.Ref, search.Snapshot, search.Text = refOf(t, read, "textbox", "Search"), read.Snapshot, "cable"
+	if _, err := browsers.Act(ctx, search); err != nil {
+		t.Fatal(err)
+	}
+	enter := request(domain.BrowserKey)
+	enter.Keys = []string{"enter"}
+	results, err := browsers.Act(ctx, enter)
+	if err != nil {
+		t.Fatalf("Enter in a search that only gets = %v", err)
+	}
+	if results.Title != "Results" {
+		t.Fatalf("after the search the page is %q, want Results", results.Title)
 	}
 }

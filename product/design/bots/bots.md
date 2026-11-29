@@ -1573,11 +1573,21 @@ for the dynamic tasks left.
   the chat. Same tab means the same profile at the same page: a headless
   Chrome cannot be shown, so the window is a second start of it.
 - **Browsing is not submitting.** The page marks a control that submits
-  something consequential (a `POST` form's submit button, or a control
-  named buy, pay, order, book, send, post, delete, sign up and the like: a
-  heuristic that fails safe, since a control it wrongly marks only needs a
-  card). `click`, a click at a point that lands on one, and Enter or Space
-  that would press one are refused (`BROWSER_006`).
+  something consequential: a form's submit control unless the form says it
+  only gets (a search), or a control named buy, pay, order, book, send,
+  post, delete, sign up and the like, in English, Spanish, Catalan, German,
+  French, Italian and Portuguese. `click` on one is refused (`BROWSER_006`),
+  and so is what the runner cannot judge: a click at a point that lands in
+  a frame, on a label of such a control or on anything clickable named that
+  way; Enter in a field of a form that does not say it only gets, or in a
+  single-line or editable box outside a form (a chat's message box); Space
+  on such a control. A wrongly marked control only needs a card. A miss is
+  still possible (a control with no words, a page script that commits on an
+  ordinary click), which is why the prompt's rule stays: nothing
+  consequential except through `submit_in_browser`.
+- **A ref needs its page state.** Refs are numbered by position, so a ref
+  sent without `snapshot` is refused too (`BROWSER_007`) rather than read
+  against the latest page.
 - **`submit_in_browser`** is the one way to press it: a tool of its own,
   `asks: 'card'` and per call, so every submit is its own card under every
   preset, Full access included, and no "always" covers the next one. The
