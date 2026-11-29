@@ -16,6 +16,13 @@ function toConnection(data: GmailConnectionResponseDto): GmailConnectionEntity {
     data.label,
     data.status,
     data.connectedAt,
+    {
+      state: data.watch.state,
+      checkedAt: data.watch.checkedAt ? new Date(data.watch.checkedAt) : null,
+      failedAt: data.watch.failedAt ? new Date(data.watch.failedAt) : null,
+      failure: data.watch.failure ?? null,
+      historyResetAt: data.watch.historyResetAt ? new Date(data.watch.historyResetAt) : null,
+    },
   );
 }
 

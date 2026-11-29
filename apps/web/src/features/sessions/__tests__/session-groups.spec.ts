@@ -1,5 +1,9 @@
-import { groupByProject, ProjectEntity, type SessionEntity } from '@oppenheimer/frontend-consumer';
-import { sessionCheckout, sessionEntity } from '@oppenheimer/frontend-consumer/testing';
+import { groupByProject, type SessionEntity } from '@oppenheimer/frontend-consumer';
+import {
+  projectEntity,
+  sessionCheckout,
+  sessionEntity,
+} from '@oppenheimer/frontend-consumer/testing';
 import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import { currentProjectOf, emptyMessage, shownGroups } from '../lib/session-groups';
@@ -9,26 +13,6 @@ import { currentProjectOf, emptyMessage, shownGroups } from '../lib/session-grou
  * sessions is drawn, a session whose project is gone still shows, and a
  * move knows which project the sessions are already in.
  */
-const project = (id: string, repos: string[]) =>
-  new ProjectEntity(
-    id,
-    id,
-    id,
-    id === 'unassigned',
-    null,
-    null,
-    repos.map((githubRepoId) => ({
-      id: `${id}-${githubRepoId}`,
-      installationId: 'inst',
-      githubRepoId,
-      fullName: `acme/${githubRepoId}`,
-      isDefault: true,
-      baseBranch: 'main',
-    })),
-    new Date(),
-    new Date(),
-  );
-
 const session = (id: string, projectId: string, repos: string[], name = id): SessionEntity =>
   sessionEntity({
     id,
@@ -51,7 +35,7 @@ describe('currentProjectOf', () => {
 
 describe('shownGroups', () => {
   const groups = groupByProject(
-    [project('a', []), project('b', []), project('c', [])],
+    [projectEntity('a', []), projectEntity('b', []), projectEntity('c', [])],
     [session('s1', 'a', [])],
   );
   const ids = (list: typeof groups) => list.map((group) => group.project?.id);

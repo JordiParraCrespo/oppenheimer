@@ -41,7 +41,7 @@ export class FindBotRoutinesHttpController {
   @ApiOperation({
     summary: 'List a bot’s routines',
     description:
-      'The routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run and its latest run. A bot makes and changes them in chat; this is what its Routines tab reads.',
+      'The routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run, its latest run and its recent runs (skips included, each with how its turn ended and whether its Inbox notice was sent). A bot makes and changes them in chat; this is what its Routines tab reads.',
   })
   @ApiResponse({ status: 200, type: [BotRoutineResponseDto] })
   async list(
@@ -49,7 +49,7 @@ export class FindBotRoutinesHttpController {
     @Param('id', new ParseUUIDPipe()) botId: string,
   ): Promise<BotRoutineResponseDto[]> {
     const listing = await this.queryBus.execute<FindBotRoutinesQuery, AutomationListing>(
-      new FindBotRoutinesQuery({ scope, botId }),
+      new FindBotRoutinesQuery({ scope, botId, withSkips: true }),
     );
     return listing.automations.map((routine) =>
       this.mapper.toRoutineResponse(

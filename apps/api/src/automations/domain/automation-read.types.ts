@@ -1,3 +1,4 @@
+import type { GmailTrackDto } from '@oppenheimer/shared';
 import type {
   AutomationRunCause,
   AutomationRunOutcome,
@@ -7,6 +8,7 @@ import type {
 import type { StoredExternalEvent } from '../../inbound-events/domain/external-event.types';
 import type { AutomationEntity } from './automation.entity';
 import type { RunCauseSummary } from './automation-run.entity';
+import type { RoutineTurnTrace } from './routine-run-report.policy';
 import type { RoutineWebhookView } from './routine-webhook.types';
 
 /** A bot routine as its bot's chat names it. */
@@ -56,6 +58,11 @@ export interface RunReadModel {
     permissionDenials: number;
     prompt: string | null;
   } | null;
+  /**
+   * What a bot routine's turn kept, for its report; null for a session's run,
+   * and on any read but a digest's, which is the only one that shows it.
+   */
+  routineTrace: RoutineTurnTrace | null;
 }
 
 export interface RunPage {
@@ -106,10 +113,20 @@ export interface TriggerPreview {
 
 /**
  * A subject some live trigger watches, and what the triggers on it narrow
- * by: each filter value, or `null` for a trigger that takes everything.
+ * by: each filter value, or `null` for a trigger that takes everything. A
+ * tracked mail watch is listed apart, by its trigger, since what it is told
+ * depends on what that trigger alone has told before.
  */
 export interface WatchedSubject {
   organizationId: string;
   subjectRef: string;
   filters: (string | null)[];
+  tracked: TrackedWatch[];
+}
+
+/** One live tracked mail watch: its trigger, its Gmail query (null for the inbox) and how it tracks. */
+export interface TrackedWatch {
+  triggerId: string;
+  query: string | null;
+  track: GmailTrackDto;
 }

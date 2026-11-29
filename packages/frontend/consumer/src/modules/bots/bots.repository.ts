@@ -133,6 +133,7 @@ function toBot(dto: BotResponseDto): BotEntity {
     dto.sections,
     dto.avatarFace,
     dto.unread,
+    dto.urgentNoticesTo ?? null,
   );
 }
 
@@ -200,6 +201,15 @@ function toRoutine(dto: BotRoutineResponseDto): BotRoutineEntity {
     dto.lastRun ? { status: dto.lastRun.status, createdAt: new Date(dto.lastRun.createdAt) } : null,
     new Date(dto.updatedAt),
     dto.webhook ? toRoutineWebhook(dto.webhook) : null,
+    dto.recentRuns.map((run) => ({
+      id: run.id,
+      status: run.status,
+      skipReason: run.skipReason ?? null,
+      report: run.report ?? null,
+      notice: run.notice ?? null,
+      createdAt: new Date(run.createdAt),
+    })),
+    dto.pausedReason ?? null,
   );
 }
 

@@ -7,10 +7,12 @@ package chrome
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/big"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -50,9 +53,14 @@ const (
 	nameMax  = 200
 	// idleFor is how long a browser nobody acts in is kept.
 	idleFor = 20 * time.Minute
+	// submitWait is how long a submit waits for its confirmation to show.
+	submitWait = 20 * time.Second
 )
 
 var refPattern = regexp.MustCompile(`^e[1-9][0-9]{0,3}$`)
+
+// worldName is the script world of the runner's own on every page.
+const worldName = "oppenheimer"
 
 const profileFlag = "--user-data-dir="
 
@@ -70,6 +78,16 @@ type Options struct {
 	Dir string
 	// Program is the browser to start; empty looks for one.
 	Program string
+	// Display and Wayland are the host's X display and Wayland socket, where
+	// a handoff shows the browser to the person; on a Mac the browser opens
+	// on the desktop the runner's account is signed in to.
+	Display string
+	Wayland string
+}
+
+// canShow is whether a handoff has a screen to open a window on.
+func (o Options) canShow() bool {
+	return runtime.GOOS == "darwin" || o.Display != "" || o.Wayland != ""
 }
 
 // Browsers is the bots' browsers on this host.
@@ -78,11 +96,17 @@ type Browsers struct {
 
 	mu        sync.Mutex
 	instances map[string]*instance
+	// states numbers page states across every browser this runner starts,
+	// from a random start: a page state is never named twice, so an
+	// approval for a closed browser's page cannot pass on a new one's.
+	states atomic.Int64
 }
 
 // New builds the adapter. Nothing is started until a bot opens a page.
 func New(opts Options) *Browsers {
-	return &Browsers{opts: opts, instances: map[string]*instance{}}
+	b := &Browsers{opts: opts, instances: map[string]*instance{}}
+	b.states.Store(firstState())
+	return b
 }
 
 // Available is the program that would be started.
@@ -124,7 +148,7 @@ func (b *Browsers) Act(ctx context.Context, req domain.BrowserRequest) (domain.B
 		}
 		// used is set here, before the lock is let go: another bot's action
 		// must not reap a browser that has not started yet.
-		inst = &instance{dir: filepath.Join(b.opts.Dir, req.Browser), used: time.Now()}
+		inst = &instance{dir: filepath.Join(b.opts.Dir, req.Browser), used: time.Now(), states: &b.states}
 		b.instances[req.Browser] = inst
 	}
 	b.mu.Unlock()
@@ -133,10 +157,23 @@ func (b *Browsers) Act(ctx context.Context, req domain.BrowserRequest) (domain.B
 	defer inst.mu.Unlock()
 	inst.used = time.Now()
 
+	if inst.held != nil {
+		if !inst.held.returned() {
+			return domain.BrowserPage{}, fmt.Errorf("%w: they close its window when they are done", domain.ErrBrowserHeld)
+		}
+		if err := inst.takeBack(ctx, b, req); err != nil {
+			inst.stop()
+			b.forget(req.Browser, inst)
+			return domain.BrowserPage{}, err
+		}
+	}
 	if req.Action == domain.BrowserClose {
 		inst.stop()
 		b.forget(req.Browser, inst)
 		return domain.BrowserPage{Closed: true}, nil
+	}
+	if req.Action == domain.BrowserHandoff {
+		return inst.handOff(ctx, b)
 	}
 	if inst.conn == nil {
 		program, err := b.Available()
@@ -144,7 +181,7 @@ func (b *Browsers) Act(ctx context.Context, req domain.BrowserRequest) (domain.B
 			b.forget(req.Browser, inst)
 			return domain.BrowserPage{}, err
 		}
-		if err := inst.start(ctx, program); err != nil {
+		if err := inst.start(ctx, program, ""); err != nil {
 			inst.stop()
 			b.forget(req.Browser, inst)
 			return domain.BrowserPage{}, err
@@ -187,7 +224,7 @@ func (b *Browsers) reapLocked(keep string) {
 		if id == keep || !inst.mu.TryLock() {
 			continue
 		}
-		if time.Since(inst.used) > idleFor {
+		if time.Since(inst.used) > idleFor && (inst.held == nil || inst.held.returned()) {
 			inst.stop()
 			delete(b.instances, id)
 		}
@@ -204,6 +241,39 @@ type instance struct {
 	cmd     *exec.Cmd
 	conn    *cdp
 	session string
+	// snapshot counts the pages answered; listed is what the last one listed
+	// under each ref. An action on a ref is checked against both.
+	snapshot int64
+	states   *atomic.Int64
+	listed   map[string]control
+	// held is set while the person on the host has the browser.
+	held *handoff
+	// kept is the tab's session storage on each origin it was on, for a
+	// handoff to carry across the browser's restarts.
+	kept     keptTabs
+	contexts contextOrigins
+	// personHas is read by the browser's event reader, which holds no lock.
+	personHas atomic.Bool
+}
+
+// control is an element as the last page listed it.
+type control struct {
+	role, name    string
+	consequential bool
+}
+
+// snapshotName is how page state n is named on the wire.
+func snapshotName(n int64) string { return "p" + strconv.FormatInt(n, 10) }
+
+// firstState is where a runner's page states start: random within the
+// wire's nine digits, with room for half a billion reads after it, so one
+// runner's names do not repeat another start's.
+func firstState() int64 {
+	offset, err := rand.Int(rand.Reader, big.NewInt(400_000_000))
+	if err != nil {
+		return 100_000_000 + time.Now().UnixNano()%400_000_000
+	}
+	return 100_000_000 + offset.Int64()
 }
 
 func (c *cdp) closedErr() error {
@@ -212,8 +282,10 @@ func (c *cdp) closedErr() error {
 	return c.closed
 }
 
-// start launches the browser on the profile and attaches to its page.
-func (i *instance) start(ctx context.Context, program string) error {
+// start launches the browser on the profile and attaches to its page:
+// headless for the bot, or in a window on display for the person (a handoff;
+// "" is headless).
+func (i *instance) start(ctx context.Context, program, display string) error {
 	if err := os.MkdirAll(i.dir, 0o700); err != nil {
 		return err
 	}
@@ -229,12 +301,16 @@ func (i *instance) start(ctx context.Context, program string) error {
 		_ = commandsIn.Close()
 		return err
 	}
+	headed := display != ""
 	args := []string{
-		"--headless=new", "--remote-debugging-pipe", profileFlag + i.dir,
+		"--remote-debugging-pipe", profileFlag + i.dir,
 		"--no-first-run", "--no-default-browser-check", "--disable-gpu",
 		"--password-store=basic", "--use-mock-keychain",
 		"--window-size=" + strconv.Itoa(viewportWidth) + "," + strconv.Itoa(viewportHeight),
 		"about:blank",
+	}
+	if !headed {
+		args = append([]string{"--headless=new"}, args...)
 	}
 	if os.Geteuid() == 0 {
 		// Chrome refuses its sandbox as root. The runner itself refuses to
@@ -244,6 +320,9 @@ func (i *instance) start(ctx context.Context, program string) error {
 	// Not bound to ctx: the browser outlives the action that first needed it.
 	cmd := exec.Command(program, args...) //nolint:gosec,noctx // a browser found on this host, fixed arguments
 	tieToRunner(cmd)
+	if headed && display != onTheDesktop {
+		cmd.Env = append(os.Environ(), display)
+	}
 	cmd.ExtraFiles = []*os.File{commandsOut, answersIn}
 	err = cmd.Start()
 	_ = commandsOut.Close()
@@ -278,6 +357,20 @@ func (i *instance) start(ctx context.Context, program string) error {
 	i.session = attached.SessionID
 	if err := i.call(startCtx, "Page.enable", nil, nil); err != nil {
 		return err
+	}
+	// Each page hands over its tab storage as it writes it (keepScript), for
+	// a handoff to carry.
+	if err := i.call(startCtx, "Runtime.addBinding", map[string]any{"name": keepBinding}, nil); err != nil {
+		return err
+	}
+	if err := i.call(startCtx, "Runtime.enable", nil, nil); err != nil {
+		return err
+	}
+	if err := i.call(startCtx, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": keepScript}, nil); err != nil {
+		return err
+	}
+	if headed {
+		return nil
 	}
 	return i.call(startCtx, "Emulation.setDeviceMetricsOverride", map[string]any{
 		"width": viewportWidth, "height": viewportHeight, "deviceScaleFactor": 1, "mobile": false,
@@ -344,12 +437,25 @@ func runsOnProfile(command, dir string) bool {
 
 // onEvent answers a page's dialog at once: an alert left open stops every
 // later question to the page.
-func (i *instance) onEvent(session, method string, _ json.RawMessage) {
+func (i *instance) onEvent(session, method string, params json.RawMessage) {
+	switch method {
+	case "Runtime.executionContextCreated":
+		i.contexts.created(params)
+		return
+	case "Runtime.executionContextsCleared":
+		i.contexts.cleared()
+		return
+	case "Runtime.bindingCalled":
+		if tab, ok := i.contexts.keptFrom(params); ok {
+			i.kept.keep(tab)
+		}
+		return
+	}
 	if method != "Page.javascriptDialogOpening" {
 		return
 	}
 	conn := i.conn
-	if conn == nil {
+	if conn == nil || i.personHas.Load() {
 		return
 	}
 	go func() {
@@ -418,7 +524,7 @@ func (i *instance) eval(ctx context.Context, expression string) (string, error) 
 		ExecutionContextID int `json:"executionContextId"`
 	}
 	if err := i.call(ctx, "Page.createIsolatedWorld",
-		map[string]any{"frameId": tree.FrameTree.Frame.ID, "worldName": "oppenheimer"}, &world); err != nil {
+		map[string]any{"frameId": tree.FrameTree.Frame.ID, "worldName": worldName}, &world); err != nil {
 		return "", err
 	}
 	var out struct {
@@ -474,21 +580,28 @@ func (i *instance) act(ctx context.Context, req domain.BrowserRequest) (domain.B
 	case domain.BrowserClick:
 		x, y := req.X, req.Y
 		if req.Ref != "" {
-			var err error
-			if x, y, err = i.pointOf(ctx, req.Ref); err != nil {
+			point, err := i.pointOf(ctx, req)
+			if err != nil {
 				return domain.BrowserPage{}, err
 			}
+			x, y = point.x, point.y
+		}
+		if err := i.refuseCommitting(ctx, req, x, y, ""); err != nil {
+			return domain.BrowserPage{}, err
 		}
 		if err := i.click(ctx, x, y); err != nil {
 			return domain.BrowserPage{}, err
 		}
 	case domain.BrowserType:
 		if req.Ref != "" {
-			x, y, err := i.pointOf(ctx, req.Ref)
+			point, err := i.pointOf(ctx, req)
 			if err != nil {
 				return domain.BrowserPage{}, err
 			}
-			if err := i.click(ctx, x, y); err != nil {
+			if err := i.refuseCommitting(ctx, req, point.x, point.y, ""); err != nil {
+				return domain.BrowserPage{}, err
+			}
+			if err := i.click(ctx, point.x, point.y); err != nil {
 				return domain.BrowserPage{}, err
 			}
 			if _, err := i.eval(ctx, clearScript+"("+strconv.Quote(req.Ref)+")"); err != nil {
@@ -504,10 +617,16 @@ func (i *instance) act(ctx context.Context, req domain.BrowserRequest) (domain.B
 			if err != nil {
 				return domain.BrowserPage{}, err
 			}
-			if err := i.press(ctx, keyEventOf(press)); err != nil {
+			event := keyEventOf(press)
+			if err := i.refuseCommitting(ctx, req, 0, 0, event.Key); err != nil {
+				return domain.BrowserPage{}, err
+			}
+			if err := i.press(ctx, event); err != nil {
 				return domain.BrowserPage{}, err
 			}
 		}
+	case domain.BrowserSubmit:
+		return i.submit(ctx, req)
 	case domain.BrowserScroll:
 		if err := i.call(ctx, "Input.dispatchMouseEvent", map[string]any{
 			"type": "mouseWheel", "x": viewportWidth / 2, "y": viewportHeight / 2,
@@ -527,16 +646,100 @@ func (i *instance) act(ctx context.Context, req domain.BrowserRequest) (domain.B
 	return i.read(ctx, req)
 }
 
-func (i *instance) pointOf(ctx context.Context, ref string) (int, int, error) {
-	point, err := i.eval(ctx, pointScript+"("+strconv.Quote(ref)+")")
+// point is where a ref's control is, and whether it submits something
+// consequential.
+type point struct {
+	x, y int
+}
+
+// pointOf finds the control req.Ref names, refusing a ref from another page
+// state than the last one answered, a ref the page no longer has, a control
+// that is no longer the one listed under it (a replacement inherits no
+// ref, and one that kept it but changed says something else now), and one
+// something else covers, where the click would land on that instead.
+func (i *instance) pointOf(ctx context.Context, req domain.BrowserRequest) (point, error) {
+	// Refs are numbered by position, so a ref without its page state could
+	// name another control on a later page: it is refused, not guessed.
+	if req.Snapshot == "" {
+		return point{}, fmt.Errorf("%w: give the page state %s was read from as snapshot (the page is at %s)",
+			domain.ErrBrowserStale, req.Ref, snapshotName(i.snapshot))
+	}
+	if req.Snapshot != snapshotName(i.snapshot) {
+		return point{}, fmt.Errorf("%w: %s is from page state %s, the page is at %s now (read it again)",
+			domain.ErrBrowserStale, req.Ref, req.Snapshot, snapshotName(i.snapshot))
+	}
+	listed, ok := i.listed[req.Ref]
+	if !ok {
+		return point{}, fmt.Errorf("%w: %s (read the page again for its refs)", domain.ErrBrowserRef, req.Ref)
+	}
+	raw, err := i.eval(ctx, pointScript+"("+strconv.Quote(req.Ref)+","+strconv.Quote(listed.role)+","+strconv.Quote(listed.name)+")")
 	if err != nil {
-		return 0, 0, err
+		return point{}, err
 	}
-	var x, y int
-	if _, err := fmt.Sscanf(point, "%d,%d", &x, &y); err != nil {
-		return 0, 0, fmt.Errorf("%w: %s (read the page again for its refs)", domain.ErrBrowserRef, ref)
+	var found struct {
+		X, Y    int
+		Missing bool
+		Covered bool
+		Changed string
 	}
-	return x, y, nil
+	if json.Unmarshal([]byte(raw), &found) != nil {
+		return point{}, errors.New("the page could not be read")
+	}
+	switch {
+	case found.Missing:
+		return point{}, fmt.Errorf("%w: %s is gone from the page (read it again)", domain.ErrBrowserStale, req.Ref)
+	case found.Changed != "":
+		return point{}, fmt.Errorf("%w: %s was %s %q and is %s now (read it again)",
+			domain.ErrBrowserStale, req.Ref, listed.role, listed.name, cutUnits(found.Changed, nameMax))
+	case found.Covered:
+		return point{}, fmt.Errorf("%w: something covers %s now (read it again)", domain.ErrBrowserStale, req.Ref)
+	}
+	return point{x: found.X, y: found.Y}, nil
+}
+
+// refuseCommitting is the one place an action that presses or types is
+// refused for committing something (`BROWSER_006`): a control by its ref
+// (as listed, or as it is now), what lies under a point, or a key that
+// submits where the focus is. Only a submit, approved on its own, does that.
+func (i *instance) refuseCommitting(ctx context.Context, req domain.BrowserRequest, x, y int, key string) error {
+	var kind, a, b, what string
+	switch {
+	case key != "":
+		if key != "Enter" && key != " " {
+			return nil
+		}
+		kind, a, what = "key", map[bool]string{true: "enter", false: "space"}[key == "Enter"], key+" here"
+	case req.Ref != "":
+		if i.listed[req.Ref].consequential {
+			return fmt.Errorf("%w: %s submits; use submit, which asks the person", domain.ErrBrowserConsequential, req.Ref)
+		}
+		// The press lands where the point is, which may be a control inside
+		// the one the ref names: what lies there is checked as well.
+		if err := i.refuseCommitting(ctx, domain.BrowserRequest{}, x, y, ""); err != nil {
+			return err
+		}
+		kind, a, what = "ref", req.Ref, req.Ref
+	default:
+		kind, a, b = "point", strconv.Itoa(x), strconv.Itoa(y)
+		what = fmt.Sprintf("the control at (%d, %d)", x, y)
+	}
+	args := strconv.Quote(kind) + "," + jsArg(a) + "," + jsArg(b)
+	commits, err := i.eval(ctx, commitsScript+"("+args+")")
+	if err != nil {
+		return err
+	}
+	if commits == "true" {
+		return fmt.Errorf("%w: %s would submit; use submit on the control's ref, which asks the person", domain.ErrBrowserConsequential, what)
+	}
+	return nil
+}
+
+// jsArg is a number as itself and anything else as a string.
+func jsArg(value string) string {
+	if _, err := strconv.Atoi(value); err == nil {
+		return value
+	}
+	return strconv.Quote(value)
 }
 
 func (i *instance) click(ctx context.Context, x, y int) error {
@@ -594,10 +797,11 @@ func (i *instance) read(ctx context.Context, req domain.BrowserRequest) (domain.
 	var listed struct {
 		Title    string `json:"title"`
 		Elements []struct {
-			Ref   string `json:"ref"`
-			Role  string `json:"role"`
-			Name  string `json:"name"`
-			Value string `json:"value"`
+			Ref           string `json:"ref"`
+			Role          string `json:"role"`
+			Name          string `json:"name"`
+			Value         string `json:"value"`
+			Consequential bool   `json:"consequential"`
 		} `json:"elements"`
 		More bool   `json:"more"`
 		Text string `json:"text"`
@@ -611,8 +815,11 @@ func (i *instance) read(ctx context.Context, req domain.BrowserRequest) (domain.
 	}
 	// The page's document is the page's to write, so what was read from it
 	// is held to the answer's limits here, not by the script that read it.
+	i.snapshot = i.states.Add(1)
+	i.listed = map[string]control{}
 	page := domain.BrowserPage{
 		URL: cutUnits(address, urlMax), Title: cutUnits(listed.Title, titleMax), MoreElements: listed.More,
+		Snapshot: snapshotName(i.snapshot),
 	}
 	for index, element := range listed.Elements {
 		if req.MaxElements > 0 && index >= req.MaxElements {
@@ -622,12 +829,17 @@ func (i *instance) read(ctx context.Context, req domain.BrowserRequest) (domain.
 		if !refPattern.MatchString(element.Ref) {
 			continue
 		}
+		// What the page's script said is what it will say again when the
+		// ref is used: the check compares it uncut.
+		i.listed[element.Ref] = control{role: element.Role, name: element.Name, consequential: element.Consequential}
 		page.Elements = append(page.Elements, domain.BrowserElement{
 			Ref: element.Ref, Role: cutUnits(element.Role, roleMax),
 			Name: cutUnits(element.Name, nameMax), Value: cutUnits(element.Value, nameMax),
+			Consequential: element.Consequential,
 		})
 	}
 	page.Text, page.TextTruncated = cutText(listed.Text, req.MaxTextBytes)
+	i.kept.keep(i.tabStorage(ctx, i.session))
 	if req.Picture || req.Action == domain.BrowserScreenshot {
 		if page.JPEG, err = i.picture(ctx, req.PictureMaxBytes); err != nil {
 			return domain.BrowserPage{}, err

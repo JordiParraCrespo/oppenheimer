@@ -437,6 +437,7 @@
       "AUTOMATIONS_013": "The routine is paused. Turn it back on from the Routines tab.",
       "AUTOMATIONS_014": "This routine has no webhook trigger. Ask the bot to add one first.",
       "AUTOMATIONS_015": "Webhook signing isn't set up on this deployment.",
+      "AUTOMATIONS_016": "The bot's Slack app can't read that channel. Check it's connected and invited to the channel.",
       "TASKS_001": "That task doesn't exist, or it was deleted.",
       "TASKS_002": "That milestone doesn't exist, or it was deleted.",
       "TASKS_004": "That project can't take tasks. It may have been archived.",
@@ -516,6 +517,9 @@
       "WHATSAPP_016": "That chat isn’t allowed on this number any more.",
       "WHATSAPP_017": "Your own chat with the number is always yours, and the number can’t talk to itself.",
       "WHATSAPP_018": "This number allows as many chats as it can. Remove one first.",
+      "WHATSAPP_019": "That chat hasn't answered the last messages. Wait until someone writes there.",
+      "WHATSAPP_020": "That person asked not to be written to. Wait until they write again.",
+      "WHATSAPP_021": "Your number moved to a new phone. Confirm it's still you in Settings → WhatsApp first.",
       "TELEGRAM_001": "That Telegram bot isn't connected any more.",
       "TELEGRAM_002": "Telegram belongs to a workspace. Open one and try again.",
       "TELEGRAM_003": "You've connected three Telegram bots, the most one person connects. Disconnect one to add another.",
@@ -526,6 +530,7 @@
       "TELEGRAM_008": "Telegram didn't take the message. Try again in a moment.",
       "TELEGRAM_009": "That Telegram bot has sent as many bot messages as it may for now. Try again later.",
       "TELEGRAM_010": "There's no such Telegram chat on that bot.",
+      "TELEGRAM_011": "That chat hasn't answered the last messages. Wait until someone writes there.",
       "SLACK_001": "That Slack app isn't connected any more.",
       "SLACK_002": "Slack belongs to a workspace. Open one and try again.",
       "SLACK_003": "This server can't keep a Slack token. Ask whoever runs it to set SLACK_TOKEN_KEY.",
@@ -624,7 +629,8 @@
       "BOTS_047": "Some values do not fit the form.",
       "BOTS_048": "That form was already sent, or the bot moved on.",
       "BOTS_049": "That provider already holds ten keys. Remove one before adding another.",
-      "BOTS_050": "That key is gone. Refresh to see the provider's keys."
+      "BOTS_050": "That key is gone. Refresh to see the provider's keys.",
+      "BOTS_051": "That follow-up is gone. Refresh to see the bot's follow-ups."
     },
     "notFound": {
       "title": "That page does not exist",
@@ -2227,6 +2233,7 @@
         "bot_provider_missing": "the bot’s model provider has no key or sign-in",
         "owner_lost_access": "its owner can no longer run it",
         "unattended": "you were away; it starts again now that you are back",
+        "slack_access_lost": "its Slack app can no longer read a channel it watches",
         "unknown": "something went wrong"
       },
       "openSession": "Open session",
@@ -2548,6 +2555,7 @@
         "github": "GitHub · {{when}}",
         "gmail": "Gmail · {{when}}",
         "webhook": "Webhook · {{when}}",
+        "slack": "Slack · {{when}}",
         "last": "Last",
         "next": "Next",
         "more": "Show more",
@@ -2605,6 +2613,37 @@
           "signHow": "Send x-oppenheimer-signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of “<t>.<body>” with this secret>. Requests more than five minutes old are refused.",
           "done": "Done",
           "failed": "Could not make the URL."
+        },
+        "recent": "Recent runs",
+        "outcome": {
+          "queued": "Queued",
+          "running": "Running",
+          "quiet": "Ran, nothing to tell you",
+          "replied": "Ran and wrote in the chat",
+          "notified": "Ran and sent you an Inbox notice",
+          "completed": "Ran",
+          "failed": "Failed",
+          "cancelled": "Stopped",
+          "expired": "Expired before it could run"
+        },
+        "notice": {
+          "sent": "Inbox notice sent",
+          "failed": "Inbox notice not delivered"
+        },
+        "health": {
+          "gmail": "Gmail",
+          "account": "Gmail · {{account}}",
+          "ok": "Checked {{when}}",
+          "unchecked": "Not checked yet",
+          "disconnected": "Disconnected: reconnect it in Settings → Mail. No mail is being checked.",
+          "failing": {
+            "disconnected": "Could not be read since {{when}}: reconnect it in Settings → Mail.",
+            "rate_limited": "Gmail's limit was reached at {{when}}; new mail waits for the next check.",
+            "unavailable": "Could not be read since {{when}}; it is tried again every minute."
+          },
+          "historyReset": "Checked {{when}}. Gmail dropped its history at {{reset}}, so mail from before then was not checked.",
+          "missing": "This Gmail account is no longer connected. Ask the bot in chat to watch another.",
+          "loadFailed": "Could not read how this routine's Gmail account is doing."
         }
       },
       "homeHost": {
@@ -2703,6 +2742,15 @@
         }
       },
       "gateways": {
+        "urgent": {
+          "label": "Urgent notices",
+          "hint": "Where a notice it marks urgent also goes, beside your Inbox: your own chat with it there. Only a channel where it answers you sends anything.",
+          "inbox": "Inbox only",
+          "telegram": "Telegram",
+          "whatsapp": "WhatsApp",
+          "slack": "Slack",
+          "failed": "Could not save where urgent notices go."
+        },
         "title": "Gateways",
         "subtitle": "Where people reach this bot: the WhatsApp chats it answers, the Telegram bots it answers on, and its own Slack app.",
         "whatsappFailed": "Couldn’t load your WhatsApp numbers.",
@@ -2890,7 +2938,8 @@
       "not_launchable": "Skipped: the session could not start",
       "agent_unavailable": "Skipped: the agent is not on the host",
       "unattended": "Skipped: its bot’s owner is away",
-      "idle": "Skipped: nothing new since the last heartbeat"
+      "idle": "Skipped: nothing new since the last heartbeat",
+      "slack_access": "Skipped: its bot’s Slack app can no longer read that channel"
     },
     "pausedReason": {
       "user": "Paused. Triggers are ignored until you resume it; Run now still works.",
@@ -2898,7 +2947,8 @@
       "host_unpaired": "Paused because its host was removed. Pick another host in Edit to resume it.",
       "owner_lost_access": "Paused because its owner can no longer run it.",
       "bot_provider_missing": "Paused because its bot’s model provider has no key or sign-in. Add one, then resume it.",
-      "cloud_key_missing": "Paused because its owner has no key for its cloud provider, or the provider refused it. Connect it in Settings → Cloud agents, then resume it."
+      "cloud_key_missing": "Paused because its owner has no key for its cloud provider, or the provider refused it. Connect it in Settings → Cloud agents, then resume it.",
+      "slack_access_lost": "Paused because its bot’s Slack app can no longer read a channel it watches: the app was disconnected, uninstalled or refused, or removed from the channel, or the channel was archived. Fix it on the bot’s Gateways page or invite the app back, then resume it."
     },
     "frequency": {
       "once": {
@@ -2995,6 +3045,8 @@
       "mail": "New mail matching “{{query}}”",
       "anyMail": "Any new mail",
       "webhook": "Something posted to its URL",
+      "slack_one": "New Slack message in {{count}} channel",
+      "slack_other": "New Slack messages in {{count}} channels",
       "more": "{{summary}} +{{count}}",
       "manual": "Manual only",
       "monFri": "Mon–Fri",
@@ -3127,6 +3179,7 @@
       "targeting": "targeting",
       "labeled": "labeled",
       "matching": "matching",
+      "from": "from",
       "anyBranch": "any branch",
       "anyLabel": "any label",
       "branchPlaceholder": "Branch name",
@@ -4719,6 +4772,9 @@
         "failed": "That did not save. Try again."
       },
       "owner": {
+        "moved": "WhatsApp says {{number}} moved to a new phone. Until you confirm it is still you, its messages are not answered and nothing is sent to it.",
+        "itsMe": "It's me",
+        "trustFailed": "Could not confirm it is you. Try again.",
         "title": "Your number",
         "none": "Only your own number is answered. This number sends it a code, and you enter the code here.",
         "codeSent": "We sent a code to {{number}} from this number. Enter it here. It works until {{time}}.",
@@ -4770,6 +4826,10 @@
         "group": "Group",
         "person": "Person",
         "you": "You",
+        "health": {
+          "unanswered": "Not answering",
+          "stopped": "Asked to stop"
+        },
         "noMessages": "No message yet",
         "justNow": "Just now",
         "answerLabel": "Who answers {{chat}}",

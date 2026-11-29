@@ -1,3 +1,6 @@
+import type { GmailWatchFailure, GmailWatchState } from '@oppenheimer/shared';
+import { MailErrors } from './mail.errors';
+
 /**
  * Which new mail a watching routine takes:
  * its Gmail query, run by Gmail itself on recent mail, so a routine's
@@ -53,19 +56,65 @@ export function takenMessages(
 }
 
 /**
- * The accounts a poll reads, each with the filters of the triggers that
- * watch it: a trigger reads only an account of its own workspace, so a
- * subject naming another workspace's connection reads nothing.
+ * The accounts a poll reads, each with what the triggers that watch it ask
+ * (their filters, their tracked watches): a trigger reads only an account of
+ * its own workspace, so a subject naming another workspace's connection
+ * reads nothing.
  */
-export function watchedConnections<C extends { id: string; organizationId: string }, F>(
-  connections: readonly C[],
-  watched: readonly { organizationId: string; subjectRef: string; filters: F }[],
-): { connection: C; filters: F }[] {
+export function watchedConnections<
+  C extends { id: string; organizationId: string },
+  S extends { organizationId: string; subjectRef: string },
+>(connections: readonly C[], watched: readonly S[]): { connection: C; subject: S }[] {
   return connections.flatMap((connection) => {
     const subject = watched.find(
       (each) =>
         each.subjectRef === connection.id && each.organizationId === connection.organizationId,
     );
-    return subject ? [{ connection, filters: subject.filters }] : [];
+    return subject ? [{ connection, subject }] : [];
   });
+}
+
+/** How the minute's poll last went for one watched account: no message, sender or subject. */
+export interface GmailWatchCheck {
+  checkedAt: Date | null;
+  failedAt: Date | null;
+  failure: GmailWatchFailure | null;
+  historyResetAt: Date | null;
+}
+
+/** How long a reset of the poll's mark is still said: long enough to be read the next morning. */
+export const HISTORY_RESET_SHOWN_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How a watched account stands, apart from what its routines did: a dropped
+ * grant is `disconnected` whatever the poll last saw; a latest read that failed
+ * is `failing` (so silence is never read as "nothing arrived"); a mark Gmail
+ * stopped keeping within the last day is `history_reset`; a read that worked is
+ * `ok`; no read yet is `unchecked`.
+ */
+export function watchStateOf(
+  status: 'active' | 'revoked',
+  check: GmailWatchCheck | null,
+  now: Date,
+): GmailWatchState {
+  if (status === 'revoked') return 'disconnected';
+  if (!check || (!check.checkedAt && !check.failedAt)) return 'unchecked';
+  // A failure as late as the last good read is from that same poll: it holds.
+  if (check.failedAt && (!check.checkedAt || check.failedAt >= check.checkedAt)) return 'failing';
+  if (
+    check.historyResetAt &&
+    now.getTime() - check.historyResetAt.getTime() < HISTORY_RESET_SHOWN_MS
+  ) {
+    return 'history_reset';
+  }
+  return 'ok';
+}
+
+/** Which failure a poll's read of an account was, by the code of mail's error it threw. */
+export function watchFailureOf(error: unknown): GmailWatchFailure {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
+  if (code === MailErrors.GMAIL_NOT_CONNECTED.code) return 'disconnected';
+  if (code === MailErrors.GMAIL_RATE_LIMITED.code) return 'rate_limited';
+  return 'unavailable';
 }

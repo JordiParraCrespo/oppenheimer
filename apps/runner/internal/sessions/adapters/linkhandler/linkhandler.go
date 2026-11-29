@@ -1,0 +1,86 @@
+// Package linkhandler is the session commands on the link that read or ask
+// and answer once: a page of a session's conversation (`transcript.read`),
+// what its checkouts changed (`session.changes.read`), and a reply sent to a
+// Claude Code cloud session (`cloud.reply`).
+package linkhandler
+
+import (
+	"context"
+	"time"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+)
+
+// Lanes. Each read runs off the read loop.
+const (
+	// laneTranscriptRead reads pages of conversations one at a time: each is
+	// a read of up to a few megabytes of one file.
+	laneTranscriptRead = "transcript:read"
+	// laneChangesRead reads sessions' changes one at a time: each runs git
+	// over a checkout and may fetch blobs as it reads.
+	laneChangesRead = "changes:read"
+	// laneCloudReply prefixes one lane per cloud session, so two replies
+	// reach it in the order they came.
+	laneCloudReply = "cloud:reply:"
+)
+
+// CloudReplier sends the person's message to a Claude Code cloud session,
+// which wakes it when it is idle.
+type CloudReplier interface {
+	Send(ctx context.Context, cloudSessionID, text string) error
+}
+
+// Options is what the handler reads sessions through.
+type Options struct {
+	Sessions      *app.Service
+	Conversations *app.Conversations
+	Replier       CloudReplier
+}
+
+// Handler routes the session reads to the session service.
+type Handler struct {
+	opts Options
+	port link.Port
+}
+
+var _ link.Route = (*Handler)(nil)
+
+func New(opts Options, port link.Port) *Handler {
+	return &Handler{opts: opts, port: port}
+}
+
+func (h *Handler) Types() []string {
+	return []string{link.TypeTranscriptRead, link.TypeSessionChangesRead, link.TypeCloudReply}
+}
+
+// Capabilities is empty: these are named in the hello's fixed list, which
+// every runner sends.
+func (h *Handler) Capabilities() []string { return nil }
+
+func (h *Handler) LinkUp() {}
+
+func (h *Handler) Handle(msg link.Message) {
+	switch msg.Type {
+	case link.TypeTranscriptRead:
+		var m link.TranscriptRead
+		if msg.Decode(&m) == nil {
+			h.port.Run(laneTranscriptRead, func() { h.transcriptRead(m) })
+		}
+	case link.TypeSessionChangesRead:
+		var m link.SessionChangesRead
+		if msg.Decode(&m) == nil {
+			// The read's time starts now, not when it leaves the lane: the
+			// control plane's wait does, and reads queue behind each other.
+			arrived := time.Now()
+			h.port.Run(laneChangesRead, func() { h.ChangesRead(h.port.Life(), arrived, m) })
+		}
+	case link.TypeCloudReply:
+		var m link.CloudReply
+		if msg.Decode(&m) == nil {
+			// A round trip to claude.ai, and its budget starts on arrival.
+			received := time.Now()
+			h.port.Run(laneCloudReply+m.CloudSessionID, func() { h.CloudReply(h.port.Life(), m, received) })
+		}
+	}
+}

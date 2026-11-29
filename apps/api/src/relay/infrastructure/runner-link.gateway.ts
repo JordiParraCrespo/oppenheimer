@@ -504,6 +504,8 @@ export class RunnerLinkGateway {
         return this.whatsapp.onMessages(link, message);
       case 'whatsapp.chats':
         return this.whatsapp.onChats(link, message);
+      case 'whatsapp.identities':
+        return this.whatsapp.onIdentities(link, message);
       case 'telegram.state':
         return this.telegram.onState(link, message);
       case 'telegram.messages':

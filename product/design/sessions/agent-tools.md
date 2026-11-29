@@ -115,7 +115,14 @@ command is taught to every agent by `runner --skill`
   automation can fire on them too: `check_passed` (a check suite that
   completed `success`; statuses stay failures only) and `review` (a
   submitted review whatever its state; before, only one that mentioned the
-  app became anything). Our own app's events wake nobody.
+  app became anything). Our own app's events wake nobody, nor (2026-11-29)
+  does a comment or review by one of the session owner's own GitHub
+  accounts (the one they connected, or one behind a token they added),
+  matched on GitHub's user id, which a rename keeps: the agent posts with
+  their token through `gh`, so that is most often the agent's own comment,
+  and waking it on it spent a turn on nothing. The hub keeps who acted by
+  that id (`inbound_event.actorId`); an event stored before it names none
+  and wakes as before.
 - **The wake.** One line per open, running session that watches it, made
   only of the event's metadata — its kind, the number, a check's
   conclusion and name, a review's state, the actor's login, each held to
@@ -137,9 +144,13 @@ command is taught to every agent by `runner --skill`
   claims under its own key, so one whose keys never reached the host does
   not block the next. A session that stopped or closed, or takes no input
   here (a cloud session), drops it.
-- **Not yet.** The console does not show what a session watches, nor a
-  wake in its chat beyond the prompt it typed. A bot follows a pull request
-  through the same events (§6).
+- **In the chat** (2026-11-29). The chat leaves out a line the host frames
+  as `<oppenheimer from=…>`, this one, a §4 wake and a child's report
+  alike: the agent wakes on it, the person does not read it, and the
+  agent's answer reads on in the turn before it. The terminal still shows
+  it as typed.
+- **Not yet.** The console does not show what a session watches. A bot
+  follows a pull request through the same events (§6).
 
 ## 4. Wake later (built 2026-11-02)
 

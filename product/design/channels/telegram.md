@@ -128,7 +128,7 @@ A group of its own in Settings → Permissions, **Telegram**:
 
 - **Runner:** `internal/telegram/{domain,app,adapters/botapi}`; the Bot API
   is a few HTTPS calls (`getMe`, `deleteWebhook`, `getUpdates`,
-  `sendMessage`) on `net/http`, with no library. `internal/cli/link_telegram.go`
+  `sendMessage`) on `net/http`, with no library. `internal/telegram/adapters/linkhandler`
   on the link's lanes. Refusals `TG_001`–`TG_004`.
 - **API module `telegram`:** the two tables, `GET/POST /v1/telegram/accounts`
   and `DELETE /v1/telegram/accounts/:id`, the host's reports

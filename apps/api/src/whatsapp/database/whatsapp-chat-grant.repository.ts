@@ -65,7 +65,7 @@ export class WhatsappChatGrantRepository implements WhatsappChatGrantRepositoryP
   async save(grant: WhatsappChatGrantEntity): Promise<void> {
     await this.repository.update(
       { id: grant.id, organizationId: grant.organizationId, accountId: grant.accountId },
-      { botId: grant.botId, chatName: grant.chatName },
+      { botId: grant.botId, chatName: grant.chatName, stoppedAt: grant.stoppedAt },
     );
   }
 

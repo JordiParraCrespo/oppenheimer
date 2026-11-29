@@ -740,7 +740,7 @@ it one:
 | `recall` | Search its memory, every fact it keeps and those the person's other bots share | auto |
 | `search_chat` | Search its own chat's past messages, the person's and its own, including what only the summary holds: web-search syntax, best matches first, an excerpt around each match, fenced as data (2026-10-29) | auto |
 | `set_goal` / `end_goal` | Set a goal it keeps working toward across turns, with an optional token budget; say it is met (for the reviewer to check) or blocked (2026-10-29, reworked 2026-11-09; below) | auto |
-| `notify` | One line, at most 500 characters, in the person's Inbox, in place of its last notice; for a bot whose chat nobody watches. Never asks; at most 2 a turn (`../sessions/agent-tools.md` §5, built 2026-11-03) | auto |
+| `notify` | One line, at most 500 characters, in the person's Inbox, in place of its last notice; for a bot whose chat nobody watches. Never asks; at most 2 a turn (`../sessions/agent-tools.md` §5, built 2026-11-03). With `urgent`, it also goes to the owner's own chat on the channel chosen in the bot's Settings (*Urgent notices*: Telegram, WhatsApp or Slack, where this bot answers them), as dots chooses where to reach its owner (2026-11-28) | auto |
 | `ask_user` | Up to 4 questions on a card of their own, each with 2 to 4 likely answers; the turn ends and the answers open the next. Only on a turn someone is waiting on (§3.2, built 2026-10-29) | auto |
 | `ask_form` | A form of 1 to 8 typed fields on a card of its own; the turn ends and the values open the next. Only on a turn someone is waiting on (§3.2, built 2026-11-24) | auto |
 
@@ -1114,7 +1114,11 @@ learn fast what is going on.
   person's pull requests (`list_pull_requests`, queue "mine") and the plan
   (`plan_summary`), skipping what the bot cannot use, and answers with where
   things stand, a line per thread, what waits on the person and the one next
-  move. It only reads. Unlike `oppenheimer`, the person runs it:
+  move. It only reads. Since 2026-11-29 the answer is four plain sentences
+  instead (what was done, where it stands, what waits on the person with the
+  bot's pick, the one next move), with no headings, bullets or tags: the
+  owner found the brief too long to read at a glance and wanted it as short
+  as pstack's `ketchup`, which the repository's `recap` skill replaces. Unlike `oppenheimer`, the person runs it:
   `/recap [topic]`, so a turn's slash command now resolves against the
   built-ins as well as the bot's own skills (`withBuiltInSkills`), and a
   bot's own skill of that name, saved before it was reserved, still wins.
@@ -1546,6 +1550,84 @@ page's picture in the chat.
 
 On the wire it is `browser.act` and `browser.page`, gated on the
 `browser.use` capability (`../foundations/protocol.md`).
+
+#### Signing in and submitting
+
+Added 2026-11-29 (#1143). A bot with a browser reached sign-in pages it
+was told to stop at, and checkouts and booking forms it was told to ask
+about in the chat, with nothing but its prompt between a click and a
+purchase. Public lookups stay on the structured tools or a fetch; this is
+for the dynamic tasks left.
+
+- **Refs belong to a page state.** Every answer names one (`p12`) and the
+  bot gives it back with a ref. The runner refuses (`BROWSER_007`, nothing
+  done) a ref from an older answer, a ref the page no longer has (a control
+  the page replaced inherits no ref), a control whose role or name changed
+  since it was listed, and one something now covers. Read afresh, the bot
+  acts on the new ref.
+- **Sign-in is the person's, on the same browser.** `use_browser` action
+  `handoff` closes the bot's headless browser and opens the same profile, at
+  the same page, in a window on the host's screen (a Mac's desktop, or the
+  X or Wayland display the runner sees; `BROWSER_009` with none, so a
+  headless server signs in through `runner desktop`'s screen or not at
+  all). The bot is refused every action (`BROWSER_008`) until the person
+  closes the window; its next action carries on headless at the page they
+  left, with their cookies (session cookies included) and the tab's session
+  storage on every origin it was on (where an OAuth flow keeps its state
+  and PKCE verifier, often on the app's origin before the tab goes on to
+  the identity provider) carried across each restart in memory. The
+  storage is reported as each page writes it, by a script that runs before
+  the page's own, and filed under the origin the browser names for the
+  writing page, so a page can only ever report its own origin's. A page can
+  see that script, as it can see any automation. Nothing they type passes through the runner or reaches
+  the chat. Same tab means the same profile at the same page, cookies and session
+  storage: a headless Chrome cannot be shown, so the window is a second
+  start of it, and the tab's history does not carry.
+- **Browsing is not submitting.** The page marks a control that submits
+  something consequential: what submits a form (judged by what the element
+  is, whatever its ARIA role says) unless the method it sends with, its own
+  `formmethod` first, is `get` (a search), or a control named buy, pay, order, book, send,
+  post, delete, sign up and the like, in English, Spanish, Catalan, German,
+  French, Italian and Portuguese. `click` on one is refused (`BROWSER_006`),
+  and so is what the runner cannot judge: a click at a point that lands in
+  a frame, on a label of such a control or on anything clickable named that
+  way; Enter (with any modifier) on anything but a link or a button that does
+  not commit (any field whatever its ARIA role, a multi-line one included),
+  unless its form says it only gets (a chat sends on Enter or
+  Ctrl+Enter; a new line goes in with `type`); Space on such a control; and
+  a click by ref whose point lands on such a control inside the one the ref
+  names. A wrongly marked control only needs a card. A miss is
+  still possible (a control with no words, a page script that commits on an
+  ordinary click), which is why the prompt's rule stays: nothing
+  consequential except through `submit_in_browser`.
+- **An older runner only reads.** A runner that did not name
+  `browser.verified` makes none of these checks, so it is sent no click,
+  type, key, back, handoff or submit (the bot is told it is too old); it
+  still opens and reads pages until it updates itself.
+- **A ref needs its page state.** Refs are numbered by position, so a ref
+  sent without `snapshot` is refused too (`BROWSER_007`) rather than read
+  against the latest page. Page states are numbered across every
+  browser a runner starts, from a random start, so a state is never named
+  twice and an approval for a closed browser's page never passes on a new
+  one's.
+- **`submit_in_browser`** is the one way to press it: a tool of its own,
+  `asks: 'card'` and per call, so every submit is its own card under every
+  preset, Full access included, and no "always" covers the next one. The
+  card shows the control's label, the details it commits to (a total, dates,
+  a recipient) and the text that will confirm it. The host presses it only
+  on the page state the bot read, with that label, while the page still
+  shows every detail as a whole value (`42.00 EUR` is not shown by
+  `142.00 EUR`, nor `3 Dec` by `13 Dec`), in its text or in what its fields
+  hold (a recipient, a date, a message; never a password) (else `BROWSER_007`, nothing pressed: changed details
+  need a new card), and refuses a confirmation text already on the page.
+- **Success needs evidence.** After the press the runner waits up to 20
+  seconds for the confirmation text: `confirmed` when it shows,
+  `unconfirmed` when it does not or the page cannot be read. It presses at
+  most once; the approved call's command id is the approval's, so a retried
+  job gets the first answer, and a second try finds the page state moved on
+  (`BROWSER_007`). The bot says it succeeded only on `confirmed`; on
+  `unconfirmed`, a timeout or a browser failure it says the outcome is
+  unknown and never submits again.
 
 #### The host's switches
 
@@ -2516,6 +2598,7 @@ The decisions it produced:
   on`. `research/lessons-from-grok-bot.md` had left computer use "on the
   bot's own loop" out for the same reason, which this keeps.
 - 2026-11-11: **bots use a browser on a host** (§4.2, "Using a browser").
+- 2026-11-29: **sign-in handoff and verified submits** (§4.2, "Signing in and submitting").
   The owner asked for it beside computer use. `use_browser` drives a browser
   of the bot's own on a host through the runner, reads a page as elements
   with refs and acts on a ref, and needs no image input. Its own switch on
@@ -2757,3 +2840,10 @@ The decisions it produced:
   pull request in review, unpushed work or a likely follow-up hangs on it;
   until now only a failed one was closed. A bot may close only a session it
   started itself: another bot's is now refused too. `pnpm eval:bot-session-housekeeping`.
+- 2026-11-28: **an urgent notice reaches the owner where they already talk
+  to the bot** (§4, `notify`). `notify` takes `urgent`; the bot's Settings
+  choose one channel for those (Telegram, WhatsApp or Slack, only where
+  this bot answers the owner), off by default. The line goes to the
+  owner's own chat there as well as the Inbox. From dots, which chooses
+  where to reach its owner, and Linq's rule against lines used only for
+  alerts (`../../research/lessons-from-linq-and-dots-texting.md`).

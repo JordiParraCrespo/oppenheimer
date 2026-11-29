@@ -17,6 +17,7 @@ import {
   formatChatElapsed,
   modelName,
   shownImages,
+  workingSince,
 } from '../lib/chat-blocks';
 import { ChatImages } from './chat-images';
 import { ChatTurnBlock } from './chat-turn-block';
@@ -47,6 +48,7 @@ export function ChatTurn({ turn, found = false }: { turn: Turn; found?: boolean 
   const time = dateFormatter(locale, { timeStyle: 'short' });
   const blocks = blocksOf(turn);
   const live = turn.working;
+  const since = workingSince(turn);
   const shown = live || open || found;
   const visible = shown ? blocks : foldedBlocks(blocks);
   const pictures = shownImages(turn.prompt?.images ?? null);
@@ -96,8 +98,8 @@ export function ChatTurn({ turn, found = false }: { turn: Turn; found?: boolean 
           className="mt-4"
           state={live ? 'working' : 'done'}
           elapsed={
-            live && turn.startedAt ? (
-              <ElapsedClock since={turn.startedAt} ticking format={formatChatElapsed} />
+            live && since ? (
+              <ElapsedClock since={since} ticking format={formatChatElapsed} />
             ) : (
               (elapsedOf(turn) ?? undefined)
             )

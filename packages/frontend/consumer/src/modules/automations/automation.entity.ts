@@ -68,6 +68,21 @@ export interface GmailTrigger {
 }
 
 /**
+ * A Slack trigger: new messages in some channels of the routine's bot's own
+ * Slack app, maybe one person's, maybe thread replies too. Bot routines only.
+ */
+export interface SlackTrigger {
+  source: 'slack';
+  id: string | null;
+  event: 'channel_message';
+  /** Slack channel ids. */
+  channels: string[];
+  /** The one Slack user id whose messages fire it; null for anyone's. */
+  author: string | null;
+  threadReplies: boolean;
+}
+
+/**
  * A webhook trigger: something posted to the routine's URL. The URL is the
  * routine's ({@link BotRoutineEntity.webhook}), not the trigger's. Bot routines only.
  */
@@ -77,7 +92,12 @@ export interface WebhookTrigger {
   event: 'webhook_received';
 }
 
-export type AutomationTrigger = ScheduleTrigger | GithubTrigger | GmailTrigger | WebhookTrigger;
+export type AutomationTrigger =
+  | ScheduleTrigger
+  | GithubTrigger
+  | GmailTrigger
+  | SlackTrigger
+  | WebhookTrigger;
 
 /** A repository an automation's runs clone. */
 export interface AutomationRepository {

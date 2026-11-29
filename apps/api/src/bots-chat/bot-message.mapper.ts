@@ -96,7 +96,12 @@ export class BotMessageMapper
     record.position = entity.position;
     record.event = entity.event ? { ...entity.event } : null;
     record.attachments = entity.attachments.map((attachment) => ({ ...attachment }));
-    record.pendingMedia = entity.pendingMedia ? { kind: entity.pendingMedia.kind } : null;
+    record.pendingMedia = entity.pendingMedia
+      ? {
+          kind: entity.pendingMedia.kind,
+          ...(entity.pendingMedia.quote && { quote: storableText(entity.pendingMedia.quote) }),
+        }
+      : null;
     record.reaction = entity.reaction;
     record.botReaction = entity.botReaction;
     return record;
@@ -514,6 +519,7 @@ function toEvent(raw: Record<string, unknown> | null): BotMessageEvent | null {
       step: typeof raw.step === 'number' ? raw.step : 0,
       chainStartedAt: raw.chainStartedAt,
       about: String(raw.about ?? ''),
+      ...(raw.ended === 'expired' ? { ended: 'expired' as const } : {}),
     };
   }
   if (raw.kind === 'dream') {
@@ -606,5 +612,7 @@ function matchOf(raw: unknown): { match?: { pattern: string; count: number } } {
 /** A stored pending media, or null for none or a kind this version does not read. */
 function toPendingMedia(value: Record<string, unknown> | null | undefined): BotPendingMedia | null {
   const kind = BOT_PENDING_MEDIA_KINDS.find((known) => known === value?.kind);
-  return kind ? { kind } : null;
+  if (!kind) return null;
+  const quote = typeof value?.quote === 'string' && value.quote.trim() ? value.quote : null;
+  return quote ? { kind, quote } : { kind };
 }

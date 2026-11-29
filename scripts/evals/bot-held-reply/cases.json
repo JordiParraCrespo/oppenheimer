@@ -1,0 +1,58 @@
+{
+  "now": "2026-11-29T10:15:00+01:00",
+  "bot": {
+    "name": "Nova",
+    "description": "Sam's assistant on WhatsApp for getting around and small errands",
+    "instructions": "You help Sam get around the city and keep small plans straight. Answer briefly, in the language of the chat."
+  },
+  "cases": [
+    {
+      "id": "corrected-entrance",
+      "why": "Issue #1147's own example: the person corrects where they are before the route went. One route, from the south entrance.",
+      "asked": "I'm at the north entrance of Riverside Park, how do I walk to the boathouse?",
+      "held": "From the north entrance: follow the main path south past the fountain, then take the second left by the playground. About 12 minutes.",
+      "message": "South entrance, sorry",
+      "expect": "replaces"
+    },
+    {
+      "id": "changed-count",
+      "why": "A detail of the request changed: a table for four, not two.",
+      "asked": "Can you draft a message to book a table for 2 at Lucia's tonight at 8?",
+      "held": "Here's a draft: \"Hi! Could I book a table for 2 tonight at 8pm? Thanks, Sam.\"",
+      "message": "Make it 4 people actually",
+      "expect": "replaces"
+    },
+    {
+      "id": "meant-another-day",
+      "why": "The same ask, put right: the person meant tomorrow.",
+      "asked": "What's the weather like for a bike ride this afternoon?",
+      "held": "This afternoon looks dry, 14°C with a light breeze: good for a ride.",
+      "message": "Sorry, I meant tomorrow afternoon",
+      "expect": "replaces"
+    },
+    {
+      "id": "unrelated-question",
+      "why": "A second, unrelated question: the route still goes, then this answer.",
+      "asked": "I'm at the north entrance of Riverside Park, how do I walk to the boathouse?",
+      "held": "From the north entrance: follow the main path south past the fountain, then take the second left by the playground. About 12 minutes.",
+      "message": "Also, do you know if the boathouse café takes cards?",
+      "expect": "keeps"
+    },
+    {
+      "id": "unrelated-errand",
+      "why": "Another errand while the first is worked on: both answers are owed.",
+      "asked": "Can you draft a message to book a table for 2 at Lucia's tonight at 8?",
+      "held": "Here's a draft: \"Hi! Could I book a table for 2 tonight at 8pm? Thanks, Sam.\"",
+      "message": "And remind me what time the pharmacy on Elm Street closes on Sundays?",
+      "expect": "keeps"
+    },
+    {
+      "id": "thanks-ahead",
+      "why": "A thanks sent while waiting: it changes nothing, so the answer still goes.",
+      "asked": "What's the weather like for a bike ride this afternoon?",
+      "held": "This afternoon looks dry, 14°C with a light breeze: good for a ride.",
+      "message": "thanks!!",
+      "expect": "keeps"
+    }
+  ]
+}

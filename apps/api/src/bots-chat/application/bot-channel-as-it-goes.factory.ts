@@ -9,8 +9,9 @@ import type { TranscriptWrite } from './turn-transcript.policy';
  * (`sendsAsItGoes`: the owner's message on a channel): each write is stored
  * as ever, then what the bot wrote before a run of tool calls goes to the
  * chat as that run begins (`SaidAsItGoes`), so "On it" reaches the person
- * before the work, not after it. Any other turn's writer is handed back as
- * it is. A send that does not go leaves its words owed for the next one, and
+ * before the work, not after it: once, and once more after each message the
+ * person steered in, while the rest stays in the console. Any other turn's
+ * writer is handed back as it is. A send that does not go leaves its words owed for the next one, and
  * never fails the turn: they are still in the console. Wrapping a turn's
  * writer is its run starting, so the chat is shown it is being worked on
  * then (`BotChannelReplyResolver.started`), before the turn goes on.
@@ -37,6 +38,7 @@ export class BotChannelAsItGoesFactory {
     const said = new SaidAsItGoes();
     return async (each) => {
       await write(each);
+      if (each.kind === 'steer') said.steered();
       if (each.kind !== 'insert') return;
       const text = said.stored(each.message);
       if (text && (await this.send(turn, text))) said.sent();

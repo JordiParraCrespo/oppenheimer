@@ -38,6 +38,10 @@ import {
 )
 @Check('CHK_bot_position', `"position" >= 0`)
 @Check('CHK_bot_permission', `"permission" IN ('ask', 'auto', 'full')`)
+@Check(
+  'CHK_bot_urgent_notices_to',
+  `"urgentNoticesTo" IS NULL OR "urgentNoticesTo" IN ('telegram', 'whatsapp', 'slack')`,
+)
 @Check('CHK_bot_provider', `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai')`)
 @Check(
   'CHK_bot_sections',
@@ -97,6 +101,10 @@ export class BotOrmEntity {
 
   @Column({ type: 'boolean', default: true })
   learnAutomatically!: boolean;
+
+  /** Where its urgent notices also go (`1795950000001-AddBotUrgentNotices`); null for the Inbox alone. */
+  @Column({ type: 'varchar', length: 8, nullable: true })
+  urgentNoticesTo!: string | null;
 
   /** The console sections whose sidebar lists it (`1791003500000-AddBotSections`). */
   @Column({ type: 'varchar', length: 16, array: true, default: () => "'{}'" })
