@@ -132,9 +132,10 @@ export function placeToday(
 /**
  * The hours that hold on `date` (local to the place), `today` being the
  * place's today: the dated schedule inside its seven days, else the regular
- * week. A period is listed on the day it opens, saying it closes the next
- * day when it runs past midnight, and again on that next day, from midnight
- * until it closes, so a day open only after midnight never reads as closed.
+ * week. Each period is cut to the day: on the day it opens it says it closes
+ * the next day when it runs past midnight, and every later day it reaches
+ * lists it from midnight, so a day open only after midnight, or in the middle
+ * of a period of several days, never reads as closed.
  */
 export function hoursOn(
   hours: { regular: PlaceHours | null; current: PlaceHours | null },
@@ -151,9 +152,7 @@ export function hoursOn(
       special: hours.current.specialDays.includes(date),
       ranges: isAlwaysOpen(hours.current)
         ? [AROUND_THE_CLOCK]
-        : rangesOf(hours.current.periods, (time) =>
-            time.date ? time.date === date : time.day === weekday,
-          ),
+        : rangesOf(hours.current.periods, date, true),
     };
   }
   if (hours.regular) {
@@ -164,7 +163,7 @@ export function hoursOn(
       special: false,
       ranges: isAlwaysOpen(hours.regular)
         ? [AROUND_THE_CLOCK]
-        : rangesOf(hours.regular.periods, (time) => time.day === weekday),
+        : rangesOf(hours.regular.periods, date, false),
     };
   }
   return { date, weekday, basis: 'none', special: false, ranges: [] };
@@ -182,37 +181,64 @@ export function clockOf(time: Pick<PlaceTime, 'hour' | 'minute'>): string {
   return `${String(time.hour).padStart(2, '0')}:${String(time.minute).padStart(2, '0')}`;
 }
 
-/** Whether a period closes on a later day than it opens. */
-function crossesMidnight(period: PlacePeriod): boolean {
-  if (!period.close) return false;
-  return period.close.date && period.open.date
-    ? period.close.date !== period.open.date
-    : period.close.day !== period.open.day;
+const DAY_MINUTES = 24 * 60;
+const WEEK_MINUTES = 7 * DAY_MINUTES;
+
+/** Days since 1970-01-01 of a `YYYY-MM-DD`. */
+function dayNumberOf(date: string): number {
+  const [year, month, day] = date.split('-').map(Number);
+  return Math.round(Date.UTC(year, month - 1, day) / 86_400_000);
 }
 
 /**
- * The day's ranges, `isOnDay` saying whether a moment falls on it: first what
- * runs on from the night before (closing after midnight on this day), then
- * what opens on it, by opening time.
+ * Where a moment sits on one line: minutes since the epoch for a dated
+ * period (both ends dated), minutes into the week for the regular one.
  */
-function rangesOf(
-  periods: readonly PlacePeriod[],
-  isOnDay: (time: PlaceTime) => boolean,
-): DayRange[] {
-  const carried = periods.flatMap((period): DayRange[] => {
-    const close = period.close;
-    if (!close || !crossesMidnight(period) || !isOnDay(close) || isOnDay(period.open)) return [];
-    if (close.hour === 0 && close.minute === 0) return [];
-    return [{ opens: '00:00', closes: clockOf(close), closesNextDay: false, fromDayBefore: true }];
-  });
-  const opening = periods
-    .filter((period) => isOnDay(period.open))
-    .sort((a, b) => a.open.hour * 60 + a.open.minute - (b.open.hour * 60 + b.open.minute))
-    .map((period) => ({
-      opens: clockOf(period.open),
-      closes: period.close ? clockOf(period.close) : null,
-      closesNextDay: crossesMidnight(period),
-      fromDayBefore: false,
-    }));
-  return [...carried, ...opening];
+function minuteOf(time: PlaceTime, dated: boolean): number {
+  const base = dated && time.date ? dayNumberOf(time.date) : time.day;
+  return base * DAY_MINUTES + time.hour * 60 + time.minute;
+}
+
+/**
+ * The day's ranges, each period cut to the day: what runs on from before
+ * midnight starts at 00:00, what runs past the next midnight says so, and a
+ * period that covers the whole day (Monday 09:00 to Wednesday 18:00, on the
+ * Tuesday) is open all of it. A weekly period that closes on an earlier
+ * weekday than it opens wraps into the next week.
+ */
+function rangesOf(periods: readonly PlacePeriod[], date: string, dated: boolean): DayRange[] {
+  const ranges: (DayRange & { start: number })[] = [];
+  for (const period of periods) {
+    const both = dated && Boolean(period.open.date) && Boolean(period.close?.date ?? true);
+    const dayStart = (both ? dayNumberOf(date) : weekdayOf(date)) * DAY_MINUTES;
+    const open = minuteOf(period.open, both);
+    if (!period.close) {
+      if (open >= dayStart && open < dayStart + DAY_MINUTES) {
+        ranges.push({ ...rangeFrom(period.open), closes: null, start: open });
+      }
+      continue;
+    }
+    let close = minuteOf(period.close, both);
+    if (!both && close <= open) close += WEEK_MINUTES;
+    // A weekly period can reach the asked weekday in this week or, wrapping, the next.
+    for (const shift of both ? [0] : [0, WEEK_MINUTES]) {
+      const start = Math.max(open, dayStart + shift);
+      const end = Math.min(close, dayStart + shift + DAY_MINUTES);
+      if (end <= start) continue;
+      const fromDayBefore = start > open;
+      const pastMidnight = close >= dayStart + shift + DAY_MINUTES;
+      ranges.push({
+        opens: fromDayBefore ? '00:00' : clockOf(period.open),
+        closes: fromDayBefore && pastMidnight ? null : clockOf(period.close),
+        closesNextDay: !fromDayBefore && pastMidnight,
+        fromDayBefore,
+        start: start - shift,
+      });
+    }
+  }
+  return ranges.sort((a, b) => a.start - b.start).map(({ start: _start, ...range }) => range);
+}
+
+function rangeFrom(open: PlaceTime): DayRange {
+  return { opens: clockOf(open), closes: null, closesNextDay: false, fromDayBefore: false };
 }

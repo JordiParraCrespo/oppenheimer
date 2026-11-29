@@ -337,6 +337,22 @@ describe('place_details', () => {
     expect(content).not.toContain('closed all day');
   });
 
+  it('lists typed hours even when Google has none for the place itself', async () => {
+    const { lookup } = setup(
+      placeDetailsOf({
+        ...PHARMACY,
+        regularOpeningHours: undefined,
+        currentOpeningHours: undefined,
+      }),
+    );
+    const { content } = await lookup
+      .bind(context())
+      .run({ placeId: 'ChIJfarmaciasol', date: '2026-12-07' }, { signal });
+    expect(content).toContain('Google has no opening hours for this place.');
+    expect(content).toContain('usual Monday PICKUP hours at this place');
+    expect(content).toContain(': 10:00–19:00.');
+  });
+
   it('asks Google for no hours when the turn needs none', async () => {
     const { places, lookup } = setup();
     const { content } = await lookup

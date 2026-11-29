@@ -311,21 +311,23 @@ function detailsText(
   return lines.join('\n');
 }
 
-/** The place's own hours on the date, then each typed schedule on the same date, apart. */
+/**
+ * The place's own hours on the date, then each typed schedule on the same
+ * date, apart: a typed schedule is listed even when the place's own hours
+ * are unknown, since it stands on its own.
+ */
 function hoursLines(place: PlaceDetails, date: string, today: string): string[] {
   const day = hoursOn(place, date, today);
-  if (day.basis === 'none') return [promptText('web/tools-places.hours-none')];
   const weekday = WEEKDAYS[day.weekday];
   const ranges = rangesText(day);
-  const lines =
-    day.basis === 'current'
-      ? [
-          promptText('web/tools-places.hours-on-current', { date, weekday, ranges }),
-          ...(day.special
-            ? [promptText('web/tools-places.hours-on-special', { date, weekday })]
-            : []),
-        ]
-      : [promptText('web/tools-places.hours-on-regular', { date, weekday, ranges })];
+  const lines: string[] = [];
+  if (day.basis === 'none') lines.push(promptText('web/tools-places.hours-none'));
+  else if (day.basis === 'current') {
+    lines.push(promptText('web/tools-places.hours-on-current', { date, weekday, ranges }));
+    if (day.special) lines.push(promptText('web/tools-places.hours-on-special', { date, weekday }));
+  } else {
+    lines.push(promptText('web/tools-places.hours-on-regular', { date, weekday, ranges }));
+  }
   const week = place.regular?.weekdayDescriptions ?? [];
   if (week.length > 0) {
     lines.push(

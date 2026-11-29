@@ -131,6 +131,39 @@ describe('hoursOn', () => {
     ).toEqual([]);
   });
 
+  it('keeps every day of an opening that spans several days open', () => {
+    const long: PlaceHours = {
+      periods: [{ open: at(1, 9), close: at(3, 18) }],
+      weekdayDescriptions: [],
+      specialDays: [],
+    };
+    const on = (date: string) =>
+      hoursOn({ regular: long, current: null }, date, '2026-12-01').ranges;
+    // Monday 2026-12-14 to Wednesday the 16th.
+    expect(on('2026-12-14')).toEqual([
+      { opens: '09:00', closes: '18:00', closesNextDay: true, fromDayBefore: false },
+    ]);
+    expect(on('2026-12-15')).toEqual([
+      { opens: '00:00', closes: null, closesNextDay: false, fromDayBefore: true },
+    ]);
+    expect(on('2026-12-16')).toEqual([
+      { opens: '00:00', closes: '18:00', closesNextDay: false, fromDayBefore: true },
+    ]);
+    expect(on('2026-12-17')).toEqual([]);
+  });
+
+  it('wraps a Saturday-night opening into Sunday', () => {
+    const late: PlaceHours = {
+      periods: [{ open: at(6, 22), close: at(0, 2) }],
+      weekdayDescriptions: [],
+      specialDays: [],
+    };
+    // Sunday 2026-12-13.
+    expect(hoursOn({ regular: late, current: null }, '2026-12-13', '2026-12-01').ranges).toEqual([
+      { opens: '00:00', closes: '02:00', closesNextDay: false, fromDayBefore: true },
+    ]);
+  });
+
   it('answers none when Google gave no hours', () => {
     expect(hoursOn({ regular: null, current: null }, '2026-12-08', '2026-12-07').basis).toBe(
       'none',
