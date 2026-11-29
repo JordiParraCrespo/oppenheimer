@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { externalEventDefinition, matchesTriggerFilter } from '@oppenheimer/shared/automations';
+import { externalEventDefinition } from '@oppenheimer/shared/automations';
 import type { InboundEventLookupPort } from '../../../inbound-events/application/inbound-event-lookup.port';
 import { INBOUND_EVENT_LOOKUP } from '../../../inbound-events/inbound-events.di-tokens';
 import { AutomationLimitsResolver } from '../../application/automation-limits.resolver';
@@ -18,6 +18,7 @@ import {
   rateGuard,
 } from '../../domain/fire-guard.policy';
 import { eventCauseSummary } from '../../domain/run-launch.policy';
+import { triggerTakesEvent } from '../../domain/trigger-address.policy';
 import { FireEventTriggersCommand } from './fire-event-triggers.command';
 
 const HOUR = 60 * 60 * 1000;
@@ -59,9 +60,7 @@ export class FireEventTriggersCommandHandler
     );
     const matching = candidates.filter(
       ({ automation, trigger }) =>
-        !automation.isPaused &&
-        trigger.source !== 'schedule' &&
-        matchesTriggerFilter(definition, trigger.config.filter, command.attributes),
+        !automation.isPaused && triggerTakesEvent(definition, trigger, command.attributes),
     );
     if (matching.length === 0) return 0;
 

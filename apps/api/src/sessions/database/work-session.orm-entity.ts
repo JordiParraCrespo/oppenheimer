@@ -215,6 +215,10 @@ export class WorkSessionOrmEntity {
   @Column({ type: 'varchar', nullable: true })
   reportHash!: string | null;
 
+  /** When `reportHash` was left: the last turn's end. */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
+  reportAt!: Date | null;
+
   @Column({ type: 'varchar', nullable: true })
   ackedReportHash!: string | null;
 

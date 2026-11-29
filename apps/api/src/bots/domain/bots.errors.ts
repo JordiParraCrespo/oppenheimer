@@ -299,4 +299,10 @@ export const BotErrors = {
     message: 'Provider key not found',
     httpStatus: 404,
   },
+  /** A follow-up a bot promised (`check_back`), by id, that the bot does not hold. */
+  FOLLOW_UP_NOT_FOUND: {
+    code: 'BOTS_051',
+    message: 'Follow-up not found',
+    httpStatus: 404,
+  },
 } as const satisfies Record<string, ErrorDefinition>;

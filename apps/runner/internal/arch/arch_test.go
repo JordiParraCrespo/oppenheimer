@@ -10,9 +10,16 @@
 //     core/wiretext and core/batch, and the scope catalog.
 //   - `<ctx>/app` adds auth (the Principal) and core — never an adapter,
 //     never another context.
-//   - `<ctx>/adapters/*` import their own context's app and domain plus any
-//     packages/go module — never another context, never the composition root.
+//   - `<ctx>/adapters/*` import their own context's app and domain, the wire
+//     packages and any packages/go module — never another context, never the
+//     composition root.
+//   - The wire packages, `link` and `direct`, are transport, not contexts: they
+//     import each other, a context's domain types the protocol carries, and
+//     the shared toolkit — never a context's app or adapters.
 //   - `<ctx>/module.go` wires only its own context.
+//   - A test is held to its package's rules, except that it may import
+//     anything in its own context (the fakes, the adapters it drives) and any
+//     shared module.
 //   - `server` and `config` (the composition root) may import anything, and
 //     so may `cli`, which is the composition root of the subcommands.
 package arch
@@ -31,6 +38,9 @@ const (
 	modulePrefix = "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/"
 	sharedPrefix = "github.com/jordiparracrespo/oppenheimer/packages/go/"
 )
+
+// wire are the transport packages a context's link adapter speaks through.
+var wire = []string{"link", "direct"}
 
 var contexts = []string{"apikeys", "desktop", "devices", "host", "pairing", "ports", "service", "sessions", "telegram", "updates", "whatsapp"}
 
@@ -54,7 +64,7 @@ func TestImportBoundaries(t *testing.T) {
 	}
 	var violations []string
 	err = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
 			return err
 		}
 		rel, _ := filepath.Rel(root, path)
@@ -66,11 +76,17 @@ func TestImportBoundaries(t *testing.T) {
 		for _, imp := range f.Imports {
 			target := strings.Trim(imp.Path.Value, `"`)
 			var reason string
+			test := strings.HasSuffix(path, "_test.go")
 			switch {
 			case strings.HasPrefix(target, modulePrefix):
 				reason = violatesInternal(pkg, strings.TrimPrefix(target, modulePrefix))
+				if test && reason != "" && sameContext(pkg, strings.TrimPrefix(target, modulePrefix)) {
+					reason = ""
+				}
 			case strings.HasPrefix(target, sharedPrefix):
-				reason = violatesShared(pkg, strings.TrimPrefix(target, sharedPrefix))
+				if !test {
+					reason = violatesShared(pkg, strings.TrimPrefix(target, sharedPrefix))
+				}
 			default:
 				reason = violatesConfined(pkg, target)
 			}
@@ -119,9 +135,15 @@ func violatesShared(from, to string) string {
 // violatesInternal decides which internal packages a layer may use.
 func violatesInternal(from, to string) string {
 	fromCtx, fromLayer := split(from)
-	toCtx, _ := split(to)
+	toCtx, toLayer := split(to)
 
 	switch {
+	case isWire(from):
+		if isWire(to) || to == "scopes" || (toCtx != "" && toLayer == "domain") {
+			return ""
+		}
+		return "a wire package may only import another wire package and a context's domain"
+
 	case fromLayer == "domain":
 		if to == "scopes" {
 			return ""
@@ -139,6 +161,9 @@ func violatesInternal(from, to string) string {
 
 	case strings.HasPrefix(fromLayer, "adapters/"):
 		if toCtx == fromCtx && !strings.Contains(strings.TrimPrefix(to, fromCtx+"/"), "adapters/") {
+			return ""
+		}
+		if isWire(to) {
 			return ""
 		}
 		if toCtx == fromCtx && strings.HasPrefix(to, fromCtx+"/adapters/ws") && strings.HasPrefix(from, fromCtx+"/adapters/http") {
@@ -171,6 +196,19 @@ func split(pkg string) (ctx, layer string) {
 		return parts[0], ""
 	}
 	return parts[0], parts[1]
+}
+
+// sameContext reports whether from and to sit in one context. A test may use
+// its own context's adapters and fakes, never another context's.
+func sameContext(from, to string) bool {
+	fromCtx, _ := split(from)
+	toCtx, _ := split(to)
+	return fromCtx != "" && fromCtx == toCtx
+}
+
+// isWire reports whether pkg is a wire package or one of its subpackages.
+func isWire(pkg string) bool {
+	return slices.Contains(wire, strings.SplitN(pkg, "/", 2)[0])
 }
 
 func isContext(name string) bool {

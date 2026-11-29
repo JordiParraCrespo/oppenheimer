@@ -11,6 +11,8 @@ import {
 @Entity('automation_trigger')
 @Index('IDX_automation_trigger_automation', ['automationId', 'organizationId', 'position'])
 @Index('IDX_automation_trigger_match', ['organizationId', 'source', 'eventType'])
+// What a child carrying the workspace references, so it cannot point into another one.
+@Index('UQ_automation_trigger_organization_id', ['organizationId', 'id'], { unique: true })
 @Index('IDX_automation_trigger_due', ['nextFireAt'], { where: '"nextFireAt" IS NOT NULL' })
 export class AutomationTriggerOrmEntity {
   @PrimaryGeneratedColumn('uuid')

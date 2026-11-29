@@ -71,6 +71,14 @@ const gmailTrigger = z.object({
     .max(500)
     .optional()
     .describe(promptText('routines/tools.gmail-trigger-query')),
+  track: z
+    .object({
+      key_after: z.string().trim().min(1).max(60),
+      states: z.array(z.string().trim().min(1).max(60)).min(1).max(8),
+      reconcile_days: z.number().int().min(1).max(14).optional(),
+    })
+    .optional()
+    .describe(promptText('routines/tools.gmail-trigger-track')),
 });
 
 const webhookTrigger = z
@@ -343,7 +351,14 @@ function describeCall(
 ): string {
   if (trigger.source === 'gmail') {
     const account = accounts.get(trigger.account) ?? trigger.account;
-    return `new mail in ${account}${trigger.query ? ` matching "${trigger.query}"` : ''}`;
+    const watched = `${account}${trigger.query ? ` matching "${trigger.query}"` : ''}`;
+    return trigger.track
+      ? promptText('routines/tools.describe-call-gmail-track', {
+          keyAfter: trigger.track.key_after,
+          watched,
+          states: trigger.track.states.join(', '),
+        })
+      : `new mail in ${watched}`;
   }
   if (trigger.source === 'github') {
     return `GitHub ${trigger.event}${trigger.branch ? ` on ${trigger.branch}` : ''}`;

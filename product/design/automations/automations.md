@@ -1,10 +1,10 @@
 # Automations: the console
 
-The 2026-09-26 export (`../../mockups/version1/Routines.dc.html`, which is
+The 2026-09-26 export (`Routines.dc.html`, which is
 `SessionsConsole` opened on its automations page) and the 2026-09-27
 export's editor dialog draw the console's second list. Its copy says
-**Automations**; the export's internal names stay `routines`
-(`../../mockups/README.md`), and the console uses the product word. This note
+**Automations**; the export's internal names stay `routines`,
+and the console uses the product word. This note
 owns the console: what the export draws and what is built. How a run is
 fired, guarded and dispatched is `automations-architecture.md`; the tables and modules are `../foundations/api-modules-and-data-model.md`.
 

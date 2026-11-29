@@ -114,11 +114,11 @@ type App struct {
 	// Desktop is the host's own screen, through the screen-sharing server
 	// on its loopback, when its owner shares it (`runner desktop`).
 	Desktop *desktopapp.Service
-	// WhatsApp is the host's WhatsApp linked device (link_whatsapp.go),
+	// WhatsApp is the host's WhatsApp linked device (whatsapp/adapters/linkhandler),
 	// built by the daemon's link; nil is a host that offers none
 	// (RUNNER_WHATSAPP=off), or a subcommand that holds no link.
 	WhatsApp *waapp.Service
-	// Telegram is the host's Telegram bot (link_telegram.go), built by the
+	// Telegram is the host's Telegram bot (telegram/adapters/linkhandler), built by the
 	// daemon's link; nil is a host that offers none (RUNNER_TELEGRAM=off), or
 	// a subcommand that holds no link.
 	Telegram *tgapp.Service
@@ -170,7 +170,9 @@ func New(version string) (*App, error) {
 		Executor:         system.Executor{},
 		ComputerPolicies: policyfile.Computer{Path: paths.ComputerPolicy()},
 		BrowserPolicies:  policyfile.Browser{Path: paths.BrowserPolicy()},
-		Browsers:         chrome.New(chrome.Options{Dir: paths.Browsers()}),
+		Browsers: chrome.New(chrome.Options{
+			Dir: paths.Browsers(), Display: os.Getenv("DISPLAY"), Wayland: os.Getenv("WAYLAND_DISPLAY"),
+		}),
 		Desktop: hostdesktop.New(hostdesktop.Options{
 			Display: os.Getenv("DISPLAY"), Home: paths.UserHome,
 			Wayland: hostdesktop.WaylandSession(os.Getenv("XDG_SESSION_TYPE"), os.Getenv("WAYLAND_DISPLAY"), os.Getenv("XDG_RUNTIME_DIR")),
