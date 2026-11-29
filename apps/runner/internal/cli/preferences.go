@@ -9,6 +9,7 @@ package cli
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -74,10 +75,14 @@ func effectivePreference(env, value string) string {
 			return after.String()
 		}
 	case EnvDeviceScreenWidth:
-		if _, err := deviceScreenWidth(value); err != nil {
+		width, err := deviceScreenWidth(value)
+		switch {
+		case err != nil:
 			return preferenceDefault
+		case width == 0:
+			return "full"
 		}
-		return strings.ToLower(value)
+		return strconv.Itoa(width)
 	}
 	return value
 }

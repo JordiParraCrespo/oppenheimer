@@ -141,6 +141,7 @@ func TestASpellingFromTheEnvironmentIsReportedAsTheRunnerAppliesIt(t *testing.T)
 		{EnvIdleStop, "000000000000000090m", "1h30m0s"},
 		{EnvDeviceScreenWidth, "FULL", "full"},
 		{EnvDeviceScreenWidth, "99", "default"},
+		{EnvDeviceScreenWidth, "00000000000000720", "720"},
 	}
 	for _, c := range cases {
 		if got := effectivePreference(c.env, c.value); got != c.want {
