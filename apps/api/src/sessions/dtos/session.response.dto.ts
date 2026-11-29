@@ -129,6 +129,15 @@ export class SessionCloseRequestResponseDto {
   acceptUnpushedWork!: boolean;
 }
 
+/** The last turn's end, read or not. */
+export class SessionLastReportResponseDto {
+  @ApiProperty({ description: 'The turn, named as `unreadReport` names it.', example: 'turn:42' })
+  hash!: string;
+
+  @ApiProperty({ description: 'When the turn ended: the agent came back to its prompt.' })
+  at!: Date;
+}
+
 /** The host's refusal of the last close, until it is asked again or the session restarts. */
 export class SessionCloseRefusalResponseDto {
   @ApiProperty({
@@ -329,6 +338,14 @@ export class SessionResponseDto {
     example: 'turn:42',
   })
   unreadReport!: string | null;
+
+  @ApiProperty({
+    type: SessionLastReportResponseDto,
+    nullable: true,
+    description:
+      'The last finished turn, whether or not anybody read it: the Inbox reminds you of a session left at its prompt thirty minutes after this. Null before any turn has ended.',
+  })
+  lastReport!: SessionLastReportResponseDto | null;
 
   @ApiProperty({
     isArray: true,

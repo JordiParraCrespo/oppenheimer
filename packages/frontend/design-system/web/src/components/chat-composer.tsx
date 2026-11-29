@@ -8,6 +8,7 @@ import {
   ComposerFrame,
   ComposerRecorder,
   ComposerSendButton,
+  ONE_LINE_FIELD,
   assignRef,
   useComposerSend,
 } from '../internal/composer-send';
@@ -31,8 +32,8 @@ const DEFAULT_CHAT_COMPOSER_LABELS: ChatComposerLabels = {
 };
 
 /**
- * The send button's look, by layout and state. Inline, send is ink and rests
- * on the wash until there is something to send, and Stop, the one control a
+ * The send button's look, by layout and state. Inline, send is ink and shows
+ * only once there is something to send, and Stop, the one control a
  * reader reaches for while the agent works, takes the action blue. Stacked,
  * send is the primary and Stop the ink.
  */
@@ -46,7 +47,7 @@ function sendButtonClass(layout: 'stacked' | 'inline', busy: boolean): string {
 }
 
 /**
- * ChatComposer — a bot's composer (Bots): a card at the 28px radius with no
+ * ChatComposer — a bot's composer (Bots): a card at the 16px radius with no
  * border until it takes focus (the plain border then, no ring), its text at
  * 15px growing from two lines to eight, then a foot row: `tools` (the
  * approval level) on the left, `engine` (model, effort) on the right, and
@@ -145,8 +146,8 @@ function ChatComposer({
    * one row, the field opening at one line with send at its end, and `tools`
    * and `engine` as a quiet line under the box, so it does not crowd the
    * conversation above it. Its send is ink, not the blue: a round button
-   * that sits on the wash until there is something to send; while `busy`
-   * its stop takes the blue.
+   * that appears once there is something to send; while `busy` its stop
+   * takes the blue.
    */
   layout?: 'stacked' | 'inline';
   /**
@@ -172,6 +173,10 @@ function ChatComposer({
   });
 
   const inline = layout === 'inline';
+  // Inline, send comes in only once there is something to send: an empty
+  // row is the field, the mic and nothing else. Stop and a blocked send
+  // (which says why) stay.
+  const sendShown = !inline || busy || blocked || canSend;
   const field = (
     <CommandField
       inputRef={(node) => {
@@ -194,29 +199,33 @@ function ChatComposer({
       // to it too, so a long suggestion would otherwise open a second line.
       className="field-sizing-content max-h-52 resize-none bg-transparent text-fg outline-none placeholder:overflow-hidden placeholder:whitespace-nowrap placeholder:text-field-placeholder"
       box={cn(
-        'w-full text-[15px] leading-[1.55] tracking-[-0.011em]',
-        inline ? cn('min-h-11 py-2.5 pr-0', onAttach || emoji ? 'pl-1' : 'pl-4.5') : 'min-h-18 px-5 pt-4 pb-2',
+        'w-full',
+        inline
+          ? cn(ONE_LINE_FIELD, 'pr-0', onAttach || emoji ? 'pl-1' : 'pl-4.5')
+          : 'min-h-18 px-5 pt-4 pb-2 text-[15px] leading-[1.55] tracking-[-0.011em]',
       )}
     />
   );
   const send = (
     <>
       {dictation?.mic ? <span className="ml-1 flex">{dictation.mic}</span> : null}
-      <ComposerSendButton
-        busy={busy}
-        blocked={blocked}
-        canSend={canSend}
-        sendBlockedReason={sendBlockedReason}
-        labels={label}
-        onClick={submit}
-        className={sendButtonClass(layout, busy)}
-      >
-        {busy ? (
-          <span aria-hidden className="size-2.25 rounded-[2px] bg-current" />
-        ) : (
-          <ArrowUpIcon className="size-4" strokeWidth={2.2} />
-        )}
-      </ComposerSendButton>
+      {sendShown ? (
+        <ComposerSendButton
+          busy={busy}
+          blocked={blocked}
+          canSend={canSend}
+          sendBlockedReason={sendBlockedReason}
+          labels={label}
+          onClick={submit}
+          className={sendButtonClass(layout, busy)}
+        >
+          {busy ? (
+            <span aria-hidden className="size-2.25 rounded-[2px] bg-current" />
+          ) : (
+            <ArrowUpIcon className="size-4" strokeWidth={2.2} />
+          )}
+        </ComposerSendButton>
+      ) : null}
     </>
   );
   const paperclip = onAttach ? (

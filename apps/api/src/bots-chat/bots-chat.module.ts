@@ -36,6 +36,7 @@ import { BotHostCommandToolsFactory } from './application/bot-host-command-tools
 import { BotHostSettingsToolsFactory } from './application/bot-host-settings-tools.factory';
 import { BotHostTargetResolver } from './application/bot-host-target.resolver';
 import { BotHostToolsFactory } from './application/bot-host-tools.factory';
+import { BotImageToolsFactory } from './application/bot-image-tools.factory';
 import { BotIssueToolsFactory } from './application/bot-issue-tools.factory';
 import { BotLoopResolver } from './application/bot-loop.resolver';
 import { BotLoopToolsFactory } from './application/bot-loop-tools.factory';
@@ -85,6 +86,7 @@ import { BotTurnChannelPolicy } from './application/bot-turn-channel.policy';
 import { BotTurnContextResolver } from './application/bot-turn-context.resolver';
 import { BotTurnFailureReportPolicy } from './application/bot-turn-failure-report.policy';
 import { BotTurnHoldPolicy } from './application/bot-turn-hold.policy';
+import { BotTurnKeyFailoverResolver } from './application/bot-turn-key-failover.resolver';
 import { BotTurnOpeningResolver } from './application/bot-turn-opening.resolver';
 import { BotVisualToolsFactory } from './application/bot-visual-tools.factory';
 import { BotVoiceReplyResolver } from './application/bot-voice-reply.resolver';
@@ -481,6 +483,7 @@ const queryHandlers: Provider[] = [
     BotLoopMapper,
     BotUsageMapper,
     BotTurnContextResolver,
+    BotTurnKeyFailoverResolver,
     BotVoiceReplyResolver,
     BotTurnOpeningResolver,
     BotOpeningMediaResolver,
@@ -567,6 +570,7 @@ const queryHandlers: Provider[] = [
     BotPeerToolsFactory,
     BotWebToolsFactory,
     BotVisualToolsFactory,
+    BotImageToolsFactory,
     BotMailToolsFactory,
     BotWhatsappToolsFactory,
     BotWhatsappGrantToolsFactory,

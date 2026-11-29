@@ -157,6 +157,14 @@ describe('BotProjectToolsFactory', () => {
       expect(result.content).toContain(`Created project ${SEO_ID} "local SEO".`);
     });
 
+    // The regression: a bot created a project, then called start_session for
+    // its repository without project_id and was refused with no way forward.
+    it('tells the bot to carry the new id into start_session as project_id', async () => {
+      const { call } = setup({ command: () => project(SEO_ID, 'local SEO') });
+      const result = await call('create_project', { name: 'local SEO' });
+      expect(result.content).toContain(`pass project_id ${SEO_ID} to start_session`);
+    });
+
     it('refuses a name a project already has, ignoring case and spaces, and creates nothing', async () => {
       const { commandBus, call } = setup();
 

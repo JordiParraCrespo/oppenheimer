@@ -1,6 +1,6 @@
 # Bots: a general bot, end to end
 
-The 2026-10-13 and 2026-10-14 exports (`../../mockups/version1/Bots.dc.html`,
+The 2026-10-13 and 2026-10-14 exports (`Bots.dc.html`,
 `BotSettings.dc.html`, `catalog.js`) draw the **Employees** section: a
 sidebar of bots in groups, a chat with each, and a settings page per bot.
 This note is what gets built first: **one general bot**, one you create
@@ -221,7 +221,10 @@ worker runs it and streams what happens back to the chat.
     host the task failed on, and never moves a task off a host the person
     named: there it names the hosts that could run it and asks; a session it only watches, or a task
     that fails on its own merits, is reported, not retried, as before (the
-    `failed` wake); it
+    `failed` wake); it keeps its own context for the conversation, sending
+    heavy reading to a session or `delegate` and keeping only what they
+    report, and closes a session it started once its work is done and
+    nothing is left to come back to (2026-11-28); it
     works only in a known project's repository or a folder it was given;
     it follows a session already on the task rather than starting a
     second; it says "started", not "done", checks in the same turn that the
@@ -321,10 +324,28 @@ worker runs it and streams what happens back to the chat.
 - **No path of the server reaches the chat.** The engine replaces the
   turn's scratch directory in every text, tool answer and error it hands
   back.
-- **Keys stay in Oppenheimer.** A workspace stores one key per provider,
-  encrypted (Settings → Model providers). The worker reads it for the
-  turn and hands it to the engine; it is never written to a host, never
-  returned by the API, and never logged.
+- **Keys stay in Oppenheimer.** A workspace stores its keys for a
+  provider encrypted (Settings → Model providers). The worker reads one
+  for the turn and hands it to the engine; it is never written to a host,
+  never returned by the API, and never logged.
+- **A provider can hold several keys, and a spent one hands over**
+  (2026-11-28). A key provider takes up to ten keys, in the order they were
+  added (Add key). A call runs on the first that is not marked out of
+  credit. When the provider refuses a turn because the account behind its
+  key is spent (`usage_limit`: Anthropic's billing error, OpenAI's
+  `insufficient_quota`, a `402`), the key is marked (`spentAt`) and, if the
+  turn has written nothing and taken no steer yet, it runs again from the
+  start on the next key, read afresh so its reviewers and subagents move
+  with it; the chat never sees the refusal. A refusal after the turn wrote
+  something ends it as before, and the next turn starts on the next key:
+  the hour's hold on routines and wakes, and a goal's pause, wait for a top-up
+  only once no key is left. A
+  spent key is tried again only once every key is spent, the one spent
+  longest ago first, and its mark goes when a turn on it completes, or when
+  it is replaced. A rate limit does not hand over: it is the provider
+  saying "not now", and keys of one account share it. The other calls on
+  the key (summaries, reviews, voice) take the first key not marked, and
+  learn of a spent one from the turns. ChatGPT's sign-in stays one.
 - **ChatGPT runs on a subscription, not a key** (2026-10-15). Connect
   ChatGPT signs the workspace in the way the Codex CLI and OpenClaw do:
   OpenAI's device code flow on the Codex CLI's public client (the
@@ -482,8 +503,17 @@ over the text as soon as it is picked, and a message may be images alone.
 - **What the bot sees.** A turn is sent its own message's images, read
   from storage, before the text: image blocks to the Claude engine,
   `input_image` parts to the OpenAI one. Earlier messages are not sent
-  again; the history says an image was there and that the bot cannot see
-  it now. An image that cannot be read fails the turn rather than the bot
+  again; the history says an image was there, with its id. Since
+  2026-11-28 the bot looks at one again with `view_image` (read-only,
+  under Itself in Settings → Permissions): the image comes back as the
+  call's picture, for the model alone, nothing stored again, so a
+  question about an image sent a message earlier is answered rather than
+  met with "send it again". It takes only an image a message of the
+  turn's own conversation carries, of that bot and workspace, matched by
+  id; any other id is not found. Four a turn; one whose file cannot be
+  read, past 5 MB or of another type is refused in words that say so. A turn not
+  offered the tool is told, as before, that it cannot see the image. An
+  image that cannot be read fails the turn rather than the bot
   answering without it. Retry is not offered on a message with images: an
   image is sent once, so it is picked again.
 - **The bot's images.** A bot shows images with `show_image` (§4.7): they
@@ -1285,7 +1315,7 @@ agent's, in a session, where Claude Code ships them.
 | `answer_session` | Answer the question or permission dialog a session's agent waits on, through the Inbox's own command (built 2026-10-27). The bot unblocks a session it follows with it rather than sending the person to the session, and says why it answered as it did. Under Full access every answer is the bot's, destructive ones included; under Auto letting a destructive dialog through (a recursive delete, a forced push, a history rewrite, dropping data, `sudo`) is a card of its own offering only that call, past every grant (2026-11-10). It follows the task it unblocked unless `watch` is false, so the task's end wakes the bot (2026-11-10, `bot-subscriptions.md` §3) | ask |
 | `read_session` | A session's recent log in words: tasks and follow-ups with their sender, the agent working, blocked or done, questions, failures, stops. The log only, never the terminal or the agent's conversation (built 2026-10-27; "recent output" was the plan). `after_seq` reads only what followed an entry; `send_to_session` and `answer_session` name the entry their input followed (2026-10-29) | auto |
 | `search_sessions` | Search every session of the workspace, on any host and closed ones included, for words in its name and log (tasks, follow-ups, the agent's results, notes, questions, failures): web-search syntax, best first, at most 2 excerpts per session, each with the session's id for `read_session`; filters `host_id`, `project_id`, `since`. Not the agents' transcripts (2026-11-09; below) | auto |
-| `stop_session` / `close_session` | Stop it, or close and clean up. `close_session` is the sessions' own close (`CloseSessionCommand`: push each branch, remove the worktree; unpushed work kept unless `accept_unpushed_work`) and only for a session whose origin is `bot`; any other is refused before a card, the person's to close. The `failed` wake offers it once the person is told, so a failed start does not stay in the sidebar (built 2026-11-09) | ask |
+| `stop_session` / `close_session` | Stop it, or close and clean up. `close_session` is the sessions' own close (`CloseSessionCommand`: push each branch, remove the worktree; unpushed work kept unless `accept_unpushed_work`) and only for a session this bot started (origin `bot` and its own `botId`, since 2026-11-28; another bot's was allowed before); any other is refused before a card, the person's or that bot's to close, and `get_session` says "started by: you" for a bot's own. The `failed` wake offers it once the person is told, so a failed start does not stay in the sidebar (built 2026-11-09); the `completed` wake has the bot close a session it started once nothing is left to come back to (a read-only look reported, work merged or pushed) and keep one a pull request in review, unpushed work or a likely follow-up still hangs on, saying why (2026-11-28) | ask |
 | `restart_session` | Bring a stopped session back in the worktrees it has, through the sessions' own restart (`RestartSessionCommand`, the console's Restart): what opening it does for a person, so a bot whose session stopped idle (`../runner/runner.md` §5) or with its host carries on rather than sending the person to open it. Only a stopped session on a host; a running, closed or cloud one is refused before a card. `send_to_session` on a stopped session is refused before its card with the way back. Added 2026-11-24 | ask |
 | `list_folders` | Browse a host's folders | auto |
 | `run_command` | Run one program on a host and read its exit code, stdout and stderr in the same turn, only what that host's own policy allows (below; built 2026-11-07) | ask |
@@ -1800,7 +1830,7 @@ one.
 |------|------|---------|
 | `delegate` | Up to 4 subagents in parallel inside the turn, each on one self-contained task with the context the bot gives it, reading only: the turn's read-only tools (list, get, recall, web search, `web_fetch`), behind the same scopes, owner's roles and per-turn budget, no card and no `delegate` of their own, so one level deep. 3 run at once, each stops after 90 s and 8 steps, all of them when the turn is stopped; one failing never fails the rest. What they answer comes back fenced as data and the bot answers the person; the chat draws a line per subagent (task, how it ended, its answer, the tools it called, its tokens, counted as the turn's), and while the call runs, the same lines hang under the turn's live line as they work (waiting, running with its clock, or how it ended, each opening to the tools it has called so far), from a frame the bot's stream sends each time one moves and never stores. 2 calls a turn. Ours, not the engine's: Claude Code's subagents are off (issue #444) | auto |
 | `web_search` | From the engine (the provider runs it) | auto |
-| `web_fetch` | Ours, not the engine's: http(s) to public addresses only, refusing loopback, private and link-local ones (every address a name resolves to, and every redirect, checked; the connection pinned to the checked address), 15 s and 2 MB a fetch, text pages only, 10 a turn | auto |
+| `web_fetch` | Ours, not the engine's: http(s) to public addresses only, refusing loopback, private and link-local ones (every address a name resolves to, and every redirect, checked; the connection pinned to the checked address), 15 s and 2 MB a fetch, text pages only, 10 a turn. Without `find` it answers the page's start; with `find` (2026-11-29), a literal of up to 200 characters, it searches the whole text read and answers up to 5 passages around the first matches, each with where it starts and the heading above it, and says whether no match means the page was read whole, cut at 2 MB or came out nearly empty. Every turn offering it is told to verify a search snippet on the page it points to, take each detail from the source responsible for it, cite the page and mark what it could not confirm as unverified | auto |
 | `show_image` | Shows the person up to 4 images a call (8 a turn) under the reply, by each image's own address: fetched like `web_fetch` (public addresses only, every redirect checked), at most 5 MB, known by its bytes as PNG, JPEG, GIF or WebP (never SVG), stored as the chat's own image (`bot_attachment`, no person as its uploader) and carried by a message of the bot's after the call's line, named by the caption the bot gave or the address's file name. The bot does not see them; a later turn's history names what it showed (built 2026-10-28) | auto |
 
 ### 4.8 Never given to a bot
@@ -2715,3 +2745,15 @@ The decisions it produced:
   the shorter name. Only the words change, in the bots' approval chip and
   the sessions' permission chip alike: the stored value is still `auto`,
   and what the level does is unchanged.
+- 2026-11-28: **a bot hands the heavy work off and tidies up after it**
+  (§2, "Working on code through sessions"; §4.2's `close_session`). The
+  owner wants a bot's own context kept for the conversation, and its
+  finished sessions out of the sidebar. A bot now sends heavy reading (a
+  whole repository, long logs, what its own tools cannot read) to a session
+  and several separate lookups to `delegate`, asking each for a short
+  report, and `delegate` is also for one lookup that would bring back far
+  more than its answer. A session it started that finished is closed once
+  nothing is left to come back to, and kept, with the reason said, while a
+  pull request in review, unpushed work or a likely follow-up hangs on it;
+  until now only a failed one was closed. A bot may close only a session it
+  started itself: another bot's is now refused too. `pnpm eval:bot-session-housekeeping`.
