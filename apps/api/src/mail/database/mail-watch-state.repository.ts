@@ -25,21 +25,38 @@ export class MailWatchStateRepository implements MailWatchStateRepositoryPort {
     if (state.version === 0) {
       // Only for a trigger still there: one deleted since the poll read it has nothing to keep.
       const inserted: unknown[] = await this.repository.manager.query(
-        `INSERT INTO "mail_watch_state" ("triggerId", "organizationId", "historyId", "items")
-         SELECT $1, $2, $3, $4::jsonb
+        `INSERT INTO "mail_watch_state" ("triggerId", "organizationId", "historyId", "items", "pending")
+         SELECT $1, $2, $3, $4::jsonb, $5::jsonb
           WHERE EXISTS (
             SELECT 1 FROM "automation_trigger" WHERE "id" = $1 AND "organizationId" = $2
           )
          ON CONFLICT ("triggerId") DO NOTHING
          RETURNING "triggerId"`,
-        [state.triggerId, state.organizationId, state.historyId, JSON.stringify(items)],
+        [
+          state.triggerId,
+          state.organizationId,
+          state.historyId,
+          JSON.stringify(items),
+          state.pending ? JSON.stringify(state.pending) : null,
+        ],
       );
       return inserted.length === 1;
     }
-    const result = await this.repository.update(
-      { triggerId: state.triggerId, organizationId: state.organizationId, version: state.version },
-      { historyId: state.historyId, items, version: state.version + 1 },
+    // An UPDATE answers `[rows, affected]` through `manager.query`.
+    const [, affected]: [unknown[], number] = await this.repository.manager.query(
+      `UPDATE "mail_watch_state"
+          SET "historyId" = $4, "items" = $5::jsonb, "pending" = $6::jsonb,
+              "version" = "version" + 1, "updatedAt" = now()
+        WHERE "triggerId" = $1 AND "organizationId" = $2 AND "version" = $3`,
+      [
+        state.triggerId,
+        state.organizationId,
+        state.version,
+        state.historyId,
+        JSON.stringify(items),
+        state.pending ? JSON.stringify(state.pending) : null,
+      ],
     );
-    return result.affected === 1;
+    return affected === 1;
   }
 }

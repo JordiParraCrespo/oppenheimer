@@ -14,7 +14,9 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * (`TRACKED_ITEMS_MAX`) read and written whole, so `jsonb`; no query
  * filters on them. The one access pattern is the poll's lookup by trigger
  * ids, served by the primary key. `version` guards the write, so two polls
- * that overlap cannot both move it. No mail is kept: an id, a state word and
+ * that overlap cannot both move it. `pending` is the delivery a change owes
+ * the hub, written with the change and cleared once handed over, so a change
+ * is never in the ledger without its wake; null when nothing is owed. No mail is kept: an id, a state word and
  * a message id per item.
  *
  * The trigger is referenced with its workspace, on a new unique
@@ -38,6 +40,7 @@ export class AddMailWatchState1795941207540 implements MigrationInterface {
         "organizationId" uuid NOT NULL,
         "historyId" character varying(32),
         "items" jsonb NOT NULL DEFAULT '[]',
+        "pending" jsonb,
         "version" integer NOT NULL DEFAULT 1,
         "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
         "updatedAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),

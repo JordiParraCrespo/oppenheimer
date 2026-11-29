@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { TrackedItemRecord } from './database/mail-watch-state.orm-entity';
-import type { MailWatchState, TrackedItem } from './domain/mail-track.types';
+import type { MailWatchState, PendingDelivery, TrackedItem } from './domain/mail-track.types';
 
 /** A tracked watch's ledger, row to state and back; an item the row holds malformed is dropped. */
 @Injectable()
@@ -10,6 +10,7 @@ export class MailWatchStateMapper {
     organizationId: string;
     historyId: string | null;
     items: unknown;
+    pending: unknown;
     version: number;
   }): MailWatchState {
     return {
@@ -17,6 +18,7 @@ export class MailWatchStateMapper {
       organizationId: record.organizationId,
       historyId: record.historyId,
       items: Array.isArray(record.items) ? record.items.flatMap((item) => itemOf(item) ?? []) : [],
+      pending: pendingOf(record.pending),
       version: record.version,
     };
   }
@@ -39,4 +41,13 @@ function itemOf(input: unknown): TrackedItem | null {
   }
   const date = typeof at === 'string' ? new Date(at) : null;
   return date && !Number.isNaN(date.getTime()) ? { key, state, messageId, at: date } : null;
+}
+
+function pendingOf(input: unknown): PendingDelivery | null {
+  if (typeof input !== 'object' || input === null) return null;
+  const { deliveryId, payload } = input as Record<string, unknown>;
+  if (typeof deliveryId !== 'string' || typeof payload !== 'object' || payload === null) {
+    return null;
+  }
+  return { deliveryId, payload: payload as Record<string, unknown> };
 }

@@ -401,6 +401,26 @@ describe('PollWatchedMailCommandHandler, tracked watches', () => {
     expect(await poll()).toEqual([]);
   });
 
+  // Claimed and then not handed over (the hub failed, the process died) left
+  // a change in the ledger that no poll would ever tell.
+  it('hands over on the next poll a change it claimed and could not hand over, once', async () => {
+    const { mailbox, add, poll, ledger } = setup();
+    const watch = add('from:carrier.test', SHIPMENTS);
+    mailbox.arrive('a1', 'Shipment A1 shipped', ago(DAY));
+    expect(await poll()).toHaveLength(1);
+
+    mailbox.arrive('a1-done', 'Shipment A1 delivered');
+    // The write that clears what it owed loses: still owed, handed over again, stored once.
+    const write = ledger.write.bind(ledger);
+    let calls = 0;
+    ledger.write = async (state) => (++calls === 2 ? false : write(state));
+    const wakes = [...(await poll()), ...(await poll()), ...(await poll())];
+    expect(wakes.map((wake) => told(wake))).toEqual([
+      expect.stringContaining('A1: delivered (was shipped)'),
+    ]);
+    expect(ledger.rows.get(watch)?.pending).toBeNull();
+  });
+
   it('tells a change again on the next poll when handing it to the hub failed', async () => {
     const { mailbox, add, poll, hubDown } = setup();
     add('from:carrier.test', SHIPMENTS);

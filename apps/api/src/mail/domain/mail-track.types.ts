@@ -20,7 +20,20 @@ export interface MailWatchState {
   /** The account's history mark this watch last read up to; null before its first read. */
   historyId: string | null;
   items: TrackedItem[];
+  /**
+   * The delivery this ledger's last change owes the hub, kept until it is
+   * handed over: written with the change, so a poll that dies or fails
+   * between the two leaves it for the next poll to hand over, never a change
+   * told in the ledger and nowhere else.
+   */
+  pending: PendingDelivery | null;
   version: number;
+}
+
+/** A delivery owed to the hub: its id (the hub stores one id once) and its payload. */
+export interface PendingDelivery {
+  deliveryId: string;
+  payload: Record<string, unknown>;
 }
 
 /** An item whose state changed, with what it was before (null for one never told). */

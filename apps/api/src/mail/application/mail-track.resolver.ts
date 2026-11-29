@@ -15,7 +15,7 @@ import {
   toldItems,
   trackedRead,
 } from '../domain/mail-track.policy';
-import type { MailWatchState } from '../domain/mail-track.types';
+import type { MailWatchState, PendingDelivery } from '../domain/mail-track.types';
 import { isNewArrival, watchedQuery } from '../domain/mail-watch.policy';
 import {
   GMAIL_TRACK_DELIVERY_EVENT,
@@ -33,11 +33,13 @@ import type { MailWatchRead } from './mail-watch.resolver';
  * after the account's mark was taken, so nothing falls between the two and
  * an overlap is quiet), works out which items changed against what it last
  * told, and hands those to the hub as one delivery for its trigger alone.
- * Its ledger is claimed first, at the version it was read at, and only the
- * poll that moved it delivers: of two polls that overlap, the one that lost
- * tells nothing, however its read differed. A delivery that fails puts the
- * ledger back with no mark, so the next poll catches up and tells it again.
- * One watch failing does not stop the others.
+ * Its ledger is claimed first, at the version it was read at, holding the
+ * delivery it owes, and only the poll that moved it delivers: of two polls
+ * that overlap, the one that lost tells nothing, however its read differed.
+ * A delivery not handed over (a failure, a process that died) stays owed in
+ * the ledger, and the next poll hands it over before anything else; the hub
+ * stores one delivery id once, so a repeat wakes nothing twice. One watch
+ * failing does not stop the others.
  */
 @Injectable()
 export class MailTrackResolver {
@@ -84,6 +86,13 @@ export class MailTrackResolver {
     read: MailWatchRead,
     now: Date,
   ): Promise<boolean> {
+    // A change a poll claimed and never handed over goes first, and alone:
+    // its own read moves no mark, so the next poll catches up from there.
+    if (state?.pending) {
+      await this.deliver(state.pending);
+      await this.states.write({ ...state, pending: null });
+      return true;
+    }
     const catchUp = needsCatchUp(state, { from: read.from, restarted: read.arrived === null });
     const mail = catchUp
       ? await this.window(connection, watch, now)
@@ -91,40 +100,39 @@ export class MailTrackResolver {
     const before = state?.items ?? [];
     const { seen, changes } = trackedRead(before, mail, watch.track);
     if (seen.length === 0 && state?.historyId === read.to) return false;
+    const payload =
+      changes.length > 0
+        ? toGmailTrackDelivery(connection, watch, catchUp, changes, mail, TRACK_CHANGES_LISTED_MAX)
+        : null;
     const next: MailWatchState = {
       triggerId: watch.triggerId,
       organizationId: connection.organizationId,
       historyId: read.to,
       items: toldItems(before, seen),
+      pending: payload
+        ? { deliveryId: `${connection.id}:track:${watch.triggerId}:${payload.changeId}`, payload }
+        : null,
       version: state?.version ?? 0,
     };
-    if (!(await this.states.write(next)) || changes.length === 0) return false;
-    const payload = toGmailTrackDelivery(
-      connection,
-      watch,
-      catchUp,
-      changes,
-      mail,
-      TRACK_CHANGES_LISTED_MAX,
-    );
-    try {
-      await this.commandBus.execute(
-        new ReceiveInboundDeliveryCommand({
-          source: 'gmail',
-          deliveryId: `${connection.id}:track:${watch.triggerId}:${payload.changeId}`,
-          eventName: GMAIL_TRACK_DELIVERY_EVENT,
-          payload,
-          payloadDigest: createHash('sha256').update(JSON.stringify(payload)).digest('hex'),
-        }),
-      );
-    } catch (error) {
-      // What was claimed was never told: back as it was, at the version just written.
-      await this.states
-        .write({ ...next, historyId: null, items: before, version: next.version + 1 })
-        .catch(() => false);
-      throw error;
-    }
+    // Claimed with what it owes: of two polls that read this version, only the
+    // one that moved it tells anything, and what it owes outlives a failure.
+    if (!(await this.states.write(next)) || !next.pending) return false;
+    await this.deliver(next.pending);
+    // Lost to another poll's write, it stays owed and is handed over again, stored once.
+    await this.states.write({ ...next, pending: null, version: next.version + 1 });
     return true;
+  }
+
+  private async deliver(pending: PendingDelivery): Promise<void> {
+    await this.commandBus.execute(
+      new ReceiveInboundDeliveryCommand({
+        source: 'gmail',
+        deliveryId: pending.deliveryId,
+        eventName: GMAIL_TRACK_DELIVERY_EVENT,
+        payload: pending.payload,
+        payloadDigest: createHash('sha256').update(JSON.stringify(pending.payload)).digest('hex'),
+      }),
+    );
   }
 
   /** A catch-up: the watch's query over its window, newest first, at most `TRACK_CATCH_UP_MAX`, a few at a time. */

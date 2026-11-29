@@ -84,6 +84,7 @@ describe('Mail watch state (integration)', () => {
     organizationId,
     historyId: '200',
     items: [{ key: 'A1', state: 'shipped', messageId: 'm1', at: new Date('2026-11-20T10:00:00Z') }],
+    pending: null,
     version: 0,
     ...overrides,
   });
@@ -94,6 +95,17 @@ describe('Mail watch state (integration)', () => {
 
     const [read] = await states.findMany([triggerId]);
     expect(read).toEqual({ ...state(), version: 1 });
+  });
+
+  it('keeps the delivery a change owes with it until it is cleared', async () => {
+    const pending = { deliveryId: 'conn:track:t:abc', payload: { changeId: 'abc', changes: [] } };
+    await states.write(state({ pending }));
+    const [owed] = await states.findMany([triggerId]);
+    expect(owed.pending).toEqual(pending);
+
+    expect(await states.write({ ...owed, pending: null })).toBe(true);
+    const [cleared] = await states.findMany([triggerId]);
+    expect(cleared).toMatchObject({ pending: null, version: 2, historyId: '200' });
   });
 
   it('lets only one of two polls that read the same version move it', async () => {

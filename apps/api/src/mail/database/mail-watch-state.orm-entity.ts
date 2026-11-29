@@ -39,6 +39,9 @@ export class MailWatchStateOrmEntity {
   @Column({ type: 'jsonb', default: () => "'[]'" })
   items!: TrackedItemRecord[];
 
+  @Column({ type: 'jsonb', nullable: true })
+  pending!: { deliveryId: string; payload: Record<string, unknown> } | null;
+
   @Column({ type: 'integer', default: 1 })
   version!: number;
 
