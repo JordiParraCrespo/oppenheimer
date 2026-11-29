@@ -102,7 +102,7 @@ export class BotOrmEntity {
   @Column({ type: 'boolean', default: true })
   learnAutomatically!: boolean;
 
-  /** Where its urgent notices also go (`1795880000001-AddBotUrgentNotices`); null for the Inbox alone. */
+  /** Where its urgent notices also go (`1795890000001-AddBotUrgentNotices`); null for the Inbox alone. */
   @Column({ type: 'varchar', length: 8, nullable: true })
   urgentNoticesTo!: string | null;
 

@@ -7,8 +7,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * so it needs no index. A nullable column with no default: added without a
  * rewrite; the check is validated against rows that are all null.
  */
-export class AddBotUrgentNotices1795880000001 implements MigrationInterface {
-  name = 'AddBotUrgentNotices1795880000001';
+export class AddBotUrgentNotices1795890000001 implements MigrationInterface {
+  name = 'AddBotUrgentNotices1795890000001';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`ALTER TABLE bot ADD COLUMN "urgentNoticesTo" varchar(8)`);
