@@ -116,7 +116,12 @@ const describe = `
     if (tag === 'BUTTON' || tag === 'SUMMARY' ||
         (tag === 'INPUT' && /^(button|reset|checkbox|radio)$/i.test(el.type))) return false;
     var form = formOf(el);
-    return !form || !onlyGets(form, defaultSubmitter(form));
+    if (!form) return true;
+    // Enter presses the form's default button: what that button is counts
+    // as it would for a click on it, its method and its words alike.
+    var submitter = defaultSubmitter(form);
+    if (submitter && consequentialOf(submitter)) return true;
+    return !onlyGets(form, submitter);
   }
   // defaultSubmitter is the button Enter in a form's field presses: its
   // first control that submits, whose formmethod is the one that counts.

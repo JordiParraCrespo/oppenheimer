@@ -449,6 +449,8 @@ const tricky = `<!doctype html><title>Tricky</title>
   <label for="city">City</label><input id="city" role="combobox"></form>
 <form method="post" action="/x"><div role="button" aria-label="Continue to review" style="display:inline-block;padding:4px">
   <button onclick="event.preventDefault(); document.getElementById('out').innerText = 'nested pressed'">Finish</button></div></form>
+<form method="get" action="/z" onsubmit="event.preventDefault(); document.getElementById('out').innerText = 'sent from a get form'">
+  <label for="to">Recipient</label><input id="to"><button>Send</button></form>
 <form method="get" action="/search"><label for="q">Search</label><input id="q" name="q"></form>
 <p id="out"></p>`
 
@@ -469,7 +471,7 @@ func TestEveryWayToPressAConsequentialControlNeedsASubmit(t *testing.T) {
 	current := opened(t, ctx, browsers, address+"/")
 	for _, element := range current.Elements {
 		want := element.Name == "Continue" || element.Name == "Comprar ahora" || element.Name == "Finish" ||
-			element.Name == "Next step" || element.Name == "Go on"
+			element.Name == "Next step" || element.Name == "Go on" || element.Name == "Send"
 		if element.Consequential != want {
 			t.Fatalf("%s %q consequential = %v, want %v", element.Ref, element.Name, element.Consequential, want)
 		}
@@ -502,6 +504,7 @@ func TestEveryWayToPressAConsequentialControlNeedsASubmit(t *testing.T) {
 		{refOf(t, current, "textbox", "Reply"), "a textarea that sends on Enter"},
 		{refOf(t, current, "combobox", "City"), "an input whose role is combobox"},
 		{refOf(t, current, "textbox", "Promo"), "a get form whose default button posts"},
+		{refOf(t, current, "textbox", "Recipient"), "a get form whose default button is Send"},
 	} {
 		typing := request(domain.BrowserType)
 		typing.Ref, typing.Snapshot, typing.Text = field.ref, current.Snapshot, "x"
@@ -536,7 +539,7 @@ func TestEveryWayToPressAConsequentialControlNeedsASubmit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, said := range []string{"sent by script", "div pressed", "comprado", "reply sent", "nested pressed", "combobox sent", "tab submitted", "override submitted"} {
+	for _, said := range []string{"sent by script", "div pressed", "comprado", "reply sent", "nested pressed", "combobox sent", "tab submitted", "override submitted", "sent from a get form"} {
 		if strings.Contains(read.Text, said) {
 			t.Fatalf("a refused press pressed: %q", said)
 		}
