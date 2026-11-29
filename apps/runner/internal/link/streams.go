@@ -4,9 +4,11 @@ import "sync"
 
 // Stream is the host's end of one attachment the relay opened: a terminal, a
 // port's tunnel, a device's screen. Its owner keeps the concrete type; the
-// table only routes the relay's credit to it.
+// table routes the relay's credit to it, and stops it when its link drops.
 type Stream interface {
 	Credit(bytes int)
+	// Stop ends the stream without telling the relay, which already knows.
+	Stop()
 }
 
 // Streams is the host's open attachments, by id, and the link they belong
