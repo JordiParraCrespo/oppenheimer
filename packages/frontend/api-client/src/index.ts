@@ -175,6 +175,7 @@ export type {
   GithubTokenResponseDto,
   GmailConnectionResponseDto,
   GmailConnectStartResponseDto,
+  GmailTrackResponseDto,
   GoogleCalendarAccountReadResponseDto,
   GoogleCalendarConnectionResponseDto,
   GoogleCalendarConnectStartResponseDto,

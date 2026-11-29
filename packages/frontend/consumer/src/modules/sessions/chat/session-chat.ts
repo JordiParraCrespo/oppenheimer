@@ -40,7 +40,7 @@ import {
   withSharedFiles,
 } from './session-chat-files';
 import { FirstLoad, linesToCome, Quiet } from './session-chat-history';
-import { typedPrompt, withoutReminders } from './session-chat-prompt';
+import { isHostWake, typedPrompt, withoutReminders } from './session-chat-prompt';
 import { type ChatSending, SentMessages } from './session-chat-sending';
 import { Subagents } from './session-chat-subagents';
 
@@ -1164,6 +1164,11 @@ type Reading =
    * opened, and is a step of it when it printed something.
    */
   | { kind: 'answered'; at: Date | null; output: ChatStep | null }
+  /**
+   * The host woke the agent (`isHostWake`): nothing to show, but the agent is
+   * at work again from here, as after a prompt.
+   */
+  | { kind: 'woken'; at: Date | null }
   | null;
 
 interface ChatResult {
@@ -1240,6 +1245,7 @@ export function classify(value: unknown, index: number, sidechain = false): Read
   );
   const system = systemSteps(said, id, at);
   if (system) return { kind: 'steps', id, steps: system, model: null, at };
+  if (isHostWake(said)) return { kind: 'woken', at };
   const typed = typedPrompt(said);
   if (typed === null) return null;
   const files = blocks.filter(
@@ -1376,6 +1382,8 @@ function buildTurns(
   const starts: number[] = [];
   const calls = new Map<string, ChatToolCall>();
   const answered = new Set<ChatTurn>();
+  /** How many steps a turn held when the host last woke its agent. */
+  const woken = new Map<ChatTurn, number>();
   const current = (id: string, at: Date | null, index: number): ChatTurn => {
     const last = turns.at(-1);
     if (last) return last;
@@ -1414,6 +1422,15 @@ function buildTurns(
         }
         continue;
       }
+      case 'woken': {
+        const turn = turns.at(-1);
+        if (turn) {
+          answered.delete(turn);
+          woken.set(turn, turn.steps.length);
+          if (reading.at) turn.lastAt = reading.at;
+        }
+        continue;
+      }
       case 'answered': {
         const turn = turns.at(-1);
         if (turn) {
@@ -1439,7 +1456,11 @@ function buildTurns(
   }
 
   const last = turns.at(-1);
-  if (last) last.working = !answered.has(last) && isWorking(last);
+  if (last) {
+    // Woken and nothing written since: the agent is on it, as after a prompt.
+    const fresh = woken.get(last) === last.steps.length;
+    last.working = !answered.has(last) && (fresh || isWorking(last));
+  }
   return { turns, starts };
 }
 
