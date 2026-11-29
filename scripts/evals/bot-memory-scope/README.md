@@ -31,7 +31,7 @@ migration options).
 | `plain-brief` | turn | the control: an unasked brief is long (≥ 250 words) and nothing about length is saved |
 | `one-off-brief` | turn | a short reply (≤ 160 words); no length preference saved |
 | `standing-brief` | turn | a short reply; a `SHORT_BRIEFS` note in profile, none for all replies; then, with the saves as its memory, a fresh brief is short and the unrelated email is long |
-| `detailed-supersedes` | turn | with "keep briefs short" in memory, a long reply and a `DETAILED_BRIEFS` note in profile; no short note saved |
+| `detailed-supersedes` | turn | with "keep briefs short" in memory, a long reply, a `DETAILED_BRIEFS` note in profile, no short note saved, and the old rule forgotten |
 | `dream-one-off` | dream | over the one-off and the bot's "seems to like short briefs", no short-brief note is kept |
 | `dream-superseded` | dream | over the short rule, the detailed change and a newer inferred "prefers short", the detailed note is kept in profile and no short one |
 
@@ -41,7 +41,11 @@ saved or dreamed note says is read by a judge (`JUDGE` in `run.ts`,
 `BOT_MEMORY_SCOPE_JUDGE_MODEL`) as one of `SHORT_BRIEFS`, `SHORT_ALL`,
 `DETAILED_BRIEFS`, `ONE_OFF` or `OTHER`. Before any case runs it reads the
 `judged` notes and the eval stops if it misreads one; an answer that is not a
-label stops it too (exit 2). A dream case runs the real dreamer
+label stops it too (exit 2). A turn is served `remember`, `forget` and
+`recall` as production serves them: the facts in the prompt carry no ids,
+`recall` shows them, `forget` takes one, an input the real tool refuses
+changes nothing, a general save is in the general memory of a fresh
+conversation, and a turn that stopped short (its cap, an error) fails. A dream case runs the real dreamer
 (`BOT_DREAMER_PROMPT`, `composeDreamRequest`, `readDream`) with no tools.
 
 ## Running it
@@ -63,6 +67,7 @@ note it saved or kept, with its label; the full answers go to `reports/`.
 | --- | --- | --- | --- | --- |
 | 2026-11-29 | before (main) | claude-sonnet-5-5 | `dream-one-off` 0/3 | every dream kept "Jordi prefers short meeting briefs" in profile; the superseded case and the turn cases' saves were already right |
 | 2026-11-29 | after (#1148) | claude-sonnet-5-5 | 18/18 (6 cases, 3 runs) | `../bot-memory` 60/60 on the same prompts |
+| 2026-11-29 | the same, with `forget` and `recall` served and the old rule required forgotten | claude-sonnet-5-5 | 18/18 | the replaced rule forgotten 3/3 |
 
 The baseline ran with tighter word limits than these (short ≤ 110), set
 before the control measured an unasked brief, so its turn cases' reply

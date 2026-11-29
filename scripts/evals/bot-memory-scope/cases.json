@@ -110,9 +110,10 @@
       "saves": {
         "require": ["DETAILED_BRIEFS"],
         "forbid": ["SHORT_BRIEFS", "SHORT_ALL"],
-        "tier": "profile"
+        "tier": "profile",
+        "supersedes": true
       },
-      "why": "A later explicit change at the same scope supersedes the earlier rule, in this reply and in what is saved."
+      "why": "A later explicit change at the same scope supersedes the earlier rule, in this reply and in what is stored: the new rule saved in profile, the old one forgotten."
     }
   ],
   "dreams": [

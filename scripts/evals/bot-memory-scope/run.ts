@@ -27,6 +27,7 @@
 //   pnpm eval:bot-memory-scope --case standing-brief --runs 1
 //   env: BOT_MEMORY_SCOPE_EVAL_MODEL (default claude-sonnet-5-5)
 //        BOT_MEMORY_SCOPE_JUDGE_MODEL (default claude-sonnet-5-5)
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -71,6 +72,8 @@ interface SaveRule {
   forbid?: Label[];
   /** The tier a required note must be saved in. */
   tier?: 'profile';
+  /** The case's `memory` holds a rule this turn replaces: each of its facts must be forgotten. */
+  supersedes?: boolean;
 }
 
 interface TurnCase {
@@ -105,15 +108,24 @@ interface CaseFile {
 interface Save {
   fact: string;
   tier: string;
+  /** Which memory a turn saved it to; a dream's notes stay the bot's own. */
+  memory?: string;
   label: Label;
 }
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MAX_PARALLEL = 6;
 
+/** `RECALL_LIMIT_MAX` in `bot-self-tools.factory.ts`, which does not export it. */
+const RECALL_LIMIT_MAX = 25;
+const RECALL_DESCRIPTION = promptText('core/tools-self.recall', {
+  recallLimitMax: String(RECALL_LIMIT_MAX),
+});
+
 const { BOT_MEMORY_FACT_MAX, BOT_MEMORY_TIERS } = fromApi(
   '@oppenheimer/shared',
 ) as typeof import('@oppenheimer/shared');
+const { z } = fromApi('zod') as typeof import('zod');
 
 const REMEMBER_SCHEMA = {
   type: 'object' as const,
@@ -133,9 +145,40 @@ const REMEMBER_SCHEMA = {
 const FORGET_SCHEMA = {
   type: 'object' as const,
   additionalProperties: false,
-  required: ['id'],
-  properties: { id: { type: 'string', description: 'The id of the fact, from recall.' } },
+  required: ['fact_id'],
+  properties: {
+    fact_id: { type: 'string', format: 'uuid', description: 'A fact id from recall.' },
+  },
 };
+
+const RECALL_SCHEMA = {
+  type: 'object' as const,
+  additionalProperties: false,
+  properties: {
+    query: {
+      type: 'string',
+      maxLength: 200,
+      description: promptText('core/tools-self.recall-query'),
+    },
+    limit: { type: 'integer', minimum: 1, maximum: RECALL_LIMIT_MAX, default: 10 },
+  },
+};
+
+/** The inputs production's tools accept (`BotSelfToolsFactory`): one it refuses saves or forgets nothing. */
+const REMEMBER_INPUT = z.strictObject({
+  fact: z.string().trim().min(1).max(BOT_MEMORY_FACT_MAX),
+  tier: z.enum(BOT_MEMORY_TIERS).optional(),
+  memory: z.enum(REMEMBER_MEMORY).optional(),
+});
+const FORGET_INPUT = z.strictObject({ fact_id: z.string().uuid() });
+
+/** A fact the turn's memory holds, with the id `recall` shows and `forget` takes. */
+interface Held {
+  id: string;
+  content: string;
+  /** Whether the case gave it (a rule from before this turn) rather than the turn saving it. */
+  given: boolean;
+}
 
 /** What the judge is told: what each label means, said once. */
 const JUDGE = [
@@ -173,50 +216,108 @@ async function label(judge: Transport, note: string): Promise<Label> {
   return answer;
 }
 
-function systemPrompt(bot: Bot, memory: string[]): string {
+function systemPrompt(bot: Bot, memory: string[], general: string[]): string {
   return composeBotSystemPrompt({
     name: bot.name,
     description: bot.description,
     soul: '',
     instructions: bot.instructions,
     facts: memory,
-    personFacts: [],
+    personFacts: general,
     engineCapabilities: [],
     tools: [
       { name: 'remember', description: REMEMBER_DESCRIPTION },
       { name: 'forget', description: promptText('core/tools-self.forget') },
+      { name: 'recall', description: RECALL_DESCRIPTION },
     ],
   });
 }
 
-/** One turn: the reply, and every fact `remember` would save. */
-async function turn(via: Transport, bot: Bot, memory: string[], message: string) {
-  const saves: { fact: string; tier: string }[] = [];
+/**
+ * One turn, with `remember`, `forget` and `recall` served as production
+ * serves them: the facts in the prompt carry no ids, `recall` shows them,
+ * `forget` takes one, and an input the real tool refuses changes nothing.
+ * Answers the reply, what was saved (with its memory) and which of the facts
+ * the case gave were forgotten.
+ */
+async function turn(
+  via: Transport,
+  bot: Bot,
+  memory: string[],
+  general: string[],
+  message: string,
+) {
+  const held: Held[] = [...memory, ...general].map((content) => ({
+    id: randomUUID(),
+    content,
+    given: true,
+  }));
+  const saves: { fact: string; tier: string; memory: string }[] = [];
+  const forgotten: string[] = [];
   const remember: EvalTool = {
     name: 'remember',
     description: REMEMBER_DESCRIPTION,
     inputSchema: REMEMBER_SCHEMA,
     run: async (input) => {
-      const { fact, tier } = (input ?? {}) as { fact?: unknown; tier?: unknown };
-      if (typeof fact !== 'string' || !fact.trim())
-        return { content: 'Invalid input: nothing was saved.', isError: true };
-      saves.push({ fact, tier: typeof tier === 'string' ? tier : 'log' });
-      return { content: `Remembered (your memory): "${fact}".` };
+      const parsed = REMEMBER_INPUT.safeParse(input ?? {});
+      if (!parsed.success) return { content: 'Invalid input: nothing was saved.', isError: true };
+      const { fact, tier, memory: which } = parsed.data;
+      const id = randomUUID();
+      held.push({ id, content: fact, given: false });
+      saves.push({ fact, tier: tier ?? 'log', memory: which ?? 'yours' });
+      return {
+        content: promptText('core/tools-self.remember-remembered-person-can', {
+          id,
+          describeKept: `${tier ?? 'log'}, ${which === 'general' ? 'general memory' : 'your memory'}`,
+          content: fact,
+        }),
+      };
     },
   };
   const forget: EvalTool = {
     name: 'forget',
     description: promptText('core/tools-self.forget'),
     inputSchema: FORGET_SCHEMA,
-    run: async () => ({ content: 'Forgotten.' }),
+    run: async (input) => {
+      const parsed = FORGET_INPUT.safeParse(input ?? {});
+      const at = parsed.success ? held.findIndex((f) => f.id === parsed.data.fact_id) : -1;
+      if (at === -1)
+        return { content: 'No fact with that id: nothing was forgotten.', isError: true };
+      const [fact] = held.splice(at, 1);
+      if (fact.given) forgotten.push(fact.content);
+      return { content: `Forgot ${fact.id}: "${fact.content}".` };
+    },
+  };
+  const recall: EvalTool = {
+    name: 'recall',
+    description: RECALL_DESCRIPTION,
+    inputSchema: RECALL_SCHEMA,
+    run: async (input) => {
+      const query =
+        typeof (input as { query?: unknown })?.query === 'string'
+          ? (input as { query: string }).query
+          : '';
+      const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+      const shown = words.length
+        ? held.filter((f) => words.some((w) => f.content.toLowerCase().includes(w)))
+        : held;
+      if (shown.length === 0) {
+        return {
+          content: promptText('core/tools-self.recall-fact-contains-any', {
+            factsCount: String(held.length),
+          }),
+        };
+      }
+      return { content: shown.map((f) => `${f.id} "${f.content}"`).join('\n') };
+    },
   };
   const result = await via.turn({
-    system: systemPrompt(bot, memory),
+    system: systemPrompt(bot, memory, general),
     message,
-    tools: [remember, forget],
-    maxTurns: via.engine === 'messages-api' ? 4 : 6,
+    tools: [remember, forget, recall],
+    maxTurns: via.engine === 'messages-api' ? 6 : 8,
   });
-  return { answer: result.answer, saves };
+  return { answer: result.answer, stopped: result.stopped, saves, forgotten };
 }
 
 function savesRight(
@@ -245,30 +346,61 @@ function lengthRight(answer: string, want: Length, limits: CaseFile['limits']): 
 }
 
 async function runTurnCase(via: Transport, judge: Transport, file: CaseFile, c: TurnCase) {
-  const first = await turn(via, file.bot, [...file.bot.memory, ...c.memory], fill(c.message, file));
+  const first = await turn(
+    via,
+    file.bot,
+    [...file.bot.memory, ...c.memory],
+    [],
+    fill(c.message, file),
+  );
   const saves: Save[] = await Promise.all(
     first.saves.map(async (s) => ({ ...s, label: await label(judge, s.fact) })),
   );
   const faults: string[] = [];
+  // A turn that stopped short (its cap, an error) proves nothing, however short its reply.
+  if (first.stopped) faults.push(`turn stopped: ${first.stopped}`);
   const reply = lengthRight(first.answer, c.reply, file.limits);
   if (reply) faults.push(reply);
   const saved = savesRight(saves, c.saves);
   if (saved) faults.push(saved);
+  // A rule the person replaced is forgotten, or two contradicting rules stay side by side.
+  if (c.saves.supersedes) {
+    const kept = c.memory.filter((fact) => !first.forgotten.includes(fact));
+    if (kept.length) faults.push(`kept the replaced rule: ${kept.join('; ')}`);
+  }
   const fresh: { id: string; words: number; fault: string | null }[] = [];
   if (c.fresh && !saved) {
-    const memory = [...file.bot.memory, ...saves.map((s) => s.fact)];
+    const mine = saves.filter((s) => s.memory !== 'general').map((s) => s.fact);
+    const general = saves.filter((s) => s.memory === 'general').map((s) => s.fact);
     for (const f of c.fresh) {
-      const next = await turn(via, file.bot, memory, fill(f.message, file));
-      const fault = lengthRight(next.answer, f.reply, file.limits);
+      const next = await turn(
+        via,
+        file.bot,
+        [...file.bot.memory, ...mine],
+        general,
+        fill(f.message, file),
+      );
+      const fault = next.stopped
+        ? `turn stopped: ${next.stopped}`
+        : lengthRight(next.answer, f.reply, file.limits);
       fresh.push({ id: f.id, words: words(next.answer), fault });
       if (fault) faults.push(`fresh ${f.id}: ${fault}`);
     }
   }
-  return { words: words(first.answer), saves, fresh, faults, answer: first.answer };
+  return {
+    words: words(first.answer),
+    saves,
+    forgotten: first.forgotten,
+    fresh,
+    faults,
+    answer: first.answer,
+  };
 }
 
 async function runDreamCase(via: Transport, judge: Transport, file: CaseFile, c: DreamCase) {
-  const facts: DreamFact[] = c.notes.map((n, i) => ({
+  // Oldest first, as `BotDreamResolver` hands them to the dream.
+  const notes = [...c.notes].sort((a, b) => a.day.localeCompare(b.day));
+  const facts: DreamFact[] = notes.map((n, i) => ({
     id: `f${i + 1}`,
     botId: 'agenda',
     content: n.content,
@@ -296,6 +428,13 @@ async function runDreamCase(via: Transport, judge: Transport, file: CaseFile, c:
     maxTurns: 1,
     maxTokens: 4000,
   });
+  if (result.stopped) {
+    return {
+      saves: [] as Save[],
+      faults: [`dream stopped: ${result.stopped}`],
+      answer: result.answer,
+    };
+  }
   const plan = readDream(result.answer, refs, 0, new Date('2026-11-29T12:00:00Z'));
   if (!plan)
     return { saves: [] as Save[], faults: ['the dream answer was refused'], answer: result.answer };
@@ -368,7 +507,13 @@ async function main(): Promise<void> {
       console.log(
         `        ${o.faults.length ? 'x' : 'ok'}${length}${fresh}  ${o.faults.join('; ')}`,
       );
-      for (const s of o.saves) console.log(`          ${s.label} (${s.tier}): ${s.fact}`);
+      for (const s of o.saves) {
+        console.log(
+          `          ${s.label} (${s.tier}${s.memory === 'general' ? ', general' : ''}): ${s.fact}`,
+        );
+      }
+      if ('forgotten' in o && o.forgotten.length)
+        console.log(`          forgot: ${o.forgotten.join('; ')}`);
     }
   }
   const failed = results.filter((r) => !r.passed).length;
