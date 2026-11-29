@@ -32,6 +32,7 @@ import { BotGoalResolver } from './application/bot-goal.resolver';
 import { BotGoalReviewResolver } from './application/bot-goal-review.resolver';
 import { BotGoalToolsFactory } from './application/bot-goal-tools.factory';
 import { BotGuideToolsFactory } from './application/bot-guide-tools.factory';
+import { BotHeldReplyResolver } from './application/bot-held-reply.resolver';
 import { BotHostCommandToolsFactory } from './application/bot-host-command-tools.factory';
 import { BotHostSettingsToolsFactory } from './application/bot-host-settings-tools.factory';
 import { BotHostTargetResolver } from './application/bot-host-target.resolver';
@@ -515,6 +516,7 @@ const queryHandlers: Provider[] = [
     BotTurnChannelPolicy,
     BotChannelReplyResolver,
     BotChannelAsItGoesFactory,
+    BotHeldReplyResolver,
     BotTurnHoldPolicy,
     BotChannelWakeResolver,
     BotGithubAskResolver,

@@ -449,6 +449,20 @@ runner does with it and point back.
   cannot be read. One lane per browser, a retried command id answered with
   the page it left. Sent only to a runner whose `hello` names `browser.use`,
   and waited on for the action's own wait and 75 seconds more.
+  Since 2026-11-29 (`../bots/bots.md` §4.2, "Signing in and submitting"), a
+  runner whose `hello` also names `browser.verified` answers each page with
+  `snapshot` (`p<n>`, a new one per answer) and marks a control that submits
+  something consequential `consequential`, and takes `snapshot?`, `label?`,
+  `details?` (at most 8) and `confirm?` on the act, and two more actions:
+  `handoff` (the page answers `handedOff`) and `submit` (the page answers
+  `submitted`: `confirmed` or `unconfirmed`). Its refusals add `BROWSER_006`
+  a click or key that would press a consequential control, `BROWSER_007` a
+  ref from another snapshot or whose control changed, or a submit whose
+  page no longer shows its details (nothing done), `BROWSER_008` the person
+  has the browser, `BROWSER_009` no screen for a handoff. The control plane
+  sends `click`, `type`, `key`, `back`, `handoff` and `submit` only to such a
+  runner (an older one would press a consequential control unchecked), and
+  leaves `snapshot` off for any other, which still opens and reads.
 - `host.settings.set` and `host.settings` — a bot changing what the host lets
   bots do when the person asked it to (2026-11-24, `../bots/bots.md` §4.2, "The
   host's switches"): `{ commandId, browser?, computer?, execMode?,
