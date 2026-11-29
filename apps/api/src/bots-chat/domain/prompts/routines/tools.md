@@ -44,6 +44,15 @@ Only this person's messages: their Slack user id (U…); anyone's when absent.
 
 Also run on replies in a thread. Leave it out unless the person asked for replies: without it, only messages at the top of the channel run it.
 
+<!-- fragment: describe-call-gmail-track -->
+
+the state of each {{keyAfter}} in {{watched}} ({{states}})
+
+<!-- fragment: gmail-trigger-track -->
+
+<!-- For a watch over something with a state (a parcel, an order) that should catch up after a pause and stay quiet on reminders. -->
+Follow items by state instead of waking on each mail, for things like parcels or orders: the routine wakes when an item's state changes, never for a reminder repeating it, and on its first watch, a re-enable or a gap it reads the last reconcile_days of matching mail once, as one wake. key_after is the words just before an item's id in a subject (Shipment, Tracking number); states are the words that say its state, most advanced first (delivered, out for delivery, shipped). Leave out for a watch on new mail.
+
 <!-- fragment: webhook-trigger -->
 
 Runs when something is posted to the routine's webhook URL (a deploy pipeline, Sentry, a form). You never see the URL: the person issues it, and its optional signing secret, on the Routines tab. One per routine. What was posted reaches you as outside data.

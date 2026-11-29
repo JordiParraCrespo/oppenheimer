@@ -1000,10 +1000,43 @@ export interface BotLoopEvent {
 export const BOT_CHECK_BACK_ABOUT_MAX = 300;
 
 /**
+ * Where a follow-up a bot promised with `check_back` stands: `active` while its
+ * checks go on; `completed` once a check verified the condition; `cancelled`
+ * by the person, the bot, or its owner losing access; `expired` when its
+ * deadline passed without a verified success.
+ */
+export const BOT_FOLLOW_UP_STATUSES = ['active', 'completed', 'cancelled', 'expired'] as const;
+export type BotFollowUpStatus = (typeof BOT_FOLLOW_UP_STATUSES)[number];
+
+/**
+ * What one timed check of a follow-up found: nothing moved, something moved,
+ * the condition holds (with evidence), or the source could not be read. A
+ * source that could not be read is never taken as a negative result.
+ */
+export const BOT_FOLLOW_UP_OUTCOMES = ['unchanged', 'changed', 'done', 'unverified'] as const;
+export type BotFollowUpOutcome = (typeof BOT_FOLLOW_UP_OUTCOMES)[number];
+
+/**
+ * When a follow-up tells the person: `changes`, at every change it verifies
+ * and at its end; `outcome`, only at its end (done or expired); `success`,
+ * only when the condition holds.
+ */
+export const BOT_FOLLOW_UP_NOTIFY = ['changes', 'outcome', 'success'] as const;
+export type BotFollowUpNotify = (typeof BOT_FOLLOW_UP_NOTIFY)[number];
+
+/** The longest success condition a follow-up holds. */
+export const BOT_FOLLOW_UP_CONDITION_MAX = 300;
+/** The longest state a check records as verified. */
+export const BOT_FOLLOW_UP_STATE_MAX = 300;
+/** The longest evidence a check that found the condition met records. */
+export const BOT_FOLLOW_UP_EVIDENCE_MAX = 500;
+
+/**
  * A bot checking back on something it delegated or waits on, from its own
  * `check_back` call (`product/design/bots/bot-subscriptions.md` §7.3): one line opening the
- * turn of each look. A chain is the looks at one thing, step 0 first, each
- * look's call setting the next while the thing is still pending.
+ * turn of each look. A chain is the looks at one follow-up, step 0 first,
+ * named by the follow-up's id; a look staged before follow-ups were
+ * rows is named by the turn that set it.
  */
 export interface BotCheckBackEvent {
   kind: 'check_back';
@@ -1015,6 +1048,11 @@ export interface BotCheckBackEvent {
   chainStartedAt: string;
   /** What the bot is waiting on and what to look at, in its own words. */
   about: string;
+  /**
+   * Set on the turn that tells the person a follow-up ended without its
+   * condition met (`expired`); absent on a look.
+   */
+  ended?: 'expired';
 }
 
 /** A bot's loop as the console reads it: `GET /bots/:id/loop`. */

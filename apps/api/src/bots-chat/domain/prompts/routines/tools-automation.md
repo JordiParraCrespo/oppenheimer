@@ -88,6 +88,10 @@ slack channel_message in channels {{channels}}{{author}}{{threadReplies}}
 
 something posted to its webhook URL
 
+<!-- fragment: describe-trigger-gmail-track -->
+
+, following each {{keyAfter}} by state ({{states}}) and catching up on the last {{days}} days after a gap
+
 <!-- fragment: describe-trigger-every-new-message -->
 
 (every new message in the inbox)

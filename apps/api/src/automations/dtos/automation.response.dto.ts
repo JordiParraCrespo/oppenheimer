@@ -90,6 +90,20 @@ export class TriggerFilterResponseDto {
   value?: string;
 }
 
+export class GmailTrackResponseDto {
+  @ApiProperty({ description: 'The words right before an item’s id in a mail.' })
+  keyAfter!: string;
+
+  @ApiProperty({
+    type: [String],
+    description: 'The states an item can be in, most advanced first.',
+  })
+  states!: string[];
+
+  @ApiProperty({ description: 'How many days back a catch-up reads.' })
+  reconcileDays!: number;
+}
+
 export class ScheduleResponseDto {
   @ApiProperty({ enum: SCHEDULE_FREQUENCIES })
   frequency!: ScheduleFrequency;
@@ -163,6 +177,13 @@ export class AutomationTriggerResponseDto {
     description: 'Gmail: the query a new message must match; null for every new message.',
   })
   query?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: GmailTrackResponseDto,
+    description: 'Gmail: the items it follows by state; null wakes on each new mail.',
+  })
+  track?: GmailTrackResponseDto | null;
 
   @ApiPropertyOptional({
     type: [String],

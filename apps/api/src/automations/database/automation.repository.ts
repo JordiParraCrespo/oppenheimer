@@ -6,7 +6,7 @@ import { isExternalTriggerSource, TRIGGER_SUBJECT_KINDS } from '@oppenheimer/sha
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, In, Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
-import { AutomationMapper, workspaceLimitsOf } from '../automation.mapper';
+import { AutomationMapper, storedTrack, workspaceLimitsOf } from '../automation.mapper';
 import { AutomationRunMapper } from '../automation-run.mapper';
 import { AutomationResource } from '../automations.resource';
 import type { AutomationEntity } from '../domain/automation.entity';
@@ -171,9 +171,15 @@ export class AutomationRepository
   ): Promise<WatchedSubject[]> {
     // IDX_automation_trigger_subject_lookup serves the one-subject read.
     const narrowed = only ? ` AND subject."organizationId" = $3 AND subject."subjectRef" = $4` : '';
-    const rows: { organizationId: string; subjectRef: string; filter: unknown }[] =
-      await this.dataSource.query(
-        `SELECT subject."organizationId", subject."subjectRef", trigger.config -> 'filter' AS filter
+    const rows: {
+      organizationId: string;
+      subjectRef: string;
+      triggerId: string;
+      filter: unknown;
+      track: unknown;
+    }[] = await this.dataSource.query(
+      `SELECT subject."organizationId", subject."subjectRef", trigger.id AS "triggerId",
+                trigger.config -> 'filter' AS filter, trigger.config -> 'track' AS track
          FROM automation_trigger trigger
          JOIN automation_trigger_subject subject ON subject."triggerId" = trigger.id
          JOIN automation ON automation.id = trigger."automationId"
@@ -181,8 +187,8 @@ export class AutomationRepository
           AND subject."subjectKind" = $2
           AND automation."deletedAt" IS NULL
           AND automation."pausedAt" IS NULL${narrowed}`,
-        [source, subjectKindOf(source), ...(only ? [only.organizationId, only.subjectRef] : [])],
-      );
+      [source, subjectKindOf(source), ...(only ? [only.organizationId, only.subjectRef] : [])],
+    );
     const bySubject = new Map<string, WatchedSubject>();
     for (const row of rows) {
       const key = `${row.organizationId}:${row.subjectRef}`;
@@ -190,11 +196,14 @@ export class AutomationRepository
         organizationId: row.organizationId,
         subjectRef: row.subjectRef,
         filters: [],
+        tracked: [],
       };
       const filter = row.filter as { op?: unknown; value?: unknown } | null;
       const value =
         filter?.op === 'equals' && typeof filter.value === 'string' ? filter.value : null;
-      if (!watched.filters.includes(value)) watched.filters.push(value);
+      const track = storedTrack(row.track);
+      if (track) watched.tracked.push({ triggerId: row.triggerId, query: value, track });
+      else if (!watched.filters.includes(value)) watched.filters.push(value);
       bySubject.set(key, watched);
     }
     return [...bySubject.values()];
