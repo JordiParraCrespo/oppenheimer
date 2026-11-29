@@ -1,12 +1,13 @@
 'use client';
 
-import { useQuery, useSuspenseQuery } from '@oppenheimer/frontend-core/react';
+import { useQuery, useSuspenseQuery, withCacheOnSuccess } from '@oppenheimer/frontend-core/react';
 import type {
   HostPreferencesChangeDto,
   HostPreferencesDto,
 } from '@oppenheimer/shared/schemas/host';
 import {
   skipToken,
+  type UseMutationOptions,
   type UseQueryOptions,
   useMutation,
   useQueryClient,
@@ -284,14 +285,26 @@ export function useSuspenseHostPreferences(id: string) {
 /**
  * Changes a host's settings. The answer is the runner's own, what it saved,
  * so it replaces the cached read rather than asking again while the runner
- * restarts to apply it.
+ * restarts to apply it. A read already in flight (a refetch on focus) is
+ * cancelled first, so it cannot land after the save and put the old values
+ * back on screen.
  */
-export const useUpdateHostPreferences = mutation<
-  HostPreferencesDto,
-  { id: string; change: HostPreferencesChangeDto }
->({
-  run: (app, { id, change }) => app.hosts.updatePreferences(id, change),
-  update: (queryClient, saved, { id }) => {
-    queryClient.setQueryData<HostPreferencesDto>(hostsKeys.preferences(id), saved);
-  },
-});
+export function useUpdateHostPreferences(
+  options?: Omit<
+    UseMutationOptions<HostPreferencesDto, Error, { id: string; change: HostPreferencesChangeDto }>,
+    'mutationFn' | 'onMutate'
+  >,
+) {
+  const app = useConsumerApp();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, change }: { id: string; change: HostPreferencesChangeDto }) =>
+      app.hosts.updatePreferences(id, change),
+    onMutate: async ({ id }) => {
+      await queryClient.cancelQueries({ queryKey: hostsKeys.preferences(id) });
+    },
+    ...withCacheOnSuccess(options, (saved, { id }) => {
+      queryClient.setQueryData<HostPreferencesDto>(hostsKeys.preferences(id), saved);
+    }),
+  });
+}
