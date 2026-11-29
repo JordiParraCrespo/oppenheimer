@@ -2,13 +2,14 @@
 // Prove a new migration on a real Postgres before anyone reviews it.
 //
 //   node --experimental-strip-types .agents/skills/design-database/scripts/check-migration.mjs \
-//     apps/api/src/migrations/1791000000000-AddInvoices.ts [more.ts...] \
+//     apps/api/src/invoices/database/migrations/1791000000000-AddInvoices.ts [more.ts...] \
 //     [--before stubs.sql] [--fixture fixture.sql] [--explain queries.sql] [--keep]
 //
 // It creates a scratch database next to the one in the root `.env` (DB_* —
 // `pnpm docker:dev` starts it), then:
 //
-//   1. applies every existing migration in apps/api/src/migrations (the ones
+//   1. applies every existing migration (every module's database/migrations/ and
+//      apps/api/src/database/migrations/; the ones
 //      not named on the command line), in one transaction, as boot does;
 //   2. seeds a few rows (two users, an organization, memberships, a session,
 //      an account), so the candidate meets populated tables the way
@@ -25,14 +26,23 @@
 // Migrations run for real: queries get real results, and a migration that
 // sets `transaction = false` runs without the wrapping transaction.
 // Exit code 0 means every step passed.
-import { readFileSync, writeFileSync, mkdtempSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, readdirSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join, resolve, dirname } from 'node:path';
+import { basename, join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
-const migrationsDir = join(root, 'apps/api/src/migrations');
+// Where migrations live (apps/api/src/config/migration-paths.ts): each
+// module's own database/migrations/, and database/migrations/ for those that
+// span modules. Ordered by file name, whose timestamp TypeORM orders by.
+const apiSrc = join(root, 'apps/api/src');
+const migrationsDirs = [
+  join(apiSrc, 'database/migrations'),
+  ...readdirSync(apiSrc, { withFileTypes: true })
+    .filter((e) => e.isDirectory())
+    .map((e) => join(apiSrc, e.name, 'database/migrations')),
+].filter((dir) => existsSync(dir));
 
 // `pg` is the API's own dependency.
 const loadPg = () => {
@@ -80,11 +90,14 @@ if (candidates.length === 0) {
   );
   process.exit(2);
 }
-const existing = readdirSync(migrationsDir)
-  .filter((f) => f.endsWith('.ts'))
-  .map((f) => join(migrationsDir, f))
+const existing = migrationsDirs
+  .flatMap((dir) =>
+    readdirSync(dir, { withFileTypes: true })
+      .filter((e) => e.isFile() && e.name.endsWith('.ts'))
+      .map((e) => join(dir, e.name)),
+  )
   .filter((f) => !candidates.includes(f))
-  .sort();
+  .sort((a, b) => basename(a).localeCompare(basename(b)));
 
 // A migration file only imports types from typeorm; strip the imports and load it.
 const load = async (file) => {

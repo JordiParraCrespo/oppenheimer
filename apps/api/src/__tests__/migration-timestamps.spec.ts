@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { migrationFiles } from '../config/migration-paths';
 import {
   parseMigrationClass,
   parseMigrationFileName,
@@ -24,7 +25,7 @@ import {
  * File and class names are read through the parsers the generator uses
  * (`database/migration-file.ts`), so the format has one owner.
  */
-const MIGRATIONS_DIR = resolve(__dirname, '../migrations');
+const SOURCE_ROOT = resolve(__dirname, '..');
 
 interface Migration {
   file: string;
@@ -36,21 +37,20 @@ interface Migration {
 }
 
 function migrations(): Migration[] {
-  return readdirSync(MIGRATIONS_DIR)
-    .filter((file) => file.endsWith('.ts') && !file.endsWith('.d.ts'))
-    .map((file) => {
-      const fromFile = parseMigrationFileName(file);
-      const source = readFileSync(resolve(MIGRATIONS_DIR, file), 'utf8');
-      const fromClass = parseMigrationClass(source);
-      return {
-        file,
-        fileTimestamp: fromFile?.timestamp ?? '',
-        fileName: fromFile?.name ?? '',
-        className: fromClass?.name,
-        classTimestamp: fromClass?.timestamp,
-        source,
-      };
-    });
+  return migrationFiles(SOURCE_ROOT).map((path) => {
+    const file = basename(path);
+    const fromFile = parseMigrationFileName(file);
+    const source = readFileSync(path, 'utf8');
+    const fromClass = parseMigrationClass(source);
+    return {
+      file,
+      fileTimestamp: fromFile?.timestamp ?? '',
+      fileName: fromFile?.name ?? '',
+      className: fromClass?.name,
+      classTimestamp: fromClass?.timestamp,
+      source,
+    };
+  });
 }
 
 describe('migration timestamps', () => {

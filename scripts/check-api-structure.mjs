@@ -57,7 +57,7 @@ const fail = (path, kind, message) => errors.push({ path, kind, message });
  * Directories under `apps/api/src` that are not modules: configuration, the
  * seed, the schema history, and the test suites that span modules.
  */
-const NON_MODULES = new Set(['config', 'database', 'migrations', '__tests__']);
+const NON_MODULES = new Set(['config', 'database', '__tests__']);
 
 const CONTROLLER_LINE_CAP = 110;
 const HANDLER_LINE_CAP = 120;
@@ -102,7 +102,14 @@ const LAYERS = {
   database: {
     what: 'persistence: the ORM model, the repository port and its TypeORM adapter',
     files: [/\.orm-entity\.ts$/, /\.repository\.port\.ts$/, /\.repository\.ts$/],
-    dirs: { __tests__: { files: [/\.spec\.ts$/] } },
+    dirs: {
+      __tests__: { files: [/\.spec\.ts$/] },
+      // The module's own migrations (apps/api/src/config/migration-paths.ts).
+      migrations: {
+        files: [/^\d{13}-[A-Z][A-Za-z]*\.ts$/],
+        what: 'migrations: <13-digit timestamp>-<Name>.ts',
+      },
+    },
   },
   infrastructure: {
     what: 'outbound adapters for everything that is not the database: the port, its adapter, and the wiring that external system needs',

@@ -13,7 +13,7 @@ gets there, so the rules are applied because of the queries, not recited.
 
 The schema as it stood before the first deployment is one migration,
 `1790900000000-InitialSchema`, with its SQL split by owning module under
-`apps/api/src/migrations/initial-schema/`; a new migration comes after it.
+`apps/api/src/database/migrations/initial-schema/`; a new migration comes after it.
 The tables worth reading before designing a new one are `outbox_message`,
 `user_role`, `access_grant` and `user_settings`: their SQL in the module file
 and their ORM entities, which hold the reasoning. The header and the shape of
@@ -98,8 +98,9 @@ one-line comment above it naming the query it serves (`-- Q1`).
 
 Produce, following `references/templates.md`:
 
-1. **The migration** `apps/api/src/migrations/<timestamp>-<PascalCaseName>.ts`,
-   started with `pnpm migration:new <PascalCaseName>`, which stamps it with
+1. **The migration** `apps/api/src/<module>/database/migrations/<timestamp>-<PascalCaseName>.ts`,
+   started with `pnpm migration:new <module> <PascalCaseName>` (`shared` when it
+   changes several modules' tables), which stamps it with
    the current time; never choose the timestamp yourself
    (`database-design.md`, "Migrations"). Replace the skeleton's
    `TODO(migration:new)` header with the real one. The header comment
@@ -148,7 +149,7 @@ migration that fails on a table with rows. When a Postgres is reachable
 
 ```bash
 node --experimental-strip-types .agents/skills/design-database/scripts/check-migration.mjs \
-  apps/api/src/migrations/<your-migration>.ts \
+  apps/api/src/<module>/database/migrations/<your-migration>.ts \
   [--before stubs.sql] [--fixture rows.sql] [--explain queries.sql]
 ```
 
