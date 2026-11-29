@@ -2027,6 +2027,13 @@ one its decision belongs to:
   filter menu, for each session that comes to wait on the reader and each
   agent notice, in a tab they are not looking at (`design/console/inbox.md`, "A
   notification in this browser").
+- `design/sessions/agent-tools.md` §3 left the wake in a session's chat as
+  the prompt it typed, so every pull request event and wake note showed as
+  if the person had sent it. On 2026-11-29 the owner asked for the wake
+  and not the line: the chat leaves out every line the host frames as
+  `<oppenheimer from=…>` (a pull request's event, a wake the agent set, a
+  child's report), and the agent's answer reads on in the turn before it.
+  The terminal still shows the line as typed.
 - `design/console/inbox.md`, "Its own page, and a deck" (2026-11-24),
   put Done, Snooze, Deprioritize and Delete over the card and Later on it,
   with E, S, L and a swipe left for Later. The same day the owner asked for
@@ -3124,6 +3131,7 @@ one its decision belongs to:
   Slack with one app per bot instead of one per workspace.
 - 2026-11-28: **every Inbox card has Done** (`design/console/inbox.md`, "Done on every card"): a waiting session and a pending bot approval get Done on the dock, E and a swipe right like every other card; Done writes only the occurrence's mark (and still takes up a task an agent made), never answers or stops the source, and the dock and a notice say the agent keeps waiting. Reverses 2026-11-24's "no Done while something waits on an answer".
 - 2026-11-28: A session's long messages reach a bot whole (`design/sessions/agent-tools.md` §8, `design/foundations/protocol.md`): a transcript answer stops at its size limit with a resume cursor that picks up at the exact character, instead of quoting 1,500 characters a part and losing a long page's middle; the runner sends a Claude Code text over the chat view's 24 KB cut in pieces the API joins before redacting.
+- 2026-11-29: A Gmail watch can **follow items by state** (`design/channels/mail.md` §5, opt in with a trigger's `track`): on its first watch, a re-enable or a gap in its reads it searches its query over the last few days once (at most 50 mails) and tells the items' current states as one wake, never one per old mail; afterwards it wakes only on a changed state, so a reminder stays quiet and two shipments of one order stay apart. Every other watch still starts from now (2026-11-04).
 - 2026-11-28: safety learned from Linq and dots texting
   (`design/channels/answering-on-telegram-and-whatsapp.md` §7): a late
   message wakes no turn, a bot does not write first into a chat that
@@ -3133,3 +3141,4 @@ one its decision belongs to:
   (`design/bots/bots.md`).
 - 2026-11-29: `web_fetch` finds in a page (`design/bots/bots.md`, the tools table): an optional literal `find` searches the whole text read, past the start the tool shows, and answers at most five passages with their headings; a page fetched without it answers exactly as before. Every turn offering it is told that search finds sources and the page verifies them, to take a detail from the source responsible for it, cite it, and call what it could not confirm unverified (`scripts/evals/bot-web-research`).
 - 2026-11-29: **the owner's channel chat hears one line, then the outcome, and a correction replaces a stale answer** (`design/channels/answering-on-telegram-and-whatsapp.md` §4, issue #1147): a question answered without tools gets only its answer; work gets one acknowledgement before its first tool call (later steps stay in the console, a steer earns one more line); a message the work never took holds back that answer, and the next turn says with `[replaces]` whether its answer replaces it, else the held answer goes first; a quoted reply to an earlier message answers that message and steers nothing; a contact's turn never sends as it goes. A group's bot also keeps out of a question about it that one person answered for another (§6, slice 5).
+- 2026-11-29: Bots sign in through the person and submit only on a card of their own (`design/bots/bots.md` §4.2, "Signing in and submitting", #1143): `use_browser`'s `handoff` shows the same profile at the same page in a window on the host until the person closes it; a ref is bound to the page state it was read from and to its control; a click on a consequential control is refused, and `submit_in_browser` (card-only, per call, every preset) presses it only while the page still shows the approved details as whole values (text or field values), reporting success only when the confirmation shows and never pressing twice. Replaces "stop at a sign-in" and "ask in the chat before anything that buys" in the browser prompt.
