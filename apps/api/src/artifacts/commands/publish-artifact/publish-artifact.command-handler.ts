@@ -12,7 +12,9 @@ import { PublishArtifactCommand, type PublishedArtifact } from './publish-artifa
  * A new artifact takes a place in the workspace, up to
  * `ARTIFACTS_PER_WORKSPACE_MAX`; a revision takes none, and reaches only an
  * artifact this bot published, so one bot never rewrites another's page.
- * Another bot's artifact, and another workspace's, are not found.
+ * Another bot's artifact, and another workspace's, are not found. A revision
+ * closes the page's public link, if it had one: sharing it again is the
+ * person's to approve.
  */
 @CommandHandler(PublishArtifactCommand)
 export class PublishArtifactCommandHandler
@@ -29,7 +31,7 @@ export class PublishArtifactCommandHandler
           detail: `The workspace keeps ${ARTIFACTS_PER_WORKSPACE_MAX} artifacts`,
         });
       }
-      return { artifactId: artifact.id, revised: false };
+      return { artifactId: artifact.id, revised: false, unshared: false };
     }
     const found = await this.artifacts.findOne(command.organizationId, command.artifactId);
     const notFound = new AppError(ArtifactsErrors.ARTIFACT_NOT_FOUND, {
@@ -37,8 +39,8 @@ export class PublishArtifactCommandHandler
     });
     if (found.isNone() || !found.unwrap().isPublishedBy(command.botId)) throw notFound;
     const artifact = found.unwrap();
-    artifact.revise(page);
+    const unshared = artifact.revise(page);
     if (!(await this.artifacts.revise(artifact, command.botId))) throw notFound;
-    return { artifactId: artifact.id, revised: true };
+    return { artifactId: artifact.id, revised: true, unshared };
   }
 }

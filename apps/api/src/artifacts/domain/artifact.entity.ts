@@ -119,9 +119,17 @@ export class ArtifactEntity extends AggregateRoot<ArtifactProps> {
     return this.props.botId !== null && this.props.botId === botId;
   }
 
-  revise(page: ArtifactPage): void {
+  /**
+   * Replaces the page. A shared page's link closes with it: what a link shows
+   * was approved as it was, and a bot (perhaps steered by what it read) must
+   * not put new words behind it unasked. Answers whether a link was closed.
+   */
+  revise(page: ArtifactPage): boolean {
     Object.assign(this.props, ArtifactEntity.trimmed(page));
+    const wasShared = this.props.shareSlug !== null;
+    this.unshare();
     this.validate();
+    return wasShared;
   }
 
   private static trimmed(page: ArtifactPage): ArtifactPage {
@@ -133,7 +141,7 @@ export class ArtifactEntity extends AggregateRoot<ArtifactProps> {
     if (!props.organizationId) {
       throw new ArgumentNotProvidedException('An artifact is a workspace’s');
     }
-    if (props.title.length === 0 || props.title.length > ARTIFACT_TITLE_MAX) {
+    if (blank(props.title) || props.title.length > ARTIFACT_TITLE_MAX) {
       throw new ArgumentInvalidException(`A title is 1 to ${ARTIFACT_TITLE_MAX} characters`);
     }
     if ((props.shareSlug === null) !== (props.sharedAt === null)) {
@@ -142,10 +150,15 @@ export class ArtifactEntity extends AggregateRoot<ArtifactProps> {
     if (!ARTIFACT_FORMATS.includes(props.format)) {
       throw new ArgumentInvalidException(`${props.format} is not an artifact format`);
     }
-    if (props.content.trim().length === 0 || props.content.length > ARTIFACT_CONTENT_MAX) {
+    if (blank(props.content) || props.content.length > ARTIFACT_CONTENT_MAX) {
       throw new ArgumentInvalidException(
         `An artifact holds 1 to ${ARTIFACT_CONTENT_MAX} characters`,
       );
     }
   }
+}
+
+/** Empty once stored: Postgres drops NUL, so text of only NUL and spaces is no text. */
+function blank(text: string): boolean {
+  return text.replaceAll('\u0000', '').trim().length === 0;
 }

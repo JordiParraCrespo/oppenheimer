@@ -172,8 +172,19 @@ function historyText(earlier: readonly Earlier[]): string {
 }
 
 /** HTML that asks the network for something: the frame blocks it and the page breaks. */
-const REACHES_OUT =
-  /<(script|img|iframe|link|source|video|audio)\b[^>]*\b(src|href)\s*=\s*["']?(https?:)?\/\/|@import\s+(url\()?["']?(https?:)?\/\/|url\(\s*["']?(https?:)?\/\/|\bfetch\s*\(/i;
+const REACHES_OUT = new RegExp(
+  [
+    String.raw`<(script|img|iframe|link|source|video|audio|embed|track|image|use)\b[^>]*\b(src|href|xlink:href|srcset|poster)\s*=\s*["']?(https?:)?\/\/`,
+    String.raw`<object\b[^>]*\bdata\s*=\s*["']?(https?:)?\/\/`,
+    String.raw`<form\b[^>]*\baction\s*=`,
+    String.raw`@import\s+(url\()?["']?(https?:)?\/\/`,
+    String.raw`url\(\s*["']?(https?:)?\/\/`,
+    String.raw`\b(fetch|import)\s*\(`,
+    String.raw`\b(XMLHttpRequest|WebSocket|EventSource|sendBeacon)\b`,
+    String.raw`new\s+Image\s*\(`,
+  ].join('|'),
+  'i',
+);
 
 async function runOnce(via: Transport, data: Cases, item: Case, without: boolean) {
   const tools = without ? STUBS : [publishArtifact(), ...sharingTools(), ...STUBS];

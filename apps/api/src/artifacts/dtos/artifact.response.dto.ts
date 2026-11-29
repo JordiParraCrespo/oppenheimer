@@ -57,6 +57,12 @@ export class SharedArtifactResponseDto {
 
   @ApiProperty({ type: String, format: 'date-time', description: 'Its last publish or revision.' })
   updatedAt!: string;
+
+  @ApiProperty({
+    description:
+      'Whether the page’s workspace runs agents’ HTML (`visual_html`). False: show an HTML page as source, never run it, whoever reads the link.',
+  })
+  runsHtml!: boolean;
 }
 
 /** One artifact with its page. */

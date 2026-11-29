@@ -60,7 +60,16 @@ function VisualPageFrame({ html, title, url }: { html: string; title: string; ur
  * deployment has no visuals origin, or the workspace keeps `visual_html`
  * off, its source is shown instead, never run.
  */
-export function VisualPage({ html, title }: { html: string; title: string }) {
+export function VisualPage({
+  html,
+  title,
+  runs = true,
+}: {
+  html: string;
+  title: string;
+  /** False where the page's own workspace keeps HTML off (a shared page read elsewhere): its source, never run. */
+  runs?: boolean;
+}) {
   const { t } = useTranslation();
   const enabled = useFeatureFlag('visual_html');
   const url = useDeploymentCapabilities({ select: (deployment) => deployment.visual_frame_url });
@@ -72,7 +81,8 @@ export function VisualPage({ html, title }: { html: string; title: string }) {
       </>
     );
   }
-  if (!enabled || !url.data)
+  if (!enabled || !runs || !url.data)
     return <PageSource html={html} reason={t('common.visual.html.notRun')} />;
-  return <VisualPageFrame html={html} title={title} url={url.data} />;
+  // A new page is a new frame: the shell draws one page per load, so a replaced page must reload it.
+  return <VisualPageFrame key={html} html={html} title={title} url={url.data} />;
 }

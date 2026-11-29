@@ -6,7 +6,7 @@ Publishes a page to the workspace's Artifacts, where the person opens it from th
 
 Give a `title`, a `format` and the `content`. Prefer `markdown` for prose, lists and tables. Use `html` for a page Markdown cannot draw (a laid-out dashboard, a chart in inline SVG, a small interactive table): a complete page or a fragment, with inline `<style>` and `<script>`. It runs in a sandbox with the network closed: no fetch, no script, style, image or font from a URL, no frames and no forms; put images in as `data:` URLs or inline SVG. The app's theme is in CSS variables (`--fg`, `--fg-muted`, `--background`, `--card`, `--border`, `--primary`, `--chart-1` to `--chart-5`); use them so the page reads in light and dark. Links open only after the person confirms.
 
-At most {{contentMax}} characters a page and {{artifactsPerTurn}} publishes a turn. To change a page you published, call again with its `artifact_id` and the whole new content: it replaces the page, keeping its place. You cannot change another bot's page. After publishing, tell the person in one line that it is in Artifacts; do not paste the page into the chat.
+At most {{contentMax}} characters a page and {{artifactsPerTurn}} publishes a turn. To change a page you published, call again with its `artifact_id` and the whole new content: it replaces the page, keeping its place. Replacing a page that is shared closes its public link. You cannot change another bot's page. After publishing, tell the person in one line that it is in Artifacts; do not paste the page into the chat.
 
 <!-- fragment: publish-artifact-title -->
 
@@ -31,6 +31,10 @@ Published to Artifacts: "{{title}}" (artifact {{artifactId}}). Tell the person i
 <!-- fragment: revised -->
 
 Updated in Artifacts: "{{title}}" (artifact {{artifactId}}). Tell the person in one line.
+
+<!-- fragment: revised-unshared -->
+
+Updated in Artifacts: "{{title}}" (artifact {{artifactId}}). It was shared by a public link, and that link is now closed, so the new version is not public. Tell the person in one line; if they want it public again, call `share_artifact`, which asks them first and gives a new link.
 
 <!-- fragment: not-found -->
 

@@ -6,9 +6,8 @@ import { ApiProblemResponse } from '@oppenheimer/backend-core';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { AllowAnyScope } from '../../../auth/decorators/require-scopes.decorator';
 import { ArtifactMapper } from '../../artifact.mapper';
-import type { ArtifactEntity } from '../../domain/artifact.entity';
 import { SharedArtifactResponseDto } from '../../dtos/artifact.response.dto';
-import { FindSharedArtifactQuery } from './find-shared-artifact.query';
+import { FindSharedArtifactQuery, type SharedArtifactRead } from './find-shared-artifact.query';
 import { FindSharedArtifactRequest } from './find-shared-artifact.request.dto';
 
 /**
@@ -35,7 +34,7 @@ export class FindSharedArtifactHttpController {
   @ApiOperation({
     summary: 'What an artifact’s public link opens',
     description:
-      'The shared page: its title, format, content and when it last changed. Nothing about its workspace or bot.',
+      'The shared page: its title, format, content, when it last changed, and whether its workspace runs agents’ HTML. Nothing about its workspace or bot.',
   })
   @ApiResponse({ status: 200, type: SharedArtifactResponseDto })
   @ApiProblemResponse({
@@ -45,9 +44,10 @@ export class FindSharedArtifactHttpController {
   })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async lookup(@Body() body: FindSharedArtifactRequest): Promise<SharedArtifactResponseDto> {
-    const artifact = await this.queryBus.execute<FindSharedArtifactQuery, ArtifactEntity>(
-      new FindSharedArtifactQuery(body.slug),
-    );
-    return this.mapper.toSharedResponse(artifact);
+    const { artifact, runsHtml } = await this.queryBus.execute<
+      FindSharedArtifactQuery,
+      SharedArtifactRead
+    >(new FindSharedArtifactQuery(body.slug));
+    return this.mapper.toSharedResponse(artifact, runsHtml);
   }
 }

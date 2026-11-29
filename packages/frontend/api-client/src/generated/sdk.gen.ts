@@ -4273,7 +4273,7 @@ export const shareArtifact = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * What an artifact’s public link opens
  *
- * The shared page: its title, format, content and when it last changed. Nothing about its workspace or bot.
+ * The shared page: its title, format, content, when it last changed, and whether its workspace runs agents’ HTML. Nothing about its workspace or bot.
  */
 export const findSharedArtifact = <ThrowOnError extends boolean = false>(options: Options<FindSharedArtifactData, ThrowOnError>): RequestResult<FindSharedArtifactResponses, FindSharedArtifactErrors, ThrowOnError> => (options.client ?? client).post<FindSharedArtifactResponses, FindSharedArtifactErrors, ThrowOnError>({
     url: '/api/v1/shared-artifacts/lookup',

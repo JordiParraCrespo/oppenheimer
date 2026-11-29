@@ -32,7 +32,7 @@ function setup(stored: ArtifactEntity | null, { room = true, revised = true } = 
   return { artifacts, publish };
 }
 
-function storedBy(botId: string | null): ArtifactEntity {
+function storedBy(botId: string | null, shareSlug: string | null = null): ArtifactEntity {
   return ArtifactEntity.create({
     id: '6f0c2b1e-8d4a-4f7e-9c1a-2b3d4e5f6a7b',
     props: {
@@ -41,8 +41,8 @@ function storedBy(botId: string | null): ArtifactEntity {
       title: 'Deploys',
       format: 'html',
       content: '<p>old</p>',
-      shareSlug: null,
-      sharedAt: null,
+      shareSlug,
+      sharedAt: shareSlug ? new Date() : null,
     },
   });
 }
@@ -73,11 +73,25 @@ describe('PublishArtifactCommandHandler', () => {
 
     const result = await publish('bot-1', '6f0c2b1e-8d4a-4f7e-9c1a-2b3d4e5f6a7b');
 
-    expect(result).toEqual({ artifactId: '6f0c2b1e-8d4a-4f7e-9c1a-2b3d4e5f6a7b', revised: true });
+    expect(result).toEqual({
+      artifactId: '6f0c2b1e-8d4a-4f7e-9c1a-2b3d4e5f6a7b',
+      revised: true,
+      unshared: false,
+    });
     expect(artifacts.insertWithin).not.toHaveBeenCalled();
     const [artifact, botId] = artifacts.revise.mock.calls[0];
     expect(botId).toBe('bot-1');
     expect(artifact).toMatchObject({ format: 'markdown', title: 'Deploys, week 47' });
+  });
+
+  it("closes a shared page's public link when the page is replaced, so nothing new reaches it unapproved", async () => {
+    const { artifacts, publish } = setup(storedBy('bot-1', 'q3Yx8vK2mP0aL7nR4tW9sB'));
+
+    const result = await publish('bot-1', '6f0c2b1e-8d4a-4f7e-9c1a-2b3d4e5f6a7b');
+
+    expect(result).toMatchObject({ revised: true, unshared: true });
+    const [artifact] = artifacts.revise.mock.calls[0];
+    expect(artifact).toMatchObject({ shareSlug: null, sharedAt: null });
   });
 
   it.each([

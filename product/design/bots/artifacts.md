@@ -45,8 +45,11 @@ what we took and what we did not is §5.
   it again. Sharing a shared page answers the link it has; two shares at once
   hand out the same one (the write only lands while the row has none, and
   the loser reads the winner's back). Stop sharing clears it, and the next
-  share mints a new address. Replacing the page keeps its link, so the link
-  always shows the latest page; deleting the page closes it.
+  share mints a new address. **Replacing a shared page closes its link**, in
+  the same write: what a link shows was approved as it was, and a bot
+  (perhaps steered by a mail or a web page it read) must not put new words
+  behind it unasked; the bot is told, and sharing again is the person's yes
+  again, at a new address. Deleting the page closes it too.
 - **Who shares.** The person, from the page's bar (Share: a dialog that
   creates the link on their click, shows it to copy or open, and stops it).
   A bot, with `share_artifact`, only a page it published, and only from the
@@ -65,7 +68,10 @@ what we took and what we did not is §5.
   and comes back when it is on again. `artifacts` turns everything off.
 - **The public page** is `/a/<slug>`, outside the console's sign-in: a bar
   with the mark, the title and "Shared from Oppenheimer · built by a bot",
-  and the page drawn exactly as the owner sees it, in the same sandbox.
+  and the page drawn as the owner sees it, in the same sandbox. Whether its
+  HTML runs is the page's workspace's `visual_html`, answered with the page
+  (`runsHtml`), never the reader's: a workspace that turned HTML off shows
+  its source to every reader of its links.
 
 ## Security: a bot cannot ship a page that does harm
 
@@ -85,7 +91,7 @@ visual's `html` block already runs (`apps/api/src/relay/infrastructure/visual-fr
 | A stranger makes the bot publish (a GitHub comment, a guest on a channel) | Not offered on a GitHub ask, which anyone who may comment can send. A channel's guest gets only the tools granted to them (`.agents/rules/scopes-and-credentials.md`). |
 | A shared link guessed or crawled | 128 random bits; the lookup is throttled per caller; a link is closed by Stop sharing, by deleting the page, or by `artifact_sharing` for the whole workspace. |
 | A public reader is attacked through the page (on the console's origin, where a signed-in reader has a session) | The public page draws it in the same visuals frame as the owner's view: the reader's console session is as out of reach as the owner's. The lookup answers JSON, never HTML. |
-| A bot shares what the person did not mean to make public | `share_artifact` runs only from the person's yes on its card, under every preset; a bot shares only its own pages. |
+| A bot shares what the person did not mean to make public | `share_artifact` runs only from the person's yes on its card, under every preset; a bot shares only its own pages; replacing a shared page closes its link, so a revision never reaches a link unapproved. |
 | Filling the database | 500 000 characters a page, 200 pages a workspace (under a lock), 3 publishes a turn. |
 | Turning it off fast | `artifacts` flag (everything), `visual_html` (HTML stops running; its source shows). |
 

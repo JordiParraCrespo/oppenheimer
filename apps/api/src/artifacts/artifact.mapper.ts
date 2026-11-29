@@ -76,8 +76,9 @@ export class ArtifactMapper
   }
 
   /** The public link's answer: the page alone, never its workspace, its bot or its id. */
-  toSharedResponse(entity: ArtifactEntity): SharedArtifactResponseDto {
+  toSharedResponse(entity: ArtifactEntity, runsHtml: boolean): SharedArtifactResponseDto {
     const dto = new SharedArtifactResponseDto();
+    dto.runsHtml = runsHtml;
     dto.title = entity.title;
     dto.format = entity.format;
     dto.content = entity.content;

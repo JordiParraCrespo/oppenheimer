@@ -36,4 +36,6 @@ export interface SharedArtifact {
   format: ArtifactSummary['format'];
   content: string;
   updatedAt: Date;
+  /** Whether the page's own workspace runs agents' HTML; false, the reader sees its source. */
+  runsHtml: boolean;
 }

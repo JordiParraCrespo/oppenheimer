@@ -59,8 +59,9 @@ const unshareInput = z.object({
 
 /**
  * `publish_artifact`: a bot keeps a page in its workspace's Artifacts, or
- * replaces one it published. It stays inside Oppenheimer (the page is the
- * workspace's alone, read in the console), so it never asks first; what keeps
+ * replaces one it published. It stays inside Oppenheimer, so it never asks
+ * first: a new page is the workspace's alone, and replacing a shared page
+ * closes its public link, so nothing new reaches a link unapproved; what keeps
  * a page from doing harm is where the console draws it: HTML only in the
  * visuals frame, its own origin, sandboxed, the network closed. A GitHub
  * ask, which anyone who may comment can send, is not offered it. The
@@ -122,10 +123,12 @@ export class BotArtifactToolsFactory implements BotToolArea {
           } catch (error) {
             throw refusalOf(error, artifactId);
           }
-          return promptText(
-            published.revised ? 'core/tools-artifacts.revised' : 'core/tools-artifacts.published',
-            { title: input.title, artifactId: published.artifactId },
-          );
+          const answer = published.unshared
+            ? 'core/tools-artifacts.revised-unshared'
+            : published.revised
+              ? 'core/tools-artifacts.revised'
+              : 'core/tools-artifacts.published';
+          return promptText(answer, { title: input.title, artifactId: published.artifactId });
         },
       }),
       defineBotTool({

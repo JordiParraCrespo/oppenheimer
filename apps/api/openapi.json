@@ -28746,7 +28746,7 @@
     },
     "/api/v1/shared-artifacts/lookup": {
       "post": {
-        "description": "The shared page: its title, format, content and when it last changed. Nothing about its workspace or bot.",
+        "description": "The shared page: its title, format, content, when it last changed, and whether its workspace runs agents’ HTML. Nothing about its workspace or bot.",
         "operationId": "findSharedArtifact",
         "parameters": [],
         "requestBody": {
@@ -46207,13 +46207,18 @@
             "type": "string",
             "format": "date-time",
             "description": "Its last publish or revision."
+          },
+          "runsHtml": {
+            "type": "boolean",
+            "description": "Whether the page’s workspace runs agents’ HTML (`visual_html`). False: show an HTML page as source, never run it, whoever reads the link."
           }
         },
         "required": [
           "title",
           "format",
           "content",
-          "updatedAt"
+          "updatedAt",
+          "runsHtml"
         ]
       },
       "LivenessResponseDto": {

@@ -26,7 +26,7 @@ export function SharedArtifactPage({ slug }: { slug: string }) {
       ) : null}
       {artifact.format === 'html' ? (
         <div className="flex min-h-0 flex-1 flex-col p-3">
-          <VisualPage html={artifact.content} title={artifact.title} />
+          <VisualPage html={artifact.content} title={artifact.title} runs={artifact.runsHtml} />
         </div>
       ) : (
         <PageFrame size="narrow">

@@ -39,10 +39,17 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
 
   async revise(artifact: ArtifactEntity, botId: string): Promise<boolean> {
     const record = this.mapper.toPersistence(artifact);
-    // PK_artifact; the bot in the condition is what keeps a revision the publisher's.
+    // PK_artifact; the bot in the condition is what keeps a revision the publisher's,
+    // and the link closes in the same write as the new page.
     const result = await this.repository.update(
       { id: artifact.id, organizationId: artifact.organizationId, botId },
-      { title: record.title, format: record.format, content: record.content },
+      {
+        title: record.title,
+        format: record.format,
+        content: record.content,
+        shareSlug: record.shareSlug,
+        sharedAt: record.sharedAt,
+      },
     );
     return result.affected === 1;
   }

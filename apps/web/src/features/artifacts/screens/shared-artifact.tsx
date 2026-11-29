@@ -24,7 +24,8 @@ export function SharedArtifactScreen({ slug }: { slug: string }) {
       </QueryState.Pending>
       <QueryState.Error>
         {(error, retry) =>
-          error instanceof AppError && error.status === 404 ? (
+          // A 404 opens nothing; so does a 400, an address cut short or mistyped.
+          error instanceof AppError && (error.status === 404 || error.status === 400) ? (
             <SharedArtifactFrame>
               <div className="flex flex-1 items-center justify-center p-6">
                 <EmptyState>

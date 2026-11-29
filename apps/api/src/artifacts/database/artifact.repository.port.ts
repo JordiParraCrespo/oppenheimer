@@ -11,8 +11,8 @@ export interface ArtifactRepositoryPort {
 
   /**
    * Writes a revision if the artifact is still there and still the bot's
-   * that revises it. Whether it was: a delete or the bot's own delete in
-   * between leaves nothing to revise.
+   * that revises it, closing its link as the entity left it. Whether it was:
+   * a delete or the bot's own delete in between leaves nothing to revise.
    */
   revise(artifact: ArtifactEntity, botId: string): Promise<boolean>;
 

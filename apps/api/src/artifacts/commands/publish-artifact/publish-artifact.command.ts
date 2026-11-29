@@ -1,10 +1,11 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
 import type { ArtifactFormat } from '@oppenheimer/shared';
 
-/** What a publish answers: the artifact, and whether it revised one the bot had. */
+/** What a publish answers: the artifact, whether it revised one the bot had, and whether that closed its public link. */
 export interface PublishedArtifact {
   artifactId: string;
   revised: boolean;
+  unshared: boolean;
 }
 
 /**
