@@ -11,6 +11,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // hostPreference is one setting the console can choose: the variable it is
@@ -72,7 +73,12 @@ func effectivePreference(env, value string) string {
 		case after == 0:
 			return "off"
 		case len(value) > maxPreferenceWord:
-			return after.String()
+			// Go's own form can be longer still (`34h17m36.789012345s`);
+			// whole minutes always fit, and are what the runner checks at.
+			if word := after.String(); len(word) <= maxPreferenceWord {
+				return word
+			}
+			return fmt.Sprintf("%dm", int64(after.Round(time.Minute)/time.Minute))
 		}
 	case EnvDeviceScreenWidth:
 		width, err := deviceScreenWidth(value)

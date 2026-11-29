@@ -139,6 +139,7 @@ func TestASpellingFromTheEnvironmentIsReportedAsTheRunnerAppliesIt(t *testing.T)
 		{EnvIdleStop, "1h30m", "1h30m"},
 		{EnvIdleStop, "soon", "default"},
 		{EnvIdleStop, "000000000000000090m", "1h30m0s"},
+		{EnvIdleStop, "123456789012345ns", "2058m"},
 		{EnvDeviceScreenWidth, "FULL", "full"},
 		{EnvDeviceScreenWidth, "99", "default"},
 		{EnvDeviceScreenWidth, "00000000000000720", "720"},
