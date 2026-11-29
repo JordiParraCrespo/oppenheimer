@@ -30,6 +30,7 @@ export class BotWhatsappWakeDomainEventHandler {
       | 'text'
       | 'voiceNote'
       | 'image'
+      | 'repliesTo'
       | 'metadata'
     >,
   ): Promise<void> {
@@ -49,6 +50,7 @@ export class BotWhatsappWakeDomainEventHandler {
         voiceNote: event.voiceNote ?? false,
         // Absent on an event staged before images were seen.
         image: event.image ?? false,
+        repliesTo: event.repliesTo ?? null,
         metadata: { correlationId: event.metadata?.correlationId ?? undefined },
       }),
     );

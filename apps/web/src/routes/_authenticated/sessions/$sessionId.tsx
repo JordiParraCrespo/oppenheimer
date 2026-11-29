@@ -13,7 +13,7 @@ import { SessionTaskLink } from '@/features/tasks/sections/session-task-link';
  */
 export const Route = createFileRoute('/_authenticated/sessions/$sessionId')({
   component: SessionRoute,
-  staticData: { pane: 'full', bar: 'own' },
+  staticData: { pane: 'full', bar: 'own', tabBar: 'hidden' },
 });
 
 function SessionRoute() {
