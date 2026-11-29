@@ -32,15 +32,15 @@ const DEFAULT_CHAT_COMPOSER_LABELS: ChatComposerLabels = {
 };
 
 /**
- * The send button's look, by layout and state. Inline, send is ink and shows
- * only once there is something to send, and Stop, the one control a
- * reader reaches for while the agent works, takes the action blue. Stacked,
+ * The send button's look, by layout and state. In either layout send shows
+ * only once there is something to send. Inline, send is ink, and Stop, the one control a
+ * reader reaches for while the agent works, is a bare square in ink before the mic. Stacked,
  * send is the primary and Stop the ink.
  */
 function sendButtonClass(layout: 'stacked' | 'inline', busy: boolean): string {
   if (layout === 'inline') {
     return busy
-      ? 'ml-1 size-8 bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-active'
+      ? 'ml-1 size-8 bg-transparent text-fg hover:bg-chat-wash active:bg-chat-wash'
       : 'ml-1 size-8 bg-fg text-background hover:bg-fg/85 active:bg-fg/85 disabled:bg-chat-wash disabled:text-fg-subtle disabled:opacity-100';
   }
   return busy ? 'ml-1 size-8.5 bg-fg text-background hover:bg-fg hover:text-background' : 'ml-1 size-8.5';
@@ -147,7 +147,7 @@ function ChatComposer({
    * and `engine` as a quiet line under the box, so it does not crowd the
    * conversation above it. Its send is ink, not the blue: a round button
    * that appears once there is something to send; while `busy` its stop
-   * takes the blue.
+   * is a bare square in ink, before the mic.
    */
   layout?: 'stacked' | 'inline';
   /**
@@ -173,10 +173,9 @@ function ChatComposer({
   });
 
   const inline = layout === 'inline';
-  // Inline, send comes in only once there is something to send: an empty
-  // row is the field, the mic and nothing else. Stop and a blocked send
-  // (which says why) stay.
-  const sendShown = !inline || busy || blocked || canSend;
+  // In either layout, send comes in only once there is something to send:
+  // an empty box shows no send. Stop and a blocked send (which says why) stay.
+  const sendShown = busy || blocked || canSend;
   const field = (
     <CommandField
       inputRef={(node) => {
@@ -206,28 +205,38 @@ function ChatComposer({
       )}
     />
   );
-  const send = (
-    <>
-      {dictation?.mic ? <span className="ml-1 flex">{dictation.mic}</span> : null}
-      {sendShown ? (
-        <ComposerSendButton
-          busy={busy}
-          blocked={blocked}
-          canSend={canSend}
-          sendBlockedReason={sendBlockedReason}
-          labels={label}
-          onClick={submit}
-          className={sendButtonClass(layout, busy)}
-        >
-          {busy ? (
-            <span aria-hidden className="size-2.25 rounded-[2px] bg-current" />
-          ) : (
-            <ArrowUpIcon className="size-4" strokeWidth={2.2} />
-          )}
-        </ComposerSendButton>
-      ) : null}
-    </>
-  );
+  const mic = dictation?.mic ? <span className="ml-1 flex">{dictation.mic}</span> : null;
+  const sendButton = sendShown ? (
+    <ComposerSendButton
+      busy={busy}
+      blocked={blocked}
+      canSend={canSend}
+      sendBlockedReason={sendBlockedReason}
+      labels={label}
+      onClick={submit}
+      className={sendButtonClass(layout, busy)}
+    >
+      {busy ? (
+        <span aria-hidden className={cn('rounded-[3px] bg-current', inline ? 'size-3.5' : 'size-2.25')} />
+      ) : (
+        <ArrowUpIcon className="size-4" strokeWidth={2.2} />
+      )}
+    </ComposerSendButton>
+  ) : null;
+  // Inline, Stop is a bare square before the mic, as in a messaging app;
+  // send, when there is something to send, comes after it.
+  const send =
+    inline && busy ? (
+      <>
+        {sendButton}
+        {mic}
+      </>
+    ) : (
+      <>
+        {mic}
+        {sendButton}
+      </>
+    );
   const paperclip = onAttach ? (
     <IconButton
       aria-label={label.attach}
