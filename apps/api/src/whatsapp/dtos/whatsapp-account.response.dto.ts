@@ -91,6 +91,15 @@ export class WhatsappAccountResponseDto {
   })
   ownerCodeExpiresAt!: string | null;
 
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'When WhatsApp said the owner’s number moved to another phone since they were last confirmed: their messages are held and nothing is sent to them until they confirm it is them (`POST …/owner/trust`). Null while it has not.',
+  })
+  ownerMovedAt!: string | null;
+
   @ApiProperty({ type: String, format: 'date-time', description: 'When it was first linked.' })
   linkedAt!: string;
 }

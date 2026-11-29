@@ -9,10 +9,13 @@ import { SlackErrors } from '../../domain/slack.errors';
 import type { SlackAccountEntity } from '../../domain/slack-account.entity';
 import { hashSlackOwnerCode } from '../../domain/slack-account.entity';
 import {
+  isLateSlackMessage,
+  SLACK_LATE_LINE,
   SLACK_LINKED_LINE,
   SLACK_STOP_LINE,
   type SlackEvent,
   type SlackInboundAction,
+  slackChallengeOf,
   slackInboundAction,
   slackMentionsToName,
   slackPayloadOf,
@@ -34,10 +37,12 @@ import { type ReceivedSlackEvent, ReceiveSlackEventCommand } from './receive-sla
  *
  * An event from the app's workspace is acted on (`slackInboundAction`): the
  * owner's message wakes the bot through `SlackOwnerWroteDomainEvent`, a `link`
- * code records the owner, and anyone else is ignored. Those the owner's
- * message mentions are read by name, within a short deadline; a message in a
- * channel a routine watches goes to the hub (`SlackChannelWatchResolver`).
- * Slack wants an answer within three seconds: the app's lines are not awaited.
+ * code records the owner, and anyone else is ignored; a late one wakes nothing
+ * (`isLateSlackMessage`) and gets `SLACK_LATE_LINE`. Those the owner's
+ * message mentions are read by name, within a short deadline. Slack wants an
+ * answer within three seconds, so the lines the app sends back are not
+ * waited on. A message in a channel a routine watches goes to the hub
+ * (`SlackChannelWatchResolver`).
  */
 @CommandHandler(ReceiveSlackEventCommand)
 export class ReceiveSlackEventCommandHandler
@@ -52,7 +57,7 @@ export class ReceiveSlackEventCommandHandler
 
   async execute(command: ReceiveSlackEventCommand): Promise<ReceivedSlackEvent> {
     const payload = slackPayloadOf(command.body);
-    if (payload.type === 'url_verification') return challengeOf(payload);
+    if (payload.type === 'url_verification') return slackChallengeOf(payload);
     const found = await this.accounts.findByBotForSystem(command.botId);
     if (found.isNone()) return {};
     const account = found.unwrap();
@@ -83,6 +88,9 @@ export class ReceiveSlackEventCommandHandler
     }
     const position = action.kind === 'owner' ? slackTsPosition(action.ts) : null;
     if (action.kind !== 'owner' || !position || !account.isConnected) return;
+    if (isLateSlackMessage(action.ts, new Date())) {
+      return this.lines.say(account, action.channel, action.threadTs, SLACK_LATE_LINE);
+    }
     await this.accounts.publish([
       new SlackOwnerWroteDomainEvent({
         aggregateId: account.id,
@@ -104,10 +112,4 @@ export class ReceiveSlackEventCommandHandler
     if (action.command === 'stop')
       this.lines.say(account, action.channel, action.threadTs, SLACK_STOP_LINE);
   }
-}
-
-function challengeOf(payload: Record<string, unknown>): ReceivedSlackEvent {
-  return payload.type === 'url_verification' && typeof payload.challenge === 'string'
-    ? { challenge: payload.challenge.slice(0, 200) }
-    : {};
 }

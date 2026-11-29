@@ -17,9 +17,10 @@ left open, and the shared record (pull requests, `main`, the product notes),
 which holds what actually landed. Hand back a brief they can act on from the
 reply alone. Write in the `bro` voice.
 
-`ketchup` is the other catch-up: it covers what changed *in this chat* since
-their last message. Use `recall` when the chat is new, or when they ask about
-work done elsewhere.
+`recap` is the other catch-up: four sentences on this chat and the task in
+front of you. Use `recall` when the chat is new, or when they ask about work
+done elsewhere: a week holds more than four sentences, so its brief is
+longer.
 
 ## Scope
 
@@ -85,9 +86,9 @@ Lead with the brief, in this order, and cut detail before you cut threads.
    merged and was reverted, a check that keeps going red, a correction the user
    had to make more than once. Say where the last try failed, so the next
    one starts there.
-4. **Waiting on you.** Every call only the user can make, written the way
-   `ketchup` writes an action item: the call, your pick, what it changes for
-   users, the evidence, the risk.
+4. **Waiting on you.** Every call only the user can make, one bullet of
+   about 30 words each: the call, your pick, what it changes for users, the
+   evidence, the risk.
 5. **Next move.** The single most useful thing to do next, concrete enough
    to say yes to.
 

@@ -12,6 +12,7 @@ import { SlackLineResolver } from './application/slack-line.resolver';
 import { ConnectSlackCommandHandler } from './commands/connect-slack/connect-slack.command-handler';
 import { ConnectSlackHttpController } from './commands/connect-slack/connect-slack.http.controller';
 import { MarkSlackWorkingCommandHandler } from './commands/mark-slack-working/mark-slack-working.command-handler';
+import { NotifySlackOwnerCommandHandler } from './commands/notify-slack-owner/notify-slack-owner.command-handler';
 import { OpenSlackOwnerLinkCommandHandler } from './commands/open-slack-owner-link/open-slack-owner-link.command-handler';
 import { OpenSlackOwnerLinkHttpController } from './commands/open-slack-owner-link/open-slack-owner-link.http.controller';
 import { ReactOnSlackCommandHandler } from './commands/react-on-slack/react-on-slack.command-handler';
@@ -56,6 +57,7 @@ const commandHandlers: Provider[] = [
   OpenSlackOwnerLinkCommandHandler,
   RemoveSlackAccountCommandHandler,
   ReceiveSlackEventCommandHandler,
+  NotifySlackOwnerCommandHandler,
   ReplyOnSlackCommandHandler,
 ];
 

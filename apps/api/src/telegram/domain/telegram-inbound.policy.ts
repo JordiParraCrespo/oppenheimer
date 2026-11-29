@@ -1,3 +1,4 @@
+import { isLateChannelMessage } from '@oppenheimer/shared';
 import type { TelegramMessageDraft } from './telegram-message.types';
 
 /**
@@ -9,6 +10,10 @@ import type { TelegramMessageDraft } from './telegram-message.types';
  *   answers here (`new` and `stop` are the commands that act on it).
  * - `reply`: a fixed line and nothing else: the owner's `/help`, or the owner
  *   writing while no bot answers here.
+ * - `late`: the owner wrote, but the message reached us more than
+ *   `CHANNEL_LATE_AFTER_MINUTES` after it was sent (the host was offline):
+ *   kept as context, it wakes nothing, and the batch's newest is answered
+ *   with `TELEGRAM_LATE_LINE`.
  * - `stranger`: anyone else in a direct chat; held, with at most one fixed
  *   line a day (`TELEGRAM_STRANGER_LINE`).
  * - `ignore`: the bot's own messages, and every group message: groups are off,
@@ -18,6 +23,7 @@ export type TelegramInboundAction =
   | { kind: 'link'; code: string }
   | { kind: 'owner'; command: 'message' | 'new' | 'stop'; text: string }
   | { kind: 'reply'; text: string }
+  | { kind: 'late' }
   | { kind: 'stranger' }
   | { kind: 'ignore' };
 
@@ -37,6 +43,10 @@ export const TELEGRAM_LINKED_LINE =
 /** Sent when the owner writes and no Oppenheimer bot answers here. */
 export const TELEGRAM_NO_BOT_LINE =
   'No bot answers here yet. Choose one in Oppenheimer, under Settings → Telegram.';
+
+/** Sent once a batch, to the newest of the owner's messages that came late. */
+export const TELEGRAM_LATE_LINE =
+  'I was offline when you sent this, so I did not act on it. Send it again if you still need it.';
 
 /** The owner's `/help`. */
 export const TELEGRAM_HELP_LINE =
@@ -62,10 +72,14 @@ const OWNER_COMMANDS: Readonly<Record<string, TelegramInboundAction>> = {
 /** A bot command at the start of a message, optionally addressed (`/new@shop_helper_bot`). */
 const COMMAND = /^\/([a-z]+)(?:@\w+)?(?:\s+(\S+))?\s*$/i;
 
-/** What one received message comes to, for an account that knows `account`. */
+/** What one received message comes to, received at `receivedAt`, for an account that knows `account`. */
 export function telegramInboundAction(
   account: TelegramInboundAccount,
-  message: Pick<TelegramMessageDraft, 'chatKind' | 'fromBot' | 'senderId' | 'text' | 'media'>,
+  message: Pick<
+    TelegramMessageDraft,
+    'chatKind' | 'fromBot' | 'senderId' | 'text' | 'media' | 'sentAt'
+  >,
+  receivedAt: Date,
 ): TelegramInboundAction {
   if (message.fromBot || message.chatKind !== 'direct') return { kind: 'ignore' };
   const command = COMMAND.exec(message.text.trim());
@@ -74,6 +88,7 @@ export function telegramInboundAction(
   // The owner opening a link again (a second tap) is not a stranger.
   if (name === 'start' && command?.[2] && !isOwner) return { kind: 'link', code: command[2] };
   if (!isOwner) return { kind: 'stranger' };
+  if (isLateChannelMessage(message.sentAt, receivedAt)) return { kind: 'late' };
   const owned = name && Object.hasOwn(OWNER_COMMANDS, name) ? OWNER_COMMANDS[name] : undefined;
   if (owned?.kind === 'reply') return owned;
   if (!account.answeringBotId) return { kind: 'reply', text: TELEGRAM_NO_BOT_LINE };

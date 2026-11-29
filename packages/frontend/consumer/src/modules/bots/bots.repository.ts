@@ -133,6 +133,7 @@ function toBot(dto: BotResponseDto): BotEntity {
     dto.sections,
     dto.avatarFace,
     dto.unread,
+    dto.urgentNoticesTo ?? null,
   );
 }
 

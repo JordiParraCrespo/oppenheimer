@@ -270,6 +270,11 @@ export type PromptId =
   | "core/tools-images.needs-eyes"
   | "core/tools-images.views-spent"
   | "core/tools-notice.notice-sent"
+  | "core/tools-notice.notice-sent-urgent"
+  | "core/tools-notice.notice-sent-urgent-nowhere"
+  | "core/tools-notice.urgent-off"
+  | "core/tools-notice.urgent-unreachable"
+  | "core/tools-notice.notify-urgent"
   | "core/tools-notice.notices-spent"
   | "core/tools-notice.quiet-turn-answer"
   | "core/tools-notice.nothing-to-report-checked"
@@ -1438,6 +1443,9 @@ export interface PromptSlots {
   "core/tools-images.gone": { name: string };
   "core/tools-images.unreadable": { name: string };
   "core/tools-images.views-spent": { viewsPerTurn: string };
+  "core/tools-notice.notice-sent-urgent": { channel: string };
+  "core/tools-notice.notice-sent-urgent-nowhere": { why: string };
+  "core/tools-notice.urgent-unreachable": { channel: string };
   "core/tools-notice.notices-spent": { noticesPerTurn: string };
   "core/tools-notice.notify": { worthSaying: string; noticeTextMax: string; noticesPerTurn: string };
   "core/tools-permissions.owner-lacks-permission": { tool: string; permissionName: string; scope: string };
@@ -2148,6 +2156,11 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "core/tools-images.needs-eyes": "The model this turn runs on reads no images, so it cannot look at one. Say so.",
   "core/tools-images.views-spent": "Not shown: this turn has already looked at {{viewsPerTurn}} earlier images, the most one turn may. Answer from what you have seen.",
   "core/tools-notice.notice-sent": "Sent: your line is in the person's Inbox, in place of any earlier notice of yours. Do not repeat it in this turn.",
+  "core/tools-notice.notice-sent-urgent": "Sent: your line is in the person's Inbox, in place of any earlier notice of yours, and in their own chat on {{channel}}. Do not repeat it in this turn.",
+  "core/tools-notice.notice-sent-urgent-nowhere": "Sent: your line is in the person's Inbox, in place of any earlier notice of yours. It went nowhere else: {{why}} Do not repeat it in this turn.",
+  "core/tools-notice.urgent-off": "your settings send urgent notices to the Inbox alone.",
+  "core/tools-notice.urgent-unreachable": "you do not answer them on {{channel}} now, or it is not connected.",
+  "core/tools-notice.notify-urgent": "True only when they must see it soon: something broke, a deadline is close, or you are blocked on them. It also goes to their own chat on the channel your settings chose (Telegram, WhatsApp or Slack), if any. Leave it out for everything else.",
   "core/tools-notice.notices-spent": "Not sent: you have already sent {{noticesPerTurn}} notices this turn, the most one turn may send. Your last one stands.",
   "core/tools-notice.quiet-turn-answer": "Noted: nothing to report. End your turn now without writing anything: what you write after this is not kept.",
   "core/tools-notice.nothing-to-report-checked": "What you looked at, in a few words (open PRs, new mail); the chat shows it.",

@@ -29,12 +29,15 @@ function connected(): TelegramAccountEntity {
   return account;
 }
 
+const RECEIVED = new Date('2026-11-28T10:00:00Z');
+
 const direct = (senderId: string, text: string) => ({
   chatKind: 'direct' as const,
   fromBot: false,
   senderId,
   text,
   media: null,
+  sentAt: new Date('2026-11-28T09:59:30Z'),
 });
 
 describe('the owner link', () => {
@@ -78,39 +81,47 @@ describe('telegramInboundAction', () => {
   const owned = { ownerTelegramId: OWNER, answeringBotId: BOT };
 
   it('wakes the bot only for the owner in their own direct chat', () => {
-    expect(telegramInboundAction(owned, direct(OWNER, ' hi there '))).toEqual({
+    expect(telegramInboundAction(owned, direct(OWNER, ' hi there '), RECEIVED)).toEqual({
       kind: 'owner',
       command: 'message',
       text: 'hi there',
     });
-    expect(telegramInboundAction(owned, direct('222', 'hi'))).toEqual({ kind: 'stranger' });
-    expect(telegramInboundAction(owned, { ...direct(OWNER, 'hi'), chatKind: 'group' })).toEqual({
+    expect(telegramInboundAction(owned, direct('222', 'hi'), RECEIVED)).toEqual({
+      kind: 'stranger',
+    });
+    expect(
+      telegramInboundAction(owned, { ...direct(OWNER, 'hi'), chatKind: 'group' }, RECEIVED),
+    ).toEqual({
       kind: 'ignore',
     });
-    expect(telegramInboundAction(owned, { ...direct(OWNER, 'hi'), fromBot: true })).toEqual({
+    expect(
+      telegramInboundAction(owned, { ...direct(OWNER, 'hi'), fromBot: true }, RECEIVED),
+    ).toEqual({
       kind: 'ignore',
     });
   });
 
   it('reads a start code from anyone, and commands only from the owner', () => {
-    expect(telegramInboundAction(owned, direct('222', '/start abc_DEF-1'))).toEqual({
+    expect(telegramInboundAction(owned, direct('222', '/start abc_DEF-1'), RECEIVED)).toEqual({
       kind: 'link',
       code: 'abc_DEF-1',
     });
-    expect(telegramInboundAction(owned, direct('222', '/new'))).toEqual({ kind: 'stranger' });
+    expect(telegramInboundAction(owned, direct('222', '/new'), RECEIVED)).toEqual({
+      kind: 'stranger',
+    });
     // The owner tapping a link again is answered as the owner, never as a stranger.
-    expect(telegramInboundAction(owned, direct(OWNER, '/start abc_DEF-1'))).toEqual({
+    expect(telegramInboundAction(owned, direct(OWNER, '/start abc_DEF-1'), RECEIVED)).toEqual({
       kind: 'reply',
       text: TELEGRAM_HELP_LINE,
     });
-    expect(telegramInboundAction(owned, direct(OWNER, '/new@shop_bot'))).toMatchObject({
+    expect(telegramInboundAction(owned, direct(OWNER, '/new@shop_bot'), RECEIVED)).toMatchObject({
       kind: 'owner',
       command: 'new',
     });
-    expect(telegramInboundAction(owned, direct(OWNER, '/stop'))).toMatchObject({
+    expect(telegramInboundAction(owned, direct(OWNER, '/stop'), RECEIVED)).toMatchObject({
       command: 'stop',
     });
-    expect(telegramInboundAction(owned, direct(OWNER, '/help'))).toEqual({
+    expect(telegramInboundAction(owned, direct(OWNER, '/help'), RECEIVED)).toEqual({
       kind: 'reply',
       text: TELEGRAM_HELP_LINE,
     });
@@ -118,13 +129,30 @@ describe('telegramInboundAction', () => {
 
   it('tells the owner when no bot answers here, and wakes nothing', () => {
     expect(
-      telegramInboundAction({ ownerTelegramId: OWNER, answeringBotId: null }, direct(OWNER, 'hi')),
+      telegramInboundAction(
+        { ownerTelegramId: OWNER, answeringBotId: null },
+        direct(OWNER, 'hi'),
+        RECEIVED,
+      ),
     ).toEqual({ kind: 'reply', text: TELEGRAM_NO_BOT_LINE });
+  });
+
+  it('keeps an owner message that came after the host was offline as context, waking nothing', () => {
+    const backlog = { ...direct(OWNER, 'deploy it'), sentAt: new Date('2026-11-28T08:00:00Z') };
+    expect(telegramInboundAction(owned, backlog, RECEIVED)).toEqual({ kind: 'late' });
+    // A stranger's late message is still a stranger's: lateness never makes anyone the owner.
+    expect(telegramInboundAction(owned, { ...backlog, senderId: '222' }, RECEIVED)).toEqual({
+      kind: 'stranger',
+    });
   });
 
   it('treats everyone as a stranger before an owner is recorded', () => {
     expect(
-      telegramInboundAction({ ownerTelegramId: null, answeringBotId: BOT }, direct(OWNER, 'hi')),
+      telegramInboundAction(
+        { ownerTelegramId: null, answeringBotId: BOT },
+        direct(OWNER, 'hi'),
+        RECEIVED,
+      ),
     ).toEqual({ kind: 'stranger' });
   });
 });

@@ -20,6 +20,7 @@ import {
   type BotPermission,
   type BotProvider,
   type BotSection,
+  type BotUrgentChannel,
   botModelOf,
 } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
@@ -54,6 +55,8 @@ export interface BotProps {
   permission: BotPermission;
   /** Whether what it decides to remember is saved without asking. */
   learnAutomatically: boolean;
+  /** Where its urgent notices also go, in the owner's own chat there; null for the Inbox alone. */
+  urgentNoticesTo: BotUrgentChannel | null;
   /** The console sections it shows in beside Employees, each once; none when absent. */
   sections?: readonly BotSection[];
   /** When its chat last had a message, and the start of it; written by the chat, never an edit. */
@@ -98,6 +101,7 @@ export interface BotEdit {
   effort?: SessionEffort | null;
   permission?: BotPermission;
   learnAutomatically?: boolean;
+  urgentNoticesTo?: BotUrgentChannel | null;
   sections?: readonly BotSection[];
 }
 
@@ -114,6 +118,7 @@ export type BotEditedField =
   | 'effort'
   | 'permission'
   | 'learnAutomatically'
+  | 'urgentNoticesTo'
   | 'sections';
 
 /**
@@ -161,6 +166,7 @@ export class BotEntity extends AggregateRoot<BotProps> {
         ...engine,
         permission: props.permission ?? BOT_DEFAULT_PERMISSION,
         learnAutomatically: true,
+        urgentNoticesTo: null,
         sections: inSectionOrder(props.sections ?? []),
       },
     });
@@ -218,6 +224,9 @@ export class BotEntity extends AggregateRoot<BotProps> {
   get learnAutomatically(): boolean {
     return this.props.learnAutomatically;
   }
+  get urgentNoticesTo(): BotUrgentChannel | null {
+    return this.props.urgentNoticesTo;
+  }
   get sections(): readonly BotSection[] {
     return this.props.sections ?? [];
   }
@@ -272,6 +281,10 @@ export class BotEntity extends AggregateRoot<BotProps> {
     if (changes.learnAutomatically !== undefined) {
       props.learnAutomatically = changes.learnAutomatically;
       edited.add('learnAutomatically');
+    }
+    if (changes.urgentNoticesTo !== undefined) {
+      props.urgentNoticesTo = changes.urgentNoticesTo;
+      edited.add('urgentNoticesTo');
     }
     if (changes.sections !== undefined) {
       props.sections = inSectionOrder(changes.sections);

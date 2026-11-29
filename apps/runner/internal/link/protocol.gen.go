@@ -220,6 +220,7 @@ const (
 	TypeWhatsappState           = "whatsapp.state"
 	TypeWhatsappMessages        = "whatsapp.messages"
 	TypeWhatsappChats           = "whatsapp.chats"
+	TypeWhatsappIdentities      = "whatsapp.identities"
 	TypeWhatsappAck             = "whatsapp.ack"
 	TypeWhatsappSend            = "whatsapp.send"
 	TypeWhatsappSendVoice       = "whatsapp.send.voice"
@@ -318,6 +319,7 @@ var MessageTypes = []string{
 	TypeWhatsappState,
 	TypeWhatsappMessages,
 	TypeWhatsappChats,
+	TypeWhatsappIdentities,
 	TypeWhatsappAck,
 	TypeWhatsappSend,
 	TypeWhatsappSendVoice,
@@ -492,6 +494,8 @@ func NewMessage(messageType string) (any, bool) {
 		return new(WhatsappMessages), true
 	case TypeWhatsappChats:
 		return new(WhatsappChats), true
+	case TypeWhatsappIdentities:
+		return new(WhatsappIdentities), true
 	case TypeWhatsappAck:
 		return new(WhatsappAck), true
 	case TypeWhatsappSend:
@@ -1335,6 +1339,18 @@ type WhatsappKnownChat struct {
 	ChatID   string `json:"chatId"`
 	ChatKind string `json:"chatKind"`
 	ChatName string `json:"chatName,omitempty"`
+}
+
+// WhatsappIdentities is the `whatsapp.identities` message.
+type WhatsappIdentities struct {
+	Type    string                      `json:"type"`
+	Changes []WhatsappIdentitiesChanges `json:"changes"`
+}
+
+// WhatsappIdentitiesChanges is WhatsappIdentities.Changes.
+type WhatsappIdentitiesChanges struct {
+	Phone string    `json:"phone"`
+	At    time.Time `json:"at"`
 }
 
 // WhatsappAck is the `whatsapp.ack` message.
