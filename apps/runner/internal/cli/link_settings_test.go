@@ -46,9 +46,10 @@ func newSettingsHarness(t *testing.T) *settingsHarness {
 		})},
 		identity: pairdomain.Identity{HostID: "host-1", AccountID: "acct"},
 		logger:   logger, client: s.sent, reporter: link.NewReporter("run-test", s.sent, logger),
-		attachments: map[uint32]*attachment{}, decided: map[string]bool{},
-		life: context.Background(), lanes: newLanes(),
+		decided: map[string]bool{},
+		life:    context.Background(), lanes: newLanes(),
 	}
+	s.h.startHost()
 	t.Cleanup(func() { s.h.lanes.close(5 * time.Second) })
 	s.h.Connected(context.Background(), 1)
 	return s

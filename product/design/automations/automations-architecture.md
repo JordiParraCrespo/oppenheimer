@@ -422,7 +422,10 @@ closed, its branch pushed, and the run reads "Archived".
 4. **Resume and results**: Continue this run, Open in terminal, the
    worktree retention, results linked from our App's events, the push log.
 5. **Later**: Slack and Linear sources with reply bindings, the push
-   guardrails, `requires_action` approvals, ownership transfer.
+   guardrails, `requires_action` approvals, ownership transfer. Slack's
+   source without reply bindings is built (2026-11-29): a bot's routine on
+   new messages in channels its app is in (`design/channels/slack-for-bots.md`
+   §2a), subject `slack_channel`, filtered by author.
 
 ## Open
 

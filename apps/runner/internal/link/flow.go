@@ -1,33 +1,32 @@
-package cli
+package link
 
 import (
 	"context"
 	"sync"
-
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 )
 
-// flowWindow is one attachment's credit, against link.CreditWindow (256 KB,
+// FlowWindow is one attachment's credit, against CreditWindow (256 KB,
 // from the protocol's constants): bytes sent minus bytes the browser
 // acknowledged consuming. A pump acquires before every read and blocks while
 // the window is spent; a credit or a close wakes it.
-type flowWindow struct {
+type FlowWindow struct {
 	mu       sync.Mutex
 	cond     *sync.Cond
 	inFlight int
 	closed   bool
 }
 
-func newFlowWindow() *flowWindow {
-	w := &flowWindow{}
+// NewFlowWindow is an empty window.
+func NewFlowWindow() *FlowWindow {
+	w := &FlowWindow{}
 	w.cond = sync.NewCond(&w.mu)
 	return w
 }
 
-// acquire blocks until at least one byte of window is free, or the
+// Acquire blocks until at least one byte of window is free, or the
 // attachment closes or ctx ends. It answers false when there is nothing
 // left to read for.
-func (w *flowWindow) acquire(ctx context.Context) bool {
+func (w *FlowWindow) Acquire(ctx context.Context) bool {
 	stop := context.AfterFunc(ctx, func() {
 		w.mu.Lock()
 		w.cond.Broadcast()
@@ -36,21 +35,21 @@ func (w *flowWindow) acquire(ctx context.Context) bool {
 	defer stop()
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	for w.inFlight >= link.CreditWindow && !w.closed && ctx.Err() == nil {
+	for w.inFlight >= CreditWindow && !w.closed && ctx.Err() == nil {
 		w.cond.Wait()
 	}
 	return !w.closed && ctx.Err() == nil
 }
 
-// sent records bytes queued for the browser.
-func (w *flowWindow) sent(n int) {
+// Sent records bytes queued for the browser.
+func (w *FlowWindow) Sent(n int) {
 	w.mu.Lock()
 	w.inFlight += n
 	w.mu.Unlock()
 }
 
-// credit records bytes the browser consumed.
-func (w *flowWindow) credit(n int) {
+// Credit records bytes the browser consumed.
+func (w *FlowWindow) Credit(n int) {
 	w.mu.Lock()
 	w.inFlight -= n
 	if w.inFlight < 0 {
@@ -60,17 +59,17 @@ func (w *flowWindow) credit(n int) {
 	w.mu.Unlock()
 }
 
-// reset forgets every byte in flight. For bytes that will never be credited:
+// Reset forgets every byte in flight. For bytes that will never be credited:
 // those the direct path was carrying when it closed. A late credit for one
-// that did arrive is clamped at zero by credit.
-func (w *flowWindow) reset() {
+// that did arrive is clamped at zero by Credit.
+func (w *FlowWindow) Reset() {
 	w.mu.Lock()
 	w.inFlight = 0
 	w.cond.Broadcast()
 	w.mu.Unlock()
 }
 
-func (w *flowWindow) close() {
+func (w *FlowWindow) Close() {
 	w.mu.Lock()
 	w.closed = true
 	w.cond.Broadcast()

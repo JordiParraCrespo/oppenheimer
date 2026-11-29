@@ -433,6 +433,7 @@
       "AUTOMATIONS_013": "The routine is paused. Turn it back on from the Routines tab.",
       "AUTOMATIONS_014": "This routine has no webhook trigger. Ask the bot to add one first.",
       "AUTOMATIONS_015": "Webhook signing isn't set up on this deployment.",
+      "AUTOMATIONS_016": "The bot's Slack app can't read that channel. Check it's connected and invited to the channel.",
       "TASKS_001": "That task doesn't exist, or it was deleted.",
       "TASKS_002": "That milestone doesn't exist, or it was deleted.",
       "TASKS_004": "That project can't take tasks. It may have been archived.",
@@ -2229,6 +2230,7 @@
         "bot_provider_missing": "the bot’s model provider has no key or sign-in",
         "owner_lost_access": "its owner can no longer run it",
         "unattended": "you were away; it starts again now that you are back",
+        "slack_access_lost": "its Slack app can no longer read a channel it watches",
         "unknown": "something went wrong"
       },
       "openSession": "Open session",
@@ -2550,6 +2552,7 @@
         "github": "GitHub · {{when}}",
         "gmail": "Gmail · {{when}}",
         "webhook": "Webhook · {{when}}",
+        "slack": "Slack · {{when}}",
         "last": "Last",
         "next": "Next",
         "more": "Show more",
@@ -2607,6 +2610,37 @@
           "signHow": "Send x-oppenheimer-signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of “<t>.<body>” with this secret>. Requests more than five minutes old are refused.",
           "done": "Done",
           "failed": "Could not make the URL."
+        },
+        "recent": "Recent runs",
+        "outcome": {
+          "queued": "Queued",
+          "running": "Running",
+          "quiet": "Ran, nothing to tell you",
+          "replied": "Ran and wrote in the chat",
+          "notified": "Ran and sent you an Inbox notice",
+          "completed": "Ran",
+          "failed": "Failed",
+          "cancelled": "Stopped",
+          "expired": "Expired before it could run"
+        },
+        "notice": {
+          "sent": "Inbox notice sent",
+          "failed": "Inbox notice not delivered"
+        },
+        "health": {
+          "gmail": "Gmail",
+          "account": "Gmail · {{account}}",
+          "ok": "Checked {{when}}",
+          "unchecked": "Not checked yet",
+          "disconnected": "Disconnected: reconnect it in Settings → Mail. No mail is being checked.",
+          "failing": {
+            "disconnected": "Could not be read since {{when}}: reconnect it in Settings → Mail.",
+            "rate_limited": "Gmail's limit was reached at {{when}}; new mail waits for the next check.",
+            "unavailable": "Could not be read since {{when}}; it is tried again every minute."
+          },
+          "historyReset": "Checked {{when}}. Gmail dropped its history at {{reset}}, so mail from before then was not checked.",
+          "missing": "This Gmail account is no longer connected. Ask the bot in chat to watch another.",
+          "loadFailed": "Could not read how this routine's Gmail account is doing."
         }
       },
       "homeHost": {
@@ -2901,7 +2935,8 @@
       "not_launchable": "Skipped: the session could not start",
       "agent_unavailable": "Skipped: the agent is not on the host",
       "unattended": "Skipped: its bot’s owner is away",
-      "idle": "Skipped: nothing new since the last heartbeat"
+      "idle": "Skipped: nothing new since the last heartbeat",
+      "slack_access": "Skipped: its bot’s Slack app can no longer read that channel"
     },
     "pausedReason": {
       "user": "Paused. Triggers are ignored until you resume it; Run now still works.",
@@ -2909,7 +2944,8 @@
       "host_unpaired": "Paused because its host was removed. Pick another host in Edit to resume it.",
       "owner_lost_access": "Paused because its owner can no longer run it.",
       "bot_provider_missing": "Paused because its bot’s model provider has no key or sign-in. Add one, then resume it.",
-      "cloud_key_missing": "Paused because its owner has no key for its cloud provider, or the provider refused it. Connect it in Settings → Cloud agents, then resume it."
+      "cloud_key_missing": "Paused because its owner has no key for its cloud provider, or the provider refused it. Connect it in Settings → Cloud agents, then resume it.",
+      "slack_access_lost": "Paused because its bot’s Slack app can no longer read a channel it watches: the app was disconnected, uninstalled or refused, or removed from the channel, or the channel was archived. Fix it on the bot’s Gateways page or invite the app back, then resume it."
     },
     "frequency": {
       "once": {
@@ -3006,6 +3042,8 @@
       "mail": "New mail matching “{{query}}”",
       "anyMail": "Any new mail",
       "webhook": "Something posted to its URL",
+      "slack_one": "New Slack message in {{count}} channel",
+      "slack_other": "New Slack messages in {{count}} channels",
       "more": "{{summary}} +{{count}}",
       "manual": "Manual only",
       "monFri": "Mon–Fri",
@@ -3138,6 +3176,7 @@
       "targeting": "targeting",
       "labeled": "labeled",
       "matching": "matching",
+      "from": "from",
       "anyBranch": "any branch",
       "anyLabel": "any label",
       "branchPlaceholder": "Branch name",

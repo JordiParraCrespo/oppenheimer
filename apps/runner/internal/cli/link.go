@@ -44,10 +44,7 @@ const (
 	laneHostUpdate    = "host:update"
 	laneHostPreflight = "host:preflight"
 	laneRepoPrepare   = "repo:"
-	laneFsList        = "fs:list"
-	laneFsFind        = "fs:find"
 	lanePortList      = "port:list:"
-	laneCloudReply    = "cloud:reply:"
 )
 
 // linkSender is the slice of the link the handler writes through, so a test
@@ -64,16 +61,9 @@ type linkSender interface {
 // (they outlive no epoch).
 type linkHandler struct {
 	app *App
-	// execs answers a retried `host.exec` with the run it already made.
-	execs replays[link.HostExecResult]
 	// drives answers a retried `terminal.drive` with the screen it already
 	// left, instead of typing its text a second time.
-	drives replays[link.TerminalScreen]
-	// shots answers a retried `computer.act` with the screen it already
-	// left, instead of clicking a second time.
-	shots replays[link.ComputerScreen]
-	// pages answers a retried `browser.act` with the page it already left.
-	pages    replays[link.BrowserPage]
+	drives   link.Replays[link.TerminalScreen]
 	identity pairdomain.Identity
 	logger   *slog.Logger
 	client   linkSender
@@ -128,25 +118,11 @@ type linkHandler struct {
 	// not send it twice.
 	codexReporting sync.Map
 
-	mu          sync.Mutex
-	attachments map[uint32]*attachment
-	// screens are the browsers watching a session's device, by attachment id.
-	screens map[uint32]*deviceAttachment
-	// tunnels are the relay's connections to sessions' ports, by attachment id.
-	tunnels map[uint32]*tunnel
-	// opening holds the port attachments still being dialled, true once the
-	// relay hung one up meanwhile: the open sees it and closes what it dialled.
-	opening map[uint32]bool
-	// earlyResize holds a viewport that arrived before its attachment was
-	// registered, by attachment id. The browser sends its size the moment the
-	// socket opens, which is while the host is still opening the PTY; applied
-	// by attach once the attachment exists, so the pane is not left at 80x24.
-	earlyResize map[uint32]link.SessionResize
-	epoch       uint64
-	// linkUp is whether epoch's link is still up. Disconnected clears it
-	// without a new epoch, so an attach finishing after the drop sees that
-	// the link it was for is gone.
-	linkUp bool
+	// streams are the open attachments (terminals, port tunnels, device
+	// screens) and the link they belong to.
+	streams link.Streams
+
+	mu sync.Mutex
 	// decided holds the sessions whose stop the control plane ordered: the
 	// API already wrote that entry, so the observation it causes is not
 	// reported a second time. A stop the host sees on its own — tmux gone
@@ -160,7 +136,7 @@ type attachment struct {
 	window    int
 	pty       sessionsapp.Attachment
 	cancel    context.CancelFunc
-	flow      *flowWindow
+	flow      *link.FlowWindow
 	// epoch is the link that allocated the id, for the log.
 	epoch uint64
 	// input is the keystrokes waiting for the PTY. inputPump writes them, so
@@ -185,8 +161,11 @@ type attachment struct {
 
 // stop ends an attachment's PTY, its reads and its direct path. The caller
 // has already taken it out of the table (or is replacing the table).
+// Credit is the browser's acknowledgement of bytes it consumed.
+func (att *attachment) Credit(bytes int) { att.flow.Credit(bytes) }
+
 func (att *attachment) stop() {
-	att.flow.close()
+	att.flow.Close()
 	att.cancel()
 	_ = att.pty.Close()
 	att.path.close()
@@ -211,14 +190,14 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 	life, endLife := context.WithCancel(ctx)
 	defer endLife()
 	handler := &linkHandler{
-		app: a, identity: identity, logger: logger, attachments: map[uint32]*attachment{}, earlyResize: map[uint32]link.SessionResize{},
+		app: a, identity: identity, logger: logger,
 		decided:   map[string]bool{},
 		bootToken: a.Pairing.BootToken, life: life, endLife: endLife, lanes: newLanes(),
 		direct: direct.NewAnswerer(direct.Options{Logger: logger, Prove: func(transcript []byte) ([]byte, []byte, error) {
 			return a.Pairing.ProveDirect(transcript)
 		}}),
-		devices: a.Devices, screens: map[uint32]*deviceAttachment{},
-		ports: a.Ports, tunnels: map[uint32]*tunnel{}, opening: map[uint32]bool{},
+		devices: a.Devices,
+		ports:   a.Ports,
 		desktop: a.Desktop,
 	}
 	client, err := link.New(link.Options{
@@ -248,6 +227,8 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 	a.Credentials = handler.credentials
 	a.Sessions.SetPublisher(handler)
 	a.Link = client
+	handler.startHost()
+	handler.startSessionReads()
 	handler.startWhatsApp(logger)
 	handler.startTelegram(logger)
 	go handler.retryEvents(life)
@@ -385,20 +366,18 @@ func (h *linkHandler) heartbeatFrom(facts hostdomain.Facts) link.Heartbeat {
 func (h *linkHandler) currentEpoch() uint64 {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.epoch
+	return h.streams.Epoch()
 }
 
 // liveEpoch reports whether epoch's link is the one up.
 func (h *linkHandler) liveEpoch(epoch uint64) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.linkUp && h.epoch == epoch
+	return h.streams.Live(epoch)
 }
 
 func (h *linkHandler) Connected(_ context.Context, epoch uint64) {
-	h.mu.Lock()
-	h.epoch, h.linkUp = epoch, true
-	h.mu.Unlock()
+	h.streams.Connected(epoch)
 	// Whatever was not acked before the drop is sent again; the keys make the
 	// resend free on the other side.
 	h.reporter.Resend()
@@ -411,32 +390,34 @@ func (h *linkHandler) Disconnected(uint64) {
 	// The control plane drained its attachment table when the socket went, so
 	// every PTY here is streaming to nobody: close them, and the browsers
 	// reattach through the next epoch with fresh ids.
-	h.mu.Lock()
-	open := h.attachments
-	h.attachments = map[uint32]*attachment{}
-	screens := h.screens
-	h.screens = map[uint32]*deviceAttachment{}
-	tunnels := h.tunnels
-	h.tunnels = map[uint32]*tunnel{}
-	h.linkUp = false
-	h.mu.Unlock()
-	for _, att := range open {
-		att.stop()
+	for _, st := range h.streams.Disconnected() {
+		stopStream(st)
 	}
-	h.stopScreens(screens)
-	stopTunnels(tunnels)
+}
+
+// stopStream ends an attachment whose link is gone, whatever its kind.
+func stopStream(st link.Stream) {
+	switch st := st.(type) {
+	case *attachment:
+		st.stop()
+	case *deviceAttachment:
+		st.cancel()
+	case *tunnel:
+		st.close()
+	}
 }
 
 // Frame is a browser's keystrokes for an attachment. It runs on the read
 // loop, so it only queues them: the attachment's inputPump writes them to the
 // PTY, whose write blocks once the client behind it stops reading.
 func (h *linkHandler) Frame(_ context.Context, attachmentID uint32, bytes []byte) {
-	if t := h.tunnelByID(attachmentID); t != nil {
+	st := h.streams.Get(attachmentID)
+	if t, ok := st.(*tunnel); ok {
 		h.tunnelFrame(t, bytes)
 		return
 	}
-	att := h.attachmentByID(attachmentID)
-	if att == nil || att.readOnly {
+	att, ok := st.(*attachment)
+	if !ok || att.readOnly {
 		return
 	}
 	// The frame may be a view into the read buffer, which is not ours to keep.
@@ -600,12 +581,8 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 	case "attachment.credit":
 		var m link.AttachmentCredit
 		if msg.Decode(&m) == nil {
-			if att := h.attachmentByID(m.AttachmentID); att != nil {
-				att.flow.credit(m.Bytes)
-			} else if t := h.tunnelByID(m.AttachmentID); t != nil {
-				t.credit(m.Bytes)
-			} else if screen := h.screenByID(m.AttachmentID); screen != nil {
-				screen.credit(m.Bytes)
+			if st := h.streams.Get(m.AttachmentID); st != nil {
+				st.Credit(m.Bytes)
 			}
 		}
 	case link.TypeDeviceAttach:
@@ -639,14 +616,6 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 		if msg.Decode(&m) == nil {
 			h.dropScreen(m.AttachmentID)
 		}
-	case link.TypeCloudReply:
-		var m link.CloudReply
-		if msg.Decode(&m) == nil {
-			// A round trip to claude.ai: off the read loop, one at a time per
-			// cloud session so two replies reach it in the order they came.
-			received := time.Now()
-			h.lanes.run(laneCloudReply+m.CloudSessionID, func() { h.cloudReply(h.life, m, received) })
-		}
 	case link.TypePortList:
 		var m link.PortList
 		if msg.Decode(&m) == nil {
@@ -660,9 +629,7 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 			// Known as opening from here, so a port.close that overtakes the
 			// dial is not lost.
 			epoch := h.currentEpoch()
-			h.mu.Lock()
-			h.opening[m.AttachmentID] = false
-			h.mu.Unlock()
+			h.streams.Dialing(m.AttachmentID)
 			go func() {
 				if h.liveEpoch(epoch) {
 					h.portOpen(m, epoch)
@@ -680,9 +647,7 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 			// Signing in to the server is a round trip or two: off the read
 			// loop, and known as opening from here, as a port is.
 			epoch := h.currentEpoch()
-			h.mu.Lock()
-			h.opening[m.AttachmentID] = false
-			h.mu.Unlock()
+			h.streams.Dialing(m.AttachmentID)
 			go func() {
 				if h.liveEpoch(epoch) {
 					h.desktopOpen(m, epoch)
@@ -723,20 +688,6 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 			// other stores and every session go on meanwhile.
 			h.lanes.run(laneRepoPrepare+m.WorkspaceID+"/"+m.RepositoryFullName, func() { h.prepareRepository(h.life, m) })
 		}
-	case link.TypeFsList:
-		var m link.FsList
-		if msg.Decode(&m) == nil {
-			// Off the read loop like any command, on a lane of its own: a
-			// slow disk delays the next listing, never a session.
-			h.lanes.run(laneFsList, func() { h.listFolders(m) })
-		}
-	case link.TypeHostExec:
-		var m link.HostExec
-		if msg.Decode(&m) == nil {
-			// Up to its timeout, on the daemon's context like an update: a
-			// run outlives the link it was asked on and answers on the next.
-			h.lanes.run(laneExec+m.CommandID, func() { h.exec(h.life, m) })
-		}
 	case link.TypeTerminalDrive:
 		var m link.TerminalDrive
 		if msg.Decode(&m) == nil {
@@ -744,49 +695,10 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 			// the order they were sent and never into each other.
 			h.lanes.run(laneTerminal+m.SessionID, func() { h.driveTerminal(h.life, m) })
 		}
-	case link.TypeComputerAct:
-		var m link.ComputerAct
-		if msg.Decode(&m) == nil {
-			// One lane for the host: there is one mouse, so actions happen in
-			// the order they were sent.
-			h.lanes.run(laneComputer, func() { h.computerAct(h.life, m) })
-		}
-	case link.TypeHostSettingsSet:
-		var m link.HostSettingsSet
-		if msg.Decode(&m) == nil {
-			h.lanes.run(laneSettings, func() { h.setSettings(m) })
-		}
-	case link.TypeBrowserAct:
-		var m link.BrowserAct
-		if msg.Decode(&m) == nil {
-			// One lane per bot's browser, so its actions keep their order
-			// and two bots never wait on each other.
-			h.lanes.run(laneBrowser+m.Browser, func() { h.browserAct(h.life, m) })
-		}
-	case link.TypeFsFind:
-		var m link.FsFind
-		if msg.Decode(&m) == nil {
-			// Its own lane, apart from listings: a search walks for up to a
-			// moment, and stepping through folders must not wait on it.
-			h.lanes.run(laneFsFind, func() { h.findFolders(m) })
-		}
 	case link.TypeSharedPreviewGet:
 		var m link.SharedPreviewGet
 		if msg.Decode(&m) == nil {
 			h.lanes.run(laneSharedPreview, func() { h.sharedPreview(m) })
-		}
-	case link.TypeTranscriptRead:
-		var m link.TranscriptRead
-		if msg.Decode(&m) == nil {
-			h.lanes.run(laneTranscriptRead, func() { h.transcriptRead(m) })
-		}
-	case link.TypeSessionChangesRead:
-		var m link.SessionChangesRead
-		if msg.Decode(&m) == nil {
-			// The read's time starts now, not when it leaves the lane: the
-			// control plane's wait does, and reads queue behind each other.
-			arrived := time.Now()
-			h.lanes.run(laneChangesRead, func() { h.changesRead(h.life, arrived, m) })
 		}
 	case "host.update":
 		var m link.HostUpdate

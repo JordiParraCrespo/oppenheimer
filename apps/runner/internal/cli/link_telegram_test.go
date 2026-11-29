@@ -61,8 +61,8 @@ func telegramHandler(t *testing.T, offered bool) (*linkHandler, *capturedLink, *
 	}
 	h := &linkHandler{
 		app: a, logger: logger, client: sent, reporter: link.NewReporter("run-test", sent, logger),
-		attachments: map[uint32]*attachment{}, decided: map[string]bool{},
-		life: context.Background(), lanes: newLanes(),
+		decided: map[string]bool{},
+		life:    context.Background(), lanes: newLanes(),
 	}
 	t.Cleanup(func() { h.lanes.close(time.Second) })
 	h.startTelegram(logger)

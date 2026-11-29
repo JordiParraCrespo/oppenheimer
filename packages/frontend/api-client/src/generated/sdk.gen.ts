@@ -2255,7 +2255,7 @@ export const updateAutomationSettings = <ThrowOnError extends boolean = false>(o
 /**
  * List a bot’s routines
  *
- * The routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run and its latest run. A bot makes and changes them in chat; this is what its Routines tab reads.
+ * The routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run, its latest run and its recent runs (skips included, each with how its turn ended and whether its Inbox notice was sent). A bot makes and changes them in chat; this is what its Routines tab reads.
  */
 export const findBotRoutines = <ThrowOnError extends boolean = false>(options: Options<FindBotRoutinesData, ThrowOnError>): RequestResult<FindBotRoutinesResponses, FindBotRoutinesErrors, ThrowOnError> => (options.client ?? client).get<FindBotRoutinesResponses, FindBotRoutinesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
