@@ -37,6 +37,7 @@ describe('storedRailOrder', () => {
       'automations',
       'bots',
       'pulls',
+      'artifacts',
     ]);
   });
 
@@ -49,6 +50,7 @@ describe('storedRailOrder', () => {
       'bots',
       'sessions',
       'pulls',
+      'artifacts',
     ]);
   });
 
@@ -89,6 +91,7 @@ describe('useRailOrder', () => {
       'sessions',
       'pulls',
       'automations',
+      'artifacts',
     ]);
     expect(storedRailOrder()).toEqual([
       'inbox',
@@ -97,6 +100,7 @@ describe('useRailOrder', () => {
       'sessions',
       'pulls',
       'automations',
+      'artifacts',
     ]);
   });
 
