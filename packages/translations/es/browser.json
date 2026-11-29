@@ -4517,6 +4517,7 @@
       "peopleWithAccess": "Personas con acceso",
       "owner": "Propietario",
       "generalAccess": "Acceso general",
+      "generalAccessIs": "Acceso general: {{value}}",
       "access": {
         "private": {
           "label": "Solo tú",

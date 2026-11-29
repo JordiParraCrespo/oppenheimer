@@ -40,6 +40,7 @@
     "peopleWithAccess": "People with access",
     "owner": "Owner",
     "generalAccess": "General access",
+    "generalAccessIs": "General access: {{value}}",
     "access": {
       "private": {
         "label": "Only you",

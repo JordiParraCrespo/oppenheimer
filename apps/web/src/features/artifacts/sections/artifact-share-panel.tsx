@@ -87,7 +87,9 @@ export function ArtifactSharePanel({
                     variant="ghost"
                     size="sm"
                     disabled={busy || (!sharingOn && access === 'private')}
-                    aria-label={t('artifacts.share.generalAccess')}
+                    aria-label={t('artifacts.share.generalAccessIs', {
+                      value: t(`artifacts.share.access.${access}.label`),
+                    })}
                     className="-ml-1.5 gap-1 text-fg"
                   />
                 }
