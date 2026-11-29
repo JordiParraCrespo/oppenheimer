@@ -352,6 +352,7 @@ export type {
   SessionTranscriptPartResponseDto,
   SessionWindowsResponseDto,
   SetBotToolDecisionRequest,
+  SetClaudeRemoteControlRequest,
   SetRepositoryWatchRequest,
   SetSessionSharePeopleRequest,
   SetSessionVisibilityRequest,

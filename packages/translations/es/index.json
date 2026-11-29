@@ -395,6 +395,7 @@
       "PROFILE_CLIENT_011": "Esa imagen es demasiado grande. Elige una de menos de 2 MB.",
       "PROFILE_CLIENT_012": "No hemos podido enviar la confirmación a esa dirección.",
       "PROFILE_CLIENT_013": "No hemos podido eliminar tu cuenta. No se ha borrado nada.",
+      "PROFILE_CLIENT_014": "No hemos podido cambiar Mostrar las sesiones en la app de Claude. Sigue como estaba.",
       "FLAG_001": "Ese feature flag no existe.",
       "FLAG_002": "Esas reglas de segmentación no son válidas para este flag.",
       "FLAG_003": "Esta funcionalidad no está disponible en este momento.",
@@ -5025,9 +5026,18 @@
     },
     "agents": {
       "title": "Agentes",
+      "tabs": {
+        "label": "Vistas de agentes",
+        "new-session": "Nueva sesión",
+        "claude-code": "Claude Code"
+      },
+      "pageHint": "Los agentes que ejecutan tus sesiones y cómo se inician.",
       "hint": "Qué agentes ofrece Nueva sesión en este dispositivo. Una sesión que ya usa uno que ocultes lo conserva.",
       "show": "Mostrar {{agent}} en Nueva sesión",
-      "lastShown": "Nueva sesión necesita al menos un agente que ofrecer."
+      "lastShown": "Nueva sesión necesita al menos un agente que ofrecer.",
+      "remoteControl": "Mostrar las sesiones en la app de Claude",
+      "remoteControlHint": "Tus hosts inician las sesiones de Claude Code con Remote Control, así que también se abren en la app de Claude y en claude.ai/code. Una sesión lo toma en su próximo inicio o reinicio. Necesita Claude Code con sesión iniciada en claude.ai en el host.",
+      "remoteControlFailed": "No se ha podido cambiar Mostrar las sesiones en la app de Claude."
     },
     "about": {
       "title": "Acerca de",

@@ -11,3 +11,6 @@ export const HOST_METADATA_REPOSITORY = Symbol('HOST_METADATA_REPOSITORY');
 export const IP_GEOLOCATION = Symbol('IP_GEOLOCATION');
 /** The pre-`cache:` replay markers; one release only (see `LegacyReplayMarkerPort`). */
 export const LEGACY_REPLAY_MARKER = Symbol('LEGACY_REPLAY_MARKER');
+
+/** Sends the account's "Show sessions in the Claude app" to its hosts (`HostRemoteControlPort`). */
+export const HOST_REMOTE_CONTROL = Symbol('HOST_REMOTE_CONTROL');

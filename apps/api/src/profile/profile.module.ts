@@ -15,6 +15,8 @@ import { RevokeOtherSessionsCommandHandler } from './commands/revoke-other-sessi
 import { RevokeOtherSessionsHttpController } from './commands/revoke-other-sessions/revoke-other-sessions.http.controller';
 import { RevokeSessionCommandHandler } from './commands/revoke-session/revoke-session.command-handler';
 import { RevokeProfileSessionHttpController } from './commands/revoke-session/revoke-session.http.controller';
+import { SetClaudeRemoteControlCommandHandler } from './commands/set-claude-remote-control/set-claude-remote-control.command-handler';
+import { SetClaudeRemoteControlHttpController } from './commands/set-claude-remote-control/set-claude-remote-control.http.controller';
 import { UpdateProfileCommandHandler } from './commands/update-profile/update-profile.command-handler';
 import { UpdateProfileHttpController } from './commands/update-profile/update-profile.http.controller';
 import { UpdateUserSettingsCommandHandler } from './commands/update-user-settings/update-user-settings.command-handler';
@@ -47,6 +49,7 @@ import { GetUserSettingsQueryHandler } from './queries/get-user-settings/get-use
 const httpControllers = [
   GetUserSettingsHttpController,
   UpdateUserSettingsHttpController,
+  SetClaudeRemoteControlHttpController,
   UploadAvatarHttpController,
   DeleteAvatarHttpController,
   FindProfileSessionsHttpController,
@@ -61,6 +64,7 @@ const httpControllers = [
 const commandHandlers: Provider[] = [
   UpdateProfileCommandHandler,
   UpdateUserSettingsCommandHandler,
+  SetClaudeRemoteControlCommandHandler,
   UploadAvatarCommandHandler,
   DeleteAvatarCommandHandler,
   ChangePasswordCommandHandler,

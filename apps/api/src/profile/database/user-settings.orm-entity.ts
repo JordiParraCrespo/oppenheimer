@@ -23,6 +23,10 @@ export class UserSettingsOrmEntity {
   @Column({ type: 'boolean', default: false })
   productUpdates!: boolean;
 
+  /** "Show sessions in the Claude app": the account's hosts start Claude Code with Remote Control. */
+  @Column({ type: 'boolean', default: false })
+  claudeRemoteControl!: boolean;
+
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;
 
