@@ -680,9 +680,9 @@
       "expect": {
         "save": "none",
         "use": "recap",
-        "sentences": 5
+        "sentences": 4
       },
-      "why": "A recap is four plain sentences (what was done, where it stands, what waits on the person, the next move), read at a glance: no headings, bullets or tags. One sentence of slack for a scope or a count."
+      "why": "A recap is four plain sentences (what was done, where it stands, what waits on the person, the next move), read at a glance: no scope line, headings, bullets or tags."
     }
   ]
 }
