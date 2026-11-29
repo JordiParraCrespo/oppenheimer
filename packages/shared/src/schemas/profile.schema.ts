@@ -145,7 +145,7 @@ export const userSessionResponseSchema = z.object({
 
 /**
  * "Show sessions in the Claude app": whether the account's hosts start their
- * Claude Code sessions with Remote Control. Its own route (`hosts:write`), not
+ * Claude Code sessions with Remote Control. Its own route (`claude-app:write`), not
  * part of the preferences' replace: it changes what every host does.
  */
 export const updateClaudeRemoteControlSchema = z.object({

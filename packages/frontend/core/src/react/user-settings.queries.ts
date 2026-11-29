@@ -23,9 +23,10 @@ export function useUserSettings(
 }
 
 /**
- * Turns "Show sessions in the Claude app" on or off. The answer is the whole
- * settings record, written into the cache so the switch shows what the API
- * saved, not what was asked.
+ * Turns "Show sessions in the Claude app" on or off. A settings read already
+ * in flight is cancelled first, so it cannot land after the save with the old
+ * value; the answer is the whole settings record, written into the cache so
+ * the switch shows what the API saved, not what was asked.
  */
 export function useSetClaudeRemoteControl(
   options?: HookMutationOptions<UserSettingsEntity, Error, boolean>,
@@ -38,5 +39,9 @@ export function useSetClaudeRemoteControl(
     ...withCacheOnSuccess(options, (settings) => {
       queryClient.setQueryData(userSettingsKeys.me(), settings);
     }),
+    onMutate: async (...args) => {
+      await queryClient.cancelQueries({ queryKey: userSettingsKeys.me() });
+      return options?.onMutate?.(...args);
+    },
   });
 }

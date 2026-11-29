@@ -8,6 +8,11 @@
 export interface HostRemoteControlPort {
   /** At a host's hello: what its owner's switch says now. */
   sendToHost(hostId: string): Promise<void>;
-  /** When the owner changed the switch: every one of their paired hosts online now. */
-  sendToOwner(ownerUserId: string, enabled: boolean): Promise<void>;
+  /**
+   * When the owner changed the switch: what it says now, re-read here, to
+   * every one of their paired hosts online. Never the value the change
+   * carried: a delivery retried after a later change would put the old one
+   * back.
+   */
+  sendToOwner(ownerUserId: string): Promise<void>;
 }

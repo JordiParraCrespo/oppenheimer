@@ -24,18 +24,23 @@ export class HostRemoteControlResolver implements HostRemoteControlPort {
   async sendToHost(hostId: string): Promise<void> {
     const host = await this.hosts.findOneByIdForMachine(hostId);
     if (host.isNone() || host.unwrap().unpairedAt) return;
-    const owner = host.unwrap().ownerUserId;
-    const settings = await this.settings.findOneById(owner);
-    const enabled = settings.isSome() && settings.unwrap().claudeRemoteControl;
+    const enabled = await this.switchOf(host.unwrap().ownerUserId);
     await this.send(hostId, enabled);
   }
 
-  async sendToOwner(ownerUserId: string, enabled: boolean): Promise<void> {
+  async sendToOwner(ownerUserId: string): Promise<void> {
+    const enabled = await this.switchOf(ownerUserId);
     const hosts = await this.hosts.findOwnedBySystem(ownerUserId);
     // One host's slow answer does not hold back the others'.
     await Promise.all(
       hosts.filter((host) => !host.unpairedAt).map((host) => this.send(host.id, enabled)),
     );
+  }
+
+  /** The owner's switch as saved now; off for an account that never saved its settings. */
+  private async switchOf(ownerUserId: string): Promise<boolean> {
+    const settings = await this.settings.findOneById(ownerUserId);
+    return settings.isSome() && settings.unwrap().claudeRemoteControl;
   }
 
   private async send(hostId: string, enabled: boolean): Promise<void> {

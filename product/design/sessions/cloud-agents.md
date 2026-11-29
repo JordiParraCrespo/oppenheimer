@@ -507,8 +507,10 @@ The owner did not want a command to run on each host, nor a switch per host:
 - **Settings, Agents, "Show sessions in the Claude app".** Stored on the
   account's preferences (`user_settings."claudeRemoteControl"`, off), set
   through its own route, `PUT /v1/profile/claude-remote-control`, behind
-  `hosts:write`, not the preferences' `profile:write`: it changes what every
-  host starts.
+  `claude-app:write`, a sensitive scope of its own like `host-desktops`:
+  turning it on lets the claude.ai account each host is signed in to drive
+  its Claude Code sessions, so neither `profile:write` nor `hosts:write`
+  carries it.
 - **Every host follows it.** The change raises an event the hosts module
   sends to each paired host online, as `host.settings.set`'s
   `remoteControl`; a host that was away is sent it at its next hello. Only a

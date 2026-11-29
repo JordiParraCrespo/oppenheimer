@@ -13,8 +13,9 @@ import { useTranslation } from 'react-i18next';
  * Show sessions in the Claude app: one switch for the account, which every
  * host follows (sent to the ones online at once, to the others when they
  * connect). It applies the moment it flips, so it is a `Switch`; it shows
- * what is being saved while the request runs, and what was saved after.
- * Until the settings are read it is disabled, never drawn as off.
+ * what is being saved while the request runs, and what was saved after. It
+ * is disabled until the settings are read (never drawn as off) and while a
+ * save runs, so two quick flips cannot answer out of order.
  */
 export function ClaudeRemoteControl() {
   const { t } = useTranslation();
@@ -38,7 +39,7 @@ export function ClaudeRemoteControl() {
         >
           <Switch
             checked={checked}
-            disabled={!settings.data}
+            disabled={!settings.data || update.isPending}
             onCheckedChange={(next) => update.mutate(next)}
             aria-label={t('settings.agents.remoteControl')}
           />

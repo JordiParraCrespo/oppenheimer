@@ -24,12 +24,12 @@ export class SetClaudeRemoteControlHttpController {
     private readonly mapper: ProfileMapper,
   ) {}
 
-  // `hosts:write`, not `profile:write`: the switch changes what every host of
-  // the account starts its Claude Code sessions with.
+  // Its own sensitive scope, not `profile:write` or `hosts:write`: turning it
+  // on lets the claude.ai account each host is signed in to drive its sessions.
   @Put('claude-remote-control')
   @NoPolicy('changes the caller’s own hosts, which only their owner reaches')
   @Version('1')
-  @RequireScopes('hosts:write')
+  @RequireScopes('claude-app:write')
   @ApiOperation({
     summary: 'Turn Show sessions in the Claude app on or off',
     description:

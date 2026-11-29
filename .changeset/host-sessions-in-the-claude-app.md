@@ -10,7 +10,7 @@
 
 Host sessions in the Claude app. Settings, Agents has **Show sessions in the
 Claude app**, one switch for the account (`PUT /v1/profile/claude-remote-control`,
-`hosts:write`). While it is on, every host of the account starts its Claude Code
+`claude-app:write`, a sensitive scope of its own). While it is on, every host of the account starts its Claude Code
 sessions with Claude Code's own Remote Control, so they also open in the Claude
 app and on claude.ai/code under the account the host's `claude` is signed in
 as. The control plane sends it to each host on `host.settings.set` at its hello

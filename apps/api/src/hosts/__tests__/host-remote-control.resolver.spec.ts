@@ -70,14 +70,25 @@ describe('HostRemoteControlResolver', () => {
   it('sends a change to every paired host of the owner and none to an unpaired one', async () => {
     const { resolver, hostSettings } = harness({
       hosts: [host('h1'), host('h2'), host('gone', new Date('2026-11-01'))],
-      remoteControl: false,
+      remoteControl: true,
     });
 
-    await resolver.sendToOwner('owner-1', true);
+    await resolver.sendToOwner('owner-1');
 
     expect(hostSettings.set).toHaveBeenCalledTimes(2);
     expect(hostSettings.set).toHaveBeenCalledWith('h1', { remoteControl: 'on' });
     expect(hostSettings.set).toHaveBeenCalledWith('h2', { remoteControl: 'on' });
+  });
+
+  // The outbox delivers at least once and in no order: a retried "turned on"
+  // delivered after the person turned it off again must send off, or the
+  // hosts end up on while the account reads off until their next hello.
+  it('sends what the switch says now, not what the change carried', async () => {
+    const { resolver, hostSettings } = harness({ hosts: [host('h1')], remoteControl: false });
+
+    await resolver.sendToOwner('owner-1');
+
+    expect(hostSettings.set).toHaveBeenCalledWith('h1', { remoteControl: 'off' });
   });
 
   it('sends nothing to a host that is unpaired or unknown', async () => {
