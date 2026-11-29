@@ -56,6 +56,9 @@ type Service struct {
 	publisher Publisher
 	// chats is the device's last list of chats, handed to every new link.
 	chats []domain.KnownChat
+	// identities is the device's last list of moves to another phone, handed
+	// to every new link.
+	identities []domain.IdentityChange
 	// inFlight is when each message was last handed to the link, until its
 	// ack; a flush skips what was handed on less than ackTimeout ago.
 	inFlight map[string]time.Time
@@ -142,6 +145,7 @@ func (s *Service) LinkUp(ctx context.Context) {
 	s.mu.Unlock()
 	s.publish()
 	s.publishChats()
+	s.publishIdentities()
 	s.Flush(ctx)
 }
 
@@ -396,6 +400,25 @@ func (s *Service) publishChats() {
 	for _, batch := range domain.ChatBatches(chats) {
 		publisher.Chats(batch)
 	}
+}
+
+// Identities keeps the numbers that moved to another phone and hands them to
+// the link. A list lost to a link that is down goes with the next LinkUp.
+func (s *Service) Identities(changes []domain.IdentityChange) {
+	s.mu.Lock()
+	s.identities = changes
+	s.mu.Unlock()
+	s.publishIdentities()
+}
+
+func (s *Service) publishIdentities() {
+	s.mu.Lock()
+	publisher, changes := s.publisher, s.identities
+	s.mu.Unlock()
+	if publisher == nil || changes == nil {
+		return
+	}
+	publisher.Identities(changes)
 }
 
 // Connected is the device online.

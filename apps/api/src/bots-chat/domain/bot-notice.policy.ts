@@ -1,3 +1,4 @@
+import type { BotUrgentChannel } from '@oppenheimer/shared';
 import { promptText } from './bot-prompt-text.policy';
 
 /**
@@ -13,6 +14,35 @@ export const BOT_NOTICES_PER_TURN = 2;
 /** What the model reads once its line is in the person's Inbox. */
 export function noticeSent(): string {
   return promptText('core/tools-notice.notice-sent');
+}
+
+/** The channels by the name the model reads them as. */
+const CHANNEL_NAMES = { telegram: 'Telegram', whatsapp: 'WhatsApp', slack: 'Slack' } as const;
+
+/**
+ * What the model reads once an urgent line is in the Inbox: where else it
+ * went (`channel`), or why it went nowhere else (`off`: the bot's settings
+ * send urgent notices nowhere; `unreachable`: it does not answer the owner on
+ * that channel now, or it is not connected).
+ */
+export function urgentNoticeSent(
+  outcome:
+    | { kind: 'sent'; channel: BotUrgentChannel }
+    | { kind: 'off' }
+    | { kind: 'unreachable'; channel: BotUrgentChannel },
+): string {
+  if (outcome.kind === 'sent') {
+    return promptText('core/tools-notice.notice-sent-urgent', {
+      channel: CHANNEL_NAMES[outcome.channel],
+    });
+  }
+  const why =
+    outcome.kind === 'off'
+      ? promptText('core/tools-notice.urgent-off')
+      : promptText('core/tools-notice.urgent-unreachable', {
+          channel: CHANNEL_NAMES[outcome.channel],
+        });
+  return promptText('core/tools-notice.notice-sent-urgent-nowhere', { why });
 }
 
 /** What the model reads when the turn already sent its share. */

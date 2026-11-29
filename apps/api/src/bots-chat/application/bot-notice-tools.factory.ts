@@ -8,6 +8,7 @@ import {
   BOT_NOTICES_PER_TURN,
   noticeSent,
   noticesSpent,
+  urgentNoticeSent,
   WORTH_SAYING,
 } from '../domain/bot-notice.policy';
 import { promptText } from '../domain/bot-prompt-text.policy';
@@ -18,6 +19,7 @@ import {
   BotToolRefusal,
   defineBotTool,
 } from './bot-tool.factory';
+import { BotUrgentNoticeResolver } from './bot-urgent-notice.resolver';
 
 const nothingToReportInput = z.object({
   checked: z
@@ -35,6 +37,7 @@ const notifyInput = z.object({
     .min(1)
     .max(BOT_NOTICE_TEXT_MAX)
     .describe(promptText('core/tools-notice.notify-text')),
+  urgent: z.boolean().optional().describe(promptText('core/tools-notice.notify-urgent')),
 });
 
 /**
@@ -42,7 +45,11 @@ const notifyInput = z.object({
  * nothing to tell. `notify` is a line for the person's Inbox, the bot's `runner
  * sessions notify`: a reply shows only in the bot's chat, which the person may
  * not be watching. It asks nothing and reaches nothing outside Oppenheimer, so
- * it never asks first; a bot keeps one notice, its latest. `nothing_to_report`
+ * it never asks first; a bot keeps one notice, its latest. An `urgent` one
+ * also goes to the owner's own chat on the channel the bot's settings chose,
+ * where this bot answers them (`BotUrgentNoticeResolver`): the owner chose
+ * that channel and talks to the bot there, so it asks first no more than the
+ * Inbox line does. `nothing_to_report`
  * is a turn nobody is waiting on (a heartbeat, a wake) ending quietly: a tool,
  * so it cannot be mistaken for prose, and never offered where a person waits
  * for an answer.
@@ -52,7 +59,10 @@ export class BotNoticeToolsFactory implements BotToolArea {
   /** Where Settings → Permissions lists these tools. */
   readonly group = 'self' as const;
 
-  constructor(@Inject(BOT_NOTICE_REPOSITORY) private readonly notices: BotNoticeRepositoryPort) {}
+  constructor(
+    @Inject(BOT_NOTICE_REPOSITORY) private readonly notices: BotNoticeRepositoryPort,
+    private readonly urgent: BotUrgentNoticeResolver,
+  ) {}
 
   definitions(): readonly BotToolDefinition[] {
     return [
@@ -76,7 +86,8 @@ export class BotNoticeToolsFactory implements BotToolArea {
               text: input.text,
             }),
           );
-          return noticeSent();
+          if (!input.urgent) return noticeSent();
+          return urgentNoticeSent(await this.urgent.send(context.owner, context.botId, input.text));
         },
       }),
       defineBotTool({

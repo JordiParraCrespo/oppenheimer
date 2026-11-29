@@ -401,6 +401,7 @@ export {
   useRouteWhatsappChats,
   useSuspenseWhatsappChats,
   useSuspenseWhatsappSettings,
+  useTrustWhatsappOwner,
   useUnlinkWhatsapp,
 } from './whatsapp.queries';
 export { useWorkspaceEvents } from './workspace-events';

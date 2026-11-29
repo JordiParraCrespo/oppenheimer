@@ -16,8 +16,12 @@ import { BotNoticeChangedDomainEvent } from '../../domain/events/bot-notice-chan
 import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
 import { BotNoticeToolsFactory } from '../bot-notice-tools.factory';
 import type { BotToolContext } from '../bot-tool.factory';
+import type {
+  BotUrgentNoticeOutcome,
+  BotUrgentNoticeResolver,
+} from '../bot-urgent-notice.resolver';
 
-function setup() {
+function setup(urgentOutcome: BotUrgentNoticeOutcome = { kind: 'off' }) {
   const stored: BotNoticeEntity[] = [];
   const notices: Pick<BotNoticeRepositoryPort, 'put'> = {
     put: vi.fn(async (notice: BotNoticeEntity) => {
@@ -25,7 +29,11 @@ function setup() {
     }),
   };
   const approvals = { request: vi.fn<BotApprovalRequesterPort['request']>() };
-  const factory = new BotNoticeToolsFactory(notices as BotNoticeRepositoryPort);
+  const urgent = { send: vi.fn(async () => urgentOutcome) };
+  const factory = new BotNoticeToolsFactory(
+    notices as BotNoticeRepositoryPort,
+    urgent as unknown as BotUrgentNoticeResolver,
+  );
   const context: BotToolContext = {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
@@ -42,10 +50,35 @@ function setup() {
   const [notify] = factory.definitions();
   const bound = notify.bind(context);
   const call = (input: unknown) => bound.run(input, { signal: new AbortController().signal });
-  return { notices, stored, approvals, notify, call };
+  return { notices, stored, approvals, notify, call, urgent };
 }
 
 describe('BotNoticeToolsFactory', () => {
+  // What breaks this: an urgent line kept from the channel the owner chose, an
+  // ordinary one pushed to their phone, or the bot told it reached them when
+  // the channel did not take it.
+  it('sends an urgent line to the chosen channel too, and says where it went or why not', async () => {
+    const sent = setup({ kind: 'sent', channel: 'telegram' });
+    const urgent = await sent.call({ text: 'The deploy is down.', urgent: true });
+    expect(sent.urgent.send).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'owner-1' }),
+      'bot-1',
+      'The deploy is down.',
+    );
+    expect(sent.stored).toHaveLength(1);
+    expect(urgent.content).toContain('on Telegram');
+
+    const plain = setup({ kind: 'sent', channel: 'telegram' });
+    await plain.call({ text: 'Release notes are up.' });
+    expect(plain.urgent.send).not.toHaveBeenCalled();
+
+    const unreachable = setup({ kind: 'unreachable', channel: 'whatsapp' });
+    const missed = await unreachable.call({ text: 'The deploy is down.', urgent: true });
+    expect(missed.isError).toBe(false);
+    expect(missed.content).toContain('went nowhere else');
+    expect(missed.content).toContain('WhatsApp');
+  });
+
   it("stores the bot's line, trimmed, and announces it to the workspace", async () => {
     const { stored, call } = setup();
     const result = await call({ text: '  Release 1.4 is out; the changelog is in #42.  ' });
@@ -104,7 +137,10 @@ describe('BotNoticeToolsFactory', () => {
 
   // What breaks this: a person who wrote to the bot answered by silence.
   it('offers nothing_to_report only on turns nobody is waiting on', () => {
-    const quiet = new BotNoticeToolsFactory({} as BotNoticeRepositoryPort)
+    const quiet = new BotNoticeToolsFactory(
+      {} as BotNoticeRepositoryPort,
+      {} as BotUrgentNoticeResolver,
+    )
       .definitions()
       .find((definition) => definition.name === 'nothing_to_report');
     expect(quiet?.notOn).toEqual([
