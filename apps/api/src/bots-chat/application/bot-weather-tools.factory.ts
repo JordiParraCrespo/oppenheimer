@@ -21,8 +21,8 @@ import {
 } from '../domain/weather-forecast.policy';
 import {
   type AnyWeatherPlace,
+  choosePlace,
   type PlaceResolution,
-  pickWorldPlace,
   resolveWeatherPlace,
   type WeatherPlace,
   type WorldWeatherPlace,
@@ -158,24 +158,25 @@ export class BotWeatherToolsFactory implements BotToolArea {
   }
 
   /**
-   * The place a name means: a Spanish municipality when it is one (or
-   * several, to ask between), else what a worldwide lookup finds. A
-   * Spanish name is not also looked up abroad; the description tells the
-   * model to add the country for a namesake elsewhere. A failed lookup is
-   * its answer in words.
+   * The place a name means (`choosePlace`): the Spanish catalogue, and a
+   * worldwide lookup unless the name is qualified or an INE code that Spain
+   * answers alone. A failed lookup leaves a Spanish municipality to AEMET;
+   * for any other name it is the answer, in words.
    */
   private async resolve(
     location: string,
     signal: AbortSignal,
   ): Promise<PlaceResolution<AnyWeatherPlace> | string> {
     const spanish = resolveWeatherPlace(location);
-    if (spanish.kind !== 'unknown' || /^\s*\d{5}\s*$/.test(location)) return spanish;
+    const spainAlone =
+      spanish.kind !== 'unknown' && (/[,(]/.test(location) || /^\s*\d{5}\s*$/.test(location));
+    if (spainAlone || spanish.kind === 'ambiguous') return spanish;
     const lookup = await this.locator.locate(location, signal);
     if (lookup.kind === 'failed') {
+      if (spanish.kind === 'place') return spanish;
       return promptText('weather/tools.lookup-failed', { location, reason: lookup.reason });
     }
-    const world = pickWorldPlace(location, lookup.places);
-    return world.kind === 'unknown' && spanish.suggestions.length > 0 ? spanish : world;
+    return choosePlace(location, spanish, lookup.places);
   }
 
   private read(

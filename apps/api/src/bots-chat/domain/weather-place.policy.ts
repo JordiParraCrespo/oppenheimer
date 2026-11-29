@@ -120,6 +120,8 @@ export interface WorldWeatherPlace {
   /** Its first-level region (a state, a district), when the gazetteer gave one. */
   area: string | null;
   country: string;
+  /** ISO 3166-1 alpha-2, as the gazetteer gave it. */
+  countryCode: string | null;
   latitude: number;
   longitude: number;
   timeZone: string;
@@ -309,4 +311,42 @@ export function pickWorldPlace(
     return { kind: 'place', place: largest };
   }
   return { kind: 'ambiguous', candidates: bySize.slice(0, PLACE_CHOICES_MAX) };
+}
+
+/**
+ * The place a call means, from the Spanish catalogue and what the worldwide
+ * lookup found (null when it failed or was not asked). A name with its
+ * region or country, or an INE code, is taken as written. A bare name that
+ * is one Spanish municipality is that municipality, unless a place of the
+ * same name abroad is at least as large (Guadalajara, Mexico; Valencia,
+ * Venezuela; Córdoba, Argentina): then both are answered and the person is
+ * asked. A Spanish name several municipalities share is asked about as
+ * before; a name Spain does not have is the world's.
+ */
+export function choosePlace(
+  location: string,
+  spanish: WeatherPlaceResolution,
+  world: readonly WorldWeatherPlace[] | null,
+): PlaceResolution<AnyWeatherPlace> {
+  const qualified = /[,(]/.test(location) || /^\s*\d{5}\s*$/.test(location);
+  if (spanish.kind === 'unknown') {
+    if (!world) return spanish;
+    const found = pickWorldPlace(location, world);
+    return found.kind === 'unknown' && spanish.suggestions.length > 0 ? spanish : found;
+  }
+  if (spanish.kind === 'ambiguous' || qualified || !world) return spanish;
+  const name = normalizePlaceName(location);
+  const namesakes = world.filter((place) => normalizePlaceName(place.name) === name);
+  const inSpain = Math.max(
+    0,
+    ...namesakes
+      .filter((place) => place.countryCode === 'ES')
+      .map((place) => place.population ?? 0),
+  );
+  const rivals = namesakes
+    .filter((place) => place.countryCode !== 'ES')
+    .filter((place) => (place.population ?? 0) >= Math.max(inSpain, DOMINANT_MIN_POPULATION))
+    .sort((a, b) => (b.population ?? 0) - (a.population ?? 0));
+  if (rivals.length === 0) return spanish;
+  return { kind: 'ambiguous', candidates: [spanish.place, ...rivals].slice(0, PLACE_CHOICES_MAX) };
 }

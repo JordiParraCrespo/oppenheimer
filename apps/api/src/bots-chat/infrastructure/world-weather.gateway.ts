@@ -18,6 +18,8 @@ const GEOCODING = 'https://geocoding-api.open-meteo.com/v1/search';
 const FORECAST = 'https://api.met.no/weatherapi/locationforecast/2.0/complete';
 /** MET Norway refuses requests that do not name the application making them. */
 const USER_AGENT = 'Oppenheimer weather_forecast';
+/** The languages a name is looked up in: the console's, so either's place names are found. */
+const LOOKUP_LANGUAGES = ['en', 'es'] as const;
 /** Candidates one lookup asks for: enough to see that a name is several places. */
 const LOOKUP_COUNT = 10;
 /** A place's candidates change rarely; MET Norway's forecast is valid about half an hour (its `Expires`). */
@@ -27,7 +29,7 @@ const FORECAST_TTL_SECONDS = 1_800;
 /**
  * Open-Meteo's free geocoding counts per client address: 600 calls a minute,
  * 5 000 an hour, 10 000 a day, refused with a 429 whose body says which. The
- * limiter keeps the minute under 500. MET Norway's Locationforecast asks
+ * limiter keeps the minute under 500 (a lookup is two calls, one per language). MET Norway's Locationforecast asks
  * for at most 20 calls a second per application and a `User-Agent` naming
  * it, and answers 429 (throttled) or 403 (not identified). One call costs
  * one lookup and one forecast, both cached; four in flight per process.
@@ -59,19 +61,39 @@ export class WorldWeatherGateway
     this.met = new UpstreamLimiter('MET Norway', BotErrors.WEATHER_RATE_LIMITED, cache, LIMITS);
   }
 
+  /**
+   * The places a name may be, asked in English and in Spanish: the gazetteer
+   * matches names in the language it is asked in, so "Burdeos" finds
+   * Bordeaux only in Spanish and "Lisbon" Lisbon only in English. The two
+   * answers are merged by id, each place named as English names it when
+   * both found it; one failing still answers with the other.
+   */
   async locate(location: string, signal: AbortSignal): Promise<WeatherPlaceLookup> {
-    const url = `${GEOCODING}?${new URLSearchParams({
-      name: location.trim(),
-      count: String(LOOKUP_COUNT),
-      language: 'en',
-      format: 'json',
-    })}`;
-    try {
-      const body = await this.read(this.geocoding, 'Open-Meteo', url, LOOKUP_TTL_SECONDS, signal);
-      return { kind: 'found', places: WorldWeatherMapper.toPlaces(body) };
-    } catch (error) {
-      return { kind: 'failed', reason: this.reasonOf(error) };
+    const answers = await Promise.allSettled(
+      LOOKUP_LANGUAGES.map(async (language) => {
+        const url = `${GEOCODING}?${new URLSearchParams({
+          name: location.trim(),
+          count: String(LOOKUP_COUNT),
+          language,
+          format: 'json',
+        })}`;
+        const body = await this.read(this.geocoding, 'Open-Meteo', url, LOOKUP_TTL_SECONDS, signal);
+        return WorldWeatherMapper.toPlaces(body);
+      }),
+    );
+    const limited = answers.find(
+      (answer) => answer.status === 'rejected' && upstreamRateLimitOf(answer.reason),
+    );
+    if (limited?.status === 'rejected') throw limited.reason;
+    const found = answers.flatMap((answer) => (answer.status === 'fulfilled' ? answer.value : []));
+    const failed = answers.find((answer) => answer.status === 'rejected');
+    if (found.length === 0 && failed?.status === 'rejected') {
+      return { kind: 'failed', reason: this.reasonOf(failed.reason) };
     }
+    return {
+      kind: 'found',
+      places: firstOfEach(found),
+    };
   }
 
   async forecast(place: WorldWeatherPlace, signal: AbortSignal): Promise<WeatherForecastRead> {
@@ -129,4 +151,11 @@ export class WorldWeatherGateway
     this.logger.warn({ message: 'A weather provider could not be reached', error: String(error) });
     return promptText('weather/tools.world-unreachable');
   }
+}
+
+/** One entry per place, as the first language named it: English names win, Spanish ones fill in. */
+function firstOfEach(places: readonly WorldWeatherPlace[]): WorldWeatherPlace[] {
+  const byId = new Map<string, WorldWeatherPlace>();
+  for (const place of places) if (!byId.has(place.id)) byId.set(place.id, place);
+  return [...byId.values()];
 }

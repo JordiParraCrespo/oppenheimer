@@ -1,4 +1,4 @@
-import { pickWorldPlace, resolveWeatherPlace } from '../domain/weather-place.policy';
+import { choosePlace, pickWorldPlace, resolveWeatherPlace } from '../domain/weather-place.policy';
 import { WorldWeatherMapper } from '../world-weather.mapper';
 import { GEOCODING_ANSWERS } from './world-weather-feeds.spec-support';
 
@@ -82,7 +82,7 @@ describe('resolveWeatherPlace', () => {
  */
 describe('pickWorldPlace', () => {
   const found = (name: string) =>
-    WorldWeatherMapper.toPlaces(JSON.parse(GEOCODING_ANSWERS[name] ?? '{}'));
+    WorldWeatherMapper.toPlaces(JSON.parse(GEOCODING_ANSWERS[`en:${name}`] ?? '{}'));
 
   it('takes the place a name plainly means, with its own clock', () => {
     expect(pickWorldPlace('Lisbon', found('Lisbon'))).toMatchObject({
@@ -112,6 +112,68 @@ describe('pickWorldPlace', () => {
     expect(pickWorldPlace('Xyzzyqqq', found('Xyzzyqqq'))).toEqual({
       kind: 'unknown',
       suggestions: [],
+    });
+  });
+});
+
+/**
+ * A bare name, from both sides: Spain's catalogue and the world's lookup
+ * (in English and Spanish, merged as the gateway merges them). What breaks
+ * these: "Guadalajara" sent to Spain when the person flies to Mexico,
+ * "Barcelona" asked about when it plainly means Spain's, and "Burdeos"
+ * forecast for a village in the Philippines rather than Bordeaux.
+ */
+describe('choosePlace', () => {
+  const lookedUp = (name: string) => {
+    const places = ['en', 'es'].flatMap((language) =>
+      WorldWeatherMapper.toPlaces(JSON.parse(GEOCODING_ANSWERS[`${language}:${name}`] ?? '{}')),
+    );
+    return places.filter((place, index) => places.findIndex((p) => p.id === place.id) === index);
+  };
+  const choose = (name: string) => choosePlace(name, resolveWeatherPlace(name), lookedUp(name));
+
+  it('asks between a Spanish town and a larger namesake abroad', () => {
+    const chosen = choose('Guadalajara');
+    expect(chosen.kind).toBe('ambiguous');
+    expect(chosen.kind === 'ambiguous' && chosen.candidates.map((place) => place.source)).toEqual([
+      'aemet',
+      'world',
+    ]);
+    expect(chosen.kind === 'ambiguous' && chosen.candidates[1]).toMatchObject({
+      country: 'Mexico',
+    });
+  });
+
+  it('keeps a Spanish city that is the largest of its name in Spain', () => {
+    expect(choose('Barcelona')).toMatchObject({
+      kind: 'place',
+      place: { source: 'aemet', id: '08019' },
+    });
+    expect(choose('Madrid')).toMatchObject({
+      kind: 'place',
+      place: { source: 'aemet', id: '28079' },
+    });
+  });
+
+  it('finds a foreign city by its Spanish name', () => {
+    expect(choose('Burdeos')).toMatchObject({
+      kind: 'place',
+      place: { countryCode: 'FR', timeZone: 'Europe/Paris' },
+    });
+  });
+
+  it('takes a qualified Spanish name as written, without asking abroad', () => {
+    const asked = 'Guadalajara, Guadalajara';
+    expect(choosePlace(asked, resolveWeatherPlace(asked), [])).toMatchObject({
+      kind: 'place',
+      place: { source: 'aemet' },
+    });
+  });
+
+  it('keeps the Spanish municipality when the world lookup could not answer', () => {
+    expect(choosePlace('Guadalajara', resolveWeatherPlace('Guadalajara'), null)).toMatchObject({
+      kind: 'place',
+      place: { source: 'aemet' },
     });
   });
 });

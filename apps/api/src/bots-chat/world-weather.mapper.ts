@@ -76,6 +76,7 @@ export class WorldWeatherMapper {
         name,
         area: text(result.admin1),
         country,
+        countryCode: text(result.country_code),
         latitude,
         longitude,
         timeZone,

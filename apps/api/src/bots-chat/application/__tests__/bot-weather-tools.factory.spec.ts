@@ -46,7 +46,8 @@ function serveAemet(overrides: Record<string, () => Response> = {}) {
       const name = url.searchParams.get('name') ?? '';
       const override = overrides[name];
       if (override) return override();
-      return new Response(GEOCODING_ANSWERS[name] ?? '{"generationtime_ms":0.1}');
+      const key = `${url.searchParams.get('language')}:${name}`;
+      return new Response(GEOCODING_ANSWERS[key] ?? '{"generationtime_ms":0.1}');
     }
     if (url.hostname === 'api.met.no') return overrides.met?.() ?? new Response(MET_NORWAY_LISBON);
     const name = url.pathname.slice(url.pathname.lastIndexOf('/') + 1);
@@ -251,6 +252,22 @@ describe('weather_forecast', () => {
     const content = await ask('Lisbon', '2026-11-30T10:00', '2026-11-30T12:00');
     expect(content).toContain('No forecast: MET Norway answered 503.');
     expect(content).not.toContain('temperature at');
+  });
+
+  it('asks between Guadalajara in Spain and in Mexico rather than picking Spain’s', async () => {
+    const fetchDouble = serveAemet();
+    const content = await ask('Guadalajara', '2026-11-30T10:00', '2026-11-30T12:00');
+    expect(content).toContain(
+      '"Guadalajara" is more than one place: Guadalajara (Guadalajara, Spain, INE 19130); Guadalajara (Jalisco, Mexico)',
+    );
+    expect(fetchDouble.mock.calls.some(([url]) => /aemet|met\.no/.test(String(url)))).toBe(false);
+  });
+
+  it('forecasts Bordeaux when asked for it by its Spanish name', async () => {
+    serveAemet();
+    const content = await ask('Burdeos', '2026-11-30T10:00', '2026-11-30T12:00');
+    expect(content).toContain('Europe/Paris');
+    expect(content).not.toContain('Philippines');
   });
 
   it('answers the lookup’s 429 as a wait, not as an unknown place', async () => {
