@@ -12,11 +12,7 @@ import {
   MessageReactButton,
   useLocale,
 } from '@oppenheimer/frontend-web';
-import {
-  type BotAttachment,
-  type BotSubagentProgress,
-  botModelOf,
-} from '@oppenheimer/shared/schemas/bot';
+import { type BotAttachment, botModelOf } from '@oppenheimer/shared/schemas/bot';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BotActivity } from '@/features/bots/components/bot-activity';
@@ -25,7 +21,6 @@ import { BotMessageText } from '@/features/bots/components/bot-message-text';
 import { BotReply } from '@/features/bots/components/bot-reply';
 import { BotSteerMessage } from '@/features/bots/components/bot-steer-message';
 import { BotTurnFailure } from '@/features/bots/components/bot-turn-failure';
-import { BotTurnLiveLine } from '@/features/bots/components/bot-turn-live-line';
 import { useToolCallsShownInChat } from '@/features/bots/hooks/use-tool-calls-shown';
 import {
   type ChatTurnBlock,
@@ -41,8 +36,8 @@ import {
  * copy on hover; then the bot's answer unboxed across the column: a quiet
  * trace line per tool call, each opening to what it returned, and what it
  * said, as markdown, the words it is still writing with the write head after
- * them. While it runs, a live line says what it is doing, with its clock,
- * and the subagents a running `delegate` call has at work under it. Once it
+ * them. While it runs, what it is doing now is not drawn here but pinned
+ * above the composer (`BotTurnLiveLine`, placed by the transcript). Once it
  * has ended, a trail copies the answer, offers Retry on the newest turn, and
  * says how long it worked, its model and the tokens it took (Stopped first
  * when someone pressed Stop); a failure says why and what helps
@@ -50,17 +45,13 @@ import {
  * and the ones the bot showed (`show_image`) in its answer where it showed
  * them, both drawn by `images`, which reads them. A message you steered in
  * while it worked sits in the answer where the bot took it
- * (`BotSteerMessage`). Work the turn started that still runs after it is the
- * caller's to draw (`working`), in place of the live line; a turn queued
- * behind the one the bot is on draws neither (`current`), so the chat shows
- * one live line at a time; a turn that never reached its model has no trail,
+ * (`BotSteerMessage`). An approved call it started that still runs after it
+ * ended stands under it (`working`). A turn that never reached its model has no trail,
  * and neither does one that only ran tools while the chat hides them.
  *
  * Hidden tool calls (the default) make the chat read like a messenger: no
- * trace, a live line that only says the bot is thinking (no call named, no
- * clock, no subagents) and goes once its words stream in, and a trail of
- * actions with no time, model or tokens. What each view draws is decided
- * once, in `turnTrail` and `liveLineFor`.
+ * trace, and a trail of actions with no time, model or tokens. What each
+ * view draws is decided once, in `turnTrail`.
  *
  * You react to your message from its actions, and to the bot's answer from
  * its trail, which reacts to its last words (`onReact`): a pill of quick
@@ -72,10 +63,7 @@ import {
 export function BotTurn({
   block,
   live,
-  current,
   working,
-  waitingOn,
-  subagents,
   images,
   onRetry,
   retrying = false,
@@ -85,20 +73,11 @@ export function BotTurn({
   block: ChatTurnBlock;
   live: string | undefined;
   /**
-   * Whether this turn draws the live line: the turn the bot is on (the running
-   * one, else the oldest queued), unless turns queue under it, when the
-   * transcript draws the line below them (`BotTurnLiveLine`).
-   */
-  current: boolean;
-  /**
-   * What still runs for this turn after it, drawn in place of its own live
-   * line: an approved call the turn said it is on (`ApprovedCallLive`).
+   * An approved call the turn started that still runs after it has ended
+   * (`ApprovedCallLive`). The turn the bot is on has its pinned above the
+   * composer instead.
    */
   working?: ReactNode;
-  /** Why the running turn waits to try a refused call again; none while it does not. */
-  waitingOn?: 'rate_limit' | 'unavailable';
-  /** Where each running `delegate` call's children are, by the call's id. */
-  subagents: Readonly<Record<string, readonly BotSubagentProgress[]>>;
   /** The images a message carried, yours or the bot's, as the section that reads them draws them. */
   images: (attachments: readonly BotAttachment[]) => ReactNode;
   /** Sends your last message again; only the newest turn, once it has ended. */
@@ -116,8 +95,6 @@ export function BotTurn({
   const phase = turn ? turnPhase(turn, block.answer.length > 0 || Boolean(live)) : null;
   const active = turn?.isActive ?? false;
   const text = replyText(block);
-  // Queued behind the turn the bot is on: the chat draws one live line, that turn's.
-  const behind = active && !current;
   // A turn that ended without a word or a token never reached its model: nothing to trail.
   const tokens = turn ? turn.inputTokens + turn.outputTokens : 0;
   const silent = phase === 'completed' && block.answer.length === 0 && tokens === 0;
@@ -222,15 +199,7 @@ export function BotTurn({
           ),
         )}
         {live ? <BotReply content={live} streaming /> : null}
-        {behind ? null : (
-          <BotTurnLiveLine
-            block={block}
-            live={live}
-            working={working}
-            waitingOn={waitingOn}
-            subagents={subagents}
-          />
-        )}
+        {working}
         {turn && phase === 'failed' ? (
           <BotTurnFailure
             turn={turn}

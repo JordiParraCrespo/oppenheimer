@@ -19,6 +19,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { ApprovalEventLine } from '@/features/bots/components/approval-event-line';
 import { ApprovedCallLive } from '@/features/bots/components/approved-call-live';
 import { BotEventLine } from '@/features/bots/components/bot-event-line';
+import { BotLiveLineDock } from '@/features/bots/components/bot-live-line-dock';
 import { BotTurn } from '@/features/bots/components/bot-turn';
 import { BotTurnLiveLine } from '@/features/bots/components/bot-turn-live-line';
 import { useOlderOnScrollUp } from '@/features/bots/hooks/use-older-on-scroll-up';
@@ -37,8 +38,8 @@ import { BotMessageImages } from '@/features/bots/sections/bot-message-images';
 
 /**
  * The chat itself: every turn as you sent it and as the bot answered, live
- * while one runs, its live line always the chat's last (under any turn queued
- * behind it), with a marker where the day changes or the next turn runs
+ * while one runs, what the bot is doing now pinned above the composer
+ * (`BotLiveLineDock`), with a marker where the day changes or the next turn runs
  * on another model. Before the first message, the bot's hello. It keeps the
  * bot's stream open while it is on screen, so text arrives as the bot writes
  * it and each stored message the moment it lands. A Needs input card decided
@@ -77,10 +78,8 @@ export function BotTranscript({
     ]),
   );
   const current = conversation.activeTurn?.id;
-  // A turn queued under the one the bot is on (an event that came in while it
-  // ran) would leave that turn's live line above it: the line goes to the foot.
+  // The one live line, the turn the bot is on's, pinned above the composer.
   const currentBlock = blocks.find((block) => block.turnId === current);
-  const lineBelow = currentBlock && currentBlock !== blocks.at(-1) ? currentBlock : undefined;
   // Retry follows the newest turn, drawn or not: a run hidden after your turn takes it away.
   const again = retryContent(all);
   const newest = newestTurn(all)?.turnId;
@@ -152,10 +151,7 @@ export function BotTranscript({
                     <BotTurn
                       block={block}
                       live={live.text[block.turnId]}
-                      current={block.turnId === current && block !== lineBelow}
-                      working={working.get(block.turnId)}
-                      waitingOn={live.retrying[block.turnId]}
-                      subagents={live.subagents}
+                      working={block.turn?.isActive ? undefined : working.get(block.turnId)}
                       images={(attachments) => (
                         <BotMessageImages botId={botId} attachments={attachments} />
                       )}
@@ -172,14 +168,16 @@ export function BotTranscript({
                 </Fragment>
               );
             })}
-            {lineBelow?.turnId ? (
-              <BotTurnLiveLine
-                block={lineBelow}
-                live={live.text[lineBelow.turnId]}
-                working={working.get(lineBelow.turnId)}
-                waitingOn={live.retrying[lineBelow.turnId]}
-                subagents={live.subagents}
-              />
+            {currentBlock?.turnId ? (
+              <BotLiveLineDock>
+                <BotTurnLiveLine
+                  block={currentBlock}
+                  live={live.text[currentBlock.turnId]}
+                  working={working.get(currentBlock.turnId)}
+                  waitingOn={live.retrying[currentBlock.turnId]}
+                  subagents={live.subagents}
+                />
+              </BotLiveLineDock>
             ) : null}
             {live.resolved.map((event) => (
               <ApprovalEventLine key={event.approvalId} event={event} />
