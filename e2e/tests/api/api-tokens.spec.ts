@@ -181,7 +181,11 @@ test.describe('Where titles and briefs run is chosen only by a token that reads 
     expect(((await refused.json()) as { code?: string }).code).toBe('TOKEN_005');
     await asNarrow.dispose();
 
-    const wide = await mintToken(api, ['bots:write', 'sessions:read', 'pulls:read'], 'utility wide');
+    const wide = await mintToken(
+      api,
+      ['bots:write', 'sessions:read', 'pulls:read'],
+      'utility wide',
+    );
     expect(wide.status, JSON.stringify(wide.body)).toBe(201);
     const asWide = await tokenContext(wide.secret as string);
     const saved = await asWide.put('/api/v1/utility-model', {
