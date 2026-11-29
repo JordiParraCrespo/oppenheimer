@@ -19,7 +19,13 @@ export interface ExternalEvent {
   externalId: string;
   /** What it happened to: a repository, a connected Gmail account; a Slack channel later. */
   subject: { kind: TriggerSubjectKind; ref: string; name: string };
-  actor: { login: string | null; isOwnApp: boolean };
+  /**
+   * Who acted: their login, as shown, and the source's stable id for the
+   * account (GitHub's numeric user id), which survives a rename; match on the
+   * id. Absent where the source names none (mail), and on events stored
+   * before it was kept.
+   */
+  actor: { login: string | null; isOwnApp: boolean; id?: string | null };
   /**
    * Flat, typed facts filters read (`baseBranch`, `branch`, `label`, `number`,
    * `headSha`, `fork`). Never free text written by somebody else.

@@ -45,6 +45,10 @@ export class InboundEventOrmEntity {
   @Column({ type: 'boolean', default: false })
   actorIsOwnApp!: boolean;
 
+  /** The source's stable id for who acted (GitHub's user id); null when it names none. */
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  actorId!: string | null;
+
   @Column({ type: 'jsonb', default: {} })
   attributes!: Record<string, unknown>;
 

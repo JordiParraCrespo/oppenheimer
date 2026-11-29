@@ -14,6 +14,8 @@ export class ExternalEventReceivedDomainEvent extends DomainEvent {
   readonly subjectRef: string;
   readonly actorLogin: string | null;
   readonly actorIsOwnApp: boolean;
+  /** The source's stable id for who acted; null when it names none (`ExternalEvent.actor.id`). */
+  readonly actorId: string | null;
   readonly attributes: Record<string, unknown>;
   readonly externalId: string;
   readonly occurredAt: string;
@@ -27,6 +29,8 @@ export class ExternalEventReceivedDomainEvent extends DomainEvent {
     this.subjectRef = props.subjectRef;
     this.actorLogin = props.actorLogin;
     this.actorIsOwnApp = props.actorIsOwnApp;
+    // Absent on an event staged before it was carried.
+    this.actorId = props.actorId ?? null;
     this.attributes = props.attributes;
     this.externalId = props.externalId;
     this.occurredAt = props.occurredAt;
