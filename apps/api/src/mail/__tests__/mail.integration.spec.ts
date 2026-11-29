@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { GmailConnectionOrmEntity } from '../database/gmail-connection.orm-entity';
 import { GmailConnectionRepository } from '../database/gmail-connection.repository';
+import { GmailWatchCheckOrmEntity } from '../database/gmail-watch-check.orm-entity';
 import { MailSendOrmEntity } from '../database/mail-send.orm-entity';
 import { MailSendRepository } from '../database/mail-send.repository';
 import { GmailConnectionEntity } from '../domain/gmail-connection.entity';
@@ -42,7 +43,7 @@ describe('mail (integration)', () => {
     dataSource = new DataSource({
       type: 'postgres',
       url: db.url,
-      entities: [GmailConnectionOrmEntity, MailSendOrmEntity],
+      entities: [GmailConnectionOrmEntity, GmailWatchCheckOrmEntity, MailSendOrmEntity],
       synchronize: false,
     });
     await dataSource.initialize();

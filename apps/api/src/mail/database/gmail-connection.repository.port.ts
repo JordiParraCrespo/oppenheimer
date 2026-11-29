@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { GmailWatchFailure } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { GmailConnectionEntity } from '../domain/gmail-connection.entity';
 
@@ -29,6 +30,14 @@ export interface GmailConnectionRepositoryPort {
   forgetHistoryExcept(polledIds: readonly string[]): Promise<number>;
   /** The active connections with these ids, whoever's: for the poll, which runs as nobody. */
   findManyForSystem(ids: readonly string[]): Promise<GmailConnectionEntity[]>;
+  /**
+   * The poll read the account at `at`; `historyReset` when Gmail no longer kept
+   * the history its mark pointed at. One row per account, never a row per
+   * message; an older read never moves `checkedAt` or `historyResetAt` back.
+   */
+  recordWatchRead(connectionId: string, at: Date, historyReset: boolean): Promise<void>;
+  /** The poll could not read the account at `at`; an older failure never replaces a newer one. */
+  recordWatchFailure(connectionId: string, at: Date, failure: GmailWatchFailure): Promise<void>;
   markRevoked(connection: GmailConnectionEntity): Promise<void>;
   delete(connection: GmailConnectionEntity): Promise<void>;
 }
