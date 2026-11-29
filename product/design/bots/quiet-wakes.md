@@ -21,26 +21,30 @@ one line"), §7.1 and §7.3, and `bots.md` §2's queue (`BotQueueLanes`).
   on `nothing_to_report` and keeps none of the bot's words
   (`bot-routines.md` §6), but its `session`, `pull_request` or `check_back`
   event is drawn: three "Checked on session …" lines in a row, with nothing
-  under any of them. The quiet chat (tool calls hidden, the default) hides
-  only `task` events (`TOOL_EVENT_KINDS` in
-  `apps/web/src/features/bots/lib/chat-turns.ts`).
+  under any of them. Of the events that wake a bot, the quiet chat (tool
+  calls hidden, the default) hides only `task` (`TOOL_EVENT_KINDS` in
+  `apps/web/src/features/bots/lib/chat-turns.ts`); `compaction` is hidden
+  in both views, and a `routine` shows only when it needs the owner.
 - **One turn per event.** Three sessions ending are three turns, three
   lines and three openings ("Let me confirm the merge on GitHub."), each
   repeating what is always true ("GitHub shows no checks": CI is local
   here, `AGENTS.md`).
 - **An event slows the task in hand.** The lanes already put the owner's
   waiting messages first (`bots.md` §4.6, `BotQueueLanes`), but a bot runs
-  one turn at a time (§2), so a message sent while a wake runs waits for it,
-  up to the turn's 4 minutes. A wake also runs in the gap between two of
-  the owner's messages, so the owner's next message waits behind it.
+  one turn at a time (§2), so a message sent while a wake runs waits for it.
+  A turn has no time limit (`bots.md` §2, since 2026-11-09), so a wake that
+  reads a lot can hold the owner for minutes. A wake also runs in the gap
+  between two of the owner's messages, so the owner's next message waits
+  behind it.
 
 ## 2. What Claude Code and Synara do
 
 **Claude Code** (read 2026-11-29 from its own cloud harness): pull request
 comments, CI results, merges, scheduled check-ins and finished background
-tasks arrive as turns of their own in the one conversation. They never
-interrupt: a message due while a turn runs waits until that turn ends
-(`send_later`; `send_message` takes `now`, `next` or `later`). The app
+tasks arrive as turns of their own in the one conversation. By default they
+do not interrupt: a message due while a turn runs waits until that turn
+ends (`send_later`). `send_message` can ask for `now`, which does
+interrupt, `next` or `later`. The app
 draws each as a thin divider line in the transcript, which is the line the
 bot chat copied. Subagents are for parallel work inside a turn, never where
 events go. One context is right, because the agent must remember what it
@@ -57,12 +61,13 @@ by someone watching the work. That is not a messenger.
   trailing value or caret: `EnvironmentRow`). A section with nothing to say
   renders nothing, not an empty row, and draws its own leading divider only
   when it shows. A gear sets which sections show.
-- **A busy section stays one line.** Background tasks read "2 running ·
-  1 failed"; clicking opens the full list as a tab of the right dock
-  (`EnvironmentBackgroundTasksSection` → `BackgroundTasksDockPane`).
-  Subagents and side chats work the same way.
-- Recap is the card's last section: the latest few lines of where things
-  stand.
+- **A busy section stays one line.** Background tasks read "2 running",
+  with the failed ones in red beside them. Clicking opens the full list as
+  a tab of the right dock (`EnvironmentBackgroundTasksSection` →
+  `BackgroundTasksDockPane`). Subagents work the same way; side chats are
+  listed as rows, each opening its chat.
+- A Recap section: the latest few lines of where things stand. Pinned
+  messages, project instructions and a notepad follow it.
 
 What is taken: the card, its one-line sections that open a full list
 beside the chat, sections hidden when empty, and the transcript holding
@@ -70,8 +75,9 @@ only the conversation. Ideas are taken, no code.
 
 ## 3. The queue: your task first
 
-Three rules in the turn queue (`bot-turns`, `bots.md` §4.6); the
-lanes stay as they are.
+Three rules where the next turn is picked (`stageNext` and
+`enqueueLocked` in `apps/api/src/bots-chat/database/bot-turn.repository.ts`,
+the lanes of `bots.md` §4.6); the lanes stay as they are.
 
 - **Hold.** While the owner is in a conversation with the bot, a
   `background` turn is not started. In a conversation means one of three
@@ -88,16 +94,27 @@ lanes stay as they are.
   (`bot-subscriptions.md` §1, "the event is thin, the read is fresh"), so
   running it again later loses nothing. A turn that has made a write, or
   holds an approved call in flight, finishes as it does today. The stopped
-  turn keeps nothing in the chat, ends `yielded` (a new end beside
-  `interrupted`), and does not count against a subscription's 20 wakes.
-- **Fold.** When the hold lifts, every `background` turn of the bot that
-  is waiting runs as **one** turn. It opens with each event in the order
-  they came, and the bot answers once: one message for everything that
-  moved, nothing when nothing did. Each wake keeps its own `sourceKey`, so
-  a wake delivered twice is still one. The bound is 10 events a turn, and
-  the rest wait for the next turn. A `check_back` look and a routine's run
-  fold the same way. A routine run with an approval card or a mail draft
-  goes on its own turn, so the card has a turn of its own.
+  turn is not a new state: it goes back to `queued`, behind the owner's
+  turn, and what it had stored is dropped, so it keeps nothing in the chat.
+  Its wake was already counted once against the subscription's 20 and is
+  not counted again.
+- **Fold.** When the hold lifts, the waiting wakes of the bot run as
+  **one** turn: those of a subscription, a followed pull request or a
+  `check_back` look. The turn opens with each event in the order they came,
+  and the bot answers once: one message for everything that moved, nothing
+  when nothing did.
+  - **Only turns with the same rights fold.** That means the same
+    `requestedBy`, credential scopes and time zone, as `takesSteer` already
+    requires before a message joins a running turn. A wake with other
+    scopes runs on its own, so a folded turn never holds more than each
+    wake was given ("a scope grants no more than its name").
+  - **Each wake keeps its own row.** The first turn runs, and the others
+    end `folded`, pointing at it (`foldedIntoTurnId`). Each keeps its
+    `sourceKey` under `UQ_bot_turn_source`, so a wake delivered twice is
+    still one.
+  - **The bound** is 10 events a turn; the rest wait for the next turn.
+  - **A routine's run does not fold.** It keeps its run record and its
+    overlap guard as they are.
 
 What the owner sees: they write, the bot answers, they write again, and
 nothing runs in between. Two minutes after the last answer, one message
@@ -110,18 +127,20 @@ bot draw no line:
 
 | Event kind | Quiet chat | Tool calls shown |
 |---|---|---|
-| `session`, `pull_request`, `check_back`, `task`, `loop`, `goal`, `dream` | no line; the turn reads as the bot writing to you, and a quiet one leaves nothing | the line, as today |
+| `session`, `pull_request`, `check_back`, `task`, `dream`, a `loop` run, a `goal` going on | no line; the turn reads as the bot writing to you, and a quiet one leaves nothing | the line, as today |
 | `approval`, `question`, `form`, `github_ask`, `bot_message`, `bot_reply` | the line or card, as today | the same |
+| a `loop` that stopped or expired, a `goal` that is impossible, exhausted or paused | the line, as today: these come outside any turn and need the owner | the same |
 | `routine` | only what needs the owner, as today | the same |
 
-The second row stays because the person is part of it: a card to answer,
-a person or another bot speaking. The events from the first row are not
+The second and third rows stay because the person is part of them: a
+card to answer, a person or another bot speaking, work that stopped. The events from the first row are not
 lost: they are the card's Activity (§5). The export keeps them all, as it
 does today.
 
 What the wake is told changes too (the bot's wake prompts,
-`apps/api/src/bots-chat/domain/prompts/sessions/wake*.md`,
-`plan/wake-task.md` and the pull request and check-back openings): no opening line about
+`apps/api/src/bots-chat/domain/prompts/sessions/wake.md`, `wake-failed.md`
+and `wake-task.md`, `github/wake-pull-request.md` and
+`core/wake-check-back.md`): no opening line about
 what it is about to check, and no fact that is true of every pull request
 here (no GitHub checks, no deploy verified) unless the person asked about
 it. A folded turn is told to write one message for all its events. This
@@ -140,33 +159,37 @@ Mockups (static, `quiet-wakes/mockup.html`, light and dark): the card
 beside the chat, `quiet-wakes/card-light.png` and `card-dark.png`, and the
 feed open, `feed-light.png` and `feed-dark.png`.
 
-Each section is one line and hides when it has nothing:
+Each section is a label over one or two short rows, and hides when it
+has nothing:
 
 | Section | Its line | Opens |
 |---|---|---|
 | **Now** | what the bot is doing (the running turn), or "3 updates waiting · after you're done" with Run now | — |
-| **Activity** | the last day in one line: "PR #1156 merged · 2 sessions finished · 1 email" | the feed |
-| **Watching** | "4 sessions · 2 pull requests · 1 check-back" | the list |
+| **Activity** | the last day: "PR #1156 merged · 3 sessions done", and "4 emails received" | the feed's Activity tab |
+| **Watching** | "1 session · 1 pull request", and the next check-back | the feed's Watching tab |
 | **Routines** | the next run: "Morning brief · 08:31" | the bot's Routines tab |
 | **Recap** | the bot's latest four-sentence recap (`bots.md`, "A built-in catch-up") | — |
 
 A gear sets which sections show, kept per device.
 
 **The feed** opens in a pane at the chat's right, the side pane's frame
-(`../console/side-pane.md`) with one tab, Activity. It lists, newest
+(`../console/side-pane.md`) with two tabs. **Activity** lists, newest
 first, every event that reached the bot: what it was (a session finished,
 a pull request merged, an email received, a check-back, a routine's run),
 when, and what came of it: **told you** (a link to the message in the
 chat), **quiet** (nothing new), **waiting** (held, §3) or **failed**. Each
-row has a link to the thing (Open session, the pull request). The
-Watching list is the bot's subscriptions and kept follow-ups
-(`list_watches`, `bot-subscriptions.md` §7.4), each with Stop watching.
+row has a link to the thing (Open session, the pull request).
+**Watching** lists the bot's subscriptions (what `list_watches` answers)
+and its kept follow-ups (`bot-subscriptions.md` §7.4), each with Stop
+watching.
 
 **Where it comes from.** Every event is already a stored `bot_message`
 with an `event`, and its turn already has an end. One new read,
-`GET /v1/bots/:id/activity`, pages them with the outcome joined, behind
-`bots:read`. The workspace event stream carries a new `bot.activity`
-event so the card moves without a poll.
+`GET /v1/bots/:id/events`, pages them with the outcome joined, behind
+`bots:read`. It is not `GET /v1/bot-activity`, which already answers which
+bots are working or waiting on you. The card follows the workspace event
+stream's `botTurn.changed`, which every wake's turn already raises, so no
+new event and no poll.
 
 **On a phone** the bar button opens the same sections as a sheet, and
 the feed fills the screen.
@@ -175,7 +198,10 @@ the feed fills the screen.
 
 1. **Words only** (§4, the table): the quiet chat stops drawing wake
    lines. This is the console alone and is the smallest change that ends
-   the spaghetti.
+   the spaghetti. The guide changes with it: `routines-and-watches.md`
+   says "every wake is a line in the chat" and "the chat shows only
+   'Checked on session …'", so it is updated and `pnpm generate:guide`
+   rerun.
 2. **Your task first** (§3): hold, yield and fold in the turn queue, with
    the wake prompts and their eval.
 3. **The card and the feed** (§5): the read, the event, the card, the
