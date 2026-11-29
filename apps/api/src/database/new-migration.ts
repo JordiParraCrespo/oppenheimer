@@ -20,10 +20,13 @@ function workspaceRoot(from: string): string {
   return process.cwd();
 }
 
-const [module = '', name = ''] = process.argv.slice(2).filter((arg) => arg !== '--');
-const shared = module === 'shared';
-if (!shared && (module === '' || !existsSync(resolve(SOURCE_ROOT, module, 'database')))) {
-  console.error(`"${module}" is not a module with a database folder.\n${USAGE}`);
+const [owner = '', name = ''] = process.argv.slice(2).filter((arg) => arg !== '--');
+const shared = owner === 'shared';
+if (
+  !shared &&
+  (!/^[a-z][a-z0-9-]*$/.test(owner) || !existsSync(resolve(SOURCE_ROOT, owner, 'database')))
+) {
+  console.error(`"${owner}" is not a module with a database folder.\n${USAGE}`);
   process.exit(1);
 }
 const existing = migrationFiles(SOURCE_ROOT).map((path) => basename(path));
@@ -36,7 +39,7 @@ if ('error' in file) {
 
 const dir = shared
   ? resolve(SOURCE_ROOT, SHARED_MIGRATIONS)
-  : moduleMigrationsDir(SOURCE_ROOT, module);
+  : moduleMigrationsDir(SOURCE_ROOT, owner);
 mkdirSync(dir, { recursive: true });
 const path = resolve(dir, file.fileName);
 writeFileSync(path, file.source, { flag: 'wx' });
