@@ -16,7 +16,6 @@ import { CloudFollowUpResolver } from './application/cloud-follow-up.resolver';
 import { CloudSessionSyncResolver } from './application/cloud-session-sync.resolver';
 import { CloudTaskFactory } from './application/cloud-task.factory';
 import { GithubPullWakesDomainEventHandler } from './application/event-handlers/github-pull-wakes.domain-event-handler';
-import { SessionOwnerLoginResolver } from './application/session-owner-login.resolver';
 import { HostUnpairedStopsSessionsDomainEventHandler } from './application/event-handlers/host-unpaired.domain-event-handler';
 import { HostUnpairedClosesSessionsDomainEventHandler } from './application/event-handlers/host-unpaired-wipe.domain-event-handler';
 import { SessionTerminalMatchedDomainEventHandler } from './application/event-handlers/session-terminal-matched.domain-event-handler';
@@ -31,6 +30,7 @@ import { SessionLaunchCredentials } from './application/session-launch-credentia
 import { SessionLoaderResolver } from './application/session-loader.resolver';
 import { SessionLookupResolver } from './application/session-lookup.resolver';
 import { SessionNamingResolver } from './application/session-naming.resolver';
+import { SessionOwnerLoginResolver } from './application/session-owner-login.resolver';
 import { SessionPlanFactory } from './application/session-plan.factory';
 import { SessionProjectUsage } from './application/session-project-usage.resolver';
 import { SessionPromptTyperResolver } from './application/session-prompt-typer.resolver';
