@@ -22,6 +22,13 @@ import {
 } from './devices.js';
 import { hintSchema } from './hint.js';
 import {
+  HOST_DEVICE_SCREEN_WIDTH_PATTERN,
+  HOST_IDLE_STOP_PATTERN,
+  HOST_PREFERENCE_NAMES,
+  HOST_PREFERENCE_SWITCHES,
+  HOST_RELEASE_CHANNELS,
+} from './host-preferences.js';
+import {
   ATTACHMENT_HISTORY_MAX_BYTES,
   ATTACHMENT_HISTORY_MAX_LINES,
   CHAT_BATCH_MAX_ENTRIES,
@@ -329,6 +336,14 @@ export const RUNNER_CAPABILITIES = [
    * (`product/design/bots/bots.md` §4.2, "The host's switches").
    */
   'host.settings',
+  /**
+   * Takes the preference fields on `host.settings.set` and answers
+   * `host.settings` with `preferences`: what idle stop, agent updates,
+   * WhatsApp, Telegram, the device screen width and the release channel are
+   * on this host, set from the console (`product/design/runner/runner.md`,
+   * "A host's preferences"). A runner without it is sent none of them.
+   */
+  'host.preferences',
   /**
    * Takes `remoteControl` on `host.settings.set`: the account's "Show sessions
    * in the Claude app" switch, sent at each hello and whenever it changes
@@ -1144,6 +1159,20 @@ export const hostSettingsSetSchema = z.object({
   execMode: z.enum(HOST_EXEC_MODES).optional(),
   execAllow: z.array(hostExecAllowEntrySchema).min(1).max(HOST_EXEC_ALLOW_MAX).optional(),
   /**
+   * The host's preferences, from the console; sent only to a runner whose
+   * `hello` named `host.preferences`. Each one given replaces the host's
+   * saved choice (`default` clears it); one the host's own environment sets
+   * is left as it is and named in the answer's `pinned`. The release channel
+   * takes effect on the next update check, the rest when the runner restarts,
+   * which it does on its own after answering when one of them changed.
+   */
+  idleStop: z.string().max(8).regex(HOST_IDLE_STOP_PATTERN).optional(),
+  agentUpdates: z.enum(HOST_PREFERENCE_SWITCHES).optional(),
+  whatsapp: z.enum(HOST_PREFERENCE_SWITCHES).optional(),
+  telegram: z.enum(HOST_PREFERENCE_SWITCHES).optional(),
+  deviceScreenWidth: z.string().max(8).regex(HOST_DEVICE_SCREEN_WIDTH_PATTERN).optional(),
+  releaseChannel: z.enum(HOST_RELEASE_CHANNELS).optional(),
+  /**
    * The account's "Show sessions in the Claude app": `on` starts this host's
    * Claude Code sessions with Remote Control from their next start or
    * restart. Sent only to a runner whose `hello` named `host.remote-control`;
@@ -1168,6 +1197,25 @@ export const hostSettingsSchema = z.object({
    * here below what that file can carry, or a saved change would read as lost.
    */
   execAllow: z.array(z.string().max(65_536)).max(65_536),
+  /**
+   * What the host's preferences are now, each as it is in effect (the
+   * environment's, else the saved choice, else `default`), from a runner
+   * that named `host.preferences`.
+   */
+  preferences: z
+    .object({
+      idleStop: z.string().max(16),
+      agentUpdates: z.enum(HOST_PREFERENCE_SWITCHES),
+      whatsapp: z.enum(HOST_PREFERENCE_SWITCHES),
+      telegram: z.enum(HOST_PREFERENCE_SWITCHES),
+      deviceScreenWidth: z.string().max(16),
+      releaseChannel: z.enum(HOST_RELEASE_CHANNELS),
+      /** The ones set by the runner's environment on the host, which the console cannot change. */
+      pinned: z.array(z.enum(HOST_PREFERENCE_NAMES)).max(HOST_PREFERENCE_NAMES.length),
+      /** Whether the runner restarts now to apply a change this message answers. */
+      restarting: z.boolean(),
+    })
+    .optional(),
   /** Whether this host starts Claude Code with Remote Control; from a runner that named `host.remote-control`. */
   remoteControl: z.enum(HOST_SWITCH_STATES).optional(),
 });

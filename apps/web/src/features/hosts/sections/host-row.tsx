@@ -8,6 +8,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HostActionsMenu } from '../components/host-actions-menu';
+import { HostPreferencesDialog } from '../dialogs/host-preferences';
 import { RemoveHostDialog } from '../dialogs/remove-host';
 import { UpdateRunnerDialog } from '../dialogs/update-runner';
 import { RenameHostForm } from '../forms/rename-host';
@@ -26,7 +27,7 @@ import { cardStatusOf, type MetaPart, metaPartsOf } from '../lib/host-card';
  * Update runner asks first, in its own dialog; the row's runner version moves
  * once the runner reconnects on the new release, through the presence poll.
  *
- * The row owns what its menu opens — the inline rename and the two dialogs —
+ * The row owns what its menu opens — the inline rename and the three dialogs —
  * because the menu's content unmounts when it closes, and nothing above a row
  * reads either.
  */
@@ -35,6 +36,7 @@ export function HostRow({ host }: { host: HostEntity }) {
   const [renaming, setRenaming] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [configuring, setConfiguring] = useState(false);
   const desktopOffered = useFeatureFlag('host_desktop');
   const resolveError = useErrorMessage();
   const rename = useRenameHost({
@@ -143,12 +145,16 @@ export function HostRow({ host }: { host: HostEntity }) {
               name={host.name}
               online={host.online}
               onRename={() => setRenaming(true)}
+              onSettings={() => setConfiguring(true)}
               onUpdate={() => setUpdating(true)}
               onRemove={() => setRemoving(true)}
             />
           </span>
         }
       />
+      {configuring ? (
+        <HostPreferencesDialog host={host} onClose={() => setConfiguring(false)} />
+      ) : null}
       {updating ? <UpdateRunnerDialog host={host} onClose={() => setUpdating(false)} /> : null}
       {removing ? <RemoveHostDialog host={host} onClose={() => setRemoving(false)} /> : null}
     </>

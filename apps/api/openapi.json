@@ -13195,6 +13195,228 @@
         ]
       }
     },
+    "/api/v1/hosts/{id}/preferences": {
+      "get": {
+        "description": "Idle stop, agent updates, WhatsApp, Telegram, the device screen width and the release channel, as the host’s runner has them in effect now. `pinned` names the ones its environment sets on the host. Asked of the runner live; nothing is cached.",
+        "operationId": "findHostPreferences",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostPreferencesResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "HOSTS_001 — Host not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSIONS_062 — Runner too old",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "SESSIONS_064 — The host refused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SESSIONS_061 — The host is offline",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "SESSIONS_063 — No answer in time",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read a host’s settings",
+        "tags": [
+          "Hosts"
+        ]
+      },
+      "put": {
+        "description": "Each field given replaces the host’s choice; `default` clears it. A setting the runner’s environment pins on the host is left as it is. The runner saves the change and restarts to apply it (`restarting`); sessions keep running.",
+        "operationId": "updateHostPreferences",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateHostPreferencesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostPreferencesResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "HOSTS_001 — Host not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSIONS_062 — Runner too old",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "SESSIONS_064 — The host refused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SESSIONS_061 — The host is offline",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "SESSIONS_063 — No answer in time",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a host’s settings",
+        "tags": [
+          "Hosts"
+        ]
+      }
+    },
     "/api/v1/hosts/{id}/folders/search": {
       "get": {
         "description": "The folders under the host’s home whose name holds `q`, found by its runner now: a walk a few levels deep that skips hidden folders and dependency trees and does not look inside git repositories. Best match first, at most fifty; `truncated` says there may be more (`product/design/sessions/session-places.md`).",
@@ -35990,6 +36212,124 @@
           "truncated",
           "recent"
         ]
+      },
+      "HostPreferencesResponseDto": {
+        "type": "object",
+        "properties": {
+          "idleStop": {
+            "type": "string",
+            "description": "`default`, `off`, or minutes or hours (`90m`, `4h`)."
+          },
+          "agentUpdates": {
+            "type": "string",
+            "enum": [
+              "default",
+              "on",
+              "off"
+            ]
+          },
+          "whatsapp": {
+            "type": "string",
+            "enum": [
+              "default",
+              "on",
+              "off"
+            ]
+          },
+          "telegram": {
+            "type": "string",
+            "enum": [
+              "default",
+              "on",
+              "off"
+            ]
+          },
+          "deviceScreenWidth": {
+            "type": "string",
+            "description": "`default`, `full`, or pixels from 160 to 4096."
+          },
+          "releaseChannel": {
+            "type": "string",
+            "enum": [
+              "stable",
+              "beta"
+            ]
+          },
+          "pinned": {
+            "type": "array",
+            "description": "Set by the runner’s environment on the host; this API cannot change them.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "idleStop",
+                "agentUpdates",
+                "whatsapp",
+                "telegram",
+                "deviceScreenWidth"
+              ]
+            }
+          },
+          "restarting": {
+            "type": "boolean",
+            "description": "Whether the runner is restarting to apply the change this answers."
+          }
+        },
+        "required": [
+          "idleStop",
+          "agentUpdates",
+          "whatsapp",
+          "telegram",
+          "deviceScreenWidth",
+          "releaseChannel",
+          "pinned",
+          "restarting"
+        ]
+      },
+      "UpdateHostPreferencesRequest": {
+        "type": "object",
+        "properties": {
+          "idleStop": {
+            "type": "string",
+            "maxLength": 8,
+            "pattern": "^(default|off|[1-9][0-9]{0,3}[mh])$"
+          },
+          "agentUpdates": {
+            "type": "string",
+            "enum": [
+              "default",
+              "on",
+              "off"
+            ]
+          },
+          "whatsapp": {
+            "type": "string",
+            "enum": [
+              "default",
+              "on",
+              "off"
+            ]
+          },
+          "telegram": {
+            "type": "string",
+            "enum": [
+              "default",
+              "on",
+              "off"
+            ]
+          },
+          "deviceScreenWidth": {
+            "type": "string",
+            "maxLength": 8,
+            "pattern": "^(default|full|[1-9][0-9]{2,3})$"
+          },
+          "releaseChannel": {
+            "type": "string",
+            "enum": [
+              "stable",
+              "beta"
+            ]
+          }
+        }
       },
       "HostFoundFolderResponseDto": {
         "type": "object",

@@ -46,7 +46,7 @@ func (h *linkHandler) route(r link.Route) {
 // startHost routes the host's own commands (programs, the screen, a
 // browser, the switches, the folder picker) to the host service.
 func (h *linkHandler) startHost() {
-	h.route(hostlink.New(h.app.Host, linkPort{h}))
+	h.route(hostlink.New(h.app.Host, linkPort{h}, linkPreferences{h}))
 }
 
 // startSessionReads routes the session commands that read or ask and answer
@@ -92,7 +92,7 @@ func (h *linkHandler) startDesktop() {
 // startWhatsApp builds the device (unless the host offers none) and opens it
 // on the daemon's context, reporting through the link.
 func (h *linkHandler) startWhatsApp(logger *slog.Logger) {
-	if h.app.WhatsApp == nil && WhatsAppEnabled() {
+	if h.app.WhatsApp == nil && WhatsAppEnabled(h.app.setting(EnvWhatsApp)) {
 		h.app.WhatsApp = whatsapp.New(h.app.Paths.WhatsApp(), logger)
 	}
 	r := walink.New(h.app.WhatsApp, linkPort{h})
@@ -103,7 +103,7 @@ func (h *linkHandler) startWhatsApp(logger *slog.Logger) {
 // startTelegram builds the bot (unless the host offers none) and starts it on
 // the daemon's context, reporting through the link.
 func (h *linkHandler) startTelegram(logger *slog.Logger) {
-	if h.app.Telegram == nil && TelegramEnabled() {
+	if h.app.Telegram == nil && TelegramEnabled(h.app.setting(EnvTelegram)) {
 		h.app.Telegram = telegram.New(h.app.Paths.Telegram(), logger)
 	}
 	r := tglink.New(h.app.Telegram, linkPort{h})

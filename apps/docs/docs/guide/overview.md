@@ -47,7 +47,7 @@ You can drag the rail items into another order; the order is kept on that device
 | --- | --- |
 | Profile | Change your name, picture, username, email, password, signed-in devices, or delete the account. |
 | Memory | Write **About you**, which every bot reads, and see, edit or forget what your bots learned about you. |
-| Hosts | See, rename, update and remove hosts; Add host; open a blank terminal on a host. |
+| Hosts | See, rename, update and remove hosts; Add host; open a blank terminal on a host. A host's **Settings…** sets when idle sessions stop, agent updates, WhatsApp, Telegram, the device screen width and the release channel; a setting fixed by a variable on the host says so. |
 | Watched repositories | Pick repositories whose open pull requests fill the Watching tab of the PR queue. |
 | Model providers | Add the API keys (or a ChatGPT sign-in) your bots run on. **Titles & briefs** picks the model that names sessions and briefs pull requests: Automatic (the server's), one of your providers on your key, so your prompts and code go only to it, or Off, which sends nothing. |
 | Cloud agents | Connect a Cursor API key to run sessions in Cursor's cloud. |

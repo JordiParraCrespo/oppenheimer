@@ -180,8 +180,10 @@ export {
   useHostsSnapshot,
   useRemoveHost,
   useRenameHost,
+  useSuspenseHostPreferences,
   useSuspenseHostPresence,
   useSuspenseHosts,
+  useUpdateHostPreferences,
   useUpdateHostRunner,
 } from './hosts.queries';
 export {

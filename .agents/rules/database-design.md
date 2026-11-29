@@ -1,6 +1,6 @@
 ---
 paths:
-  - "apps/api/src/migrations/**/*"
+  - "apps/api/src/database/migrations/**/*"
   - "apps/api/src/**/database/**/*"
   - "apps/api/src/config/data-source.ts"
   - "apps/api/src/config/cli-data-source.ts"
@@ -17,7 +17,7 @@ skill, which walks the process and ends on the checklist at the bottom here.
 
 The schema as it stood before the first deployment is one migration,
 `1790900000000-InitialSchema`, with its SQL split by owning module under
-`apps/api/src/migrations/initial-schema/`. The tables that already read the
+`apps/api/src/database/migrations/initial-schema/`. The tables that already read the
 way a new one should: `outbox_message` (an index named for the query it
 serves), `user_role` (partial uniques where NULLs would slip through),
 `access_grant` (a `CHECK`, a lookup index, a partial expiry index),
@@ -285,8 +285,14 @@ Design for the table at a hundred times today's size.
   the design decisions, the relationships that were considered, and anything
   deliberately left out. The migration in
   `.agents/skills/design-database/references/templates.md` is the model.
-- Start it with `pnpm migration:new <PascalName>` (from the root or
-  `apps/api`). It writes `src/migrations/<now>-<Name>.ts` with the class
+- A migration lives in the module whose tables it changes:
+  `src/<module>/database/migrations/`. One that changes several modules'
+  tables lives in `src/database/migrations/`. The folders are read through
+  `src/config/migration-paths.ts`; TypeORM orders every migration by its
+  timestamp whatever folder holds it.
+- Start it with `pnpm migration:new <module> <PascalName>` (`shared` for one
+  that spans modules), from the root or `apps/api`. It writes
+  `src/<module>/database/migrations/<now>-<Name>.ts` with the class
   `<Name><now>` and refuses a name that is not PascalCase letters or that a
   migration already has. Never pick the timestamp by hand, and never as "the
   newest plus a step": parallel branches counting from the same newest

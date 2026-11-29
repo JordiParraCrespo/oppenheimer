@@ -1,9 +1,9 @@
-import { readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import type { MigrationInterface } from 'typeorm';
 import { DataSource } from 'typeorm';
+import { migrationFiles } from '../config/migration-paths';
 
-const MIGRATIONS_DIR = resolve(__dirname, '../migrations');
+const SOURCE_ROOT = resolve(__dirname, '..');
 
 /**
  * Integration suites build their schema here rather than with `synchronize`, so
@@ -36,15 +36,13 @@ export async function runAllMigrations(): Promise<void> {
  * order TypeORM applies them in production.
  */
 export async function loadMigrations(): Promise<(new () => MigrationInterface)[]> {
-  const files = readdirSync(MIGRATIONS_DIR)
-    .filter((file) => file.endsWith('.ts') && !file.endsWith('.d.ts'))
-    .sort();
+  const files = migrationFiles(SOURCE_ROOT);
 
   if (files.length === 0) {
-    throw new Error(`No migrations found in ${MIGRATIONS_DIR}`);
+    throw new Error(`No migrations found under ${SOURCE_ROOT}`);
   }
 
-  const loaded = await Promise.all(files.map((file) => import(join(MIGRATIONS_DIR, file))));
+  const loaded = await Promise.all(files.map((file) => import(file)));
 
   return loaded.flatMap((module) =>
     Object.values(module).filter(

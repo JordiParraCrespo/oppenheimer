@@ -15,6 +15,7 @@ import {
   useRemoveHost,
   useRenameHost,
   useReplacePairing,
+  useUpdateHostPreferences,
 } from '../hosts.queries';
 import { LIVE_POLL } from '../live-poll';
 import { fakeKernel } from './fake-kernel';
@@ -232,4 +233,39 @@ describe('host writes', () => {
       );
     });
   }
+});
+
+describe('useUpdateHostPreferences', () => {
+  // A read already in flight when the save starts (a refetch on focus) must
+  // not land after it and put the old values back on screen.
+  it('keeps the saved answer when an earlier read finishes after it', async () => {
+    const before = { idleStop: 'default', whatsapp: 'default' };
+    const saved = { idleStop: '4h', whatsapp: 'default' };
+    let finishRead: (value: unknown) => void = () => {};
+    const preferences = vi
+      .fn()
+      .mockResolvedValueOnce(before)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishRead = resolve;
+          }),
+      );
+    const updatePreferences = vi.fn().mockResolvedValue(saved);
+    const { wrapper, queryClient } = setup({ preferences, updatePreferences });
+    const key = hostsKeys.preferences('h-1');
+    await queryClient.fetchQuery({ queryKey: key, queryFn: () => preferences('h-1') });
+    void queryClient.fetchQuery({
+      queryKey: key,
+      queryFn: () => preferences('h-1'),
+      staleTime: 0,
+    });
+
+    const { result } = renderHook(() => useUpdateHostPreferences(), { wrapper });
+    await act(() => result.current.mutateAsync({ id: 'h-1', change: { idleStop: '4h' } }));
+    finishRead(before);
+    await act(async () => {});
+
+    expect(queryClient.getQueryData(key)).toEqual(saved);
+  });
 });

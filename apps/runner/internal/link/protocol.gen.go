@@ -142,6 +142,7 @@ const (
 	CapabilitySessionChangesRead       = "session.changes.read"
 	CapabilitySessionWindowAgent       = "session.window.agent"
 	CapabilityHostSettings             = "host.settings"
+	CapabilityHostPreferences          = "host.preferences"
 	CapabilityHostRemoteControl        = "host.remote-control"
 )
 
@@ -948,24 +949,43 @@ type HostExecResult struct {
 
 // HostSettingsSet is the `host.settings.set` message.
 type HostSettingsSet struct {
-	Type          string   `json:"type"`
-	CommandID     string   `json:"commandId"`
-	Browser       string   `json:"browser,omitempty"`
-	Computer      string   `json:"computer,omitempty"`
-	ExecMode      string   `json:"execMode,omitempty"`
-	ExecAllow     []string `json:"execAllow,omitempty"`
-	RemoteControl string   `json:"remoteControl,omitempty"`
+	Type              string   `json:"type"`
+	CommandID         string   `json:"commandId"`
+	Browser           string   `json:"browser,omitempty"`
+	Computer          string   `json:"computer,omitempty"`
+	ExecMode          string   `json:"execMode,omitempty"`
+	ExecAllow         []string `json:"execAllow,omitempty"`
+	IdleStop          string   `json:"idleStop,omitempty"`
+	AgentUpdates      string   `json:"agentUpdates,omitempty"`
+	Whatsapp          string   `json:"whatsapp,omitempty"`
+	Telegram          string   `json:"telegram,omitempty"`
+	DeviceScreenWidth string   `json:"deviceScreenWidth,omitempty"`
+	ReleaseChannel    string   `json:"releaseChannel,omitempty"`
+	RemoteControl     string   `json:"remoteControl,omitempty"`
 }
 
 // HostSettings is the `host.settings` message.
 type HostSettings struct {
-	Type          string   `json:"type"`
-	CommandID     string   `json:"commandId"`
-	Browser       string   `json:"browser"`
-	Computer      string   `json:"computer"`
-	ExecMode      string   `json:"execMode"`
-	ExecAllow     []string `json:"execAllow"`
-	RemoteControl string   `json:"remoteControl,omitempty"`
+	Type          string           `json:"type"`
+	CommandID     string           `json:"commandId"`
+	Browser       string           `json:"browser"`
+	Computer      string           `json:"computer"`
+	ExecMode      string           `json:"execMode"`
+	ExecAllow     []string         `json:"execAllow"`
+	Preferences   *HostPreferences `json:"preferences,omitempty"`
+	RemoteControl string           `json:"remoteControl,omitempty"`
+}
+
+// HostPreferences is HostSettings.Preferences.
+type HostPreferences struct {
+	IdleStop          string   `json:"idleStop"`
+	AgentUpdates      string   `json:"agentUpdates"`
+	Whatsapp          string   `json:"whatsapp"`
+	Telegram          string   `json:"telegram"`
+	DeviceScreenWidth string   `json:"deviceScreenWidth"`
+	ReleaseChannel    string   `json:"releaseChannel"`
+	Pinned            []string `json:"pinned"`
+	Restarting        bool     `json:"restarting"`
 }
 
 // TerminalDrive is the `terminal.drive` message.

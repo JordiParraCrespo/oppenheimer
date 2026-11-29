@@ -66,6 +66,7 @@ import {
 import { resolveLogFile } from './config/app.config';
 import { bootDataSourceFactory } from './config/boot-migrations';
 import { type DatabaseConfig, poolOptions } from './config/database.config';
+import { migrationGlobs } from './config/migration-paths';
 import { DEFAULT_JOB_OPTIONS } from './config/queue-options.config';
 import { type RedisConfig, redisConnectionOptions } from './config/redis.config';
 import type { ThrottlingConfig } from './config/throttling.config';
@@ -169,7 +170,7 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
           extra: poolOptions(configService.get('database') as DatabaseConfig, 'api'),
           autoLoadEntities: true,
           synchronize: false,
-          migrations: isTest ? [] : [`${__dirname}/migrations/*{.ts,.js}`],
+          migrations: isTest ? [] : migrationGlobs(__dirname),
           // Never on this DataSource: its pool carries the request timeouts.
           // `bootDataSourceFactory` runs them on a connection of their own.
           migrationsRun: false,
