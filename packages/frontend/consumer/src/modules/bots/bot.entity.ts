@@ -1,6 +1,7 @@
 import type { AppError } from '@oppenheimer/frontend-core';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import type {
+  AutomationPausedReason,
   AutomationRunStatus,
   AutomationSkipReason,
   RoutineNoticeOutcome,
@@ -388,7 +389,14 @@ export class BotRoutineEntity {
     public readonly webhook: BotRoutineWebhook | null = null,
     /** Its latest runs, newest first, skipped ones included. */
     public readonly recentRuns: readonly BotRoutineRun[] = [],
+    /** Why it is paused; null when it is not. */
+    public readonly pausedReason: AutomationPausedReason | null = null,
   ) {}
+
+  /** Paused for a reason someone has to fix first, not by a person's switch. */
+  get pausedForAReason(): boolean {
+    return this.pausedReason !== null && this.pausedReason !== 'user';
+  }
 
   /** A run is queued or its turn is running. */
   get isRunning(): boolean {

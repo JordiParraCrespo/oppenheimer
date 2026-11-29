@@ -25,7 +25,7 @@ const HOUR = 60 * 60 * 1000;
 
 /**
  * Match an event to the triggers watching its subject, apply each trigger's
- * filter, and queue one run per automation it fires — keyed by the event, so a
+ * filter (`triggerTakesEvent`), and queue one run per automation it fires — keyed by the event, so a
  * redelivery queues nothing twice. An event a stranger caused on GitHub is
  * offered to no trigger (`eventMayFire`). Paused automations ignore it. An event our
  * own App caused (the loop guard), one on the branch of a session a

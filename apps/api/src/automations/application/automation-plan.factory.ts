@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
-import type { AccessScope } from '@oppenheimer/backend-authz';
+import { type AccessScope, requireTenant } from '@oppenheimer/backend-authz';
 import { AppError, requireFound } from '@oppenheimer/backend-core';
 import type { AutomationRepositoryInputDto, TriggerInputDto } from '@oppenheimer/shared';
 import { type AutomationPlace, automationPlaceFits } from '@oppenheimer/shared/automations';
@@ -13,10 +13,22 @@ import { MailErrors } from '../../mail/domain/mail.errors';
 import { FindGmailConnectionQuery } from '../../mail/queries/find-gmail-connection/find-gmail-connection.query';
 import type { ProjectLookupPort } from '../../projects/application/project-lookup.port';
 import { PROJECT_LOOKUP } from '../../projects/projects.di-tokens';
+import {
+  SLACK_CHANNEL_ACCESS_TEXT,
+  type SlackChannelsCheck,
+} from '../../slack/domain/slack-channel-watch.policy';
+import { CheckSlackChannelsQuery } from '../../slack/queries/check-slack-channels/check-slack-channels.query';
+import type { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationRepository, AutomationTriggerProps } from '../domain/automation.types';
 import { automationAgentSupported } from '../domain/automation-agent.policy';
 import { AutomationErrors } from '../domain/automations.errors';
-import { neverFires, triggerFromInput } from '../domain/trigger-config.policy';
+import {
+  neverFires,
+  rebindSlackTriggers,
+  slackAccountOf,
+  slackChannelsOf,
+  triggerFromInput,
+} from '../domain/trigger-config.policy';
 
 /**
  * Confirms what an editor save names, through the ports of the modules that
@@ -120,8 +132,79 @@ export class AutomationPlanFactory {
     }
   }
 
-  triggers(inputs: readonly TriggerInputDto[], now: Date): AutomationTriggerProps[] {
-    const triggers = inputs.map((input, position) => triggerFromInput(input, position));
+  /**
+   * Each Slack trigger watches channels its bot's own Slack app is connected
+   * and in, asked of Slack now: a routine is never saved to watch a channel
+   * it would hear nothing from. The answer is the app the triggers are
+   * stored against; null when no trigger is Slack's.
+   */
+  async assertSlackChannels(
+    scope: AccessScope,
+    botId: string,
+    inputs: readonly TriggerInputDto[],
+  ): Promise<string | null> {
+    const channels = [
+      ...new Set(inputs.flatMap((input) => (input.source === 'slack' ? input.channels : []))),
+    ];
+    return channels.length === 0 ? null : this.readableSlackApp(scope, botId, channels);
+  }
+
+  /**
+   * A routine about to be resumed, when it watches Slack channels: its bot's
+   * app is asked again whether it can read each one (`AUTOMATIONS_016`
+   * otherwise, and it stays paused), and its triggers move to the app the bot
+   * has now. An app disconnected and connected again is a new app, whose
+   * messages a trigger still naming the old one would never hear.
+   */
+  async rebindSlackOnResume(scope: AccessScope, automation: AutomationEntity, now: Date) {
+    const { target } = automation;
+    if (target.kind !== 'bot') return;
+    const channels = slackChannelsOf(automation.triggers);
+    if (channels.length === 0) return;
+    const accountId = await this.readableSlackApp(scope, target.botId, channels);
+    const moved = automation.triggers.some((trigger) => {
+      const account = slackAccountOf(trigger);
+      return account !== undefined && account !== accountId;
+    });
+    if (moved) {
+      automation.change({ triggers: rebindSlackTriggers(automation.triggers, accountId) }, now);
+    }
+  }
+
+  private async readableSlackApp(
+    scope: AccessScope,
+    botId: string,
+    channels: readonly string[],
+  ): Promise<string> {
+    requireTenant(scope);
+    const check = await this.queryBus.execute<CheckSlackChannelsQuery, SlackChannelsCheck>(
+      new CheckSlackChannelsQuery({ organizationId: scope.organizationId, botId, channels }),
+    );
+    const refused = check.channels.filter((channel) => channel.access !== 'readable');
+    if (!check.accountId || refused.length > 0) {
+      throw new AppError(AutomationErrors.SLACK_CHANNEL_UNAVAILABLE, {
+        detail: refused
+          .map(({ channel, name, access }) => {
+            const why = access === 'readable' ? '' : SLACK_CHANNEL_ACCESS_TEXT[access];
+            return `${name ? `#${name} (${channel})` : channel}: ${why}`;
+          })
+          .join('; '),
+        extensions: {
+          channels: refused.map(({ channel, access }) => ({ channel, access })),
+        },
+      });
+    }
+    return check.accountId;
+  }
+
+  triggers(
+    inputs: readonly TriggerInputDto[],
+    now: Date,
+    slackAccountId: string | null = null,
+  ): AutomationTriggerProps[] {
+    const triggers = inputs.map((input, position) =>
+      triggerFromInput(input, position, slackAccountId),
+    );
     if (triggers.some((trigger) => neverFires(trigger, now))) {
       throw new AppError(AutomationErrors.TRIGGER_NEVER_FIRES, {
         detail: 'A schedule trigger has no time left to fire at',

@@ -214,8 +214,11 @@ export function routineActivityText(activity: RoutineActivity): string {
     case 'changed':
       return promptText('routines/wake.changed', { name });
     case 'paused':
-      return activity.reason === 'bot_provider_missing'
-        ? promptText('routines/wake.paused-no-provider', { name })
+      if (activity.reason === 'bot_provider_missing') {
+        return promptText('routines/wake.paused-no-provider', { name });
+      }
+      return activity.reason === 'slack_access_lost'
+        ? promptText('routines/wake.paused-no-slack', { name })
         : promptText('routines/wake.paused', { name });
     case 'resumed':
       return promptText('routines/wake.resumed', { name });

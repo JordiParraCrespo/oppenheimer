@@ -55,7 +55,8 @@
     "not_launchable": "Skipped: the session could not start",
     "agent_unavailable": "Skipped: the agent is not on the host",
     "unattended": "Skipped: its bot’s owner is away",
-    "idle": "Skipped: nothing new since the last heartbeat"
+    "idle": "Skipped: nothing new since the last heartbeat",
+    "slack_access": "Skipped: its bot’s Slack app can no longer read that channel"
   },
   "pausedReason": {
     "user": "Paused. Triggers are ignored until you resume it; Run now still works.",
@@ -63,7 +64,8 @@
     "host_unpaired": "Paused because its host was removed. Pick another host in Edit to resume it.",
     "owner_lost_access": "Paused because its owner can no longer run it.",
     "bot_provider_missing": "Paused because its bot’s model provider has no key or sign-in. Add one, then resume it.",
-    "cloud_key_missing": "Paused because its owner has no key for its cloud provider, or the provider refused it. Connect it in Settings → Cloud agents, then resume it."
+    "cloud_key_missing": "Paused because its owner has no key for its cloud provider, or the provider refused it. Connect it in Settings → Cloud agents, then resume it.",
+    "slack_access_lost": "Paused because its bot’s Slack app can no longer read a channel it watches: the app was disconnected, uninstalled or refused, or removed from the channel, or the channel was archived. Fix it on the bot’s Gateways page or invite the app back, then resume it."
   },
   "frequency": {
     "once": {
@@ -160,6 +162,8 @@
     "mail": "New mail matching “{{query}}”",
     "anyMail": "Any new mail",
     "webhook": "Something posted to its URL",
+    "slack_one": "New Slack message in {{count}} channel",
+    "slack_other": "New Slack messages in {{count}} channels",
     "more": "{{summary}} +{{count}}",
     "manual": "Manual only",
     "monFri": "Mon–Fri",
@@ -292,6 +296,7 @@
     "targeting": "targeting",
     "labeled": "labeled",
     "matching": "matching",
+    "from": "from",
     "anyBranch": "any branch",
     "anyLabel": "any label",
     "branchPlaceholder": "Branch name",

@@ -180,6 +180,7 @@
     "AUTOMATIONS_013": "The routine is paused. Turn it back on from the Routines tab.",
     "AUTOMATIONS_014": "This routine has no webhook trigger. Ask the bot to add one first.",
     "AUTOMATIONS_015": "Webhook signing isn't set up on this deployment.",
+    "AUTOMATIONS_016": "The bot's Slack app can't read that channel. Check it's connected and invited to the channel.",
     "TASKS_001": "That task doesn't exist, or it was deleted.",
     "TASKS_002": "That milestone doesn't exist, or it was deleted.",
     "TASKS_004": "That project can't take tasks. It may have been archived.",

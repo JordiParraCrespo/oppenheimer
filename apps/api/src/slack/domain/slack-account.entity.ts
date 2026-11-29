@@ -5,6 +5,7 @@ import {
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd';
 import type { SlackAccountStatus } from '@oppenheimer/shared';
+import { SlackAccessLostDomainEvent } from './events/slack-access-lost.domain-event';
 
 export interface SlackAccountProps {
   organizationId: string;
@@ -162,11 +163,38 @@ export class SlackAccountEntity extends AggregateRoot<SlackAccountProps> {
     this.setUpdatedAt(new Date());
   }
 
-  /** Slack refused the token on a call: it reads `revoked` until connected again. */
+  /**
+   * Slack refused the token on a call: it reads `revoked` until connected
+   * again, and the first refusal says every channel it watched is lost.
+   */
   revoke(reason: string): void {
+    if (this.props.status === 'connected') this.lose('revoked', null);
     this.props.status = 'revoked';
     this.props.statusReason = reason.slice(0, 200);
     this.setUpdatedAt(new Date());
+  }
+
+  /** The person disconnects it: every channel it watched is lost with it. */
+  remove(): void {
+    this.lose('removed', null);
+  }
+
+  /** Slack says the app was taken out of `channel`. */
+  leftChannel(channel: string): void {
+    this.lose('left_channel', channel);
+  }
+
+  private lose(cause: SlackAccessLostDomainEvent['cause'], channel: string | null): void {
+    this.addEvent(
+      new SlackAccessLostDomainEvent({
+        aggregateId: this.id,
+        reason: `bot ${this.props.botId}'s Slack app lost access (${cause})`,
+        organizationId: this.props.organizationId,
+        botId: this.props.botId,
+        cause,
+        channel,
+      }),
+    );
   }
 
   /** Whether a Slack user is the owner this app recorded. */
