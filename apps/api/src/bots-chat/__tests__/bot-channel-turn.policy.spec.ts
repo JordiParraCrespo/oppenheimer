@@ -149,9 +149,26 @@ describe('the owner’s message on a channel, sent while the bot works', () => {
     expect(opening.content).toBe('/triage investigate the failed tests');
   });
 
+  // Breaks if a photo whose caption is a skill's command loses the command
+  // behind the quote once the photo is read.
+  it('keeps no quote on a photo whose caption is a /command, so its skill still runs', () => {
+    const { opening } = whatsappTurn(props, {
+      conversationId: randomUUID(),
+      whatsappAccountId: randomUUID(),
+      messageRowId: randomUUID(),
+      text: '/triage what is wrong here?',
+      voiceNote: false,
+      image: true,
+      repliesTo: 'CI is red on main',
+    });
+    expect(opening.content).toBe('/triage what is wrong here?');
+    expect(opening.pendingMedia).toEqual({ kind: 'whatsapp_image' });
+  });
+
   // Breaks if a quoted voice note's opening carries the quote, which reading
-  // the note then overwrites, or its marker stops being what the turn reads.
-  it('opens a quoted voice note without the quote, since its words replace the opening', () => {
+  // the note then overwrites, or its marker stops being what the turn reads:
+  // the quote waits with the media (`BotOpeningMediaResolver` puts it back).
+  it('opens a quoted voice note with its marker, the quote kept with the media', () => {
     const { turn, opening } = whatsappTurn(props, {
       conversationId: randomUUID(),
       whatsappAccountId: randomUUID(),
@@ -162,6 +179,10 @@ describe('the owner’s message on a channel, sent while the bot works', () => {
     });
     expect(turn.steer).toBe(false);
     expect(opening.content).toBe(WHATSAPP_VOICE_NOTE_OPENING);
+    expect(opening.pendingMedia).toEqual({
+      kind: 'whatsapp_voice_note',
+      quote: 'Three flights to Lisbon',
+    });
   });
 });
 
