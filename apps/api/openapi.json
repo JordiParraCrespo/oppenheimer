@@ -105,6 +105,64 @@
         ]
       }
     },
+    "/api/v1/profile/claude-remote-control": {
+      "put": {
+        "description": "Every host of the account starts its Claude Code sessions with Remote Control from their next start or restart. Hosts online now are sent it at once; the others when they next connect.",
+        "operationId": "setClaudeRemoteControl",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetClaudeRemoteControlRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSettingsResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Turn Show sessions in the Claude app on or off",
+        "tags": [
+          "Profile"
+        ]
+      }
+    },
     "/api/v1/profile/avatar": {
       "post": {
         "operationId": "uploadAvatar",
@@ -28880,6 +28938,10 @@
           "productUpdates": {
             "type": "boolean"
           },
+          "claudeRemoteControl": {
+            "type": "boolean",
+            "description": "Show sessions in the Claude app: the account's hosts start Claude Code with Remote Control"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -28896,6 +28958,7 @@
           "density",
           "weeklyDigest",
           "productUpdates",
+          "claudeRemoteControl",
           "createdAt",
           "updatedAt"
         ]
@@ -28938,6 +29001,17 @@
           "density",
           "weeklyDigest",
           "productUpdates"
+        ]
+      },
+      "SetClaudeRemoteControlRequest": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
         ]
       },
       "ProfileResponseDto": {
@@ -29574,6 +29648,8 @@
                 "hosts:write",
                 "host-desktops:read",
                 "host-desktops:write",
+                "claude-app:read",
+                "claude-app:write",
                 "projects:read",
                 "projects:write",
                 "sessions:read",
@@ -29639,6 +29715,8 @@
                 "hosts:write",
                 "host-desktops:read",
                 "host-desktops:write",
+                "claude-app:read",
+                "claude-app:write",
                 "projects:read",
                 "projects:write",
                 "sessions:read",
@@ -29746,6 +29824,8 @@
                 "hosts:write",
                 "host-desktops:read",
                 "host-desktops:write",
+                "claude-app:read",
+                "claude-app:write",
                 "projects:read",
                 "projects:write",
                 "sessions:read",
@@ -29877,6 +29957,8 @@
               "hosts:write",
               "host-desktops:read",
               "host-desktops:write",
+              "claude-app:read",
+              "claude-app:write",
               "projects:read",
               "projects:write",
               "sessions:read",
@@ -29969,6 +30051,7 @@
               "tokens",
               "hosts",
               "host-desktops",
+              "claude-app",
               "projects",
               "sessions",
               "cloud-chat",
@@ -30054,6 +30137,8 @@
                 "hosts:write",
                 "host-desktops:read",
                 "host-desktops:write",
+                "claude-app:read",
+                "claude-app:write",
                 "projects:read",
                 "projects:write",
                 "sessions:read",
@@ -30133,6 +30218,8 @@
                 "hosts:write",
                 "host-desktops:read",
                 "host-desktops:write",
+                "claude-app:read",
+                "claude-app:write",
                 "projects:read",
                 "projects:write",
                 "sessions:read",
@@ -30247,6 +30334,8 @@
                 "hosts:write",
                 "host-desktops:read",
                 "host-desktops:write",
+                "claude-app:read",
+                "claude-app:write",
                 "projects:read",
                 "projects:write",
                 "sessions:read",

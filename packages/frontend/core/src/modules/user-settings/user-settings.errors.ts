@@ -5,4 +5,8 @@ export const UserSettingsErrors = {
     code: 'PROFILE_CLIENT_003',
     message: 'Failed to fetch preferences',
   },
+  SET_REMOTE_CONTROL_FAILED: {
+    code: 'PROFILE_CLIENT_014',
+    message: 'Failed to change Show sessions in the Claude app',
+  },
 } as const satisfies Record<string, ErrorDefinition>;

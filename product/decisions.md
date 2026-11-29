@@ -2183,6 +2183,18 @@ one its decision belongs to:
   session's plus took no room while it stepped aside, so the tabs narrowed
   when a session was created. Tabs are now 160px, and the plus keeps its room
   on New session ("no layout shift when creating a new session").
+- `research/cloud-agents.md` §5 A proposed Remote Control (`--rc`) for host
+  sessions and nothing ran it. Since 2026-11-26 a host's own switch,
+  `runner remote-control on`, starts its Claude Code sessions with it, so
+  they open in the Claude app too; a switch in the console is the next
+  pull request ("Remote Control for host sessions" in
+  `design/sessions/cloud-agents.md`).
+- `design/sessions/cloud-agents.md` ("Remote Control for host sessions",
+  2026-11-26) made Remote Control a switch per host, `runner remote-control
+  on`. On 2026-11-29 the owner asked for one switch for the account: "Show
+  sessions in the Claude app" in Settings, Agents, which the control plane
+  sends to every host at its hello and when it changes; the command only
+  shows it now.
 - `design/console/inbox.md` ("A finished turn, a long wait, and a mute",
   2026-11-24) told a session left amber or blue for thirty minutes with a
   browser notification. On 2026-11-27 the owner asked for that reminder to

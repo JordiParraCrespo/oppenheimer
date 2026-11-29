@@ -27,6 +27,9 @@ type settingsHarness struct {
 	browser  policyfile.Browser
 	computer policyfile.Computer
 	exec     execpolicy.File
+	remote   policyfile.RemoteControl
+	// claudeHelp is what the host's `claude --help` prints.
+	claudeHelp string
 }
 
 func newSettingsHarness(t *testing.T) *settingsHarness {
@@ -37,12 +40,14 @@ func newSettingsHarness(t *testing.T) *settingsHarness {
 		browser:  policyfile.Browser{Path: filepath.Join(dir, "browser.json")},
 		computer: policyfile.Computer{Path: filepath.Join(dir, "computer.json")},
 		exec:     execpolicy.File{Path: filepath.Join(dir, "exec.json")},
+		remote:   policyfile.RemoteControl{Path: filepath.Join(dir, "remote-control.json")},
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	s.h = &linkHandler{
 		app: &App{Host: hostapp.New(hostapp.Options{
 			Prober: hostfake.New(), BrowserPolicies: s.browser, ComputerPolicies: s.computer,
-			ExecPolicies: s.exec,
+			ExecPolicies: s.exec, RemoteControlPolicies: s.remote,
+			ClaudeHelp: func(context.Context) (string, error) { return s.claudeHelp, nil },
 		})},
 		identity: pairdomain.Identity{HostID: "host-1", AccountID: "acct"},
 		logger:   logger, client: s.sent, reporter: link.NewReporter("run-test", s.sent, logger),
@@ -186,5 +191,51 @@ func TestAnAllowlistIsNeverGrownPastWhatItsFileHolds(t *testing.T) {
 	}
 	if _, err := s.exec.Load(); err != nil {
 		t.Fatalf("the policy file can no longer be read: %v", err)
+	}
+}
+
+// The account's "Show sessions in the Claude app" reaches a host as
+// remoteControl: `on` writes the file the next Claude Code launch reads, the
+// answer reports it, and `off` turns it back. Breaks if the link stops
+// writing the switch, which leaves the console's switch doing nothing.
+func TestTheAccountsRemoteControlSwitchReachesTheHost(t *testing.T) {
+	s := newSettingsHarness(t)
+	s.claudeHelp = "  --remote-control [name]  Start with Remote Control"
+	const on = "77777777-7777-4777-8777-777777777781"
+	s.set(t, on, map[string]any{"remoteControl": "on"})
+
+	got := s.sent.waitFor(t, "host.settings", isHostSettings(on)).(link.HostSettings)
+	if got.RemoteControl != "on" {
+		t.Fatalf("answered remoteControl %q, want on", got.RemoteControl)
+	}
+	if policy, _ := s.remote.Load(); !policy.Enabled {
+		t.Fatal("remote control is still off after on")
+	}
+
+	const off = "77777777-7777-4777-8777-777777777782"
+	s.set(t, off, map[string]any{"remoteControl": "off"})
+	if got := s.sent.waitFor(t, "host.settings", isHostSettings(off)).(link.HostSettings); got.RemoteControl != "off" {
+		t.Fatalf("answered remoteControl %q, want off", got.RemoteControl)
+	}
+	if policy, _ := s.remote.Load(); policy.Enabled {
+		t.Fatal("remote control is still on after off")
+	}
+}
+
+// A host whose claude has no --remote-control refuses `on` with REMOTE_001
+// and writes nothing: an old Claude Code exits on a flag it does not know,
+// so writing the switch would break every Claude Code session there.
+func TestAClaudeWithoutTheFlagRefusesRemoteControl(t *testing.T) {
+	s := newSettingsHarness(t)
+	s.claudeHelp = "  --print  Print the response"
+	const id = "77777777-7777-4777-8777-777777777783"
+	s.set(t, id, map[string]any{"remoteControl": "on"})
+
+	failed := s.sent.waitFor(t, "command.failed", isCommandFailed(id)).(link.CommandFailed)
+	if failed.Code != hostdomain.ErrRemoteControlUnsupported.Code {
+		t.Fatalf("code = %s, want %s", failed.Code, hostdomain.ErrRemoteControlUnsupported.Code)
+	}
+	if _, err := os.Stat(s.remote.Path); !os.IsNotExist(err) {
+		t.Fatalf("the switch's file was written (stat err %v)", err)
 	}
 }

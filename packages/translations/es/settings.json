@@ -539,9 +539,18 @@
   },
   "agents": {
     "title": "Agentes",
+    "tabs": {
+      "label": "Vistas de agentes",
+      "new-session": "Nueva sesión",
+      "claude-code": "Claude Code"
+    },
+    "pageHint": "Los agentes que ejecutan tus sesiones y cómo se inician.",
     "hint": "Qué agentes ofrece Nueva sesión en este dispositivo. Una sesión que ya usa uno que ocultes lo conserva.",
     "show": "Mostrar {{agent}} en Nueva sesión",
-    "lastShown": "Nueva sesión necesita al menos un agente que ofrecer."
+    "lastShown": "Nueva sesión necesita al menos un agente que ofrecer.",
+    "remoteControl": "Mostrar las sesiones en la app de Claude",
+    "remoteControlHint": "Tus hosts inician las sesiones de Claude Code con Remote Control, así que también se abren en la app de Claude y en claude.ai/code. Una sesión lo toma en su próximo inicio o reinicio. Necesita Claude Code con sesión iniciada en claude.ai en el host.",
+    "remoteControlFailed": "No se ha podido cambiar Mostrar las sesiones en la app de Claude."
   },
   "about": {
     "title": "Acerca de",

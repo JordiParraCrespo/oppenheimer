@@ -392,6 +392,7 @@
       "PROFILE_CLIENT_011": "That image is too large. Pick one under 2 MB.",
       "PROFILE_CLIENT_012": "We could not send the confirmation to that address.",
       "PROFILE_CLIENT_013": "We could not delete your account. Nothing was removed.",
+      "PROFILE_CLIENT_014": "We could not change Show sessions in the Claude app. It is as it was.",
       "FLAG_001": "That feature flag does not exist.",
       "FLAG_002": "Those targeting rules are not valid for this flag.",
       "FLAG_003": "This feature is not available right now.",
@@ -4873,9 +4874,18 @@
     },
     "agents": {
       "title": "Agents",
+      "tabs": {
+        "label": "Agents views",
+        "new-session": "New session",
+        "claude-code": "Claude Code"
+      },
+      "pageHint": "The agents your sessions run, and how they start.",
       "hint": "Which agents New session offers on this device. A session that already runs one you hide keeps it.",
       "show": "Show {{agent}} in New session",
-      "lastShown": "New session needs one agent to offer."
+      "lastShown": "New session needs one agent to offer.",
+      "remoteControl": "Show sessions in the Claude app",
+      "remoteControlHint": "Your hosts start Claude Code sessions with Remote Control, so they also open in the Claude app and on claude.ai/code. A session takes it at its next start or restart. Needs Claude Code signed in to claude.ai on the host.",
+      "remoteControlFailed": "Show sessions in the Claude app could not be changed."
     },
     "about": {
       "title": "About",

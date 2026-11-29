@@ -3,8 +3,10 @@ package linkhandler
 // `host.settings.set`: a bot changes this host's browser, screen or exec
 // switch because the person asked it to (product/design/bots/bots.md §4.2, "The host's switches"),
 // writing the same files `runner browser`, `runner computer` and `runner
-// exec` do. Answered with `host.settings`, what the host now allows, or
-// `command.failed` with the code of the file that could not be written.
+// exec` do; and the control plane sends the account's "Show sessions in the
+// Claude app" as remoteControl, at each hello and when it changes. Answered
+// with `host.settings`, what the host now allows, or `command.failed` with
+// the code of the file that could not be written.
 
 import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
@@ -28,6 +30,14 @@ func (h *Handler) setSettings(m link.HostSettingsSet) {
 		}
 		change.ExecMode = &mode
 	}
+	if on, ok := switchState(m.RemoteControl); ok {
+		// Before the other switches: a claude that cannot take the flag
+		// refuses the whole change, and nothing is written.
+		if err := h.host.SetRemoteControlPolicy(h.port.Life(), domain.RemoteControlPolicy{Enabled: on}); err != nil {
+			h.port.Fail(m.CommandID, err)
+			return
+		}
+	}
 	settings, err := h.host.ApplySettings(change)
 	if err != nil {
 		h.port.Fail(m.CommandID, err)
@@ -41,7 +51,18 @@ func (h *Handler) setSettings(m link.HostSettingsSet) {
 		Type: link.TypeHostSettings, CommandID: m.CommandID,
 		Browser: switchWord(settings.Browser), Computer: switchWord(settings.Computer),
 		ExecMode: string(settings.Exec.Mode), ExecAllow: allow,
+		RemoteControl: h.remoteControlWord(),
 	})
+}
+
+// remoteControlWord is the switch as the answer reports it, "" (left out)
+// when it cannot be read.
+func (h *Handler) remoteControlWord() string {
+	policy, err := h.host.RemoteControlPolicy()
+	if err != nil {
+		return ""
+	}
+	return switchWord(policy.Enabled)
 }
 
 // switchState reads "on" or "off"; anything else leaves the switch alone.
