@@ -210,6 +210,7 @@ function toRoutine(dto: BotRoutineResponseDto): BotRoutineEntity {
       notice: run.notice ?? null,
       createdAt: new Date(run.createdAt),
     })),
+    dto.pausedReason ?? null,
   );
 }
 

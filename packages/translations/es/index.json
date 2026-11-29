@@ -436,6 +436,7 @@
       "AUTOMATIONS_013": "La rutina está en pausa. Vuelve a activarla en la pestaña Rutinas.",
       "AUTOMATIONS_014": "Esta rutina no tiene un disparador de webhook. Pide antes al bot que lo añada.",
       "AUTOMATIONS_015": "La firma de webhooks no está configurada en este despliegue.",
+      "AUTOMATIONS_016": "La app de Slack del bot no puede leer ese canal. Comprueba que está conectada e invitada al canal.",
       "TASKS_001": "Esa tarea no existe o se ha eliminado.",
       "TASKS_002": "Ese hito no existe o se ha eliminado.",
       "TASKS_004": "Ese proyecto no admite tareas. Puede que se haya archivado.",
@@ -2278,6 +2279,7 @@
         "bot_provider_missing": "el proveedor de modelos del bot no tiene clave ni sesión",
         "owner_lost_access": "su propietario ya no puede ejecutarla",
         "unattended": "no estabas; vuelve a funcionar ahora que has vuelto",
+        "slack_access_lost": "su app de Slack ya no puede leer un canal que vigila",
         "unknown": "algo salió mal"
       },
       "openSession": "Abrir sesión",
@@ -2615,6 +2617,7 @@
         "github": "GitHub · {{when}}",
         "gmail": "Gmail · {{when}}",
         "webhook": "Webhook · {{when}}",
+        "slack": "Slack · {{when}}",
         "last": "Última",
         "next": "Próxima",
         "more": "Mostrar más",
@@ -3003,7 +3006,8 @@
       "not_launchable": "Omitida: la sesión no pudo iniciarse",
       "agent_unavailable": "Omitida: el agente no está en el host",
       "unattended": "Omitida: el propietario de su bot no está",
-      "idle": "Omitida: nada nuevo desde el último latido"
+      "idle": "Omitida: nada nuevo desde el último latido",
+      "slack_access": "Omitida: la app de Slack de su bot ya no puede leer ese canal"
     },
     "pausedReason": {
       "user": "En pausa. Los disparadores se ignoran hasta que la reanudes; Ejecutar ahora sigue funcionando.",
@@ -3011,7 +3015,8 @@
       "host_unpaired": "En pausa porque se quitó su host. Elige otro host en Editar para reanudarla.",
       "owner_lost_access": "En pausa porque su propietario ya no puede ejecutarla.",
       "bot_provider_missing": "En pausa porque el proveedor de modelos de su bot no tiene clave ni sesión. Añade una y reanúdala.",
-      "cloud_key_missing": "En pausa porque su propietario no tiene clave para su proveedor en la nube, o el proveedor la rechazó. Conéctalo en Ajustes → Agentes en la nube y reanúdala."
+      "cloud_key_missing": "En pausa porque su propietario no tiene clave para su proveedor en la nube, o el proveedor la rechazó. Conéctalo en Ajustes → Agentes en la nube y reanúdala.",
+      "slack_access_lost": "En pausa porque la app de Slack de su bot ya no puede leer un canal que vigila: se desconectó, se desinstaló o se rechazó su token, la sacaron del canal o se archivó el canal. Arréglalo en la página Pasarelas del bot o vuelve a invitar a la app, y reanúdala."
     },
     "frequency": {
       "once": {
@@ -3108,6 +3113,9 @@
       "mail": "Correo nuevo que coincide con «{{query}}»",
       "anyMail": "Cualquier correo nuevo",
       "webhook": "Algo enviado a su URL",
+      "slack_one": "Nuevo mensaje de Slack en {{count}} canal",
+      "slack_other": "Nuevos mensajes de Slack en {{count}} canales",
+      "slack_many": "Nuevos mensajes de Slack en {{count}} canales",
       "more": "{{summary}} +{{count}}",
       "manual": "Solo manual",
       "monFri": "lun–vie",
@@ -3241,6 +3249,7 @@
       "targeting": "hacia",
       "labeled": "con la etiqueta",
       "matching": "que coincide con",
+      "from": "de",
       "anyBranch": "cualquier rama",
       "anyLabel": "cualquier etiqueta",
       "branchPlaceholder": "Nombre de la rama",

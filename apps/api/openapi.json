@@ -14849,6 +14849,16 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "AUTOMATIONS_016 — A routine on Slack channels its bot’s Slack app can no longer read stays paused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -15505,6 +15515,16 @@
           },
           "409": {
             "description": "AUTOMATIONS_003 — The routine changed meanwhile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AUTOMATIONS_016 — A routine on Slack channels its bot’s Slack app can no longer read stays paused",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -36477,7 +36497,8 @@
               "schedule",
               "github",
               "gmail",
-              "webhook"
+              "webhook",
+              "slack"
             ]
           },
           "event": {
@@ -36498,9 +36519,10 @@
               "check_passed",
               "review",
               "mail_received",
-              "webhook_received"
+              "webhook_received",
+              "channel_message"
             ],
-            "description": "`schedule`, `webhook_received`, or the catalog event (`pr_opened`, `push`, `mail_received`, …)."
+            "description": "`schedule`, `webhook_received`, or the catalog event (`pr_opened`, `push`, `mail_received`, `channel_message`, …)."
           },
           "schedule": {
             "$ref": "#/components/schemas/ScheduleResponseDto"
@@ -36534,6 +36556,22 @@
                 "$ref": "#/components/schemas/GmailTrackResponseDto"
               }
             ]
+          },
+          "channels": {
+            "description": "Slack: the channel ids it watches, in its bot’s Slack app.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "author": {
+            "type": "string",
+            "nullable": true,
+            "description": "Slack: the one person (a Slack user id) whose messages fire it; null for anyone’s."
+          },
+          "threadReplies": {
+            "type": "boolean",
+            "description": "Slack: whether a reply in a thread fires it too."
           },
           "nextFireAt": {
             "format": "date-time",
@@ -36642,6 +36680,7 @@
               "owner_lost_access",
               "bot_provider_missing",
               "cloud_key_missing",
+              "slack_access_lost",
               null
             ],
             "nullable": true
@@ -36749,6 +36788,7 @@
               "agent_unavailable",
               "unattended",
               "idle",
+              "slack_access",
               null
             ],
             "nullable": true
@@ -36860,6 +36900,7 @@
               "owner_lost_access",
               "bot_provider_missing",
               "cloud_key_missing",
+              "slack_access_lost",
               null
             ],
             "nullable": true
@@ -37224,6 +37265,47 @@
                   },
                   "required": [
                     "source"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "slack"
+                      ]
+                    },
+                    "event": {
+                      "type": "string",
+                      "enum": [
+                        "channel_message"
+                      ],
+                      "default": "channel_message"
+                    },
+                    "channels": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 20,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[CG][A-Z0-9]{2,20}$"
+                      }
+                    },
+                    "author": {
+                      "type": "string",
+                      "pattern": "^[UW][A-Z0-9]{2,20}$",
+                      "nullable": true,
+                      "default": null
+                    },
+                    "threadReplies": {
+                      "type": "boolean",
+                      "default": false
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "channels"
                   ]
                 }
               ]
@@ -37775,6 +37857,47 @@
                   "required": [
                     "source"
                   ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "slack"
+                      ]
+                    },
+                    "event": {
+                      "type": "string",
+                      "enum": [
+                        "channel_message"
+                      ],
+                      "default": "channel_message"
+                    },
+                    "channels": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 20,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[CG][A-Z0-9]{2,20}$"
+                      }
+                    },
+                    "author": {
+                      "type": "string",
+                      "pattern": "^[UW][A-Z0-9]{2,20}$",
+                      "nullable": true,
+                      "default": null
+                    },
+                    "threadReplies": {
+                      "type": "boolean",
+                      "default": false
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "channels"
+                  ]
                 }
               ]
             }
@@ -38015,6 +38138,7 @@
               "agent_unavailable",
               "unattended",
               "idle",
+              "slack_access",
               null
             ],
             "nullable": true
@@ -38428,6 +38552,7 @@
               "agent_unavailable",
               "unattended",
               "idle",
+              "slack_access",
               null
             ],
             "nullable": true

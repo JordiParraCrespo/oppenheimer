@@ -15,7 +15,7 @@ export class FindWatchedSubjectsQueryHandler
     private readonly automations: AutomationRepositoryPort,
   ) {}
 
-  execute({ source }: FindWatchedSubjectsQuery): Promise<WatchedSubject[]> {
-    return this.automations.findWatchedSubjects(source);
+  execute({ source, only }: FindWatchedSubjectsQuery): Promise<WatchedSubject[]> {
+    return this.automations.findWatchedSubjects(source, only);
   }
 }

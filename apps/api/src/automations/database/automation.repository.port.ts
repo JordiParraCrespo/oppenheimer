@@ -59,8 +59,14 @@ export interface AutomationRepositoryPort {
   findOneByIdForSystem(id: string): Promise<Option<AutomationEntity>>;
 
   /** Live automations whose triggers watch this subject for this event type. */
-  /** Every subject live, unpaused triggers of a source watch, across workspaces, with their filters. */
-  findWatchedSubjects(source: string): Promise<WatchedSubject[]>;
+  /**
+   * Every subject live, unpaused triggers of a source watch, across workspaces,
+   * with their filters; with `only`, just that subject, when it is watched.
+   */
+  findWatchedSubjects(
+    source: string,
+    only?: { organizationId: string; subjectRef: string },
+  ): Promise<WatchedSubject[]>;
 
   findEventCandidates(
     organizationId: string,

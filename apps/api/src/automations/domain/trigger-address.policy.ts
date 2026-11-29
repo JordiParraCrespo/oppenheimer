@@ -1,6 +1,7 @@
 import {
   type ExternalEventDefinition,
   matchesTriggerFilter,
+  slackTriggerTakes,
 } from '@oppenheimer/shared/automations';
 import type { AutomationTriggerProps } from './automation.types';
 
@@ -26,7 +27,11 @@ export function takesAddressedEvent(
   return !(trigger.source === 'gmail' && trigger.config.track !== null);
 }
 
-/** Whether an event fires a trigger watching its subject: addressed to it, or to nobody, and through its filter. */
+/**
+ * Whether an event fires a trigger watching its subject: addressed to it, or
+ * to nobody, through its filter, and for a Slack trigger, a thread reply only
+ * when it asks for replies.
+ */
 export function triggerTakesEvent(
   definition: Pick<ExternalEventDefinition, 'filterField' | 'anyRequires'>,
   trigger: AutomationTriggerProps,
@@ -35,6 +40,7 @@ export function triggerTakesEvent(
   if (trigger.source === 'schedule' || trigger.source === 'webhook') return false;
   return (
     takesAddressedEvent(trigger, attributes) &&
-    matchesTriggerFilter(definition, trigger.config.filter, attributes)
+    matchesTriggerFilter(definition, trigger.config.filter, attributes) &&
+    (trigger.source !== 'slack' || slackTriggerTakes(trigger.config, attributes))
   );
 }
