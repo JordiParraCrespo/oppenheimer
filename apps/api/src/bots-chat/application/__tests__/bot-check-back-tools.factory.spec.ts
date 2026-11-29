@@ -342,6 +342,21 @@ describe('BotCheckBackToolsFactory', () => {
       expect(row?.lastVerifiedState).toBe('503 rolling');
     });
 
+    // What breaks this: a state of only NUL stored as '', which the entity
+    // refuses on every later load, wedging the follow-up and the bot's list.
+    it('refuses text that is only NUL and leaves the follow-up readable', async () => {
+      const { store, promise, turn } = setup();
+      const id = await promise();
+      const result = await turn({ checks: id })('report_check', {
+        outcome: 'changed',
+        state: '\u0000',
+      });
+      expect(result.isError).toBe(true);
+      expect(store.stored(id)).toMatchObject({ status: 'active', lastVerifiedState: null });
+      expect((await turn()('check_back', { about: '\u0000' })).isError).toBe(true);
+      expect(store.rows.size).toBe(1);
+    });
+
     it('refuses a done or changed report with no state, and records nothing', async () => {
       const { store, promise, turn } = setup();
       const id = await promise();

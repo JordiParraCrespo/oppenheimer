@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { storableText } from '@oppenheimer/backend-core';
 import {
   BOT_CHECK_BACK_ABOUT_MAX,
   BOT_FOLLOW_UP_CONDITION_MAX,
@@ -38,6 +39,17 @@ import {
 } from './bot-tool.factory';
 
 const HORIZON_HOURS = String(BOT_CHECK_BACK_HORIZON_MS / 3_600_000);
+
+/**
+ * What the model wrote, as Postgres can store it (no NUL), before the
+ * follow-up judges it: the entity's checks, its condition key and the row
+ * then read the same text, and text that was only NUL is refused, never
+ * stored empty.
+ */
+function storable(text: string | undefined): string | null {
+  if (text === undefined) return null;
+  return storableText(text).trim() || null;
+}
 /** How many follow-ups `list_follow_ups` reads: the active ones, then the newest ended. */
 const LIST_LIMIT = 20;
 /** How many times a report that lost to another writer is made again on a fresh read. */
@@ -153,8 +165,8 @@ export class BotCheckBackToolsFactory implements BotToolArea {
           botId: context.botId,
           originTurnId: context.turnId,
           conversationId: context.conversationId,
-          target: input.about,
-          condition: input.condition ?? null,
+          target: storable(input.about) ?? '',
+          condition: storable(input.condition),
           notify: input.notify ?? 'changes',
           deadlineAt: deadline.deadlineAt,
           credentialScopes: context.credentialScopes,
@@ -232,7 +244,7 @@ export class BotCheckBackToolsFactory implements BotToolArea {
         if (!(await this.followUpOf(context))) {
           return promptText('core/tools-check-back.report-check-no-follow-up');
         }
-        if ((input.outcome === 'done' || input.outcome === 'changed') && !input.state) {
+        if ((input.outcome === 'done' || input.outcome === 'changed') && !storable(input.state)) {
           throw new BotToolRefusal(promptText('core/tools-check-back.report-check-needs-state'));
         }
         if (context.budget.once('report_check', input.outcome) !== null) {
@@ -272,7 +284,7 @@ export class BotCheckBackToolsFactory implements BotToolArea {
       }
       followUp.record(
         input.outcome,
-        { state: input.state ?? null, evidence: input.evidence ?? null },
+        { state: storable(input.state), evidence: storable(input.evidence) },
         new Date(),
       );
       if (!(await this.followUps.write(followUp, null, null))) {
