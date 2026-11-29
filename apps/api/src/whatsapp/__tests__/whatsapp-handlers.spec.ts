@@ -651,11 +651,15 @@ describe('ReceiveWhatsappMessagesCommandHandler, the owner’s messages', () => 
   // the lookup leaving the chat or the number it was asked about.
   it('carries the words of the message the owner’s reply quotes, from the batch or the chat’s store', async () => {
     const { messages, staged } = storing();
-    vi.mocked(messages.findByExternalId).mockImplementation(async (_ref, chatId, externalId) =>
-      chatId === OWNER && externalId === 'BOT-REPLY-1'
-        ? ({ text: 'Three flights: 08:10 for 120 €, 13:40 for 95 €.' } as WhatsappMessage)
-        : null,
-    );
+    vi.mocked(messages.findByExternalId).mockImplementation(async (_ref, chatId, externalId) => {
+      if (chatId !== OWNER) return null;
+      if (externalId === 'BOT-REPLY-1') {
+        return { text: 'Three flights: 08:10 for 120 €, 13:40 for 95 €.' } as WhatsappMessage;
+      }
+      return externalId === 'VOICE-1'
+        ? ({ text: '', transcript: 'Book the 13:40 one' } as WhatsappMessage)
+        : null;
+    });
     await new ReceiveWhatsappMessagesCommandHandler(
       fakeAccounts([owned()]).repository,
       messages,
@@ -669,6 +673,9 @@ describe('ReceiveWhatsappMessagesCommandHandler, the owner’s messages', () => 
           { ...fromOwner('M1', 'And the hotel?'), quotedId: 'GONE' },
           fromOwner('M2', 'Thanks'),
           { ...fromOwner('M3', 'Is that one direct?'), quotedId: 'M2' },
+          // A voice note resent after a reconnect: in the batch with no words, heard before.
+          fromOwner('VOICE-1', ''),
+          { ...fromOwner('M4', 'And a window seat'), quotedId: 'VOICE-1' },
         ],
       }),
     );
@@ -680,6 +687,7 @@ describe('ReceiveWhatsappMessagesCommandHandler, the owner’s messages', () => 
       ['And the hotel?', null],
       ['Thanks', null],
       ['Is that one direct?', 'Thanks'],
+      ['And a window seat', 'Book the 13:40 one'],
     ]);
   });
 

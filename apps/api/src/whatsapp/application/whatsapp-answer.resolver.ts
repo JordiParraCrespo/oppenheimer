@@ -130,11 +130,17 @@ export class WhatsappAnswerResolver {
     for (const draft of drafts) {
       const action = actions.get(keyOf(draft));
       if (action?.kind !== 'owner' || action.command !== 'message' || !draft.quotedId) continue;
-      // The batch first: a message and a reply to it can arrive together.
-      const quoted =
-        drafts.find((each) => each.chatId === draft.chatId && each.externalId === draft.quotedId) ??
-        (await this.messages.findByExternalId(ref, draft.chatId, draft.quotedId));
-      const words = (quoted?.text || quoted?.transcript || '').trim();
+      // The batch first: a message and a reply to it can arrive together. A
+      // voice note resent in the batch has no transcript there, so the store
+      // answers whenever the batch's copy has no words.
+      const inBatch = drafts.find(
+        (each) => each.chatId === draft.chatId && each.externalId === draft.quotedId,
+      );
+      let words = (inBatch?.text || '').trim();
+      if (!words) {
+        const stored = await this.messages.findByExternalId(ref, draft.chatId, draft.quotedId);
+        words = (stored?.text || stored?.transcript || '').trim();
+      }
       if (words) actions.set(keyOf(draft), { ...action, repliesTo: words });
     }
   }
