@@ -249,8 +249,13 @@ function cloudSessionPlace(
 /** The most sessions one `start_cloud_sessions` call starts: one card the owner can still read. */
 export const CLOUD_SESSIONS_MAX = 10;
 
-/** How many of a `start_cloud_sessions` call's starts run at once. */
-export const CLOUD_SESSIONS_CONCURRENCY = 5;
+/**
+ * The longest a batch waits for its sessions' links, in seconds. An approved
+ * call runs under a minute's limit (`BotApprovedCallResolver`), and every
+ * start of a batch waits at once, so the wait stays under it with room to
+ * answer.
+ */
+export const CLOUD_SESSIONS_WAIT_MAX_SECONDS = 45;
 
 /** How much of a session's name or task one line of the batch's card keeps. */
 const BATCH_ITEM_LABEL_MAX = 48;
@@ -275,32 +280,58 @@ export function cloudSessionsItemLabel(input: StartCloudSessionInput): string {
 }
 
 /**
- * The Needs input card's line for a batch: "Start 3 Claude Code cloud
- * sessions from build-02 in acme/app: 1. Payments-02; 2. …" when every
- * session runs in one place, each session's place beside it when they do not.
- * The whole call, every task in full, is folded under the card.
+ * The Needs input card's line for a batch, within `max` characters (the
+ * card's stored limit): where the sessions run first, so a host or a vendor
+ * key is never cut off ("Start 3 Claude Code cloud sessions from build-02 in
+ * acme/app", or each place with the entries it holds when they differ), then
+ * as many of the sessions' names as fit, the rest counted. The whole call,
+ * every task in full, is folded under the card.
  */
-export function cloudSessionsSummary(items: readonly CloudSessionsItem[]): string {
-  const places = items.map(({ input, project, hostName }) =>
-    cloudSessionPlace(input, project, hostName),
-  );
-  const first = places[0];
-  const shared =
-    first !== undefined &&
-    places.every(
-      (place) =>
-        place.label === first.label && place.where === first.where && place.key === first.key,
-    );
-  const lines = items.map(({ input }, index) => {
-    const place = places[index];
-    const own = shared || !place ? '' : ` (${place.label}${place.where}${place.key})`;
-    return `${index + 1}. ${cloudSessionsItemLabel(input)}${own}`;
+export function cloudSessionsSummary(items: readonly CloudSessionsItem[], max: number): string {
+  const places = new Map<
+    string,
+    { parts: ReturnType<typeof cloudSessionPlace>; numbers: number[] }
+  >();
+  items.forEach(({ input, project, hostName }, index) => {
+    const parts = cloudSessionPlace(input, project, hostName);
+    const place = `${parts.label}${parts.where}${parts.key}`;
+    const known = places.get(place) ?? { parts, numbers: [] };
+    known.numbers.push(index + 1);
+    places.set(place, known);
   });
+  const [only] = places.values();
   const head =
-    shared && first
-      ? `Start ${items.length} ${first.label} cloud sessions${first.where}${first.key}`
-      : `Start ${items.length} cloud sessions`;
-  return `${head}: ${lines.join('; ')}`;
+    places.size === 1 && only !== undefined
+      ? `Start ${items.length} ${only.parts.label} cloud sessions${only.parts.where}${only.parts.key}`
+      : `Start ${items.length} cloud sessions: ${[...places]
+          .map(([place, { numbers }]) => `${place} (${numbers.join(', ')})`)
+          .join('; ')}`;
+  const names = items.map(({ input }, index) => `${index + 1}. ${cloudSessionsItemLabel(input)}`);
+  let line = `${head}:`;
+  for (const [index, name] of names.entries()) {
+    const left = names.length - index - 1;
+    const rest = left > 0 ? `; and ${left} more` : '';
+    const next = `${line}${index === 0 ? ' ' : '; '}${name}`;
+    if (Array.from(`${next}${rest}`).length > max) {
+      return `${line}${index === 0 ? ' ' : '; and '}${names.length - index} more`;
+    }
+    line = next;
+  }
+  return line;
+}
+
+/**
+ * What the bot is told of a batch's session that was created but whose link
+ * was not read: the call ended (its time limit, a stop) while it waited, or
+ * the read failed. It exists, so it is never reported as not started.
+ */
+export function cloudCreatedAnswer(plan: CloudSessionPlan, sessionId: string): string {
+  const rule = CLOUD_RULES[plan.agent];
+  return promptText('sessions/tools.start-cloud-sessions-created', {
+    sessionId,
+    label: rule.label,
+    site: rule.site,
+  });
 }
 
 /**

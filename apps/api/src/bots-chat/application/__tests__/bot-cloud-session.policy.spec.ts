@@ -120,18 +120,43 @@ describe('a batch of cloud sessions on its card', () => {
     repositories: [{ repositoryFullName: 'acme/app', isDefault: true }],
   } as unknown as ProjectEntity;
 
-  it('names the place each session runs when they differ', () => {
-    const summary = cloudSessionsSummary([
-      { input: { task: 'a', project_id: 'project-1', name: 'One' }, project, hostName: 'build-02' },
-      {
-        input: { task: 'b', project_id: 'project-1', name: 'Two', agent: 'cursor' },
-        project,
-        hostName: null,
-      },
-    ]);
-    expect(summary).toBe(
-      'Start 2 cloud sessions: 1. One (Claude Code from build-02 in acme/app); 2. Two (Cursor in acme/app, on your Cursor key)',
+  it('names the place each session runs when they differ, with the entries it holds', () => {
+    const summary = cloudSessionsSummary(
+      [
+        {
+          input: { task: 'a', project_id: 'project-1', name: 'One' },
+          project,
+          hostName: 'build-02',
+        },
+        {
+          input: { task: 'b', project_id: 'project-1', name: 'Two', agent: 'cursor' },
+          project,
+          hostName: null,
+        },
+      ],
+      500,
     );
+    expect(summary).toBe(
+      'Start 2 cloud sessions: Claude Code from build-02 in acme/app (1); Cursor in acme/app, on your Cursor key (2): 1. One; 2. Two',
+    );
+  });
+
+  // What breaks this: a long batch cut at the card's 500 characters before
+  // the entry that runs on the owner's vendor key is named.
+  it('keeps every place within the card’s limit, counting the names that do not fit', () => {
+    const items = Array.from({ length: 10 }, (_, index) => ({
+      input: {
+        task: `Review the payments module number ${index} for race conditions and limits`,
+        project_id: 'project-1',
+        ...(index === 9 ? { agent: 'cursor' as const, model: 'gpt-5' } : {}),
+      },
+      project,
+      hostName: 'build-02',
+    }));
+    const summary = cloudSessionsSummary(items, 500);
+    expect(Array.from(summary).length).toBeLessThanOrEqual(500);
+    expect(summary).toContain('Cursor in acme/app, on your Cursor key, model gpt-5 (10)');
+    expect(summary).toMatch(/and \d+ more$/);
   });
 
   it('cuts a long name on code points, never inside an emoji', () => {

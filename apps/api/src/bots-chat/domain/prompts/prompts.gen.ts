@@ -1114,6 +1114,8 @@ export type PromptId =
   | "sessions/tools.start-cloud-sessions-refused"
   | "sessions/tools.start-cloud-sessions-header"
   | "sessions/tools.start-cloud-sessions-failed"
+  | "sessions/tools.start-cloud-sessions-not-reached"
+  | "sessions/tools.start-cloud-sessions-created"
   | "sessions/tools.send-to-session"
   | "sessions/tools.send-to-session-stopped"
   | "sessions/tools.send-to-session-session-id"
@@ -1882,11 +1884,12 @@ export interface PromptSlots {
   "sessions/tools.start-session-channel-link": { link: string };
   "sessions/tools.start-cloud-session-task-message": { maxBytes: string };
   "sessions/tools.start-cloud-session-task": { maxBytes: string };
-  "sessions/tools.start-cloud-sessions": { min: string; max: string; concurrency: string };
+  "sessions/tools.start-cloud-sessions": { min: string; max: string };
   "sessions/tools.start-cloud-sessions-sessions": { min: string; max: string };
   "sessions/tools.start-cloud-sessions-refused": { number: string; label: string; refusal: string };
   "sessions/tools.start-cloud-sessions-header": { count: string };
   "sessions/tools.start-cloud-sessions-failed": { reason: string };
+  "sessions/tools.start-cloud-sessions-created": { sessionId: string; label: string; site: string };
   "sessions/tools.send-to-session-stopped": { id: string };
   "sessions/tools.send-to-session-text-message": { maxBytes: string };
   "sessions/tools.send-to-session-text": { maxBytes: string };
@@ -3150,11 +3153,13 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "sessions/tools.start-cloud-session-model": "cursor only: one of Cursor's models; Cursor's own pick when omitted.",
   "sessions/tools.start-cloud-session-watch": "Be woken when its task needs input, ends or fails (default true).",
   "sessions/tools.start-cloud-session-wait-seconds": "How long to wait for the session's link at its vendor before answering without it.",
-  "sessions/tools.start-cloud-sessions": "Starts several cloud sessions at once, each with its own task, on one Needs input card: what start_cloud_session does, for {{min}} to {{max}} sessions. Use it whenever the person asks for more than one cloud session in one go (a batch, one session per module, the same brief on several repositories), rather than calling start_cloud_session once per session: the person answers one card, not one per session, and the starts run side by side ({{concurrency}} at a time), so the whole batch takes about as long as one start. Each entry takes start_cloud_session's fields. Every entry is checked before the card is raised: one that cannot start refuses the whole call, naming it, and nothing starts. The answer has one line per session, in the order given, with its link at the vendor or why it has none; one that failed does not stop the others. You are subscribed to each one unless watch is false.",
+  "sessions/tools.start-cloud-sessions": "Starts several cloud sessions at once, each with its own task, on one Needs input card: what start_cloud_session does, for {{min}} to {{max}} sessions. Use it whenever the person asks for more than one cloud session in one go (a batch, one session per module, the same brief on several repositories), rather than calling start_cloud_session once per session: the person answers one card, not one per session, and every start runs at the same time, so the whole batch takes about as long as one start. Each entry takes start_cloud_session's fields. Every entry is checked before the card is raised: one that cannot start refuses the whole call, naming it, and nothing starts. The answer has one line per session, in the order given, with its link at the vendor or why it has none; one that failed does not stop the others, and one created whose link was not read in time is said to be created, not failed. You are subscribed to each one unless watch is false.",
   "sessions/tools.start-cloud-sessions-sessions": "The sessions to start, {{min}} to {{max}}, each as start_cloud_session takes it.",
   "sessions/tools.start-cloud-sessions-refused": "Entry {{number}} ({{label}}) cannot start: {{refusal}} Nothing was started; fix that entry and call again.",
   "sessions/tools.start-cloud-sessions-header": "Started {{count}} cloud sessions side by side. Each line says how one went, in the order you gave them; give the person each link.",
   "sessions/tools.start-cloud-sessions-failed": "did not start: {{reason}}",
+  "sessions/tools.start-cloud-sessions-not-reached": "not started: the call was stopped before this one began. Nothing exists for it.",
+  "sessions/tools.start-cloud-sessions-created": "Created session {{sessionId}}, whose {{label}} cloud session was still starting when the call stopped waiting. It exists: do not start it again. get_session shows its {{site}} link once it has one.",
   "sessions/tools.send-to-session": "Types a follow-up prompt into a running session's agent, as a person would at its prompt: more instructions, a correction, the next step. Only while the agent waits at its prompt (get_session's group idle or ready-for-review); while it works the prompt is refused, so end your turn and let your watch wake you when it is back at its prompt; when it asks a question or a permission, use answer_session. Nothing is queued: a refused prompt is not sent later. A closed session takes no prompt, ever; a stopped one (stopped idle after hours unwatched, or by a host reboot) takes none until restart_session brings it back. A Cursor cloud session takes it as a new run once its last run ended; a Claude Code or Codex cloud session takes none (it is answered at its vendor). The session's log records the prompt as yours, and the answer gives the entry it was sent at: read_session with that after_seq shows what followed, and read_session_transcript shows the agent's own words. You are subscribed to the task it starts unless watch is false.",
   "sessions/tools.send-to-session-stopped": "Session {{id}} is stopped (left idle, or its host restarted), so it takes no prompt. Call restart_session to bring it back, check with get_session that it is no longer stopped, then send this again.",
   "sessions/tools.send-to-session-session-id": "The session to prompt (from list_sessions).",

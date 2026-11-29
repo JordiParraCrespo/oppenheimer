@@ -1,6 +1,7 @@
 import type { ConfigService } from '@nestjs/config';
 import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { AppError } from '@oppenheimer/backend-core';
 import { FIELD_BOUNDS } from '@oppenheimer/shared';
 import { FindHostQuery } from '../../../hosts/queries/find-host/find-host.query';
 import { AnswerSessionDecisionCommand } from '../../../sessions/commands/answer-session-decision/answer-session-decision.command';
@@ -253,7 +254,12 @@ function setup(permission: BotToolContext['permission'], conversationId = 'bot-1
       .bind(context(permission, approvals, conversationId))
       .run(input, { signal: new AbortController().signal });
   };
-  return { queryBus, commandBus, approvals, watches, call, session };
+  const definitions = (name: string) => {
+    const definition = factory.definitions().find((candidate) => candidate.name === name);
+    if (!definition) throw new Error(`no tool ${name}`);
+    return definition;
+  };
+  return { queryBus, commandBus, approvals, watches, call, session, definitions };
 }
 
 describe('BotSessionToolsFactory', () => {
@@ -850,7 +856,9 @@ describe('BotSessionToolsFactory', () => {
       startsEach(started, 2);
       const result = await started.call('start_cloud_sessions', { sessions: batch(3) });
       expect(result.isError).toBeFalsy();
-      expect(result.content).toContain('2. Payments-03: did not start: Host build-02 refused');
+      expect(result.content).toContain('2. Payments-03: did not start:');
+      // An error outside our catalog is never passed through as its own text.
+      expect(result.content).not.toContain('Host build-02 refused');
       expect(result.content).toMatch(/1\. Payments-02: .*claude\.ai/);
       expect(result.content).toMatch(/3\. Payments-04: .*claude\.ai/);
     });
@@ -861,20 +869,9 @@ describe('BotSessionToolsFactory', () => {
     it('keys each entry of an approved batch on its own, so identical entries start two sessions', async () => {
       const started = setup('full');
       startsEach(started);
-      const definition = new BotSessionToolsFactory(
-        started.queryBus as unknown as QueryBus,
-        started.commandBus as unknown as CommandBus,
-        started.watches as unknown as BotSessionWatchResolver,
-        new BotSessionWaitResolver(started.queryBus as unknown as QueryBus),
-        new BotSessionLinkResolver({ getOrThrow: () => 'https://console.example' } as Pick<
-          ConfigService,
-          'getOrThrow'
-        > as ConfigService),
-      )
-        .definitions()
-        .find((candidate) => candidate.name === 'start_cloud_sessions');
+      const definition = started.definitions('start_cloud_sessions');
       const same = { task: 'Same brief', project_id: PROJECT };
-      await definition?.runApproved(
+      await definition.runApproved(
         { sessions: [same, same], wait_seconds: 0 },
         { ...context('auto', started.approvals), approvalId: 'approval-9' },
         new AbortController().signal,
@@ -883,6 +880,59 @@ describe('BotSessionToolsFactory', () => {
         (each) => (each[0] as CreateSessionCommand).idempotencyKey,
       );
       expect(keys).toEqual(['bot:approval:approval-9:0', 'bot:approval:approval-9:1']);
+    });
+
+    // What breaks this: a session created, then reported as not started
+    // because the call stopped while it waited for its link, so the bot
+    // starts it again.
+    it('says a session it created is created when the call stops before its link is read', async () => {
+      const started = setup('full');
+      startsEach(started);
+      started.queryBus.execute.mockImplementation(async (query: unknown) => {
+        if (query instanceof FindHostQuery) return { host: { name: 'build-02' }, online: true };
+        if (query instanceof FindSessionQuery) return cloudSession(null);
+        return project;
+      });
+      const stop = new AbortController();
+      const definition = started.definitions('start_cloud_sessions');
+      const running = definition
+        .bind(context('full', started.approvals))
+        .run({ sessions: batch(2), wait_seconds: 30 }, { signal: stop.signal });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      stop.abort();
+      const result = await running;
+      expect(started.commandBus.execute).toHaveBeenCalledTimes(2);
+      expect(result.content).toContain('1. Payments-02: Created session session-');
+      expect(result.content).toContain('It exists: do not start it again.');
+      expect(result.content).not.toContain('did not start');
+    });
+
+    it('starts nothing once the call is stopped before it begins', async () => {
+      const started = setup('full');
+      startsEach(started);
+      const stop = new AbortController();
+      stop.abort();
+      const result = await started
+        .definitions('start_cloud_sessions')
+        .bind(context('full', started.approvals))
+        .run({ sessions: batch(2) }, { signal: stop.signal });
+      expect(started.commandBus.execute).not.toHaveBeenCalled();
+      expect(result.content).toContain('1. Payments-02: not started: the call was stopped');
+    });
+
+    it('tells a failed start by its catalog code and detail, not a bare title', async () => {
+      const started = setup('full');
+      startsEach(started);
+      started.commandBus.execute.mockRejectedValueOnce(
+        new AppError(
+          { code: 'CLOUD_AGENTS_004', message: 'No cloud agent key', httpStatus: 409 },
+          { detail: 'Add a Cursor key in Settings → Cloud agents.' },
+        ),
+      );
+      const result = await started.call('start_cloud_sessions', { sessions: batch(2) });
+      expect(result.content).toMatch(
+        /\d\. Payments-0\d: did not start: CLOUD_AGENTS_004: No cloud agent key\. Add a Cursor key/,
+      );
     });
 
     it('takes at most the batch cap, so the card stays readable', async () => {

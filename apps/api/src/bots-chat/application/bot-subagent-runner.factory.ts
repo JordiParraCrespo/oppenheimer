@@ -236,12 +236,8 @@ function ended(
   };
 }
 
-/**
- * Runs `run` over `items`, at most `limit` at once, and answers the results
- * in the items' order. `run` is expected not to throw: each caller turns a
- * failure into a result of its own, so one item never sinks the rest.
- */
-export async function inPool<Item, Result>(
+/** `run` over every item, at most `limit` at once, the results in the items' order. */
+async function inPool<Item, Result>(
   items: readonly Item[],
   limit: number,
   run: (item: Item, index: number) => Promise<Result>,

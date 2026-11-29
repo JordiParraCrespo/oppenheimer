@@ -31,6 +31,7 @@ import {
   sessionPlaceRefusal,
   sessionSummary,
 } from '../bot-session-tool.mapper';
+import { BOT_APPROVAL_SUMMARY_MAX } from '../domain/bot-approval.entity';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { answerNeedsPerson, SESSION_UNBLOCK_RULE } from '../domain/bot-session-decision.policy';
 import { modelChoicesByAgent } from '../domain/bot-session-launch.policy';
@@ -38,10 +39,11 @@ import { botSessionRefusal } from '../domain/bot-session-ownership.policy';
 import { idempotencyKeyOf } from '../domain/bot-tool-idempotency.policy';
 import {
   CLOUD_SESSION_AGENTS,
-  CLOUD_SESSIONS_CONCURRENCY,
   CLOUD_SESSIONS_MAX,
+  CLOUD_SESSIONS_WAIT_MAX_SECONDS,
   type CloudSessionPlan,
   type CloudSessionsItem,
+  cloudCreatedAnswer,
   cloudFieldRefusal,
   cloudSessionHostId,
   cloudSessionSummary,
@@ -54,13 +56,13 @@ import {
 import { BotSessionLinkResolver } from './bot-session-link.resolver';
 import { BotSessionWaitResolver } from './bot-session-wait.resolver';
 import { BotSessionWatchResolver } from './bot-session-watch.resolver';
-import { inPool } from './bot-subagent-runner.factory';
 import {
   type BotToolArea,
   type BotToolCallContext,
   type BotToolDefinition,
   BotToolRefusal,
   defineBotTool,
+  describeToolFailure,
 } from './bot-tool.factory';
 
 /** How long `start_cloud_session` waits for the cloud session's id: the runner's own start limit. */
@@ -401,10 +403,7 @@ export class BotSessionToolsFactory implements BotToolArea {
         const project = await this.project(context, projectId).catch(() => null);
         return { kind: 'project', key: projectId, label: project?.name ?? `project ${projectId}` };
       },
-      description: promptText('sessions/tools.start-cloud-sessions', {
-        ...bounds,
-        concurrency: String(CLOUD_SESSIONS_CONCURRENCY),
-      }),
+      description: promptText('sessions/tools.start-cloud-sessions', bounds),
       input: z.object({
         sessions: z
           .array(z.object(cloudSessionFields()))
@@ -419,8 +418,8 @@ export class BotSessionToolsFactory implements BotToolArea {
           .number()
           .int()
           .min(0)
-          .max(CLOUD_START_WAIT_MAX_SECONDS)
-          .default(60)
+          .max(CLOUD_SESSIONS_WAIT_MAX_SECONDS)
+          .default(CLOUD_SESSIONS_WAIT_MAX_SECONDS)
           .describe(promptText('sessions/tools.start-cloud-session-wait-seconds')),
       }),
       summarize: async (input, context) => {
@@ -432,33 +431,49 @@ export class BotSessionToolsFactory implements BotToolArea {
             hostName: plan.kind === 'host' ? await this.hostName(context, plan.hostId) : null,
           })),
         );
-        return cloudSessionsSummary(items);
+        return cloudSessionsSummary(items, BOT_APPROVAL_SUMMARY_MAX);
       },
       run: async (input, context, signal) => {
         const planned = await this.planCloudBatch(input.sessions, context);
-        const lines = await inPool(planned, CLOUD_SESSIONS_CONCURRENCY, async (each, index) => {
-          const label = `${index + 1}. ${cloudSessionsItemLabel(each.input)}`;
-          try {
-            const result = await this.commandBus.execute<
-              CreateSessionCommand | StartCloudSessionCommand,
-              SessionCommandResult
-            >(cloudSessionCommand(each.plan, context, index));
+        // Every start at once, so the batch waits once: a second wave would
+        // outlast an approved call's time limit and its sessions' links.
+        const lines = await Promise.all(
+          planned.map(async (each, index) => {
+            const label = `${index + 1}. ${cloudSessionsItemLabel(each.input)}`;
+            // A stopped call starts nothing more; what it already started stands.
+            if (signal.aborted) {
+              return `${label}: ${promptText('sessions/tools.start-cloud-sessions-not-reached')}`;
+            }
+            let result: SessionCommandResult;
+            try {
+              result = await this.commandBus.execute<
+                CreateSessionCommand | StartCloudSessionCommand,
+                SessionCommandResult
+              >(cloudSessionCommand(each.plan, context, index));
+            } catch (error) {
+              const reason = describeToolFailure(error);
+              return `${label}: ${promptText('sessions/tools.start-cloud-sessions-failed', { reason })}`;
+            }
             const { sessionId } = result;
+            // From here the session exists: a wait or a watch that fails never says it did not start.
             const session = result.hints.includes('host_offline')
               ? null
-              : await this.waits.cloudStart(context, sessionId, input.wait_seconds, signal);
+              : await this.waits
+                  .cloudStart(context, sessionId, input.wait_seconds, signal)
+                  .catch(() => undefined);
+            const answer =
+              session === undefined
+                ? cloudCreatedAnswer(each.plan, sessionId)
+                : cloudStartAnswer(each.plan, sessionId, session);
             const watched = await this.watches.follow(
               context,
               sessionId,
               'first_task',
               input.watch,
             );
-            return `${label}: ${cloudStartAnswer(each.plan, sessionId, session)} ${watched}`;
-          } catch (error) {
-            const reason = error instanceof Error ? error.message : String(error);
-            return `${label}: ${promptText('sessions/tools.start-cloud-sessions-failed', { reason })}`;
-          }
-        });
+            return `${label}: ${answer} ${watched}`;
+          }),
+        );
         const header = promptText('sessions/tools.start-cloud-sessions-header', {
           count: String(planned.length),
         });
@@ -495,7 +510,9 @@ export class BotSessionToolsFactory implements BotToolArea {
         );
       const misfit = cloudFieldRefusal(input);
       if (misfit) throw refused(misfit);
-      const project = await projectOf(input.project_id);
+      const project = await projectOf(input.project_id).catch((error: unknown) => {
+        throw refused(describeToolFailure(error));
+      });
       const plan = planCloudSession(input, project, context.homeHostId);
       if ('refusal' in plan) throw refused(plan.refusal);
       planned.push({ input, project, plan });
