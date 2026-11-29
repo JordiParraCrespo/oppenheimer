@@ -699,7 +699,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       const connectionId = randomUUID();
       const mail = (query: string | null, position: number) =>
         triggerFromInput(
-          { source: 'gmail', event: 'mail_received', connectionId, query },
+          { source: 'gmail', event: 'mail_received', connectionId, query, track: null },
           position,
         );
       const routine = (name: string, query: string | null) =>

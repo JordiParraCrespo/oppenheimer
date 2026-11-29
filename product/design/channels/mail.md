@@ -267,6 +267,24 @@ message's id and a summary; the bot reads it with the tools above.
   label:work`), so a routine's condition is written the way a search is.
 - **Each new message wakes once**, through the inbound-events hub's rule:
   a stored row, unique per account and message id, before anything runs.
+- **A watch can follow items by state instead** (opt in, a trigger's
+  `track`; 2026-11-29). A parcel or an order's shipment is an item: its id
+  is the word after the words the trigger names (`Shipment`, `Tracking
+  number`), with a digit in it, and its state the first of the trigger's
+  states the subject or snippet says, most advanced first. It wakes when
+  an item's state changes, and never for a reminder repeating a state it
+  told or a mail older than the one that told it. On its first watch, a
+  re-enable, history Gmail no longer keeps, or any poll whose read did not
+  start where its own last one ended, it does not start from now: after
+  the account's mark is taken it searches its query over the last
+  `reconcileDays` (1–14, 3 by default), at most 50 mails, and tells the
+  items' current states in one wake, not one per old mail; an overlap
+  with the history read is quiet. Two items are two ids, whatever order
+  or thread they share. What it has told lives per trigger
+  (`mail_watch_state`), apart from the hub's dedupe of mail by message, and
+  goes with the trigger. Its event is addressed to its trigger alone, and
+  a plain new-mail event never wakes it. Ids and states are literal words,
+  never patterns: a pattern over the sender's text could hang the poll.
 
 ## 6. Where things live
 
@@ -416,3 +434,7 @@ as a channel (`channels.md` §7.3).
   `use_skill` when the person asks about their email. The
   `bot-capability-skills` eval holds the behavior (an offer when mail comes
   up, none when a routine already watches, a routine per account on a yes).
+- 2026-11-29: a mail watch can **follow items by state** (§5, opt in): a
+  bounded catch-up after a first watch, a re-enable or a gap, told as one
+  wake of current states; a reminder repeating a state is quiet. The
+  starts-from-now rule of 2026-11-04 still holds for every other watch.

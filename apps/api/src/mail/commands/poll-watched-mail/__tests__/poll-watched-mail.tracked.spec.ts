@@ -1,0 +1,394 @@
+import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { externalEventDefinition } from '@oppenheimer/shared/automations';
+import type { AutomationTriggerProps } from '../../../../automations/domain/automation.types';
+import type { WatchedSubject } from '../../../../automations/domain/automation-read.types';
+import { triggerTakesEvent } from '../../../../automations/domain/trigger-address.policy';
+import { triggerFromInput } from '../../../../automations/domain/trigger-config.policy';
+import type { ReceiveInboundDeliveryCommand } from '../../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
+import type { ExternalEvent } from '../../../../inbound-events/domain/external-event.types';
+import { GmailCallResolver } from '../../../application/gmail-call.resolver';
+import { MailTrackResolver } from '../../../application/mail-track.resolver';
+import { MailWatchResolver } from '../../../application/mail-watch.resolver';
+import type { GmailConnectionRepositoryPort } from '../../../database/gmail-connection.repository.port';
+import type { MailWatchStateRepositoryPort } from '../../../database/mail-watch-state.repository.port';
+import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
+import type { MailWatchState } from '../../../domain/mail-track.types';
+import { GmailEventSource } from '../../../infrastructure/gmail-event-source.adapter';
+import {
+  GmailGrantRevokedError,
+  type GmailMessageSummary,
+  type GmailProviderPort,
+} from '../../../infrastructure/gmail-provider.port';
+import type { TokenSealerPort } from '../../../infrastructure/token-sealer.port';
+import { PollWatchedMailCommand } from '../poll-watched-mail.command';
+import { PollWatchedMailCommandHandler } from '../poll-watched-mail.command-handler';
+
+/**
+ * Tracked mail watches, against a synthetic mailbox: a shipment
+ * already waiting is found on the first watch, a change missed while the
+ * watch was paused is told once when it is back, a reminder repeating a
+ * state is quiet, two shipments of one order stay two, and every catch-up
+ * is one wake, never one per old mail. A plain new-mail watch still starts
+ * from now, the two kinds never wake each other, and a revoked account is
+ * not read. The poll, the Gmail call, the hub's dedupe and the trigger match
+ * are the real code; only Gmail and the rows are doubles. What breaks this:
+ * a catch-up replaying old mail as new mail, a ledger keyed by order or
+ * thread, a reminder waking the routine, a missed change told twice, or a
+ * catch-up that searches past its window.
+ */
+
+const DAY = 24 * 60 * 60 * 1000;
+let now = new Date('2026-11-20T12:00:00Z');
+const ago = (ms: number) => new Date(now.getTime() - ms);
+
+type Mail = GmailMessageSummary & { history: number; inbox: boolean };
+
+/** A Gmail mailbox: mail arrives with a history id; old history can be lost. */
+class SyntheticMailbox {
+  mail: Mail[] = [];
+  history = 100;
+  keptFrom = 0;
+  searches: string[] = [];
+  revoked = false;
+
+  arrive(id: string, subject: string, at: Date = now, from = 'Parcels <track@carrier.test>') {
+    this.history += 1;
+    this.mail.push({
+      id,
+      threadId: `thread-${subject.match(/Order (\d+)/)?.[1] ?? id}`,
+      from,
+      to: 'ana@gmail.test',
+      cc: '',
+      subject,
+      date: at,
+      snippet: '',
+      labelIds: ['INBOX'],
+      attachments: [],
+      history: this.history,
+      inbox: true,
+    });
+  }
+
+  /** Only what `from:`, `in:inbox` and `newer_than:` in a query say; enough for these cases. */
+  private matches(query: string, mail: Mail): boolean {
+    const from = query.match(/from:(\S+?)\)?(\s|$)/)?.[1];
+    const days = Number(query.match(/newer_than:(\d+)d/)?.[1] ?? Number.POSITIVE_INFINITY);
+    return (
+      (!from || mail.from.includes(from)) &&
+      (!query.includes('in:inbox') || mail.inbox) &&
+      now.getTime() - (mail.date?.getTime() ?? 0) <= days * DAY
+    );
+  }
+
+  private guard() {
+    if (this.revoked) throw new GmailGrantRevokedError('invalid_grant');
+  }
+
+  provider(): Partial<GmailProviderPort> {
+    return {
+      isConfigured: () => true,
+      currentHistoryId: async () => {
+        this.guard();
+        return String(this.history);
+      },
+      newMessages: async (_grant, start, max) => {
+        this.guard();
+        if (Number(start) < this.keptFrom) return null;
+        const arrived = this.mail.filter((mail) => mail.history > Number(start)).slice(0, max);
+        return {
+          messageIds: arrived.map((mail) => mail.id),
+          inboxIds: arrived.filter((mail) => mail.inbox).map((mail) => mail.id),
+          historyId: String(arrived.at(-1)?.history ?? this.history),
+        };
+      },
+      matchingIds: async (_grant, query, among) =>
+        this.mail
+          .filter((mail) => among.includes(mail.id) && this.matches(query, mail))
+          .map((m) => m.id),
+      readSummaries: async (_grant, ids) => this.mail.filter((mail) => ids.includes(mail.id)),
+      search: async (_grant, request) => {
+        this.guard();
+        this.searches.push(request.query);
+        const found = this.mail
+          .filter((mail) => this.matches(request.query, mail))
+          .sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0))
+          .slice(0, request.maxResults);
+        return { messages: found, nextPageToken: null, resultSizeEstimate: found.length };
+      },
+    };
+  }
+}
+
+/** The ledger rows, written only at the version read, as the repository does. */
+class LedgerRows implements MailWatchStateRepositoryPort {
+  rows = new Map<string, MailWatchState>();
+  async findMany(ids: readonly string[]) {
+    return [...this.rows.values()].filter((row) => ids.includes(row.triggerId));
+  }
+  async write(state: MailWatchState) {
+    const stored = this.rows.get(state.triggerId);
+    if ((stored?.version ?? 0) !== state.version) return false;
+    this.rows.set(state.triggerId, { ...state, version: state.version + 1 });
+    return true;
+  }
+}
+
+const SHIPMENTS = {
+  keyAfter: 'shipment',
+  states: ['delivered', 'out for delivery', 'shipped'],
+  reconcileDays: 3,
+};
+
+function setup() {
+  const mailbox = new SyntheticMailbox();
+  const connection = GmailConnectionEntity.connect({
+    organizationId: 'org-1',
+    userId: 'owner-1',
+    googleSubject: 'sub-1',
+    accountEmail: 'ana@gmail.test',
+    label: 'Personal',
+    refreshTokenSealed: Buffer.from('sealed'),
+    scopes: [],
+    historyId: null,
+  });
+  let mark: string | null = null;
+  const connections: Pick<
+    GmailConnectionRepositoryPort,
+    'findManyForSystem' | 'markHistory' | 'forgetHistoryExcept' | 'markRevoked'
+  > = {
+    // The repository reads active connections only (`status = 'active'`).
+    findManyForSystem: async (ids) =>
+      ids.includes(connection.id) && connection.isActive
+        ? [
+            GmailConnectionEntity.create({
+              id: connection.id,
+              createdAt: connection.createdAt,
+              updatedAt: connection.updatedAt,
+              props: { ...connection.getProps(), historyId: mark },
+            }),
+          ]
+        : [],
+    markHistory: async (_connection, historyId) => {
+      mark = historyId;
+      return true;
+    },
+    forgetHistoryExcept: async (ids) => {
+      if (!ids.includes(connection.id)) mark = null;
+      return 0;
+    },
+    markRevoked: async () => connection.revoke(),
+  };
+  const sealer = { isConfigured: () => true, open: () => 'refresh' } as unknown as TokenSealerPort;
+  const gmail = new GmailCallResolver(
+    mailbox.provider() as GmailProviderPort,
+    sealer,
+    connections as GmailConnectionRepositoryPort,
+  );
+
+  const triggers: AutomationTriggerProps[] = [];
+  const add = (query: string | null, track: typeof SHIPMENTS | null) => {
+    const trigger = triggerFromInput(
+      { source: 'gmail', event: 'mail_received', connectionId: connection.id, query, track },
+      triggers.length,
+    );
+    triggers.push(trigger);
+    return trigger.id;
+  };
+  const paused = new Set<string>();
+
+  // The hub: a delivery id stored once, an event id stored once, then each trigger it fires.
+  const deliveries = new Set<string>();
+  const events = new Set<string>();
+  const wakes: { triggerId: string; event: ExternalEvent }[] = [];
+  const source = new GmailEventSource();
+  const hub = async (command: ReceiveInboundDeliveryCommand) => {
+    if (deliveries.has(command.deliveryId)) return 'duplicate';
+    deliveries.add(command.deliveryId);
+    const normalized = source.normalize({
+      id: command.deliveryId,
+      source: 'gmail',
+      deliveryId: command.deliveryId,
+      eventName: command.eventName,
+      payload: command.payload,
+      receivedAt: now,
+    });
+    const definition = externalEventDefinition('gmail', 'mail_received');
+    for (const event of normalized) {
+      if (events.has(event.externalId)) continue;
+      events.add(event.externalId);
+      for (const trigger of triggers) {
+        if (paused.has(trigger.id) || !definition) continue;
+        if (triggerTakesEvent(definition, trigger, event.attributes)) {
+          wakes.push({ triggerId: trigger.id, event });
+        }
+      }
+    }
+    return 'stored';
+  };
+
+  const watched = (): WatchedSubject[] => {
+    const live = triggers.filter(
+      (trigger): trigger is Extract<AutomationTriggerProps, { source: 'gmail' }> =>
+        trigger.source === 'gmail' && !paused.has(trigger.id),
+    );
+    if (live.length === 0) return [];
+    const query = (trigger: (typeof live)[number]) =>
+      trigger.config.filter.op === 'equals' ? trigger.config.filter.value : null;
+    return [
+      {
+        organizationId: 'org-1',
+        subjectRef: connection.id,
+        filters: live.filter((t) => !t.config.track).map(query),
+        tracked: live.flatMap((t) =>
+          t.config.track ? [{ triggerId: t.id, query: query(t), track: t.config.track }] : [],
+        ),
+      },
+    ];
+  };
+  const ledger = new LedgerRows();
+  const handler = new PollWatchedMailCommandHandler(
+    { execute: async () => watched() } as unknown as QueryBus,
+    { execute: hub } as unknown as CommandBus,
+    new MailWatchResolver(gmail),
+    new MailTrackResolver(gmail, { execute: hub } as unknown as CommandBus, ledger),
+    connections as GmailConnectionRepositoryPort,
+  );
+  const poll = async (minutes = 1) => {
+    now = new Date(now.getTime() + minutes * 60_000);
+    const before = wakes.length;
+    await handler.execute(new PollWatchedMailCommand({ now }));
+    return wakes.slice(before);
+  };
+  return { mailbox, connection, add, paused, poll, ledger, wakes };
+}
+
+const told = (wake: { event: ExternalEvent } | undefined) => String(wake?.event.context.body);
+
+describe('PollWatchedMailCommandHandler, tracked watches', () => {
+  beforeEach(() => {
+    now = new Date('2026-11-20T12:00:00Z');
+  });
+
+  it('finds a shipment already waiting on the first watch, in one wake, and reads no further back than its window', async () => {
+    const { mailbox, add, poll } = setup();
+    mailbox.arrive('old', 'Your shipment Z9 shipped', ago(10 * DAY));
+    mailbox.arrive('a1', 'Order 555: shipment A1 shipped', ago(DAY));
+    mailbox.arrive('b2', 'Order 556: shipment B2 is out for delivery', ago(2 * 60 * 60 * 1000));
+    const watch = add('from:carrier.test', SHIPMENTS);
+
+    const [wake, ...more] = await poll();
+
+    expect(more).toEqual([]);
+    expect(wake.triggerId).toBe(watch);
+    expect(wake.event.attributes).toMatchObject({ forTrigger: watch, catchUp: true });
+    expect(told(wake)).toContain('A1: shipped');
+    expect(told(wake)).toContain('B2: out for delivery');
+    expect(told(wake)).not.toContain('Z9');
+    expect(mailbox.searches).toEqual([
+      '(from:carrier.test) newer_than:3d -in:sent -in:drafts -in:chats',
+    ]);
+    // Caught up: the next minute reads only what arrives, and nothing did.
+    expect(await poll()).toEqual([]);
+    expect(mailbox.searches).toHaveLength(1);
+  });
+
+  it('tells a change missed while the watch was paused once when it is back, however the gap is read', async () => {
+    const { mailbox, add, paused, poll } = setup();
+    // Another routine keeps the account's mark moving through the pause.
+    add(null, null);
+    const watch = add('from:carrier.test', SHIPMENTS);
+    mailbox.arrive('a1', 'Order 555: shipment A1 shipped', ago(DAY));
+    expect(told((await poll()).find((wake) => wake.triggerId === watch))).toContain('A1: shipped');
+
+    paused.add(watch);
+    mailbox.arrive('a1-done', 'Order 555: shipment A1 delivered');
+    await poll();
+    await poll();
+    paused.delete(watch);
+
+    const back = (await poll()).filter((wake) => wake.triggerId === watch);
+    expect(back).toHaveLength(1);
+    expect(told(back[0])).toContain('A1: delivered (was shipped)');
+    expect(await poll()).toEqual([]);
+    expect(mailbox.searches).toHaveLength(2);
+  });
+
+  it('catches up once when Gmail no longer keeps the history it last read from', async () => {
+    const { mailbox, add, poll } = setup();
+    const watch = add('from:carrier.test', SHIPMENTS);
+    mailbox.arrive('a1', 'Your shipment A1 shipped', ago(DAY));
+    await poll();
+    mailbox.arrive('a1-out', 'Your shipment A1 is out for delivery');
+    mailbox.keptFrom = mailbox.history + 1;
+
+    const [wake, ...more] = await poll();
+    expect(more).toEqual([]);
+    expect(wake.triggerId).toBe(watch);
+    expect(told(wake)).toContain('A1: out for delivery (was shipped)');
+    expect(await poll()).toEqual([]);
+  });
+
+  it('stays quiet on a reminder that repeats a state already told, and on an older mail arriving late', async () => {
+    const { mailbox, add, poll } = setup();
+    add('from:carrier.test', SHIPMENTS);
+    mailbox.arrive('a1', 'Shipment A1 is out for delivery', ago(60 * 60 * 1000));
+    expect(await poll()).toHaveLength(1);
+
+    mailbox.arrive('a1-again', 'Reminder: shipment A1 is out for delivery');
+    expect(await poll()).toEqual([]);
+    mailbox.arrive('a1-late', 'Shipment A1 shipped', ago(5 * 60 * 60 * 1000));
+    expect(await poll()).toEqual([]);
+
+    mailbox.arrive('a1-done', 'Shipment A1 delivered');
+    const [wake] = await poll();
+    expect(told(wake)).toContain('A1: delivered (was out for delivery)');
+  });
+
+  it('keeps two shipments of one order apart', async () => {
+    const { mailbox, add, poll } = setup();
+    add('from:carrier.test', SHIPMENTS);
+    mailbox.arrive('a1', 'Order 555: shipment A1 shipped', ago(DAY));
+    mailbox.arrive('b2', 'Order 555: shipment B2 shipped', ago(DAY));
+    expect(told((await poll())[0])).toMatch(/A1: shipped[\s\S]*B2: shipped/);
+
+    mailbox.arrive('b2-done', 'Order 555: shipment B2 delivered');
+    const [wake, ...more] = await poll();
+    expect(more).toEqual([]);
+    expect(told(wake)).toContain('B2: delivered (was shipped)');
+    expect(told(wake)).not.toContain('A1');
+  });
+
+  it('leaves a plain new-mail watch starting from now, and never wakes one kind for the other', async () => {
+    const { mailbox, add, poll } = setup();
+    mailbox.arrive('a1', 'Your shipment A1 shipped', ago(DAY));
+    const plain = add('from:carrier.test', null);
+    const tracked = add('from:carrier.test', SHIPMENTS);
+
+    const first = await poll();
+    expect(first.map((wake) => wake.triggerId)).toEqual([tracked]);
+
+    mailbox.arrive('a1-done', 'Your shipment A1 delivered');
+    const next = await poll();
+    expect(next.map((wake) => wake.triggerId).sort()).toEqual([plain, tracked].sort());
+    const plainWake = next.find((wake) => wake.triggerId === plain);
+    expect(plainWake?.event.externalId).toMatch(/:a1-done$/);
+
+    mailbox.arrive('a1-again', 'Reminder: your shipment A1 delivered');
+    expect((await poll()).map((wake) => wake.triggerId)).toEqual([plain]);
+  });
+
+  it('does not read an account whose grant was revoked, and writes it no ledger', async () => {
+    const { mailbox, connection, add, poll, ledger } = setup();
+    add('from:carrier.test', SHIPMENTS);
+    mailbox.arrive('a1', 'Your shipment A1 shipped', ago(DAY));
+    mailbox.revoked = true;
+
+    expect(await poll()).toEqual([]);
+    expect(connection.isActive).toBe(false);
+    expect(ledger.rows.size).toBe(0);
+
+    const read = mailbox.searches.length;
+    expect(await poll()).toEqual([]);
+    expect(mailbox.searches).toHaveLength(read);
+  });
+});

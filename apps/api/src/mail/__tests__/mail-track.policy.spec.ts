@@ -1,0 +1,60 @@
+import { trackedChanges, trackedItemOf } from '../domain/mail-track.policy';
+
+/**
+ * Which item a mail is about and the state it says: the id after the
+ * watch's words, with a digit in it, and the first state it names as a whole
+ * word. What breaks this: a word such as "shipped" taken for an id,
+ * "undelivered" read as delivered, an id told twice for its case, or a
+ * sender's text that makes the matcher hang.
+ */
+const track = { keyAfter: 'Tracking number', states: ['delivered', 'shipped'], reconcileDays: 3 };
+const at = new Date('2026-11-20T10:00:00Z');
+const mail = (subject: string, snippet = '') => ({ id: 'm1', subject, snippet, date: at });
+
+describe('trackedItemOf', () => {
+  it('reads the id after the words, past a colon or a hash, and the state the mail says', () => {
+    expect(trackedItemOf(mail('Tracking number: 1z-99A shipped'), track)).toEqual({
+      key: '1Z-99A',
+      state: 'shipped',
+      messageId: 'm1',
+      at,
+    });
+    expect(
+      trackedItemOf(mail('Update', 'tracking  number #AB12 was delivered'), track),
+    ).toMatchObject({
+      key: 'AB12',
+      state: 'delivered',
+    });
+  });
+
+  it('takes no word without a digit for an id, and no state inside another word', () => {
+    expect(trackedItemOf(mail('Tracking number shipped soon'), track)).toBeNull();
+    expect(trackedItemOf(mail('Tracking number X1 undelivered'), track)).toBeNull();
+    expect(trackedItemOf({ ...mail('Tracking number X1 shipped'), date: null }, track)).toBeNull();
+  });
+
+  it('reads a long hostile subject in bounded time', () => {
+    const hostile = `${'Tracking number '.repeat(2000)}${'a-'.repeat(5000)}`;
+    const started = Date.now();
+    expect(trackedItemOf(mail(hostile, 'İ'.repeat(5000)), track)).toBeNull();
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe('trackedChanges', () => {
+  it('tells each id once, at its latest state, and nothing it already told', () => {
+    const later = new Date(at.getTime() + 60_000);
+    const changes = trackedChanges(
+      [{ key: 'A1', state: 'shipped', messageId: 'm0', at }],
+      [
+        { id: 'm1', subject: 'Tracking number A1 shipped', snippet: '', date: at },
+        { id: 'm2', subject: 'Tracking number B2 shipped', snippet: '', date: at },
+        { id: 'm3', subject: 'Tracking number b2 delivered', snippet: '', date: later },
+      ],
+      track,
+    );
+    expect(changes).toEqual([
+      { key: 'B2', state: 'delivered', previous: null, messageId: 'm3', at: later },
+    ]);
+  });
+});
