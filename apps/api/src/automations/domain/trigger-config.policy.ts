@@ -5,6 +5,7 @@ import {
   externalEventDefinition,
   nextScheduleOccurrence,
   type ScheduleRule,
+  slackSubjectRef,
 } from '@oppenheimer/shared/automations';
 import type { AutomationTriggerProps } from './automation.types';
 
@@ -144,5 +145,23 @@ export function rebindSlackTriggers(
 ): AutomationTriggerProps[] {
   return triggers.map((trigger) =>
     trigger.source === 'slack' ? { ...trigger, config: { ...trigger.config, accountId } } : trigger,
+  );
+}
+
+/**
+ * Whether a routine's triggers, as they are now, still watch one Slack
+ * subject (`<account id>:<channel id>`): an event that fired a run before the
+ * triggers changed may name one they no longer watch.
+ */
+export function watchesSlackSubject(
+  triggers: readonly AutomationTriggerProps[],
+  subjectRef: string,
+): boolean {
+  return triggers.some(
+    (trigger) =>
+      trigger.source === 'slack' &&
+      trigger.config.channels.some(
+        (channel) => slackSubjectRef(trigger.config.accountId, channel) === subjectRef,
+      ),
   );
 }

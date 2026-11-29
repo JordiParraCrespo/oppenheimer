@@ -30,7 +30,7 @@ import type { BotStreamPort } from '../bot-stream.port';
  */
 const now = new Date('2026-11-15T11:00:00Z');
 
-function routine(name = 'Morning PR digest') {
+function routine(name = 'Morning PR digest', watchesSlack = false) {
   return AutomationEntity.createRoutine({
     organizationId: 'org-1',
     ownerUserId: 'owner-1',
@@ -38,10 +38,28 @@ function routine(name = 'Morning PR digest') {
     name,
     prompt: 'List the open pull requests.',
     triggers: [
-      triggerFromInput(
-        { source: 'schedule', frequency: 'daily', hour: 9, minute: 0, timezone: 'Europe/Madrid' },
-        0,
-      ),
+      watchesSlack
+        ? triggerFromInput(
+            {
+              source: 'slack',
+              event: 'channel_message',
+              channels: ['C0ALERTS'],
+              author: null,
+              threadReplies: false,
+            },
+            0,
+            'acct-1',
+          )
+        : triggerFromInput(
+            {
+              source: 'schedule',
+              frequency: 'daily',
+              hour: 9,
+              minute: 0,
+              timezone: 'Europe/Madrid',
+            },
+            0,
+          ),
     ],
     active: true,
     credentialScopes: ['automations:read'],
@@ -61,9 +79,11 @@ function setup(
     event?: RunTargetContext['event'];
     /** What a check of the bot's Slack channels answers. */
     slack?: SlackChannelsCheck;
+    /** Whether the routine's triggers, as they are now, watch the Slack channel. */
+    watchesSlack?: boolean;
   } = {},
 ) {
-  const automation = routine(options.name);
+  const automation = routine(options.name, options.watchesSlack);
   const run = AutomationRunEntity.fire(
     {
       organizationId: 'org-1',
@@ -335,7 +355,11 @@ describe('BotRoutineTarget', () => {
     ])(
       'skips the run with %s, pauses the routine with the reason, and queues nothing',
       async (_name, slack) => {
-        const { target, context, enqueueOnce } = setup({ event: message, slack });
+        const { target, context, enqueueOnce } = setup({
+          event: message,
+          slack,
+          watchesSlack: true,
+        });
         await expect(target.decide(context)).resolves.toEqual({
           kind: 'skip',
           reason: 'slack_access',
@@ -344,6 +368,25 @@ describe('BotRoutineTarget', () => {
         expect(enqueueOnce).not.toHaveBeenCalled();
       },
     );
+
+    // What breaks this: a message queued before the person swapped the
+    // routine's Slack trigger for a schedule pausing the schedule.
+    it('skips a stale run without pausing a routine that no longer watches the channel', async () => {
+      const { target, context, enqueueOnce } = setup({
+        event: message,
+        slack: {
+          accountId: ACCOUNT,
+          channels: [{ channel: 'C0ALERTS', name: null, access: 'revoked' }],
+        },
+        watchesSlack: false,
+      });
+      await expect(target.decide(context)).resolves.toEqual({
+        kind: 'skip',
+        reason: 'slack_access',
+        pause: null,
+      });
+      expect(enqueueOnce).not.toHaveBeenCalled();
+    });
 
     it('asks Slack nothing for a run nothing in Slack fired', async () => {
       const { target, context, checkSlack } = setup();

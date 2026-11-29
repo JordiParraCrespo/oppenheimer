@@ -11,6 +11,7 @@ import type {
 import type { RunDispatchRef } from '../../automations/domain/automation.types';
 import { composeRunPrompt, type RunEventView } from '../../automations/domain/run-launch.policy';
 import type { RunRefusal } from '../../automations/domain/run-refusal.policy';
+import { watchesSlackSubject } from '../../automations/domain/trigger-config.policy';
 import { BotErrors } from '../../bots/domain/bots.errors';
 import type { SlackChannelsCheck } from '../../slack/domain/slack-channel-watch.policy';
 import { CheckSlackChannelsQuery } from '../../slack/queries/check-slack-channels/check-slack-channels.query';
@@ -90,7 +91,13 @@ export class BotRoutineTarget implements AutomationRunTargetPort<RoutineLaunch> 
       !(await this.slackReadable(automation.organizationId, botId, event))
     ) {
       // Paused too, with the reason the Routines tab says: Slack's own notice may never come.
-      return { kind: 'skip', reason: 'slack_access', pause: 'slack_access_lost' };
+      // Not for a channel its triggers stopped watching since the event: that run is only stale.
+      const stillWatched = watchesSlackSubject(automation.triggers, event.subjectRef);
+      return {
+        kind: 'skip',
+        reason: 'slack_access',
+        pause: stillWatched ? 'slack_access_lost' : null,
+      };
     }
 
     const instructions = composeRunPrompt(automation.revision.prompt, event);
