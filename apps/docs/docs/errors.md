@@ -867,6 +867,7 @@ See `product/design/bots/bots.md`.
 | `BOTS_048` <a id="bots_048" />       | The form was already sent | 409  |
 | `BOTS_049` <a id="bots_049" />       | The provider holds as many keys as it can | 409  |
 | `BOTS_050` <a id="bots_050" />       | Provider key not found | 404  |
+| `BOTS_051` <a id="bots_051" />       | Follow-up not found | 404  |
 
 `BOTS_001`, `BOTS_003` and `BOTS_008` are also returned for a bot, group or fact in
 another workspace.
@@ -988,7 +989,9 @@ because a message reached the bot first.
 
 `BOTS_049` is a key added to a model provider that already holds ten; remove
 one first. `BOTS_050` is one of a provider's keys, by id, that the workspace
-does not hold (removed meanwhile, or another provider's).
+does not hold (removed meanwhile, or another provider's). `BOTS_051` is a
+follow-up, by id, that the bot does not hold (another bot's, or cleared with
+its chat).
 
 A home host the caller may not use answers `HOSTS_001`, as a session's does.
 

@@ -1,21 +1,18 @@
 /**
- * `check_back` as rules: when each look of a chain is due, when a chain
- * stops, which call goes on with a chain and which starts one, and what a
- * look's turn is keyed on and opens with. The tool over its ports is
+ * `check_back`'s looks as rules: the backoff, what a look's turn is keyed on
+ * and opens with, and what it is asked. When a follow-up's looks are due is
+ * `bot-follow-up.policy.spec.ts`; the tools over their ports are
  * `bot-check-back-tools.factory.spec.ts`; the wake is
- * `wake-on-check-back.command-handler.spec.ts`.
+ * `wake-on-follow-up.command-handler.spec.ts`.
  */
 import {
-  BOT_CHECK_BACK_HORIZON_MS,
   checkBackChainOf,
   checkBackDelayMinutes,
   checkBackPrompt,
   checkBackTurn,
-  planCheckBack,
 } from '../domain/bot-check-back.policy';
 
 const NOW = new Date('2026-11-23T10:00:00Z');
-const MINUTE = 60_000;
 const ABOUT = 'release session 3f2a: verify runner 0.1.21 is on dev stable with all four downloads';
 
 describe('checkBackDelayMinutes', () => {
@@ -25,70 +22,6 @@ describe('checkBackDelayMinutes', () => {
     expect([0, 1, 2, 3, 4, 5, 6, 12].map(checkBackDelayMinutes)).toEqual([
       5, 10, 20, 40, 80, 120, 120, 120,
     ]);
-  });
-});
-
-describe('planCheckBack', () => {
-  it('starts a chain at step 0, named by the calling turn, due in five minutes', () => {
-    const plan = planCheckBack({ about: ABOUT }, null, 'turn-1', NOW);
-    expect(plan).toEqual({
-      kind: 'set',
-      look: {
-        chainId: 'turn-1',
-        step: 0,
-        chainStartedAt: NOW,
-        about: ABOUT,
-        at: new Date(NOW.getTime() + 5 * MINUTE),
-      },
-    });
-  });
-
-  // What breaks this: a look's own call starting a fresh chain, so the backoff
-  // restarts at five minutes every time and the 24 hours never run out.
-  it("goes on with the look's chain at the next step and its delay, keeping when it started", () => {
-    const started = new Date(NOW.getTime() - 3 * 60 * MINUTE);
-    const plan = planCheckBack(
-      { about: 'still signing the downloads' },
-      { chainId: 'turn-1', step: 2, chainStartedAt: started },
-      'turn-9',
-      NOW,
-    );
-    expect(plan).toEqual({
-      kind: 'set',
-      look: {
-        chainId: 'turn-1',
-        step: 3,
-        chainStartedAt: started,
-        about: 'still signing the downloads',
-        at: new Date(NOW.getTime() + 40 * MINUTE),
-      },
-    });
-  });
-
-  it('takes the minutes the bot gives over the backoff, and still counts the step', () => {
-    const plan = planCheckBack(
-      { about: ABOUT, minutes: 20 },
-      { chainId: 'turn-1', step: 0, chainStartedAt: NOW },
-      'turn-2',
-      NOW,
-    );
-    expect(plan).toMatchObject({
-      kind: 'set',
-      look: { step: 1, at: new Date(NOW.getTime() + 20 * MINUTE) },
-    });
-  });
-
-  // What breaks this: a chain that never ends, a bot looking at a stuck
-  // thing every two hours forever without telling the person it gave up.
-  it('refuses a look past 24 hours from the chain start, and allows one at the edge', () => {
-    const started = new Date(NOW.getTime() - BOT_CHECK_BACK_HORIZON_MS + 120 * MINUTE);
-    const chain = { chainId: 'turn-1', step: 9, chainStartedAt: started };
-    expect(planCheckBack({ about: ABOUT }, chain, 'turn-9', NOW)).toMatchObject({ kind: 'set' });
-    expect(planCheckBack({ about: ABOUT, minutes: 121 }, chain, 'turn-9', NOW)).toEqual({
-      kind: 'past_horizon',
-      chainStartedAt: started,
-      at: new Date(NOW.getTime() + 121 * MINUTE),
-    });
   });
 });
 
@@ -149,12 +82,70 @@ describe('checkBackTurn', () => {
     expect(opening.content).toContain(ABOUT);
   });
 
-  // What breaks this: a look that wakes the bot without telling it to look,
-  // to stay quiet when nothing moved, or to set the next look while pending.
-  it('asks the bot to look, speak only when it moved, and call again only while pending', () => {
-    const prompt = checkBackPrompt('Checking back.');
-    expect(prompt).toContain('nothing_to_report');
-    expect(prompt).toContain('call check_back again');
-    expect(prompt).toContain('do not call check_back again');
+  const PROPS = {
+    organizationId: 'org-1',
+    botId: 'bot-1',
+    requestedByUserId: 'owner-1',
+    provider: 'anthropic' as const,
+    model: 'claude-sonnet-5-5',
+    effort: null,
+    timeZone: 'UTC',
+    credentialScopes: null,
+  };
+  const FOLLOW_UP = {
+    condition: 'answers 200 with status ok',
+    notify: 'success' as const,
+    deadlineAt: new Date('2026-11-23T18:00:00Z'),
+    lastVerifiedState: null,
+    lastVerifiedAt: null,
+  };
+
+  it("opens a follow-up's look with its condition, what was verified and who hears", () => {
+    const { turn, opening } = checkBackTurn(
+      PROPS,
+      { chainId: 'f-1', step: 0, chainStartedAt: NOW, about: ABOUT },
+      { kind: 'look', followUp: FOLLOW_UP },
+    );
+    expect(turn.sourceKey).toBe('check_back:f-1:0');
+    expect(opening.content).toContain('follow-up f-1');
+    expect(opening.content).toContain('Done when: answers 200 with status ok');
+    expect(opening.content).toContain('No check has verified');
+    expect(opening.content).toContain('only when it is done');
+  });
+
+  // What breaks this: the expiry told twice when its job is delivered twice,
+  // or keyed as a look so the look of that count swallows it.
+  it('keys the expiry by its follow-up alone and marks its event ended', () => {
+    const { turn, opening } = checkBackTurn(
+      PROPS,
+      { chainId: 'f-1', step: 7, chainStartedAt: NOW, about: ABOUT },
+      {
+        kind: 'expired',
+        followUp: { ...FOLLOW_UP, lastVerifiedState: '503', lastVerifiedAt: NOW },
+      },
+    );
+    expect(turn.sourceKey).toBe('check_back:f-1:expired');
+    expect(opening.event).toMatchObject({ kind: 'check_back', ended: 'expired' });
+    expect(opening.content).toContain('Last verified');
+    expect(opening.content).toContain('503');
+  });
+
+  // What breaks this: a look that leaves the next check to the bot's memory,
+  // or one that takes an outage for a "no".
+  it('asks a look to report what it found, and an expiry to tell the person', () => {
+    const event = {
+      kind: 'check_back' as const,
+      chainId: 'f-1',
+      step: 0,
+      chainStartedAt: '',
+      about: ABOUT,
+    };
+    const look = checkBackPrompt(event, 'Checking back.');
+    expect(look).toContain('report_check');
+    expect(look).toContain('do not call check_back to go on');
+    expect(look).toContain('unverified');
+    const expired = checkBackPrompt({ ...event, ended: 'expired' }, 'It expired.');
+    expect(expired).toContain('stopped checking');
+    expect(expired).not.toContain('call report_check once');
   });
 });
