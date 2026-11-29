@@ -511,3 +511,78 @@ func TestEveryWayToPressAConsequentialControlNeedsASubmit(t *testing.T) {
 		t.Fatalf("after the search the page is %q, want Results", results.Title)
 	}
 }
+
+// A detail is found as a whole value, never inside a larger one: approved at
+// 42.00 EUR, a page that turned it into 142.00 EUR does not show it, nor does
+// 13 Dec show 3 Dec. The regression is a purchase at a price nobody approved
+// passing the check as a substring.
+func TestADetailIsShownOnlyAsAWholeValue(t *testing.T) {
+	cases := []struct {
+		page, detail string
+		want         bool
+	}{
+		{"Total: 42.00 EUR", "42.00 EUR", true},
+		{"Total: 142.00 EUR", "42.00 EUR", false},
+		{"Total: 42.005 EUR", "42.00", false},
+		{"Total: 42.50 EUR", "42", false},
+		{"Total: 1,042.00 EUR", "042.00", false},
+		{"Check-in 13 Dec", "3 Dec", false},
+		{"Check-in 3 December", "3 Dec", false},
+		{"Check-in: 3 Dec.", "3 Dec", true},
+		{"Total:\n42.00 EUR", "42.00 EUR", true},
+		{"(42,00 €)", "42,00 €", true},
+		{"Pago: 42,00 €", "2,00 €", false},
+	}
+	for _, c := range cases {
+		if got := shows(c.page, c.detail); got != c.want {
+			t.Errorf("shows(%q, %q) = %v, want %v", c.page, c.detail, got, c.want)
+		}
+	}
+}
+
+// What a submit commits to may sit in a field rather than the page's text
+// (a recipient, a date, a message): it is checked there, while a total a
+// page script raised after the read is caught before anything is sent. The
+// regressions are a compose form that can never be submitted, and an order
+// placed at a price that changed under the approval.
+func TestASubmitChecksFieldValuesAndCatchesALateChange(t *testing.T) {
+	browsers := browsersFor(t, Options{})
+	var sent atomic.Int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /compose", page(`<!doctype html><title>Compose</title>
+<form method="post" action="/send"><label for="to">To</label><input id="to" value="fixture@example.test">
+<label for="body">Message</label><textarea id="body">See you on 3 Dec</textarea><button>Send</button></form>`))
+	mux.HandleFunc("GET /book", page(`<!doctype html><title>Book</title><p id="t">Total: 42.00 EUR</p>
+<form method="post" action="/send"><button>Book now</button></form>
+<script>setTimeout(function () { document.getElementById('t').innerText = 'Total: 142.00 EUR'; }, 1200);</script>`))
+	mux.HandleFunc("POST /send", func(w http.ResponseWriter, _ *http.Request) {
+		sent.Add(1)
+		_, _ = w.Write([]byte(`<!doctype html><title>Done</title><p>Message sent</p>`))
+	})
+	address := serve(t, mux)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+
+	compose := opened(t, ctx, browsers, address+"/compose")
+	send := request(domain.BrowserSubmit)
+	send.Ref, send.Snapshot, send.Label = refOf(t, compose, "button", "Send"), compose.Snapshot, "Send"
+	send.Details, send.Confirm = []string{"fixture@example.test", "See you on 3 Dec"}, "Message sent"
+	done, err := browsers.Act(ctx, send)
+	if err != nil || done.Submitted != domain.SubmitConfirmed {
+		t.Fatalf("a submit with its details in fields = %+v, %v; want confirmed", done.Submitted, err)
+	}
+
+	book := opened(t, ctx, browsers, address+"/book")
+	if err := sleep(ctx, 2*time.Second); err != nil {
+		t.Fatal(err)
+	}
+	late := request(domain.BrowserSubmit)
+	late.Ref, late.Snapshot, late.Label = refOf(t, book, "button", "Book now"), book.Snapshot, "Book now"
+	late.Details, late.Confirm = []string{"42.00 EUR"}, "Message sent"
+	if _, err := browsers.Act(ctx, late); !errors.Is(err, domain.ErrBrowserStale) {
+		t.Fatalf("a submit approved at 42.00 on a page now at 142.00 = %v, want ErrBrowserStale", err)
+	}
+	if n := sent.Load(); n != 1 {
+		t.Fatalf("%d sends, want only the compose one", n)
+	}
+}

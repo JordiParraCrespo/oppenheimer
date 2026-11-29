@@ -1594,7 +1594,9 @@ for the dynamic tasks left.
   card shows the control's label, the details it commits to (a total, dates,
   a recipient) and the text that will confirm it. The host presses it only
   on the page state the bot read, with that label, while the page still
-  shows every detail (else `BROWSER_007`, nothing pressed: changed details
+  shows every detail as a whole value (`42.00 EUR` is not shown by
+  `142.00 EUR`, nor `3 Dec` by `13 Dec`), in its text or in what its fields
+  hold (a recipient, a date, a message; never a password) (else `BROWSER_007`, nothing pressed: changed details
   need a new card), and refuses a confirmation text already on the page.
 - **Success needs evidence.** After the press the runner waits up to 20
   seconds for the confirmation text: `confirmed` when it shows,

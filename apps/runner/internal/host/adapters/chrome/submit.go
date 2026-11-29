@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 )
@@ -81,9 +82,44 @@ func normal(text string) string {
 	return strings.ToLower(strings.Join(strings.Fields(text), " "))
 }
 
+// shows is whether page holds text as a whole value: "42.00 EUR" is not
+// shown by "142.00 EUR", nor "3 Dec" by "13 Dec", nor "42" by "42.50". An
+// approval names amounts and dates, and a value inside a larger one is
+// another value.
 func shows(page, text string) bool {
-	want := normal(text)
-	return want != "" && strings.Contains(normal(page), want)
+	want := []rune(normal(text))
+	have := []rune(normal(page))
+	if len(want) == 0 {
+		return false
+	}
+	for at := 0; at+len(want) <= len(have); at++ {
+		if string(have[at:at+len(want)]) != string(want) {
+			continue
+		}
+		if continues(have, at-1, -1) || continues(have, at+len(want), 1) {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+// continues is whether the rune at i, read away from a match in direction
+// step, carries the value on: a letter or digit, or a decimal or thousands
+// mark with a digit beyond it.
+func continues(runes []rune, i, step int) bool {
+	if i < 0 || i >= len(runes) {
+		return false
+	}
+	r := runes[i]
+	if unicode.IsLetter(r) || unicode.IsDigit(r) {
+		return true
+	}
+	if r == '.' || r == ',' {
+		next := i + step
+		return next >= 0 && next < len(runes) && unicode.IsDigit(runes[next])
+	}
+	return false
 }
 
 func sameText(a, b string) bool { return normal(a) == normal(b) }

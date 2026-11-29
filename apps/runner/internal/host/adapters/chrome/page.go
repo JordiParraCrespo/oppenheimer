@@ -195,6 +195,22 @@ const clearScript = `(function (ref) {
   return true;
 })`
 
-// textScript is the page's whole visible text, for a submit's checks: what
-// the page must still show is looked for in all of it, not its first part.
-const textScript = `(document.body ? document.body.innerText : '')`
+// textScript is what the page shows, for a submit's checks: its whole
+// visible text, not its first part, and what its fields hold now (a
+// recipient, a date, a message), which the text leaves out. A password's
+// value is never read.
+const textScript = `(function () {
+  var parts = [document.body ? document.body.innerText : ''];
+  document.querySelectorAll('input:not([type=hidden]):not([type=password]),textarea,select').forEach(function (el) {
+    var box = el.getBoundingClientRect();
+    if (box.width < 1 || box.height < 1) return;
+    var type = (el.getAttribute('type') || '').toLowerCase();
+    if (type === 'checkbox' || type === 'radio' || type === 'submit' || type === 'button') return;
+    if (el.tagName === 'SELECT') {
+      if (el.selectedOptions.length) parts.push(el.selectedOptions[0].text);
+      return;
+    }
+    if (el.value) parts.push(el.value);
+  });
+  return parts.join('\n');
+})()`
