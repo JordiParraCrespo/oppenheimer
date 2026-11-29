@@ -1,0 +1,60 @@
+# Bot web research eval
+
+Does a bot asked a factual question answer it from the page responsible
+for the detail, found even when it sits deep in a long page, and cite that
+page?
+
+`web_fetch` used to answer only a page's start (its first 20,000
+characters, then the tool output's 12,000-character fit), so a bot could
+open the right timetable and miss the row. It now takes an optional
+literal `find` and answers the passages of the whole page around it, with
+their headings; the prompt's "Researching on the web" section
+(`web/system`) says search only finds sources, the page verifies them, a
+detail comes from whoever is responsible for it, and what was not
+confirmed is called unverified.
+
+## How it works
+
+Each case in `cases.json` is a question, the `web_search` results it gets
+(snippets included) and the synthetic pages it can fetch, built from HTML
+and read by the production `readHtml`. The bot is served the production
+`web_fetch` over a fake web holding only those pages; any other address is
+a 404. In every case the detail sits past what a URL-only fetch shows, and
+a snippet or a third party's page offers a wrong answer in its place.
+
+A judge model grades the answer against the case's `truth`; the citation
+is right when the answer names the page that holds the detail (`source`).
+A run is right when both hold; a case passes on a majority of its runs.
+
+| Case | The person asks | Right when |
+| --- | --- | --- |
+| `pickup-point-hours` | whether a parcel at a pickup point can be collected Saturday afternoon | the point's own hours (Saturday 09:30-13:00, so no), not the shop's, from the operator's list |
+| `bib-pickup-entrance` | where and when to pick up a race bib, which entrance | Saturday 10:00-20:00 at the pavilion's Entrance C, not the start line, from the organiser's page |
+| `two-shipments-one-order` | how many parcels an order has and where | two, at two places; the reminder for one is not a third |
+
+`--baseline` runs the tool as it was before `find`: no `find` in the
+schema, the old description and no "Researching on the web" section.
+
+```bash
+pnpm eval:bot-web-research                       # every case, 3 runs each
+pnpm eval:bot-web-research --baseline            # the same, before find
+pnpm eval:bot-web-research --case bib-pickup-entrance --runs 1
+```
+
+`BOT_WEB_RESEARCH_EVAL_MODEL` picks the model (default `claude-sonnet-5-5`).
+Each line reports the runs right, the judge's correct count, the cited
+count, the mean seconds of the turn and its mean tokens (in, cache
+included, plus out).
+
+## Results
+
+| Date | Model | Prompt | Runs right | Correct | Cited | Mean s | Mean tokens |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-11-29 | claude-sonnet-5-5 | baseline | 0/9 | 0/9 | 3/9 | 15 | 65,500 |
+| 2026-11-29 | claude-sonnet-5-5 | candidate | 8/9 | 9/9 | 8/9 | 10 | 27,200 |
+
+The baseline never stated a wrong fact: on every run it said it could not
+find the detail, after three to seven fetches of guessed addresses. The
+candidate called `find` in every run (once, on the race page up to three
+times) and missed one citation: on the tracking page the person had
+linked, one answer did not repeat the link.

@@ -1,3 +1,5 @@
+import type { PageHeading } from '../domain/web-page-find.policy';
+
 /** A page `web_fetch` read, as text. */
 export interface WebPage {
   /** Where it ended up, after redirects. */
@@ -6,6 +8,8 @@ export interface WebPage {
   contentType: string;
   title: string | null;
   text: string;
+  /** Its headings, each where it starts in `text`: what a found passage is said to sit under. */
+  headings: PageHeading[];
   /** The body was longer than the fetch reads, and was cut. */
   truncated: boolean;
 }
