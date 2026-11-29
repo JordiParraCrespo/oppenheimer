@@ -5080,7 +5080,7 @@ export type BotLoopEventResponseDto = {
 export type BotCheckBackEventResponseDto = {
     kind: 'check_back';
     /**
-     * The looks at one thing: the id of the turn that set the chain's first look.
+     * The looks at one thing: the follow-up's id, or for a look set before follow-ups were kept, the id of the turn that set the chain's first look.
      */
     chainId: string;
     /**
@@ -5095,6 +5095,10 @@ export type BotCheckBackEventResponseDto = {
      * What the bot is waiting on and what to look at, in its own words.
      */
     about: string;
+    /**
+     * Set on the turn that tells the person a follow-up expired; absent on a look.
+     */
+    ended?: 'expired';
 };
 
 export type BotDreamEventResponseDto = {
@@ -5350,6 +5354,52 @@ export type SendBotMessageRequest = {
     attachmentIds?: Array<string>;
     timeZone?: string;
     steer?: boolean;
+};
+
+export type BotFollowUpResponseDto = {
+    id: string;
+    /**
+     * What the bot looks at, in its words.
+     */
+    target: string;
+    /**
+     * What counts as done; null when the bot named none.
+     */
+    condition: string | null;
+    /**
+     * When the person hears: at every verified change and the end, at the end only, or only on success.
+     */
+    notify: 'changes' | 'outcome' | 'success';
+    status: 'active' | 'completed' | 'cancelled' | 'expired';
+    /**
+     * How many timed checks ran.
+     */
+    looks: number;
+    /**
+     * When the next check, or the expiry, is due; null once it ended.
+     */
+    nextCheckAt: string | null;
+    deadlineAt: string;
+    lastCheckedAt: string | null;
+    /**
+     * What the newest check found; `unverified` when it could not read the source.
+     */
+    lastOutcome: 'unchanged' | 'changed' | 'done' | 'unverified';
+    /**
+     * The newest state a check verified; a check that could not verify leaves it. Null while none could.
+     */
+    lastVerifiedState: string | null;
+    lastVerifiedAt: string | null;
+    /**
+     * What the check that found it done saw.
+     */
+    evidence: string | null;
+    createdAt: string;
+    endedAt: string | null;
+};
+
+export type BotFollowUpListResponseDto = {
+    items: Array<BotFollowUpResponseDto>;
 };
 
 export type BotGoalPauseReason = 'blocked' | 'usage_limit' | 'no_progress' | 'budget' | 'stopped' | 'failed';
@@ -18002,6 +18052,44 @@ export type CancelBotTurnResponses = {
 
 export type CancelBotTurnResponse = CancelBotTurnResponses[keyof CancelBotTurnResponses];
 
+export type CancelBotFollowUpData = {
+    body?: never;
+    path: {
+        id: string;
+        followUpId: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/follow-ups/{followUpId}/cancel';
+};
+
+export type CancelBotFollowUpErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_051 — Follow-up not found
+     *
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type CancelBotFollowUpError = CancelBotFollowUpErrors[keyof CancelBotFollowUpErrors];
+
+export type CancelBotFollowUpResponses = {
+    /**
+     * The follow-up has ended.
+     */
+    204: void;
+};
+
+export type CancelBotFollowUpResponse = CancelBotFollowUpResponses[keyof CancelBotFollowUpResponses];
+
 export type ClearBotGoalData = {
     body?: never;
     path: {
@@ -18103,6 +18191,38 @@ export type ResumeBotGoalResponses = {
 };
 
 export type ResumeBotGoalResponse = ResumeBotGoalResponses[keyof ResumeBotGoalResponses];
+
+export type FindBotFollowUpsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/follow-ups';
+};
+
+export type FindBotFollowUpsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindBotFollowUpsError = FindBotFollowUpsErrors[keyof FindBotFollowUpsErrors];
+
+export type FindBotFollowUpsResponses = {
+    200: BotFollowUpListResponseDto;
+};
+
+export type FindBotFollowUpsResponse = FindBotFollowUpsResponses[keyof FindBotFollowUpsResponses];
 
 export type ClearBotLoopData = {
     body?: never;

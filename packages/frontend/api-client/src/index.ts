@@ -58,6 +58,8 @@ export type {
   BotDocumentRevisionResponseDto,
   BotDreamEventResponseDto,
   BotFaceDto,
+  BotFollowUpListResponseDto,
+  BotFollowUpResponseDto,
   BotFormEventResponseDto,
   BotFormFieldResponseDto,
   BotFormResponseDto,

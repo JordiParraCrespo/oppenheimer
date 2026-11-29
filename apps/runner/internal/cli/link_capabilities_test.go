@@ -8,7 +8,9 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/direct"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	portsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/app"
+	tglink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/adapters/linkhandler"
 	tgapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/app"
+	walink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/adapters/linkhandler"
 	waapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/app"
 )
 
@@ -36,12 +38,13 @@ func TestTheHelloWithEveryFeatureOnFitsTheControlPlanesCap(t *testing.T) {
 // everyFeatureOn is a handler holding every optional service the hello names
 // a capability for. capabilities() reads only whether each is there.
 func everyFeatureOn() *linkHandler {
-	return &linkHandler{
-		direct:   new(direct.Answerer),
-		devices:  new(devapp.Service),
-		ports:    new(portsapp.Service),
-		desktop:  new(desktopapp.Service),
-		whatsapp: new(waapp.Service),
-		telegram: new(tgapp.Service),
+	h := &linkHandler{
+		direct:  new(direct.Answerer),
+		devices: new(devapp.Service),
+		ports:   new(portsapp.Service),
+		desktop: new(desktopapp.Service),
 	}
+	h.route(walink.New(new(waapp.Service), linkPort{h}))
+	h.route(tglink.New(new(tgapp.Service), linkPort{h}))
+	return h
 }

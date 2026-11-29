@@ -25284,6 +25284,74 @@
         ]
       }
     },
+    "/api/v1/bots/{id}/follow-ups/{followUpId}/cancel": {
+      "post": {
+        "description": "Stops a follow-up the bot promised: no check runs after it, a check already queued is cancelled and one running is stopped, so nothing it found reaches the chat. One that already ended is left as it is.",
+        "operationId": "cancelBotFollowUp",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "followUpId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The follow-up has ended."
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_051 — Follow-up not found\n\nBOTS_001 — Bot not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel a bot's follow-up",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
     "/api/v1/bots/{id}/goal": {
       "delete": {
         "description": "Ends the goal the bot set itself, with a line in its chat saying you stopped it, and cancels a continuation still waiting. With no goal, nothing changes.",
@@ -25464,6 +25532,73 @@
           }
         ],
         "summary": "Resume a bot's paused goal",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
+    "/api/v1/bots/{id}/follow-ups": {
+      "get": {
+        "description": "What the bot promised to check back on: the active follow-ups first, then the 50 newest in all, each with its status (active, completed, cancelled, expired), the last state a check verified, and when the next check is due.",
+        "operationId": "findBotFollowUps",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotFollowUpListResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_001 — Bot not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A bot's follow-ups",
         "tags": [
           "Bots"
         ]
@@ -43382,7 +43517,7 @@
           "chainId": {
             "type": "string",
             "format": "uuid",
-            "description": "The looks at one thing: the id of the turn that set the chain's first look."
+            "description": "The looks at one thing: the follow-up's id, or for a look set before follow-ups were kept, the id of the turn that set the chain's first look."
           },
           "step": {
             "type": "number",
@@ -43397,6 +43532,13 @@
             "type": "string",
             "description": "What the bot is waiting on and what to look at, in its own words.",
             "maxLength": 300
+          },
+          "ended": {
+            "type": "string",
+            "enum": [
+              "expired"
+            ],
+            "description": "Set on the turn that tells the person a follow-up expired; absent on a look."
           }
         },
         "required": [
@@ -44014,6 +44156,131 @@
             "default": false
           }
         }
+      },
+      "BotFollowUpResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "target": {
+            "type": "string",
+            "description": "What the bot looks at, in its words.",
+            "maxLength": 300
+          },
+          "condition": {
+            "type": "string",
+            "nullable": true,
+            "description": "What counts as done; null when the bot named none.",
+            "maxLength": 300
+          },
+          "notify": {
+            "type": "string",
+            "enum": [
+              "changes",
+              "outcome",
+              "success"
+            ],
+            "description": "When the person hears: at every verified change and the end, at the end only, or only on success."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "completed",
+              "cancelled",
+              "expired"
+            ]
+          },
+          "looks": {
+            "type": "number",
+            "description": "How many timed checks ran."
+          },
+          "nextCheckAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the next check, or the expiry, is due; null once it ended."
+          },
+          "deadlineAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastCheckedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastOutcome": {
+            "type": "string",
+            "enum": [
+              "unchanged",
+              "changed",
+              "done",
+              "unverified"
+            ],
+            "nullable": true,
+            "description": "What the newest check found; `unverified` when it could not read the source."
+          },
+          "lastVerifiedState": {
+            "type": "string",
+            "nullable": true,
+            "description": "The newest state a check verified; a check that could not verify leaves it. Null while none could.",
+            "maxLength": 300
+          },
+          "lastVerifiedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "evidence": {
+            "type": "string",
+            "nullable": true,
+            "description": "What the check that found it done saw.",
+            "maxLength": 500
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "target",
+          "condition",
+          "notify",
+          "status",
+          "looks",
+          "nextCheckAt",
+          "deadlineAt",
+          "lastCheckedAt",
+          "lastOutcome",
+          "lastVerifiedState",
+          "lastVerifiedAt",
+          "evidence",
+          "createdAt",
+          "endedAt"
+        ]
+      },
+      "BotFollowUpListResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotFollowUpResponseDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
       },
       "BotGoalPauseReason": {
         "type": "string",
