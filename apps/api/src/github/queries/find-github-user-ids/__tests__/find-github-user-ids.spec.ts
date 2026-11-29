@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { GithubTokenRepositoryPort } from '../../../database/github-token.repository.port';
 import type { GithubUserGrantRepositoryPort } from '../../../database/github-user-grant.repository.port';
+import { GithubTokenMapper } from '../../../github-token.mapper';
 import { FindGithubUserIdsQuery } from '../find-github-user-ids.query';
 import { FindGithubUserIdsQueryHandler } from '../find-github-user-ids.query-handler';
 
@@ -16,7 +17,11 @@ function handler(grant: number | null, tokens: number[]) {
   const store = {
     findOwn: vi.fn().mockResolvedValue(tokens.map((githubUserId) => ({ githubUserId }))),
   } as unknown as GithubTokenRepositoryPort;
-  return { run: new FindGithubUserIdsQueryHandler(grants, store), grants, store };
+  return {
+    run: new FindGithubUserIdsQueryHandler(grants, store, new GithubTokenMapper()),
+    grants,
+    store,
+  };
 }
 
 describe('FindGithubUserIdsQueryHandler', () => {
