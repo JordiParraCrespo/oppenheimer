@@ -64,6 +64,10 @@ Use `opp` or the MCP server with a scoped API token. See [CLI and MCP](./cli-and
 
 The **Inbox**, the rail's first item, where the console opens by default. See [Inbox](./inbox.md).
 
+## Can a bot tell me when a shop or a pickup point is open?
+
+Yes, with a **Google Places** key in **Settings → Model providers**. The bot finds the right branch by its address (it asks you when two share a name) and reads its opening hours on the day you ask, special days included. A named service inside a shop, like a carrier's counter, it checks on the operator's own page, and says when it could not confirm it. Google bills the calls to your own Google Cloud project: about $0.03 to $0.05 a question at list price, with roughly the first 1,600 questions a month free. Without a key, the bot looks businesses up with web search.
+
 ## What is not available yet?
 
 Virtual machines and containers as hosts; teams; starting or following sessions from Slack (bots answer there: see [Slack](./slack.md)); people writing to a bot over mail, WhatsApp or Telegram; bot templates and group chats; the `/plan` and `/grill-me` commands; automation templates and headless runs; push guardrails; extra terminal windows in the console; pull requests from forks in review sessions.
