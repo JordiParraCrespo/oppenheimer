@@ -109,9 +109,9 @@ the lanes of `bots.md` §4.6); the lanes stay as they are.
     running turn, and also the same time zone, a new condition. The same
     conversation is required because a turn answers in one conversation,
     and `takesSteer` already refuses to mix them. Today every wake runs in
-    the console conversation (a §7.4 promise made on Telegram is told in
-    the console), so this starts to matter once a follow-up answers on its
-    own channel, §7.4's later slice. A wake with other
+    the console conversation (a `bot-subscriptions.md` §7.4 promise made on
+    Telegram is told in the console), so this starts to matter once a
+    follow-up answers on its own channel, that section's later slice. A wake with other
     scopes runs on its own, so a folded turn never holds more than each
     wake was given ("a scope grants no more than its name").
   - **Each wake keeps its own row.** The first turn runs, and the others
