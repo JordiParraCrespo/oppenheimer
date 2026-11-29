@@ -1,0 +1,356 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod/v4';
+import { PLACES } from '../bots-chat.di-tokens';
+import { promptText } from '../domain/bot-prompt-text.policy';
+import { fenceUntrusted } from '../domain/bot-tool-text.policy';
+import {
+  type DayHours,
+  type DayRange,
+  hoursOn,
+  isAlwaysOpen,
+  isLocalDate,
+  placeToday,
+} from '../domain/place-hours.policy';
+import {
+  type PlaceCandidate,
+  type PlaceDetails,
+  type PlaceSearch,
+  type PlacesPort,
+  PlacesUnavailableError,
+} from '../infrastructure/places.port';
+import { type BotToolArea, type BotToolDefinition, defineBotTool } from './bot-tool.factory';
+
+/** Searches one turn may make: a first try and a narrower one or two. */
+export const PLACE_SEARCHES_PER_TURN = 4;
+/** Places one turn may look up: the branch, and a neighbour or two to compare. */
+export const PLACE_LOOKUPS_PER_TURN = 4;
+/** The widest circle a shared location biases a search to, as Google allows it. */
+const RADIUS_MAX_METERS = 50_000;
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+const near = z
+  .discriminatedUnion('kind', [
+    z.object({
+      kind: z.literal('area'),
+      area: z
+        .string()
+        .trim()
+        .min(1)
+        .max(200)
+        .describe(promptText('web/tools-places.places-search-near-area')),
+    }),
+    z.object({
+      kind: z.literal('shared_location'),
+      latitude: z.number().min(-90).max(90),
+      longitude: z.number().min(-180).max(180),
+      radiusMeters: z
+        .number()
+        .int()
+        .min(100)
+        .max(RADIUS_MAX_METERS)
+        .default(2_000)
+        .describe(promptText('web/tools-places.places-search-near-radius')),
+    }),
+  ])
+  .optional()
+  .describe(promptText('web/tools-places.places-search-near'));
+
+const languageCode = z
+  .string()
+  .regex(/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/)
+  .optional()
+  .describe(promptText('web/tools-places.places-search-language'));
+
+/**
+ * Local businesses, read-only, on Google Places (New): `places_search` finds
+ * the candidates for a name, with the addresses that tell branches of one
+ * name apart and no hours, and `place_details` reads the one branch the
+ * turn settled on, its hours on one local date included. The two steps are
+ * the point: hours are what Google bills most for, and the hours of the
+ * wrong branch are a wrong answer that reads as a right one.
+ *
+ * Where to look is only what the person said (an area they named, or a
+ * point they shared); there is no device location to fall back on. What
+ * comes back keeps three schedules apart: the place's own hours, the hours
+ * Google typed for a kind of service there (`PICKUP`…), and a named service
+ * the person asked about, whose hours are unknown here and are the
+ * operator's to say.
+ */
+@Injectable()
+export class BotPlacesToolsFactory implements BotToolArea {
+  /** Where Settings → Permissions lists these tools. */
+  readonly group = 'web' as const;
+
+  constructor(@Inject(PLACES) private readonly places: PlacesPort) {}
+
+  definitions(): readonly BotToolDefinition[] {
+    return [
+      defineBotTool({
+        name: 'places_search',
+        readOnly: true,
+        scope: 'bots:write',
+        description: promptText('web/tools-places.places-search', {
+          searchesPerTurn: String(PLACE_SEARCHES_PER_TURN),
+        }),
+        input: z.object({
+          query: z
+            .string()
+            .trim()
+            .min(1)
+            .max(200)
+            .describe(promptText('web/tools-places.places-search-query')),
+          near,
+          languageCode,
+        }),
+        run: async (input, context, signal) => {
+          if (!this.places.isConfigured()) return promptText('web/tools-places.not-configured');
+          if (!context.budget.take('places_search', PLACE_SEARCHES_PER_TURN)) {
+            return promptText('web/tools-places.searches-refused-turn-has', {
+              searchesPerTurn: String(PLACE_SEARCHES_PER_TURN),
+            });
+          }
+          const search: PlaceSearch = {
+            textQuery:
+              input.near?.kind === 'area' ? `${input.query} in ${input.near.area}` : input.query,
+            near:
+              input.near?.kind === 'shared_location'
+                ? {
+                    latitude: input.near.latitude,
+                    longitude: input.near.longitude,
+                    radiusMeters: input.near.radiusMeters,
+                  }
+                : null,
+            ...(input.languageCode ? { languageCode: input.languageCode } : {}),
+          };
+          let found: PlaceCandidate[];
+          try {
+            found = await this.places.search(search, signal);
+          } catch (error) {
+            return failed(error);
+          }
+          return [searchedLine(input), ...candidatesText(found)].join('\n');
+        },
+      }),
+      defineBotTool({
+        name: 'place_details',
+        readOnly: true,
+        scope: 'bots:write',
+        description: promptText('web/tools-places.place-details', {
+          lookupsPerTurn: String(PLACE_LOOKUPS_PER_TURN),
+        }),
+        input: z.object({
+          placeId: z
+            .string()
+            .trim()
+            .min(1)
+            .max(300)
+            .regex(/^[A-Za-z0-9_-]+$/)
+            .describe(promptText('web/tools-places.place-details-place-id')),
+          date: z
+            .string()
+            .refine(isLocalDate, 'A date written YYYY-MM-DD.')
+            .optional()
+            .describe(promptText('web/tools-places.place-details-date')),
+          hours: z
+            .boolean()
+            .default(true)
+            .describe(promptText('web/tools-places.place-details-hours')),
+          service: z
+            .string()
+            .trim()
+            .min(1)
+            .max(120)
+            .optional()
+            .describe(promptText('web/tools-places.place-details-service')),
+          languageCode,
+        }),
+        run: async (input, context, signal) => {
+          if (!this.places.isConfigured()) return promptText('web/tools-places.not-configured');
+          if (!context.budget.take('place_details', PLACE_LOOKUPS_PER_TURN)) {
+            return promptText('web/tools-places.lookups-refused-turn-has', {
+              lookupsPerTurn: String(PLACE_LOOKUPS_PER_TURN),
+            });
+          }
+          let place: PlaceDetails | null;
+          try {
+            place = await this.places.details(
+              input.placeId,
+              {
+                hours: input.hours,
+                ...(input.languageCode ? { languageCode: input.languageCode } : {}),
+              },
+              signal,
+            );
+          } catch (error) {
+            return failed(error);
+          }
+          if (!place) return promptText('web/tools-places.not-found', { placeId: input.placeId });
+          const now = new Date();
+          const date = input.date ?? placeToday(now, place.utcOffsetMinutes, context.timeZone);
+          const today = placeToday(now, place.utcOffsetMinutes, context.timeZone);
+          return detailsText(place, {
+            date,
+            today,
+            hours: input.hours,
+            service: input.service ?? null,
+            lookedUpAt: now.toISOString(),
+          });
+        },
+      }),
+    ];
+  }
+}
+
+/** A Google failure in words; a rate limit is not one, and passes through as `BOTS_051`. */
+function failed(error: unknown): string {
+  if (!(error instanceof PlacesUnavailableError)) throw error;
+  return promptText('web/tools-places.failed', { reason: error.message });
+}
+
+function searchedLine(input: {
+  query: string;
+  near?:
+    | { kind: 'area'; area: string }
+    | { kind: 'shared_location'; latitude: number; longitude: number; radiusMeters: number };
+}): string {
+  if (input.near?.kind === 'area') {
+    return promptText('web/tools-places.searched-in-area', {
+      query: input.query,
+      area: input.near.area,
+    });
+  }
+  if (input.near?.kind === 'shared_location') {
+    return promptText('web/tools-places.searched-near-shared', {
+      query: input.query,
+      radiusMeters: String(input.near.radiusMeters),
+      latitude: String(input.near.latitude),
+      longitude: String(input.near.longitude),
+    });
+  }
+  return promptText('web/tools-places.searched', { query: input.query });
+}
+
+/** The results, fenced, then what a name several of them share means. */
+function candidatesText(found: readonly PlaceCandidate[]): string[] {
+  if (found.length === 0) return [promptText('web/tools-places.found-none')];
+  const lines = found.map(
+    (place, index) =>
+      `${index + 1}. ${place.name}: ${place.address ?? 'no address'}; place ID ${place.placeId}${place.mapsUri ? `; ${place.mapsUri}` : ''}`,
+  );
+  const byName = new Map<string, number>();
+  for (const place of found) {
+    const key = nameKey(place.name);
+    byName.set(key, (byName.get(key) ?? 0) + 1);
+  }
+  const shared = found.filter(
+    (place, index) =>
+      (byName.get(nameKey(place.name)) ?? 0) > 1 &&
+      found.findIndex((other) => nameKey(other.name) === nameKey(place.name)) === index,
+  );
+  return [
+    promptText('web/tools-places.results-below-data'),
+    fenceUntrusted('places', lines.join('\n')),
+    ...shared.map((place) =>
+      promptText('web/tools-places.same-name', {
+        count: String(byName.get(nameKey(place.name))),
+        name: place.name,
+      }),
+    ),
+    promptText('web/tools-places.resolve-first'),
+  ];
+}
+
+/** Two names are one name when they differ only in case, accents and spacing. */
+function nameKey(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLocaleLowerCase('en')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function detailsText(
+  place: PlaceDetails,
+  asked: {
+    date: string;
+    today: string;
+    hours: boolean;
+    service: string | null;
+    lookedUpAt: string;
+  },
+): string {
+  const facts = [
+    `${place.name} (place ID ${place.placeId})`,
+    `Address: ${place.address ?? 'unknown'}`,
+    ...(place.mapsUri ? [`Google Maps: ${place.mapsUri}`] : []),
+    ...(place.primaryType ? [`Type: ${place.primaryType}`] : []),
+  ];
+  const lines = [
+    promptText('web/tools-places.details-below-data'),
+    fenceUntrusted('place', facts.join('\n')),
+  ];
+  if (place.businessStatus === 'CLOSED_TEMPORARILY') {
+    lines.push(promptText('web/tools-places.status-closed-temporarily'));
+  } else if (place.businessStatus === 'CLOSED_PERMANENTLY') {
+    lines.push(promptText('web/tools-places.status-closed-permanently'));
+  }
+  if (!asked.hours) lines.push(promptText('web/tools-places.hours-not-asked'));
+  else lines.push(...hoursLines(place, asked.date, asked.today));
+  if (asked.service) {
+    lines.push(promptText('web/tools-places.service-unknown', { service: asked.service }));
+  }
+  lines.push(
+    promptText('web/tools-places.source', { lookedUpAt: asked.lookedUpAt, placeId: place.placeId }),
+  );
+  return lines.join('\n');
+}
+
+/** The place's own hours on the date, then each typed schedule on the same date, apart. */
+function hoursLines(place: PlaceDetails, date: string, today: string): string[] {
+  const day = hoursOn(place, date, today);
+  if (day.basis === 'none') return [promptText('web/tools-places.hours-none')];
+  const weekday = WEEKDAYS[day.weekday];
+  const ranges = rangesText(day, isAlwaysOpen(place.regular));
+  const lines =
+    day.basis === 'current'
+      ? [
+          promptText('web/tools-places.hours-on-current', { date, weekday, ranges }),
+          ...(day.special
+            ? [promptText('web/tools-places.hours-on-special', { date, weekday })]
+            : []),
+        ]
+      : [promptText('web/tools-places.hours-on-regular', { date, weekday, ranges })];
+  const week = place.regular?.weekdayDescriptions ?? [];
+  if (week.length > 0) {
+    lines.push(
+      promptText('web/tools-places.usual-week'),
+      fenceUntrusted('weekly_hours', week.join('\n')),
+    );
+  }
+  for (const typed of place.typed) {
+    const typedDay = hoursOn(typed, date, today);
+    if (typedDay.basis === 'none') continue;
+    lines.push(
+      promptText('web/tools-places.typed-hours', {
+        type: typed.type,
+        date,
+        ranges: rangesText(typedDay, isAlwaysOpen(typed.regular)),
+      }),
+    );
+  }
+  return lines;
+}
+
+function rangesText(day: DayHours, alwaysOpen: boolean): string {
+  if (alwaysOpen && day.basis === 'regular')
+    return promptText('web/tools-places.open-around-the-clock');
+  if (day.ranges.length === 0) return promptText('web/tools-places.closed-all-day');
+  return day.ranges.map(rangeText).join(', ');
+}
+
+function rangeText(range: DayRange): string {
+  if (range.closes === null) return promptText('web/tools-places.open-around-the-clock');
+  return `${range.opens}–${range.closes}${range.closesNextDay ? ' (next day)' : ''}`;
+}

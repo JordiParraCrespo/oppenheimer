@@ -1,0 +1,316 @@
+import { emptyScope } from '@oppenheimer/backend-authz';
+import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
+import { placeCandidatesOf, placeDetailsOf } from '../../infrastructure/google-places.util';
+import {
+  type PlaceDetails,
+  type PlacesPort,
+  PlacesUnavailableError,
+} from '../../infrastructure/places.port';
+import {
+  BotPlacesToolsFactory,
+  PLACE_LOOKUPS_PER_TURN,
+  PLACE_SEARCHES_PER_TURN,
+} from '../bot-places-tools.factory';
+import type { BotToolContext } from '../bot-tool.factory';
+
+/**
+ * `places_search` and `place_details` as the model reads them, over Google
+ * Places answers shaped as Google sends them (synthetic places). What breaks
+ * it: two branches of one name listed without the line that says to tell
+ * them apart by address; a holiday answered with the weekday's usual hours;
+ * generic PICKUP hours, or the shop's, given as a named carrier's; a search
+ * biased by a location the person never shared; the source and lookup time
+ * dropped. The HTTP, its field masks and its limits are the gateway's spec.
+ */
+const context = (): BotToolContext => ({
+  owner: emptyScope('owner-1', 'org-1'),
+  organizationId: 'org-1',
+  botId: 'bot-1',
+  conversationId: 'bot-1',
+  turnId: 'turn-1',
+  homeHostId: null,
+  timeZone: 'Europe/Madrid',
+  permission: 'auto',
+  permissions: NO_PERMISSIONS,
+  credentialScopes: null,
+  budget: new BotTurnBudget(),
+  approvals: { request: vi.fn() },
+});
+
+const signal = new AbortController().signal;
+
+/** Two shops called Mail Boxes Etc. in Barcelona, as `places:searchText` answers. */
+const TWO_BRANCHES = {
+  places: [
+    {
+      id: 'ChIJbalmes150',
+      displayName: { text: 'Mail Boxes Etc.', languageCode: 'es' },
+      formattedAddress: 'Carrer de Balmes, 150, Eixample, 08008 Barcelona',
+      googleMapsUri: 'https://maps.google.com/?cid=1001',
+      primaryType: 'shipping_service',
+    },
+    {
+      id: 'ChIJverdi12',
+      displayName: { text: 'MAIL BOXES ETC.', languageCode: 'es' },
+      formattedAddress: 'Carrer de Verdi, 12, Gràcia, 08012 Barcelona',
+      googleMapsUri: 'https://maps.google.com/?cid=1002',
+      primaryType: 'shipping_service',
+    },
+  ],
+};
+
+const day = (year: number, month: number, dayOfMonth: number) => ({
+  year,
+  month,
+  day: dayOfMonth,
+});
+
+/**
+ * A pharmacy open 09:00–21:00 Monday to Saturday, whose coming week from
+ * Monday 2026-12-07 has Tuesday the 8th (a holiday) at 10:00–14:00, with a
+ * generic PICKUP window of its own, as `places/{id}` answers.
+ */
+const PHARMACY = {
+  id: 'ChIJfarmaciasol',
+  displayName: { text: 'Farmàcia Sol' },
+  formattedAddress: 'Carrer del Sol, 3, Gràcia, 08012 Barcelona',
+  googleMapsUri: 'https://maps.google.com/?cid=2001',
+  primaryType: 'pharmacy',
+  businessStatus: 'OPERATIONAL',
+  utcOffsetMinutes: 60,
+  regularOpeningHours: {
+    periods: [1, 2, 3, 4, 5, 6].map((weekday) => ({
+      open: { day: weekday, hour: 9, minute: 0 },
+      close: { day: weekday, hour: 21, minute: 0 },
+    })),
+    weekdayDescriptions: ['Monday: 9:00 AM – 9:00 PM', 'Sunday: Closed'],
+  },
+  currentOpeningHours: {
+    periods: [
+      {
+        open: { day: 1, hour: 9, minute: 0, date: day(2026, 12, 7) },
+        close: { day: 1, hour: 21, minute: 0, date: day(2026, 12, 7) },
+      },
+      {
+        open: { day: 2, hour: 10, minute: 0, date: day(2026, 12, 8) },
+        close: { day: 2, hour: 14, minute: 0, date: day(2026, 12, 8) },
+      },
+    ],
+    specialDays: [{ date: day(2026, 12, 8) }],
+  },
+  regularSecondaryOpeningHours: [
+    {
+      secondaryHoursType: 'PICKUP',
+      periods: [1, 2, 3, 4, 5].map((weekday) => ({
+        open: { day: weekday, hour: 10, minute: 0 },
+        close: { day: weekday, hour: 19, minute: 0 },
+      })),
+    },
+  ],
+};
+
+function setup(details: PlaceDetails | null = placeDetailsOf(PHARMACY), configured = true) {
+  const places = {
+    isConfigured: vi.fn(() => configured),
+    search: vi.fn<PlacesPort['search']>(async () => placeCandidatesOf(TWO_BRANCHES)),
+    details: vi.fn<PlacesPort['details']>(async () => details),
+  };
+  const [search, lookup] = new BotPlacesToolsFactory(places).definitions();
+  return { places, search, lookup };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  // Monday 2026-12-07, 10:00 in Barcelona.
+  vi.setSystemTime(new Date('2026-12-07T09:00:00Z'));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('places_search', () => {
+  it('lists two branches of one name with their addresses, and says to tell them apart by address', async () => {
+    const { search } = setup();
+    const { content } = await search
+      .bind(context())
+      .run({ query: 'Mail Boxes Etc.', near: { kind: 'area', area: 'Barcelona' } }, { signal });
+    expect(content).toContain('Carrer de Balmes, 150');
+    expect(content).toContain('place ID ChIJbalmes150');
+    expect(content).toContain('Carrer de Verdi, 12');
+    expect(content).toContain('place ID ChIJverdi12');
+    expect(content).toContain('2 results are called "Mail Boxes Etc."');
+    expect(content).toContain('Never pick one by its name.');
+    expect(content).not.toContain('09:00');
+  });
+
+  it('puts a named area in the query and biases to no point', async () => {
+    const { places, search } = setup();
+    const { content } = await search
+      .bind(context())
+      .run(
+        { query: 'Mail Boxes Etc.', near: { kind: 'area', area: 'Gràcia, Barcelona' } },
+        { signal },
+      );
+    expect(places.search).toHaveBeenCalledWith(
+      { textQuery: 'Mail Boxes Etc. in Gràcia, Barcelona', near: null },
+      signal,
+    );
+    expect(content).toContain('in the area the person named: Gràcia, Barcelona');
+  });
+
+  it('biases to a point only when the person shared it, and says whose it is', async () => {
+    const { places, search } = setup();
+    const { content } = await search.bind(context()).run(
+      {
+        query: 'Mail Boxes Etc.',
+        near: { kind: 'shared_location', latitude: 41.4036, longitude: 2.1589 },
+      },
+      { signal },
+    );
+    expect(places.search).toHaveBeenCalledWith(
+      {
+        textQuery: 'Mail Boxes Etc.',
+        near: { latitude: 41.4036, longitude: 2.1589, radiusMeters: 2000 },
+      },
+      signal,
+    );
+    expect(content).toContain('of the location the person shared');
+  });
+
+  it('refuses a location of any other kind', async () => {
+    const { places, search } = setup();
+    const result = await search
+      .bind(context())
+      .run(
+        { query: 'Correos', near: { kind: 'device', latitude: 41.4, longitude: 2.1 } },
+        { signal },
+      );
+    expect(result.isError).toBe(true);
+    expect(places.search).not.toHaveBeenCalled();
+  });
+
+  it(`stops a turn at ${PLACE_SEARCHES_PER_TURN} searches`, async () => {
+    const { places, search } = setup();
+    const turn = search.bind(context());
+    for (let call = 0; call < PLACE_SEARCHES_PER_TURN; call++) {
+      await turn.run({ query: 'Correos' }, { signal });
+    }
+    const over = await turn.run({ query: 'Correos' }, { signal });
+    expect(over.content).toContain('the limit');
+    expect(places.search).toHaveBeenCalledTimes(PLACE_SEARCHES_PER_TURN);
+  });
+
+  it('sends the bot to web search when the deployment has no key, calling nothing', async () => {
+    const { places, search } = setup(null, false);
+    const { content } = await search.bind(context()).run({ query: 'Correos' }, { signal });
+    expect(content).toContain('not set up on this deployment');
+    expect(places.search).not.toHaveBeenCalled();
+  });
+
+  it('says a Google failure in words', async () => {
+    const { places, search } = setup();
+    places.search.mockRejectedValueOnce(new PlacesUnavailableError('Google Places answered 500'));
+    const { content, isError } = await search.bind(context()).run({ query: 'Correos' }, { signal });
+    expect(isError).toBe(false);
+    expect(content).toContain('Failed: Google Places answered 500.');
+  });
+});
+
+describe('place_details', () => {
+  it('gives a holiday its special hours, not the usual weekday’s, with the source and the time', async () => {
+    const { places, lookup } = setup();
+    const { content } = await lookup
+      .bind(context())
+      .run({ placeId: 'ChIJfarmaciasol', date: '2026-12-08' }, { signal });
+    expect(places.details).toHaveBeenCalledWith('ChIJfarmaciasol', { hours: true }, signal);
+    expect(content).toContain(
+      'Opening hours on 2026-12-08 (Tuesday), local to the place: 10:00–14:00.',
+    );
+    expect(content).toContain('2026-12-08 has special hours');
+    expect(content).not.toContain('2026-12-08 (Tuesday), local to the place: 09:00–21:00');
+    expect(content).toContain(
+      'Source: Google Places (Google Maps), looked up 2026-12-07T09:00:00.000Z.',
+    );
+    expect(content).toContain('Place ID ChIJfarmaciasol');
+  });
+
+  it('reads the regular week past the dated days and says special hours are unknown', async () => {
+    const { lookup } = setup();
+    const { content } = await lookup
+      .bind(context())
+      .run({ placeId: 'ChIJfarmaciasol', date: '2026-12-15' }, { signal });
+    expect(content).toContain('Usual Tuesday hours, local to the place: 09:00–21:00.');
+    expect(content).toContain('is unknown');
+  });
+
+  it('defaults to today where the place is', async () => {
+    const { lookup } = setup();
+    const { content } = await lookup
+      .bind(context())
+      .run({ placeId: 'ChIJfarmaciasol' }, { signal });
+    expect(content).toContain('Opening hours on 2026-12-07 (Monday)');
+  });
+
+  it('keeps generic PICKUP hours apart and reports a named carrier counter as unknown', async () => {
+    const { lookup } = setup();
+    const { content } = await lookup
+      .bind(context())
+      .run(
+        { placeId: 'ChIJfarmaciasol', date: '2026-12-07', service: 'the SEUR pickup counter' },
+        { signal },
+      );
+    expect(content).toContain('local to the place: 09:00–21:00');
+    expect(content).toContain('typed PICKUP hours at this place, a separate schedule');
+    expect(content).toContain('10:00–19:00 on 2026-12-07');
+    expect(content).toContain('not proof of any one carrier');
+    expect(content).toContain('the SEUR pickup counter: hours unknown.');
+    expect(content).toContain("operator's own listing");
+    expect(content).not.toMatch(/SEUR pickup counter[^.]*\d{2}:\d{2}/);
+  });
+
+  it('asks Google for no hours when the turn needs none', async () => {
+    const { places, lookup } = setup();
+    const { content } = await lookup
+      .bind(context())
+      .run({ placeId: 'ChIJfarmaciasol', hours: false }, { signal });
+    expect(places.details).toHaveBeenCalledWith('ChIJfarmaciasol', { hours: false }, signal);
+    expect(content).toContain('Hours were not asked for.');
+    expect(content).not.toContain('Opening hours on');
+  });
+
+  it('says a closed business is closed before any hours', async () => {
+    const { lookup } = setup(placeDetailsOf({ ...PHARMACY, businessStatus: 'CLOSED_PERMANENTLY' }));
+    const { content } = await lookup
+      .bind(context())
+      .run({ placeId: 'ChIJfarmaciasol' }, { signal });
+    expect(content).toContain('permanently closed');
+  });
+
+  it('says an unknown place ID is unknown', async () => {
+    const { lookup } = setup(null);
+    const { content } = await lookup.bind(context()).run({ placeId: 'ChIJnothing' }, { signal });
+    expect(content).toContain('knows no place with the ID ChIJnothing');
+  });
+
+  it('refuses a date that is not one', async () => {
+    const { places, lookup } = setup();
+    const result = await lookup
+      .bind(context())
+      .run({ placeId: 'ChIJfarmaciasol', date: '2026-02-30' }, { signal });
+    expect(result.isError).toBe(true);
+    expect(places.details).not.toHaveBeenCalled();
+  });
+
+  it(`stops a turn at ${PLACE_LOOKUPS_PER_TURN} lookups`, async () => {
+    const { places, lookup } = setup();
+    const turn = lookup.bind(context());
+    for (let call = 0; call < PLACE_LOOKUPS_PER_TURN; call++) {
+      await turn.run({ placeId: 'ChIJfarmaciasol' }, { signal });
+    }
+    const over = await turn.run({ placeId: 'ChIJfarmaciasol' }, { signal });
+    expect(over.content).toContain('the limit');
+    expect(places.details).toHaveBeenCalledTimes(PLACE_LOOKUPS_PER_TURN);
+  });
+});

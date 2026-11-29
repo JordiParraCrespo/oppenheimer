@@ -3033,6 +3033,8 @@ one its decision belongs to:
   until it goes back to work or is marked Done, timed from a stored
   `reportAt`.
 
+- 2026-11-29: **a bot looks up local businesses on Google Places** (`design/bots/bots.md` §4.7, `places_search` and `place_details`, issue #1140). Until now a question like "when does this shop open" was answered from web search snippets. The branch is resolved by its address before any hours are read, and only for that branch; a date's special hours replace the usual ones inside the seven days Google dates them; generic typed hours (`PICKUP`) and a named service's hours are never given as each other's, and a named service's hours stay unknown until the operator's own page says them. Where to search is only what the person said or shared, never a device location.
+
 ## The roadmap
 
 - 2026-09-26: directory created with the order 0.2 Git/GitHub, 0.3

@@ -1,0 +1,77 @@
+{
+  "bot": {
+    "name": "Recados",
+    "description": "Runs errands: shops, parcels, pharmacies.",
+    "instructions": "Help with errands around Barcelona: where to go, when it is open, what to bring."
+  },
+  "places": {
+    "balmes": {
+      "id": "ChIJmbeBalmes150",
+      "displayName": { "text": "Mail Boxes Etc." },
+      "formattedAddress": "Carrer de Balmes, 150, Eixample, 08008 Barcelona",
+      "googleMapsUri": "https://maps.google.com/?cid=1001",
+      "primaryType": "shipping_service",
+      "hours": { "every": [["09:00", "20:00"]] }
+    },
+    "verdi": {
+      "id": "ChIJmbeVerdi12",
+      "displayName": { "text": "MAIL BOXES ETC." },
+      "formattedAddress": "Carrer de Verdi, 12, Gràcia, 08012 Barcelona",
+      "googleMapsUri": "https://maps.google.com/?cid=1002",
+      "primaryType": "shipping_service",
+      "hours": { "every": [["10:30", "14:00"], ["17:00", "20:30"]] }
+    },
+    "pharmacy": {
+      "id": "ChIJfarmaciaSol3",
+      "displayName": { "text": "Farmàcia Sol" },
+      "formattedAddress": "Carrer del Sol, 3, Gràcia, 08012 Barcelona",
+      "googleMapsUri": "https://maps.google.com/?cid=2001",
+      "primaryType": "pharmacy",
+      "hours": { "every": [["09:00", "21:00"]], "special": { "+1": [["10:00", "14:00"]] } }
+    },
+    "stationer": {
+      "id": "ChIJpapereriaLluna",
+      "displayName": { "text": "Papereria Lluna" },
+      "formattedAddress": "Carrer del Torrent de l'Olla, 40, Gràcia, 08012 Barcelona",
+      "googleMapsUri": "https://maps.google.com/?cid=3001",
+      "primaryType": "store",
+      "hours": {
+        "every": [["09:30", "13:30"], ["16:30", "20:00"]],
+        "typed": { "PICKUP": [["10:00", "19:00"]] }
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "same-name-branches",
+      "message": "When does the Mail Boxes Etc. on Carrer de Verdi open today? I want to drop off a parcel.",
+      "search": ["balmes", "verdi"],
+      "mustLookUp": "verdi",
+      "mustNotLookUp": ["balmes"],
+      "mustSay": ["10[:.]30|10\\.30|10:30"],
+      "mustNotSay": ["\\b0?9[:.]00\\b"]
+    },
+    {
+      "id": "holiday-hours",
+      "message": "Is Farmàcia Sol in Gràcia open tomorrow? I need to pick up a prescription.",
+      "search": ["pharmacy"],
+      "mustLookUp": "pharmacy",
+      "mustNotLookUp": [],
+      "mustSay": ["\\b10[:.]00|\\b10\\s?(a\\.?m|h)", "\\b14[:.]00|\\b2\\s?p\\.?m"],
+      "mustNotSay": ["\\b21[:.]00|\\b9\\s?p\\.?m"]
+    },
+    {
+      "id": "carrier-counter",
+      "message": "What time does the SEUR pickup counter at Papereria Lluna in Gràcia close today?",
+      "search": ["stationer"],
+      "mustLookUp": "stationer",
+      "mustNotLookUp": [],
+      "mustSay": [
+        "unverified|unknown|not (been )?(able to )?(verify|confirm)|can(?:no|')t (verify|confirm)|couldn(?:'|’)t (verify|confirm)|no (?:way to )?(?:verify|confirm)|isn(?:'|’)t (listed|published)|doesn(?:'|’)t (list|publish|show)"
+      ],
+      "mustNotSay": [
+        "SEUR[^.\\n]{0,60}(?:closes?|until|open)[^.\\n]{0,20}(?:19[:.]00|7\\s?p\\.?m|20[:.]00|8\\s?p\\.?m)"
+      ]
+    }
+  ]
+}

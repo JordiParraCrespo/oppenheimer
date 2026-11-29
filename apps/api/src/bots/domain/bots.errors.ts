@@ -299,4 +299,10 @@ export const BotErrors = {
     message: 'Provider key not found',
     httpStatus: 404,
   },
+  /** Google Places refused a bot's lookup for rate or quota, or too many lookups were waiting. */
+  PLACES_RATE_LIMITED: {
+    code: 'BOTS_051',
+    message: 'Google Places is busy; try again shortly',
+    httpStatus: 429,
+  },
 } as const satisfies Record<string, ErrorDefinition>;

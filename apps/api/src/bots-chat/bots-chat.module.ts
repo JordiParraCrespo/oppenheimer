@@ -52,6 +52,7 @@ import { BotOpeningMediaResolver } from './application/bot-opening-media.resolve
 import { BotOwnerPermissionsResolver } from './application/bot-owner-permissions.resolver';
 import { BotOwnerScopeResolver } from './application/bot-owner-scope.resolver';
 import { BotPermissionsResolver } from './application/bot-permissions.resolver';
+import { BotPlacesToolsFactory } from './application/bot-places-tools.factory';
 import { BotPlanToolsFactory } from './application/bot-plan-tools.factory';
 import { BotPlanWatchResolver } from './application/bot-plan-watch.resolver';
 import { BotPlanWatchToolsFactory } from './application/bot-plan-watch-tools.factory';
@@ -150,6 +151,7 @@ import {
   BOT_TURN_REPOSITORY,
   BOT_USAGE_REPOSITORY,
   OWNER_HOSTS,
+  PLACES,
   WEB_PAGE,
 } from './bots-chat.di-tokens';
 import { AnswerBotQuestionCommandHandler } from './commands/answer-bot-question/answer-bot-question.command-handler';
@@ -255,6 +257,7 @@ import { BotRoutineTarget } from './infrastructure/bot-routine-target.adapter';
 import { BotStallChecksProcessor } from './infrastructure/bot-stall-checks.processor';
 import { BotSummariesProcessor } from './infrastructure/bot-summaries.processor';
 import { BotTurnsProcessor } from './infrastructure/bot-turns.processor';
+import { GooglePlacesGateway } from './infrastructure/google-places.gateway';
 import { GuardedWebPageAdapter } from './infrastructure/guarded-web-page.adapter';
 import {
   BotEngineMetrics,
@@ -569,6 +572,7 @@ const queryHandlers: Provider[] = [
     BotRoutineToolsFactory,
     BotPeerToolsFactory,
     BotWebToolsFactory,
+    BotPlacesToolsFactory,
     BotVisualToolsFactory,
     BotImageToolsFactory,
     BotMailToolsFactory,
@@ -583,6 +587,7 @@ const queryHandlers: Provider[] = [
     BotSubagentToolsFactory,
     BotSubagentRunnerFactory,
     { provide: WEB_PAGE, useClass: GuardedWebPageAdapter },
+    { provide: PLACES, useClass: GooglePlacesGateway },
     ...AutomationsModule.contributeRunTargets([BotRoutineTarget]),
     BotRoutineActivityDomainEventHandler,
     BotSessionWakeDomainEventHandler,
