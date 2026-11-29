@@ -1,7 +1,4 @@
 import {
-  AccessList,
-  AccessRow,
-  Avatar,
   Button,
   DropdownMenu,
   DropdownMenuContent,
@@ -18,6 +15,7 @@ import { ErrorAlert } from '@oppenheimer/frontend-web';
 import type { ComponentType, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArtifactCopyLink } from '../components/artifact-copy-link';
+import { ArtifactOwnerRow } from '../components/artifact-owner-row';
 import { artifactPageUrl, artifactShareUrl } from '../lib/artifact-share-url';
 
 type Access = 'private' | 'link';
@@ -68,18 +66,9 @@ export function ArtifactSharePanel({
           <span className="text-[12px] text-fg-subtle">
             {t('artifacts.share.peopleWithAccess')}
           </span>
-          <AccessList aria-label={t('artifacts.share.peopleWithAccess')}>
-            <AccessRow
-              avatar={
-                <Avatar size="sm" variant="accent">
-                  {(name || '?').slice(0, 1)}
-                </Avatar>
-              }
-              name={name ? t('artifacts.share.you', { name }) : t('artifacts.share.youAlone')}
-              sub={me?.email}
-              role={t('artifacts.share.owner')}
-            />
-          </AccessList>
+          <div role="list" aria-label={t('artifacts.share.peopleWithAccess')}>
+            <ArtifactOwnerRow name={name} email={me?.email ?? ''} />
+          </div>
         </div>
         <div className="flex flex-col gap-1.5">
           <span className="text-[12px] text-fg-subtle">{t('artifacts.share.generalAccess')}</span>
@@ -115,7 +104,6 @@ export function ArtifactSharePanel({
                     value="private"
                     icon={<LockIcon />}
                     description={t('artifacts.share.access.private.hint')}
-                    density="compact"
                     closeOnClick
                   >
                     {t('artifacts.share.access.private.label')}
@@ -129,7 +117,6 @@ export function ArtifactSharePanel({
                         : t('artifacts.share.sharingOff')
                     }
                     disabled={!sharingOn}
-                    density="compact"
                     closeOnClick
                   >
                     {t('artifacts.share.access.link.label')}

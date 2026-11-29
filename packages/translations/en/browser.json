@@ -4377,7 +4377,8 @@
       "sandboxNote": "Built by a bot. It runs sandboxed, with no access to your account or the network.",
       "share": "Share",
       "sharedSince": "Shared {{when}}",
-      "download": "Download"
+      "download": "Download",
+      "more": "More"
     },
     "shared": {
       "home": "Oppenheimer",
@@ -4388,8 +4389,6 @@
     },
     "share": {
       "peopleWithAccess": "People with access",
-      "you": "{{name}} (you)",
-      "youAlone": "You",
       "owner": "Owner",
       "generalAccess": "General access",
       "access": {
@@ -4409,7 +4408,8 @@
       "copyPrivateLink": "Copy private link",
       "copied": "Copied",
       "failed": "Could not make the link. Try again.",
-      "stopFailed": "Could not stop sharing. Try again."
+      "stopFailed": "Could not stop sharing. Try again.",
+      "youMark": "(you)"
     }
   },
   "settings": {

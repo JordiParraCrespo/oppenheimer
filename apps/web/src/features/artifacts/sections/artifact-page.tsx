@@ -6,7 +6,7 @@ import {
   PopoverTrigger,
   Prose,
 } from '@oppenheimer/design-system-web';
-import { GlobeIcon, LockIcon, Trash2 } from '@oppenheimer/design-system-web/icons';
+import { Share } from '@oppenheimer/design-system-web/icons';
 import { useBots, useSuspenseArtifact } from '@oppenheimer/frontend-consumer/react';
 import {
   ErrorAlert,
@@ -18,14 +18,15 @@ import {
 } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArtifactDownloadButton } from '../components/artifact-download-button';
+import { ArtifactPageMenu } from '../components/artifact-page-menu';
 import { DeleteArtifactDialog } from '../dialogs/delete-artifact';
+import { downloadArtifact } from '../lib/download-artifact';
 import { ArtifactSharePanel } from './artifact-share-panel';
 
 /**
  * One artifact, filling the pane under its bar: the title, who published it
  * and when, Share (a popover: who has access, Only you or Anyone with the
- * link, Copy link), Download and Delete. An HTML page runs only in the visuals frame (its own
+ * link, Copy link), and a ⋯ with Download and Delete. An HTML page runs only in the visuals frame (its own
  * origin, sandboxed, the network closed); a Markdown page is drawn by the
  * console's renderer, which never renders raw HTML. Neither is ever put into
  * the console's own document as HTML.
@@ -61,8 +62,8 @@ export function ArtifactPage({ artifactId }: { artifactId: string }) {
               <PopoverTrigger
                 render={<Button variant={artifact.shareSlug ? 'secondary' : 'ghost'} size="sm" />}
               >
-                {artifact.shareSlug ? <GlobeIcon /> : <LockIcon />}
-                {artifact.shareSlug ? t('artifacts.list.shared') : t('artifacts.page.share')}
+                <Share />
+                {t('artifacts.page.share')}
               </PopoverTrigger>
               <PopoverContent
                 align="end"
@@ -71,11 +72,10 @@ export function ArtifactPage({ artifactId }: { artifactId: string }) {
                 <ArtifactSharePanel artifact={artifact} Title={PopoverTitle} />
               </PopoverContent>
             </Popover>
-            <ArtifactDownloadButton artifact={artifact} />
-            <Button variant="ghost" size="sm" onClick={() => setDeleting(true)}>
-              <Trash2 />
-              {t('artifacts.page.delete')}
-            </Button>
+            <ArtifactPageMenu
+              onDownload={() => downloadArtifact(artifact)}
+              onDelete={() => setDeleting(true)}
+            />
           </>
         }
       />

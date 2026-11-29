@@ -26,7 +26,8 @@
     "sandboxNote": "La ha creado un bot. Se ejecuta aislada, sin acceso a tu cuenta ni a la red.",
     "share": "Compartir",
     "sharedSince": "Compartida {{when}}",
-    "download": "Descargar"
+    "download": "Descargar",
+    "more": "Más"
   },
   "shared": {
     "home": "Oppenheimer",
@@ -37,8 +38,6 @@
   },
   "share": {
     "peopleWithAccess": "Personas con acceso",
-    "you": "{{name}} (tú)",
-    "youAlone": "Tú",
     "owner": "Propietario",
     "generalAccess": "Acceso general",
     "access": {
@@ -58,6 +57,7 @@
     "copyPrivateLink": "Copiar enlace privado",
     "copied": "Copiado",
     "failed": "No se ha podido crear el enlace. Inténtalo de nuevo.",
-    "stopFailed": "No se ha podido dejar de compartir. Inténtalo de nuevo."
+    "stopFailed": "No se ha podido dejar de compartir. Inténtalo de nuevo.",
+    "youMark": "(tú)"
   }
 }
