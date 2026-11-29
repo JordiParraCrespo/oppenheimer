@@ -210,6 +210,28 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
     return records.map((record) => this.mapper.toDomain(record));
   }
 
+  async findStored(
+    account: WhatsappAccountRef,
+    messages: readonly Pick<WhatsappMessageDraft, 'chatId' | 'externalId'>[],
+  ): Promise<Set<string>> {
+    if (messages.length === 0) return new Set();
+    // `UQ_whatsapp_message_external`, one probe per message.
+    const rows: { chatId: string; externalId: string }[] = await this.repository.query(
+      `SELECT m."chatId", m."externalId"
+         FROM unnest($3::varchar[], $4::varchar[]) AS k("chatId", "externalId")
+         JOIN whatsapp_message m
+           ON m."organizationId" = $1 AND m."accountId" = $2
+          AND m."chatId" = k."chatId" AND m."externalId" = k."externalId"`,
+      [
+        account.organizationId,
+        account.accountId,
+        messages.map((message) => message.chatId),
+        messages.map((message) => message.externalId),
+      ],
+    );
+    return new Set(rows.map((row) => `${row.chatId}/${row.externalId}`));
+  }
+
   async findUnanswered(
     account: WhatsappAccountRef,
     chatIds: readonly string[],

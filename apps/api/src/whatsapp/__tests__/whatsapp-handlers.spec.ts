@@ -128,6 +128,7 @@ function fakeMessages(
     search: vi.fn(async () => []),
     countBotSendsSince: vi.fn(async () => 0),
     findUnanswered: vi.fn(async () => new Set<string>()),
+    findStored: vi.fn(async () => new Set<string>()),
     ...overrides,
   };
 }
@@ -152,6 +153,7 @@ function answersOf(
     new WhatsappReplyResolver(device, messages, new WhatsappMessageMapper()),
     fakeGrants(allowed),
     fakeAccounts().repository,
+    messages,
   );
 }
 
@@ -918,6 +920,38 @@ describe('ReceiveWhatsappMessagesCommandHandler, the chats a number allows', () 
       inbound('D1', MARTA, { text: 'are you open?', sentAt: hourAgo }),
     );
     expect(staged).toEqual([]);
+  });
+
+  // What breaks this: a message replayed after a lost ack lifting a stop the
+  // person gave since; or a person who wrote again staying stopped because no
+  // bot answered their chat yet.
+  it('lets only a new message stop or resume a chat, whether or not a bot answers it', async () => {
+    const stoppedMarta = () => {
+      const marta = grant(MARTA, 'direct', null);
+      marta.stop(new Date());
+      return marta;
+    };
+    const decideOn = (
+      marta: WhatsappChatGrantEntity,
+      stored: string[],
+      defaultBot: string | null,
+    ) => {
+      const messages = fakeMessages({ findStored: vi.fn(async () => new Set(stored)) });
+      return answersOf(messages, [], fakeDevice(), [marta]).decide(owned(defaultBot), [
+        new WhatsappMessageMapper().fromInbound(
+          owned(defaultBot),
+          inbound('D9', MARTA, { text: 'hi' }),
+        ),
+      ]);
+    };
+
+    const replayed = stoppedMarta();
+    await decideOn(replayed, [`${MARTA}/D9`], 'bot-default');
+    expect(replayed.isStopped).toBe(true);
+
+    const unanswered = stoppedMarta();
+    await decideOn(unanswered, [], null);
+    expect(unanswered.isStopped).toBe(false);
   });
 
   // What breaks this: "don't answer" in Settings still answering, or a chat

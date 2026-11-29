@@ -547,8 +547,11 @@ func (d *Device) onEvent(raw any) {
 		d.readChatsSoon(client, listener)
 	case *events.IdentityChange:
 		// A contact's number moved to another phone; the control plane
-		// decides whether it was the owner's.
-		go d.identityChanged(client, listener, evt)
+		// decides whether it was the owner's. Kept and sent here, not on a
+		// goroutine, so the link carries it ahead of the messages WhatsApp
+		// delivers after it: the owner's first message from the new phone
+		// must reach the control plane after the move that holds it.
+		d.identityChanged(client, listener, evt)
 	case *events.Disconnected, *events.KeepAliveTimeout:
 		listener.Disconnected()
 	case *events.LoggedOut:

@@ -311,6 +311,11 @@ describe('whatsapp (integration)', () => {
       silent,
     ]);
     expect(await messages.findUnanswered(ref, [], 3)).toEqual(new Set());
+    const kept = message(mine, { chatId: short, externalId: 'kept-1' });
+    await messages.insertMany([kept]);
+    expect(
+      await messages.findStored(ref, [kept, { chatId: short, externalId: 'never-1' }]),
+    ).toEqual(new Set([`${short}/kept-1`]));
 
     const marta = WhatsappChatGrantEntity.allow({
       ...ref,

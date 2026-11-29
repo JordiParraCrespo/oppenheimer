@@ -75,6 +75,11 @@ export interface WhatsappMessageRepositoryPort {
    * none was made (the number's default then answers).
    */
   findSwitchedBot(account: WhatsappAccountRef, chatId: string): Promise<string | null>;
+  /** Of `messages`, those already kept (same chat and id), as `chat/id`. */
+  findStored(
+    account: WhatsappAccountRef,
+    messages: readonly Pick<WhatsappMessageDraft, 'chatId' | 'externalId'>[],
+  ): Promise<Set<string>>;
   /**
    * Of `chatIds`, those whose last `after` messages are all the number's own,
    * with nothing from anyone else since: the chats that stopped

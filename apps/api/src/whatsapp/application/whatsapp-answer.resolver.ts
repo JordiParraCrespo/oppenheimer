@@ -6,7 +6,10 @@ import type { BotEntity } from '../../bots/domain/bot.entity';
 import { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';
 import type { WhatsappAccountRepositoryPort } from '../database/whatsapp-account.repository.port';
 import type { WhatsappChatGrantRepositoryPort } from '../database/whatsapp-chat-grant.repository.port';
-import type { WhatsappMessagesOwed } from '../database/whatsapp-message.repository.port';
+import type {
+  WhatsappMessageRepositoryPort,
+  WhatsappMessagesOwed,
+} from '../database/whatsapp-message.repository.port';
 import { WhatsappContactWroteDomainEvent } from '../domain/events/whatsapp-contact-wrote.domain-event';
 import { WhatsappOwnerWroteDomainEvent } from '../domain/events/whatsapp-owner-wrote.domain-event';
 import type { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
@@ -29,7 +32,11 @@ import type {
   WhatsappMessageDraft,
   WhatsappStoredMessage,
 } from '../domain/whatsapp-message.types';
-import { WHATSAPP_ACCOUNT_REPOSITORY, WHATSAPP_CHAT_GRANT_REPOSITORY } from '../whatsapp.di-tokens';
+import {
+  WHATSAPP_ACCOUNT_REPOSITORY,
+  WHATSAPP_CHAT_GRANT_REPOSITORY,
+  WHATSAPP_MESSAGE_REPOSITORY,
+} from '../whatsapp.di-tokens';
 import { WhatsappReplyResolver } from './whatsapp-reply.resolver';
 
 /** What a message of a batch came to, once a "Name:" was matched against the owner's bots. */
@@ -94,6 +101,8 @@ export class WhatsappAnswerResolver {
     private readonly grants: WhatsappChatGrantRepositoryPort,
     @Inject(WHATSAPP_ACCOUNT_REPOSITORY)
     private readonly accounts: WhatsappAccountRepositoryPort,
+    @Inject(WHATSAPP_MESSAGE_REPOSITORY)
+    private readonly messages: WhatsappMessageRepositoryPort,
   ) {}
 
   async decide(
@@ -107,6 +116,14 @@ export class WhatsappAnswerResolver {
     );
     const bots = needsBots ? await this.ownBots(account) : [];
     const { answerFor, grants } = await this.contactBots(account, drafts, raw);
+    // A message the store already holds (a replay after a lost ack) changes no
+    // chat's stop: only what is new may stop or resume it.
+    const stored = grants.size
+      ? await this.messages.findStored(
+          { organizationId: account.organizationId, accountId: account.id },
+          drafts.filter((draft) => grants.has(draft.chatId)),
+        )
+      : new Set<string>();
     const changed = new Set<WhatsappChatGrantEntity>();
     const actions = new Map<string, WhatsappDecidedAction>();
     const decided = drafts.map((draft, index) => {
@@ -117,13 +134,15 @@ export class WhatsappAnswerResolver {
       }
       if (action.kind !== 'owner') {
         const late = isLateChannelMessage(draft.sentAt, now);
-        const grant = grants.get(draft.chatId);
-        const action = contactActionOf(account, draft, answerFor, grant !== undefined);
+        const grant = stored.has(keyOf(draft)) ? undefined : grants.get(draft.chatId);
+        const action = contactActionOf(account, draft, answerFor, grants.has(draft.chatId));
         // Only the stop that stopped the chat is answered: a person who says it
         // again hears nothing more from the number.
         const stopped = grant !== undefined && action.kind === 'stop' && grant.stop(now);
         if (stopped) changed.add(grant);
-        if (grant && action.kind === 'contact' && !late && grant.resume()) changed.add(grant);
+        // Writing again resumes the chat whether or not a bot answers it yet.
+        const wrote = whatsappContactAction(account, true, draft).kind === 'contact';
+        if (grant && wrote && !late && grant.resume()) changed.add(grant);
         const quiet = (late && action.kind === 'contact') || (action.kind === 'stop' && !stopped);
         actions.set(keyOf(draft), quiet ? { kind: 'ignore' } : action);
         return draft;

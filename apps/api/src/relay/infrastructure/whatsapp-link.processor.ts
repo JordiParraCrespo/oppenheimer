@@ -90,10 +90,13 @@ export class WhatsappLinkProcessor {
   }
 
   /**
-   * The numbers a host's device heard move to another phone. Bounded like a
-   * chat list: a device sends its whole list on connect and on each change.
+   * The numbers a host's device heard move to another phone, bounded like a
+   * chat list (a device sends its whole list on connect and on each change).
+   * Recorded on the link's intake queue, in the order the frames came: a
+   * message sent after the owner's move (a reconnect sends the list, then
+   * what waited) must find them held, never classified before the move is in.
    */
-  async onIdentities(
+  onIdentities(
     link: RunnerLink,
     message: WhatsappIdentitiesMessage,
     now = Date.now(),
@@ -106,13 +109,18 @@ export class WhatsappLinkProcessor {
         changes: message.changes.length,
       });
       this.identityFrames.set(link, taken);
-      return;
+      return Promise.resolve();
     }
     taken.push(now);
     this.identityFrames.set(link, taken);
-    await this.commandBus.execute(
-      new RecordWhatsappIdentitiesCommand({ hostId: link.hostId, changes: message.changes }),
+    const intake = this.intakeOf(link);
+    const run = intake.tail.then(() =>
+      this.commandBus.execute(
+        new RecordWhatsappIdentitiesCommand({ hostId: link.hostId, changes: message.changes }),
+      ),
     );
+    intake.tail = run.catch(() => {});
+    return run;
   }
 
   onMessages(link: RunnerLink, message: WhatsappMessagesMessage, now = Date.now()): Promise<void> {
