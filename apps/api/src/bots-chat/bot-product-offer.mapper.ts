@@ -106,7 +106,7 @@ function listingOf(node: Json, group: ProductListing | null): ProductListing {
     name: text(node.name) ?? group?.name ?? null,
     ownName: text(node.name),
     groupName: group?.name ?? null,
-    brand: nameOf(node.brand) ?? group?.brand ?? null,
+    brand: text(node.brand) ?? nameOf(node.brand) ?? group?.brand ?? null,
     model: text(node.model) ?? nameOf(node.model),
     mpn: text(node.mpn),
     groupModel: group ? (group.model ?? group.groupModel) : null,

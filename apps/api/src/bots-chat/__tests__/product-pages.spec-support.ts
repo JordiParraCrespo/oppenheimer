@@ -268,7 +268,33 @@ export const GALAXY_PAGE = page(
     'Galaxy S24 (Renewed)',
     'Samsung Galaxy S24 Edge',
     'Móvil Samsung negro',
+    'Spigen Liquid Air for Samsung Galaxy S24',
+    'Compatible con Samsung Galaxy S24',
   ].map((name) => ({ '@type': 'Product', name, offers: IN_STOCK(149) })),
+  {
+    '@type': 'Product',
+    name: 'OtterBox Commuter para Samsung Galaxy S24',
+    brand: { '@type': 'Brand', name: 'OtterBox' },
+    offers: IN_STOCK(39),
+  },
+  {
+    '@type': 'ProductGroup',
+    name: 'Samsung Galaxy S24',
+    hasVariant: [
+      {
+        '@type': 'Product',
+        mpn: 'SM-S921BZKDEUB',
+        color: 'Negro',
+        offers: IN_STOCK(229, { itemCondition: 'Nuevo' }),
+      },
+    ],
+  },
+  {
+    '@type': 'Product',
+    name: 'Samsung Galaxy S24 pantalla edge-to-edge',
+    brand: 'Samsung',
+    offers: IN_STOCK(239),
+  },
   {
     '@type': 'ProductGroup',
     name: 'Galaxy S24',
@@ -314,5 +340,24 @@ export const VALIDITY_PAGE = page({
     IN_STOCK(199, { priceValidUntil: '2026-11-29' }),
     IN_STOCK(209, { priceValidUntil: '2026-02-30' }),
     IN_STOCK(219, { priceValidUntil: '2026-11-30' }),
+  ],
+});
+
+/**
+ * A clothing group whose variant names carry their size, with the brand
+ * written as plain text: "XL" after the model is a size, not a model.
+ */
+export const POLO_PAGE = page({
+  '@type': 'ProductGroup',
+  name: 'Polo Lacoste L.12.12',
+  brand: 'Lacoste',
+  hasVariant: [
+    {
+      '@type': 'Product',
+      name: 'Polo L.12.12 Blanco XL',
+      color: 'Blanco',
+      size: 'XL',
+      offers: IN_STOCK(95),
+    },
   ],
 });

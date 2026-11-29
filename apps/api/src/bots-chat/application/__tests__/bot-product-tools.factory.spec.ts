@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import {
   GALAXY_PAGE,
+  POLO_PAGE,
   SAROS_GROUP_PAGE,
   SAROS_PRO_PAGE,
   TEXT_ONLY_PAGE,
@@ -34,6 +35,7 @@ const PAGES: Record<string, string> = {
   'https://bazar.example/saros-10r': TRAPS_PAGE,
   'https://moviles.example/galaxy-s24': GALAXY_PAGE,
   'https://moviles.example/validity': VALIDITY_PAGE,
+  'https://moda.example/polo': POLO_PAGE,
 };
 
 const context = (budget = new BotTurnBudget()): BotToolContext => ({
@@ -257,6 +259,9 @@ describe('BotProductToolsFactory', () => {
       'Protector de pantalla Galaxy S24',
       'Cristal templado Galaxy S24',
       'Galaxy S24 Fundas silicona',
+      'Spigen Liquid Air for Samsung Galaxy S24',
+      'Compatible con Samsung Galaxy S24',
+      'OtterBox Commuter para Samsung Galaxy S24',
     ]) {
       expect(content).toContain(
         `${name}: something sold for or with the Galaxy S24 (an accessory, a part or a bundle), not the product itself.`,
@@ -274,7 +279,7 @@ describe('BotProductToolsFactory', () => {
       'Galaxy S24: not new (UsedCondition): a used or refurbished offer is not the product asked for.',
     );
     expect(content.split('\n')[0]).toBe(
-      '3 verified offers for Galaxy S24 (any variant) in Spain at or below 300.00 EUR item price.',
+      '5 verified offers for Galaxy S24 (any variant) in Spain at or below 300.00 EUR item price.',
     );
     expect(content).toContain(
       '- 199.00 EUR item price at moviles.example (seller: not stated), InStock, condition not stated; delivered total 199.00 EUR with 0.00 EUR shipping as stated.',
@@ -285,6 +290,10 @@ describe('BotProductToolsFactory', () => {
     expect(content).toContain(
       '- 279.00 EUR item price at moviles.example (seller: not stated), InStock, condition not stated; shipping not stated',
     );
+    expect(content).toContain(
+      '- 229.00 EUR item price at moviles.example (seller: not stated), InStock, Nuevo;',
+    );
+    expect(content).toContain('- 239.00 EUR item price at moviles.example');
   });
 
   it('holds a date-only price validity to the end of that day in Spain, never later, and refuses a date not on the calendar', async () => {
@@ -303,5 +312,19 @@ describe('BotProductToolsFactory', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('takes a size after the model for the variant it is, and a brand written as text', async () => {
+    const { run } = setup();
+    const content = await run({
+      model: 'Lacoste L.12.12',
+      variant: { color: 'white', talla: 'XL' },
+      country: 'ES',
+      urls: ['https://moda.example/polo'],
+    });
+    expect(content.split('\n')[0]).toBe(
+      '1 verified offers for Lacoste L.12.12 (color white, size XL) in Spain.',
+    );
+    expect(content).toContain('- 95.00 EUR item price at moda.example');
   });
 });

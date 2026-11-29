@@ -68,10 +68,10 @@ const ATTRIBUTE_NAMES: Readonly<Record<string, string>> = {
 };
 
 /**
- * Words that, after the model asked for, make it another model: a "Saros
- * 10R Pro" is not a "Saros 10R", nor a "Galaxy S24+" or "S24 Edge" a
- * "Galaxy S24". The list cannot be whole; a word it misses is the reason
- * an exact GTIN, when one is known, is the stronger check.
+ * Words that, right after the model asked for, make it another model: a
+ * "Saros 10R Pro" is not a "Saros 10R", nor a "Galaxy S24+" or "S24 Edge" a
+ * "Galaxy S24". Only the next word counts: later in a name they are specs
+ * or sizes ("Blanco XL", "pantalla edge-to-edge"). The list cannot be whole.
  */
 const OTHER_MODEL_WORDS = new Set([
   'pro',
@@ -127,6 +127,8 @@ const NOT_THE_PRODUCT_WORDS = new Set([
   'fundas',
   'glass',
   'kit',
+  'mopa',
+  'mopas',
   'pack',
   'protector',
   'protectores',
@@ -142,12 +144,22 @@ const NOT_THE_PRODUCT_WORDS = new Set([
 ]);
 
 /**
- * Words that, before the model, make the listing something for it ("Funda
- * para Saros 10R", "compatible con Roborock Saros 10R"); a category before
- * it ("Robot aspirador Saros 10R", "Smartphone con IA Galaxy S24") does not,
- * since only the word right before the model and its brand counts.
+ * Words that, anywhere before the model, make the listing something for it
+ * ("Funda para Saros 10R", "Spigen Liquid Air for Samsung Galaxy S24",
+ * "Compatible con Samsung Galaxy S24"). "con" and "with" alone are not
+ * among them: "Smartphone con IA Galaxy S24" is the phone.
  */
-const FOR_WORDS = new Set(['para', 'for', 'con', 'with', 'compatible', 'fits', 'apto', 'apta']);
+const FOR_WORDS = new Set([
+  'para',
+  'for',
+  'compatible',
+  'fits',
+  'apto',
+  'apta',
+  'disenado',
+  'disenada',
+  'designed',
+]);
 
 /** Words in a name that say the item is not new, whatever its offer's condition says. */
 const NOT_NEW_WORDS = new Set([
@@ -164,8 +176,8 @@ const NOT_NEW_WORDS = new Set([
   'segunda',
 ]);
 
-/** schema.org conditions that are the product new; any other stated one is not. */
-const NEW_CONDITION = 'NewCondition';
+/** A stated condition that is the product new (`NewCondition`, "new", "nuevo"); any other is not. */
+const NEW_CONDITION = /^(new(condition)?|nuev[oa])$/i;
 
 /** schema.org availability that can be bought now. */
 const IN_STOCK = new Set(['InStock', 'LimitedAvailability', 'OnlineOnly']);
@@ -411,12 +423,18 @@ export function verifyPage(
 
 /** Why `listing` is not the product and variant asked for, or null when it is. */
 function identityRefusal(query: ProductQuery, listing: ProductListing): string | null {
-  const own = [listing.ownName, listing.model, listing.mpn].filter(isText);
-  // A variant that says nothing of itself is known by its group; one that
-  // does is known by what it says, so a group's "Saros 10R" never outvotes
-  // a variant's own "Saros 10R Pro".
-  const fields = own.length > 0 ? own : [listing.groupName, listing.groupModel].filter(isText);
-  const verdicts = fields.map((field) => namingOf(field, query.model, listing.brand));
+  // A listing is known first by what it says of itself; only when none of
+  // that names the model (a variant with only a code, or "Negro") is its
+  // group asked. So a group's "Saros 10R" never outvotes a variant's own
+  // "Saros 10R Pro", and a variant's code never hides its group's name.
+  const naming = (fields: readonly (string | null)[]) =>
+    fields.filter(isText).map((field) => namingOf(field, query.model, listing.brand));
+  const own = naming([listing.ownName, listing.model, listing.mpn]);
+  const refusesOwn = REFUSING.some((kind) => own.includes(kind));
+  const verdicts =
+    refusesOwn || own.includes('names')
+      ? own
+      : [...own, ...naming([listing.groupName, listing.groupModel])];
   const refusal = REFUSING.find((kind) => verdicts.includes(kind));
   if (refusal === 'not-the-product') {
     return promptText('web/tools-product-lookup.not-the-product', { model: query.model });
@@ -477,19 +495,15 @@ function namingOf(text: string, model: string, brand: string | null): Naming {
     }
     return words.some((word) => NOT_NEW_WORDS.has(word)) ? 'not-new' : 'silent';
   }
-  const brandWords = new Set([...fold(brand ?? ''), ...wanted]);
-  let before = at - 1;
-  while (before >= 0 && brandWords.has(words[before])) before--;
   const after = words.slice(at + wanted.length);
   const leading = words.slice(0, at);
   if (
-    leading.some((word) => NOT_THE_PRODUCT_WORDS.has(word)) ||
-    (before >= 0 && FOR_WORDS.has(words[before])) ||
+    leading.some((word) => NOT_THE_PRODUCT_WORDS.has(word) || FOR_WORDS.has(word)) ||
     (after.length > 0 && NOT_THE_PRODUCT_WORDS.has(after[0]))
   ) {
     return 'not-the-product';
   }
-  if (after.some((word) => OTHER_MODEL_WORDS.has(word))) return 'other-model';
+  if (after.length > 0 && OTHER_MODEL_WORDS.has(after[0])) return 'other-model';
   if (words.some((word) => NOT_NEW_WORDS.has(word))) return 'not-new';
   return 'names';
 }
@@ -529,7 +543,7 @@ function verifyOffer(
       return promptText('web/tools-product-lookup.stale', { until: offer.priceValidUntil });
     }
   }
-  if (offer.condition !== null && offer.condition !== NEW_CONDITION) {
+  if (offer.condition !== null && !NEW_CONDITION.test(offer.condition)) {
     return promptText('web/tools-product-lookup.not-new', { condition: offer.condition });
   }
   if (offer.availability === null) return promptText('web/tools-product-lookup.stock-not-stated');
