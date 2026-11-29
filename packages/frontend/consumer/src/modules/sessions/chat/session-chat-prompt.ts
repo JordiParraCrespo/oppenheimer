@@ -48,12 +48,7 @@ const REWRITES: readonly { readonly prefix: string; readonly read: (value: strin
   },
 ];
 
-/**
- * Lines that are not the person's: the CLI's own (a caveat, a command's
- * output), and the host's, which Oppenheimer types into the agent's prompt in
- * a frame of its own (a pull request's event, a wake the agent set, a child
- * session's report). The agent wakes on those; the chat does not show them.
- */
+/** Lines that are the CLI's own, not the person's: a caveat, a command's output. */
 const CLI_LINES: readonly string[] = [
   'Caveat:',
   '<local-command-',
@@ -61,8 +56,17 @@ const CLI_LINES: readonly string[] = [
   '<bash-stderr',
   // A reminder left unclosed: the CLI's, whatever follows.
   '<system-reminder>',
-  '<oppenheimer from=',
 ];
+
+/**
+ * Whether a user line is the host's: Oppenheimer types it into the agent's
+ * prompt in a frame of its own (a pull request's event, a wake the agent
+ * set, a child session's report). The agent wakes on it; the chat does not
+ * show it. Read as written, so a paste of one stays the person's.
+ */
+export function isHostWake(raw: string): boolean {
+  return withoutReminders(raw).trim().startsWith('<oppenheimer from=');
+}
 
 /**
  * The person's words as they typed them, or `null` for a line that is the

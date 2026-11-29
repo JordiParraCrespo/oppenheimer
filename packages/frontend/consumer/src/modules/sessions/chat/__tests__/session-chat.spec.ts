@@ -280,6 +280,16 @@ describe('toTurns', () => {
     expect(kinds(turns[0]?.steps ?? [])).toEqual(['reply', 'reply']);
   });
 
+  it('reads the agent as working from the moment the host wakes it, before it writes', () => {
+    const turns = toTurns([
+      user('u1', 'Open the pull request'),
+      assistant('a1', [{ type: 'text', text: 'Opened #1115.' }]),
+      user('w', '<oppenheimer from="schedule" wake="3f9a">Check the deploy</oppenheimer>'),
+    ]);
+    expect(turns).toHaveLength(1);
+    expect(turns[0]?.working).toBe(true);
+  });
+
   it('reads pasted text without the tags the CLI wraps it in', () => {
     const turns = toTurns([
       user(
