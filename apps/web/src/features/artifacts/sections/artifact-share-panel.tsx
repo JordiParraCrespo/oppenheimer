@@ -66,9 +66,9 @@ export function ArtifactSharePanel({
           <span className="text-[12px] text-fg-subtle">
             {t('artifacts.share.peopleWithAccess')}
           </span>
-          <div role="list" aria-label={t('artifacts.share.peopleWithAccess')}>
+          <ul aria-label={t('artifacts.share.peopleWithAccess')}>
             <ArtifactOwnerRow name={name} email={me?.email ?? ''} />
-          </div>
+          </ul>
         </div>
         <div className="flex flex-col gap-1.5">
           <span className="text-[12px] text-fg-subtle">{t('artifacts.share.generalAccess')}</span>

@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 export function ArtifactOwnerRow({ name, email }: { name: string; email: string }) {
   const { t } = useTranslation();
   return (
-    <div className="flex min-h-12 items-center gap-3" role="listitem">
+    <li className="flex min-h-12 items-center gap-3">
       <Avatar size="md" variant="accent">
         {(name || email || '?').slice(0, 1)}
       </Avatar>
@@ -23,6 +23,6 @@ export function ArtifactOwnerRow({ name, email }: { name: string; email: string 
         ) : null}
       </span>
       <span className="shrink-0 text-[13px] text-fg-muted">{t('artifacts.share.owner')}</span>
-    </div>
+    </li>
   );
 }
