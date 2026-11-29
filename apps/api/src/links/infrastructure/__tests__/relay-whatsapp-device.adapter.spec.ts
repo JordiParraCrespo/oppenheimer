@@ -4,7 +4,7 @@
  * one that names `whatsapp.image`), its `whatsapp.media` answer comes
  * back as the note's bytes, and a refusal, a host that is gone or a runner
  * that never answers each come back as what happened, never a throw. The
- * runner's side is `link_whatsapp.go`; hearing the bytes is the
+ * runner's side is `whatsapp/adapters/linkhandler`; hearing the bytes is the
  * `transcribe-whatsapp-voice-note` handler's spec.
  */
 

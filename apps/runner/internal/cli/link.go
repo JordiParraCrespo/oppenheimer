@@ -21,8 +21,6 @@ import (
 	portsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/app"
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
-	tgapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/app"
-	waapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/app"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
 
@@ -117,12 +115,10 @@ type linkHandler struct {
 	// desktopPointerEvery is how often a watched desktop reads the host's
 	// pointer; zero is the default, `desktopPointerEvery` (link_desktop.go).
 	desktopPointerEvery time.Duration
-	// whatsapp is the host's WhatsApp linked device (link_whatsapp.go); nil
-	// is a host that offers none, and its hello does not name the capability.
-	whatsapp *waapp.Service
-	// telegram is the host's Telegram bot (link_telegram.go); nil is a host
-	// that offers none, and its hello does not name the capability.
-	telegram *tgapp.Service
+	// routes are the contexts that take their own messages off the link
+	// (link_routes.go), in the order their capabilities are named.
+	routes      []link.Route
+	routeByType map[string]link.Route
 	// cloudStarts holds the sessions whose cloud start (`claude --cloud`, a
 	// Codex cloud thread) is running or done (link_cloud.go), so a create sent
 	// again does not start a second.
@@ -361,12 +357,8 @@ func (h *linkHandler) capabilities() []string {
 	if h.desktop != nil {
 		named = append(named, link.CapabilityDesktopStream)
 	}
-	if h.whatsapp != nil {
-		named = append(named, link.CapabilityWhatsapp, link.CapabilityWhatsappVoice, link.CapabilityWhatsappVoiceSend,
-			link.CapabilityWhatsappImage, link.CapabilityWhatsappReact)
-	}
-	if h.telegram != nil {
-		named = append(named, link.CapabilityTelegram)
+	for _, r := range h.routes {
+		named = append(named, r.Capabilities()...)
 	}
 	return named
 }
@@ -410,8 +402,9 @@ func (h *linkHandler) Connected(_ context.Context, epoch uint64) {
 	// Whatever was not acked before the drop is sent again; the keys make the
 	// resend free on the other side.
 	h.reporter.Resend()
-	h.whatsAppLinkUp()
-	h.telegramLinkUp()
+	for _, r := range h.routes {
+		r.LinkUp()
+	}
 }
 
 func (h *linkHandler) Disconnected(uint64) {
@@ -804,12 +797,11 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 			// between links is only logged, as a create's is.
 			h.lanes.run(laneHostUpdate, func() { h.update(h.life, m) })
 		}
-	case link.TypeWhatsappLink, link.TypeWhatsappUnlink, link.TypeWhatsappSend, link.TypeWhatsappAck,
-		link.TypeWhatsappMediaGet, link.TypeWhatsappSendVoice, link.TypeWhatsappReact:
-		h.whatsAppMessage(msg)
-	case link.TypeTelegramLink, link.TypeTelegramUnlink, link.TypeTelegramSend, link.TypeTelegramAck:
-		h.telegramMessage(msg)
 	default:
+		if r, ok := h.routeByType[msg.Type]; ok {
+			r.Handle(msg)
+			return
+		}
 		h.logger.Warn("unknown message from the control plane", slog.String("type", msg.Type))
 	}
 }
