@@ -462,6 +462,8 @@ const tricky = `<!doctype html><title>Tricky</title>
   <button onclick="event.preventDefault(); document.getElementById('out').innerText = 'nested pressed'">Finish</button></div></form>
 <form method="get" action="/z" onsubmit="event.preventDefault(); document.getElementById('out').innerText = 'sent from a get form'">
   <label for="to">Recipient</label><input id="to"><button>Send</button></form>
+<form method="get" action="/z" onsubmit="event.preventDefault(); document.getElementById('out').innerText = 'image submitted'">
+  <label for="code">Code</label><input id="code"><input type="image" formmethod="post" alt="Apply code" src="data:," width="10" height="10"></form>
 <form method="get" action="/search"><label for="q">Search</label><input id="q" name="q"></form>
 <p id="out"></p>`
 
@@ -483,7 +485,7 @@ func TestEveryWayToPressAConsequentialControlNeedsASubmit(t *testing.T) {
 	for _, element := range current.Elements {
 		want := element.Name == "Continue" || element.Name == "Comprar ahora" || element.Name == "Finish" ||
 			element.Name == "Next step" || element.Name == "Go on" || element.Name == "Send" ||
-			element.Name == "Tomorrow"
+			element.Name == "Tomorrow" || element.Name == "Apply code"
 		if element.Consequential != want {
 			t.Fatalf("%s %q consequential = %v, want %v", element.Ref, element.Name, element.Consequential, want)
 		}
@@ -517,6 +519,7 @@ func TestEveryWayToPressAConsequentialControlNeedsASubmit(t *testing.T) {
 		{refOf(t, current, "combobox", "City"), "an input whose role is combobox"},
 		{refOf(t, current, "textbox", "Promo"), "a get form whose default button posts"},
 		{refOf(t, current, "textbox", "Recipient"), "a get form whose default button is Send"},
+		{refOf(t, current, "textbox", "Code"), "a get form whose image input posts"},
 	} {
 		typing := request(domain.BrowserType)
 		typing.Ref, typing.Snapshot, typing.Text = field.ref, current.Snapshot, "x"
@@ -551,7 +554,7 @@ func TestEveryWayToPressAConsequentialControlNeedsASubmit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, said := range []string{"sent by script", "div pressed", "comprado", "reply sent", "nested pressed", "combobox sent", "tab submitted", "override submitted", "sent from a get form"} {
+	for _, said := range []string{"sent by script", "div pressed", "comprado", "reply sent", "nested pressed", "combobox sent", "tab submitted", "override submitted", "sent from a get form", "image submitted"} {
 		if strings.Contains(read.Text, said) {
 			t.Fatalf("a refused press pressed: %q", said)
 		}

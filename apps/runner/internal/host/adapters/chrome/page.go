@@ -119,18 +119,24 @@ const describe = `
         (tag === 'INPUT' && /^(button|reset|checkbox|radio)$/i.test(el.type))) return false;
     var form = formOf(el);
     if (!form) return true;
-    // Enter presses the form's default button: what that button is counts
-    // as it would for a click on it, its method and its words alike.
-    var submitter = defaultSubmitter(form);
-    if (submitter && consequentialOf(submitter)) return true;
-    return !onlyGets(form, submitter);
+    // Enter presses one of the form's submit controls. Which one is the
+    // browser's to say, so every one counts: if any would commit as a
+    // click on it would (its method or its words), Enter does too.
+    var submitters = submittersOf(form);
+    for (var i = 0; i < submitters.length; i++) {
+      if (consequentialOf(submitters[i]) || !onlyGets(form, submitters[i])) return true;
+    }
+    return !onlyGets(form, null);
   }
-  // defaultSubmitter is the button Enter in a form's field presses: its
-  // first control that submits, whose formmethod is the one that counts.
-  function defaultSubmitter(form) {
-    var controls = form.elements || [];
-    for (var i = 0; i < controls.length; i++) if (submitsForm(controls[i])) return controls[i];
-    return null;
+  // submittersOf is every control that submits form, in it or tied to it by
+  // a form attribute, image inputs included (form.elements leaves them out).
+  function submittersOf(form) {
+    var found = Array.prototype.slice.call(form.querySelectorAll('button,input'));
+    if (form.id) {
+      found = found.concat(Array.prototype.slice.call(
+        document.querySelectorAll('[form="' + CSS.escape(form.id) + '"]')));
+    }
+    return found.filter(function (el) { return submitsForm(el) && formOf(el) === form; });
   }
   // wouldCommit is the policy, once: a control by its ref, what lies under
   // a point of the picture, or a key press where the focus is.
