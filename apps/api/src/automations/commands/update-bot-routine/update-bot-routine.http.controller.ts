@@ -46,6 +46,11 @@ export class UpdateBotRoutineHttpController {
   @ApiResponse({ status: 204 })
   @ApiProblemResponse({ status: 404, description: 'Routine not found', code: 'AUTOMATIONS_001' })
   @ApiProblemResponse({
+    status: 422,
+    description: 'A routine on Slack channels its bot’s Slack app can no longer read stays paused',
+    code: 'AUTOMATIONS_016',
+  })
+  @ApiProblemResponse({
     status: 409,
     description: 'The routine changed meanwhile',
     code: 'AUTOMATIONS_003',

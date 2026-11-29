@@ -446,6 +446,29 @@ a hand edit of the routine's name and prompt (changed 2026-11-21, below).
   to run* (one line per trigger, with its mark), and its last runs.
 - **Empty**: "Routines are tasks this bot runs on a schedule or when
   something happens. Ask it in chat to set one up."
+- **Why it was quiet** (2026-11-29, issue #1144). Under the card's last and
+  next run, apart from each other:
+  - **The account it watches.** One line per Gmail account a trigger waits
+    on: checked at what time, *not checked yet*, *disconnected* (reconnect in
+    Settings → Mail), *could not be read since …* (Gmail's limit, or Gmail
+    unreachable), or *Gmail dropped its history at …, so mail from before then
+    was not checked*; an account no longer connected says so. It is
+    aggregated health, not a log: the minute's poll, which already reads each
+    watched account, writes one `gmail_watch_check` row per account (last good
+    read, last failure and why, last history reset), and nothing per message.
+    A first read, or one after a pause, starts from now on purpose and is not
+    a reset. GitHub and webhook triggers show no line yet: a webhook already
+    says when it last received, and GitHub's health is the App's.
+  - **Its recent runs**, newest first, up to six, skips included: a skip
+    says why (paused, a rate limit, still busy…); a completed run says how
+    its turn ended for the owner, `quiet` (it wrote nothing: `nothing_to_report`
+    or only tools) or `replied` (it wrote in the chat); and beside it, as its
+    own outcome, whether its Inbox notice (`notify`) was `sent` or `failed`, a
+    refused notice never drawn as delivered. The report is derived on read
+    from what the turn kept (whether it left words, each call's name and
+    error flag), never from the words or the notice's text, and needs no new
+    column, no extra scheduler or heartbeat and no model turn. A duplicate
+    delivery is still one run (the cause key) and so one line.
 
 The switch, Run now, Edit's Save and Delete are the owner acting, so
 there is no card. They dispatch the same commands `update_routine` does, so their

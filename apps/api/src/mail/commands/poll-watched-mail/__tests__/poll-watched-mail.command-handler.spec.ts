@@ -1,4 +1,5 @@
 import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { AppError } from '@oppenheimer/backend-core';
 import type { WatchedSubject } from '../../../../automations/domain/automation-read.types';
 import { ReceiveInboundDeliveryCommand } from '../../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
 import type { GmailCallResolver } from '../../../application/gmail-call.resolver';
@@ -6,6 +7,7 @@ import { MailTrackResolver } from '../../../application/mail-track.resolver';
 import { MailWatchResolver } from '../../../application/mail-watch.resolver';
 import type { GmailConnectionRepositoryPort } from '../../../database/gmail-connection.repository.port';
 import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
+import { MailErrors } from '../../../domain/mail.errors';
 import type {
   GmailMessageSummary,
   GmailProviderPort,
@@ -21,7 +23,9 @@ import { PollWatchedMailCommandHandler } from '../poll-watched-mail.command-hand
  * poll that reads every connected mailbox, delivers mail that matched no
  * trigger, replays mail from before a routine watched (first, or again after
  * a pause), hands over old mail as new, takes spam or archived mail for "any
- * mail", or reads an account from another workspace's trigger.
+ * mail", or reads an account from another workspace's trigger. Each read
+ * also records the account's health once: what breaks it is a
+ * failed or reset read left looking like a mailbox where nothing arrived.
  */
 const account = (overrides: { historyId?: string | null; organizationId?: string } = {}) =>
   GmailConnectionEntity.connect({
@@ -77,13 +81,19 @@ function setup(
   } as unknown as GmailCallResolver;
   const repository: Pick<
     GmailConnectionRepositoryPort,
-    'findManyForSystem' | 'markHistory' | 'forgetHistoryExcept'
+    | 'findManyForSystem'
+    | 'markHistory'
+    | 'forgetHistoryExcept'
+    | 'recordWatchRead'
+    | 'recordWatchFailure'
   > = {
     findManyForSystem: vi.fn(async (ids: readonly string[]) =>
       connections.filter((connection) => ids.includes(connection.id)),
     ),
     markHistory: vi.fn(async () => true),
     forgetHistoryExcept: vi.fn(async () => 0),
+    recordWatchRead: vi.fn(async () => undefined),
+    recordWatchFailure: vi.fn(async () => undefined),
   };
   const queryBus = { execute: vi.fn(async () => watched(connections)) } as unknown as QueryBus;
   const commands = vi.fn(async () => undefined);
@@ -242,7 +252,7 @@ describe('PollWatchedMailCommandHandler', () => {
     expect(repository.markHistory).toHaveBeenCalledWith(connection, '200');
   });
 
-  it('starts again from now when Gmail no longer keeps the stored mark', async () => {
+  it('starts again from now when Gmail no longer keeps the stored mark, and says the history was reset', async () => {
     const connection = account();
     const { poll, provider, repository, commands } = setup([connection], watching([null]));
     provider.newMessages.mockResolvedValueOnce(null);
@@ -250,6 +260,49 @@ describe('PollWatchedMailCommandHandler', () => {
     expect(await poll()).toBe(0);
     expect(repository.markHistory).toHaveBeenCalledWith(connection, '500');
     expect(commands).not.toHaveBeenCalled();
+    expect(repository.recordWatchRead).toHaveBeenCalledWith(connection.id, NOW, true);
+  });
+
+  it('records a read with no new mail as checked, with no reset, and nothing per message', async () => {
+    const connection = account();
+    const { poll, provider, repository } = setup([connection], watching([null]));
+    provider.newMessages.mockResolvedValueOnce({ messageIds: [], inboxIds: [], historyId: '100' });
+
+    expect(await poll()).toBe(0);
+    expect(repository.recordWatchRead).toHaveBeenCalledTimes(1);
+    expect(repository.recordWatchRead).toHaveBeenCalledWith(connection.id, NOW, false);
+    expect(repository.recordWatchFailure).not.toHaveBeenCalled();
+  });
+
+  it('does not call a first read of an account a reset', async () => {
+    const connection = account({ historyId: null });
+    const { poll, repository } = setup([connection], watching([null]));
+
+    await poll();
+    expect(repository.recordWatchRead).toHaveBeenCalledWith(connection.id, NOW, false);
+  });
+
+  it('records a failed read by why it failed, and no successful check', async () => {
+    const disconnected = account();
+    const { poll, provider, repository } = setup([disconnected], watching([null]));
+    provider.newMessages.mockRejectedValueOnce(new AppError(MailErrors.GMAIL_NOT_CONNECTED));
+
+    await poll();
+    expect(repository.recordWatchFailure).toHaveBeenCalledWith(
+      disconnected.id,
+      NOW,
+      'disconnected',
+    );
+    expect(repository.recordWatchRead).not.toHaveBeenCalled();
+
+    const limited = setup([account()], watching([null]));
+    limited.provider.newMessages.mockRejectedValueOnce(new AppError(MailErrors.GMAIL_RATE_LIMITED));
+    await limited.poll();
+    expect(limited.repository.recordWatchFailure).toHaveBeenCalledWith(
+      expect.any(String),
+      NOW,
+      'rate_limited',
+    );
   });
 
   it("never reads an account for another workspace's trigger", async () => {
@@ -263,7 +316,7 @@ describe('PollWatchedMailCommandHandler', () => {
   it('reads the other accounts when one fails', async () => {
     const broken = account();
     const working = account();
-    const { poll, provider, commands } = setup([broken, working], (connections) =>
+    const { poll, provider, repository, commands } = setup([broken, working], (connections) =>
       connections.map((connection) => ({
         organizationId: 'org-1',
         subjectRef: connection.id,
@@ -275,5 +328,7 @@ describe('PollWatchedMailCommandHandler', () => {
 
     expect(await poll()).toBe(2);
     expect(commands).toHaveBeenCalledTimes(1);
+    expect(repository.recordWatchFailure).toHaveBeenCalledWith(broken.id, NOW, 'unavailable');
+    expect(repository.recordWatchRead).toHaveBeenCalledWith(working.id, NOW, false);
   });
 });

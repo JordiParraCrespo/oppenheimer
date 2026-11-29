@@ -29,6 +29,24 @@ function hostFrame(attributes: Record<string, string>, body: string): string {
 }
 
 /**
+ * Whether a pull request event is the session's own person speaking: a
+ * comment or a review by one of the GitHub accounts the session's owner acts
+ * as, matched on GitHub's user id, which a rename keeps. Its agent posts
+ * through `gh` with that person's token, so its own comment reads as theirs,
+ * and waking it on what it just wrote spends a turn on nothing. A check, a
+ * merge and anyone else's words still wake it, and so does an event that
+ * names no id.
+ */
+export function isOwnersOwnWord(
+  type: PullRequestWakeEvent,
+  actorId: string | null,
+  ownerIds: readonly string[],
+): boolean {
+  if (type !== 'comment' && type !== 'review') return false;
+  return actorId !== null && ownerIds.includes(actorId);
+}
+
+/**
  * A wake's id on the `session-wakes` queue, by where it comes from: a stored
  * GitHub event's id and a runner's wake id are minted apart, so each gets a
  * prefix of its own and the two can never name one wake.

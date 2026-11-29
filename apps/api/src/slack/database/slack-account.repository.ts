@@ -76,9 +76,12 @@ export class SlackAccountRepository
   }
 
   async saveStatus(account: SlackAccountEntity): Promise<void> {
-    await this.repository.update(
-      { id: account.id, organizationId: account.organizationId },
-      { status: account.status, statusReason: account.statusReason },
+    await this.outbox.writeWithEvents([account], (manager) =>
+      manager.update(
+        SlackAccountOrmEntity,
+        { id: account.id, organizationId: account.organizationId },
+        { status: account.status, statusReason: account.statusReason },
+      ),
     );
   }
 
@@ -111,11 +114,13 @@ export class SlackAccountRepository
   }
 
   async delete(account: SlackAccountEntity): Promise<void> {
-    await this.repository.delete({
-      id: account.id,
-      organizationId: account.organizationId,
-      userId: account.userId,
-    });
+    await this.outbox.writeWithEvents([account], (manager) =>
+      manager.delete(SlackAccountOrmEntity, {
+        id: account.id,
+        organizationId: account.organizationId,
+        userId: account.userId,
+      }),
+    );
   }
 
   /**

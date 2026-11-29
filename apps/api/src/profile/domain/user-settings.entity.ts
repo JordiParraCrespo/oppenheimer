@@ -12,6 +12,7 @@ import {
   THEMES,
   type Theme,
 } from '@oppenheimer/shared';
+import { ClaudeRemoteControlChangedDomainEvent } from './events/claude-remote-control-changed.domain-event';
 
 export interface UserSettingsProps {
   theme: Theme;
@@ -19,7 +20,15 @@ export interface UserSettingsProps {
   density: TableDensity;
   weeklyDigest: boolean;
   productUpdates: boolean;
+  /**
+   * "Show sessions in the Claude app": the account's hosts start Claude Code
+   * with Remote Control. Off until the person turns it on.
+   */
+  claudeRemoteControl: boolean;
 }
+
+/** The preferences the settings pane replaces wholesale; the switch above has its own route. */
+export type ReplaceableUserSettings = Omit<UserSettingsProps, 'claudeRemoteControl'>;
 
 /**
  * A user's workspace preferences. The aggregate is keyed by the user's own id
@@ -44,7 +53,7 @@ export class UserSettingsEntity extends AggregateRoot<UserSettingsProps> {
   static createDefault(userId: string): UserSettingsEntity {
     return new UserSettingsEntity({
       id: userId,
-      props: { ...DEFAULT_USER_SETTINGS },
+      props: { ...DEFAULT_USER_SETTINGS, claudeRemoteControl: false },
     });
   }
 
@@ -72,7 +81,12 @@ export class UserSettingsEntity extends AggregateRoot<UserSettingsProps> {
     return this.props.productUpdates;
   }
 
-  update(props: UserSettingsProps): void {
+  get claudeRemoteControl(): boolean {
+    return this.props.claudeRemoteControl;
+  }
+
+  /** Leaves "Show sessions in the Claude app" as it is: that switch has its own route. */
+  update(props: ReplaceableUserSettings): void {
     this.props.theme = props.theme;
     this.props.locale = props.locale;
     this.props.density = props.density;
@@ -80,6 +94,25 @@ export class UserSettingsEntity extends AggregateRoot<UserSettingsProps> {
     this.props.productUpdates = props.productUpdates;
     this.setUpdatedAt(new Date());
     this.validate();
+  }
+
+  /**
+   * Turns "Show sessions in the Claude app" on or off. A change is raised for
+   * the hosts to follow; saving the value it already has raises nothing.
+   */
+  setClaudeRemoteControl(enabled: boolean): void {
+    if (this.props.claudeRemoteControl === enabled) return;
+    this.props.claudeRemoteControl = enabled;
+    this.setUpdatedAt(new Date());
+    this.addEvent(
+      new ClaudeRemoteControlChangedDomainEvent({
+        aggregateId: this.id,
+        enabled,
+        reason: enabled
+          ? 'The account turned on Show sessions in the Claude app'
+          : 'The account turned off Show sessions in the Claude app',
+      }),
+    );
   }
 
   public validate(): void {

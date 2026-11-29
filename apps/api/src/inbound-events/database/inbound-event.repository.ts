@@ -110,8 +110,8 @@ export class InboundEventRepository implements InboundEventRepositoryPort {
             `INSERT INTO "inbound_event"
                ("organizationId", "inboundDeliveryId", "source", "externalId", "eventType",
                 "subjectKind", "subjectRef", "actorLogin", "actorIsOwnApp", "attributes",
-                "context", "schemaVersion", "occurredAt")
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+                "context", "schemaVersion", "occurredAt", "actorId")
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
              ON CONFLICT ("organizationId", "source", "externalId") DO NOTHING
              RETURNING "id"`,
             [
@@ -128,6 +128,7 @@ export class InboundEventRepository implements InboundEventRepositoryPort {
               { ...event.context, subjectName: event.subject.name },
               event.schemaVersion,
               event.occurredAt,
+              event.actor.id ?? null,
             ],
           );
           if (inserted.length === 0) continue;
@@ -142,6 +143,7 @@ export class InboundEventRepository implements InboundEventRepositoryPort {
               subjectRef: event.subject.ref,
               actorLogin: event.actor.login,
               actorIsOwnApp: event.actor.isOwnApp,
+              actorId: event.actor.id ?? null,
               attributes: event.attributes,
               externalId: event.externalId,
               occurredAt: event.occurredAt.toISOString(),

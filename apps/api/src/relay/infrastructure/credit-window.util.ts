@@ -4,7 +4,7 @@ import { ATTACHMENT_CREDIT_WINDOW_BYTES } from '@oppenheimer/shared/protocol';
  * One attachment's credit, as its sender sees it: bytes sent minus bytes the
  * other side said it consumed, against the link's one window
  * (`ATTACHMENT_CREDIT_WINDOW_BYTES`). The control plane's counterpart of the
- * runner's `flowWindow` (`apps/runner/internal/cli/flow.go`), with the same
+ * runner's `link.FlowWindow` (`apps/runner/internal/link/flow.go`), with the same
  * three moves: `acquire` before sending (waits while the window is spent),
  * `sent`, and `credit` when an `attachment.credit` arrives. `close` releases
  * every waiter with the reason.

@@ -1,14 +1,13 @@
-package cli
+package linkhandler
 
 import (
 	"context"
-	"io"
-	"log/slog"
 	"testing"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
-	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link/linktest"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
 // fakeReplier records what it was asked to send.
@@ -19,16 +18,11 @@ func (f *fakeReplier) Send(_ context.Context, cloudSessionID, text string) error
 	return nil
 }
 
-func replyHarness(t *testing.T) (*linkHandler, *fakeReplier, *sentMessages) {
+func replyHarness(t *testing.T) (*Handler, *fakeReplier, *linktest.Port) {
 	t.Helper()
 	replier := &fakeReplier{}
-	client := &sentMessages{}
-	h := &linkHandler{
-		app:    &App{Paths: Paths{Home: t.TempDir()}, CloudReplies: replier},
-		logger: slog.New(slog.NewTextHandler(io.Discard, nil)), life: context.Background(),
-		client: client,
-	}
-	return h, replier, client
+	port := linktest.NewPort()
+	return New(Options{Replier: replier}, port), replier, port
 }
 
 var reply = link.CloudReply{
@@ -37,14 +31,14 @@ var reply = link.CloudReply{
 }
 
 func TestCloudReplyIsSentAndConfirmed(t *testing.T) {
-	h, replier, client := replyHarness(t)
-	h.cloudReply(context.Background(), reply, time.Now())
+	h, replier, port := replyHarness(t)
+	h.CloudReply(context.Background(), reply, time.Now())
 
 	if len(replier.sent) != 1 || replier.sent[0] != "session_014a8EH8DJs95X1iK8ZH9Y82: Now tag the release" {
 		t.Fatalf("sent = %v", replier.sent)
 	}
-	if got, ok := client.sent[0].(link.CloudReplied); !ok || got.CommandID != "c-1" {
-		t.Fatalf("answer = %+v", client.sent)
+	if got, ok := port.Sent()[0].(link.CloudReplied); !ok || got.CommandID != "c-1" {
+		t.Fatalf("answer = %+v", port.Sent())
 	}
 }
 
@@ -52,14 +46,14 @@ func TestCloudReplyIsSentAndConfirmed(t *testing.T) {
 // is refused unsent, so the control plane, which stops waiting at 60 s,
 // hears before it would have to count the message as maybe sent.
 func TestCloudReplyThatWaitedPastItsBudgetIsRefusedUnsent(t *testing.T) {
-	h, replier, client := replyHarness(t)
-	h.cloudReply(context.Background(), reply, time.Now().Add(-cloudReplyBudget))
+	h, replier, port := replyHarness(t)
+	h.CloudReply(context.Background(), reply, time.Now().Add(-cloudReplyBudget))
 
 	if len(replier.sent) != 0 {
 		t.Fatalf("sent = %v, want nothing", replier.sent)
 	}
-	got, ok := client.sent[0].(link.CommandFailed)
-	if !ok || got.CommandID != "c-1" || got.Code != sessionsdomain.ErrCloudReply.Code {
-		t.Fatalf("answer = %+v, want SESS_020", client.sent)
+	got, ok := port.Sent()[0].(link.CommandFailed)
+	if !ok || got.CommandID != "c-1" || got.Code != domain.ErrCloudReply.Code {
+		t.Fatalf("answer = %+v, want SESS_020", port.Sent())
 	}
 }

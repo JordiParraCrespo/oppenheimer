@@ -139,9 +139,9 @@ func newAttachHarness(t *testing.T, pty *heldPTY, gate chan struct{}) (*linkHand
 	sent := &capturedLink{}
 	h := &linkHandler{
 		app: &App{Sessions: svc, Conversations: conversationsOf(svc, nil)}, logger: logger, client: sent,
-		reporter:    link.NewReporter("run-test", sent, logger),
-		attachments: map[uint32]*attachment{}, decided: map[string]bool{},
-		life: context.Background(), lanes: newLanes(),
+		reporter: link.NewReporter("run-test", sent, logger),
+		decided:  map[string]bool{},
+		life:     context.Background(), lanes: newLanes(),
 	}
 	t.Cleanup(func() {
 		_ = pty.Close()
@@ -293,9 +293,8 @@ func TestAttachFinishingAfterDisconnectIsDropped(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
-	h.mu.Lock()
-	open := len(h.attachments)
-	h.mu.Unlock()
+	open := 0
+	h.streams.Each(func(uint32, link.Stream) { open++ })
 	if open != 0 {
 		t.Fatalf("%d attachments in the table after the link went", open)
 	}

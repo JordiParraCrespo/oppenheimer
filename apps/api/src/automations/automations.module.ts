@@ -25,6 +25,7 @@ import { ExternalEventReceivedDomainEventHandler } from './application/event-han
 import { HostUnpairedPausesAutomationsDomainEventHandler } from './application/event-handlers/host-unpaired.domain-event-handler';
 import { PasswordResetRevokesWebhooksDomainEventHandler } from './application/event-handlers/password-reset.domain-event-handler';
 import { ProjectArchivedPausesAutomationsDomainEventHandler } from './application/event-handlers/project-archived.domain-event-handler';
+import { SlackAccessLostPausesRoutinesDomainEventHandler } from './application/event-handlers/slack-access-lost.domain-event-handler';
 import { OwnerScopeResolver } from './application/owner-scope.resolver';
 import { RoutineWebhookResolver } from './application/routine-webhook.resolver';
 import { RunDispatchResolver } from './application/run-dispatch.resolver';
@@ -222,6 +223,7 @@ const queryHandlers: Provider[] = [
     ExternalEventReceivedDomainEventHandler,
     HostUnpairedPausesAutomationsDomainEventHandler,
     ProjectArchivedPausesAutomationsDomainEventHandler,
+    SlackAccessLostPausesRoutinesDomainEventHandler,
     PasswordResetRevokesWebhooksDomainEventHandler,
     AutomationRunsProcessor,
     AutomationSchedulesProcessor,

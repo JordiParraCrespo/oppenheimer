@@ -772,6 +772,7 @@ owner. See `product/design/automations/automations-architecture.md`.
 | `AUTOMATIONS_013` <a id="automations_013" /> | The routine is paused                       | 409  |
 | `AUTOMATIONS_014` <a id="automations_014" /> | The routine has no webhook trigger          | 422  |
 | `AUTOMATIONS_015` <a id="automations_015" /> | Webhook signing is not configured on this deployment | 503 |
+| `AUTOMATIONS_016` <a id="automations_016" /> | That Slack channel cannot start a routine   | 422  |
 
 `AUTOMATIONS_001` is also returned for an automation in another workspace, and for a
 deleted one: its runs stay readable, but it cannot be edited or run.
@@ -805,9 +806,17 @@ the bot adds one in chat. `AUTOMATIONS_015` is asking for a signing secret, or
 receiving on a signed URL, while `BOTS_PROVIDER_KEY` is unset or was replaced, so
 the secret cannot be kept or opened.
 
+`AUTOMATIONS_016` is a routine's Slack trigger on a channel its bot's Slack app
+cannot read, checked with Slack when it is saved. The detail names each channel and
+why, and `channels` lists them with an `access` of `no_app` (connect the bot's Slack
+app), `revoked` (reconnect it), `missing_scope` (reinstall it from the manifest in
+the bot's Slack settings, which now asks to read channels), `not_found`,
+`not_a_channel` (a DM), `archived` or `not_in_channel` (invite the app to it).
+
 A run the owner can no longer start is not an error to the caller: it is recorded
 on the run as `skipped` with a reason (`not_launchable`, `agent_unavailable`,
-`overlapping`, the rate caps, `missed`), and a reason that would repeat every time
+`overlapping`, the rate caps, `missed`, `slack_access` for a Slack message whose
+channel its bot's app can no longer read when the run starts, which also pauses the routine), and a reason that would repeat every time
 pauses the automation with a `pausedReason`.
 
 ## Bots
@@ -1438,6 +1447,8 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | `BROWSER_007` <a id="browser_007" />   | The page changed since it was read           | 409  |
 | `BROWSER_008` <a id="browser_008" />   | The person on the host has the browser       | 423  |
 | `BROWSER_009` <a id="browser_009" />   | This host has no screen to hand the browser over on | 424 |
+| `REMOTE_001` <a id="remote_001" />    | This host's Claude Code cannot use Remote Control | 424 |
+| `REMOTE_002` <a id="remote_002" />    | The host's remote control setting cannot be read or written | 500 |
 | `PAIR_001` <a id="pair_001" />         | This host is not paired yet                  | 428  |
 | `PAIR_002` <a id="pair_002" />         | This host is already paired                  | 409  |
 | `PAIR_003` <a id="pair_003" />         | The registration token was rejected          | 401  |
