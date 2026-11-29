@@ -37,9 +37,6 @@ import {
   defineBotTool,
 } from './bot-tool.factory';
 
-/** The actions a runner without `browser.verified` is not sent: it cannot check them. */
-const PRESSES: ReadonlySet<string> = new Set(['click', 'type', 'key', 'back', 'handoff']);
-
 /** A page state, as `browser.page` names it and a later act gives it back. */
 const snapshotField = z.string().regex(BROWSER_SNAPSHOT_PATTERN);
 
@@ -150,10 +147,7 @@ export class BotBrowserToolsFactory implements BotToolArea {
         const outcome = await this.act(input, context, hostId, picture);
         const image = outcome.kind === 'page' ? outcome.page.image : undefined;
         const host = await this.hosts.name(context, hostId);
-        if (outcome.kind === 'not_supported' && PRESSES.has(input.action)) {
-          return promptText('browser/tools.runner-too-old-verified', { host });
-        }
-        const content = describeBrowser(outcome, host, image !== undefined);
+        const content = describeBrowser(outcome, host, image !== undefined, input.action);
         return image
           ? { content, modelImages: [{ mimeType: 'image/jpeg', data: image }] }
           : content;

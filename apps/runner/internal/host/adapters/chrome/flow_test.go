@@ -287,6 +287,8 @@ func startXvfb(t *testing.T) string {
 // sign-in on return, or acts while the person is typing.
 func TestASignInHandoffResumesOnTheSameTab(t *testing.T) {
 	display := startXvfb(t)
+	var verifier atomic.Value
+	verifier.Store("")
 	browsers := browsersFor(t, Options{Display: display})
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /account", func(w http.ResponseWriter, r *http.Request) {
@@ -296,11 +298,15 @@ func TestASignInHandoffResumesOnTheSameTab(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(`<!doctype html><title>Account</title><p>Not signed in</p><a href="/login">Sign in</a>`))
 	})
+	// The page keeps a sign-in transaction in the tab, as an OAuth flow
+	// keeps its PKCE verifier: the form posts it, and the server checks it.
 	mux.HandleFunc("GET /login", page(`<!doctype html><title>Sign in</title>
-<form method="post" action="/login"><label for="u">User</label><input id="u" name="u">
+<script>if (!sessionStorage.getItem('verifier')) sessionStorage.setItem('verifier', 'v-' + Math.random());
+document.addEventListener('DOMContentLoaded', function () { document.getElementById('v').value = sessionStorage.getItem('verifier'); });</script>
+<form method="post" action="/login"><input type="hidden" id="v" name="v"><label for="u">User</label><input id="u" name="u">
 <label for="p">Password</label><input id="p" name="p" type="password"><button>Sign in</button></form>`))
 	mux.HandleFunc("POST /login", func(w http.ResponseWriter, r *http.Request) {
-		if r.FormValue("u") != "fixture-person" || r.FormValue("p") != "not-a-real-password" {
+		if r.FormValue("u") != "fixture-person" || r.FormValue("p") != "not-a-real-password" || r.FormValue("v") != verifier.Load() {
 			http.Error(w, "no", http.StatusForbidden)
 			return
 		}
@@ -319,6 +325,12 @@ func TestASignInHandoffResumesOnTheSameTab(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The transaction the bot's tab started, which the person's sign-in must carry.
+	started, err := browsers.instances["juno"].eval(ctx, "sessionStorage.getItem('verifier')")
+	if err != nil || !strings.HasPrefix(started, "v-") {
+		t.Fatalf("the page kept no transaction: %q, %v", started, err)
+	}
+	verifier.Store(started)
 	// Signing in is the person's: the bot cannot press it.
 	press := request(domain.BrowserClick)
 	press.Ref, press.Snapshot = refOf(t, login, "button", "Sign in"), login.Snapshot
@@ -349,7 +361,7 @@ func TestASignInHandoffResumesOnTheSameTab(t *testing.T) {
 		t.Fatal(err)
 	}
 	for deadline := time.Now().Add(10 * time.Second); ; {
-		if last, _ := inst.held.where(); strings.HasSuffix(last, "/account") {
+		if last, _, _ := inst.held.where(); strings.HasSuffix(last, "/account") {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -387,6 +399,11 @@ func TestASignInHandoffResumesOnTheSameTab(t *testing.T) {
 	}
 	if strings.Contains(back.Text, "not-a-real-password") {
 		t.Fatal("the password reached the bot")
+	}
+	// And back with the bot, the tab still holds what the sign-in kept there.
+	kept, err := browsers.instances["juno"].eval(ctx, "sessionStorage.getItem('verifier')")
+	if err != nil || kept != started {
+		t.Fatalf("after the handoff the tab holds %q, want %q", kept, started)
 	}
 }
 
@@ -584,5 +601,36 @@ func TestASubmitChecksFieldValuesAndCatchesALateChange(t *testing.T) {
 	}
 	if n := sent.Load(); n != 1 {
 		t.Fatalf("%d sends, want only the compose one", n)
+	}
+}
+
+// A page state is never named twice, not even by a browser started after
+// another closed: an approval for the first browser's page cannot pass on
+// the second's, whose refs start again at e1. The regression is a pending
+// submit pressing a control of a page nobody approved.
+func TestAPageStateIsNeverNamedTwice(t *testing.T) {
+	browsers := browsersFor(t, Options{})
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", page(`<!doctype html><title>Same</title><form method="post" action="/x"><button>Pay</button></form>`))
+	address := serve(t, mux)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+
+	first := opened(t, ctx, browsers, address)
+	if _, err := browsers.Act(ctx, request(domain.BrowserClose)); err != nil {
+		t.Fatal(err)
+	}
+	second := opened(t, ctx, browsers, address)
+	if first.Snapshot == second.Snapshot {
+		t.Fatalf("two browsers named a page %s", first.Snapshot)
+	}
+	stale := request(domain.BrowserSubmit)
+	stale.Ref, stale.Snapshot, stale.Label = refOf(t, second, "button", "Pay"), first.Snapshot, "Pay"
+	stale.Details, stale.Confirm = []string{"Pay"}, "Paid"
+	if _, err := browsers.Act(ctx, stale); !errors.Is(err, domain.ErrBrowserStale) {
+		t.Fatalf("a submit approved on the closed browser's page = %v, want ErrBrowserStale", err)
+	}
+	if other := New(Options{Dir: t.TempDir()}); other.states.Load() == browsers.states.Load() {
+		t.Fatal("two runners start their page states at the same number")
 	}
 }

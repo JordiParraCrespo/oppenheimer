@@ -1568,10 +1568,12 @@ for the dynamic tasks left.
   headless server signs in through `runner desktop`'s screen or not at
   all). The bot is refused every action (`BROWSER_008`) until the person
   closes the window; its next action carries on headless at the page they
-  left, with their cookies carried across the restart in memory, session
-  cookies included. Nothing they type passes through the runner or reaches
-  the chat. Same tab means the same profile at the same page: a headless
-  Chrome cannot be shown, so the window is a second start of it.
+  left, with their cookies (session cookies included) and the tab's session
+  storage (where an OAuth flow keeps its PKCE verifier) carried across each
+  restart in memory. Nothing they type passes through the runner or reaches
+  the chat. Same tab means the same profile at the same page, cookies and session
+  storage: a headless Chrome cannot be shown, so the window is a second
+  start of it, and the tab's history does not carry.
 - **Browsing is not submitting.** The page marks a control that submits
   something consequential: a form's submit control unless the form says it
   only gets (a search), or a control named buy, pay, order, book, send,
@@ -1591,7 +1593,10 @@ for the dynamic tasks left.
   still opens and reads pages until it updates itself.
 - **A ref needs its page state.** Refs are numbered by position, so a ref
   sent without `snapshot` is refused too (`BROWSER_007`) rather than read
-  against the latest page.
+  against the latest page. Page states are numbered across every
+  browser a runner starts, from a random start, so a state is never named
+  twice and an approval for a closed browser's page never passes on a new
+  one's.
 - **`submit_in_browser`** is the one way to press it: a tool of its own,
   `asks: 'card'` and per call, so every submit is its own card under every
   preset, Full access included, and no "always" covers the next one. The

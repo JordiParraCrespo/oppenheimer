@@ -91,6 +91,33 @@ const describe = `
     }
     return false;
   }
+  // focusCommits is whether a key that submits (Enter, or Space on a
+  // button) commits from where the focus is: a consequential control, a
+  // frame, or, for Enter, a field that sends: one in a form that does not
+  // say it only gets, and a single-line or editable box outside a form,
+  // which a page sends on Enter (a chat's message box). A multi-line field
+  // in no form takes Enter as a new line.
+  function focusCommits(enter) {
+    var el = document.activeElement;
+    if (!el || el === document.body) return false;
+    if (el.tagName === 'IFRAME' || el.tagName === 'FRAME') return true;
+    if (consequentialOf(el)) return true;
+    if (!enter) return false;
+    var form = formOf(el);
+    if (form) return !onlyGets(form) && el.tagName !== 'TEXTAREA';
+    return el.isContentEditable || roleOf(el) === 'textbox' && el.tagName !== 'TEXTAREA';
+  }
+  // wouldCommit is the policy, once: a control by its ref, what lies under
+  // a point of the picture, or a key press where the focus is.
+  function wouldCommit(kind, a, b) {
+    if (kind === 'ref') {
+      var el = document.querySelector('[' + ATTR + '="' + a + '"]');
+      return Boolean(el) && consequentialOf(el);
+    }
+    if (kind === 'point') return weightyAt(document.elementFromPoint(a, b));
+    if (kind === 'key') return focusCommits(a === 'enter');
+    return true;
+  }
 `
 
 // listScript reads the page for a bot: the visible things it can act on,
@@ -158,30 +185,15 @@ const pointScript = `(function (ref, role, name) {` + describe + `
   var x = Math.round(box.left + box.width / 2), y = Math.round(box.top + box.height / 2);
   var hit = document.elementFromPoint(x, y);
   if (!hit || (hit !== el && !el.contains(hit))) return JSON.stringify({ covered: true });
-  return JSON.stringify({ x: x, y: y, consequential: consequentialOf(el) });
+  return JSON.stringify({ x: x, y: y });
 })`
 
-// pointedScript is whether a click at a point of the picture would land on a
-// consequential control.
-const pointedScript = `(function (x, y) {` + describe + `
-  return weightyAt(document.elementFromPoint(x, y));
-})`
-
-// focusedScript is whether a key that submits (Enter, or Space on a
-// button) would submit something consequential from where the focus is: a
-// consequential control, a frame, or, for Enter, any field that sends: one
-// in a form that does not say it only gets, and a single-line or editable
-// box outside a form, which a page sends on Enter (a chat's message box).
-// A multi-line field in no form takes Enter as a new line.
-const focusedScript = `(function (enter) {` + describe + `
-  var el = document.activeElement;
-  if (!el || el === document.body) return false;
-  if (el.tagName === 'IFRAME' || el.tagName === 'FRAME') return true;
-  if (consequentialOf(el)) return true;
-  if (!enter) return false;
-  var form = formOf(el);
-  if (form) return !onlyGets(form) && el.tagName !== 'TEXTAREA';
-  return el.isContentEditable || roleOf(el) === 'textbox' && el.tagName !== 'TEXTAREA';
+// commitsScript is the one live check of whether an action would commit
+// something: wouldCommit in describe, for a ref, a point or a key press.
+// Every action that presses or types asks it, so a new way a control can
+// commit is a change to describe alone.
+const commitsScript = `(function (kind, a, b) {` + describe + `
+  return wouldCommit(kind, a, b);
 })`
 
 // clearScript empties the field a ref names before text is typed into it,

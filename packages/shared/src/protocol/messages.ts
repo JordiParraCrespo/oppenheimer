@@ -1369,6 +1369,21 @@ export const BROWSER_ACTIONS = [
 ] as const;
 export type BrowserAction = (typeof BROWSER_ACTIONS)[number];
 
+/**
+ * The actions a runner that did not name `browser.verified` is still sent:
+ * the ones that press, type and go back nothing. It makes none of the checks
+ * the rest need (the page state, the consequential controls), so a click
+ * there could buy or send unchecked.
+ */
+export const BROWSER_UNVERIFIED_ACTIONS = [
+  'open',
+  'read',
+  'screenshot',
+  'scroll',
+  'wait',
+  'close',
+] as const satisfies readonly BrowserAction[];
+
 /** The longest address `browser.act` opens. */
 export const BROWSER_URL_MAX = 2_048;
 

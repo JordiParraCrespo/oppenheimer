@@ -32,6 +32,7 @@ type handoff struct {
 	mu   sync.Mutex
 	last string
 	jar  []cookie
+	tab  tabState
 }
 
 // returned is whether the person closed the window.
@@ -44,11 +45,12 @@ func (h *handoff) returned() bool {
 	}
 }
 
-// where is the last web address the window showed, and the cookies it held then.
-func (h *handoff) where() (string, []cookie) {
+// where is the last web address the window showed, and the cookies and
+// tab storage it held then.
+func (h *handoff) where() (string, []cookie, tabState) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.last, h.jar
+	return h.last, h.jar, h.tab
 }
 
 // screen is how start is told where the window goes.
@@ -79,6 +81,7 @@ func (i *instance) handOff(ctx context.Context, b *Browsers) (domain.BrowserPage
 		return domain.BrowserPage{}, fmt.Errorf("%w: the browser is on no web page to hand over", domain.ErrBrowserNotOpen)
 	}
 	jar := i.cookies(ctx)
+	tab := i.tabStorage(ctx, i.session)
 	program, err := b.Available()
 	if err != nil {
 		return domain.BrowserPage{}, err
@@ -89,21 +92,21 @@ func (i *instance) handOff(ctx context.Context, b *Browsers) (domain.BrowserPage
 		return domain.BrowserPage{}, err
 	}
 	i.setCookies(ctx, jar)
-	if err := i.call(ctx, "Page.navigate", map[string]any{"url": address}, nil); err != nil {
+	if err := i.openWith(ctx, address, tab); err != nil {
 		i.stop()
 		return domain.BrowserPage{}, err
 	}
-	held := &handoff{done: make(chan struct{}), last: address, jar: jar}
+	held := &handoff{done: make(chan struct{}), last: address, jar: jar, tab: tab}
 	i.held = held
 	i.personHas.Store(true)
 	i.listed = nil
-	go watch(i.conn, held) //nolint:gosec // lives as long as the window, not the call that opened it
+	go watch(i.conn, i.session, held) //nolint:gosec // lives as long as the window, not the call that opened it
 	return domain.BrowserPage{URL: cutUnits(address, urlMax), HandedOff: true}, nil
 }
 
 // watch follows the person's window until they close it: the last web
 // address it showed, and its cookies, are what the bot carries on from.
-func watch(conn *cdp, held *handoff) {
+func watch(conn *cdp, session string, held *handoff) {
 	defer close(held.done)
 	for {
 		ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
@@ -126,10 +129,14 @@ func watch(conn *cdp, held *handoff) {
 			open = true
 			if webAddress(info.URL) {
 				jar := cookiesOf(ctx, conn)
+				tab, read := tabStorageOf(ctx, conn, session)
 				held.mu.Lock()
 				held.last = info.URL
 				if jar != nil {
 					held.jar = jar
+				}
+				if read {
+					held.tab = tab
 				}
 				held.mu.Unlock()
 			}
@@ -148,7 +155,7 @@ func watch(conn *cdp, held *handoff) {
 // the page they left, with their cookies. A browser started for an open goes
 // where the open says instead.
 func (i *instance) takeBack(ctx context.Context, b *Browsers, req domain.BrowserRequest) error {
-	address, jar := i.held.where()
+	address, jar, tab := i.held.where()
 	i.stop()
 	i.held = nil
 	i.personHas.Store(false)
@@ -166,10 +173,88 @@ func (i *instance) takeBack(ctx context.Context, b *Browsers, req domain.Browser
 	if req.Action == domain.BrowserOpen {
 		return nil
 	}
+	return i.openWith(ctx, address, tab)
+}
+
+// tabState is a tab's session storage, for the origin it was on: a sign-in
+// often keeps its state there (an OAuth transaction, a PKCE verifier, a
+// token), and a new browser starts with none. Like the cookies it is held
+// in memory across the restart only, never written or sent on the link.
+type tabState struct {
+	Origin string            `json:"origin"`
+	Items  map[string]string `json:"items"`
+}
+
+// tabStorageMax bounds what is carried: a page fills its storage at will.
+const tabStorageMax = 1 << 20
+
+const tabStorageScript = `(function () {
+  var items = {};
+  for (var i = 0; i < sessionStorage.length; i++) {
+    var key = sessionStorage.key(i);
+    items[key] = sessionStorage.getItem(key);
+  }
+  return JSON.stringify({ origin: location.origin, items: items });
+})()`
+
+func (i *instance) tabStorage(ctx context.Context, session string) tabState {
+	callCtx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+	tab, _ := tabStorageOf(callCtx, i.conn, session)
+	return tab
+}
+
+// tabStorageOf reads the session storage of the page session is attached to;
+// read is false when it could not be read or is larger than is carried.
+func tabStorageOf(ctx context.Context, conn *cdp, session string) (tabState, bool) {
+	var out struct {
+		Result struct {
+			Value string `json:"value"`
+		} `json:"result"`
+	}
+	if conn.call(ctx, session, "Runtime.evaluate",
+		map[string]any{"expression": tabStorageScript, "returnByValue": true}, &out) != nil {
+		return tabState{}, false
+	}
+	if len(out.Result.Value) > tabStorageMax {
+		return tabState{}, false
+	}
+	var tab tabState
+	if json.Unmarshal([]byte(out.Result.Value), &tab) != nil || !webAddress(tab.Origin) {
+		return tabState{}, false
+	}
+	return tab, true
+}
+
+// openWith goes to address with the tab's session storage put back first,
+// before the page's own scripts run, for its origin only. The script that
+// puts it back is removed once the page has loaded.
+func (i *instance) openWith(ctx context.Context, address string, tab tabState) error {
+	identifier := ""
+	if len(tab.Items) > 0 {
+		items, err := json.Marshal(tab.Items)
+		if err != nil {
+			return err
+		}
+		origin, _ := json.Marshal(tab.Origin)
+		source := "(function (origin, items) { if (location.origin !== origin) return;" +
+			" for (var key in items) if (sessionStorage.getItem(key) === null) sessionStorage.setItem(key, items[key]); })(" +
+			string(origin) + "," + string(items) + ");"
+		var added struct {
+			Identifier string `json:"identifier"`
+		}
+		if err := i.call(ctx, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": source}, &added); err != nil {
+			return err
+		}
+		identifier = added.Identifier
+	}
 	if err := i.call(ctx, "Page.navigate", map[string]any{"url": address}, nil); err != nil {
 		return err
 	}
 	i.waitLoaded(ctx)
+	if identifier != "" {
+		_ = i.call(ctx, "Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": identifier}, nil)
+	}
 	return nil
 }
 

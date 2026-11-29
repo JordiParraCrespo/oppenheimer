@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { BrowserAction } from '@oppenheimer/shared/protocol';
+import { BROWSER_UNVERIFIED_ACTIONS, type BrowserAction } from '@oppenheimer/shared/protocol';
 import type {
   HostBrowserOutcome,
   HostBrowserPage,
@@ -207,6 +207,9 @@ function pageText(page: HostBrowserPage): string {
   return lines.join('\n');
 }
 
+/** What any runner that drives a browser is sent: the rest need `browser.verified`. */
+const READS_ON_ANY_RUNNER: ReadonlySet<BrowserAction> = new Set(BROWSER_UNVERIFIED_ACTIONS);
+
 /**
  * What a `use_browser` call came to, in words the model reads. `pictured`
  * says a picture of the page rides the answer. Everything a page says is
@@ -216,6 +219,7 @@ export function describeBrowser(
   outcome: HostBrowserOutcome,
   host: string,
   pictured: boolean,
+  action: BrowserAction,
 ): string {
   switch (outcome.kind) {
     case 'page': {
@@ -230,7 +234,14 @@ export function describeBrowser(
     case 'host_offline':
       return promptText('browser/tools.host-offline', { host });
     case 'not_supported':
-      return promptText('browser/tools.runner-too-old', { host });
+      // A runner that drives a browser but makes none of the checks is sent
+      // only what reads: what it was not sent says so.
+      return promptText(
+        READS_ON_ANY_RUNNER.has(action)
+          ? 'browser/tools.runner-too-old'
+          : 'browser/tools.runner-too-old-verified',
+        { host },
+      );
     case 'timed_out':
       return promptText('browser/tools.timed-out', { host });
     case 'failed': {

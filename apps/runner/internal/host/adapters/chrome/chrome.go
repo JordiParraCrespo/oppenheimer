@@ -7,10 +7,12 @@ package chrome
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/big"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -91,11 +93,17 @@ type Browsers struct {
 
 	mu        sync.Mutex
 	instances map[string]*instance
+	// states numbers page states across every browser this runner starts,
+	// from a random start: a page state is never named twice, so an
+	// approval for a closed browser's page cannot pass on a new one's.
+	states atomic.Int64
 }
 
 // New builds the adapter. Nothing is started until a bot opens a page.
 func New(opts Options) *Browsers {
-	return &Browsers{opts: opts, instances: map[string]*instance{}}
+	b := &Browsers{opts: opts, instances: map[string]*instance{}}
+	b.states.Store(firstState())
+	return b
 }
 
 // Available is the program that would be started.
@@ -137,7 +145,7 @@ func (b *Browsers) Act(ctx context.Context, req domain.BrowserRequest) (domain.B
 		}
 		// used is set here, before the lock is let go: another bot's action
 		// must not reap a browser that has not started yet.
-		inst = &instance{dir: filepath.Join(b.opts.Dir, req.Browser), used: time.Now()}
+		inst = &instance{dir: filepath.Join(b.opts.Dir, req.Browser), used: time.Now(), states: &b.states}
 		b.instances[req.Browser] = inst
 	}
 	b.mu.Unlock()
@@ -232,7 +240,8 @@ type instance struct {
 	session string
 	// snapshot counts the pages answered; listed is what the last one listed
 	// under each ref. An action on a ref is checked against both.
-	snapshot int
+	snapshot int64
+	states   *atomic.Int64
 	listed   map[string]control
 	// held is set while the person on the host has the browser.
 	held *handoff
@@ -247,7 +256,18 @@ type control struct {
 }
 
 // snapshotName is how page state n is named on the wire.
-func snapshotName(n int) string { return "p" + strconv.Itoa(n) }
+func snapshotName(n int64) string { return "p" + strconv.FormatInt(n, 10) }
+
+// firstState is where a runner's page states start: random within the
+// wire's nine digits, with room for half a billion reads after it, so one
+// runner's names do not repeat another start's.
+func firstState() int64 {
+	offset, err := rand.Int(rand.Reader, big.NewInt(400_000_000))
+	if err != nil {
+		return 100_000_000 + time.Now().UnixNano()%400_000_000
+	}
+	return 100_000_000 + offset.Int64()
+}
 
 func (c *cdp) closedErr() error {
 	c.mu.Lock()
@@ -533,14 +553,10 @@ func (i *instance) act(ctx context.Context, req domain.BrowserRequest) (domain.B
 			if err != nil {
 				return domain.BrowserPage{}, err
 			}
-			if point.consequential {
-				return domain.BrowserPage{}, fmt.Errorf("%w: %s submits; use submit, which asks the person", domain.ErrBrowserConsequential, req.Ref)
-			}
 			x, y = point.x, point.y
-		} else if weighty, err := i.eval(ctx, pointedScript+"("+strconv.Itoa(x)+","+strconv.Itoa(y)+")"); err != nil {
+		}
+		if err := i.refuseCommitting(ctx, req, x, y, ""); err != nil {
 			return domain.BrowserPage{}, err
-		} else if weighty == "true" {
-			return domain.BrowserPage{}, fmt.Errorf("%w: the control at (%d, %d) submits; read the page and use submit on its ref", domain.ErrBrowserConsequential, x, y)
 		}
 		if err := i.click(ctx, x, y); err != nil {
 			return domain.BrowserPage{}, err
@@ -551,8 +567,8 @@ func (i *instance) act(ctx context.Context, req domain.BrowserRequest) (domain.B
 			if err != nil {
 				return domain.BrowserPage{}, err
 			}
-			if point.consequential {
-				return domain.BrowserPage{}, fmt.Errorf("%w: %s submits; use submit, which asks the person", domain.ErrBrowserConsequential, req.Ref)
+			if err := i.refuseCommitting(ctx, req, point.x, point.y, ""); err != nil {
+				return domain.BrowserPage{}, err
 			}
 			if err := i.click(ctx, point.x, point.y); err != nil {
 				return domain.BrowserPage{}, err
@@ -571,14 +587,8 @@ func (i *instance) act(ctx context.Context, req domain.BrowserRequest) (domain.B
 				return domain.BrowserPage{}, err
 			}
 			event := keyEventOf(press)
-			if event.Key == "Enter" || event.Key == " " {
-				weighty, err := i.eval(ctx, focusedScript+"("+strconv.FormatBool(event.Key == "Enter")+")")
-				if err != nil {
-					return domain.BrowserPage{}, err
-				}
-				if weighty == "true" {
-					return domain.BrowserPage{}, fmt.Errorf("%w: %s here would submit; use submit on the control's ref", domain.ErrBrowserConsequential, key)
-				}
+			if err := i.refuseCommitting(ctx, req, 0, 0, event.Key); err != nil {
+				return domain.BrowserPage{}, err
 			}
 			if err := i.press(ctx, event); err != nil {
 				return domain.BrowserPage{}, err
@@ -608,8 +618,7 @@ func (i *instance) act(ctx context.Context, req domain.BrowserRequest) (domain.B
 // point is where a ref's control is, and whether it submits something
 // consequential.
 type point struct {
-	x, y          int
-	consequential bool
+	x, y int
 }
 
 // pointOf finds the control req.Ref names, refusing a ref from another page
@@ -637,11 +646,10 @@ func (i *instance) pointOf(ctx context.Context, req domain.BrowserRequest) (poin
 		return point{}, err
 	}
 	var found struct {
-		X, Y          int
-		Consequential bool
-		Missing       bool
-		Covered       bool
-		Changed       string
+		X, Y    int
+		Missing bool
+		Covered bool
+		Changed string
 	}
 	if json.Unmarshal([]byte(raw), &found) != nil {
 		return point{}, errors.New("the page could not be read")
@@ -655,7 +663,47 @@ func (i *instance) pointOf(ctx context.Context, req domain.BrowserRequest) (poin
 	case found.Covered:
 		return point{}, fmt.Errorf("%w: something covers %s now (read it again)", domain.ErrBrowserStale, req.Ref)
 	}
-	return point{x: found.X, y: found.Y, consequential: found.Consequential || listed.consequential}, nil
+	return point{x: found.X, y: found.Y}, nil
+}
+
+// refuseCommitting is the one place an action that presses or types is
+// refused for committing something (`BROWSER_006`): a control by its ref
+// (as listed, or as it is now), what lies under a point, or a key that
+// submits where the focus is. Only a submit, approved on its own, does that.
+func (i *instance) refuseCommitting(ctx context.Context, req domain.BrowserRequest, x, y int, key string) error {
+	var kind, a, b, what string
+	switch {
+	case key != "":
+		if key != "Enter" && key != " " {
+			return nil
+		}
+		kind, a, what = "key", map[bool]string{true: "enter", false: "space"}[key == "Enter"], key+" here"
+	case req.Ref != "":
+		if i.listed[req.Ref].consequential {
+			return fmt.Errorf("%w: %s submits; use submit, which asks the person", domain.ErrBrowserConsequential, req.Ref)
+		}
+		kind, a, what = "ref", req.Ref, req.Ref
+	default:
+		kind, a, b = "point", strconv.Itoa(x), strconv.Itoa(y)
+		what = fmt.Sprintf("the control at (%d, %d)", x, y)
+	}
+	args := strconv.Quote(kind) + "," + jsArg(a) + "," + jsArg(b)
+	commits, err := i.eval(ctx, commitsScript+"("+args+")")
+	if err != nil {
+		return err
+	}
+	if commits == "true" {
+		return fmt.Errorf("%w: %s would submit; use submit on the control's ref, which asks the person", domain.ErrBrowserConsequential, what)
+	}
+	return nil
+}
+
+// jsArg is a number as itself and anything else as a string.
+func jsArg(value string) string {
+	if _, err := strconv.Atoi(value); err == nil {
+		return value
+	}
+	return strconv.Quote(value)
 }
 
 func (i *instance) click(ctx context.Context, x, y int) error {
@@ -731,7 +779,7 @@ func (i *instance) read(ctx context.Context, req domain.BrowserRequest) (domain.
 	}
 	// The page's document is the page's to write, so what was read from it
 	// is held to the answer's limits here, not by the script that read it.
-	i.snapshot++
+	i.snapshot = i.states.Add(1)
 	i.listed = map[string]control{}
 	page := domain.BrowserPage{
 		URL: cutUnits(address, urlMax), Title: cutUnits(listed.Title, titleMax), MoreElements: listed.More,
