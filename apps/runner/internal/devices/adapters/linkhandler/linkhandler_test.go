@@ -14,6 +14,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link/linktest"
 )
 
 const devicesSession = "5b1c2d3e-4f50-4a61-8b72-9c83d4e5f601"
@@ -54,7 +55,7 @@ func (h hostScreens) Open(_ context.Context, device domain.Device) (app.Screen, 
 	return &stillScreen{serial: device.Serial, closed: make(chan struct{})}, nil
 }
 
-func devicesHandler(t *testing.T, broken map[string]bool) (*Handler, *capturedLink) {
+func devicesHandler(t *testing.T, broken map[string]bool) (*Handler, *linktest.Port) {
 	t.Helper()
 	return handlerOver(t, app.New(app.Options{
 		Devices: []domain.Device{
@@ -66,26 +67,23 @@ func devicesHandler(t *testing.T, broken map[string]bool) (*Handler, *capturedLi
 }
 
 // handlerOver is a handler over devices on a link that is up, logging to log.
-func handlerOver(t *testing.T, devices *app.Service, log io.Writer) (*Handler, *capturedLink) {
+func handlerOver(t *testing.T, devices *app.Service, log io.Writer) (*Handler, *linktest.Port) {
 	t.Helper()
-	sent := &capturedLink{}
-	sent.streams.Connected(1)
+	sent := linktest.NewPort()
 	return New(devices, sent, slog.New(slog.NewTextHandler(log, nil)), nil), sent
 }
 
 // lastInfo is the newest device.info sent for the attachment.
-func lastInfo(t *testing.T, sent *capturedLink, attachmentID uint32, serial string) {
+func lastInfo(t *testing.T, sent *linktest.Port, attachmentID uint32, serial string) {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
 	for {
-		sent.mu.Lock()
 		var newest string
-		for _, message := range sent.sent {
+		for _, message := range sent.Sent() {
 			if info, ok := message.(link.DeviceInfo); ok && info.AttachmentID == attachmentID {
 				newest = info.Serial
 			}
 		}
-		sent.mu.Unlock()
 		if newest == serial {
 			return
 		}
@@ -128,7 +126,7 @@ func TestAPickThatCannotOpenKeepsTheOldDevice(t *testing.T) {
 	if h.screenByID(1) == nil {
 		t.Fatal("a failed pick ended the viewer's attachment")
 	}
-	for _, message := range sent.sent {
+	for _, message := range sent.Sent() {
 		if closed, ok := message.(link.AttachmentClosed); ok {
 			t.Fatalf("a failed pick closed the attachment: %+v", closed)
 		}
@@ -173,7 +171,7 @@ type halving struct{}
 
 func (halving) Fit(frame []byte) ([]byte, error) { return frame[:len(frame)/2], nil }
 
-func pumpHandler(t *testing.T, frames [][]byte, fitter app.Fitter, log io.Writer) (*Handler, *capturedLink) {
+func pumpHandler(t *testing.T, frames [][]byte, fitter app.Fitter, log io.Writer) (*Handler, *linktest.Port) {
 	t.Helper()
 	return handlerOver(t, app.New(app.Options{
 		Devices: []domain.Device{{Serial: "UDID-1", Name: "iPhone 17 Pro", Platform: domain.IOS}},
@@ -182,16 +180,16 @@ func pumpHandler(t *testing.T, frames [][]byte, fitter app.Fitter, log io.Writer
 	}), log)
 }
 
-func waitFrameBytes(t *testing.T, sent *capturedLink, want int) string {
+func waitFrameBytes(t *testing.T, sent *linktest.Port, want int) string {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
-	for len(sent.framed()) < want {
+	for len(sent.Framed()) < want {
 		if time.Now().After(deadline) {
-			t.Fatalf("sent %d frame bytes, want %d", len(sent.framed()), want)
+			t.Fatalf("sent %d frame bytes, want %d", len(sent.Framed()), want)
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	return sent.framed()
+	return sent.Framed()
 }
 
 // A simulator's full-resolution frame is larger than the link carries: the
@@ -209,7 +207,7 @@ func TestThePumpSendsTheFittedFrame(t *testing.T) {
 // the stream goes on with the next: it was dropped in silence before.
 func TestAFrameTooLargeForTheLinkIsLoggedAndSkipped(t *testing.T) {
 	huge := bytes.Repeat([]byte{'x'}, 3*link.MaxFrameBytes)
-	var log syncBuffer
+	var log linktest.Log
 	h, sent := pumpHandler(t, [][]byte{huge}, halving{}, &log)
 	h.deviceAttach(link.DeviceAttach{Type: link.TypeDeviceAttach, CommandID: "c", SessionID: devicesSession, AttachmentID: 1}, 1)
 	deadline := time.Now().Add(2 * time.Second)
@@ -222,62 +220,7 @@ func TestAFrameTooLargeForTheLinkIsLoggedAndSkipped(t *testing.T) {
 	if !strings.Contains(log.String(), "unsent=1") {
 		t.Fatalf("the log does not count it: %q", log.String())
 	}
-	if got := sent.framed(); got != "" {
+	if got := sent.Framed(); got != "" {
 		t.Fatalf("an oversized frame went on the link (%d bytes)", len(got))
 	}
-}
-
-// capturedLink is the link as the handler sees it: what it sends and frames,
-// and the link's attachments.
-type capturedLink struct {
-	mu      sync.Mutex
-	sent    []any
-	frames  []byte
-	streams link.Streams
-}
-
-func (c *capturedLink) Send(message any) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.sent = append(c.sent, message)
-	return nil
-}
-
-func (c *capturedLink) SendFrame(_ context.Context, _ uint32, bytes []byte) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.frames = append(c.frames, bytes...)
-	return nil
-}
-
-func (c *capturedLink) Fail(commandID string, err error) {
-	_ = c.Send(link.CommandFailed{Type: "command.failed", CommandID: commandID, Detail: err.Error()})
-}
-
-func (c *capturedLink) Run(_ string, job func()) { job() }
-func (c *capturedLink) Life() context.Context    { return context.Background() }
-func (c *capturedLink) Streams() *link.Streams   { return &c.streams }
-
-func (c *capturedLink) framed() string {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return string(c.frames)
-}
-
-// syncBuffer is a log the pump writes to while the test reads it.
-type syncBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-func (b *syncBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
-}
-
-func (b *syncBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.String()
 }
