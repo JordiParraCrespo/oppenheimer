@@ -36,7 +36,7 @@ pull request with its SHA. Fix every `FAIL` and verify again.
 
 ## 4. Hand it over
 
-Send the user one message, written the way `ketchup` writes an action item
+Send the user one message, in the `bro` voice, written as an action item
 (plain words, pick, evidence, risk):
 
 - the link and what it does, in two lines;

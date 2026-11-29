@@ -1114,7 +1114,11 @@ learn fast what is going on.
   person's pull requests (`list_pull_requests`, queue "mine") and the plan
   (`plan_summary`), skipping what the bot cannot use, and answers with where
   things stand, a line per thread, what waits on the person and the one next
-  move. It only reads. Unlike `oppenheimer`, the person runs it:
+  move. It only reads. Since 2026-11-29 the answer is four plain sentences
+  instead (what was done, where it stands, what waits on the person with the
+  bot's pick, the one next move), with no headings, bullets or tags: the
+  owner found the brief too long to read at a glance and wanted it as short
+  as pstack's `ketchup`, which the repository's `recap` skill replaces. Unlike `oppenheimer`, the person runs it:
   `/recap [topic]`, so a turn's slash command now resolves against the
   built-ins as well as the bot's own skills (`withBuiltInSkills`), and a
   bot's own skill of that name, saved before it was reserved, still wins.
