@@ -1,6 +1,6 @@
 'use client';
 
-import { useSuspenseQuery } from '@oppenheimer/frontend-core/react';
+import { useQuery, useSuspenseQuery } from '@oppenheimer/frontend-core/react';
 import type { GmailConnectionEntity, ScheduledMailEntity } from '../modules/mail';
 import { useConsumerApp } from './context';
 import { mailKeys } from './mail.keys';
@@ -12,6 +12,20 @@ export function useSuspenseGmailConnections() {
   return useSuspenseQuery<GmailConnectionEntity[], Error>({
     queryKey: mailKeys.connections(),
     queryFn: () => app.mail.findConnections(),
+  });
+}
+
+/**
+ * The same accounts without suspending, for a screen that only reads their
+ * health beside something else (a routine's card): fetched only while
+ * `enabled`, and an error there is that screen's to show, not a blank page.
+ */
+export function useGmailConnections({ enabled }: { enabled: boolean }) {
+  const app = useConsumerApp();
+  return useQuery<GmailConnectionEntity[], Error>({
+    queryKey: mailKeys.connections(),
+    queryFn: () => app.mail.findConnections(),
+    enabled,
   });
 }
 

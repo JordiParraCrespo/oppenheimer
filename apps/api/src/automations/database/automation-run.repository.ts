@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
-import { LISTED_RUN_STATUSES } from '@oppenheimer/shared/automations';
+import { type AutomationRunStatus, LISTED_RUN_STATUSES } from '@oppenheimer/shared/automations';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository } from 'typeorm';
 import { AutomationRunMapper } from '../automation-run.mapper';
@@ -71,6 +71,26 @@ const STATUS_SQL = `
   END`;
 
 /**
+ * What a routine run's bot turn kept, for its report (`routine-run-report.policy`):
+ * whether it left words, and whether a `notify` call was stored or refused. It
+ * reads only the turn's own messages (`IDX_bot_message_turn`) and the name and
+ * error flag of each call, never what was written. Null for a session's run.
+ */
+const ROUTINE_TRACE_JOIN = `
+  LEFT JOIN LATERAL (
+    SELECT
+      COALESCE(bool_or(m."role" = 'assistant' AND m."content" <> ''), false) AS "said",
+      COALESCE(bool_or(s.step->>'name' = 'notify' AND s.step->>'isError' = 'false'
+        AND s.step->>'output' IS NOT NULL), false) AS "noticeSent",
+      COALESCE(bool_or(s.step->>'name' = 'notify' AND s.step->>'isError' = 'true'), false) AS "noticeFailed"
+    FROM "bot_message" m
+    LEFT JOIN LATERAL jsonb_array_elements(
+      CASE WHEN m."role" = 'activity' AND jsonb_typeof(m."steps") = 'array' THEN m."steps" ELSE '[]'::jsonb END
+    ) AS s(step) ON true
+    WHERE m."organizationId" = bt."organizationId" AND m."turnId" = bt."id"
+  ) trace ON bt."id" IS NOT NULL`;
+
+/**
  * The read model's one select. It names three tables of the sessions module —
  * `work_session`, `session_turn`, `session_checkout` — which the composite
  * foreign key from `automation_run` already does: execution lives there, and a
@@ -90,13 +110,16 @@ const READ_MODEL_SQL = `
     turn."exitCode" AS "turnExitCode", turn."result" AS "turnResult",
     turn."failureDetail" AS "turnFailureDetail", turn."costUsd" AS "turnCostUsd",
     turn."permissionDenials" AS "turnPermissionDenials", turn."prompt" AS "turnPrompt",
-    ${STATUS_SQL} AS "status"
+    ${STATUS_SQL} AS "status",
+    trace."said" AS "turnSaid", trace."noticeSent" AS "turnNoticeSent",
+    trace."noticeFailed" AS "turnNoticeFailed"
   FROM "automation_run" run
   JOIN "automation" a ON a."id" = run."automationId"
   JOIN "automation_revision" rev ON rev."id" = run."revisionId"
   LEFT JOIN "work_session" ws ON ws."id" = run."sessionId"
   LEFT JOIN "session_turn" turn ON turn."sessionId" = run."sessionId" AND turn."seq" = 1
-  LEFT JOIN "bot_turn" bt ON bt."id" = run."botTurnId"`;
+  LEFT JOIN "bot_turn" bt ON bt."id" = run."botTurnId"
+  ${ROUTINE_TRACE_JOIN}`;
 
 /** Insert a firing and, when it is pending, stage its dispatch — inside the caller's transaction. */
 export async function insertRunWithin(
@@ -629,6 +652,7 @@ export class AutomationRunRepository
     scope: AccessScope,
     automationIds: readonly string[],
     since: Date,
+    statuses: readonly AutomationRunStatus[] = LISTED_RUN_STATUSES,
   ): Promise<Map<string, AutomationRunDigest>> {
     const digests = new Map<string, AutomationRunDigest>();
     if (automationIds.length === 0) return digests;
@@ -644,7 +668,7 @@ export class AutomationRunRepository
           WHERE "automationId" = ANY($${values.length + 1}) AND "status" = ANY($${values.length + 2})
        ) ranked WHERE "rank" <= 6
        ORDER BY "automationId", "rank"`,
-      [...values, [...automationIds], [...LISTED_RUN_STATUSES]],
+      [...values, [...automationIds], [...statuses]],
     );
     for (const row of rows) {
       const automationId = String(row.automationId);

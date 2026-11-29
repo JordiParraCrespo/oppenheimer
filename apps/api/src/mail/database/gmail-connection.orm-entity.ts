@@ -8,6 +8,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import type { GmailWatchCheckOrmEntity } from './gmail-watch-check.orm-entity';
 
 /**
  * A person's Gmail grant, one per Google
@@ -57,4 +58,7 @@ export class GmailConnectionOrmEntity {
 
   @UpdateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   updatedAt!: Date;
+
+  /** Its `gmail_watch_check`, when a read joins it (`leftJoinAndMapOne`); not a column. */
+  watchCheck?: GmailWatchCheckOrmEntity | null;
 }

@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import type { AccessScope } from '@oppenheimer/backend-authz';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { GmailConnectionOrmEntity } from '../database/gmail-connection.orm-entity';
 import { GmailConnectionRepository } from '../database/gmail-connection.repository';
+import { GmailWatchCheckOrmEntity } from '../database/gmail-watch-check.orm-entity';
 import { GmailConnectionMapper } from '../gmail-connection.mapper';
 
 /**
@@ -10,8 +12,10 @@ import { GmailConnectionMapper } from '../gmail-connection.mapper';
  * the poll uses: the marks of the accounts the poll did not read are dropped,
  * so an account watched again after a pause, a deleted routine or a revoked
  * grant starts from now; and a poll that read with a mark since dropped
- * moves nothing. The poll's decisions over a double are
- * `poll-watched-mail.command-handler.spec.ts`.
+ * moves nothing. And the account's health (`gmail_watch_check`): one row per
+ * account however often it is read, an older answer never overwriting a newer
+ * one, read back with the caller's accounts. The poll's decisions over a
+ * double are `poll-watched-mail.command-handler.spec.ts`.
  */
 describe('Gmail connection history marks (integration)', () => {
   let dataSource: DataSource;
@@ -24,7 +28,7 @@ describe('Gmail connection history marks (integration)', () => {
     dataSource = new DataSource({
       type: 'postgres',
       url: db.url,
-      entities: [GmailConnectionOrmEntity],
+      entities: [GmailConnectionOrmEntity, GmailWatchCheckOrmEntity],
     });
     await dataSource.initialize();
     connections = new GmailConnectionRepository(
@@ -102,5 +106,73 @@ describe('Gmail connection history marks (integration)', () => {
 
     await expect(connections.markHistory(loaded, '500')).resolves.toBe(false);
     expect(await markOf(id)).toBeNull();
+  });
+
+  describe('watch health', () => {
+    const scope = (): AccessScope => ({
+      userId,
+      organizationId,
+      teamIds: [],
+      grants: new Map(),
+      bypass: false,
+    });
+    const T1 = new Date('2026-11-29T10:00:00Z');
+    const T2 = new Date('2026-11-29T10:01:00Z');
+
+    it('keeps one row per account, and reads it back with the account', async () => {
+      const id = await insertConnection('100');
+      await connections.recordWatchRead(id, T1, false);
+      await connections.recordWatchRead(id, T2, true);
+
+      const [{ count }]: { count: string }[] = await dataSource.query(
+        `SELECT count(*) FROM "gmail_watch_check" WHERE "connectionId" = $1`,
+        [id],
+      );
+      expect(Number(count)).toBe(1);
+      const [own] = await connections.findAllOwn(scope());
+      expect(own.watchCheck).toEqual({
+        checkedAt: T2,
+        failedAt: null,
+        failure: null,
+        historyResetAt: T2,
+      });
+      expect(own.watchStateAt(T2)).toBe('history_reset');
+    });
+
+    it('never moves a check or a failure back to an older answer', async () => {
+      const id = await insertConnection('100');
+      await connections.recordWatchRead(id, T2, false);
+      await connections.recordWatchRead(id, T1, false);
+      await connections.recordWatchFailure(id, T2, 'rate_limited');
+      await connections.recordWatchFailure(id, T1, 'unavailable');
+
+      const own = (await connections.findOwnById(scope(), id)).unwrap();
+      expect(own.watchCheck).toMatchObject({
+        checkedAt: T2,
+        failedAt: T2,
+        failure: 'rate_limited',
+      });
+    });
+
+    it('says an account failing after its last good read is failing', async () => {
+      const id = await insertConnection('100');
+      await connections.recordWatchRead(id, T1, false);
+      await connections.recordWatchFailure(id, T2, 'unavailable');
+
+      const own = (await connections.findOwnById(scope(), id)).unwrap();
+      expect(own.watchStateAt(T2)).toBe('failing');
+    });
+
+    it('writes nothing for an account deleted before its read was recorded', async () => {
+      const gone = randomUUID();
+      await connections.recordWatchRead(gone, T1, false);
+      await connections.recordWatchFailure(gone, T1, 'unavailable');
+
+      const rows: unknown[] = await dataSource.query(
+        `SELECT 1 FROM "gmail_watch_check" WHERE "connectionId" = $1`,
+        [gone],
+      );
+      expect(rows).toHaveLength(0);
+    });
   });
 });

@@ -392,3 +392,111 @@ export async function insertScheduledMail(
   );
   return rows[0].id;
 }
+
+/**
+ * One of a person's Gmail accounts, written straight into `gmail_connection`
+ * with how the minute's poll last read it (`gmail_watch_check`): the stack
+ * runs no Google. The token is a placeholder nothing opens, so an `active`
+ * account a routine watches is read by the stack's own poll within a minute,
+ * which records it failing; `revoked` is one the poll leaves alone.
+ */
+export async function insertWatchedGmailAccount(
+  botId: string,
+  userId: string,
+  label: string,
+  status: 'active' | 'revoked',
+  check: { checkedAt: Date | null; failedAt?: Date; failure?: string; historyResetAt?: Date },
+): Promise<string> {
+  const rows = await query<{ id: string }>(
+    `WITH c AS (
+       INSERT INTO gmail_connection ("organizationId", "userId", "googleSubject", "accountEmail", label,
+                                     "refreshTokenSealed", status)
+       SELECT bot."organizationId", $2, gen_random_uuid()::text, 'ana@acme.test', $3, '\\x00'::bytea, $8
+         FROM bot WHERE bot.id = $1
+       RETURNING id
+     ), w AS (
+       INSERT INTO gmail_watch_check ("connectionId", "checkedAt", "failedAt", failure, "historyResetAt")
+       SELECT c.id, $4, $5, $6, $7 FROM c
+     )
+     SELECT id FROM c`,
+    [
+      botId,
+      userId,
+      label,
+      check.checkedAt,
+      check.failedAt ?? null,
+      check.failure ?? null,
+      check.historyResetAt ?? null,
+      status,
+    ],
+  );
+  return rows[0].id;
+}
+
+/**
+ * One run of a bot routine, written straight into `automation_run`: skipped
+ * with `skipReason`, or dispatched to a finished turn of the bot whose
+ * messages are `messages` (an assistant line, an activity line's calls). A
+ * turn of a real model is what makes these; the card only reads them.
+ */
+export async function insertRoutineRun(
+  routineId: string,
+  run:
+    | { skipReason: string; at: Date }
+    | {
+        at: Date;
+        messages: { role: 'assistant' | 'activity'; content?: string; steps?: unknown[] }[];
+      },
+): Promise<string> {
+  const [routine] = await query<{ organizationId: string; botId: string; revisionId: string }>(
+    `SELECT "organizationId", "botId", "currentRevisionId" AS "revisionId" FROM automation WHERE id = $1`,
+    [routineId],
+  );
+  let turnId: string | null = null;
+  if (!('skipReason' in run)) {
+    await query(
+      `INSERT INTO bot_conversation (id, "organizationId", "botId", kind)
+       VALUES ($2, $1, $2, 'console') ON CONFLICT (id) DO NOTHING`,
+      [routine.organizationId, routine.botId],
+    );
+    const [turn] = await query<{ id: string }>(
+      `INSERT INTO bot_turn ("organizationId", "botId", "conversationId", status, origin, provider, model, "createdAt")
+       VALUES ($1, $2, $2, 'completed', 'routine', 'glm', 'glm-5', $3) RETURNING id`,
+      [routine.organizationId, routine.botId, run.at],
+    );
+    turnId = turn.id;
+    for (const [position, message] of run.messages.entries()) {
+      await query(
+        `INSERT INTO bot_message ("organizationId", "botId", "conversationId", "turnId", role, content, steps, position)
+         VALUES ($1, $2, $2, $3, $4, $5, $6::jsonb, $7)`,
+        [
+          routine.organizationId,
+          routine.botId,
+          turnId,
+          message.role,
+          message.content ?? '',
+          JSON.stringify(message.steps ?? []),
+          position,
+        ],
+      );
+    }
+  }
+  const [inserted] = await query<{ id: string }>(
+    `INSERT INTO automation_run ("organizationId", "automationId", "revisionId", cause, "causeKey",
+                                 "causeSummary", outcome, "skipReason", "botTurnId", "dispatchedAt", "createdAt")
+     VALUES ($1, $2, $3, 'manual', gen_random_uuid()::text, '{"label":"Run now","text":"","eventType":"manual"}'::jsonb,
+             $4, $5, $6, $7, $8)
+     RETURNING id`,
+    [
+      routine.organizationId,
+      routineId,
+      routine.revisionId,
+      'skipReason' in run ? 'skipped' : 'dispatched',
+      'skipReason' in run ? run.skipReason : null,
+      turnId,
+      'skipReason' in run ? null : run.at,
+      run.at,
+    ],
+  );
+  return inserted.id;
+}

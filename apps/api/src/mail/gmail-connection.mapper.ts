@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import { GmailConnectionOrmEntity } from './database/gmail-connection.orm-entity';
 import { GmailConnectionEntity } from './domain/gmail-connection.entity';
-import { GmailConnectionResponseDto } from './dtos/gmail-connection.response.dto';
+import {
+  GmailConnectionResponseDto,
+  GmailWatchResponseDto,
+} from './dtos/gmail-connection.response.dto';
 
 @Injectable()
 export class GmailConnectionMapper
@@ -37,18 +40,34 @@ export class GmailConnectionMapper
         scopes: record.scopes ?? [],
         status: record.status,
         historyId: record.historyId,
+        watchCheck: record.watchCheck
+          ? {
+              checkedAt: record.watchCheck.checkedAt,
+              failedAt: record.watchCheck.failedAt,
+              failure: record.watchCheck.failure,
+              historyResetAt: record.watchCheck.historyResetAt,
+            }
+          : null,
       },
     });
   }
 
-  /** Never the token: the account, its name and its state. */
-  toResponse(entity: GmailConnectionEntity): GmailConnectionResponseDto {
+  /** Never the token: the account, its name, its state and how the poll last read it. */
+  toResponse(entity: GmailConnectionEntity, now = new Date()): GmailConnectionResponseDto {
     const dto = new GmailConnectionResponseDto();
     dto.id = entity.id;
     dto.accountEmail = entity.accountEmail;
     dto.label = entity.label;
     dto.status = entity.status;
     dto.connectedAt = entity.createdAt.toISOString();
+    const check = entity.watchCheck;
+    dto.watch = Object.assign(new GmailWatchResponseDto(), {
+      state: entity.watchStateAt(now),
+      checkedAt: check?.checkedAt?.toISOString() ?? null,
+      failedAt: check?.failedAt?.toISOString() ?? null,
+      failure: check?.failure ?? null,
+      historyResetAt: check?.historyResetAt?.toISOString() ?? null,
+    });
     return dto;
   }
 }

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import type { GmailWatchFailure } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { In, IsNull, Repository } from 'typeorm';
 import type { GmailConnectionEntity } from '../domain/gmail-connection.entity';
@@ -8,6 +9,7 @@ import { GmailConnectionMapper } from '../gmail-connection.mapper';
 import { MailResource } from '../mail.resource';
 import { GmailConnectionOrmEntity } from './gmail-connection.orm-entity';
 import type { GmailConnectionRepositoryPort } from './gmail-connection.repository.port';
+import { GmailWatchCheckOrmEntity } from './gmail-watch-check.orm-entity';
 
 @Injectable()
 export class GmailConnectionRepository
@@ -75,6 +77,37 @@ export class GmailConnectionRepository
     return records.map((record) => this.mapper.toDomain(record));
   }
 
+  async recordWatchRead(connectionId: string, at: Date, historyReset: boolean): Promise<void> {
+    // A connection deleted mid-poll has no row to hold it: insert nothing then.
+    await this.repository.manager.query(
+      `INSERT INTO "gmail_watch_check" ("connectionId", "checkedAt", "historyResetAt")
+       SELECT $1::uuid, $2::timestamptz, CASE WHEN $3::boolean THEN $2::timestamptz END
+        WHERE EXISTS (SELECT 1 FROM "gmail_connection" WHERE "id" = $1::uuid)
+       ON CONFLICT ("connectionId") DO UPDATE SET
+         "checkedAt" = GREATEST("gmail_watch_check"."checkedAt", EXCLUDED."checkedAt"),
+         "historyResetAt" = COALESCE(EXCLUDED."historyResetAt", "gmail_watch_check"."historyResetAt"),
+         "updatedAt" = now()`,
+      [connectionId, at, historyReset],
+    );
+  }
+
+  async recordWatchFailure(
+    connectionId: string,
+    at: Date,
+    failure: GmailWatchFailure,
+  ): Promise<void> {
+    await this.repository.manager.query(
+      `INSERT INTO "gmail_watch_check" ("connectionId", "failedAt", "failure")
+       SELECT $1::uuid, $2::timestamptz, $3::varchar
+        WHERE EXISTS (SELECT 1 FROM "gmail_connection" WHERE "id" = $1::uuid)
+       ON CONFLICT ("connectionId") DO UPDATE SET
+         "failedAt" = EXCLUDED."failedAt", "failure" = EXCLUDED."failure", "updatedAt" = now()
+       WHERE "gmail_watch_check"."failedAt" IS NULL
+          OR "gmail_watch_check"."failedAt" <= EXCLUDED."failedAt"`,
+      [connectionId, at, failure],
+    );
+  }
+
   async markRevoked(connection: GmailConnectionEntity): Promise<void> {
     await this.repository.update(
       { id: connection.id, organizationId: connection.organizationId },
@@ -95,8 +128,13 @@ export class GmailConnectionRepository
    * even a caller who can read every row of the workspace reads only their own.
    */
   private ownQuery(scope: AccessScope) {
-    return this.scopedQuery(scope).andWhere('connection.userId = :userId', {
-      userId: scope.userId,
-    });
+    return this.scopedQuery(scope)
+      .andWhere('connection.userId = :userId', { userId: scope.userId })
+      .leftJoinAndMapOne(
+        'connection.watchCheck',
+        GmailWatchCheckOrmEntity,
+        'watchCheck',
+        '"watchCheck"."connectionId" = connection.id',
+      );
   }
 }

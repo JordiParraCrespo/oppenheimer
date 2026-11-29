@@ -2601,6 +2601,36 @@
           "signHow": "Send x-oppenheimer-signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of “<t>.<body>” with this secret>. Requests more than five minutes old are refused.",
           "done": "Done",
           "failed": "Could not make the URL."
+        },
+        "recent": "Recent runs",
+        "outcome": {
+          "queued": "Queued",
+          "running": "Running",
+          "quiet": "Ran, nothing to tell you",
+          "replied": "Ran and wrote in the chat",
+          "completed": "Ran",
+          "failed": "Failed",
+          "cancelled": "Stopped",
+          "expired": "Expired before it could run"
+        },
+        "notice": {
+          "sent": "Inbox notice sent",
+          "failed": "Inbox notice not delivered"
+        },
+        "health": {
+          "gmail": "Gmail",
+          "account": "Gmail · {{account}}",
+          "ok": "Checked {{when}}",
+          "unchecked": "Not checked yet",
+          "disconnected": "Disconnected: reconnect it in Settings → Mail. No mail is being checked.",
+          "failing": {
+            "disconnected": "Could not be read since {{when}}: reconnect it in Settings → Mail.",
+            "rate_limited": "Gmail's limit was reached at {{when}}; new mail waits for the next check.",
+            "unavailable": "Could not be read since {{when}}; it is tried again every minute."
+          },
+          "historyReset": "Checked {{when}}. Gmail dropped its history at {{reset}}, so mail from before then was not checked.",
+          "missing": "This Gmail account is no longer connected. Ask the bot in chat to watch another.",
+          "loadFailed": "Could not read how this routine's Gmail account is doing."
         }
       },
       "homeHost": {

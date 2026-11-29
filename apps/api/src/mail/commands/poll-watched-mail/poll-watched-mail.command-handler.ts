@@ -7,7 +7,7 @@ import { ReceiveInboundDeliveryCommand } from '../../../inbound-events/commands/
 import { MailWatchResolver } from '../../application/mail-watch.resolver';
 import type { GmailConnectionRepositoryPort } from '../../database/gmail-connection.repository.port';
 import type { GmailConnectionEntity } from '../../domain/gmail-connection.entity';
-import { watchedConnections } from '../../domain/mail-watch.policy';
+import { watchedConnections, watchFailureOf } from '../../domain/mail-watch.policy';
 import { GMAIL_DELIVERY_EVENT } from '../../infrastructure/gmail-event-normalizer.util';
 import { GMAIL_CONNECTION_REPOSITORY } from '../../mail.di-tokens';
 import { PollWatchedMailCommand } from './poll-watched-mail.command';
@@ -22,7 +22,9 @@ import { PollWatchedMailCommand } from './poll-watched-mail.command';
  * routine starts watching starts from now, and so does one watched again
  * after a pause or a reconnect: the mark of an account the poll does not
  * read is dropped. History Gmail no longer keeps starts again from now. One
- * account failing does not stop the others.
+ * account failing does not stop the others. Each read, or its failure, is
+ * recorded once per account (`gmail_watch_check`), so its routines can tell
+ * an empty mailbox from one nobody could read; nothing per message is kept.
  */
 @CommandHandler(PollWatchedMailCommand)
 export class PollWatchedMailCommandHandler
@@ -65,6 +67,10 @@ export class PollWatchedMailCommandHandler
             connectionId: connection.id,
             error: error instanceof Error ? error.message : String(error),
           });
+          // Best effort: the next minute's read records the account again.
+          await this.connections
+            .recordWatchFailure(connection.id, command.now, watchFailureOf(error))
+            .catch(() => undefined);
           return 0;
         }
       }),
@@ -92,6 +98,7 @@ export class PollWatchedMailCommandHandler
     }
     // Only from the mark it read: a read that overlapped another moves nothing.
     if (read.to !== read.from) await this.connections.markHistory(connection, read.to);
+    await this.connections.recordWatchRead(connection.id, now, read.historyReset);
     return read.delivery?.messages.length ?? 0;
   }
 }

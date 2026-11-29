@@ -216,6 +216,7 @@ export {
   useCancelScheduledMail,
   useConnectGmail,
   useDisconnectGmail,
+  useGmailConnections,
   useRenameGmailConnection,
   useStartGmailConnection,
   useSuspenseGmailConnections,

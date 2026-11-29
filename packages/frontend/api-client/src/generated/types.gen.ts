@@ -2710,6 +2710,22 @@ export type AutomationResponseDto = {
     updatedAt: string;
 };
 
+export type BotRoutineRunResponseDto = {
+    id: string;
+    status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'skipped' | 'expired';
+    skipReason?: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | null;
+    cause: 'schedule' | 'event' | 'manual';
+    /**
+     * A completed turn: `replied` when it wrote in the chat, `quiet` when it wrote nothing. Null otherwise.
+     */
+    report?: 'quiet' | 'replied' | null;
+    /**
+     * `sent` once an Inbox notice was stored, `failed` when every one it tried was refused; null when it sent none.
+     */
+    notice?: 'sent' | 'failed' | null;
+    createdAt: string;
+};
+
 export type RoutineWebhookResponseDto = {
     /**
      * The start of the URL’s token.
@@ -2751,6 +2767,10 @@ export type BotRoutineResponseDto = {
      * Its latest run over the listed window; null when it has none.
      */
     lastRun?: AutomationRunSummaryResponseDto | null;
+    /**
+     * Its latest runs over the listed window, newest first, at most six: skipped and expired ones included.
+     */
+    recentRuns: Array<BotRoutineRunResponseDto>;
     /**
      * Its webhook URL, once one is issued; null without one. Only a routine with a webhook trigger can have one.
      */
@@ -3494,6 +3514,20 @@ export type GoogleCalendarEventsResponseDto = {
     accounts: Array<GoogleCalendarAccountReadResponseDto>;
 };
 
+export type GmailWatchResponseDto = {
+    /**
+     * `ok`, `unchecked` before any read, `disconnected` when Google dropped the grant, `failing` when the latest read failed, `history_reset` when Gmail no longer kept the history the poll stood on in the last day.
+     */
+    state: 'ok' | 'unchecked' | 'disconnected' | 'failing' | 'history_reset';
+    checkedAt?: string | null;
+    failedAt?: string | null;
+    failure?: 'disconnected' | 'rate_limited' | 'unavailable' | null;
+    /**
+     * The last time the poll had to start again from now; mail from the gap woke nothing.
+     */
+    historyResetAt?: string | null;
+};
+
 export type GmailConnectionResponseDto = {
     id: string;
     accountEmail: string;
@@ -3509,6 +3543,7 @@ export type GmailConnectionResponseDto = {
      * When it was first connected.
      */
     connectedAt: string;
+    watch: GmailWatchResponseDto;
 };
 
 export type StartGmailConnectionRequest = {

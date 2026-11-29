@@ -32,6 +32,7 @@ import { UpdateGmailConnectionHttpController } from './commands/update-gmail-con
 import { UpdateMailDraftCommandHandler } from './commands/update-mail-draft/update-mail-draft.command-handler';
 import { GmailConnectionOrmEntity } from './database/gmail-connection.orm-entity';
 import { GmailConnectionRepository } from './database/gmail-connection.repository';
+import { GmailWatchCheckOrmEntity } from './database/gmail-watch-check.orm-entity';
 import { MailSendOrmEntity } from './database/mail-send.orm-entity';
 import { MailSendRepository } from './database/mail-send.repository';
 import { GmailConnectionMapper } from './gmail-connection.mapper';
@@ -118,7 +119,11 @@ const queryHandlers: Provider[] = [
   imports: [
     CqrsModule,
     QueueModule,
-    TypeOrmModule.forFeature([GmailConnectionOrmEntity, MailSendOrmEntity]),
+    TypeOrmModule.forFeature([
+      GmailConnectionOrmEntity,
+      GmailWatchCheckOrmEntity,
+      MailSendOrmEntity,
+    ]),
     AuthzKernelModule.forFeature([MailResource]),
     InboundEventsModule,
   ],
