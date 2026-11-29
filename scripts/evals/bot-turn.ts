@@ -74,6 +74,8 @@ export interface Turn {
   searches?: number;
   /** Tools the model called by the bare name, which Claude Code never ran ("No such tool"). */
   unprefixed?: string[];
+  /** The tokens the turn's model calls took in (cache reads and writes counted) and wrote. */
+  usage?: { input: number; output: number };
 }
 
 export interface TurnRequest {
@@ -142,6 +144,7 @@ function messagesApi(apiKey: string, model: string): Transport['turn'] {
     const messages: Anthropic.MessageParam[] = [{ role: 'user', content: request.message }];
     const calls: TurnCall[] = [];
     const said: Turn['blocks'] = [];
+    const usage = { input: 0, output: 0 };
     for (let turn = 1; turn <= request.maxTurns; turn++) {
       const response = await client.messages.create({
         model,
@@ -158,12 +161,17 @@ function messagesApi(apiKey: string, model: string): Transport['turn'] {
         ),
         messages,
       });
+      usage.input +=
+        response.usage.input_tokens +
+        (response.usage.cache_read_input_tokens ?? 0) +
+        (response.usage.cache_creation_input_tokens ?? 0);
+      usage.output += response.usage.output_tokens;
       for (const block of response.content)
         if (block.type === 'text') said.push({ text: block.text, after: calls.length });
       const uses = response.content.filter(
         (block): block is Anthropic.ToolUseBlock => block.type === 'tool_use',
       );
-      if (uses.length === 0) return { calls, answer: answerOf(said), blocks: said };
+      if (uses.length === 0) return { calls, answer: answerOf(said), blocks: said, usage };
       const results: Anthropic.ToolResultBlockParam[] = [];
       for (const use of uses) {
         const made = await runCall(request.tools, use.name, use.input);
@@ -178,7 +186,7 @@ function messagesApi(apiKey: string, model: string): Transport['turn'] {
       messages.push({ role: 'assistant', content: response.content });
       messages.push({ role: 'user', content: results });
     }
-    return { calls, answer: answerOf(said), blocks: said, stopped: 'max_turns' };
+    return { calls, answer: answerOf(said), blocks: said, stopped: 'max_turns', usage };
   };
 }
 
@@ -272,6 +280,7 @@ function claudeCode(model: string): Transport['turn'] {
     let stopped: string | undefined;
     let searches = 0;
     const unprefixed: string[] = [];
+    const usage = { input: 0, output: 0 };
     try {
       for await (const message of query({
         prompt: request.message,
@@ -322,6 +331,11 @@ function claudeCode(model: string): Transport['turn'] {
           }
         } else if (message.type === 'result') {
           tally(message.modelUsage);
+          for (const counts of Object.values(message.modelUsage ?? {})) {
+            usage.input +=
+              counts.inputTokens + counts.cacheReadInputTokens + counts.cacheCreationInputTokens;
+            usage.output += counts.outputTokens;
+          }
           if (message.subtype !== 'success') stopped = message.subtype;
         }
       }
@@ -334,6 +348,7 @@ function claudeCode(model: string): Transport['turn'] {
       calls,
       answer: answerOf(said),
       blocks: said,
+      usage,
       searches,
       ...(unprefixed.length > 0 ? { unprefixed } : {}),
       ...(stopped ? { stopped } : {}),
