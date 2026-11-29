@@ -6,8 +6,9 @@ import { UpdateUtilityModelCommand } from './update-utility-model.command';
 
 /**
  * Settings → Model providers, Utility: the workspace's choice, replaced
- * whole. A provider it has no credential for yet is taken: the server's
- * model answers until the credential is there. The schema has already held
+ * whole. A provider it has no credential for yet is taken: nothing is sent
+ * anywhere until the credential is there, never to the server's model
+ * (`UtilityLlmResolver`). The schema has already held
  * the model to its provider's catalog.
  */
 @CommandHandler(UpdateUtilityModelCommand)
