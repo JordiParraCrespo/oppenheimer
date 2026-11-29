@@ -134,6 +134,17 @@ describe('AemetForecastMapper warnings', () => {
     expect(feed.coveredUntil).toEqual(new Date('2026-12-01T22:59:59Z'));
   });
 
+  it('reads the Canaries’ reach, written with no offset in winter ("WET (UTC)")', () => {
+    const feed = AemetForecastMapper.toWarningsFeed(fixture('CAP_AFAC65_RSS.xml'));
+    expect(feed.coveredUntil).toEqual(new Date('2026-12-01T23:59:59Z'));
+  });
+
+  it('refuses a body that is not a CAP alert rather than reading it as a warning not in force', () => {
+    for (const body of ['', '<html><body>Servicio no disponible</body></html>']) {
+      expect(() => AemetForecastMapper.toWarning(body)).toThrow();
+    }
+  });
+
   it('refuses a feed without its full-state item rather than reading it as no warnings', () => {
     expect(() => AemetForecastMapper.toWarningsFeed('<rss><channel/></rss>')).toThrow();
   });

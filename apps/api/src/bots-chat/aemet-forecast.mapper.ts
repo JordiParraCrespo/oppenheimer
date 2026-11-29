@@ -170,7 +170,12 @@ export class AemetForecastMapper {
 
   /** A CAP warning in force, or null for one that is not (a test, a cancellation). */
   static toWarning(xml: string): WeatherWarning | null {
-    if (xmlFirstText(xml, 'status') !== 'Actual') return null;
+    const status = xmlFirstText(xml, 'status');
+    // A body that is not a CAP alert (a maintenance page, a cut file) is unread, never "not in force".
+    if (xmlElements(xml, 'alert').length === 0 || status === null) {
+      throw new AemetFeedUnreadableError(promptText('weather/tools.feed-no-info'));
+    }
+    if (status !== 'Actual') return null;
     if (xmlFirstText(xml, 'msgType') === 'Cancel') return null;
     const infos = xmlElements(xml, 'info');
     const info =
@@ -202,13 +207,14 @@ export class AemetForecastMapper {
 /** "… a 23:59 01-12-2026 CET (UTC+1)." as an instant, or null when the sentence is not there. */
 function coveredUntilOf(description: string): Date | null {
   const match =
-    / a (\d{2}):(\d{2}) (\d{2})-(\d{2})-(\d{4}) [A-Z]+ \(UTC([+-]\d{1,2})(?::?(\d{2}))?\)/.exec(
+    / a (\d{2}):(\d{2}) (\d{2})-(\d{2})-(\d{4}) [A-Z]+ \(UTC(?:([+-]\d{1,2})(?::?(\d{2}))?)?\)/.exec(
       description,
     );
   if (!match) return null;
   const [, hour, minute, day, month, year, offsetHours, offsetMinutes] = match;
-  const offset =
-    Number(offsetHours) * 60 + Math.sign(Number(offsetHours)) * Number(offsetMinutes ?? 0);
+  // "WET (UTC)" in the Canaries' winter carries no offset: it is zero.
+  const hours = Number(offsetHours ?? 0);
+  const offset = hours * 60 + Math.sign(hours) * Number(offsetMinutes ?? 0);
   const local = Date.UTC(
     Number(year),
     Number(month) - 1,

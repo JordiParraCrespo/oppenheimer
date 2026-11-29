@@ -5,6 +5,32 @@
  */
 export const AEMET_FILES: Readonly<Record<string, { text: string; encoding: 'latin1' | 'utf8' }>> =
   {
+    'CAP_AFAC65_RSS.xml': {
+      encoding: 'utf8',
+      text: `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>AEMET - Avisos de fenómenos meteorológicos adversos - Canarias</title>
+    <link>https://www.aemet.es/es/eltiempo/prediccion/avisos?k=coo</link>
+    <description>Avisos de fenómenos meteorológicos adversos según el Plan Meteoalerta de la Agencia Estatal de Meteorología (AEMET) para Canarias.</description>
+    <language>es</language>
+    <copyright>https://www.aemet.es/es/nota_legal</copyright>
+    <pubDate>2026-11-28T22:50:02+00:00</pubDate>
+    <lastBuildDate>2026-11-28T22:50:02+00:00</lastBuildDate>
+    <image>
+      <url>https://www.aemet.es/imagenes/gif/logo_AEMET_web.gif</url>
+    </image>
+    <item>
+      <title>Estado completo de avisos para Canarias. No hay avisos para Canarias</title>
+      <description>Fichero tar.gz que contiene todos los avisos para Canarias de 22:50 28-11-2026 WET (UTC) a 23:59 01-12-2026 WET (UTC).</description>
+      <link>https://www.aemet.es/documentos_d/eltiempo/prediccion/avisos/cap/Z_CAP_C_LEMM_20261128225002_AFAC65.tar.gz</link>
+      <guid>Z_CAP_C_LEMM_20261128225002_AFAC65.tar.gz</guid>
+      <pubDate>2026-11-28T22:50:02+00:00</pubDate>
+    </item>
+  </channel>
+</rss>
+`,
+    },
     'CAP_AFAC69_RSS.xml': {
       encoding: 'utf8',
       text: `<?xml version="1.0" encoding="UTF-8"?>

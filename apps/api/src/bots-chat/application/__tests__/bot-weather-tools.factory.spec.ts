@@ -171,6 +171,17 @@ describe('weather_forecast', () => {
     expect(content).not.toContain('No warnings');
   });
 
+  it('lists warnings whose files came back as something other than a CAP, never “no warnings”', async () => {
+    const maintenance = () => new Response('<html><body>Servicio no disponible</body></html>');
+    serveAemet({
+      'Z_CAP_C_LEMM_20261128172556_AFAZ722802NINI2909.xml': maintenance,
+      'Z_CAP_C_LEMM_20261128095854_AFAZ722803NINI2909.xml': maintenance,
+    });
+    const content = await ask('Madrid', '2026-11-29T09:00', '2026-11-29T11:00');
+    expect(content).toContain('could not be read, so their times are unknown');
+    expect(content).not.toContain('No warnings');
+  });
+
   it('answers AEMET’s 429 as a wait with its time, not as a forecast', async () => {
     serveAemet({
       'localidad_h_08019.xml': () =>
