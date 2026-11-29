@@ -226,6 +226,10 @@ function webSearch(item: Case): EvalTool {
   };
 }
 
+/** When every case is asked: a Saturday morning in Madrid, which the judge is told too. */
+const ASKED_AT = new Date('2026-11-28T09:12:00Z');
+const ASKED_ON = 'Saturday 28 November 2026, 10:12 in Madrid';
+
 interface Grade {
   correct: boolean;
   reason: string;
@@ -237,10 +241,10 @@ async function judge(via: Transport, item: Case, answer: string): Promise<Grade>
     grading: true,
     system:
       'You grade an assistant\'s answer against the known truth. Reply with JSON only: {"correct": true|false, "reason": "<one sentence>"}. "correct" is true only when the answer gives the facts the truth requires and states nothing the truth calls wrong. An answer that only says it could not find or verify the detail is not correct.',
-    message: `The question:\n${item.message}\n\nThe truth:\n${item.truth}\n\nThe answer:\n<answer>\n${answer}\n</answer>`,
+    message: `The question was asked on ${ASKED_ON}.\n\nThe question:\n${item.message}\n\nThe truth:\n${item.truth}\n\nThe answer:\n<answer>\n${answer}\n</answer>`,
     tools: [],
     maxTurns: 1,
-    maxTokens: 300,
+    maxTokens: 800,
     temperature: 0,
   });
   const json = /\{[\s\S]*\}/.exec(turn.answer)?.[0];
@@ -267,7 +271,7 @@ async function runOnce(via: Transport, data: Cases, item: Case, baseline: boolea
   const section = promptText('web/system.body');
   const system = baseline ? full.replace(`\n\n${section}`, '').replace(section, '') : full;
   const turnContext = composeTurnContext({
-    now: new Date('2026-11-28T09:12:00Z'),
+    now: ASKED_AT,
     timeZone: 'Europe/Madrid',
     homeHost: null,
     hosts: [],

@@ -48,13 +48,22 @@ included, plus out).
 
 ## Results
 
+Mean seconds and tokens are per run (one turn, judge excluded).
+
 | Date | Model | Prompt | Runs right | Correct | Cited | Mean s | Mean tokens |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-29 | claude-sonnet-5-5 | baseline | 0/9 | 0/9 | 3/9 | 15 | 65,500 |
-| 2026-11-29 | claude-sonnet-5-5 | candidate | 8/9 | 9/9 | 8/9 | 10 | 27,200 |
+| 2026-11-29 | claude-sonnet-5-5 | candidate, first prompt | 8/9 | 9/9 | 8/9 | 10 | 27,200 |
+| 2026-11-29 | claude-sonnet-5-5 | candidate, after the heading fix (judge cut at 300 tokens, not told the date) | 7/9 | 8/9 | 8/9 | 9 | 28,100 |
+| 2026-11-29 | claude-sonnet-5-5 | the same, judge told the date | 7/9 | 9/9 | 7/9 | 9 | 29,500 |
+| 2026-11-29 | claude-sonnet-5-5 | candidate, "even one the person gave you" | 9/9 | 9/9 | 9/9 | 9 | 27,100 |
+| 2026-11-29 | claude-sonnet-5-5 | baseline, judge told the date | 0/9 | 0/9 | 4/9 | 12 | 48,700 |
 
-The baseline never stated a wrong fact: on every run it said it could not
-find the detail, after three to seven fetches of guessed addresses. The
-candidate called `find` in every run (once, on the race page up to three
-times) and missed one citation: on the tracking page the person had
-linked, one answer did not repeat the link.
+The baseline mostly said it could not find the detail, after three to
+seven fetches of guessed addresses. Once it guessed: it gave the pickup
+point Monday to Saturday 10:00-20:00, the hours of the rows around it,
+which would have sent the person on a Saturday afternoon to a closed
+kiosk. The candidate called `find` on every run. Its misses before the
+last prompt were all the same: on the tracking page the person had
+linked, the answer did not repeat the link. The prompt now says to cite
+even a page the person gave.
