@@ -23,6 +23,7 @@ const page = (over: Partial<SessionTranscriptPage>): SessionTranscriptPage => ({
   vendorUrl: null,
   entries: [],
   nextCursor: null,
+  startCursor: null,
   atEnd: false,
   hasEarlier: false,
   restarted: false,

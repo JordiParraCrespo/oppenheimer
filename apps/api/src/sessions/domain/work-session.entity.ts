@@ -134,8 +134,12 @@ export interface CreateWorkSessionProps {
 export interface CreateCloudSessionProps {
   /** Chosen before the vendor is asked, so the vendor's agent can carry it. */
   id: string;
-  /** What the vendor started under that id. */
-  cloudRun: SessionCloudRunEntity;
+  /**
+   * What the vendor started under that id; null for a Claude Code session
+   * started on claude.ai that the browser extension brought here, which no
+   * vendor run of ours describes.
+   */
+  cloudRun: SessionCloudRunEntity | null;
   organizationId: string;
   projectId: string;
   createdByUserId: string;
@@ -237,7 +241,8 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
    * A requested cloud session: the row, its slug and its first entry, with
    * the id the vendor's agent was started under. No host is owed a job, so it
    * raises nothing: what the vendor says next is written to its log by
-   * whoever reads it (`CloudSessionSyncResolver`).
+   * whoever reads it (`CloudSessionSyncResolver`). An adopted Claude Code
+   * session (`adoptedCloudEntries`) is one too, with no vendor run.
    */
   static requestCloud(props: CreateCloudSessionProps): WorkSessionEntity {
     return new WorkSessionEntity({
@@ -480,6 +485,12 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     return reportHash && reportHash !== ackedReportHash ? reportHash : null;
   }
 
+  /** The last turn's end, read or not: what the Inbox's reminder times from. */
+  get lastReport(): { hash: string; at: Date } | null {
+    const { reportHash, reportAt } = this.props;
+    return reportHash && reportAt ? { hash: reportHash, at: reportAt } : null;
+  }
+
   /** Left out of the console's sidebar until the person shows hidden sessions. */
   get hidden(): boolean {
     return this.props.hidden;
@@ -544,6 +555,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
       lastObservedState: this.props.lastObservedState,
       observedSince: this.props.observedSince,
       reportHash: this.props.reportHash,
+      reportAt: this.props.reportAt,
       ackedReportHash: this.props.ackedReportHash,
       launch: this.props.launch,
       projectId: this.props.projectId,
@@ -579,6 +591,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     this.props.lastObservedState = fold.lastObservedState;
     this.props.observedSince = fold.observedSince;
     this.props.reportHash = fold.reportHash;
+    this.props.reportAt = fold.reportAt;
     this.props.ackedReportHash = fold.ackedReportHash;
     this.props.launch = fold.launch;
     this.props.projectId = fold.projectId ?? this.props.projectId;

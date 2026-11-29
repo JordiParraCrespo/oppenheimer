@@ -1,4 +1,9 @@
-import type { CreateSessionDto, Scope, StartCloudSessionDto } from '@oppenheimer/shared';
+import type {
+  CreateSessionDto,
+  GmailTrackDto,
+  Scope,
+  StartCloudSessionDto,
+} from '@oppenheimer/shared';
 import type {
   AutomationOverlapPolicy,
   AutomationPausedReason,
@@ -111,6 +116,8 @@ export interface GithubTriggerConfig {
 export interface GmailTriggerConfig {
   connectionId: string;
   filter: TriggerFilter;
+  /** A stateful watch (`gmailTrackSchema`); null wakes on each new mail, from now. */
+  track: GmailTrackDto | null;
 }
 
 /**

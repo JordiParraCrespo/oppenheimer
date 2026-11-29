@@ -137,6 +137,7 @@ const (
 	CapabilityTerminalDrive            = "terminal.drive"
 	CapabilityComputerUse              = "computer.use"
 	CapabilityBrowserUse               = "browser.use"
+	CapabilityBrowserVerified          = "browser.verified"
 	CapabilitySessionWindowsList       = "session.windows.list"
 	CapabilitySessionChangesRead       = "session.changes.read"
 	CapabilitySessionWindowAgent       = "session.window.agent"
@@ -1023,6 +1024,10 @@ type BrowserAct struct {
 	Keys      []string `json:"keys,omitempty"`
 	Seconds   int      `json:"seconds,omitempty"`
 	Picture   bool     `json:"picture,omitempty"`
+	Snapshot  string   `json:"snapshot,omitempty"`
+	Label     string   `json:"label,omitempty"`
+	Details   []string `json:"details,omitempty"`
+	Confirm   string   `json:"confirm,omitempty"`
 }
 
 // BrowserPage is the `browser.page` message.
@@ -1037,14 +1042,18 @@ type BrowserPage struct {
 	TextTruncated bool                  `json:"textTruncated,omitempty"`
 	Image         string                `json:"image,omitempty"`
 	Closed        bool                  `json:"closed,omitempty"`
+	Snapshot      string                `json:"snapshot,omitempty"`
+	HandedOff     bool                  `json:"handedOff,omitempty"`
+	Submitted     string                `json:"submitted,omitempty"`
 }
 
 // BrowserPageElements is BrowserPage.Elements.
 type BrowserPageElements struct {
-	Ref   string `json:"ref"`
-	Role  string `json:"role"`
-	Name  string `json:"name"`
-	Value string `json:"value,omitempty"`
+	Ref           string `json:"ref"`
+	Role          string `json:"role"`
+	Name          string `json:"name"`
+	Value         string `json:"value,omitempty"`
+	Consequential bool   `json:"consequential,omitempty"`
 }
 
 // AttachmentDirectOffer is the `attachment.direct.offer` message.

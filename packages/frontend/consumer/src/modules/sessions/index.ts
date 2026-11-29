@@ -64,6 +64,7 @@ export {
   type SessionCloudRun,
   SessionEntity,
   type SessionGroup,
+  type SessionLastReport,
   type SessionLaunch,
   type SessionNotice,
   type SessionPort,

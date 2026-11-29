@@ -22,7 +22,7 @@
 > permissions with nobody watching (§3), which repositories run (§4),
 > turns and takeover (§5, §6).
 
-The 2026-09-26 export (`design/version1/Routines.dc.html`, drawn inside
+The 2026-09-26 export (`Routines.dc.html`, drawn inside
 `SessionsConsole.dc.html`) gives the console a routines page, which the
 evening export's copy calls **Automations**; the rename is in the copy
 only, and this note keeps `routine` for the model as the frames and

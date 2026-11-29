@@ -20,7 +20,7 @@ export const Route = createFileRoute(
   '/_authenticated/automations_/$automationId/sessions/$sessionId',
 )({
   component: RunSessionRoute,
-  staticData: { pane: 'full', bar: 'own' },
+  staticData: { pane: 'full', bar: 'own', tabBar: 'hidden' },
 });
 
 function RunSessionRoute() {

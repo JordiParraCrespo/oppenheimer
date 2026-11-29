@@ -53,19 +53,20 @@ export function takenMessages(
 }
 
 /**
- * The accounts a poll reads, each with the filters of the triggers that
- * watch it: a trigger reads only an account of its own workspace, so a
- * subject naming another workspace's connection reads nothing.
+ * The accounts a poll reads, each with what the triggers that watch it ask
+ * (their filters, their tracked watches): a trigger reads only an account of
+ * its own workspace, so a subject naming another workspace's connection
+ * reads nothing.
  */
-export function watchedConnections<C extends { id: string; organizationId: string }, F>(
-  connections: readonly C[],
-  watched: readonly { organizationId: string; subjectRef: string; filters: F }[],
-): { connection: C; filters: F }[] {
+export function watchedConnections<
+  C extends { id: string; organizationId: string },
+  S extends { organizationId: string; subjectRef: string },
+>(connections: readonly C[], watched: readonly S[]): { connection: C; subject: S }[] {
   return connections.flatMap((connection) => {
     const subject = watched.find(
       (each) =>
         each.subjectRef === connection.id && each.organizationId === connection.organizationId,
     );
-    return subject ? [{ connection, filters: subject.filters }] : [];
+    return subject ? [{ connection, subject }] : [];
   });
 }

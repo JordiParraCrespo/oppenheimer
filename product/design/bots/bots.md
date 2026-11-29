@@ -1,6 +1,6 @@
 # Bots: a general bot, end to end
 
-The 2026-10-13 and 2026-10-14 exports (`../../mockups/version1/Bots.dc.html`,
+The 2026-10-13 and 2026-10-14 exports (`Bots.dc.html`,
 `BotSettings.dc.html`, `catalog.js`) draw the **Employees** section: a
 sidebar of bots in groups, a chat with each, and a settings page per bot.
 This note is what gets built first: **one general bot**, one you create
@@ -221,7 +221,10 @@ worker runs it and streams what happens back to the chat.
     host the task failed on, and never moves a task off a host the person
     named: there it names the hosts that could run it and asks; a session it only watches, or a task
     that fails on its own merits, is reported, not retried, as before (the
-    `failed` wake); it
+    `failed` wake); it keeps its own context for the conversation, sending
+    heavy reading to a session or `delegate` and keeping only what they
+    report, and closes a session it started once its work is done and
+    nothing is left to come back to (2026-11-28); it
     works only in a known project's repository or a folder it was given;
     it follows a session already on the task rather than starting a
     second; it says "started", not "done", checks in the same turn that the
@@ -1312,7 +1315,7 @@ agent's, in a session, where Claude Code ships them.
 | `answer_session` | Answer the question or permission dialog a session's agent waits on, through the Inbox's own command (built 2026-10-27). The bot unblocks a session it follows with it rather than sending the person to the session, and says why it answered as it did. Under Full access every answer is the bot's, destructive ones included; under Auto letting a destructive dialog through (a recursive delete, a forced push, a history rewrite, dropping data, `sudo`) is a card of its own offering only that call, past every grant (2026-11-10). It follows the task it unblocked unless `watch` is false, so the task's end wakes the bot (2026-11-10, `bot-subscriptions.md` §3) | ask |
 | `read_session` | A session's recent log in words: tasks and follow-ups with their sender, the agent working, blocked or done, questions, failures, stops. The log only, never the terminal or the agent's conversation (built 2026-10-27; "recent output" was the plan). `after_seq` reads only what followed an entry; `send_to_session` and `answer_session` name the entry their input followed (2026-10-29) | auto |
 | `search_sessions` | Search every session of the workspace, on any host and closed ones included, for words in its name and log (tasks, follow-ups, the agent's results, notes, questions, failures): web-search syntax, best first, at most 2 excerpts per session, each with the session's id for `read_session`; filters `host_id`, `project_id`, `since`. Not the agents' transcripts (2026-11-09; below) | auto |
-| `stop_session` / `close_session` | Stop it, or close and clean up. `close_session` is the sessions' own close (`CloseSessionCommand`: push each branch, remove the worktree; unpushed work kept unless `accept_unpushed_work`) and only for a session whose origin is `bot`; any other is refused before a card, the person's to close. The `failed` wake offers it once the person is told, so a failed start does not stay in the sidebar (built 2026-11-09) | ask |
+| `stop_session` / `close_session` | Stop it, or close and clean up. `close_session` is the sessions' own close (`CloseSessionCommand`: push each branch, remove the worktree; unpushed work kept unless `accept_unpushed_work`) and only for a session this bot started (origin `bot` and its own `botId`, since 2026-11-28; another bot's was allowed before); any other is refused before a card, the person's or that bot's to close, and `get_session` says "started by: you" for a bot's own. The `failed` wake offers it once the person is told, so a failed start does not stay in the sidebar (built 2026-11-09); the `completed` wake has the bot close a session it started once nothing is left to come back to (a read-only look reported, work merged or pushed) and keep one a pull request in review, unpushed work or a likely follow-up still hangs on, saying why (2026-11-28) | ask |
 | `restart_session` | Bring a stopped session back in the worktrees it has, through the sessions' own restart (`RestartSessionCommand`, the console's Restart): what opening it does for a person, so a bot whose session stopped idle (`../runner/runner.md` §5) or with its host carries on rather than sending the person to open it. Only a stopped session on a host; a running, closed or cloud one is refused before a card. `send_to_session` on a stopped session is refused before its card with the way back. Added 2026-11-24 | ask |
 | `list_folders` | Browse a host's folders | auto |
 | `run_command` | Run one program on a host and read its exit code, stdout and stderr in the same turn, only what that host's own policy allows (below; built 2026-11-07) | ask |
@@ -1543,6 +1546,84 @@ page's picture in the chat.
 
 On the wire it is `browser.act` and `browser.page`, gated on the
 `browser.use` capability (`../foundations/protocol.md`).
+
+#### Signing in and submitting
+
+Added 2026-11-29 (#1143). A bot with a browser reached sign-in pages it
+was told to stop at, and checkouts and booking forms it was told to ask
+about in the chat, with nothing but its prompt between a click and a
+purchase. Public lookups stay on the structured tools or a fetch; this is
+for the dynamic tasks left.
+
+- **Refs belong to a page state.** Every answer names one (`p12`) and the
+  bot gives it back with a ref. The runner refuses (`BROWSER_007`, nothing
+  done) a ref from an older answer, a ref the page no longer has (a control
+  the page replaced inherits no ref), a control whose role or name changed
+  since it was listed, and one something now covers. Read afresh, the bot
+  acts on the new ref.
+- **Sign-in is the person's, on the same browser.** `use_browser` action
+  `handoff` closes the bot's headless browser and opens the same profile, at
+  the same page, in a window on the host's screen (a Mac's desktop, or the
+  X or Wayland display the runner sees; `BROWSER_009` with none, so a
+  headless server signs in through `runner desktop`'s screen or not at
+  all). The bot is refused every action (`BROWSER_008`) until the person
+  closes the window; its next action carries on headless at the page they
+  left, with their cookies (session cookies included) and the tab's session
+  storage on every origin it was on (where an OAuth flow keeps its state
+  and PKCE verifier, often on the app's origin before the tab goes on to
+  the identity provider) carried across each restart in memory. The
+  storage is reported as each page writes it, by a script that runs before
+  the page's own, and filed under the origin the browser names for the
+  writing page, so a page can only ever report its own origin's. A page can
+  see that script, as it can see any automation. Nothing they type passes through the runner or reaches
+  the chat. Same tab means the same profile at the same page, cookies and session
+  storage: a headless Chrome cannot be shown, so the window is a second
+  start of it, and the tab's history does not carry.
+- **Browsing is not submitting.** The page marks a control that submits
+  something consequential: what submits a form (judged by what the element
+  is, whatever its ARIA role says) unless the method it sends with, its own
+  `formmethod` first, is `get` (a search), or a control named buy, pay, order, book, send,
+  post, delete, sign up and the like, in English, Spanish, Catalan, German,
+  French, Italian and Portuguese. `click` on one is refused (`BROWSER_006`),
+  and so is what the runner cannot judge: a click at a point that lands in
+  a frame, on a label of such a control or on anything clickable named that
+  way; Enter (with any modifier) on anything but a link or a button that does
+  not commit (any field whatever its ARIA role, a multi-line one included),
+  unless its form says it only gets (a chat sends on Enter or
+  Ctrl+Enter; a new line goes in with `type`); Space on such a control; and
+  a click by ref whose point lands on such a control inside the one the ref
+  names. A wrongly marked control only needs a card. A miss is
+  still possible (a control with no words, a page script that commits on an
+  ordinary click), which is why the prompt's rule stays: nothing
+  consequential except through `submit_in_browser`.
+- **An older runner only reads.** A runner that did not name
+  `browser.verified` makes none of these checks, so it is sent no click,
+  type, key, back, handoff or submit (the bot is told it is too old); it
+  still opens and reads pages until it updates itself.
+- **A ref needs its page state.** Refs are numbered by position, so a ref
+  sent without `snapshot` is refused too (`BROWSER_007`) rather than read
+  against the latest page. Page states are numbered across every
+  browser a runner starts, from a random start, so a state is never named
+  twice and an approval for a closed browser's page never passes on a new
+  one's.
+- **`submit_in_browser`** is the one way to press it: a tool of its own,
+  `asks: 'card'` and per call, so every submit is its own card under every
+  preset, Full access included, and no "always" covers the next one. The
+  card shows the control's label, the details it commits to (a total, dates,
+  a recipient) and the text that will confirm it. The host presses it only
+  on the page state the bot read, with that label, while the page still
+  shows every detail as a whole value (`42.00 EUR` is not shown by
+  `142.00 EUR`, nor `3 Dec` by `13 Dec`), in its text or in what its fields
+  hold (a recipient, a date, a message; never a password) (else `BROWSER_007`, nothing pressed: changed details
+  need a new card), and refuses a confirmation text already on the page.
+- **Success needs evidence.** After the press the runner waits up to 20
+  seconds for the confirmation text: `confirmed` when it shows,
+  `unconfirmed` when it does not or the page cannot be read. It presses at
+  most once; the approved call's command id is the approval's, so a retried
+  job gets the first answer, and a second try finds the page state moved on
+  (`BROWSER_007`). The bot says it succeeded only on `confirmed`; on
+  `unconfirmed`, a timeout or a browser failure it says the outcome is
+  unknown and never submits again.
 
 #### The host's switches
 
@@ -1827,7 +1908,7 @@ one.
 |------|------|---------|
 | `delegate` | Up to 4 subagents in parallel inside the turn, each on one self-contained task with the context the bot gives it, reading only: the turn's read-only tools (list, get, recall, web search, `web_fetch`), behind the same scopes, owner's roles and per-turn budget, no card and no `delegate` of their own, so one level deep. 3 run at once, each stops after 90 s and 8 steps, all of them when the turn is stopped; one failing never fails the rest. What they answer comes back fenced as data and the bot answers the person; the chat draws a line per subagent (task, how it ended, its answer, the tools it called, its tokens, counted as the turn's), and while the call runs, the same lines hang under the turn's live line as they work (waiting, running with its clock, or how it ended, each opening to the tools it has called so far), from a frame the bot's stream sends each time one moves and never stores. 2 calls a turn. Ours, not the engine's: Claude Code's subagents are off (issue #444) | auto |
 | `web_search` | From the engine (the provider runs it) | auto |
-| `web_fetch` | Ours, not the engine's: http(s) to public addresses only, refusing loopback, private and link-local ones (every address a name resolves to, and every redirect, checked; the connection pinned to the checked address), 15 s and 2 MB a fetch, text pages only, 10 a turn | auto |
+| `web_fetch` | Ours, not the engine's: http(s) to public addresses only, refusing loopback, private and link-local ones (every address a name resolves to, and every redirect, checked; the connection pinned to the checked address), 15 s and 2 MB a fetch, text pages only, 10 a turn. Without `find` it answers the page's start; with `find` (2026-11-29), a literal of up to 200 characters, it searches the whole text read and answers up to 5 passages around the first matches, each with where it starts and the heading above it, and says whether no match means the page was read whole, cut at 2 MB or came out nearly empty. Every turn offering it is told to verify a search snippet on the page it points to, take each detail from the source responsible for it, cite the page and mark what it could not confirm as unverified | auto |
 | `show_image` | Shows the person up to 4 images a call (8 a turn) under the reply, by each image's own address: fetched like `web_fetch` (public addresses only, every redirect checked), at most 5 MB, known by its bytes as PNG, JPEG, GIF or WebP (never SVG), stored as the chat's own image (`bot_attachment`, no person as its uploader) and carried by a message of the bot's after the call's line, named by the caption the bot gave or the address's file name. The bot does not see them; a later turn's history names what it showed (built 2026-10-28) | auto |
 
 ### 4.8 Never given to a bot
@@ -2513,6 +2594,7 @@ The decisions it produced:
   on`. `research/lessons-from-grok-bot.md` had left computer use "on the
   bot's own loop" out for the same reason, which this keeps.
 - 2026-11-11: **bots use a browser on a host** (§4.2, "Using a browser").
+- 2026-11-29: **sign-in handoff and verified submits** (§4.2, "Signing in and submitting").
   The owner asked for it beside computer use. `use_browser` drives a browser
   of the bot's own on a host through the runner, reads a page as elements
   with refs and acts on a ref, and needs no image input. Its own switch on
@@ -2742,3 +2824,15 @@ The decisions it produced:
   the shorter name. Only the words change, in the bots' approval chip and
   the sessions' permission chip alike: the stored value is still `auto`,
   and what the level does is unchanged.
+- 2026-11-28: **a bot hands the heavy work off and tidies up after it**
+  (§2, "Working on code through sessions"; §4.2's `close_session`). The
+  owner wants a bot's own context kept for the conversation, and its
+  finished sessions out of the sidebar. A bot now sends heavy reading (a
+  whole repository, long logs, what its own tools cannot read) to a session
+  and several separate lookups to `delegate`, asking each for a short
+  report, and `delegate` is also for one lookup that would bring back far
+  more than its answer. A session it started that finished is closed once
+  nothing is left to come back to, and kept, with the reason said, while a
+  pull request in review, unpushed work or a likely follow-up hangs on it;
+  until now only a failed one was closed. A bot may close only a session it
+  started itself: another bot's is now refused too. `pnpm eval:bot-session-housekeeping`.

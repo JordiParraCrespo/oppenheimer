@@ -128,6 +128,12 @@ export const sessionTranscriptPageSchema = z.object({
   entries: z.array(sessionTranscriptEntrySchema),
   /** Pass as `cursor` for what follows; null when nothing could be read. */
   nextCursor: z.string().nullable(),
+  /**
+   * Pass as `cursor` to read this page again from its first entry, which a
+   * reader that could not take all of it in at once (a bot, whose answer has a
+   * size) continues it from; null when nothing could be read.
+   */
+  startCursor: z.string().nullable(),
   /** Nothing follows yet: the agent has written no more than this. */
   atEnd: z.boolean(),
   /**
