@@ -21,8 +21,8 @@ import type { InboxReportEntity } from './inbox-report.entity';
  * a `report` is a problem an unattended agent sent with its pictures, there
  * until it is answered; a `task` is one an agent made, there until its person
  * takes it up (a TODO day, a session, or Dismiss). An `unattended` session is
- * one whose turn ended and that nobody has opened for
- * {@link UNATTENDED_AFTER_MS}: it waits for someone to move it forward.
+ * one whose turn ended {@link UNATTENDED_AFTER_MS} ago and that has sat at
+ * its prompt since, read or not: it waits for someone to move it forward.
  */
 export type InboxItemKind =
   | 'session'
@@ -83,15 +83,15 @@ export interface InboxSources {
 
 /** What the Inbox lists beyond its sources, as the reader set it on this device. */
 export interface InboxOptions {
-  /** Whether a session left unread for {@link UNATTENDED_AFTER_MS} is listed. */
+  /** Whether a session left at its prompt for {@link UNATTENDED_AFTER_MS} is listed. */
   unattended: boolean;
   /** Sessions the reader muted from their row: never listed as unattended. */
   muted?: ReadonlySet<string>;
 }
 
 /**
- * How long a session's finished turn sits unread (the row's blue dot) before
- * the Inbox lists it as waiting to be moved forward.
+ * How long a session sits at its prompt after a turn ends, read or not,
+ * before the Inbox lists it as waiting to be moved forward.
  */
 const UNATTENDED_AFTER_MS = 30 * 60_000;
 
@@ -175,13 +175,29 @@ function turnEndedAt(session: SessionEntity): Date {
 }
 
 /**
- * A session left unread by its unread turn (`unreadReport`, `turn:<seq>`),
- * which no other event in its log moves: a Done or a snooze stays on that
- * turn, and the next turn left unread is a new occurrence. A row from an API
- * that does not say falls back to when the turn ended.
+ * A session left at its prompt by the turn that left it there (`turn:<seq>`),
+ * which no other event in its log moves, reading it included: a Done or a
+ * snooze stays on that turn, and the next turn's end is a new occurrence. A
+ * row from an API that does not say falls back to when the turn ended.
  */
 function unattendedItemKey(session: SessionEntity): string {
-  return `unattended:${session.id}:${session.unreadReport ?? turnEndedAt(session).toISOString()}`;
+  const turn =
+    session.lastReport?.hash ?? session.unreadReport ?? turnEndedAt(session).toISOString();
+  return `unattended:${session.id}:${turn}`;
+}
+
+/**
+ * When the session came back to its prompt and has sat there since, or null
+ * when it is not at its prompt after a turn: working, waiting on you,
+ * stopped, closing, closed, or never given a turn. Reading the turn does not
+ * move it. A row from an API that does not name its last turn counts only
+ * while it is unread.
+ */
+function idleSince(session: SessionEntity): Date | null {
+  if (!session.isLive || session.isClosing) return null;
+  if (session.state !== 'idle' && session.state !== 'ready-for-review') return null;
+  if (session.lastReport) return session.lastReport.at;
+  return session.state === 'ready-for-review' ? turnEndedAt(session) : null;
 }
 
 function runItemKey(run: { id: string }): string {
@@ -247,10 +263,10 @@ export function sessionItems(
 }
 
 /**
- * The sessions whose turn ended (blue: `ready-for-review`) at least
- * {@link UNATTENDED_AFTER_MS} before `now` with nobody opening them. Opening
- * one reads its report, and it leaves. Dated from when the turn ended, so the
- * row's age says how long it has waited.
+ * The sessions whose turn ended at least {@link UNATTENDED_AFTER_MS} before
+ * `now` and that have sat at their prompt since, whether or not anybody read
+ * the turn. One leaves when it goes back to work or is marked done. Dated
+ * from when the turn ended, so the row's age says how long it has waited.
  */
 function unattendedItems(
   sessions: readonly SessionEntity[],
@@ -260,10 +276,9 @@ function unattendedItems(
 ): InboxItem[] {
   const items: InboxItem[] = [];
   for (const session of sessions) {
-    if (session.state !== 'ready-for-review' || session.isClosing) continue;
     if (muted.has(session.id)) continue;
-    const since = turnEndedAt(session);
-    if (now - since.getTime() < UNATTENDED_AFTER_MS) continue;
+    const since = idleSince(session);
+    if (!since || now - since.getTime() < UNATTENDED_AFTER_MS) continue;
     items.push({
       kind: 'unattended',
       session,

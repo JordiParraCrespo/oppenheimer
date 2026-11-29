@@ -6,6 +6,7 @@ import {
   SESSION_STATES,
   SESSION_TRANSCRIPT_CURSOR_MAX,
   SESSION_TRANSCRIPT_FROM,
+  SESSION_TRANSCRIPT_PAGE_MAX,
   type SessionGroup,
   type SessionTranscriptPage,
 } from '@oppenheimer/shared';
@@ -43,7 +44,10 @@ import {
   sessionReadBudgetSpentRefusal,
   sessionReadCost,
 } from '../domain/bot-session-read-budget.policy';
-import { describeTranscriptPage } from '../domain/bot-session-transcript.policy';
+import {
+  decodeTranscriptResume,
+  describeTranscriptPage,
+} from '../domain/bot-session-transcript.policy';
 import { describeSharedFiles } from '../domain/bot-shared-file.policy';
 import {
   cut,
@@ -288,7 +292,7 @@ export class BotHostToolsFactory implements BotToolArea {
           `- project: ${projectLabel(session.projectId, projects)}`,
           `- host: ${session.hostId ?? promptText('sessions/tools-host.get-session-none-runs-vendors')}`,
           `- agent: ${session.agent}`,
-          `- started by: ${session.origin}`,
+          `- started by: ${startedBy(session, context.botId)}`,
           `- where: ${session.folderPath ? `folder ${session.folderPath}` : `branch ${session.branch ?? 'none yet'}`}`,
           `- last activity: ${formatToolTime(session.lastEventAt, context.timeZone)}`,
           `- stopped: ${session.stoppedAt ? formatToolTime(session.stoppedAt, context.timeZone) : 'no'}`,
@@ -405,6 +409,10 @@ export class BotHostToolsFactory implements BotToolArea {
         if (context.budget.overspent(SESSION_READ_BUDGET_KEY, SESSION_READ_CHARS_PER_TURN)) {
           throw new BotToolRefusal(sessionReadBudgetSpentRefusal());
         }
+        // A resume cursor reads its page again from the page's start, at the
+        // most a page holds: however few entries this call asks for, the
+        // re-read reaches past where the last answer stopped.
+        const resume = input.cursor ? decodeTranscriptResume(input.cursor) : null;
         const [session, page] = await Promise.all([
           this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
             new FindSessionQuery({ scope: context.owner, sessionId: input.session_id }),
@@ -413,13 +421,18 @@ export class BotHostToolsFactory implements BotToolArea {
             new FindSessionTranscriptQuery({
               scope: context.owner,
               sessionId: input.session_id,
-              cursor: input.cursor,
-              limit: input.limit,
+              cursor: resume ? resume.cursor : input.cursor,
+              limit: resume ? SESSION_TRANSCRIPT_PAGE_MAX : input.limit,
               from: input.from,
             }),
           ),
         ]);
-        const content = describeTranscriptPage(session, page, context.timeZone);
+        const content = describeTranscriptPage(
+          session,
+          page,
+          context.timeZone,
+          resume ?? undefined,
+        );
         context.budget.spend(SESSION_READ_BUDGET_KEY, sessionReadCost(content));
         return content;
       },
@@ -650,4 +663,13 @@ function describeTurn(turn: NonNullable<WorkSessionEntity['latestTurn']>): strin
   }
   if (turn.failureDetail) lines.push(`- failure: ${cut(turn.failureDetail, 500)}`);
   return lines;
+}
+
+/**
+ * Who started a session, as `get_session` says it: a bot's own session is
+ * "you", so it can tell the ones it may close from another bot's.
+ */
+function startedBy(session: { origin: string; botId: string | null }, botId: string): string {
+  if (session.origin !== 'bot') return session.origin;
+  return session.botId === botId ? 'you (this bot)' : 'another bot';
 }

@@ -120,7 +120,8 @@ export class BotProjectToolsFactory implements BotToolArea {
         const project = await this.commandBus.execute<CreateProjectCommand, ProjectEntity>(
           new CreateProjectCommand({ scope: context.owner, input: dto }),
         );
-        return `Created project ${project.id} "${project.name}".\n${describeProjectInFull(project, context)}`;
+        const next = promptText('plan/tools-projects.create-project-next', { id: project.id });
+        return `Created project ${project.id} "${project.name}".\n${describeProjectInFull(project, context)}\n${next}`;
       },
     });
   }

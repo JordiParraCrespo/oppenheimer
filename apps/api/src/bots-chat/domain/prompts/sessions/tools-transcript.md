@@ -38,7 +38,7 @@ Its conversation started over since your cursor, so this reads it from its start
 
 <!-- fragment: page-entries-dropped -->
 
-{{dropped}} entries were left out for size.
+{{dropped}} entries, or pieces of a long one, were left out for size.
 
 <!-- fragment: page-earlier-turns -->
 
@@ -59,3 +59,11 @@ That is all so far. To read what comes next later, pass cursor "{{nextCursor}}".
 <!-- fragment: page-more -->
 
 More follows: read_session_transcript with cursor "{{nextCursor}}".
+
+<!-- fragment: page-continued -->
+
+This picks up where your last read of the page stopped (at [continued] when that was inside a message): nothing before it is repeated.
+
+<!-- fragment: page-resume -->
+
+The page goes on past what one answer holds: it stops at [continues]. read_session_transcript with cursor "{{resumeCursor}}" reads on from exactly there, without skipping or repeating any text.

@@ -27,6 +27,8 @@ export class WakeOnWhatsappCommand extends CommandBase {
   readonly voiceNote: boolean;
   /** An image: the turn fetches it when it starts, and the bot sees it. */
   readonly image: boolean;
+  /** The words of the earlier message it replies to, or null (`channelTurn`). */
+  readonly repliesTo: string | null;
 
   constructor(props: CommandProps<WakeOnWhatsappCommand>) {
     super(props);
@@ -42,5 +44,6 @@ export class WakeOnWhatsappCommand extends CommandBase {
     this.text = props.text;
     this.image = props.image;
     this.voiceNote = props.voiceNote;
+    this.repliesTo = props.repliesTo;
   }
 }

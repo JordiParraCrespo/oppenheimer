@@ -195,6 +195,14 @@ describe('a turn that ends', () => {
     expect(sessionGroup(read, NOW)).toBe('idle');
   });
 
+  // The Inbox times its reminder from the turn's end, read or not: a read, or
+  // a heartbeat repeating the end, must not move it.
+  it('keeps when the turn ended across the read and the heartbeats after it', () => {
+    const ended = [observed('working', secondsAgo(30)), observed('done', secondsAgo(6))];
+    const read = running(...ended, ackOf(running(...ended)), observed('done', secondsAgo(2)));
+    expect(read.reportAt).toEqual(secondsAgo(6));
+  });
+
   it('is ready for review again when the next turn ends, after the last was read', () => {
     const first = [observed('working', secondsAgo(60)), observed('done', secondsAgo(50))];
     const fold = running(

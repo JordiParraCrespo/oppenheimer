@@ -577,39 +577,53 @@ interface InboxDockAction {
 
 /**
  * InboxDock — under the deck, the moves every card shares: Previous and Next
- * as quiet round buttons, and between them Done, the large light one, where
- * the card in hand can be put away (`done`; a card that waits on an answer
- * has none, and only its answers take it off the deck). Each button's name
- * is under it, with its key where there is a keyboard.
+ * as quiet round buttons, and between them Done, the large light one, which
+ * every card has. `note` is a short line over them, for what Done leaves as
+ * it is (an agent that keeps waiting on an answer); Done names it as its
+ * description. Each button's name is under it, with its key where there is a
+ * keyboard.
  */
 function InboxDock({
   previous,
   next,
   done,
+  note,
   className,
   ...props
 }: Omit<React.ComponentProps<'div'>, 'children'> & {
   previous: InboxDockAction;
   next: InboxDockAction;
-  done?: InboxDockAction;
+  done: InboxDockAction;
+  note?: React.ReactNode;
 }) {
+  const noteId = React.useId();
   const actions: { action: InboxDockAction; glyph: React.ReactNode; main?: boolean }[] = [
     { action: previous, glyph: <ChevronLeftIcon aria-hidden /> },
-    ...(done ? [{ action: done, glyph: <CheckIcon aria-hidden />, main: true }] : []),
+    { action: done, glyph: <CheckIcon aria-hidden />, main: true },
     { action: next, glyph: <ChevronRightIcon aria-hidden /> },
   ];
   return (
     <div
       role="toolbar"
       data-slot="inbox-dock"
-      className={cn('flex justify-center px-6 pt-3 pb-8', className)}
+      className={cn('flex flex-col items-center gap-3 px-6 pt-3 pb-8', className)}
       {...props}
     >
+      {note ? (
+        <p
+          id={noteId}
+          data-slot="inbox-dock-note"
+          className="max-w-[44ch] text-balance text-center text-[12px] text-fg-subtle"
+        >
+          {note}
+        </p>
+      ) : null}
       <div className="flex items-start gap-4">
         {actions.map(({ action, glyph, main }) => (
           <div key={action.label} className="flex w-14 flex-col items-center gap-1">
             <ButtonPrimitive
               aria-label={action.label}
+              aria-describedby={main && note ? noteId : undefined}
               disabled={action.disabled}
               onClick={action.onClick}
               className={cn(

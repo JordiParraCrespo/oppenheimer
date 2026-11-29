@@ -5,7 +5,7 @@ someone outside it: to watch, or to type. Asked for on 2026-10-08 ("share
 a session with a public link", then "people should be able to write as
 well and only read too", then "some kind of protection like anyone or some
 user"), and built that day as bearer links. Rebuilt on 2026-10-13 to the
-`ShareSession` design (`../../mockups/version1/ShareSession.dc.html`, and the
+`ShareSession` design (`ShareSession.dc.html`, and the
 Share dialog of `SessionsConsole (pages).dc.html`): one share per session,
 at one address, for named people or anyone signed in. What the links were,
 and why they changed, is under [Superseded](#superseded-links-2026-10-08).

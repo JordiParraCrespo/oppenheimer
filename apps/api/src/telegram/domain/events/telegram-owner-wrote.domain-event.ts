@@ -23,6 +23,12 @@ export class TelegramOwnerWroteDomainEvent extends DomainEvent {
   readonly command: 'message' | 'new' | 'stop';
   /** What they wrote; empty for a command. */
   readonly text: string;
+  /**
+   * The words of the earlier message of the chat this one replies to (quoted
+   * on Telegram), or null: the bot answers about that message. Absent on
+   * events staged before 2026-11-29.
+   */
+  readonly repliesTo?: string | null;
 
   constructor(props: DomainEventProps<TelegramOwnerWroteDomainEvent>) {
     super(props);
@@ -34,5 +40,6 @@ export class TelegramOwnerWroteDomainEvent extends DomainEvent {
     this.conversationStartsAt = props.conversationStartsAt;
     this.command = props.command;
     this.text = props.text;
+    this.repliesTo = props.repliesTo ?? null;
   }
 }

@@ -1,6 +1,6 @@
 # Where a session runs, and the layout on a host
 
-The 2026-10-14 export (`design/version1/SessionsConsole (where).dc.html`,
+The 2026-10-14 export (`SessionsConsole (where).dc.html`,
 `Settings (where).dc.html`) makes **where a session runs** a choice. Until
 now every session was a git worktree, the blank terminal included (`../foundations/scope.md`, `../runner/runner.md`
 §5, `../foundations/api-modules-and-data-model.md`). This note says what each choice is, how the runner lays out what

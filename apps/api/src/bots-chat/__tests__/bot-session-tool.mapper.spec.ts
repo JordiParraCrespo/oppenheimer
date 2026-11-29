@@ -66,7 +66,11 @@ describe('planSession', () => {
 
   it('asks for a project or a folder, and for a host when there is no default', () => {
     expect(planSession({ task: 'x' }, null, HOME)).toEqual({
-      refusal: 'Give a project_id (to work in one of its repositories) or a folder on the host.',
+      refusal: expect.stringContaining('named neither a project_id'),
+    });
+    // A repository alone names no project: refused, never matched to one.
+    expect(planSession({ task: 'x', repository: 'acme/app' }, null, HOME)).toEqual({
+      refusal: expect.stringContaining('repository acme/app was given without a project_id'),
     });
     expect(planSession({ task: 'x', folder: '/srv/app' }, null, null)).toMatchObject({
       refusal: expect.stringContaining('Ask which host to use'),
