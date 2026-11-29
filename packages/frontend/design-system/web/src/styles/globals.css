@@ -1606,3 +1606,17 @@
     grid-row: 1 / span 2;
   }
 }
+
+/* iOS zooms the page into any field it focuses whose text is under 16px (a
+   picker's search opening with focus, the composer, a terminal's input), and
+   stays zoomed after. On iOS alone, a field's text is at least 16px; outside
+   every layer, so it holds over a `text-sm` on the field. Other browsers keep
+   the sizes as drawn. */
+@supports (-webkit-touch-callout: none) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+  textarea,
+  select,
+  [contenteditable]:not([contenteditable='false']) {
+    font-size: max(16px, 1em);
+  }
+}
