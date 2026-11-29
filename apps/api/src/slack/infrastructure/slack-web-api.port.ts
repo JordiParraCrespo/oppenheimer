@@ -13,6 +13,18 @@ export interface SlackPosted {
   ts: string;
 }
 
+/** A channel as `conversations.info` describes it to the app, the fields a watch reads. */
+export interface SlackChannelInfo {
+  id: string;
+  /** Its name without the `#`; null when Slack gives none. */
+  name: string | null;
+  /** Whether the app's bot user is in it: Slack sends a channel's messages only to its members. */
+  isMember: boolean;
+  isArchived: boolean;
+  /** A public or private channel, never a DM or a group DM. */
+  isChannel: boolean;
+}
+
 /** Slack's Web API, the calls the app makes. */
 export interface SlackWebApiPort {
   /** Who a bot token is (`auth.test`); `SLACK_004` for a token Slack refuses. */
@@ -48,4 +60,11 @@ export interface SlackWebApiPort {
    * `SLACK_006` for a file it could not fetch, as `post` does otherwise.
    */
   download(access: SlackAppAccess, url: string, maxBytes: number): Promise<Buffer>;
+  /**
+   * A channel the app can see (`conversations.info`), or null when Slack has
+   * none by that id for it. Needs `channels:read` (and `groups:read` for a
+   * private one): without it this throws `SLACK_004` with the upstream code
+   * `missing_scope`, as it throws for a refused token.
+   */
+  channel(access: SlackAppAccess, channelId: string): Promise<SlackChannelInfo | null>;
 }

@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
+import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
 import type { TriggerInputDto } from '@oppenheimer/shared';
 import {
   externalEventDefinition,
   nextScheduleOccurrence,
   type ScheduleRule,
+  slackSubjectRef,
 } from '@oppenheimer/shared/automations';
 import type { AutomationTriggerProps } from './automation.types';
 
@@ -13,8 +15,16 @@ import type { AutomationTriggerProps } from './automation.types';
  * console, so the API and the editor's "Next run" agree by construction.
  */
 
-/** The stored trigger for one editor card. `position` is the card's order. */
-export function triggerFromInput(input: TriggerInputDto, position: number): AutomationTriggerProps {
+/**
+ * The stored trigger for one editor card. `position` is the card's order. A
+ * Slack card is stored against `slackAccountId`, the routine's bot's app, which
+ * the save resolved; without one it cannot be stored.
+ */
+export function triggerFromInput(
+  input: TriggerInputDto,
+  position: number,
+  slackAccountId: string | null = null,
+): AutomationTriggerProps {
   if (input.source === 'schedule') {
     const { source: _source, timezone, ...config } = input;
     return {
@@ -48,6 +58,27 @@ export function triggerFromInput(input: TriggerInputDto, position: number): Auto
         connectionId: input.connectionId,
         filter: input.query ? { op: 'equals', value: input.query } : { op: 'any' },
         track: input.track,
+      },
+      timezone: null,
+      nextFireAt: null,
+    };
+  }
+  if (input.source === 'slack') {
+    if (!slackAccountId) {
+      throw new ArgumentInvalidException(
+        'A Slack message starts a bot routine, through its Slack app',
+      );
+    }
+    return {
+      id: randomUUID(),
+      position,
+      source: 'slack',
+      eventType: input.event,
+      config: {
+        accountId: slackAccountId,
+        channels: [...input.channels],
+        filter: input.author ? { op: 'equals', value: input.author } : { op: 'any' },
+        threadReplies: input.threadReplies,
       },
       timezone: null,
       nextFireAt: null,
@@ -89,4 +120,49 @@ export function nextFireOf(trigger: AutomationTriggerProps, after: Date): Date |
  */
 export function neverFires(trigger: AutomationTriggerProps, now: Date): boolean {
   return trigger.source === 'schedule' && nextFireOf(trigger, now) === null;
+}
+
+/** Every channel a routine's Slack triggers watch, once each. */
+export function slackChannelsOf(triggers: readonly AutomationTriggerProps[]): string[] {
+  return [
+    ...new Set(
+      triggers.flatMap((trigger) => (trigger.source === 'slack' ? trigger.config.channels : [])),
+    ),
+  ];
+}
+
+/** The Slack app a trigger is stored against; undefined for a trigger that is not Slack's. */
+export function slackAccountOf(trigger: AutomationTriggerProps): string | undefined {
+  return trigger.source === 'slack' ? trigger.config.accountId : undefined;
+}
+
+/**
+ * The triggers with every Slack one moved to `accountId`, the bot's app as it
+ * is now; the others, and the ids, as they were.
+ */
+export function rebindSlackTriggers(
+  triggers: readonly AutomationTriggerProps[],
+  accountId: string,
+): AutomationTriggerProps[] {
+  return triggers.map((trigger) =>
+    trigger.source === 'slack' ? { ...trigger, config: { ...trigger.config, accountId } } : trigger,
+  );
+}
+
+/**
+ * Whether a routine's triggers, as they are now, still watch one Slack
+ * subject (`<account id>:<channel id>`): an event that fired a run before the
+ * triggers changed may name one they no longer watch.
+ */
+export function watchesSlackSubject(
+  triggers: readonly AutomationTriggerProps[],
+  subjectRef: string,
+): boolean {
+  return triggers.some(
+    (trigger) =>
+      trigger.source === 'slack' &&
+      trigger.config.channels.some(
+        (channel) => slackSubjectRef(trigger.config.accountId, channel) === subjectRef,
+      ),
+  );
 }

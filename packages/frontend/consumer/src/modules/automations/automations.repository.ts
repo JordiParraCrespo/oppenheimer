@@ -46,7 +46,8 @@ export function triggerOf(dto: AutomationTriggerResponseDto): AutomationTrigger 
     dto.source === 'github' &&
     dto.event !== 'schedule' &&
     dto.event !== 'mail_received' &&
-    dto.event !== 'webhook_received'
+    dto.event !== 'webhook_received' &&
+    dto.event !== 'channel_message'
   ) {
     return {
       source: 'github',
@@ -63,6 +64,16 @@ export function triggerOf(dto: AutomationTriggerResponseDto): AutomationTrigger 
       event: 'mail_received',
       connectionId: dto.connectionId,
       query: dto.query ?? null,
+    };
+  }
+  if (dto.source === 'slack' && dto.event === 'channel_message' && dto.channels?.length) {
+    return {
+      source: 'slack',
+      id: dto.id,
+      event: 'channel_message',
+      channels: dto.channels,
+      author: dto.author ?? null,
+      threadReplies: dto.threadReplies ?? false,
     };
   }
   return null;
@@ -176,6 +187,15 @@ function toTriggerRequest(trigger: TriggerInput): TriggerRequest {
     };
   }
   if (trigger.source === 'webhook') return { source: 'webhook', event: trigger.event };
+  if (trigger.source === 'slack') {
+    return {
+      source: 'slack',
+      event: trigger.event,
+      channels: trigger.channels,
+      author: trigger.author,
+      threadReplies: trigger.threadReplies,
+    };
+  }
   return {
     source: 'github',
     event: trigger.event,
