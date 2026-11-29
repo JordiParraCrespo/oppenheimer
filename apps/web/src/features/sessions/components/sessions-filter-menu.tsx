@@ -270,6 +270,7 @@ export function SessionsFilterMenu({
           onCheckedChange={(checked) => reminders.onChange(checked)}
         >
           {t('sessions.filters.unattended')}
+          <DropdownMenuValue>{t('sessions.filters.unattendedAfter')}</DropdownMenuValue>
         </DropdownMenuCheckboxItem>
 
         <DropdownMenuSeparator />
