@@ -107,7 +107,6 @@ describe('SessionNamingResolver.propose', () => {
     expect(client.complete).toHaveBeenCalledWith(
       expect.objectContaining({
         model: 'a-small-model',
-        timeoutMs: 1_500,
         temperature: 0,
         messages: [
           {
@@ -118,6 +117,10 @@ describe('SessionNamingResolver.propose', () => {
         ],
       }),
     );
+    // The deadline covers finding the model too, so the call gets what is left of it.
+    const { timeoutMs } = vi.mocked(client.complete).mock.calls[0][0];
+    expect(timeoutMs).toBeGreaterThan(1_000);
+    expect(timeoutMs).toBeLessThanOrEqual(1_500);
   });
 
   it('asks the provider’s default model when naming names none of its own', async () => {
