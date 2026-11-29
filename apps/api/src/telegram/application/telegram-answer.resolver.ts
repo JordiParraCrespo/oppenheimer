@@ -105,4 +105,25 @@ export class TelegramAnswerResolver {
     if (!usedCodeHash || !account.claimOwner(code, draft.senderId, now)) return false;
     return this.accounts.saveOwner(account, usedCodeHash);
   }
+
+  /**
+   * The words of the earlier messages the owner's replies quote, as the chat
+   * stored them (theirs, or the bot's answers): a reply is about that
+   * message. One quoting a message no longer kept replies to nothing.
+   */
+  async quoted(
+    account: TelegramAccountEntity,
+    drafts: readonly TelegramMessageDraft[],
+    actionOf: (draft: TelegramMessageDraft) => TelegramInboundAction,
+  ): Promise<Map<TelegramMessageDraft, string>> {
+    const ref = { organizationId: account.organizationId, accountId: account.id };
+    const quoted = new Map<TelegramMessageDraft, string>();
+    for (const draft of drafts) {
+      const action = actionOf(draft);
+      if (action.kind !== 'owner' || action.command !== 'message' || !draft.replyToId) continue;
+      const found = await this.messages.findByExternalId(ref, draft.chatId, draft.replyToId);
+      if (found?.text.trim()) quoted.set(draft, found.text.trim());
+    }
+    return quoted;
+  }
 }

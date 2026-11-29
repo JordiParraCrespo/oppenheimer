@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { BotTurnEntity } from '../../domain/bot-turn.entity';
-import { whatsappTurn } from '../../domain/bot-whatsapp-turn.policy';
+import { whatsappContactTurn, whatsappTurn } from '../../domain/bot-whatsapp-turn.policy';
 import { BotChannelAsItGoesFactory } from '../bot-channel-as-it-goes.factory';
 import type { BotChannelReplyResolver } from '../bot-channel-reply.resolver';
 import { type TranscriptWrite, TurnTranscript } from '../turn-transcript.policy';
@@ -8,9 +8,11 @@ import { type TranscriptWrite, TurnTranscript } from '../turn-transcript.policy'
 /**
  * The owner's message on a channel hears from the bot as it works: what the
  * bot wrote goes to the chat once its next tool calls begin ("On it,
- * checking your sessions"), before the work rather than after it. A console
- * turn's words stay in the console; a send that does not go is owed to the
- * next and never fails the turn.
+ * checking your sessions"), before the work rather than after it, once per
+ * message of the person's: one acknowledgement, then the outcome, not a log
+ * of the work. A console turn's and a contact's words
+ * stay where they are; a send that does not go is owed to the next and never
+ * fails the turn.
  */
 const ids = { organizationId: randomUUID(), botId: randomUUID(), userId: randomUUID() };
 const engine = { provider: 'anthropic' as const, model: 'claude-opus', effort: null };
@@ -108,5 +110,87 @@ describe('BotChannelAsItGoesFactory', () => {
       'On it, checking your sessions.',
       'On it, checking your sessions.\n\nTwo found so far.',
     ]);
+  });
+
+  // Breaks if every step the bot narrates between calls reaches the phone (a
+  // running log in place of one acknowledgement and the result).
+  it('acknowledges once: what the bot writes between later calls stays in the console', async () => {
+    const { channel, run } = await setup(owners());
+    await run([ack, call('c1'), done('c1')]);
+    await run([{ type: 'text.done', text: 'Two found, reading their logs.' }, call('c2')]);
+    await run([done('c2'), { type: 'text.done', text: 'Checking the PRs now.' }, call('c3')]);
+
+    expect(channel.send.mock.calls.map(([, text]) => text)).toEqual([
+      'On it, checking your sessions.',
+    ]);
+  });
+
+  // Breaks if a message the person sent mid-work is never answered before the
+  // work ends, now that later lines stay in the console.
+  it('sends one line again after a message the person steered in', async () => {
+    const { channel, run } = await setup(owners());
+    await run([ack, call('c1')]);
+    await run([
+      done('c1'),
+      { type: 'steered', steers: [{ id: randomUUID(), text: 'Is the deploy one of them?' }] },
+      { type: 'text.done', text: 'Yes, the deploy is one of them.' },
+      call('c2'),
+      done('c2'),
+      { type: 'text.done', text: 'Still reading.' },
+      call('c3'),
+    ]);
+
+    expect(channel.send.mock.calls.map(([, text]) => text)).toEqual([
+      'On it, checking your sessions.',
+      'Yes, the deploy is one of them.',
+    ]);
+  });
+
+  // Breaks if a model call retried after storing its line sends the
+  // acknowledgement twice in one message.
+  it('sends a line the turn stored twice only once', async () => {
+    const { channel, run } = await setup(owners());
+    await run([ack, { type: 'retrying', reason: 'unavailable' }, ack, call('c1')]);
+    expect(channel.send.mock.calls.map(([, text]) => text)).toEqual([
+      'On it, checking your sessions.',
+    ]);
+  });
+
+  // Breaks if the mark a correction opens with reaches the phone.
+  it('never sends the [replaces] mark', async () => {
+    const { channel, run } = await setup(owners());
+    await run([{ type: 'text.done', text: '[replaces] South entrance, rechecking.' }, call('c1')]);
+    expect(channel.send).toHaveBeenCalledWith(
+      expect.anything(),
+      'South entrance, rechecking.',
+      undefined,
+    );
+  });
+
+  // Breaks if a contact's turn, which a whole group may read, sends what it
+  // wrote on its way to the answer.
+  it('hands a contact turn’s writer back as it is', async () => {
+    const { turn } = whatsappContactTurn(
+      {
+        organizationId: ids.organizationId,
+        botId: ids.botId,
+        requestedByUserId: ids.userId,
+        ...engine,
+      },
+      {
+        conversationId: randomUUID(),
+        whatsappAccountId: randomUUID(),
+        messageRowId: randomUUID(),
+        chatKind: 'group',
+        chatName: 'Friends',
+        senderName: 'Alex',
+        sender: '+34600900111',
+        text: 'Nova, what time is it in Tokyo?',
+      },
+    );
+    const write = vi.fn();
+    await expect(
+      new BotChannelAsItGoesFactory({} as BotChannelReplyResolver).wrap(turn, write),
+    ).resolves.toBe(write);
   });
 });

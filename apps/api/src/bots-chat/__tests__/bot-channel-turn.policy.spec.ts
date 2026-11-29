@@ -4,6 +4,10 @@ import {
   approvalNoticeOf,
   channelConversationFor,
   channelReplyOf,
+  releasedHeldReplies,
+  replacesHeld,
+  sendsAsItGoes,
+  withoutHeldMark,
 } from '../domain/bot-channel-turn.policy';
 import { BotTurnEntity } from '../domain/bot-turn.entity';
 import { whatsappContactTurn, whatsappTurn } from '../domain/bot-whatsapp-turn.policy';
@@ -105,6 +109,67 @@ describe('the owner’s message on a channel, sent while the bot works', () => {
     expect(message('Is the deploy one of them?').steer).toBe(true);
     expect(message('', true).steer).toBe(false);
     expect(message('/review 412').steer).toBe(false);
+  });
+
+  // Breaks if a quoted reply to an older bubble is pushed into the request
+  // being worked on (or holds its answer back), or the bot is not shown which
+  // bubble it answers.
+  it('waits for a turn of its own when it replies to an earlier message, and opens quoting it', () => {
+    const { turn, opening } = whatsappTurn(props, {
+      conversationId: randomUUID(),
+      whatsappAccountId: randomUUID(),
+      messageRowId: randomUUID(),
+      text: 'Which one was the cheapest?',
+      voiceNote: false,
+      repliesTo: 'Three flights to Lisbon:\n- 08:10, 120 €\n- 13:40, 95 €',
+    });
+    expect(turn.steer).toBe(false);
+    expect(opening.content).toBe(
+      '> Three flights to Lisbon:\n> - 08:10, 120 €\n> - 13:40, 95 €\n\nWhich one was the cheapest?',
+    );
+    expect(message('Which one was the cheapest?').steer).toBe(true);
+  });
+});
+
+describe('sendsAsItGoes', () => {
+  // Breaks if what a contact's turn writes on its way to the answer reaches
+  // the group, or the owner's chat stops hearing the bot before the work.
+  it('sends as it goes on the owner’s channel turn only, never a contact’s', () => {
+    expect(sendsAsItGoes({ origin: 'whatsapp', lane: 'owner', contact: null })).toBe(true);
+    expect(sendsAsItGoes({ origin: 'whatsapp', lane: 'owner', contact: 'group' })).toBe(false);
+    expect(sendsAsItGoes({ origin: 'whatsapp', lane: 'owner', contact: 'direct' })).toBe(false);
+    expect(sendsAsItGoes({ origin: 'whatsapp', lane: 'bots' })).toBe(false);
+    expect(sendsAsItGoes({ origin: 'console', lane: 'owner' })).toBe(false);
+  });
+});
+
+describe('an answer held back for the next message', () => {
+  // Breaks if a held answer nobody replaced is dropped, one that was replaced
+  // still goes, or several go out of the order they were asked in.
+  it('releases, oldest first, what the turn after each did not replace', () => {
+    expect(releasedHeldReplies([])).toEqual([]);
+    expect(releasedHeldReplies([{ held: 'north route', replacedByNext: true }])).toEqual([]);
+    expect(
+      releasedHeldReplies([
+        { held: 'second', replacedByNext: false },
+        { held: 'first', replacedByNext: false },
+      ]),
+    ).toEqual(['first', 'second']);
+    expect(
+      releasedHeldReplies([
+        { held: 'second', replacedByNext: false },
+        { held: 'first', replacedByNext: true },
+      ]),
+    ).toEqual(['second']);
+  });
+
+  // Breaks if the mark reaches the chat, a mark further in is read as one, or
+  // a contact's marks start counting as a correction.
+  it('reads [replaces] only where a reply opens with it, and takes it off', () => {
+    expect(replacesHeld(['On it.', '[Replaces] South entrance: right, 50 m.'])).toBe(true);
+    expect(replacesHeld(['It [replaces] nothing.'])).toBe(false);
+    expect(withoutHeldMark('[replaces]  South entrance.')).toBe('South entrance.');
+    expect(withoutHeldMark('South entrance.')).toBe('South entrance.');
   });
 });
 

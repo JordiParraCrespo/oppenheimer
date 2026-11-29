@@ -644,6 +644,49 @@ export class BotTurnRepository
     });
   }
 
+  async isReplyHeld(turn: BotTurnEntity): Promise<boolean> {
+    if (!turn.endedAt || turn.requestedByUserId === null) return false;
+    // IDX_bot_turn_conversation. A steer the turn took was ended unstarted
+    // (`moveSteerWithin`); one stopped before it ran answers nothing either.
+    const found: unknown[] = await this.repository.query(
+      `SELECT 1 FROM bot_turn
+        WHERE "organizationId" = $1 AND "conversationId" = $2 AND id <> $3
+          AND "steer" AND "requestedByUserId" = $4
+          AND "createdAt" > $5 AND "createdAt" < $6
+          AND ("startedAt" IS NOT NULL OR "status" IN ('queued', 'running'))
+        LIMIT 1`,
+      [
+        turn.organizationId,
+        turn.conversationId,
+        turn.id,
+        turn.requestedByUserId,
+        turn.createdAt,
+        turn.endedAt,
+      ],
+    );
+    return found.length > 0;
+  }
+
+  async findHeldBefore(turn: BotTurnEntity): Promise<BotTurnEntity | null> {
+    if (!turn.steer || turn.requestedByUserId === null) return null;
+    // IDX_bot_turn_conversation.
+    const record = await this.repository
+      .createQueryBuilder('turn')
+      .where('turn.organizationId = :organizationId AND turn.conversationId = :conversationId', {
+        organizationId: turn.organizationId,
+        conversationId: turn.conversationId,
+      })
+      .andWhere('turn.id <> :id AND turn.requestedByUserId = :userId', {
+        id: turn.id,
+        userId: turn.requestedByUserId,
+      })
+      .andWhere('turn.createdAt < :at AND turn.endedAt > :at', { at: turn.createdAt })
+      .orderBy('turn.createdAt', 'DESC')
+      .addOrderBy('turn.id', 'DESC')
+      .getOne();
+    return record ? this.mapper.toDomain(record) : null;
+  }
+
   async findRunningIn(
     organizationId: string,
     conversationId: string,

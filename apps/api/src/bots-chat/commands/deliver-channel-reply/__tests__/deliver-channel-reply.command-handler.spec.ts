@@ -11,6 +11,7 @@ import type { SpokenAudio } from '../../../../voice/commands/synthesize-speech/s
 import { ReactOnWhatsappCommand } from '../../../../whatsapp/commands/react-on-whatsapp/react-on-whatsapp.command';
 import { ReplyOnWhatsappCommand } from '../../../../whatsapp/commands/reply-on-whatsapp/reply-on-whatsapp.command';
 import { BotChannelReplyResolver } from '../../../application/bot-channel-reply.resolver';
+import { BotHeldReplyResolver } from '../../../application/bot-held-reply.resolver';
 import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
 import type { BotPermissionsResolver } from '../../../application/bot-permissions.resolver';
 import { BotVoiceReplyResolver } from '../../../application/bot-voice-reply.resolver';
@@ -115,6 +116,8 @@ function setup(
 ) {
   const turns = {
     findForRun: vi.fn(async (id: string) => (turn && id === turn.id ? Some(turn) : None)),
+    isReplyHeld: vi.fn(async () => false),
+    findHeldBefore: vi.fn(async (): Promise<BotTurnEntity | null> => null),
   } satisfies Partial<BotTurnRepositoryPort>;
   const messages = {
     findTurnLines: vi.fn(async () => lines),
@@ -154,17 +157,21 @@ function setup(
   const handler = new DeliverChannelReplyCommandHandler(
     turns as unknown as BotTurnRepositoryPort,
     messages as unknown as BotMessageRepositoryPort,
-    approvals as unknown as BotApprovalRepositoryPort,
     new BotChannelReplyResolver(
       conversations as unknown as BotConversationRepositoryPort,
       bus as unknown as CommandBus,
     ),
-    config as unknown as ConfigService,
+    new BotHeldReplyResolver(
+      turns as unknown as BotTurnRepositoryPort,
+      messages as unknown as BotMessageRepositoryPort,
+      approvals as unknown as BotApprovalRepositoryPort,
+      config as unknown as ConfigService,
+    ),
     voiceReplies,
   );
   const deliver = () =>
     handler.execute(new DeliverChannelReplyCommand({ turnId: turn?.id ?? randomUUID() }));
-  return { bus, deliver, messages, speech };
+  return { bus, deliver, messages, speech, turns };
 }
 
 const telegramChat: BotChannelChat = {
@@ -620,6 +627,98 @@ describe('DeliverChannelReplyCommandHandler', () => {
       expect(speech.execute).not.toHaveBeenCalled();
       expect(sent(bus)[0]).toMatchObject({ text: '[voice] Hello.', voice: undefined });
     });
+  });
+});
+
+/**
+ * The owner writes again before the answer to their last request
+ * went, and the running turn never took it ("I'm at the north entrance", then
+ * "South entrance, sorry"). The repository says which answer is held and for
+ * whom (`bot-whatsapp-wake.integration.spec.ts`); this is what the chat then gets.
+ */
+describe('DeliverChannelReplyCommandHandler, an answer held back for the next message', () => {
+  const north: ChannelTurnLine[] = [
+    { role: 'assistant', content: 'Checking the map.' },
+    { role: 'activity', content: '' },
+    { role: 'assistant', content: 'From the north entrance: left, then 200 m.' },
+  ];
+
+  /** The turn the person's next message opened: a steer the running turn never took. */
+  function followUp(): BotTurnEntity {
+    return ended(
+      BotTurnEntity.queue({
+        organizationId,
+        botId,
+        requestedByUserId: userId,
+        ...engine,
+        conversationId,
+        origin: 'whatsapp',
+        lane: 'owner',
+        steer: true,
+        sourceKey: whatsappSourceKey({ whatsappAccountId, messageRowId: randomUUID() }),
+      }),
+    );
+  }
+
+  /** The chat as the follow-up's delivery leaves it, with `earlier` held for it. */
+  async function deliverFollowUp(own: ChannelTurnLine[], earlier = ended(whatsapp())) {
+    const later = followUp();
+    const run = setup(later, whatsappChat);
+    run.messages.findTurnLines.mockImplementation(async (_org: string, id: string) =>
+      id === earlier.id ? north : own,
+    );
+    run.turns.findHeldBefore.mockImplementation(async (turn: BotTurnEntity) =>
+      turn.id === later.id ? earlier : null,
+    );
+    await run.deliver();
+    return run.bus.execute.mock.calls
+      .map(([command]) => command)
+      .filter((command) => command instanceof ReplyOnWhatsappCommand)
+      .map((command) => (command as ReplyOnWhatsappCommand).text);
+  }
+
+  // Breaks if the stale route still goes out once the person has corrected
+  // where they are, or the chat stops showing the work as over.
+  it('sends nothing for a turn whose answer is held, and still ends it on the chat', async () => {
+    const turn = ended(whatsapp());
+    const { bus, deliver, turns } = setup(turn, whatsappChat, north);
+    turns.isReplyHeld.mockResolvedValue(true);
+    await deliver();
+
+    expect(turns.isReplyHeld).toHaveBeenCalledWith(turn);
+    expect(bus.execute).not.toHaveBeenCalledWith(expect.any(ReplyOnWhatsappCommand));
+  });
+
+  // Breaks if a correction before delivery produces two routes, or the mark
+  // that says it replaces the held one reaches the phone.
+  it('sends one updated answer when the next turn says it replaces the held one', async () => {
+    const sent = await deliverFollowUp([
+      { role: 'assistant', content: '[replaces] From the south entrance: right, then 50 m.' },
+    ]);
+    expect(sent).toEqual(['From the south entrance: right, then 50 m.']);
+  });
+
+  // Breaks if an unrelated follow-up swallows the answer that was held, or
+  // the two arrive out of the order they were asked in.
+  it('sends the held answer first, then its own, when the next message was about something else', async () => {
+    const sent = await deliverFollowUp([
+      { role: 'assistant', content: 'And yes, the café opens at 9.' },
+    ]);
+    expect(sent).toEqual([
+      'From the north entrance: left, then 200 m.',
+      'And yes, the café opens at 9.',
+    ]);
+  });
+
+  // Breaks if the mark is read only from the last words, so a turn that said
+  // it replaces the held answer in its first line, then worked, sends it anyway.
+  it('reads the mark from any text the next turn wrote, and never sends it', async () => {
+    const sent = await deliverFollowUp([
+      { role: 'assistant', content: '[replaces] Got it, south entrance. Rechecking.' },
+      { role: 'activity', content: '' },
+      { role: 'assistant', content: 'From the south entrance: right, then 50 m.' },
+    ]);
+    expect(sent).toEqual(['From the south entrance: right, then 50 m.']);
   });
 });
 

@@ -232,6 +232,21 @@ export interface BotTurnRepositoryPort {
     takes: (waiting: BotTurnEntity) => boolean,
   ): Promise<BotSteerTaken[]>;
 
+  /**
+   * Whether an ended turn's answer is held back (`BotHeldReplyResolver`): the
+   * same person wrote again in its conversation after its message and before
+   * it ended, words a steer would have carried, and the turn never took them.
+   * What decides it is fixed once the turn has ended, so its delivery and the
+   * next turn agree however late either runs.
+   */
+  isReplyHeld(turn: BotTurnEntity): Promise<boolean>;
+  /**
+   * The turn whose answer was held for this one (`isReplyHeld`): the latest of
+   * the same person's turns in the conversation queued before it that ended
+   * after it was sent. Null when there is none.
+   */
+  findHeldBefore(turn: BotTurnEntity): Promise<BotTurnEntity | null>;
+
   /** Stop on a running turn: the worker sees it and aborts. Whether it was still running. */
   requestCancel(turn: BotTurnEntity, now: Date): Promise<boolean>;
   /** The turn running in a conversation, if one is: what a Telegram `/stop` stops. */

@@ -43,6 +43,12 @@ export class WhatsappOwnerWroteDomainEvent extends DomainEvent {
    * fetches it from the host and the bot sees it.
    */
   readonly image: boolean;
+  /**
+   * The words of the earlier message of the chat this one replies to (quoted
+   * on WhatsApp), or null: the bot answers about that message. Absent on
+   * events staged before 2026-11-29.
+   */
+  readonly repliesTo?: string | null;
 
   constructor(props: DomainEventProps<WhatsappOwnerWroteDomainEvent>) {
     super(props);
@@ -59,5 +65,6 @@ export class WhatsappOwnerWroteDomainEvent extends DomainEvent {
     this.text = props.text;
     this.image = props.image;
     this.voiceNote = props.voiceNote;
+    this.repliesTo = props.repliesTo ?? null;
   }
 }

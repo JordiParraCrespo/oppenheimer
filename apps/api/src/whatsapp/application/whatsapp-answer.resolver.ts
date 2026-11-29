@@ -4,7 +4,10 @@ import { SCOPE_RESOLVER, type ScopeResolverPort } from '@oppenheimer/backend-aut
 import type { BotEntity } from '../../bots/domain/bot.entity';
 import { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';
 import type { WhatsappChatGrantRepositoryPort } from '../database/whatsapp-chat-grant.repository.port';
-import type { WhatsappMessagesOwed } from '../database/whatsapp-message.repository.port';
+import type {
+  WhatsappMessageRepositoryPort,
+  WhatsappMessagesOwed,
+} from '../database/whatsapp-message.repository.port';
 import { WhatsappContactWroteDomainEvent } from '../domain/events/whatsapp-contact-wrote.domain-event';
 import { WhatsappOwnerWroteDomainEvent } from '../domain/events/whatsapp-owner-wrote.domain-event';
 import type { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
@@ -23,7 +26,7 @@ import type {
   WhatsappMessageDraft,
   WhatsappStoredMessage,
 } from '../domain/whatsapp-message.types';
-import { WHATSAPP_CHAT_GRANT_REPOSITORY } from '../whatsapp.di-tokens';
+import { WHATSAPP_CHAT_GRANT_REPOSITORY, WHATSAPP_MESSAGE_REPOSITORY } from '../whatsapp.di-tokens';
 import { WhatsappReplyResolver } from './whatsapp-reply.resolver';
 
 /** What a message of a batch came to, once a "Name:" was matched against the owner's bots. */
@@ -36,6 +39,8 @@ export type WhatsappDecidedAction =
       switchedTo: { id: string; name: string } | null;
       /** A voice note with no caption, heard when the bot is woken. */
       voiceNote: boolean;
+      /** The words of the stored message it replies to (`quotedId`), or null. */
+      repliesTo: string | null;
     }
   /** Someone else, in a chat the number allows, spoke to it: `botId` answers. */
   | { kind: 'contact'; text: string; botId: string }
@@ -68,6 +73,8 @@ export class WhatsappAnswerResolver {
     private readonly replies: WhatsappReplyResolver,
     @Inject(WHATSAPP_CHAT_GRANT_REPOSITORY)
     private readonly grants: WhatsappChatGrantRepositoryPort,
+    @Inject(WHATSAPP_MESSAGE_REPOSITORY)
+    private readonly messages: WhatsappMessageRepositoryPort,
   ) {}
 
   async decide(
@@ -96,14 +103,37 @@ export class WhatsappAnswerResolver {
         text: bot || !action.switchName ? action.text : draft.text.trim(),
         switchedTo: bot ? { id: bot.id, name: bot.name } : null,
         voiceNote: action.voiceNote,
+        repliesTo: null,
       });
       return bot ? { ...draft, switchesToBotId: bot.id } : draft;
     });
+    await this.quoted(account, decided, actions);
     return {
       drafts: decided,
       actionOf: (message) => actions.get(keyOf(message)) ?? { kind: 'ignore' },
       botNames: new Map(bots.map((bot) => [bot.id, bot.name])),
     };
+  }
+
+  /**
+   * The words of the earlier messages the owner's replies quote, read from
+   * what the chat stored (theirs, or the bot's answers): a reply is about
+   * that message. One quoting a message no longer kept, or one with no
+   * words, replies to nothing the bot can read.
+   */
+  private async quoted(
+    account: WhatsappAccountEntity,
+    drafts: readonly WhatsappMessageDraft[],
+    actions: Map<string, WhatsappDecidedAction>,
+  ): Promise<void> {
+    const ref = { organizationId: account.organizationId, accountId: account.id };
+    for (const draft of drafts) {
+      const action = actions.get(keyOf(draft));
+      if (action?.kind !== 'owner' || action.command !== 'message' || !draft.quotedId) continue;
+      const quoted = await this.messages.findByExternalId(ref, draft.chatId, draft.quotedId);
+      const words = (quoted?.text || quoted?.transcript || '').trim();
+      if (words) actions.set(keyOf(draft), { ...action, repliesTo: words });
+    }
   }
 
   /**
@@ -137,6 +167,7 @@ export class WhatsappAnswerResolver {
           action.text,
           action.voiceNote,
           message.media === 'image',
+          action.repliesTo,
         );
       },
     };
@@ -268,6 +299,7 @@ function eventOf(
   text: string,
   voiceNote: boolean,
   image: boolean,
+  repliesTo: string | null,
 ): WhatsappOwnerWroteDomainEvent {
   return new WhatsappOwnerWroteDomainEvent({
     aggregateId: account.id,
@@ -285,5 +317,6 @@ function eventOf(
     text,
     voiceNote,
     image,
+    repliesTo,
   });
 }

@@ -34,6 +34,7 @@ import { BotMessageRepository } from '../database/bot-message.repository';
 import { BotTurnOrmEntity } from '../database/bot-turn.orm-entity';
 import { BotTurnRepository } from '../database/bot-turn.repository';
 import { BotMessageEntity } from '../domain/bot-message.entity';
+import { takesSteer } from '../domain/bot-steer.policy';
 import { BotTurnEntity } from '../domain/bot-turn.entity';
 import {
   WHATSAPP_GROUP_TURNS_PER_HOUR,
@@ -483,6 +484,78 @@ describe('waking a bot on WhatsApp (integration)', () => {
       const theirs = await create('Shop', await insertUser());
       await spoke('60', { botId: theirs.id });
       expect(await whatsappTurns(theirs)).toEqual([]);
+    });
+  });
+
+  /**
+   * The owner writes again before the answer to their last
+   * request went. Which answer is held, and for which turn, read from the
+   * rows the wake and the run leave (`isReplyHeld`, `findHeldBefore`).
+   */
+  describe('an answer held back for the owner’s next message', () => {
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+    /** The owner's message at `seq` as its turn, running. */
+    async function running(seq: string): Promise<BotTurnEntity> {
+      await wrote(seq);
+      const [row] = (await whatsappTurns()).filter((turn) => turn.sourceKey === sourceOf(seq));
+      await tick();
+      return claimed(row?.id ?? '');
+    }
+
+    async function turnOf(seq: string): Promise<BotTurnEntity> {
+      const [row] = (await whatsappTurns()).filter((turn) => turn.sourceKey === sourceOf(seq));
+      return (await turns.findForRun(row?.id ?? '')).unwrap();
+    }
+
+    async function end(turn: BotTurnEntity): Promise<void> {
+      await tick();
+      turn.end('completed', new Date());
+      expect(await turns.finish(turn, null)).toBe(true);
+    }
+
+    // What breaks this: "South entrance, sorry", sent while the north route
+    // was being worked out, gets a second route after the stale one.
+    it('holds the answer of a turn the owner wrote again during, for the turn their new message opened', async () => {
+      const north = await running('70');
+      await wrote('71', { text: 'South entrance, sorry' });
+      await end(north);
+
+      expect(await turns.isReplyHeld(north)).toBe(true);
+      const south = await turnOf('71');
+      expect(south.steer).toBe(true);
+      expect((await turns.findHeldBefore(south))?.id).toBe(north.id);
+      expect(await turns.findHeldBefore(north)).toBeNull();
+    });
+
+    // What breaks this: an answer held back for a message the running turn
+    // already read (and answered), so the person never gets it.
+    it('holds nothing when the running turn took what they wrote', async () => {
+      const north = await running('72');
+      await wrote('73', { text: 'South entrance, sorry' });
+      const taken = await turns.takeSteers(north, (waiting) => takesSteer(north, waiting));
+      expect(taken).toHaveLength(1);
+      await end(north);
+
+      expect(await turns.isReplyHeld(north)).toBe(false);
+    });
+
+    // What breaks this: a quoted reply to an older bubble swallowing the
+    // answer in flight, or a message sent after the answer went holding it.
+    it('holds nothing for an explicit reply to an earlier message, or a message after the turn ended', async () => {
+      const first = await running('74');
+      await wrote('75', { text: 'Which one was cheaper?', repliesTo: 'Two flights: 120 €, 95 €' });
+      await end(first);
+      expect(await turns.isReplyHeld(first)).toBe(false);
+      expect(await turns.findHeldBefore(await turnOf('75'))).toBeNull();
+
+      const second = await turnOf('75');
+      second.start(new Date());
+      expect(await turns.claim(second)).toBe('claimed');
+      await end(second);
+      await wrote('76', { text: 'Thanks' });
+      expect(await turns.isReplyHeld(second)).toBe(false);
+      expect(await turns.findHeldBefore(await turnOf('76'))).toBeNull();
     });
   });
 
