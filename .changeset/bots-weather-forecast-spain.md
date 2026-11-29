@@ -16,4 +16,4 @@ said as such), with zone, level and exact validity. A
 value a provider did not give is unavailable, never zero; a window past the
 forecast's coverage, a forecast over twelve hours old and warnings that could
 not be read are said as such, never as a forecast or as "no warnings". A provider
-limiting the calls is `BOTS_051`, which the bot reads as a wait.
+limiting the calls is `BOTS_052`, which the bot reads as a wait.

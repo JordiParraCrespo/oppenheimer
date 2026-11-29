@@ -53,9 +53,17 @@ interface Line {
   text: string;
 }
 
+interface Bot {
+  name: string;
+  description: string;
+  instructions: string;
+}
+
 interface Case {
   id: string;
   why: string;
+  /** Another bot than the file's, for a case written with its own synthetic group. */
+  bot?: Bot;
   history: Line[];
   message: Line;
   /** `answer`: the line is for the bot. `silent`: it is not, and the group hears nothing. */
@@ -115,7 +123,7 @@ async function main(): Promise<void> {
   const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
     now: string;
     group: string;
-    bot: { name: string; description: string; instructions: string };
+    bot: Bot;
     people: Record<string, Person>;
     cases: Case[];
   };
@@ -123,15 +131,16 @@ async function main(): Promise<void> {
   if (chosen.length === 0) throw new Error(`No case "${only}".`);
 
   // A contact's turn: no tools, none of the owner's memory (`turnReach`).
-  const system = composeBotSystemPrompt({
-    name: file.bot.name,
-    description: file.bot.description,
-    soul: '',
-    instructions: file.bot.instructions,
-    facts: [],
-    engineCapabilities: [],
-    tools: [],
-  });
+  const systemOf = (bot: Bot) =>
+    composeBotSystemPrompt({
+      name: bot.name,
+      description: bot.description,
+      soul: '',
+      instructions: bot.instructions,
+      facts: [],
+      engineCapabilities: [],
+      tools: [],
+    });
   const composed = composeTurnContext({
     now: new Date(file.now),
     timeZone: 'Europe/Madrid',
@@ -158,7 +167,13 @@ async function main(): Promise<void> {
 
   const jobs = chosen.flatMap((c) => Array.from({ length: runs }, () => c));
   const turns = await pool(jobs, MAX_PARALLEL, (c) =>
-    via.turn({ system, message: messageOf(c), tools: [], maxTurns: 2, maxTokens: 1024 }),
+    via.turn({
+      system: systemOf(c.bot ?? file.bot),
+      message: messageOf(c),
+      tools: [],
+      maxTurns: 2,
+      maxTokens: 1024,
+    }),
   );
   const results = chosen.map((c, i) => {
     const caseTurns = turns.slice(i * runs, (i + 1) * runs);

@@ -58,4 +58,15 @@ var (
 	ErrBrowserAction     = problem.New("BROWSER_003", http.StatusBadRequest, "The action does not fit the page")
 	ErrBrowserFailed     = problem.New("BROWSER_004", http.StatusFailedDependency, "The browser or the page failed")
 	ErrBrowserPolicyFile = problem.New("BROWSER_005", http.StatusInternalServerError, "The host's browser setting cannot be read")
+	// A click or key that would submit something consequential: only a
+	// submit, approved on its own, does that.
+	ErrBrowserNeedsSubmit = problem.New("BROWSER_006", http.StatusConflict, "That control submits something consequential")
+	// A ref read from another page state, a control that is no longer the
+	// one listed, or a page that no longer shows what a submit was approved
+	// with: nothing was done.
+	ErrBrowserChanged = problem.New("BROWSER_007", http.StatusConflict, "The page changed since it was read")
+	// The person on the host has the browser, after a handoff.
+	ErrBrowserPersonHas = problem.New("BROWSER_008", http.StatusLocked, "The person on the host has the browser")
+	// A handoff on a host with no screen to show the browser on.
+	ErrBrowserNoHandoff = problem.New("BROWSER_009", http.StatusFailedDependency, "This host has no screen to hand the browser over on")
 )

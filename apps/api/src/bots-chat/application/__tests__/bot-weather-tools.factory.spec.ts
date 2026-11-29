@@ -282,7 +282,7 @@ describe('weather_forecast', () => {
       { signal },
     );
     expect(result.isError).toBe(true);
-    expect(result.content).toMatch(/^BOTS_051: Open-Meteo is limiting our requests/);
+    expect(result.content).toMatch(/^BOTS_052: Open-Meteo is limiting our requests/);
   });
 
   it('answers AEMET’s 429 as a wait with its time, not as a forecast', async () => {
@@ -296,7 +296,7 @@ describe('weather_forecast', () => {
     );
     expect(result.isError).toBe(true);
     expect(result.content).toMatch(
-      /^BOTS_051: AEMET is limiting our requests until 2026-11-29T09:01:00.000Z/,
+      /^BOTS_052: AEMET is limiting our requests until 2026-11-29T09:01:00.000Z/,
     );
     expect(result.content).not.toContain('temperature at');
   });

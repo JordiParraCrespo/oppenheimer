@@ -559,7 +559,8 @@ export class BotCheckBackEventResponseDto {
 
   @ApiProperty({
     format: 'uuid',
-    description: "The looks at one thing: the id of the turn that set the chain's first look.",
+    description:
+      "The looks at one thing: the follow-up's id, or for a look set before follow-ups were kept, the id of the turn that set the chain's first look.",
   })
   chainId!: string;
 
@@ -577,6 +578,13 @@ export class BotCheckBackEventResponseDto {
     maxLength: BOT_CHECK_BACK_ABOUT_MAX,
   })
   about!: string;
+
+  @ApiProperty({
+    enum: ['expired'],
+    required: false,
+    description: 'Set on the turn that tells the person a follow-up expired; absent on a look.',
+  })
+  ended?: 'expired';
 }
 
 /** A turn folded what it had read into a summary. */

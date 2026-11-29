@@ -66,6 +66,12 @@ export interface WhatsappMessageRepositoryPort {
   ): Promise<WhatsappMessage[]>;
   /** Messages whose text holds `query`, ignoring case, newest first. */
   search(account: WhatsappAccountRef, query: string, limit: number): Promise<WhatsappMessage[]>;
+  /** One stored message of a chat by WhatsApp's id: what an owner's message replies to. */
+  findByExternalId(
+    account: WhatsappAccountRef,
+    chatId: string,
+    externalId: string,
+  ): Promise<WhatsappMessage | null>;
   /** One stored message by its row id: what a reply quotes. */
   findById(account: WhatsappAccountRef, id: string): Promise<WhatsappMessage | null>;
   /** Keeps what a voice note says on its row, unless one is already there. */
@@ -75,6 +81,21 @@ export interface WhatsappMessageRepositoryPort {
    * none was made (the number's default then answers).
    */
   findSwitchedBot(account: WhatsappAccountRef, chatId: string): Promise<string | null>;
+  /** Of `messages`, those already kept (same chat and id), as `chat/id`. */
+  findStored(
+    account: WhatsappAccountRef,
+    messages: readonly Pick<WhatsappMessageDraft, 'chatId' | 'externalId'>[],
+  ): Promise<Set<string>>;
+  /**
+   * Of `chatIds`, those whose last `after` messages are all the number's own,
+   * with nothing from anyone else since: the chats that stopped
+   * answering. A chat with fewer messages than that is not one.
+   */
+  findUnanswered(
+    account: WhatsappAccountRef,
+    chatIds: readonly string[],
+    after: number,
+  ): Promise<Set<string>>;
   /** How many messages bots sent from the account since `since`; their answers to the owner are not counted. */
   countBotSendsSince(account: WhatsappAccountRef, since: Date): Promise<number>;
 }

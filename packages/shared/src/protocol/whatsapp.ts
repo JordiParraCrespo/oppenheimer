@@ -201,6 +201,34 @@ export const whatsappChatsSchema = z.object({
 
 export type WhatsappChatsMessage = z.infer<typeof whatsappChatsSchema>;
 
+/** How many numbers' last identity change the runner keeps and sends at most. */
+export const WHATSAPP_IDENTITIES_MAX = 200;
+
+/** A number whose WhatsApp moved to another phone, and when WhatsApp said so. */
+export const whatsappIdentityChangeSchema = z.object({
+  /** The number's JID, by phone number where the runner knows it. */
+  phone: jid(),
+  at: z.iso.datetime(),
+});
+
+export type WhatsappIdentityChange = z.infer<typeof whatsappIdentityChangeSchema>;
+
+/**
+ * The numbers whose WhatsApp moved to another phone (a new phone, or the SIM
+ * in someone else's: whatsmeow's `IdentityChange`), the last change of each,
+ * newest first. The runner keeps them on disk and sends the whole list when
+ * the device connects and whenever one comes, so it is a state the control
+ * plane keeps, never a history.
+ * Not acknowledged; a lost frame is replaced by the next. A linked desktop
+ * is not a change. A runner from before it sends none, and nothing is held.
+ */
+export const whatsappIdentitiesSchema = z.object({
+  type: z.literal('whatsapp.identities'),
+  changes: z.array(whatsappIdentityChangeSchema).max(WHATSAPP_IDENTITIES_MAX),
+});
+
+export type WhatsappIdentitiesMessage = z.infer<typeof whatsappIdentitiesSchema>;
+
 /** The control plane stored these messages; the runner forgets them. */
 export const whatsappAckSchema = z.object({
   type: z.literal('whatsapp.ack'),

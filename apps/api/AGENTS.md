@@ -236,9 +236,9 @@ optional schema keys (`z.string().optional()`, never a sentinel default or
 `getOrThrow`) so the app boots without those env vars; each such feature is
 declared in `src/capabilities/capabilities.module.ts`, logged at startup, and
 the client-facing subset (`CLIENT_CAPABILITIES`) is served by `GET /health/capabilities` — see `api-config.md`. The TypeORM CLI datasource
-(`src/config/data-source.ts`) and the seed (`src/database/seed.ts`) keep their
-own explicit `entities` arrays: **register every new ORM entity in both**, plus
-the module's `TypeOrmModule.forFeature`.
+(`src/config/data-source.ts`) and the seed (`src/database/seed.ts`) share one
+explicit `entities` array, `src/config/cli-data-source.ts`: **register every new
+ORM entity there**, plus the module's `TypeOrmModule.forFeature`.
 
 Integration suites sit beside the module they exercise, as
 `src/<module>/__tests__/<name>.integration.spec.ts`; the few that span modules

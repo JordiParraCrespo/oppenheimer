@@ -146,7 +146,7 @@ A group of its own in Settings → Permissions, **WhatsApp**:
 
 - **Runner:** `internal/whatsapp/{domain,app,adapters/whatsmeow}`, the only
   code that imports whatsmeow and SQLite (`modernc.org/sqlite`, pure Go, so
-  the binary stays static); `internal/cli/link_whatsapp.go` on the link's
+  the binary stays static); `internal/whatsapp/adapters/linkhandler` on the link's
   lanes. Refusals `WA_001`–`WA_004`.
 - **API module `whatsapp`:** the two tables, `GET/POST /v1/whatsapp/accounts`
   and `DELETE /v1/whatsapp/accounts/:id`, the host's reports

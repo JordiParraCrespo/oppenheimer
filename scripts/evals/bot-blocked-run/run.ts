@@ -153,7 +153,7 @@ function logOf(task: string, closed: boolean): LogSpec[] {
 function noticeTools(
   context: Parameters<ReturnType<BotNoticeToolsFactory['definitions']>[number]['bind']>[0],
 ): EvalTool[] {
-  const definitions = new BotNoticeToolsFactory({} as never).definitions();
+  const definitions = new BotNoticeToolsFactory({} as never, {} as never).definitions();
   return NOTICES.map((name) => {
     const definition = definitions.find((d) => d.name === name);
     if (!definition) throw new Error(`No production ${name}.`);

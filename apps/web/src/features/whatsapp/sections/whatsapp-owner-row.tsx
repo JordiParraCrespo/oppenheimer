@@ -3,6 +3,7 @@ import type { WhatsappAccountEntity } from '@oppenheimer/frontend-consumer';
 import {
   useConfirmWhatsappOwner,
   useRequestWhatsappOwner,
+  useTrustWhatsappOwner,
 } from '@oppenheimer/frontend-consumer/react';
 import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
@@ -19,7 +20,8 @@ import { type OwnerStep, ownerStep } from '@/features/whatsapp/lib/owner-row';
  * code here, so a mistyped number never becomes theirs. Once confirmed the
  * row shows it, with Change; a new number keeps the old one answered until
  * its own code is entered. Sending needs the host online; entering the code
- * does not.
+ * does not. When WhatsApp says the confirmed number moved to another phone,
+ * the row says so and offers It's me, which answers it again.
  */
 export function WhatsappOwnerRow({ account }: { account: WhatsappAccountEntity }) {
   const { t } = useTranslation();
@@ -29,6 +31,8 @@ export function WhatsappOwnerRow({ account }: { account: WhatsappAccountEntity }
   const [changing, setChanging] = useState(false);
   const request = useRequestWhatsappOwner({ onSuccess: () => setChanging(false) });
   const confirm = useConfirmWhatsappOwner();
+  const trust = useTrustWhatsappOwner();
+  const moved = account.ownerMovedAt !== null;
   const step = ownerStep({
     ownerState: account.ownerState,
     codeExpired: account.codeExpired(now),
@@ -58,7 +62,9 @@ export function WhatsappOwnerRow({ account }: { account: WhatsappAccountEntity }
         ? t('settings.whatsapp.owner.codeSent', { number: pending, time })
         : step === 'expired'
           ? t('settings.whatsapp.owner.expired', { number: pending })
-          : t('settings.whatsapp.owner.confirmed', { number: account.ownerNumber });
+          : moved
+            ? t('settings.whatsapp.owner.moved', { number: account.ownerNumber })
+            : t('settings.whatsapp.owner.confirmed', { number: account.ownerNumber });
   const replacing =
     account.ownerNumber && step !== 'confirmed'
       ? t('settings.whatsapp.owner.replacing', { number: account.ownerNumber })
@@ -121,9 +127,21 @@ export function WhatsappOwnerRow({ account }: { account: WhatsappAccountEntity }
       </>
     ),
     confirmed: (
-      <Button size="sm" variant="ghost" onClick={change}>
-        {t('settings.whatsapp.owner.change')}
-      </Button>
+      <>
+        <Button size="sm" variant="ghost" onClick={change}>
+          {t('settings.whatsapp.owner.change')}
+        </Button>
+        {moved ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            pending={trust.isPending}
+            onClick={() => trust.mutate({ id: account.id })}
+          >
+            {t('settings.whatsapp.owner.itsMe')}
+          </Button>
+        ) : null}
+      </>
     ),
   };
 
@@ -142,6 +160,11 @@ export function WhatsappOwnerRow({ account }: { account: WhatsappAccountEntity }
           onDismiss={request.reset}
         />
       )}
+      <ErrorAlert
+        error={trust.error}
+        fallback={t('settings.whatsapp.owner.trustFailed')}
+        onDismiss={trust.reset}
+      />
     </SettingsListRow>
   );
 }

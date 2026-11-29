@@ -867,7 +867,8 @@ See `product/design/bots/bots.md`.
 | `BOTS_048` <a id="bots_048" />       | The form was already sent | 409  |
 | `BOTS_049` <a id="bots_049" />       | The provider holds as many keys as it can | 409  |
 | `BOTS_050` <a id="bots_050" />       | Provider key not found | 404  |
-| `BOTS_051` <a id="bots_051" />       | The weather service is busy; try again shortly | 429  |
+| `BOTS_051` <a id="bots_051" />       | Follow-up not found | 404  |
+| `BOTS_052` <a id="bots_052" />       | The weather service is busy; try again shortly | 429  |
 
 `BOTS_001`, `BOTS_003` and `BOTS_008` are also returned for a bot, group or fact in
 another workspace.
@@ -989,9 +990,11 @@ because a message reached the bot first.
 
 `BOTS_049` is a key added to a model provider that already holds ten; remove
 one first. `BOTS_050` is one of a provider's keys, by id, that the workspace
-does not hold (removed meanwhile, or another provider's).
+does not hold (removed meanwhile, or another provider's). `BOTS_051` is a
+follow-up, by id, that the bot does not hold (another bot's, or cleared with
+its chat).
 
-`BOTS_051` is a weather provider (AEMET, Open-Meteo's place lookup or MET
+`BOTS_052` is a weather provider (AEMET, Open-Meteo's place lookup or MET
 Norway) refusing a bot's `weather_forecast` reads for rate (or too many of
 them waiting), with `Retry-After`. The bot reads it as a wait, not
 as a forecast.
@@ -1225,6 +1228,9 @@ one of their hosts, and the messages it sees, kept for their bots. See
 | `WHATSAPP_016` <a id="whatsapp_016" /> | That chat is not allowed on this number                     | 404  |
 | `WHATSAPP_017` <a id="whatsapp_017" /> | That chat cannot be allowed                                 | 422  |
 | `WHATSAPP_018` <a id="whatsapp_018" /> | That is as many chats as one number allows                  | 409  |
+| `WHATSAPP_019` <a id="whatsapp_019" /> | That chat has not answered the last messages                | 409  |
+| `WHATSAPP_020` <a id="whatsapp_020" /> | That person asked not to be written to                      | 409  |
+| `WHATSAPP_021` <a id="whatsapp_021" /> | Your number moved to a new phone; confirm it is you first   | 409  |
 
 `WHATSAPP_005` is a runner that predates WhatsApp, or one started with
 `RUNNER_WHATSAPP=off`: update it, or turn it back on. `WHATSAPP_006` is a host
@@ -1232,6 +1238,18 @@ already holding someone else's number: a runner holds one device. A
 `WHATSAPP_008` whose detail says the host did not answer in time may still
 have sent the message. `WHATSAPP_009` is a bot's share of a day (100 messages
 from one number), or the host's own budget (`WA_004`).
+
+`WHATSAPP_019` and `WHATSAPP_020` keep a bot from writing first where nobody
+wants it: the number's last three messages in that chat are its own, with no
+answer since, or the person asked it to stop ("stop", "leave me alone",
+"deja de escribirme"…) and has not written since. Both clear when the person
+writes; neither applies to the owner's own chat.
+
+`WHATSAPP_021` is the owner's own chat while WhatsApp says their number moved
+to another phone (a new phone, or the SIM in someone else's) since they were
+last confirmed: their messages are held and nothing is sent to them until
+they choose **It's me** in Settings → WhatsApp
+(`POST /v1/whatsapp/accounts/{id}/owner/trust`).
 
 `WHATSAPP_011` to `WHATSAPP_014` are the owner's own number
 (`POST /v1/whatsapp/accounts/{id}/owner` and `…/owner/confirm`): the linked
@@ -1269,6 +1287,7 @@ on one of their hosts, and the messages it receives, kept for their bots. See
 | `TELEGRAM_008` <a id="telegram_008" /> | Telegram did not take the message                                 | 502  |
 | `TELEGRAM_009` <a id="telegram_009" /> | That Telegram bot has sent as many bot messages as it may for now | 429  |
 | `TELEGRAM_010` <a id="telegram_010" /> | No such Telegram chat                                             | 404  |
+| `TELEGRAM_011` <a id="telegram_011" /> | That chat has not answered the last messages                      | 409  |
 
 `TELEGRAM_005` is a runner that predates Telegram, or one started with
 `RUNNER_TELEGRAM=off`: update it, or turn it back on. `TELEGRAM_006` is a host
@@ -1280,6 +1299,9 @@ refused it, often because the person blocked the bot or the bot left the
 group); one whose detail says the host did not answer in time may still have
 sent the message. `TELEGRAM_009` is a bot's share of a day (200 messages
 through one Telegram bot).
+`TELEGRAM_011` is a chat other than the owner's whose last three messages
+are the Telegram bot's own, with no answer since; it clears when someone
+writes there.
 
 Choosing the bot that answers you on a Telegram bot answers `BOTS_001` for a
 bot that is not yours. A one-time owner link for a bot the host has not
@@ -1418,6 +1440,10 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | `BROWSER_003` <a id="browser_003" />   | The action does not fit the page             | 400  |
 | `BROWSER_004` <a id="browser_004" />   | The browser or the page failed               | 424  |
 | `BROWSER_005` <a id="browser_005" />   | The host's browser setting cannot be read    | 500  |
+| `BROWSER_006` <a id="browser_006" />   | That control submits something consequential | 409  |
+| `BROWSER_007` <a id="browser_007" />   | The page changed since it was read           | 409  |
+| `BROWSER_008` <a id="browser_008" />   | The person on the host has the browser       | 423  |
+| `BROWSER_009` <a id="browser_009" />   | This host has no screen to hand the browser over on | 424 |
 | `PAIR_001` <a id="pair_001" />         | This host is not paired yet                  | 428  |
 | `PAIR_002` <a id="pair_002" />         | This host is already paired                  | 409  |
 | `PAIR_003` <a id="pair_003" />         | The registration token was rejected          | 401  |

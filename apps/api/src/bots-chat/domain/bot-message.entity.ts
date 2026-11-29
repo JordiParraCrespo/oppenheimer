@@ -63,6 +63,12 @@ export type BotPendingMediaKind = (typeof BOT_PENDING_MEDIA_KINDS)[number];
 
 export interface BotPendingMedia {
   kind: BotPendingMediaKind;
+  /**
+   * The words of the earlier message it was sent as a reply to: reading the
+   * media replaces the opening, so the quote waits here and goes back before
+   * what the media says (`withQuote`). Absent for none.
+   */
+  quote?: string;
 }
 
 export interface BotMessageProps {

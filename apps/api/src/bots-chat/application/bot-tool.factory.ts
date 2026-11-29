@@ -40,6 +40,7 @@ import {
   rateLimitData,
   rateLimitedLine,
 } from '../domain/bot-rate-limit.policy';
+import { QUIET_DATA_KEY } from '../domain/bot-routine.policy';
 import {
   RULES_UNCHECKED_NOTE,
   ruleAllowedLine,
@@ -195,6 +196,11 @@ export interface BotToolAnswer {
   /** The limit that stopped the call partway, when one did (`bot-rate-limit.policy.ts`). */
   rateLimit?: BotRateLimit;
   /**
+   * The call ends the turn with nothing for the person, as `nothing_to_report`
+   * does (`QuietTurn`): a follow-up's check that found nothing they hear.
+   */
+  quiet?: boolean;
+  /**
    * Images the model reads with the words (a screenshot), and nothing else
    * does: they are not stored and the chat does not show them. Only for a
    * turn whose `seesImages` is true.
@@ -213,6 +219,8 @@ export interface BotToolResult {
   visual?: Visual;
   /** The limit the call met, before or partway through its work. */
   rateLimit?: BotRateLimit;
+  /** The call leaves the turn quiet (`BotToolAnswer.quiet`). */
+  quiet?: boolean;
   /** Images for the model alone (`BotToolAnswer.modelImages`). */
   modelImages?: readonly BotTurnImage[];
 }
@@ -422,6 +430,7 @@ export function defineBotTool<Input extends z.ZodType>(
         ...(answer.mailDraft ? { mailDraft: answer.mailDraft } : {}),
         ...(answer.visual ? { visual: answer.visual } : {}),
         ...(answer.rateLimit ? { rateLimit: answer.rateLimit } : {}),
+        ...(answer.quiet ? { quiet: true } : {}),
         ...(answer.modelImages?.length ? { modelImages: answer.modelImages } : {}),
       };
     } catch (error) {
@@ -708,8 +717,17 @@ export class BotToolRefusal extends Error {}
  * refused or failed, goes through here.
  */
 function toEngineResult(result: BotToolResult): Awaited<ReturnType<BotEngineTool['run']>> {
-  const { sessionId, subagents, images, mailDraft, visual, rateLimit, modelImages, ...rest } =
-    result;
+  const {
+    sessionId,
+    subagents,
+    images,
+    mailDraft,
+    visual,
+    rateLimit,
+    quiet,
+    modelImages,
+    ...rest
+  } = result;
   const data = {
     ...(sessionId ? { sessionId } : {}),
     ...(subagents ? { [SUBAGENT_DATA_KEY]: JSON.stringify(subagents) } : {}),
@@ -717,6 +735,7 @@ function toEngineResult(result: BotToolResult): Awaited<ReturnType<BotEngineTool
     ...(mailDraft ? { [MAIL_DRAFT_DATA_KEY]: JSON.stringify(mailDraft) } : {}),
     ...(visual ? { [VISUAL_DATA_KEY]: JSON.stringify(visual) } : {}),
     ...(rateLimit ? { [RATE_LIMIT_DATA_KEY]: rateLimitData(rateLimit) } : {}),
+    ...(quiet ? { [QUIET_DATA_KEY]: 'true' } : {}),
   };
   return {
     ...rest,

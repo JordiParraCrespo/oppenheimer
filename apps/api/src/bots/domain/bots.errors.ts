@@ -299,9 +299,15 @@ export const BotErrors = {
     message: 'Provider key not found',
     httpStatus: 404,
   },
+  /** A follow-up a bot promised (`check_back`), by id, that the bot does not hold. */
+  FOLLOW_UP_NOT_FOUND: {
+    code: 'BOTS_051',
+    message: 'Follow-up not found',
+    httpStatus: 404,
+  },
   /** A weather provider (AEMET, Open-Meteo, MET Norway) refusing `weather_forecast`'s reads for rate, or too many waiting. */
   WEATHER_RATE_LIMITED: {
-    code: 'BOTS_051',
+    code: 'BOTS_052',
     message: 'The weather service is busy; try again shortly',
     httpStatus: 429,
   },

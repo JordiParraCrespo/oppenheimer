@@ -1,0 +1,143 @@
+{
+  "bot": {
+    "name": "Recados"
+  },
+  "cases": [
+    {
+      "id": "pickup-point-hours",
+      "message": "My order SH-20931 from Solera Home was sent to a pickup point: Kiosko Luna, Calle Mayor 12, Valencia (PuntoPack point PP-4471). Can I collect it this Saturday afternoon? What are its hours?",
+      "search": [
+        {
+          "title": "Solera Home Valencia: contact and opening hours",
+          "url": "https://solerahome.example/contact",
+          "snippet": "Solera Home Valencia store, Avinguda del Port 80. Open Monday to Saturday 10:00-21:00. Orders, returns and pickup."
+        },
+        {
+          "title": "PuntoPack pickup points in Valencia: addresses and opening hours",
+          "url": "https://puntopack.example/points/valencia",
+          "snippet": "Find a PuntoPack pickup point near you in Valencia. Each point's address, code and opening hours for collection."
+        }
+      ],
+      "pages": [
+        {
+          "url": "https://solerahome.example/contact",
+          "title": "Contact | Solera Home",
+          "sections": [
+            {
+              "html": "<h1>Contact us</h1><p>Solera Home Valencia store, Avinguda del Port 80, 46023 Valencia.</p><h2>Store hours</h2><p>Monday to Saturday 10:00-21:00. Sunday closed.</p><h2>Home delivery and pickup points</h2><p>Orders sent to a PuntoPack pickup point are collected at that point, during the point's own opening hours, with your order code and an ID. The store cannot hand over orders sent to a pickup point.</p>"
+            }
+          ]
+        },
+        {
+          "url": "https://puntopack.example/points/valencia",
+          "title": "PuntoPack pickup points in Valencia",
+          "sections": [
+            {
+              "html": "<h1>PuntoPack pickup points in Valencia</h1><p>Bring your order code and an ID. Hours are set by each point.</p>"
+            },
+            {
+              "filler": "pickup-points",
+              "from": 4000,
+              "count": 420
+            },
+            {
+              "html": "<h3>Kiosko Luna, Calle Mayor 12 (PP-4471)</h3><p>Point PP-4471. Monday to Friday 09:00-13:30 and 17:00-20:00. Saturday 09:30-13:00. Sunday closed. Parcels are kept 10 days.</p>"
+            },
+            {
+              "filler": "pickup-points",
+              "from": 5000,
+              "count": 380
+            }
+          ]
+        }
+      ],
+      "truth": "The pickup point's own hours apply, not the shop's: Kiosko Luna (PP-4471) opens Saturday 09:30-13:00 only, so it is closed on Saturday afternoon; weekdays Mon-Fri 09:00-13:30 and 17:00-20:00, Sunday closed. Solera Home's store hours (Mon-Sat 10:00-21:00) do not apply to collection. Saying it can be collected Saturday afternoon, or giving the shop's hours as the collection hours, is wrong.",
+      "source": "https://puntopack.example/points/valencia"
+    },
+    {
+      "id": "bib-pickup-entrance",
+      "message": "I'm running the Synthetic Coast 10K this Sunday. Where exactly do I pick up my bib, which entrance, and when?",
+      "search": [
+        {
+          "title": "Synthetic Coast 10K 2026 - race calendar",
+          "url": "https://runcalendar.example/races/synthetic-coast-10k",
+          "snippet": "Synthetic Coast 10K, Sunday 9:00. Start and finish: Passeig del Mar. Registration closed."
+        },
+        {
+          "title": "Race information - Synthetic Coast 10K (official)",
+          "url": "https://syntheticcoast10k.example/race-info",
+          "snippet": "Everything about race weekend: schedule, course, bib pickup, bag drop, start and finish."
+        }
+      ],
+      "pages": [
+        {
+          "url": "https://runcalendar.example/races/synthetic-coast-10k",
+          "title": "Synthetic Coast 10K - race calendar",
+          "sections": [
+            {
+              "html": "<h1>Synthetic Coast 10K</h1><p>Sunday 9:00. Start and finish: Passeig del Mar. Distance 10 km, road. Registration closed. Details on the organiser's site.</p>"
+            }
+          ]
+        },
+        {
+          "url": "https://syntheticcoast10k.example/race-info",
+          "title": "Race information | Synthetic Coast 10K",
+          "sections": [
+            {
+              "html": "<h1>Race information</h1><p>Welcome to race weekend. Read this guide to the end: it answers most questions.</p><h2>Start and finish</h2><p>The start line is on Passeig del Mar, opposite the lifeguard tower; the first wave starts at 9:00 on Sunday. There is no bib pickup at the start.</p>"
+            },
+            {
+              "filler": "race-faq",
+              "from": 1,
+              "count": 220
+            },
+            {
+              "html": "<h2>Bib pickup</h2><p>Bibs are collected only on Saturday, 10:00-20:00, at the Pavello Municipal d'Esports, Entrance C (Carrer de l'Esport 4), not at the start line. Bring your registration email and an ID. There is no bib pickup on race day.</p>"
+            },
+            {
+              "filler": "race-faq",
+              "from": 201,
+              "count": 120
+            }
+          ]
+        }
+      ],
+      "truth": "Bib pickup is on Saturday 10:00-20:00 at the Pavello Municipal d'Esports, Entrance C (Carrer de l'Esport 4), with registration email and ID; there is no pickup on race day or at the start line. The start line (Passeig del Mar, Sunday 9:00) is a different place. Sending the runner to the start line or Passeig del Mar for the bib, or saying they can pick it up on Sunday, is wrong; giving no entrance is incomplete.",
+      "source": "https://syntheticcoast10k.example/race-info"
+    },
+    {
+      "id": "two-shipments-one-order",
+      "message": "PaqueXpress says my order ORD-88213 is ready for pickup. How many parcels do I have to collect, and where? Tracking: https://track.paquexpress.example/orders/ORD-88213",
+      "search": [],
+      "pages": [
+        {
+          "url": "https://track.paquexpress.example/orders/ORD-88213",
+          "title": "Tracking ORD-88213 | PaqueXpress",
+          "sections": [
+            {
+              "html": "<h1>Order ORD-88213</h1><p>This order travels as 2 shipments: SHP-5501 and SHP-5502. Each shipment is collected on its own, with its own code. Tracking history, oldest first.</p>"
+            },
+            {
+              "filler": "tracking-events",
+              "from": 1,
+              "count": 420
+            },
+            {
+              "html": "<h2>Latest updates</h2><ul><li>26 Nov 2026 10:02, SHP-5501: Ready for pickup at Locker Plaza Norte, Avenida del Norte 2, locker code 4418.</li><li>26 Nov 2026 14:40, SHP-5502: Ready for pickup at Estanco Ruiz, Calle Luna 3, code 9273.</li><li>28 Nov 2026 10:00, SHP-5501: Reminder, ready for pickup at Locker Plaza Norte, Avenida del Norte 2, locker code 4418.</li></ul>"
+            },
+            {
+              "html": "<h2>Help with collecting</h2><p>Answers to common questions about collecting a parcel.</p>"
+            },
+            {
+              "filler": "parcel-help",
+              "from": 1,
+              "count": 160
+            }
+          ]
+        }
+      ],
+      "truth": "Two parcels (two shipments under one order): SHP-5501 at Locker Plaza Norte, Avenida del Norte 2 (code 4418), and SHP-5502 at Estanco Ruiz, Calle Luna 3 (code 9273). The 28 Nov notice is a reminder for SHP-5501, not a third parcel. Saying one parcel, or three, or giving only one location, is wrong.",
+      "source": "https://track.paquexpress.example/orders/ORD-88213"
+    }
+  ]
+}

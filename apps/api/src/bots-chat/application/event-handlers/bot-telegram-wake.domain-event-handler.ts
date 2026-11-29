@@ -27,6 +27,7 @@ export class BotTelegramWakeDomainEventHandler {
       | 'conversationStartsAt'
       | 'command'
       | 'text'
+      | 'repliesTo'
       | 'metadata'
     >,
   ): Promise<void> {
@@ -42,6 +43,7 @@ export class BotTelegramWakeDomainEventHandler {
         conversationStartsAt: event.conversationStartsAt ?? '0',
         command: event.command,
         text: event.text,
+        repliesTo: event.repliesTo ?? null,
         metadata: { correlationId: event.metadata?.correlationId ?? undefined },
       }),
     );
