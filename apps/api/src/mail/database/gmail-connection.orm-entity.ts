@@ -21,6 +21,7 @@ import type { GmailWatchCheckOrmEntity } from './gmail-watch-check.orm-entity';
   unique: true,
 })
 @Index('IDX_gmail_connection_user', ['userId'])
+@Index('UQ_gmail_connection_organization_id', ['organizationId', 'id'], { unique: true })
 @Check('CHK_gmail_connection_status', `"status" IN ('active', 'revoked')`)
 export class GmailConnectionOrmEntity {
   @PrimaryGeneratedColumn('uuid')

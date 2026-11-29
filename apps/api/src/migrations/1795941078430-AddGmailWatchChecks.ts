@@ -21,16 +21,24 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  *   nothing. A first read, or one after a pause, is not a reset.
  *
  * Access patterns: the caller's accounts with their check, a join on the
- * primary key; the poll's upsert, on the primary key. No organization column:
- * the row is read only through its connection, which carries the tenant.
+ * primary key; the poll's upsert, on the primary key. The row carries its
+ * workspace and points at its connection on `("organizationId", "id")`, so it
+ * can never name another workspace's account, and goes with it. That key's
+ * unique on `gmail_connection` is new here; the foreign key is backed by
+ * `IDX_gmail_watch_check_organization_connection`.
  */
 export class AddGmailWatchChecks1795941078430 implements MigrationInterface {
   name = 'AddGmailWatchChecks1795941078430';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
+      `CREATE UNIQUE INDEX IF NOT EXISTS "UQ_gmail_connection_organization_id"
+         ON gmail_connection USING btree ("organizationId", id)`,
+    );
+    await queryRunner.query(
       `CREATE TABLE gmail_watch_check (
         "connectionId" uuid NOT NULL,
+        "organizationId" uuid NOT NULL,
         "checkedAt" timestamp with time zone,
         "failedAt" timestamp with time zone,
         failure character varying(16),
@@ -42,13 +50,18 @@ export class AddGmailWatchChecks1795941078430 implements MigrationInterface {
           failure IS NULL OR failure IN ('disconnected', 'rate_limited', 'unavailable')
         ),
         CONSTRAINT "CHK_gmail_watch_check_failed" CHECK ((failure IS NULL) = ("failedAt" IS NULL)),
-        CONSTRAINT "FK_gmail_watch_check_connection" FOREIGN KEY ("connectionId")
-          REFERENCES gmail_connection(id) ON DELETE CASCADE
+        CONSTRAINT "FK_gmail_watch_check_connection" FOREIGN KEY ("organizationId", "connectionId")
+          REFERENCES gmail_connection("organizationId", id) ON DELETE CASCADE
       )`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_gmail_watch_check_organization_connection"
+         ON gmail_watch_check USING btree ("organizationId", "connectionId")`,
     );
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query('DROP TABLE gmail_watch_check');
+    await queryRunner.query('DROP INDEX "UQ_gmail_connection_organization_id"');
   }
 }

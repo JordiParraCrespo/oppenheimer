@@ -33,7 +33,7 @@ export interface GmailConnectionRepositoryPort {
   /**
    * The poll read the account at `at`; `historyReset` when Gmail no longer kept
    * the history its mark pointed at. One row per account, never a row per
-   * message; an older read never moves `checkedAt` back.
+   * message; an older read never moves `checkedAt` or `historyResetAt` back.
    */
   recordWatchRead(connectionId: string, at: Date, historyReset: boolean): Promise<void>;
   /** The poll could not read the account at `at`; an older failure never replaces a newer one. */

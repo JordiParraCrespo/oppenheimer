@@ -75,8 +75,11 @@ const STATUS_SQL = `
  * whether it left words, and whether a `notify` call was stored or refused. It
  * reads only the turn's own messages (`IDX_bot_message_turn`) and the name and
  * error flag of each call, never what was written. Null for a session's run.
+ * It reads every call's stored output, so it is joined only onto rows already
+ * cut to what is shown (`digests`' last six), never onto a whole window.
  */
 const ROUTINE_TRACE_JOIN = `
+  LEFT JOIN "bot_turn" bt ON bt."id" = ranked."botTurnId"
   LEFT JOIN LATERAL (
     SELECT
       COALESCE(bool_or(m."role" = 'assistant' AND m."content" <> ''), false) AS "said",
@@ -110,16 +113,13 @@ const READ_MODEL_SQL = `
     turn."exitCode" AS "turnExitCode", turn."result" AS "turnResult",
     turn."failureDetail" AS "turnFailureDetail", turn."costUsd" AS "turnCostUsd",
     turn."permissionDenials" AS "turnPermissionDenials", turn."prompt" AS "turnPrompt",
-    ${STATUS_SQL} AS "status",
-    trace."said" AS "turnSaid", trace."noticeSent" AS "turnNoticeSent",
-    trace."noticeFailed" AS "turnNoticeFailed"
+    run."botTurnId", ${STATUS_SQL} AS "status"
   FROM "automation_run" run
   JOIN "automation" a ON a."id" = run."automationId"
   JOIN "automation_revision" rev ON rev."id" = run."revisionId"
   LEFT JOIN "work_session" ws ON ws."id" = run."sessionId"
   LEFT JOIN "session_turn" turn ON turn."sessionId" = run."sessionId" AND turn."seq" = 1
-  LEFT JOIN "bot_turn" bt ON bt."id" = run."botTurnId"
-  ${ROUTINE_TRACE_JOIN}`;
+  LEFT JOIN "bot_turn" bt ON bt."id" = run."botTurnId"`;
 
 /** Insert a firing and, when it is pending, stage its dispatch — inside the caller's transaction. */
 export async function insertRunWithin(
@@ -659,15 +659,19 @@ export class AutomationRunRepository
     const { cte, values } = this.scopedRuns(scope, { since }, 'any');
     const rows: Record<string, unknown>[] = await this.dataSource.query(
       `${cte}
-       SELECT * FROM (
+       SELECT ranked.*, trace."said" AS "turnSaid", trace."noticeSent" AS "turnNoticeSent",
+              trace."noticeFailed" AS "turnNoticeFailed"
+         FROM (
          SELECT runs.*,
                 row_number() OVER (PARTITION BY "automationId" ORDER BY "createdAt" DESC, "id" DESC) AS "rank",
                 count(*) OVER (PARTITION BY "automationId") AS "runCount",
                 bool_or("status" IN ('queued', 'running')) OVER (PARTITION BY "automationId") AS "running"
            FROM runs
           WHERE "automationId" = ANY($${values.length + 1}) AND "status" = ANY($${values.length + 2})
-       ) ranked WHERE "rank" <= 6
-       ORDER BY "automationId", "rank"`,
+       ) ranked
+       ${ROUTINE_TRACE_JOIN}
+       WHERE ranked."rank" <= 6
+       ORDER BY ranked."automationId", ranked."rank"`,
       [...values, [...automationIds], [...statuses]],
     );
     for (const row of rows) {

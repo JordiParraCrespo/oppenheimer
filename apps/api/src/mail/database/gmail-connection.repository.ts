@@ -80,12 +80,12 @@ export class GmailConnectionRepository
   async recordWatchRead(connectionId: string, at: Date, historyReset: boolean): Promise<void> {
     // A connection deleted mid-poll has no row to hold it: insert nothing then.
     await this.repository.manager.query(
-      `INSERT INTO "gmail_watch_check" ("connectionId", "checkedAt", "historyResetAt")
-       SELECT $1::uuid, $2::timestamptz, CASE WHEN $3::boolean THEN $2::timestamptz END
-        WHERE EXISTS (SELECT 1 FROM "gmail_connection" WHERE "id" = $1::uuid)
+      `INSERT INTO "gmail_watch_check" ("connectionId", "organizationId", "checkedAt", "historyResetAt")
+       SELECT c."id", c."organizationId", $2::timestamptz, CASE WHEN $3::boolean THEN $2::timestamptz END
+         FROM "gmail_connection" c WHERE c."id" = $1::uuid
        ON CONFLICT ("connectionId") DO UPDATE SET
          "checkedAt" = GREATEST("gmail_watch_check"."checkedAt", EXCLUDED."checkedAt"),
-         "historyResetAt" = COALESCE(EXCLUDED."historyResetAt", "gmail_watch_check"."historyResetAt"),
+         "historyResetAt" = GREATEST("gmail_watch_check"."historyResetAt", EXCLUDED."historyResetAt"),
          "updatedAt" = now()`,
       [connectionId, at, historyReset],
     );
@@ -97,9 +97,9 @@ export class GmailConnectionRepository
     failure: GmailWatchFailure,
   ): Promise<void> {
     await this.repository.manager.query(
-      `INSERT INTO "gmail_watch_check" ("connectionId", "failedAt", "failure")
-       SELECT $1::uuid, $2::timestamptz, $3::varchar
-        WHERE EXISTS (SELECT 1 FROM "gmail_connection" WHERE "id" = $1::uuid)
+      `INSERT INTO "gmail_watch_check" ("connectionId", "organizationId", "failedAt", "failure")
+       SELECT c."id", c."organizationId", $2::timestamptz, $3::varchar
+         FROM "gmail_connection" c WHERE c."id" = $1::uuid
        ON CONFLICT ("connectionId") DO UPDATE SET
          "failedAt" = EXCLUDED."failedAt", "failure" = EXCLUDED."failure", "updatedAt" = now()
        WHERE "gmail_watch_check"."failedAt" IS NULL

@@ -413,10 +413,10 @@ export async function insertWatchedGmailAccount(
                                      "refreshTokenSealed", status)
        SELECT bot."organizationId", $2, gen_random_uuid()::text, 'ana@acme.test', $3, '\\x00'::bytea, $8
          FROM bot WHERE bot.id = $1
-       RETURNING id
+       RETURNING id, "organizationId"
      ), w AS (
-       INSERT INTO gmail_watch_check ("connectionId", "checkedAt", "failedAt", failure, "historyResetAt")
-       SELECT c.id, $4, $5, $6, $7 FROM c
+       INSERT INTO gmail_watch_check ("connectionId", "organizationId", "checkedAt", "failedAt", failure, "historyResetAt")
+       SELECT c.id, c."organizationId", $4, $5, $6, $7 FROM c
      )
      SELECT id FROM c`,
     [

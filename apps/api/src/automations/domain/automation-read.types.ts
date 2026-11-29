@@ -57,7 +57,10 @@ export interface RunReadModel {
     permissionDenials: number;
     prompt: string | null;
   } | null;
-  /** What a bot routine's turn kept, for its report; null for a session's run. */
+  /**
+   * What a bot routine's turn kept, for its report; null for a session's run,
+   * and on any read but a digest's, which is the only one that shows it.
+   */
   routineTrace: RoutineTurnTrace | null;
 }
 

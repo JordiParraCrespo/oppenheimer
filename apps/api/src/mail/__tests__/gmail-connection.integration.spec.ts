@@ -139,10 +139,10 @@ describe('Gmail connection history marks (integration)', () => {
       expect(own.watchStateAt(T2)).toBe('history_reset');
     });
 
-    it('never moves a check or a failure back to an older answer', async () => {
+    it('never moves a check, a reset or a failure back to an older answer', async () => {
       const id = await insertConnection('100');
-      await connections.recordWatchRead(id, T2, false);
-      await connections.recordWatchRead(id, T1, false);
+      await connections.recordWatchRead(id, T2, true);
+      await connections.recordWatchRead(id, T1, true);
       await connections.recordWatchFailure(id, T2, 'rate_limited');
       await connections.recordWatchFailure(id, T1, 'unavailable');
 

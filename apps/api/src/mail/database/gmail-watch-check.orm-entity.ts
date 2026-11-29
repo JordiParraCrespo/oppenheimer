@@ -1,6 +1,14 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
 import type { GmailWatchFailure } from '@oppenheimer/shared';
-import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
+import {
+  Check,
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  PrimaryColumn,
+  UpdateDateColumn,
+} from 'typeorm';
 
 /**
  * How the minute's poll last went for one watched account
@@ -8,6 +16,7 @@ import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColum
  * the poll, never a log of what arrived.
  */
 @Entity('gmail_watch_check')
+@Index('IDX_gmail_watch_check_organization_connection', ['organizationId', 'connectionId'])
 @Check(
   'CHK_gmail_watch_check_failure',
   `failure IS NULL OR failure IN ('disconnected', 'rate_limited', 'unavailable')`,
@@ -16,6 +25,9 @@ import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColum
 export class GmailWatchCheckOrmEntity {
   @PrimaryColumn({ type: 'uuid' })
   connectionId!: string;
+
+  @Column({ type: 'uuid' })
+  organizationId!: string;
 
   /** The last read of the mailbox that worked. */
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
