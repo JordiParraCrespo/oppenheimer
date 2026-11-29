@@ -175,10 +175,15 @@ func (i *instance) takeBack(ctx context.Context, b *Browsers, req domain.Browser
 		return err
 	}
 	i.setCookies(ctx, jar)
+	// The tab's storage goes back whichever page comes next: the one the
+	// person left, or the one an open names.
+	if err := i.restoreTabs(ctx, tabs); err != nil {
+		return err
+	}
 	if req.Action == domain.BrowserOpen {
 		return nil
 	}
-	return i.openWith(ctx, address, tabs)
+	return i.navigate(ctx, address)
 }
 
 // tabState is a tab's session storage on one origin: a sign-in often keeps
@@ -395,33 +400,42 @@ func tabStorageOf(ctx context.Context, conn *cdp, session string) (tabState, boo
 	return tabState{Origin: origin, Items: items}, true
 }
 
-// openWith goes to address with the tab's session storage put back first,
-// before the page's own scripts run, on each origin it was kept for. The
-// script that puts it back stays for the browser's start, so a callback
-// that comes back to an earlier origin finds what that origin kept.
+// openWith goes to address with the tab's session storage put back first.
 func (i *instance) openWith(ctx context.Context, address string, tabs tabStorages) error {
-	if len(tabs) > 0 {
-		kept, err := json.Marshal(tabs)
-		if err != nil {
-			return err
-		}
-		// Once per origin per start: the marker, in that origin's own storage,
-		// lets a later page of it remove a key (a sign-out, a spent OAuth
-		// transaction) without it coming back.
-		source := "(function (kept, marker) { var items = kept[location.origin]; if (!items) return;" +
-			" if (sessionStorage.getItem(marker) !== null) return;" +
-			" for (var key in items) if (sessionStorage.getItem(key) === null) sessionStorage.setItem(key, items[key]);" +
-			" sessionStorage.setItem(marker, '1'); })(" + string(kept) + "," + strconv.Quote(restoredMarker) + ");"
-		if err := i.call(ctx, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": source}, nil); err != nil {
-			return err
-		}
+	if err := i.restoreTabs(ctx, tabs); err != nil {
+		return err
 	}
+	return i.navigate(ctx, address)
+}
+
+// restoreTabs has every page this browser start opens put back the session
+// storage its origin kept, before the page's own scripts run, once per
+// origin: a later page of it may remove a key (a sign-out, a spent OAuth
+// transaction) without it coming back. The marker that says so is in that
+// origin's own storage, and is never itself carried.
+func (i *instance) restoreTabs(ctx context.Context, tabs tabStorages) error {
+	if len(tabs) == 0 {
+		return nil
+	}
+	kept, err := json.Marshal(tabs)
+	if err != nil {
+		return err
+	}
+	source := "(function (kept, marker) { var items = kept[location.origin]; if (!items) return;" +
+		" if (sessionStorage.getItem(marker) !== null) return;" +
+		" for (var key in items) if (sessionStorage.getItem(key) === null) sessionStorage.setItem(key, items[key]);" +
+		" sessionStorage.setItem(marker, '1'); })(" + string(kept) + "," + strconv.Quote(restoredMarker) + ");"
+	return i.call(ctx, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": source}, nil)
+}
+
+func (i *instance) navigate(ctx context.Context, address string) error {
 	if err := i.call(ctx, "Page.navigate", map[string]any{"url": address}, nil); err != nil {
 		return err
 	}
 	i.waitLoaded(ctx)
 	return nil
 }
+
 func webAddress(raw string) bool {
 	parsed, err := url.Parse(raw)
 	return err == nil && parsed.Host != "" && (parsed.Scheme == "http" || parsed.Scheme == "https")

@@ -761,7 +761,13 @@ document.getElementById('r').innerText =
 			_ = inst.conn.call(ctx, "", "Target.closeTarget", map[string]any{"targetId": info.TargetID}, nil)
 		}
 	}
+	callback, _ := inst.held.where()
 	<-inst.held.done
+	// The bot's first step after the window closed is an open, as a bot that
+	// goes back to the app would: the tab's storage must be put back for it too.
+	if _, err := browsers.Act(ctx, opened2(callback)); err != nil {
+		t.Fatal(err)
+	}
 	back, err := browsers.Act(ctx, request(domain.BrowserRead))
 	if err != nil {
 		t.Fatal(err)
