@@ -44,7 +44,6 @@ const (
 	laneHostUpdate    = "host:update"
 	laneHostPreflight = "host:preflight"
 	laneRepoPrepare   = "repo:"
-	lanePortList      = "port:list:"
 )
 
 // linkSender is the slice of the link the handler writes through, so a test
@@ -93,17 +92,17 @@ type linkHandler struct {
 	// devices is the session's device context (link_devices.go); nil is a
 	// host that offers none, and its hello does not name the capability.
 	devices *devapp.Service
-	// ports is the session's listening ports (link_ports.go); nil is a
-	// platform the runner cannot read them on.
+	// ports is the session's listening ports (ports/adapters/linkhandler); nil
+	// is a platform the runner cannot read them on.
 	ports *portsapp.Service
-	// desktop is the host's own screen (link_desktop.go); nil is a runner
-	// built without it, whose hello does not name the capability.
+	// desktop is the host's own screen (desktop/adapters/linkhandler); nil is
+	// a runner built without it, whose hello does not name the capability.
 	desktop *desktopapp.Service
 	// desktopRecheck is how often an open desktop reads the host owner's
-	// choice again; zero is the default, `desktopRecheck` (link_desktop.go).
+	// choice again; zero is the desktop handler's default.
 	desktopRecheck time.Duration
 	// desktopPointerEvery is how often a watched desktop reads the host's
-	// pointer; zero is the default, `desktopPointerEvery` (link_desktop.go).
+	// pointer; zero is the desktop handler's default.
 	desktopPointerEvery time.Duration
 	// routes are the contexts that take their own messages off the link
 	// (link_routes.go), in the order their capabilities are named.
@@ -229,6 +228,8 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 	a.Link = client
 	handler.startHost()
 	handler.startSessionReads()
+	handler.startPorts()
+	handler.startDesktop()
 	handler.startWhatsApp(logger)
 	handler.startTelegram(logger)
 	go handler.retryEvents(life)
@@ -332,12 +333,6 @@ func (h *linkHandler) capabilities() []string {
 	if h.devices != nil {
 		named = append(named, link.CapabilityDeviceScreen)
 	}
-	if h.ports != nil {
-		named = append(named, link.CapabilityPortForward)
-	}
-	if h.desktop != nil {
-		named = append(named, link.CapabilityDesktopStream)
-	}
 	for _, r := range h.routes {
 		named = append(named, r.Capabilities()...)
 	}
@@ -402,8 +397,8 @@ func stopStream(st link.Stream) {
 		st.stop()
 	case *deviceAttachment:
 		st.cancel()
-	case *tunnel:
-		st.close()
+	case *link.Tunnel:
+		st.Close()
 	}
 }
 
@@ -412,8 +407,8 @@ func stopStream(st link.Stream) {
 // PTY, whose write blocks once the client behind it stops reading.
 func (h *linkHandler) Frame(_ context.Context, attachmentID uint32, bytes []byte) {
 	st := h.streams.Get(attachmentID)
-	if t, ok := st.(*tunnel); ok {
-		h.tunnelFrame(t, bytes)
+	if t, ok := st.(*link.Tunnel); ok {
+		t.Frame(bytes)
 		return
 	}
 	att, ok := st.(*attachment)
@@ -615,55 +610,6 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 		var m link.DeviceDetach
 		if msg.Decode(&m) == nil {
 			h.dropScreen(m.AttachmentID)
-		}
-	case link.TypePortList:
-		var m link.PortList
-		if msg.Decode(&m) == nil {
-			// Reading every process's sockets takes a moment: off the read loop.
-			h.lanes.run(lanePortList+m.SessionID, func() { h.portList(h.life, m) })
-		}
-	case link.TypePortOpen:
-		var m link.PortOpen
-		if msg.Decode(&m) == nil {
-			// One per connection a page makes, so never queued behind another.
-			// Known as opening from here, so a port.close that overtakes the
-			// dial is not lost.
-			epoch := h.currentEpoch()
-			h.streams.Dialing(m.AttachmentID)
-			go func() {
-				if h.liveEpoch(epoch) {
-					h.portOpen(m, epoch)
-				}
-			}()
-		}
-	case link.TypePortClose:
-		var m link.PortClose
-		if msg.Decode(&m) == nil {
-			h.closePort(m.AttachmentID)
-		}
-	case link.TypeDesktopOpen:
-		var m link.DesktopOpen
-		if msg.Decode(&m) == nil {
-			// Signing in to the server is a round trip or two: off the read
-			// loop, and known as opening from here, as a port is.
-			epoch := h.currentEpoch()
-			h.streams.Dialing(m.AttachmentID)
-			go func() {
-				if h.liveEpoch(epoch) {
-					h.desktopOpen(m, epoch)
-				}
-			}()
-		}
-	case link.TypeDesktopControl:
-		var m link.DesktopControl
-		if msg.Decode(&m) == nil {
-			h.desktopControl(m)
-		}
-	case link.TypeDesktopClose:
-		var m link.DesktopClose
-		if msg.Decode(&m) == nil {
-			// A desktop is a tunnel with a viewer: it closes the same way.
-			h.closePort(m.AttachmentID)
 		}
 	case "credentials.grant":
 		var m link.CredentialsGrant

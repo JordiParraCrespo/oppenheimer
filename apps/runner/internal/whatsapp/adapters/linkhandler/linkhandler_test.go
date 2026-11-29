@@ -15,6 +15,10 @@ func (p *sentPort) Send(message any) error   { p.sent = append(p.sent, message);
 func (p *sentPort) Fail(string, error)       {}
 func (p *sentPort) Run(_ string, job func()) { job() }
 func (p *sentPort) Life() context.Context    { return context.Background() }
+func (p *sentPort) Streams() *link.Streams   { return &link.Streams{} }
+func (p *sentPort) SendFrame(context.Context, uint32, []byte) error {
+	return nil
+}
 
 // The numbers that moved to another phone reach the control plane as one
 // whatsapp.identities frame, in UTC. Breaks if the move of the owner's number
