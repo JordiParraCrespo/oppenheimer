@@ -136,7 +136,8 @@
     "tabs": {
       "label": "Vistas de proveedores de modelos",
       "providers": "Proveedores",
-      "voice": "Voz"
+      "voice": "Voz",
+      "utility": "Títulos y resúmenes"
     },
     "unavailable": "Este servidor aún no está preparado para guardar claves de proveedores (BOTS_PROVIDER_KEY), así que los bots no pueden responder.",
     "loadFailed": "No se pudieron cargar los proveedores de modelos.",
@@ -253,6 +254,18 @@
         "save": "Usar esta voz",
         "saving": "Guardando…"
       }
+    },
+    "utility": {
+      "description": "El modelo que pone nombre a tus sesiones a partir de sus primeros mensajes y escribe el resumen de cada pull request en la revisión. Automático usa el modelo de este servidor. Uno de tus propios proveedores funciona con tu clave, así que tus mensajes y tu código solo van a ese proveedor. Desactivado no envía nada: las sesiones se nombran con las palabras de su mensaje y un pull request muestra su descripción.",
+      "title": "Títulos y resúmenes",
+      "meta": "Pone nombre a una sesión a partir de lo que escribiste y resume un pull request a partir de su título, su descripción y sus cambios.",
+      "providerLabel": "Proveedor de títulos y resúmenes",
+      "modelLabel": "Modelo de títulos y resúmenes",
+      "automatic": "Automático: el modelo de este servidor",
+      "automaticNone": "Automático: este servidor no tiene",
+      "off": "Desactivado: no enviar nada",
+      "saveFailed": "No se pudo guardar con qué se hacen los títulos y resúmenes.",
+      "loadFailed": "No se pudo cargar con qué se hacen los títulos y resúmenes."
     }
   },
   "cloudAgents": {

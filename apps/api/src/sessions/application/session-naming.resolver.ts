@@ -1,7 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { LlmService } from '@oppenheimer/backend-llm';
 import { TRANSCRIPT_PAGE_MAX_ENTRIES } from '@oppenheimer/shared/protocol';
+import type { UtilityLlm, UtilityLlmPort } from '../../bots/application/utility-llm.port';
+import { UTILITY_LLM } from '../../bots/bots.di-tokens';
 import type { WorkSessionRepositoryPort } from '../database/work-session.repository.port';
 import {
   CONVERSATION_RENAME_AFTER_PROMPTS,
@@ -52,9 +53,11 @@ const CONVERSATION_NAMED_KEY = `${SESSION_EVENT_KINDS.NAMED}:conversation`;
 /**
  * Names a session from its first prompt, then once more from its conversation.
  *
- * **Model first, the prompt's own words if it is not quick.** `LlmService` gets a
- * short deadline (`SESSION_NAMER_TIMEOUT_MS`); on no provider, a timeout, a rate
- * limit or an empty answer the title is `titleFromPrompt`, which needs no network.
+ * **Model first, the prompt's own words if it is not quick.** The model is the
+ * workspace's utility model (`UTILITY_LLM`: its own provider, the server's, or
+ * none), given a short deadline (`SESSION_NAMER_TIMEOUT_MS`); on no model, a
+ * timeout, a rate limit or an empty answer the title is `titleFromPrompt`,
+ * which needs no network.
  *
  * {@link propose} and {@link record} are separate so the create path can ask the
  * model *while* it dispatches, then write onto the aggregate it holds (the repository
@@ -81,7 +84,7 @@ export class SessionNamingResolver {
     private readonly sessions: WorkSessionRepositoryPort,
     @Inject(SESSION_TRANSCRIPT)
     private readonly transcripts: SessionTranscriptPort,
-    private readonly llm: LlmService,
+    @Inject(UTILITY_LLM) private readonly utility: UtilityLlmPort,
     private readonly config: ConfigService,
   ) {}
 
@@ -106,9 +109,20 @@ export class SessionNamingResolver {
   async propose(session: WorkSessionEntity, text: string): Promise<SessionNameProposal | null> {
     if (this.alreadyNamed(session) || !text.trim()) return null;
 
-    const name = await this.askModel(sessionTitleRequest(text), this.namerTimeoutMs, (error) =>
-      this.logger.warn(`No model title; naming the session from its prompt: ${error.message}`),
-    );
+    // The create path waits for this name, so its deadline covers finding the
+    // model too: a ChatGPT sign-in may refresh its token first.
+    const started = Date.now();
+    const deadline = this.namerTimeoutMs;
+    const utility = await this.utilityWithin(session.organizationId, deadline);
+    const left = deadline === undefined ? undefined : deadline - (Date.now() - started);
+    const name =
+      left !== undefined && left <= 0
+        ? null
+        : await this.askModel(utility, sessionTitleRequest(text), left, (error) =>
+            this.logger.warn(
+              `No model title; naming the session from its prompt: ${error.message}`,
+            ),
+          );
     if (name) return { name, source: 'model' };
 
     const fromPrompt = titleFromPrompt(text);
@@ -169,13 +183,15 @@ export class SessionNamingResolver {
   async renameFromConversation(session: WorkSessionEntity): Promise<void> {
     if (!isFirstPromptName(session.nameSource)) return;
     if (session.place === 'cloud' || session.hostId === null) return;
-    if (!this.llm.isConfigured() || !this.namerModel) return;
 
     try {
+      const utility = await this.utility.for(session.organizationId, new Date());
+      if (!utility || !this.modelFor(utility)) return;
       const prompts = await this.promptsSoFar(session.hostId, session.id);
       if (prompts.length < CONVERSATION_RENAME_AFTER_PROMPTS) return;
 
       const name = await this.askModel(
+        utility,
         conversationTitleRequest(prompts),
         CONVERSATION_TIMEOUT_MS,
         (error) => this.logger.warn(`No conversation title for ${session.slug}: ${error.message}`),
@@ -227,16 +243,44 @@ export class SessionNamingResolver {
     return prompts;
   }
 
-  /** The configured model's title for this request, or `null`, never a rejection. */
+  /**
+   * The workspace's utility model, or `null` when finding it takes longer than
+   * `timeoutMs`; the lookup is left to finish on its own.
+   */
+  private async utilityWithin(
+    organizationId: string,
+    timeoutMs: number | undefined,
+  ): Promise<UtilityLlm | null> {
+    const lookup = this.utility.for(organizationId, new Date());
+    if (timeoutMs === undefined) return lookup;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), timeoutMs);
+    });
+    try {
+      return await Promise.race([lookup, late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** The utility model's title for this request, or `null`, never a rejection. */
   private async askModel(
+    utility: UtilityLlm | null,
     request: SessionTitleRequest,
     timeoutMs: number | undefined,
     onError: (error: Error) => void,
   ): Promise<string | null> {
-    const model = this.namerModel;
-    if (!this.llm.isConfigured() || !model) return null;
+    const model = utility ? this.modelFor(utility) : undefined;
+    if (!utility || !model) return null;
+    // A bot engine takes no sampling settings; the title's length is asked for in its prompt.
+    const { temperature, maxTokens, ...unsampled } = request;
     try {
-      const completion = await this.llm.complete({ ...request, model, timeoutMs });
+      const completion = await utility.llm.complete({
+        ...(utility.sampling ? request : unsampled),
+        model,
+        timeoutMs,
+      });
       return cleanModelTitle(completion.text);
     } catch (error) {
       onError(error as Error);
@@ -244,9 +288,14 @@ export class SessionNamingResolver {
     }
   }
 
-  /** `SESSION_NAMER_MODEL`, else the provider's default (`LLM_MODEL`). */
-  private get namerModel(): string | undefined {
-    return this.config.get<string>('sessions.namerModel') ?? this.llm.defaultModel;
+  /**
+   * The model the workspace chose; on the server's own model,
+   * `SESSION_NAMER_MODEL`, else its default (`LLM_MODEL`).
+   */
+  private modelFor(utility: UtilityLlm): string | undefined {
+    return (
+      utility.model ?? this.config.get<string>('sessions.namerModel') ?? utility.llm.defaultModel
+    );
   }
 
   /** How long a create waits for the model before the prompt's words stand in. */

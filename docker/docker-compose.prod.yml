@@ -120,8 +120,8 @@ services:
       # A separate database on the same server keeps the runner's tables out
       # of the API's schema.
       RUNNER_DATABASE_URL: ${RUNNER_DATABASE_URL:-}
-      # Required. The API authenticates to the runner with this key or one
-      # minted from it; nothing else in the stack needs to know it.
+      # Required by `runner serve` to boot. Nothing in the API calls this
+      # service today: hosts' runners hold their own outbound link.
       RUNNER_BOOTSTRAP_API_KEY: ${RUNNER_BOOTSTRAP_API_KEY}
       # Empty keeps service tokens off (see GET /health/capabilities).
       RUNNER_JWT_SECRET: ${RUNNER_JWT_SECRET:-}

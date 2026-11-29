@@ -4,6 +4,10 @@ import { useQuery, useSuspenseQuery } from '@oppenheimer/frontend-core/react';
 import type { BotProvider } from '@oppenheimer/shared/schemas/bot';
 import type { ModelProvider } from '@oppenheimer/shared/schemas/model-provider';
 import type { PlacesUsage } from '@oppenheimer/shared/schemas/places-usage';
+import type {
+  UtilityModelSettings,
+  UtilityModelSettingsDto,
+} from '@oppenheimer/shared/schemas/utility-model';
 import { type QueryClient, type UseQueryOptions } from '@tanstack/react-query';
 import type { ModelProviderEntity } from '../modules/bots/bot.entity';
 import { botsKeys } from './bots.keys';
@@ -110,4 +114,28 @@ export const useSetDefaultModelProvider = mutation<void, BotProvider>({
 export const useRemoveModelProviderKey = mutation<void, ModelProvider>({
   run: (app, provider) => app.bots.removeModelProviderKey(provider),
   update: (queryClient) => invalidateModelProviders(queryClient),
+});
+
+/**
+ * What the workspace's session titles and pull request briefs run on
+ * (Settings → Model providers, Utility), under a Suspense `QueryState`. Under
+ * the providers' prefix, so a key added or removed re-reads what it offers.
+ */
+export function useSuspenseUtilityModel() {
+  const app = useConsumerApp();
+  return useSuspenseQuery<UtilityModelSettingsDto, Error>({
+    queryKey: botsKeys.utilityModel(),
+    queryFn: () => app.bots.findUtilityModel(),
+  });
+}
+
+/** Saves the choice whole; the cache holds it at once, then reads the answer again. */
+export const useUpdateUtilityModel = mutation<void, UtilityModelSettings>({
+  run: (app, settings) => app.bots.updateUtilityModel(settings),
+  update: (queryClient, _result, settings) => {
+    queryClient.setQueryData<UtilityModelSettingsDto>(botsKeys.utilityModel(), (current) =>
+      current ? { ...current, ...settings } : current,
+    );
+    return queryClient.invalidateQueries({ queryKey: botsKeys.utilityModel() });
+  },
 });

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { migrationFiles } from '../config/migration-paths';
@@ -58,6 +58,19 @@ describe('migration timestamps', () => {
 
   it('finds the migrations it checks', () => {
     expect(all.length).toBeGreaterThan(0);
+  });
+
+  // A migration in a folder no reader loads is never run: a branch cut before
+  // migrations moved into their modules writes to src/migrations/, merges
+  // without a conflict, and boot silently skips it.
+  it('keeps every migration where boot loads it', () => {
+    const loaded = new Set(migrationFiles(SOURCE_ROOT));
+    const stray = readdirSync(SOURCE_ROOT, { recursive: true })
+      .map(String)
+      .filter((file) => /(^|\/)migrations\/\d{13}-[^/]+\.ts$/.test(file))
+      .map((file) => resolve(SOURCE_ROOT, file))
+      .filter((file) => !loaded.has(file));
+    expect(stray).toEqual([]);
   });
 
   it('name each file <13-digit timestamp>-<ClassName>.ts after the class it exports', () => {
