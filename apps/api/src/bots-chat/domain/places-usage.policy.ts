@@ -8,7 +8,7 @@ import {
 
 /**
  * Keeping bots' Google Places calls within Google's free monthly calls, so a
- * workspace's own Google Cloud project is never billed for them. A call is
+ * workspace's own Google Cloud project is not billed for them. A call is
  * counted against its SKU before it is sent, and one the month cannot hold is
  * not sent at all. A call is counted even if Google then fails it: the count
  * can only run ahead of Google's, never behind.

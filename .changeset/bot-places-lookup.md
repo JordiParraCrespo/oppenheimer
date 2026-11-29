@@ -15,5 +15,5 @@ as unknown until the operator's own page says otherwise. Searches go only
 where the person said or shared. Both tools use the workspace's own Google
 Places key, added in Settings → Model providers (a new `google_places`
 provider); a rate limit is `BOTS_052`. Bots stay within Google's free Places
-calls each month (`places_usage`, `GET /v1/places-usage`), so the key is
-never billed; the key's row in Settings shows this month's count.
+calls each month (`places_usage`, `GET /v1/places-usage`), so Oppenheimer's
+own calls are never billed; the key's row in Settings shows this month's count.

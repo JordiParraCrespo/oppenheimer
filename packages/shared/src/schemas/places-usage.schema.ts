@@ -1,7 +1,9 @@
 /**
  * What bots' Google Places calls a workspace has spent this month, kept
  * within Google's free monthly calls so the workspace's own Google Cloud
- * project is never billed for them (the owner's choice, 2026-11-29).
+ * project is not billed for them (the owner's choice, 2026-11-29). Only
+ * Oppenheimer's calls are counted: other use of the key or its billing
+ * account spends the same free calls.
  *
  * Google bills Places API (New) by SKU, the richest field a call asks: a
  * search is Text Search Pro, a place without hours Place Details Pro, a

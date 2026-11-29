@@ -66,7 +66,7 @@ The **Inbox**, the rail's first item, where the console opens by default. See [I
 
 ## Can a bot tell me when a shop or a pickup point is open?
 
-Yes, with a **Google Places** key in **Settings → Model providers**. The bot finds the right branch by its address (it asks you when two share a name) and reads its opening hours on the day you ask, special days included. A named service inside a shop, like a carrier's counter, it checks on the operator's own page, and says when it could not confirm it. The calls run on your own Google Cloud project, and bots stay within Google's free calls each month (5,000 searches and 1,000 lookups with hours), so the key is never billed: past them, the bot uses web search until the month starts again, and the key's row shows this month's count. Without a key, the bot looks businesses up with web search.
+Yes, with a **Google Places** key in **Settings → Model providers**. The bot finds the right branch by its address (it asks you when two share a name) and reads its opening hours on the day you ask, special days included. A named service inside a shop, like a carrier's counter, it checks on the operator's own page, and says when it could not confirm it. The calls run on your own Google Cloud project, and Oppenheimer makes no more of them than Google gives free each month (5,000 searches and 1,000 lookups with hours). Other use of the same key or billing account counts against those free calls too, so keep the key for Oppenheimer alone if it must never be billed. Past them, the bot uses web search until the month starts again, and the key's row shows this month's count. Without a key, the bot looks businesses up with web search.
 
 ## What is not available yet?
 
