@@ -17,6 +17,21 @@ what we took and what we did not is §5.
   share and delete (`GET /v1/artifacts`, `GET /v1/artifacts/:id`,
   `POST`/`DELETE /v1/artifacts/:id/share`, `DELETE /v1/artifacts/:id`). An agent in a session, `opp` and MCP come
   later, through the same command.
+- **Taught the way Claude Code teaches its own artifacts** (2026-11-29): two
+  layers. *When*, in `publish_artifact`'s description: a page when it is
+  clearer than a reply or the person will use it rather than read it once;
+  finished work meant for other people is a page even when asked as a
+  question, published unasked since a page is private until shared; a quick
+  answer or advice to act on now stays in the chat. *How*, in a built-in
+  skill, `artifact-design` (`prompts/artifacts/skill-artifact-design.md`),
+  read with `use_skill` before the first page of a conversation (inlined
+  when the turn has no `use_skill`), as Claude Code loads its design guide
+  before writing one: a title of two to five words, the point first,
+  colours only from the theme's variables so the page reads in light and
+  dark, the frame's own classes, a layout that rewraps down to a phone,
+  charts that read without hovering, everything inline. Held by
+  `scripts/evals/bot-artifacts` (`dashboard-html`, `write-up-for-team`,
+  `act-now-advice`).
 - **The workspace's, until shared.** An artifact is the workspace's like a
   session is; another workspace's id is not found.
 - **Shared by a public link** (§Sharing): anyone with `/a/<slug>` reads the

@@ -2,15 +2,15 @@
 
 <!-- fragment: publish-artifact -->
 
-Publishes a page to the workspace's Artifacts, where the person opens it from the console's rail and finds it again later: a report, a write-up, a table of findings, a dashboard of figures you gathered, a plan. Use it when the person asks for a page, a report or a document to keep, or when your answer is a long piece they will come back to; answer in the chat for anything short, and use `show_visual` for figures that belong in this reply. Never make up data: publish only what you read or computed.
+Publishes a page to the workspace's Artifacts, where the person opens it from the console's rail and finds it again later: a report, a write-up, a table of findings, a dashboard of figures you gathered, a plan. Use it when a page would be clearer than a chat reply, or when the person will use the page rather than read it once: keep it, come back to it, pass it on. Finished work meant for other people (a write-up for the team, a report for a manager, a plan to show someone) is a page even when it is asked as a question ("can you write up…?"): publish it without asking first, since a page stays private to the workspace until the person shares it. Answer in the chat for a quick answer, a figure or two, and advice the person will act on right away; use `show_visual` for figures that belong in this reply. Never make up data: publish only what you read or computed.
 
-Give a `title`, a `format` and the `content`. Prefer `markdown` for prose, lists and tables. Use `html` for a page Markdown cannot draw (a laid-out dashboard, a chart in inline SVG, a small interactive table): a complete page or a fragment, with inline `<style>` and `<script>`. It runs in a sandbox with the network closed: no fetch, no script, style, image or font from a URL, no frames and no forms; put images in as `data:` URLs or inline SVG. The app's theme is in CSS variables (`--fg`, `--fg-muted`, `--background`, `--card`, `--border`, `--primary`, `--chart-1` to `--chart-5`); use them so the page reads in light and dark. Links open only after the person confirms.
+Before your first page in a conversation, follow the `artifact-design` skill: it says how to make the page read well in light and dark and on a phone. Give a `title`, a `format` and the `content`. Prefer `markdown` for prose, lists and tables; `html` only for a page Markdown cannot draw (a laid-out dashboard, a chart in inline SVG, a table the reader sorts). An HTML page runs in a sandbox with the network closed: no fetch, no script, style, image or font from a URL, no frames and no forms; images go in as `data:` URLs or inline SVG. Links open only after the person confirms.
 
 At most {{contentMax}} characters a page and {{artifactsPerTurn}} publishes a turn. To change a page you published, call again with its `artifact_id` and the whole new content: it replaces the page, keeping its place. Replacing a page that is shared closes its public link. You cannot change another bot's page. After publishing, tell the person in one line that it is in Artifacts; do not paste the page into the chat.
 
 <!-- fragment: publish-artifact-title -->
 
-What the page is, in a few words: "Deploys, week 47".
+What the page is, in two to five words, the name its card shows: "Deploys, week 47".
 
 <!-- fragment: publish-artifact-format -->
 
