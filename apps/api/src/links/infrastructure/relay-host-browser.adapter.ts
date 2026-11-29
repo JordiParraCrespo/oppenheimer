@@ -17,6 +17,9 @@ import { LINK_REGISTRY, LINK_REPLIES } from '../links.di-tokens';
  */
 export const HOST_BROWSER_REPLY_GRACE_MS = 75_000;
 
+/** The actions only a runner that named `browser.verified` takes. */
+const VERIFIED_ACTIONS: ReadonlySet<string> = new Set(['handoff', 'submit']);
+
 /**
  * `HostBrowserPort` over the runner link: `browser.act` with a fresh
  * `commandId`, then the `browser.page` or `command.failed` that names it,
@@ -41,11 +44,16 @@ export class RelayHostBrowserAdapter implements HostBrowserPort {
     const link = this.links.find(hostId);
     if (!link) return { kind: 'host_offline' };
     if (!link.capabilities.includes('browser.use')) return { kind: 'not_supported' };
-
+    const verified = link.capabilities.includes('browser.verified');
+    // A handoff or a submit means its checks, which only such a runner makes.
+    if (!verified && VERIFIED_ACTIONS.has(request.action)) return { kind: 'not_supported' };
+    // An older runner names no snapshot, so a model holds none to send it.
+    const { snapshot, ...rest } = request;
     const message: BrowserActMessage = {
       type: 'browser.act',
       commandId: commandId ?? randomUUID(),
-      ...request,
+      ...rest,
+      ...(verified && snapshot ? { snapshot } : {}),
     };
     const waitMs = (request.seconds ?? 0) * 1000 + HOST_BROWSER_REPLY_GRACE_MS;
     // Waiting before sending, so an answer faster than this line cannot be missed.

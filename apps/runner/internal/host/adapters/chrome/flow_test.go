@@ -1,0 +1,403 @@
+package chrome
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+)
+
+// The fixtures here are a made-up shop and sign-in page served on loopback:
+// no real account, payment or booking is ever reached.
+
+func browsersFor(t *testing.T, opts Options) *Browsers {
+	t.Helper()
+	opts.Dir = t.TempDir()
+	browsers := New(opts)
+	if _, err := browsers.Available(); err != nil {
+		t.Skipf("no browser: %v", err)
+	}
+	t.Cleanup(func() { browsers.CloseAll() })
+	return browsers
+}
+
+func serve(t *testing.T, mux *http.ServeMux) string {
+	t.Helper()
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	return server.URL
+}
+
+func page(html string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(html)) }
+}
+
+func opened(t *testing.T, ctx context.Context, browsers *Browsers, address string) domain.BrowserPage {
+	t.Helper()
+	open := request(domain.BrowserOpen)
+	open.URL = address
+	got, err := browsers.Act(ctx, open)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+const variants = `<!doctype html><title>Mug</title>
+<button onclick="document.getElementById('out').innerText = 'Clicked: ' + this.innerText">Add small mug</button>
+<button id="price" onclick="document.getElementById('out').innerText = 'Clicked: ' + this.innerText">Add for 10 euros</button>
+<div id="slot"><button onclick="document.getElementById('out').innerText = 'Clicked: original'">Add to wishlist</button></div>
+<p id="out"></p>
+<script>
+  // What a page does under the bot after it was read: it renames one
+  // control, and puts a new one where another was.
+  setTimeout(function () {
+    document.getElementById('price').innerText = 'Add for 15 euros';
+    document.getElementById('slot').innerHTML =
+      '<button onclick="document.getElementById(\'out\').innerText = \'Clicked: replacement\'">Add to wishlist</button>';
+  }, 1500);
+</script>`
+
+// A ref names the control the bot read, never whatever is there when it acts:
+// a ref from an older page state, a control a page put in its place, and one
+// that now says something else are each refused, and nothing is clicked. The
+// regression is a click landing on a control the bot never saw.
+func TestAStaleRefCannotClickAReplacementControl(t *testing.T) {
+	browsers := browsersFor(t, Options{})
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", page(variants))
+	address := serve(t, mux)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+
+	first := opened(t, ctx, browsers, address)
+	small := refOf(t, first, "button", "Add small mug")
+	price := refOf(t, first, "button", "Add for 10 euros")
+	wishlist := refOf(t, first, "button", "Add to wishlist")
+	if first.Snapshot == "" {
+		t.Fatal("the page names no snapshot")
+	}
+
+	// Each answer is a new page state; a ref from the one before is refused.
+	again, err := browsers.Act(ctx, request(domain.BrowserRead))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Snapshot == first.Snapshot {
+		t.Fatalf("two answers share snapshot %s", again.Snapshot)
+	}
+	old := request(domain.BrowserClick)
+	old.Ref, old.Snapshot = small, first.Snapshot
+	if _, err := browsers.Act(ctx, old); !errors.Is(err, domain.ErrBrowserStale) {
+		t.Fatalf("a ref from %s on %s = %v, want ErrBrowserStale", first.Snapshot, again.Snapshot, err)
+	}
+
+	// The page changes under the bot without being read again.
+	if err := sleep(ctx, 2*time.Second); err != nil {
+		t.Fatal(err)
+	}
+	for _, ref := range []string{price, wishlist} {
+		click := request(domain.BrowserClick)
+		click.Ref, click.Snapshot = ref, again.Snapshot
+		if _, err := browsers.Act(ctx, click); !errors.Is(err, domain.ErrBrowserStale) {
+			t.Fatalf("clicking %s after the page changed it = %v, want ErrBrowserStale", ref, err)
+		}
+	}
+	read, err := browsers.Act(ctx, request(domain.BrowserRead))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(read.Text, "Clicked:") {
+		t.Fatalf("a refused click clicked: %q", read.Text)
+	}
+
+	// Read afresh, the same control is clicked by its new ref.
+	click := request(domain.BrowserClick)
+	click.Ref, click.Snapshot = refOf(t, read, "button", "Add to wishlist"), read.Snapshot
+	after, err := browsers.Act(ctx, click)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Snapshot == read.Snapshot {
+		t.Fatal("a click left the snapshot as it was")
+	}
+	text, err := browsers.Act(ctx, request(domain.BrowserRead))
+	if err != nil || !strings.Contains(text.Text, "Clicked: replacement") {
+		t.Fatalf("after a fresh read the click = %q, %v", text.Text, err)
+	}
+}
+
+// shop is a checkout whose total changes when the bot picks express
+// shipping, and whose order endpoint counts what it was sent.
+func shop(t *testing.T, receipt string) (string, *atomic.Int32) {
+	t.Helper()
+	var orders atomic.Int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /checkout", page(`<!doctype html><title>Checkout</title>
+<p>Blue mug x 2</p><p id="total">Total: 42.00 EUR</p>
+<button onclick="document.getElementById('total').innerText = 'Total: 49.00 EUR'">Express shipping</button>
+<form method="post" action="/order"><label for="note">Note</label><input id="note" name="note">
+<button>Place order</button></form>`))
+	mux.HandleFunc("POST /order", func(w http.ResponseWriter, _ *http.Request) {
+		n := orders.Add(1)
+		_, _ = fmt.Fprintf(w, receipt, n)
+	})
+	return serve(t, mux) + "/checkout", &orders
+}
+
+// A purchase is a submit, approved with what it commits to. A plain click or
+// Enter cannot place it; a submit approved on an older page state, or on a
+// total the page no longer shows, places nothing; one on the page as it is
+// places one order and says so only because the receipt shows. The
+// regressions are an order placed at a price nobody approved, and an order
+// placed by the browser permission alone.
+func TestASubmitIsBoundToWhatWasApproved(t *testing.T) {
+	browsers := browsersFor(t, Options{})
+	checkout, orders := shop(t, `<!doctype html><title>Receipt</title><h1>Order confirmed</h1><p>Receipt R-%d</p>`)
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+
+	reviewed := opened(t, ctx, browsers, checkout)
+	place := refOf(t, reviewed, "button", "Place order")
+	for _, element := range reviewed.Elements {
+		if want := element.Name == "Place order"; element.Consequential != want {
+			t.Fatalf("%s %q consequential = %v, want %v", element.Ref, element.Name, element.Consequential, want)
+		}
+	}
+
+	click := request(domain.BrowserClick)
+	click.Ref, click.Snapshot = place, reviewed.Snapshot
+	if _, err := browsers.Act(ctx, click); !errors.Is(err, domain.ErrBrowserConsequential) {
+		t.Fatalf("a plain click on Place order = %v, want ErrBrowserConsequential", err)
+	}
+	typed := request(domain.BrowserType)
+	typed.Ref, typed.Text = refOf(t, reviewed, "textbox", "Note"), "leave at the door"
+	afterTyping, err := browsers.Act(ctx, typed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	enter := request(domain.BrowserKey)
+	enter.Keys = []string{"enter"}
+	if _, err := browsers.Act(ctx, enter); !errors.Is(err, domain.ErrBrowserConsequential) {
+		t.Fatalf("Enter in the order form = %v, want ErrBrowserConsequential", err)
+	}
+
+	approved := request(domain.BrowserSubmit)
+	approved.Ref, approved.Snapshot, approved.Label = place, afterTyping.Snapshot, "Place order"
+	approved.Details, approved.Confirm = []string{"Total: 42.00 EUR", "Blue mug x 2"}, "Order confirmed"
+
+	// The bot changes the total after the approval was given.
+	express := request(domain.BrowserClick)
+	express.Ref = refOf(t, afterTyping, "button", "Express shipping")
+	changed, err := browsers.Act(ctx, express)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := browsers.Act(ctx, approved); !errors.Is(err, domain.ErrBrowserStale) {
+		t.Fatalf("a submit approved on %s, on %s = %v, want ErrBrowserStale", approved.Snapshot, changed.Snapshot, err)
+	}
+	approved.Snapshot, approved.Ref = changed.Snapshot, refOf(t, changed, "button", "Place order")
+	if _, err := browsers.Act(ctx, approved); !errors.Is(err, domain.ErrBrowserStale) {
+		t.Fatalf("a submit approved at 42.00 on a page at 49.00 = %v, want ErrBrowserStale", err)
+	}
+	if n := orders.Load(); n != 0 {
+		t.Fatalf("%d orders were placed by refused submits", n)
+	}
+
+	approved.Details = []string{"Total: 49.00 EUR", "Blue mug x 2"}
+	done, err := browsers.Act(ctx, approved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done.Submitted != domain.SubmitConfirmed || !strings.Contains(done.Title, "Receipt") {
+		t.Fatalf("submit = %q on %q, want confirmed on the receipt", done.Submitted, done.Title)
+	}
+	if n := orders.Load(); n != 1 {
+		t.Fatalf("%d orders, want 1", n)
+	}
+}
+
+// A submit whose page never shows its confirmation is unconfirmed, not a
+// success, and the runner does not click again; asking again with the same
+// approval finds the page moved on and places nothing. The regression is a
+// second order after a slow first one.
+func TestAnAmbiguousSubmitIsUnconfirmedAndNotRetried(t *testing.T) {
+	browsers := browsersFor(t, Options{})
+	checkout, orders := shop(t, `<!doctype html><title>Checkout</title><p>Processing %d</p>`)
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+
+	reviewed := opened(t, ctx, browsers, checkout)
+	submit := request(domain.BrowserSubmit)
+	submit.Ref, submit.Snapshot, submit.Label = refOf(t, reviewed, "button", "Place order"), reviewed.Snapshot, "Place order"
+	submit.Details, submit.Confirm = []string{"Total: 42.00 EUR"}, "Order confirmed"
+	got, err := browsers.Act(ctx, submit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Submitted != domain.SubmitUnconfirmed {
+		t.Fatalf("submit with no confirmation = %q, want unconfirmed", got.Submitted)
+	}
+	if _, err := browsers.Act(ctx, submit); !errors.Is(err, domain.ErrBrowserStale) {
+		t.Fatalf("the same submit again = %v, want ErrBrowserStale", err)
+	}
+	if n := orders.Load(); n != 1 {
+		t.Fatalf("%d orders, want exactly the one click", n)
+	}
+}
+
+// startXvfb gives the test a screen for the person's window, or skips.
+func startXvfb(t *testing.T) string {
+	t.Helper()
+	if _, err := exec.LookPath("Xvfb"); err != nil {
+		t.Skip("no Xvfb for the handed-off window")
+	}
+	display := fmt.Sprintf(":%d", 90+os.Getpid()%400)
+	cmd := exec.Command("Xvfb", display, "-screen", "0", "1280x800x24", "-nolisten", "tcp") //nolint:gosec,noctx // a test's own display
+	if err := cmd.Start(); err != nil {
+		t.Skipf("Xvfb: %v", err)
+	}
+	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
+	time.Sleep(500 * time.Millisecond)
+	return display
+}
+
+// The person signs in where the bot cannot see: the bot hands its browser
+// over, is refused while the person has it, and once they close the window
+// it carries on in the same browser, at the page they left, signed in with
+// the session cookie they got. The regression is a bot that loses the
+// sign-in on return, or acts while the person is typing.
+func TestASignInHandoffResumesOnTheSameTab(t *testing.T) {
+	display := startXvfb(t)
+	browsers := browsersFor(t, Options{Display: display})
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /account", func(w http.ResponseWriter, r *http.Request) {
+		if c, err := r.Cookie("sid"); err == nil && c.Value == "fixture" {
+			_, _ = w.Write([]byte(`<!doctype html><title>Account</title><p>Signed in as fixture-person</p>`))
+			return
+		}
+		_, _ = w.Write([]byte(`<!doctype html><title>Account</title><p>Not signed in</p><a href="/login">Sign in</a>`))
+	})
+	mux.HandleFunc("GET /login", page(`<!doctype html><title>Sign in</title>
+<form method="post" action="/login"><label for="u">User</label><input id="u" name="u">
+<label for="p">Password</label><input id="p" name="p" type="password"><button>Sign in</button></form>`))
+	mux.HandleFunc("POST /login", func(w http.ResponseWriter, r *http.Request) {
+		if r.FormValue("u") != "fixture-person" || r.FormValue("p") != "not-a-real-password" {
+			http.Error(w, "no", http.StatusForbidden)
+			return
+		}
+		// A session cookie: it does not outlive the browser that holds it.
+		http.SetCookie(w, &http.Cookie{Name: "sid", Value: "fixture", Path: "/", HttpOnly: true})
+		http.Redirect(w, r, "/account", http.StatusSeeOther)
+	})
+	address := serve(t, mux)
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+
+	account := opened(t, ctx, browsers, address+"/account")
+	click := request(domain.BrowserClick)
+	click.Ref, click.Snapshot = refOf(t, account, "link", "Sign in"), account.Snapshot
+	login, err := browsers.Act(ctx, click)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Signing in is the person's: the bot cannot press it.
+	press := request(domain.BrowserClick)
+	press.Ref = refOf(t, login, "button", "Sign in")
+	if _, err := browsers.Act(ctx, press); !errors.Is(err, domain.ErrBrowserConsequential) {
+		t.Fatalf("the bot pressing Sign in = %v, want ErrBrowserConsequential", err)
+	}
+
+	handed, err := browsers.Act(ctx, request(domain.BrowserHandoff))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !handed.HandedOff || !strings.HasSuffix(handed.URL, "/login") {
+		t.Fatalf("handoff = %+v, want the sign-in page handed off", handed)
+	}
+	if _, err := browsers.Act(ctx, request(domain.BrowserRead)); !errors.Is(err, domain.ErrBrowserHeld) {
+		t.Fatalf("a read while the person has the browser = %v, want ErrBrowserHeld", err)
+	}
+
+	// The person, in the window: they sign in, then close it.
+	inst := browsers.instances["juno"]
+	inst.waitLoaded(ctx)
+	if _, err := inst.eval(ctx, `(function () {
+  document.getElementById('u').value = 'fixture-person';
+  document.getElementById('p').value = 'not-a-real-password';
+  document.querySelector('form').submit();
+  return 'ok';
+})()`); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(10 * time.Second); ; {
+		if last, _ := inst.held.where(); strings.HasSuffix(last, "/account") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the window never reached the account page")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	time.Sleep(2 * watchEvery)
+	var targets struct {
+		TargetInfos []struct {
+			TargetID string `json:"targetId"`
+			Type     string `json:"type"`
+		} `json:"targetInfos"`
+	}
+	if err := inst.conn.call(ctx, "", "Target.getTargets", nil, &targets); err != nil {
+		t.Fatal(err)
+	}
+	for _, info := range targets.TargetInfos {
+		if info.Type == "page" {
+			_ = inst.conn.call(ctx, "", "Target.closeTarget", map[string]any{"targetId": info.TargetID}, nil)
+		}
+	}
+	select {
+	case <-inst.held.done:
+	case <-ctx.Done():
+		t.Fatal("the closed window was not seen")
+	}
+
+	back, err := browsers.Act(ctx, request(domain.BrowserRead))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(back.URL, "/account") || !strings.Contains(back.Text, "Signed in as fixture-person") {
+		t.Fatalf("after the handoff the bot reads %s: %q", back.URL, back.Text)
+	}
+	if strings.Contains(back.Text, "not-a-real-password") {
+		t.Fatal("the password reached the bot")
+	}
+}
+
+// A host with no screen refuses a handoff rather than open a window nobody
+// can see, and the bot keeps its browser.
+func TestAHandoffNeedsAScreen(t *testing.T) {
+	if (Options{}).canShow() {
+		t.Skip("this platform always has a desktop")
+	}
+	browsers := browsersFor(t, Options{})
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", page(`<!doctype html><title>Sign in</title>`))
+	address := serve(t, mux)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	opened(t, ctx, browsers, address)
+	if _, err := browsers.Act(ctx, request(domain.BrowserHandoff)); !errors.Is(err, domain.ErrBrowserNoScreen) {
+		t.Fatalf("handoff with no screen = %v, want ErrBrowserNoScreen", err)
+	}
+	if _, err := browsers.Act(ctx, request(domain.BrowserRead)); err != nil {
+		t.Fatalf("the bot lost its browser: %v", err)
+	}
+}

@@ -1547,6 +1547,54 @@ page's picture in the chat.
 On the wire it is `browser.act` and `browser.page`, gated on the
 `browser.use` capability (`../foundations/protocol.md`).
 
+#### Signing in and submitting
+
+Added 2026-11-29 (#1143). A bot with a browser reached sign-in pages it
+was told to stop at, and checkouts and booking forms it was told to ask
+about in the chat, with nothing but its prompt between a click and a
+purchase. Public lookups stay on the structured tools or a fetch; this is
+for the dynamic tasks left.
+
+- **Refs belong to a page state.** Every answer names one (`p12`) and the
+  bot gives it back with a ref. The runner refuses (`BROWSER_007`, nothing
+  done) a ref from an older answer, a ref the page no longer has (a control
+  the page replaced inherits no ref), a control whose role or name changed
+  since it was listed, and one something now covers. Read afresh, the bot
+  acts on the new ref.
+- **Sign-in is the person's, on the same browser.** `use_browser` action
+  `handoff` closes the bot's headless browser and opens the same profile, at
+  the same page, in a window on the host's screen (a Mac's desktop, or the
+  X or Wayland display the runner sees; `BROWSER_009` with none, so a
+  headless server signs in through `runner desktop`'s screen or not at
+  all). The bot is refused every action (`BROWSER_008`) until the person
+  closes the window; its next action carries on headless at the page they
+  left, with their cookies carried across the restart in memory, session
+  cookies included. Nothing they type passes through the runner or reaches
+  the chat. Same tab means the same profile at the same page: a headless
+  Chrome cannot be shown, so the window is a second start of it.
+- **Browsing is not submitting.** The page marks a control that submits
+  something consequential (a `POST` form's submit button, or a control
+  named buy, pay, order, book, send, post, delete, sign up and the like: a
+  heuristic that fails safe, since a control it wrongly marks only needs a
+  card). `click`, a click at a point that lands on one, and Enter or Space
+  that would press one are refused (`BROWSER_006`).
+- **`submit_in_browser`** is the one way to press it: a tool of its own,
+  `asks: 'card'` and per call, so every submit is its own card under every
+  preset, Full access included, and no "always" covers the next one. The
+  card shows the control's label, the details it commits to (a total, dates,
+  a recipient) and the text that will confirm it. The host presses it only
+  on the page state the bot read, with that label, while the page still
+  shows every detail (else `BROWSER_007`, nothing pressed: changed details
+  need a new card), and refuses a confirmation text already on the page.
+- **Success needs evidence.** After the press the runner waits up to 20
+  seconds for the confirmation text: `confirmed` when it shows,
+  `unconfirmed` when it does not or the page cannot be read. It presses at
+  most once; the approved call's command id is the approval's, so a retried
+  job gets the first answer, and a second try finds the page state moved on
+  (`BROWSER_007`). The bot says it succeeded only on `confirmed`; on
+  `unconfirmed`, a timeout or a browser failure it says the outcome is
+  unknown and never submits again.
+
 #### The host's switches
 
 Added 2026-11-24. A bot asked to read a chat in WhatsApp Web answered
@@ -2516,6 +2564,7 @@ The decisions it produced:
   on`. `research/lessons-from-grok-bot.md` had left computer use "on the
   bot's own loop" out for the same reason, which this keeps.
 - 2026-11-11: **bots use a browser on a host** (§4.2, "Using a browser").
+- 2026-11-29: **sign-in handoff and verified submits** (§4.2, "Signing in and submitting").
   The owner asked for it beside computer use. `use_browser` drives a browser
   of the bot's own on a host through the runner, reads a page as elements
   with refs and acts on a ref, and needs no image input. Its own switch on
