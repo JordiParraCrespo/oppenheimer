@@ -163,6 +163,9 @@ subscribed; its asking tools still ask.
 
 The chat draws the opening as one line, "Session *name* finished" (or
 *needs input*, *failed*, *was stopped*, *expired*, *looks stuck*), with Open session.
+**Proposed 2026-11-29** (`quiet-wakes.md` §4, not built): in the quiet
+chat (tool calls hidden) this line is not drawn; the event is in the
+chat's Activity card instead, and the turn reads as the bot writing to you.
 
 ### 4.1 The stall check
 
