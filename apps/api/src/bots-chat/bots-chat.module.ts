@@ -91,6 +91,7 @@ import { BotTurnFailureReportPolicy } from './application/bot-turn-failure-repor
 import { BotTurnHoldPolicy } from './application/bot-turn-hold.policy';
 import { BotTurnKeyFailoverResolver } from './application/bot-turn-key-failover.resolver';
 import { BotTurnOpeningResolver } from './application/bot-turn-opening.resolver';
+import { BotUrgentNoticeResolver } from './application/bot-urgent-notice.resolver';
 import { BotVisualToolsFactory } from './application/bot-visual-tools.factory';
 import { BotVoiceReplyResolver } from './application/bot-voice-reply.resolver';
 import { BotWaitingCardResolver } from './application/bot-waiting-card.resolver';
@@ -579,6 +580,7 @@ const queryHandlers: Provider[] = [
     BotQuestionToolsFactory,
     BotFormToolsFactory,
     BotNoticeToolsFactory,
+    BotUrgentNoticeResolver,
     BotFollowUpResolver,
     BotGoalResolver,
     BotLoopResolver,

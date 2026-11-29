@@ -454,6 +454,13 @@ export const createBotSchema = z.object({
 export type CreateBotDto = z.infer<typeof createBotSchema>;
 
 /**
+ * The channels a bot's urgent notice can also go to, in its owner's own chat
+ * there: only where this bot answers them.
+ */
+export const BOT_URGENT_CHANNELS = ['telegram', 'whatsapp', 'slack'] as const;
+export type BotUrgentChannel = (typeof BOT_URGENT_CHANNELS)[number];
+
+/**
  * `PATCH /bots/:id`. A field left out is unchanged; `null` clears what can be
  * cleared. A `position` places the bot at that index inside its group (the new
  * one when `groupId` moves it), and the others close up around it; a move with
@@ -476,6 +483,8 @@ export const updateBotSchema = z.object({
   effort: z.enum(SESSION_EFFORTS).nullable().optional(),
   permission: botPermissionSchema.optional(),
   learnAutomatically: z.boolean().optional(),
+  /** Where its urgent notices also go, beside the Inbox; `null` for the Inbox alone. */
+  urgentNoticesTo: z.enum(BOT_URGENT_CHANNELS).nullable().optional(),
   /** The whole set of sections it shows in; `[]` shows it in Employees only. */
   sections: botSectionsSchema.optional(),
 });

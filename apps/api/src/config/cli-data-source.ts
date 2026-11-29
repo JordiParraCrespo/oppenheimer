@@ -63,6 +63,7 @@ import { InboundEventOrmEntity } from '../inbound-events/database/inbound-event.
 import { InboxMarkOrmEntity } from '../inbox/database/inbox-mark.orm-entity';
 import { InboxReportOrmEntity } from '../inbox/database/inbox-report.orm-entity';
 import { GmailConnectionOrmEntity } from '../mail/database/gmail-connection.orm-entity';
+import { GmailWatchCheckOrmEntity } from '../mail/database/gmail-watch-check.orm-entity';
 import { MailSendOrmEntity } from '../mail/database/mail-send.orm-entity';
 import { MailWatchStateOrmEntity } from '../mail/database/mail-watch-state.orm-entity';
 import { InvitationOrmEntity } from '../organizations/database/invitation.orm-entity';
@@ -163,6 +164,7 @@ export const cliDataSourceOptions = {
     CalendarEventOrmEntity,
     CalendarConnectionOrmEntity,
     GmailConnectionOrmEntity,
+    GmailWatchCheckOrmEntity,
     MailSendOrmEntity,
     MailWatchStateOrmEntity,
     WhatsappAccountOrmEntity,

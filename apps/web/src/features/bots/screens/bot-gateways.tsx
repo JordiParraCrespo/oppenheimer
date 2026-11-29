@@ -5,13 +5,14 @@ import { useBotGatewaysTab } from '@/features/bots/hooks/use-bot-gateways-tab';
 import { BOT_GATEWAY_TABS, type BotGatewayTab } from '@/features/bots/lib/bot-gateways-search';
 import { BotSlackPanel } from '@/features/bots/sections/bot-slack-panel';
 import { BotTelegramPanel } from '@/features/bots/sections/bot-telegram-panel';
+import { BotUrgentNotices } from '@/features/bots/sections/bot-urgent-notices';
 import { BotWhatsappPanel } from '@/features/bots/sections/bot-whatsapp-panel';
 
 /**
  * `/bots/$botId/settings/gateways`: where people reach the bot, one tab per
  * channel. WhatsApp: each number with the groups and people this bot answers
  * there. Telegram: the Telegram bots it answers on. Slack: its own Slack app.
- * Only the tab on screen is read.
+ * Above them, where its urgent notices also go. Only the tab on screen is read.
  */
 export function BotGatewaysScreen({ botId }: { botId: string }) {
   const { t } = useTranslation();
@@ -25,6 +26,7 @@ export function BotGatewaysScreen({ botId }: { botId: string }) {
         description={t('bots.settings.gateways.subtitle')}
       />
       <div className="flex flex-col gap-4">
+        <BotUrgentNotices botId={botId} />
         <PillTabs
           size="sm"
           aria-label={t('bots.settings.gateways.tabs.label')}

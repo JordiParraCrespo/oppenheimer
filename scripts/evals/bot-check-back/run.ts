@@ -141,7 +141,7 @@ const QUIET_ANSWERS = new Set<string>();
 
 /** `notify` and `nothing_to_report` as production shows them, run by stand-ins. */
 function noticeTools(context: BotToolContext): EvalTool[] {
-  const definitions = new BotNoticeToolsFactory({} as never).definitions();
+  const definitions = new BotNoticeToolsFactory({} as never, {} as never).definitions();
   return ['notify', 'nothing_to_report'].map((name) => {
     const definition = definitions.find((d) => d.name === name);
     if (!definition) throw new Error(`No production ${name}.`);

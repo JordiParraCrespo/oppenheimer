@@ -4,12 +4,14 @@ import { useRouteWhatsappChats } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { ChatAnswerPicker } from '@/features/whatsapp/components/chat-answer-picker';
+import { ChatHealth } from '@/features/whatsapp/components/chat-health';
 import { ChatLastSeen } from '@/features/whatsapp/components/chat-last-seen';
 import { answerOf, answerValue } from '@/features/whatsapp/lib/chat-filter';
 
 /**
  * One chat of a number: ticked for a change to many, its name, whether it is
- * a group, when it last wrote, and who answers it, saved as it is picked.
+ * a group, when it last wrote, whether it stopped or stopped answering, and
+ * who answers it, saved as it is picked.
  * Picking a bot or the default allows the chat; "Not answered" stops it.
  */
 export function WhatsappChatRow({
@@ -35,6 +37,7 @@ export function WhatsappChatRow({
       data-testid="whatsapp-chat"
       data-selected={selected || undefined}
       className="data-selected:bg-hover-surface"
+      kind={chat.health === 'ok' ? undefined : <ChatHealth health={chat.health} />}
       meta={
         <>
           {[kind, chat.isGroup ? null : chat.phone].filter(Boolean).join(' · ')}

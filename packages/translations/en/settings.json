@@ -376,6 +376,9 @@
       "failed": "That did not save. Try again."
     },
     "owner": {
+      "moved": "WhatsApp says {{number}} moved to a new phone. Until you confirm it is still you, its messages are not answered and nothing is sent to it.",
+      "itsMe": "It's me",
+      "trustFailed": "Could not confirm it is you. Try again.",
       "title": "Your number",
       "none": "Only your own number is answered. This number sends it a code, and you enter the code here.",
       "codeSent": "We sent a code to {{number}} from this number. Enter it here. It works until {{time}}.",
@@ -427,6 +430,10 @@
       "group": "Group",
       "person": "Person",
       "you": "You",
+      "health": {
+        "unanswered": "Not answering",
+        "stopped": "Asked to stop"
+      },
       "noMessages": "No message yet",
       "justNow": "Just now",
       "answerLabel": "Who answers {{chat}}",
