@@ -18,26 +18,30 @@
  * so it needs no hub; every other source is an external system that delivers
  * events through the inbound-events hub.
  */
-export const TRIGGER_SOURCES = ['schedule', 'github', 'gmail', 'webhook'] as const;
+export const TRIGGER_SOURCES = ['schedule', 'github', 'gmail', 'webhook', 'slack'] as const;
 export type TriggerSource = (typeof TRIGGER_SOURCES)[number];
 
 /**
  * The sources whose events arrive from outside: GitHub's through a webhook,
- * Gmail's from our own poll of the accounts a routine watches.
+ * Gmail's from our own poll of the accounts a routine watches, Slack's from
+ * the events a bot's own Slack app is sent.
  */
 export const EXTERNAL_TRIGGER_SOURCES = [
   'github',
   'gmail',
+  'slack',
 ] as const satisfies readonly TriggerSource[];
 export type ExternalTriggerSource = (typeof EXTERNAL_TRIGGER_SOURCES)[number];
 
 /**
  * What an external source's events happen to, and so what its triggers watch:
- * a repository for GitHub, a connected account for Gmail.
+ * a repository for GitHub, a connected account for Gmail, one channel of a
+ * bot's Slack app for Slack (`<slack account id>:<channel id>`).
  */
 export const TRIGGER_SUBJECT_KINDS = {
   github: 'repository',
   gmail: 'gmail_connection',
+  slack: 'slack_channel',
 } as const satisfies Record<ExternalTriggerSource, string>;
 export type TriggerSubjectKind = (typeof TRIGGER_SUBJECT_KINDS)[ExternalTriggerSource];
 
@@ -124,6 +128,38 @@ export type GithubEventType = (typeof GITHUB_EVENT_TYPES)[number];
 export const GMAIL_EVENT_TYPES = ['mail_received'] as const;
 export type GmailEventType = (typeof GMAIL_EVENT_TYPES)[number];
 
+/**
+ * What a watched Slack channel delivers: a new message someone wrote in it.
+ * Not a mention or a DM, which reach the bot as a chat (`app_mention`,
+ * `message.im`); not an edit, a deletion, a reaction or the app's own message.
+ */
+export const SLACK_EVENT_TYPES = ['channel_message'] as const;
+export type SlackEventType = (typeof SLACK_EVENT_TYPES)[number];
+
+/**
+ * The subject a Slack message happened to: one channel of one bot's Slack app.
+ * The app's account id comes first, so a channel two bots are in is two
+ * subjects, each watched only by its own bot's routines.
+ */
+export function slackSubjectRef(accountId: string, channel: string): string {
+  return `${accountId}:${channel}`;
+}
+
+/**
+ * Whether a Slack trigger takes a message, past its author filter: a reply in
+ * a thread only when the trigger asks for replies. A reply Slack also posts
+ * to the channel (`thread_broadcast`) is still a reply.
+ */
+export function slackTriggerTakes(
+  trigger: { threadReplies: boolean },
+  attributes: Readonly<Record<string, unknown>>,
+): boolean {
+  return trigger.threadReplies || attributes.threadReply !== true;
+}
+
+/** How many channels one Slack trigger may watch. */
+export const SLACK_TRIGGER_CHANNELS_MAX = 20;
+
 /** What a routine's webhook delivers: something posted to its URL. */
 export const WEBHOOK_EVENT_TYPES = ['webhook_received'] as const;
 export type WebhookEventType = (typeof WEBHOOK_EVENT_TYPES)[number];
@@ -150,15 +186,16 @@ export const WEBHOOK_SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
 export const WEBHOOK_SIGNATURE_HEADER = 'x-oppenheimer-signature';
 
 /** Every external event type any source defines. */
-export type ExternalEventType = GithubEventType | GmailEventType;
+export type ExternalEventType = GithubEventType | GmailEventType | SlackEventType;
 
 /**
  * The attribute a trigger's one filter value is compared with. `null` is an
  * event with nothing to narrow on (an issue opened, a release), whose trigger
  * always matches. A mail's `query` is the list of watched Gmail queries it
- * matched, so a trigger's query is found in it.
+ * matched, so a trigger's query is found in it. A Slack message's `author`
+ * is the Slack user id of whoever wrote it.
  */
-export const TRIGGER_FILTER_FIELDS = ['baseBranch', 'branch', 'label', 'query'] as const;
+export const TRIGGER_FILTER_FIELDS = ['baseBranch', 'branch', 'label', 'query', 'author'] as const;
 export type TriggerFilterField = (typeof TRIGGER_FILTER_FIELDS)[number];
 
 /**
@@ -353,6 +390,16 @@ export const EXTERNAL_EVENT_CATALOG: readonly ExternalEventDefinition[] = [
     checkout: 'default_branch',
     untrustedContent: true,
   },
+  {
+    source: 'slack',
+    type: 'channel_message',
+    label: 'Slack message',
+    description: 'A new message in a Slack channel its bot is in',
+    filterField: 'author',
+    defaultFilter: { op: 'any' },
+    checkout: 'default_branch',
+    untrustedContent: true,
+  },
 ];
 
 const BY_TYPE: ReadonlyMap<string, ExternalEventDefinition> = new Map(
@@ -456,6 +503,12 @@ export const AUTOMATION_SKIP_REASONS = [
    * (`product/design/bots/bot-routines.md` §6): no model turn is spent to say nothing.
    */
   'idle',
+  /**
+   * A Slack message whose channel the routine's bot can no longer read when
+   * its run starts: its app revoked or uninstalled, a scope it lacks, or the
+   * app no longer in the channel.
+   */
+  'slack_access',
 ] as const;
 export type AutomationSkipReason = (typeof AUTOMATION_SKIP_REASONS)[number];
 
@@ -470,6 +523,8 @@ export const AUTOMATION_PAUSED_REASONS = [
   'owner_lost_access',
   'bot_provider_missing',
   'cloud_key_missing',
+  /** A routine's Slack app can no longer read a channel it watches: refused, disconnected, or taken out. */
+  'slack_access_lost',
 ] as const;
 export type AutomationPausedReason = (typeof AUTOMATION_PAUSED_REASONS)[number];
 

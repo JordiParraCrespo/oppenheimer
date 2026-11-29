@@ -231,6 +231,7 @@ export type TriggerWords =
   | ({ source: 'schedule' } & ScheduleWords)
   | { source: 'github'; event: GithubEventType }
   | { source: 'gmail'; query: string | null }
+  | { source: 'slack'; channels: readonly string[] }
   | { source: 'webhook' };
 
 function triggerText(trigger: TriggerWords, locale: string, t: TFunction): string {
@@ -245,6 +246,8 @@ function triggerText(trigger: TriggerWords, locale: string, t: TFunction): strin
         : t('automations.trigger.anyMail');
     case 'webhook':
       return t('automations.trigger.webhook');
+    case 'slack':
+      return t('automations.trigger.slack', { count: trigger.channels.length });
   }
 }
 

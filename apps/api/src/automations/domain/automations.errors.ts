@@ -84,4 +84,14 @@ export const AutomationErrors = {
     message: 'Webhook signing is not configured on this deployment',
     httpStatus: 503,
   },
+  /**
+   * A Slack trigger on a channel its bot's Slack app cannot read: no app, a
+   * refused token, a scope it lacks, or the app not in the channel. The
+   * detail names each channel and what fixes it.
+   */
+  SLACK_CHANNEL_UNAVAILABLE: {
+    code: 'AUTOMATIONS_016',
+    message: 'That Slack channel cannot start a routine',
+    httpStatus: 422,
+  },
 } as const satisfies Record<string, ErrorDefinition>;
