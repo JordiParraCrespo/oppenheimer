@@ -30,19 +30,20 @@ function hostFrame(attributes: Record<string, string>, body: string): string {
 
 /**
  * Whether a pull request event is the session's own person speaking: a
- * comment or a review under the GitHub login of the person who owns the
- * session. Its agent posts through `gh` with that person's token, so its own
- * comment reads as theirs, and waking it on what it just wrote spends a turn
- * on nothing. A check, a merge and anyone else's words still wake it.
+ * comment or a review by one of the GitHub accounts the session's owner acts
+ * as, matched on GitHub's user id, which a rename keeps. Its agent posts
+ * through `gh` with that person's token, so its own comment reads as theirs,
+ * and waking it on what it just wrote spends a turn on nothing. A check, a
+ * merge and anyone else's words still wake it, and so does an event that
+ * names no id.
  */
 export function isOwnersOwnWord(
   type: PullRequestWakeEvent,
-  actorLogin: string | null,
-  ownerLogin: string | null,
+  actorId: string | null,
+  ownerIds: readonly string[],
 ): boolean {
   if (type !== 'comment' && type !== 'review') return false;
-  if (!actorLogin || !ownerLogin) return false;
-  return actorLogin.toLowerCase() === ownerLogin.toLowerCase();
+  return actorId !== null && ownerIds.includes(actorId);
 }
 
 /**

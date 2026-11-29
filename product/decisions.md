@@ -2037,8 +2037,9 @@ one its decision belongs to:
 - `design/sessions/agent-tools.md` §3 woke a session on every comment and
   review by an insider, its owner's included. An agent comments with `gh`
   under its owner's login, so its own "retest" woke it again, twice when it
-  commented twice. On 2026-11-29 a comment or review under the session
-  owner's own GitHub login wakes none of their sessions; a check, a merge and
+  commented twice. On 2026-11-29 a comment or review by one of the session
+  owner's own GitHub accounts, matched on GitHub's user id rather than the
+  login a rename changes, wakes none of their sessions; a check, a merge and
   anyone else's words still do. The owner talks to their agent in the
   console, not on the pull request.
 - `design/console/inbox.md`, "Its own page, and a deck" (2026-11-24),

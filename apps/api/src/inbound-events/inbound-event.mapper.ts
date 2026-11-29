@@ -40,7 +40,7 @@ export class InboundEventMapper {
         ref: record.subjectRef,
         name: typeof subjectName === 'string' ? subjectName : record.subjectRef,
       },
-      actor: { login: record.actorLogin, isOwnApp: record.actorIsOwnApp },
+      actor: { login: record.actorLogin, isOwnApp: record.actorIsOwnApp, id: record.actorId },
       attributes: record.attributes as StoredExternalEvent['attributes'],
       context: record.context as ExternalEventContext,
       occurredAt: new Date(record.occurredAt),
