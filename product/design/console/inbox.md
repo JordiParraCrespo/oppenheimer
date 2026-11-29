@@ -766,6 +766,8 @@ about forty reached the Inbox. What changed from the items above:
   and one cannot be answered. Whether its unread result should be an item
   is an open question.
 - **The switch** reads "Remind me 30 minutes after a session goes idle".
+  Since 2026-11-29 it reads "Idle reminder", with "30 min" as its value: the
+  long label had widened the filter menu from 230px to 360px.
 
 The same day the owner found the row menu long with Mute in it and asked
 for a sublevel: Mark as unread and Mute notifications moved into a

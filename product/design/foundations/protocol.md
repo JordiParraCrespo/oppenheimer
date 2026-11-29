@@ -620,6 +620,11 @@ grounds can still fetch, verify and install the version that fixes it
   one FIFO, a keystroke's echo would wait behind every other pane's
   queued output. Round-robin bounds that wait to one frame per busy
   attachment. A heartbeat that cannot be queued is skipped, not fatal.
+  An attachment's `attachment.closed` is the exception (2026-11-29,
+  #1181): it waits behind the frames that attachment already queued.
+  The control plane forgets the attachment when it reads the close, so a
+  close sent first dropped a tunnel's last frames and stalled a
+  preview's download short of its end.
 - **Liveness is WebSocket ping/pong, both ways, every 15 s.** The runner
   redials when a pong takes longer than 30 s, and the control plane
   terminates a link that has not answered the previous ping. A TCP

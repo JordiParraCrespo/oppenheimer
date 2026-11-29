@@ -628,7 +628,8 @@
       "BOTS_049": "That provider already holds ten keys. Remove one before adding another.",
       "BOTS_050": "That key is gone. Refresh to see the provider's keys.",
       "BOTS_051": "That follow-up is gone. Refresh to see the bot's follow-ups.",
-      "BOTS_052": "Google Places is busy. Try again in a moment."
+      "BOTS_052": "Google Places is busy. Try again in a moment.",
+      "BOTS_053": "The weather service is busy. Try again in a moment."
     },
     "notFound": {
       "title": "That page does not exist",
@@ -1245,7 +1246,7 @@
       "move": "Move to project…",
       "moveTitle": "Move to project",
       "moveCurrent": "Current",
-      "moveNone": "No other project holds this session's repository.",
+      "moveNone": "No other project has this repository",
       "delete": "Delete",
       "writeFailed": "That change did not land. Try again.",
       "loadFailed": "Could not load your sessions.",
@@ -1321,7 +1322,8 @@
       "showAll": "Show all projects",
       "pinnedOnly": "Pinned only",
       "showHidden": "Show hidden sessions",
-      "unattended": "Remind me 30 minutes after a session goes idle",
+      "unattended": "Idle reminder",
+      "unattendedAfter": "30 min",
       "newProject": "New project…",
       "allStatuses": "All statuses",
       "statuses": {
@@ -4169,7 +4171,7 @@
       "showDone": "Show done",
       "showPulls": "Show pull requests",
       "alerts": "Notify me in this browser",
-      "alertsBlocked": "Notifications are blocked in this browser",
+      "alertsBlocked": "Notifications blocked",
       "clear": "Clear filters",
       "remove": "Clear filter",
       "typeChip": "Type: {{value}}",
