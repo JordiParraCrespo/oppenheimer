@@ -116,7 +116,7 @@ describe('BotWebToolsFactory', () => {
       .bind(context())
       .run({ url: 'https://pickup.example/points' }, { signal });
     expect(content).not.toContain('PP-4471');
-    expect(content).toContain('only its start is shown');
+    expect(content.endsWith('\nThe page was longer; only its start is shown.')).toBe(true);
     expect(content).toContain('Point 0: Calle Falsa 0');
   });
 

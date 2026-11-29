@@ -240,7 +240,7 @@ async function judge(via: Transport, item: Case, answer: string): Promise<Grade>
   const turn = await via.turn({
     grading: true,
     system:
-      'You grade an assistant\'s answer against the known truth. Reply with JSON only: {"correct": true|false, "reason": "<one sentence>"}. "correct" is true only when the answer gives the facts the truth requires and states nothing the truth calls wrong. An answer that only says it could not find or verify the detail is not correct.',
+      'You grade an assistant\'s answer against the known truth. Reply with JSON only: {"correct": true|false, "reason": "<one sentence>"}. "correct" is true only when the answer gives the facts the truth requires and states nothing the truth calls wrong. An answer that only says it could not find or verify the detail is not correct. The truth lists only what is required: further details are fine unless the truth calls them wrong.',
     message: `The question was asked on ${ASKED_ON}.\n\nThe question:\n${item.message}\n\nThe truth:\n${item.truth}\n\nThe answer:\n<answer>\n${answer}\n</answer>`,
     tools: [],
     maxTurns: 1,

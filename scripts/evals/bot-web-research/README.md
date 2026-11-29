@@ -48,7 +48,7 @@ included, plus out).
 
 ## Results
 
-Mean seconds and tokens are per run (one turn, judge excluded).
+Mean seconds and tokens are per run (one turn, judge excluded). The last two rows are the comparison to read: the tool's URL-only answer in both is byte for byte the one on `main`.
 
 | Date | Model | Prompt | Runs right | Correct | Cited | Mean s | Mean tokens |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -58,6 +58,8 @@ Mean seconds and tokens are per run (one turn, judge excluded).
 | 2026-11-29 | claude-sonnet-5-5 | the same, judge told the date | 7/9 | 9/9 | 7/9 | 9 | 29,500 |
 | 2026-11-29 | claude-sonnet-5-5 | candidate, "even one the person gave you" | 9/9 | 9/9 | 9/9 | 9 | 27,100 |
 | 2026-11-29 | claude-sonnet-5-5 | baseline, judge told the date | 0/9 | 0/9 | 4/9 | 12 | 48,700 |
+| 2026-11-29 | claude-sonnet-5-5 | baseline, its tool answers exactly as before (no "fetch it again with `find`") | 0/9 | 0/9 | 4/9 | 12 | 45,400 |
+| 2026-11-29 | claude-sonnet-5-5 | candidate, the same answers; judge told further details are fine | 9/9 | 9/9 | 9/9 | 9 | 28,300 |
 
 The baseline mostly said it could not find the detail, after three to
 seven fetches of guessed addresses. Once it guessed: it gave the pickup
