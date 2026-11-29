@@ -209,6 +209,8 @@ export interface ListingShipping {
   rate: number | null;
   currency: string | null;
   doesNotShip: boolean;
+  /** A rate for a members' tier (`validForMemberTier`), not anyone's. */
+  membersOnly: boolean;
 }
 
 /** One offer as the page states it, before anything is verified. */
@@ -221,6 +223,8 @@ export interface ListingOffer {
   priceValidUntil: string | null;
   /** When the price specification the price came from stops holding, or starts. */
   priceValidThrough: string | null;
+  /** When the offer itself stops holding (its own `validThrough`). */
+  offerValidThrough: string | null;
   /** When the offer, and the price specification its price came from, start to hold. */
   priceValidFrom: readonly string[];
   /**
@@ -583,7 +587,7 @@ function verifyOffer(
       currency,
     });
   }
-  for (const said of [offer.priceValidUntil, offer.priceValidThrough]) {
+  for (const said of [offer.priceValidUntil, offer.priceValidThrough, offer.offerValidThrough]) {
     if (!said) continue;
     const until = endOf(said, query.market);
     if (until === null || until.getTime() < now.getTime()) {
@@ -662,8 +666,9 @@ function shippingTo(
   );
   if (here.length === 0) return null;
   if (here.every((way) => way.doesNotShip)) return 'not-shipped';
+  // A members' rate is not what anyone pays; with none for anyone, shipping is unknown.
   const rates = here
-    .filter((way) => !way.doesNotShip && way.rate !== null)
+    .filter((way) => !way.doesNotShip && !way.membersOnly && way.rate !== null)
     .filter((way) => way.currency === null || way.currency.toUpperCase() === market.currency)
     .map((way) => way.rate as number);
   return rates.length === 0 ? null : Math.min(...rates);

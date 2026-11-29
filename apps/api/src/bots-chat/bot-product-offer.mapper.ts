@@ -168,6 +168,7 @@ function offerOf(offer: Json): ListingOffer {
     seller: nameOf(offer.seller),
     priceValidUntil: text(offer.priceValidUntil),
     priceValidThrough: priced ? text(priced.validThrough) : null,
+    offerValidThrough: text(offer.validThrough),
     priceValidFrom: [text(offer.validFrom), priced ? text(priced.validFrom) : null].filter(
       (from): from is string => from !== null,
     ),
@@ -207,7 +208,8 @@ function billingOf(specification: Json): string | null {
       : null,
     text(specification.unitCode),
     text(specification.unitText),
-    text(specification.referenceQuantity),
+    text(specification.referenceQuantity) ??
+      text(asRecord(specification.referenceQuantity)?.unitCode),
   ].filter((said): said is string => said !== null);
   return terms.length > 0 ? terms.join(' ') : null;
 }
@@ -255,6 +257,7 @@ function shippingOf(details: Json): ListingShipping {
     rate: rate ? amountOf(rate.value) : null,
     currency: rate ? text(rate.currency) : null,
     doesNotShip: details.doesNotShip === true || details.doesNotShip === 'true',
+    membersOnly: stated(details.validForMemberTier),
   };
 }
 

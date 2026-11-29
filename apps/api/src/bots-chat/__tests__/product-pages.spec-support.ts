@@ -445,3 +445,35 @@ export const PLAN_PAGE = page({
     IN_STOCK(649),
   ],
 });
+
+/**
+ * An offer that ended by its own `validThrough`, and one whose free
+ * shipping is for members only beside a paid rate for anyone.
+ */
+export const ENDED_PAGE = page({
+  '@type': 'Product',
+  name: 'Samsung Galaxy S24',
+  offers: [
+    IN_STOCK(489, { validThrough: '2020-01-01' }),
+    {
+      '@type': 'Offer',
+      priceCurrency: 'EUR',
+      availability: 'https://schema.org/InStock',
+      priceSpecification: {
+        '@type': 'UnitPriceSpecification',
+        price: 25,
+        priceCurrency: 'EUR',
+        referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitCode: 'MON' },
+      },
+    },
+    IN_STOCK(499, {
+      shippingDetails: [
+        {
+          ...FREE_TO_SPAIN(0, { '@type': 'DefinedRegion', addressCountry: 'ES' }),
+          validForMemberTier: { '@type': 'MemberProgramTier', name: 'Plus' },
+        },
+        FREE_TO_SPAIN(20, { '@type': 'DefinedRegion', addressCountry: 'ES' }),
+      ],
+    }),
+  ],
+});

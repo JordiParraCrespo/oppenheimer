@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import {
+  ENDED_PAGE,
   GALAXY_PAGE,
   HOSTILE_PAGE,
   PLAN_PAGE,
@@ -41,6 +42,7 @@ const PAGES: Record<string, string> = {
   'https://moda.example/polo': POLO_PAGE,
   'https://club.example/saros-10r': TERMS_PAGE,
   'https://plan.example/galaxy-s24': PLAN_PAGE,
+  'https://ended.example/galaxy-s24': ENDED_PAGE,
 };
 
 const context = (budget = new BotTurnBudget()): BotToolContext => ({
@@ -389,6 +391,24 @@ describe('BotProductToolsFactory', () => {
     expect(content).toContain('Samsung Galaxy S24: its price only holds from 2099-01-01.');
     expect(content.split('\n')[0]).toBe(
       'No verified offer for Galaxy S24 (any variant) in Spain at or below 549.00 EUR. The cheapest verified one is 649.00 EUR at plan.example. Say that no offer meets the limit.',
+    );
+  });
+
+  it('refuses an offer past its own end date, and never takes a members’ shipping rate for anyone’s', async () => {
+    const { run } = setup();
+    const content = await run({
+      model: 'Galaxy S24',
+      variant: {},
+      country: 'ES',
+      urls: ['https://ended.example/galaxy-s24'],
+    });
+    expect(content).toContain('Samsung Galaxy S24: stale: its price was valid until 2020-01-01.');
+    expect(content).toContain(
+      '- 499.00 EUR item price at ended.example (seller: not stated), InStock, condition not stated; delivered total 519.00 EUR with 20.00 EUR shipping as stated.',
+    );
+    expect(content).not.toContain('- 489.00 EUR item price');
+    expect(content).toContain(
+      "Samsung Galaxy S24: a payment in a plan or a subscription (a price per month or with a billing term), not the item's price.",
     );
   });
 });
