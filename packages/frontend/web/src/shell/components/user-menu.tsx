@@ -32,9 +32,9 @@ const THEMES: readonly ThemePreference[] = ['light', 'dark', 'system'];
 /**
  * The account row at the foot of the sidebar, and the menu it opens: a 32px
  * `.op-navitem` of 22px accent avatar, name and a 14px chevron (no role line:
- * the role under your own name is a fact you know) over a 250px
+ * the role under your own name is a fact you know) over a row-wide
  * `.op-accountmenu` of e-mail, appearance, language and "Log out". The middle
- * rows carry a 15px moon and globe, and "Log out" the 15px door in
+ * rows carry a 14px moon and globe, and "Log out" the 14px door in
  * the one tone the menu may colour.
  *
  * Appearance and language open sideways, so the menu stays a few rows tall
@@ -91,10 +91,12 @@ export function UserMenu({ trigger = 'sidebar' }: { trigger?: 'sidebar' | 'avata
         side={trigger === 'avatar' ? 'bottom' : 'top'}
         align={trigger === 'avatar' ? 'end' : 'start'}
         sideOffset={6}
-        className="min-w-62.5"
+        className={trigger === 'avatar' ? 'w-56' : 'w-(--anchor-width)'}
       >
         {/* The identity line, not a second avatar: which account this is, is
-            the one thing the row below the menu cannot already show. */}
+            the one thing the row below the menu cannot already show. As wide
+            as the account row it opens from, so a long e-mail truncates
+            rather than widening the menu. */}
         <DropdownMenuHeader>{user?.email}</DropdownMenuHeader>
 
         {userMenuLinks.length > 0 && (
@@ -171,7 +173,7 @@ export function UserMenu({ trigger = 'sidebar' }: { trigger?: 'sidebar' | 'avata
             {t('nav.logOut')}
           </DropdownMenuItem>
           {/* A `Callout`, not `ErrorAlert`: that card is drawn for a form or a
-              page, and this menu is 250px of rows. */}
+              page, and this menu is a column of rows. */}
           {logout.error ? (
             <Callout tone="danger" className="mx-1 mt-1 mb-1">
               {resolveError(logout.error, t('nav.logOutFailed')).message}
