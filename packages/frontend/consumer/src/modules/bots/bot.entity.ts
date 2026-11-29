@@ -11,6 +11,7 @@ import type {
   BotPermission,
   BotProvider,
   BotSection,
+  BotUrgentChannel,
 } from '@oppenheimer/shared/schemas/bot';
 import type { ModelProvider } from '@oppenheimer/shared/schemas/model-provider';
 import type { AutomationStatus, AutomationTrigger } from '../automations/automation.entity';
@@ -52,6 +53,8 @@ export class BotEntity {
     public readonly avatarFace: BotFace | null = null,
     /** Whether its chat has a message newer than the person last read it, on any device. */
     public readonly unread: boolean = false,
+    /** Where its urgent notices also go, in its owner's own chat there; `null` for the Inbox alone. */
+    public readonly urgentNoticesTo: BotUrgentChannel | null = null,
   ) {}
 
   /** What its avatar draws: its colour, its id (which picks a face) and the face it was given. */
@@ -237,6 +240,8 @@ export interface UpdateBotInput {
   effort?: SessionEffort | null;
   permission?: BotPermission;
   learnAutomatically?: boolean;
+  /** `null` keeps urgent notices in the Inbox alone. */
+  urgentNoticesTo?: BotUrgentChannel | null;
   /** The whole set; `[]` shows it in Employees only. */
   sections?: BotSection[];
 }

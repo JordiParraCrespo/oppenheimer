@@ -268,6 +268,17 @@ func (p publisher) Chats(batch []domain.KnownChat) {
 	_ = p.port.Send(out)
 }
 
+func (p publisher) Identities(changes []domain.IdentityChange) {
+	out := link.WhatsappIdentities{
+		Type: link.TypeWhatsappIdentities, Changes: make([]link.WhatsappIdentitiesChanges, 0, len(changes)),
+	}
+	for _, c := range changes {
+		out.Changes = append(out.Changes, link.WhatsappIdentitiesChanges{Phone: c.Phone, At: c.At.UTC()})
+	}
+	// A list lost to a link that is down goes again with the next LinkUp.
+	_ = p.port.Send(out)
+}
+
 func (p publisher) Messages(batch []domain.Inbound) bool {
 	out := link.WhatsappMessages{Type: link.TypeWhatsappMessages, Messages: make([]link.WhatsappInbound, 0, len(batch))}
 	for _, m := range batch {

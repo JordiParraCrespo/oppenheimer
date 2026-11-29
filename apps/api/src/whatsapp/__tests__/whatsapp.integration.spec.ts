@@ -285,6 +285,52 @@ describe('whatsapp (integration)', () => {
     expect(await messages.countBotSendsSince(ref, new Date(Date.now() - 60_000))).toBe(1);
   });
 
+  // What breaks this: a chat that answered once counted as silent, a chat
+  // with only two of the bot's messages refused, or a stop not kept.
+  it('finds the chats whose last messages are all the number’s own, and keeps a chat’s stop', async () => {
+    const mine = number(ana);
+    await accounts.insert(mine);
+    const ref = { organizationId, accountId: mine.id };
+    const at = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+    const silent = '34600000001@s.whatsapp.net';
+    const answered = '34600000002@s.whatsapp.net';
+    const short = '34600000003@s.whatsapp.net';
+    await messages.insertMany([
+      message(mine, { chatId: silent, sentAt: at(9) }),
+      message(mine, { chatId: silent, fromMe: true, sentAt: at(8) }),
+      message(mine, { chatId: silent, fromMe: true, sentAt: at(7) }),
+      message(mine, { chatId: silent, fromMe: true, sentAt: at(6) }),
+      message(mine, { chatId: answered, fromMe: true, sentAt: at(9) }),
+      message(mine, { chatId: answered, fromMe: true, sentAt: at(8) }),
+      message(mine, { chatId: answered, sentAt: at(7) }),
+      message(mine, { chatId: answered, fromMe: true, sentAt: at(6) }),
+      message(mine, { chatId: short, fromMe: true, sentAt: at(9) }),
+      message(mine, { chatId: short, fromMe: true, sentAt: at(8) }),
+    ]);
+    expect([...(await messages.findUnanswered(ref, [silent, answered, short], 3))]).toEqual([
+      silent,
+    ]);
+    expect(await messages.findUnanswered(ref, [], 3)).toEqual(new Set());
+    const kept = message(mine, { chatId: short, externalId: 'kept-1' });
+    await messages.insertMany([kept]);
+    expect(
+      await messages.findStored(ref, [kept, { chatId: short, externalId: 'never-1' }]),
+    ).toEqual(new Set([`${short}/kept-1`]));
+
+    const marta = WhatsappChatGrantEntity.allow({
+      ...ref,
+      chatId: silent,
+      chatKind: 'direct',
+      chatName: 'Marta',
+      botId: null,
+      grantedByBotId: null,
+    });
+    await grants.insert(marta);
+    marta.stop(new Date());
+    await grants.save(marta);
+    expect((await grants.findByChat(ref, silent)).unwrap().isStopped).toBe(true);
+  });
+
   // What breaks this: a second delivery of the wake overwriting what the first heard, a
   // transcript written onto another number's row, or a NUL in one failing the turn.
   it('keeps a voice note’s first transcript, on that number’s row alone', async () => {
@@ -689,6 +735,30 @@ describe('whatsapp (integration)', () => {
         ownerCodeHash: null,
         ownerCodeAttempts: 0,
       });
+    });
+
+    // What breaks this: a move to another phone forgotten on the next read (the
+    // owner's new SIM driving the bot), or a fresh code leaving them held.
+    it('keeps the owner’s move to another phone until a new code clears it', async () => {
+      const named = mine.nameOwner(OWNER, new Date());
+      await accounts.saveOwnerCode(mine);
+      const firstHash = mine.ownerCodeHash ?? '';
+      mine.confirmOwner(named?.code ?? '', new Date());
+      await accounts.saveOwner(mine, firstHash);
+      const read = async () => (await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap();
+
+      const held = await read();
+      expect(held.ownerMoved([{ phone: OWNER, at: new Date(Date.now() + 60_000) }])).toBe(true);
+      await accounts.saveOwnerMove(held);
+      expect((await read()).isOwnerHeld).toBe(true);
+
+      const again = await read();
+      const renamed = again.nameOwner(OWNER, new Date());
+      await accounts.saveOwnerCode(again);
+      const hash = again.ownerCodeHash ?? '';
+      again.confirmOwner(renamed?.code ?? '', new Date());
+      await accounts.saveOwner(again, hash);
+      expect((await read()).isOwnerHeld).toBe(false);
     });
   });
 });

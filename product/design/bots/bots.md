@@ -740,7 +740,7 @@ it one:
 | `recall` | Search its memory, every fact it keeps and those the person's other bots share | auto |
 | `search_chat` | Search its own chat's past messages, the person's and its own, including what only the summary holds: web-search syntax, best matches first, an excerpt around each match, fenced as data (2026-10-29) | auto |
 | `set_goal` / `end_goal` | Set a goal it keeps working toward across turns, with an optional token budget; say it is met (for the reviewer to check) or blocked (2026-10-29, reworked 2026-11-09; below) | auto |
-| `notify` | One line, at most 500 characters, in the person's Inbox, in place of its last notice; for a bot whose chat nobody watches. Never asks; at most 2 a turn (`../sessions/agent-tools.md` §5, built 2026-11-03) | auto |
+| `notify` | One line, at most 500 characters, in the person's Inbox, in place of its last notice; for a bot whose chat nobody watches. Never asks; at most 2 a turn (`../sessions/agent-tools.md` §5, built 2026-11-03). With `urgent`, it also goes to the owner's own chat on the channel chosen in the bot's Settings (*Urgent notices*: Telegram, WhatsApp or Slack, where this bot answers them), as dots chooses where to reach its owner (2026-11-28) | auto |
 | `ask_user` | Up to 4 questions on a card of their own, each with 2 to 4 likely answers; the turn ends and the answers open the next. Only on a turn someone is waiting on (§3.2, built 2026-10-29) | auto |
 | `ask_form` | A form of 1 to 8 typed fields on a card of its own; the turn ends and the values open the next. Only on a turn someone is waiting on (§3.2, built 2026-11-24) | auto |
 
@@ -2840,3 +2840,10 @@ The decisions it produced:
   pull request in review, unpushed work or a likely follow-up hangs on it;
   until now only a failed one was closed. A bot may close only a session it
   started itself: another bot's is now refused too. `pnpm eval:bot-session-housekeeping`.
+- 2026-11-28: **an urgent notice reaches the owner where they already talk
+  to the bot** (§4, `notify`). `notify` takes `urgent`; the bot's Settings
+  choose one channel for those (Telegram, WhatsApp or Slack, only where
+  this bot answers the owner), off by default. The line goes to the
+  owner's own chat there as well as the Inbox. From dots, which chooses
+  where to reach its owner, and Linq's rule against lines used only for
+  alerts (`../../research/lessons-from-linq-and-dots-texting.md`).
