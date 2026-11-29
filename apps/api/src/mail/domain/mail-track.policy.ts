@@ -82,39 +82,46 @@ export function trackedItemOf(mail: TrackedMail, track: GmailTrackDto): TrackedI
 }
 
 /**
- * What a watch has to tell from the mail it read: each item's latest state,
- * where it differs from what was last told. A mail that repeats an item's
- * state tells nothing, and one older than what was told overwrites nothing,
- * so a catch-up that reads a mail again, or reads one the history already
- * gave, is quiet. Two items are two ids, whatever order or thread they share.
+ * What a watch read from its mail: each item's latest mail newer than the one
+ * it last kept (`seen`, the ledger's next entries), and of those the ones
+ * whose state differs from what was last told (`changes`, what it wakes
+ * for). A mail that repeats an item's state tells nothing but still moves the
+ * item's time on, so an older mail arriving after it cannot put an earlier
+ * state back; one older than what was kept changes nothing. A catch-up that
+ * reads a mail again, or reads one the history already gave, is quiet. Two
+ * items are two ids, whatever order or thread they share.
  */
-export function trackedChanges(
+export function trackedRead(
   told: readonly TrackedItem[],
   mail: readonly TrackedMail[],
   track: GmailTrackDto,
-): TrackedChange[] {
+): { seen: TrackedItem[]; changes: TrackedChange[] } {
   const latest = new Map<string, TrackedItem>();
   for (const item of mail.flatMap((each) => trackedItemOf(each, track) ?? [])) {
     const kept = latest.get(item.key);
     if (!kept || kept.at.getTime() < item.at.getTime()) latest.set(item.key, item);
   }
   const before = new Map(told.map((item) => [item.key, item]));
-  return [...latest.values()]
-    .flatMap((item): TrackedChange[] => {
+  const seen = [...latest.values()]
+    .filter((item) => {
       const was = before.get(item.key);
-      if (was && (was.state === item.state || was.at.getTime() > item.at.getTime())) return [];
-      return [{ ...item, previous: was?.state ?? null }];
+      return !was || was.at.getTime() < item.at.getTime();
     })
     .sort((a, b) => a.at.getTime() - b.at.getTime());
+  const changes = seen.flatMap((item): TrackedChange[] => {
+    const was = before.get(item.key);
+    return was?.state === item.state ? [] : [{ ...item, previous: was?.state ?? null }];
+  });
+  return { seen, changes };
 }
 
-/** The ledger once these changes are told: newest first, at most `TRACKED_ITEMS_MAX`. */
+/** The ledger once these items are kept: newest first, at most `TRACKED_ITEMS_MAX`. */
 export function toldItems(
   told: readonly TrackedItem[],
-  changes: readonly TrackedChange[],
+  seen: readonly TrackedItem[],
 ): TrackedItem[] {
   const byKey = new Map(told.map((item) => [item.key, item]));
-  for (const { previous: _previous, ...item } of changes) byKey.set(item.key, item);
+  for (const { key, state, messageId, at } of seen) byKey.set(key, { key, state, messageId, at });
   return [...byKey.values()]
     .sort((a, b) => b.at.getTime() - a.at.getTime())
     .slice(0, TRACKED_ITEMS_MAX);

@@ -13,7 +13,7 @@ import {
   TRACK_CATCH_UP_PAGE,
   TRACK_CHANGES_LISTED_MAX,
   toldItems,
-  trackedChanges,
+  trackedRead,
 } from '../domain/mail-track.policy';
 import type { MailWatchState } from '../domain/mail-track.types';
 import { isNewArrival, watchedQuery } from '../domain/mail-watch.policy';
@@ -32,11 +32,12 @@ import type { MailWatchRead } from './mail-watch.resolver';
  * its own reads, the last few days of its query once (a bounded catch-up,
  * after the account's mark was taken, so nothing falls between the two and
  * an overlap is quiet), works out which items changed against what it last
- * told, and hands those to the hub as one delivery for its trigger alone. Its
- * ledger is written after the delivery, at the version it was read at: a
- * delivery repeated after a lost write is the same changes, which the hub
- * stores once. One watch failing does not stop the others; its ledger,
- * left behind, makes the next poll catch it up.
+ * told, and hands those to the hub as one delivery for its trigger alone.
+ * Its ledger is claimed first, at the version it was read at, and only the
+ * poll that moved it delivers: of two polls that overlap, the one that lost
+ * tells nothing, however its read differed. A delivery that fails puts the
+ * ledger back with no mark, so the next poll catches up and tells it again.
+ * One watch failing does not stop the others.
  */
 @Injectable()
 export class MailTrackResolver {
@@ -88,16 +89,25 @@ export class MailTrackResolver {
       ? await this.window(connection, watch, now)
       : await this.arrived(connection, watch, read.arrived, now);
     const before = state?.items ?? [];
-    const changes = trackedChanges(before, mail, watch.track);
-    if (changes.length > 0) {
-      const payload = toGmailTrackDelivery(
-        connection,
-        watch,
-        catchUp,
-        changes,
-        mail,
-        TRACK_CHANGES_LISTED_MAX,
-      );
+    const { seen, changes } = trackedRead(before, mail, watch.track);
+    if (seen.length === 0 && state?.historyId === read.to) return false;
+    const next: MailWatchState = {
+      triggerId: watch.triggerId,
+      organizationId: connection.organizationId,
+      historyId: read.to,
+      items: toldItems(before, seen),
+      version: state?.version ?? 0,
+    };
+    if (!(await this.states.write(next)) || changes.length === 0) return false;
+    const payload = toGmailTrackDelivery(
+      connection,
+      watch,
+      catchUp,
+      changes,
+      mail,
+      TRACK_CHANGES_LISTED_MAX,
+    );
+    try {
       await this.commandBus.execute(
         new ReceiveInboundDeliveryCommand({
           source: 'gmail',
@@ -107,17 +117,14 @@ export class MailTrackResolver {
           payloadDigest: createHash('sha256').update(JSON.stringify(payload)).digest('hex'),
         }),
       );
+    } catch (error) {
+      // What was claimed was never told: back as it was, at the version just written.
+      await this.states
+        .write({ ...next, historyId: null, items: before, version: next.version + 1 })
+        .catch(() => false);
+      throw error;
     }
-    if (changes.length > 0 || state?.historyId !== read.to) {
-      await this.states.write({
-        triggerId: watch.triggerId,
-        organizationId: connection.organizationId,
-        historyId: read.to,
-        items: toldItems(before, changes),
-        version: state?.version ?? 0,
-      });
-    }
-    return changes.length > 0;
+    return true;
   }
 
   /** A catch-up: the watch's query over its window, newest first, at most `TRACK_CATCH_UP_MAX`, a few at a time. */

@@ -131,10 +131,17 @@ class SyntheticMailbox {
 /** The ledger rows, written only at the version read, as the repository does. */
 class LedgerRows implements MailWatchStateRepositoryPort {
   rows = new Map<string, MailWatchState>();
+  /** Another poll moves the row between this poll's read and its write, once. */
+  overtakeNext = false;
   async findMany(ids: readonly string[]) {
     return [...this.rows.values()].filter((row) => ids.includes(row.triggerId));
   }
   async write(state: MailWatchState) {
+    if (this.overtakeNext) {
+      this.overtakeNext = false;
+      const row = this.rows.get(state.triggerId);
+      if (row) this.rows.set(state.triggerId, { ...row, version: row.version + 1 });
+    }
     const stored = this.rows.get(state.triggerId);
     if ((stored?.version ?? 0) !== state.version) return false;
     this.rows.set(state.triggerId, { ...state, version: state.version + 1 });
@@ -207,10 +214,15 @@ function setup() {
 
   // The hub: a delivery id stored once, an event id stored once, then each trigger it fires.
   const deliveries = new Set<string>();
+  const hubDown = { next: false };
   const events = new Set<string>();
   const wakes: { triggerId: string; event: ExternalEvent }[] = [];
   const source = new GmailEventSource();
   const hub = async (command: ReceiveInboundDeliveryCommand) => {
+    if (hubDown.next) {
+      hubDown.next = false;
+      throw new Error('the database went away');
+    }
     if (deliveries.has(command.deliveryId)) return 'duplicate';
     deliveries.add(command.deliveryId);
     const normalized = source.normalize({
@@ -268,7 +280,7 @@ function setup() {
     await handler.execute(new PollWatchedMailCommand({ now }));
     return wakes.slice(before);
   };
-  return { mailbox, connection, add, paused, poll, ledger, wakes };
+  return { mailbox, connection, add, paused, poll, ledger, wakes, hubDown };
 }
 
 const told = (wake: { event: ExternalEvent } | undefined) => String(wake?.event.context.body);
@@ -374,6 +386,34 @@ describe('PollWatchedMailCommandHandler, tracked watches', () => {
     mailbox.arrive('a1-done', 'Shipment A1 delivered');
     const [wake] = await poll();
     expect(told(wake)).toContain('A1: delivered (was out for delivery)');
+  });
+
+  // Two polls that read one version and delivered before writing both woke
+  // the routine, the loser with what had already stopped being true.
+  it('lets a poll that lost the ledger to another tell nothing', async () => {
+    const { mailbox, add, poll, ledger } = setup();
+    add('from:carrier.test', SHIPMENTS);
+    mailbox.arrive('a1', 'Shipment A1 shipped', ago(DAY));
+    expect(await poll()).toHaveLength(1);
+
+    mailbox.arrive('a1-done', 'Shipment A1 delivered');
+    ledger.overtakeNext = true;
+    expect(await poll()).toEqual([]);
+  });
+
+  it('tells a change again on the next poll when handing it to the hub failed', async () => {
+    const { mailbox, add, poll, hubDown } = setup();
+    add('from:carrier.test', SHIPMENTS);
+    mailbox.arrive('a1', 'Shipment A1 shipped', ago(DAY));
+    expect(await poll()).toHaveLength(1);
+
+    mailbox.arrive('a1-done', 'Shipment A1 delivered');
+    hubDown.next = true;
+    expect(await poll()).toEqual([]);
+    const [wake, ...more] = await poll();
+    expect(more).toEqual([]);
+    expect(told(wake)).toContain('A1: delivered (was shipped)');
+    expect(await poll()).toEqual([]);
   });
 
   it('keeps two shipments of one order apart', async () => {

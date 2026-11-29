@@ -274,7 +274,8 @@ message's id and a summary; the bot reads it with the tools above.
   states the subject, then the snippet, says first, not counting one it
   only promises or denies ("will be delivered", "not delivered"). It wakes when
   an item's state changes, and never for a reminder repeating a state it
-  told or a mail older than the one that told it. On its first watch, a
+  told or a mail older than the latest it read of that item (a repeat
+  still moves the item on in time). On its first watch, a
   re-enable, history Gmail no longer keeps, or any poll whose read did not
   start where its own last one ended, it does not start from now: after
   the account's mark is taken it searches its query over the last

@@ -1,4 +1,4 @@
-import { trackedChanges, trackedItemOf } from '../domain/mail-track.policy';
+import { toldItems, trackedItemOf, trackedRead } from '../domain/mail-track.policy';
 
 /**
  * Which item a mail is about and the state it says: the id after the
@@ -70,10 +70,10 @@ describe('trackedItemOf', () => {
   });
 });
 
-describe('trackedChanges', () => {
+describe('trackedRead', () => {
   it('tells each id once, at its latest state, and nothing it already told', () => {
     const later = new Date(at.getTime() + 60_000);
-    const changes = trackedChanges(
+    const { changes } = trackedRead(
       [{ key: 'A1', state: 'shipped', messageId: 'm0', at }],
       [
         { id: 'm1', subject: 'Tracking number A1 shipped', snippet: '', date: at },
@@ -85,5 +85,27 @@ describe('trackedChanges', () => {
     expect(changes).toEqual([
       { key: 'B2', state: 'delivered', previous: null, messageId: 'm3', at: later },
     ]);
+  });
+
+  // A repeat that kept the older time let a late "shipped" mail, older than the
+  // repeat but newer than the first "delivered", put the item back to shipped.
+  it('moves an item on in time when a newer mail repeats its state, so an older one cannot undo it', () => {
+    const at = (hour: number) => new Date(`2026-11-20T${String(hour).padStart(2, '0')}:00:00Z`);
+    const told = [{ key: 'A1', state: 'delivered', messageId: 'm10', at: at(10) }];
+    const repeat = trackedRead(
+      told,
+      [{ id: 'm12', subject: 'Tracking number A1 delivered', snippet: '', date: at(12) }],
+      track,
+    );
+    expect(repeat.changes).toEqual([]);
+    const kept = toldItems(told, repeat.seen);
+    expect(kept).toEqual([{ key: 'A1', state: 'delivered', messageId: 'm12', at: at(12) }]);
+
+    const late = trackedRead(
+      kept,
+      [{ id: 'm11', subject: 'Tracking number A1 shipped', snippet: '', date: at(11) }],
+      track,
+    );
+    expect(late).toEqual({ seen: [], changes: [] });
   });
 });
