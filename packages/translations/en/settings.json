@@ -131,7 +131,7 @@
   },
   "modelProviders": {
     "title": "Model providers",
-    "description": "The keys your bots and voice run on. Each bot uses its provider’s key; Groq and ElevenLabs serve voice only. A key is stored encrypted and never shown again. New bots start on the default provider.",
+    "description": "The keys your bots and voice run on. Each bot uses its provider’s key; Groq and ElevenLabs serve voice only; Google Places lets bots look up local businesses and their hours. A key is stored encrypted and never shown again. New bots start on the default provider.",
     "tabs": {
       "label": "Model providers views",
       "providers": "Providers",
