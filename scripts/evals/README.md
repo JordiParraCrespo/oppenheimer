@@ -43,6 +43,7 @@ recording), and add a `pnpm eval:<name>` script.
 | Following, searching and unblocking sessions | `pnpm eval:bot-session-follow`, `eval:bot-session-search`, `eval:bot-session-unblock` |
 | Check-backs, loops, waiting on async work | `pnpm eval:bot-check-back` |
 | A routine's run meeting a blocker | `pnpm eval:bot-blocked-run` |
+| A routine on Slack channels: the routine tool's Slack trigger, a channel message's run (`routines/tools.slack-trigger*`) | `pnpm eval:bot-slack-watch` |
 | Work of several steps: merging a repository's ready pull requests in order past traps | `pnpm eval:bot-merge-train` |
 | Doing what was asked and nothing more (the scope bullet in "How a turn goes") | `pnpm eval:bot-scope` |
 | Channels (Telegram, WhatsApp): answer first, then the work | `pnpm eval:bot-channel-ack` |

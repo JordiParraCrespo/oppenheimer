@@ -1,11 +1,15 @@
 import 'reflect-metadata';
 import { createHmac } from 'node:crypto';
+import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import type { DomainEvent } from '@oppenheimer/backend-ddd';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import type { FindWatchedSubjectsQuery } from '../../automations/queries/find-watched-subjects/find-watched-subjects.query';
+import type { ReceiveInboundDeliveryCommand } from '../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
 import { SlackBotAppResolver } from '../application/slack-bot-app.resolver';
+import { SlackChannelWatchResolver } from '../application/slack-channel-watch.resolver';
 import { SLACK_NAMES_DEADLINE_MS, SlackLineResolver } from '../application/slack-line.resolver';
 import { ConnectSlackCommand } from '../commands/connect-slack/connect-slack.command';
 import { ConnectSlackCommandHandler } from '../commands/connect-slack/connect-slack.command-handler';
@@ -118,6 +122,7 @@ function fakeSlack(overrides: Partial<SlackWebApiPort> = {}): SlackWebApiPort {
     userName: vi.fn(async (_access, userId: string) => (userId === 'U0MAYA' ? 'Maya' : null)),
     react: vi.fn(async () => {}),
     download: vi.fn(async () => Buffer.from('image')),
+    channel: vi.fn(async () => null),
     ...overrides,
   };
 }
@@ -133,14 +138,39 @@ function eventOf(event: Record<string, unknown>) {
   return { type: 'event_callback', team_id: 'T0ACME', event };
 }
 
-function receiver(rows: SlackAccountEntity[], slack = fakeSlack()) {
+/** The buses a watched channel's message reaches: which subjects are watched, and the hub. */
+function fakeHub(watched: readonly string[] = []) {
+  const delivered: ReceiveInboundDeliveryCommand[] = [];
+  const queryBus = {
+    execute: vi.fn(async (query: FindWatchedSubjectsQuery) =>
+      query.only && watched.includes(query.only.subjectRef)
+        ? [
+            {
+              organizationId: query.only.organizationId,
+              subjectRef: query.only.subjectRef,
+              filters: [],
+            },
+          ]
+        : [],
+    ),
+  } as unknown as QueryBus;
+  const commandBus = {
+    execute: vi.fn(async (command: ReceiveInboundDeliveryCommand) => {
+      delivered.push(command);
+    }),
+  } as unknown as CommandBus;
+  return { resolver: new SlackChannelWatchResolver(commandBus, queryBus), delivered };
+}
+
+function receiver(rows: SlackAccountEntity[], slack = fakeSlack(), hub = fakeHub()) {
   const accounts = fakeAccounts(rows);
   const handler = new ReceiveSlackEventCommandHandler(
     accounts.repository,
     sealer,
     new SlackLineResolver(sealer, slack),
+    hub.resolver,
   );
-  return { handler, ...accounts, slack };
+  return { handler, ...accounts, slack, delivered: hub.delivered };
 }
 
 describe('a request to a bot’s Slack events address', () => {
@@ -774,5 +804,119 @@ describe('connecting a bot’s Slack app', () => {
     );
     expect(account.ownerSlackUserId).toBeNull();
     expect(account.teamId).toBe('T0OTHER');
+  });
+});
+
+describe('a message in a channel a routine watches', () => {
+  const CHANNEL = 'C0ALERTS';
+  const watchedHere = (account: SlackAccountEntity) => fakeHub([`${account.id}:${CHANNEL}`]);
+
+  function channelMessage(event: Record<string, unknown> = {}, eventId = 'Ev0001') {
+    return {
+      ...eventOf({
+        type: 'message',
+        channel_type: 'channel',
+        channel: CHANNEL,
+        user: 'U0ALICE',
+        text: 'deploy failed on <#C0OPS|ops> &amp; nobody noticed',
+        ts: '1790000000.000100',
+        ...event,
+      }),
+      event_id: eventId,
+    };
+  }
+
+  it('hands one delivery to the hub, as untrusted words, and wakes no chat', async () => {
+    const account = app();
+    const { handler, delivered, published } = receiver(
+      [account],
+      fakeSlack(),
+      watchedHere(account),
+    );
+    await handler.execute(signed(channelMessage()));
+    expect(delivered).toHaveLength(1);
+    expect(delivered[0]).toMatchObject({
+      source: 'slack',
+      deliveryId: 'Ev0001',
+      eventName: 'channel_message',
+      payload: {
+        organizationId: ORG,
+        accountId: account.id,
+        message: {
+          channel: CHANNEL,
+          author: 'U0ALICE',
+          threadTs: null,
+          text: 'deploy failed on #ops & nobody noticed',
+        },
+      },
+    });
+    // Not the owner's ask: the message is a routine's data, never a turn of its chat.
+    expect(published).toEqual([]);
+  });
+
+  it('gives a retry the identity of the first delivery, so the hub keeps one', async () => {
+    const account = app();
+    const { handler, delivered } = receiver([account], fakeSlack(), watchedHere(account));
+    await handler.execute(signed(channelMessage()));
+    // Slack's retry: the same event, signed again a little later.
+    await handler.execute(signed(channelMessage(), SECRET, new Date(Date.now() + 2_000)));
+    expect(delivered).toHaveLength(2);
+    expect(delivered[1].deliveryId).toBe(delivered[0].deliveryId);
+    expect(delivered[1].payloadDigest).toBe(delivered[0].payloadDigest);
+    // The same message under another event id is still the same message.
+    await handler.execute(signed(channelMessage({}, 'Ev0002')));
+    expect(delivered[2].payloadDigest).toBe(delivered[0].payloadDigest);
+  });
+
+  it('keeps nothing from a channel no routine watches', async () => {
+    const account = app();
+    const { handler, delivered } = receiver([account], fakeSlack(), fakeHub([]));
+    await handler.execute(signed(channelMessage()));
+    await handler.execute(signed(channelMessage({ channel: 'C0OTHER' })));
+    expect(delivered).toEqual([]);
+  });
+
+  it.each([
+    ['a DM', { channel_type: 'im', channel: 'D0DM' }],
+    ['a group DM', { channel_type: 'mpim' }],
+    ['an edit', { subtype: 'message_changed' }],
+    ['a deletion', { subtype: 'message_deleted' }],
+    ['a join', { subtype: 'channel_join' }],
+    ['a reaction', { type: 'reaction_added' }],
+    ['the app’s own message', { user: APP_USER, bot_id: 'B0JUNO' }],
+    [
+      'the app’s own message by its bot profile',
+      { user: undefined, bot_id: 'B0JUNO', bot_profile: { user_id: APP_USER } },
+    ],
+    ['a mention of the app, which its chat answers', { text: `<@${APP_USER}> look` }],
+    ['a message with no words and no file', { text: '   ' }],
+  ])('leaves out %s', async (_name, event) => {
+    const account = app();
+    const { handler, delivered } = receiver([account], fakeSlack(), watchedHere(account));
+    await handler.execute(signed(channelMessage(event)));
+    expect(delivered).toEqual([]);
+  });
+
+  it('keeps another integration’s post, and marks a thread reply as one', async () => {
+    const account = app();
+    const { handler, delivered } = receiver([account], fakeSlack(), watchedHere(account));
+    await handler.execute(
+      signed(channelMessage({ user: undefined, bot_id: 'B0SENTRY', subtype: 'bot_message' })),
+    );
+    await handler.execute(
+      signed(channelMessage({ ts: '1790000001.000100', thread_ts: '1790000000.000100' }, 'Ev0003')),
+    );
+    expect(delivered.map((command) => command.payload.message)).toMatchObject([
+      { author: 'B0SENTRY', threadTs: null },
+      { author: 'U0ALICE', threadTs: '1790000000.000100' },
+    ]);
+  });
+
+  it('hands nothing over for an app whose token Slack refused', async () => {
+    const account = app();
+    account.revoke('token_revoked');
+    const { handler, delivered } = receiver([account], fakeSlack(), watchedHere(account));
+    await handler.execute(signed(channelMessage()));
+    expect(delivered).toEqual([]);
   });
 });

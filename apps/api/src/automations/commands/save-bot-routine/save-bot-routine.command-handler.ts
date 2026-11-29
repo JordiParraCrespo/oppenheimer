@@ -37,7 +37,12 @@ export class SaveBotRoutineCommandHandler
     requireTenant(scope);
     const now = new Date();
     if (changes.triggers) await this.plan.assertMailAccounts(scope, changes.triggers);
-    const triggers = changes.triggers ? this.plan.triggers(changes.triggers, now) : undefined;
+    const slackAccountId = changes.triggers
+      ? await this.plan.assertSlackChannels(scope, command.botId, changes.triggers)
+      : null;
+    const triggers = changes.triggers
+      ? this.plan.triggers(changes.triggers, now, slackAccountId)
+      : undefined;
 
     if (command.routineId === null) {
       // The tool's schema asks for all three on a create; this is the invariant behind it.

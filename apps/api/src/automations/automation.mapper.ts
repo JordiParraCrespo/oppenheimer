@@ -10,6 +10,7 @@ import {
   type AutomationPlace,
   SCHEDULE_FREQUENCIES,
   type ScheduleFrequency,
+  slackSubjectRef,
   TRIGGER_SUBJECT_KINDS,
   type TriggerFilter,
 } from '@oppenheimer/shared/automations';
@@ -218,6 +219,22 @@ export class AutomationMapper {
         nextFireAt: null,
       };
     }
+    if (record.source === 'slack') {
+      return {
+        id: record.id,
+        position: record.position,
+        source: 'slack',
+        eventType: record.eventType,
+        config: {
+          accountId: String(config.accountId ?? ''),
+          channels: Array.isArray(config.channels) ? config.channels.map(String) : [],
+          filter: stored,
+          threadReplies: config.threadReplies === true,
+        },
+        timezone: null,
+        nextFireAt: null,
+      };
+    }
     return {
       id: record.id,
       position: record.position,
@@ -322,6 +339,13 @@ export class AutomationMapper {
       return [
         { subjectKind: TRIGGER_SUBJECT_KINDS.gmail, subjectRef: trigger.config.connectionId },
       ];
+    }
+    if (trigger.source === 'slack') {
+      const { accountId } = trigger.config;
+      return trigger.config.channels.map((channel) => ({
+        subjectKind: TRIGGER_SUBJECT_KINDS.slack,
+        subjectRef: slackSubjectRef(accountId, channel),
+      }));
     }
     return trigger.config.repositories.map((ref) => ({
       subjectKind: TRIGGER_SUBJECT_KINDS.github,
@@ -452,6 +476,10 @@ export class AutomationMapper {
     } else if (trigger.source === 'gmail') {
       dto.connectionId = trigger.config.connectionId;
       dto.query = trigger.config.filter.op === 'equals' ? trigger.config.filter.value : null;
+    } else if (trigger.source === 'slack') {
+      dto.channels = trigger.config.channels;
+      dto.author = trigger.config.filter.op === 'equals' ? trigger.config.filter.value : null;
+      dto.threadReplies = trigger.config.threadReplies;
     } else {
       dto.repositories = trigger.config.repositories;
       dto.filter = trigger.config.filter;

@@ -151,6 +151,7 @@ const FAILED_SKIPS: readonly AutomationSkipReason[] = [
   'workspace_rate_limited',
   'missed',
   'agent_unavailable',
+  'slack_access',
 ];
 
 /**
@@ -168,8 +169,15 @@ export function routineFailureOf(
 
 const HOUR_MS = 60 * 60 * 1000;
 
-/** The skips that come in bursts: one line an hour says the cap was reached. */
-const RATE_LIMITED_SKIPS: readonly string[] = ['automation_rate_limited', 'workspace_rate_limited'];
+/**
+ * The skips that come in bursts: one line an hour says the cap was reached,
+ * or that a busy channel's messages found its Slack app locked out.
+ */
+const RATE_LIMITED_SKIPS: readonly string[] = [
+  'automation_rate_limited',
+  'workspace_rate_limited',
+  'slack_access',
+];
 
 /**
  * The id of the line a failed run is told by. Each failure is its own line,

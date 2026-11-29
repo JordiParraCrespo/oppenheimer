@@ -2628,11 +2628,11 @@ export type AutomationTriggerResponseDto = {
      * The card’s place in the editor, from 0.
      */
     position: number;
-    source: 'schedule' | 'github' | 'gmail' | 'webhook';
+    source: 'schedule' | 'github' | 'gmail' | 'webhook' | 'slack';
     /**
-     * `schedule`, `webhook_received`, or the catalog event (`pr_opened`, `push`, `mail_received`, …).
+     * `schedule`, `webhook_received`, or the catalog event (`pr_opened`, `push`, `mail_received`, `channel_message`, …).
      */
-    event: 'schedule' | 'pr_opened' | 'pr_draft' | 'pr_sync' | 'pr_merged' | 'comment' | 'push' | 'issue_labeled' | 'check_failed' | 'issue_opened' | 'mention' | 'release' | 'check_passed' | 'review' | 'mail_received' | 'webhook_received';
+    event: 'schedule' | 'pr_opened' | 'pr_draft' | 'pr_sync' | 'pr_merged' | 'comment' | 'push' | 'issue_labeled' | 'check_failed' | 'issue_opened' | 'mention' | 'release' | 'check_passed' | 'review' | 'mail_received' | 'webhook_received' | 'channel_message';
     schedule?: ScheduleResponseDto;
     /**
      * GitHub: the repositories it listens on.
@@ -2647,6 +2647,18 @@ export type AutomationTriggerResponseDto = {
      * Gmail: the query a new message must match; null for every new message.
      */
     query?: string | null;
+    /**
+     * Slack: the channel ids it watches, in its bot’s Slack app.
+     */
+    channels?: Array<string>;
+    /**
+     * Slack: the one person (a Slack user id) whose messages fire it; null for anyone’s.
+     */
+    author?: string | null;
+    /**
+     * Slack: whether a reply in a thread fires it too.
+     */
+    threadReplies?: boolean;
     /**
      * Schedule: the next slot, UTC.
      */
@@ -2796,6 +2808,12 @@ export type CreateAutomationRequest = {
     } | {
         source: 'webhook';
         event?: 'webhook_received';
+    } | {
+        source: 'slack';
+        event?: 'channel_message';
+        channels: Array<string>;
+        author?: string | null;
+        threadReplies?: boolean;
     }>;
     prompt: string;
     agent: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell' | 'cursor';
@@ -2880,6 +2898,12 @@ export type UpdateAutomationRequest = {
     } | {
         source: 'webhook';
         event?: 'webhook_received';
+    } | {
+        source: 'slack';
+        event?: 'channel_message';
+        channels: Array<string>;
+        author?: string | null;
+        threadReplies?: boolean;
     }>;
     prompt?: string;
     agent?: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell' | 'cursor';
@@ -2944,7 +2968,7 @@ export type AutomationRunResponseDto = {
      * What became of the firing before a session.
      */
     outcome: 'pending' | 'skipped' | 'expired' | 'dispatched';
-    skipReason?: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | null;
+    skipReason?: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | 'slack_access' | null;
     cause: 'schedule' | 'event' | 'manual';
     causeSummary: RunCauseResponseDto;
     title: string;
@@ -3076,7 +3100,7 @@ export type RoutineWebhookReceivedResponseDto = {
      * `queued`: the bot will run. `skipped`: an hourly cap turned it away, recorded on the run. `duplicate`: an earlier POST with this `Idempotency-Key` made the run.
      */
     status: 'queued' | 'skipped' | 'duplicate';
-    skipReason?: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | null;
+    skipReason?: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | 'slack_access' | null;
 };
 
 export type TaskSessionLinkResponseDto = {

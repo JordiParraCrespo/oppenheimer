@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
 import type { TriggerInputDto } from '@oppenheimer/shared';
 import {
   externalEventDefinition,
@@ -13,8 +14,16 @@ import type { AutomationTriggerProps } from './automation.types';
  * console, so the API and the editor's "Next run" agree by construction.
  */
 
-/** The stored trigger for one editor card. `position` is the card's order. */
-export function triggerFromInput(input: TriggerInputDto, position: number): AutomationTriggerProps {
+/**
+ * The stored trigger for one editor card. `position` is the card's order. A
+ * Slack card is stored against `slackAccountId`, the routine's bot's app, which
+ * the save resolved; without one it cannot be stored.
+ */
+export function triggerFromInput(
+  input: TriggerInputDto,
+  position: number,
+  slackAccountId: string | null = null,
+): AutomationTriggerProps {
   if (input.source === 'schedule') {
     const { source: _source, timezone, ...config } = input;
     return {
@@ -47,6 +56,27 @@ export function triggerFromInput(input: TriggerInputDto, position: number): Auto
       config: {
         connectionId: input.connectionId,
         filter: input.query ? { op: 'equals', value: input.query } : { op: 'any' },
+      },
+      timezone: null,
+      nextFireAt: null,
+    };
+  }
+  if (input.source === 'slack') {
+    if (!slackAccountId) {
+      throw new ArgumentInvalidException(
+        'A Slack message starts a bot routine, through its Slack app',
+      );
+    }
+    return {
+      id: randomUUID(),
+      position,
+      source: 'slack',
+      eventType: input.event,
+      config: {
+        accountId: slackAccountId,
+        channels: [...input.channels],
+        filter: input.author ? { op: 'equals', value: input.author } : { op: 'any' },
+        threadReplies: input.threadReplies,
       },
       timezone: null,
       nextFireAt: null,

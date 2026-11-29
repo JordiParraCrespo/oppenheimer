@@ -11,6 +11,8 @@ import {
   RUN_WINDOWS,
   SCHEDULE_FREQUENCIES,
   SCHEDULE_MAX_DAY_OF_MONTH,
+  SLACK_EVENT_TYPES,
+  SLACK_TRIGGER_CHANNELS_MAX,
   WEBHOOK_EVENT_TYPES,
 } from '../automations/catalog.js';
 import { CRON_EXPRESSION_MAX, cronProblem } from '../automations/cron.js';
@@ -24,6 +26,7 @@ import {
   installationIdSchema,
   promptSchema,
 } from './primitives.js';
+import { SLACK_CHANNEL_ID_PATTERN, SLACK_USER_ID_PATTERN } from './slack.schema.js';
 
 /**
  * Automation shapes.
@@ -140,11 +143,33 @@ export const webhookTriggerInputSchema = z.object({
 
 export type WebhookTriggerInputDto = z.infer<typeof webhookTriggerInputSchema>;
 
+/**
+ * A Slack card: new messages in some channels of the routine's bot's own
+ * Slack app, the workspace that app is installed in. Optionally only one
+ * person's (`author`, a Slack user id), and replies in a thread only when
+ * `threadReplies` says so. Bot routines only; the API checks, on save and
+ * again when a run starts, that the app is connected and in each channel.
+ */
+export const slackTriggerInputSchema = z.object({
+  source: z.literal('slack'),
+  event: z.enum(SLACK_EVENT_TYPES).default('channel_message'),
+  channels: z
+    .array(z.string().regex(SLACK_CHANNEL_ID_PATTERN))
+    .min(1)
+    .max(SLACK_TRIGGER_CHANNELS_MAX)
+    .refine((items) => new Set(items).size === items.length),
+  author: z.string().regex(SLACK_USER_ID_PATTERN).nullable().default(null),
+  threadReplies: z.boolean().default(false),
+});
+
+export type SlackTriggerInputDto = z.infer<typeof slackTriggerInputSchema>;
+
 export const triggerInputSchema = z.union([
   scheduleTriggerInputSchema,
   githubTriggerInputSchema,
   gmailTriggerInputSchema,
   webhookTriggerInputSchema,
+  slackTriggerInputSchema,
 ]);
 
 export type TriggerInputDto = z.infer<typeof triggerInputSchema>;

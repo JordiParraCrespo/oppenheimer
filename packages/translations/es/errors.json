@@ -180,6 +180,7 @@
     "AUTOMATIONS_013": "La rutina está en pausa. Vuelve a activarla en la pestaña Rutinas.",
     "AUTOMATIONS_014": "Esta rutina no tiene un disparador de webhook. Pide antes al bot que lo añada.",
     "AUTOMATIONS_015": "La firma de webhooks no está configurada en este despliegue.",
+    "AUTOMATIONS_016": "La app de Slack del bot no puede leer ese canal. Comprueba que está conectada e invitada al canal.",
     "TASKS_001": "Esa tarea no existe o se ha eliminado.",
     "TASKS_002": "Ese hito no existe o se ha eliminado.",
     "TASKS_004": "Ese proyecto no admite tareas. Puede que se haya archivado.",

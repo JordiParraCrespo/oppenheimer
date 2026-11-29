@@ -263,6 +263,15 @@ function isPrintable(char: string): boolean {
   return code >= 0x20 && code !== 0x7f;
 }
 
+/** A request's body as Slack's JSON object; anything else reads as an empty one. */
+export function slackPayloadOf(body: Buffer): Record<string, unknown> {
+  try {
+    return recordOf(JSON.parse(body.toString('utf8')));
+  } catch {
+    return {};
+  }
+}
+
 function recordOf(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 }

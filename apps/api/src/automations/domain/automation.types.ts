@@ -114,6 +114,19 @@ export interface GmailTriggerConfig {
 }
 
 /**
+ * A Slack trigger's config: the routine's bot's Slack app (`accountId`, bound
+ * when the routine is saved), the channels it watches, the one person whose
+ * messages it takes as a filter on the message's `author` (`any` for
+ * everyone's), and whether a reply in a thread fires it too.
+ */
+export interface SlackTriggerConfig {
+  accountId: string;
+  channels: string[];
+  filter: TriggerFilter;
+  threadReplies: boolean;
+}
+
+/**
  * A webhook trigger's config: nothing. What fires it is a POST to its
  * routine's URL, which belongs to the routine (`automation_webhook`), not to
  * the trigger, so an edit that rewrites the triggers keeps the URL.
@@ -145,6 +158,15 @@ export type AutomationTriggerProps =
       source: 'gmail';
       eventType: string;
       config: GmailTriggerConfig;
+      timezone: null;
+      nextFireAt: null;
+    }
+  | {
+      id: string;
+      position: number;
+      source: 'slack';
+      eventType: string;
+      config: SlackTriggerConfig;
       timezone: null;
       nextFireAt: null;
     }

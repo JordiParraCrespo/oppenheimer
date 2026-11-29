@@ -42,6 +42,7 @@ describe('routineFailureOf', () => {
       'workspace_rate_limited',
       'missed',
       'agent_unavailable',
+      'slack_access',
     ]);
     expect(routineFailureOf('dispatched', null)).toBeNull();
     expect(routineFailureOf('pending', null)).toBeNull();
@@ -49,6 +50,16 @@ describe('routineFailureOf', () => {
 });
 
 describe('routineFailureLineId', () => {
+  // What breaks this: a busy channel's every message, after its Slack app lost
+  // access, writing its own "did not start" line into the bot's chat.
+  it('gives every Slack run its app could not read in one hour of one routine the same line', () => {
+    const at = new Date('2026-11-20T10:05:00Z');
+    const later = new Date('2026-11-20T10:55:00Z');
+    expect(routineFailureLineId('event-1', 'automation-1', 'slack_access', at)).toBe(
+      routineFailureLineId('event-2', 'automation-1', 'slack_access', later),
+    );
+  });
+
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   const at = (iso: string) => new Date(iso);
 

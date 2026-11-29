@@ -165,7 +165,12 @@ export class AutomationRepository
     return this.one(await this.repository.findOneBy({ id }));
   }
 
-  async findWatchedSubjects(source: string): Promise<WatchedSubject[]> {
+  async findWatchedSubjects(
+    source: string,
+    only?: { organizationId: string; subjectRef: string },
+  ): Promise<WatchedSubject[]> {
+    // IDX_automation_trigger_subject_lookup serves the one-subject read.
+    const narrowed = only ? ` AND subject."organizationId" = $3 AND subject."subjectRef" = $4` : '';
     const rows: { organizationId: string; subjectRef: string; filter: unknown }[] =
       await this.dataSource.query(
         `SELECT subject."organizationId", subject."subjectRef", trigger.config -> 'filter' AS filter
@@ -175,8 +180,8 @@ export class AutomationRepository
         WHERE trigger.source = $1
           AND subject."subjectKind" = $2
           AND automation."deletedAt" IS NULL
-          AND automation."pausedAt" IS NULL`,
-        [source, subjectKindOf(source)],
+          AND automation."pausedAt" IS NULL${narrowed}`,
+        [source, subjectKindOf(source), ...(only ? [only.organizationId, only.subjectRef] : [])],
       );
     const bySubject = new Map<string, WatchedSubject>();
     for (const row of rows) {

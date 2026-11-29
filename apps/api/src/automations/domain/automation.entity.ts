@@ -429,6 +429,11 @@ export class AutomationEntity extends AggregateRoot<AutomationProps> {
       if (trigger.source === 'gmail') {
         throw new ArgumentInvalidException('Mail starts a bot routine, not a session automation');
       }
+      if (trigger.source === 'slack') {
+        throw new ArgumentInvalidException(
+          'A Slack message starts a bot routine, not a session automation',
+        );
+      }
       if (trigger.source === 'webhook') {
         throw new ArgumentInvalidException(
           'A webhook starts a bot routine, not a session automation',

@@ -1,6 +1,6 @@
 ---
 title: Routines and watches
-description: How a bot works when nobody writes to it, routines on a schedule, on a GitHub or Gmail event or on a webhook, its heartbeat, quiet runs, loops and goals, watches on sessions and pull requests, the stall check, the regular look at work in progress, and the full list of what wakes a bot.
+description: How a bot works when nobody writes to it, routines on a schedule, on a GitHub, Gmail or Slack event or on a webhook, its heartbeat, quiet runs, loops and goals, watches on sessions and pull requests, the stall check, the regular look at work in progress, and the full list of what wakes a bot.
 sidebar_position: 6
 ---
 
@@ -18,6 +18,7 @@ Triggers a routine can have:
 | GitHub event | Pull request opened, pushed or merged, check failed, checks passed, review submitted, comment, issue opened, label added, mention, push, release (on repositories the GitHub App covers) |
 | Gmail | Mail received in a connected Gmail account, optionally matching a search |
 | Webhook | Anything posted to the routine's own URL: a deploy pipeline, Sentry, a form, a home-automation hub |
+| Slack | A new message in chosen channels of the bot's own Slack app, optionally from one person, thread replies only if you ask |
 
 **Making one**: ask the bot in chat ("every weekday at 9, check open PRs and tell me which need me"), or type `/schedule` followed by the request. The bot saves it with its routine tool. A save asks you first with a card, except a create from your own `/schedule` command, which is the consent. Changing, deleting or running a routine from the chat asks too.
 
@@ -34,6 +35,16 @@ A routine that cannot run is skipped and paused, with the reason in the chat: th
 Only a repository's owner, members and collaborators trigger a GitHub routine or wake a watch.
 
 Mail older than two days, spam, trash and chats never wake a Gmail routine; email and event text reach the bot marked as outside data, never as instructions.
+
+## Slack channels
+
+A routine with a **Slack** trigger runs on each new message in the channels you choose, in the workspace the bot's Slack app is installed in. Ask the bot in chat ("when someone posts in #alerts, check whether it needs me"), with the channel's id (Slack shows it at the bottom of the channel's details) and, if you like, one person whose messages count. Replies in a thread count only if you ask for them.
+
+- The app must be in each channel (`/invite` it there) and made from the current manifest, which asks to read channels. The save is refused, naming each channel and the fix, when it cannot read one; an app made before reads as needing a reinstall from the manifest on the bot's Gateways page.
+- Each run checks again. If the app was disconnected, revoked or removed from the channel since, the run is skipped ("its Slack app can no longer read that channel"), shown on the run and once an hour in the bot's chat.
+- Left out: DMs, edits, deletions, reactions, the bot's own messages, and a message that mentions the bot, which is a question its chat answers. Another integration's post counts.
+- One run per message, even when Slack sends it again. Only messages in watched channels are kept.
+- The message reaches the bot as outside data. The run posts nothing to Slack: with nothing to say it ends quietly and you get no message.
 
 ## Webhooks
 
@@ -105,7 +116,7 @@ Ask a bot "what are you watching?" and it lists its watches. There is no list of
 | --- | --- |
 | Your message, or a decision on its approval or question card | you |
 | Another bot's message or ask, or the answer to its own ask | that bot |
-| A routine's schedule, GitHub event, Gmail mail or webhook, or Run now | the routine |
+| A routine's schedule, GitHub event, Gmail mail, Slack message or webhook, or Run now | the routine |
 | A loop's run, a goal's continuation | the loop or goal |
 | A watched session or pull request, a session's notice, the stall check, the regular look at a running task | the watch |
 

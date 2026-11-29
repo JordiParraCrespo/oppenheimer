@@ -73,6 +73,27 @@ const gmailTrigger = z.object({
     .describe(promptText('routines/tools.gmail-trigger-query')),
 });
 
+const slackTrigger = z
+  .object({
+    source: z.literal('slack'),
+    channels: z
+      .array(z.string().trim().min(1).max(32))
+      .min(1)
+      .max(20)
+      .describe(promptText('routines/tools.slack-trigger-channels')),
+    author: z
+      .string()
+      .trim()
+      .max(32)
+      .optional()
+      .describe(promptText('routines/tools.slack-trigger-author')),
+    thread_replies: z
+      .boolean()
+      .optional()
+      .describe(promptText('routines/tools.slack-trigger-thread-replies')),
+  })
+  .describe(promptText('routines/tools.slack-trigger'));
+
 const webhookTrigger = z
   .object({ source: z.literal('webhook') })
   .describe(promptText('routines/tools.webhook-trigger'));
@@ -89,7 +110,7 @@ const routineInput = z.object({
     .optional()
     .describe(promptText('routines/tools.routine-prompt')),
   triggers: z
-    .array(z.union([scheduleTrigger, githubTrigger, gmailTrigger, webhookTrigger]))
+    .array(z.union([scheduleTrigger, githubTrigger, gmailTrigger, slackTrigger, webhookTrigger]))
     .min(1)
     .max(TRIGGERS_MAX)
     .optional()
@@ -350,6 +371,11 @@ function describeCall(
   }
   if (trigger.source === 'webhook')
     return promptText('routines/tools-automation.describe-trigger-webhook');
+  if (trigger.source === 'slack') {
+    const who = trigger.author ? ` from ${trigger.author}` : '';
+    const replies = trigger.thread_replies ? ', thread replies too' : '';
+    return `new Slack messages in ${trigger.channels.join(', ')}${who}${replies}`;
+  }
   if (trigger.frequency === 'cron') {
     // The owner approves words, never the raw fields.
     return cronToEnglish(trigger.cron ?? '') ?? 'a custom schedule';

@@ -1,6 +1,11 @@
-import type { AutomationSkipReason } from '@oppenheimer/shared/automations';
+import {
+  type AutomationSkipReason,
+  type ExternalEventDefinition,
+  matchesTriggerFilter,
+  slackTriggerTakes,
+} from '@oppenheimer/shared/automations';
 import { githubEventByInsider } from '../../github/domain/github-event-actor.policy';
-import type { AutomationTarget } from './automation.types';
+import type { AutomationTarget, AutomationTriggerProps } from './automation.types';
 import type { AutomationLimits } from './automation-limits.policy';
 
 /**
@@ -28,6 +33,21 @@ export function firstRefusal(...verdicts: (() => GuardVerdict)[]): GuardVerdict 
 }
 
 // -- At firing ---------------------------------------------------------------
+
+/**
+ * Whether a trigger watching an event's subject takes the event: an event
+ * trigger whose filter matches its attributes, and for a Slack trigger, a
+ * thread reply only when it asks for replies.
+ */
+export function triggerTakes(
+  definition: Pick<ExternalEventDefinition, 'filterField' | 'anyRequires'>,
+  trigger: AutomationTriggerProps,
+  attributes: Readonly<Record<string, unknown>>,
+): boolean {
+  if (trigger.source === 'schedule' || trigger.source === 'webhook') return false;
+  if (!matchesTriggerFilter(definition, trigger.config.filter, attributes)) return false;
+  return trigger.source !== 'slack' || slackTriggerTakes(trigger.config, attributes);
+}
 
 /**
  * Whether an external event is offered to any trigger at all. A GitHub event

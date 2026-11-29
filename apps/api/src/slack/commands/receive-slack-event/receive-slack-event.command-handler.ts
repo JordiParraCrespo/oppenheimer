@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
+import { SlackChannelWatchResolver } from '../../application/slack-channel-watch.resolver';
 import { SlackLineResolver } from '../../application/slack-line.resolver';
 import type { SlackAccountRepositoryPort } from '../../database/slack-account.repository.port';
 import { SlackOwnerWroteDomainEvent } from '../../domain/events/slack-owner-wrote.domain-event';
@@ -14,6 +15,7 @@ import {
   type SlackInboundAction,
   slackInboundAction,
   slackMentionsToName,
+  slackPayloadOf,
   slackTsPosition,
 } from '../../domain/slack-inbound.policy';
 import { isSlackSigned } from '../../domain/slack-signature.policy';
@@ -33,9 +35,9 @@ import { type ReceivedSlackEvent, ReceiveSlackEventCommand } from './receive-sla
  * An event from the app's workspace is acted on (`slackInboundAction`): the
  * owner's message wakes the bot through `SlackOwnerWroteDomainEvent`, a `link`
  * code records the owner, and anyone else is ignored. Those the owner's
- * message mentions are read by name, within a short deadline. Slack wants an
- * answer within three seconds, so the lines the app sends back are not
- * waited on.
+ * message mentions are read by name, within a short deadline; a message in a
+ * channel a routine watches goes to the hub (`SlackChannelWatchResolver`).
+ * Slack wants an answer within three seconds: the app's lines are not awaited.
  */
 @CommandHandler(ReceiveSlackEventCommand)
 export class ReceiveSlackEventCommandHandler
@@ -45,10 +47,11 @@ export class ReceiveSlackEventCommandHandler
     @Inject(SLACK_ACCOUNT_REPOSITORY) private readonly accounts: SlackAccountRepositoryPort,
     @Inject(SLACK_SEALER) private readonly sealer: SlackSealerPort,
     private readonly lines: SlackLineResolver,
+    private readonly watches: SlackChannelWatchResolver,
   ) {}
 
   async execute(command: ReceiveSlackEventCommand): Promise<ReceivedSlackEvent> {
-    const payload = parse(command.body);
+    const payload = slackPayloadOf(command.body);
     if (payload.type === 'url_verification') return challengeOf(payload);
     const found = await this.accounts.findByBotForSystem(command.botId);
     if (found.isNone()) return {};
@@ -59,6 +62,7 @@ export class ReceiveSlackEventCommandHandler
     }
     if (payload.type !== 'event_callback' || payload.team_id !== account.teamId) return {};
     const event = (payload.event ?? {}) as SlackEvent;
+    await this.watches.handOver(account, event, payload.event_id, command.metadata.correlationId);
     const names = await this.lines.namesOf(account, slackMentionsToName(account, event));
     const action = slackInboundAction(account, event, names);
     await this.act(account, action, command.metadata.correlationId);
@@ -99,15 +103,6 @@ export class ReceiveSlackEventCommandHandler
     ]);
     if (action.command === 'stop')
       this.lines.say(account, action.channel, action.threadTs, SLACK_STOP_LINE);
-  }
-}
-
-function parse(body: Buffer): Record<string, unknown> {
-  try {
-    const value: unknown = JSON.parse(body.toString('utf8'));
-    return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
-  } catch {
-    return {};
   }
 }
 

@@ -22,13 +22,20 @@ export type SlackAccountStatus = (typeof SLACK_ACCOUNT_STATUSES)[number];
  * The bot scopes the manifest asks for: read a mention or a DM, answer in its
  * thread, mark the message it is working on (`reactions:write`), read the
  * people a message mentions by name (`users:read`) and the images it shares
- * (`files:read`). An app made before the last three works without them: no
- * reaction, mentions read as ids, images not seen (the bot is told so).
+ * (`files:read`), and read the channels it is in, for a routine that watches
+ * one (`channels:history`, `groups:history`, `channels:read`, `groups:read`).
+ * An app made before the later ones works without them: no reaction,
+ * mentions read as ids, images not seen (the bot is told so), and no channel
+ * it can be asked to watch until it is reinstalled from the new manifest.
  */
 export const SLACK_BOT_SCOPES = [
   'app_mentions:read',
+  'channels:history',
+  'channels:read',
   'chat:write',
   'files:read',
+  'groups:history',
+  'groups:read',
   'im:history',
   'im:read',
   'im:write',
@@ -36,8 +43,23 @@ export const SLACK_BOT_SCOPES = [
   'users:read',
 ] as const;
 
-/** The events the app subscribes to: a mention in a channel, and a message in its DM. */
-export const SLACK_BOT_EVENTS = ['app_mention', 'message.im'] as const;
+/**
+ * The events the app subscribes to: a mention in a channel, a message in its
+ * DM, and a message in a public or private channel it is in, which only a
+ * routine watching that channel reads.
+ */
+export const SLACK_BOT_EVENTS = [
+  'app_mention',
+  'message.channels',
+  'message.groups',
+  'message.im',
+] as const;
+
+/** A Slack channel's id: a public or private channel (`C…`, an older private one `G…`), never a DM (`D…`). */
+export const SLACK_CHANNEL_ID_PATTERN = /^[CG][A-Z0-9]{2,20}$/;
+
+/** A Slack user's id (`U…`, or `W…` in an Enterprise Grid org). */
+export const SLACK_USER_ID_PATTERN = /^[UW][A-Z0-9]{2,20}$/;
 
 /** Slack's longest app name; the manifest cuts the bot's name to it. */
 export const SLACK_APP_NAME_MAX = 35;

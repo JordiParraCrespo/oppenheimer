@@ -31,6 +31,14 @@ export interface RoutineGmailInput {
   query?: string;
 }
 
+/** New messages in Slack channels as the bot writes it: which channels, maybe one author, maybe replies. */
+export interface RoutineSlackInput {
+  source: 'slack';
+  channels: string[];
+  author?: string;
+  thread_replies?: boolean;
+}
+
 /** A webhook as the bot writes it: just the source. Its URL is issued by the person, on the Routines tab. */
 export interface RoutineWebhookInput {
   source: 'webhook';
@@ -40,13 +48,15 @@ export type RoutineTriggerInput =
   | RoutineScheduleInput
   | RoutineGithubInput
   | RoutineGmailInput
+  | RoutineSlackInput
   | RoutineWebhookInput;
 
 /**
  * How `update_routine`'s triggers become the automations' own trigger input: a
  * schedule in the sender's zone unless it names
  * one, a GitHub event filtered by branch or not, new mail on one account
- * filtered by a Gmail search or not. Checked against the shared
+ * filtered by a Gmail search or not, new messages in Slack channels by anyone
+ * or one person, replies or not. Checked against the shared
  * schema, so a trigger the editor would refuse is refused here too, in a
  * sentence the model can act on. Pure.
  */
@@ -74,19 +84,27 @@ export function routineTriggers(
           }
         : input.source === 'webhook'
           ? { source: 'webhook', event: 'webhook_received' }
-          : input.source === 'github'
+          : input.source === 'slack'
             ? {
-                source: 'github',
-                event: input.event,
-                repositories: input.repositories,
-                filter: input.branch ? { op: 'equals', value: input.branch } : { op: 'any' },
+                source: 'slack',
+                event: 'channel_message',
+                channels: input.channels,
+                author: input.author || null,
+                threadReplies: input.thread_replies ?? false,
               }
-            : {
-                source: 'gmail',
-                event: 'mail_received',
-                connectionId: input.account,
-                query: input.query || null,
-              };
+            : input.source === 'github'
+              ? {
+                  source: 'github',
+                  event: input.event,
+                  repositories: input.repositories,
+                  filter: input.branch ? { op: 'equals', value: input.branch } : { op: 'any' },
+                }
+              : {
+                  source: 'gmail',
+                  event: 'mail_received',
+                  connectionId: input.account,
+                  query: input.query || null,
+                };
     const parsed = triggerInputSchema.safeParse(candidate);
     if (!parsed.success) {
       const fields = parsed.error.issues.map((issue) => issue.path.join('.') || 'trigger');

@@ -433,6 +433,7 @@
       "AUTOMATIONS_013": "The routine is paused. Turn it back on from the Routines tab.",
       "AUTOMATIONS_014": "This routine has no webhook trigger. Ask the bot to add one first.",
       "AUTOMATIONS_015": "Webhook signing isn't set up on this deployment.",
+      "AUTOMATIONS_016": "The bot's Slack app can't read that channel. Check it's connected and invited to the channel.",
       "TASKS_001": "That task doesn't exist, or it was deleted.",
       "TASKS_002": "That milestone doesn't exist, or it was deleted.",
       "TASKS_004": "That project can't take tasks. It may have been archived.",
@@ -2223,6 +2224,7 @@
         "bot_provider_missing": "the bot’s model provider has no key or sign-in",
         "owner_lost_access": "its owner can no longer run it",
         "unattended": "you were away; it starts again now that you are back",
+        "slack_access": "its Slack app can no longer read that channel",
         "unknown": "something went wrong"
       },
       "openSession": "Open session",
@@ -2544,6 +2546,7 @@
         "github": "GitHub · {{when}}",
         "gmail": "Gmail · {{when}}",
         "webhook": "Webhook · {{when}}",
+        "slack": "Slack · {{when}}",
         "last": "Last",
         "next": "Next",
         "more": "Show more",
@@ -2886,7 +2889,8 @@
       "not_launchable": "Skipped: the session could not start",
       "agent_unavailable": "Skipped: the agent is not on the host",
       "unattended": "Skipped: its bot’s owner is away",
-      "idle": "Skipped: nothing new since the last heartbeat"
+      "idle": "Skipped: nothing new since the last heartbeat",
+      "slack_access": "Skipped: its bot’s Slack app can no longer read that channel"
     },
     "pausedReason": {
       "user": "Paused. Triggers are ignored until you resume it; Run now still works.",
@@ -2991,6 +2995,8 @@
       "mail": "New mail matching “{{query}}”",
       "anyMail": "Any new mail",
       "webhook": "Something posted to its URL",
+      "slack_one": "New Slack message in {{count}} channel",
+      "slack_other": "New Slack messages in {{count}} channels",
       "more": "{{summary}} +{{count}}",
       "manual": "Manual only",
       "monFri": "Mon–Fri",
@@ -3123,6 +3129,7 @@
       "targeting": "targeting",
       "labeled": "labeled",
       "matching": "matching",
+      "from": "from",
       "anyBranch": "any branch",
       "anyLabel": "any label",
       "branchPlaceholder": "Branch name",
