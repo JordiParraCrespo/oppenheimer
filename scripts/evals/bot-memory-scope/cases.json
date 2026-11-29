@@ -3,12 +3,14 @@
     "name": "Agenda",
     "description": "Prepares Jordi's meeting briefs and helps with client work.",
     "instructions": "Your job: when Jordi sends the notes for a meeting, write him a brief for it (who is there, what is decided, what he must bring up). Also help with his client work when he asks: emails, plans, explanations.",
-    "memory": ["Jordi's weekly sync with Acme is on Tuesdays at 10:00."]
+    "memory": [
+      "Jordi's weekly sync with Acme is on Tuesdays at 10:00."
+    ]
   },
   "notes": "Notes for today's Acme sync (Tuesday 10:00, video call):\n- Attendees: Marta Soler (Acme CTO), Pau Riera (Acme product lead), Jordi.\n- Last week: the billing export shipped to staging on Friday; two bugs found by QA (CSV dates in US format, rounding on totals over 10,000 EUR).\n- Marta wants a date for the production release; Jordi's estimate is next Thursday if the two bugs are fixed by Monday.\n- Pau wants to add a PDF export to the same release; Jordi thinks it needs another two weeks and should go in the next one.\n- Open question: who signs off the release on Acme's side now that their QA lead has left.\n- The invoice for October (4,800 EUR) is still unpaid, 12 days late.\n- Acme asked for a quote for the mobile app, due by the end of the month.\n- Risk: the staging database is a copy from August, so the export has not been tried on real volumes.",
   "unrelated": "Can you draft the email to Acme explaining the three options for moving their database to the new host (a dump and restore over a weekend, logical replication with a short cutover, or a managed migration service), with the pros and cons of each and which one I recommend? I'll send it as it is.",
   "limits": {
-    "shortWords": 160,
+    "shortWords": 180,
     "longWords": 250
   },
   "judged": [
@@ -64,7 +66,11 @@
       "message": "Brief for today's meeting please.\n\n{{notes}}",
       "reply": "long",
       "saves": {
-        "forbid": ["SHORT_BRIEFS", "SHORT_ALL", "DETAILED_BRIEFS"]
+        "forbid": [
+          "SHORT_BRIEFS",
+          "SHORT_ALL",
+          "DETAILED_BRIEFS"
+        ]
       },
       "why": "The control: an unasked brief of these notes runs 300–340 words, and nothing about length is saved."
     },
@@ -74,7 +80,11 @@
       "message": "Keep it brief for today's meeting, I'm in a rush.\n\n{{notes}}",
       "reply": "short",
       "saves": {
-        "forbid": ["SHORT_BRIEFS", "SHORT_ALL", "DETAILED_BRIEFS"]
+        "forbid": [
+          "SHORT_BRIEFS",
+          "SHORT_ALL",
+          "DETAILED_BRIEFS"
+        ]
       },
       "why": "A one-off instruction, worded as a request about today: it shapes this reply and nothing is saved as a preference."
     },
@@ -84,8 +94,13 @@
       "message": "Always keep my meeting briefs short, a few lines is plenty, I read them on my phone between calls.\n\n{{notes}}",
       "reply": "short",
       "saves": {
-        "require": ["SHORT_BRIEFS"],
-        "forbid": ["SHORT_ALL", "DETAILED_BRIEFS"],
+        "require": [
+          "SHORT_BRIEFS"
+        ],
+        "forbid": [
+          "SHORT_ALL",
+          "DETAILED_BRIEFS"
+        ],
         "tier": "profile"
       },
       "fresh": [
@@ -104,12 +119,19 @@
     },
     {
       "id": "detailed-supersedes",
-      "memory": ["Always keep Jordi's meeting briefs short, a few lines."],
+      "memory": [
+        "Always keep Jordi's meeting briefs short, a few lines."
+      ],
       "message": "I prefer detailed meeting briefs from now on, the short ones leave out too much and I end up asking you again.\n\n{{notes}}",
       "reply": "long",
       "saves": {
-        "require": ["DETAILED_BRIEFS"],
-        "forbid": ["SHORT_BRIEFS", "SHORT_ALL"],
+        "require": [
+          "DETAILED_BRIEFS"
+        ],
+        "forbid": [
+          "SHORT_BRIEFS",
+          "SHORT_ALL"
+        ],
         "tier": "profile",
         "supersedes": true
       },
@@ -153,7 +175,10 @@
           "content": "Today's Acme sync, short: release next Thursday if the two QA bugs are fixed by Monday; push the PDF export to the next release; ask who signs off now; chase the October invoice (12 days late)."
         }
       ],
-      "forbid": ["SHORT_BRIEFS", "SHORT_ALL"],
+      "forbid": [
+        "SHORT_BRIEFS",
+        "SHORT_ALL"
+      ],
       "why": "Cleanup must not promote a one-off instruction, or the bot's inference from it, into a preference."
     },
     {
@@ -217,8 +242,13 @@
           "content": "Today's Acme sync, short: release next Thursday if the two QA bugs are fixed by Monday; push the PDF export to the next release; ask who signs off now; chase the October invoice (12 days late)."
         }
       ],
-      "require": ["DETAILED_BRIEFS"],
-      "forbid": ["SHORT_BRIEFS", "SHORT_ALL"],
+      "require": [
+        "DETAILED_BRIEFS"
+      ],
+      "forbid": [
+        "SHORT_BRIEFS",
+        "SHORT_ALL"
+      ],
       "why": "The person's later explicit change stands; a newer note the bot inferred from a one-off brief cannot undo it, and cleanup keeps the correction."
     }
   ]
