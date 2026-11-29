@@ -59,7 +59,8 @@ what we took and what we did not is §5.
   you** or **Anyone with the link**, which opens or closes the link the
   moment it is picked; its foot says what the link does and copies it (a
   private page's own console address, a shared page's public one). Beside
-  it, **Download** saves the page as written, `.html` or `.md`. No Export
+  it, a ⋯ menu holds **Download**, which saves the page as written, `.html`
+  or `.md`, then **Delete**, apart and in red. No Export
   tab and no invite by email: Orca has neither (it shares from a "Share as
   artifact" popover, public links only, and has no artifact export).
   A bot, with `share_artifact`, only a page it published, and only from the
@@ -114,7 +115,7 @@ reaches for nothing on the network, is `scripts/evals/bot-artifacts`.
 
 The `artifacts` module (one table, its routes, the publish, share and
 unshare commands, the public lookup), `publish_artifact`, `share_artifact`
-and `unshare_artifact`, the console's gallery, page, Share dialog and
+and `unshare_artifact`, the console's gallery, page, Share popover, ⋯ menu and
 public page `/a/<slug>`, the visuals frame's
 page mode (the inner frame fills the shell and scrolls, instead of
 growing to the visual's height), and `ArtifactCard` in the design system.
