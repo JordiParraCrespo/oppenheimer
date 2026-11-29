@@ -3,6 +3,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
 import { WHATSAPP_SENDS_PER_DAY } from '@oppenheimer/shared';
 import type { WhatsappDevicePort } from '../../application/whatsapp-device.port';
+import { WhatsappSendGuardResolver } from '../../application/whatsapp-send-guard.resolver';
 import { whatsappSentOrThrow } from '../../application/whatsapp-send-outcome.policy';
 import type { WhatsappAccountRepositoryPort } from '../../database/whatsapp-account.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../../database/whatsapp-message.repository.port';
@@ -25,6 +26,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * marked as the bot's, so the chat reads whole and the day's sends can be
  * counted; a voice note is kept as one, with the text it spoke as its
  * transcript and never its audio. Answers WhatsApp's id for the message.
+ *
+ * Nothing goes where a bot may not write first (`WhatsappSendGuardResolver`):
+ * a person who said stop, a chat that stopped answering, a held owner.
  */
 @CommandHandler(SendWhatsappMessageCommand)
 export class SendWhatsappMessageCommandHandler
@@ -38,6 +42,7 @@ export class SendWhatsappMessageCommandHandler
     @Inject(WHATSAPP_DEVICE)
     private readonly device: WhatsappDevicePort,
     private readonly mapper: WhatsappMessageMapper,
+    private readonly guard: WhatsappSendGuardResolver,
   ) {}
 
   async execute(command: SendWhatsappMessageCommand): Promise<string> {
@@ -57,6 +62,8 @@ export class SendWhatsappMessageCommandHandler
         detail: `Bots sent ${sentToday} messages from it in the last day; ${WHATSAPP_SENDS_PER_DAY} is the most.`,
       });
     }
+
+    await this.guard.assertMayWrite(account, command.chat.chatId);
 
     const sent = await this.deliver(account.hostId, command);
     await this.messages.recordBotSend(

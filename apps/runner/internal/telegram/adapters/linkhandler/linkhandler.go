@@ -14,6 +14,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 // Telegram's lanes: connecting and disconnecting run one after another on
@@ -145,8 +146,8 @@ func (p publisher) State(status domain.Status) {
 	// A state lost to a link that is down is replaced by the one LinkUp sends.
 	_ = p.port.Send(link.TelegramState{
 		Type: link.TypeTelegramState, State: string(status.State),
-		BotID: status.Bot.ID, Username: domain.Fit(status.Bot.Username, 64),
-		Name: domain.Fit(status.Bot.Name, 200), Reason: domain.Fit(status.Reason, 200),
+		BotID: status.Bot.ID, Username: wiretext.Fit(status.Bot.Username, 64),
+		Name: wiretext.Fit(status.Bot.Name, 200), Reason: wiretext.Fit(status.Reason, 200),
 	})
 }
 

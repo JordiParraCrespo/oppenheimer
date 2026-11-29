@@ -54,6 +54,10 @@ export class WhatsappChatGrantOrmEntity {
   @Column({ type: 'uuid', nullable: true })
   grantedByBotId!: string | null;
 
+  /** When the person asked the number to stop writing to them; null while they have not. */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
+  stoppedAt!: Date | null;
+
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;
 

@@ -19019,6 +19019,85 @@
         ]
       }
     },
+    "/api/v1/whatsapp/accounts/{id}/owner/trust": {
+      "post": {
+        "description": "WhatsApp said the owner’s number moved to another phone (a new phone, or the SIM in someone else’s) after it was confirmed, so its messages are held and nothing is sent to it. This says it is still the owner: its messages are answered again. A number that is not held is left as it is.",
+        "operationId": "trustWhatsappOwner",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "The linked number.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappAccountResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "WHATSAPP_001 — No such linked number",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WHATSAPP_015 — No owner is confirmed on this number",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Say your number that moved to a new phone is still you",
+        "tags": [
+          "WhatsApp"
+        ]
+      }
+    },
     "/api/v1/whatsapp/accounts/{id}/grants": {
       "get": {
         "description": "The groups and people besides the owner who may talk to the number’s bots, the oldest first, each with the bot that answers there (null for the number’s default) and the bot that allowed it, if one did.",
@@ -39675,6 +39754,12 @@
             "nullable": true,
             "description": "When the waiting code stops working."
           },
+          "ownerMovedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When WhatsApp said the owner’s number moved to another phone since they were last confirmed: their messages are held and nothing is sent to them until they confirm it is them (`POST …/owner/trust`). Null while it has not."
+          },
           "linkedAt": {
             "type": "string",
             "format": "date-time",
@@ -39696,6 +39781,7 @@
           "ownerNumber",
           "ownerPendingNumber",
           "ownerCodeExpiresAt",
+          "ownerMovedAt",
           "linkedAt"
         ]
       },
@@ -39848,6 +39934,15 @@
                 "$ref": "#/components/schemas/WhatsappChatGrantResponseDto"
               }
             ]
+          },
+          "health": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unanswered",
+              "stopped"
+            ],
+            "description": "How an allowed chat stands: `stopped` while the person’s request to stop holds, `unanswered` when the number’s last three messages there went unanswered, else `ok`."
           }
         },
         "required": [
@@ -39856,7 +39951,8 @@
           "chatName",
           "messageCount",
           "lastAt",
-          "grant"
+          "grant",
+          "health"
         ]
       },
       "RouteWhatsappChatsRequest": {
@@ -41800,6 +41896,16 @@
             "type": "boolean",
             "description": "Whether what it decides to remember is saved without asking."
           },
+          "urgentNoticesTo": {
+            "type": "string",
+            "enum": [
+              "telegram",
+              "whatsapp",
+              "slack"
+            ],
+            "nullable": true,
+            "description": "Where its urgent notices also go, in the owner’s own chat there (only where this bot answers them); null for the Inbox alone."
+          },
           "sections": {
             "type": "array",
             "description": "The console sections whose sidebar lists it beside Employees, in catalog order; empty shows it in Employees only.",
@@ -41851,6 +41957,7 @@
           "permission",
           "createdByBotId",
           "learnAutomatically",
+          "urgentNoticesTo",
           "sections",
           "createdAt",
           "updatedAt",
@@ -42041,6 +42148,16 @@
           },
           "learnAutomatically": {
             "type": "boolean"
+          },
+          "urgentNoticesTo": {
+            "type": "string",
+            "enum": [
+              "telegram",
+              "whatsapp",
+              "slack",
+              null
+            ],
+            "nullable": true
           },
           "sections": {
             "type": "array",

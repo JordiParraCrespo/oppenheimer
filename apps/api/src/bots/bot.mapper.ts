@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
-import type {
-  BotAvatarColor,
-  BotFace,
-  BotPermission,
-  BotProvider,
-  BotSection,
+import {
+  BOT_URGENT_CHANNELS,
+  type BotAvatarColor,
+  type BotFace,
+  type BotPermission,
+  type BotProvider,
+  type BotSection,
+  type BotUrgentChannel,
 } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import { BotOrmEntity } from './database/bot.orm-entity';
@@ -34,6 +36,7 @@ export class BotMapper implements Mapper<BotEntity, BotOrmEntity, BotResponseDto
     record.effort = entity.effort;
     record.permission = entity.permission;
     record.learnAutomatically = entity.learnAutomatically;
+    record.urgentNoticesTo = entity.urgentNoticesTo;
     record.sections = [...entity.sections];
     return record;
   }
@@ -60,6 +63,7 @@ export class BotMapper implements Mapper<BotEntity, BotOrmEntity, BotResponseDto
         effort: (record.effort ?? null) as SessionEffort | null,
         permission: record.permission as BotPermission,
         learnAutomatically: record.learnAutomatically,
+        urgentNoticesTo: urgentChannelOf(record.urgentNoticesTo),
         sections: (record.sections ?? []) as BotSection[],
         lastMessageAt: record.lastMessageAt ?? null,
         lastMessagePreview: record.lastMessagePreview ?? null,
@@ -85,6 +89,7 @@ export class BotMapper implements Mapper<BotEntity, BotOrmEntity, BotResponseDto
     dto.permission = entity.permission;
     dto.createdByBotId = entity.createdByBotId;
     dto.learnAutomatically = entity.learnAutomatically;
+    dto.urgentNoticesTo = entity.urgentNoticesTo;
     dto.sections = [...entity.sections];
     dto.createdAt = entity.createdAt.toISOString();
     dto.updatedAt = entity.updatedAt.toISOString();
@@ -93,4 +98,9 @@ export class BotMapper implements Mapper<BotEntity, BotOrmEntity, BotResponseDto
     dto.unread = entity.hasUnreadMessage;
     return dto;
   }
+}
+
+/** A stored channel the catalog still has; one it dropped reads as the Inbox alone. */
+function urgentChannelOf(stored: string | null): BotUrgentChannel | null {
+  return BOT_URGENT_CHANNELS.find((channel) => channel === stored) ?? null;
 }
