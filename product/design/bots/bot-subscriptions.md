@@ -226,7 +226,7 @@ done: they look over the work every so often. So does a bot now:
   one line under "Checked on session *name*" saying where it stands, what the
   agent is on and what is left, with no `notify`; nothing moved and nothing
   off: `nothing_to_report` (2026-11-23; it was `nothing_to_report` whenever
-  on track, so the chat showed only the "Checked" line; **Proposed 2026-11-29** (`quiet-wakes.md` §4, not built): in the quiet chat this line is not drawn, and a quiet look leaves nothing). Off: it tells the person in a
+  on track, so the chat showed only the "Checked" line; **Proposed 2026-11-29** (`quiet-wakes.md` §4, not built): in the quiet chat the "Checked on session" event line is not drawn, the bot's own words stay, and a quiet look leaves nothing). Off: it tells the person in a
   sentence or two, with `notify`, and may nudge the agent with
   `send_to_session` when its instructions settle what it needs, asking first
   as always. It never stops or restarts the session on its own.
