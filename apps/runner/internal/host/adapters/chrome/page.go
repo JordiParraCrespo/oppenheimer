@@ -54,10 +54,12 @@ const describe = `
   // submitsForm is whether pressing el sends a form, from what it is, not
   // what its role says: a button's default is to submit, and a role of
   // tab or switch on it changes nothing about that.
+  // The type is the browser's, not the attribute's: a button whose type
+  // attribute is missing or not one it knows submits.
   function submitsForm(el) {
     var tag = el.tagName;
-    var type = (el.getAttribute('type') || '').toLowerCase();
-    if (tag === 'BUTTON') return type === '' || type === 'submit';
+    var type = String(el.type || '').toLowerCase();
+    if (tag === 'BUTTON') return type === 'submit';
     return tag === 'INPUT' && (type === 'submit' || type === 'image');
   }
   function formOf(el) {
