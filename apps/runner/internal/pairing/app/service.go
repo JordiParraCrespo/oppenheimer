@@ -104,6 +104,8 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (domain.Identi
 		// Where this machine keeps its code is the machine's setting, not the
 		// pairing's: moving the host to another account keeps it.
 		identity.WorkspacesPath = existing.WorkspacesPath
+		// So are the settings chosen for it from the console.
+		identity.Preferences = existing.Preferences
 	}
 	if err := s.store.Save(identity, priv); err != nil {
 		return domain.Identity{}, domain.ErrKeyStore.WithDetail("%v", err).WithCause(err)
@@ -210,6 +212,24 @@ func (s *Service) SetPin(version string) (domain.Identity, error) {
 // still has a checkout under the old one.
 func (s *Service) SetWorkspaces(path string) (domain.Identity, error) {
 	return s.mutate(func(i *domain.Identity) { i.WorkspacesPath = path })
+}
+
+// SetPreferences records the host's settings chosen from the console: each
+// name to its value, and an empty value clears that one. The caller has
+// already checked every value against the form its variable takes.
+func (s *Service) SetPreferences(changes map[string]string) (domain.Identity, error) {
+	return s.mutate(func(i *domain.Identity) {
+		for name, value := range changes {
+			if value == "" {
+				delete(i.Preferences, name)
+				continue
+			}
+			if i.Preferences == nil {
+				i.Preferences = map[string]string{}
+			}
+			i.Preferences[name] = value
+		}
+	})
 }
 
 // MarkRevoked records that the control plane unpaired this host. The first

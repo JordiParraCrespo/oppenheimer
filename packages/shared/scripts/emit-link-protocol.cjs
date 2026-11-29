@@ -118,6 +118,7 @@ const NESTED_NAMES = {
   'heartbeat.load': 'Load',
   'events.append.events[]': 'Event',
   'session.create.launch': 'LaunchOptions',
+  'host.settings.preferences': 'HostPreferences',
   'session.create.checkouts[]': 'Checkout',
   'port.listing.ports[]': 'ListedPort',
   'session.changes.checkouts[]': 'CheckoutChanges',

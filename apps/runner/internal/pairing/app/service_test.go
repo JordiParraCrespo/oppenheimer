@@ -413,6 +413,27 @@ func TestAChosenWorkspacesDirectorySurvivesARepair(t *testing.T) {
 	}
 }
 
+// The settings chosen for the host from the console are the machine's too:
+// pairing it again keeps them. Breaks if `register --force` quietly puts
+// every one back to its default.
+func TestTheHostsPreferencesSurviveARepair(t *testing.T) {
+	svc, _, _ := newService(t)
+	register(t, svc)
+	if _, err := svc.SetPreferences(map[string]string{"RUNNER_IDLE_STOP": "4h"}); err != nil {
+		t.Fatal(err)
+	}
+
+	identity, err := svc.Register(context.Background(), app.RegisterInput{
+		Token: validToken, ControlPlaneURL: "https://app.oppenheimer.dev", Force: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if identity.Preferences["RUNNER_IDLE_STOP"] != "4h" {
+		t.Fatalf("preferences = %v after re-pairing", identity.Preferences)
+	}
+}
+
 // The direct path's host proof is signed with the key registration sent the
 // public half of, so a browser can check it against the fingerprint the
 // console and `runner status` show. Anything that is not a proof transcript

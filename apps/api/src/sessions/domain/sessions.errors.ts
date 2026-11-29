@@ -448,4 +448,32 @@ export const SessionErrors = {
     message: "This host's runner cannot start a second agent in a session",
     httpStatus: 409,
   },
+  /** The host has no live link, so its preferences can be neither read nor changed. */
+  HOST_PREFERENCES_OFFLINE: {
+    code: 'SESSIONS_061',
+    message: 'The host is offline, so its settings cannot be read or changed',
+    httpStatus: 503,
+  },
+  /**
+   * The host's runner predates `host.preferences`: it would drop the fields
+   * and answer as if they were saved, so it is not asked. Updating the runner
+   * fixes it.
+   */
+  HOST_PREFERENCES_UNSUPPORTED: {
+    code: 'SESSIONS_062',
+    message: "This host's runner is too old to take its settings from here",
+    httpStatus: 409,
+  },
+  /** The host did not answer in time; nothing is known to have changed. */
+  HOST_PREFERENCES_TIMED_OUT: {
+    code: 'SESSIONS_063',
+    message: 'The host did not answer in time',
+    httpStatus: 504,
+  },
+  /** The host refused the settings (a value it would not take, a file it could not write); its code is `upstreamCode`. */
+  HOST_PREFERENCES_REFUSED: {
+    code: 'SESSIONS_064',
+    message: 'The host refused the settings',
+    httpStatus: 422,
+  },
 } as const satisfies Record<string, ErrorDefinition>;

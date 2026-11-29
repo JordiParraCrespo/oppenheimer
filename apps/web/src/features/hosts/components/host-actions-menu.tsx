@@ -10,21 +10,25 @@ import { Ellipsis } from '@oppenheimer/design-system-web/icons';
 import { useTranslation } from 'react-i18next';
 
 /**
- * The ellipsis on a host card: Rename and Update runner, then Remove host.
+ * The ellipsis on a host card: Rename, Settings… and Update runner, then
+ * Remove host.
  * The frame's Copy host ID is left out for now (decided 2026-09-26). Update
- * runner goes down the host's link, so it is off while the host is offline.
+ * runner and Settings go down the host's link, so they are off while the host
+ * is offline.
  * Props only — the row owns what each one opens or sends.
  */
 export function HostActionsMenu({
   name,
   online,
   onRename,
+  onSettings,
   onUpdate,
   onRemove,
 }: {
   name: string;
   online: boolean;
   onRename: () => void;
+  onSettings: () => void;
   onUpdate: () => void;
   onRemove: () => void;
 }) {
@@ -44,6 +48,9 @@ export function HostActionsMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={6}>
         <DropdownMenuItem onClick={onRename}>{t('hosts.settings.rename')}</DropdownMenuItem>
+        <DropdownMenuItem disabled={!online} onClick={onSettings}>
+          {t('hosts.preferences.menu')}
+        </DropdownMenuItem>
         <DropdownMenuItem disabled={!online} onClick={onUpdate}>
           {t('hosts.settings.updateRunner')}
         </DropdownMenuItem>

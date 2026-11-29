@@ -1,8 +1,13 @@
 'use client';
 
-import { useQuery, useSuspenseQuery } from '@oppenheimer/frontend-core/react';
+import { useQuery, useSuspenseQuery, withCacheOnSuccess } from '@oppenheimer/frontend-core/react';
+import type {
+  HostPreferencesChangeDto,
+  HostPreferencesDto,
+} from '@oppenheimer/shared/schemas/host';
 import {
   skipToken,
+  type UseMutationOptions,
   type UseQueryOptions,
   useMutation,
   useQueryClient,
@@ -257,3 +262,49 @@ export const useRenameHost = mutation<HostEntity, { id: string; name: string }>(
   run: (app, { id, name }) => app.hosts.rename(id, name),
   invalidates: () => [hostsKeys.lists()],
 });
+
+/**
+ * A host's settings, asked of its runner (Settings → Hosts, a host's
+ * Settings), under a Suspense `QueryState`. Asked again each time the dialog
+ * opens and dropped once it closes: what is on the host can change from
+ * another console or a restart, and a cached "restarting" would outlive the
+ * restart. Never retried on its own: a host that is offline or too old says
+ * so at once, and Try again asks again.
+ */
+export function useSuspenseHostPreferences(id: string) {
+  const app = useConsumerApp();
+  return useSuspenseQuery<HostPreferencesDto, Error>({
+    queryKey: hostsKeys.preferences(id),
+    queryFn: () => app.hosts.preferences(id),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
+/**
+ * Changes a host's settings. The answer is the runner's own, what it saved,
+ * so it replaces the cached read rather than asking again while the runner
+ * restarts to apply it. A read already in flight (a refetch on focus) is
+ * cancelled first, so it cannot land after the save and put the old values
+ * back on screen.
+ */
+export function useUpdateHostPreferences(
+  options?: Omit<
+    UseMutationOptions<HostPreferencesDto, Error, { id: string; change: HostPreferencesChangeDto }>,
+    'mutationFn' | 'onMutate'
+  >,
+) {
+  const app = useConsumerApp();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, change }: { id: string; change: HostPreferencesChangeDto }) =>
+      app.hosts.updatePreferences(id, change),
+    onMutate: async ({ id }) => {
+      await queryClient.cancelQueries({ queryKey: hostsKeys.preferences(id) });
+    },
+    ...withCacheOnSuccess(options, (saved, { id }) => {
+      queryClient.setQueryData<HostPreferencesDto>(hostsKeys.preferences(id), saved);
+    }),
+  });
+}

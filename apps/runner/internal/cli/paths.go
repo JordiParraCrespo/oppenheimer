@@ -125,16 +125,17 @@ const (
 	maxDeviceScreenWidth = 4096
 )
 
-// AgentUpdatesEnabled reports whether `run` keeps the agent CLIs current.
-func AgentUpdatesEnabled() bool {
-	return !strings.EqualFold(strings.TrimSpace(os.Getenv(EnvAgentUpdates)), "off")
+// AgentUpdatesEnabled reports whether `run` keeps the agent CLIs current,
+// from the setting's value (EnvAgentUpdates, or the console's choice).
+func AgentUpdatesEnabled(value string) bool {
+	return !strings.EqualFold(strings.TrimSpace(value), "off")
 }
 
 // IdleStop is how long an idle session runs before `run` stops it
 // (EnvIdleStop): zero is never, and anything that does not read as a
 // positive duration is the default, with the reason.
-func IdleStop() (after time.Duration, problem string) {
-	value := strings.TrimSpace(os.Getenv(EnvIdleStop))
+func IdleStop(value string) (after time.Duration, problem string) {
+	value = strings.TrimSpace(value)
 	switch {
 	case value == "":
 		return sessionsapp.DefaultIdleStopAfter, ""
@@ -148,14 +149,16 @@ func IdleStop() (after time.Duration, problem string) {
 	return after, ""
 }
 
-// WhatsAppEnabled reports whether the host offers a WhatsApp linked device.
-func WhatsAppEnabled() bool {
-	return !strings.EqualFold(strings.TrimSpace(os.Getenv(EnvWhatsApp)), "off")
+// WhatsAppEnabled reports whether the host offers a WhatsApp linked device,
+// from the setting's value (EnvWhatsApp, or the console's choice).
+func WhatsAppEnabled(value string) bool {
+	return !strings.EqualFold(strings.TrimSpace(value), "off")
 }
 
-// TelegramEnabled reports whether the host offers to hold a Telegram bot.
-func TelegramEnabled() bool {
-	return !strings.EqualFold(strings.TrimSpace(os.Getenv(EnvTelegram)), "off")
+// TelegramEnabled reports whether the host offers to hold a Telegram bot,
+// from the setting's value (EnvTelegram, or the console's choice).
+func TelegramEnabled(value string) bool {
+	return !strings.EqualFold(strings.TrimSpace(value), "off")
 }
 
 // ResolvePaths builds the layout, honouring RUNNER_HOME so a second runner
