@@ -158,7 +158,7 @@ until {{closes}} (open since the night before)
 
 <!-- fragment: service-unknown -->
 
-{{service}}: hours unknown. Google Places has no schedule for a named service inside a place; neither the shop's hours nor its typed hours say when this one is open. Find the operator's own listing for this branch (web search, then web_fetch on the operator's page) and cite it; if you cannot, tell the person the service's hours are unverified, and keep them apart from the shop's hours you give.
+{{service}}: hours unknown. Google Places has no schedule for a named service inside a place; neither the shop's hours nor its typed hours say when this one is open. Find the operator's own listing for this branch (web search, then web_fetch on the operator's page, with `find` set to the branch's street or postcode when the page is a long list of points) and cite it; if you cannot, tell the person the service's hours are unverified, and keep them apart from the shop's hours you give.
 
 <!-- fragment: source -->
 
