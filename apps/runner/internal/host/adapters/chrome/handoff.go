@@ -130,14 +130,16 @@ func watch(conn *cdp, session string, held *handoff) {
 			}
 			open = true
 			if webAddress(info.URL) {
+				// The address and the cookies are kept together, or not at
+				// all: a page kept without the cookies it was reached with
+				// would come back signed out.
 				jar := cookiesOf(ctx, conn)
 				tab, read := tabStorageOf(ctx, conn, session)
-				held.mu.Lock()
-				held.last = info.URL
 				if jar != nil {
-					held.jar = jar
+					held.mu.Lock()
+					held.last, held.jar = info.URL, jar
+					held.mu.Unlock()
 				}
-				held.mu.Unlock()
 				if read {
 					held.kept.keep(tab)
 				}
@@ -430,12 +432,17 @@ func (i *instance) cookies(ctx context.Context) []cookie {
 	return cookiesOf(callCtx, i.conn)
 }
 
+// cookiesOf is every cookie the browser holds; nil only when it could not
+// be read, an empty jar otherwise.
 func cookiesOf(ctx context.Context, conn *cdp) []cookie {
 	var jar struct {
 		Cookies []cookie `json:"cookies"`
 	}
 	if conn.call(ctx, "", "Storage.getCookies", nil, &jar) != nil {
 		return nil
+	}
+	if jar.Cookies == nil {
+		return []cookie{}
 	}
 	return jar.Cookies
 }

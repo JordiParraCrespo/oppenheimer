@@ -264,6 +264,15 @@ func TestAnAmbiguousSubmitIsUnconfirmedAndNotRetried(t *testing.T) {
 	}
 }
 
+func holds(jar []cookie, name string) bool {
+	for _, c := range jar {
+		if c.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
 // startXvfb gives the test a screen for the person's window, or skips.
 func startXvfb(t *testing.T) string {
 	t.Helper()
@@ -360,12 +369,14 @@ document.addEventListener('DOMContentLoaded', function () { document.getElementB
 })()`); err != nil {
 		t.Fatal(err)
 	}
-	for deadline := time.Now().Add(10 * time.Second); ; {
-		if last, _ := inst.held.where(); strings.HasSuffix(last, "/account") {
+	// The person closes the window once signed in, as they are told to:
+	// once the window shows the account page with its sign-in cookie.
+	for deadline := time.Now().Add(20 * time.Second); ; {
+		if last, jar := inst.held.where(); strings.HasSuffix(last, "/account") && holds(jar, "sid") {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("the window never reached the account page")
+			t.Fatal("the window never reached the account page signed in")
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
