@@ -114,11 +114,11 @@ type App struct {
 	// Desktop is the host's own screen, through the screen-sharing server
 	// on its loopback, when its owner shares it (`runner desktop`).
 	Desktop *desktopapp.Service
-	// WhatsApp is the host's WhatsApp linked device (link_whatsapp.go),
+	// WhatsApp is the host's WhatsApp linked device (whatsapp/adapters/linkhandler),
 	// built by the daemon's link; nil is a host that offers none
 	// (RUNNER_WHATSAPP=off), or a subcommand that holds no link.
 	WhatsApp *waapp.Service
-	// Telegram is the host's Telegram bot (link_telegram.go), built by the
+	// Telegram is the host's Telegram bot (telegram/adapters/linkhandler), built by the
 	// daemon's link; nil is a host that offers none (RUNNER_TELEGRAM=off), or
 	// a subcommand that holds no link.
 	Telegram *tgapp.Service
