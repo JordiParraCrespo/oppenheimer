@@ -1,6 +1,6 @@
 import { RoutineCard } from '@oppenheimer/design-system-web';
 import { Clock, GitPullRequest, Hash, Mail, Webhook } from '@oppenheimer/design-system-web/icons';
-import type { BotRoutineEntity } from '@oppenheimer/frontend-consumer';
+import { type BotRoutineEntity, pausedReasonText } from '@oppenheimer/frontend-consumer';
 import { useRunBotRoutine, useSetBotRoutineEnabled } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
@@ -68,6 +68,11 @@ export function BotRoutineRow({ botId, routine }: { botId: string; routine: BotR
           less: t('bots.settings.routines.less'),
         }}
       />
+      {routine.pausedForAReason ? (
+        <p className="text-sm text-fg-muted" data-testid="routine-paused-reason">
+          {pausedReasonText(routine.pausedReason, t)}
+        </p>
+      ) : null}
       {routine.hasWebhookTrigger ? <BotRoutineWebhook botId={botId} routine={routine} /> : null}
       <ErrorAlert
         error={toggle.error}

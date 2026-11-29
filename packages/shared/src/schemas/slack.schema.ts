@@ -46,10 +46,13 @@ export const SLACK_BOT_SCOPES = [
 /**
  * The events the app subscribes to: a mention in a channel, a message in its
  * DM, and a message in a public or private channel it is in, which only a
- * routine watching that channel reads.
+ * routine watching that channel reads, and the app taken out of a channel,
+ * which pauses the routines watching it.
  */
 export const SLACK_BOT_EVENTS = [
   'app_mention',
+  'channel_left',
+  'group_left',
   'message.channels',
   'message.groups',
   'message.im',

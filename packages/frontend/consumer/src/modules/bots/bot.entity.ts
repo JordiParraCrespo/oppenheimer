@@ -1,6 +1,6 @@
 import type { AppError } from '@oppenheimer/frontend-core';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
-import type { AutomationRunStatus } from '@oppenheimer/shared/automations';
+import type { AutomationPausedReason, AutomationRunStatus } from '@oppenheimer/shared/automations';
 import type {
   BotAuthor,
   BotAvatarColor,
@@ -362,7 +362,14 @@ export class BotRoutineEntity {
     public readonly updatedAt: Date,
     /** Its URL once issued; null before, or after it was revoked. */
     public readonly webhook: BotRoutineWebhook | null = null,
+    /** Why it is paused; null when it is not. */
+    public readonly pausedReason: AutomationPausedReason | null = null,
   ) {}
+
+  /** Paused for a reason someone has to fix first, not by a person's switch. */
+  get pausedForAReason(): boolean {
+    return this.pausedReason !== null && this.pausedReason !== 'user';
+  }
 
   /** A run is queued or its turn is running. */
   get isRunning(): boolean {

@@ -84,6 +84,12 @@ as one more source of the inbound-events hub
   since (a revoked app, removed from the channel, another app connected)
   skips the run as `slack_access`, shown on the run and, once an hour, in
   the bot's chat.
+- **Access lost pauses.** Slack sends nothing from a channel the app cannot
+  read, so a routine left on would look healthy and never run. The app's
+  token refused (the first time), the app disconnected, or Slack's
+  `channel_left`/`group_left` for a watched channel pauses the routines
+  watching it with `slack_access_lost`, which the routine's card on the
+  Routines tab and the bot's chat say; the person fixes it and resumes.
 - **What counts.** A message someone writes, a shared file, a reply also
   sent to the channel, another integration's post. Left out: DMs and group
   DMs, edits, deletions, joins and other subtypes, reactions, the app's own
@@ -101,7 +107,8 @@ as one more source of the inbound-events hub
   writes is posted to Slack, and with nothing to say it ends with
   `nothing_to_report`, which leaves no message and notifies nobody.
 - **The manifest** asks for `channels:history`, `groups:history`,
-  `channels:read` and `groups:read` and the two message events; an app made
+  `channels:read` and `groups:read`, the two message events and
+  `channel_left`/`group_left`; an app made
   before them reads as `missing_scope` until reinstalled from it.
 
 ## 3. Who may ask
@@ -225,6 +232,8 @@ owner's only.
   worked in the console chat only.
 - 2026-11-29: a routine can watch channels its bot's app is in (§2a): new
   messages only, optionally one author's, thread replies by choice; access
-  checked on save and again when a run starts; kept only when watched,
+  checked on save and again when a run starts, and access lost (refused,
+  disconnected, taken out of a channel) pauses the routines with the reason;
+  kept only when watched,
   deduplicated by event and by message, untrusted, and quiet (nothing posted
   back). Four read scopes and two message events added to the manifest.

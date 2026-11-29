@@ -357,6 +357,7 @@
       "owner_lost_access": "its owner can no longer run it",
       "unattended": "you were away; it starts again now that you are back",
       "slack_access": "its Slack app can no longer read that channel",
+      "slack_access_lost": "its Slack app can no longer read a channel it watches",
       "unknown": "something went wrong"
     },
     "openSession": "Open session",

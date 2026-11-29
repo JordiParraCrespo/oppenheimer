@@ -18,7 +18,7 @@ Triggers a routine can have:
 | GitHub event | Pull request opened, pushed or merged, check failed, checks passed, review submitted, comment, issue opened, label added, mention, push, release (on repositories the GitHub App covers) |
 | Gmail | Mail received in a connected Gmail account, optionally matching a search |
 | Webhook | Anything posted to the routine's own URL: a deploy pipeline, Sentry, a form, a home-automation hub |
-| Slack | A new message in chosen channels of the bot's own Slack app, optionally from one person, thread replies only if you ask |
+| Slack | New messages in chosen channels of the bot's Slack app ([how](./slack.md#routines-on-slack-channels)) |
 
 **Making one**: ask the bot in chat ("every weekday at 9, check open PRs and tell me which need me"), or type `/schedule` followed by the request. The bot saves it with its routine tool. A save asks you first with a card, except a create from your own `/schedule` command, which is the consent. Changing, deleting or running a routine from the chat asks too.
 
@@ -36,41 +36,9 @@ Only a repository's owner, members and collaborators trigger a GitHub routine or
 
 Mail older than two days, spam, trash and chats never wake a Gmail routine; email and event text reach the bot marked as outside data, never as instructions.
 
-## Slack channels
-
-A routine with a **Slack** trigger runs on each new message in the channels you choose, in the workspace the bot's Slack app is installed in. Ask the bot in chat ("when someone posts in #alerts, check whether it needs me"), with the channel's id (Slack shows it at the bottom of the channel's details) and, if you like, one person whose messages count. Replies in a thread count only if you ask for them.
-
-- The app must be in each channel (`/invite` it there) and made from the current manifest, which asks to read channels. The save is refused, naming each channel and the fix, when it cannot read one; an app made before reads as needing a reinstall from the manifest on the bot's Gateways page.
-- Each run checks again. If the app was disconnected, revoked or removed from the channel since, the run is skipped ("its Slack app can no longer read that channel"), shown on the run and once an hour in the bot's chat.
-- Left out: DMs, edits, deletions, reactions, the bot's own messages, and a message that mentions the bot, which is a question its chat answers. Another integration's post counts.
-- One run per message, even when Slack sends it again. Only messages in watched channels are kept.
-- The message reaches the bot as outside data. The run posts nothing to Slack: with nothing to say it ends quietly and you get no message.
-
 ## Webhooks
 
-A routine with a **webhook** trigger runs whenever something is posted to its URL. Ask the bot for one in chat ("when our deploy pipeline posts here, tell me if it failed"); it adds the trigger, and you make the URL yourself: the bot never sees it.
-
-**Making the URL.** On the bot's **Routines** tab, a Webhook row sits under the routine's card. **Create URL** makes it; tick **Require a signature** to also get a signing secret. Both are shown once, so copy them then; then the row shows the URL's start, if it is signed, and the last post. **New URL** replaces it (the old one stops at once); **Revoke** turns it off, keeping the trigger, and removing the trigger in chat removes the URL. Where email is sent, it needs a verified address (the refusal offers **Resend verification email**).
-
-**Posting.** Send a `POST` with any body and content type. The answer is `202` with the run's id (`runId`) and `status`: `queued`, `skipped` (an hourly cap turned it away; the run says so) or `duplicate`. It never waits for the bot. Send an `Idempotency-Key` header and a retried request with the same key is the same run.
-
-```bash
-curl -X POST "https://…/api/v1/routine-webhooks/owh_…" \
-  -H "Content-Type: application/json" \
-  -d '{"deploy":"web","status":"failed"}'
-```
-
-**Signing.** A signed URL takes only requests with an `x-oppenheimer-signature` header of the form `t=<unix seconds>,v1=<signature>`, where the signature is the hex HMAC-SHA256 of `<t>.<body>` (the timestamp, a dot, then the exact body) with the signing secret. A request more than five minutes old or new is refused, as is one posted twice.
-
-```bash
-t=$(date +%s); body='{"status":"failed"}'
-sig=$(printf '%s.%s' "$t" "$body" | openssl dgst -sha256 -hmac "$SECRET" -hex | sed 's/^.* //')
-curl -X POST "$URL" -H "x-oppenheimer-signature: t=$t,v1=$sig" -d "$body"
-```
-
-**What the bot gets.** The first 16 KiB of the body (up to 256 KiB is accepted) and its content type, kept with the run and handed to the bot as outside data, never as instructions. The routine's own prompt says what to do with it.
-
-**When it is refused.** An unknown, replaced or revoked URL is `404`; a missing, stale or wrong signature `401`; a body over 256 KiB `413`; a paused routine `409`. The hourly limits, a run still going and a provider with no key apply as for any routine.
+A routine with a **webhook** trigger runs whenever something is posted to its URL: making the URL, signing and what reaches the bot are on [Routine webhooks](./routine-webhooks.md).
 
 ## Loops
 
@@ -116,7 +84,7 @@ Ask a bot "what are you watching?" and it lists its watches. There is no list of
 | --- | --- |
 | Your message, or a decision on its approval or question card | you |
 | Another bot's message or ask, or the answer to its own ask | that bot |
-| A routine's schedule, GitHub event, Gmail mail, Slack message or webhook, or Run now | the routine |
+| A routine's schedule, event, mail, Slack message or webhook, or Run now | the routine |
 | A loop's run, a goal's continuation | the loop or goal |
 | A watched session or pull request, a session's notice, the stall check, the regular look at a running task | the watch |
 

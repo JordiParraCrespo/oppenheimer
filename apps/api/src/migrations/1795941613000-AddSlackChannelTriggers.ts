@@ -11,7 +11,13 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * - `inbound_delivery` and `inbound_event` take `slack`: a message in a
  *   watched channel arrives through the hub, deduplicated there by Slack's
  *   event id and by the message.
+ * - `automation."pausedReason"` takes `slack_access_lost`: a routine whose
+ *   bot's Slack app can no longer read a channel it watches.
  */
+/** The paused reasons before this migration. */
+const PAUSED_REASONS =
+  "'user', 'project_archived', 'host_unpaired', 'owner_lost_access', 'bot_provider_missing', 'cloud_key_missing'";
+
 export class AddSlackChannelTriggers1795941613000 implements MigrationInterface {
   name = 'AddSlackChannelTriggers1795941613000';
 
@@ -27,6 +33,10 @@ export class AddSlackChannelTriggers1795941613000 implements MigrationInterface 
       ],
       inbound_delivery: ['CHK_inbound_delivery_source', `source IN ('github', 'gmail', 'slack')`],
       inbound_event: ['CHK_inbound_event_source', `source IN ('github', 'gmail', 'slack')`],
+      automation: [
+        'CHK_automation_paused_reason',
+        `"pausedReason" IN (${PAUSED_REASONS}, 'slack_access_lost')`,
+      ],
     });
   }
 
@@ -34,6 +44,9 @@ export class AddSlackChannelTriggers1795941613000 implements MigrationInterface 
     await queryRunner.query(`DELETE FROM inbound_event WHERE source = 'slack'`);
     await queryRunner.query(`DELETE FROM inbound_delivery WHERE source = 'slack'`);
     await queryRunner.query(`DELETE FROM automation_trigger WHERE source = 'slack'`);
+    await queryRunner.query(
+      `UPDATE automation SET "pausedReason" = 'user' WHERE "pausedReason" = 'slack_access_lost'`,
+    );
     await this.recheck(queryRunner, {
       automation_trigger: [
         'CHK_automation_trigger_source',
@@ -45,6 +58,7 @@ export class AddSlackChannelTriggers1795941613000 implements MigrationInterface 
       ],
       inbound_delivery: ['CHK_inbound_delivery_source', `source IN ('github', 'gmail')`],
       inbound_event: ['CHK_inbound_event_source', `source IN ('github', 'gmail')`],
+      automation: ['CHK_automation_paused_reason', `"pausedReason" IN (${PAUSED_REASONS})`],
     });
   }
 

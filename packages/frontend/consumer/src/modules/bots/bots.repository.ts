@@ -200,6 +200,7 @@ function toRoutine(dto: BotRoutineResponseDto): BotRoutineEntity {
     dto.lastRun ? { status: dto.lastRun.status, createdAt: new Date(dto.lastRun.createdAt) } : null,
     new Date(dto.updatedAt),
     dto.webhook ? toRoutineWebhook(dto.webhook) : null,
+    dto.pausedReason ?? null,
   );
 }
 

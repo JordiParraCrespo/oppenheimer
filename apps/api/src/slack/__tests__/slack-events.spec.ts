@@ -22,6 +22,7 @@ import { ReceiveSlackEventCommandHandler } from '../commands/receive-slack-event
 import { ReplyOnSlackCommand } from '../commands/reply-on-slack/reply-on-slack.command';
 import { ReplyOnSlackCommandHandler } from '../commands/reply-on-slack/reply-on-slack.command-handler';
 import type { SlackAccountRepositoryPort } from '../database/slack-account.repository.port';
+import { SlackAccessLostDomainEvent } from '../domain/events/slack-access-lost.domain-event';
 import { SlackOwnerWroteDomainEvent } from '../domain/events/slack-owner-wrote.domain-event';
 import { SlackErrors } from '../domain/slack.errors';
 import { SlackAccountEntity } from '../domain/slack-account.entity';
@@ -159,7 +160,9 @@ function fakeHub(watched: readonly string[] = []) {
       delivered.push(command);
     }),
   } as unknown as CommandBus;
-  return { resolver: new SlackChannelWatchResolver(commandBus, queryBus), delivered };
+  const resolver = (accounts: SlackAccountRepositoryPort) =>
+    new SlackChannelWatchResolver(commandBus, queryBus, accounts);
+  return { resolver, delivered };
 }
 
 function receiver(rows: SlackAccountEntity[], slack = fakeSlack(), hub = fakeHub()) {
@@ -168,7 +171,7 @@ function receiver(rows: SlackAccountEntity[], slack = fakeSlack(), hub = fakeHub
     accounts.repository,
     sealer,
     new SlackLineResolver(sealer, slack),
-    hub.resolver,
+    hub.resolver(accounts.repository),
   );
   return { handler, ...accounts, slack, delivered: hub.delivered };
 }
@@ -876,6 +879,13 @@ describe('a message in a channel a routine watches', () => {
     expect(delivered[0].deliveryId.startsWith(`${account.id}:Ev`)).toBe(true);
   });
 
+  it('keeps a message with a NUL or half an emoji as storable text, never as a failing insert', async () => {
+    const account = app();
+    const { handler, delivered } = receiver([account], fakeSlack(), watchedHere(account));
+    await handler.execute(signed(channelMessage({ text: 'a\u0000b \ud83d end 😀' })));
+    expect(delivered[0].payload.message).toMatchObject({ text: 'a\uFFFDb \uFFFD end 😀' });
+  });
+
   it('keeps nothing from a channel no routine watches', async () => {
     const account = app();
     const { handler, delivered } = receiver([account], fakeSlack(), fakeHub([]));
@@ -926,5 +936,46 @@ describe('a message in a channel a routine watches', () => {
     const { handler, delivered } = receiver([account], fakeSlack(), watchedHere(account));
     await handler.execute(signed(channelMessage()));
     expect(delivered).toEqual([]);
+  });
+
+  it('pauses the routines watching a channel the app was taken out of, and nothing for an unwatched one', async () => {
+    const account = app();
+    const { handler, published, delivered } = receiver(
+      [account],
+      fakeSlack(),
+      watchedHere(account),
+    );
+    await handler.execute(signed(eventOf({ type: 'channel_left', channel: 'C0OTHER' })));
+    expect(published).toEqual([]);
+    await handler.execute(signed(eventOf({ type: 'group_left', channel: CHANNEL })));
+    expect(published).toHaveLength(1);
+    expect(published[0]).toBeInstanceOf(SlackAccessLostDomainEvent);
+    expect(published[0]).toMatchObject({
+      aggregateId: account.id,
+      organizationId: ORG,
+      botId: BOT,
+      cause: 'left_channel',
+      channel: CHANNEL,
+    });
+    expect(delivered).toEqual([]);
+  });
+});
+
+describe('a bot’s Slack app losing access to every channel it watches', () => {
+  const lost = (account: SlackAccountEntity) =>
+    account.domainEvents.filter((event) => event instanceof SlackAccessLostDomainEvent);
+
+  it('says so on the first refusal of its token, and not again while it stays revoked', () => {
+    const account = app();
+    account.revoke('token_revoked');
+    account.revoke('token_revoked');
+    expect(lost(account)).toHaveLength(1);
+    expect(lost(account)[0]).toMatchObject({ cause: 'revoked', channel: null, botId: BOT });
+  });
+
+  it('says so when the person disconnects it', () => {
+    const account = app();
+    account.remove();
+    expect(lost(account)[0]).toMatchObject({ cause: 'removed', channel: null });
   });
 });

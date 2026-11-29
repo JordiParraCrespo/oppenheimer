@@ -13,6 +13,7 @@ const ROUTINE_REASONS = [
   'owner_lost_access',
   'unattended',
   'slack_access',
+  'slack_access_lost',
 ] as const;
 
 /** Why, in words: a code the API sent that this build does not know reads as "something went wrong". */

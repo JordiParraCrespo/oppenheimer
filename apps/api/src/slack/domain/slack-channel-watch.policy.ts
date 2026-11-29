@@ -93,6 +93,21 @@ export interface SlackWatchedMessage {
  */
 const WRITTEN_SUBTYPES = new Set(['file_share', 'thread_broadcast', 'bot_message']);
 
+/** A Slack user's or bot's id, as the author filter compares it: never free text. */
+const SLACK_AUTHOR_ID = /^[A-Z0-9]{2,32}$/;
+
+/** Half of a surrogate pair with no other half beside it. */
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+/**
+ * Text Postgres stores: NUL, which `jsonb` refuses, and a lone surrogate (half
+ * an emoji), which it refuses too, become the replacement character, so a
+ * message that carries one is kept rather than failing every retry Slack sends.
+ */
+export function storableText(text: string): string {
+  return text.replaceAll('\u0000', '\uFFFD').replace(LONE_SURROGATE, '\uFFFD');
+}
+
 /** The channel types a watch reads: a public channel and a private one, never a DM or a group DM. */
 const WATCHED_CHANNEL_TYPES = new Set(['channel', 'group']);
 
@@ -114,14 +129,14 @@ export function slackWatchedMessage(
   const { channel, ts } = event;
   if (!channel || !ts || !SLACK_CHANNEL_ID_PATTERN.test(channel)) return null;
   const author = event.user ?? event.bot_id;
-  if (!author) return null;
+  if (!author || !SLACK_AUTHOR_ID.test(author)) return null;
   if (event.user === account.botUserId || event.bot_profile?.user_id === account.botUserId) {
     return null;
   }
   const raw = event.text ?? '';
   if (raw.includes(`<@${account.botUserId}>`)) return null;
   const files = event.files?.length ?? 0;
-  const text = slackPlainText(raw, account.botUserId);
+  const text = storableText(slackPlainText(raw, account.botUserId));
   if (!text && files === 0) return null;
   return {
     channel,
@@ -131,4 +146,15 @@ export function slackWatchedMessage(
     text,
     files,
   };
+}
+
+/**
+ * The channel the app was taken out of, when an event says so: Slack's
+ * `channel_left` for a public channel and `group_left` for a private one,
+ * sent to the app itself. Null for any other event.
+ */
+export function slackChannelLeft(event: { type: string; channel?: unknown }): string | null {
+  if (event.type !== 'channel_left' && event.type !== 'group_left') return null;
+  const { channel } = event;
+  return typeof channel === 'string' && SLACK_CHANNEL_ID_PATTERN.test(channel) ? channel : null;
 }

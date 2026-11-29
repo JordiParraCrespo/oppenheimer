@@ -523,6 +523,8 @@ export const AUTOMATION_PAUSED_REASONS = [
   'owner_lost_access',
   'bot_provider_missing',
   'cloud_key_missing',
+  /** A routine's Slack app can no longer read a channel it watches: refused, disconnected, or taken out. */
+  'slack_access_lost',
 ] as const;
 export type AutomationPausedReason = (typeof AUTOMATION_PAUSED_REASONS)[number];
 

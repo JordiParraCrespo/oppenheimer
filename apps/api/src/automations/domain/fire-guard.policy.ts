@@ -50,6 +50,24 @@ export function triggerTakes(
 }
 
 /**
+ * Whether a routine watches a Slack channel its app (`accountId`) no longer
+ * reads: any channel of that app when `channel` is null (the app refused or
+ * gone), else that one channel.
+ */
+export function watchesLostSlackAccess(
+  triggers: readonly AutomationTriggerProps[],
+  accountId: string,
+  channel: string | null,
+): boolean {
+  return triggers.some(
+    (trigger) =>
+      trigger.source === 'slack' &&
+      trigger.config.accountId === accountId &&
+      (channel === null || trigger.config.channels.includes(channel)),
+  );
+}
+
+/**
  * Whether an external event is offered to any trigger at all. A GitHub event
  * a stranger caused on a public repository (an issue, a comment, a fork's pull
  * request) starts no run: its words would reach an agent on the owner's host

@@ -1,30 +1,35 @@
 import { createHash } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { slackSubjectRef } from '@oppenheimer/shared/automations';
 import type { WatchedSubject } from '../../automations/domain/automation-read.types';
 import { FindWatchedSubjectsQuery } from '../../automations/queries/find-watched-subjects/find-watched-subjects.query';
 import { ReceiveInboundDeliveryCommand } from '../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
+import type { SlackAccountRepositoryPort } from '../database/slack-account.repository.port';
 import type { SlackAccountEntity } from '../domain/slack-account.entity';
-import { slackWatchedMessage } from '../domain/slack-channel-watch.policy';
+import { slackChannelLeft, slackWatchedMessage } from '../domain/slack-channel-watch.policy';
 import type { SlackEvent } from '../domain/slack-inbound.policy';
 import {
   SLACK_DELIVERY_EVENT,
   toSlackDelivery,
 } from '../infrastructure/slack-event-normalizer.util';
+import { SLACK_ACCOUNT_REPOSITORY } from '../slack.di-tokens';
 
 /**
  * A new message in a channel (`slackWatchedMessage`), handed to the
  * inbound-events hub when a live routine of the app's bot watches that
  * channel, and kept nowhere when none does. The hub refuses it twice by
  * Slack's event id and by the message itself (its digest), so a retry Slack
- * sends because the first answer was slow fires nothing again.
+ * sends because the first answer was slow fires nothing again. The app taken
+ * out of a watched channel (`channel_left`, `group_left`) says so, and the
+ * routines watching it are paused with the reason.
  */
 @Injectable()
 export class SlackChannelWatchResolver {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
+    @Inject(SLACK_ACCOUNT_REPOSITORY) private readonly accounts: SlackAccountRepositoryPort,
   ) {}
 
   async handOver(
@@ -33,16 +38,17 @@ export class SlackChannelWatchResolver {
     eventId: unknown,
     correlationId: string | undefined,
   ): Promise<void> {
+    const left = slackChannelLeft(event);
+    if (left) {
+      if (!(await this.watched(account, left))) return;
+      account.leftChannel(left);
+      await this.accounts.publish(account.domainEvents);
+      account.clearEvents();
+      return;
+    }
     const message = account.isConnected ? slackWatchedMessage(account, event) : null;
-    if (!message) return;
+    if (!message || !(await this.watched(account, message.channel))) return;
     const subjectRef = slackSubjectRef(account.id, message.channel);
-    const watching = await this.queryBus.execute<FindWatchedSubjectsQuery, WatchedSubject[]>(
-      new FindWatchedSubjectsQuery({
-        source: 'slack',
-        only: { organizationId: account.organizationId, subjectRef },
-      }),
-    );
-    if (watching.length === 0) return;
     const identity = `${subjectRef}:${message.ts}`;
     await this.commandBus.execute(
       new ReceiveInboundDeliveryCommand({
@@ -60,5 +66,18 @@ export class SlackChannelWatchResolver {
         metadata: { correlationId },
       }),
     );
+  }
+
+  private async watched(account: SlackAccountEntity, channel: string): Promise<boolean> {
+    const watching = await this.queryBus.execute<FindWatchedSubjectsQuery, WatchedSubject[]>(
+      new FindWatchedSubjectsQuery({
+        source: 'slack',
+        only: {
+          organizationId: account.organizationId,
+          subjectRef: slackSubjectRef(account.id, channel),
+        },
+      }),
+    );
+    return watching.length > 0;
   }
 }

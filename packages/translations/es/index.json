@@ -2274,6 +2274,7 @@
         "owner_lost_access": "su propietario ya no puede ejecutarla",
         "unattended": "no estabas; vuelve a funcionar ahora que has vuelto",
         "slack_access": "su app de Slack ya no puede leer ese canal",
+        "slack_access_lost": "su app de Slack ya no puede leer un canal que vigila",
         "unknown": "algo salió mal"
       },
       "openSession": "Abrir sesión",
@@ -2969,7 +2970,8 @@
       "host_unpaired": "En pausa porque se quitó su host. Elige otro host en Editar para reanudarla.",
       "owner_lost_access": "En pausa porque su propietario ya no puede ejecutarla.",
       "bot_provider_missing": "En pausa porque el proveedor de modelos de su bot no tiene clave ni sesión. Añade una y reanúdala.",
-      "cloud_key_missing": "En pausa porque su propietario no tiene clave para su proveedor en la nube, o el proveedor la rechazó. Conéctalo en Ajustes → Agentes en la nube y reanúdala."
+      "cloud_key_missing": "En pausa porque su propietario no tiene clave para su proveedor en la nube, o el proveedor la rechazó. Conéctalo en Ajustes → Agentes en la nube y reanúdala.",
+      "slack_access_lost": "En pausa porque la app de Slack de su bot ya no puede leer un canal que vigila: se desconectó, Slack rechazó su token o la sacaron del canal. Arréglalo en la página Pasarelas del bot o vuelve a invitar a la app, y reanúdala."
     },
     "frequency": {
       "once": {
