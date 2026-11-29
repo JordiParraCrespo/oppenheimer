@@ -52,8 +52,6 @@ export class FindBotFollowUpsHttpController {
     const followUps = await this.queryBus.execute<FindBotFollowUpsQuery, BotFollowUpEntity[]>(
       new FindBotFollowUpsQuery(scope, botId),
     );
-    const dto = new BotFollowUpListResponseDto();
-    dto.items = followUps.map((followUp) => this.mapper.toResponse(followUp));
-    return dto;
+    return this.mapper.toListResponse(followUps);
   }
 }

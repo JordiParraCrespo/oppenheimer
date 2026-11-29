@@ -11,7 +11,10 @@ import { BotFollowUpEntity } from './domain/bot-follow-up.entity';
 import type { FollowUpJob } from './domain/bot-follow-up.policy';
 import { promptText } from './domain/bot-prompt-text.policy';
 import { formatToolTime } from './domain/bot-tool-text.policy';
-import { BotFollowUpResponseDto } from './dtos/bot-follow-up.response.dto';
+import {
+  BotFollowUpListResponseDto,
+  BotFollowUpResponseDto,
+} from './dtos/bot-follow-up.response.dto';
 
 @Injectable()
 export class BotFollowUpMapper {
@@ -91,6 +94,12 @@ export class BotFollowUpMapper {
     dto.evidence = entity.evidence;
     dto.createdAt = entity.createdAt.toISOString();
     dto.endedAt = entity.endedAt?.toISOString() ?? null;
+    return dto;
+  }
+
+  toListResponse(followUps: readonly BotFollowUpEntity[]): BotFollowUpListResponseDto {
+    const dto = new BotFollowUpListResponseDto();
+    dto.items = followUps.map((followUp) => this.toResponse(followUp));
     return dto;
   }
 
