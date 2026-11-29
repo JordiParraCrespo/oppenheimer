@@ -3,7 +3,7 @@
  * sends under it: it sends while room is left, waits when the window is
  * spent until credit comes back, and a closed attachment releases its waiting
  * writer with the reason rather than leaving it hanging. The runner's
- * `flowWindow` is the same contract in Go.
+ * `link.FlowWindow` is the same contract in Go.
  */
 import { ATTACHMENT_CREDIT_WINDOW_BYTES } from '@oppenheimer/shared/protocol';
 import { describe, expect, it } from 'vitest';
