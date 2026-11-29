@@ -75,6 +75,7 @@ func newPlacesHarnessReading(t *testing.T, home, account string, transcripts ses
 		life: context.Background(), lanes: newLanes(),
 	}
 	h.startHost()
+	h.startSessionReads()
 	t.Cleanup(func() { h.lanes.close(time.Second) })
 	h.Connected(context.Background(), 1)
 	return &placesHarness{h: h, sent: sent, svc: svc, worktrees: worktrees, places: places, terminals: terminals}

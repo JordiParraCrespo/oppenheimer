@@ -77,7 +77,7 @@ message does belongs to the context it is about. A context takes its own
 messages through a `link.Route` in `<ctx>/adapters/linkhandler`, holding the
 link only as a `link.Port` (send, fail a command, run on a lane, the daemon's
 lifetime); `internal/cli` builds each route and dispatches to it by message
-type. `host`, `telegram` and `whatsapp` are there; the other `cli/link_<feature>.go`
+type. `host`, the session reads (`sessions`), `telegram` and `whatsapp` are there; the other `cli/link_<feature>.go`
 files move the same way, one context at a time.
 
 `credentials` is still to come (the per-session GitHub token the helper hands
