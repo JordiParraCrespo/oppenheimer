@@ -84,6 +84,8 @@ reviewer can read alone.
 3. A step that fails on `apps/web/bundle-budget.json` is not fixed by
    raising the number: a raise is the user's call. It goes in its own commit,
    with the new number against `main`'s and a question in the description.
+   The same holds for a ceiling in `scripts/duplication-budget.json`: fold
+   the copy into the code it repeats instead.
 4. Put `.ci-local/report.md` in the pull request's description, under a
    `## Local CI` heading. Replace it after each push, so the report always
    names the head commit.
