@@ -617,6 +617,10 @@
       "SESSIONS_058": "Esa terminal ya no está abierta.",
       "SESSIONS_059": "El host rechazó cambiar las terminales de la sesión.",
       "SESSIONS_060": "El runner de este host no puede iniciar un segundo agente. Actualiza el runner del host.",
+      "SESSIONS_061": "El host está desconectado, así que no se pueden leer ni cambiar sus ajustes. Inicia el runner y vuelve a intentarlo.",
+      "SESSIONS_062": "El runner de este host es demasiado antiguo para recibir sus ajustes desde aquí. Actualiza el runner del host.",
+      "SESSIONS_063": "El host no respondió a tiempo. Vuelve a intentarlo.",
+      "SESSIONS_064": "El host rechazó los ajustes.",
       "BOTS_044": "Ese mensaje ya no está en este chat.",
       "BOTS_045": "Solo tus mensajes y las palabras del bot admiten una reacción.",
       "BOTS_046": "Ese formulario ya no está.",
@@ -4155,6 +4159,61 @@
       "pageTitle": "Escritorio",
       "pageLead": "La pantalla de {{name}}, en directo. Miras hasta que tomas el control; entonces tus clics y teclas le llegan, la misma pantalla en la que trabajan sus agentes.",
       "back": "Hosts"
+    },
+    "preferences": {
+      "menu": "Ajustes…",
+      "title": "Ajustes de {{name}}",
+      "description": "Se consultan ahora al runner del host. Un cambio se guarda en el host y su runner se reinicia para aplicarlo; las sesiones siguen en marcha.",
+      "loadFailed": "No se pudieron leer los ajustes del host.",
+      "saveFailed": "No se pudieron cambiar los ajustes del host.",
+      "restarting": "El runner se está reiniciando para aplicarlo.",
+      "pinned": "Fijado en el host por {{variable}}",
+      "values": {
+        "default": "Predeterminado",
+        "on": "Activado",
+        "off": "Desactivado",
+        "never": "Nunca",
+        "full": "Tamaño completo",
+        "stable": "Estable",
+        "beta": "Beta",
+        "minutes": "{{count}} min",
+        "hours_one": "{{count}} hora",
+        "hours_other": "{{count}} horas",
+        "hours_many": "{{count}} horas",
+        "pixels": "{{count}} px"
+      },
+      "idleStop": {
+        "title": "Detener sesiones inactivas",
+        "meta": "Una sesión cuyo agente ha terminado, que nadie mira ni escribe, se detiene pasado este tiempo. Su checkout y su conversación se conservan. Predeterminado: 2 horas.",
+        "label": "Detener sesiones inactivas tras"
+      },
+      "agentUpdates": {
+        "title": "Mantener los agentes al día",
+        "meta": "El runner actualiza por su cuenta las CLI de los agentes de código. Predeterminado: activado.",
+        "label": "Mantener los agentes al día"
+      },
+      "whatsapp": {
+        "title": "WhatsApp",
+        "meta": "Ofrecer un dispositivo vinculado de WhatsApp para tus bots. Predeterminado: activado.",
+        "label": "WhatsApp"
+      },
+      "telegram": {
+        "title": "Telegram",
+        "meta": "Ofrecer un bot de Telegram para tus bots. Predeterminado: activado.",
+        "label": "Telegram"
+      },
+      "deviceScreenWidth": {
+        "title": "Ancho de la pantalla del dispositivo",
+        "meta": "El ancho máximo con que la pantalla de un simulador o emulador llega a la consola. Predeterminado: 720 px.",
+        "label": "Ancho de la pantalla del dispositivo"
+      },
+      "releaseChannel": {
+        "title": "Canal de versiones",
+        "meta": "A qué versiones del runner se actualiza este host.",
+        "label": "Canal de versiones"
+      },
+      "search": "Buscar",
+      "noMatch": "Nada coincide con «{{query}}»."
     }
   },
   "inbox": {

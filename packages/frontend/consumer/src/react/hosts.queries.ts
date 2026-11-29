@@ -1,6 +1,10 @@
 'use client';
 
 import { useQuery, useSuspenseQuery } from '@oppenheimer/frontend-core/react';
+import type {
+  HostPreferencesChangeDto,
+  HostPreferencesDto,
+} from '@oppenheimer/shared/schemas/host';
 import {
   skipToken,
   type UseQueryOptions,
@@ -256,4 +260,33 @@ export const useUpdateHostRunner = mutation<void, string>({
 export const useRenameHost = mutation<HostEntity, { id: string; name: string }>({
   run: (app, { id, name }) => app.hosts.rename(id, name),
   invalidates: () => [hostsKeys.lists()],
+});
+
+/**
+ * A host's settings, asked of its runner (Settings → Hosts, a host's
+ * Settings), under a Suspense `QueryState`. Never retried on its own: a host
+ * that is offline or too old says so at once, and Try again asks again.
+ */
+export function useSuspenseHostPreferences(id: string) {
+  const app = useConsumerApp();
+  return useSuspenseQuery<HostPreferencesDto, Error>({
+    queryKey: hostsKeys.preferences(id),
+    queryFn: () => app.hosts.preferences(id),
+    retry: false,
+  });
+}
+
+/**
+ * Changes a host's settings. The answer is the runner's own, what it saved,
+ * so it replaces the cached read rather than asking again while the runner
+ * restarts to apply it.
+ */
+export const useUpdateHostPreferences = mutation<
+  HostPreferencesDto,
+  { id: string; change: HostPreferencesChangeDto }
+>({
+  run: (app, { id, change }) => app.hosts.updatePreferences(id, change),
+  update: (queryClient, saved, { id }) => {
+    queryClient.setQueryData<HostPreferencesDto>(hostsKeys.preferences(id), saved);
+  },
 });

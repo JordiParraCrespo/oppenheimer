@@ -2325,6 +2325,38 @@ export type HostFoldersResponseDto = {
     recent: Array<HostRecentFolderResponseDto>;
 };
 
+export type HostPreferencesResponseDto = {
+    /**
+     * `default`, `off`, or minutes or hours (`90m`, `4h`).
+     */
+    idleStop: string;
+    agentUpdates: 'default' | 'on' | 'off';
+    whatsapp: 'default' | 'on' | 'off';
+    telegram: 'default' | 'on' | 'off';
+    /**
+     * `default`, `full`, or pixels from 160 to 4096.
+     */
+    deviceScreenWidth: string;
+    releaseChannel: 'stable' | 'beta';
+    /**
+     * Set by the runner’s environment on the host; this API cannot change them.
+     */
+    pinned: Array<'idleStop' | 'agentUpdates' | 'whatsapp' | 'telegram' | 'deviceScreenWidth'>;
+    /**
+     * Whether the runner is restarting to apply the change this answers.
+     */
+    restarting: boolean;
+};
+
+export type UpdateHostPreferencesRequest = {
+    idleStop?: string;
+    agentUpdates?: 'default' | 'on' | 'off';
+    whatsapp?: 'default' | 'on' | 'off';
+    telegram?: 'default' | 'on' | 'off';
+    deviceScreenWidth?: string;
+    releaseChannel?: 'stable' | 'beta';
+};
+
 export type HostFoundFolderResponseDto = {
     /**
      * Its absolute path on the host.
@@ -12300,6 +12332,102 @@ export type FindHostFoldersResponses = {
 };
 
 export type FindHostFoldersResponse = FindHostFoldersResponses[keyof FindHostFoldersResponses];
+
+export type FindHostPreferencesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/hosts/{id}/preferences';
+};
+
+export type FindHostPreferencesErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SESSIONS_062 — Runner too old
+     */
+    409: ProblemDetailsDto;
+    /**
+     * SESSIONS_064 — The host refused
+     */
+    422: ProblemDetailsDto;
+    /**
+     * SESSIONS_061 — The host is offline
+     */
+    503: ProblemDetailsDto;
+    /**
+     * SESSIONS_063 — No answer in time
+     */
+    504: ProblemDetailsDto;
+};
+
+export type FindHostPreferencesError = FindHostPreferencesErrors[keyof FindHostPreferencesErrors];
+
+export type FindHostPreferencesResponses = {
+    200: HostPreferencesResponseDto;
+};
+
+export type FindHostPreferencesResponse = FindHostPreferencesResponses[keyof FindHostPreferencesResponses];
+
+export type UpdateHostPreferencesData = {
+    body: UpdateHostPreferencesRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/hosts/{id}/preferences';
+};
+
+export type UpdateHostPreferencesErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SESSIONS_062 — Runner too old
+     */
+    409: ProblemDetailsDto;
+    /**
+     * SESSIONS_064 — The host refused
+     */
+    422: ProblemDetailsDto;
+    /**
+     * SESSIONS_061 — The host is offline
+     */
+    503: ProblemDetailsDto;
+    /**
+     * SESSIONS_063 — No answer in time
+     */
+    504: ProblemDetailsDto;
+};
+
+export type UpdateHostPreferencesError = UpdateHostPreferencesErrors[keyof UpdateHostPreferencesErrors];
+
+export type UpdateHostPreferencesResponses = {
+    200: HostPreferencesResponseDto;
+};
+
+export type UpdateHostPreferencesResponse = UpdateHostPreferencesResponses[keyof UpdateHostPreferencesResponses];
 
 export type SearchHostFoldersData = {
     body?: never;

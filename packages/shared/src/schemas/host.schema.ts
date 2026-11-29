@@ -161,3 +161,5 @@ export interface HostPreferencesDto {
   pinned: HostPreferenceName[];
   restarting: boolean;
 }
+
+export type { HostPreferenceName, HostPreferenceSwitch, HostReleaseChannel };

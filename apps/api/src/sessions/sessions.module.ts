@@ -106,6 +106,8 @@ import { StopSessionHttpController } from './commands/stop-session/stop-session.
 import { StopSessionShareCommandHandler } from './commands/stop-session-share/stop-session-share.command-handler';
 import { StopSessionShareHttpController } from './commands/stop-session-share/stop-session-share.http.controller';
 import { UnwatchSessionTerminalCommandHandler } from './commands/unwatch-session-terminal/unwatch-session-terminal.command-handler';
+import { UpdateHostPreferencesCommandHandler } from './commands/update-host-preferences/update-host-preferences.command-handler';
+import { UpdateHostPreferencesHttpController } from './commands/update-host-preferences/update-host-preferences.http.controller';
 import { UploadSessionAttachmentCommandHandler } from './commands/upload-session-attachment/upload-session-attachment.command-handler';
 import { UploadSessionAttachmentHttpController } from './commands/upload-session-attachment/upload-session-attachment.http.controller';
 import { UseHostBrowserCommandHandler } from './commands/use-host-browser/use-host-browser.command-handler';
@@ -137,6 +139,8 @@ import { FindCloudFileHttpController } from './queries/find-cloud-file/find-clou
 import { FindCloudFileQueryHandler } from './queries/find-cloud-file/find-cloud-file.query-handler';
 import { FindHostFoldersHttpController } from './queries/find-host-folders/find-host-folders.http.controller';
 import { FindHostFoldersQueryHandler } from './queries/find-host-folders/find-host-folders.query-handler';
+import { FindHostPreferencesHttpController } from './queries/find-host-preferences/find-host-preferences.http.controller';
+import { FindHostPreferencesQueryHandler } from './queries/find-host-preferences/find-host-preferences.query-handler';
 import { FindLatestSessionEventsQueryHandler } from './queries/find-latest-session-events/find-latest-session-events.query-handler';
 import { FindSessionHttpController } from './queries/find-session/find-session.http.controller';
 import { FindSessionQueryHandler } from './queries/find-session/find-session.query-handler';
@@ -224,6 +228,8 @@ const httpControllers = [
   CloseSessionHttpController,
   // `hosts/:id/folders`: the folder picker, here because its recent folders are sessions.
   FindHostFoldersHttpController,
+  FindHostPreferencesHttpController,
+  UpdateHostPreferencesHttpController,
   SearchHostFoldersHttpController,
   FindSessionPortsHttpController,
   FindSessionWindowsHttpController,
@@ -288,6 +294,8 @@ const queryHandlers: Provider[] = [
   FindSessionShareQueryHandler,
   FindSharedSessionQueryHandler,
   FindHostFoldersQueryHandler,
+  FindHostPreferencesQueryHandler,
+  UpdateHostPreferencesCommandHandler,
   SearchHostFoldersQueryHandler,
   FindSessionPortsQueryHandler,
   FindSessionWindowsQueryHandler,

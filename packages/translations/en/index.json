@@ -614,6 +614,10 @@
       "SESSIONS_058": "That terminal is no longer open.",
       "SESSIONS_059": "The host refused to change the session's terminals.",
       "SESSIONS_060": "This host's runner can't start a second agent. Update the runner on the host.",
+      "SESSIONS_061": "The host is offline, so its settings can't be read or changed. Start the runner on it and try again.",
+      "SESSIONS_062": "This host's runner is too old to take its settings from here. Update the runner on the host.",
+      "SESSIONS_063": "The host didn't answer in time. Try again.",
+      "SESSIONS_064": "The host refused the settings.",
       "BOTS_044": "That message is no longer in this chat.",
       "BOTS_045": "Only your messages and the bot's words take a reaction.",
       "BOTS_046": "That form is no longer here.",
@@ -4072,6 +4076,60 @@
       "pageTitle": "Desktop",
       "pageLead": "{{name}}’s own screen, live. You watch until you take control; then your clicks and keys reach it, the same screen its agents work on.",
       "back": "Hosts"
+    },
+    "preferences": {
+      "menu": "Settings…",
+      "title": "Settings for {{name}}",
+      "description": "Asked of the host's runner now. A change is saved on the host, and its runner restarts to apply it; sessions keep running.",
+      "loadFailed": "Couldn’t read the host’s settings.",
+      "saveFailed": "Couldn’t change the host’s settings.",
+      "restarting": "The runner is restarting to apply it.",
+      "pinned": "Set on the host by {{variable}}",
+      "values": {
+        "default": "Default",
+        "on": "On",
+        "off": "Off",
+        "never": "Never",
+        "full": "Full size",
+        "stable": "Stable",
+        "beta": "Beta",
+        "minutes": "{{count}} min",
+        "hours_one": "{{count}} hour",
+        "hours_other": "{{count}} hours",
+        "pixels": "{{count}} px"
+      },
+      "idleStop": {
+        "title": "Stop idle sessions",
+        "meta": "A session whose agent is done, that nobody watches or types into, stops after this long. Its checkout and conversation stay. Default: 2 hours.",
+        "label": "Stop idle sessions after"
+      },
+      "agentUpdates": {
+        "title": "Keep agents up to date",
+        "meta": "The runner updates the coding agents' CLIs on its own. Default: on.",
+        "label": "Keep agents up to date"
+      },
+      "whatsapp": {
+        "title": "WhatsApp",
+        "meta": "Offer to hold a WhatsApp linked device for your bots. Default: on.",
+        "label": "WhatsApp"
+      },
+      "telegram": {
+        "title": "Telegram",
+        "meta": "Offer to hold a Telegram bot for your bots. Default: on.",
+        "label": "Telegram"
+      },
+      "deviceScreenWidth": {
+        "title": "Device screen width",
+        "meta": "The widest a simulator or emulator's screen is sent to the console. Default: 720 px.",
+        "label": "Device screen width"
+      },
+      "releaseChannel": {
+        "title": "Release channel",
+        "meta": "Which runner releases this host updates to.",
+        "label": "Release channel"
+      },
+      "search": "Search",
+      "noMatch": "Nothing matches “{{query}}”."
     }
   },
   "inbox": {
