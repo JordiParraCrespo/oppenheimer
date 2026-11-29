@@ -1,4 +1,5 @@
 import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { AppError } from '@oppenheimer/backend-core';
 import { externalEventDefinition } from '@oppenheimer/shared/automations';
 import type { AutomationTriggerProps } from '../../../../automations/domain/automation.types';
 import type { WatchedSubject } from '../../../../automations/domain/automation-read.types';
@@ -12,6 +13,7 @@ import { MailWatchResolver } from '../../../application/mail-watch.resolver';
 import type { GmailConnectionRepositoryPort } from '../../../database/gmail-connection.repository.port';
 import type { MailWatchStateRepositoryPort } from '../../../database/mail-watch-state.repository.port';
 import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
+import { MailErrors } from '../../../domain/mail.errors';
 import type { MailWatchState } from '../../../domain/mail-track.types';
 import { GmailEventSource } from '../../../infrastructure/gmail-event-source.adapter';
 import {
@@ -82,6 +84,9 @@ class SyntheticMailbox {
     );
   }
 
+  /** A catch-up search that fails, as Gmail's quota refusing it does. */
+  searchFails: Error | null = null;
+
   private guard() {
     if (this.revoked) throw new GmailGrantRevokedError('invalid_grant');
   }
@@ -110,6 +115,7 @@ class SyntheticMailbox {
       readSummaries: async (_grant, ids) => this.mail.filter((mail) => ids.includes(mail.id)),
       search: async (_grant, request) => {
         this.guard();
+        if (this.searchFails) throw this.searchFails;
         this.searches.push(request.query);
         this.pages.push(request.maxResults);
         const found = this.mail
@@ -198,9 +204,8 @@ function setup() {
       return 0;
     },
     markRevoked: async () => connection.revoke(),
-    // The account's health is apart from what a tracked watch tells.
-    recordWatchRead: async () => undefined,
-    recordWatchFailure: async () => undefined,
+    recordWatchRead: vi.fn(async () => undefined),
+    recordWatchFailure: vi.fn(async () => undefined),
   };
   const sealer = { isConfigured: () => true, open: () => 'refresh' } as unknown as TokenSealerPort;
   const gmail = new GmailCallResolver(
@@ -288,7 +293,7 @@ function setup() {
     await handler.execute(new PollWatchedMailCommand({ now }));
     return wakes.slice(before);
   };
-  return { mailbox, connection, add, paused, poll, ledger, wakes, hubDown };
+  return { mailbox, connection, connections, add, paused, poll, ledger, wakes, hubDown };
 }
 
 const told = (wake: { event: ExternalEvent } | undefined) => String(wake?.event.context.body);
@@ -363,6 +368,18 @@ describe('PollWatchedMailCommandHandler, tracked watches', () => {
     const searched = mailbox.searches.length;
     expect(await poll()).toEqual([]);
     expect(mailbox.searches).toHaveLength(searched);
+  });
+
+  // The account's health: a tracked watch that cannot read its mail leaves the
+  // account failing on its card, never "checked", though the mailbox's own read worked.
+  it('records the account failing when a tracked watch cannot read its mail', async () => {
+    const { mailbox, connection, connections, add, poll } = setup();
+    add('from:carrier.test', SHIPMENTS);
+    mailbox.searchFails = new AppError(MailErrors.GMAIL_RATE_LIMITED);
+
+    await poll();
+    expect(connections.recordWatchRead).toHaveBeenCalledWith(connection.id, now, false);
+    expect(connections.recordWatchFailure).toHaveBeenCalledWith(connection.id, now, 'rate_limited');
   });
 
   it('catches up once when Gmail no longer keeps the history it last read from', async () => {

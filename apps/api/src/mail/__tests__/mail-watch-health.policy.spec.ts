@@ -31,6 +31,8 @@ describe('watchStateOf', () => {
     expect(watchStateOf('active', check(failed), NOW)).toBe('failing');
     expect(watchStateOf('active', check({ ...failed, checkedAt: at(5) }), NOW)).toBe('failing');
     expect(watchStateOf('active', check({ ...failed, checkedAt: at(0) }), NOW)).toBe('ok');
+    // The same poll read the account and then failed a tracked watch's read: failing.
+    expect(watchStateOf('active', check({ ...failed, checkedAt: at(1) }), NOW)).toBe('failing');
   });
 
   it('says a history reset within the last day, and forgets it after', () => {

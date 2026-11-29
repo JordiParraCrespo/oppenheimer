@@ -103,7 +103,15 @@ export class PollWatchedMailCommandHandler
     // Only from the mark it read: a read that overlapped another moves nothing.
     if (read.to !== read.from) await this.connections.markHistory(connection, read.to);
     await this.connections.recordWatchRead(connection.id, now, read.historyReset);
-    const told = await this.track.track(connection, subject.tracked, read, now);
-    return (read.delivery?.messages.length ?? 0) + told;
+    const tracked = await this.track.track(connection, subject.tracked, read, now);
+    // A tracked watch that could not read its mail leaves the account failing, not checked.
+    if (tracked.failure) {
+      await this.connections.recordWatchFailure(
+        connection.id,
+        now,
+        watchFailureOf(tracked.failure),
+      );
+    }
+    return (read.delivery?.messages.length ?? 0) + tracked.told;
   }
 }

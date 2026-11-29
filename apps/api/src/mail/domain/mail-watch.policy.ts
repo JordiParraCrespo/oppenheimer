@@ -99,7 +99,8 @@ export function watchStateOf(
 ): GmailWatchState {
   if (status === 'revoked') return 'disconnected';
   if (!check || (!check.checkedAt && !check.failedAt)) return 'unchecked';
-  if (check.failedAt && (!check.checkedAt || check.failedAt > check.checkedAt)) return 'failing';
+  // A failure as late as the last good read is from that same poll: it holds.
+  if (check.failedAt && (!check.checkedAt || check.failedAt >= check.checkedAt)) return 'failing';
   if (
     check.historyResetAt &&
     now.getTime() - check.historyResetAt.getTime() < HISTORY_RESET_SHOWN_MS
