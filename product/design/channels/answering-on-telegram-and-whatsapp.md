@@ -231,8 +231,9 @@ apart, as OpenClaw and Hermes do.
   with the quoted words, never steers the work under way and holds nothing
   back. The words are read from what the chat stored (the owner's message
   or the bot's answer); a bubble no longer kept is quoted as nothing. A
-  voice note or an image sent as a reply opens without the quote for now:
-  what it says replaces its opening when the turn reads it. A skill's
+  voice note or an image sent as a reply keeps its quote with its pending
+  media, since what it says replaces its opening when the turn reads it,
+  and the quote goes back before those words (2026-11-29). A skill's
   `/command` sent as a reply opens as written, so the skill still runs.
 - **Reactions** (2026-11-24, the owner: "better the agent decide"): the
   bot's `react` tool reacts on WhatsApp to the message that opened its

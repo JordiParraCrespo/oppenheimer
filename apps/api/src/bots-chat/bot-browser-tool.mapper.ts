@@ -11,6 +11,10 @@ const ON_THE_LINK = {
   text: 'text',
   keys: 'keys',
   seconds: 'seconds',
+  snapshot: 'snapshot',
+  label: 'label',
+  details: 'details',
+  confirm: 'confirm',
 } as const satisfies Record<keyof Omit<BrowserCall, 'action'>, keyof HostBrowserRequest>;
 
 /**
