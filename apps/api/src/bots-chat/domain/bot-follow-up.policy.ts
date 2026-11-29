@@ -121,15 +121,21 @@ export function firstFollowUpJob(
  * What a due job does, read against the row as it is: `look` claims the
  * look and queues its turn; `requeue` queues the turn of a look this job
  * already claimed on an earlier delivery (its turn keyed, so it is one);
- * `expire` ends it; `skip` does nothing, for a follow-up that ended or a job
+ * `expire` ends it; `requeue_expiry` queues the telling of an expiry this job
+ * made on an earlier delivery (keyed too); `skip` does nothing, for a follow-up that ended or a job
  * another delivery already moved past.
  */
 export function followUpJobAction(
   followUp: { status: string; looks: number },
   job: Pick<FollowUpJob, 'step' | 'kind'>,
-): 'look' | 'requeue' | 'expire' | 'skip' {
-  if (followUp.status !== 'active') return 'skip';
-  if (job.kind === 'expire') return followUp.looks === job.step ? 'expire' : 'skip';
+): 'look' | 'requeue' | 'expire' | 'requeue_expiry' | 'skip' {
+  if (job.kind === 'expire' && followUp.looks === job.step) {
+    if (followUp.status === 'active') return 'expire';
+    // This job expired it on an earlier delivery, whose telling may not have queued.
+    if (followUp.status === 'expired') return 'requeue_expiry';
+    return 'skip';
+  }
+  if (followUp.status !== 'active' || job.kind === 'expire') return 'skip';
   if (followUp.looks === job.step) return 'look';
   if (followUp.looks === job.step + 1) return 'requeue';
   return 'skip';

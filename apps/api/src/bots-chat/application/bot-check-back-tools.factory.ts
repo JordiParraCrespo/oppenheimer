@@ -238,7 +238,13 @@ export class BotCheckBackToolsFactory implements BotToolArea {
         if (context.budget.once('report_check', input.outcome) !== null) {
           return promptText('core/tools-check-back.report-check-already');
         }
-        return this.record(input, context);
+        try {
+          return await this.record(input, context);
+        } catch (error) {
+          // Nothing was recorded, so the turn's one report is still to make.
+          context.budget.release('report_check');
+          throw error;
+        }
       },
     });
   }

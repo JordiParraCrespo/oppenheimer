@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { storableText } from '@oppenheimer/backend-core';
 import {
   BOT_FOLLOW_UP_NOTIFY,
   BOT_FOLLOW_UP_OUTCOMES,
@@ -25,8 +26,9 @@ export class BotFollowUpMapper {
     record.botId = entity.botId;
     record.originTurnId = entity.originTurnId;
     record.conversationId = entity.conversationId;
-    record.target = entity.target;
-    record.condition = entity.condition;
+    // Postgres refuses NUL in text: what the model wrote is made storable.
+    record.target = storableText(entity.target);
+    record.condition = entity.condition === null ? null : storableText(entity.condition);
     record.conditionKey = entity.conditionKey;
     record.notify = entity.notify;
     record.status = entity.status;
@@ -35,9 +37,10 @@ export class BotFollowUpMapper {
     record.deadlineAt = entity.deadlineAt;
     record.lastCheckedAt = entity.lastCheckedAt;
     record.lastOutcome = entity.lastOutcome;
-    record.lastVerifiedState = entity.lastVerifiedState;
+    record.lastVerifiedState =
+      entity.lastVerifiedState === null ? null : storableText(entity.lastVerifiedState);
     record.lastVerifiedAt = entity.lastVerifiedAt;
-    record.evidence = entity.evidence;
+    record.evidence = entity.evidence === null ? null : storableText(entity.evidence);
     record.credentialScopes = entity.credentialScopes ? [...entity.credentialScopes] : null;
     record.timeZone = entity.timeZone;
     record.endedAt = entity.endedAt;

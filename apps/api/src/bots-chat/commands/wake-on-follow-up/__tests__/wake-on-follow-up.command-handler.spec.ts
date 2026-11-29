@@ -212,6 +212,22 @@ describe('WakeOnFollowUpCommandHandler', () => {
       ]);
     });
 
+    // What breaks this: the row expired, its telling failed to queue, and the
+    // retried job skipped it, so the person never hears it gave up.
+    it('tells the expiry on a retry when queueing it failed the first time', async () => {
+      const { store, queued, turns, run, promise } = setup();
+      const job = await promise({ deadlineAt: new Date(Date.now() + 30_000) });
+      await run(job);
+      const expiry = store.jobs.at(-1) as FollowUpJob;
+      turns.enqueueOnce.mockRejectedValueOnce(new Error('lock timeout'));
+      await expect(run(expiry)).rejects.toThrow('lock timeout');
+      expect(store.stored(job.followUpId).status).toBe('expired');
+      await run(expiry);
+      expect(queued.map((turn) => turn.sourceKey)).toContain(
+        `check_back:${job.followUpId}:expired`,
+      );
+    });
+
     it('expires quietly when the follow-up tells only a success', async () => {
       const { store, queued, run, promise } = setup();
       const job = await promise({ notify: 'success', deadlineAt: new Date(Date.now() + 30_000) });

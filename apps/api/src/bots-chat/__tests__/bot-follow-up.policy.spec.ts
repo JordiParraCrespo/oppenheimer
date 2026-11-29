@@ -99,8 +99,21 @@ describe('followUpJobAction', () => {
   it('does nothing for a follow-up that ended, whatever the job', () => {
     for (const status of ['completed', 'cancelled', 'expired']) {
       expect(followUpJobAction({ status, looks: 2 }, { step: 2, kind: 'look' })).toBe('skip');
-      expect(followUpJobAction({ status, looks: 2 }, { step: 2, kind: 'expire' })).toBe('skip');
     }
+    expect(followUpJobAction({ status: 'completed', looks: 2 }, { step: 2, kind: 'expire' })).toBe(
+      'skip',
+    );
+    expect(followUpJobAction({ status: 'cancelled', looks: 2 }, { step: 2, kind: 'expire' })).toBe(
+      'skip',
+    );
+  });
+
+  // What breaks this: an expiry whose telling failed to queue, retried, and
+  // skipped because the row it had expired is no longer active.
+  it('queues the telling again for the expiry job that expired it', () => {
+    expect(followUpJobAction({ status: 'expired', looks: 7 }, { step: 7, kind: 'expire' })).toBe(
+      'requeue_expiry',
+    );
   });
 
   it('expires on the expiry job of the row’s count', () => {

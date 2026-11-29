@@ -313,6 +313,35 @@ describe('BotCheckBackToolsFactory', () => {
       expect(store.stored(id)).toMatchObject({ status: 'cancelled', lastOutcome: null });
     });
 
+    // What breaks this: a report whose write failed answered "already
+    // reported" on the retry, so a success is never recorded and the checks
+    // go on after the bot told the person it was done.
+    it('lets the check report again when recording it failed', async () => {
+      const { store, promise, turn } = setup();
+      const id = await promise();
+      const check = turn({ checks: id });
+      vi.spyOn(store, 'write').mockRejectedValueOnce(new Error('db down'));
+      const failed = await check('report_check', { outcome: 'done', state: '200 ok' });
+      expect(failed.isError).toBe(true);
+      const retried = await check('report_check', { outcome: 'done', state: '200 ok' });
+      expect(retried.content).toContain('is done');
+      expect(store.stored(id).status).toBe('completed');
+    });
+
+    // What breaks this: Postgres refusing a NUL the model wrote, so the
+    // promise or the report fails outright.
+    it('stores what the bot wrote without the NUL Postgres refuses', async () => {
+      const { store, promise, turn } = setup();
+      const id = await promise({ about: 'staging\u0000 health 😀', condition: CONDITION });
+      await turn({ checks: id })('report_check', {
+        outcome: 'changed',
+        state: '503\u0000 rolling',
+      });
+      const row = store.rows.get(id);
+      expect(row?.target).toBe('staging health 😀');
+      expect(row?.lastVerifiedState).toBe('503 rolling');
+    });
+
     it('refuses a done or changed report with no state, and records nothing', async () => {
       const { store, promise, turn } = setup();
       const id = await promise();

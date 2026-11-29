@@ -61,9 +61,11 @@ export class WakeOnFollowUpCommandHandler implements ICommandHandler<WakeOnFollo
       return;
     }
     const now = new Date();
-    if (action === 'expire') {
-      followUp.expire(now);
-      if (!(await this.followUps.write(followUp, null, metadata.correlationId))) return;
+    if (action === 'expire' || action === 'requeue_expiry') {
+      if (action === 'expire') {
+        followUp.expire(now);
+        if (!(await this.followUps.write(followUp, null, metadata.correlationId))) return;
+      }
       if (!followUpExpiryIsHeard(followUp.notify)) return;
       await this.queue(followUp, bot, ownerUserId, followUp.looks, 'expired', metadata);
       return;
