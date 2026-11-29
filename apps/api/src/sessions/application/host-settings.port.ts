@@ -26,5 +26,14 @@ export type HostSettingsOutcome =
  * `runner exec` write on the host.
  */
 export interface HostSettingsPort {
-  set(hostId: string, change: HostSettingsChange): Promise<HostSettingsOutcome>;
+  /**
+   * `preferences` asks for the host's preferences even when `change` gives
+   * none (the console's read): a runner that cannot answer them is
+   * `not_supported`.
+   */
+  set(
+    hostId: string,
+    change: HostSettingsChange,
+    options?: { preferences?: boolean },
+  ): Promise<HostSettingsOutcome>;
 }

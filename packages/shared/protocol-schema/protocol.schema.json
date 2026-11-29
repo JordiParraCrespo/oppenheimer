@@ -1470,6 +1470,47 @@
             "maxLength": 1024,
             "pattern": "^\\S+$"
           }
+        },
+        "idleStop": {
+          "type": "string",
+          "maxLength": 8,
+          "pattern": "^(default|off|[1-9][0-9]{0,3}[mh])$"
+        },
+        "agentUpdates": {
+          "type": "string",
+          "enum": [
+            "default",
+            "on",
+            "off"
+          ]
+        },
+        "whatsapp": {
+          "type": "string",
+          "enum": [
+            "default",
+            "on",
+            "off"
+          ]
+        },
+        "telegram": {
+          "type": "string",
+          "enum": [
+            "default",
+            "on",
+            "off"
+          ]
+        },
+        "deviceScreenWidth": {
+          "type": "string",
+          "maxLength": 8,
+          "pattern": "^(default|full|[1-9][0-9]{2,3})$"
+        },
+        "releaseChannel": {
+          "type": "string",
+          "enum": [
+            "stable",
+            "beta"
+          ]
         }
       },
       "required": [
@@ -1516,6 +1557,77 @@
             "type": "string",
             "maxLength": 65536
           }
+        },
+        "preferences": {
+          "type": "object",
+          "properties": {
+            "idleStop": {
+              "type": "string",
+              "maxLength": 16
+            },
+            "agentUpdates": {
+              "type": "string",
+              "enum": [
+                "default",
+                "on",
+                "off"
+              ]
+            },
+            "whatsapp": {
+              "type": "string",
+              "enum": [
+                "default",
+                "on",
+                "off"
+              ]
+            },
+            "telegram": {
+              "type": "string",
+              "enum": [
+                "default",
+                "on",
+                "off"
+              ]
+            },
+            "deviceScreenWidth": {
+              "type": "string",
+              "maxLength": 16
+            },
+            "releaseChannel": {
+              "type": "string",
+              "enum": [
+                "stable",
+                "beta"
+              ]
+            },
+            "pinned": {
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "idleStop",
+                  "agentUpdates",
+                  "whatsapp",
+                  "telegram",
+                  "deviceScreenWidth"
+                ]
+              }
+            },
+            "restarting": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "idleStop",
+            "agentUpdates",
+            "whatsapp",
+            "telegram",
+            "deviceScreenWidth",
+            "releaseChannel",
+            "pinned",
+            "restarting"
+          ]
         }
       },
       "required": [
@@ -4073,7 +4185,8 @@
       "session.windows.list",
       "session.changes.read",
       "session.window.agent",
-      "host.settings"
+      "host.settings",
+      "host.preferences"
     ],
     "helloCapabilitiesMax": 256,
     "maxEventPayloadBytes": 8192,

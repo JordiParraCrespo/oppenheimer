@@ -1,4 +1,13 @@
 import { z } from 'zod';
+import {
+  HOST_DEVICE_SCREEN_WIDTH_PATTERN,
+  HOST_IDLE_STOP_PATTERN,
+  HOST_PREFERENCE_SWITCHES,
+  HOST_RELEASE_CHANNELS,
+  type HostPreferenceName,
+  type HostPreferenceSwitch,
+  type HostReleaseChannel,
+} from '../protocol/host-preferences.js';
 import { hostFactsSchema, hostNameSchema, hostPathSchema } from './primitives.js';
 
 /**
@@ -115,3 +124,40 @@ export const hostFolderSearchQuerySchema = z.object({
 });
 
 export type HostFolderSearchQuery = z.infer<typeof hostFolderSearchQuerySchema>;
+
+/**
+ * `PUT /hosts/{id}/preferences`: the host's settings chosen from the console
+ * (`product/design/runner/runner.md`, "A host's preferences"). Each field
+ * given replaces the host's choice, `default` clears it; one the runner's
+ * environment sets on the host stays as it is. The forms are the ones the
+ * runner's variables take. The browser, screen and exec switches are not
+ * here: they are the bots' (`host.settings.set`) and the host's own.
+ */
+export const hostPreferencesChangeSchema = z
+  .object({
+    idleStop: z.string().max(8).regex(HOST_IDLE_STOP_PATTERN).optional(),
+    agentUpdates: z.enum(HOST_PREFERENCE_SWITCHES).optional(),
+    whatsapp: z.enum(HOST_PREFERENCE_SWITCHES).optional(),
+    telegram: z.enum(HOST_PREFERENCE_SWITCHES).optional(),
+    deviceScreenWidth: z.string().max(8).regex(HOST_DEVICE_SCREEN_WIDTH_PATTERN).optional(),
+    releaseChannel: z.enum(HOST_RELEASE_CHANNELS).optional(),
+  })
+  .strict();
+
+export type HostPreferencesChangeDto = z.infer<typeof hostPreferencesChangeSchema>;
+
+/**
+ * `GET` and `PUT /hosts/{id}/preferences`: each preference as it is in effect
+ * on the host, which of them its environment pins, and whether the runner is
+ * restarting to apply the change the answer is for.
+ */
+export interface HostPreferencesDto {
+  idleStop: string;
+  agentUpdates: HostPreferenceSwitch;
+  whatsapp: HostPreferenceSwitch;
+  telegram: HostPreferenceSwitch;
+  deviceScreenWidth: string;
+  releaseChannel: HostReleaseChannel;
+  pinned: HostPreferenceName[];
+  restarting: boolean;
+}

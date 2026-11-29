@@ -34,7 +34,7 @@ const telegramCallTimeout = 30 * time.Second
 // startTelegram builds the bot (unless the host offers none) and starts it on
 // the daemon's context, reporting through the link.
 func (h *linkHandler) startTelegram(logger *slog.Logger) {
-	if h.app.Telegram == nil && TelegramEnabled() {
+	if h.app.Telegram == nil && TelegramEnabled(h.app.setting(EnvTelegram)) {
 		h.app.Telegram = telegram.New(h.app.Paths.Telegram(), logger)
 	}
 	h.telegram = h.app.Telegram

@@ -66,6 +66,9 @@ type App struct {
 	Host    *hostapp.Service
 	Pairing *pairapp.Service
 	Service *svcapp.Service
+	// Preferences are the host's settings chosen from the console, as saved
+	// in config.json when New ran (preferences.go); setting reads them.
+	Preferences map[string]string
 	// Sessions is the worktree-plus-tmux lifecycle.
 	Sessions *sessionsapp.Service
 	// Conversations reads a session's conversation off its agent's
@@ -194,6 +197,9 @@ func New(version string) (*App, error) {
 	if manager != nil {
 		app.UnitPath = manager.Path()
 	}
+	if identity, _, err := store.Load(); err == nil {
+		app.Preferences = identity.Preferences
+	}
 
 	terminals, err := tmux.New(tmux.Options{ConfigPath: filepath.Join(paths.Home, "tmux.conf")})
 	if err != nil {
@@ -208,7 +214,7 @@ func New(version string) (*App, error) {
 		// the next one behind.
 		Spares: true,
 	})
-	devices, err := hostDevices(false)
+	devices, err := hostDevices(false, app.setting(EnvDeviceScreenWidth))
 	if err != nil {
 		return nil, err
 	}
