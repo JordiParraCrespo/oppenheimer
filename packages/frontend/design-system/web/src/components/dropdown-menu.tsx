@@ -221,22 +221,9 @@ function DropdownMenuRadioGroup({ ...props }: MenuPrimitive.RadioGroup.Props) {
 }
 
 /**
- * The two shapes a two-line choice row is drawn in. Both are the menu's row
- * (13px over a 12px line, the check on the first line); `compact`, the
- * composer's, off its foot-row buttons, draws the leading glyph at 16px
- * rather than 14px.
- */
-type DropdownMenuDensity = 'default' | 'compact';
-
-const RADIO_ICON: Record<DropdownMenuDensity, string> = {
-  default: '[&_svg:not([class*=size-])]:size-3.5',
-  compact: '[&_svg:not([class*=size-])]:size-4',
-};
-
-/**
  * A choice row. With `description` it becomes the two-line option (name,
  * then a muted line), the check aligned to the first line. `icon` is the mark
- * before the text, sized by the density; `tone="warning"` colours the whole
+ * before the text, 14px unless it sizes itself; `tone="warning"` colours the whole
  * row, label and description, for the one choice that changes a machine
  * unattended. `count` is how many rows the choice would leave (a filter's
  * facets), in mono at the end of the first line; the label truncates before
@@ -245,7 +232,6 @@ const RADIO_ICON: Record<DropdownMenuDensity, string> = {
 function DropdownMenuRadioItem({
   className,
   children,
-  density = 'default',
   description,
   icon,
   count,
@@ -254,7 +240,6 @@ function DropdownMenuRadioItem({
   ...props
 }: MenuPrimitive.RadioItem.Props & {
   inset?: boolean;
-  density?: DropdownMenuDensity;
   description?: React.ReactNode;
   icon?: React.ReactNode;
   count?: number;
@@ -265,7 +250,6 @@ function DropdownMenuRadioItem({
       data-slot="dropdown-menu-radio-item"
       data-inset={inset}
       data-tone={tone}
-      data-density={density}
       className={cn(
         ITEM_CLASSES,
         'items-start pr-7 data-inset:pl-7.5 [&_[data-slot=radio-description]]:text-xs',
@@ -275,7 +259,7 @@ function DropdownMenuRadioItem({
       {...props}
     >
       {icon ? (
-        <span className={cn('flex shrink-0 pt-px', RADIO_ICON[density])}>{icon}</span>
+        <span className="flex shrink-0 pt-px [&_svg:not([class*=size-])]:size-3.5">{icon}</span>
       ) : null}
       <span className="flex min-w-0 flex-1 flex-col gap-px text-left">
         {count === undefined ? (
