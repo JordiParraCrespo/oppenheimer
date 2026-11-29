@@ -454,7 +454,10 @@ var ErrBackpressure = errors.New("link: send queue full")
 // link with 1009 on it, and every redial would send it again.
 var ErrFrameTooLarge = errors.New("link: frame over the protocol's size cap")
 
-// Send queues a JSON control frame. It never blocks.
+// Send queues a JSON control frame, ahead of the attachments' frames. It never
+// blocks. An attachment.closed is the exception: it waits behind the frames
+// its attachment already queued, which the control plane would drop once it
+// has read the close.
 func (c *Client) Send(message any) error {
 	body, err := encodeControl(message)
 	if err != nil {
@@ -464,7 +467,13 @@ func (c *Client) Send(message any) error {
 	if out == nil {
 		return ErrNotConnected
 	}
-	if err := out.pushControl(append([]byte{1}, body...)); err != nil {
+	frame := append([]byte{1}, body...)
+	if closed, ok := message.(AttachmentClosed); ok {
+		err = out.pushControlAfter(closed.AttachmentID, frame)
+	} else {
+		err = out.pushControl(frame)
+	}
+	if err != nil {
 		if errors.Is(err, errOutboxClosed) {
 			return ErrNotConnected
 		}

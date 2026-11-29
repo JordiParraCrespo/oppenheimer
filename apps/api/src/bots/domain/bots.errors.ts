@@ -311,4 +311,10 @@ export const BotErrors = {
     message: 'Google Places is busy; try again shortly',
     httpStatus: 429,
   },
+  /** A weather provider (AEMET, Open-Meteo, MET Norway) refusing `weather_forecast`'s reads for rate, or too many waiting. */
+  WEATHER_RATE_LIMITED: {
+    code: 'BOTS_053',
+    message: 'The weather service is busy; try again shortly',
+    httpStatus: 429,
+  },
 } as const satisfies Record<string, ErrorDefinition>;

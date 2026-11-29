@@ -889,6 +889,7 @@ See `product/design/bots/bots.md`.
 | `BOTS_050` <a id="bots_050" />       | Provider key not found | 404  |
 | `BOTS_051` <a id="bots_051" />       | Follow-up not found | 404  |
 | `BOTS_052` <a id="bots_052" />       | Google Places is busy; try again shortly | 429  |
+| `BOTS_053` <a id="bots_053" />       | The weather service is busy; try again shortly | 429  |
 
 `BOTS_001`, `BOTS_003` and `BOTS_008` are also returned for a bot, group or fact in
 another workspace.
@@ -1018,6 +1019,11 @@ its chat).
 refused for rate or quota, or that found too many lookups already waiting.
 No route answers it: the bot reads it as a wait, with the time it may look
 again, and carries on with what it has.
+
+`BOTS_053` is a weather provider (AEMET, Open-Meteo's place lookup or MET
+Norway) refusing a bot's `weather_forecast` reads for rate (or too many of
+them waiting), with `Retry-After`. The bot reads it as a wait, not
+as a forecast.
 
 A home host the caller may not use answers `HOSTS_001`, as a session's does.
 

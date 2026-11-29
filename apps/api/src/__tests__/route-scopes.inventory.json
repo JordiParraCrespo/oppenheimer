@@ -366,5 +366,5 @@
   "PUT /v1/tasks/:id/sessions/:sessionId": ["tasks:write"],
   "PUT /v1/users/:userId/roles": ["roles:write"],
   "PUT /v1/voice/settings": ["bots:write"],
-  "PUT /v1/utility-model": ["bots:write"]
+  "PUT /v1/utility-model": ["bots:write", "sessions:read", "pulls:read"]
 }
