@@ -121,7 +121,8 @@ export const GMAIL_TRACK_STATES_MAX = 8;
 /**
  * A stateful mail watch (opt in): the trigger follows items (a parcel, an
  * order's shipment) by an id the mail names right after `keyAfter`, each in
- * the first of `states` its subject or snippet says, most advanced first. It
+ * the one of `states` its subject or snippet says first (not one it only
+ * promises or denies: "will be delivered"), the list's order breaking a tie. It
  * wakes when an item's state changes, never for a mail that repeats a state
  * already told, and on a first watch, a re-enable or a history gap it reads
  * the last `reconcileDays` of matching mail once, as one catch-up of the

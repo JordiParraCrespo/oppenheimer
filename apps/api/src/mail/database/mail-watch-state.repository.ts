@@ -27,7 +27,9 @@ export class MailWatchStateRepository implements MailWatchStateRepositoryPort {
       const inserted: unknown[] = await this.repository.manager.query(
         `INSERT INTO "mail_watch_state" ("triggerId", "organizationId", "historyId", "items")
          SELECT $1, $2, $3, $4::jsonb
-          WHERE EXISTS (SELECT 1 FROM "automation_trigger" WHERE "id" = $1)
+          WHERE EXISTS (
+            SELECT 1 FROM "automation_trigger" WHERE "id" = $1 AND "organizationId" = $2
+          )
          ON CONFLICT ("triggerId") DO NOTHING
          RETURNING "triggerId"`,
         [state.triggerId, state.organizationId, state.historyId, JSON.stringify(items)],
@@ -35,7 +37,7 @@ export class MailWatchStateRepository implements MailWatchStateRepositoryPort {
       return inserted.length === 1;
     }
     const result = await this.repository.update(
-      { triggerId: state.triggerId, version: state.version },
+      { triggerId: state.triggerId, organizationId: state.organizationId, version: state.version },
       { historyId: state.historyId, items, version: state.version + 1 },
     );
     return result.affected === 1;

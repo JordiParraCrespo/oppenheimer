@@ -106,6 +106,22 @@ describe('Mail watch state (integration)', () => {
     expect(now).toMatchObject({ historyId: '300', version: 2 });
   });
 
+  it("never keeps a ledger under another workspace's trigger", async () => {
+    const elsewhere = randomUUID();
+    await dataSource.query(
+      `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Other', $2)`,
+      [elsewhere, `other-${elsewhere.slice(0, 8)}`],
+    );
+    expect(await states.write(state({ organizationId: elsewhere }))).toBe(false);
+    expect(await states.findMany([triggerId])).toEqual([]);
+    await expect(
+      dataSource.query(
+        `INSERT INTO "mail_watch_state" ("triggerId", "organizationId") VALUES ($1, $2)`,
+        [triggerId, elsewhere],
+      ),
+    ).rejects.toMatchObject({ constraint: 'FK_mail_watch_state_trigger' });
+  });
+
   it('keeps nothing for a trigger deleted since the poll read it, and goes with its trigger', async () => {
     await states.write(state());
     await dataSource.query(`DELETE FROM automation_trigger WHERE id = $1`, [triggerId]);

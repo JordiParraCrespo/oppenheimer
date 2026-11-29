@@ -49,6 +49,8 @@ class SyntheticMailbox {
   history = 100;
   keptFrom = 0;
   searches: string[] = [];
+  /** Each search page's size: the gateway reads a page's envelopes all at once. */
+  pages: number[] = [];
   revoked = false;
 
   arrive(id: string, subject: string, at: Date = now, from = 'Parcels <track@carrier.test>') {
@@ -109,11 +111,18 @@ class SyntheticMailbox {
       search: async (_grant, request) => {
         this.guard();
         this.searches.push(request.query);
+        this.pages.push(request.maxResults);
         const found = this.mail
           .filter((mail) => this.matches(request.query, mail))
-          .sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0))
-          .slice(0, request.maxResults);
-        return { messages: found, nextPageToken: null, resultSizeEstimate: found.length };
+          .sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0));
+        const from = Number(request.pageToken ?? 0);
+        const page = found.slice(from, from + request.maxResults);
+        const next = from + page.length;
+        return {
+          messages: page,
+          nextPageToken: next < found.length ? String(next) : null,
+          resultSizeEstimate: found.length,
+        };
       },
     };
   }
@@ -284,12 +293,34 @@ describe('PollWatchedMailCommandHandler, tracked watches', () => {
     expect(told(wake)).toContain('A1: shipped');
     expect(told(wake)).toContain('B2: out for delivery');
     expect(told(wake)).not.toContain('Z9');
-    expect(mailbox.searches).toEqual([
-      '(from:carrier.test) newer_than:3d -in:sent -in:drafts -in:chats',
-    ]);
+    expect(new Set(mailbox.searches)).toEqual(
+      new Set(['(from:carrier.test) newer_than:3d -in:sent -in:drafts -in:chats']),
+    );
     // Caught up: the next minute reads only what arrives, and nothing did.
+    const searched = mailbox.searches.length;
     expect(await poll()).toEqual([]);
-    expect(mailbox.searches).toHaveLength(1);
+    expect(mailbox.searches).toHaveLength(searched);
+  });
+
+  // A page of fifty read every envelope at once, past what Gmail's call limiter
+  // queues, so a busy inbox's catch-up failed every minute and never woke.
+  it('catches up on a busy window a few mails at a time, and reads no more than fifty', async () => {
+    const { mailbox, add, poll } = setup();
+    for (let n = 0; n < 60; n += 1) {
+      mailbox.arrive(`m${n}`, `Shipment S${n} shipped`, ago((60 - n) * 60_000));
+    }
+    add('from:carrier.test', SHIPMENTS);
+
+    const [wake, ...more] = await poll();
+    expect(more).toEqual([]);
+    expect(wake.event.context.changed).toBe(50);
+    expect(Math.max(...mailbox.pages)).toBeLessThanOrEqual(8);
+    expect(mailbox.pages.reduce((sum, size) => sum + size, 0)).toBe(50);
+    // The newest fifty, twenty of them listed oldest first and the rest counted.
+    expect(told(wake)).toMatch(/^S10: shipped/);
+    expect(told(wake)).toContain('S29: shipped');
+    expect(told(wake)).toMatch(/\n\+30$/);
+    expect(told(wake)).not.toContain('S9: shipped');
   });
 
   it('tells a change missed while the watch was paused once when it is back, however the gap is read', async () => {
@@ -309,8 +340,9 @@ describe('PollWatchedMailCommandHandler, tracked watches', () => {
     const back = (await poll()).filter((wake) => wake.triggerId === watch);
     expect(back).toHaveLength(1);
     expect(told(back[0])).toContain('A1: delivered (was shipped)');
+    const searched = mailbox.searches.length;
     expect(await poll()).toEqual([]);
-    expect(mailbox.searches).toHaveLength(2);
+    expect(mailbox.searches).toHaveLength(searched);
   });
 
   it('catches up once when Gmail no longer keeps the history it last read from', async () => {

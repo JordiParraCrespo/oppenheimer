@@ -9,6 +9,13 @@ import type { MailWatchState, TrackedChange, TrackedItem } from './mail-track.ty
 /** The most matching mail one catch-up reads, newest first: a bounded look back, never a replay. */
 export const TRACK_CATCH_UP_MAX = 50;
 
+/**
+ * A catch-up's page: a search reads every result's envelope at once, and
+ * Gmail's call limiter runs eight and queues no more than forty, so a page
+ * of fifty would be refused whole.
+ */
+export const TRACK_CATCH_UP_PAGE = 8;
+
 /** The most items a watch remembers; the ones told longest ago are forgotten first. */
 export const TRACKED_ITEMS_MAX = 200;
 
@@ -58,8 +65,11 @@ export function catchUpQuery(query: string | null, days: number): string {
  * The item a mail is about and the state it says, or null when it names
  * either not at all. The id is the word right after `keyAfter` (past a
  * `:`, `#` or `-`), with a digit in it so a word like "shipped" is never
- * taken for one; the state is the first of `states` it says, as a whole
- * word. The subject is read before the snippet. Literal words only: the
+ * taken for one. The state is the one of `states` it says first, as a whole
+ * word, subject before snippet, and the list's order breaks a tie; a state
+ * said right after a word that puts it off or denies it ("will be
+ * delivered", "not delivered") is not said, so a mail that only promises a
+ * state is read by what it does say, or not at all. Literal words only: the
  * text is the sender's.
  */
 export function trackedItemOf(mail: TrackedMail, track: GmailTrackDto): TrackedItem | null {
@@ -67,8 +77,7 @@ export function trackedItemOf(mail: TrackedMail, track: GmailTrackDto): TrackedI
   const texts = [mail.subject, mail.snippet];
   const key = firstDefined(texts.map((text) => idAfter(text, track.keyAfter)));
   if (!key) return null;
-  const said = texts.join('\n');
-  const state = track.states.find((phrase) => wordPattern(phrase).test(said));
+  const state = firstDefined(texts.map((text) => stateSaid(text, track.states)));
   return state ? { key, state, messageId: mail.id, at: mail.date } : null;
 }
 
@@ -120,8 +129,24 @@ function idAfter(text: string, keyAfter: string): string | null {
   return pattern.exec(text)?.[1]?.toUpperCase() ?? null;
 }
 
-function wordPattern(phrase: string): RegExp {
-  return new RegExp(`${boundary}${escapeLiteral(phrase)}(?![\\p{L}\\p{N}])`, 'iu');
+/** The words that, right before a state, say it has not happened: "will be delivered", "not shipped". */
+const NOT_YET =
+  /(?:^|[^\p{L}\p{N}])(?:not|never|be|will|to|expected|estimated|scheduled)[^\p{L}\p{N}]+$/iu;
+
+/** The state a text says first, or null; one put off or denied is not said. */
+function stateSaid(text: string, states: readonly string[]): string | null {
+  let first: { state: string; at: number } | null = null;
+  for (const state of states) {
+    const pattern = new RegExp(`${boundary}${escapeLiteral(state)}(?![\\p{L}\\p{N}])`, 'giu');
+    for (const match of text.matchAll(pattern)) {
+      if (first && match.index >= first.at) break;
+      // Only the few words before it decide, so a long text costs no more than its matches.
+      if (NOT_YET.test(text.slice(Math.max(0, match.index - 24), match.index))) continue;
+      first = { state, at: match.index };
+      break;
+    }
+  }
+  return first?.state ?? null;
 }
 
 const boundary = '(?<![\\p{L}\\p{N}])';

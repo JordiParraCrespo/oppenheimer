@@ -24,7 +24,7 @@ export interface TrackedItemRecord {
  * and the message id that said it.
  */
 @Entity('mail_watch_state')
-@Index('IDX_mail_watch_state_organization', ['organizationId'])
+@Index('IDX_mail_watch_state_trigger', ['organizationId', 'triggerId'])
 @Check('CHK_mail_watch_state_version', '"version" >= 1')
 export class MailWatchStateOrmEntity {
   @PrimaryColumn({ type: 'uuid' })

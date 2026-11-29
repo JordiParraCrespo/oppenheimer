@@ -10,6 +10,7 @@ import {
   isWithinCatchUp,
   needsCatchUp,
   TRACK_CATCH_UP_MAX,
+  TRACK_CATCH_UP_PAGE,
   TRACK_CHANGES_LISTED_MAX,
   toldItems,
   trackedChanges,
@@ -119,23 +120,28 @@ export class MailTrackResolver {
     return changes.length > 0;
   }
 
-  /** A catch-up: the watch's query over its window, newest first, one bounded page. */
+  /** A catch-up: the watch's query over its window, newest first, at most `TRACK_CATCH_UP_MAX`, a few at a time. */
   private async window(
     connection: GmailConnectionEntity,
     watch: TrackedWatch,
     now: Date,
   ): Promise<GmailMessageSummary[]> {
-    const page = await this.gmail.call(connection, (provider, grant) =>
-      provider.search(grant, {
-        query: catchUpQuery(watch.query, watch.track.reconcileDays),
-        maxResults: TRACK_CATCH_UP_MAX,
-        pageToken: null,
-        includeSpamTrash: false,
-      }),
-    );
-    return page.messages.filter((mail) =>
-      isWithinCatchUp(mail.date, now, watch.track.reconcileDays),
-    );
+    const query = catchUpQuery(watch.query, watch.track.reconcileDays);
+    return this.gmail.call(connection, async (provider, grant) => {
+      const found: GmailMessageSummary[] = [];
+      let pageToken: string | null = null;
+      do {
+        const page = await provider.search(grant, {
+          query,
+          maxResults: Math.min(TRACK_CATCH_UP_PAGE, TRACK_CATCH_UP_MAX - found.length),
+          pageToken,
+          includeSpamTrash: false,
+        });
+        found.push(...page.messages);
+        pageToken = page.nextPageToken;
+      } while (pageToken && found.length < TRACK_CATCH_UP_MAX);
+      return found.filter((mail) => isWithinCatchUp(mail.date, now, watch.track.reconcileDays));
+    });
   }
 
   /** What arrived since the account's mark that the watch's query (or the inbox) takes. */

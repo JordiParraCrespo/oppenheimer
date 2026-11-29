@@ -33,10 +33,33 @@ describe('trackedItemOf', () => {
     expect(trackedItemOf({ ...mail('Tracking number X1 shipped'), date: null }, track)).toBeNull();
   });
 
+  // A carrier's "shipped" mail that says when it will be delivered was told as delivered,
+  // and the real delivery then stayed quiet as a repeat.
+  it('reads the state a mail says first, never one it only promises or denies', () => {
+    const states = {
+      ...track,
+      keyAfter: 'Shipment',
+      states: ['delivered', 'out for delivery', 'shipped'],
+    };
+    const stateOf = (subject: string, snippet = '') =>
+      trackedItemOf(mail(subject, snippet), states)?.state ?? null;
+    expect(stateOf('Shipment 1Z884 shipped, will be delivered Friday')).toBe('shipped');
+    expect(stateOf('Shipment 1Z884 not delivered, shipped')).toBe('shipped');
+    expect(stateOf('Shipment 1Z884: expected to be delivered on Friday')).toBeNull();
+    expect(stateOf('Shipment 1Z884 is on its way', 'It has been delivered to your door')).toBe(
+      'delivered',
+    );
+    expect(stateOf('Out for delivery: shipment 1Z884 will be delivered today')).toBe(
+      'out for delivery',
+    );
+  });
+
   it('reads a long hostile subject in bounded time', () => {
     const hostile = `${'Tracking number '.repeat(2000)}${'a-'.repeat(5000)}`;
     const started = Date.now();
     expect(trackedItemOf(mail(hostile, 'İ'.repeat(5000)), track)).toBeNull();
+    const stated = `Tracking number X1 ${'will be shipped '.repeat(3000)}`;
+    expect(trackedItemOf(mail(stated), track)).toBeNull();
     expect(Date.now() - started).toBeLessThan(1000);
   });
 });

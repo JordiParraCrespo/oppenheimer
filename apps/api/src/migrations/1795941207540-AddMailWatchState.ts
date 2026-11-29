@@ -16,11 +16,22 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * ids, served by the primary key. `version` guards the write, so two polls
  * that overlap cannot both move it. No mail is kept: an id, a state word and
  * a message id per item.
+ *
+ * The trigger is referenced with its workspace, on a new unique
+ * `("organizationId", "id")` of `automation_trigger`, so a ledger can never
+ * point into another workspace; that key also cascades the workspace's
+ * delete, so there is no foreign key to `organization` of its own. The index
+ * on the same pair backs it.
  */
 export class AddMailWatchState1795941207540 implements MigrationInterface {
   name = 'AddMailWatchState1795941207540';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
+    // A SHARE lock, so the poll and the routines keep reading while it builds.
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX IF NOT EXISTS "UQ_automation_trigger_organization_id"
+         ON "automation_trigger" ("organizationId", "id")`,
+    );
     await queryRunner.query(`
       CREATE TABLE "mail_watch_state" (
         "triggerId" uuid NOT NULL,
@@ -32,18 +43,17 @@ export class AddMailWatchState1795941207540 implements MigrationInterface {
         "updatedAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
         CONSTRAINT "PK_mail_watch_state" PRIMARY KEY ("triggerId"),
         CONSTRAINT "CHK_mail_watch_state_version" CHECK ("version" >= 1),
-        CONSTRAINT "FK_mail_watch_state_trigger" FOREIGN KEY ("triggerId")
-          REFERENCES "automation_trigger" ("id") ON DELETE CASCADE,
-        CONSTRAINT "FK_mail_watch_state_organization" FOREIGN KEY ("organizationId")
-          REFERENCES "organization" ("id") ON DELETE CASCADE
+        CONSTRAINT "FK_mail_watch_state_trigger" FOREIGN KEY ("organizationId", "triggerId")
+          REFERENCES "automation_trigger" ("organizationId", "id") ON DELETE CASCADE
       )`);
-    // Backs the organization foreign key, so a workspace's delete finds its rows.
+    // Backs the foreign key, so a trigger's or a workspace's delete finds its row.
     await queryRunner.query(
-      `CREATE INDEX "IDX_mail_watch_state_organization" ON "mail_watch_state" ("organizationId")`,
+      `CREATE INDEX "IDX_mail_watch_state_trigger" ON "mail_watch_state" ("organizationId", "triggerId")`,
     );
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`DROP TABLE "mail_watch_state"`);
+    await queryRunner.query(`DROP INDEX "UQ_automation_trigger_organization_id"`);
   }
 }
