@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"strconv"
 	"sync"
 	"time"
 
@@ -248,6 +249,10 @@ func (k *keptTabs) all() tabStorages {
 	return k.tabs
 }
 
+// restoredMarker is the key a restored origin's storage carries for the rest
+// of the browser's start; it is never itself carried.
+const restoredMarker = "oppenheimer.restored"
+
 // keepBinding is what keepScript calls with a page's session storage.
 const keepBinding = "oppenheimerKeepTab"
 
@@ -338,6 +343,7 @@ func (c *contextOrigins) keptFrom(params json.RawMessage) (tabState, bool) {
 	if !webAddress(origin) || json.Unmarshal([]byte(called.Payload), &items) != nil {
 		return tabState{}, false
 	}
+	delete(items, restoredMarker)
 	return tabState{Origin: origin, Items: items}, true
 }
 
@@ -360,6 +366,7 @@ func tabStorageOf(ctx context.Context, conn *cdp, session string) (tabState, boo
 	if json.Unmarshal([]byte(out.Result.Value), &tab) != nil || !webAddress(tab.Origin) {
 		return tabState{}, false
 	}
+	delete(tab.Items, restoredMarker)
 	return tab, true
 }
 
@@ -373,9 +380,13 @@ func (i *instance) openWith(ctx context.Context, address string, tabs tabStorage
 		if err != nil {
 			return err
 		}
-		source := "(function (kept) { var items = kept[location.origin]; if (!items) return;" +
-			" for (var key in items) if (sessionStorage.getItem(key) === null) sessionStorage.setItem(key, items[key]); })(" +
-			string(kept) + ");"
+		// Once per origin per start: the marker, in that origin's own storage,
+		// lets a later page of it remove a key (a sign-out, a spent OAuth
+		// transaction) without it coming back.
+		source := "(function (kept, marker) { var items = kept[location.origin]; if (!items) return;" +
+			" if (sessionStorage.getItem(marker) !== null) return;" +
+			" for (var key in items) if (sessionStorage.getItem(key) === null) sessionStorage.setItem(key, items[key]);" +
+			" sessionStorage.setItem(marker, '1'); })(" + string(kept) + "," + strconv.Quote(restoredMarker) + ");"
 		if err := i.call(ctx, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": source}, nil); err != nil {
 			return err
 		}

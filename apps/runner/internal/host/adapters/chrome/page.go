@@ -116,7 +116,14 @@ const describe = `
     if (tag === 'BUTTON' || tag === 'SUMMARY' ||
         (tag === 'INPUT' && /^(button|reset|checkbox|radio)$/i.test(el.type))) return false;
     var form = formOf(el);
-    return !form || !onlyGets(form);
+    return !form || !onlyGets(form, defaultSubmitter(form));
+  }
+  // defaultSubmitter is the button Enter in a form's field presses: its
+  // first control that submits, whose formmethod is the one that counts.
+  function defaultSubmitter(form) {
+    var controls = form.elements || [];
+    for (var i = 0; i < controls.length; i++) if (submitsForm(controls[i])) return controls[i];
+    return null;
   }
   // wouldCommit is the policy, once: a control by its ref, what lies under
   // a point of the picture, or a key press where the focus is.

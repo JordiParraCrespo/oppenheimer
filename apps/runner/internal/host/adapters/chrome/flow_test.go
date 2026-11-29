@@ -444,7 +444,7 @@ const tricky = `<!doctype html><title>Tricky</title>
 <form method="post" action="/z" onsubmit="event.preventDefault(); document.getElementById('out').innerText = 'tab submitted'">
   <button role="tab">Next step</button></form>
 <form method="get" action="/z" onsubmit="event.preventDefault(); document.getElementById('out').innerText = 'override submitted'">
-  <button formmethod="post">Go on</button></form>
+  <label for="promo">Promo</label><input id="promo"><button formmethod="post">Go on</button></form>
 <form method="post" action="/y" onsubmit="event.preventDefault(); document.getElementById('out').innerText = 'combobox sent'">
   <label for="city">City</label><input id="city" role="combobox"></form>
 <form method="post" action="/x"><div role="button" aria-label="Continue to review" style="display:inline-block;padding:4px">
@@ -501,6 +501,7 @@ func TestEveryWayToPressAConsequentialControlNeedsASubmit(t *testing.T) {
 		{refOf(t, current, "textbox", "Message"), "a message box"},
 		{refOf(t, current, "textbox", "Reply"), "a textarea that sends on Enter"},
 		{refOf(t, current, "combobox", "City"), "an input whose role is combobox"},
+		{refOf(t, current, "textbox", "Promo"), "a get form whose default button posts"},
 	} {
 		typing := request(domain.BrowserType)
 		typing.Ref, typing.Snapshot, typing.Text = field.ref, current.Snapshot, "x"
@@ -750,4 +751,21 @@ document.getElementById('r').innerText =
 	if !strings.Contains(back.Text, "Signed in to the app") {
 		t.Fatalf("after the handoff the app's callback says %q", back.Text)
 	}
+	// The app spends its state, as a callback does, and the tab goes on: what
+	// was put back once does not come back.
+	if _, err := inst.eval(ctx, "sessionStorage.removeItem('state')"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := browsers.Act(ctx, opened2(appURL+"/callback?state=again")); err != nil {
+		t.Fatal(err)
+	}
+	if spent, err := inst.eval(ctx, "String(sessionStorage.getItem('state'))"); err != nil || spent != "null" {
+		t.Fatalf("a spent state came back after a reload: %q, %v", spent, err)
+	}
+}
+
+func opened2(address string) domain.BrowserRequest {
+	open := request(domain.BrowserOpen)
+	open.URL = address
+	return open
 }
