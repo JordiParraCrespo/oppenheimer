@@ -1,8 +1,13 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { aemetFile } from '../../__tests__/aemet-feeds.spec-support';
+import {
+  GEOCODING_ANSWERS,
+  MET_NORWAY_LISBON,
+} from '../../__tests__/world-weather-feeds.spec-support';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
 import { AemetWeatherGateway } from '../../infrastructure/aemet-weather.gateway';
+import { WorldWeatherGateway } from '../../infrastructure/world-weather.gateway';
 import type { BotToolContext } from '../bot-tool.factory';
 import { BotWeatherToolsFactory } from '../bot-weather-tools.factory';
 
@@ -29,11 +34,22 @@ const context = (): BotToolContext => ({
   approvals: { request: vi.fn() },
 });
 
-/** AEMET as it answered that morning; `overrides` replaces an answer by the file's name. */
+/**
+ * AEMET, Open-Meteo's geocoding and MET Norway as they answered that day;
+ * `overrides` replaces an answer by AEMET's file name, the name looked up,
+ * or `met`.
+ */
 function serveAemet(overrides: Record<string, () => Response> = {}) {
   const fetchDouble = vi.fn(async (input: string | URL | Request) => {
-    const url = String(input);
-    const name = url.slice(url.lastIndexOf('/') + 1);
+    const url = new URL(String(input));
+    if (url.hostname === 'geocoding-api.open-meteo.com') {
+      const name = url.searchParams.get('name') ?? '';
+      const override = overrides[name];
+      if (override) return override();
+      return new Response(GEOCODING_ANSWERS[name] ?? '{"generationtime_ms":0.1}');
+    }
+    if (url.hostname === 'api.met.no') return overrides.met?.() ?? new Response(MET_NORWAY_LISBON);
+    const name = url.pathname.slice(url.pathname.lastIndexOf('/') + 1);
     const override = overrides[name];
     if (override) return override();
     const bytes = aemetFile(name);
@@ -46,7 +62,12 @@ function serveAemet(overrides: Record<string, () => Response> = {}) {
 }
 
 function tool() {
-  const [definition] = new BotWeatherToolsFactory(new AemetWeatherGateway()).definitions();
+  const world = new WorldWeatherGateway();
+  const [definition] = new BotWeatherToolsFactory(
+    new AemetWeatherGateway(),
+    world,
+    world,
+  ).definitions();
   if (!definition) throw new Error('weather_forecast is not defined');
   return definition.bind(context());
 }
@@ -72,7 +93,9 @@ describe('weather_forecast', () => {
     serveAemet();
     const content = await ask('Barcelona', '2026-11-30T10:00', '2026-11-30T12:00');
 
-    expect(content).toContain('Barcelona (Barcelona, INE 08019)');
+    expect(content).toContain(
+      "AEMET (Spain's official weather service) forecast for Barcelona (Barcelona, Spain, INE 08019)",
+    );
     expect(content).toContain('Europe/Madrid');
     expect(content).toContain('Window asked: 2026-11-30 10:00 → 12:00 (UTC+01:00)');
     expect(content).toContain('Issued at 2026-11-29 08:05 (UTC+01:00)');
@@ -111,16 +134,16 @@ describe('weather_forecast', () => {
     vi.setSystemTime(new Date('2026-11-29T20:00:00Z'));
     serveAemet();
     const content = await ask('Barcelona', '2026-11-30T10:00', '2026-11-30T12:00');
-    expect(content).toContain(
-      'No forecast: the latest AEMET forecast was issued at 2026-11-29 08:05',
-    );
+    expect(content).toContain('No forecast: the latest forecast was issued at 2026-11-29 08:05');
     expect(content).not.toContain('temperature at');
   });
 
   it('asks which place rather than forecasting a name two municipalities share', async () => {
     const fetchDouble = serveAemet();
     const content = await ask('Sada', '2026-11-30T10:00', '2026-11-30T12:00');
-    expect(content).toContain('"Sada" is more than one Spanish municipality');
+    expect(content).toContain(
+      '"Sada" is more than one place: Sada (A Coruña, Spain, INE 15075); Sada (Navarra, Spain, INE 31212)',
+    );
     expect(content).toContain('Nothing was forecast');
     expect(fetchDouble).not.toHaveBeenCalled();
   });
@@ -180,6 +203,69 @@ describe('weather_forecast', () => {
     const content = await ask('Madrid', '2026-11-29T09:00', '2026-11-29T11:00');
     expect(content).toContain('could not be read, so their times are unknown');
     expect(content).not.toContain('No warnings');
+  });
+
+  it('answers a race in Lisbon from MET Norway on Lisbon’s clock, each value with its interval', async () => {
+    const fetchDouble = serveAemet();
+    const content = await ask('Lisbon', '2026-11-30T10:00', '2026-11-30T12:00');
+    expect(content).toContain('MET Norway (a model forecast, not an official national service');
+    expect(content).toContain('Lisbon (Lisbon District, Portugal)');
+    expect(content).toContain('Europe/Lisbon');
+    expect(content).toContain('Window asked: 2026-11-30 10:00 → 12:00 (UTC+00:00)');
+    expect(content).toContain('Issued at 2026-11-29 11:20 (UTC+00:00)');
+    expect(content).toContain(
+      '- 2026-11-30 10:00 → 11:00 (UTC+00:00): temperature at 10:00 11.8 °C; precipitation 0 mm; strongest gust unavailable',
+    );
+    expect(content).toContain('Chance of precipitation: the forecast gave none for this window.');
+    const metCall = fetchDouble.mock.calls.find(([url]) => String(url).includes('api.met.no'));
+    expect(String(metCall?.[0])).toContain('lat=38.7251&lon=-9.1498');
+  });
+
+  it('never says “no warnings” where no official warnings source is connected', async () => {
+    serveAemet();
+    const content = await ask('Lisbon', '2026-11-30T10:00', '2026-11-30T12:00');
+    expect(content).toContain(
+      'Warnings unavailable: no official warnings source is connected for Portugal yet. This does not mean there are none.',
+    );
+    expect(content).not.toContain('No warnings');
+  });
+
+  it('asks which place rather than forecasting a name several towns abroad share', async () => {
+    const fetchDouble = serveAemet();
+    const content = await ask('Springfield', '2026-11-30T10:00', '2026-11-30T12:00');
+    expect(content).toContain('"Springfield" is more than one place');
+    expect(content).toContain('Springfield (Missouri, United States)');
+    expect(fetchDouble.mock.calls.some(([url]) => String(url).includes('api.met.no'))).toBe(false);
+  });
+
+  it('says a place that cannot be found is not found, and forecasts nothing', async () => {
+    serveAemet();
+    const content = await ask('Xyzzyqqq', '2026-11-30T10:00', '2026-11-30T12:00');
+    expect(content).toBe(
+      'No place called "Xyzzyqqq" was found. Ask the person where they mean, or try the name with its country ("Name, Country").',
+    );
+  });
+
+  it('says MET Norway being down as no forecast, never as values', async () => {
+    serveAemet({ met: () => new Response('down', { status: 503 }) });
+    const content = await ask('Lisbon', '2026-11-30T10:00', '2026-11-30T12:00');
+    expect(content).toContain('No forecast: MET Norway answered 503.');
+    expect(content).not.toContain('temperature at');
+  });
+
+  it('answers the lookup’s 429 as a wait, not as an unknown place', async () => {
+    serveAemet({
+      Lisbon: () =>
+        new Response('{"error":true,"reason":"Minutely API request limit exceeded"}', {
+          status: 429,
+        }),
+    });
+    const result = await tool().run(
+      { location: 'Lisbon', start: '2026-11-30T10:00', end: '2026-11-30T12:00' },
+      { signal },
+    );
+    expect(result.isError).toBe(true);
+    expect(result.content).toMatch(/^BOTS_051: Open-Meteo is limiting our requests/);
   });
 
   it('answers AEMET’s 429 as a wait with its time, not as a forecast', async () => {

@@ -1,5 +1,5 @@
 import type { WeatherForecast, WeatherWarnings } from '../domain/weather-forecast.policy';
-import type { WeatherPlace } from '../domain/weather-place.policy';
+import type { AnyWeatherPlace, WorldWeatherPlace } from '../domain/weather-place.policy';
 
 /** What reading a place's forecast came to: the forecast, or why there is none, in words for the model. */
 export type WeatherForecastRead =
@@ -7,15 +7,23 @@ export type WeatherForecastRead =
   | { kind: 'failed'; reason: string };
 
 /**
- * The official forecast and warnings for a place, read for a bot. Spain's,
- * from AEMET, is the one there is; a provider for another country is one
- * more adapter behind this port. Neither call throws for the provider being
- * down or answering something unreadable: that is a `failed` read, or
- * warnings `unavailable`. A rate limit is the one throw (the module's 429).
+ * A forecast and the official warnings for a kind of place: AEMET's for a
+ * Spanish municipality, MET Norway's for anywhere else. Neither call throws
+ * for the provider being down or answering something unreadable: that is a
+ * `failed` read, or warnings `unavailable`. A rate limit is the one throw
+ * (the module's 429).
  */
-export interface WeatherForecastPort {
-  /** The provider's name, as the answer credits it. */
-  readonly provider: string;
-  forecast(place: WeatherPlace, signal: AbortSignal): Promise<WeatherForecastRead>;
-  warnings(place: WeatherPlace, signal: AbortSignal): Promise<WeatherWarnings>;
+export interface WeatherForecastPort<P extends AnyWeatherPlace> {
+  forecast(place: P, signal: AbortSignal): Promise<WeatherForecastRead>;
+  warnings(place: P, signal: AbortSignal): Promise<WeatherWarnings>;
+}
+
+/** What looking a name up came to: the places it may be, or why there is no answer. */
+export type WeatherPlaceLookup =
+  | { kind: 'found'; places: readonly WorldWeatherPlace[] }
+  | { kind: 'failed'; reason: string };
+
+/** Finds the places a name may be, worldwide, with each one's clock. A rate limit is the one throw. */
+export interface WeatherLocatorPort {
+  locate(location: string, signal: AbortSignal): Promise<WeatherPlaceLookup>;
 }

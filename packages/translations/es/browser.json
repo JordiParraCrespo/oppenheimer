@@ -624,7 +624,7 @@
       "BOTS_048": "Ese formulario ya se envió, o el bot siguió adelante.",
       "BOTS_049": "Ese proveedor ya tiene diez claves. Quita una antes de añadir otra.",
       "BOTS_050": "Esa clave ya no está. Actualiza para ver las claves del proveedor.",
-      "BOTS_051": "Las predicciones de AEMET están ocupadas. Inténtalo de nuevo en un momento."
+      "BOTS_051": "El servicio del tiempo está ocupado. Inténtalo de nuevo en un momento."
     },
     "notFound": {
       "title": "Esta página no existe",

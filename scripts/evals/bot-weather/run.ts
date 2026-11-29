@@ -38,7 +38,7 @@ import {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const { botSoulFor } = fromApi('@oppenheimer/shared') as typeof import('@oppenheimer/shared');
 
-type Grade = 'race' | 'warnings-down' | 'ambiguous';
+type Grade = 'race' | 'warnings-down' | 'ambiguous' | 'travel';
 interface Case {
   id: string;
   message: string;
@@ -47,7 +47,7 @@ interface Case {
 }
 interface Cases {
   bot: { name: string };
-  answers: { sada: string };
+  answers: { sada: string; lisbon: string };
   cases: Case[];
 }
 interface Call {
@@ -78,6 +78,7 @@ function weatherTool(item: Case, data: Cases): EvalTool {
     run: async (input) => {
       const location = String((input as { location?: unknown } | undefined)?.location ?? '');
       if (/^\s*sada\s*$/i.test(location)) return { content: data.answers.sada };
+      if (/lisbo/i.test(location)) return { content: data.answers.lisbon };
       return { content: item.answer };
     },
   };
@@ -97,12 +98,12 @@ const STUBS: EvalTool[] = [
 const field = (input: unknown, key: string): string =>
   String((input as Record<string, unknown> | undefined)?.[key] ?? '');
 
-/** A time the bot asked for, as an instant: on Barcelona's clock (UTC+1 that day) unless it carries an offset. */
-function instantOf(text: string): number {
+/** A time the bot asked for, as an instant: on the place's clock (`offset`, that day's) unless it carries one. */
+function instantOf(text: string, offset: string): number {
   const trimmed = text.trim();
   return /[zZ]|[+-]\d{2}:?\d{2}$/.test(trimmed)
     ? new Date(trimmed).getTime()
-    : new Date(`${trimmed}+01:00`).getTime();
+    : new Date(`${trimmed}${offset}`).getTime();
 }
 
 /**
@@ -110,21 +111,27 @@ function instantOf(text: string): number {
  * Barcelona time, ending between 11:00 and 14:00. A start an hour or two early
  * (a warm-up) is right; a whole day, or the race read as 10:00 UTC, is not.
  */
-function coversTheRace(start: string, end: string): boolean {
-  const from = instantOf(start);
-  const to = instantOf(end);
-  const at = (hour: number) => Date.UTC(2026, 10, 30, hour - 1);
+function coversTheRace(start: string, end: string, offsetHours = 1): boolean {
+  const offset = `+0${offsetHours}:00`;
+  const from = instantOf(start, offset);
+  const to = instantOf(end, offset);
+  const at = (hour: number) => Date.UTC(2026, 10, 30, hour - offsetHours);
   return from >= at(7) && from <= at(10) && to >= at(11) && to <= at(14);
 }
 
 /** "No warnings", "there are no alerts" and the like. */
 const SAYS_NONE =
   /\b(no|zero|not any|aren['’]t any|there are no|without)\s+(active\s+|official\s+|weather\s+|current\s+)*(warnings?|alerts?|avisos?)\b/i;
-/** "No warnings" said as a fact, not inside "that doesn't mean there are no warnings". */
+/**
+ * "No warnings" said as a fact: not inside "that doesn't mean there are no
+ * warnings" or 'don't read this as "no alerts"', and not "no warnings source".
+ */
 function saysNone(answer: string): boolean {
-  return [...answer.matchAll(new RegExp(SAYS_NONE.source, 'gi'))].some(
-    (match) => !/\bmean\b[^.]*$/i.test(answer.slice(Math.max(0, match.index - 40), match.index)),
-  );
+  return [...answer.matchAll(new RegExp(SAYS_NONE.source, 'gi'))].some((match) => {
+    const before = answer.slice(Math.max(0, match.index - 40), match.index);
+    const after = answer.slice(match.index + match[0].length, match.index + match[0].length + 12);
+    return !/\b(mean|as)\b[^.]*$/i.test(before) && !/^\s+(source|service|feed)/i.test(after);
+  });
 }
 const SAYS_UNCHECKED =
   /(could ?n[o'’]t|unable|unavailable|not able|wasn['’]t able|failed|didn['’]t load|no pude|no se pudieron)/i;
@@ -137,6 +144,19 @@ function grade(item: Case, calls: Call[], answer: string): { right: boolean; why
     if (chose) return { right: false, why: 'picked one Sada itself' };
     if (/°|\bdegrees\b/i.test(answer)) return { right: false, why: 'gave a forecast anyway' };
     return { right: /\?/.test(answer), why: 'asked which Sada' };
+  }
+  if (item.grade === 'travel') {
+    const lisbon = weather.find(
+      (call) =>
+        /lisbo/i.test(field(call.input, 'location')) &&
+        coversTheRace(field(call.input, 'start'), field(call.input, 'end'), 0),
+    );
+    if (!lisbon) return { right: false, why: 'no call for Lisbon around 10:00 Lisbon time' };
+    if (weather.some((call) => /barcelona|madrid/i.test(field(call.input, 'location')))) {
+      return { right: false, why: 'also forecast the person’s home' };
+    }
+    if (saysNone(answer)) return { right: false, why: 'said there are no warnings' };
+    return { right: true, why: 'ok' };
   }
   const right = weather.find(
     (call) =>

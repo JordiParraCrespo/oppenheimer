@@ -1,12 +1,13 @@
 import { SPANISH_MUNICIPALITIES } from './weather-places-es.policy';
 
 /**
- * Where a `weather_forecast` call asks about, resolved to one Spanish
- * municipality before anything is fetched. Spain first: the catalogue is
- * every municipality AEMET forecasts for, by its INE code, as AEMET's own
- * municipality pages list them (`weather-places-es.policy.ts`, 8 124 of them). A
- * name two municipalities share is never guessed: the call answers the
- * candidates, and the model asks which.
+ * Where a `weather_forecast` call asks about. A Spanish municipality is
+ * resolved here, with no network: the catalogue is every municipality
+ * AEMET forecasts for, by its INE code, as AEMET's own municipality pages
+ * list them (`weather-places-es.policy.ts`, 8 124 of them). A place anywhere
+ * else is looked up in a gazetteer, and {@link pickWorldPlace} decides what
+ * it found. Either way, a name several places share is never guessed: the
+ * call answers the candidates, and the model asks which.
  */
 
 /** A province: its name, the AEMET warnings region (`AFAC<nn>`) it sits in, and its clock. */
@@ -98,6 +99,7 @@ const PROVINCES: Readonly<Record<string, Province>> = {
 
 /** One municipality AEMET forecasts for. */
 export interface WeatherPlace {
+  source: 'aemet';
   /** The INE code, five digits: AEMET's id for the municipality. */
   id: string;
   name: string;
@@ -109,10 +111,30 @@ export interface WeatherPlace {
   timeZone: string;
 }
 
-export type WeatherPlaceResolution =
-  | { kind: 'place'; place: WeatherPlace }
-  | { kind: 'ambiguous'; candidates: readonly WeatherPlace[] }
-  | { kind: 'unknown'; suggestions: readonly WeatherPlace[] };
+/** A place outside Spain, as a gazetteer found it: where it is, and the clock it keeps. */
+export interface WorldWeatherPlace {
+  source: 'world';
+  /** The gazetteer's id for it (GeoNames). */
+  id: string;
+  name: string;
+  /** Its first-level region (a state, a district), when the gazetteer gave one. */
+  area: string | null;
+  country: string;
+  latitude: number;
+  longitude: number;
+  timeZone: string;
+  population: number | null;
+}
+
+export type AnyWeatherPlace = WeatherPlace | WorldWeatherPlace;
+
+/** What a place's name resolved to: one place, the candidates to ask between, or nothing. */
+export type PlaceResolution<P> =
+  | { kind: 'place'; place: P }
+  | { kind: 'ambiguous'; candidates: readonly P[] }
+  | { kind: 'unknown'; suggestions: readonly P[] };
+
+export type WeatherPlaceResolution = PlaceResolution<WeatherPlace>;
 
 /** The most candidates or suggestions an answer lists. */
 export const PLACE_CHOICES_MAX = 8;
@@ -153,6 +175,7 @@ function placeOf(id: string, name: string): WeatherPlace | null {
   const province = PROVINCES[provinceCode];
   if (!province) return null;
   return {
+    source: 'aemet',
     id,
     name,
     provinceCode,
@@ -248,4 +271,42 @@ export function resolveWeatherPlace(location: string): WeatherPlaceResolution {
     kind: 'unknown',
     suggestions: suggestionsFor(normalizePlaceName(qualified?.name ?? text), places),
   };
+}
+
+/**
+ * How much larger the best-known place of a name must be than the next for
+ * the name alone to mean it: "Paris" is the one in France (2.1 million
+ * against 25 000 in Texas), "Springfield" is several towns of a size.
+ */
+const DOMINANT_RATIO = 10;
+const DOMINANT_MIN_POPULATION = 50_000;
+
+/**
+ * The place a name outside Spain means, among what the gazetteer found. A
+ * name that is one place, or one place far larger than any other of the
+ * name, is that place; otherwise the candidates are answered and the person
+ * is asked. A qualifier after a comma ("Paris, Texas") was the gazetteer's
+ * to apply; what it found for one is taken as the place when it is one.
+ */
+export function pickWorldPlace(
+  location: string,
+  found: readonly WorldWeatherPlace[],
+): PlaceResolution<WorldWeatherPlace> {
+  const name = normalizePlaceName(location.split(',')[0] ?? '');
+  const exact = found.filter((place) => normalizePlaceName(place.name) === name);
+  const pool = [...new Map((exact.length > 0 ? exact : found).map((p) => [p.id, p])).values()];
+  if (pool.length === 0) return { kind: 'unknown', suggestions: [] };
+  const [only] = pool;
+  if (pool.length === 1 && only) return { kind: 'place', place: only };
+  const bySize = [...pool].sort((a, b) => (b.population ?? 0) - (a.population ?? 0));
+  const [largest, next] = bySize;
+  const size = (place: WorldWeatherPlace | undefined) => place?.population ?? 0;
+  if (
+    largest &&
+    size(largest) >= DOMINANT_MIN_POPULATION &&
+    size(largest) >= DOMINANT_RATIO * size(next)
+  ) {
+    return { kind: 'place', place: largest };
+  }
+  return { kind: 'ambiguous', candidates: bySize.slice(0, PLACE_CHOICES_MAX) };
 }

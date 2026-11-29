@@ -12,11 +12,9 @@ import type { WeatherWarning, WeatherWarnings } from '../domain/weather-forecast
 import type { WeatherPlace } from '../domain/weather-place.policy';
 import { decodeXmlBytes } from './aemet-xml.util';
 import type { WeatherForecastPort, WeatherForecastRead } from './weather-forecast.port';
+import { fetchWeatherBytes, WeatherFetchError } from './weather-http.util';
 
 const ORIGIN = 'https://www.aemet.es';
-const TIMEOUT_MS = 10_000;
-/** The largest feed read: an hourly forecast is ~25 kB, a region's warnings RSS a few. */
-const BODY_MAX_BYTES = 1_000_000;
 /** The most CAP warnings one call reads; the rest are listed as not read. */
 export const WARNINGS_READ_MAX = 10;
 /**
@@ -40,16 +38,13 @@ const CAP_TTL_SECONDS = 3_600;
 const LIMITS = { maxInFlight: 4, maxQueued: 20, maxWaitMs: 5_000 };
 const BUCKET = 'www';
 
-class AemetFetchError extends Error {}
-
 /**
  * Spain's official forecast and warnings, from AEMET's public files: the
  * hourly forecast of a municipality and the CAP warnings of its region
  * (`AemetForecastMapper` says what each field means and how that was checked).
  */
 @Injectable()
-export class AemetWeatherGateway implements WeatherForecastPort {
-  readonly provider = 'AEMET';
+export class AemetWeatherGateway implements WeatherForecastPort<WeatherPlace> {
   private readonly logger = new Logger(AemetWeatherGateway.name);
   private readonly limiter: UpstreamLimiter;
 
@@ -117,38 +112,24 @@ export class AemetWeatherGateway implements WeatherForecastPort {
   }
 
   private async fetchText(url: string, signal: AbortSignal): Promise<string> {
-    const { response } = await this.limiter.exchange(BUCKET, () =>
-      fetch(url, {
-        headers: { 'user-agent': 'Oppenheimer', accept: 'application/xml, text/xml' },
-        redirect: 'error',
-        signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]),
-      }),
+    const bytes = await fetchWeatherBytes(
+      this.limiter,
+      BUCKET,
+      'AEMET',
+      url,
+      { 'user-agent': 'Oppenheimer', accept: 'application/xml, text/xml' },
+      signal,
     );
-    if (!response.ok) throw new AemetFetchError(`AEMET answered ${response.status}.`);
-    return decodeXmlBytes(await bodyOf(response));
+    return decodeXmlBytes(bytes);
   }
 
   /** In words for the model; a rate limit is rethrown for the tool to answer as a wait. */
   private reasonOf(error: unknown): string {
     if (upstreamRateLimitOf(error)) throw error;
-    if (error instanceof AemetFeedUnreadableError || error instanceof AemetFetchError) {
+    if (error instanceof AemetFeedUnreadableError || error instanceof WeatherFetchError) {
       return error.message;
     }
     this.logger.warn({ message: 'AEMET could not be reached', error: String(error) });
     return promptText('weather/tools.aemet-unreachable');
   }
-}
-
-/** The body, refused once it passes {@link BODY_MAX_BYTES} while it is read. */
-async function bodyOf(response: Response): Promise<Uint8Array> {
-  if (!response.body) return new Uint8Array();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for await (const chunk of response.body) {
-    size += chunk.byteLength;
-    if (size > BODY_MAX_BYTES)
-      throw new AemetFetchError(promptText('weather/tools.feed-too-large'));
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
 }

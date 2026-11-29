@@ -867,7 +867,7 @@ See `product/design/bots/bots.md`.
 | `BOTS_048` <a id="bots_048" />       | The form was already sent | 409  |
 | `BOTS_049` <a id="bots_049" />       | The provider holds as many keys as it can | 409  |
 | `BOTS_050` <a id="bots_050" />       | Provider key not found | 404  |
-| `BOTS_051` <a id="bots_051" />       | AEMET is busy; try again shortly | 429  |
+| `BOTS_051` <a id="bots_051" />       | The weather service is busy; try again shortly | 429  |
 
 `BOTS_001`, `BOTS_003` and `BOTS_008` are also returned for a bot, group or fact in
 another workspace.
@@ -991,8 +991,9 @@ because a message reached the bot first.
 one first. `BOTS_050` is one of a provider's keys, by id, that the workspace
 does not hold (removed meanwhile, or another provider's).
 
-`BOTS_051` is AEMET refusing a bot's `weather_forecast` reads for rate (or
-too many of them waiting), with `Retry-After`. The bot reads it as a wait, not
+`BOTS_051` is a weather provider (AEMET, Open-Meteo's place lookup or MET
+Norway) refusing a bot's `weather_forecast` reads for rate (or too many of
+them waiting), with `Retry-After`. The bot reads it as a wait, not
 as a forecast.
 
 A home host the caller may not use answers `HOSTS_001`, as a session's does.

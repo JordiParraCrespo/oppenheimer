@@ -2,11 +2,11 @@
 
 <!-- fragment: weather-forecast -->
 
-Reads the official forecast for a place and a time window, and the official weather warnings that bear on it, separately. Spain only for now, from AEMET: one Spanish municipality, its hourly forecast for about the next two days (temperature, precipitation, strongest gust, and the chance of precipitation per period) and AEMET's Meteoalerta warnings for its province. Give the window on the place's own clock (2026-11-30T10:00, no offset) unless the person gave an offset; the answer names the place's time zone and writes every time on it. Each value says the interval it is for: keep it when you answer, and never split a period's probability into hours. Never pick one of several places that share a name: ask the person. A value marked unavailable was not given: it is not zero. A window outside the forecast's coverage, a forecast too old to use, or warnings that could not be read are said as such: never answer them as a forecast or as "no warnings". At most {{callsPerTurn}} calls per turn.
+Reads the forecast for a place anywhere and a time window, and the official weather warnings that bear on it, separately. Ask for the place where the person will be at that time (they may be travelling), never their home by default: from what they said, or what you remember of their plans, and ask when neither tells you. In Spain it is AEMET, the official service: one municipality, its hourly forecast for about the next two days (temperature, precipitation, strongest gust, and the chance of precipitation per period) and its Meteoalerta warnings for the province. Elsewhere it is MET Norway's model forecast for the place's coordinates (temperature and precipitation by the hour; gusts and the chance of precipitation only where MET has them), and no official warnings source is connected there yet. Give the window on the place's own clock (2026-11-30T10:00, no offset) unless the person gave an offset; the answer names the place's time zone and writes every time on it. Each value says the interval it is for: keep it when you answer, and never split a period's probability into hours. Never pick one of several places that share a name: ask the person. A value marked unavailable was not given: it is not zero. A window outside the forecast's coverage, a forecast too old to use, or warnings that could not be read are said as such: never answer them as a forecast or as "no warnings". At most {{callsPerTurn}} calls per turn.
 
 <!-- fragment: weather-forecast-location -->
 
-The place as the person named it: a Spanish municipality's name, or its five-digit INE code. Add a province ("Mieres, Asturias") only when the person gave or chose it: a name several municipalities share comes back as the list to ask them from, and guessing one forecasts the wrong town.
+The place as the person named it: a town or city anywhere, or a Spanish municipality's five-digit INE code. A Spanish name is read as the Spanish municipality; for a place elsewhere whose name a Spanish town also has, add its country ("Mérida, Mexico"). Add a province, region or country only when the person gave or chose it, or plainly means it (the trip they told you about): a name several places share comes back as the list to ask them from, and guessing one forecasts the wrong town.
 
 <!-- fragment: weather-forecast-start -->
 
@@ -38,15 +38,15 @@ Refused: the window ended at {{end}}, before now. A forecast says nothing about 
 
 <!-- fragment: place-unknown -->
 
-No Spanish municipality is called "{{location}}". Only places in Spain are covered for now (AEMET). Ask the person which municipality they mean, or try its official name.
+No place called "{{location}}" was found. Ask the person where they mean, or try the name with its country ("Name, Country").
 
 <!-- fragment: place-unknown-suggestions -->
 
-No Spanish municipality is called exactly "{{location}}". Names that start the same way: {{suggestions}}. Ask the person which one they mean; give the province or the INE code next time.
+No place called exactly "{{location}}" was found. Spanish municipalities whose names start the same way: {{suggestions}}. Ask the person which one they mean; give the province or the INE code next time.
 
 <!-- fragment: place-ambiguous -->
 
-"{{location}}" is more than one Spanish municipality: {{candidates}}. Nothing was forecast. Ask the person which one they mean, then call again with the province ("Name, Province") or the INE code.
+"{{location}}" is more than one place: {{candidates}}. Nothing was forecast. Ask the person which one they mean, then call again with its region or country ("Name, Region"), or for Spain the INE code.
 
 <!-- fragment: aemet-unreachable -->
 
@@ -54,7 +54,15 @@ AEMET could not be reached.
 
 <!-- fragment: header -->
 
-AEMET forecast for {{place}} ({{province}}, INE {{id}}). Times are on the place's clock, {{timeZone}}. Window asked: {{window}}.
+{{provider}} forecast for {{place}}. Times are on the place's clock, {{timeZone}}. Window asked: {{window}}.
+
+<!-- fragment: provider-aemet -->
+
+AEMET (Spain's official weather service)
+
+<!-- fragment: provider-world -->
+
+MET Norway (a model forecast, not an official national service; data CC BY 4.0, place from GeoNames via Open-Meteo)
 
 <!-- fragment: forecast-failed -->
 
@@ -62,15 +70,15 @@ No forecast: {{reason}} Say that the forecast is unavailable; do not answer from
 
 <!-- fragment: forecast-stale -->
 
-No forecast: the latest AEMET forecast was issued at {{issuedAt}}, more than {{staleHours}} hours ago, so it is not used. Say the forecast is unavailable right now.
+No forecast: the latest forecast was issued at {{issuedAt}}, more than {{staleHours}} hours ago, so it is not used. Say the forecast is unavailable right now.
 
 <!-- fragment: forecast-outside -->
 
-No forecast for this window: AEMET's hourly forecast covers {{coverage}}, and the window is outside it. Say so; do not give a forecast for it.
+No forecast for this window: the hourly forecast covers {{coverage}}, and the window is outside it. Say so; do not give a forecast for it.
 
 <!-- fragment: forecast-outside-none -->
 
-No forecast for this window: AEMET's file held no hourly values.
+No forecast for this window: the provider's answer held no hourly values.
 
 <!-- fragment: issued -->
 
@@ -90,7 +98,7 @@ a trace (under 0.1 mm)
 
 <!-- fragment: probabilities -->
 
-Chance of precipitation, for whole periods as AEMET gives it (a figure for the period, not for each hour in it):
+Chance of precipitation, for the periods the forecast gives it (a figure for the whole period, not for each hour in it):
 
 <!-- fragment: probability-row -->
 
@@ -98,7 +106,7 @@ Chance of precipitation, for whole periods as AEMET gives it (a figure for the p
 
 <!-- fragment: probabilities-none -->
 
-Chance of precipitation: AEMET gave none for this window.
+Chance of precipitation: the forecast gave none for this window.
 
 <!-- fragment: before-coverage -->
 
@@ -106,11 +114,15 @@ Outside the forecast's coverage, so no values: {{interval}}.
 
 <!-- fragment: after-coverage -->
 
-Outside the forecast's coverage, so no values: {{interval}}. AEMET's hourly forecast does not reach that far yet.
+Outside the forecast's coverage, so no values: {{interval}}. The hourly forecast does not reach that far yet.
 
 <!-- fragment: warnings-header -->
 
 Official warnings (AEMET Meteoalerta) for the province of {{province}}, kept apart from the forecast. Each names its zone; the place is in one of them, and AEMET's page for the municipality names which.
+
+<!-- fragment: warnings-header-world -->
+
+Official warnings for {{place}}, kept apart from the forecast:
 
 <!-- fragment: warnings-unavailable -->
 
@@ -158,4 +170,24 @@ An AEMET warning holds no text.
 
 <!-- fragment: feed-too-large -->
 
-An AEMET file was larger than any it publishes.
+A weather file was larger than any its provider publishes.
+
+<!-- fragment: warnings-not-connected -->
+
+no official warnings source is connected for {{country}} yet.
+
+<!-- fragment: world-no-issue-time -->
+
+MET Norway's forecast does not say when it was made.
+
+<!-- fragment: world-unreadable -->
+
+{{provider}} answered something that is not its forecast.
+
+<!-- fragment: world-unreachable -->
+
+The weather provider could not be reached.
+
+<!-- fragment: lookup-failed -->
+
+The place "{{location}}" could not be looked up: {{reason}} Nothing was forecast. Say the forecast is unavailable right now.

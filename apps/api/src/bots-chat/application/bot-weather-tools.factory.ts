@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod/v4';
-import { WEATHER_FORECAST } from '../bots-chat.di-tokens';
+import { WEATHER_FORECAST, WEATHER_LOCATOR, WORLD_WEATHER_FORECAST } from '../bots-chat.di-tokens';
 import { promptText } from '../domain/bot-prompt-text.policy';
+import type { WeatherWarnings } from '../domain/weather-forecast.policy';
 import {
   FORECAST_STALE_AFTER_MS,
   forecastForWindow,
@@ -18,8 +19,19 @@ import {
   weatherValueText,
   windowInstantOf,
 } from '../domain/weather-forecast.policy';
-import { resolveWeatherPlace, type WeatherPlace } from '../domain/weather-place.policy';
-import type { WeatherForecastPort } from '../infrastructure/weather-forecast.port';
+import {
+  type AnyWeatherPlace,
+  type PlaceResolution,
+  pickWorldPlace,
+  resolveWeatherPlace,
+  type WeatherPlace,
+  type WorldWeatherPlace,
+} from '../domain/weather-place.policy';
+import type {
+  WeatherForecastPort,
+  WeatherForecastRead,
+  WeatherLocatorPort,
+} from '../infrastructure/weather-forecast.port';
 import { type BotToolArea, type BotToolDefinition, defineBotTool } from './bot-tool.factory';
 
 /** Forecasts one turn may ask for. */
@@ -34,22 +46,33 @@ const LEVELS: Readonly<Record<string, string>> = {
   verde: 'Green',
 };
 
-const placeLabel = (place: WeatherPlace): string =>
-  `${place.name} (${place.province}, INE ${place.id})`;
+/** A place as the answer names it: where it is, and for Spain its INE code. */
+function placeLabel(place: AnyWeatherPlace): string {
+  if (place.source === 'aemet') return `${place.name} (${place.province}, Spain, INE ${place.id})`;
+  return `${place.name} (${[place.area, place.country].filter(Boolean).join(', ')})`;
+}
 
 /**
- * `weather_forecast`: the official forecast for one place and window, and
- * the official warnings beside it, never mixed. Read-only; reaches AEMET
- * only, through `WeatherForecastPort`. What is decided (which values fall in
- * the window, when a forecast is too old, when "no warnings" may be said) is
- * `weather-forecast.policy.ts`; this writes it out for the model.
+ * `weather_forecast`: the forecast for one place and window, anywhere, and
+ * the official warnings beside it, never mixed. Read-only. Which provider
+ * answers is the place's: a name that is a Spanish municipality is AEMET's,
+ * the official service; any other is looked up worldwide and answered by
+ * MET Norway. That is coverage, not fallback: a failed AEMET read is said as
+ * failed, never quietly replaced by a model forecast. What is decided (which
+ * values fall in the window, when a forecast is too old, when "no warnings"
+ * may be said) is `weather-forecast.policy.ts`; this writes it out.
  */
 @Injectable()
 export class BotWeatherToolsFactory implements BotToolArea {
   /** Where Settings → Permissions lists it: beside the other reads of the web. */
   readonly group = 'web' as const;
 
-  constructor(@Inject(WEATHER_FORECAST) private readonly weather: WeatherForecastPort) {}
+  constructor(
+    @Inject(WEATHER_FORECAST) private readonly spain: WeatherForecastPort<WeatherPlace>,
+    @Inject(WORLD_WEATHER_FORECAST)
+    private readonly world: WeatherForecastPort<WorldWeatherPlace>,
+    @Inject(WEATHER_LOCATOR) private readonly locator: WeatherLocatorPort,
+  ) {}
 
   definitions(): readonly BotToolDefinition[] {
     const windowMaxHours = String(WEATHER_WINDOW_MAX_MS / HOUR);
@@ -79,7 +102,8 @@ export class BotWeatherToolsFactory implements BotToolArea {
               callsPerTurn: String(WEATHER_CALLS_PER_TURN),
             });
           }
-          const resolved = resolveWeatherPlace(input.location);
+          const resolved = await this.resolve(input.location, signal);
+          if (typeof resolved === 'string') return resolved;
           if (resolved.kind === 'ambiguous') {
             return promptText('weather/tools.place-ambiguous', {
               location: input.location,
@@ -110,15 +134,15 @@ export class BotWeatherToolsFactory implements BotToolArea {
             });
           }
           const window = { start, end };
-          const [forecast, warnings] = await Promise.all([
-            this.weather.forecast(place, signal),
-            this.weather.warnings(place, signal),
-          ]);
+          const [forecast, warnings] = await this.read(place, signal);
           return [
             promptText('weather/tools.header', {
-              place: place.name,
-              province: place.province,
-              id: place.id,
+              provider: promptText(
+                place.source === 'aemet'
+                  ? 'weather/tools.provider-aemet'
+                  : 'weather/tools.provider-world',
+              ),
+              place: placeLabel(place),
               timeZone: place.timeZone,
               window: localIntervalOf(start, end, place.timeZone),
             }),
@@ -131,6 +155,36 @@ export class BotWeatherToolsFactory implements BotToolArea {
         },
       }),
     ];
+  }
+
+  /**
+   * The place a name means: a Spanish municipality when it is one (or
+   * several, to ask between), else what a worldwide lookup finds. A
+   * Spanish name is not also looked up abroad; the description tells the
+   * model to add the country for a namesake elsewhere. A failed lookup is
+   * its answer in words.
+   */
+  private async resolve(
+    location: string,
+    signal: AbortSignal,
+  ): Promise<PlaceResolution<AnyWeatherPlace> | string> {
+    const spanish = resolveWeatherPlace(location);
+    if (spanish.kind !== 'unknown' || /^\s*\d{5}\s*$/.test(location)) return spanish;
+    const lookup = await this.locator.locate(location, signal);
+    if (lookup.kind === 'failed') {
+      return promptText('weather/tools.lookup-failed', { location, reason: lookup.reason });
+    }
+    const world = pickWorldPlace(location, lookup.places);
+    return world.kind === 'unknown' && spanish.suggestions.length > 0 ? spanish : world;
+  }
+
+  private read(
+    place: AnyWeatherPlace,
+    signal: AbortSignal,
+  ): Promise<[WeatherForecastRead, WeatherWarnings]> {
+    return place.source === 'aemet'
+      ? Promise.all([this.spain.forecast(place, signal), this.spain.warnings(place, signal)])
+      : Promise.all([this.world.forecast(place, signal), this.world.warnings(place, signal)]);
   }
 }
 
@@ -203,8 +257,11 @@ function forecastLines(
   return lines;
 }
 
-function warningLines(answer: WeatherWarningsAnswer, place: WeatherPlace): string[] {
-  const header = promptText('weather/tools.warnings-header', { province: place.province });
+function warningLines(answer: WeatherWarningsAnswer, place: AnyWeatherPlace): string[] {
+  const header =
+    place.source === 'aemet'
+      ? promptText('weather/tools.warnings-header', { province: place.province })
+      : promptText('weather/tools.warnings-header-world', { place: placeLabel(place) });
   if (answer.kind === 'unavailable') {
     return [header, promptText('weather/tools.warnings-unavailable', { reason: answer.reason })];
   }

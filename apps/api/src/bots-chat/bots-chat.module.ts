@@ -152,7 +152,9 @@ import {
   BOT_USAGE_REPOSITORY,
   OWNER_HOSTS,
   WEATHER_FORECAST,
+  WEATHER_LOCATOR,
   WEB_PAGE,
+  WORLD_WEATHER_FORECAST,
 } from './bots-chat.di-tokens';
 import { AnswerBotQuestionCommandHandler } from './commands/answer-bot-question/answer-bot-question.command-handler';
 import { AnswerBotQuestionHttpController } from './commands/answer-bot-question/answer-bot-question.http.controller';
@@ -269,6 +271,7 @@ import { OutboxBotStallChecksAdapter } from './infrastructure/outbox-bot-stall-c
 import { QueryBusOwnerHostsAdapter } from './infrastructure/query-bus-owner-hosts.adapter';
 import { RedisBotStreamAdapter } from './infrastructure/redis-bot-stream.adapter';
 import { StorageBotAttachmentFilesAdapter } from './infrastructure/storage-bot-attachment-files.adapter';
+import { WorldWeatherGateway } from './infrastructure/world-weather.gateway';
 import { ExportBotConversationHttpController } from './queries/export-bot-conversation/export-bot-conversation.http.controller';
 import { ExportBotConversationQueryHandler } from './queries/export-bot-conversation/export-bot-conversation.query-handler';
 import { FindBotActivityHttpController } from './queries/find-bot-activity/find-bot-activity.http.controller';
@@ -588,6 +591,9 @@ const queryHandlers: Provider[] = [
     { provide: WEB_PAGE, useClass: GuardedWebPageAdapter },
     BotWeatherToolsFactory,
     { provide: WEATHER_FORECAST, useClass: AemetWeatherGateway },
+    WorldWeatherGateway,
+    { provide: WORLD_WEATHER_FORECAST, useExisting: WorldWeatherGateway },
+    { provide: WEATHER_LOCATOR, useExisting: WorldWeatherGateway },
     ...AutomationsModule.contributeRunTargets([BotRoutineTarget]),
     BotRoutineActivityDomainEventHandler,
     BotSessionWakeDomainEventHandler,

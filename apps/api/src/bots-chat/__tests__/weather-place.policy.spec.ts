@@ -1,4 +1,6 @@
-import { resolveWeatherPlace } from '../domain/weather-place.policy';
+import { pickWorldPlace, resolveWeatherPlace } from '../domain/weather-place.policy';
+import { WorldWeatherMapper } from '../world-weather.mapper';
+import { GEOCODING_ANSWERS } from './world-weather-feeds.spec-support';
 
 /**
  * Which municipality a forecast is for. What breaks these: a shared name
@@ -11,6 +13,7 @@ describe('resolveWeatherPlace', () => {
     expect(resolveWeatherPlace('Barcelona')).toEqual({
       kind: 'place',
       place: {
+        source: 'aemet',
         id: '08019',
         name: 'Barcelona',
         provinceCode: '08',
@@ -68,5 +71,47 @@ describe('resolveWeatherPlace', () => {
 
   it('answers unknown for a place outside Spain', () => {
     expect(resolveWeatherPlace('Toulouse')).toEqual({ kind: 'unknown', suggestions: [] });
+  });
+});
+
+/**
+ * A place outside Spain, among what Open-Meteo's geocoding found for its
+ * name (that day's real answers). What breaks these: "Lisbon" read as the
+ * town in Maine, "Springfield" picked as whichever came first, or a
+ * qualified name ("Paris, Texas") asked about again.
+ */
+describe('pickWorldPlace', () => {
+  const found = (name: string) =>
+    WorldWeatherMapper.toPlaces(JSON.parse(GEOCODING_ANSWERS[name] ?? '{}'));
+
+  it('takes the place a name plainly means, with its own clock', () => {
+    expect(pickWorldPlace('Lisbon', found('Lisbon'))).toMatchObject({
+      kind: 'place',
+      place: { name: 'Lisbon', country: 'Portugal', timeZone: 'Europe/Lisbon' },
+    });
+    expect(pickWorldPlace('Paris', found('Paris'))).toMatchObject({
+      kind: 'place',
+      place: { country: 'France', timeZone: 'Europe/Paris' },
+    });
+  });
+
+  it('asks between towns of a size that share a name', () => {
+    const resolved = pickWorldPlace('Springfield', found('Springfield'));
+    expect(resolved.kind).toBe('ambiguous');
+    expect(resolved.kind === 'ambiguous' && resolved.candidates.length).toBeGreaterThan(2);
+  });
+
+  it('takes the place a qualified name found', () => {
+    expect(pickWorldPlace('Paris, Texas', found('Paris, Texas'))).toMatchObject({
+      kind: 'place',
+      place: { area: 'Texas', timeZone: 'America/Chicago' },
+    });
+  });
+
+  it('answers unknown when nothing was found', () => {
+    expect(pickWorldPlace('Xyzzyqqq', found('Xyzzyqqq'))).toEqual({
+      kind: 'unknown',
+      suggestions: [],
+    });
   });
 });

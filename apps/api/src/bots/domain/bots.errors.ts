@@ -299,10 +299,10 @@ export const BotErrors = {
     message: 'Provider key not found',
     httpStatus: 404,
   },
-  /** AEMET refusing a bot's `weather_forecast` reads for rate, or too many of them waiting. */
+  /** A weather provider (AEMET, Open-Meteo, MET Norway) refusing `weather_forecast`'s reads for rate, or too many waiting. */
   WEATHER_RATE_LIMITED: {
     code: 'BOTS_051',
-    message: 'AEMET is busy; try again shortly',
+    message: 'The weather service is busy; try again shortly',
     httpStatus: 429,
   },
 } as const satisfies Record<string, ErrorDefinition>;
