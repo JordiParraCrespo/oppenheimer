@@ -1,4 +1,4 @@
-package cli
+package linkhandler
 
 import (
 	"context"
@@ -6,13 +6,9 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
-	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
-
-// laneChangesRead reads sessions' changes off the read loop, one at a time:
-// each runs git over a checkout and may fetch blobs as it reads.
-const laneChangesRead = "changes:read"
 
 // The bounds of one `session.changes`, generated from the protocol.
 var sessionChangesBounds = domain.ChangesBounds{
@@ -20,7 +16,7 @@ var sessionChangesBounds = domain.ChangesBounds{
 	Patches: link.SessionChangesPatchMaxBytes,
 }
 
-// changesRead answers `session.changes.read` with what the session's
+// ChangesRead answers `session.changes.read` with what the session's
 // checkouts changed: since each branch left its base, or with `uncommitted`
 // the edits not committed yet. A session this host does not hold is
 // SESS_001, as command.failed.
@@ -30,15 +26,15 @@ var sessionChangesBounds = domain.ChangesBounds{
 // A read whose time ran out in the queue is dropped unread and unanswered,
 // since nobody is waiting for its answer any more, so a backlog drains
 // rather than runs git for readers that left.
-func (h *linkHandler) changesRead(ctx context.Context, arrived time.Time, m link.SessionChangesRead) {
-	ctx, cancel := context.WithDeadline(ctx, arrived.Add(sessionsapp.ChangesReadTime))
+func (h *Handler) ChangesRead(ctx context.Context, arrived time.Time, m link.SessionChangesRead) {
+	ctx, cancel := context.WithDeadline(ctx, arrived.Add(app.ChangesReadTime))
 	defer cancel()
 	if ctx.Err() != nil {
 		return
 	}
-	read, err := h.app.Sessions.ReadChanges(ctx, m.SessionID, m.Scope == "uncommitted", sessionChangesBounds)
+	read, err := h.opts.Sessions.ReadChanges(ctx, m.SessionID, m.Scope == "uncommitted", sessionChangesBounds)
 	if err != nil {
-		h.fail(m.CommandID, err)
+		h.port.Fail(m.CommandID, err)
 		return
 	}
 	// The control plane refuses `checkouts: null` and `files: null`.
@@ -57,7 +53,7 @@ func (h *linkHandler) changesRead(ctx context.Context, arrived time.Time, m link
 			Base: c.Base, Approximate: c.Approximate, Files: files, OmittedFiles: c.OmittedFiles,
 		})
 	}
-	_ = h.client.Send(fitFrame(link.SessionChanges{
+	_ = h.port.Send(fitFrame(link.SessionChanges{
 		Type: link.TypeSessionChanges, CommandID: m.CommandID, SessionID: m.SessionID,
 		Scope: m.Scope, Checkouts: checkouts,
 	}, link.MaxFrameBytes-changesFrameHeadroom))

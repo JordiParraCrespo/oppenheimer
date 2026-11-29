@@ -45,7 +45,6 @@ const (
 	laneHostPreflight = "host:preflight"
 	laneRepoPrepare   = "repo:"
 	lanePortList      = "port:list:"
-	laneCloudReply    = "cloud:reply:"
 )
 
 // linkSender is the slice of the link the handler writes through, so a test
@@ -240,6 +239,7 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 	a.Sessions.SetPublisher(handler)
 	a.Link = client
 	handler.startHost()
+	handler.startSessionReads()
 	handler.startWhatsApp(logger)
 	handler.startTelegram(logger)
 	go handler.retryEvents(life)
@@ -631,14 +631,6 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 		if msg.Decode(&m) == nil {
 			h.dropScreen(m.AttachmentID)
 		}
-	case link.TypeCloudReply:
-		var m link.CloudReply
-		if msg.Decode(&m) == nil {
-			// A round trip to claude.ai: off the read loop, one at a time per
-			// cloud session so two replies reach it in the order they came.
-			received := time.Now()
-			h.lanes.run(laneCloudReply+m.CloudSessionID, func() { h.cloudReply(h.life, m, received) })
-		}
 	case link.TypePortList:
 		var m link.PortList
 		if msg.Decode(&m) == nil {
@@ -726,19 +718,6 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 		var m link.SharedPreviewGet
 		if msg.Decode(&m) == nil {
 			h.lanes.run(laneSharedPreview, func() { h.sharedPreview(m) })
-		}
-	case link.TypeTranscriptRead:
-		var m link.TranscriptRead
-		if msg.Decode(&m) == nil {
-			h.lanes.run(laneTranscriptRead, func() { h.transcriptRead(m) })
-		}
-	case link.TypeSessionChangesRead:
-		var m link.SessionChangesRead
-		if msg.Decode(&m) == nil {
-			// The read's time starts now, not when it leaves the lane: the
-			// control plane's wait does, and reads queue behind each other.
-			arrived := time.Now()
-			h.lanes.run(laneChangesRead, func() { h.changesRead(h.life, arrived, m) })
 		}
 	case "host.update":
 		var m link.HostUpdate
