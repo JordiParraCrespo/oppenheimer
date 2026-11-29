@@ -52,17 +52,22 @@ const schema = z.object({
 });
 
 export const githubAppConfig = registerAs('githubApp', () =>
-  parseEnv('githubApp', schema, {
-    appId: 'GITHUB_APP_ID',
-    privateKey: 'GITHUB_APP_PRIVATE_KEY',
-    webhookSecret: 'GITHUB_APP_WEBHOOK_SECRET',
-    clientId: 'GITHUB_APP_CLIENT_ID',
-    clientSecret: 'GITHUB_APP_CLIENT_SECRET',
-    slug: 'GITHUB_APP_SLUG',
-    apiBaseUrl: 'GITHUB_APP_API_URL',
-    oauthBaseUrl: 'GITHUB_APP_OAUTH_URL',
-    userTokenKey: 'GITHUB_USER_TOKEN_KEY',
-  }),
+  parseEnv(
+    'githubApp',
+    schema,
+    {
+      appId: 'GITHUB_APP_ID',
+      privateKey: 'GITHUB_APP_PRIVATE_KEY',
+      webhookSecret: 'GITHUB_APP_WEBHOOK_SECRET',
+      clientId: 'GITHUB_APP_CLIENT_ID',
+      clientSecret: 'GITHUB_APP_CLIENT_SECRET',
+      slug: 'GITHUB_APP_SLUG',
+      apiBaseUrl: 'GITHUB_APP_API_URL',
+      oauthBaseUrl: 'GITHUB_APP_OAUTH_URL',
+      userTokenKey: 'GITHUB_USER_TOKEN_KEY',
+    },
+    { userTokenKey: 'githubUserTokens' },
+  ),
 );
 
 /** A key `GITHUB_USER_TOKEN_KEY` can hold: 32 bytes, base64. */
