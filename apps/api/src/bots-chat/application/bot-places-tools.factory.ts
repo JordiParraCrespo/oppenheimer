@@ -331,13 +331,19 @@ function hoursLines(place: PlaceDetails, date: string, today: string): string[] 
   for (const typed of place.typed) {
     const typedDay = hoursOn(typed, date, today);
     if (typedDay.basis === 'none') continue;
+    const slots = { type: typed.type, date, weekday, ranges: rangesText(typedDay) };
+    if (typedDay.basis === 'regular') {
+      lines.push(promptText('web/tools-places.typed-hours-regular', slots));
+      continue;
+    }
     lines.push(
-      promptText('web/tools-places.typed-hours', {
-        type: typed.type,
-        date,
-        ranges: rangesText(typedDay),
-      }),
+      promptText('web/tools-places.typed-hours', { type: slots.type, date, ranges: slots.ranges }),
     );
+    if (typedDay.special) {
+      lines.push(
+        promptText('web/tools-places.typed-hours-special', { type: typed.type, date, weekday }),
+      );
+    }
   }
   return lines;
 }
@@ -349,5 +355,8 @@ function rangesText(day: DayHours): string {
 
 function rangeText(range: DayRange): string {
   if (range.closes === null) return promptText('web/tools-places.open-around-the-clock');
+  if (range.fromDayBefore) {
+    return promptText('web/tools-places.from-night-before', { closes: range.closes });
+  }
   return `${range.opens}–${range.closes}${range.closesNextDay ? ' (next day)' : ''}`;
 }

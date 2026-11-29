@@ -43,13 +43,17 @@ describe('hoursOn', () => {
   it('gives a special day its own hours from the dated schedule, not the usual weekday’s', () => {
     const day = hoursOn({ regular, current }, '2026-12-08', '2026-12-07');
     expect(day).toMatchObject({ basis: 'current', special: true, weekday: 2 });
-    expect(day.ranges).toEqual([{ opens: '10:00', closes: '14:00', closesNextDay: false }]);
+    expect(day.ranges).toEqual([
+      { opens: '10:00', closes: '14:00', closesNextDay: false, fromDayBefore: false },
+    ]);
   });
 
   it('reads an ordinary day inside the seven days from the dated schedule too', () => {
     const day = hoursOn({ regular, current }, '2026-12-09', '2026-12-07');
     expect(day).toMatchObject({ basis: 'current', special: false });
-    expect(day.ranges).toEqual([{ opens: '09:00', closes: '21:00', closesNextDay: false }]);
+    expect(day.ranges).toEqual([
+      { opens: '09:00', closes: '21:00', closesNextDay: false, fromDayBefore: false },
+    ]);
   });
 
   it('says a dated day with no period is closed all day', () => {
@@ -61,7 +65,9 @@ describe('hoursOn', () => {
   it('falls back to the regular week past the dated days, and marks it so', () => {
     const day = hoursOn({ regular, current }, addDays('2026-12-07', 7), '2026-12-07');
     expect(day).toMatchObject({ basis: 'regular', special: false, weekday: 1 });
-    expect(day.ranges).toEqual([{ opens: '09:00', closes: '21:00', closesNextDay: false }]);
+    expect(day.ranges).toEqual([
+      { opens: '09:00', closes: '21:00', closesNextDay: false, fromDayBefore: false },
+    ]);
   });
 
   it('says a period that runs past midnight closes the next day', () => {
@@ -71,7 +77,9 @@ describe('hoursOn', () => {
       specialDays: [],
     };
     const day = hoursOn({ regular: late, current: null }, '2026-12-11', '2026-12-07');
-    expect(day.ranges).toEqual([{ opens: '22:00', closes: '02:00', closesNextDay: true }]);
+    expect(day.ranges).toEqual([
+      { opens: '22:00', closes: '02:00', closesNextDay: true, fromDayBefore: false },
+    ]);
   });
 
   it('keeps a 24/7 place open on every day, inside the dated week and past it', () => {
@@ -80,7 +88,7 @@ describe('hoursOn', () => {
       weekdayDescriptions: [],
       specialDays: [],
     };
-    const open = [{ opens: '00:00', closes: null, closesNextDay: false }];
+    const open = [{ opens: '00:00', closes: null, closesNextDay: false, fromDayBefore: false }];
     // Tuesday, inside the dated week: the one period opens on Sunday only.
     expect(hoursOn({ regular: always, current: always }, '2026-12-08', '2026-12-07')).toMatchObject(
       { basis: 'current', ranges: open },
@@ -89,6 +97,38 @@ describe('hoursOn', () => {
       basis: 'regular',
       ranges: open,
     });
+  });
+
+  it('carries an opening past midnight into the next day, so that day is not closed', () => {
+    const late: PlaceHours = {
+      periods: [{ open: at(5, 22), close: at(6, 2) }],
+      weekdayDescriptions: [],
+      specialDays: [],
+    };
+    // Saturday 2026-12-12, regular week: open from midnight until 02:00.
+    expect(hoursOn({ regular: late, current: null }, '2026-12-12', '2026-12-07').ranges).toEqual([
+      { opens: '00:00', closes: '02:00', closesNextDay: false, fromDayBefore: true },
+    ]);
+    // The dated schedule does the same, by the closing date.
+    const dated: PlaceHours = {
+      periods: [{ open: at(1, 22, 0, '2026-12-07'), close: at(2, 2, 0, '2026-12-08') }],
+      weekdayDescriptions: [],
+      specialDays: [],
+    };
+    expect(hoursOn({ regular: null, current: dated }, '2026-12-08', '2026-12-07').ranges).toEqual([
+      { opens: '00:00', closes: '02:00', closesNextDay: false, fromDayBefore: true },
+    ]);
+  });
+
+  it('carries nothing into the next day for an opening that closes at midnight', () => {
+    const toMidnight: PlaceHours = {
+      periods: [{ open: at(5, 18), close: at(6, 0) }],
+      weekdayDescriptions: [],
+      specialDays: [],
+    };
+    expect(
+      hoursOn({ regular: toMidnight, current: null }, '2026-12-12', '2026-12-07').ranges,
+    ).toEqual([]);
   });
 
   it('answers none when Google gave no hours', () => {

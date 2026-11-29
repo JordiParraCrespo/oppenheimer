@@ -262,8 +262,11 @@ describe('place_details', () => {
         { signal },
       );
     expect(content).toContain('local to the place: 09:00–21:00');
-    expect(content).toContain('typed PICKUP hours at this place, a separate schedule');
-    expect(content).toContain('10:00–19:00 on 2026-12-07');
+    expect(content).toContain('usual Monday PICKUP hours at this place, a separate schedule');
+    expect(content).toContain(': 10:00–19:00.');
+    expect(content).toContain(
+      'whether that day’s PICKUP window differs (a holiday) is unknown'.replace('’', "'"),
+    );
     expect(content).toContain('not proof of any one carrier');
     expect(content).toContain('the SEUR pickup counter: hours unknown.');
     expect(content).toContain("operator's own listing");
@@ -279,6 +282,58 @@ describe('place_details', () => {
       .bind(context())
       .run({ placeId: 'ChIJfarmaciasol', date: '2026-12-08' }, { signal });
     expect(content).toContain('2026-12-08 (Tuesday), local to the place: open 24 hours.');
+    expect(content).not.toContain('closed all day');
+  });
+
+  it('gives dated PICKUP hours as that date’s, and their special day as special', async () => {
+    const pickupDay = (
+      date: { year: number; month: number; day: number },
+      open: number,
+      close: number,
+    ) => ({
+      open: { day: 2, hour: open, minute: 0, date },
+      close: { day: 2, hour: close, minute: 0, date },
+    });
+    const { lookup } = setup(
+      placeDetailsOf({
+        ...PHARMACY,
+        currentSecondaryOpeningHours: [
+          {
+            secondaryHoursType: 'PICKUP',
+            periods: [pickupDay(day(2026, 12, 8), 11, 13)],
+            specialDays: [{ date: day(2026, 12, 8) }],
+          },
+        ],
+      }),
+    );
+    const { content } = await lookup
+      .bind(context())
+      .run({ placeId: 'ChIJfarmaciasol', date: '2026-12-08' }, { signal });
+    expect(content).toContain(
+      "Google's typed PICKUP hours at this place, a separate schedule from the shop's own: 11:00–13:00 on 2026-12-08",
+    );
+    expect(content).toContain('2026-12-08 has special PICKUP hours');
+    expect(content).not.toContain('usual Tuesday PICKUP hours');
+  });
+
+  it('says a bar open only past midnight is open until then, not closed', async () => {
+    const late = {
+      periods: [{ open: { day: 5, hour: 22, minute: 0 }, close: { day: 6, hour: 2, minute: 0 } }],
+    };
+    const { lookup } = setup(
+      placeDetailsOf({
+        ...PHARMACY,
+        regularOpeningHours: late,
+        currentOpeningHours: undefined,
+        regularSecondaryOpeningHours: [],
+      }),
+    );
+    const { content } = await lookup
+      .bind(context())
+      .run({ placeId: 'ChIJfarmaciasol', date: '2026-12-19' }, { signal });
+    expect(content).toContain(
+      'Usual Saturday hours, local to the place: until 02:00 (open since the night before).',
+    );
     expect(content).not.toContain('closed all day');
   });
 

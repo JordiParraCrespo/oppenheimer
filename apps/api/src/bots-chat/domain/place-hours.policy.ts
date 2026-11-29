@@ -49,6 +49,12 @@ export interface DayRange {
   closes: string | null;
   /** It closes after midnight, on the next day. */
   closesNextDay: boolean;
+  /**
+   * It opened the day before and runs past midnight into this one, so
+   * `opens` is midnight: a bar open Friday 22:00–02:00 is open on Saturday
+   * until 02:00.
+   */
+  fromDayBefore: boolean;
 }
 
 /**
@@ -70,7 +76,12 @@ export interface DayHours {
  * Google's 24/7 is one period opening Sunday at midnight and never closing,
  * so it opens on no other weekday: every day of such a place is this range.
  */
-const AROUND_THE_CLOCK: DayRange = { opens: '00:00', closes: null, closesNextDay: false };
+const AROUND_THE_CLOCK: DayRange = {
+  opens: '00:00',
+  closes: null,
+  closesNextDay: false,
+  fromDayBefore: false,
+};
 
 /** The days the current schedule covers: today and the six after it. */
 export const CURRENT_HOURS_DAYS = 7;
@@ -121,8 +132,9 @@ export function placeToday(
 /**
  * The hours that hold on `date` (local to the place), `today` being the
  * place's today: the dated schedule inside its seven days, else the regular
- * week. A period belongs to the day it opens on; one that runs past midnight
- * says it closes the next day.
+ * week. A period is listed on the day it opens, saying it closes the next
+ * day when it runs past midnight, and again on that next day, from midnight
+ * until it closes, so a day open only after midnight never reads as closed.
  */
 export function hoursOn(
   hours: { regular: PlaceHours | null; current: PlaceHours | null },
@@ -139,8 +151,8 @@ export function hoursOn(
       special: hours.current.specialDays.includes(date),
       ranges: isAlwaysOpen(hours.current)
         ? [AROUND_THE_CLOCK]
-        : rangesOf(hours.current.periods, (open) =>
-            open.date ? open.date === date : open.day === weekday,
+        : rangesOf(hours.current.periods, (time) =>
+            time.date ? time.date === date : time.day === weekday,
           ),
     };
   }
@@ -152,7 +164,7 @@ export function hoursOn(
       special: false,
       ranges: isAlwaysOpen(hours.regular)
         ? [AROUND_THE_CLOCK]
-        : rangesOf(hours.regular.periods, (open) => open.day === weekday),
+        : rangesOf(hours.regular.periods, (time) => time.day === weekday),
     };
   }
   return { date, weekday, basis: 'none', special: false, ranges: [] };
@@ -170,20 +182,37 @@ export function clockOf(time: Pick<PlaceTime, 'hour' | 'minute'>): string {
   return `${String(time.hour).padStart(2, '0')}:${String(time.minute).padStart(2, '0')}`;
 }
 
+/** Whether a period closes on a later day than it opens. */
+function crossesMidnight(period: PlacePeriod): boolean {
+  if (!period.close) return false;
+  return period.close.date && period.open.date
+    ? period.close.date !== period.open.date
+    : period.close.day !== period.open.day;
+}
+
+/**
+ * The day's ranges, `isOnDay` saying whether a moment falls on it: first what
+ * runs on from the night before (closing after midnight on this day), then
+ * what opens on it, by opening time.
+ */
 function rangesOf(
   periods: readonly PlacePeriod[],
-  opensOn: (open: PlaceTime) => boolean,
+  isOnDay: (time: PlaceTime) => boolean,
 ): DayRange[] {
-  return periods
-    .filter((period) => opensOn(period.open))
+  const carried = periods.flatMap((period): DayRange[] => {
+    const close = period.close;
+    if (!close || !crossesMidnight(period) || !isOnDay(close) || isOnDay(period.open)) return [];
+    if (close.hour === 0 && close.minute === 0) return [];
+    return [{ opens: '00:00', closes: clockOf(close), closesNextDay: false, fromDayBefore: true }];
+  });
+  const opening = periods
+    .filter((period) => isOnDay(period.open))
     .sort((a, b) => a.open.hour * 60 + a.open.minute - (b.open.hour * 60 + b.open.minute))
     .map((period) => ({
       opens: clockOf(period.open),
       closes: period.close ? clockOf(period.close) : null,
-      closesNextDay: period.close
-        ? period.close.date && period.open.date
-          ? period.close.date !== period.open.date
-          : period.close.day !== period.open.day
-        : false,
+      closesNextDay: crossesMidnight(period),
+      fromDayBefore: false,
     }));
+  return [...carried, ...opening];
 }

@@ -138,7 +138,19 @@ The usual week (Google's regular schedule):
 
 <!-- fragment: typed-hours -->
 
-Google's typed {{type}} hours at this place, a separate schedule from the shop's own: {{ranges}} on {{date}}. These are generic {{type}} hours: they are not proof of any one carrier's or service's hours, so never give them as a named service's.
+Google's typed {{type}} hours at this place, a separate schedule from the shop's own: {{ranges}} on {{date}}, read from Google's schedule for the coming days. These are generic {{type}} hours: they are not proof of any one carrier's or service's hours, so never give them as a named service's.
+
+<!-- fragment: typed-hours-special -->
+
+{{date}} has special {{type}} hours: these replace the usual {{weekday}} {{type}} window.
+
+<!-- fragment: typed-hours-regular -->
+
+Google's usual {{weekday}} {{type}} hours at this place, a separate schedule from the shop's own: {{ranges}}. Google gives no dated {{type}} hours for {{date}}, so whether that day's {{type}} window differs (a holiday) is unknown: say so if you mention them. These are generic {{type}} hours: they are not proof of any one carrier's or service's hours, so never give them as a named service's.
+
+<!-- fragment: from-night-before -->
+
+until {{closes}} (open since the night before)
 
 <!-- fragment: service-unknown -->
 
