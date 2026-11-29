@@ -30,7 +30,7 @@ import { SessionLaunchCredentials } from './application/session-launch-credentia
 import { SessionLoaderResolver } from './application/session-loader.resolver';
 import { SessionLookupResolver } from './application/session-lookup.resolver';
 import { SessionNamingResolver } from './application/session-naming.resolver';
-import { SessionOwnerLoginResolver } from './application/session-owner-login.resolver';
+import { SessionOwnerGithubResolver } from './application/session-owner-github.resolver';
 import { SessionPlanFactory } from './application/session-plan.factory';
 import { SessionProjectUsage } from './application/session-project-usage.resolver';
 import { SessionPromptTyperResolver } from './application/session-prompt-typer.resolver';
@@ -376,7 +376,7 @@ const adapters: Provider[] = [
     HostUnpairedStopsSessionsDomainEventHandler,
     SessionTerminalMatchedDomainEventHandler,
     GithubPullWakesDomainEventHandler,
-    SessionOwnerLoginResolver,
+    SessionOwnerGithubResolver,
     SessionWakeRequestedDomainEventHandler,
     SessionPromptTyperResolver,
     SessionWakesProcessor,
