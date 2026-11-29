@@ -218,14 +218,20 @@ apart, as OpenClaw and Hermes do.
   and the chat gets one updated answer. Otherwise the held answer goes
   first, as it was, then the new one: an unrelated follow-up never swallows
   an answer, and nothing is merged. What was already sent stays sent, and
-  nothing done is undone. Which answer is held is fixed by when the
-  messages came and the turn ended (`isReplyHeld`, `findHeldBefore`), so
-  the delivery and the next turn agree however late either runs.
+  nothing done is undone. An answer is held only for the person's very next
+  message (past what the turn took), and only when that is words alone: a
+  voice note, an image or a quoted reply in between lets it go, so no
+  answer is ever left held with nothing to release it. Which answer is held
+  is fixed by when the messages came and the turn ended (`isReplyHeld`,
+  `findHeldBefore`), so the delivery and the next turn agree however late
+  either runs.
 - **A reply to an earlier message** (2026-11-29): a message the owner sends
   as a quoted reply to an older bubble is about that bubble. Its turn opens
   with the quoted words, never steers the work under way and holds nothing
   back. The words are read from what the chat stored (the owner's message
-  or the bot's answer); a bubble no longer kept is quoted as nothing.
+  or the bot's answer); a bubble no longer kept is quoted as nothing. A
+  voice note or an image sent as a reply opens without the quote for now:
+  what it says replaces its opening when the turn reads it.
 - **Reactions** (2026-11-24, the owner: "better the agent decide"): the
   bot's `react` tool reacts on WhatsApp to the message that opened its
   turn, from the number, as its reply is sent: in a chat the bot answers,

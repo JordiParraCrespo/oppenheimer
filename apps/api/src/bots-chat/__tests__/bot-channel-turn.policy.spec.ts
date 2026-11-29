@@ -10,7 +10,11 @@ import {
   withoutHeldMark,
 } from '../domain/bot-channel-turn.policy';
 import { BotTurnEntity } from '../domain/bot-turn.entity';
-import { whatsappContactTurn, whatsappTurn } from '../domain/bot-whatsapp-turn.policy';
+import {
+  WHATSAPP_VOICE_NOTE_OPENING,
+  whatsappContactTurn,
+  whatsappTurn,
+} from '../domain/bot-whatsapp-turn.policy';
 
 /**
  * A channel's chat (Telegram, WhatsApp) is a run of conversations, each from
@@ -128,6 +132,21 @@ describe('the owner’s message on a channel, sent while the bot works', () => {
       '> Three flights to Lisbon:\n> - 08:10, 120 €\n> - 13:40, 95 €\n\nWhich one was the cheapest?',
     );
     expect(message('Which one was the cheapest?').steer).toBe(true);
+  });
+
+  // Breaks if a quoted voice note's opening carries the quote, which reading
+  // the note then overwrites, or its marker stops being what the turn reads.
+  it('opens a quoted voice note without the quote, since its words replace the opening', () => {
+    const { turn, opening } = whatsappTurn(props, {
+      conversationId: randomUUID(),
+      whatsappAccountId: randomUUID(),
+      messageRowId: randomUUID(),
+      text: '',
+      voiceNote: true,
+      repliesTo: 'Three flights to Lisbon',
+    });
+    expect(turn.steer).toBe(false);
+    expect(opening.content).toBe(WHATSAPP_VOICE_NOTE_OPENING);
   });
 });
 

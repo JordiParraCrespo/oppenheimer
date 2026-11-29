@@ -49,14 +49,17 @@ export function channelTurn(
     /**
      * The words of the earlier message it is an explicit reply to (quoted on
      * the channel), or null: it is about that message, not a correction of
-     * the request being worked on, so it waits for a turn of its own.
+     * the request being worked on, so it waits for a turn of its own. Not
+     * carried on a voice note or an image, which wait for their own turn anyway.
      */
     repliesTo?: string | null;
   },
 ): { turn: BotTurnEntity; opening: BotMessageEntity } {
   const contact = message.contact ?? null;
   const attachments = message.attachments ?? [];
-  const repliesTo = message.repliesTo?.trim() || null;
+  // A voice note's or an image's opening is replaced by what the media says
+  // when the turn reads it, so it would lose the quote: it opens without one.
+  const repliesTo = message.pendingMedia ? null : message.repliesTo?.trim() || null;
   const turn = BotTurnEntity.queue({
     ...props,
     conversationId: message.conversationId,

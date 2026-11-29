@@ -95,6 +95,15 @@ export const FINISH_BOT_LOOP_RUN_JOB = 'finish-bot-loop-run';
 /** The order lanes run in (`BotQueueLanes`), as SQL over `bot_turn."lane"`. */
 const LANE_ORDER = `CASE "lane" WHEN 'owner' THEN 0 WHEN 'bots' THEN 1 ELSE 2 END`;
 
+/**
+ * A steer a running turn took, as SQL over `bot_turn`: its message moved into
+ * that turn, and it ended empty without ever running (`moveSteerWithin`).
+ */
+const takenSteer = (alias?: string): string => {
+  const at = alias ? `${alias}.` : '';
+  return `(${at}"steer" AND ${at}"startedAt" IS NULL AND ${at}"status" = 'completed')`;
+};
+
 /** The claim broke `UQ_bot_turn_running`: another turn of the bot is running. */
 function isRunningTaken(error: unknown): boolean {
   return isUniqueViolation(error, 'UQ_bot_turn_running');
@@ -646,15 +655,17 @@ export class BotTurnRepository
 
   async isReplyHeld(turn: BotTurnEntity): Promise<boolean> {
     if (!turn.endedAt || turn.requestedByUserId === null) return false;
-    // IDX_bot_turn_conversation. A steer the turn took was ended unstarted
-    // (`moveSteerWithin`); one stopped before it ran answers nothing either.
-    const found: unknown[] = await this.repository.query(
-      `SELECT 1 FROM bot_turn
-        WHERE "organizationId" = $1 AND "conversationId" = $2 AND id <> $3
-          AND "steer" AND "requestedByUserId" = $4
-          AND "createdAt" > $5 AND "createdAt" < $6
-          AND ("startedAt" IS NOT NULL OR "status" IN ('queued', 'running'))
-        LIMIT 1`,
+    // IDX_bot_turn_conversation. The person's next message, past the steers a
+    // turn took (`takenSteer`): held only for a steer that came in before
+    // this turn ended and was left to run as a turn of its own.
+    const [next]: { steer: boolean; early: boolean; open: boolean }[] = await this.repository.query(
+      `SELECT "steer", "createdAt" < $6 AS early,
+                ("startedAt" IS NOT NULL OR "status" IN ('queued', 'running')) AS open
+           FROM bot_turn
+          WHERE "organizationId" = $1 AND "conversationId" = $2 AND id <> $3
+            AND "requestedByUserId" = $4 AND "createdAt" > $5 AND NOT ${takenSteer()}
+          ORDER BY "createdAt", id
+          LIMIT 1`,
       [
         turn.organizationId,
         turn.conversationId,
@@ -664,12 +675,14 @@ export class BotTurnRepository
         turn.endedAt,
       ],
     );
-    return found.length > 0;
+    return next !== undefined && next.steer && next.early && next.open;
   }
 
   async findHeldBefore(turn: BotTurnEntity): Promise<BotTurnEntity | null> {
     if (!turn.steer || turn.requestedByUserId === null) return null;
-    // IDX_bot_turn_conversation.
+    // IDX_bot_turn_conversation. The person's message before this one, past
+    // the steers a turn took: its answer was held for this turn when it
+    // ended after this came in (`isReplyHeld`, from the other side).
     const record = await this.repository
       .createQueryBuilder('turn')
       .where('turn.organizationId = :organizationId AND turn.conversationId = :conversationId', {
@@ -680,11 +693,14 @@ export class BotTurnRepository
         id: turn.id,
         userId: turn.requestedByUserId,
       })
-      .andWhere('turn.createdAt < :at AND turn.endedAt > :at', { at: turn.createdAt })
+      .andWhere(`turn.createdAt < :at AND NOT ${takenSteer('turn')}`, {
+        at: turn.createdAt,
+      })
       .orderBy('turn.createdAt', 'DESC')
       .addOrderBy('turn.id', 'DESC')
       .getOne();
-    return record ? this.mapper.toDomain(record) : null;
+    if (!record?.endedAt || record.endedAt <= turn.createdAt) return null;
+    return this.mapper.toDomain(record);
   }
 
   async findRunningIn(

@@ -540,6 +540,43 @@ describe('waking a bot on WhatsApp (integration)', () => {
       expect(await turns.isReplyHeld(north)).toBe(false);
     });
 
+    // What breaks this: a voice note (or any message that is no steer) sent
+    // between a request and its correction leaving the first answer held
+    // with no turn to release it.
+    it('holds an answer only for the person’s next message, so one that is no steer lets it go', async () => {
+      const first = await running('80');
+      await wrote('81', { text: '', voiceNote: true });
+      await tick();
+      await wrote('82', { text: 'South entrance, sorry' });
+      await end(first);
+      expect(await turns.isReplyHeld(first)).toBe(false);
+
+      const voice = await turnOf('81');
+      voice.start(new Date());
+      expect(await turns.claim(voice)).toBe('claimed');
+      await end(voice);
+      expect(await turns.isReplyHeld(voice)).toBe(true);
+      expect((await turns.findHeldBefore(await turnOf('82')))?.id).toBe(voice.id);
+      expect(await turns.findHeldBefore(voice)).toBeNull();
+    });
+
+    // What breaks this: a steer the running turn took counted as the next
+    // message, so the answer is never held for the correction after it, or
+    // held for a message whose own turn took the correction.
+    it('looks past the steers a turn took, on both sides', async () => {
+      const first = await running('83');
+      await wrote('84', { text: 'Make it quick' });
+      expect(await turns.takeSteers(first, (waiting) => takesSteer(first, waiting))).toHaveLength(
+        1,
+      );
+      await tick();
+      await wrote('85', { text: 'South entrance, sorry' });
+      await end(first);
+
+      expect(await turns.isReplyHeld(first)).toBe(true);
+      expect((await turns.findHeldBefore(await turnOf('85')))?.id).toBe(first.id);
+    });
+
     // What breaks this: a quoted reply to an older bubble swallowing the
     // answer in flight, or a message sent after the answer went holding it.
     it('holds nothing for an explicit reply to an earlier message, or a message after the turn ended', async () => {
