@@ -36,6 +36,7 @@ import type { BotApprovalRequestFactory } from '../application/bot-approval-requ
 import { BotApprovalStartedPolicy } from '../application/bot-approval-started.policy';
 import type { BotAutoReviewerFactory } from '../application/bot-auto-reviewer.factory';
 import { BotChannelWakeResolver } from '../application/bot-channel-wake.resolver';
+import type { BotHeldReplyResolver } from '../application/bot-held-reply.resolver';
 import { BotModelAccessResolver } from '../application/bot-model-access.resolver';
 import { BotOpeningMediaResolver } from '../application/bot-opening-media.resolver';
 import type { BotOwnerPermissionsResolver } from '../application/bot-owner-permissions.resolver';
@@ -975,6 +976,7 @@ describe('bots chat (integration)', () => {
           conversationStartsAt: '0',
           command: 'message',
           text: `Message ${messageId}`,
+          repliesTo: null,
           metadata: { correlationId: randomUUID() },
           ...overrides,
         }),
@@ -1846,6 +1848,8 @@ describe('bots chat (integration)', () => {
       } as unknown as TurnCredentialsPort),
       // No turn here is a contact's on WhatsApp, so none is offered a voice reply.
       { maxChars: async () => null } as unknown as BotVoiceReplyResolver,
+      // No turn here is on a channel, so none has an answer held before it.
+      { before: async () => null } as unknown as BotHeldReplyResolver,
     );
   }
 

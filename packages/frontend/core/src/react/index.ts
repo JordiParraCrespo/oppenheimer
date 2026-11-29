@@ -52,7 +52,7 @@ export {
 } from './query-client';
 export { useSuspenseApiVersion } from './release.queries';
 export { shareEntities } from './share-entities';
-export { useUserSettings } from './user-settings.queries';
+export { useSetClaudeRemoteControl, useUserSettings } from './user-settings.queries';
 export {
   useMyPermissions,
   useProfile,

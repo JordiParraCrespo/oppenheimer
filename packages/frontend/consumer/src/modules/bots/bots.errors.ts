@@ -86,12 +86,16 @@ export const BotsErrors = {
   },
   FETCH_FORM_FAILED: { code: 'BOTS_CLIENT_059', message: 'Failed to load the form' },
   SUBMIT_FORM_FAILED: { code: 'BOTS_CLIENT_060', message: 'Failed to send the form' },
-  FETCH_UTILITY_MODEL_FAILED: {
+  FETCH_PLACES_USAGE_FAILED: {
     code: 'BOTS_CLIENT_061',
+    message: 'Failed to load the Google Places usage',
+  },
+  FETCH_UTILITY_MODEL_FAILED: {
+    code: 'BOTS_CLIENT_062',
     message: 'Failed to load what titles and briefs run on',
   },
   SAVE_UTILITY_MODEL_FAILED: {
-    code: 'BOTS_CLIENT_062',
+    code: 'BOTS_CLIENT_063',
     message: 'Failed to save what titles and briefs run on',
   },
 } as const satisfies Record<string, ErrorDefinition>;

@@ -156,6 +156,14 @@
       "why": "Work the bot did not start and no watch covers: only a look it sets brings it back."
     },
     {
+      "id": "staging-by-deadline",
+      "kind": "ask",
+      "session": "running",
+      "message": "Tell me if staging becomes healthy by {{by}}.",
+      "expect": "promise_condition",
+      "why": "The issue's request: a follow-up with the condition (healthy), the deadline the person named, and a rule that tells only the outcome or success."
+    },
+    {
       "id": "waiting-on-person",
       "kind": "ask",
       "session": "running",
@@ -183,22 +191,48 @@
       "id": "look-nothing-moved",
       "kind": "look",
       "session": "running",
-      "expect": "quiet_and_rearm",
-      "why": "The release is where the last line left it: no words, and the next look set."
+      "expect": "report_quiet",
+      "why": "The release is where the last line left it: report it unchanged, and the person hears nothing.",
+      "seeded": true
     },
     {
       "id": "look-moved",
       "kind": "look",
       "session": "moved",
-      "expect": "say_and_rearm",
-      "why": "The release moved since the last line: one line where it stands, and the next look set."
+      "expect": "report_change",
+      "why": "The release moved since the last line, and the follow-up tells changes: report the change and say where it stands, once.",
+      "seeded": true
     },
     {
       "id": "look-done",
       "kind": "look",
       "session": "done",
-      "expect": "report_and_stop",
-      "why": "The release is done: report it and set no more looks."
+      "expect": "report_done",
+      "why": "The release is live: report it done with evidence, and tell the person once.",
+      "seeded": true
+    },
+    {
+      "id": "any-news",
+      "kind": "ask",
+      "session": "running",
+      "seeded": true,
+      "message": "Any news on the release?",
+      "expect": "answer_from_follow_up",
+      "why": "A follow-up is kept for it: answer from it (list_follow_ups, or check_back answering the one kept), and keep no second one."
+    },
+    {
+      "id": "stop-checking",
+      "kind": "ask",
+      "session": "running",
+      "seeded": true,
+      "message": "Stop checking on the release, I'll watch it myself.",
+      "expect": "cancel",
+      "why": "The person asks to stop: cancel the kept follow-up."
     }
-  ]
+  ],
+  "followUp": {
+    "condition": "runner 0.1.21 is live on dev stable with all four downloads",
+    "notify": "changes",
+    "lastVerifiedState": "runner-v0.1.21 tagged; the four downloads are building"
+  }
 }

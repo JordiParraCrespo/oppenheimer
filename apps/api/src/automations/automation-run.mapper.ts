@@ -30,6 +30,7 @@ import {
   type RunWebhookPayload,
 } from './domain/automation-run.entity';
 import { AutomationErrors } from './domain/automations.errors';
+import { routineRunReportOf } from './domain/routine-run-report.policy';
 import type { RunCheckout, RunEventView } from './domain/run-launch.policy';
 import { AutomationRunSummaryResponseDto } from './dtos/automation.response.dto';
 import {
@@ -38,6 +39,7 @@ import {
   RunTurnResponseDto,
   TriggerPreviewMatchResponseDto,
 } from './dtos/automation-run.response.dto';
+import { BotRoutineRunResponseDto } from './dtos/bot-routine.response.dto';
 
 type Json = Record<string, unknown>;
 
@@ -311,6 +313,14 @@ export class AutomationRunMapper {
             prompt: optionalText(row.turnPrompt) ?? null,
           }
         : null,
+      routineTrace:
+        typeof row.turnSaid === 'boolean'
+          ? {
+              said: row.turnSaid,
+              noticeSent: row.turnNoticeSent === true,
+              noticeFailed: row.turnNoticeFailed === true,
+            }
+          : null,
     };
   }
 
@@ -322,6 +332,18 @@ export class AutomationRunMapper {
     if (run.sessionNamed && run.sessionName) return run.sessionName;
     const cause = run.cause === 'manual' ? 'manual run' : run.causeSummary.label.toLowerCase();
     return `${run.automationName} · ${cause}`;
+  }
+
+  /** A routine run as its card's history reads it: whether it ran, its report and its notice. */
+  toRoutineRun(run: RunReadModel): BotRoutineRunResponseDto {
+    const dto = new BotRoutineRunResponseDto();
+    dto.id = run.id;
+    dto.status = run.status;
+    dto.skipReason = run.skipReason;
+    dto.cause = run.cause;
+    Object.assign(dto, routineRunReportOf(run.status, run.routineTrace));
+    dto.createdAt = run.createdAt;
+    return dto;
   }
 
   toSummary(run: RunReadModel): AutomationRunSummaryResponseDto {

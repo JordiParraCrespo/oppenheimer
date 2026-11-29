@@ -44,6 +44,10 @@ export class RelayHostSettingsAdapter implements HostSettingsPort {
     if (preferences && !link.capabilities.includes('host.preferences')) {
       return { kind: 'not_supported' };
     }
+    // An older runner would answer without having written the switch.
+    if (change.remoteControl && !link.capabilities.includes('host.remote-control')) {
+      return { kind: 'not_supported' };
+    }
 
     const message: HostSettingsSetMessage = {
       type: 'host.settings.set',

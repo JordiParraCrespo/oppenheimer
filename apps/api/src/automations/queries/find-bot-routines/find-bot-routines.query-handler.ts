@@ -1,6 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { RUN_HISTORY_DAYS } from '@oppenheimer/shared/automations';
+import {
+  AUTOMATION_RUN_STATUSES,
+  LISTED_RUN_STATUSES,
+  RUN_HISTORY_DAYS,
+} from '@oppenheimer/shared/automations';
 import {
   AUTOMATION_REPOSITORY,
   AUTOMATION_RUN_REPOSITORY,
@@ -31,7 +35,12 @@ export class FindBotRoutinesQueryHandler
     const since = new Date(Date.now() - RUN_HISTORY_DAYS * 86_400_000);
     const ids = automations.map((automation) => automation.id);
     const [digests, webhooks] = await Promise.all([
-      this.runs.digests(query.scope, ids, since),
+      this.runs.digests(
+        query.scope,
+        ids,
+        since,
+        query.withSkips ? AUTOMATION_RUN_STATUSES : LISTED_RUN_STATUSES,
+      ),
       query.scope.organizationId
         ? this.webhooks.findViews(query.scope.organizationId, ids)
         : new Map(),

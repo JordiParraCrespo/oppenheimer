@@ -207,8 +207,9 @@ describe('composeBotSystemPrompt', () => {
   // prompts): a preference saved as a dated note that scrolls out of view; a
   // session told the task without the person's limits; a message to someone
   // else that carries what the bot knows about the person; a send changed
-  // after its yes; a bot that guesses at a host it could look at.
-  it('keeps preferences as standing rules, carries them into sessions, and shares only what is needed', () => {
+  // after its yes; a bot that guesses at a host it could look at; and
+  // (2026-11-29, #1148) a one-off instruction saved as a standing rule.
+  it('keeps preferences as standing rules at their scope, one-offs unsaved, carries them into sessions, and shares only what is needed', () => {
     const tools = [
       { name: 'remember', description: 'Saves one fact.', group: 'self' as const },
       { name: 'start_session', description: 'Starts one.', group: 'sessions' as const },
@@ -217,7 +218,10 @@ describe('composeBotSystemPrompt', () => {
     ];
     const prompt = composeBotSystemPrompt({ ...base, tools });
     expect(prompt).toContain(
-      'A preference or a correction is a standing rule: save it in the profile tier, with its reason',
+      'A preference or a correction meant from now on is a standing rule: save it in the profile tier at the scope they gave it',
+    );
+    expect(prompt).toContain(
+      'is not a preference, however it is worded: follow it and save nothing.',
     );
     expect(prompt).toContain('Memory is not a log of what happened');
     expect(prompt).toContain('Say you will remember something only after `remember` succeeded.');

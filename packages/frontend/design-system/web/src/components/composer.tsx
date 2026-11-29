@@ -89,6 +89,21 @@ function ComposerNoticeFrame({ notice, children }: { notice?: React.ReactNode; c
   );
 }
 
+/** What both composers take to write and send a draft. */
+type ComposerSendProps = Omit<React.ComponentProps<'div'>, 'onSubmit'> & {
+  value: string;
+  onValueChange: (value: string) => void;
+  onSubmit: (value: string) => void;
+  onStop?: () => void;
+  busy?: boolean;
+  disabled?: boolean;
+  /** Why the draft cannot be sent yet, though it can be written. Present: send is off and says this. */
+  sendBlockedReason?: string;
+  placeholder?: string;
+  attachments?: ComposerAttachment[];
+  onRemoveAttachment?: (id: string) => void;
+};
+
 /**
  * Composer — the prompt box: a 12px-radius field holding a growing textarea,
  * then a foot row with the tools. Focus takes the blue border and ring. Enter
@@ -145,24 +160,13 @@ function Composer({
   labels,
   className,
   ...props
-}: Omit<React.ComponentProps<'div'>, 'onSubmit'> & {
-  value: string;
-  onValueChange: (value: string) => void;
-  onSubmit: (value: string) => void;
-  onStop?: () => void;
-  busy?: boolean;
-  disabled?: boolean;
-  /** Why the draft cannot be sent yet, though it can be written. Present: send is off and says this. */
-  sendBlockedReason?: string;
+}: ComposerSendProps & {
   /**
    * Send with nothing written: what is sent needs no text (a blank terminal).
    * Holds only while no file is attached: a file rides a written task, so the
    * text is required again as soon as one is.
    */
   allowEmpty?: boolean;
-  placeholder?: string;
-  attachments?: ComposerAttachment[];
-  onRemoveAttachment?: (id: string) => void;
   /** Present: shows the attach button. */
   onAttach?: () => void;
   /** An emoji button, after the attach button. */
@@ -332,20 +336,9 @@ function ComposerPill({
   labels,
   className,
   ...props
-}: Omit<React.ComponentProps<'div'>, 'onSubmit'> & {
-  value: string;
-  onValueChange: (value: string) => void;
-  onSubmit: (value: string) => void;
-  onStop?: () => void;
-  busy?: boolean;
-  disabled?: boolean;
-  /** Why the draft cannot be sent yet, though it can be written. Present: send is off and says this. */
-  sendBlockedReason?: string;
+}: ComposerSendProps & {
   /** Send with nothing written, while no file rides along (a blank terminal). */
   allowEmpty?: boolean;
-  placeholder?: string;
-  attachments?: ComposerAttachment[];
-  onRemoveAttachment?: (id: string) => void;
   /** Present: shows Add files at the line's start. */
   onAttach?: () => void;
   /** An emoji button, after Add files at the line's start. */

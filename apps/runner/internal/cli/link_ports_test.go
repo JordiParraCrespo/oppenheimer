@@ -62,16 +62,22 @@ func echoServer(t *testing.T) int {
 
 func portsHandler(t *testing.T, listeners sessionListeners) (*linkHandler, *capturedLink) {
 	t.Helper()
+	return portsHandlerOver(t, portsapp.New(portsapp.Options{Listeners: listeners}))
+}
+
+// portsHandlerOver is a linked handler whose ports route reads ports.
+func portsHandlerOver(t *testing.T, ports *portsapp.Service) (*linkHandler, *capturedLink) {
+	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	sent := &capturedLink{}
 	h := &linkHandler{
 		app: &App{}, logger: logger, client: sent, reporter: link.NewReporter("run-test", sent, logger),
-		attachments: map[uint32]*attachment{}, decided: map[string]bool{},
-		life: context.Background(), lanes: newLanes(),
-		ports: portsapp.New(portsapp.Options{Listeners: listeners}), tunnels: map[uint32]*tunnel{},
-		opening: map[uint32]bool{},
+		decided: map[string]bool{},
+		life:    context.Background(), lanes: newLanes(),
+		ports: ports,
 	}
 	t.Cleanup(func() { h.lanes.close(time.Second) })
+	h.startPorts()
 	h.Connected(context.Background(), 1)
 	return h, sent
 }
@@ -208,8 +214,7 @@ func TestPortCloseWhileDiallingClosesWhatTheDialOpens(t *testing.T) {
 	}()
 	port := ln.Addr().(*net.TCPAddr).Port
 	gate := make(chan struct{})
-	h, sent := portsHandler(t, sessionListeners{})
-	h.ports = portsapp.New(portsapp.Options{Listeners: gatedListeners{sessionListeners{portsSession: {port}}, gate}})
+	h, sent := portsHandlerOver(t, portsapp.New(portsapp.Options{Listeners: gatedListeners{sessionListeners{portsSession: {port}}, gate}}))
 
 	h.Message(context.Background(), message(t, link.TypePortOpen, map[string]any{
 		"commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e", "sessionId": portsSession,
@@ -233,4 +238,10 @@ func TestPortCloseWhileDiallingClosesWhatTheDialOpens(t *testing.T) {
 			t.Fatal("port.opened was sent for an attachment the relay hung up")
 		}
 	}
+}
+
+// tunnelByID is the tunnel open under id, or nil.
+func (h *linkHandler) tunnelByID(id uint32) *link.Tunnel {
+	t, _ := h.streams.Get(id).(*link.Tunnel)
+	return t
 }

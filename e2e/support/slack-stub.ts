@@ -3,8 +3,11 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 /**
  * A stand-in for Slack's Web API (`slack.com/api`), for a bot's own Slack app.
  *
- * It serves the two calls the API makes, in Slack's own shapes: `auth.test`
- * (who a bot token is) and `chat.postMessage` (an answer in a thread). A token
+ * It serves the calls the API makes, in Slack's own shapes: `auth.test`
+ * (who a bot token is), `chat.postMessage` (an answer in a thread) and
+ * `conversations.info` (a channel a routine watches: the app is in every
+ * channel but one whose id has `OUT` in it, and Slack has none whose id has
+ * `GONE`). A token
  * is accepted when it starts with {@link STUB_TOKEN_PREFIX}, and names the
  * workspace `T0STUB` and the bot user `U0<rest of the token>`; any other is
  * Slack's `invalid_auth`. Every post is kept, and `GET /_posts` answers them
@@ -34,6 +37,10 @@ function json(response: ServerResponse, status: number, body: unknown) {
 async function bodyOf(request: IncomingMessage): Promise<Record<string, unknown>> {
   let raw = '';
   for await (const chunk of request) raw += chunk;
+  const form = (request.headers['content-type'] ?? '').startsWith(
+    'application/x-www-form-urlencoded',
+  );
+  if (form) return Object.fromEntries(new URLSearchParams(raw));
   try {
     return raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
   } catch {
@@ -84,6 +91,21 @@ export async function startSlackStub(port: number) {
       };
       posts.push(post);
       return json(response, 200, { ok: true, channel: post.channel, ts: post.ts });
+    }
+    if (path === '/conversations.info') {
+      const id = String(body.channel ?? '');
+      if (!id || id.includes('GONE'))
+        return json(response, 200, { ok: false, error: 'channel_not_found' });
+      return json(response, 200, {
+        ok: true,
+        channel: {
+          id,
+          name: id.toLowerCase(),
+          is_channel: true,
+          is_member: !id.includes('OUT'),
+          is_archived: false,
+        },
+      });
     }
     return json(response, 200, { ok: false, error: 'unknown_method' });
   });

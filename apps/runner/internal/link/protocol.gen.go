@@ -137,11 +137,13 @@ const (
 	CapabilityTerminalDrive            = "terminal.drive"
 	CapabilityComputerUse              = "computer.use"
 	CapabilityBrowserUse               = "browser.use"
+	CapabilityBrowserVerified          = "browser.verified"
 	CapabilitySessionWindowsList       = "session.windows.list"
 	CapabilitySessionChangesRead       = "session.changes.read"
 	CapabilitySessionWindowAgent       = "session.window.agent"
 	CapabilityHostSettings             = "host.settings"
 	CapabilityHostPreferences          = "host.preferences"
+	CapabilityHostRemoteControl        = "host.remote-control"
 )
 
 // The `type` of every message on the link.
@@ -220,6 +222,7 @@ const (
 	TypeWhatsappState           = "whatsapp.state"
 	TypeWhatsappMessages        = "whatsapp.messages"
 	TypeWhatsappChats           = "whatsapp.chats"
+	TypeWhatsappIdentities      = "whatsapp.identities"
 	TypeWhatsappAck             = "whatsapp.ack"
 	TypeWhatsappSend            = "whatsapp.send"
 	TypeWhatsappSendVoice       = "whatsapp.send.voice"
@@ -318,6 +321,7 @@ var MessageTypes = []string{
 	TypeWhatsappState,
 	TypeWhatsappMessages,
 	TypeWhatsappChats,
+	TypeWhatsappIdentities,
 	TypeWhatsappAck,
 	TypeWhatsappSend,
 	TypeWhatsappSendVoice,
@@ -492,6 +496,8 @@ func NewMessage(messageType string) (any, bool) {
 		return new(WhatsappMessages), true
 	case TypeWhatsappChats:
 		return new(WhatsappChats), true
+	case TypeWhatsappIdentities:
+		return new(WhatsappIdentities), true
 	case TypeWhatsappAck:
 		return new(WhatsappAck), true
 	case TypeWhatsappSend:
@@ -955,17 +961,19 @@ type HostSettingsSet struct {
 	Telegram          string   `json:"telegram,omitempty"`
 	DeviceScreenWidth string   `json:"deviceScreenWidth,omitempty"`
 	ReleaseChannel    string   `json:"releaseChannel,omitempty"`
+	RemoteControl     string   `json:"remoteControl,omitempty"`
 }
 
 // HostSettings is the `host.settings` message.
 type HostSettings struct {
-	Type        string           `json:"type"`
-	CommandID   string           `json:"commandId"`
-	Browser     string           `json:"browser"`
-	Computer    string           `json:"computer"`
-	ExecMode    string           `json:"execMode"`
-	ExecAllow   []string         `json:"execAllow"`
-	Preferences *HostPreferences `json:"preferences,omitempty"`
+	Type          string           `json:"type"`
+	CommandID     string           `json:"commandId"`
+	Browser       string           `json:"browser"`
+	Computer      string           `json:"computer"`
+	ExecMode      string           `json:"execMode"`
+	ExecAllow     []string         `json:"execAllow"`
+	Preferences   *HostPreferences `json:"preferences,omitempty"`
+	RemoteControl string           `json:"remoteControl,omitempty"`
 }
 
 // HostPreferences is HostSettings.Preferences.
@@ -1043,6 +1051,10 @@ type BrowserAct struct {
 	Keys      []string `json:"keys,omitempty"`
 	Seconds   int      `json:"seconds,omitempty"`
 	Picture   bool     `json:"picture,omitempty"`
+	Snapshot  string   `json:"snapshot,omitempty"`
+	Label     string   `json:"label,omitempty"`
+	Details   []string `json:"details,omitempty"`
+	Confirm   string   `json:"confirm,omitempty"`
 }
 
 // BrowserPage is the `browser.page` message.
@@ -1057,14 +1069,18 @@ type BrowserPage struct {
 	TextTruncated bool                  `json:"textTruncated,omitempty"`
 	Image         string                `json:"image,omitempty"`
 	Closed        bool                  `json:"closed,omitempty"`
+	Snapshot      string                `json:"snapshot,omitempty"`
+	HandedOff     bool                  `json:"handedOff,omitempty"`
+	Submitted     string                `json:"submitted,omitempty"`
 }
 
 // BrowserPageElements is BrowserPage.Elements.
 type BrowserPageElements struct {
-	Ref   string `json:"ref"`
-	Role  string `json:"role"`
-	Name  string `json:"name"`
-	Value string `json:"value,omitempty"`
+	Ref           string `json:"ref"`
+	Role          string `json:"role"`
+	Name          string `json:"name"`
+	Value         string `json:"value,omitempty"`
+	Consequential bool   `json:"consequential,omitempty"`
 }
 
 // AttachmentDirectOffer is the `attachment.direct.offer` message.
@@ -1346,6 +1362,18 @@ type WhatsappKnownChat struct {
 	ChatID   string `json:"chatId"`
 	ChatKind string `json:"chatKind"`
 	ChatName string `json:"chatName,omitempty"`
+}
+
+// WhatsappIdentities is the `whatsapp.identities` message.
+type WhatsappIdentities struct {
+	Type    string                      `json:"type"`
+	Changes []WhatsappIdentitiesChanges `json:"changes"`
+}
+
+// WhatsappIdentitiesChanges is WhatsappIdentities.Changes.
+type WhatsappIdentitiesChanges struct {
+	Phone string    `json:"phone"`
+	At    time.Time `json:"at"`
 }
 
 // WhatsappAck is the `whatsapp.ack` message.

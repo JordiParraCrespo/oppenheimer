@@ -5,11 +5,14 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { configKeySealer } from '@oppenheimer/backend-core';
 import { slackTokenKeyOf } from '../config/slack.config';
+import { InboundEventsModule } from '../inbound-events/inbound-events.module';
 import { SlackBotAppResolver } from './application/slack-bot-app.resolver';
+import { SlackChannelWatchResolver } from './application/slack-channel-watch.resolver';
 import { SlackLineResolver } from './application/slack-line.resolver';
 import { ConnectSlackCommandHandler } from './commands/connect-slack/connect-slack.command-handler';
 import { ConnectSlackHttpController } from './commands/connect-slack/connect-slack.http.controller';
 import { MarkSlackWorkingCommandHandler } from './commands/mark-slack-working/mark-slack-working.command-handler';
+import { NotifySlackOwnerCommandHandler } from './commands/notify-slack-owner/notify-slack-owner.command-handler';
 import { OpenSlackOwnerLinkCommandHandler } from './commands/open-slack-owner-link/open-slack-owner-link.command-handler';
 import { OpenSlackOwnerLinkHttpController } from './commands/open-slack-owner-link/open-slack-owner-link.http.controller';
 import { ReactOnSlackCommandHandler } from './commands/react-on-slack/react-on-slack.command-handler';
@@ -20,8 +23,10 @@ import { RemoveSlackAccountHttpController } from './commands/remove-slack-accoun
 import { ReplyOnSlackCommandHandler } from './commands/reply-on-slack/reply-on-slack.command-handler';
 import { SlackAccountOrmEntity } from './database/slack-account.orm-entity';
 import { SlackAccountRepository } from './database/slack-account.repository';
+import { SlackEventSource } from './infrastructure/slack-event-source.adapter';
 import { mountSlackEventsBodyParser } from './infrastructure/slack-events-body.util';
 import { SlackWebApiGateway } from './infrastructure/slack-web-api.gateway';
+import { CheckSlackChannelsQueryHandler } from './queries/check-slack-channels/check-slack-channels.query-handler';
 import { FindSlackAccountQueryHandler } from './queries/find-slack-account/find-slack-account.query-handler';
 import { FindSlackAccountsHttpController } from './queries/find-slack-accounts/find-slack-accounts.http.controller';
 import { FindSlackAccountsQueryHandler } from './queries/find-slack-accounts/find-slack-accounts.query-handler';
@@ -52,10 +57,12 @@ const commandHandlers: Provider[] = [
   OpenSlackOwnerLinkCommandHandler,
   RemoveSlackAccountCommandHandler,
   ReceiveSlackEventCommandHandler,
+  NotifySlackOwnerCommandHandler,
   ReplyOnSlackCommandHandler,
 ];
 
 const queryHandlers: Provider[] = [
+  CheckSlackChannelsQueryHandler,
   FindSlackAccountsQueryHandler,
   FindSlackAccountQueryHandler,
   FindSlackAppSetupQueryHandler,
@@ -68,11 +75,14 @@ const queryHandlers: Provider[] = [
  * their Slack workspace and pastes its bot token and signing secret, sealed
  * here; Slack sends the app's events to `POST /v1/slack/events?bot=…`, and
  * the owner's mention or DM wakes the bot (`SlackOwnerWroteDomainEvent`, read
- * by `bots-chat`), which answers in the thread it was asked in.
+ * by `bots-chat`), which answers in the thread it was asked in. A message in a
+ * channel one of the bot's routines watches feeds the inbound-events hub
+ * (`SlackEventSource`) and fires that routine.
  */
 @Module({
   imports: [
     CqrsModule,
+    InboundEventsModule,
     TypeOrmModule.forFeature([SlackAccountOrmEntity]),
     AuthzKernelModule.forFeature([SlackResource]),
   ],
@@ -83,6 +93,7 @@ const queryHandlers: Provider[] = [
     SlackAccountMapper,
     SlackLineResolver,
     SlackBotAppResolver,
+    SlackChannelWatchResolver,
     { provide: SLACK_ACCOUNT_REPOSITORY, useClass: SlackAccountRepository },
     configKeySealer(SLACK_SEALER, {
       configKey: 'slack.tokenKey',
@@ -90,6 +101,7 @@ const queryHandlers: Provider[] = [
       keyOf: slackTokenKeyOf,
     }),
     { provide: SLACK_WEB_API, useClass: SlackWebApiGateway },
+    ...InboundEventsModule.contributeSources([SlackEventSource]),
   ],
 })
 export class SlackModule implements NestModule {

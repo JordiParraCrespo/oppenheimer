@@ -63,6 +63,7 @@ import {
   mailPlanSchema,
 } from '@oppenheimer/shared/schemas/mail';
 import type { ModelProvider } from '@oppenheimer/shared/schemas/model-provider';
+import type { PlacesUsage } from '@oppenheimer/shared/schemas/places-usage';
 import type {
   UtilityModelSettings,
   UtilityModelSettingsDto,
@@ -137,6 +138,7 @@ function toBot(dto: BotResponseDto): BotEntity {
     dto.sections,
     dto.avatarFace,
     dto.unread,
+    dto.urgentNoticesTo ?? null,
   );
 }
 
@@ -204,6 +206,15 @@ function toRoutine(dto: BotRoutineResponseDto): BotRoutineEntity {
     dto.lastRun ? { status: dto.lastRun.status, createdAt: new Date(dto.lastRun.createdAt) } : null,
     new Date(dto.updatedAt),
     dto.webhook ? toRoutineWebhook(dto.webhook) : null,
+    dto.recentRuns.map((run) => ({
+      id: run.id,
+      status: run.status,
+      skipReason: run.skipReason ?? null,
+      report: run.report ?? null,
+      notice: run.notice ?? null,
+      createdAt: new Date(run.createdAt),
+    })),
+    dto.pausedReason ?? null,
   );
 }
 
@@ -805,6 +816,13 @@ export class BotsRepository {
     return callApi(BotsErrors.CLEAR_LOOP_FAILED, async (api) => {
       await api.result(heyApiSdk.clearBotLoop({ path: { id } }));
     });
+  }
+
+  /** The workspace's Google Places calls this month, each kind beside its free calls (`/places-usage`). */
+  findPlacesUsage(): Promise<PlacesUsage> {
+    return callApi(BotsErrors.FETCH_PLACES_USAGE_FAILED, (api) =>
+      api.body(heyApiSdk.findPlacesUsage()),
+    );
   }
 
   /** What the bot's chat has spent (`/usage`): its turns by model, its calls outside them by purpose. */

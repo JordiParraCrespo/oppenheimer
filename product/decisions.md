@@ -2027,6 +2027,21 @@ one its decision belongs to:
   filter menu, for each session that comes to wait on the reader and each
   agent notice, in a tab they are not looking at (`design/console/inbox.md`, "A
   notification in this browser").
+- `design/sessions/agent-tools.md` §3 left the wake in a session's chat as
+  the prompt it typed, so every pull request event and wake note showed as
+  if the person had sent it. On 2026-11-29 the owner asked for the wake
+  and not the line: the chat leaves out every line the host frames as
+  `<oppenheimer from=…>` (a pull request's event, a wake the agent set, a
+  child's report), and the agent's answer reads on in the turn before it.
+  The terminal still shows the line as typed.
+- `design/sessions/agent-tools.md` §3 woke a session on every comment and
+  review by an insider, its owner's included. An agent comments with `gh`
+  under its owner's login, so its own "retest" woke it again, twice when it
+  commented twice. On 2026-11-29 a comment or review by one of the session
+  owner's own GitHub accounts, matched on GitHub's user id rather than the
+  login a rename changes, wakes none of their sessions; a check, a merge and
+  anyone else's words still do. The owner talks to their agent in the
+  console, not on the pull request.
 - `design/console/inbox.md`, "Its own page, and a deck" (2026-11-24),
   put Done, Snooze, Deprioritize and Delete over the card and Later on it,
   with E, S, L and a swipe left for Later. The same day the owner asked for
@@ -2168,6 +2183,18 @@ one its decision belongs to:
   session's plus took no room while it stepped aside, so the tabs narrowed
   when a session was created. Tabs are now 160px, and the plus keeps its room
   on New session ("no layout shift when creating a new session").
+- `research/cloud-agents.md` §5 A proposed Remote Control (`--rc`) for host
+  sessions and nothing ran it. Since 2026-11-26 a host's own switch,
+  `runner remote-control on`, starts its Claude Code sessions with it, so
+  they open in the Claude app too; a switch in the console is the next
+  pull request ("Remote Control for host sessions" in
+  `design/sessions/cloud-agents.md`).
+- `design/sessions/cloud-agents.md` ("Remote Control for host sessions",
+  2026-11-26) made Remote Control a switch per host, `runner remote-control
+  on`. On 2026-11-29 the owner asked for one switch for the account: "Show
+  sessions in the Claude app" in Settings, Agents, which the control plane
+  sends to every host at its hello and when it changes; the command only
+  shows it now.
 - `design/console/inbox.md` ("A finished turn, a long wait, and a mute",
   2026-11-24) told a session left amber or blue for thirty minutes with a
   browser notification. On 2026-11-27 the owner asked for that reminder to
@@ -3033,6 +3060,12 @@ one its decision belongs to:
   until it goes back to work or is marked Done, timed from a stored
   `reportAt`.
 
+- 2026-11-29: **a bot looks up local businesses on Google Places** (`design/bots/bots.md` §4.7, `places_search` and `place_details`, issue #1140). Until now a question like "when does this shop open" was answered from web search snippets. The branch is resolved by its address before any hours are read, and only for that branch; a date's special hours replace the usual ones inside the seven days Google dates them; generic typed hours (`PICKUP`) and a named service's hours are never given as each other's, and a named service's hours stay unknown until the operator's own page says them. Where to search is only what the person said or shared, never a device location.
+
+- 2026-11-29: **a workspace's Google Places key lives in Settings, not in the deployment's environment** (`design/bots/bots.md` §4.7). The first build read one deployment key (`BOTS_GOOGLE_PLACES_KEY`); the owner asked for it in Settings. It is now a Model providers row like Groq's and ElevenLabs', a key sealed per workspace, so Google bills each workspace's own project and each key is its own rate-limit bucket. The eval prices the tools: about $0.044 a question at list price over its five kinds of question, and about 1,600 questions a month within Google's free calls.
+
+- 2026-11-29: **bots never spend past Google's free Places calls** (`design/bots/bots.md` §4.7). The owner chose a hard cap at the free tier over a budget. Every Places call is counted before it is sent, per workspace, SKU and Google's Pacific billing month; one past the free calls is refused and the bot falls back to web search; Settings shows the month's count. It replaces the same day's "billed to the workspace's own project" with "kept within its free calls".
+
 ## The roadmap
 
 - 2026-09-26: directory created with the order 0.2 Git/GitHub, 0.3
@@ -3124,6 +3157,21 @@ one its decision belongs to:
   Slack with one app per bot instead of one per workspace.
 - 2026-11-28: **every Inbox card has Done** (`design/console/inbox.md`, "Done on every card"): a waiting session and a pending bot approval get Done on the dock, E and a swipe right like every other card; Done writes only the occurrence's mark (and still takes up a task an agent made), never answers or stops the source, and the dock and a notice say the agent keeps waiting. Reverses 2026-11-24's "no Done while something waits on an answer".
 - 2026-11-28: A session's long messages reach a bot whole (`design/sessions/agent-tools.md` §8, `design/foundations/protocol.md`): a transcript answer stops at its size limit with a resume cursor that picks up at the exact character, instead of quoting 1,500 characters a part and losing a long page's middle; the runner sends a Claude Code text over the chat view's 24 KB cut in pieces the API joins before redacting.
+- 2026-11-29: **a correction keeps its scope** (`design/bots/bots.md` §4.1, "A correction keeps its scope", #1148): a bot follows a one-off instruction ("keep it brief for today's meeting") without saving it, saves a standing one at the scope the person gave it, and lets a later explicit change replace it; the dream neither promotes a one-off nor lets a bot's newer inference undo what the person said. Refines 2026-11-06's "a correction above all". Prompts only.
+- 2026-11-29: A Gmail watch can **follow items by state** (`design/channels/mail.md` §5, opt in with a trigger's `track`): on its first watch, a re-enable or a gap in its reads it searches its query over the last few days once (at most 50 mails) and tells the items' current states as one wake, never one per old mail; afterwards it wakes only on a changed state, so a reminder stays quiet and two shipments of one order stay apart. Every other watch still starts from now (2026-11-04).
+- 2026-11-28: safety learned from Linq and dots texting
+  (`design/channels/answering-on-telegram-and-whatsapp.md` §7): a late
+  message wakes no turn, a bot does not write first into a chat that
+  stopped answering, a contact's "stop" is kept, Settings marks those
+  chats, and the owner's WhatsApp on a new phone is held until confirmed;
+  an urgent `notify` also reaches the owner on a channel they chose
+  (`design/bots/bots.md`).
 - 2026-11-29: `web_fetch` finds in a page (`design/bots/bots.md`, the tools table): an optional literal `find` searches the whole text read, past the start the tool shows, and answers at most five passages with their headings; a page fetched without it answers exactly as before. Every turn offering it is told that search finds sources and the page verifies them, to take a detail from the source responsible for it, cite it, and call what it could not confirm unverified (`scripts/evals/bot-web-research`).
+- 2026-11-29: **the owner's channel chat hears one line, then the outcome, and a correction replaces a stale answer** (`design/channels/answering-on-telegram-and-whatsapp.md` §4, issue #1147): a question answered without tools gets only its answer; work gets one acknowledgement before its first tool call (later steps stay in the console, a steer earns one more line); a message the work never took holds back that answer, and the next turn says with `[replaces]` whether its answer replaces it, else the held answer goes first; a quoted reply to an earlier message answers that message and steers nothing; a contact's turn never sends as it goes. A group's bot also keeps out of a question about it that one person answered for another (§6, slice 5).
+- 2026-11-29: Bots sign in through the person and submit only on a card of their own (`design/bots/bots.md` §4.2, "Signing in and submitting", #1143): `use_browser`'s `handoff` shows the same profile at the same page in a window on the host until the person closes it; a ref is bound to the page state it was read from and to its control; a click on a consequential control is refused, and `submit_in_browser` (card-only, per call, every preset) presses it only while the page still shows the approved details as whole values (text or field values), reporting success only when the confirmation shows and never pressing twice. Replaces "stop at a sign-in" and "ask in the chat before anything that buys" in the browser prompt.
+- 2026-11-29: A bot's promise to check back is a kept follow-up (`design/bots/bot-subscriptions.md` §7.4, #1150): `check_back` stores one row per condition, with a deadline, a rule for when the person hears and the last verified state; its checks go on from the existing check-back queue without the bot calling again, each reports unchanged, changed, done (with evidence) or unverified, an unchanged or unverified check stays quiet, a success is confirmed once, promising the same thing again answers where it stands, and the person or the bot can list and cancel it. Changes 2026-11-23's chains with "no table".
+- 2026-11-29: **a recap is four plain sentences** (`design/bots/bots.md`, "A built-in catch-up"): what was done, where it stands, what waits on the person with a pick, the one next move, with no headings, bullets or status tags, in the bots' built-in `recap`, the runner's session note and the repository's `recap` skill (`recall`, the week's catch-up, keeps its longer brief); the repository's `ketchup` skill is folded into `recap` (`/recap all` is its queue view). Replaces 2026-11-08's capsule, threads and problems brief.
+- 2026-11-29: **a routine's card says why it was quiet** (`design/bots/bot-routines.md` §7, issue #1144): the Routines tab shows the health of each Gmail account a routine watches (from one `gmail_watch_check` row per account the minute's poll already writes; disconnected, failing and a lost history are never drawn as "nothing changed"), and its recent runs with skips and their reason, each run's report (`quiet` or `replied`) and its Inbox notice (`sent` or `failed`) as separate fields, derived from what the turn kept. No log row per event, no stored mail, no extra scheduler, heartbeat or model turn.
+- 2026-11-29: **Routines watch Slack channels** (`design/channels/slack-for-bots.md` §2a, `design/automations/automations-architecture.md` slice 5): a bot's routine runs on new messages in channels its own Slack app is in, optionally one author's, thread replies only when asked; membership and scopes checked on save (`AUTOMATIONS_016`) and again when a run starts (`slack_access`), and access lost (the app's token refused, disconnected or uninstalled, a channel left, archived or deleted) pauses the routines watching it (`slack_access_lost`), said on the Routines tab, and resuming checks again and moves the routine to the bot's app as it is now; unwatched channels kept nowhere; one run per message however often Slack retries; message text untrusted; a run posts nothing to Slack. DMs, edits, deletions, reactions, the app's own messages and mentions of it stay out.
 - 2026-11-29: Session titles and pull request briefs run on the workspace's choice (`design/foundations/control-plane.md`, "The model is the workspace's choice"; `design/pull-requests/pull-requests.md`, the brief): Settings → Model providers, Titles & briefs, picks Automatic (the server's `LLM_*`, as before), one of the workspace's own bot providers and a model (its credential, so its prompts and code reach only that provider), or Off (nothing is sent; titles from the prompt's words, the description in a brief's place). Replaces the deployment-only model for both.
 - 2026-11-29: A host's preferences are chosen from the console (`design/runner/runner.md` §13, "A host's preferences"): Settings → Hosts, a host's Settings…, sets idle stop, agent updates, WhatsApp, Telegram, the device screen width and the release channel on the host's runner over the link (`host.settings.set`, gated on `host.preferences`); the runner saves them in `config.json` and restarts to apply them. A variable in the runner's environment still wins and is shown as set on the host. Replaces setting them only before `runner install`.

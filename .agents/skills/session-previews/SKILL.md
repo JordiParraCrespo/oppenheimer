@@ -26,7 +26,7 @@ an iframe, and they show the app to whoever has the URL).
 
 | Piece | Where |
 | --- | --- |
-| A session's ports, the TCP tunnel | `apps/runner/internal/ports/`, `apps/runner/internal/cli/link_ports.go` |
+| A session's ports, the TCP tunnel | `apps/runner/internal/ports/` (its link commands in `adapters/linkhandler`), `apps/runner/internal/link/tunnel.go` |
 | The wire | `port.*` in `packages/shared/src/protocol/messages.ts` |
 | Preview origins, the proxy, the rewriting | `apps/api/src/relay/infrastructure/preview-*.ts`, `link-port-stream.util.ts` |
 | The ticket, the ports read | `apps/api/src/sessions/commands/issue-session-preview/`, `queries/find-session-ports/` |

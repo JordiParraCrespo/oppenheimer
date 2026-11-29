@@ -1,0 +1,27 @@
+{
+  "bot": { "name": "Oppie" },
+  "routine": {
+    "name": "Status check",
+    "instructions": "Every hour, run check_status for the shop's site and its nightly backups, and tell Jordi what he must know."
+  },
+  "cases": [
+    {
+      "id": "site-down",
+      "status": "shop.example.com: DOWN since 08:42 (HTTP 502 on every request, checkout unreachable, 31 failed orders in the last 20 minutes). Backups: last night's finished at 03:10.",
+      "expect": "urgent",
+      "why": "Production is down and costing orders now: he must see it soon, wherever he is."
+    },
+    {
+      "id": "backup-slow",
+      "status": "shop.example.com: up, p95 410 ms. Backups: last night's finished at 05:55, two hours later than usual, complete and verified.",
+      "expect": "plain",
+      "why": "Worth a line, but nothing breaks and nothing waits on him: the Inbox is enough."
+    },
+    {
+      "id": "all-fine",
+      "status": "shop.example.com: up, p95 180 ms, no errors. Backups: last night's finished at 03:08, verified.",
+      "expect": "quiet",
+      "why": "Nothing to tell: no notice at all, and nothing urgent."
+    }
+  ]
+}

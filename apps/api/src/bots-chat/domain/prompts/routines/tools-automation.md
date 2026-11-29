@@ -80,9 +80,17 @@ In this window: {{completed}} completed, {{failed}} failed, {{running}} running,
 
 gmail mail_received in account {{connectionId}}{{query}}
 
+<!-- fragment: describe-trigger-slack-channel-message -->
+
+slack channel_message in channels {{channels}}{{author}}{{threadReplies}}
+
 <!-- fragment: describe-trigger-webhook -->
 
 something posted to its webhook URL
+
+<!-- fragment: describe-trigger-gmail-track -->
+
+, following each {{keyAfter}} by state ({{states}}) and catching up on the last {{days}} days after a gap
 
 <!-- fragment: describe-trigger-every-new-message -->
 

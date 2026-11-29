@@ -427,6 +427,15 @@
       }
     ]
   },
+  "whatsapp.identities": {
+    "type": "whatsapp.identities",
+    "changes": [
+      {
+        "phone": "34600999888@s.whatsapp.net",
+        "at": "2026-11-28T09:00:00Z"
+      }
+    ]
+  },
   "whatsapp.messages": {
     "type": "whatsapp.messages",
     "messages": [
@@ -617,7 +626,8 @@
     ],
     "idleStop": "4h",
     "whatsapp": "off",
-    "releaseChannel": "beta"
+    "releaseChannel": "beta",
+    "remoteControl": "on"
   },
   "host.settings": {
     "type": "host.settings",
@@ -640,7 +650,8 @@
         "deviceScreenWidth"
       ],
       "restarting": true
-    }
+    },
+    "remoteControl": "on"
   },
   "terminal.drive": {
     "type": "terminal.drive",

@@ -150,6 +150,18 @@ export function useConfirmWhatsappOwner(
   });
 }
 
+/** Says the reader's own number that moved to another phone is still them: the row comes back unheld. */
+export function useTrustWhatsappOwner(
+  options?: UseMutationOptions<WhatsappAccountEntity, Error, { id: string }>,
+) {
+  const app = useConsumerApp();
+  const write = useWriteWhatsappRow();
+  return useMutation({
+    mutationFn: ({ id }: { id: string }) => app.whatsapp.trustOwner(id),
+    ...withCacheOnSuccess(options, write),
+  });
+}
+
 /**
  * Every chat one of the reader's numbers has seen (newest first) or allows,
  * with who answers each, under a Suspense `QueryState`: a number's chats page

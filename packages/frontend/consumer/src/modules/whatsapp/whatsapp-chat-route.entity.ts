@@ -1,3 +1,4 @@
+import type { WhatsappChatHealth } from '@oppenheimer/shared/schemas/whatsapp';
 import type { WhatsappChatGrantEntity } from './whatsapp-chat-grant.entity';
 
 /** Who answers a chat: no one, the number's default bot, or one bot. */
@@ -9,7 +10,10 @@ export type WhatsappChatAnswer =
 /**
  * One chat one of the reader's numbers has seen (or allows with no message
  * kept): a group or a person, how much of it the number keeps, when it last
- * wrote, and who answers it there (`answer`), read off its grant.
+ * wrote, who answers it there (`answer`), read off its grant, and how an
+ * allowed chat stands (`health`): `stopped` while its person asked the number
+ * to stop writing, `unanswered` when the number's last messages there went
+ * unanswered.
  */
 export class WhatsappChatRouteEntity {
   constructor(
@@ -23,6 +27,7 @@ export class WhatsappChatRouteEntity {
     public readonly lastAt: Date | null,
     /** Its grant while it is answered; null when no one answers it. */
     public readonly grant: WhatsappChatGrantEntity | null,
+    public readonly health: WhatsappChatHealth = 'ok',
   ) {}
 
   get isGroup(): boolean {

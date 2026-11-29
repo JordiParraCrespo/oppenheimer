@@ -7,7 +7,8 @@ import type {
 } from '@oppenheimer/shared/protocol';
 import { RUNNER_LINK_CLOSE_CODES } from '@oppenheimer/shared/protocol';
 import type { HostPresencePort } from '../../hosts/application/host-presence.port';
-import { HOST_PRESENCE } from '../../hosts/hosts.di-tokens';
+import type { HostRemoteControlPort } from '../../hosts/application/host-remote-control.port';
+import { HOST_PRESENCE, HOST_REMOTE_CONTROL } from '../../hosts/hosts.di-tokens';
 import type { RunnerLink } from '../../links/application/link-registry.port';
 import type {
   RecordSessionEventsPort,
@@ -39,6 +40,8 @@ export class RelayEventsProcessor {
     private readonly presence: HostPresencePort,
     @Inject(SESSION_RECONCILIATION)
     private readonly reconciliation: SessionReconciliationPort,
+    @Inject(HOST_REMOTE_CONTROL)
+    private readonly remoteControl: HostRemoteControlPort,
   ) {}
 
   async onHello(
@@ -74,6 +77,16 @@ export class RelayEventsProcessor {
       link.runId,
       link.epoch,
       hello.sessions.map((session) => session.sessionId),
+    );
+    // The owner's "Show sessions in the Claude app", which may have changed
+    // while the host was away. Not awaited: the runner's answer must not hold
+    // the hello, and a failure costs only the switch, sent again next hello.
+    void this.remoteControl.sendToHost(link.hostId).catch((error) =>
+      this.logger.warn({
+        message: 'the account’s remote control switch could not be sent to a host',
+        hostId: link.hostId,
+        error: String(error),
+      }),
     );
     this.logger.log({
       message: 'runner link up',

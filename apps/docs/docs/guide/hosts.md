@@ -91,6 +91,10 @@ A bot can look at a host's screen and use its mouse and keyboard once it is turn
 
 A bot can also drive a browser of its own on a host, once you ask it to turn that on or run `runner browser on` there: [Bots using a browser](./browser-use.md).
 
+## Reaching sessions from the Claude app
+
+Turn on **Show sessions in the Claude app** in Settings, Agents, Claude Code, and every host's Claude Code sessions also open in the Claude app, under the claude.ai account its `claude` is signed in as, from their next start or restart. It needs a claude.ai login, not an API key.
+
 ## Updates
 
 The runner keeps itself on the current signed release. It checks at boot and every six hours, then waits for a quiet moment (no agent working, no terminal attached) for up to 24 hours before updating; urgent updates apply within 15 minutes. A new version that will not stay up is rolled back automatically. Sessions keep running through an update; open terminals reconnect in a few seconds.

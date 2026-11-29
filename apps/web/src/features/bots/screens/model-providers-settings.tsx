@@ -34,54 +34,58 @@ export function ModelProvidersSettingsScreen() {
       {deployment && !deployment.bot_providers ? (
         <Callout className="mb-4">{t('settings.modelProviders.unavailable')}</Callout>
       ) : null}
-      <PillTabs
-        size="sm"
-        className="mb-4"
-        aria-label={t('settings.modelProviders.tabs.label')}
-        value={tab}
-        onValueChange={(next) => setTab(next as ModelProviderTab)}
-      >
-        {MODEL_PROVIDER_TABS.map((id) => (
-          <PillTab
-            key={id}
-            value={id}
-            count={id === 'providers' ? <ConnectedProvidersCount /> : undefined}
-          >
-            {t(`settings.modelProviders.tabs.${id}`)}
-          </PillTab>
-        ))}
-      </PillTabs>
-      {tab === 'providers' ? (
-        <QueryState key="providers">
-          <QueryState.Pending>
-            <ModelProvidersSkeleton />
-          </QueryState.Pending>
-          <QueryState.Error fallback={t('settings.modelProviders.loadFailed')} />
-          <QueryState.Data>
-            <ModelProviders />
-          </QueryState.Data>
-        </QueryState>
-      ) : tab === 'utility' ? (
-        <QueryState key="utility">
-          <QueryState.Pending>
-            <UtilityModelSkeleton />
-          </QueryState.Pending>
-          <QueryState.Error fallback={t('settings.modelProviders.utility.loadFailed')} />
-          <QueryState.Data>
-            <UtilityModelSection />
-          </QueryState.Data>
-        </QueryState>
-      ) : (
-        <QueryState key="voice">
-          <QueryState.Pending>
-            <VoiceSettingsSkeleton />
-          </QueryState.Pending>
-          <QueryState.Error fallback={t('settings.modelProviders.voice.loadFailed')} />
-          <QueryState.Data>
-            <VoiceSettingsSection />
-          </QueryState.Data>
-        </QueryState>
-      )}
+      {/* The tabs sit 16px over what they switch, not the page's 40px between sections. */}
+      <div className="flex flex-col gap-4">
+        <PillTabs
+          size="sm"
+          aria-label={t('settings.modelProviders.tabs.label')}
+          value={tab}
+          onValueChange={(next) => setTab(next as ModelProviderTab)}
+        >
+          {MODEL_PROVIDER_TABS.map((id) => (
+            <PillTab
+              key={id}
+              value={id}
+              count={id === 'providers' ? <ConnectedProvidersCount /> : undefined}
+            >
+              {t(`settings.modelProviders.tabs.${id}`)}
+            </PillTab>
+          ))}
+        </PillTabs>
+        <div className="flex flex-col gap-10">
+          {tab === 'providers' ? (
+            <QueryState key="providers">
+              <QueryState.Pending>
+                <ModelProvidersSkeleton />
+              </QueryState.Pending>
+              <QueryState.Error fallback={t('settings.modelProviders.loadFailed')} />
+              <QueryState.Data>
+                <ModelProviders />
+              </QueryState.Data>
+            </QueryState>
+          ) : tab === 'utility' ? (
+            <QueryState key="utility">
+              <QueryState.Pending>
+                <UtilityModelSkeleton />
+              </QueryState.Pending>
+              <QueryState.Error fallback={t('settings.modelProviders.utility.loadFailed')} />
+              <QueryState.Data>
+                <UtilityModelSection />
+              </QueryState.Data>
+            </QueryState>
+          ) : (
+            <QueryState key="voice">
+              <QueryState.Pending>
+                <VoiceSettingsSkeleton />
+              </QueryState.Pending>
+              <QueryState.Error fallback={t('settings.modelProviders.voice.loadFailed')} />
+              <QueryState.Data>
+                <VoiceSettingsSection />
+              </QueryState.Data>
+            </QueryState>
+          )}
+        </div>
+      </div>
     </>
   );
 }
