@@ -432,7 +432,7 @@ function identityRefusal(query: ProductQuery, listing: ProductListing): string |
   const own = naming([listing.ownName, listing.model, listing.mpn]);
   const refusesOwn = REFUSING.some((kind) => own.includes(kind));
   const verdicts =
-    refusesOwn || own.includes('names')
+    refusesOwn || own.includes('names') || !saysOnlyItsOptions(listing, query.model)
       ? own
       : [...own, ...naming([listing.groupName, listing.groupModel])];
   const refusal = REFUSING.find((kind) => verdicts.includes(kind));
@@ -464,6 +464,29 @@ function identityRefusal(query: ProductQuery, listing: ProductListing): string |
   }
   return null;
 }
+
+/**
+ * Whether a variant's own fields say only which option of its group it is,
+ * so the group's name is what names it: a name made of its own attribute
+ * values and sizes ("Negro", "128 GB / Negro", "Blanco XL"), and a model or
+ * MPN that is a code sharing no word with the model asked for. A short name
+ * that names anything else ("S24 Ultra", "Pro - Blanco", "Funda Negro") is
+ * not, and the listing is refused as not stating the model.
+ */
+function saysOnlyItsOptions(listing: ProductListing, model: string): boolean {
+  const options = new Set(Object.values(listing.attributes).flatMap(fold));
+  const wanted = new Set(fold(model));
+  const nameIsOptions =
+    listing.ownName === null ||
+    fold(listing.ownName).every((word) => options.has(word) || SIZE_WORD.test(word));
+  const codeIsCode = [listing.model, listing.mpn]
+    .filter(isText)
+    .every((code) => fold(code).every((word) => !wanted.has(word) && !OTHER_MODEL_WORDS.has(word)));
+  return nameIsOptions && codeIsCode;
+}
+
+/** A size or a capacity in a variant's name: "128", "gb", "256gb", "1tb". */
+const SIZE_WORD = /^(\d+([.,]\d+)?(gb|tb|mb|ml|l|w|cm|mm)?|gb|tb|mb|ml|cm|mm)$/;
 
 /** What one identity field says of the model asked for. */
 type Naming = 'names' | 'silent' | 'other-model' | 'not-the-product' | 'not-new';

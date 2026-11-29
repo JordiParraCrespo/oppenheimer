@@ -279,7 +279,7 @@ describe('BotProductToolsFactory', () => {
       'Galaxy S24: not new (UsedCondition): a used or refurbished offer is not the product asked for.',
     );
     expect(content.split('\n')[0]).toBe(
-      '5 verified offers for Galaxy S24 (any variant) in Spain at or below 300.00 EUR item price.',
+      '6 verified offers for Galaxy S24 (any variant) in Spain at or below 300.00 EUR item price.',
     );
     expect(content).toContain(
       '- 199.00 EUR item price at moviles.example (seller: not stated), InStock, condition not stated; delivered total 199.00 EUR with 0.00 EUR shipping as stated.',
@@ -294,6 +294,16 @@ describe('BotProductToolsFactory', () => {
       '- 229.00 EUR item price at moviles.example (seller: not stated), InStock, Nuevo;',
     );
     expect(content).toContain('- 239.00 EUR item price at moviles.example');
+    // A short variant name under the group's: only one that says its options is the group's model.
+    expect(content).toContain('- 262.00 EUR item price at moviles.example');
+    for (const name of ['S24 Ultra', 'Galaxy S23 128GB Negro', 'Funda Negro']) {
+      expect(content).toMatch(
+        new RegExp(`${name}: (the listing does not state|something sold|not the model)`),
+      );
+    }
+    for (const price of ['259.00', '260.00', '261.00']) {
+      expect(content).not.toContain(`- ${price} EUR item price`);
+    }
   });
 
   it('holds a date-only price validity to the end of that day in Spain, never later, and refuses a date not on the calendar', async () => {

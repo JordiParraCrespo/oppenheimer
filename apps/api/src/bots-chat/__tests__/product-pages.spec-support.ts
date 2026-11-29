@@ -290,6 +290,19 @@ export const GALAXY_PAGE = page(
     ],
   },
   {
+    '@type': 'ProductGroup',
+    name: 'Samsung Galaxy S24',
+    hasVariant: ['S24 Ultra', 'Galaxy S23 128GB Negro', 'Funda Negro', '128 GB / Negro'].map(
+      (name, index) => ({
+        '@type': 'Product',
+        name,
+        sku: `S24-SHORT-${index}`,
+        color: 'Negro',
+        offers: IN_STOCK(259 + index),
+      }),
+    ),
+  },
+  {
     '@type': 'Product',
     name: 'Samsung Galaxy S24 pantalla edge-to-edge',
     brand: 'Samsung',
