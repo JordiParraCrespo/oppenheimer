@@ -19,9 +19,8 @@ import { IconButton } from './icon-button';
  * - `DictationFrame`: a plain multi-line field that takes dictation: the
  *   field with the mic in its bottom-right corner (the field keeps room for
  *   it on the right), and the recorder under it while dictating.
- * - `ComposerContextMeter`: how full the model's context is, a 16px pie in
- *   a 28px round button (an outlined circle, the used share a wedge inside
- *   it, so it never reads as a spinner) in blue (amber from 80%), the
+ * - `ComposerContextMeter`: how full the model's context is, a 16px ring in
+ *   a 28px round button, the used share drawn in blue (amber from 80%), the
  *   share itself in its name and title; a click compacts the thread.
  * - `ComposerMenu`: what opens above the composer while typing `/` or `@`,
  *   or from the + button: groups under 11px eyebrows, 32px rows of a glyph,
@@ -183,10 +182,8 @@ function DictationFrame({
   );
 }
 
-const RING_R = 7;
-/** The wedge is a circle stroked as wide as it is across, so its dash is a slice. */
-const WEDGE_R = 2.5;
-const WEDGE_C = 2 * Math.PI * WEDGE_R;
+const RING_R = 6.5;
+const RING_C = 2 * Math.PI * RING_R;
 /** The share from which the ring takes the warning tone, as the usage popover's bars do. */
 const RING_WARN_AT = 80;
 
@@ -222,18 +219,17 @@ function ComposerContextMeter({
         props.onClick?.(event);
       }}
     >
-      {/* A pie, not an arc: a lone arc over a faint track reads as a
-          spinner, most of all beside a bot that is working. */}
       <svg aria-hidden viewBox="0 0 16 16" className="size-4 -rotate-90">
-        <circle cx="8" cy="8" r={RING_R} fill="none" strokeWidth="1.5" className="stroke-border" />
+        <circle cx="8" cy="8" r={RING_R} fill="none" strokeWidth="2" className="stroke-hover-surface" />
         <circle
           cx="8"
           cy="8"
-          r={WEDGE_R}
+          r={RING_R}
           fill="none"
-          strokeWidth={WEDGE_R * 2}
-          strokeDasharray={WEDGE_C}
-          strokeDashoffset={WEDGE_C * (1 - pct / 100)}
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeDasharray={RING_C}
+          strokeDashoffset={RING_C * (1 - pct / 100)}
           className={cn(
             'transition-[stroke-dashoffset] duration-slow ease-standard',
             pct >= RING_WARN_AT ? 'stroke-warning' : 'stroke-primary',
