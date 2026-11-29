@@ -62,7 +62,10 @@ pnpm eval:bot-places --baseline --runs 1          # what fails without the tools
 | All five, averaged | 1 | 0.6 | $0.044 |
 
 Free each month: about 1,666 questions like these (Place Details
-Enterprise's 1,000 free calls run out first). A month at 300 or 1,000
+Enterprise's 1,000 free calls run out first). `which-branch` is priced
+at the turn that asks which branch; the person's answer usually starts a
+turn with one lookup with hours, so the whole question costs about $0.052,
+and the five average about $0.048. A month at 300 or 1,000
 questions costs nothing; at 3,000, $16; at 10,000, $260. Before the
 same-name answer said not to read every branch's hours, `which-branch` read
 both in 4 of 5 runs (1.6 Enterprise calls, $0.064 a question).

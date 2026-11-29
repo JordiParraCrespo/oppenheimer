@@ -28,7 +28,7 @@ import { modelProviderKeyNotes } from '../lib/model-provider-key-note';
 import type { ModelProviderKeyTarget } from '../lib/model-provider-key-target';
 
 /**
- * The providers, bots' and voice-only ones (Groq, ElevenLabs), in two cards: Connected (a key or a sign-in) above, Not
+ * The providers, bots', voice-only ones (Groq, ElevenLabs) and a bot's tools' (Google Places), in two cards: Connected (a key or a sign-in) above, Not
  * connected below, each headed by how many it holds and in catalog order
  * within; a card with none is left out. One row each: the provider's mark and
  * name, what it serves, the key's last four characters behind a green check,

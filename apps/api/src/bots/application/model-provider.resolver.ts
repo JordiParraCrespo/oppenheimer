@@ -31,7 +31,7 @@ export class ModelProviderResolver {
     const known = this.provider(value);
     if (!isBotProvider(known)) {
       throw new AppError(BotErrors.PROVIDER_NOT_FOUND, {
-        detail: `${value} hears and speaks for voice only; no bot runs on it`,
+        detail: `${value} serves voice or a bot's tools only; no bot runs on it`,
       });
     }
     return known;

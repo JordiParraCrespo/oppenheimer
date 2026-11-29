@@ -312,6 +312,8 @@ function monthlyCost(perQuestion: Record<Sku, number>, questions: number): numbe
  * questions a month the free calls cover, and a month's bill at a few volumes.
  */
 function costReport(results: { id: string; billed: Record<Sku, number> }[]): void {
+  // `--baseline` offers no Places tools, so there is nothing to price.
+  if (process.argv.includes('--baseline')) return;
   const average = (runs: { billed: Record<Sku, number> }[]) =>
     Object.fromEntries(
       SKUS.map((sku) => [sku, runs.reduce((sum, run) => sum + run.billed[sku], 0) / runs.length]),
