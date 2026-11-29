@@ -65,6 +65,56 @@ describe('CloudChatFeed', () => {
     stop();
   });
 
+  // A reply the API refused stayed drawn as "Sending…" beside its failure,
+  // for as long as the agent worked.
+  it('stops drawing a reply as on its way when it does not reach the API', async () => {
+    vi.useFakeTimers();
+    const chat = new SessionChat();
+    const failed: unknown[] = [];
+    const source: CloudChatSource = {
+      read: vi.fn(
+        async (): Promise<CloudChatPage> => ({
+          next: 2,
+          replies: [],
+          source: 'hook',
+          lines: [
+            line({ type: 'user', uuid: 'u1', message: { role: 'user', content: 'Ship it' } }),
+            line({
+              type: 'assistant',
+              uuid: 'a1',
+              message: {
+                role: 'assistant',
+                content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'make' } }],
+              },
+            }),
+          ],
+        }),
+      ),
+      // The first reply fails, the next one lands.
+      reply: vi.fn(async () => {}).mockRejectedValueOnce(new Error('offline')),
+    };
+    const feed = new CloudChatFeed(source, chat, {
+      everyMs: 60_000,
+      onPending: () => {},
+      onReplyFailed: (error) => failed.push(error),
+    });
+    const stop = feed.start();
+    await vi.advanceTimersByTimeAsync(0);
+
+    chat.post('Hello');
+    expect(chat.snapshot().sending.map((sent) => sent.text)).toEqual(['Hello']);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(failed).toHaveLength(1);
+    expect(chat.snapshot().sending).toEqual([]);
+
+    // One that lands stays on its way until the agent takes it.
+    chat.post('Again');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(failed).toHaveLength(1);
+    expect(chat.snapshot().sending.map((sent) => sent.text)).toEqual(['Again']);
+    stop();
+  });
+
   it('sends what the composer typed, up to Enter, as one reply, and drops Escape', async () => {
     vi.useFakeTimers();
     const chat = new SessionChat();
