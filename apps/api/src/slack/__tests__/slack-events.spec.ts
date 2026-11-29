@@ -837,7 +837,7 @@ describe('a message in a channel a routine watches', () => {
     expect(delivered).toHaveLength(1);
     expect(delivered[0]).toMatchObject({
       source: 'slack',
-      deliveryId: 'Ev0001',
+      deliveryId: `${account.id}:Ev0001`,
       eventName: 'channel_message',
       payload: {
         organizationId: ORG,
@@ -866,6 +866,14 @@ describe('a message in a channel a routine watches', () => {
     // The same message under another event id is still the same message.
     await handler.execute(signed(channelMessage({}, 'Ev0002')));
     expect(delivered[2].payloadDigest).toBe(delivered[0].payloadDigest);
+  });
+
+  it('keeps a delivery id the hub can store, however long the event id Slack sends', async () => {
+    const account = app();
+    const { handler, delivered } = receiver([account], fakeSlack(), watchedHere(account));
+    await handler.execute(signed(channelMessage({}, `Ev${'9'.repeat(300)}`)));
+    expect(delivered[0].deliveryId.length).toBeLessThanOrEqual(128);
+    expect(delivered[0].deliveryId.startsWith(`${account.id}:Ev`)).toBe(true);
   });
 
   it('keeps nothing from a channel no routine watches', async () => {

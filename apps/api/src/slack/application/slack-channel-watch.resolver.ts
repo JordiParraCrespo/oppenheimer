@@ -47,7 +47,12 @@ export class SlackChannelWatchResolver {
     await this.commandBus.execute(
       new ReceiveInboundDeliveryCommand({
         source: 'slack',
-        deliveryId: typeof eventId === 'string' && eventId ? eventId.slice(0, 100) : identity,
+        // Slack's event id, within this app: the hub's delivery ids are unique across every app's,
+        // and the column holds 128 characters.
+        deliveryId:
+          typeof eventId === 'string' && eventId
+            ? `${account.id}:${eventId.slice(0, 64)}`
+            : identity,
         eventName: SLACK_DELIVERY_EVENT,
         payload: { ...toSlackDelivery(account, message) },
         // The message, not the bytes: a retry is signed anew, and is still this message.
