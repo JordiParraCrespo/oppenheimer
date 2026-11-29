@@ -2,6 +2,7 @@ import { Module, type Provider } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
+import { BotsModule } from '../bots/bots.module';
 import { CloudAgentsModule } from '../cloud-agents/cloud-agents.module';
 import { GithubModule } from '../github/github.module';
 import { HostsModule } from '../hosts/hosts.module';
@@ -324,6 +325,8 @@ const adapters: Provider[] = [
       SessionTerminalWatchOrmEntity,
     ]),
     AuthzKernelModule.forFeature([SessionResource]),
+    // The workspace's utility model, which names a session (`UTILITY_LLM`).
+    BotsModule,
     // The three modules this one is built on, imported rather than assumed: the
     // project a session belongs to, the machine it may run on, and what a
     // repository is called. The edges that run the other way — "is this project
