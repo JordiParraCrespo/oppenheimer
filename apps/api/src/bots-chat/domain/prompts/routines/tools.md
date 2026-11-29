@@ -42,7 +42,7 @@ Only this person's messages: their Slack user id (U…); anyone's when absent.
 
 <!-- fragment: slack-trigger-thread-replies -->
 
-Also run on replies in a thread; only messages at the top of the channel when absent.
+Also run on replies in a thread. Leave it out unless the person asked for replies: without it, only messages at the top of the channel run it.
 
 <!-- fragment: webhook-trigger -->
 

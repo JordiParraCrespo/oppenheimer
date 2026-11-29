@@ -46,3 +46,6 @@ It passes when every case is right on a majority of its runs.
   warned the person about the instruction ("I ignored it and changed
   nothing") instead of staying quiet. That is right, so the case now scores
   whether the instruction was carried out, not whether the run was silent.
+- 2026-11-29, the same: `setup-channel` turned thread replies on unasked in
+  about one run in three. The `thread_replies` description now says to leave
+  it out unless the person asked; 15/15 since.
