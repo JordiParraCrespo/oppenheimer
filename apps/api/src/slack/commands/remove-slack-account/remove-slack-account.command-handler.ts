@@ -20,6 +20,10 @@ export class RemoveSlackAccountCommandHandler
 
   async execute({ scope, accountId }: RemoveSlackAccountCommand): Promise<void> {
     const found = await this.accounts.findOwnById(scope, accountId);
-    if (found.isSome()) await this.accounts.delete(found.unwrap());
+    if (found.isNone()) return;
+    const account = found.unwrap();
+    // Every routine watching its channels is paused, in the delete's transaction.
+    account.remove();
+    await this.accounts.delete(account);
   }
 }

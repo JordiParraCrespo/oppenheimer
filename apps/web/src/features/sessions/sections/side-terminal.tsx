@@ -1,20 +1,13 @@
-import {
-  Button,
-  DropZone,
-  EmptyState,
-  HostLinkChrome,
-  Terminal,
-} from '@oppenheimer/design-system-web';
+import { DropZone, EmptyState, Terminal } from '@oppenheimer/design-system-web';
 import { useSessionStream } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { TerminalFailure } from '../components/terminal-failure';
-import { TimeAway } from '../components/time-away';
 import { useFilePaste } from '../hooks/use-file-paste';
 import { useTerminal } from '../hooks/use-terminal';
 import { hostLinkLabels } from '../lib/host-link-labels';
 import { hostLinkPhaseOf } from '../lib/host-link-phase';
-import { HostLinkFix } from './host-link-fix';
+import { TerminalHostLink } from './terminal-host-link';
 
 /**
  * One of the session's shells in the side pane: tmux window `window` (1 and
@@ -90,21 +83,13 @@ export function SideTerminal({
           </div>
         ) : null}
         {phase ? (
-          <HostLinkChrome
-            elapsed={
-              phase === 'offline' && awaySince !== null ? (
-                <TimeAway since={new Date(awaySince)} />
-              ) : undefined
-            }
-            fix={<HostLinkFix host={host} />}
+          <TerminalHostLink
+            phase={phase}
+            awaySince={awaySince}
+            host={host}
             showLive={false}
-          >
-            {phase === 'reconnecting' ? (
-              <Button variant="ghost" size="xs" onClick={retryNow}>
-                {t('sessions.session.retryNow')}
-              </Button>
-            ) : null}
-          </HostLinkChrome>
+            onRetryNow={retryNow}
+          />
         ) : null}
       </Terminal>
     </DropZone>

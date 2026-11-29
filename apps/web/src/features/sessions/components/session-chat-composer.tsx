@@ -261,7 +261,6 @@ export function SessionChatComposer({
                 : t('sessions.chat.composer.placeholderAnyAgent')
           }
           above={above}
-          layout="inline"
           dictation={dictationSlots(dictation)}
           onAttach={handOff ? () => picker.current?.click() : undefined}
           emoji={<ComposerEmojiButton draft={draft} setDraft={setDraft} />}

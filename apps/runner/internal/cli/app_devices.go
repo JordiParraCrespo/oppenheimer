@@ -124,10 +124,11 @@ and change nothing on the way:
   comments still open;
 - your helpers: ` + "`runner sessions children`" + `.
 
-Then answer in this order, in plain words: where things stand (at most five
-bullets); each thread in one line, opening with its state (done, open, in
-progress, blocked, not started); what waits on the person, with your pick;
-and the one next move. Say "unknown" for what you could not find.
+Then answer in four sentences of plain words, in this order, and nothing
+else: what was done; where it stands (done, open, in progress, blocked), with
+the pull request's link; what waits on the person, with your pick, or
+"Nothing waits on you."; and the one next move. No headings, bullets or
+status tags. Say "unknown" for what you could not find.
 
 ## When you finish a task
 

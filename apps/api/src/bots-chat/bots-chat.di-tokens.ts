@@ -11,6 +11,10 @@ export const BOT_STREAM = Symbol('BOT_STREAM');
 /** The engines a turn runs on (`@oppenheimer/backend-agents`), bound once per process. */
 export const BOT_ENGINE = Symbol('BOT_ENGINE');
 export const WEB_PAGE = Symbol('WEB_PAGE');
+/** Local businesses on Google Places, read-only (`places_search`, `place_details`). */
+export const PLACES = Symbol('PLACES');
+/** Bots' Google Places calls counted per month, kept within Google's free calls. */
+export const PLACES_USAGE_REPOSITORY = Symbol('PLACES_USAGE_REPOSITORY');
 export const OWNER_HOSTS = Symbol('OWNER_HOSTS');
 export const BOT_CONVERSATION_SUMMARY_REPOSITORY = Symbol('BOT_CONVERSATION_SUMMARY_REPOSITORY');
 /** What is said to a bot, apart from its turns: Clear history's deletes, joined into the turn repository's transaction. */
@@ -22,8 +26,8 @@ export const BOT_ATTACHMENT_FILES = Symbol('BOT_ATTACHMENT_FILES');
 export const BOT_SUBSCRIPTION_REPOSITORY = Symbol('BOT_SUBSCRIPTION_REPOSITORY');
 /** Where a bot's hand-off is owed its stall check. */
 export const BOT_STALL_CHECKS = Symbol('BOT_STALL_CHECKS');
-/** Where a bot's `check_back` looks are owed their turn. */
-export const BOT_CHECK_BACKS = Symbol('BOT_CHECK_BACKS');
+/** The follow-ups bots promised with `check_back`, and the jobs that check them. */
+export const BOT_FOLLOW_UP_REPOSITORY = Symbol('BOT_FOLLOW_UP_REPOSITORY');
 export const BOT_GOAL_REPOSITORY = Symbol('BOT_GOAL_REPOSITORY');
 export const BOT_LOOP_REPOSITORY = Symbol('BOT_LOOP_REPOSITORY');
 export const BOT_USAGE_REPOSITORY = Symbol('BOT_USAGE_REPOSITORY');

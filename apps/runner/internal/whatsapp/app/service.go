@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 const (
@@ -55,6 +56,9 @@ type Service struct {
 	publisher Publisher
 	// chats is the device's last list of chats, handed to every new link.
 	chats []domain.KnownChat
+	// identities is the device's last list of moves to another phone, handed
+	// to every new link.
+	identities []domain.IdentityChange
 	// inFlight is when each message was last handed to the link, until its
 	// ack; a flush skips what was handed on less than ackTimeout ago.
 	inFlight map[string]time.Time
@@ -141,6 +145,7 @@ func (s *Service) LinkUp(ctx context.Context) {
 	s.mu.Unlock()
 	s.publish()
 	s.publishChats()
+	s.publishIdentities()
 	s.Flush(ctx)
 }
 
@@ -172,7 +177,7 @@ func (s *Service) Link(ctx context.Context) error {
 	s.pairing = false
 	if err != nil {
 		s.mu.Unlock()
-		s.set(domain.Status{State: domain.StateUnlinked, Reason: domain.Fit(err.Error(), 200)})
+		s.set(domain.Status{State: domain.StateUnlinked, Reason: wiretext.Fit(err.Error(), 200)})
 		return nil
 	}
 	s.pairedAt = s.now()
@@ -397,6 +402,25 @@ func (s *Service) publishChats() {
 	}
 }
 
+// Identities keeps the numbers that moved to another phone and hands them to
+// the link. A list lost to a link that is down goes with the next LinkUp.
+func (s *Service) Identities(changes []domain.IdentityChange) {
+	s.mu.Lock()
+	s.identities = changes
+	s.mu.Unlock()
+	s.publishIdentities()
+}
+
+func (s *Service) publishIdentities() {
+	s.mu.Lock()
+	publisher, changes := s.publisher, s.identities
+	s.mu.Unlock()
+	if publisher == nil || changes == nil {
+		return
+	}
+	publisher.Identities(changes)
+}
+
 // Connected is the device online.
 func (s *Service) Connected(phone, name string) {
 	s.set(domain.Status{State: domain.StateConnected, Phone: phone, Name: name})
@@ -420,7 +444,7 @@ func (s *Service) LoggedOut(reason string) {
 	s.mu.Lock()
 	s.chats = nil
 	s.mu.Unlock()
-	s.set(domain.Status{State: domain.StateLoggedOut, Reason: domain.Fit(reason, 200)})
+	s.set(domain.Status{State: domain.StateLoggedOut, Reason: wiretext.Fit(reason, 200)})
 }
 
 func (s *Service) set(status domain.Status) {

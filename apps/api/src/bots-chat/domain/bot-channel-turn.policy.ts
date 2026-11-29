@@ -4,6 +4,7 @@ import {
   type BotTurnLane,
   type BotTurnOrigin,
   isChannelOrigin,
+  parseBotSlashCommand,
 } from '@oppenheimer/shared';
 import { BotMessageEntity, type BotPendingMedia } from './bot-message.entity';
 import { peelReplyMarks } from './bot-reply-mark.policy';
@@ -28,7 +29,8 @@ export type ChannelTurnProps = Omit<
  * last request, they reach it at its next tool call, so it can answer in
  * between and carry on (`takesSteer`), instead of waiting for the work to
  * end. Media and images wait for a turn of their own, which reads them when
- * it starts.
+ * it starts, and so does an explicit reply to an earlier message: its
+ * opening quotes that message (`quoting`), which is what it answers.
  */
 export function channelTurn(
   props: ChannelTurnProps,
@@ -45,10 +47,29 @@ export function channelTurn(
      * contact's (`turnReach`), and steers nothing.
      */
     contact?: BotContactChat;
+    /**
+     * The words of the earlier message it is an explicit reply to (quoted on
+     * the channel), or null: it is about that message, not a correction of
+     * the request being worked on, so it waits for a turn of its own. A voice
+     * note or an image carries it with its pending media; a `/command` opens
+     * as written.
+     */
+    repliesTo?: string | null;
   },
 ): { turn: BotTurnEntity; opening: BotMessageEntity } {
   const contact = message.contact ?? null;
   const attachments = message.attachments ?? [];
+  const quote = message.repliesTo?.trim() || null;
+  // A voice note's or an image's opening is replaced by what the media says
+  // when the turn reads it, so its quote waits with the media
+  // (`BotOpeningMediaResolver` puts it back). A skill's `/command`, read from
+  // the opening's start, opens as written, a photo's caption included.
+  const command = parseBotSlashCommand(message.text) !== null;
+  const pendingMedia =
+    message.pendingMedia && quote && !command
+      ? { ...message.pendingMedia, quote }
+      : message.pendingMedia;
+  const repliesTo = !message.pendingMedia && !command ? quote : null;
   const turn = BotTurnEntity.queue({
     ...props,
     conversationId: message.conversationId,
@@ -56,7 +77,10 @@ export function channelTurn(
     lane: 'owner',
     sourceKey: message.sourceKey,
     steer:
-      contact === null && !message.pendingMedia && maySteer(true, message.text, attachments.length),
+      contact === null &&
+      quote === null &&
+      !message.pendingMedia &&
+      maySteer(true, message.text, attachments.length),
     contact,
   });
   const opening = BotMessageEntity.createNew({
@@ -65,13 +89,30 @@ export function channelTurn(
     conversationId: message.conversationId,
     turnId: turn.id,
     role: 'user',
-    content: message.text,
+    content: repliesTo === null ? message.text : quoting(repliesTo, message.text),
     steps: [],
     position: 0,
-    pendingMedia: message.pendingMedia ?? null,
+    pendingMedia: pendingMedia ?? null,
     attachments,
   });
   return { turn, opening };
+}
+
+/**
+ * The opening of an explicit reply on a channel: the message it replies to as
+ * a quote, then what was written, the way the chat showed it.
+ */
+function quoting(repliesTo: string, text: string): string {
+  const quote = repliesTo
+    .split('\n')
+    .map((line) => `> ${line}`)
+    .join('\n');
+  return `${quote}\n\n${text}`;
+}
+
+/** What a read media message says, after the message it replied to when it was a reply. */
+export function withQuote(words: string, quote: string | undefined): string {
+  return quote ? quoting(quote, words) : words;
 }
 
 /**
@@ -80,10 +121,16 @@ export function channelTurn(
  * tool ("On it, checking your sessions") goes out then, so the person hears
  * from it at once rather than when the work is done, and the turn's end sends
  * only what came after its last call. Any other channel turn (an answer to
- * the bot's ask of another) still answers once, at its end.
+ * the bot's ask of another) still answers once, at its end, and so does a
+ * contact's: a group reads what is sent, so nothing a turn wrote on its way
+ * there (what it found, how it went about it) reaches it.
  */
-export function sendsAsItGoes(turn: { origin: BotTurnOrigin; lane: BotTurnLane }): boolean {
-  return isChannelOrigin(turn.origin) && turn.lane === 'owner';
+export function sendsAsItGoes(turn: {
+  origin: BotTurnOrigin;
+  lane: BotTurnLane;
+  contact?: BotContactChat | null;
+}): boolean {
+  return isChannelOrigin(turn.origin) && turn.lane === 'owner' && !turn.contact;
 }
 
 /** One stored line of a turn, as the reply at its end reads it. */
@@ -120,24 +167,39 @@ export function unsentTexts(lines: readonly ChannelTurnLine[], asItGoes: boolean
 }
 
 /**
- * What a turn that sends as it goes owes its chat while it runs: the texts
- * it stored, sent together once a run of tool calls begins
- * (`startsToolRun`). Texts stay owed until a send is confirmed (`sent`), so
- * one that did not go (the host offline a moment) goes with the next.
+ * What a turn that sends as it goes owes its chat while it runs: one short
+ * acknowledgement per message of the person's, not a running commentary.
+ * What the bot wrote before its first run of tool calls goes out once that
+ * run begins (`startsToolRun`); what it writes between later runs stays in
+ * the console, until a message the person steered in (`steered`) is owed
+ * its own line. Texts stay owed until a send is confirmed (`sent`), so one
+ * that did not go (the host offline a moment) goes with the next run; a text
+ * the turn stored twice (a model call retried after it) goes once. The
+ * `[replaces]` mark is never sent (`peelReplyMarks`).
  */
 export class SaidAsItGoes {
   private owed: string[] = [];
+  private acknowledged = false;
 
   /** A line the turn stored: the words to send now, or null. */
   stored(line: { role: string; content: string }): string | null {
-    if (line.role === 'assistant' && line.content.trim()) this.owed.push(line.content);
-    else if (startsToolRun(line) && this.owed.length > 0) return this.owed.join('\n\n');
+    if (line.role === 'assistant') {
+      const text = peelReplyMarks(line.content).text.trim();
+      if (text && !this.acknowledged && !this.owed.includes(text)) this.owed.push(text);
+    } else if (startsToolRun(line) && this.owed.length > 0) return this.owed.join('\n\n');
     return null;
   }
 
-  /** The words `stored` handed out went to the chat. */
+  /** The words `stored` handed out went to the chat: this message has had its line. */
   sent(): void {
     this.owed = [];
+    this.acknowledged = true;
+  }
+
+  /** The person's message reached the turn mid-work: the bot's next line before a call answers it. */
+  steered(): void {
+    this.owed = [];
+    this.acknowledged = false;
   }
 }
 
@@ -196,6 +258,36 @@ export function channelReplyOf(
   if (notice) return notice;
   if (turn.status === 'cancelled') return 'Stopped.';
   return 'Done, with nothing to say here. The console has the details.';
+}
+
+/**
+ * Whether an owner's channel turn said its answer replaces the one held back
+ * before it (`REPLACES_HELD_MARK`, on any text it wrote).
+ */
+export function replacesHeld(texts: readonly string[]): boolean {
+  return texts.some((text) => peelReplyMarks(text).replaces);
+}
+
+/** An owner's channel reply as the chat reads it: the `[replaces]` mark off. */
+export function withoutHeldMark(reply: string): string {
+  return peelReplyMarks(reply).replaces ? peelReplyMarks(reply).text : reply;
+}
+
+/**
+ * The answers held back before a turn that its delivery releases, oldest
+ * first. A turn's answer is held when the person wrote again before it went
+ * (`BotHeldReplyResolver`); `links` walk back from the turn being delivered,
+ * each the answer held for the turn after it and whether that later turn
+ * said it replaces it. An answer nobody replaced goes before the later one,
+ * so an unrelated follow-up never swallows it; a replaced one is never sent.
+ */
+export function releasedHeldReplies(
+  links: readonly { held: string; replacedByNext: boolean }[],
+): string[] {
+  return links
+    .filter((link) => !link.replacedByNext)
+    .map((link) => link.held)
+    .reverse();
 }
 
 /** A channel conversation's start in a chat, and the bot it is with. */

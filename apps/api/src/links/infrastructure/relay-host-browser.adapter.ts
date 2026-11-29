@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import type { BrowserActMessage } from '@oppenheimer/shared/protocol';
+import { BROWSER_UNVERIFIED_ACTIONS, type BrowserActMessage } from '@oppenheimer/shared/protocol';
 import type {
   HostBrowserOutcome,
   HostBrowserPort,
@@ -16,6 +16,8 @@ import { LINK_REGISTRY, LINK_REPLIES } from '../links.di-tokens';
  * to load (15) and read it.
  */
 export const HOST_BROWSER_REPLY_GRACE_MS = 75_000;
+
+const UNVERIFIED: ReadonlySet<string> = new Set(BROWSER_UNVERIFIED_ACTIONS);
 
 /**
  * `HostBrowserPort` over the runner link: `browser.act` with a fresh
@@ -41,11 +43,16 @@ export class RelayHostBrowserAdapter implements HostBrowserPort {
     const link = this.links.find(hostId);
     if (!link) return { kind: 'host_offline' };
     if (!link.capabilities.includes('browser.use')) return { kind: 'not_supported' };
-
+    const verified = link.capabilities.includes('browser.verified');
+    // Fails closed: what presses or types goes only to a runner that checks it.
+    if (!verified && !UNVERIFIED.has(request.action)) return { kind: 'not_supported' };
+    // An older runner names no snapshot, so a model holds none to send it.
+    const { snapshot, ...rest } = request;
     const message: BrowserActMessage = {
       type: 'browser.act',
       commandId: commandId ?? randomUUID(),
-      ...request,
+      ...rest,
+      ...(verified && snapshot ? { snapshot } : {}),
     };
     const waitMs = (request.seconds ?? 0) * 1000 + HOST_BROWSER_REPLY_GRACE_MS;
     // Waiting before sending, so an answer faster than this line cannot be missed.

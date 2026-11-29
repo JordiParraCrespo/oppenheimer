@@ -1,3 +1,4 @@
+import { isChannelStop } from '@oppenheimer/shared';
 import type { WhatsappMessageDraft } from './whatsapp-message.types';
 import { sameWhatsappNumber } from './whatsapp-number.policy';
 import { isWhatsappVoiceNote } from './whatsapp-voice-note.policy';
@@ -18,6 +19,9 @@ export type WhatsappOwnerCommand = 'message' | 'new' | 'stop' | 'help';
  *   spare phone or what a bot sent), groups, the number's chat with itself,
  *   anyone who is not the owner, and everyone while no owner is confirmed.
  *   A stranger gets no line on WhatsApp.
+ * - `held`: the owner wrote, but their number moved to another phone since
+ *   they were last confirmed: stored, waking no one, until they
+ *   confirm in Settings; told so at most once a day.
  */
 export type WhatsappInboundAction =
   | {
@@ -27,13 +31,20 @@ export type WhatsappInboundAction =
       switchName: string | null;
       voiceNote: boolean;
     }
+  | { kind: 'held' }
   | { kind: 'ignore' };
 
 /** What the account knows of who may talk: its own number and its confirmed owner's. */
 export interface WhatsappInboundAccount {
   phone: string | null;
   ownerPhone: string | null;
+  /** The owner's number moved to another phone since they were last confirmed. */
+  isOwnerHeld?: boolean;
 }
+
+/** Sent at most once a day to a held owner, never anything a model wrote. */
+export const WHATSAPP_OWNER_MOVED_LINE =
+  'Your WhatsApp moved to a new phone. Confirm it is you in Oppenheimer, under Settings → WhatsApp, and I will answer again.';
 
 /** The owner's `/help`; names the chat's bot when one answers. */
 export function whatsappHelpLine(botName: string | null): string {
@@ -44,6 +55,10 @@ export function whatsappHelpLine(botName: string | null): string {
 /** Sent when the owner writes and no Oppenheimer bot answers the chat. */
 export const WHATSAPP_NO_BOT_LINE =
   'No bot answers here yet. Choose one in Oppenheimer, under Settings → WhatsApp.';
+
+/** Sent once a batch, quoting the newest of the owner's messages that came late. */
+export const WHATSAPP_LATE_LINE =
+  'I was offline when you sent this, so I did not act on it. Send it again if you still need it.';
 
 /** Sent when `/new` closed the conversation. */
 export const WHATSAPP_NEW_LINE = 'Started a new conversation.';
@@ -89,6 +104,7 @@ export function whatsappInboundAction(
   ) {
     return { kind: 'ignore' };
   }
+  if (account.isOwnerHeld) return { kind: 'held' };
   if (isWhatsappVoiceNote(message)) {
     return { kind: 'owner', command: 'message', text: '', switchName: null, voiceNote: true };
   }
@@ -123,8 +139,18 @@ export function whatsappInboundAction(
  *   or replied to, which left a group set to a bot looking unanswered.
  * - Never the number's own messages, its chat with itself, a chat it does
  *   not allow, or a voice note without a caption, which no one hears yet.
+ *
+ * `stop` is a person's message, in their own chat, that only asks the number
+ * to stop writing to them (`isChannelStop`): it wakes no one, and the chat is
+ * stopped until they write again. A group is never stopped this way.
  */
-export type WhatsappContactAction = { kind: 'contact'; text: string } | { kind: 'ignore' };
+export type WhatsappContactAction =
+  | { kind: 'contact'; text: string }
+  | { kind: 'stop' }
+  | { kind: 'ignore' };
+
+/** Sent once, by the number itself, when a person asked it to stop writing to them. */
+export const WHATSAPP_STOPPED_LINE = 'Okay, I will stop. Write here any time if you want me back.';
 
 export function whatsappContactAction(
   account: WhatsappInboundAccount,
@@ -141,6 +167,7 @@ export function whatsappContactAction(
     return { kind: 'ignore' };
   }
   if (isWhatsappVoiceNote(message)) return { kind: 'ignore' };
+  if (message.chatKind === 'direct' && isChannelStop(message.text)) return { kind: 'stop' };
   const text = message.text.trim() || (message.media ? `[${message.media}]` : '');
   return text ? { kind: 'contact', text } : { kind: 'ignore' };
 }

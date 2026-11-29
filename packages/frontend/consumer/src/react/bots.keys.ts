@@ -63,6 +63,7 @@ export const botsKeys = {
   groupList: () => [...botsKeys.groupLists()] as const,
   providers: () => [...botsKeys.all, 'provider'] as const,
   providerList: () => [...botsKeys.providers(), 'list'] as const,
+  placesUsage: () => [...botsKeys.providers(), 'places-usage'] as const,
   // Under `providers()`: a key or sign-in changed changes what it can run on.
   utilityModel: () => [...botsKeys.providers(), 'utility'] as const,
   // Apart from `providers()`: a sign-in that lands refreshes the list, and must

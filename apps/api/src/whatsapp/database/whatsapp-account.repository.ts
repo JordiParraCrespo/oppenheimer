@@ -68,6 +68,9 @@ export class WhatsappAccountRepository
       ownerCodeHash: _ownerCodeHash,
       ownerCodeExpiresAt: _ownerCodeExpiresAt,
       ownerCodeAttempts: _ownerCodeAttempts,
+      ownerConfirmedAt: _ownerConfirmedAt,
+      ownerMovedAt: _ownerMovedAt,
+      ownerMovedToldAt: _ownerMovedToldAt,
       ...changes
     } = this.mapper.toPersistence(account);
     await this.repository.update(
@@ -80,6 +83,9 @@ export class WhatsappAccountRepository
             ownerCodeHash: null,
             ownerCodeExpiresAt: null,
             ownerCodeAttempts: 0,
+            ownerConfirmedAt: null,
+            ownerMovedAt: null,
+            ownerMovedToldAt: null,
           }
         : changes,
     );
@@ -119,7 +125,9 @@ export class WhatsappAccountRepository
         ? await this.repository.query(
             `UPDATE whatsapp_account
                 SET "ownerPhone" = $5, "ownerPendingPhone" = NULL, "ownerCodeHash" = NULL,
-                    "ownerCodeExpiresAt" = NULL, "ownerCodeAttempts" = 0, "updatedAt" = now()
+                    "ownerCodeExpiresAt" = NULL, "ownerCodeAttempts" = 0,
+                    "ownerConfirmedAt" = now(), "ownerMovedAt" = NULL, "ownerMovedToldAt" = NULL,
+                    "updatedAt" = now()
               WHERE ${where}`,
             [...params, account.ownerPhone],
           )
@@ -128,6 +136,17 @@ export class WhatsappAccountRepository
             params,
           );
     return affected === 1;
+  }
+
+  async saveOwnerMove(account: WhatsappAccountEntity): Promise<void> {
+    await this.repository.update(
+      { id: account.id, organizationId: account.organizationId, userId: account.userId },
+      {
+        ownerConfirmedAt: account.ownerConfirmedAt,
+        ownerMovedAt: account.ownerMovedAt,
+        ownerMovedToldAt: account.ownerMovedToldAt,
+      },
+    );
   }
 
   async delete(account: WhatsappAccountEntity): Promise<void> {

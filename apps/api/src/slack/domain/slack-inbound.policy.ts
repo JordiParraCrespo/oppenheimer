@@ -2,6 +2,7 @@ import {
   BOT_IMAGE_MAX_BYTES,
   BOT_IMAGE_MIME_TYPES,
   BOT_MESSAGE_IMAGES_MAX,
+  isLateChannelMessage,
 } from '@oppenheimer/shared';
 
 /**
@@ -84,6 +85,10 @@ export const SLACK_LINKED_LINE =
 
 /** Sent when the owner's `stop` asked the thread's running turn to stop. */
 export const SLACK_STOP_LINE = 'Stopping.';
+
+/** Sent in the thread of an owner's message that reached us late, which wakes nothing. */
+export const SLACK_LATE_LINE =
+  'I was offline when you sent this, so I did not act on it. Send it again if you still need it.';
 
 const LINK = /^link\s+([A-Za-z0-9_-]{8,64})$/i;
 const STOP = /^stop[.!]?$/i;
@@ -232,6 +237,35 @@ export function slackPlainText(
 export function slackTsPosition(ts: string): string | null {
   const match = /^(\d{1,12})\.(\d{6})$/.exec(ts);
   return match ? `${match[1]}${match[2]}`.replace(/^0+(?=\d)/, '') : null;
+}
+
+/**
+ * Whether a message, by its `ts` (when it was sent, seconds since the epoch),
+ * reached us more than `CHANNEL_LATE_AFTER_MINUTES` later (Slack retried
+ * late): it wakes nothing. A `ts` that is not one is not late.
+ */
+export function isLateSlackMessage(ts: string, now: Date): boolean {
+  const match = /^(\d{1,12})\.(\d{6})$/.exec(ts);
+  if (!match) return false;
+  const sentAt = new Date(Number(match[1]) * 1000 + Math.floor(Number(match[2]) / 1000));
+  return isLateChannelMessage(sentAt, now);
+}
+
+/** An events request's body as JSON; anything that is not an object reads as empty. */
+export function slackPayloadOf(body: Buffer): Record<string, unknown> {
+  try {
+    const value: unknown = JSON.parse(body.toString('utf8'));
+    return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Slack's `url_verification`, answered with its challenge, cut to 200 characters. */
+export function slackChallengeOf(payload: Record<string, unknown>): { challenge?: string } {
+  return payload.type === 'url_verification' && typeof payload.challenge === 'string'
+    ? { challenge: payload.challenge.slice(0, 200) }
+    : {};
 }
 
 /** The longest name a mention is read by, in characters. */

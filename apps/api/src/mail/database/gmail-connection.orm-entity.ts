@@ -8,6 +8,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import type { GmailWatchCheckOrmEntity } from './gmail-watch-check.orm-entity';
 
 /**
  * A person's Gmail grant, one per Google
@@ -20,6 +21,7 @@ import {
   unique: true,
 })
 @Index('IDX_gmail_connection_user', ['userId'])
+@Index('UQ_gmail_connection_organization_id', ['organizationId', 'id'], { unique: true })
 @Check('CHK_gmail_connection_status', `"status" IN ('active', 'revoked')`)
 export class GmailConnectionOrmEntity {
   @PrimaryGeneratedColumn('uuid')
@@ -57,4 +59,7 @@ export class GmailConnectionOrmEntity {
 
   @UpdateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   updatedAt!: Date;
+
+  /** Its `gmail_watch_check`, when a read joins it (`leftJoinAndMapOne`); not a column. */
+  watchCheck?: GmailWatchCheckOrmEntity | null;
 }

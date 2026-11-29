@@ -74,6 +74,7 @@ import { transcriptPageSchema, transcriptReadSchema } from './transcript.js';
 import {
   whatsappAckSchema,
   whatsappChatsSchema,
+  whatsappIdentitiesSchema,
   whatsappLinkSchema,
   whatsappMediaGetSchema,
   whatsappMediaSchema,
@@ -292,6 +293,15 @@ export const RUNNER_CAPABILITIES = [
    */
   'browser.use',
   /**
+   * Takes `browser.act`'s `handoff` and `submit` and its `snapshot`: the page
+   * answers with the snapshot its refs belong to and which controls submit
+   * something consequential, a ref from another snapshot or one whose control
+   * changed is refused, a plain click on a consequential control is refused,
+   * and a submit clicks only once the page still shows what was approved
+   * (`product/design/bots/bots.md` §4.2, "Signing in and submitting").
+   */
+  'browser.verified',
+  /**
    * Answers `session.windows.list`, `session.window.open` and
    * `session.window.close` with `session.windows`: the session's windows
    * after the command, so the console's Terminal tab learns the index of the
@@ -319,6 +329,13 @@ export const RUNNER_CAPABILITIES = [
    * (`product/design/bots/bots.md` §4.2, "The host's switches").
    */
   'host.settings',
+  /**
+   * Takes `remoteControl` on `host.settings.set`: the account's "Show sessions
+   * in the Claude app" switch, sent at each hello and whenever it changes
+   * (`product/design/sessions/cloud-agents.md`, "Remote Control for host
+   * sessions"). A runner without it is never sent the field.
+   */
+  'host.remote-control',
 ] as const;
 export type RunnerCapability = (typeof RUNNER_CAPABILITIES)[number];
 
@@ -1126,6 +1143,14 @@ export const hostSettingsSetSchema = z.object({
   computer: z.enum(HOST_SWITCH_STATES).optional(),
   execMode: z.enum(HOST_EXEC_MODES).optional(),
   execAllow: z.array(hostExecAllowEntrySchema).min(1).max(HOST_EXEC_ALLOW_MAX).optional(),
+  /**
+   * The account's "Show sessions in the Claude app": `on` starts this host's
+   * Claude Code sessions with Remote Control from their next start or
+   * restart. Sent only to a runner whose `hello` named `host.remote-control`;
+   * `on` is refused with `REMOTE_001` when this host's `claude` has no
+   * `--remote-control`, and nothing is written.
+   */
+  remoteControl: z.enum(HOST_SWITCH_STATES).optional(),
 });
 
 export type HostSettingsSetMessage = z.infer<typeof hostSettingsSetSchema>;
@@ -1143,6 +1168,8 @@ export const hostSettingsSchema = z.object({
    * here below what that file can carry, or a saved change would read as lost.
    */
   execAllow: z.array(z.string().max(65_536)).max(65_536),
+  /** Whether this host starts Claude Code with Remote Control; from a runner that named `host.remote-control`. */
+  remoteControl: z.enum(HOST_SWITCH_STATES).optional(),
 });
 
 export type HostSettingsMessage = z.infer<typeof hostSettingsSchema>;
@@ -1355,8 +1382,25 @@ export const BROWSER_ACTIONS = [
   'back',
   'wait',
   'close',
+  'handoff',
+  'submit',
 ] as const;
 export type BrowserAction = (typeof BROWSER_ACTIONS)[number];
+
+/**
+ * The actions a runner that did not name `browser.verified` is still sent:
+ * the ones that press, type and go back nothing. It makes none of the checks
+ * the rest need (the page state, the consequential controls), so a click
+ * there could buy or send unchecked.
+ */
+export const BROWSER_UNVERIFIED_ACTIONS = [
+  'open',
+  'read',
+  'screenshot',
+  'scroll',
+  'wait',
+  'close',
+] as const satisfies readonly BrowserAction[];
 
 /** The longest address `browser.act` opens. */
 export const BROWSER_URL_MAX = 2_048;
@@ -1374,6 +1418,19 @@ export const BROWSER_TEXT_MAX_BYTES = 24_576;
 /** An element's ref in `browser.page`, as a later `browser.act` names it. */
 export const BROWSER_REF_PATTERN = /^e[1-9][0-9]{0,3}$/;
 
+/** The page state a `browser.page`'s refs belong to, as a later `browser.act` names it. */
+export const BROWSER_SNAPSHOT_PATTERN = /^p[1-9][0-9]{0,8}$/;
+
+/** The most details a `submit` names, each a piece of text the page must still show. */
+export const BROWSER_SUBMIT_DETAILS_MAX = 8;
+
+/** The longest detail, button label or confirmation a `submit` names. */
+export const BROWSER_SUBMIT_TEXT_MAX = 200;
+
+/** How a `submit` came out: the confirmation shown, or no evidence either way. */
+export const BROWSER_SUBMIT_OUTCOMES = ['confirmed', 'unconfirmed'] as const;
+export type BrowserSubmitOutcome = (typeof BROWSER_SUBMIT_OUTCOMES)[number];
+
 /**
  * Drive a browser of the bot's own on this host
  * (`product/design/bots/bots.md` §4.2, "Using a browser"). `browser`
@@ -1390,6 +1447,24 @@ export const BROWSER_REF_PATTERN = /^e[1-9][0-9]{0,3}$/;
  * - `type` types `text` into the element `ref` names, or where the focus is;
  *   `key` presses each of `keys`, in `COMPUTER_KEY_PATTERN`'s grammar.
  * - `scroll` turns the wheel `scrollY` notches down (negative is up).
+ * - `handoff` gives the browser to the person on the host to sign in: the
+ *   runner shows the same profile, at the same page, in a window there, and
+ *   refuses every later action with `BROWSER_008` until they close it; the
+ *   next action then carries on, headless again, at the page they left.
+ *   Nothing they type reaches the link. `BROWSER_009` when the host has no
+ *   screen to show it on.
+ * - `submit` clicks the consequential control `ref` names, labelled
+ *   `label`, only when the page still shows each of `details` (else
+ *   `BROWSER_007`, nothing clicked), then waits for `confirm` to show and
+ *   answers `submitted`: `confirmed` when it did, `unconfirmed` when it did
+ *   not or the page did not settle. It is never retried.
+ *
+ * `snapshot` names the `browser.page` a `ref` was read from: a ref from
+ * another one, or one whose control is no longer the one listed, is refused
+ * with `BROWSER_007` and nothing is done. A `click` or `key` that would
+ * submit a consequential control is refused with `BROWSER_006`: that is
+ * `submit`'s. `handoff`, `submit` and `snapshot` are sent only to a runner
+ * whose `hello` named `browser.verified`.
  *
  * `picture` asks for a JPEG of the page with the answer. The host decides:
  * it acts only when the person there ran `runner browser on`, and only where
@@ -1414,6 +1489,14 @@ export const browserActSchema = z.object({
   keys: z.array(z.string().regex(COMPUTER_KEY_PATTERN)).min(1).max(COMPUTER_KEYS_MAX).optional(),
   seconds: z.number().int().min(0).max(COMPUTER_WAIT_MAX_SECONDS).optional(),
   picture: z.boolean().optional(),
+  snapshot: z.string().regex(BROWSER_SNAPSHOT_PATTERN).optional(),
+  label: z.string().min(1).max(BROWSER_SUBMIT_TEXT_MAX).optional(),
+  details: z
+    .array(z.string().min(1).max(BROWSER_SUBMIT_TEXT_MAX))
+    .min(1)
+    .max(BROWSER_SUBMIT_DETAILS_MAX)
+    .optional(),
+  confirm: z.string().min(1).max(BROWSER_SUBMIT_TEXT_MAX).optional(),
 });
 
 export type BrowserActMessage = z.infer<typeof browserActSchema>;
@@ -1427,6 +1510,8 @@ export const browserElementSchema = z.object({
   name: z.string().max(200),
   /** What a field holds now, when it holds something. */
   value: z.string().max(200).optional(),
+  /** It submits something consequential (pays, books, sends, posts): only `submit` clicks it. */
+  consequential: z.boolean().optional(),
 });
 
 /**
@@ -1452,6 +1537,12 @@ export const browserPageSchema = z.object({
     .max(Math.ceil(COMPUTER_SCREENSHOT_MAX_BYTES / 3) * 4)
     .optional(),
   closed: z.boolean().optional(),
+  /** The page state `elements`' refs belong to, from a runner that named `browser.verified`. */
+  snapshot: z.string().regex(BROWSER_SNAPSHOT_PATTERN).optional(),
+  /** After `handoff`: the person on the host has the browser. */
+  handedOff: z.boolean().optional(),
+  /** After `submit`: whether the page then showed the confirmation. */
+  submitted: z.enum(BROWSER_SUBMIT_OUTCOMES).optional(),
 });
 
 export type BrowserPageMessage = z.infer<typeof browserPageSchema>;
@@ -1904,6 +1995,7 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   whatsappStateSchema,
   whatsappMessagesSchema,
   whatsappChatsSchema,
+  whatsappIdentitiesSchema,
   whatsappAckSchema,
   whatsappSendSchema,
   whatsappSendVoiceSchema,

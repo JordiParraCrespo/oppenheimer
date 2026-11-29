@@ -133,7 +133,7 @@ func (h *linkHandler) directClosed(att *attachment) {
 		return
 	}
 	h.logger.Info("direct path closed; attachment back on the link", slog.String("attachment", att.String()))
-	att.flow.reset()
+	att.flow.Reset()
 	if err := att.pty.Redraw(); err != nil {
 		h.logger.Warn("could not ask the terminal to repaint after the direct path closed",
 			slog.String("attachment", att.String()), slog.Any("error", err))

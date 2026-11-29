@@ -264,11 +264,27 @@ export function describeTrigger(
     return promptText('routines/tools-automation.describe-trigger-webhook');
   if (trigger.source === 'gmail') {
     const query = trigger.config.filter.op === 'equals' ? trigger.config.filter.value : null;
-    return promptText('routines/tools-automation.describe-trigger-gmail-mail-received', {
+    const { track } = trigger.config;
+    const described = promptText('routines/tools-automation.describe-trigger-gmail-mail-received', {
       connectionId: trigger.config.connectionId,
       query: query
         ? ` matching "${query}"`
         : ` ${promptText('routines/tools-automation.describe-trigger-every-new-message')}`,
+    });
+    return track
+      ? `${described}${promptText('routines/tools-automation.describe-trigger-gmail-track', {
+          keyAfter: track.keyAfter,
+          states: track.states.join(', '),
+          days: String(track.reconcileDays),
+        })}`
+      : described;
+  }
+  if (trigger.source === 'slack') {
+    const { filter, threadReplies } = trigger.config;
+    return promptText('routines/tools-automation.describe-trigger-slack-channel-message', {
+      channels: trigger.config.channels.join(', '),
+      author: filter.op === 'equals' ? ` from ${filter.value}` : '',
+      threadReplies: threadReplies ? ', thread replies too' : '',
     });
   }
   const filter =

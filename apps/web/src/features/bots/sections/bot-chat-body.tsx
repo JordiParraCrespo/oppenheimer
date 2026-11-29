@@ -1,7 +1,7 @@
 import type { BotEntity } from '@oppenheimer/frontend-consumer';
 import { useBotDocuments, useUpdateBotOptimistically } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, QueryState } from '@oppenheimer/frontend-web';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BotChatScroller } from '@/features/bots/components/bot-chat-scroller';
 import { BotHello } from '@/features/bots/components/bot-hello';
@@ -9,6 +9,7 @@ import { BotPermissionChip } from '@/features/bots/components/bot-permission-chi
 import { BotTranscriptSkeleton } from '@/features/bots/components/bot-transcript-skeleton';
 import { useClearBotUnreadOnOpen } from '@/features/bots/hooks/use-bot-unread';
 import { useKeyedProvider } from '@/features/bots/hooks/use-keyed-provider';
+import { LiveLineDockContext } from '@/features/bots/hooks/use-live-line-dock';
 import { useReadBotOnOpen } from '@/features/bots/hooks/use-read-bot-on-open';
 import { ToolCallsShownContext } from '@/features/bots/hooks/use-tool-calls-shown';
 import { BotApprovalCard } from './bot-approval-card';
@@ -23,7 +24,7 @@ import { BotUsageCard } from './bot-usage-card';
 /**
  * A bot's conversation under whatever heads it: the transcript, which follows
  * the latest line while you are there and offers the way back when you scroll
- * up, and the composer, whose chips are how the bot's turns start (its model,
+ * up, what the bot is doing now pinned under it, and the composer, whose chips are how the bot's turns start (its model,
  * effort and approval level), each saved on the bot as it is picked, after
  * the meter of the room the bot has left (`BotUsage`). An empty chat greets
  * quietly (`BotHello`) over the composer's one-row layout. Its own page draws
@@ -62,34 +63,41 @@ export function BotChatBody({
   // trip later. Nothing here reads the result, and an empty
   // `notifyOnChangeProps` keeps the read's fetch states from redrawing the chat.
   useBotDocuments(bot.id, { notifyOnChangeProps: [] });
+  // The slot above the composer the transcript pins the live line into.
+  const [dock, setDock] = useState<HTMLDivElement | null>(null);
 
   return (
     <>
       <ToolCallsShownContext value={toolCallsShown}>
-        <BotChatScroller>
-          {children}
-          <QueryState>
-            <QueryState.Pending>
-              <div aria-busy>
-                <BotTranscriptSkeleton />
-              </div>
-            </QueryState.Pending>
-            <QueryState.Error fallback={t('bots.chat.loadFailed')} />
-            <QueryState.Data>
-              <BotTranscript
-                botId={bot.id}
-                hello={<BotHello name={bot.name} initials={bot.initials} face={bot.face} />}
-              />
-            </QueryState.Data>
-          </QueryState>
-          <BotUsageCard botId={bot.id} />
-        </BotChatScroller>
+        <LiveLineDockContext value={dock}>
+          <BotChatScroller>
+            {children}
+            <QueryState>
+              <QueryState.Pending>
+                <div aria-busy>
+                  <BotTranscriptSkeleton />
+                </div>
+              </QueryState.Pending>
+              <QueryState.Error fallback={t('bots.chat.loadFailed')} />
+              <QueryState.Data>
+                <BotTranscript
+                  botId={bot.id}
+                  hello={<BotHello name={bot.name} initials={bot.initials} face={bot.face} />}
+                />
+              </QueryState.Data>
+            </QueryState>
+            <BotUsageCard botId={bot.id} />
+          </BotChatScroller>
+        </LiveLineDockContext>
       </ToolCallsShownContext>
       {/* The scroller's gutter and measure, so the box's edges are the
           conversation's, on the page and beside a session alike. */}
       <div className="@container">
         <div className="px-3 pb-3 @2xl:px-8 @2xl:pb-4">
           <div className="mx-auto flex w-full max-w-190 flex-col gap-2">
+            {/* What the bot is doing now, pinned here by the transcript so it
+                is always the chat's last line. */}
+            <div ref={setDock} data-slot="bot-live-dock" className="empty:hidden" />
             <BotApprovalCard botId={bot.id} name={bot.name} />
             <BotQuestionCard botId={bot.id} />
             <BotFormCard botId={bot.id} name={bot.name} />

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { BrowserAction } from '@oppenheimer/shared/protocol';
+import { BROWSER_UNVERIFIED_ACTIONS, type BrowserAction } from '@oppenheimer/shared/protocol';
 import type {
   HostBrowserOutcome,
   HostBrowserPage,
@@ -18,6 +18,10 @@ export interface BrowserCall {
   text?: string;
   keys?: readonly string[];
   seconds?: number;
+  snapshot?: string;
+  label?: string;
+  details?: readonly string[];
+  confirm?: string;
 }
 
 type Field = keyof Omit<BrowserCall, 'action'>;
@@ -32,6 +36,8 @@ interface BrowserActionSpec {
   missing: string;
   /** The card's words, up to the browser they act in: "Open https://… in". */
   says: (call: BrowserCall) => string;
+  /** The card's whole line, for an action whose words name the host inside them. */
+  card?: (call: BrowserCall, host: string) => string;
 }
 
 const always = () => true;
@@ -53,13 +59,13 @@ export const BROWSER_ACTION_SPECS: Readonly<Record<BrowserAction, BrowserActionS
   screenshot: { whole: always, carries: [], missing: '', says: () => 'Look at the page in' },
   click: {
     whole: (call) => Boolean(call.ref) || (call.x !== undefined && call.y !== undefined),
-    carries: ['ref', 'x', 'y'],
+    carries: ['ref', 'snapshot', 'x', 'y'],
     missing: promptText('browser/tools.click-needs'),
     says: (call) => `Click ${target(call)} in`,
   },
   type: {
     whole: (call) => Boolean(call.text),
-    carries: ['ref', 'text'],
+    carries: ['ref', 'snapshot', 'text'],
     missing: 'type needs text.',
     says: (call) =>
       `Type \`${cut(call.text ?? '', 200)}\`${call.ref ? ` into ${call.ref}` : ''} in`,
@@ -84,7 +90,42 @@ export const BROWSER_ACTION_SPECS: Readonly<Record<BrowserAction, BrowserActionS
     says: (call) => promptText('browser/tools.card-wait', { seconds: String(call.seconds ?? 0) }),
   },
   close: { whole: always, carries: [], missing: '', says: () => 'Close' },
+  handoff: {
+    whole: always,
+    carries: [],
+    missing: '',
+    says: () => promptText('browser/tools.card-handoff'),
+  },
+  submit: {
+    whole: (call) =>
+      Boolean(call.ref && call.snapshot && call.label && call.confirm && call.details?.length),
+    carries: ['ref', 'snapshot', 'label', 'details', 'confirm'],
+    missing: promptText('browser/tools.submit-needs'),
+    says: () => 'Submit in',
+    card: (call, host) =>
+      promptText('browser/tools.card-submit', {
+        label: cut(call.label ?? '', 200),
+        host,
+        details: (call.details ?? []).map((detail) => cut(detail, 200)).join(' · '),
+        confirm: cut(call.confirm ?? '', 200),
+      }),
+  },
 };
+
+/** The actions `use_browser` takes: a submit is `submit_in_browser`'s alone. */
+export const USE_BROWSER_ACTIONS = [
+  'open',
+  'read',
+  'screenshot',
+  'click',
+  'type',
+  'key',
+  'scroll',
+  'back',
+  'wait',
+  'close',
+  'handoff',
+] as const satisfies readonly Exclude<BrowserAction, 'submit'>[];
 
 /** What the action is missing, in words the model can fix it from; null when it is whole. */
 export function browserCallProblem(call: BrowserCall): string | null {
@@ -99,7 +140,8 @@ export function browserCallFields(call: BrowserCall): readonly Field[] {
 
 /** The Needs input card's line: "Open https://example.com in your browser on build-02". */
 export function browserSummary(call: BrowserCall, host: string): string {
-  return `${BROWSER_ACTION_SPECS[call.action].says(call)} its browser on ${host}`;
+  const spec = BROWSER_ACTION_SPECS[call.action];
+  return spec.card ? spec.card(call, host) : `${spec.says(call)} its browser on ${host}`;
 }
 
 /**
@@ -120,17 +162,40 @@ const REFUSALS: Readonly<Record<string, { meaning: string; advice?: string }>> =
     meaning: promptText('browser/tools.refusals-browser-005'),
     advice: promptText('browser/tools.refusals-browser-005-advice'),
   },
+  BROWSER_006: {
+    meaning: promptText('browser/tools.refusals-browser-006'),
+    advice: promptText('browser/tools.refusals-browser-006-advice'),
+  },
+  BROWSER_007: {
+    meaning: promptText('browser/tools.refusals-browser-007'),
+    advice: promptText('browser/tools.refusals-browser-007-advice'),
+  },
+  BROWSER_008: {
+    meaning: promptText('browser/tools.refusals-browser-008'),
+    advice: promptText('browser/tools.refusals-browser-008-advice'),
+  },
+  BROWSER_009: {
+    meaning: promptText('browser/tools.refusals-browser-009'),
+    advice: promptText('browser/tools.refusals-browser-009-advice'),
+  },
 };
 
 /** The page as the model reads it: where it is, what can be acted on, what it says. */
 function pageText(page: HostBrowserPage): string {
   const lines = [`Page: ${page.title || '(no title)'}`, `Address: ${page.url}`];
+  if (page.snapshot)
+    lines.push(promptText('browser/tools.page-state', { snapshot: page.snapshot }));
   const elements = page.elements ?? [];
   if (elements.length > 0) {
     lines.push('', promptText('browser/tools.page-elements'));
     for (const element of elements) {
       const value = element.value ? ` = ${JSON.stringify(element.value)}` : '';
-      lines.push(`${element.ref} ${element.role} ${JSON.stringify(element.name)}${value}`);
+      const submits = element.consequential
+        ? ` ${promptText('browser/tools.page-consequential')}`
+        : '';
+      lines.push(
+        `${element.ref} ${element.role} ${JSON.stringify(element.name)}${value}${submits}`,
+      );
     }
     if (page.moreElements) lines.push(promptText('browser/tools.page-more-elements'));
   } else {
@@ -142,6 +207,9 @@ function pageText(page: HostBrowserPage): string {
   return lines.join('\n');
 }
 
+/** What any runner that drives a browser is sent: the rest need `browser.verified`. */
+const READS_ON_ANY_RUNNER: ReadonlySet<BrowserAction> = new Set(BROWSER_UNVERIFIED_ACTIONS);
+
 /**
  * What a `use_browser` call came to, in words the model reads. `pictured`
  * says a picture of the page rides the answer. Everything a page says is
@@ -151,10 +219,14 @@ export function describeBrowser(
   outcome: HostBrowserOutcome,
   host: string,
   pictured: boolean,
+  action: BrowserAction,
 ): string {
   switch (outcome.kind) {
     case 'page': {
       if (outcome.page.closed) return `Closed your browser on ${host}.`;
+      if (outcome.page.handedOff) {
+        return promptText('browser/tools.handed-off', { host, url: outcome.page.url });
+      }
       const picture = pictured ? ` ${promptText('browser/tools.pictured')}` : '';
       const done = promptText('browser/tools.done', { host, picture });
       return `${done}\n${fenceUntrusted('browser_page', pageText(outcome.page))}`;
@@ -162,7 +234,14 @@ export function describeBrowser(
     case 'host_offline':
       return promptText('browser/tools.host-offline', { host });
     case 'not_supported':
-      return promptText('browser/tools.runner-too-old', { host });
+      // A runner that drives a browser but makes none of the checks is sent
+      // only what reads: what it was not sent says so.
+      return promptText(
+        READS_ON_ANY_RUNNER.has(action)
+          ? 'browser/tools.runner-too-old'
+          : 'browser/tools.runner-too-old-verified',
+        { host },
+      );
     case 'timed_out':
       return promptText('browser/tools.timed-out', { host });
     case 'failed': {
@@ -172,6 +251,54 @@ export function describeBrowser(
         `${host} refused (${code}): ${outcome.detail ?? 'no reason given'}.`,
         known ? 'Nothing was done.' : promptText('browser/tools.may-have-happened'),
         known?.advice,
+      ]
+        .filter(Boolean)
+        .join(' ');
+    }
+  }
+}
+
+/**
+ * What a `submit_in_browser` call came to. Success is said only with its
+ * evidence, the confirmation the page showed; a submit that may have gone
+ * through says so and that it was not sent again, so the model neither
+ * claims it nor tries it a second time.
+ */
+export function describeSubmit(
+  outcome: HostBrowserOutcome,
+  host: string,
+  call: BrowserCall,
+): string {
+  const label = cut(call.label ?? '', 200);
+  const confirm = cut(call.confirm ?? '', 200);
+  switch (outcome.kind) {
+    case 'page': {
+      const said =
+        outcome.page.submitted === 'confirmed'
+          ? promptText('browser/tools.submit-confirmed', { host, confirm })
+          : promptText('browser/tools.submit-unconfirmed', { host, label, confirm });
+      return outcome.page.url
+        ? `${said}\n${fenceUntrusted('browser_page', pageText(outcome.page))}`
+        : said;
+    }
+    case 'host_offline':
+      return promptText('browser/tools.submit-not-sent', { host });
+    case 'not_supported':
+      return promptText('browser/tools.runner-too-old-verified', { host });
+    case 'timed_out':
+      return promptText('browser/tools.submit-unknown', { host });
+    case 'failed': {
+      const known = REFUSALS[outcome.code];
+      // A refusal the runner names was made before anything was pressed;
+      // anything else came from a browser that may have pressed it.
+      if (!known) return promptText('browser/tools.submit-unknown', { host });
+      return [
+        promptText('browser/tools.submit-refused', {
+          host,
+          code: `${outcome.code}: ${known.meaning}`,
+          detail: outcome.detail ?? 'no reason given',
+        }),
+        known.advice,
       ]
         .filter(Boolean)
         .join(' ');

@@ -1,5 +1,5 @@
 import { AgentMark, Badge } from '@oppenheimer/design-system-web';
-import { AudioLines } from '@oppenheimer/design-system-web/icons';
+import { AudioLines, MapPin } from '@oppenheimer/design-system-web/icons';
 import {
   isBotProvider,
   MODEL_PROVIDER_CATALOG,
@@ -11,7 +11,8 @@ import { botProviderMark } from '../lib/bot-engine';
 /**
  * A Model providers row's name: the provider's mark, its name, and a Default
  * badge on the one new bots start on. A provider that only hears and speaks
- * (Groq, ElevenLabs) has no agent mark, and is drawn with a sound wave.
+ * (Groq, ElevenLabs) has no agent mark, and is drawn with a sound wave; Google
+ * Places, a key a bot's tools call with, with a map pin.
  */
 export function ModelProviderName({
   provider,
@@ -25,6 +26,8 @@ export function ModelProviderName({
     <span className="inline-flex items-center gap-2">
       {isBotProvider(provider) ? (
         <AgentMark agent={botProviderMark(provider)} className="size-4" />
+      ) : provider === 'google_places' ? (
+        <MapPin aria-hidden className="size-4 text-fg-subtle" />
       ) : (
         <AudioLines aria-hidden className="size-4 text-fg-subtle" />
       )}

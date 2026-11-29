@@ -1,9 +1,14 @@
 import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
 import { DEFAULT_USER_SETTINGS } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
-import { UserSettingsEntity, type UserSettingsProps } from '../domain/user-settings.entity';
+import { ClaudeRemoteControlChangedDomainEvent } from '../domain/events/claude-remote-control-changed.domain-event';
+import {
+  type ReplaceableUserSettings,
+  UserSettingsEntity,
+  type UserSettingsProps,
+} from '../domain/user-settings.entity';
 
-const SAVED: UserSettingsProps = {
+const SAVED: ReplaceableUserSettings = {
   theme: 'dark',
   locale: 'en',
   density: 'compact',
@@ -77,8 +82,39 @@ describe('UserSettingsEntity', () => {
     expect(() =>
       UserSettingsEntity.create({
         id: 'user-uuid',
-        props: { ...SAVED, theme: 'neon' } as unknown as UserSettingsProps,
+        props: {
+          ...SAVED,
+          claudeRemoteControl: false,
+          theme: 'neon',
+        } as unknown as UserSettingsProps,
       }),
     ).toThrow(ArgumentInvalidException);
+  });
+
+  // "Show sessions in the Claude app" is off for every account until it is
+  // turned on, and the preferences' replace never touches it: a settings pane
+  // that saves the theme must not turn the person's hosts' Remote Control off.
+  it('starts with Remote Control off and keeps it through a replace of the preferences', () => {
+    const settings = UserSettingsEntity.createDefault('user-uuid');
+    expect(settings.claudeRemoteControl).toBe(false);
+
+    settings.setClaudeRemoteControl(true);
+    settings.update(SAVED);
+
+    expect(settings.claudeRemoteControl).toBe(true);
+  });
+
+  // The hosts follow the event: a change raises one, a save of the value the
+  // switch already has raises none, so no host is asked again for nothing.
+  it('raises the change for the hosts only when the switch moves', () => {
+    const settings = UserSettingsEntity.createDefault('user-uuid');
+
+    settings.setClaudeRemoteControl(false);
+    expect(settings.domainEvents).toEqual([]);
+
+    settings.setClaudeRemoteControl(true);
+    expect(settings.domainEvents).toHaveLength(1);
+    expect(settings.domainEvents[0]).toBeInstanceOf(ClaudeRemoteControlChangedDomainEvent);
+    expect(settings.domainEvents[0]).toMatchObject({ aggregateId: 'user-uuid', enabled: true });
   });
 });

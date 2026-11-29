@@ -42,6 +42,13 @@ export interface TurnContextInput {
    */
   asItGoes?: boolean;
   /**
+   * The answer to the person's previous message on that chat, held back
+   * because this message came in before it went (`BotHeldReplyResolver`):
+   * the turn says whether its own answer replaces it. Null or absent when
+   * nothing was held.
+   */
+  heldReply?: string | null;
+  /**
    * A contact's turn (`BotTurnEntity.contact`): someone who is not the owner,
    * in a direct chat or a group. Told who it is answering, and nothing of the
    * owner's (`CONTACT_LINES`): no hosts, no channel line of the owner's, no memory.
@@ -131,6 +138,10 @@ const CONTEXT_LINES: readonly ContextLine[] = [
   ({ input }) => (input.channel ? promptText('core/turn-context.on-a-phone') : null),
   ({ input }) =>
     input.channel && input.asItGoes ? promptText('core/turn-context.as-it-goes') : null,
+  ({ input }) =>
+    input.channel && input.heldReply
+      ? promptText('core/turn-context.held-reply', { answer: asHeldAnswer(input.heldReply) })
+      : null,
   ({ input }) => describeRoom(input.lastContext),
   ({ input, zone }) => describeLog(input.memory?.log ?? [], zone),
   ({ input }) => describeOlderFacts(input.memory?.toRecall ?? 0),
@@ -194,6 +205,11 @@ function asOneLogLine(content: string): string {
   return content
     .replace(/\s+/g, ' ')
     .replace(new RegExp(`</?${TURN_CONTEXT_TAG}>`, 'g'), (tag) => tag.replace('<', '&lt;'));
+}
+
+/** A held answer inside its block: words that cannot close it. */
+function asHeldAnswer(answer: string): string {
+  return answer.replace(/<\/?held_answer>/g, (tag) => tag.replace('<', '&lt;'));
 }
 
 /** This turn's message as the model is sent it: the turn context, then what the turn is asked. */

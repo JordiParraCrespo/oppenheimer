@@ -25,6 +25,10 @@ export const WhatsappErrors = {
     code: 'WHATSAPP_CLIENT_006',
     message: 'Failed to confirm your number',
   },
+  OWNER_TRUST_FAILED: {
+    code: 'WHATSAPP_CLIENT_012',
+    message: 'Failed to confirm it is still you',
+  },
   FETCH_CHATS_FAILED: {
     code: 'WHATSAPP_CLIENT_010',
     message: 'Failed to load this number’s chats',

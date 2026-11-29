@@ -60,7 +60,22 @@ A bot can also drive a browser of its own here (`browser.act`, `product/design/b
 or Edge headless, one per bot with a profile under
 `~/.oppenheimer/state/browsers/<bot>`, and drives it over the DevTools
 protocol on a pipe (no debugging port is opened; downloads are refused): the page is read as elements with refs, and a ref is what a click
-or typed text acts on.
+or typed text acts on. Each page names its state, and a ref from another
+state, or one whose control changed, is refused. For a sign-in the bot
+hands the browser over: the same profile opens in a window on the host's
+screen until the person closes it. A control that buys, books or sends is
+pressed only by a submit, approved on its own card, while the page still
+shows what was approved, and reported done only when the confirmation shows.
+
+The account's "Show sessions in the Claude app" (Settings, Agents, in the
+console) makes this host's Claude Code sessions reachable from the Claude app
+and claude.ai/code too, through Claude Code's own Remote Control, under the
+claude.ai account its `claude` is signed in as: each session's window 0 starts
+with `--remote-control <repository>/<slug>` from its next start or restart.
+The control plane sends the switch on `host.settings.set` at each hello and
+when it changes; the runner keeps it in `~/.oppenheimer/remote-control.json`,
+refuses `on` (`REMOTE_001`) when its `claude` has no `--remote-control`, and
+`runner remote-control` shows it. Off until the account turns it on.
 
 A session's Simulator tab streams the iOS simulator or Android emulator its
 host gives it, through Argent (`product/research/device-streaming.md`). A

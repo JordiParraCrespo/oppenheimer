@@ -136,6 +136,7 @@ const PREAMBLE =
 const SUBJECT_ATTRIBUTE: Readonly<Record<string, string>> = {
   gmail: 'account',
   webhook: 'routine',
+  slack: 'channel',
 };
 
 /**

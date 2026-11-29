@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 func received(chatType string, sentAt time.Time) Received {
@@ -61,7 +63,7 @@ func TestAdmitDropsAnOldBacklogOnlyWhenFresh(t *testing.T) {
 func TestCutTextFitsTheWire(t *testing.T) {
 	long := strings.Repeat("😀", TextMaxChars)
 	cut := CutText(long)
-	if utf16Len(cut) > TextMaxChars || !strings.HasSuffix(cut, CutMark) {
-		t.Fatalf("cut to %d units", utf16Len(cut))
+	if wiretext.Len(cut) > TextMaxChars || !strings.HasSuffix(cut, CutMark) {
+		t.Fatalf("cut to %d units", wiretext.Len(cut))
 	}
 }

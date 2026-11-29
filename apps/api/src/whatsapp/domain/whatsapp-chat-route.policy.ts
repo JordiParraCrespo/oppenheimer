@@ -1,4 +1,8 @@
-import { WHATSAPP_CHAT_GRANTS_MAX, type WhatsappChatRoute } from '@oppenheimer/shared';
+import {
+  WHATSAPP_CHAT_GRANTS_MAX,
+  type WhatsappChatHealth,
+  type WhatsappChatRoute,
+} from '@oppenheimer/shared';
 import { WhatsappChatGrantEntity } from './whatsapp-chat-grant.entity';
 import type { WhatsappChat, WhatsappKnownChat } from './whatsapp-message.types';
 import { sameWhatsappNumber } from './whatsapp-number.policy';
@@ -13,6 +17,8 @@ export interface WhatsappChatRouteRow {
   lastAt: Date | null;
   /** The chat's grant: allowed, with its bot (null: the number's default); null when not answered. */
   grant: WhatsappChatGrantEntity | null;
+  /** How an allowed chat stands; `ok` for one the number does not allow. */
+  health: WhatsappChatHealth;
 }
 
 /** What the number knows of its owner, to keep the owner's own chat and its own out. */
@@ -30,14 +36,22 @@ export interface WhatsappRouteAccount {
  * neither, each with its grant. A chat seen with no name of its own takes
  * the one its device reports. The owner's
  * own chat and the number's chat with itself are not chats to route: the
- * first is always the owner's, the second nobody's.
+ * first is always the owner's, the second nobody's. An allowed chat is
+ * `stopped` while its person's stop holds, else `unanswered` when it is in
+ * `unanswered`.
  */
 export function whatsappChatRoutes(
   account: WhatsappRouteAccount,
   seen: readonly WhatsappChat[],
   grants: readonly WhatsappChatGrantEntity[],
   known: readonly WhatsappKnownChat[] = [],
+  unanswered: ReadonlySet<string> = new Set(),
 ): WhatsappChatRouteRow[] {
+  const healthOf = (grant: WhatsappChatGrantEntity | null): WhatsappChatHealth => {
+    if (!grant) return 'ok';
+    if (grant.isStopped) return 'stopped';
+    return unanswered.has(grant.chatId) ? 'unanswered' : 'ok';
+  };
   const grantOf = new Map(grants.map((grant) => [grant.chatId, grant]));
   const knownName = new Map(known.map((chat) => [chat.chatId, chat.chatName]));
   const rows: WhatsappChatRouteRow[] = seen.map((chat) => ({
@@ -47,6 +61,7 @@ export function whatsappChatRoutes(
     messageCount: chat.messageCount,
     lastAt: chat.last.sentAt,
     grant: grantOf.get(chat.chatId) ?? null,
+    health: healthOf(grantOf.get(chat.chatId) ?? null),
   }));
   const listed = new Set(rows.map((row) => row.chatId));
   const reported = [
@@ -64,6 +79,7 @@ export function whatsappChatRoutes(
       messageCount: 0,
       lastAt: null,
       grant,
+      health: healthOf(grant),
     });
   }
   for (const grant of grants) {
@@ -75,6 +91,7 @@ export function whatsappChatRoutes(
       messageCount: 0,
       lastAt: null,
       grant,
+      health: healthOf(grant),
     });
   }
   return rows.filter((row) => routable(account, row.chatId, row.chatKind));

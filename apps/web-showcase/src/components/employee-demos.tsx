@@ -34,6 +34,7 @@ import {
   SidebarProjectHeader,
 } from '@oppenheimer/design-system-web/sidebar';
 import { SidebarFoldLabel, SidebarFoldPanel } from '@oppenheimer/design-system-web/sidebar-fold-label';
+import { StatusDot } from '@oppenheimer/design-system-web/status-dot';
 import { Switch } from '@oppenheimer/design-system-web/switch';
 import { Textarea } from '@oppenheimer/design-system-web/textarea';
 
@@ -292,6 +293,22 @@ export function RoutineCardsDemo() {
         onRun={() => {}}
         onEdit={() => {}}
         onDelete={() => {}}
+        details={
+          <>
+            <StatusDot state="blocked" density="compact" meta="Could not be read since 08:52; it is tried again every minute.">
+              Gmail · Work
+            </StatusDot>
+            <StatusDot state="completed" density="compact">
+              Ran, nothing to tell you
+            </StatusDot>
+            <StatusDot state="idle" density="compact">
+              Skipped: the workspace’s hourly limit
+            </StatusDot>
+            <StatusDot state="failed" density="compact">
+              Ran and wrote in the chat · Inbox notice not delivered
+            </StatusDot>
+          </>
+        }
       />
       <RoutineCard
         name="Triage new issues"

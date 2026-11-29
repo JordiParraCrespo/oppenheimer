@@ -102,6 +102,7 @@ func desktopHandler(t *testing.T, settings desktopdomain.Settings) (*linkHandler
 	t.Helper()
 	h, sent := portsHandler(t, nil)
 	h.desktop = desktopapp.New(desktopapp.Options{Settings: &savedDesktop{settings: settings}})
+	h.startDesktop()
 	return h, sent
 }
 
@@ -182,6 +183,7 @@ func TestADesktopAlreadyOpenClosesWhenTheHostStopsSharingIt(t *testing.T) {
 	h, sent := portsHandler(t, nil)
 	h.desktop = desktopapp.New(desktopapp.Options{Settings: saved})
 	h.desktopRecheck = 10 * time.Millisecond
+	h.startDesktop()
 
 	h.Message(context.Background(), message(t, link.TypeDesktopOpen, map[string]any{
 		"commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e", "attachmentId": 15, "control": true,
@@ -242,6 +244,7 @@ func TestAWatchedDesktopSendsTheHostsPointerAndStopsWhileInControl(t *testing.T)
 		Pointer:  pointer,
 	})
 	h.desktopPointerEvery = time.Millisecond
+	h.startDesktop()
 
 	h.Message(context.Background(), message(t, link.TypeDesktopOpen, map[string]any{
 		"commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e", "attachmentId": 16, "control": false,

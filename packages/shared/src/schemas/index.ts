@@ -15,6 +15,7 @@ export * from './mail.schema.js';
 export * from './model-provider.schema.js';
 export * from './organization.schema.js';
 export * from './pagination.schema.js';
+export * from './places-usage.schema.js';
 export * from './plan-stats.schema.js';
 export * from './primitives.js';
 export * from './profile.schema.js';
