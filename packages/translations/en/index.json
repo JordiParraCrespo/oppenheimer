@@ -627,7 +627,8 @@
       "BOTS_048": "That form was already sent, or the bot moved on.",
       "BOTS_049": "That provider already holds ten keys. Remove one before adding another.",
       "BOTS_050": "That key is gone. Refresh to see the provider's keys.",
-      "BOTS_051": "That follow-up is gone. Refresh to see the bot's follow-ups."
+      "BOTS_051": "That follow-up is gone. Refresh to see the bot's follow-ups.",
+      "BOTS_052": "Google Places is busy. Try again in a moment."
     },
     "notFound": {
       "title": "That page does not exist",
@@ -4476,7 +4477,7 @@
     },
     "modelProviders": {
       "title": "Model providers",
-      "description": "The keys your bots and voice run on. Each bot uses its provider’s key; Groq and ElevenLabs serve voice only. A key is stored encrypted and never shown again. New bots start on the default provider.",
+      "description": "The keys your bots and voice run on. Each bot uses its provider’s key; Groq and ElevenLabs serve voice only; Google Places lets bots look up local businesses and their hours. A key is stored encrypted and never shown again. New bots start on the default provider.",
       "tabs": {
         "label": "Model providers views",
         "providers": "Providers",
@@ -4520,8 +4521,11 @@
         "chatgpt": "GPT models, on your ChatGPT subscription instead of an API key.",
         "xai": "Grok models, through xAI’s API.",
         "groq": "Whisper transcription, fast, through Groq’s API.",
-        "elevenlabs": "Transcription and lifelike voices, through ElevenLabs’ API."
+        "elevenlabs": "Transcription and lifelike voices, through ElevenLabs’ API.",
+        "google_places": "Local businesses, their branches and opening hours, for bots, through Google’s Places API on your own Google Cloud project; Oppenheimer makes no more calls than Google gives free each month."
       },
+      "placesUsageFailed": "Couldn’t load this month’s Google Places usage.",
+      "placesUsage": "This month: {{searches}} of {{searchesFree}} free searches, {{hours}} of {{hoursFree}} free lookups with hours. Oppenheimer stops at Google’s free calls; other use of this key or its billing account counts against them too. They come back on {{resetsOn}}.",
       "dialog": {
         "title": "{{provider}} key",
         "description": "Paste the API key. It replaces the one stored, and bots on {{provider}} use it from their next message.",

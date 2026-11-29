@@ -877,6 +877,7 @@ See `product/design/bots/bots.md`.
 | `BOTS_049` <a id="bots_049" />       | The provider holds as many keys as it can | 409  |
 | `BOTS_050` <a id="bots_050" />       | Provider key not found | 404  |
 | `BOTS_051` <a id="bots_051" />       | Follow-up not found | 404  |
+| `BOTS_052` <a id="bots_052" />       | Google Places is busy; try again shortly | 429  |
 
 `BOTS_001`, `BOTS_003` and `BOTS_008` are also returned for a bot, group or fact in
 another workspace.
@@ -1001,6 +1002,11 @@ one first. `BOTS_050` is one of a provider's keys, by id, that the workspace
 does not hold (removed meanwhile, or another provider's). `BOTS_051` is a
 follow-up, by id, that the bot does not hold (another bot's, or cleared with
 its chat).
+
+`BOTS_052` is a bot's `places_search` or `place_details` that Google Places
+refused for rate or quota, or that found too many lookups already waiting.
+No route answers it: the bot reads it as a wait, with the time it may look
+again, and carries on with what it has.
 
 A home host the caller may not use answers `HOSTS_001`, as a session's does.
 
