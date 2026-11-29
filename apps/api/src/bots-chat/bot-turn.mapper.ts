@@ -114,6 +114,7 @@ export class BotTurnMapper implements Mapper<BotTurnEntity, BotTurnOrmEntity, Bo
         steer: record.steer === true,
         contact: BOT_CONTACT_CHATS.find((kind) => kind === record.contact) ?? null,
         answersTurnId: record.answersTurnId ?? null,
+        heldForTurnId: record.heldForTurnId ?? null,
         error: record.error ?? null,
         failure: record.failure ?? null,
         inputTokens: record.inputTokens,

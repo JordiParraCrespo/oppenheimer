@@ -610,11 +610,9 @@ export class SessionChat {
   private readonly subagents = new Subagents(sidechainTurns);
   /** A first load's history, held until it has all come (`ChatState.loading`). */
   private readonly firstLoad = new FirstLoad();
-  private type: ((data: string) => void) | null = null;
+  private type: ((data: string, sending?: string) => void) | null = null;
   /** How the agent's prompt is emptied before a message; null for an agent that needs nothing. */
   private clear: CodingAgentClear | null = null;
-  /** Whether a message is drawn as it is sent, mid-turn too (`connect`'s `drawsSent`). */
-  private drawsSent = false;
   /** Asks the host for the turns before an offset, lent with the input (`connect`). */
   private askOlder: ((before: number) => void) | null = null;
   /** Where in the transcript the lines held start: 0 for its first line. */
@@ -820,6 +818,7 @@ export class SessionChat {
         ? this.sent.landed(state.sending, state.turns)
         : state.sending;
     this.state = sending === state.sending ? state : { ...state, sending };
+    if (this.state.sending.length > 0) this.sent.pace(this.busy());
     for (const listener of this.listeners) listener();
   }
 
@@ -927,32 +926,20 @@ export class SessionChat {
 
   /**
    * Lends the chat a way to type into the session's PTY, and to ask its host
-   * for older turns; the function returned takes them back. `interruptible:
+   * for older turns; the function returned takes them back. The Enter that
+   * sends a message carries the id of its card (`ChatSending`), for a source
+   * that learns the message did not arrive (`unsend`). `interruptible:
    * false` says the source cannot stop a turn (`ChatState.interruptible`).
    * `clear` empties the agent's prompt before a message (`clearOf`, ZCode's
    * Ctrl+U).
    */
   connect(
-    type: (data: string) => void,
+    type: (data: string, sending?: string) => void,
     askOlder?: (before: number) => void,
-    {
-      interruptible = true,
-      clear,
-      drawsSent = false,
-    }: {
-      interruptible?: boolean;
-      clear?: CodingAgentClear;
-      /**
-       * Draw each message as it is sent, even mid-turn, until its prompt is
-       * in the transcript: a source that delivers it at once (a cloud
-       * session, which takes a message mid-turn and writes it down).
-       */
-      drawsSent?: boolean;
-    } = {},
+    { interruptible = true, clear }: { interruptible?: boolean; clear?: CodingAgentClear } = {},
   ): () => void {
     this.type = type;
     this.clear = clear ?? null;
-    this.drawsSent = drawsSent;
     this.askOlder = askOlder ?? null;
     if (this.state.interruptible !== interruptible) this.publish({ ...this.state, interruptible });
     return () => {
@@ -960,7 +947,6 @@ export class SessionChat {
       // keeps what it said.
       if (this.type !== type) return;
       this.type = null;
-      this.drawsSent = false;
       if (askOlder && this.askOlder === askOlder) this.askOlder = null;
       if (!this.state.interruptible) this.publish({ ...this.state, interruptible: true });
     };
@@ -971,17 +957,19 @@ export class SessionChat {
    * terminal: a line as it is, several lines as one paste, then Enter. The
    * chat never reaches the agent any way the terminal could not.
    *
-   * `withFiles` says the message's files are already in the prompt (their
-   * paths, pasted by the host), so the words may be empty: Enter alone sends
+   * `files` says how many of the message's files are already in the prompt
+   * (their paths, pasted by the host), so the words may be empty: Enter alone sends
    * the files. Waiting for those paths is the caller's, who sent them.
    */
-  send(message: string, { withFiles = false }: { withFiles?: boolean } = {}): void {
+  send(message: string, { files = 0 }: { files?: number } = {}): void {
     const type = this.type;
     const empty = message.trim() === '';
+    const withFiles = files > 0;
     if (!type || (empty && !withFiles)) return;
+    const sent = this.startSending(empty ? '' : message, files);
     const typeMessage = () => {
       if (!empty) type(message.includes('\n') ? `${PASTE_START}${message}${PASTE_END}` : message);
-      setTimeout(() => type('\r'), SUBMIT_AFTER_TEXT_MS);
+      setTimeout(() => type('\r', sent), SUBMIT_AFTER_TEXT_MS);
     };
     // A prompt can hold text nobody left there (ZCode recalls its last one on
     // an Up arrow), which the message would be sent joined to: the clear keys
@@ -994,17 +982,27 @@ export class SessionChat {
     } else {
       typeMessage();
     }
-    // A source that cannot stop the turn says itself what waits with it, and
-    // one taken into the turn under way opens no prompt to replace it.
-    if (!empty && (this.drawsSent || (this.state.interruptible && !this.busy()))) {
-      this.startSending(message);
-    }
   }
 
-  /** Draws a message just typed until its prompt is in the transcript (`SentMessages`). */
-  private startSending(text: string): void {
-    const sent = this.sent.start(text, this.state.turns.at(-1)?.id ?? null);
+  /** Stops drawing a message as on its way: what it went through says it never arrived. */
+  unsend(id: string): void {
+    if (!this.state.sending.some((held) => held.id === id)) return;
+    this.sent.forget(id);
+    this.publish({ ...this.state, sending: this.state.sending.filter((held) => held.id !== id) });
+  }
+
+  /**
+   * Draws a message just typed until its prompt is in the transcript
+   * (`SentMessages`). One typed into a terminal's turn under way goes into
+   * that turn, at the agent's next call, so the turn going on lets it go; a
+   * source that cannot stop the turn holds it for a prompt of its own.
+   */
+  private startSending(text: string, files: number): string {
+    const last = this.state.turns.at(-1);
+    const into = last && this.busy() && this.state.interruptible ? last.steps.length : null;
+    const sent = this.sent.start(text, last?.id ?? null, { files, into });
     this.publish({ ...this.state, sending: [...this.state.sending, sent] });
+    return sent.id;
   }
 
   /**

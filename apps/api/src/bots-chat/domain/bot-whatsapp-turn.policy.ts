@@ -17,6 +17,8 @@ export interface BotWhatsappMessage {
   voiceNote: boolean;
   /** An image: `text` is its caption (or `[image]`), and the turn fetches the image when it starts. */
   image?: boolean;
+  /** The words of the earlier message of the chat it replies to, or null (`channelTurn`). */
+  repliesTo?: string | null;
 }
 
 /**
@@ -80,6 +82,7 @@ export function whatsappTurn(
     conversationId: message.conversationId,
     text: message.voiceNote ? WHATSAPP_VOICE_NOTE_OPENING : message.text,
     pendingMedia: pendingMediaOf(message),
+    repliesTo: message.repliesTo ?? null,
   });
 }
 
