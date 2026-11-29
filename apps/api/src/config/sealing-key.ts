@@ -18,8 +18,6 @@ export const SEALING_PURPOSES = {
 
 export type SealingPurpose = keyof typeof SEALING_PURPOSES;
 
-export const SECRETS_MASTER_KEY_ENV = 'SECRETS_MASTER_KEY';
-
 /**
  * An area's sealing key as its config holds it (base64): the area's own
  * variable when it is set, so a deployment that set one keeps every secret
@@ -38,7 +36,7 @@ export function sealingKey(own: string | undefined, purpose: SealingPurpose): st
 }
 
 function masterKey(): Buffer | null {
-  const value = orUndefined(process.env[SECRETS_MASTER_KEY_ENV]);
+  const value = orUndefined(process.env.SECRETS_MASTER_KEY);
   if (!value) return null;
   const key = Buffer.from(value, 'base64');
   return key.length === 32 ? key : null;
