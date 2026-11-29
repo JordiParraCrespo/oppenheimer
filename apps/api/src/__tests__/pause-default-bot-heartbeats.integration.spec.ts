@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { DataSource, type QueryRunner } from 'typeorm';
-import { PauseDefaultBotHeartbeats1794775608906 } from '../migrations/1794775608906-PauseDefaultBotHeartbeats';
+import { PauseDefaultBotHeartbeats1794775608906 } from '../automations/database/migrations/1794775608906-PauseDefaultBotHeartbeats';
 import { createTestDatabase } from './integration-services';
 import { loadMigrations } from './run-migrations';
 
