@@ -26,23 +26,20 @@
 // Migrations run for real: queries get real results, and a migration that
 // sets `transaction = false` runs without the wrapping transaction.
 // Exit code 0 means every step passed.
-import { readFileSync, writeFileSync, mkdtempSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, resolve, dirname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
-// Where migrations live (apps/api/src/config/migration-paths.ts): each
-// module's own database/migrations/, and database/migrations/ for those that
-// span modules. Ordered by file name, whose timestamp TypeORM orders by.
-const apiSrc = join(root, 'apps/api/src');
-const migrationsDirs = [
-  join(apiSrc, 'database/migrations'),
-  ...readdirSync(apiSrc, { withFileTypes: true })
-    .filter((e) => e.isDirectory())
-    .map((e) => join(apiSrc, e.name, 'database/migrations')),
-].filter((dir) => existsSync(dir));
+// Where migrations live is owned by apps/api/src/config/migration-paths.ts,
+// the same function the API's boot, its CLI and its tests read; Node loads
+// the TypeScript directly. Ordered by file name, whose timestamp TypeORM
+// orders by.
+const { migrationFiles } = await import(
+  pathToFileURL(join(root, 'apps/api/src/config/migration-paths.ts')).href
+);
 
 // `pg` is the API's own dependency.
 const loadPg = () => {
@@ -90,14 +87,7 @@ if (candidates.length === 0) {
   );
   process.exit(2);
 }
-const existing = migrationsDirs
-  .flatMap((dir) =>
-    readdirSync(dir, { withFileTypes: true })
-      .filter((e) => e.isFile() && e.name.endsWith('.ts'))
-      .map((e) => join(dir, e.name)),
-  )
-  .filter((f) => !candidates.includes(f))
-  .sort((a, b) => basename(a).localeCompare(basename(b)));
+const existing = migrationFiles(join(root, 'apps/api/src')).filter((f) => !candidates.includes(f));
 
 // A migration file only imports types from typeorm; strip the imports and load it.
 const load = async (file) => {
