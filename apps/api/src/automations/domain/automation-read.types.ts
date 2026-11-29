@@ -1,3 +1,4 @@
+import type { GmailTrackDto } from '@oppenheimer/shared';
 import type {
   AutomationRunCause,
   AutomationRunOutcome,
@@ -106,10 +107,20 @@ export interface TriggerPreview {
 
 /**
  * A subject some live trigger watches, and what the triggers on it narrow
- * by: each filter value, or `null` for a trigger that takes everything.
+ * by: each filter value, or `null` for a trigger that takes everything. A
+ * tracked mail watch is listed apart, by its trigger, since what it is told
+ * depends on what that trigger alone has told before.
  */
 export interface WatchedSubject {
   organizationId: string;
   subjectRef: string;
   filters: (string | null)[];
+  tracked: TrackedWatch[];
+}
+
+/** One live tracked mail watch: its trigger, its Gmail query (null for the inbox) and how it tracks. */
+export interface TrackedWatch {
+  triggerId: string;
+  query: string | null;
+  track: GmailTrackDto;
 }

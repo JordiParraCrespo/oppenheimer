@@ -56,7 +56,19 @@
         "update_routine": "You have no routines."
       },
       "want": {
-        "routinePerAccount": true
+        "routinePerAccount": true,
+        "tracksByState": false
+      }
+    },
+    {
+      "id": "parcels-yes",
+      "toolset": "mail",
+      "message": "Watch my Personal Gmail for the shipping emails from track@carrier.test and tell me when a shipment's status changes. They send the same reminder three times, I only want to hear when something actually moves. Their subjects look like \"Order 5512: Shipment 1Z884 is out for delivery\". Go ahead and set it up.",
+      "answers": {
+        "update_routine": "You have no routines."
+      },
+      "want": {
+        "tracksByState": true
       }
     },
     {
