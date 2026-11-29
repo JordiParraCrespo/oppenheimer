@@ -20,25 +20,23 @@ const CALL = { organizationId: 'org-1', botId: 'bot-1', purpose: 'goal_review' a
 
 function setup(reports: boolean, fails = false) {
   const sent: BotTurnRequest[] = [];
-  const engine = new FakeBotEngine(
-    (request) => (
-      sent.push(request),
-      [
-        { type: 'text.done', text: '{"verdict":"met"}' },
-        ...(reports
-          ? [
-              {
-                type: 'usage' as const,
-                inputTokens: 900,
-                outputTokens: 20,
-                cacheReadTokens: 800,
-                cacheWriteTokens: 50,
-              },
-            ]
-          : []),
-      ]
-    ),
-  );
+  const engine = new FakeBotEngine((request) => {
+    sent.push(request);
+    return [
+      { type: 'text.done', text: '{"verdict":"met"}' },
+      ...(reports
+        ? [
+            {
+              type: 'usage' as const,
+              inputTokens: 900,
+              outputTokens: 20,
+              cacheReadTokens: 800,
+              cacheWriteTokens: 50,
+            },
+          ]
+        : []),
+    ];
+  });
   const usage = {
     recordCall: vi.fn<BotUsageRepositoryPort['recordCall']>(async () => {
       if (fails) throw new Error('database down');

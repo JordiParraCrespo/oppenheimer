@@ -25,6 +25,7 @@ import { BotMemoryFactOrmEntity } from '../bots/database/bot-memory-fact.orm-ent
 import { BotSkillOrmEntity } from '../bots/database/bot-skill.orm-entity';
 import { ModelProviderCredentialOrmEntity } from '../bots/database/model-provider-credential.orm-entity';
 import { PersonMemoryOrmEntity } from '../bots/database/person-memory.orm-entity';
+import { UtilityModelSettingsOrmEntity } from '../bots/database/utility-model-settings.orm-entity';
 import { BotApprovalOrmEntity } from '../bots-chat/database/bot-approval.orm-entity';
 import { BotAttachmentOrmEntity } from '../bots-chat/database/bot-attachment.orm-entity';
 import { BotConversationOrmEntity } from '../bots-chat/database/bot-conversation.orm-entity';
@@ -158,6 +159,7 @@ export const cliDataSourceOptions = {
     AutomationSettingsOrmEntity,
     AutomationWebhookOrmEntity,
     VoiceSettingsOrmEntity,
+    UtilityModelSettingsOrmEntity,
     TaskOrmEntity,
     MilestoneOrmEntity,
     PlanEventOrmEntity,

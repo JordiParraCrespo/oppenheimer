@@ -1,6 +1,6 @@
 /**
  * The on-disk shape of a migration, and what `pnpm migration:new <Name>` writes:
- * `src/migrations/<timestamp>-<Name>.ts` exporting `<Name><timestamp>`, the
+ * `src/<module>/database/migrations/<timestamp>-<Name>.ts` exporting `<Name><timestamp>`, the
  * timestamp being the moment it was created. The generator and the
  * `migration-timestamps` meta-test both read names through the parsers here.
  *

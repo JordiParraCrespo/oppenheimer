@@ -22,7 +22,7 @@ import (
 // session has which device. A host-side `runner sessions create` builds its
 // own App, and a pool of its own there would hand out a device the daemon
 // already gave another session.
-func hostDevices(discover bool) (*devapp.Service, error) {
+func hostDevices(discover bool, screenWidthSpec string) (*devapp.Service, error) {
 	spec := strings.TrimSpace(os.Getenv(EnvDevices))
 	if strings.EqualFold(spec, "off") {
 		return nil, nil
@@ -31,7 +31,7 @@ func hostDevices(discover bool) (*devapp.Service, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", EnvDevices, err)
 	}
-	screenWidth, err := deviceScreenWidth(os.Getenv(EnvDeviceScreenWidth))
+	screenWidth, err := deviceScreenWidth(screenWidthSpec)
 	if err != nil {
 		return nil, err
 	}

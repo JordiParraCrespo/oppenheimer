@@ -823,6 +823,35 @@ in the root `.env.example` under "Runner (apps/runner)" when the code
 lands; a paired host needs no environment at all, which is what lets the
 service unit be three lines.
 
+**A host's preferences are chosen from the console** (decided 2026-11-29).
+Idle stop, agent updates, WhatsApp, Telegram, the device screen width and the
+release channel were variables set in the shell before `runner install`, kept
+by the service unit, so changing one meant reinstalling on the machine.
+Settings → Hosts now has a Settings… item on each online host's menu, a
+dialog of one select per setting:
+
+- The runner keeps each choice in `config.json` under `preferences`, keyed by
+  the variable that would set it (`RUNNER_IDLE_STOP`) and in that variable's
+  form (`4h`), so the two read the same way. The release channel is the
+  identity's own `channel`.
+- **The variable still wins.** A setting the runner's environment sets is
+  shown as it is, its select off, with the variable named; the console cannot
+  change it, and the runner never saves a choice for it.
+- Each is read once, when `run` starts, so a change that changed something
+  restarts the service after the answer leaves, the way an update does:
+  sessions live in tmux and are adopted again. A runner not run by the
+  service manager applies it at its next start, and the answer says it is
+  not restarting.
+- On the wire it is `host.settings.set` with the preference fields and the
+  `host.settings` answer's `preferences`, sent only to a runner whose `hello`
+  named `host.preferences`; an older one would drop the fields and answer as
+  if they were saved, so the API answers `SESSIONS_062` instead. The routes
+  are `GET` and `PUT /v1/hosts/{id}/preferences` (`hosts:read`,
+  `hosts:write`, the host's owner only); the browser, screen and exec
+  switches are not among them, and stay the bots' and the host's own.
+- `RUNNER_DEVICES` and Argent's locations stay environment only: they
+  describe the machine, not a choice about it.
+
 ### 14. Deferred to the VM slice
 
 Guest agent, vsock, libvirt lifecycle, sleep tiers, account volumes,

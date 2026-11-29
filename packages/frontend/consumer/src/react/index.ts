@@ -188,8 +188,10 @@ export {
   useHostsSnapshot,
   useRemoveHost,
   useRenameHost,
+  useSuspenseHostPreferences,
   useSuspenseHostPresence,
   useSuspenseHosts,
+  useUpdateHostPreferences,
   useUpdateHostRunner,
 } from './hosts.queries';
 export {
@@ -240,6 +242,8 @@ export {
   useReplaceModelProviderKey,
   useSetDefaultModelProvider,
   useSuspenseModelProviders,
+  useSuspenseUtilityModel,
+  useUpdateUtilityModel,
 } from './model-providers.queries';
 export {
   type ClaimPersonalWorkspaceVariables,

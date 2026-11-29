@@ -377,6 +377,9 @@ export const SAMPLES: Record<ProtocolMessageType, ProtocolMessage> = {
     browser: 'on',
     execMode: 'allowlist',
     execAllow: ['python3', '/home/jordi/scripts/*'],
+    idleStop: '4h',
+    whatsapp: 'off',
+    releaseChannel: 'beta',
     remoteControl: 'on',
   },
   'host.settings': {
@@ -386,6 +389,16 @@ export const SAMPLES: Record<ProtocolMessageType, ProtocolMessage> = {
     computer: 'off',
     execMode: 'allowlist',
     execAllow: ['python3', '/home/jordi/scripts/*'],
+    preferences: {
+      idleStop: '4h',
+      agentUpdates: 'default',
+      whatsapp: 'off',
+      telegram: 'default',
+      deviceScreenWidth: 'full',
+      releaseChannel: 'beta',
+      pinned: ['deviceScreenWidth'],
+      restarting: true,
+    },
     remoteControl: 'on',
   },
   'terminal.drive': {

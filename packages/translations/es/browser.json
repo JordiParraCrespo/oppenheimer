@@ -627,6 +627,10 @@
       "SESSIONS_058": "Esa terminal ya no está abierta.",
       "SESSIONS_059": "El host rechazó cambiar las terminales de la sesión.",
       "SESSIONS_060": "El runner de este host no puede iniciar un segundo agente. Actualiza el runner del host.",
+      "SESSIONS_061": "El host está desconectado, así que no se pueden leer ni cambiar sus ajustes. Inicia el runner y vuelve a intentarlo.",
+      "SESSIONS_062": "El runner de este host es demasiado antiguo para recibir sus ajustes desde aquí. Actualiza el runner del host.",
+      "SESSIONS_063": "El host no respondió a tiempo. Vuelve a intentarlo.",
+      "SESSIONS_064": "El host rechazó los ajustes.",
       "BOTS_044": "Ese mensaje ya no está en este chat.",
       "BOTS_045": "Solo tus mensajes y las palabras del bot admiten una reacción.",
       "BOTS_046": "Ese formulario ya no está.",
@@ -4217,6 +4221,40 @@
       "pageTitle": "Escritorio",
       "pageLead": "La pantalla de {{name}}, en directo. Miras hasta que tomas el control; entonces tus clics y teclas le llegan, la misma pantalla en la que trabajan sus agentes.",
       "back": "Hosts"
+    },
+    "preferences": {
+      "menu": "Ajustes…",
+      "title": "Ajustes de {{name}}",
+      "description": "Los cambios se guardan en el host y se aplican cuando su runner se reinicia. Las sesiones siguen en marcha.",
+      "loadFailed": "No se pudieron leer los ajustes del host.",
+      "saveFailed": "No se pudieron cambiar los ajustes del host.",
+      "restarting": "El runner se está reiniciando para aplicarlo.",
+      "pinned": "Fijado en el host por {{variable}}",
+      "groups": {
+        "sessions": "Sesiones",
+        "runner": "Runner",
+        "bots": "Bots"
+      },
+      "values": {
+        "never": "Nunca",
+        "full": "Tamaño completo",
+        "stable": "Estable",
+        "beta": "Beta",
+        "minutes": "{{count}} min",
+        "hours_one": "{{count}} hora",
+        "hours_other": "{{count}} horas",
+        "hours_many": "{{count}} horas",
+        "pixels": "{{count}} px",
+        "withDefault": "{{value}} (predeterminado)"
+      },
+      "idleStop": "Detener sesiones inactivas tras",
+      "agentUpdates": "Mantener al día los agentes de código",
+      "releaseChannel": "Canal de versiones",
+      "deviceScreenWidth": "Ancho de la pantalla del dispositivo",
+      "whatsapp": "WhatsApp",
+      "telegram": "Telegram",
+      "search": "Buscar",
+      "noMatch": "Nada coincide con «{{query}}»."
     }
   },
   "inbox": {
@@ -4638,7 +4676,8 @@
       "tabs": {
         "label": "Vistas de proveedores de modelos",
         "providers": "Proveedores",
-        "voice": "Voz"
+        "voice": "Voz",
+        "utility": "Títulos y resúmenes"
       },
       "unavailable": "Este servidor aún no está preparado para guardar claves de proveedores (BOTS_PROVIDER_KEY), así que los bots no pueden responder.",
       "loadFailed": "No se pudieron cargar los proveedores de modelos.",
@@ -4755,6 +4794,18 @@
           "save": "Usar esta voz",
           "saving": "Guardando…"
         }
+      },
+      "utility": {
+        "description": "El modelo que pone nombre a tus sesiones a partir de sus primeros mensajes y escribe el resumen de cada pull request en la revisión. Automático usa el modelo de este servidor. Uno de tus propios proveedores funciona con tu clave, así que tus mensajes y tu código solo van a ese proveedor. Desactivado no envía nada: las sesiones se nombran con las palabras de su mensaje y un pull request muestra su descripción.",
+        "title": "Títulos y resúmenes",
+        "meta": "Pone nombre a una sesión a partir de lo que escribiste y resume un pull request a partir de su título, su descripción y sus cambios.",
+        "providerLabel": "Proveedor de títulos y resúmenes",
+        "modelLabel": "Modelo de títulos y resúmenes",
+        "automatic": "Automático: el modelo de este servidor",
+        "automaticNone": "Automático: este servidor no tiene",
+        "off": "Desactivado: no enviar nada",
+        "saveFailed": "No se pudo guardar con qué se hacen los títulos y resúmenes.",
+        "loadFailed": "No se pudo cargar con qué se hacen los títulos y resúmenes."
       }
     },
     "cloudAgents": {

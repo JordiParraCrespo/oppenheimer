@@ -612,6 +612,10 @@ are never reissued.
 | `SESSIONS_058` <a id="sessions_058" /> | The session has no such terminal | 404 |
 | `SESSIONS_059` <a id="sessions_059" /> | The host refused to change the session's terminals | 409 |
 | `SESSIONS_060` <a id="sessions_060" /> | This host's runner cannot start a second agent in a session | 409 |
+| `SESSIONS_061` <a id="sessions_061" /> | The host is offline, so its settings cannot be read or changed | 503 |
+| `SESSIONS_062` <a id="sessions_062" /> | This host's runner is too old to take its settings from here | 409 |
+| `SESSIONS_063` <a id="sessions_063" /> | The host did not answer in time | 504 |
+| `SESSIONS_064` <a id="sessions_064" /> | The host refused the settings | 422 |
 
 `SESSIONS_001` is also returned for a session that exists in another workspace: the
 scoped read cannot see it, and distinguishing the two would confirm the id.
@@ -692,6 +696,13 @@ hold (the runner's `SESS_001`), and `059` any other refusal, with the runner's c
 `SESSIONS_060` is an open that asks for a second coding agent in the new window on a host
 whose live runner did not name `session.window.agent`: that runner would open a plain shell
 and ignore the agent, so the open is refused before the host is asked.
+
+`SESSIONS_061`–`SESSIONS_064` belong to a host's preferences (`GET` and `PUT
+/v1/hosts/{id}/preferences`), which its runner reads and writes live. `SESSIONS_062` is a
+runner older than `host.preferences`, which would drop the fields and answer as if they were
+saved, so it is not asked: update the runner. `SESSIONS_064` is the host refusing a value
+or failing to write its config, with the runner's code as `upstreamCode` (`RUNNER_001` a
+value its variable would not take; nothing changed).
 
 `SESSIONS_005` is what closing makes final. A closed session cannot be renamed,
 stopped, restarted or given another checkout — the row is a tombstone for its
