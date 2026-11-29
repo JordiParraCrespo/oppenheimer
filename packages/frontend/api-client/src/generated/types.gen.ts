@@ -1616,6 +1616,17 @@ export type SessionCloudRunResponseDto = {
     syncedAt: string;
 };
 
+export type SessionLastReportResponseDto = {
+    /**
+     * The turn, named as `unreadReport` names it.
+     */
+    hash: string;
+    /**
+     * When the turn ended: the agent came back to its prompt.
+     */
+    at: string;
+};
+
 export type SessionCloseRequestResponseDto = {
     /**
      * When the close was asked for.
@@ -1751,6 +1762,10 @@ export type SessionResponseDto = {
      * The finished turn nobody has read yet (`ready-for-review`, the console’s blue dot), named the same while it stays unread, whatever else the log records: what `POST /sessions/{id}/report/acknowledge` reads. Null when there is none or it was read.
      */
     unreadReport: string | null;
+    /**
+     * The last finished turn, whether or not anybody read it: the Inbox reminds you of a session left at its prompt thirty minutes after this. Null before any turn has ended.
+     */
+    lastReport: SessionLastReportResponseDto | null;
     /**
      * What the control plane could not do for this request. Empty on a read; `host_offline` means the command was recorded but no link to the host exists, so the work is owed.
      */
@@ -1952,6 +1967,10 @@ export type SessionTranscriptPageResponseDto = {
      * Pass as `cursor` to read what follows. Null when nothing could be read.
      */
     nextCursor: string | null;
+    /**
+     * Pass as `cursor` to read this page again from its first entry. Null when nothing could be read.
+     */
+    startCursor: string | null;
     /**
      * The agent has written nothing after this page yet.
      */

@@ -1332,7 +1332,7 @@
       "showAll": "Mostrar todos los proyectos",
       "pinnedOnly": "Solo fijadas",
       "showHidden": "Mostrar sesiones ocultas",
-      "unattended": "Recordarme tras 30 minutos sin leer",
+      "unattended": "Recordarme 30 minutos después de que una sesión quede inactiva",
       "newProject": "Nuevo proyecto…",
       "allStatuses": "Todos los estados",
       "statuses": {
@@ -4329,8 +4329,8 @@
     },
     "unattended": {
       "short": "{{name}} espera para seguir adelante",
-      "title": "{{name}} lleva más de 30 minutos sin leer",
-      "body": "Su turno terminó y nadie la ha abierto desde entonces. Responde aquí para ver lo que hizo y darle el siguiente paso, o abre la sesión.",
+      "title": "{{name}} lleva más de 30 minutos inactiva",
+      "body": "Su turno terminó hace más de 30 minutos y espera desde entonces. Responde aquí para ver lo que hizo y darle el siguiente paso, o abre la sesión.",
       "reply": "Responder aquí",
       "hideReply": "Ocultar respuesta",
       "chat": "{{name}}, en directo"
@@ -4377,7 +4377,11 @@
       "label": "Moverse por la bandeja",
       "previous": "Anterior",
       "next": "Siguiente",
-      "done": "Hecho"
+      "done": "Hecho",
+      "stillWaiting": {
+        "session": "Hecho solo oculta esta tarjeta. El agente sigue esperando tu respuesta en su sesión.",
+        "approval": "Hecho solo oculta esta tarjeta. El bot sigue esperando tu decisión en su chat."
+      }
     },
     "alert": {
       "doneTitle": "{{name}} terminó su turno",
@@ -5272,6 +5276,8 @@
     "reviewCommentPosted": "Comentario publicado.",
     "reviewApproved": "Aprobada.",
     "reviewApprovedAutoMerge": "Aprobada. Se hará merge cuando pasen los checks obligatorios.",
-    "botDeleted": "Se ha eliminado «{{name}}»."
+    "botDeleted": "Se ha eliminado «{{name}}».",
+    "inboxStillWaiting": "Marcado como hecho. El agente sigue esperando tu respuesta.",
+    "inboxStillWaitingSome": "Marcado como hecho. {{count}} agentes siguen esperando tu respuesta."
   }
 }

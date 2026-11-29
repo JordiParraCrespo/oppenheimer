@@ -10,15 +10,15 @@ import type { InboxCopy } from '@/features/inbox/lib/inbox-copy';
 import { InboxReplyHere } from '@/features/inbox/sections/inbox-reply-here';
 
 /**
- * A session whose turn ended thirty minutes ago and that nobody has opened
- * since, with two ways to move it forward. Reply here opens the session on
- * the card, streamed as its own page draws it (its chat and its terminal),
- * without reading its turn, so you see what it did and answer it without
- * leaving the Inbox. While it is open the card holds the deck
+ * A session whose turn ended thirty minutes ago and that has sat at its
+ * prompt since, read or not, with two ways to move it forward. Reply here
+ * opens the session on the card, streamed as its own page draws it (its chat
+ * and its terminal), so you see what it did and answer it without leaving
+ * the Inbox. While it is open the card holds the deck
  * (`inboxHeld`): the session going back to work takes it off the list, not
  * from under your hands; closing the reply, Done or moving on lets go. Open
- * session goes to its page, which reads the turn. The dock's Done puts it
- * away without either.
+ * session goes to its page, and the item stays until the session works
+ * again. The dock's Done puts it away for that turn.
  */
 export function InboxUnattendedCard({
   item,

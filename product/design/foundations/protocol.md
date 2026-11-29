@@ -380,7 +380,11 @@ runner does with it and point back.
   conversation or not at a line's start is read from the start with
   `restarted`. Sent only to a runner whose `hello` names `transcript.read`,
   and waited on like `fs.list`, for 8 seconds. Nothing is kept by the
-  control plane.
+  control plane. Since 2026-11-28 a Claude Code text over the chat view's
+  cut comes whole, in pieces across consecutive entries of its line, each
+  piece after the first that entry's first block with `continues`, the byte
+  of the text it starts at, and every piece but the last `truncated`; a
+  control plane that does not join them reads each as a cut part.
 - `host.exec` and `host.exec.result` — one program run for a bot
   (2026-11-07, `../bots/bots.md` §4.2, "Commands on a host"): `{ commandId,
   argv, cwd?, home, timeoutSeconds }`, argv run directly with no shell, in

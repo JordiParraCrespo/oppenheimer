@@ -169,6 +169,9 @@ function toEntity(data: SessionResponseDto): SessionEntity {
     cloudSessionId: data.cloudSessionId ?? null,
     hidden: data.hidden ?? false,
     unreadReport: data.unreadReport ?? null,
+    lastReport: data.lastReport
+      ? { hash: data.lastReport.hash, at: new Date(data.lastReport.at) }
+      : null,
   });
 }
 

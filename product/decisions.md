@@ -3024,6 +3024,15 @@ one its decision belongs to:
   hangs on it. A bot may close only a session it started itself; until
   then any bot's session was closable by any bot.
 
+- 2026-11-28: **the Inbox's reminder is timed from the turn's end, read or
+  not** (`design/console/inbox.md`, "The timer starts when the session goes
+  idle"). Since 2026-11-27 a session was an item only while its finished
+  turn stayed unread; reading it, which happens within seconds of a turn
+  ending while the session is on screen, stopped the count. Now every open
+  session left at its prompt thirty minutes after a turn ended is listed
+  until it goes back to work or is marked Done, timed from a stored
+  `reportAt`.
+
 ## The roadmap
 
 - 2026-09-26: directory created with the order 0.2 Git/GitHub, 0.3
@@ -3113,6 +3122,8 @@ one its decision belongs to:
   OpenClaw and Hermes Agent.
 - 2026-11-20: Slack for bots added (`design/channels/slack-for-bots.md`), Channels §7.2's
   Slack with one app per bot instead of one per workspace.
+- 2026-11-28: **every Inbox card has Done** (`design/console/inbox.md`, "Done on every card"): a waiting session and a pending bot approval get Done on the dock, E and a swipe right like every other card; Done writes only the occurrence's mark (and still takes up a task an agent made), never answers or stops the source, and the dock and a notice say the agent keeps waiting. Reverses 2026-11-24's "no Done while something waits on an answer".
+- 2026-11-28: A session's long messages reach a bot whole (`design/sessions/agent-tools.md` §8, `design/foundations/protocol.md`): a transcript answer stops at its size limit with a resume cursor that picks up at the exact character, instead of quoting 1,500 characters a part and losing a long page's middle; the runner sends a Claude Code text over the chat view's 24 KB cut in pieces the API joins before redacting.
 - 2026-11-28: safety learned from Linq and dots texting
   (`design/channels/answering-on-telegram-and-whatsapp.md` §7): a late
   message wakes no turn, a bot does not write first into a chat that

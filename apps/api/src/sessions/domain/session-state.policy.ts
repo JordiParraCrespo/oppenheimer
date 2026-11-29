@@ -317,6 +317,8 @@ export interface SessionFold {
   observedSince: Date | null;
   /** The agent's last report, and the last one somebody read. Equal means "seen". */
   reportHash: string | null;
+  /** When that report was left: the turn's end. Kept once read, so the Inbox can time it. */
+  reportAt: Date | null;
   ackedReportHash: string | null;
   launch: SessionLaunchFold;
   /**
@@ -381,6 +383,7 @@ export const INITIAL_SESSION_FOLD: SessionFold = {
   lastObservedState: null,
   observedSince: null,
   reportHash: null,
+  reportAt: null,
   ackedReportHash: null,
   launch: { model: null, permission: 'ask', effort: null, environment: null, teleport: null },
   projectId: null,
@@ -677,7 +680,11 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
         next.observedSince = next.observedSince ?? event.occurredAt;
         return next;
       }
-      next.reportHash = turnEndReport(next.lastObservedState, state, event.seq) ?? next.reportHash;
+      const ended = turnEndReport(next.lastObservedState, state, event.seq);
+      if (ended) {
+        next.reportHash = ended;
+        next.reportAt = event.occurredAt;
+      }
       // The first report of a state records the transition but claims no duration
       // yet — one report cannot be evidence of having been stuck.
       next.lastObservedState = state;
@@ -732,9 +739,14 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
     // No writer today: a turn's end is the only report, and `agent.observed`
     // derives it ({@link turnEndReport}). Kept for a report the agent leaves
     // itself, which would replace the turn's by the same comparison.
-    case SESSION_EVENT_KINDS.REPORT_PUBLISHED:
-      next.reportHash = stringField(event.payload, 'hash') ?? next.reportHash;
+    case SESSION_EVENT_KINDS.REPORT_PUBLISHED: {
+      const hash = stringField(event.payload, 'hash');
+      if (hash) {
+        next.reportHash = hash;
+        next.reportAt = event.occurredAt;
+      }
       return next;
+    }
     case SESSION_EVENT_KINDS.REPORT_ACKNOWLEDGED:
       next.ackedReportHash = stringField(event.payload, 'hash') ?? next.ackedReportHash;
       return next;
