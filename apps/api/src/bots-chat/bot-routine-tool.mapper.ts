@@ -29,6 +29,7 @@ export interface RoutineGmailInput {
   source: 'gmail';
   account: string;
   query?: string;
+  track?: { key_after: string; states: string[]; reconcile_days?: number };
 }
 
 /** A webhook as the bot writes it: just the source. Its URL is issued by the person, on the Routines tab. */
@@ -86,6 +87,13 @@ export function routineTriggers(
                 event: 'mail_received',
                 connectionId: input.account,
                 query: input.query || null,
+                track: input.track
+                  ? {
+                      keyAfter: input.track.key_after,
+                      states: input.track.states,
+                      reconcileDays: input.track.reconcile_days ?? 3,
+                    }
+                  : null,
               };
     const parsed = triggerInputSchema.safeParse(candidate);
     if (!parsed.success) {

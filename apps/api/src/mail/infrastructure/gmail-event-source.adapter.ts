@@ -4,7 +4,12 @@ import type {
   ExternalEvent,
   InboundDelivery,
 } from '../../inbound-events/domain/external-event.types';
-import { GMAIL_DELIVERY_EVENT, normalizeGmailDelivery } from './gmail-event-normalizer.util';
+import {
+  GMAIL_DELIVERY_EVENT,
+  GMAIL_TRACK_DELIVERY_EVENT,
+  normalizeGmailDelivery,
+  normalizeGmailTrackDelivery,
+} from './gmail-event-normalizer.util';
 
 /**
  * Gmail, as a source of the inbound-events hub. Its
@@ -17,7 +22,7 @@ export class GmailEventSource implements ExternalEventSourcePort {
   readonly id = 'gmail' as const;
 
   accepts(eventName: string): boolean {
-    return eventName === GMAIL_DELIVERY_EVENT;
+    return eventName === GMAIL_DELIVERY_EVENT || eventName === GMAIL_TRACK_DELIVERY_EVENT;
   }
 
   async resolveTenants(delivery: InboundDelivery): Promise<string[]> {
@@ -26,6 +31,8 @@ export class GmailEventSource implements ExternalEventSourcePort {
   }
 
   normalize(delivery: InboundDelivery): ExternalEvent[] {
-    return normalizeGmailDelivery(delivery);
+    return delivery.eventName === GMAIL_TRACK_DELIVERY_EVENT
+      ? normalizeGmailTrackDelivery(delivery)
+      : normalizeGmailDelivery(delivery);
   }
 }

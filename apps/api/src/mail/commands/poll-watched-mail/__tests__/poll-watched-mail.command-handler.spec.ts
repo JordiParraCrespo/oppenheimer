@@ -3,6 +3,7 @@ import { AppError } from '@oppenheimer/backend-core';
 import type { WatchedSubject } from '../../../../automations/domain/automation-read.types';
 import { ReceiveInboundDeliveryCommand } from '../../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
 import type { GmailCallResolver } from '../../../application/gmail-call.resolver';
+import { MailTrackResolver } from '../../../application/mail-track.resolver';
 import { MailWatchResolver } from '../../../application/mail-watch.resolver';
 import type { GmailConnectionRepositoryPort } from '../../../database/gmail-connection.repository.port';
 import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
@@ -100,6 +101,10 @@ function setup(
     queryBus,
     { execute: commands } as unknown as CommandBus,
     new MailWatchResolver(gmail),
+    new MailTrackResolver(gmail, { execute: commands } as unknown as CommandBus, {
+      findMany: vi.fn(async () => []),
+      write: vi.fn(async () => true),
+    }),
     repository as GmailConnectionRepositoryPort,
   );
   const poll = () => handler.execute(new PollWatchedMailCommand({ now: NOW }));
@@ -109,7 +114,7 @@ function setup(
 const watching =
   (filters: (string | null)[]) =>
   ([first]: GmailConnectionEntity[]): WatchedSubject[] => [
-    { organizationId: 'org-1', subjectRef: first.id, filters },
+    { organizationId: 'org-1', subjectRef: first.id, filters, tracked: [] },
   ];
 
 describe('PollWatchedMailCommandHandler', () => {
@@ -133,6 +138,7 @@ describe('PollWatchedMailCommandHandler', () => {
         organizationId: 'org-1',
         subjectRef: connection.id,
         filters: [null],
+        tracked: [],
       })),
     );
 
@@ -315,6 +321,7 @@ describe('PollWatchedMailCommandHandler', () => {
         organizationId: 'org-1',
         subjectRef: connection.id,
         filters: [null],
+        tracked: [],
       })),
     );
     provider.newMessages.mockRejectedValueOnce(new Error('Gmail is down'));

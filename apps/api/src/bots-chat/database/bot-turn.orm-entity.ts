@@ -62,6 +62,10 @@ export interface BotTurnPlanLimitsRecord {
 @Check('CHK_bot_turn_lane', `"lane" IN ('owner', 'bots', 'background')`)
 @Check('CHK_bot_turn_chain_depth', `"chainDepth" >= 0`)
 @Index('IDX_bot_turn_chain', ['organizationId', 'chainId'], { where: '"chainId" IS NOT NULL' })
+@Index('UQ_bot_turn_held_for', ['organizationId', 'heldForTurnId'], {
+  unique: true,
+  where: '"heldForTurnId" IS NOT NULL',
+})
 @Index('UQ_bot_turn_answers', ['organizationId', 'answersTurnId'], {
   unique: true,
   where: '"answersTurnId" IS NOT NULL',
@@ -190,6 +194,13 @@ export class BotTurnOrmEntity {
   /** On an answer's turn: the turn it answers. */
   @Column({ type: 'uuid', nullable: true })
   answersTurnId!: string | null;
+
+  /**
+   * On an owner's channel turn whose answer is held back: the turn the
+   * person's next message opened. Written by `finish` alone.
+   */
+  @Column({ type: 'uuid', nullable: true })
+  heldForTurnId!: string | null;
 
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
   cancelRequestedAt!: Date | null;

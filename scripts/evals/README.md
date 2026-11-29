@@ -47,9 +47,11 @@ recording), and add a `pnpm eval:<name>` script.
 | Doing what was asked and nothing more (the scope bullet in "How a turn goes") | `pnpm eval:bot-scope` |
 | Channels (Telegram, WhatsApp): answer first, then the work | `pnpm eval:bot-channel-ack` |
 | A WhatsApp group: who a line is for, answering or keeping out (`core/turn-context.contact-group*`, `contactReplyOf`) | `pnpm eval:bot-group-chat` |
+| An answer held back when the owner writes again before it went (`core/turn-context.held-reply`, `[replaces]`, `BotHeldReplyResolver`) | `pnpm eval:bot-held-reply` |
 | Getting started, a new bot's first reply | `pnpm eval:bot-first-chat` |
 | Reactions: `react`, the reaction line of how a turn goes | `pnpm eval:bot-react` |
 | Earlier images: `view_image`, the history's image notes (`core/turn-images`, `core/tools-images`) | `pnpm eval:bot-earlier-image` |
+| Research on the web: `web_fetch` and its `find`, `web/system`, `web/tools`, `web-page-find.policy.ts`, `web-page-text.policy.ts` | `pnpm eval:bot-web-research` (and `--baseline` to compare) |
 | The composer's suggested next message | `pnpm eval:bot-suggestion` |
 | Auto's reviewer: `bot-auto-review.policy.ts`, `core/job-auto-review.md` | `pnpm eval:bot-auto-review` |
 | The core system prompt, the toolbox, the agent engines | the bot evals nearest the change, `--runs 1` each; the whole set before a large change |

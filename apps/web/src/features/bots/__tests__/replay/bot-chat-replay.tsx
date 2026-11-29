@@ -5,8 +5,10 @@ import { QueryState } from '@oppenheimer/frontend-web';
 import { BOT_STREAM_EVENT, BOT_STREAM_READY } from '@oppenheimer/shared/schemas/bot';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { expect, vi } from 'vitest';
 import { BotChatScroller } from '../../components/bot-chat-scroller';
+import { LiveLineDockContext } from '../../hooks/use-live-line-dock';
 import { BotTranscript } from '../../sections/bot-transcript';
 
 /**
@@ -38,6 +40,30 @@ export type BotFrame =
 type Stop = { at: 'stream' } | { at: 'mark'; name: string } | { at: 'end' };
 
 const API = 'http://api.test';
+
+/**
+ * The chat as `BotChatBody` lays it out: the transcript in its scroller,
+ * then the dock above the composer that the live line is pinned into.
+ */
+function ReplayedChat({ botId }: { botId: string }) {
+  const [dock, setDock] = useState<HTMLDivElement | null>(null);
+  return (
+    <LiveLineDockContext value={dock}>
+      <BotChatScroller>
+        <QueryState>
+          <QueryState.Pending>
+            <p data-replay="pending">loading</p>
+          </QueryState.Pending>
+          <QueryState.Error fallback="failed" />
+          <QueryState.Data>
+            <BotTranscript botId={botId} hello={null} />
+          </QueryState.Data>
+        </QueryState>
+      </BotChatScroller>
+      <div ref={setDock} data-replay="dock" />
+    </LiveLineDockContext>
+  );
+}
 
 /** An `EventSource` the replay drives; the stream opens one per chat on screen. */
 class ReplayedSource {
@@ -163,17 +189,7 @@ export async function replayBotChat(recording: BotRecording) {
   const view = render(
     <QueryClientProvider client={queryClient}>
       <OppenheimerProvider app={app}>
-        <BotChatScroller>
-          <QueryState>
-            <QueryState.Pending>
-              <p data-replay="pending">loading</p>
-            </QueryState.Pending>
-            <QueryState.Error fallback="failed" />
-            <QueryState.Data>
-              <BotTranscript botId={recording.botId} hello={null} />
-            </QueryState.Data>
-          </QueryState>
-        </BotChatScroller>
+        <ReplayedChat botId={recording.botId} />
       </OppenheimerProvider>
     </QueryClientProvider>,
   );

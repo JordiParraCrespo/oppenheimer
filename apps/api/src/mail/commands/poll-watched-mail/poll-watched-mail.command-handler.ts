@@ -4,6 +4,7 @@ import { CommandBus, CommandHandler, type ICommandHandler, QueryBus } from '@nes
 import type { WatchedSubject } from '../../../automations/domain/automation-read.types';
 import { FindWatchedSubjectsQuery } from '../../../automations/queries/find-watched-subjects/find-watched-subjects.query';
 import { ReceiveInboundDeliveryCommand } from '../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
+import { MailTrackResolver } from '../../application/mail-track.resolver';
 import { MailWatchResolver } from '../../application/mail-watch.resolver';
 import type { GmailConnectionRepositoryPort } from '../../database/gmail-connection.repository.port';
 import type { GmailConnectionEntity } from '../../domain/gmail-connection.entity';
@@ -21,10 +22,12 @@ import { PollWatchedMailCommand } from './poll-watched-mail.command';
  * event per account and message and fires the triggers. An account a
  * routine starts watching starts from now, and so does one watched again
  * after a pause or a reconnect: the mark of an account the poll does not
- * read is dropped. History Gmail no longer keeps starts again from now. One
- * account failing does not stop the others. Each read, or its failure, is
- * recorded once per account (`gmail_watch_check`), so its routines can tell
- * an empty mailbox from one nobody could read; nothing per message is kept.
+ * read is dropped. History Gmail no longer keeps starts again from now. A
+ * tracked watch is read apart, after the mark (`MailTrackResolver`): it alone
+ * catches up on a bounded window, as one wake. One account failing does not
+ * stop the others. Each read, or its failure, is recorded once per account
+ * (`gmail_watch_check`), so its routines can tell an empty mailbox from one
+ * nobody could read; nothing per message is kept.
  */
 @CommandHandler(PollWatchedMailCommand)
 export class PollWatchedMailCommandHandler
@@ -36,6 +39,7 @@ export class PollWatchedMailCommandHandler
     private readonly queryBus: QueryBus,
     private readonly commandBus: CommandBus,
     private readonly watch: MailWatchResolver,
+    private readonly track: MailTrackResolver,
     @Inject(GMAIL_CONNECTION_REPOSITORY)
     private readonly connections: GmailConnectionRepositoryPort,
   ) {}
@@ -58,9 +62,9 @@ export class PollWatchedMailCommandHandler
     await this.connections.forgetHistoryExcept(read.map(({ connection }) => connection.id));
     // Each account is its own quota and mark, read side by side; a trigger reads only its workspace's.
     const polled = await Promise.all(
-      read.map(async ({ connection, filters }) => {
+      read.map(async ({ connection, subject }) => {
         try {
-          return await this.poll(connection, filters, command.now);
+          return await this.poll(connection, subject, command.now);
         } catch (error) {
           this.logger.warn({
             message: 'A watched Gmail account could not be read',
@@ -80,10 +84,10 @@ export class PollWatchedMailCommandHandler
 
   private async poll(
     connection: GmailConnectionEntity,
-    filters: readonly (string | null)[],
+    subject: WatchedSubject,
     now: Date,
   ): Promise<number> {
-    const read = await this.watch.read(connection, filters, now);
+    const read = await this.watch.read(connection, subject.filters, now);
     if (read.delivery) {
       await this.commandBus.execute(
         new ReceiveInboundDeliveryCommand({
@@ -99,6 +103,7 @@ export class PollWatchedMailCommandHandler
     // Only from the mark it read: a read that overlapped another moves nothing.
     if (read.to !== read.from) await this.connections.markHistory(connection, read.to);
     await this.connections.recordWatchRead(connection.id, now, read.historyReset);
-    return read.delivery?.messages.length ?? 0;
+    const told = await this.track.track(connection, subject.tracked, read, now);
+    return (read.delivery?.messages.length ?? 0) + told;
   }
 }

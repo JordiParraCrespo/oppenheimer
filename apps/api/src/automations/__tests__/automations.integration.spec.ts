@@ -701,7 +701,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       const connectionId = randomUUID();
       const mail = (query: string | null, position: number) =>
         triggerFromInput(
-          { source: 'gmail', event: 'mail_received', connectionId, query },
+          { source: 'gmail', event: 'mail_received', connectionId, query, track: null },
           position,
         );
       const routine = (name: string, query: string | null) =>
@@ -752,6 +752,83 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       expect(await fire(`${connectionId}:m2`, ['from:billing@client.test'])).toBe(2);
       // Archived by a filter: the query's routine wakes, the one for any mail does not.
       expect(await fire(`${connectionId}:m3`, ['from:billing@client.test'], false)).toBe(1);
+    });
+
+    // A tracked watch woken by plain mail would tell a reminder as news; one
+    // listed among the plain filters would be read twice.
+    it('lists a tracked mail watch apart, and fires it only on events addressed to it', async () => {
+      const botId = await insertBot();
+      const connectionId = randomUUID();
+      const track = { keyAfter: 'Shipment', states: ['delivered', 'shipped'], reconcileDays: 5 };
+      const routine = (name: string, tracked: typeof track | null) =>
+        AutomationEntity.createRoutine({
+          organizationId,
+          ownerUserId: userId,
+          botId,
+          name,
+          prompt: 'Tell me about parcels.',
+          triggers: [
+            triggerFromInput(
+              {
+                source: 'gmail',
+                event: 'mail_received',
+                connectionId,
+                query: 'from:carrier.test',
+                track: tracked,
+              },
+              0,
+            ),
+          ],
+          active: true,
+          credentialScopes: null,
+          now: new Date(),
+        });
+      const plain = routine('Carrier mail', null);
+      const parcels = routine('Parcels', track);
+      for (const each of [plain, parcels]) await automations.insert(each);
+      const trackedTrigger = parcels.triggers[0].id;
+
+      const [mine] = (await automations.findWatchedSubjects('gmail')).filter(
+        (subject) => subject.subjectRef === connectionId,
+      );
+      expect(mine.filters).toEqual(['from:carrier.test']);
+      expect(mine.tracked).toEqual([
+        { triggerId: trackedTrigger, query: 'from:carrier.test', track },
+      ]);
+
+      const fire = async (externalId: string, attributes: Record<string, unknown>) => {
+        const [row]: { id: string }[] = await dataSource.query(
+          `INSERT INTO "inbound_event"
+             ("organizationId", "source", "externalId", "eventType", "subjectKind", "subjectRef", "occurredAt")
+           VALUES ($1, 'gmail', $2, 'mail_received', 'gmail_connection', $3, now()) RETURNING "id"`,
+          [organizationId, externalId, connectionId],
+        );
+        return events.execute(
+          new FireEventTriggersCommand({
+            organizationId,
+            inboundEventId: row.id,
+            source: 'gmail',
+            eventType: 'mail_received',
+            subjectRef: connectionId,
+            externalId,
+            actorIsOwnApp: false,
+            attributes: { inbox: true, ...attributes },
+          }),
+        );
+      };
+      expect(await fire(`${connectionId}:m1`, { query: ['from:carrier.test'] })).toBe(1);
+      expect(
+        await fire(`${connectionId}:track:${trackedTrigger}:c1`, {
+          query: ['from:carrier.test'],
+          forTrigger: trackedTrigger,
+          catchUp: true,
+        }),
+      ).toBe(1);
+      const runs: { automationId: string }[] = await dataSource.query(
+        `SELECT "automationId" FROM automation_run WHERE "organizationId" = $1`,
+        [organizationId],
+      );
+      expect(runs.map((run) => run.automationId).sort()).toEqual([plain.id, parcels.id].sort());
     });
 
     it("records the bot turn its run became, and reads the run's status from it", async () => {

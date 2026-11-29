@@ -64,6 +64,7 @@ import { InboxReportOrmEntity } from '../inbox/database/inbox-report.orm-entity'
 import { GmailConnectionOrmEntity } from '../mail/database/gmail-connection.orm-entity';
 import { GmailWatchCheckOrmEntity } from '../mail/database/gmail-watch-check.orm-entity';
 import { MailSendOrmEntity } from '../mail/database/mail-send.orm-entity';
+import { MailWatchStateOrmEntity } from '../mail/database/mail-watch-state.orm-entity';
 import { InvitationOrmEntity } from '../organizations/database/invitation.orm-entity';
 import { MemberOrmEntity } from '../organizations/database/member.orm-entity';
 import { OrganizationOrmEntity } from '../organizations/database/organization.orm-entity';
@@ -165,6 +166,7 @@ export default new DataSource({
     GmailConnectionOrmEntity,
     GmailWatchCheckOrmEntity,
     MailSendOrmEntity,
+    MailWatchStateOrmEntity,
     WhatsappAccountOrmEntity,
     WhatsappMessageOrmEntity,
     WhatsappChatGrantOrmEntity,

@@ -1,11 +1,11 @@
-/** A page `web_fetch` read, as text. */
-export interface WebPage {
+import type { PageRead } from '../domain/web-page-text.policy';
+
+/** A page `web_fetch` read, as text: how it was read, its title, text and headings, and where it came from. */
+export interface WebPage extends PageRead {
   /** Where it ended up, after redirects. */
   url: string;
   status: number;
   contentType: string;
-  title: string | null;
-  text: string;
   /** The body was longer than the fetch reads, and was cut. */
   truncated: boolean;
 }

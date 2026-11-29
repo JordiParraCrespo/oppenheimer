@@ -2622,6 +2622,21 @@ export type TriggerFilterResponseDto = {
     value?: string;
 };
 
+export type GmailTrackResponseDto = {
+    /**
+     * The words right before an item’s id in a mail.
+     */
+    keyAfter: string;
+    /**
+     * The states an item can be in, most advanced first.
+     */
+    states: Array<string>;
+    /**
+     * How many days back a catch-up reads.
+     */
+    reconcileDays: number;
+};
+
 export type AutomationTriggerResponseDto = {
     id: string;
     /**
@@ -2647,6 +2662,10 @@ export type AutomationTriggerResponseDto = {
      * Gmail: the query a new message must match; null for every new message.
      */
     query?: string | null;
+    /**
+     * Gmail: the items it follows by state; null wakes on each new mail.
+     */
+    track?: GmailTrackResponseDto | null;
     /**
      * Schedule: the next slot, UTC.
      */
@@ -2813,6 +2832,11 @@ export type CreateAutomationRequest = {
         event: 'mail_received';
         connectionId: string;
         query?: string | null;
+        track?: {
+            keyAfter: string;
+            states: Array<string>;
+            reconcileDays?: number;
+        } | null;
     } | {
         source: 'webhook';
         event?: 'webhook_received';
@@ -2897,6 +2921,11 @@ export type UpdateAutomationRequest = {
         event: 'mail_received';
         connectionId: string;
         query?: string | null;
+        track?: {
+            keyAfter: string;
+            states: Array<string>;
+            reconcileDays?: number;
+        } | null;
     } | {
         source: 'webhook';
         event?: 'webhook_received';

@@ -67,6 +67,7 @@ import { InboxReportOrmEntity } from '../inbox/database/inbox-report.orm-entity'
 import { GmailConnectionOrmEntity } from '../mail/database/gmail-connection.orm-entity';
 import { GmailWatchCheckOrmEntity } from '../mail/database/gmail-watch-check.orm-entity';
 import { MailSendOrmEntity } from '../mail/database/mail-send.orm-entity';
+import { MailWatchStateOrmEntity } from '../mail/database/mail-watch-state.orm-entity';
 import { ProvisionPersonalWorkspaceCommand } from '../organizations/commands/provision-personal-workspace/provision-personal-workspace.command';
 import { ProvisionPersonalWorkspaceCommandHandler } from '../organizations/commands/provision-personal-workspace/provision-personal-workspace.command-handler';
 import { InvitationOrmEntity } from '../organizations/database/invitation.orm-entity';
@@ -177,6 +178,7 @@ const dataSource = new DataSource({
     GmailConnectionOrmEntity,
     GmailWatchCheckOrmEntity,
     MailSendOrmEntity,
+    MailWatchStateOrmEntity,
     WhatsappAccountOrmEntity,
     WhatsappMessageOrmEntity,
     WhatsappChatGrantOrmEntity,
