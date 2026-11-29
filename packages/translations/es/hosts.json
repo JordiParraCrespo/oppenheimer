@@ -129,15 +129,17 @@
   "preferences": {
     "menu": "Ajustes…",
     "title": "Ajustes de {{name}}",
-    "description": "Se consultan ahora al runner del host. Un cambio se guarda en el host y se aplica cuando su runner se reinicia, cosa que un runner instalado hace por su cuenta; las sesiones siguen en marcha.",
+    "description": "Los cambios se guardan en el host y se aplican cuando su runner se reinicia. Las sesiones siguen en marcha.",
     "loadFailed": "No se pudieron leer los ajustes del host.",
     "saveFailed": "No se pudieron cambiar los ajustes del host.",
     "restarting": "El runner se está reiniciando para aplicarlo.",
     "pinned": "Fijado en el host por {{variable}}",
+    "groups": {
+      "sessions": "Sesiones",
+      "runner": "Runner",
+      "bots": "Bots"
+    },
     "values": {
-      "default": "Predeterminado",
-      "on": "Activado",
-      "off": "Desactivado",
       "never": "Nunca",
       "full": "Tamaño completo",
       "stable": "Estable",
@@ -146,38 +148,15 @@
       "hours_one": "{{count}} hora",
       "hours_other": "{{count}} horas",
       "hours_many": "{{count}} horas",
-      "pixels": "{{count}} px"
+      "pixels": "{{count}} px",
+      "withDefault": "{{value}} (predeterminado)"
     },
-    "idleStop": {
-      "title": "Detener sesiones inactivas",
-      "meta": "Una sesión cuyo agente ha terminado, que nadie mira ni escribe, se detiene pasado este tiempo. Su checkout y su conversación se conservan. Predeterminado: 2 horas.",
-      "label": "Detener sesiones inactivas tras"
-    },
-    "agentUpdates": {
-      "title": "Mantener los agentes al día",
-      "meta": "El runner actualiza por su cuenta las CLI de los agentes de código. Predeterminado: activado.",
-      "label": "Mantener los agentes al día"
-    },
-    "whatsapp": {
-      "title": "WhatsApp",
-      "meta": "Ofrecer un dispositivo vinculado de WhatsApp para tus bots. Predeterminado: activado.",
-      "label": "WhatsApp"
-    },
-    "telegram": {
-      "title": "Telegram",
-      "meta": "Ofrecer un bot de Telegram para tus bots. Predeterminado: activado.",
-      "label": "Telegram"
-    },
-    "deviceScreenWidth": {
-      "title": "Ancho de la pantalla del dispositivo",
-      "meta": "El ancho máximo con que la pantalla de un simulador o emulador llega a la consola. Predeterminado: 720 px.",
-      "label": "Ancho de la pantalla del dispositivo"
-    },
-    "releaseChannel": {
-      "title": "Canal de versiones",
-      "meta": "A qué versiones del runner se actualiza este host.",
-      "label": "Canal de versiones"
-    },
+    "idleStop": "Detener sesiones inactivas tras",
+    "agentUpdates": "Mantener al día los agentes de código",
+    "releaseChannel": "Canal de versiones",
+    "deviceScreenWidth": "Ancho de la pantalla del dispositivo",
+    "whatsapp": "WhatsApp",
+    "telegram": "Telegram",
     "search": "Buscar",
     "noMatch": "Nada coincide con «{{query}}»."
   }
