@@ -38,6 +38,10 @@ func (p *sentPort) Fail(commandID string, err error) {
 }
 func (p *sentPort) Run(_ string, job func()) { job() }
 func (p *sentPort) Life() context.Context    { return context.Background() }
+func (p *sentPort) Streams() *link.Streams   { return &link.Streams{} }
+func (p *sentPort) SendFrame(context.Context, uint32, []byte) error {
+	return nil
+}
 
 var reply = link.CloudReply{
 	Type: link.TypeCloudReply, CommandID: "c-1",

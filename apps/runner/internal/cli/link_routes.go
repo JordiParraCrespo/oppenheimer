@@ -4,8 +4,10 @@ import (
 	"context"
 	"log/slog"
 
+	desktoplink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/adapters/linkhandler"
 	hostlink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	portslink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
 	sessionslink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram"
@@ -23,6 +25,10 @@ func (p linkPort) Send(message any) error           { return p.h.client.Send(mes
 func (p linkPort) Fail(commandID string, err error) { p.h.fail(commandID, err) }
 func (p linkPort) Run(lane string, job func())      { p.h.lanes.run(lane, job) }
 func (p linkPort) Life() context.Context            { return p.h.life }
+func (p linkPort) Streams() *link.Streams           { return &p.h.streams }
+func (p linkPort) SendFrame(ctx context.Context, attachmentID uint32, bytes []byte) error {
+	return p.h.client.SendFrame(ctx, attachmentID, bytes)
+}
 
 // route hands the messages a context takes to it, in the order registered.
 func (h *linkHandler) route(r link.Route) {
@@ -50,6 +56,19 @@ func (h *linkHandler) startSessionReads() {
 	}
 	h.route(sessionslink.New(sessionslink.Options{
 		Sessions: h.app.Sessions, Conversations: h.app.Conversations, Replier: replier,
+	}, linkPort{h}))
+}
+
+// startPorts routes the session's listening ports: their listing and the
+// tunnels the console's preview reads through.
+func (h *linkHandler) startPorts() {
+	h.route(portslink.New(h.ports, linkPort{h}, h.logger))
+}
+
+// startDesktop routes the host's own screen, when the runner offers it.
+func (h *linkHandler) startDesktop() {
+	h.route(desktoplink.New(desktoplink.Options{
+		Desktop: h.desktop, RecheckEvery: h.desktopRecheck, PointerEvery: h.desktopPointerEvery, Logger: h.logger,
 	}, linkPort{h}))
 }
 
