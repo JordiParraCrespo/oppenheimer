@@ -49,6 +49,10 @@ func (i *instance) submit(ctx context.Context, req domain.BrowserRequest) (domai
 	if err != nil {
 		return domain.BrowserPage{}, err
 	}
+	// The page state the approval names is spent before the press, so no
+	// answer, lost or not, lets the same approval press a second time.
+	i.snapshot = i.states.Add(1)
+	i.listed = nil
 	if err := i.click(ctx, at.x, at.y); err != nil {
 		// The press may have reached the page: whether it went through is
 		// not known, so it is not tried again.

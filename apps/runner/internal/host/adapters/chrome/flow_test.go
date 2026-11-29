@@ -784,3 +784,45 @@ func opened2(address string) domain.BrowserRequest {
 	open.URL = address
 	return open
 }
+
+// A submit that may have pressed but could not see the page after (here its
+// call ran out of time while the order hung) leaves no approval that can
+// press again: the page state it was approved on is spent before the press.
+// The regression is a second order from a retried job whose first answer
+// was lost, on a checkout still on screen.
+func TestASubmitSpendsItsPageStateBeforeItPresses(t *testing.T) {
+	browsers := browsersFor(t, Options{})
+	var orders atomic.Int32
+	release := make(chan struct{})
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /checkout", page(`<!doctype html><title>Checkout</title><p>Total: 42.00 EUR</p>
+<form method="post" action="/order"><button>Place order</button></form>`))
+	mux.HandleFunc("POST /order", func(w http.ResponseWriter, _ *http.Request) {
+		orders.Add(1)
+		<-release
+		_, _ = w.Write([]byte(`<!doctype html><title>Receipt</title><p>Order confirmed</p>`))
+	})
+	address := serve(t, mux)
+	// Before the server's own clean-up, which waits for the hung order.
+	t.Cleanup(func() { close(release) })
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+
+	reviewed := opened(t, ctx, browsers, address+"/checkout")
+	submit := request(domain.BrowserSubmit)
+	submit.Ref, submit.Snapshot, submit.Label = refOf(t, reviewed, "button", "Place order"), reviewed.Snapshot, "Place order"
+	submit.Details, submit.Confirm = []string{"Total: 42.00 EUR"}, "Order confirmed"
+
+	short, stop := context.WithTimeout(ctx, 3*time.Second)
+	first, err := browsers.Act(short, submit)
+	stop()
+	if err != nil || first.Submitted != domain.SubmitUnconfirmed {
+		t.Fatalf("a submit whose call ran out = %+v, %v; want unconfirmed", first.Submitted, err)
+	}
+	if _, err := browsers.Act(ctx, submit); !errors.Is(err, domain.ErrBrowserStale) {
+		t.Fatalf("the same approval again = %v, want ErrBrowserStale", err)
+	}
+	if n := orders.Load(); n != 1 {
+		t.Fatalf("%d orders sent, want the one press", n)
+	}
+}
