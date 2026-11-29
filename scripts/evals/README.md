@@ -48,6 +48,7 @@ recording), and add a `pnpm eval:<name>` script.
 | Channels (Telegram, WhatsApp): answer first, then the work | `pnpm eval:bot-channel-ack` |
 | A WhatsApp group: who a line is for, answering or keeping out (`core/turn-context.contact-group*`, `contactReplyOf`) | `pnpm eval:bot-group-chat` |
 | Getting started, a new bot's first reply | `pnpm eval:bot-first-chat` |
+| Product lookup: `product_lookup`, `web/tools-product-lookup.md`, `bot-product-lookup.policy.ts` | `pnpm eval:bot-product-lookup` |
 | Reactions: `react`, the reaction line of how a turn goes | `pnpm eval:bot-react` |
 | Earlier images: `view_image`, the history's image notes (`core/turn-images`, `core/tools-images`) | `pnpm eval:bot-earlier-image` |
 | The composer's suggested next message | `pnpm eval:bot-suggestion` |

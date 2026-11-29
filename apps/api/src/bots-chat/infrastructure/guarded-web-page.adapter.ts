@@ -3,6 +3,7 @@ import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { Injectable } from '@nestjs/common';
+import { BotProductOfferMapper } from '../bot-product-offer.mapper';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { isPublicAddress, refuseUrl } from '../domain/web-address.policy';
 import type { WebImageResult, WebPagePort, WebPageResult } from './web-page.port';
@@ -165,6 +166,7 @@ export class GuardedWebPageAdapter implements WebPagePort {
         contentType,
         title: html ? titleOf(raw) : null,
         text: html ? htmlToText(raw) : raw,
+        structuredData: html ? BotProductOfferMapper.structuredDataOf(raw) : [],
         truncated: response.truncated,
       },
     };

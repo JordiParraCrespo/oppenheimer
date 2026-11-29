@@ -55,6 +55,7 @@ import { BotPermissionsResolver } from './application/bot-permissions.resolver';
 import { BotPlanToolsFactory } from './application/bot-plan-tools.factory';
 import { BotPlanWatchResolver } from './application/bot-plan-watch.resolver';
 import { BotPlanWatchToolsFactory } from './application/bot-plan-watch-tools.factory';
+import { BotProductToolsFactory } from './application/bot-product-tools.factory';
 import { BotProjectToolsFactory } from './application/bot-project-tools.factory';
 import { BotPullRequestToolsFactory } from './application/bot-pull-request-tools.factory';
 import { BotPullRequestWatchResolver } from './application/bot-pull-request-watch.resolver';
@@ -569,6 +570,7 @@ const queryHandlers: Provider[] = [
     BotRoutineToolsFactory,
     BotPeerToolsFactory,
     BotWebToolsFactory,
+    BotProductToolsFactory,
     BotVisualToolsFactory,
     BotImageToolsFactory,
     BotMailToolsFactory,
