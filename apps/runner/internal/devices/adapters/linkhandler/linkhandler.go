@@ -1,15 +1,89 @@
-package cli
+// Package linkhandler is a session's device on the link: `device.attach`
+// streams its screen to one browser, `device.input` applies that browser's
+// gestures, `device.select` moves the session onto another device, and
+// `device.detach` ends the stream.
+package linkhandler
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 
-	devapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/app"
-	devdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/domain"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/app"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 )
+
+// Handler routes a session's device commands to the devices service. A nil
+// service is a host that offers none: its hello does not name the
+// capability, and an attach is refused.
+type Handler struct {
+	devices *app.Service
+	port    link.Port
+	logger  *slog.Logger
+	// repin rewrites the session's note for its agent with the device it has
+	// now, after a pick; its environment keeps the serial it started with.
+	repin func(sessionID string, device domain.Device)
+}
+
+var _ link.Route = (*Handler)(nil)
+
+// New builds the handler. repin may be nil.
+func New(devices *app.Service, port link.Port, logger *slog.Logger, repin func(sessionID string, device domain.Device)) *Handler {
+	return &Handler{devices: devices, port: port, logger: logger, repin: repin}
+}
+
+func (h *Handler) Types() []string {
+	return []string{link.TypeDeviceAttach, link.TypeDeviceInput, link.TypeDeviceSelect, link.TypeDeviceDetach}
+}
+
+func (h *Handler) Capabilities() []string {
+	if h.devices == nil {
+		return nil
+	}
+	return []string{link.CapabilityDeviceScreen}
+}
+
+func (h *Handler) LinkUp() {}
+
+func (h *Handler) Handle(msg link.Message) {
+	switch msg.Type {
+	case link.TypeDeviceAttach:
+		var m link.DeviceAttach
+		if msg.Decode(&m) == nil {
+			// Starting a simulator-server takes seconds: off the read loop.
+			streams := h.port.Streams()
+			epoch := streams.Epoch()
+			go func() {
+				if streams.Live(epoch) {
+					h.deviceAttach(m, epoch)
+				}
+			}()
+		}
+	case link.TypeDeviceInput:
+		var m link.DeviceInput
+		if msg.Decode(&m) == nil {
+			// A gesture takes a round trip to Argent. One lane per device
+			// attachment, so a tap and the text after it land in order.
+			h.port.Run(fmt.Sprintf("device:%d", m.AttachmentID), func() { h.deviceInput(m) })
+		}
+	case link.TypeDeviceSelect:
+		var m link.DeviceSelect
+		if msg.Decode(&m) == nil {
+			// Opening the new device's screen takes seconds: off the read
+			// loop, on the attachment's lane, so a pick lands after the input
+			// sent before it and two picks never overlap.
+			h.port.Run(fmt.Sprintf("device:%d", m.AttachmentID), func() { h.deviceSelect(m) })
+		}
+	case link.TypeDeviceDetach:
+		var m link.DeviceDetach
+		if msg.Decode(&m) == nil {
+			h.dropScreen(m.AttachmentID)
+		}
+	}
+}
 
 // deviceAttachment is one browser watching a session's device: its screen as
 // JPEG frames under the attachment id, its input applied to that device.
@@ -38,6 +112,10 @@ type deviceAttachment struct {
 	replaced chan struct{}
 }
 
+// Stop ends the attachment's stream.
+func (d *deviceAttachment) Stop() { d.cancel() }
+
+// Credit is the browser's acknowledgement of a frame it drew.
 func (d *deviceAttachment) Credit(bytes int) {
 	select {
 	case d.credits <- bytes:
@@ -48,27 +126,27 @@ func (d *deviceAttachment) Credit(bytes int) {
 
 // deviceAttach opens the session's device for one browser: device.info, then
 // frames until the browser detaches, the link drops or the stream ends.
-func (h *linkHandler) deviceAttach(m link.DeviceAttach, epoch uint64) {
+func (h *Handler) deviceAttach(m link.DeviceAttach, epoch uint64) {
 	if h.devices == nil {
-		h.fail(m.CommandID, devdomain.ErrNoDevice)
+		h.port.Fail(m.CommandID, domain.ErrNoDevice)
 		return
 	}
-	ctx, cancel := context.WithCancel(h.life)
+	ctx, cancel := context.WithCancel(h.port.Life())
 	device, screen, err := h.devices.Watch(ctx, m.SessionID)
 	if err != nil {
 		cancel()
-		h.fail(m.CommandID, err)
+		h.port.Fail(m.CommandID, err)
 		return
 	}
 	att := &deviceAttachment{id: m.AttachmentID, sessionID: m.SessionID, life: ctx, cancel: cancel, credits: make(chan int, 64)}
-	previous, _, ok := h.streams.Add(att.id, epoch, att)
+	previous, _, ok := h.port.Streams().Add(att.id, epoch, att)
 	if !ok {
 		cancel()
 		_ = screen.Close()
 		return
 	}
 	if previous != nil {
-		stopStream(previous)
+		previous.Stop()
 	}
 
 	h.sendDeviceInfo(att, device)
@@ -76,7 +154,7 @@ func (h *linkHandler) deviceAttach(m link.DeviceAttach, epoch uint64) {
 }
 
 // startPump streams a screen on the attachment in place of the one before.
-func (h *linkHandler) startPump(att *deviceAttachment, screen devapp.Screen) {
+func (h *Handler) startPump(att *deviceAttachment, screen app.Screen) {
 	replaced := make(chan struct{})
 	att.pumpMu.Lock()
 	previous := att.replaced
@@ -90,7 +168,7 @@ func (h *linkHandler) startPump(att *deviceAttachment, screen devapp.Screen) {
 
 // sendDeviceInfo tells the browser which device the attachment shows, and
 // which others the session could move to.
-func (h *linkHandler) sendDeviceInfo(att *deviceAttachment, device devdomain.Device) {
+func (h *Handler) sendDeviceInfo(att *deviceAttachment, device domain.Device) {
 	choices := h.devices.Choices(att.sessionID)
 	if len(choices) > maxDeviceChoices {
 		choices = choices[:maxDeviceChoices]
@@ -101,7 +179,7 @@ func (h *linkHandler) sendDeviceInfo(att *deviceAttachment, device devdomain.Dev
 			Serial: c.Serial, Name: c.Name, Platform: string(c.Platform), Free: c.Free,
 		})
 	}
-	_ = h.client.Send(link.DeviceInfo{
+	_ = h.port.Send(link.DeviceInfo{
 		Type: link.TypeDeviceInfo, AttachmentID: att.id,
 		Serial: device.Serial, Name: device.Name, Platform: string(device.Platform),
 		Devices: listed,
@@ -118,7 +196,7 @@ const maxDeviceChoices = 32
 // the session back on the one it had, whose screen is still streaming.
 // Every other viewer of the session follows it onto the new device: input
 // reaches the session's device, so a screen of the old one would mislead.
-func (h *linkHandler) deviceSelect(m link.DeviceSelect) {
+func (h *Handler) deviceSelect(m link.DeviceSelect) {
 	att := h.screenByID(m.AttachmentID)
 	if att == nil || h.devices == nil || att.life.Err() != nil {
 		return
@@ -147,7 +225,9 @@ func (h *linkHandler) deviceSelect(m link.DeviceSelect) {
 		_ = screen.Close()
 		return
 	}
-	h.repinDevice(att.sessionID, device)
+	if h.repin != nil {
+		h.repin(att.sessionID, device)
+	}
 	h.sendDeviceInfo(att, device)
 	h.startPump(att, screen)
 	for _, other := range h.screensOf(att.sessionID) {
@@ -159,7 +239,7 @@ func (h *linkHandler) deviceSelect(m link.DeviceSelect) {
 
 // followDevice streams the session's device now on another of its
 // attachments, after a pick on one of them moved the session.
-func (h *linkHandler) followDevice(att *deviceAttachment) {
+func (h *Handler) followDevice(att *deviceAttachment) {
 	device, screen, err := h.devices.WatchHeld(att.life, att.sessionID)
 	if err != nil {
 		h.endScreen(att, err)
@@ -174,27 +254,14 @@ func (h *linkHandler) followDevice(att *deviceAttachment) {
 }
 
 // screensOf is every attachment watching the session's device.
-func (h *linkHandler) screensOf(sessionID string) []*deviceAttachment {
+func (h *Handler) screensOf(sessionID string) []*deviceAttachment {
 	var watching []*deviceAttachment
-	h.streams.Each(func(_ uint32, st link.Stream) {
+	h.port.Streams().Each(func(_ uint32, st link.Stream) {
 		if att, ok := st.(*deviceAttachment); ok && att.sessionID == sessionID {
 			watching = append(watching, att)
 		}
 	})
 	return watching
-}
-
-// repinDevice rewrites the session's note for its agent with the device it
-// has now. Its environment keeps the serial it started with.
-func (h *linkHandler) repinDevice(sessionID string, device devdomain.Device) {
-	if h.app == nil || h.app.Sessions == nil {
-		return
-	}
-	session, err := h.app.Sessions.Get(sessionID)
-	if err != nil {
-		return
-	}
-	writeSessionNote(session, h.app.Ports != nil, &device)
 }
 
 // pumpScreen reads the device's frames and sends the newest one each time
@@ -203,7 +270,7 @@ func (h *linkHandler) repinDevice(sessionID string, device devdomain.Device) {
 // frame replaced while the browser drew are dropped as they came.
 // It stops when the attachment ends, or quietly when replaced is closed: a
 // device.select streams another screen in its place.
-func (h *linkHandler) pumpScreen(ctx context.Context, att *deviceAttachment, screen devapp.Screen, replaced <-chan struct{}) {
+func (h *Handler) pumpScreen(ctx context.Context, att *deviceAttachment, screen app.Screen, replaced <-chan struct{}) {
 	// Closing the screen also ends the reader below, blocked in Next.
 	defer func() { _ = screen.Close() }()
 	latest := make(chan []byte, 1)
@@ -261,7 +328,7 @@ func (h *linkHandler) pumpScreen(ctx context.Context, att *deviceAttachment, scr
 			unsent.add(len(fitted), errFrameTooLarge)
 			continue
 		}
-		if err := h.client.SendFrame(ctx, att.id, fitted); err != nil {
+		if err := h.port.SendFrame(ctx, att.id, fitted); err != nil {
 			if ctx.Err() == nil {
 				h.endScreen(att, err)
 			}
@@ -295,7 +362,7 @@ func (u *unsentFrames) add(bytes int, err error) {
 }
 
 // endScreen closes an attachment whose stream ended on the host's side.
-func (h *linkHandler) endScreen(att *deviceAttachment, err error) {
+func (h *Handler) endScreen(att *deviceAttachment, err error) {
 	if !h.dropScreen(att.id) {
 		return
 	}
@@ -303,20 +370,20 @@ func (h *linkHandler) endScreen(att *deviceAttachment, err error) {
 	if err != nil && !errors.Is(err, context.Canceled) {
 		h.logger.Warn("device stream ended", slog.Uint64("attachment", uint64(att.id)), slog.Any("error", err))
 	}
-	_ = h.client.Send(link.AttachmentClosed{Type: "attachment.closed", AttachmentID: att.id, Reason: reason})
+	_ = h.port.Send(link.AttachmentClosed{Type: "attachment.closed", AttachmentID: att.id, Reason: reason})
 }
 
 // dropScreen forgets and stops an attachment, and reports whether it was open.
-func (h *linkHandler) dropScreen(id uint32) bool {
-	st, ok := h.streams.Take(id, isScreen)
+func (h *Handler) dropScreen(id uint32) bool {
+	st, ok := h.port.Streams().Take(id, isScreen)
 	if ok {
 		st.(*deviceAttachment).cancel()
 	}
 	return ok
 }
 
-func (h *linkHandler) screenByID(id uint32) *deviceAttachment {
-	att, _ := h.streams.Get(id).(*deviceAttachment)
+func (h *Handler) screenByID(id uint32) *deviceAttachment {
+	att, _ := h.port.Streams().Get(id).(*deviceAttachment)
 	return att
 }
 
@@ -324,12 +391,12 @@ func isScreen(st link.Stream) bool { _, ok := st.(*deviceAttachment); return ok 
 
 // deviceInput applies the browser's input to the device of the session the
 // attachment is for: the session, not the message, names the device.
-func (h *linkHandler) deviceInput(m link.DeviceInput) {
+func (h *Handler) deviceInput(m link.DeviceInput) {
 	att := h.screenByID(m.AttachmentID)
 	if att == nil || h.devices == nil {
 		return
 	}
-	err := h.devices.Input(h.life, att.sessionID, devdomain.Input{
+	err := h.devices.Input(h.port.Life(), att.sessionID, domain.Input{
 		Kind: m.Kind, X: m.X, Y: m.Y, ToX: m.ToX, ToY: m.ToY,
 		DurationMs: m.DurationMs, Momentum: m.Momentum,
 		Text: m.Text, Key: m.Key, Button: m.Button,

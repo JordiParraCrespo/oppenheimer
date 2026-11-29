@@ -50,7 +50,7 @@ func (h *linkHandler) attach(ctx context.Context, m link.SessionAttach, epoch ui
 		_ = pty.Resize(sessionsapp.Size{Cols: clampSize(early.Cols), Rows: clampSize(early.Rows)})
 	}
 	if previous != nil {
-		stopStream(previous)
+		previous.Stop()
 	}
 	go h.pump(readCtx, att)
 	go h.inputPump(readCtx, att)

@@ -10,12 +10,14 @@ type stubStream struct{ credited int }
 type otherStream struct{}
 
 func (otherStream) Credit(int) {}
+func (otherStream) Stop()      {}
 
 func any2(Stream) bool { return true }
 
 func isStub(st Stream) bool { _, ok := st.(*stubStream); return ok }
 
 func (s *stubStream) Credit(n int) { s.credited += n }
+func (s *stubStream) Stop()        {}
 
 // An attachment opened for a link that dropped meanwhile is refused, and a
 // drop takes every open one: an id belongs to the link that allocated it, so

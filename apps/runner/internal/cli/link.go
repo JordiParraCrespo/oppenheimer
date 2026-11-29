@@ -89,7 +89,7 @@ type linkHandler struct {
 	// lanes orders each session's commands off the read loop.
 	lanes *lanes
 
-	// devices is the session's device context (link_devices.go); nil is a
+	// devices is the session's device context (devices/adapters/linkhandler); nil is a
 	// host that offers none, and its hello does not name the capability.
 	devices *devapp.Service
 	// ports is the session's listening ports (ports/adapters/linkhandler); nil
@@ -163,6 +163,9 @@ type attachment struct {
 // Credit is the browser's acknowledgement of bytes it consumed.
 func (att *attachment) Credit(bytes int) { att.flow.Credit(bytes) }
 
+// Stop ends the attachment; the relay already knows.
+func (att *attachment) Stop() { att.stop() }
+
 func (att *attachment) stop() {
 	att.flow.Close()
 	att.cancel()
@@ -228,6 +231,7 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 	a.Link = client
 	handler.startHost()
 	handler.startSessionReads()
+	handler.startDevices()
 	handler.startPorts()
 	handler.startDesktop()
 	handler.startWhatsApp(logger)
@@ -330,9 +334,6 @@ func (h *linkHandler) capabilities() []string {
 	if h.direct != nil {
 		named = append(named, link.CapabilityAttachmentDirect, link.CapabilityAttachmentDirectProof)
 	}
-	if h.devices != nil {
-		named = append(named, link.CapabilityDeviceScreen)
-	}
 	for _, r := range h.routes {
 		named = append(named, r.Capabilities()...)
 	}
@@ -386,19 +387,7 @@ func (h *linkHandler) Disconnected(uint64) {
 	// every PTY here is streaming to nobody: close them, and the browsers
 	// reattach through the next epoch with fresh ids.
 	for _, st := range h.streams.Disconnected() {
-		stopStream(st)
-	}
-}
-
-// stopStream ends an attachment whose link is gone, whatever its kind.
-func stopStream(st link.Stream) {
-	switch st := st.(type) {
-	case *attachment:
-		st.stop()
-	case *deviceAttachment:
-		st.cancel()
-	case *link.Tunnel:
-		st.Close()
+		st.Stop()
 	}
 }
 
@@ -579,37 +568,6 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 			if st := h.streams.Get(m.AttachmentID); st != nil {
 				st.Credit(m.Bytes)
 			}
-		}
-	case link.TypeDeviceAttach:
-		var m link.DeviceAttach
-		if msg.Decode(&m) == nil {
-			// Starting a simulator-server takes seconds: off the read loop.
-			epoch := h.currentEpoch()
-			go func() {
-				if h.liveEpoch(epoch) {
-					h.deviceAttach(m, epoch)
-				}
-			}()
-		}
-	case link.TypeDeviceInput:
-		var m link.DeviceInput
-		if msg.Decode(&m) == nil {
-			// A gesture takes a round trip to Argent. One lane per device
-			// attachment, so a tap and the text after it land in order.
-			h.lanes.run(fmt.Sprintf("device:%d", m.AttachmentID), func() { h.deviceInput(m) })
-		}
-	case link.TypeDeviceSelect:
-		var m link.DeviceSelect
-		if msg.Decode(&m) == nil {
-			// Opening the new device's screen takes seconds: off the read
-			// loop, on the attachment's lane, so a pick lands after the input
-			// sent before it and two picks never overlap.
-			h.lanes.run(fmt.Sprintf("device:%d", m.AttachmentID), func() { h.deviceSelect(m) })
-		}
-	case link.TypeDeviceDetach:
-		var m link.DeviceDetach
-		if msg.Decode(&m) == nil {
-			h.dropScreen(m.AttachmentID)
 		}
 	case "credentials.grant":
 		var m link.CredentialsGrant

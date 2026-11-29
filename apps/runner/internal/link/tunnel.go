@@ -69,6 +69,9 @@ func (t *Tunnel) Filter() TunnelFilter { return t.filter }
 // Credit is the relay's acknowledgement of bytes it passed on.
 func (t *Tunnel) Credit(bytes int) { t.flow.Credit(bytes) }
 
+// Stop ends the tunnel; the relay already knows.
+func (t *Tunnel) Stop() { t.Close() }
+
 // Close ends the connection; the pumps see it and stop.
 func (t *Tunnel) Close() {
 	t.once.Do(func() {

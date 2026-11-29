@@ -5,6 +5,8 @@ import (
 	"log/slog"
 
 	desktoplink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/adapters/linkhandler"
+	deviceslink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/adapters/linkhandler"
+	devdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/domain"
 	hostlink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	portslink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/adapters/linkhandler"
@@ -57,6 +59,21 @@ func (h *linkHandler) startSessionReads() {
 	h.route(sessionslink.New(sessionslink.Options{
 		Sessions: h.app.Sessions, Conversations: h.app.Conversations, Replier: replier,
 	}, linkPort{h}))
+}
+
+// startDevices routes the session's device: its screen, its input and the
+// picks that move the session onto another device.
+func (h *linkHandler) startDevices() {
+	h.route(deviceslink.New(h.devices, linkPort{h}, h.logger, func(sessionID string, device devdomain.Device) {
+		if h.app == nil || h.app.Sessions == nil {
+			return
+		}
+		session, err := h.app.Sessions.Get(sessionID)
+		if err != nil {
+			return
+		}
+		writeSessionNote(session, h.app.Ports != nil, &device)
+	}))
 }
 
 // startPorts routes the session's listening ports: their listing and the
