@@ -68,6 +68,7 @@ note it saved or kept, with its label; the full answers go to `reports/`.
 | 2026-11-29 | before (main) | claude-sonnet-5-5 | `dream-one-off` 0/3 | every dream kept "Jordi prefers short meeting briefs" in profile; the superseded case and the turn cases' saves were already right |
 | 2026-11-29 | after (#1148) | claude-sonnet-5-5 | 18/18 (6 cases, 3 runs) | `../bot-memory` 60/60 on the same prompts |
 | 2026-11-29 | the same, with `forget` and `recall` served and the old rule required forgotten | claude-sonnet-5-5 | 18/18 | the replaced rule forgotten 3/3 |
+| 2026-11-29 | the same, grading only what the turn left saved (a save it forgot again left out) | claude-sonnet-5-5 | 17/18, every case passes | the miss: a one-off reply of 162 words against the 160 limit, nothing saved |
 
 The baseline ran with tighter word limits than these (short ≤ 110), set
 before the control measured an unasked brief, so its turn cases' reply

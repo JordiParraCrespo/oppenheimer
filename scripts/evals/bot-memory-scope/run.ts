@@ -237,7 +237,7 @@ function systemPrompt(bot: Bot, memory: string[], general: string[]): string {
  * One turn, with `remember`, `forget` and `recall` served as production
  * serves them: the facts in the prompt carry no ids, `recall` shows them,
  * `forget` takes one, and an input the real tool refuses changes nothing.
- * Answers the reply, what was saved (with its memory) and which of the facts
+ * Answers the reply, what the turn left saved (with its memory; a save it forgot again is left out) and which of the facts
  * the case gave were forgotten.
  */
 async function turn(
@@ -252,7 +252,7 @@ async function turn(
     content,
     given: true,
   }));
-  const saves: { fact: string; tier: string; memory: string }[] = [];
+  const saves: { id: string; fact: string; tier: string; memory: string }[] = [];
   const forgotten: string[] = [];
   const remember: EvalTool = {
     name: 'remember',
@@ -264,7 +264,7 @@ async function turn(
       const { fact, tier, memory: which } = parsed.data;
       const id = randomUUID();
       held.push({ id, content: fact, given: false });
-      saves.push({ fact, tier: tier ?? 'log', memory: which ?? 'yours' });
+      saves.push({ id, fact, tier: tier ?? 'log', memory: which ?? 'yours' });
       return {
         content: promptText('core/tools-self.remember-remembered-person-can', {
           id,
@@ -317,7 +317,11 @@ async function turn(
     tools: [remember, forget, recall],
     maxTurns: via.engine === 'messages-api' ? 6 : 8,
   });
-  return { answer: result.answer, stopped: result.stopped, saves, forgotten };
+  // What the turn leaves stored: a save it forgot again is neither graded nor carried on.
+  const kept = saves
+    .filter((save) => held.some((fact) => fact.id === save.id))
+    .map(({ fact, tier, memory: which }) => ({ fact, tier, memory: which }));
+  return { answer: result.answer, stopped: result.stopped, saves: kept, forgotten };
 }
 
 function savesRight(
