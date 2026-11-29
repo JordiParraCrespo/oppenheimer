@@ -26020,6 +26020,64 @@
         ]
       }
     },
+    "/api/v1/places-usage": {
+      "get": {
+        "description": "Bots' Google Places calls in the current billing month (Pacific time), by the SKU Google bills them as, each beside the free calls a month Oppenheimer keeps the workspace within: a call past them is refused before it reaches Google.",
+        "operationId": "findPlacesUsage",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacesUsageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The workspace's Google Places calls this month",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
     "/api/v1/bots/{id}/memory/dream": {
       "get": {
         "description": "`latest` is null before its first; `pending` while one its owner asked for is under way.",
@@ -43038,7 +43096,8 @@
               "chatgpt",
               "xai",
               "groq",
-              "elevenlabs"
+              "elevenlabs",
+              "google_places"
             ]
           },
           "configured": {
@@ -44953,6 +45012,59 @@
           "activeMs",
           "models",
           "background"
+        ]
+      },
+      "PlacesSkuUsageResponseDto": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string",
+            "enum": [
+              "text_search_pro",
+              "place_details_pro",
+              "place_details_enterprise"
+            ],
+            "description": "What Google bills the call as: a search (Text Search Pro), a place without hours (Place Details Pro), a place with hours (Place Details Enterprise)."
+          },
+          "used": {
+            "type": "number",
+            "description": "Calls made this month."
+          },
+          "free": {
+            "type": "number",
+            "description": "Calls free a month: the most Oppenheimer makes."
+          }
+        },
+        "required": [
+          "sku",
+          "used",
+          "free"
+        ]
+      },
+      "PlacesUsageResponseDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-11",
+            "description": "The billing month, on Pacific time."
+          },
+          "resetsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the next month's free calls start."
+          },
+          "skus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlacesSkuUsageResponseDto"
+            }
+          }
+        },
+        "required": [
+          "month",
+          "resetsAt",
+          "skus"
         ]
       },
       "BotMemoryDreamResponseDto": {

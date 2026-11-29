@@ -37,6 +37,7 @@ import { BotMailOrganizeToolsFactory } from './bot-mail-organize-tools.factory';
 import { BotMailToolsFactory } from './bot-mail-tools.factory';
 import { BotMailWriteToolsFactory } from './bot-mail-write-tools.factory';
 import { BotNoticeToolsFactory } from './bot-notice-tools.factory';
+import { BotPlacesToolsFactory } from './bot-places-tools.factory';
 import { BotPlanToolsFactory } from './bot-plan-tools.factory';
 import { BotPlanWatchToolsFactory } from './bot-plan-watch-tools.factory';
 import { BotProductToolsFactory } from './bot-product-tools.factory';
@@ -105,6 +106,7 @@ export class BotToolboxFactory {
     telegram: BotTelegramToolsFactory,
     peers: BotPeerToolsFactory,
     web: BotWebToolsFactory,
+    places: BotPlacesToolsFactory,
     products: BotProductToolsFactory,
     visuals: BotVisualToolsFactory,
     subagents: BotSubagentToolsFactory,
@@ -153,6 +155,7 @@ export class BotToolboxFactory {
       telegram,
       peers,
       web,
+      places,
       products,
       visuals,
       images,

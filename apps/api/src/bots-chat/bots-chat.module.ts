@@ -54,6 +54,7 @@ import { BotOpeningMediaResolver } from './application/bot-opening-media.resolve
 import { BotOwnerPermissionsResolver } from './application/bot-owner-permissions.resolver';
 import { BotOwnerScopeResolver } from './application/bot-owner-scope.resolver';
 import { BotPermissionsResolver } from './application/bot-permissions.resolver';
+import { BotPlacesToolsFactory } from './application/bot-places-tools.factory';
 import { BotPlanToolsFactory } from './application/bot-plan-tools.factory';
 import { BotPlanWatchResolver } from './application/bot-plan-watch.resolver';
 import { BotPlanWatchToolsFactory } from './application/bot-plan-watch-tools.factory';
@@ -155,6 +156,8 @@ import {
   BOT_TURN_REPOSITORY,
   BOT_USAGE_REPOSITORY,
   OWNER_HOSTS,
+  PLACES,
+  PLACES_USAGE_REPOSITORY,
   WEB_PAGE,
 } from './bots-chat.di-tokens';
 import { AnswerBotQuestionCommandHandler } from './commands/answer-bot-question/answer-bot-question.command-handler';
@@ -256,6 +259,8 @@ import { BotToolPermissionRepository } from './database/bot-tool-permission.repo
 import { BotTurnOrmEntity } from './database/bot-turn.orm-entity';
 import { BotTurnRepository } from './database/bot-turn.repository';
 import { BotUsageRepository } from './database/bot-usage.repository';
+import { PlacesUsageOrmEntity } from './database/places-usage.orm-entity';
+import { PlacesUsageRepository } from './database/places-usage.repository';
 import { BotApprovalsProcessor } from './infrastructure/bot-approvals.processor';
 import { BotAttachmentRetentionProcessor } from './infrastructure/bot-attachment-retention.processor';
 import { BotBackgroundTurnsProcessor } from './infrastructure/bot-background-turns.processor';
@@ -265,6 +270,7 @@ import { BotRoutineTarget } from './infrastructure/bot-routine-target.adapter';
 import { BotStallChecksProcessor } from './infrastructure/bot-stall-checks.processor';
 import { BotSummariesProcessor } from './infrastructure/bot-summaries.processor';
 import { BotTurnsProcessor } from './infrastructure/bot-turns.processor';
+import { GooglePlacesGateway } from './infrastructure/google-places.gateway';
 import { GuardedWebPageAdapter } from './infrastructure/guarded-web-page.adapter';
 import {
   BotEngineMetrics,
@@ -275,6 +281,7 @@ import { OutboxBotStallChecksAdapter } from './infrastructure/outbox-bot-stall-c
 import { QueryBusOwnerHostsAdapter } from './infrastructure/query-bus-owner-hosts.adapter';
 import { RedisBotStreamAdapter } from './infrastructure/redis-bot-stream.adapter';
 import { StorageBotAttachmentFilesAdapter } from './infrastructure/storage-bot-attachment-files.adapter';
+import { PlacesUsageMapper } from './places-usage.mapper';
 import { ExportBotConversationHttpController } from './queries/export-bot-conversation/export-bot-conversation.http.controller';
 import { ExportBotConversationQueryHandler } from './queries/export-bot-conversation/export-bot-conversation.query-handler';
 import { FindBotActivityHttpController } from './queries/find-bot-activity/find-bot-activity.http.controller';
@@ -306,6 +313,8 @@ import { FindPendingBotFormHttpController } from './queries/find-pending-bot-for
 import { FindPendingBotFormQueryHandler } from './queries/find-pending-bot-form/find-pending-bot-form.query-handler';
 import { FindPendingBotQuestionHttpController } from './queries/find-pending-bot-question/find-pending-bot-question.http.controller';
 import { FindPendingBotQuestionQueryHandler } from './queries/find-pending-bot-question/find-pending-bot-question.query-handler';
+import { FindPlacesUsageHttpController } from './queries/find-places-usage/find-places-usage.http.controller';
+import { FindPlacesUsageQueryHandler } from './queries/find-places-usage/find-places-usage.query-handler';
 import { FindWorkspaceBotApprovalsHttpController } from './queries/find-workspace-bot-approvals/find-workspace-bot-approvals.http.controller';
 import { FindWorkspaceBotApprovalsQueryHandler } from './queries/find-workspace-bot-approvals/find-workspace-bot-approvals.query-handler';
 import { FindWorkspaceBotNoticesHttpController } from './queries/find-workspace-bot-notices/find-workspace-bot-notices.http.controller';
@@ -333,6 +342,7 @@ const httpControllers = [
   FindBotLoopHttpController,
   FindBotSuggestionHttpController,
   FindBotUsageHttpController,
+  FindPlacesUsageHttpController,
   FindBotMemoryDreamHttpController,
   RequestBotMemoryDreamHttpController,
   UndoBotMemoryDreamHttpController,
@@ -403,6 +413,7 @@ const commandHandlers: Provider[] = [
   FindBotLoopQueryHandler,
   FindBotSuggestionQueryHandler,
   FindBotUsageQueryHandler,
+  FindPlacesUsageQueryHandler,
   SetBotToolDecisionCommandHandler,
   CreateBotPermissionRuleCommandHandler,
   DeleteBotPermissionRuleCommandHandler,
@@ -463,6 +474,7 @@ const queryHandlers: Provider[] = [
       BotFollowUpOrmEntity,
       BotLoopOrmEntity,
       BotModelCallOrmEntity,
+      PlacesUsageOrmEntity,
       BotToolPermissionOrmEntity,
       BotPermissionRuleOrmEntity,
     ]),
@@ -500,6 +512,7 @@ const queryHandlers: Provider[] = [
     BotFollowUpMapper,
     BotLoopMapper,
     BotUsageMapper,
+    PlacesUsageMapper,
     BotTurnContextResolver,
     BotTurnKeyFailoverResolver,
     BotVoiceReplyResolver,
@@ -590,6 +603,7 @@ const queryHandlers: Provider[] = [
     BotRoutineToolsFactory,
     BotPeerToolsFactory,
     BotWebToolsFactory,
+    BotPlacesToolsFactory,
     BotProductToolsFactory,
     BotVisualToolsFactory,
     BotImageToolsFactory,
@@ -605,6 +619,8 @@ const queryHandlers: Provider[] = [
     BotSubagentToolsFactory,
     BotSubagentRunnerFactory,
     { provide: WEB_PAGE, useClass: GuardedWebPageAdapter },
+    { provide: PLACES, useClass: GooglePlacesGateway },
+    { provide: PLACES_USAGE_REPOSITORY, useClass: PlacesUsageRepository },
     ...AutomationsModule.contributeRunTargets([BotRoutineTarget]),
     BotRoutineActivityDomainEventHandler,
     BotSessionWakeDomainEventHandler,

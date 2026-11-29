@@ -3060,6 +3060,12 @@ one its decision belongs to:
   until it goes back to work or is marked Done, timed from a stored
   `reportAt`.
 
+- 2026-11-29: **a bot looks up local businesses on Google Places** (`design/bots/bots.md` §4.7, `places_search` and `place_details`, issue #1140). Until now a question like "when does this shop open" was answered from web search snippets. The branch is resolved by its address before any hours are read, and only for that branch; a date's special hours replace the usual ones inside the seven days Google dates them; generic typed hours (`PICKUP`) and a named service's hours are never given as each other's, and a named service's hours stay unknown until the operator's own page says them. Where to search is only what the person said or shared, never a device location.
+
+- 2026-11-29: **a workspace's Google Places key lives in Settings, not in the deployment's environment** (`design/bots/bots.md` §4.7). The first build read one deployment key (`BOTS_GOOGLE_PLACES_KEY`); the owner asked for it in Settings. It is now a Model providers row like Groq's and ElevenLabs', a key sealed per workspace, so Google bills each workspace's own project and each key is its own rate-limit bucket. The eval prices the tools: about $0.044 a question at list price over its five kinds of question, and about 1,600 questions a month within Google's free calls.
+
+- 2026-11-29: **bots never spend past Google's free Places calls** (`design/bots/bots.md` §4.7). The owner chose a hard cap at the free tier over a budget. Every Places call is counted before it is sent, per workspace, SKU and Google's Pacific billing month; one past the free calls is refused and the bot falls back to web search; Settings shows the month's count. It replaces the same day's "billed to the workspace's own project" with "kept within its free calls".
+
 ## The roadmap
 
 - 2026-09-26: directory created with the order 0.2 Git/GitHub, 0.3
@@ -3151,6 +3157,7 @@ one its decision belongs to:
   Slack with one app per bot instead of one per workspace.
 - 2026-11-28: **every Inbox card has Done** (`design/console/inbox.md`, "Done on every card"): a waiting session and a pending bot approval get Done on the dock, E and a swipe right like every other card; Done writes only the occurrence's mark (and still takes up a task an agent made), never answers or stops the source, and the dock and a notice say the agent keeps waiting. Reverses 2026-11-24's "no Done while something waits on an answer".
 - 2026-11-28: A session's long messages reach a bot whole (`design/sessions/agent-tools.md` §8, `design/foundations/protocol.md`): a transcript answer stops at its size limit with a resume cursor that picks up at the exact character, instead of quoting 1,500 characters a part and losing a long page's middle; the runner sends a Claude Code text over the chat view's 24 KB cut in pieces the API joins before redacting.
+- 2026-11-29: **a correction keeps its scope** (`design/bots/bots.md` §4.1, "A correction keeps its scope", #1148): a bot follows a one-off instruction ("keep it brief for today's meeting") without saving it, saves a standing one at the scope the person gave it, and lets a later explicit change replace it; the dream neither promotes a one-off nor lets a bot's newer inference undo what the person said. Refines 2026-11-06's "a correction above all". Prompts only.
 - 2026-11-29: A Gmail watch can **follow items by state** (`design/channels/mail.md` §5, opt in with a trigger's `track`): on its first watch, a re-enable or a gap in its reads it searches its query over the last few days once (at most 50 mails) and tells the items' current states as one wake, never one per old mail; afterwards it wakes only on a changed state, so a reminder stays quiet and two shipments of one order stay apart. Every other watch still starts from now (2026-11-04).
 - 2026-11-28: safety learned from Linq and dots texting
   (`design/channels/answering-on-telegram-and-whatsapp.md` §7): a late
