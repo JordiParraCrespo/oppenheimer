@@ -100,6 +100,15 @@ describe('HostPreferences', () => {
     expect(within(select).getByText('hosts.preferences.values.minutes 90')).toBeTruthy();
   });
 
+  it('shows a duration the host spells another way as it is written', () => {
+    state.mutate = vi.fn();
+    state.data = { ...base, idleStop: '1h30m', pinned: ['idleStop'] };
+    render(<HostPreferences hostId="host-1" />);
+
+    const select = screen.getByRole('listbox', { name: 'hosts.preferences.idleStop.label' });
+    expect(within(select).getByText('1h30m')).toBeTruthy();
+  });
+
   it('saves only the row that was picked', () => {
     state.mutate = vi.fn();
     state.data = { ...base };

@@ -124,3 +124,27 @@ func TestASettingReadsTheEnvironmentThenTheSavedChoice(t *testing.T) {
 		t.Fatalf("idle stop = %q, want the environment's 30m", got)
 	}
 }
+
+// What a host reports for a setting its environment spells its own way: as the
+// runner applies it, in a word the protocol takes. Breaks if a host installed
+// with RUNNER_AGENT_UPDATES=OFF answers `OFF`, which the control plane drops,
+// and with it every `host.settings` answer, the bots' switch changes included.
+func TestASpellingFromTheEnvironmentIsReportedAsTheRunnerAppliesIt(t *testing.T) {
+	cases := []struct{ env, value, want string }{
+		{EnvAgentUpdates, "OFF", "off"},
+		{EnvAgentUpdates, "0", "on"},
+		{EnvWhatsApp, "false", "on"},
+		{EnvTelegram, "", "default"},
+		{EnvIdleStop, "OFF", "off"},
+		{EnvIdleStop, "1h30m", "1h30m"},
+		{EnvIdleStop, "soon", "default"},
+		{EnvIdleStop, "000000000000000090m", "1h30m0s"},
+		{EnvDeviceScreenWidth, "FULL", "full"},
+		{EnvDeviceScreenWidth, "99", "default"},
+	}
+	for _, c := range cases {
+		if got := effectivePreference(c.env, c.value); got != c.want {
+			t.Errorf("%s=%q is reported %q, want %q", c.env, c.value, got, c.want)
+		}
+	}
+}

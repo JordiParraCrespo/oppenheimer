@@ -104,6 +104,8 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (domain.Identi
 		// Where this machine keeps its code is the machine's setting, not the
 		// pairing's: moving the host to another account keeps it.
 		identity.WorkspacesPath = existing.WorkspacesPath
+		// So are the settings chosen for it from the console.
+		identity.Preferences = existing.Preferences
 	}
 	if err := s.store.Save(identity, priv); err != nil {
 		return domain.Identity{}, domain.ErrKeyStore.WithDetail("%v", err).WithCause(err)

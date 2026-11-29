@@ -9,8 +9,6 @@ package cli
 import (
 	"context"
 	"log/slog"
-	"os"
-	"strings"
 	"time"
 
 	hostapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
@@ -128,10 +126,7 @@ func (h *linkHandler) preferencesNow(restarting bool) *link.HostPreferences {
 		return nil
 	}
 	value := func(env string) string {
-		if set := strings.TrimSpace(os.Getenv(env)); set != "" {
-			return set
-		}
-		return preferenceWord(identity.Preferences[env])
+		return effectivePreference(env, settingFrom(env, identity.Preferences))
 	}
 	pinned := []string{}
 	for _, preference := range hostPreferences {

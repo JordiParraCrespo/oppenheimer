@@ -31,6 +31,8 @@ export function HostPreferences({ hostId }: { hostId: string }) {
     if (value === 'default') return t('hosts.preferences.values.default');
     if (row === 'idleStop') {
       if (value === 'off') return t('hosts.preferences.values.never');
+      // A duration set on the host in another form (`1h30m`) is shown as written.
+      if (!/^\d+[mh]$/.test(value)) return value;
       const count = Number.parseInt(value, 10);
       return value.endsWith('h')
         ? t('hosts.preferences.values.hours', { count })
