@@ -51,7 +51,8 @@ test('an image picked in the composer is sent with the message and stays in the 
 
   const sent = page.locator('[data-slot="chat-user-message"]');
   await expect(sent).toContainText('What is in this picture?');
-  await expect(sent.getByRole('link', { name: 'Open dot.png' })).toBeVisible();
+  // The sent picture opens in the chat's image viewer.
+  await expect(sent.getByRole('button', { name: 'Open dot.png' })).toBeVisible();
   await expect(composer.getByRole('img', { name: 'dot.png' })).toHaveCount(0);
 
   // Read back from the API after a reload, not from what the composer held.

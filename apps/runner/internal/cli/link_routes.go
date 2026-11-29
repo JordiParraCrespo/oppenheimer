@@ -4,7 +4,10 @@ import (
 	"context"
 	"log/slog"
 
+	hostlink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
+	sessionslink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram"
 	tglink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp"
@@ -30,6 +33,24 @@ func (h *linkHandler) route(r link.Route) {
 		h.routeByType[t] = r
 	}
 	h.routes = append(h.routes, r)
+}
+
+// startHost routes the host's own commands (programs, the screen, a
+// browser, the switches, the folder picker) to the host service.
+func (h *linkHandler) startHost() {
+	h.route(hostlink.New(h.app.Host, linkPort{h}))
+}
+
+// startSessionReads routes the session commands that read or ask and answer
+// once (a conversation's page, a checkout's changes, a cloud reply).
+func (h *linkHandler) startSessionReads() {
+	var replier sessionslink.CloudReplier = cloud.Replier{}
+	if h.app.CloudReplies != nil {
+		replier = h.app.CloudReplies
+	}
+	h.route(sessionslink.New(sessionslink.Options{
+		Sessions: h.app.Sessions, Conversations: h.app.Conversations, Replier: replier,
+	}, linkPort{h}))
 }
 
 // startWhatsApp builds the device (unless the host offers none) and opens it

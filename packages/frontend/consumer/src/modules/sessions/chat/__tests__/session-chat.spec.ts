@@ -280,6 +280,42 @@ describe('toTurns', () => {
     expect(kinds(turns[0]?.steps ?? [])).toEqual(['reply', 'reply']);
   });
 
+  it('keeps the wait before a wake out of the turn: its clock is the time the agent worked', () => {
+    const turns = toTurns([
+      user('u1', 'Open the pull request'),
+      assistant('a1', [{ type: 'text', text: 'Opened #1115.' }], '2026-10-21T09:00:30.000Z'),
+      // Three hours later, a review: the turn sat settled all that time.
+      user('w', '<oppenheimer from="github" event="review" pull="1115">Review</oppenheimer>', {
+        timestamp: '2026-10-21T12:00:30.000Z',
+      }),
+      assistant('a2', [{ type: 'text', text: 'Addressed it.' }], '2026-10-21T12:01:00.000Z'),
+    ]);
+    expect(turns[0]?.idleMs).toBe(3 * 60 * 60 * 1000);
+    // A wake that lands while the agent is still at work adds no wait.
+    const busy = toTurns([
+      user('u1', 'Open the pull request'),
+      assistant('a1', [
+        { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'gh pr create' } },
+      ]),
+      user('w', '<oppenheimer from="github" event="comment" pull="1115">Comment</oppenheimer>', {
+        timestamp: '2026-10-21T09:05:00.000Z',
+      }),
+    ]);
+    expect(busy[0]?.idleMs).toBeUndefined();
+    // Nor does a second wake before the agent wrote anything since the first.
+    const twice = toTurns([
+      user('u1', 'Open the pull request'),
+      assistant('a1', [{ type: 'text', text: 'Opened #1115.' }], '2026-10-21T09:00:30.000Z'),
+      user('w1', '<oppenheimer from="github" event="comment" pull="1115">One</oppenheimer>', {
+        timestamp: '2026-10-21T10:00:30.000Z',
+      }),
+      user('w2', '<oppenheimer from="github" event="comment" pull="1115">Two</oppenheimer>', {
+        timestamp: '2026-10-21T10:00:50.000Z',
+      }),
+    ]);
+    expect(twice[0]?.idleMs).toBe(60 * 60 * 1000);
+  });
+
   it('reads the agent as working from the moment the host wakes it, before it writes', () => {
     const turns = toTurns([
       user('u1', 'Open the pull request'),

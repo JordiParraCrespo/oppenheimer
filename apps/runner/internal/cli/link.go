@@ -44,10 +44,7 @@ const (
 	laneHostUpdate    = "host:update"
 	laneHostPreflight = "host:preflight"
 	laneRepoPrepare   = "repo:"
-	laneFsList        = "fs:list"
-	laneFsFind        = "fs:find"
 	lanePortList      = "port:list:"
-	laneCloudReply    = "cloud:reply:"
 )
 
 // linkSender is the slice of the link the handler writes through, so a test
@@ -64,16 +61,9 @@ type linkSender interface {
 // (they outlive no epoch).
 type linkHandler struct {
 	app *App
-	// execs answers a retried `host.exec` with the run it already made.
-	execs replays[link.HostExecResult]
 	// drives answers a retried `terminal.drive` with the screen it already
 	// left, instead of typing its text a second time.
-	drives replays[link.TerminalScreen]
-	// shots answers a retried `computer.act` with the screen it already
-	// left, instead of clicking a second time.
-	shots replays[link.ComputerScreen]
-	// pages answers a retried `browser.act` with the page it already left.
-	pages    replays[link.BrowserPage]
+	drives   link.Replays[link.TerminalScreen]
 	identity pairdomain.Identity
 	logger   *slog.Logger
 	client   linkSender
@@ -248,6 +238,8 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 	a.Credentials = handler.credentials
 	a.Sessions.SetPublisher(handler)
 	a.Link = client
+	handler.startHost()
+	handler.startSessionReads()
 	handler.startWhatsApp(logger)
 	handler.startTelegram(logger)
 	go handler.retryEvents(life)
@@ -639,14 +631,6 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 		if msg.Decode(&m) == nil {
 			h.dropScreen(m.AttachmentID)
 		}
-	case link.TypeCloudReply:
-		var m link.CloudReply
-		if msg.Decode(&m) == nil {
-			// A round trip to claude.ai: off the read loop, one at a time per
-			// cloud session so two replies reach it in the order they came.
-			received := time.Now()
-			h.lanes.run(laneCloudReply+m.CloudSessionID, func() { h.cloudReply(h.life, m, received) })
-		}
 	case link.TypePortList:
 		var m link.PortList
 		if msg.Decode(&m) == nil {
@@ -723,20 +707,6 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 			// other stores and every session go on meanwhile.
 			h.lanes.run(laneRepoPrepare+m.WorkspaceID+"/"+m.RepositoryFullName, func() { h.prepareRepository(h.life, m) })
 		}
-	case link.TypeFsList:
-		var m link.FsList
-		if msg.Decode(&m) == nil {
-			// Off the read loop like any command, on a lane of its own: a
-			// slow disk delays the next listing, never a session.
-			h.lanes.run(laneFsList, func() { h.listFolders(m) })
-		}
-	case link.TypeHostExec:
-		var m link.HostExec
-		if msg.Decode(&m) == nil {
-			// Up to its timeout, on the daemon's context like an update: a
-			// run outlives the link it was asked on and answers on the next.
-			h.lanes.run(laneExec+m.CommandID, func() { h.exec(h.life, m) })
-		}
 	case link.TypeTerminalDrive:
 		var m link.TerminalDrive
 		if msg.Decode(&m) == nil {
@@ -744,49 +714,10 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 			// the order they were sent and never into each other.
 			h.lanes.run(laneTerminal+m.SessionID, func() { h.driveTerminal(h.life, m) })
 		}
-	case link.TypeComputerAct:
-		var m link.ComputerAct
-		if msg.Decode(&m) == nil {
-			// One lane for the host: there is one mouse, so actions happen in
-			// the order they were sent.
-			h.lanes.run(laneComputer, func() { h.computerAct(h.life, m) })
-		}
-	case link.TypeHostSettingsSet:
-		var m link.HostSettingsSet
-		if msg.Decode(&m) == nil {
-			h.lanes.run(laneSettings, func() { h.setSettings(m) })
-		}
-	case link.TypeBrowserAct:
-		var m link.BrowserAct
-		if msg.Decode(&m) == nil {
-			// One lane per bot's browser, so its actions keep their order
-			// and two bots never wait on each other.
-			h.lanes.run(laneBrowser+m.Browser, func() { h.browserAct(h.life, m) })
-		}
-	case link.TypeFsFind:
-		var m link.FsFind
-		if msg.Decode(&m) == nil {
-			// Its own lane, apart from listings: a search walks for up to a
-			// moment, and stepping through folders must not wait on it.
-			h.lanes.run(laneFsFind, func() { h.findFolders(m) })
-		}
 	case link.TypeSharedPreviewGet:
 		var m link.SharedPreviewGet
 		if msg.Decode(&m) == nil {
 			h.lanes.run(laneSharedPreview, func() { h.sharedPreview(m) })
-		}
-	case link.TypeTranscriptRead:
-		var m link.TranscriptRead
-		if msg.Decode(&m) == nil {
-			h.lanes.run(laneTranscriptRead, func() { h.transcriptRead(m) })
-		}
-	case link.TypeSessionChangesRead:
-		var m link.SessionChangesRead
-		if msg.Decode(&m) == nil {
-			// The read's time starts now, not when it leaves the lane: the
-			// control plane's wait does, and reads queue behind each other.
-			arrived := time.Now()
-			h.lanes.run(laneChangesRead, func() { h.changesRead(h.life, arrived, m) })
 		}
 	case "host.update":
 		var m link.HostUpdate

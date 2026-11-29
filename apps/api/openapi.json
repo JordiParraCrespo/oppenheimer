@@ -15379,7 +15379,7 @@
     },
     "/api/v1/bots/{id}/routines": {
       "get": {
-        "description": "The routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run and its latest run. A bot makes and changes them in chat; this is what its Routines tab reads.",
+        "description": "The routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run, its latest run and its recent runs (skips included, each with how its turn ended and whether its Inbox notice was sent). A bot makes and changes them in chat; this is what its Routines tab reads.",
         "operationId": "findBotRoutines",
         "parameters": [
           {
@@ -36657,6 +36657,84 @@
           "updatedAt"
         ]
       },
+      "BotRoutineRunResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed",
+              "cancelled",
+              "skipped",
+              "expired"
+            ]
+          },
+          "skipReason": {
+            "type": "string",
+            "enum": [
+              "paused",
+              "deleted",
+              "own_event",
+              "own_session_event",
+              "automation_rate_limited",
+              "workspace_rate_limited",
+              "overlapping",
+              "missed",
+              "not_launchable",
+              "agent_unavailable",
+              "unattended",
+              "idle",
+              null
+            ],
+            "nullable": true
+          },
+          "cause": {
+            "type": "string",
+            "enum": [
+              "schedule",
+              "event",
+              "manual"
+            ]
+          },
+          "report": {
+            "type": "string",
+            "enum": [
+              "quiet",
+              "replied",
+              null
+            ],
+            "nullable": true,
+            "description": "A completed turn: `replied` when it wrote in the chat, `quiet` when it wrote nothing. Null otherwise."
+          },
+          "notice": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "failed",
+              null
+            ],
+            "nullable": true,
+            "description": "`sent` once an Inbox notice was stored, `failed` when every one it tried was refused; null when it sent none."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "cause",
+          "createdAt"
+        ]
+      },
       "RoutineWebhookResponseDto": {
         "type": "object",
         "properties": {
@@ -36750,6 +36828,13 @@
               }
             ]
           },
+          "recentRuns": {
+            "description": "Its latest runs over the listed window, newest first, at most six: skipped and expired ones included.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotRoutineRunResponseDto"
+            }
+          },
           "webhook": {
             "nullable": true,
             "description": "Its webhook URL, once one is issued; null without one. Only a routine with a webhook trigger can have one.",
@@ -36776,6 +36861,7 @@
           "prompt",
           "status",
           "triggers",
+          "recentRuns",
           "createdAt",
           "updatedAt"
         ]
@@ -39535,6 +39621,51 @@
           "accounts"
         ]
       },
+      "GmailWatchResponseDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unchecked",
+              "disconnected",
+              "failing",
+              "history_reset"
+            ],
+            "description": "`ok`, `unchecked` before any read, `disconnected` when Google dropped the grant, `failing` when the latest read failed, `history_reset` when Gmail no longer kept the history the poll stood on in the last day."
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "failedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "failure": {
+            "type": "string",
+            "enum": [
+              "disconnected",
+              "rate_limited",
+              "unavailable",
+              null
+            ],
+            "nullable": true
+          },
+          "historyResetAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The last time the poll had to start again from now; mail from the gap woke nothing."
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
       "GmailConnectionResponseDto": {
         "type": "object",
         "properties": {
@@ -39563,6 +39694,9 @@
             "type": "string",
             "format": "date-time",
             "description": "When it was first connected."
+          },
+          "watch": {
+            "$ref": "#/components/schemas/GmailWatchResponseDto"
           }
         },
         "required": [
@@ -39570,7 +39704,8 @@
           "accountEmail",
           "label",
           "status",
-          "connectedAt"
+          "connectedAt",
+          "watch"
         ]
       },
       "StartGmailConnectionRequest": {

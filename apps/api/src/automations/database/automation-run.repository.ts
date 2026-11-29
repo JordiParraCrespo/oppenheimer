@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
-import { LISTED_RUN_STATUSES } from '@oppenheimer/shared/automations';
+import { type AutomationRunStatus, LISTED_RUN_STATUSES } from '@oppenheimer/shared/automations';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository } from 'typeorm';
 import { AutomationRunMapper } from '../automation-run.mapper';
@@ -71,6 +71,29 @@ const STATUS_SQL = `
   END`;
 
 /**
+ * What a routine run's bot turn kept, for its report (`routine-run-report.policy`):
+ * whether it left words, and whether a `notify` call was stored or refused. It
+ * reads only the turn's own messages (`IDX_bot_message_turn`) and the name and
+ * error flag of each call, never what was written. Null for a session's run.
+ * It reads every call's stored output, so it is joined only onto rows already
+ * cut to what is shown (`digests`' last six), never onto a whole window.
+ */
+const ROUTINE_TRACE_JOIN = `
+  LEFT JOIN "bot_turn" bt ON bt."id" = ranked."botTurnId"
+  LEFT JOIN LATERAL (
+    SELECT
+      COALESCE(bool_or(m."role" = 'assistant' AND m."content" <> ''), false) AS "said",
+      COALESCE(bool_or(s.step->>'name' = 'notify' AND s.step->>'isError' = 'false'
+        AND s.step->>'output' IS NOT NULL), false) AS "noticeSent",
+      COALESCE(bool_or(s.step->>'name' = 'notify' AND s.step->>'isError' = 'true'), false) AS "noticeFailed"
+    FROM "bot_message" m
+    LEFT JOIN LATERAL jsonb_array_elements(
+      CASE WHEN m."role" = 'activity' AND jsonb_typeof(m."steps") = 'array' THEN m."steps" ELSE '[]'::jsonb END
+    ) AS s(step) ON true
+    WHERE m."organizationId" = bt."organizationId" AND m."turnId" = bt."id"
+  ) trace ON bt."id" IS NOT NULL`;
+
+/**
  * The read model's one select. It names three tables of the sessions module —
  * `work_session`, `session_turn`, `session_checkout` — which the composite
  * foreign key from `automation_run` already does: execution lives there, and a
@@ -90,7 +113,7 @@ const READ_MODEL_SQL = `
     turn."exitCode" AS "turnExitCode", turn."result" AS "turnResult",
     turn."failureDetail" AS "turnFailureDetail", turn."costUsd" AS "turnCostUsd",
     turn."permissionDenials" AS "turnPermissionDenials", turn."prompt" AS "turnPrompt",
-    ${STATUS_SQL} AS "status"
+    run."botTurnId", ${STATUS_SQL} AS "status"
   FROM "automation_run" run
   JOIN "automation" a ON a."id" = run."automationId"
   JOIN "automation_revision" rev ON rev."id" = run."revisionId"
@@ -629,22 +652,27 @@ export class AutomationRunRepository
     scope: AccessScope,
     automationIds: readonly string[],
     since: Date,
+    statuses: readonly AutomationRunStatus[] = LISTED_RUN_STATUSES,
   ): Promise<Map<string, AutomationRunDigest>> {
     const digests = new Map<string, AutomationRunDigest>();
     if (automationIds.length === 0) return digests;
     const { cte, values } = this.scopedRuns(scope, { since }, 'any');
     const rows: Record<string, unknown>[] = await this.dataSource.query(
       `${cte}
-       SELECT * FROM (
+       SELECT ranked.*, trace."said" AS "turnSaid", trace."noticeSent" AS "turnNoticeSent",
+              trace."noticeFailed" AS "turnNoticeFailed"
+         FROM (
          SELECT runs.*,
                 row_number() OVER (PARTITION BY "automationId" ORDER BY "createdAt" DESC, "id" DESC) AS "rank",
                 count(*) OVER (PARTITION BY "automationId") AS "runCount",
                 bool_or("status" IN ('queued', 'running')) OVER (PARTITION BY "automationId") AS "running"
            FROM runs
           WHERE "automationId" = ANY($${values.length + 1}) AND "status" = ANY($${values.length + 2})
-       ) ranked WHERE "rank" <= 6
-       ORDER BY "automationId", "rank"`,
-      [...values, [...automationIds], [...LISTED_RUN_STATUSES]],
+       ) ranked
+       ${ROUTINE_TRACE_JOIN}
+       WHERE ranked."rank" <= 6
+       ORDER BY ranked."automationId", ranked."rank"`,
+      [...values, [...automationIds], [...statuses]],
     );
     for (const row of rows) {
       const automationId = String(row.automationId);

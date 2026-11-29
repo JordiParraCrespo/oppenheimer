@@ -347,17 +347,3 @@ func TestACodexCloudCreateStartsInThePickedEnvironment(t *testing.T) {
 		t.Fatalf("starts = %q", codex.starts)
 	}
 }
-
-type sentMessages struct {
-	mu   sync.Mutex
-	sent []any
-}
-
-func (s *sentMessages) Send(message any) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.sent = append(s.sent, message)
-	return nil
-}
-
-func (s *sentMessages) SendFrame(context.Context, uint32, []byte) error { return nil }

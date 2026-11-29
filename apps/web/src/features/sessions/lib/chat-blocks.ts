@@ -477,7 +477,16 @@ export function formatChatElapsed(ms: number): string {
 /** How long a settled turn ran. */
 export function elapsedOf(turn: ChatTurn): string | null {
   if (!turn.startedAt || !turn.lastAt) return null;
-  return formatChatElapsed(turn.lastAt.getTime() - turn.startedAt.getTime());
+  return formatChatElapsed(turn.lastAt.getTime() - turn.startedAt.getTime() - (turn.idleMs ?? 0));
+}
+
+/**
+ * Where a live turn's clock counts from: its start, moved on by the time it
+ * sat settled before a wake, so the clock says how long the agent has worked.
+ */
+export function workingSince(turn: ChatTurn): Date | null {
+  if (!turn.startedAt) return null;
+  return new Date(turn.startedAt.getTime() + (turn.idleMs ?? 0));
 }
 
 /**

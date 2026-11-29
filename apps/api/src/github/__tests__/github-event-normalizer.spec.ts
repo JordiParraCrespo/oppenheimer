@@ -10,7 +10,7 @@ import { mentions, normalizeGithubDelivery } from '../infrastructure/github-even
 const receivedAt = new Date('2026-09-27T10:00:00Z');
 const options = { appSlug: 'oppenheimer-sessions', mentionHandle: 'oppenheimer' };
 const repository = { id: 821374923, full_name: 'acme/xrp-mobile', fork: false };
-const sender = { login: 'jordiparra', type: 'User' };
+const sender = { login: 'jordiparra', id: 5101, type: 'User' };
 
 function normalize(eventName: string, payload: Record<string, unknown>) {
   return normalizeGithubDelivery(
@@ -57,7 +57,8 @@ describe('pull requests', () => {
       type: 'pr_opened',
       externalId: 'delivery-1:pr_opened',
       subject: { kind: 'repository', ref: '821374923', name: 'acme/xrp-mobile' },
-      actor: { login: 'jordiparra', isOwnApp: false },
+      // Who acted by GitHub's user id too, which a rename keeps.
+      actor: { login: 'jordiparra', isOwnApp: false, id: '5101' },
       attributes: { baseBranch: 'main', branch: 'fix/env', number: 124, fork: false },
       context: { ref: '#124', title: 'Harden API config loading' },
     });

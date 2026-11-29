@@ -7,6 +7,7 @@ export {
   BotMemoryFactEntity,
   BotRoutineEntity,
   type BotRoutineLastRun,
+  type BotRoutineRun,
   type BotRoutineWebhook,
   BotSkillEntity,
   type ChatgptLoginEntity,

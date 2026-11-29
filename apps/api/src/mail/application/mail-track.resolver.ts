@@ -52,16 +52,21 @@ export class MailTrackResolver {
     private readonly states: MailWatchStateRepositoryPort,
   ) {}
 
-  /** Answers how many watches had something to tell. */
+  /**
+   * Answers how many watches had something to tell, and the first failure
+   * among them, if any: the account's health says a watch could not read its
+   * mail even though the others went on.
+   */
   async track(
     connection: GmailConnectionEntity,
     watches: readonly TrackedWatch[],
     read: MailWatchRead,
     now: Date,
-  ): Promise<number> {
-    if (watches.length === 0) return 0;
+  ): Promise<{ told: number; failure: unknown }> {
+    if (watches.length === 0) return { told: 0, failure: null };
     const stored = await this.states.findMany(watches.map((watch) => watch.triggerId));
     let told = 0;
+    let failure: unknown = null;
     // One after another: they share the account's quota.
     for (const watch of watches) {
       const state = stored.find((each) => each.triggerId === watch.triggerId) ?? null;
@@ -74,9 +79,10 @@ export class MailTrackResolver {
           triggerId: watch.triggerId,
           error: error instanceof Error ? error.message : String(error),
         });
+        failure ??= error;
       }
     }
-    return told;
+    return { told, failure };
   }
 
   private async one(
