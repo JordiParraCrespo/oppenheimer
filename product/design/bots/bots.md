@@ -1585,6 +1585,10 @@ for the dynamic tasks left.
   still possible (a control with no words, a page script that commits on an
   ordinary click), which is why the prompt's rule stays: nothing
   consequential except through `submit_in_browser`.
+- **An older runner only reads.** A runner that did not name
+  `browser.verified` makes none of these checks, so it is sent no click,
+  type, key, back, handoff or submit (the bot is told it is too old); it
+  still opens and reads pages until it updates itself.
 - **A ref needs its page state.** Refs are numbered by position, so a ref
   sent without `snapshot` is refused too (`BROWSER_007`) rather than read
   against the latest page.

@@ -65,4 +65,4 @@ Its instructions tell it to never type a password, a sign-in code or a card numb
 - No downloads, no file uploads, no extensions, and no saved passwords.
 - Sites that block automated browsers may refuse it.
 - A refusal names its reason: `BROWSER_001` it is off on the host, `BROWSER_002` no browser is installed, `BROWSER_003` the action does not fit the page (a reference from an earlier page, an address that is not a web page), `BROWSER_004` the browser or the page failed, `BROWSER_006` a click that would buy, book or send (only a submit card does that), `BROWSER_007` the page changed since the bot read it, `BROWSER_008` you have the browser, `BROWSER_009` no screen to hand it to you on.
-- An older runner cannot do this; update it from the host's menu (**Update runner**).
+- An older runner cannot do this; update it from the host's menu (**Update runner**). A runner older than sign-in handoff and submit cards only opens and reads pages for a bot: it is sent no click or typing, since it could not tell a buy button from any other.

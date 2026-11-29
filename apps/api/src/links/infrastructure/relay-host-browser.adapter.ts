@@ -17,8 +17,20 @@ import { LINK_REGISTRY, LINK_REPLIES } from '../links.di-tokens';
  */
 export const HOST_BROWSER_REPLY_GRACE_MS = 75_000;
 
-/** The actions only a runner that named `browser.verified` takes. */
-const VERIFIED_ACTIONS: ReadonlySet<string> = new Set(['handoff', 'submit']);
+/**
+ * The actions a runner that did not name `browser.verified` is still sent:
+ * the ones that press, type or go back nothing. Anything else needs that
+ * runner's checks (the page state, the consequential controls), or a click
+ * could buy or send on a host whose runner has not updated yet.
+ */
+const UNVERIFIED_ACTIONS: ReadonlySet<string> = new Set([
+  'open',
+  'read',
+  'screenshot',
+  'scroll',
+  'wait',
+  'close',
+]);
 
 /**
  * `HostBrowserPort` over the runner link: `browser.act` with a fresh
@@ -45,8 +57,8 @@ export class RelayHostBrowserAdapter implements HostBrowserPort {
     if (!link) return { kind: 'host_offline' };
     if (!link.capabilities.includes('browser.use')) return { kind: 'not_supported' };
     const verified = link.capabilities.includes('browser.verified');
-    // A handoff or a submit means its checks, which only such a runner makes.
-    if (!verified && VERIFIED_ACTIONS.has(request.action)) return { kind: 'not_supported' };
+    // Fails closed: what presses or types goes only to a runner that checks it.
+    if (!verified && !UNVERIFIED_ACTIONS.has(request.action)) return { kind: 'not_supported' };
     // An older runner names no snapshot, so a model holds none to send it.
     const { snapshot, ...rest } = request;
     const message: BrowserActMessage = {

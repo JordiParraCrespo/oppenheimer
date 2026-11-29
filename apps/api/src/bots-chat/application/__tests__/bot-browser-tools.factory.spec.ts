@@ -214,11 +214,17 @@ describe('use_browser', () => {
     expect(content).toContain('Never ask for their password');
   });
 
-  it('tells a bot on an older runner that it cannot hand the browser over', async () => {
-    const { call } = setup({}, { kind: 'not_supported' });
-    const { content } = await call({ action: 'handoff' });
-    expect(content).toContain('too old to hand its browser over');
-  });
+  // An older runner makes none of the checks, so a click there is not sent,
+  // and the bot is told why rather than "too old to drive a browser".
+  it.each(['handoff', 'click'] as const)(
+    'tells a bot on an older runner it cannot %s safely there',
+    async (action) => {
+      const { call } = setup({}, { kind: 'not_supported' });
+      const { content } = await call({ action, ref: 'e1', snapshot: 'p1' });
+      expect(content).toContain('too old to click, type, hand its browser over or submit');
+      expect(content).toContain('can still open and read pages');
+    },
+  );
 });
 
 describe('submit_in_browser', () => {

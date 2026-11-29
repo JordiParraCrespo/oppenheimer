@@ -138,7 +138,7 @@ Handed your browser on {{host}} to the person: a window there shows {{url}}. Tel
 
 <!-- fragment: runner-too-old-verified -->
 
-The runner on {{host}} is too old to hand its browser over or to submit: nothing was done. The person can update it from the host's page.
+The runner on {{host}} is too old to click, type, hand its browser over or submit safely: nothing was done. It can still open and read pages. The person can update it from the host's page.
 
 <!-- fragment: page-elements -->
 

@@ -460,8 +460,9 @@ runner does with it and point back.
   ref from another snapshot or whose control changed, or a submit whose
   page no longer shows its details (nothing done), `BROWSER_008` the person
   has the browser, `BROWSER_009` no screen for a handoff. The control plane
-  sends `handoff` and `submit` only to such a runner, and leaves `snapshot`
-  off for any other.
+  sends `click`, `type`, `key`, `back`, `handoff` and `submit` only to such a
+  runner (an older one would press a consequential control unchecked), and
+  leaves `snapshot` off for any other, which still opens and reads.
 - `host.settings.set` and `host.settings` — a bot changing what the host lets
   bots do when the person asked it to (2026-11-24, `../bots/bots.md` §4.2, "The
   host's switches"): `{ commandId, browser?, computer?, execMode?,

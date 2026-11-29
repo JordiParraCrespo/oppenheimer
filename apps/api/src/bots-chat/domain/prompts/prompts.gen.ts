@@ -1901,7 +1901,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "browser/tools.page-state": "Page state: {{snapshot}} (give it as snapshot with any ref from this answer)",
   "browser/tools.page-consequential": "(submits: only submit_in_browser, with the person's approval)",
   "browser/tools.handed-off": "Handed your browser on {{host}} to the person: a window there shows {{url}}. Tell them to sign in there themselves and close that window when they are done, then wait for them to say so: until they close it every use_browser call is refused. Never ask for their password, a code or a card number in the chat. After they close it you carry on at the page they left.",
-  "browser/tools.runner-too-old-verified": "The runner on {{host}} is too old to hand its browser over or to submit: nothing was done. The person can update it from the host's page.",
+  "browser/tools.runner-too-old-verified": "The runner on {{host}} is too old to click, type, hand its browser over or submit safely: nothing was done. It can still open and read pages. The person can update it from the host's page.",
   "browser/tools.page-elements": "What you can act on (ref, kind, name, and what a field holds):",
   "browser/tools.page-more-elements": "(the page has more than is listed: scroll, then read)",
   "browser/tools.page-no-elements": "Nothing on the page can be clicked or typed into.",
