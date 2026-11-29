@@ -58,7 +58,7 @@ export function ShareMenuSelect<T extends string>({
         {current}
         <ChevronDownIcon className="size-3.5" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-[288px]">
+      <DropdownMenuContent align="end" className="w-72">
         <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(next as T)}>
           {options.map((option) => (
             <DropdownMenuRadioItem
@@ -68,7 +68,6 @@ export function ShareMenuSelect<T extends string>({
               description={option.description}
               disabled={option.disabled}
               tone={option.warning ? 'warning' : 'default'}
-              density="compact"
               closeOnClick
             >
               {option.label}

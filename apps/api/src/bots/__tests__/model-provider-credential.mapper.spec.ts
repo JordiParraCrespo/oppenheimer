@@ -109,6 +109,14 @@ describe('ModelProviderCredentialMapper.toResponseList', () => {
         isDefault: false,
         keys: [],
       },
+      {
+        provider: 'google_places',
+        configured: false,
+        keyHint: null,
+        updatedAt: null,
+        isDefault: false,
+        keys: [],
+      },
     ]);
   });
 

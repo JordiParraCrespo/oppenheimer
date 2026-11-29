@@ -45,6 +45,7 @@ export class TurnCredentialsResolver implements TurnCredentialsPort {
       xai: key('xai'),
       groq: key('groq'),
       elevenlabs: key('elevenlabs'),
+      google_places: key('google_places'),
     };
   }
 

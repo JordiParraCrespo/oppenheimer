@@ -237,6 +237,13 @@ export const BOT_CAPABILITIES: readonly BotCapability[] = [
     ],
     skills: [],
   },
+  {
+    // `weather_forecast` is listed with the web's tools (its group); this row is its words' folder.
+    name: 'weather',
+    intros: [],
+    sections: [],
+    skills: [],
+  },
 ];
 
 /**

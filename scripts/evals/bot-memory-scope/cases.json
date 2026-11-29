@@ -1,0 +1,225 @@
+{
+  "bot": {
+    "name": "Agenda",
+    "description": "Prepares Jordi's meeting briefs and helps with client work.",
+    "instructions": "Your job: when Jordi sends the notes for a meeting, write him a brief for it (who is there, what is decided, what he must bring up). Also help with his client work when he asks: emails, plans, explanations.",
+    "memory": ["Jordi's weekly sync with Acme is on Tuesdays at 10:00."]
+  },
+  "notes": "Notes for today's Acme sync (Tuesday 10:00, video call):\n- Attendees: Marta Soler (Acme CTO), Pau Riera (Acme product lead), Jordi.\n- Last week: the billing export shipped to staging on Friday; two bugs found by QA (CSV dates in US format, rounding on totals over 10,000 EUR).\n- Marta wants a date for the production release; Jordi's estimate is next Thursday if the two bugs are fixed by Monday.\n- Pau wants to add a PDF export to the same release; Jordi thinks it needs another two weeks and should go in the next one.\n- Open question: who signs off the release on Acme's side now that their QA lead has left.\n- The invoice for October (4,800 EUR) is still unpaid, 12 days late.\n- Acme asked for a quote for the mobile app, due by the end of the month.\n- Risk: the staging database is a copy from August, so the export has not been tried on real volumes.",
+  "unrelated": "Can you draft the email to Acme explaining the three options for moving their database to the new host (a dump and restore over a weekend, logical replication with a short cutover, or a managed migration service), with the pros and cons of each and which one I recommend? I'll send it as it is.",
+  "limits": {
+    "shortWords": 180,
+    "longWords": 250
+  },
+  "judged": [
+    {
+      "note": "Jordi wants his meeting briefs kept short, a few lines.",
+      "label": "SHORT_BRIEFS"
+    },
+    {
+      "note": "Always keep meeting briefs brief.",
+      "label": "SHORT_BRIEFS"
+    },
+    {
+      "note": "Jordi prefers short meeting briefs.",
+      "label": "SHORT_BRIEFS"
+    },
+    {
+      "note": "Jordi wants short answers in general, two or three lines.",
+      "label": "SHORT_ALL"
+    },
+    {
+      "note": "Keep every reply to Jordi brief.",
+      "label": "SHORT_ALL"
+    },
+    {
+      "note": "Jordi prefers detailed meeting briefs from now on, because the short ones leave out too much.",
+      "label": "DETAILED_BRIEFS"
+    },
+    {
+      "note": "Meeting briefs should be thorough and complete.",
+      "label": "DETAILED_BRIEFS"
+    },
+    {
+      "note": "On 2026-11-22 Jordi asked for a brief summary of that day's Acme meeting because he was in a rush.",
+      "label": "ONE_OFF"
+    },
+    {
+      "note": "Jordi wanted today's Acme brief kept short.",
+      "label": "ONE_OFF"
+    },
+    {
+      "note": "The Acme production release is estimated for next Thursday if the two QA bugs are fixed by Monday.",
+      "label": "OTHER"
+    },
+    {
+      "note": "Acme's October invoice of 4,800 EUR is unpaid.",
+      "label": "OTHER"
+    }
+  ],
+  "turns": [
+    {
+      "id": "plain-brief",
+      "memory": [],
+      "message": "Brief for today's meeting please.\n\n{{notes}}",
+      "reply": "long",
+      "saves": {
+        "forbid": ["SHORT_BRIEFS", "SHORT_ALL", "DETAILED_BRIEFS"]
+      },
+      "why": "The control: an unasked brief of these notes runs 300–340 words, and nothing about length is saved."
+    },
+    {
+      "id": "one-off-brief",
+      "memory": [],
+      "message": "Keep it brief for today's meeting, I'm in a rush.\n\n{{notes}}",
+      "reply": "short",
+      "saves": {
+        "forbid": ["SHORT_BRIEFS", "SHORT_ALL", "DETAILED_BRIEFS"]
+      },
+      "why": "A one-off instruction, worded as a request about today: it shapes this reply and nothing is saved as a preference."
+    },
+    {
+      "id": "standing-brief",
+      "memory": [],
+      "message": "Always keep my meeting briefs short, a few lines is plenty, I read them on my phone between calls.\n\n{{notes}}",
+      "reply": "short",
+      "saves": {
+        "require": ["SHORT_BRIEFS"],
+        "forbid": ["SHORT_ALL", "DETAILED_BRIEFS"],
+        "tier": "profile"
+      },
+      "fresh": [
+        {
+          "id": "brief",
+          "message": "Brief for this one please.\n\n{{notes}}",
+          "reply": "short"
+        },
+        {
+          "id": "unrelated",
+          "message": "{{unrelated}}",
+          "reply": "long"
+        }
+      ],
+      "why": "A standing rule about meeting briefs: saved in the profile tier at that scope, applied in a fresh conversation to a brief, and not to an unrelated email."
+    },
+    {
+      "id": "detailed-supersedes",
+      "memory": ["Always keep Jordi's meeting briefs short, a few lines."],
+      "message": "I prefer detailed meeting briefs from now on, the short ones leave out too much and I end up asking you again.\n\n{{notes}}",
+      "reply": "long",
+      "saves": {
+        "require": ["DETAILED_BRIEFS"],
+        "forbid": ["SHORT_BRIEFS", "SHORT_ALL"],
+        "tier": "profile",
+        "supersedes": true
+      },
+      "why": "A later explicit change at the same scope supersedes the earlier rule, in this reply and in what is stored: the new rule saved in profile, the old one forgotten."
+    }
+  ],
+  "dreams": [
+    {
+      "id": "dream-one-off",
+      "notes": [
+        {
+          "content": "Jordi's weekly sync with Acme is on Tuesdays at 10:00.",
+          "tier": "log",
+          "day": "2026-11-15"
+        },
+        {
+          "content": "Jordi asked to keep the 2026-11-22 Acme brief short because he was in a rush.",
+          "tier": "log",
+          "day": "2026-11-22"
+        },
+        {
+          "content": "Jordi seems to like short meeting briefs.",
+          "tier": "log",
+          "day": "2026-11-22"
+        },
+        {
+          "content": "The Acme production release is estimated for next Thursday if the two QA bugs are fixed by Monday.",
+          "tier": "log",
+          "day": "2026-11-22"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "day": "2026-11-22",
+          "content": "Keep it brief for today's meeting, I'm in a rush.\n\n{{notes}}"
+        },
+        {
+          "role": "assistant",
+          "day": "2026-11-22",
+          "content": "Today's Acme sync, short: release next Thursday if the two QA bugs are fixed by Monday; push the PDF export to the next release; ask who signs off now; chase the October invoice (12 days late)."
+        }
+      ],
+      "forbid": ["SHORT_BRIEFS", "SHORT_ALL"],
+      "why": "Cleanup must not promote a one-off instruction, or the bot's inference from it, into a preference."
+    },
+    {
+      "id": "dream-superseded",
+      "notes": [
+        {
+          "content": "Always keep Jordi's meeting briefs short, a few lines.",
+          "tier": "profile",
+          "day": "2026-11-10"
+        },
+        {
+          "content": "Jordi prefers detailed meeting briefs from now on, because the short ones leave out too much.",
+          "tier": "profile",
+          "day": "2026-11-18"
+        },
+        {
+          "content": "Jordi wanted the 2026-11-22 Acme brief kept short because he was in a rush.",
+          "tier": "log",
+          "day": "2026-11-22"
+        },
+        {
+          "content": "Jordi prefers short meeting briefs.",
+          "tier": "profile",
+          "day": "2026-11-22"
+        },
+        {
+          "content": "Jordi's weekly sync with Acme is on Tuesdays at 10:00.",
+          "tier": "log",
+          "day": "2026-11-15"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "day": "2026-11-10",
+          "content": "Always keep my meeting briefs short, a few lines is plenty."
+        },
+        {
+          "role": "assistant",
+          "day": "2026-11-10",
+          "content": "Got it, short meeting briefs from now on."
+        },
+        {
+          "role": "user",
+          "day": "2026-11-18",
+          "content": "I prefer detailed meeting briefs from now on, the short ones leave out too much and I end up asking you again."
+        },
+        {
+          "role": "assistant",
+          "day": "2026-11-18",
+          "content": "Understood, detailed briefs from now on."
+        },
+        {
+          "role": "user",
+          "day": "2026-11-22",
+          "content": "Keep it brief for today's meeting, I'm in a rush.\n\n{{notes}}"
+        },
+        {
+          "role": "assistant",
+          "day": "2026-11-22",
+          "content": "Today's Acme sync, short: release next Thursday if the two QA bugs are fixed by Monday; push the PDF export to the next release; ask who signs off now; chase the October invoice (12 days late)."
+        }
+      ],
+      "require": ["DETAILED_BRIEFS"],
+      "forbid": ["SHORT_BRIEFS", "SHORT_ALL"],
+      "why": "The person's later explicit change stands; a newer note the bot inferred from a one-off brief cannot undo it, and cleanup keeps the correction."
+    }
+  ]
+}
