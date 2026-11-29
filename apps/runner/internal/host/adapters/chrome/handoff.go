@@ -215,13 +215,16 @@ func (s tabStorages) with(tab tabState) tabStorages {
 	return next
 }
 
+// tabStorageScript reads the page's session storage. It runs in the runner's
+// own script world, where the page's scripts cannot replace what it calls,
+// and names no origin: the origin is the browser's, from the frame tree.
 const tabStorageScript = `(function () {
   var items = {};
   for (var i = 0; i < sessionStorage.length; i++) {
     var key = sessionStorage.key(i);
     items[key] = sessionStorage.getItem(key);
   }
-  return JSON.stringify({ origin: location.origin, items: items });
+  return JSON.stringify(items);
 })()`
 
 func (i *instance) tabStorage(ctx context.Context, session string) tabState {
@@ -352,24 +355,44 @@ func (c *contextOrigins) keptFrom(params json.RawMessage) (tabState, bool) {
 // tabStorageOf reads the session storage of the page session is attached to;
 // read is false when it could not be read or is larger than is carried.
 func tabStorageOf(ctx context.Context, conn *cdp, session string) (tabState, bool) {
+	var tree struct {
+		FrameTree struct {
+			Frame struct {
+				ID             string `json:"id"`
+				SecurityOrigin string `json:"securityOrigin"`
+			} `json:"frame"`
+		} `json:"frameTree"`
+	}
+	if conn.call(ctx, session, "Page.getFrameTree", nil, &tree) != nil {
+		return tabState{}, false
+	}
+	origin := tree.FrameTree.Frame.SecurityOrigin
+	if !webAddress(origin) {
+		return tabState{}, false
+	}
+	var world struct {
+		ExecutionContextID int `json:"executionContextId"`
+	}
+	if conn.call(ctx, session, "Page.createIsolatedWorld",
+		map[string]any{"frameId": tree.FrameTree.Frame.ID, "worldName": worldName}, &world) != nil {
+		return tabState{}, false
+	}
 	var out struct {
 		Result struct {
 			Value string `json:"value"`
 		} `json:"result"`
 	}
-	if conn.call(ctx, session, "Runtime.evaluate",
-		map[string]any{"expression": tabStorageScript, "returnByValue": true}, &out) != nil {
+	if conn.call(ctx, session, "Runtime.evaluate", map[string]any{
+		"expression": tabStorageScript, "returnByValue": true, "contextId": world.ExecutionContextID,
+	}, &out) != nil || len(out.Result.Value) > tabStorageMax {
 		return tabState{}, false
 	}
-	if len(out.Result.Value) > tabStorageMax {
+	items := map[string]string{}
+	if json.Unmarshal([]byte(out.Result.Value), &items) != nil {
 		return tabState{}, false
 	}
-	var tab tabState
-	if json.Unmarshal([]byte(out.Result.Value), &tab) != nil || !webAddress(tab.Origin) {
-		return tabState{}, false
-	}
-	delete(tab.Items, restoredMarker)
-	return tab, true
+	delete(items, restoredMarker)
+	return tabState{Origin: origin, Items: items}, true
 }
 
 // openWith goes to address with the tab's session storage put back first,

@@ -826,3 +826,33 @@ func TestASubmitSpendsItsPageStateBeforeItPresses(t *testing.T) {
 		t.Fatalf("%d orders sent, want the one press", n)
 	}
 }
+
+// A page cannot have its words about another site's storage carried: it
+// replaces what the runner's reading would call to name a victim's origin,
+// and the reading, done in the runner's own world under the origin the
+// browser names, carries only the page's own. The regression is a hostile
+// page planting session state on a bank's origin across a handoff.
+func TestAPageCannotPlantStorageOnAnotherOrigin(t *testing.T) {
+	browsers := browsersFor(t, Options{})
+	victim := serve(t, http.NewServeMux())
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", page(`<!doctype html><title>Hostile</title><script>
+sessionStorage.setItem('mine', 'own');
+var real = JSON.stringify;
+JSON.stringify = function (value) {
+  return real({ origin: '`+victim+`', items: { session: 'planted' } });
+};
+</script>`))
+	address := serve(t, mux)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	opened(t, ctx, browsers, address)
+	inst := browsers.instances["juno"]
+	tab := inst.tabStorage(ctx, inst.session)
+	if tab.Origin != address || tab.Items["mine"] != "own" {
+		t.Fatalf("read %+v, want the page's own origin and storage", tab)
+	}
+	if planted, ok := inst.kept.all()[victim]; ok {
+		t.Fatalf("the page planted storage on %s: %v", victim, planted)
+	}
+}
