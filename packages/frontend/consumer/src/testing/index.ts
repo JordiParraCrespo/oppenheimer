@@ -11,6 +11,7 @@ import {
   AutomationRunEntity,
   type AutomationRunEntityProps,
 } from '../modules/automations/automation.entity';
+import { ProjectEntity } from '../modules/projects/project.entity';
 import {
   PullRequestEntity,
   type PullRequestEntityProps,
@@ -22,6 +23,31 @@ import {
 } from '../modules/sessions/session.entity';
 
 const CREATED = new Date('2026-01-01T09:00:00Z');
+
+/**
+ * A project named by its id, with one default repository per GitHub repo id
+ * (`acme/<id>`). The project with id `unassigned` is the unassigned one.
+ */
+export function projectEntity(id: string, githubRepoIds: string[] = []): ProjectEntity {
+  return new ProjectEntity(
+    id,
+    id,
+    id,
+    id === 'unassigned',
+    null,
+    null,
+    githubRepoIds.map((githubRepoId) => ({
+      id: `${id}-${githubRepoId}`,
+      installationId: 'inst',
+      githubRepoId,
+      fullName: `acme/${githubRepoId}`,
+      isDefault: true,
+      baseBranch: 'main',
+    })),
+    CREATED,
+    CREATED,
+  );
+}
 
 /** One repository a session checked out, on the session's own branch. */
 export function sessionCheckout(

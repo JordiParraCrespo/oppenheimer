@@ -29,6 +29,7 @@ function toAccount(data: WhatsappAccountResponseDto): WhatsappAccountEntity {
     data.ownerNumber ?? null,
     data.ownerPendingNumber ?? null,
     data.ownerCodeExpiresAt ? new Date(data.ownerCodeExpiresAt) : null,
+    data.ownerMovedAt ? new Date(data.ownerMovedAt) : null,
   );
 }
 
@@ -57,6 +58,7 @@ function toChatRoute(
     data.messageCount,
     data.lastAt ? new Date(data.lastAt) : null,
     data.grant ? toGrant(data.grant) : null,
+    data.health,
   );
 }
 
@@ -117,6 +119,17 @@ export class WhatsappRepository {
   confirmOwner(id: string, code: string): Promise<WhatsappAccountEntity> {
     return callApi(WhatsappErrors.OWNER_CONFIRM_FAILED, async (api) => {
       const data = await api.body(heyApiSdk.confirmWhatsappOwner({ path: { id }, body: { code } }));
+      return toAccount(data);
+    });
+  }
+
+  /**
+   * Says the reader's own number that moved to another phone is still them:
+   * its messages are answered again. No owner confirmed is WHATSAPP_015.
+   */
+  trustOwner(id: string): Promise<WhatsappAccountEntity> {
+    return callApi(WhatsappErrors.OWNER_TRUST_FAILED, async (api) => {
+      const data = await api.body(heyApiSdk.trustWhatsappOwner({ path: { id } }));
       return toAccount(data);
     });
   }

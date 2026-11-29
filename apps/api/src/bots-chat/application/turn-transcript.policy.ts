@@ -22,7 +22,7 @@ import {
   RATE_LIMIT_DATA_KEY,
   rateLimitOfData,
 } from '../domain/bot-rate-limit.policy';
-import { QuietTurn } from '../domain/bot-routine.policy';
+import { QUIET_DATA_KEY, QuietTurn } from '../domain/bot-routine.policy';
 import { SHOWN_IMAGES_DATA_KEY } from '../domain/bot-shown-image.policy';
 import { withoutSkillNudge } from '../domain/bot-skill-learning.policy';
 import { SUBAGENT_DATA_KEY } from '../domain/bot-subagent.policy';
@@ -254,7 +254,7 @@ export class TurnTranscript {
     const { callId, isError, data } = event;
     // The skill reminder is for the model; the person's chat keeps the tool's own words.
     const output = withoutSkillNudge(event.output);
-    this.quiet.finished(event.name, isError);
+    this.quiet.finished(event.name, isError, data?.[QUIET_DATA_KEY] === 'true');
     const line = this.running.get(callId);
     const step = line?.steps.find((candidate) => candidate.callId === callId);
     if (!line || !step) return [];

@@ -4,6 +4,7 @@ import { AppError } from '@oppenheimer/backend-core';
 import { BotErrors } from '../../../bots/domain/bots.errors';
 import { MAIL_DRAFT_DATA_KEY } from '../../bot-mail-tool.mapper';
 import { RATE_LIMIT_DATA_KEY } from '../../domain/bot-rate-limit.policy';
+import { QUIET_DATA_KEY } from '../../domain/bot-routine.policy';
 import { SHOWN_IMAGES_DATA_KEY } from '../../domain/bot-shown-image.policy';
 import { carrySkillNudge } from '../../domain/bot-skill-learning.policy';
 import { SUBAGENT_DATA_KEY } from '../../domain/bot-subagent.policy';
@@ -435,6 +436,31 @@ describe('TurnTranscript', () => {
     ]);
     expect(writes.filter((write) => write.kind === 'text')).toEqual([]);
     expect(inserted(writes).map((message) => message.role)).toEqual(['activity']);
+  });
+
+  // What breaks this: a follow-up's unchanged check telling the person
+  // "still not healthy" every few minutes, because only nothing_to_report
+  // could end a turn quiet.
+  it('ends the turn quiet after any call whose answer says so, taking back what it said before', () => {
+    const { writes } = run([
+      { type: 'text.done', text: 'Still 503.' },
+      { type: 'tool.started', callId: 'r', name: 'report_check', input: {} },
+      {
+        type: 'tool.finished',
+        callId: 'r',
+        name: 'report_check',
+        output: 'Recorded',
+        isError: false,
+        data: { [QUIET_DATA_KEY]: 'true' },
+      },
+      { type: 'text.done', text: 'Nothing new.' },
+      { type: 'done', reason: 'completed' },
+    ]);
+    const said = inserted(writes).filter((message) => message.role === 'assistant');
+    expect(said.map((message) => message.content)).toEqual(['Still 503.']);
+    expect(writes.filter((write) => write.kind === 'unsay')).toEqual([
+      { kind: 'unsay', messageIds: said.map((message) => message.id) },
+    ]);
   });
 
   it('keeps what the bot says once it did something else, was steered, or the quiet call failed', () => {

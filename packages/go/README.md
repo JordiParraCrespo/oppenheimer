@@ -8,7 +8,7 @@ directives so it stays buildable and tidy-able on its own.
 
 | Module       | npm name           | Purpose                                                                          |
 | ------------ | ------------------ | -------------------------------------------------------------------------------- |
-| `core`       | `@oppenheimer/go-core`   | `problem`: RFC 7807 documents mirroring the API's; `logging`: slog setup         |
+| `core`       | `@oppenheimer/go-core`   | `problem`: RFC 7807 documents mirroring the API's; `logging`: slog setup; `wiretext`, `batch`: text cuts and batches for the wire |
 | `config`     | `@oppenheimer/go-config` | Root `.env` loader mirroring `@oppenheimer/env`; typed accessors that collect errors   |
 | `httpx`      | `@oppenheimer/go-httpx`  | `net/http` router with middleware groups, error-returning handlers, JSON, server |
 | `health`     | `@oppenheimer/go-health` | `/healthz`, `/readyz` with registered checkers, `/health/capabilities`           |

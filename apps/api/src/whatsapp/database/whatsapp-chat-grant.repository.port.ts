@@ -20,7 +20,7 @@ export interface WhatsappChatGrantRepositoryPort {
   count(of: WhatsappGrantsOf): Promise<number>;
   /** A new grant; a chat already allowed answers `taken` (`UQ_whatsapp_chat_grant_chat`). */
   insert(grant: WhatsappChatGrantEntity): Promise<'inserted' | 'taken'>;
-  /** Writes which bot answers in the chat, and its name as last seen. */
+  /** Writes which bot answers in the chat, its name as last seen, and whether it is stopped. */
   save(grant: WhatsappChatGrantEntity): Promise<void>;
   delete(grant: WhatsappChatGrantEntity): Promise<void>;
 }
