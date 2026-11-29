@@ -63,11 +63,13 @@ export function channelTurn(
   // A voice note's or an image's opening is replaced by what the media says
   // when the turn reads it, so its quote waits with the media
   // (`BotOpeningMediaResolver` puts it back). A skill's `/command`, read from
-  // the opening's start, opens as written.
+  // the opening's start, opens as written, a photo's caption included.
+  const command = parseBotSlashCommand(message.text) !== null;
   const pendingMedia =
-    message.pendingMedia && quote ? { ...message.pendingMedia, quote } : message.pendingMedia;
-  const quotes = !message.pendingMedia && parseBotSlashCommand(message.text) === null;
-  const repliesTo = quotes ? quote : null;
+    message.pendingMedia && quote && !command
+      ? { ...message.pendingMedia, quote }
+      : message.pendingMedia;
+  const repliesTo = !message.pendingMedia && !command ? quote : null;
   const turn = BotTurnEntity.queue({
     ...props,
     conversationId: message.conversationId,

@@ -99,7 +99,7 @@ export class BotMessageMapper
     record.pendingMedia = entity.pendingMedia
       ? {
           kind: entity.pendingMedia.kind,
-          ...(entity.pendingMedia.quote && { quote: entity.pendingMedia.quote }),
+          ...(entity.pendingMedia.quote && { quote: storableText(entity.pendingMedia.quote) }),
         }
       : null;
     record.reaction = entity.reaction;
