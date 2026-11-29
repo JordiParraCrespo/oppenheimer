@@ -12,37 +12,41 @@ import { calendarConfig, calendarTokenKeyOf } from '../calendar.config';
 import { cloudAgentsConfig } from '../cloud-agents.config';
 import { githubAppConfig } from '../github.config';
 import { mailConfig } from '../mail.config';
+import { SEALING_PURPOSES, type SealingPurpose } from '../sealing-key';
 import { slackConfig } from '../slack.config';
 
 afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-const OWN_KEYS = [
-  'BOTS_PROVIDER_KEY',
-  'CALENDAR_TOKEN_KEY',
-  'MAIL_TOKEN_KEY',
-  'CLOUD_AGENTS_KEY',
-  'SLACK_TOKEN_KEY',
-  'GITHUB_USER_TOKEN_KEY',
-];
+/**
+ * Every area that seals, read through its own config: the key its config
+ * ends up with, and the variable that is its own key. One row per purpose,
+ * so an area added to `SEALING_PURPOSES` fails here until it has one.
+ */
+const AREAS: Record<SealingPurpose, { read: () => string | undefined; env: string }> = {
+  bots: { read: () => botsConfig().providerKey, env: 'BOTS_PROVIDER_KEY' },
+  calendar: { read: () => calendarConfig().tokenKey, env: 'CALENDAR_TOKEN_KEY' },
+  mail: { read: () => mailConfig().tokenKey, env: 'MAIL_TOKEN_KEY' },
+  cloudAgents: { read: () => cloudAgentsConfig().sealKey, env: 'CLOUD_AGENTS_KEY' },
+  slack: { read: () => slackConfig().tokenKey, env: 'SLACK_TOKEN_KEY' },
+  githubUserTokens: { read: () => githubAppConfig().userTokenKey, env: 'GITHUB_USER_TOKEN_KEY' },
+};
+const areas = Object.values(AREAS);
 
 const key = () => randomBytes(32).toString('base64');
 
 function derivedKeys() {
-  return [
-    botsConfig().providerKey,
-    calendarConfig().tokenKey,
-    mailConfig().tokenKey,
-    cloudAgentsConfig().sealKey,
-    slackConfig().tokenKey,
-    githubAppConfig().userTokenKey,
-  ];
+  return areas.map((area) => area.read());
 }
 
 describe('SECRETS_MASTER_KEY', () => {
+  it('covers every area that seals', () => {
+    expect(Object.keys(AREAS).sort()).toEqual(Object.keys(SEALING_PURPOSES).sort());
+  });
+
   it('gives every area a valid key of its own', () => {
-    for (const own of OWN_KEYS) vi.stubEnv(own, '');
+    for (const { env } of areas) vi.stubEnv(env, '');
     vi.stubEnv('SECRETS_MASTER_KEY', key());
     const keys = derivedKeys();
     for (const value of keys) expect(botsProviderKeyOf(value)).not.toBeNull();
@@ -62,7 +66,7 @@ describe('SECRETS_MASTER_KEY', () => {
   });
 
   it('leaves every area off without one, or with one that is not 32 bytes', () => {
-    for (const own of OWN_KEYS) vi.stubEnv(own, '');
+    for (const { env } of areas) vi.stubEnv(env, '');
     vi.stubEnv('SECRETS_MASTER_KEY', '');
     expect(derivedKeys().every((value) => value === undefined)).toBe(true);
     vi.stubEnv('SECRETS_MASTER_KEY', randomBytes(16).toString('base64'));

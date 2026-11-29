@@ -1,7 +1,6 @@
 import { registerAs } from '@nestjs/config';
 import { z } from 'zod';
 import { parseEnv } from './env';
-import { sealingKey } from './sealing-key';
 
 /**
  * Mail: a person's own Gmail accounts, worked by their bots.
@@ -23,15 +22,19 @@ const schema = z.object({
   gmailApiBaseUrl: z.string().url().default('https://gmail.googleapis.com'),
 });
 
-export const mailConfig = registerAs('mail', () => {
-  const config = parseEnv('mail', schema, {
-    tokenKey: 'MAIL_TOKEN_KEY',
-    googleAuthUrl: 'MAIL_GOOGLE_AUTH_URL',
-    googleOauthBaseUrl: 'MAIL_GOOGLE_OAUTH_URL',
-    gmailApiBaseUrl: 'MAIL_GMAIL_API_URL',
-  });
-  return { ...config, tokenKey: sealingKey(config.tokenKey, 'mail') };
-});
+export const mailConfig = registerAs('mail', () =>
+  parseEnv(
+    'mail',
+    schema,
+    {
+      tokenKey: 'MAIL_TOKEN_KEY',
+      googleAuthUrl: 'MAIL_GOOGLE_AUTH_URL',
+      googleOauthBaseUrl: 'MAIL_GOOGLE_OAUTH_URL',
+      gmailApiBaseUrl: 'MAIL_GMAIL_API_URL',
+    },
+    { tokenKey: 'mail' },
+  ),
+);
 
 /** A key `MAIL_TOKEN_KEY` can hold: 32 bytes, base64. */
 export function mailTokenKeyOf(value: string | undefined): Buffer | null {

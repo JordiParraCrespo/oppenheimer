@@ -1,7 +1,6 @@
 import { registerAs } from '@nestjs/config';
 import { z } from 'zod';
 import { parseEnv } from './env';
-import { sealingKey } from './sealing-key';
 
 /**
  * Cloud agents.
@@ -20,13 +19,17 @@ const schema = z.object({
   cursorApiUrl: z.string().url().default('https://api.cursor.com'),
 });
 
-export const cloudAgentsConfig = registerAs('cloudAgents', () => {
-  const config = parseEnv('cloudAgents', schema, {
-    sealKey: 'CLOUD_AGENTS_KEY',
-    cursorApiUrl: 'CLOUD_AGENTS_CURSOR_API_URL',
-  });
-  return { ...config, sealKey: sealingKey(config.sealKey, 'cloudAgents') };
-});
+export const cloudAgentsConfig = registerAs('cloudAgents', () =>
+  parseEnv(
+    'cloudAgents',
+    schema,
+    {
+      sealKey: 'CLOUD_AGENTS_KEY',
+      cursorApiUrl: 'CLOUD_AGENTS_CURSOR_API_URL',
+    },
+    { sealKey: 'cloudAgents' },
+  ),
+);
 
 /** A key `CLOUD_AGENTS_KEY` can hold: 32 bytes, base64; null otherwise. */
 export function cloudAgentsSealKeyOf(value: string | undefined): Buffer | null {

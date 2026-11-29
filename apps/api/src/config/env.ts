@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { type SealingPurpose, sealingKey } from './sealing-key';
 
 /**
  * Normalizes unset and blank (`FOO=`, whitespace-only) env vars to `undefined`, so
@@ -33,11 +34,17 @@ export const positiveInt = (fallback: number) =>
  *
  * The env var names are passed in so the message can name the variable to set: they
  * are not derivable from the camelCase config keys (`host` is `DB_HOST`).
+ *
+ * `sealed` names the fields that are a sealing key, each with the area it seals:
+ * its own variable when set, else a key derived from `SECRETS_MASTER_KEY`
+ * (`sealing-key.ts`). Declared here, beside the variable, so an area cannot
+ * forget the master key.
  */
 export function parseEnv<T extends z.ZodTypeAny>(
   section: string,
   schema: T,
   envKeys: Record<string, string>,
+  sealed: Readonly<Record<string, SealingPurpose>> = {},
 ): z.infer<T> {
   // Keys may be dotted (`google.clientId`) for sections whose schema nests.
   const input: Record<string, unknown> = {};
@@ -49,7 +56,9 @@ export function parseEnv<T extends z.ZodTypeAny>(
       target[segment] ??= {};
       target = target[segment] as Record<string, unknown>;
     }
-    target[leaf] = orUndefined(process.env[envVar]);
+    const value = orUndefined(process.env[envVar]);
+    const purpose = sealed[key];
+    target[leaf] = purpose ? sealingKey(value, purpose) : value;
   }
 
   const result = schema.safeParse(input);

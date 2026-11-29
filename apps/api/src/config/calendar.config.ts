@@ -1,7 +1,6 @@
 import { registerAs } from '@nestjs/config';
 import { z } from 'zod';
 import { parseEnv } from './env';
-import { sealingKey } from './sealing-key';
 
 /**
  * Plan's calendar and its read-only Google Calendar layer.
@@ -23,15 +22,19 @@ const schema = z.object({
   googleApiBaseUrl: z.string().url().default('https://www.googleapis.com'),
 });
 
-export const calendarConfig = registerAs('calendar', () => {
-  const config = parseEnv('calendar', schema, {
-    tokenKey: 'CALENDAR_TOKEN_KEY',
-    googleAuthUrl: 'CALENDAR_GOOGLE_AUTH_URL',
-    googleOauthBaseUrl: 'CALENDAR_GOOGLE_OAUTH_URL',
-    googleApiBaseUrl: 'CALENDAR_GOOGLE_API_URL',
-  });
-  return { ...config, tokenKey: sealingKey(config.tokenKey, 'calendar') };
-});
+export const calendarConfig = registerAs('calendar', () =>
+  parseEnv(
+    'calendar',
+    schema,
+    {
+      tokenKey: 'CALENDAR_TOKEN_KEY',
+      googleAuthUrl: 'CALENDAR_GOOGLE_AUTH_URL',
+      googleOauthBaseUrl: 'CALENDAR_GOOGLE_OAUTH_URL',
+      googleApiBaseUrl: 'CALENDAR_GOOGLE_API_URL',
+    },
+    { tokenKey: 'calendar' },
+  ),
+);
 
 /** A key `CALENDAR_TOKEN_KEY` can hold: 32 bytes, base64. */
 export function calendarTokenKeyOf(value: string | undefined): Buffer | null {
