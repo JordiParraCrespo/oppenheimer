@@ -170,7 +170,9 @@ func New(version string) (*App, error) {
 		Executor:         system.Executor{},
 		ComputerPolicies: policyfile.Computer{Path: paths.ComputerPolicy()},
 		BrowserPolicies:  policyfile.Browser{Path: paths.BrowserPolicy()},
-		Browsers:         chrome.New(chrome.Options{Dir: paths.Browsers()}),
+		Browsers: chrome.New(chrome.Options{
+			Dir: paths.Browsers(), Display: os.Getenv("DISPLAY"), Wayland: os.Getenv("WAYLAND_DISPLAY"),
+		}),
 		Desktop: hostdesktop.New(hostdesktop.Options{
 			Display: os.Getenv("DISPLAY"), Home: paths.UserHome,
 			Wayland: hostdesktop.WaylandSession(os.Getenv("XDG_SESSION_TYPE"), os.Getenv("WAYLAND_DISPLAY"), os.Getenv("XDG_RUNTIME_DIR")),
