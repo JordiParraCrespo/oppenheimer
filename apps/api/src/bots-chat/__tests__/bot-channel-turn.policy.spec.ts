@@ -134,6 +134,21 @@ describe('the owner’s message on a channel, sent while the bot works', () => {
     expect(message('Which one was the cheapest?').steer).toBe(true);
   });
 
+  // Breaks if a skill command sent as a reply loses its command, which is
+  // read from the opening's start, behind the quote.
+  it('opens a quoted /command as written, so its skill still runs', () => {
+    const { turn, opening } = whatsappTurn(props, {
+      conversationId: randomUUID(),
+      whatsappAccountId: randomUUID(),
+      messageRowId: randomUUID(),
+      text: '/triage investigate the failed tests',
+      voiceNote: false,
+      repliesTo: 'CI is red on main: 2 tests fail.',
+    });
+    expect(turn.steer).toBe(false);
+    expect(opening.content).toBe('/triage investigate the failed tests');
+  });
+
   // Breaks if a quoted voice note's opening carries the quote, which reading
   // the note then overwrites, or its marker stops being what the turn reads.
   it('opens a quoted voice note without the quote, since its words replace the opening', () => {

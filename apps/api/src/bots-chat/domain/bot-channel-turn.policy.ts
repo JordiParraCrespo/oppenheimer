@@ -4,6 +4,7 @@ import {
   type BotTurnLane,
   type BotTurnOrigin,
   isChannelOrigin,
+  parseBotSlashCommand,
 } from '@oppenheimer/shared';
 import { BotMessageEntity, type BotPendingMedia } from './bot-message.entity';
 import { peelReplyMarks } from './bot-reply-mark.policy';
@@ -50,7 +51,8 @@ export function channelTurn(
      * The words of the earlier message it is an explicit reply to (quoted on
      * the channel), or null: it is about that message, not a correction of
      * the request being worked on, so it waits for a turn of its own. Not
-     * carried on a voice note or an image, which wait for their own turn anyway.
+     * carried on a voice note, an image or a `/command`, which wait for their
+     * own turn anyway.
      */
     repliesTo?: string | null;
   },
@@ -59,7 +61,9 @@ export function channelTurn(
   const attachments = message.attachments ?? [];
   // A voice note's or an image's opening is replaced by what the media says
   // when the turn reads it, so it would lose the quote: it opens without one.
-  const repliesTo = message.pendingMedia ? null : message.repliesTo?.trim() || null;
+  // So does a skill's `/command`, which is read from the opening's start.
+  const quotes = !message.pendingMedia && parseBotSlashCommand(message.text) === null;
+  const repliesTo = quotes ? message.repliesTo?.trim() || null : null;
   const turn = BotTurnEntity.queue({
     ...props,
     conversationId: message.conversationId,

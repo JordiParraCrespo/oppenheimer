@@ -232,7 +232,8 @@ apart, as OpenClaw and Hermes do.
   back. The words are read from what the chat stored (the owner's message
   or the bot's answer); a bubble no longer kept is quoted as nothing. A
   voice note or an image sent as a reply opens without the quote for now:
-  what it says replaces its opening when the turn reads it.
+  what it says replaces its opening when the turn reads it. A skill's
+  `/command` sent as a reply opens as written, so the skill still runs.
 - **Reactions** (2026-11-24, the owner: "better the agent decide"): the
   bot's `react` tool reacts on WhatsApp to the message that opened its
   turn, from the number, as its reply is sent: in a chat the bot answers,
