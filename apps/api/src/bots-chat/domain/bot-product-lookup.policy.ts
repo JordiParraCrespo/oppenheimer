@@ -64,10 +64,50 @@ const ATTRIBUTE_NAMES: Readonly<Record<string, string>> = {
 };
 
 /**
- * Words that, right after the model asked for, make it another model: a
- * "Saros 10R Pro" is not a "Saros 10R".
+ * Words that, anywhere after the model asked for, make it another model: a
+ * "Saros 10R Pro" is not a "Saros 10R", nor a "Galaxy S24+" a "Galaxy S24".
  */
 const OTHER_MODEL_WORDS = new Set(['pro', 'max', 'plus', 'ultra', 'lite', 'mini', 'se', 'fe']);
+
+/**
+ * Words that make a listing something sold with or for the product rather
+ * than the product: a case, a battery, a bundle, in English or Spanish.
+ */
+const NOT_THE_PRODUCT_WORDS = new Set([
+  'accesorio',
+  'accesorios',
+  'accessory',
+  'accessories',
+  'bateria',
+  'battery',
+  'bundle',
+  'cargador',
+  'case',
+  'charger',
+  'combo',
+  'compatible',
+  'cover',
+  'filter',
+  'filtro',
+  'funda',
+  'kit',
+  'pack',
+  'recambio',
+  'recambios',
+  'replacement',
+  'repuesto',
+  'repuestos',
+]);
+
+/**
+ * Words that, before the model, make the listing something for it ("Funda
+ * para Saros 10R", "Cepillo compatible con…"); a category before it ("Robot
+ * aspirador Saros 10R") does not.
+ */
+const FOR_WORDS = new Set(['para', 'for', 'con', 'with', 'compatible', 'fits', 'apto', 'apta']);
+
+/** schema.org conditions that are the product new; any other stated one is not. */
+const NEW_CONDITION = 'NewCondition';
 
 /** schema.org availability that can be bought now. */
 const IN_STOCK = new Set(['InStock', 'LimitedAvailability', 'OnlineOnly']);
@@ -84,6 +124,11 @@ export interface ProductQuery {
 export interface ListingShipping {
   /** ISO country codes, upper case; empty when the page names none. */
   countries: readonly string[];
+  /**
+   * The destination is part of a country (a region, postal codes), so its
+   * rate is not the country's.
+   */
+  regional: boolean;
   rate: number | null;
   currency: string | null;
   doesNotShip: boolean;
@@ -97,6 +142,8 @@ export interface ListingOffer {
   availability: string | null;
   seller: string | null;
   priceValidUntil: string | null;
+  /** The schema.org item condition's own name (`NewCondition`), or null when not stated. */
+  condition: string | null;
   shipping: readonly ListingShipping[];
   url: string | null;
 }
@@ -124,6 +171,8 @@ export interface VerifiedOffer {
   retailer: string;
   seller: string | null;
   availability: string;
+  /** Null when the page does not state it; a stated used or refurbished one is never verified. */
+  condition: string | null;
   price: number;
   currency: string;
   /** Shipping to the market, when the page states it; null when it does not. */
@@ -226,7 +275,9 @@ function offerLine(offer: VerifiedOffer, at: (time: Date) => string): string {
     price,
     retailer: offer.retailer,
     seller: offer.seller ?? promptText('web/tools-product-lookup.seller-not-stated'),
-    availability: offer.availability,
+    availability: offer.condition
+      ? `${offer.availability}, ${offer.condition}`
+      : `${offer.availability}, ${promptText('web/tools-product-lookup.condition-not-stated')}`,
     delivery,
     url: offer.url,
     ids: ids ? `${ids}, ` : '',
@@ -270,9 +321,11 @@ export function verifyPage(
   for (const listing of listings) {
     const label = listing.name ?? listing.model ?? listing.sku ?? 'a product';
     if (listing.pricing !== 'variant') {
-      verdict.discarded.push(
-        `${label}: ${promptText(`web/tools-product-lookup.${listing.pricing}-price`)}`,
-      );
+      const why =
+        listing.pricing === 'group'
+          ? promptText('web/tools-product-lookup.group-price')
+          : promptText('web/tools-product-lookup.range-price');
+      verdict.discarded.push(`${label}: ${why}`);
       continue;
     }
     const identity = identityRefusal(query, listing);
@@ -295,8 +348,11 @@ export function verifyPage(
 
 /** Why `listing` is not the product and variant asked for, or null when it is. */
 function identityRefusal(query: ProductQuery, listing: ProductListing): string | null {
-  const said = [listing.model, listing.name, [listing.brand, listing.name].join(' ')];
-  if (!said.some((text) => text && namesModel(text, query.model))) {
+  // The listing's own name decides when it has one: a model field may be
+  // its group's, or a code, and never outvotes a name that says "Pro".
+  const said = listing.name ?? listing.model;
+  const branded = said && listing.brand ? `${listing.brand} ${said}` : null;
+  if (!said || !(namesModel(said, query.model) || (branded && namesModel(branded, query.model)))) {
     return promptText('web/tools-product-lookup.other-model', { model: query.model });
   }
   for (const [asked, wanted] of Object.entries(query.variant)) {
@@ -335,10 +391,13 @@ function verifyOffer(
     });
   }
   if (offer.priceValidUntil) {
-    const until = new Date(offer.priceValidUntil);
-    if (Number.isNaN(until.getTime()) || until.getTime() < now.getTime()) {
+    const until = endOf(offer.priceValidUntil);
+    if (until === null || until.getTime() < now.getTime()) {
       return promptText('web/tools-product-lookup.stale', { until: offer.priceValidUntil });
     }
+  }
+  if (offer.condition !== null && offer.condition !== NEW_CONDITION) {
+    return promptText('web/tools-product-lookup.not-new', { condition: offer.condition });
   }
   if (offer.availability === null) return promptText('web/tools-product-lookup.stock-not-stated');
   if (!IN_STOCK.has(offer.availability)) {
@@ -354,6 +413,7 @@ function verifyOffer(
     retailer: page.retailer,
     seller: offer.seller,
     availability: offer.availability,
+    condition: offer.condition,
     price: offer.price,
     currency,
     shipping,
@@ -375,10 +435,14 @@ function shippingTo(
   market: Market,
 ): number | null | 'not-shipped' {
   if (shipping.length === 0) return null;
-  const here = shipping.filter(
-    (way) => way.countries.length === 0 || way.countries.includes(market.code),
-  );
-  if (here.length === 0 || here.every((way) => way.doesNotShip)) return 'not-shipped';
+  const covers = (way: ListingShipping) =>
+    way.countries.length === 0 || way.countries.includes(market.code);
+  if (!shipping.some(covers)) return 'not-shipped';
+  // A rate for part of the country (the islands, some postal codes) is not
+  // the country's: it neither sets the price nor says Spain is not shipped to.
+  const here = shipping.filter((way) => covers(way) && !way.regional);
+  if (here.length === 0) return null;
+  if (here.every((way) => way.doesNotShip)) return 'not-shipped';
   const rates = here
     .filter((way) => !way.doesNotShip && way.rate !== null)
     .filter((way) => way.currency === null || way.currency.toUpperCase() === market.currency)
@@ -387,20 +451,34 @@ function shippingTo(
 }
 
 /**
- * Whether `text` names `model` exactly: its words in a row, not followed
- * by a word that makes it another model.
+ * Whether `text` names `model` exactly, and is the product itself: the
+ * model's words in a row, with no word before them that makes it something
+ * for the model, no word
+ * after them that makes it another model, and no word anywhere that makes
+ * it an accessory or a bundle. It fails toward "not this model".
  */
 function namesModel(text: string, model: string): boolean {
   const words = fold(text);
   const wanted = fold(model);
   if (wanted.length === 0) return false;
+  if (words.some((word) => NOT_THE_PRODUCT_WORDS.has(word))) return false;
   for (let start = 0; start + wanted.length <= words.length; start++) {
-    if (wanted.every((word, index) => words[start + index] === word)) {
-      const next = words[start + wanted.length];
-      if (next === undefined || !OTHER_MODEL_WORDS.has(next)) return true;
-    }
+    if (!wanted.every((word, index) => words[start + index] === word)) continue;
+    const before = words.slice(0, start);
+    const after = words.slice(start + wanted.length);
+    return (
+      !before.some((word) => FOR_WORDS.has(word)) &&
+      !after.some((word) => OTHER_MODEL_WORDS.has(word))
+    );
   }
   return false;
+}
+
+/** The end of the day a date-only `priceValidUntil` names, or the moment a full time names. */
+function endOf(until: string): Date | null {
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(until.trim());
+  const at = new Date(day ? `${until.trim()}T23:59:59.999Z` : until);
+  return Number.isNaN(at.getTime()) ? null : at;
 }
 
 function attributeName(name: string): string {
@@ -418,9 +496,10 @@ function sameValue(stated: string, wanted: string): boolean {
   return words(stated) === words(wanted);
 }
 
-/** Lower-case words with accents dropped: "Españá 10R" is `['espana', '10r']`. */
+/** Lower-case words with accents dropped, "+" as "plus": "Españá 10R+" is `['espana', '10r', 'plus']`. */
 function fold(text: string): string[] {
   return text
+    .replace(/\+/g, ' plus ')
     .normalize('NFKD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()

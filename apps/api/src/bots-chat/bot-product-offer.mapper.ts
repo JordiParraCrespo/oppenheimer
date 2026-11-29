@@ -104,7 +104,7 @@ function listingOf(node: Json, group: ProductListing | null): ProductListing {
   return {
     name: text(node.name) ?? group?.name ?? null,
     brand: nameOf(node.brand) ?? group?.brand ?? null,
-    model: text(node.model) ?? nameOf(node.model) ?? text(node.mpn) ?? group?.model ?? null,
+    model: text(node.model) ?? nameOf(node.model) ?? group?.model ?? null,
     sku: text(node.sku),
     gtin: text(node.gtin) ?? text(node.gtin13) ?? text(node.gtin14) ?? text(node.gtin12) ?? null,
     attributes: attributesOf(node),
@@ -130,11 +130,12 @@ function attributesOf(node: Json): Record<string, string> {
 }
 
 function offerOf(offer: Json): ListingOffer {
-  const specification = asRecord(asList(offer.priceSpecification)[0]);
+  const specification = sellingPriceOf(offer.priceSpecification);
   return {
-    price: priceOf(offer.price ?? specification?.price ?? offer.lowPrice),
+    price: priceOf(offer.price ?? specification?.price),
     currency: text(offer.priceCurrency) ?? (specification && text(specification.priceCurrency)),
     availability: schemaName(offer.availability),
+    condition: schemaName(offer.itemCondition),
     seller: nameOf(offer.seller),
     priceValidUntil: text(offer.priceValidUntil),
     shipping: asList(offer.shippingDetails)
@@ -145,9 +146,37 @@ function offerOf(offer: Json): ListingOffer {
   };
 }
 
+/**
+ * The price a buyer pays among an offer's price specifications: never a
+ * struck-through or list price (`priceType`), which is what it was, not
+ * what it is.
+ */
+function sellingPriceOf(value: unknown): Json | null {
+  const specifications = asList(value)
+    .map(asRecord)
+    .filter((specification): specification is Json => specification !== null);
+  return (
+    specifications.find((specification) => {
+      const type = schemaName(specification.priceType);
+      return type === null || !/strikethrough|listprice|msrp|srp/i.test(type);
+    }) ?? null
+  );
+}
+
 function shippingOf(details: Json): ListingShipping {
   const rate = asRecord(asList(details.shippingRate)[0]);
-  const countries = asList(details.shippingDestination).flatMap((destination) => {
+  const destinations = asList(details.shippingDestination);
+  const regional = destinations.some((destination) => {
+    const region = asRecord(destination);
+    return Boolean(
+      region &&
+        (region.addressRegion ??
+          region.postalCode ??
+          region.postalCodePrefix ??
+          region.postalCodeRange),
+    );
+  });
+  const countries = destinations.flatMap((destination) => {
     const region = asRecord(destination);
     return asList(region?.addressCountry ?? destination)
       .map((country) => text(country) ?? nameOf(country))
@@ -156,7 +185,8 @@ function shippingOf(details: Json): ListingShipping {
   });
   return {
     countries,
-    rate: rate ? priceOf(rate.value) : null,
+    regional,
+    rate: rate ? amountOf(rate.value) : null,
     currency: rate ? text(rate.currency) : null,
     doesNotShip: details.doesNotShip === true || details.doesNotShip === 'true',
   };
@@ -164,10 +194,17 @@ function shippingOf(details: Json): ListingShipping {
 
 /** A price as schema.org writes it: a number, or digits with one decimal point. */
 function priceOf(value: unknown): number | null {
-  if (typeof value === 'number') return Number.isFinite(value) && value >= 0 ? value : null;
+  if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? value : null;
   if (typeof value !== 'string') return null;
   const match = /^\s*(\d{1,7})(?:[.,](\d{1,2}))?\s*$/.exec(value);
-  return match ? Number(`${match[1]}.${match[2] ?? '0'}`) : null;
+  const price = match ? Number(`${match[1]}.${match[2] ?? '0'}`) : 0;
+  return price > 0 ? price : null;
+}
+
+/** A shipping rate: a price, where 0 is a stated free shipping. */
+function amountOf(value: unknown): number | null {
+  if (value === 0 || value === '0' || value === '0.00' || value === '0,00') return 0;
+  return priceOf(value);
 }
 
 /** `https://schema.org/InStock` as `InStock`. */

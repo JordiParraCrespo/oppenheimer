@@ -3,6 +3,7 @@ import {
   SAROS_GROUP_PAGE,
   SAROS_PRO_PAGE,
   TEXT_ONLY_PAGE,
+  TRAPS_PAGE,
   WHITE_OFFERS_PAGE,
 } from '../../__tests__/product-pages.spec-support';
 import { BotProductOfferMapper } from '../../bot-product-offer.mapper';
@@ -28,6 +29,7 @@ const PAGES: Record<string, string> = {
   'https://www.hogar.example/saros-10r-blanco': WHITE_OFFERS_PAGE,
   'https://outlet.example/saros-10r-pro': SAROS_PRO_PAGE,
   'https://blog.example/ofertas': TEXT_ONLY_PAGE,
+  'https://bazar.example/saros-10r': TRAPS_PAGE,
 };
 
 const context = (budget = new BotTurnBudget()): BotToolContext => ({
@@ -96,7 +98,7 @@ describe('BotProductToolsFactory', () => {
     const { run } = setup();
     const white = await run({ ...WHITE, urls: ['https://tienda.example/saros-10r'] });
     expect(white).toContain(
-      '- 599.00 EUR item price at tienda.example (seller: TecnoMarket), InStock; ' +
+      '- 599.00 EUR item price at tienda.example (seller: TecnoMarket), InStock, condition not stated; ' +
         'shipping not stated, so the delivered total is unknown. ' +
         'https://tienda.example/saros-10r?color=blanco (SKU S10R-WHT, checked',
     );
@@ -110,7 +112,7 @@ describe('BotProductToolsFactory', () => {
       '1 verified offers for Roborock Saros 10R (color Negro) in Spain at or below 549.00 EUR item price.',
     );
     expect(black).toContain(
-      '- 549.00 EUR item price at tienda.example (seller: Tienda), InStock; ' +
+      '- 549.00 EUR item price at tienda.example (seller: Tienda), InStock, condition not stated; ' +
         'delivered total 553.99 EUR with 4.99 EUR shipping as stated.',
     );
     expect(black).toContain('GTIN 6970995789012');
@@ -139,11 +141,11 @@ describe('BotProductToolsFactory', () => {
     );
     expect(content).toContain('Saros 10R: the page states no shipping to Spain.');
     expect(content).toContain(
-      '- 579.00 EUR item price at hogar.example (seller: Hogar Plus), InStock; ' +
+      '- 579.00 EUR item price at hogar.example (seller: Hogar Plus), InStock, condition not stated; ' +
         'delivered total 584.95 EUR with 5.95 EUR shipping as stated.',
     );
     for (const price of ['519.00', '529.00', '535.00', '539.00']) {
-      expect(content).not.toContain(`${price} EUR item price`);
+      expect(content).not.toContain(`- ${price} EUR item price`);
     }
   });
 
@@ -187,6 +189,51 @@ describe('BotProductToolsFactory', () => {
     expect(web.fetch).toHaveBeenCalledTimes(1);
     expect(content).toContain(
       `https://www.hogar.example/saros-10r-blanco: this turn has already fetched ${WEB_FETCHES_PER_TURN} pages, the limit; not read.`,
+    );
+  });
+
+  it('refuses accessories, bundles, a "+" or "Pro" variant, a refurbished offer, a struck-through or lower-bound price and a regional free rate', async () => {
+    const { run } = setup();
+    const content = await run({
+      ...WHITE,
+      maxPrice: 549,
+      urls: ['https://bazar.example/saros-10r'],
+    });
+    const other = 'not the model Roborock Saros 10R.';
+    for (const name of [
+      'Funda para Saros 10R',
+      'Batería compatible con Roborock Saros 10R',
+      'Saros 10R Combo con estación',
+      'Roborock Saros 10R+',
+      'Roborock Saros 10R Pro Blanco',
+    ]) {
+      expect(content).toContain(`${name}: ${other}`);
+    }
+    expect(content).toContain(
+      'Robot aspirador Roborock Saros 10R: not new (RefurbishedCondition): a used or refurbished offer is not the product asked for.',
+    );
+    expect(content).toContain('Robot aspirador Roborock Saros 10R: the offer states no price.');
+    expect(content).toContain(
+      '- 529.00 EUR item price at bazar.example (seller: not stated), InStock, NewCondition; ' +
+        'delivered total 559.00 EUR with 30.00 EUR shipping as stated.',
+    );
+    expect(content).toContain(
+      '- 589.00 EUR item price at bazar.example (seller: not stated), InStock, condition not stated;',
+    );
+    for (const price of [
+      '19.00',
+      '29.00',
+      '399.00',
+      '439.00',
+      '449.00',
+      '459.00',
+      '499.00',
+      '500.00',
+    ]) {
+      expect(content).not.toContain(`- ${price} EUR item price`);
+    }
+    expect(content.split('\n')[0]).toBe(
+      '1 verified offers for Roborock Saros 10R (color white) in Spain at or below 549.00 EUR item price.',
     );
   });
 });
