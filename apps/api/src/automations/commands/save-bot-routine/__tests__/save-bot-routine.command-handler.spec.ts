@@ -18,7 +18,8 @@ import { SaveBotRoutineCommandHandler } from '../save-bot-routine.command-handle
  * What breaks this: an edit through a narrow API token leaving the routine on
  * a browser session's unlimited reach, a pause from the console widening a
  * routine a token saved, or a routine set to watch a Gmail account its owner
- * does not hold. The column round trip is the integration suite's.
+ * does not hold, or a Slack channel its bot's app cannot read. The column
+ * round trip is the integration suite's.
  */
 function setup(mailAccount: () => Promise<unknown> = async () => ({ isActive: true })) {
   const routine = AutomationEntity.createRoutine({
@@ -42,7 +43,8 @@ function setup(mailAccount: () => Promise<unknown> = async () => ({ isActive: tr
     findOneById: vi.fn(async () => Some(routine)),
     save,
   } as unknown as AutomationRepositoryPort;
-  const queryBus = { execute: vi.fn(mailAccount) } as unknown as QueryBus;
+  const execute = vi.fn(mailAccount);
+  const queryBus = { execute } as unknown as QueryBus;
   const handler = new SaveBotRoutineCommandHandler(
     automations,
     new AutomationPlanFactory({} as never, {} as never, {} as never, queryBus),
@@ -61,7 +63,7 @@ function setup(mailAccount: () => Promise<unknown> = async () => ({ isActive: tr
         credentialScopes: scopes,
       }),
     );
-  return { routine, save, saveWith };
+  return { routine, save, saveWith, execute };
 }
 
 describe('SaveBotRoutineCommandHandler', () => {
@@ -133,5 +135,166 @@ describe('SaveBotRoutineCommandHandler', () => {
       ),
     ).rejects.toThrow('the database went away');
     expect(save).not.toHaveBeenCalled();
+  });
+
+  describe('a routine watching Slack channels', () => {
+    const slack = (channels: string[]) => ({
+      triggers: [
+        {
+          source: 'slack' as const,
+          event: 'channel_message' as const,
+          channels,
+          author: null,
+          threadReplies: false,
+        },
+      ],
+    });
+
+    it('asks the bot’s own app about each channel, and stores the triggers against that app', async () => {
+      const { routine, save, saveWith, execute } = setup(async () => ({
+        accountId: 'acct-1',
+        channels: [{ channel: 'C0ALERTS', name: 'alerts', access: 'readable' }],
+      }));
+      await saveWith(slack(['C0ALERTS']), null);
+      expect(execute.mock.calls[0][0]).toMatchObject({
+        organizationId: 'org-1',
+        botId: 'bot-1',
+        channels: ['C0ALERTS'],
+      });
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(routine.triggers[0]).toMatchObject({
+        source: 'slack',
+        config: { accountId: 'acct-1', channels: ['C0ALERTS'], threadReplies: false },
+      });
+    });
+
+    it('refuses a channel the app is not in, or cannot read, with AUTOMATIONS_016 that says why, and saves nothing', async () => {
+      const { save, saveWith } = setup(async () => ({
+        accountId: 'acct-1',
+        channels: [
+          { channel: 'C0ALERTS', name: 'alerts', access: 'readable' },
+          { channel: 'C0OPS', name: 'ops', access: 'not_in_channel' },
+          { channel: 'C0SEC', name: null, access: 'missing_scope' },
+        ],
+      }));
+      const refused = await saveWith(slack(['C0ALERTS', 'C0OPS', 'C0SEC']), null).catch(
+        (error: unknown) => error,
+      );
+      expect(refused).toMatchObject({
+        code: 'AUTOMATIONS_016',
+        extensions: {
+          channels: [
+            { channel: 'C0OPS', access: 'not_in_channel' },
+            { channel: 'C0SEC', access: 'missing_scope' },
+          ],
+        },
+      });
+      expect((refused as AppError).detail).toContain('#ops (C0OPS): the app is not in the channel');
+      expect((refused as AppError).detail).toContain('reinstall it from the manifest');
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it('refuses a bot with no Slack app, or one whose token Slack refused, and saves nothing', async () => {
+      for (const check of [
+        { accountId: null, channels: [{ channel: 'C0ALERTS', name: null, access: 'no_app' }] },
+        { accountId: 'acct-1', channels: [{ channel: 'C0ALERTS', name: null, access: 'revoked' }] },
+      ]) {
+        const { save, saveWith } = setup(async () => check);
+        await expect(saveWith(slack(['C0ALERTS']), null)).rejects.toMatchObject({
+          code: 'AUTOMATIONS_016',
+        });
+        expect(save).not.toHaveBeenCalled();
+      }
+    });
+  });
+
+  describe('resuming a routine on Slack channels', () => {
+    function slackRoutine(account: string) {
+      const routine = AutomationEntity.createRoutine({
+        organizationId: 'org-1',
+        ownerUserId: 'owner-1',
+        botId: 'bot-1',
+        name: 'Watch #alerts',
+        prompt: 'Look at each alert.',
+        triggers: [
+          triggerFromInput(
+            {
+              source: 'slack',
+              event: 'channel_message',
+              channels: ['C0ALERTS'],
+              author: null,
+              threadReplies: false,
+            },
+            0,
+            account,
+          ),
+        ],
+        active: true,
+        credentialScopes: ['automations:write'],
+        now: new Date(),
+      });
+      routine.pause('slack_access_lost', new Date());
+      return routine;
+    }
+
+    function resumeWith(routine: AutomationEntity, check: () => Promise<unknown>) {
+      const save = vi.fn<AutomationRepositoryPort['save']>(async () => 'saved');
+      const automations = {
+        findOneById: vi.fn(async () => Some(routine)),
+        save,
+      } as unknown as AutomationRepositoryPort;
+      const execute = vi.fn(check);
+      const handler = new SaveBotRoutineCommandHandler(
+        automations,
+        new AutomationPlanFactory(
+          {} as never,
+          {} as never,
+          {} as never,
+          {
+            execute,
+          } as unknown as QueryBus,
+        ),
+        new BotRoutineResolver(automations),
+      );
+      const resume = () =>
+        handler.execute(
+          new SaveBotRoutineCommand({
+            scope: emptyScope('owner-1', 'org-1'),
+            botId: 'bot-1',
+            routineId: routine.id,
+            changes: { enabled: true },
+            credentialScopes: null,
+          }),
+        );
+      return { resume, save, execute };
+    }
+
+    // What breaks this: the app disconnected and connected again is a new
+    // app; a routine resumed on the old one shows as on and never runs.
+    it('moves the routine to the bot’s app as it is now, and resumes it', async () => {
+      const routine = slackRoutine('acct-old');
+      const { resume, save, execute } = resumeWith(routine, async () => ({
+        accountId: 'acct-new',
+        channels: [{ channel: 'C0ALERTS', name: 'alerts', access: 'readable' }],
+      }));
+      await resume();
+      expect(execute.mock.calls[0][0]).toMatchObject({ botId: 'bot-1', channels: ['C0ALERTS'] });
+      expect(routine.isPaused).toBe(false);
+      expect(routine.triggers[0]).toMatchObject({ config: { accountId: 'acct-new' } });
+      expect(save).toHaveBeenCalledTimes(1);
+      // Moving it is not an edit of what it runs: the scopes stay.
+      expect(routine.target).toMatchObject({ credentialScopes: ['automations:write'] });
+    });
+
+    it('refuses to resume while the app still cannot read a channel, and saves nothing', async () => {
+      const routine = slackRoutine('acct-1');
+      const { resume, save } = resumeWith(routine, async () => ({
+        accountId: 'acct-1',
+        channels: [{ channel: 'C0ALERTS', name: 'alerts', access: 'not_in_channel' }],
+      }));
+      await expect(resume()).rejects.toMatchObject({ code: 'AUTOMATIONS_016' });
+      expect(routine.pausedReason).toBe('slack_access_lost');
+      expect(save).not.toHaveBeenCalled();
+    });
   });
 });

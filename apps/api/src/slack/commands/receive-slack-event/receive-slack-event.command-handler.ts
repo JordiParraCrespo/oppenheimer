@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
+import { SlackChannelWatchResolver } from '../../application/slack-channel-watch.resolver';
 import { SlackLineResolver } from '../../application/slack-line.resolver';
 import type { SlackAccountRepositoryPort } from '../../database/slack-account.repository.port';
 import { SlackOwnerWroteDomainEvent } from '../../domain/events/slack-owner-wrote.domain-event';
@@ -40,7 +41,8 @@ import { type ReceivedSlackEvent, ReceiveSlackEventCommand } from './receive-sla
  * (`isLateSlackMessage`) and gets `SLACK_LATE_LINE`. Those the owner's
  * message mentions are read by name, within a short deadline. Slack wants an
  * answer within three seconds, so the lines the app sends back are not
- * waited on.
+ * waited on. A message in a channel a routine watches goes to the hub
+ * (`SlackChannelWatchResolver`).
  */
 @CommandHandler(ReceiveSlackEventCommand)
 export class ReceiveSlackEventCommandHandler
@@ -50,6 +52,7 @@ export class ReceiveSlackEventCommandHandler
     @Inject(SLACK_ACCOUNT_REPOSITORY) private readonly accounts: SlackAccountRepositoryPort,
     @Inject(SLACK_SEALER) private readonly sealer: SlackSealerPort,
     private readonly lines: SlackLineResolver,
+    private readonly watches: SlackChannelWatchResolver,
   ) {}
 
   async execute(command: ReceiveSlackEventCommand): Promise<ReceivedSlackEvent> {
@@ -64,6 +67,7 @@ export class ReceiveSlackEventCommandHandler
     }
     if (payload.type !== 'event_callback' || payload.team_id !== account.teamId) return {};
     const event = (payload.event ?? {}) as SlackEvent;
+    await this.watches.handOver(account, event, payload.event_id, command.metadata.correlationId);
     const names = await this.lines.namesOf(account, slackMentionsToName(account, event));
     const action = slackInboundAction(account, event, names);
     await this.act(account, action, command.metadata.correlationId);

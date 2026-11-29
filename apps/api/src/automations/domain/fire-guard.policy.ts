@@ -1,6 +1,6 @@
 import type { AutomationSkipReason } from '@oppenheimer/shared/automations';
 import { githubEventByInsider } from '../../github/domain/github-event-actor.policy';
-import type { AutomationTarget } from './automation.types';
+import type { AutomationTarget, AutomationTriggerProps } from './automation.types';
 import type { AutomationLimits } from './automation-limits.policy';
 
 /**
@@ -28,6 +28,24 @@ export function firstRefusal(...verdicts: (() => GuardVerdict)[]): GuardVerdict 
 }
 
 // -- At firing ---------------------------------------------------------------
+
+/**
+ * Whether a routine watches a Slack channel its app (`accountId`) no longer
+ * reads: any channel of that app when `channel` is null (the app refused or
+ * gone), else that one channel.
+ */
+export function watchesLostSlackAccess(
+  triggers: readonly AutomationTriggerProps[],
+  accountId: string,
+  channel: string | null,
+): boolean {
+  return triggers.some(
+    (trigger) =>
+      trigger.source === 'slack' &&
+      trigger.config.accountId === accountId &&
+      (channel === null || trigger.config.channels.includes(channel)),
+  );
+}
 
 /**
  * Whether an external event is offered to any trigger at all. A GitHub event

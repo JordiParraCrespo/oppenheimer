@@ -34,10 +34,11 @@ test('a bot from New bot to Delete bot', async ({ page }) => {
   await expect(page).toHaveURL(/\/bots\/[0-9a-f-]{36}$/);
   const chatUrl = page.url();
   const botId = chatUrl.split('/').pop() as string;
-  // Its name is a physicist's, picked at random (`BOT_FIRST_NAMES`).
-  const ready = page.getByRole('heading', { name: / is ready\. Tell it what job to do\.$/ });
+  // Its name is a physicist's, picked at random (`BOT_FIRST_NAMES`); the
+  // empty chat greets the reader with it.
+  const ready = page.getByText(/^Ask .+ anything\. It can read your sessions and act on them\.$/);
   await expect(ready).toBeVisible();
-  const name = ((await ready.textContent()) ?? '').replace(/ is ready\..*$/, '');
+  const name = ((await ready.textContent()) ?? '').replace(/^Ask (.+) anything\..*$/, '$1');
   await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible();
   // With a bot, Employees opens its chat rather than the greeting.
   await page.getByRole('link', { name: 'Employees', exact: true }).click();
@@ -90,7 +91,8 @@ test('a bot from New bot to Delete bot', async ({ page }) => {
   await row.hover();
   await row.getByRole('button', { name: 'Bot options' }).click();
   await page.getByRole('menuitem', { name: 'Move to group' }).click();
-  await page.getByRole('menuitem', { name: 'Engineering' }).click();
+  // The groups are a searchable list in the menu's Move to pane.
+  await page.getByRole('option', { name: 'Engineering' }).click();
   await expect(engineering).toContainText('1');
   await expect(
     page.locator('[data-slot="sidebar-project-header"]').filter({ hasText: 'Ungrouped' }),
@@ -244,7 +246,7 @@ test('a model provider key from Settings, and a bot with no key moved onto it', 
   });
   const botId = ((await created.json()) as { id: string }).id;
   await page.goto(`/bots/${botId}`);
-  await expect(page.getByRole('button', { name: 'Model' })).toContainText('GLM-5.3');
+  await expect(page.getByRole('button', { name: 'Model', exact: true })).toContainText('GLM-5.3');
   await expect
     .poll(
       async () =>
@@ -256,9 +258,10 @@ test('a model provider key from Settings, and a bot with no key moved onto it', 
     )
     .toBe('glm');
   await expect(page.getByText('Add a key')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Model' }).click();
-  await expect(page.getByRole('menuitem', { name: 'GLM' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Anthropic' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Model', exact: true }).click();
+  // The picker has a tab per provider it offers: GLM, and no Anthropic.
+  await expect(page.getByRole('tab', { name: 'GLM' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Anthropic' })).toHaveCount(0);
   await page.keyboard.press('Escape');
 
   // Remove forgets it.
