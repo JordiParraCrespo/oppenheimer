@@ -9,7 +9,7 @@ tunnel: "I like it. Make sure that in case for instance we are building an
 app that connect with an api will work". It is the preview slice parked in
 `../../archive/mvp.md` §9 and sketched as "port forwarding as an attachment kind"
 in `../../research/lessons-from-digitalocean-managed-agents.md` (item 7),
-built as the design's Browser tab (`../../mockups/version1/SessionsConsole.dc.html`).
+built as the design's Browser tab (`SessionsConsole.dc.html`).
 
 ## Why the runner's link, not a third-party tunnel
 

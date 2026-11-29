@@ -24,8 +24,8 @@ import { InboxSessionFailure } from '@/features/inbox/sections/inbox-session-fai
  * options, a questionnaire one question at a time, then Send. Open session is
  * the last answer on each, to answer in the terminal instead. A failed launch
  * says why it failed, as its page does; otherwise the answer is Open
- * session. A session whose agent waits has no Done on the dock: only an
- * answer takes it off the deck.
+ * session. Done on the dock puts the card away without answering: the agent
+ * keeps waiting, and the session is still there to answer in.
  *
  * The card stays mounted for the session while its decision changes (the
  * pane keys it by session), so an answer refused as stale keeps its error

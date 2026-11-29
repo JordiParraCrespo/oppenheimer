@@ -6,11 +6,12 @@ import { provisionedUser, signInAs } from '../../support/web';
  * The Inbox in a browser, against the real control plane: the console lands on
  * the Inbox, the rail's first item, a workspace with nothing waiting reads
  * "You're all caught up", a bot's pending approval comes in as a mail row and
- * as the card on the deck, Approve first, with no Done on the dock while the
- * bot waits, and the row's menu marks it done: the row stays under Show done for the visit, the mark is stored, and
- * the deck is clear again.
+ * as the card on the deck, Approve first, with Done on the dock and a line
+ * saying the bot keeps waiting, and E marks it done: the row stays under Show
+ * done for the visit, the mark is stored, the approval is still pending on the
+ * bot, and the deck is clear again.
  */
-test('the Inbox: clear, an approval comes in, and Mark as done', async ({ page }) => {
+test('the Inbox: clear, an approval comes in, and Done', async ({ page }) => {
   const owner = await provisionedUser('inbox');
   await signInAs(page, owner.user);
 
@@ -42,20 +43,14 @@ test('the Inbox: clear, an approval comes in, and Mark as done', async ({ page }
   await expect(answers).toHaveText(['Approve', 'Deny']);
   await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
 
-  // A bot that waits on its approval has no Done on the dock, and E does nothing.
+  // A bot that waits on its approval has Done too, and the dock says Done
+  // leaves it waiting.
   const dock = page.getByRole('toolbar', { name: 'Move through the Inbox' });
   await expect(dock.getByRole('button', { name: 'Next' })).toBeVisible();
-  await expect(dock.getByRole('button', { name: 'Done' })).toHaveCount(0);
+  await expect(dock.getByRole('button', { name: 'Done' })).toBeVisible();
+  await expect(dock.getByText(/The bot keeps waiting on your decision/)).toBeVisible();
   await page.keyboard.press('e');
-  await expect(row).toBeVisible();
-
-  // The row's menu still marks it done.
-  await row.hover();
-  await page
-    .locator('[data-slot="inbox-row"]', { has: row })
-    .getByRole('button', { name: 'Item actions' })
-    .click();
-  await page.getByRole('menuitem', { name: /Mark as done/ }).click();
+  await expect(page.getByText(/still waiting on your answer/)).toBeVisible();
 
   await expect(page.getByText("You're all caught up", { exact: true })).toBeVisible();
   // What is marked done leaves the list; Show done brings it back for the visit.
@@ -75,6 +70,11 @@ test('the Inbox: clear, an approval comes in, and Mark as done', async ({ page }
         }[],
     )
     .toEqual([expect.objectContaining({ itemKey: `approval:${approvalId}`, mark: 'done' })]);
+  // Done answered nothing: the bot still waits on the same approval.
+  const pending = (await (
+    await owner.api.get(`/api/v1/bots/${bot.id}/approvals?status=pending`)
+  ).json()) as { id: string }[];
+  expect(pending.map((approval) => approval.id)).toEqual([approvalId]);
   await page.reload();
   await expect(page.getByText("You're all caught up", { exact: true })).toBeVisible();
   await expect(page.locator('[data-slot="inbox-item"]')).toHaveCount(0);

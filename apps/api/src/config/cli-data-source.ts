@@ -28,6 +28,7 @@ import { BotApprovalOrmEntity } from '../bots-chat/database/bot-approval.orm-ent
 import { BotAttachmentOrmEntity } from '../bots-chat/database/bot-attachment.orm-entity';
 import { BotConversationOrmEntity } from '../bots-chat/database/bot-conversation.orm-entity';
 import { BotConversationSummaryOrmEntity } from '../bots-chat/database/bot-conversation-summary.orm-entity';
+import { BotFollowUpOrmEntity } from '../bots-chat/database/bot-follow-up.orm-entity';
 import { BotFormOrmEntity } from '../bots-chat/database/bot-form.orm-entity';
 import { BotGoalOrmEntity } from '../bots-chat/database/bot-goal.orm-entity';
 import { BotLoopOrmEntity } from '../bots-chat/database/bot-loop.orm-entity';
@@ -62,6 +63,7 @@ import { InboxMarkOrmEntity } from '../inbox/database/inbox-mark.orm-entity';
 import { InboxReportOrmEntity } from '../inbox/database/inbox-report.orm-entity';
 import { GmailConnectionOrmEntity } from '../mail/database/gmail-connection.orm-entity';
 import { MailSendOrmEntity } from '../mail/database/mail-send.orm-entity';
+import { MailWatchStateOrmEntity } from '../mail/database/mail-watch-state.orm-entity';
 import { InvitationOrmEntity } from '../organizations/database/invitation.orm-entity';
 import { MemberOrmEntity } from '../organizations/database/member.orm-entity';
 import { OrganizationOrmEntity } from '../organizations/database/organization.orm-entity';
@@ -161,6 +163,7 @@ export const cliDataSourceOptions = {
     CalendarConnectionOrmEntity,
     GmailConnectionOrmEntity,
     MailSendOrmEntity,
+    MailWatchStateOrmEntity,
     WhatsappAccountOrmEntity,
     WhatsappMessageOrmEntity,
     WhatsappChatGrantOrmEntity,
@@ -188,6 +191,7 @@ export const cliDataSourceOptions = {
     BotAttachmentOrmEntity,
     BotSubscriptionOrmEntity,
     BotGoalOrmEntity,
+    BotFollowUpOrmEntity,
     BotLoopOrmEntity,
     BotNoticeOrmEntity,
     BotModelCallOrmEntity,

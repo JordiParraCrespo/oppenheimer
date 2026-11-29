@@ -16,6 +16,12 @@ type pageTally struct {
 	bytes   int
 	dropped int
 	next    int64
+	// byLine counts a line's entries as one against the page's Limit: the
+	// pieces a long text was split into (`claude_page.go`), whose line was
+	// one entry before it was split.
+	byLine bool
+	// counted is what the page's entries count for against its Limit.
+	counted int
 	// lines is how many whole lines have joined the page.
 	lines int
 
@@ -27,8 +33,29 @@ type pageTally struct {
 // tallyMark is how far a pageTally had got: its entries are the first
 // entries of the page's.
 type tallyMark struct {
-	entries, bytes, dropped int
-	next                    int64
+	entries, bytes, dropped, counted int
+	next                             int64
+}
+
+// pageEntriesMax is the most entries a page carries however they are
+// counted, the protocol's TRANSCRIPT_PAGE_MAX_ENTRIES.
+const pageEntriesMax = 200
+
+// frameBytes is what an entry takes in the link's frame, where it travels as
+// a JSON string: every quote and backslash in it escaped, and each of <, >
+// and & written as \u003c. The page's byte bound counts this, so a page of
+// text that is all escapes still fits the frame.
+func frameBytes(entry []byte) int {
+	n := len(entry)
+	for _, b := range entry {
+		switch b {
+		case '"', '\\':
+			n++
+		case '<', '>', '&':
+			n += 5
+		}
+	}
+	return n
 }
 
 // newPageTally is an empty page that starts at start, settled there.
@@ -38,27 +65,50 @@ func newPageTally(start int64, req app.TranscriptPageRequest) *pageTally {
 
 // fits is whether out would join the page whole within its bounds.
 func (p *pageTally) fits(out [][]byte) bool {
-	n, size := len(p.entries), p.bytes
+	n, counted, size := len(p.entries), p.counted, p.bytes
 	for _, entry := range out {
 		if len(entry) > 0 && len(entry) <= p.req.EntryMax {
 			n++
-			size += len(entry)
+			size += frameBytes(entry)
+			if !p.byLine || counted == p.counted {
+				counted++
+			}
 		}
 	}
-	return n <= p.req.Limit && size <= p.req.BytesMax
+	return counted <= p.req.Limit && n <= pageEntriesMax && size <= p.req.BytesMax
 }
 
-// take adds out to the page, as much of it as fits; the rest is dropped.
+// take adds out to the page, as much of it as fits; the rest is dropped. A
+// line counted as one entry (byLine) stops at the first of its entries left
+// out, so a text's pieces on the page always join without a gap.
 func (p *pageTally) take(out [][]byte) {
+	room := p.counted < p.req.Limit
+	took := false
 	for _, entry := range out {
+		size := frameBytes(entry)
+		full := len(p.entries) >= pageEntriesMax
+		if !p.byLine {
+			full = full || p.counted >= p.req.Limit
+		} else {
+			full = full || !room
+		}
 		switch {
 		case len(entry) == 0:
-		case len(entry) > p.req.EntryMax, len(p.entries) >= p.req.Limit, p.bytes+len(entry) > p.req.BytesMax:
+		case len(entry) > p.req.EntryMax, full, p.bytes+size > p.req.BytesMax:
 			p.dropped++
+			// The pieces of a text after one left out would join over a gap.
+			room = room && !p.byLine
 		default:
 			p.entries = append(p.entries, string(entry))
-			p.bytes += len(entry)
+			p.bytes += size
+			if !p.byLine {
+				p.counted++
+			}
+			took = true
 		}
+	}
+	if p.byLine && took {
+		p.counted++
 	}
 }
 
@@ -120,7 +170,7 @@ func (p *pageTally) finish(holds, atEnd bool) (partial bool) {
 
 // settle marks the page as it stands as the point to go back to.
 func (p *pageTally) settle() {
-	p.settled = tallyMark{entries: len(p.entries), bytes: p.bytes, dropped: p.dropped, next: p.next}
+	p.settled = tallyMark{entries: len(p.entries), bytes: p.bytes, dropped: p.dropped, counted: p.counted, next: p.next}
 }
 
 // rollback puts the page back where it last settled. The entries past that
@@ -128,5 +178,5 @@ func (p *pageTally) settle() {
 func (p *pageTally) rollback() {
 	s := p.settled
 	p.entries = p.entries[:s.entries:s.entries]
-	p.bytes, p.dropped, p.next = s.bytes, s.dropped, s.next
+	p.bytes, p.dropped, p.counted, p.next = s.bytes, s.dropped, s.counted, s.next
 }

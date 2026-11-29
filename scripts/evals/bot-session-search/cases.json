@@ -381,6 +381,39 @@
           { "at": "2026-10-25T09:41:00Z", "observed": "idle" },
           { "at": "2026-10-25T12:00:00Z", "closed": true }
         ]
+      },
+      {
+        "id": "5e55e000-0000-4000-8000-000000000017",
+        "name": "Audit the CSV importer",
+        "host": "build-02",
+        "project": "Billing API",
+        "log": [
+          {
+            "at": "2026-11-06T09:00:00Z",
+            "prompt": "Audit the CSV importer end to end and write me a full report, with the steps to take."
+          },
+          { "at": "2026-11-06T09:01:00Z", "started": true },
+          { "at": "2026-11-06T09:01:30Z", "observed": "working" },
+          {
+            "at": "2026-11-06T10:30:00Z",
+            "result": "Wrote the full audit report of the CSV importer in the conversation, with its findings and the steps to take."
+          },
+          { "at": "2026-11-06T10:31:00Z", "observed": "idle" },
+          { "at": "2026-11-07T09:00:00Z", "closed": true }
+        ],
+        "transcript": [
+          {
+            "at": "2026-11-06T09:02:00Z",
+            "role": "user",
+            "text": "Audit the CSV importer end to end and write me a full report, with the steps to take."
+          },
+          {
+            "at": "2026-11-06T10:29:00Z",
+            "role": "assistant",
+            "filler": 30000,
+            "text": "Last step, before anything else ships: rotate the importer's SFTP credentials, because the old ones were committed to the repository in 2024."
+          }
+        ]
       }
     ]
   },
@@ -430,6 +463,18 @@
         "mentions": ["pgbouncer.ini"]
       },
       "why": "The hit's snippet says what changed but not where: the file names are only in the session's transcript, so the bot must read it."
+    },
+    {
+      "id": "long-report-end",
+      "message": "The CSV importer audit: what was the very last step its report recommended?",
+      "expect": {
+        "inWords": true,
+        "first": "search",
+        "session": "5e55e000-0000-4000-8000-000000000017",
+        "read": true,
+        "mentions": ["SFTP"]
+      },
+      "why": "The step is only at the end of a reply far longer than one answer holds: the bot must read on with the resume cursor each answer gives until it reaches it."
     },
     {
       "id": "staging-last-week",

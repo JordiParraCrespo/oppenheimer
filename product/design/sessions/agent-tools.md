@@ -137,9 +137,13 @@ command is taught to every agent by `runner --skill`
   claims under its own key, so one whose keys never reached the host does
   not block the next. A session that stopped or closed, or takes no input
   here (a cloud session), drops it.
-- **Not yet.** The console does not show what a session watches, nor a
-  wake in its chat beyond the prompt it typed. A bot follows a pull request
-  through the same events (§6).
+- **In the chat** (2026-11-29). The chat leaves out a line the host frames
+  as `<oppenheimer from=…>`, this one, a §4 wake and a child's report
+  alike: the agent wakes on it, the person does not read it, and the
+  agent's answer reads on in the turn before it. The terminal still shows
+  it as typed.
+- **Not yet.** The console does not show what a session watches. A bot
+  follows a pull request through the same events (§6).
 
 ## 4. Wake later (built 2026-11-02)
 
@@ -314,9 +318,27 @@ its pending approvals reached the Inbox.
   counts them. The bot fences the page as the session's output, data not
   instructions; `opp` strips terminal control sequences before printing.
   The cursor is opaque, checked, and carries no authority.
+- **Long messages, whole (2026-11-28).** A long reply reached a bot cut:
+  each part was quoted to 1,500 characters, and a page past the 12,000 a
+  tool answer holds lost its middle while its cursor moved past it. Now an
+  answer quotes the page in order up to that limit and, when it cannot hold
+  all of it, stops where it must, inside a part if need be (`[continues]`),
+  and gives a resume cursor that reads the page again from its start
+  (each page's `startCursor`) and picks up at exactly that character
+  (`[continued]`), so answer after answer joins back into the whole text.
+  On the host, a Claude Code text over the chat view's 24 KB cut (a reply,
+  or a pasted prompt, which was cut with nothing saying so) is sent to a
+  page whole, in pieces across entries of its line that each say at which
+  byte they continue; the API joins them before redacting, so a secret
+  split across two pieces is still found, and a piece after one the page
+  left out is kept apart and marked cut, never joined over the gap.
 - **Not yet.** Redaction is by shape, so a secret with no recognisable
   shape and no telling name can pass. A page is not cached: each read asks
-  the host. The console's own chat view is unchanged.
+  the host. The console's own chat view is unchanged and still cuts at
+  24 KB. A line whose pieces pass what one page holds (256 KB) comes as far
+  as the page goes, marked cut. Thinking (8 KB), tool input (6 KB) and
+  tool results (4 KB) are still cut on the host, as is every agent's text
+  but Claude Code's (Codex, Grok, Qwen, Hermes, OpenCode); each says so.
 
 ## 9. The bot that follows a session hears its agent (built 2026-11-05)
 

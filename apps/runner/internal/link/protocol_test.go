@@ -412,6 +412,7 @@ func TestConstantsMatchTheSchema(t *testing.T) {
 		link.CapabilityTerminalDrive,
 		link.CapabilityComputerUse,
 		link.CapabilityBrowserUse,
+		link.CapabilityBrowserVerified,
 		link.CapabilitySessionWindowsList,
 		link.CapabilitySessionChangesRead,
 		link.CapabilitySessionWindowAgent,

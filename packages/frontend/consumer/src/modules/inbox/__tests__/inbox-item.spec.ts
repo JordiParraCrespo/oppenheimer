@@ -8,7 +8,12 @@ import {
 } from '../../bots/bot-conversation.entity';
 import { ProjectEntity } from '../../projects/project.entity';
 import { PullRequestEntity } from '../../pull-requests/pull-request.entity';
-import { SessionEntity, type SessionGroup, type SessionState } from '../../sessions/session.entity';
+import {
+  SessionEntity,
+  type SessionEntityProps,
+  type SessionGroup,
+  type SessionState,
+} from '../../sessions/session.entity';
 import { TaskEntity } from '../../tasks/task.entity';
 import {
   composeInbox,
@@ -368,6 +373,39 @@ describe('composeInbox: marks apply to one occurrence', () => {
     expect(view.done.map((item) => item.key)).toEqual(['session:s-1:perm-a']);
   });
 
+  // Done on a card whose answer is still owed writes only its mark: the bot
+  // and the agent keep waiting, the card stays put away while they do, and
+  // their next wait is a new item.
+  it('keeps a pending approval and decision put away while they wait, and lists the next ones', () => {
+    const marks = [mark('approval:a-1', 'done'), mark('session:s-1:perm-a', 'done')];
+    const waiting = composeInbox(
+      sources({
+        approvals: [approval('a-1', 5)],
+        sessions: [session('s-1', { decision: permission('perm-a') })],
+      }),
+      marks,
+      NOW,
+    );
+    expect(waiting.open).toEqual([]);
+    expect(waiting.done.map((item) => item.key).sort()).toEqual([
+      'approval:a-1',
+      'session:s-1:perm-a',
+    ]);
+
+    const next = composeInbox(
+      sources({
+        approvals: [approval('a-1', 5), approval('a-2', 1)],
+        sessions: [session('s-1', { decision: permission('perm-b') })],
+      }),
+      marks,
+      NOW,
+    );
+    expect(next.open.map((item) => item.key).sort()).toEqual([
+      'approval:a-2',
+      'session:s-1:perm-b',
+    ]);
+  });
+
   it('names a blocked session with no decision by when it blocked, as before', () => {
     expect(sessionItemKey(session('s-1', { observedSince: at(3) }))).toBe(
       `session:s-1:${at(3).toISOString()}`,
@@ -481,7 +519,7 @@ describe('composeInbox: a session nobody has moved forward', () => {
     expect(view.open.map((item) => item.key)).toEqual([`unattended:s2:${at(45).toISOString()}`]);
   });
 
-  it('leaves out a session read, still working or waiting on you, which the Inbox already lists', () => {
+  it('leaves out a session never given a turn, still working, or waiting on you, which the Inbox already lists', () => {
     const view = composeInbox(
       sources({
         sessions: [
@@ -548,6 +586,58 @@ describe('composeInbox: an unattended turn named by the API', () => {
         (item) => item.key,
       ),
     ).toEqual(['unattended:s1:turn:9']);
+  });
+});
+
+describe('composeInbox: a session left at its prompt, read or not', () => {
+  const atPrompt = (id: string, turnMinutesAgo: number, props: Partial<SessionEntityProps> = {}) =>
+    new SessionEntity({
+      ...session(id, { state: 'idle', observedSince: null }),
+      lastEventAt: at(1),
+      lastReport: { hash: 'turn:7', at: at(turnMinutesAgo) },
+      ...props,
+    });
+
+  // The regression: the timer stopped as soon as the turn was read, so a
+  // session you glanced at and never answered never came back to you.
+  it('lists a session whose turn ended thirty minutes ago though it was read, dated from the turn', () => {
+    const view = composeInbox(
+      sources({ sessions: [atPrompt('s1', 31), atPrompt('s2', 29)] }),
+      [],
+      NOW,
+    );
+    expect(view.open).toHaveLength(1);
+    expect(view.open[0]).toMatchObject({
+      kind: 'unattended',
+      key: 'unattended:s1:turn:7',
+      since: at(31),
+    });
+  });
+
+  it('keeps the same occurrence when the turn is read, so a Done on it holds', () => {
+    const done = [mark('unattended:s1:turn:7', 'done')];
+    const unread = atPrompt('s1', 40, { state: 'ready-for-review', unreadReport: 'turn:7' });
+    expect(composeInbox(sources({ sessions: [unread] }), done, NOW).open).toEqual([]);
+    expect(composeInbox(sources({ sessions: [atPrompt('s1', 40)] }), done, NOW).open).toEqual([]);
+  });
+
+  // The regression: a stopped session has no agent to answer, and was listed
+  // until marked Done, every stopped session at once after the backfill.
+  it('leaves out a session that went back to work, was stopped, or is being deleted', () => {
+    const view = composeInbox(
+      sources({
+        sessions: [
+          atPrompt('s-work', 60, { state: 'working' }),
+          atPrompt('s-stopped', 60, { stoppedAt: at(50) }),
+          atPrompt('s-close', 60, {
+            closeRequest: { requestedAt: at(1), acceptUnpushedWork: false },
+          }),
+        ],
+      }),
+      [],
+      NOW,
+    );
+    expect(view.open).toEqual([]);
   });
 });
 

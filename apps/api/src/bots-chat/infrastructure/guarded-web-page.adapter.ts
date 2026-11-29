@@ -5,6 +5,7 @@ import { isIP, type LookupFunction } from 'node:net';
 import { Injectable } from '@nestjs/common';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { isPublicAddress, refuseUrl } from '../domain/web-address.policy';
+import { readPage } from '../domain/web-page-text.policy';
 import type { WebImageResult, WebPagePort, WebPageResult } from './web-page.port';
 
 /** Redirects followed before giving up. */
@@ -155,16 +156,13 @@ export class GuardedWebPageAdapter implements WebPagePort {
     if (!TEXT_TYPES.test(contentType)) {
       return { kind: 'refused', reason: promptText('web/tools.page-reason', { contentType }) };
     }
-    const raw = response.body.toString('utf8');
-    const html = /html/i.test(contentType);
     return {
       kind: 'page',
       page: {
         url: url.toString(),
         status: response.status,
         contentType,
-        title: html ? titleOf(raw) : null,
-        text: html ? htmlToText(raw) : raw,
+        ...readPage(response.body.toString('utf8'), contentType),
         truncated: response.truncated,
       },
     };
@@ -231,37 +229,4 @@ function describeNetworkError(error: unknown, signal: AbortSignal): string {
   if (signal.aborted) return `No answer within ${FETCH_TIMEOUT_MS / 1000} seconds.`;
   const code = (error as { code?: string }).code;
   return code ? `The connection failed (${code}).` : 'The connection failed.';
-}
-
-function titleOf(html: string): string | null {
-  const match = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
-  return match ? decodeEntities(match[1]).replace(/\s+/g, ' ').trim() || null : null;
-}
-
-/** The readable text of a page: scripts, styles and tags dropped, block breaks kept. */
-function htmlToText(html: string): string {
-  return decodeEntities(
-    html
-      .replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, ' ')
-      .replace(/<!--[\s\S]*?-->/g, ' ')
-      .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/section|\/article)\b[^>]*>/gi, '\n')
-      .replace(/<[^>]+>/g, ' '),
-  )
-    .replace(/[ \t\f\v]+/g, ' ')
-    .replace(/\n\s*\n+/g, '\n\n')
-    .trim();
-}
-
-function decodeEntities(text: string): string {
-  return text
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, code: string) => {
-      const point = Number(code);
-      return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : ' ';
-    })
-    .replace(/&amp;/g, '&');
 }

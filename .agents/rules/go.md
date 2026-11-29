@@ -47,9 +47,14 @@ idioms.
 - A bounded context is `internal/<name>/{domain,app,adapters/*,module.go}`.
   `domain` imports nothing but `core/problem`, `auth/scope`, the pure helpers
   `core/wiretext` and `core/batch`, and the app's `scopes`; `app` adds `auth`
-  and `core`; adapters import their own context and any `packages/go` module.
-  `internal/arch/arch_test.go` fails the build on anything else — add every
-  new context to its `contexts` list.
+  and `core`; adapters import their own context, the wire packages (`link`,
+  `direct`) and any `packages/go` module. The wire packages import each other
+  and a context's `domain`, nothing else. `internal/arch/arch_test.go` fails
+  the build on anything else, tests included — add every new context to its
+  `contexts` list.
+- A context's link messages are handled in the context, in
+  `<ctx>/adapters/linkhandler` (a `link.Route` over a `link.Port`), not in
+  `internal/cli`, which only builds and registers the route.
 - `packages/go/*` is domain-agnostic. If a shared module needs to know about
   sessions or keys, invert it: declare an interface or callback (`ws.Authorizer`,
   `auth.Verifier`) and let the context supply it.

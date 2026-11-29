@@ -85,7 +85,7 @@ prepared review sessions, *what it ran*, saved views and the rest of
 
 ### The screens as built (owner, 2026-10-13)
 
-The 2026-10-13 export (`mockups/version1/PullRequests.dc.html`)
+The 2026-10-13 export (`PullRequests.dc.html`)
 is built **without its merge manager chat, its review agent (the Chat tab,
 Review session, the agent's pending comments) and Employees**. Those are
 the product's own agent and the chat (0.6, 0.7); the screens below stand

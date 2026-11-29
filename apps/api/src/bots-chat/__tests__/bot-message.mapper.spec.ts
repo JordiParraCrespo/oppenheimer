@@ -189,3 +189,32 @@ describe('a compaction line through the mapper', () => {
     });
   });
 });
+
+describe('a pending media through the mapper', () => {
+  // Breaks if the quote a voice note or a photo sent as a reply waits with
+  // is lost on the way to the row, so the turn reads the media without it.
+  it('keeps the quote a pending media carries, and reads a row without one as before', () => {
+    const mapper = new BotMessageMapper();
+    const opening = BotMessageEntity.createNew({
+      organizationId: 'org-1',
+      botId: 'bot-1',
+      turnId: 'turn-1',
+      role: 'user',
+      content: '[voice note]',
+      steps: [],
+      position: 0,
+      pendingMedia: { kind: 'whatsapp_voice_note', quote: 'Three flights to Lisbon' },
+    });
+    const record = mapper.toPersistence(opening);
+    record.createdAt = new Date();
+    record.updatedAt = record.createdAt;
+    record.pendingMedia = JSON.parse(JSON.stringify(record.pendingMedia));
+    expect(mapper.toDomain(record).pendingMedia).toEqual({
+      kind: 'whatsapp_voice_note',
+      quote: 'Three flights to Lisbon',
+    });
+
+    record.pendingMedia = { kind: 'whatsapp_image' };
+    expect(mapper.toDomain(record).pendingMedia).toEqual({ kind: 'whatsapp_image' });
+  });
+});

@@ -63,7 +63,11 @@ func (r *Reader) ReadPage(session domain.Session, req app.TranscriptPageRequest)
 	}
 	size, conversation := info.Size(), conversationName(path)
 	read := func(start int64) (app.TranscriptPage, error) {
-		page, err := readPage(path, start, size, info.ModTime(), source.transcriber(), req)
+		t := source.transcriber()
+		if paged, ok := source.(pageSource); ok {
+			t = paged.pageTranscriber()
+		}
+		page, err := readPage(path, start, size, info.ModTime(), t, req)
 		page.Conversation = conversation
 		return page, err
 	}
@@ -121,7 +125,8 @@ func conversationName(path string) string {
 func readPage(path string, start, size int64, modified time.Time, t chatTranscriber, req app.TranscriptPageRequest) (app.TranscriptPage, error) {
 	page := app.TranscriptPage{Entries: []string{}, From: start, Next: start}
 	_, byLine := t.(lineByLine)
-	page.Partial = !byLine && start > 0
+	_, byLines := t.(lineEntries)
+	page.Partial = !byLine && !byLines && start > 0
 	file, err := os.Open(path) //nolint:gosec // the conversation's own file, found by the source's finder
 	if err != nil {
 		return page, err
@@ -133,6 +138,7 @@ func readPage(path string, start, size int64, modified time.Time, t chatTranscri
 	lines := bufio.NewReaderSize(io.LimitReader(file, size-start), 64<<10)
 
 	p := newPageTally(start, req)
+	p.byLine = byLines
 	full, atEnd := false, false
 	for p.next-start < followReadMax {
 		line, whole, err := nextLine(lines, pageWindowMax)

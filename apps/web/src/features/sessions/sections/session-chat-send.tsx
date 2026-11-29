@@ -99,10 +99,10 @@ export function SessionChatSend({
   const permission = question || !agent ? null : answer.permission;
   const blocked = question !== null || permission !== null;
 
-  function deliver(text: string, withFiles: boolean): ChatSendResult {
+  function deliver(text: string, files: number): ChatSendResult {
     // Words alone wait their turn while the agent works; with files, they
     // follow the paths the host already pasted, which cannot wait.
-    if (withFiles) chat.send(text, { withFiles });
+    if (files > 0) chat.send(text, { files });
     else chat.post(text);
     onSent();
     return { sent: true };
@@ -110,7 +110,7 @@ export function SessionChatSend({
 
   async function send(text: string, held: HeldFile[]): Promise<ChatSendResult> {
     setFailure(null);
-    return held.length > 0 && upload ? sendWithFiles(text, held, upload) : deliver(text, false);
+    return held.length > 0 && upload ? sendWithFiles(text, held, upload) : deliver(text, 0);
   }
 
   async function sendWithFiles(
@@ -130,7 +130,7 @@ export function SessionChatSend({
     }
     // The paths are on their way, not yet in the prompt: see FILES_SETTLE_MS.
     await new Promise((settled) => setTimeout(settled, FILES_SETTLE_MS));
-    return deliver(text, true);
+    return deliver(text, landed.length);
   }
 
   return (

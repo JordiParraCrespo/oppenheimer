@@ -121,6 +121,21 @@ export class TelegramMessageRepository implements TelegramMessageRepositoryPort 
     return this.chats(account, limit, null);
   }
 
+  async findByExternalId(
+    account: TelegramAccountRef,
+    chatId: string,
+    externalId: string,
+  ): Promise<TelegramMessage | null> {
+    // UQ_telegram_message_external.
+    const record = await this.repository.findOneBy({
+      organizationId: account.organizationId,
+      accountId: account.accountId,
+      chatId,
+      externalId,
+    });
+    return record ? this.mapper.toDomain(record) : null;
+  }
+
   async findChat(account: TelegramAccountRef, chatId: string): Promise<Option<TelegramChat>> {
     const [chat] = await this.chats(account, 1, chatId);
     return chat ? Some(chat) : None;
