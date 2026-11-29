@@ -3017,7 +3017,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "web/tools-places.hours-none": "Google has no opening hours for this place. Say they are unknown, or find them on the business's own page.",
   "web/tools-places.hours-on-current": "Opening hours on {{date}} ({{weekday}}), local to the place: {{ranges}}. Read from Google's schedule for the coming days, which includes special hours.",
   "web/tools-places.hours-on-special": "{{date}} has special hours (a holiday or an exception): these replace the usual {{weekday}} schedule, so give these and say they are special.",
-  "web/tools-places.hours-on-regular": "Usual {{weekday}} hours, local to the place: {{ranges}}. {{date}} is past the seven days Google gives dated hours for, so whether that day has special hours (a holiday) is unknown: say so.",
+  "web/tools-places.hours-on-regular": "Usual {{weekday}} hours, local to the place: {{ranges}}. {{date}} is outside the seven days from today that Google gives dated hours for, so whether that day has special hours (a holiday) is unknown: say so.",
   "web/tools-places.closed-all-day": "closed all day",
   "web/tools-places.open-around-the-clock": "open 24 hours",
   "web/tools-places.usual-week": "The usual week (Google's regular schedule):",

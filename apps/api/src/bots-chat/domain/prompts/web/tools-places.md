@@ -122,7 +122,7 @@ Opening hours on {{date}} ({{weekday}}), local to the place: {{ranges}}. Read fr
 
 <!-- fragment: hours-on-regular -->
 
-Usual {{weekday}} hours, local to the place: {{ranges}}. {{date}} is past the seven days Google gives dated hours for, so whether that day has special hours (a holiday) is unknown: say so.
+Usual {{weekday}} hours, local to the place: {{ranges}}. {{date}} is outside the seven days from today that Google gives dated hours for, so whether that day has special hours (a holiday) is unknown: say so.
 
 <!-- fragment: closed-all-day -->
 

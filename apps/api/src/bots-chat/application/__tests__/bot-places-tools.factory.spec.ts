@@ -270,6 +270,18 @@ describe('place_details', () => {
     expect(content).not.toMatch(/SEUR pickup counter[^.]*\d{2}:\d{2}/);
   });
 
+  it('says a 24/7 place is open 24 hours on a weekday, not closed', async () => {
+    const always = { periods: [{ open: { day: 0, hour: 0, minute: 0 } }] };
+    const { lookup } = setup(
+      placeDetailsOf({ ...PHARMACY, regularOpeningHours: always, currentOpeningHours: always }),
+    );
+    const { content } = await lookup
+      .bind(context())
+      .run({ placeId: 'ChIJfarmaciasol', date: '2026-12-08' }, { signal });
+    expect(content).toContain('2026-12-08 (Tuesday), local to the place: open 24 hours.');
+    expect(content).not.toContain('closed all day');
+  });
+
   it('asks Google for no hours when the turn needs none', async () => {
     const { places, lookup } = setup();
     const { content } = await lookup

@@ -66,6 +66,12 @@ export interface DayHours {
   ranges: DayRange[];
 }
 
+/**
+ * Google's 24/7 is one period opening Sunday at midnight and never closing,
+ * so it opens on no other weekday: every day of such a place is this range.
+ */
+const AROUND_THE_CLOCK: DayRange = { opens: '00:00', closes: null, closesNextDay: false };
+
 /** The days the current schedule covers: today and the six after it. */
 export const CURRENT_HOURS_DAYS = 7;
 
@@ -131,9 +137,11 @@ export function hoursOn(
       weekday,
       basis: 'current',
       special: hours.current.specialDays.includes(date),
-      ranges: rangesOf(hours.current.periods, (open) =>
-        open.date ? open.date === date : open.day === weekday,
-      ),
+      ranges: isAlwaysOpen(hours.current)
+        ? [AROUND_THE_CLOCK]
+        : rangesOf(hours.current.periods, (open) =>
+            open.date ? open.date === date : open.day === weekday,
+          ),
     };
   }
   if (hours.regular) {
@@ -142,7 +150,9 @@ export function hoursOn(
       weekday,
       basis: 'regular',
       special: false,
-      ranges: rangesOf(hours.regular.periods, (open) => open.day === weekday),
+      ranges: isAlwaysOpen(hours.regular)
+        ? [AROUND_THE_CLOCK]
+        : rangesOf(hours.regular.periods, (open) => open.day === weekday),
     };
   }
   return { date, weekday, basis: 'none', special: false, ranges: [] };

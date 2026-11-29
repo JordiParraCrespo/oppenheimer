@@ -7,7 +7,6 @@ import {
   type DayHours,
   type DayRange,
   hoursOn,
-  isAlwaysOpen,
   isLocalDate,
   placeToday,
 } from '../domain/place-hours.policy';
@@ -312,7 +311,7 @@ function hoursLines(place: PlaceDetails, date: string, today: string): string[] 
   const day = hoursOn(place, date, today);
   if (day.basis === 'none') return [promptText('web/tools-places.hours-none')];
   const weekday = WEEKDAYS[day.weekday];
-  const ranges = rangesText(day, isAlwaysOpen(place.regular));
+  const ranges = rangesText(day);
   const lines =
     day.basis === 'current'
       ? [
@@ -336,16 +335,14 @@ function hoursLines(place: PlaceDetails, date: string, today: string): string[] 
       promptText('web/tools-places.typed-hours', {
         type: typed.type,
         date,
-        ranges: rangesText(typedDay, isAlwaysOpen(typed.regular)),
+        ranges: rangesText(typedDay),
       }),
     );
   }
   return lines;
 }
 
-function rangesText(day: DayHours, alwaysOpen: boolean): string {
-  if (alwaysOpen && day.basis === 'regular')
-    return promptText('web/tools-places.open-around-the-clock');
+function rangesText(day: DayHours): string {
   if (day.ranges.length === 0) return promptText('web/tools-places.closed-all-day');
   return day.ranges.map(rangeText).join(', ');
 }

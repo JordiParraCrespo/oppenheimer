@@ -74,6 +74,23 @@ describe('hoursOn', () => {
     expect(day.ranges).toEqual([{ opens: '22:00', closes: '02:00', closesNextDay: true }]);
   });
 
+  it('keeps a 24/7 place open on every day, inside the dated week and past it', () => {
+    const always: PlaceHours = {
+      periods: [{ open: at(0, 0), close: null }],
+      weekdayDescriptions: [],
+      specialDays: [],
+    };
+    const open = [{ opens: '00:00', closes: null, closesNextDay: false }];
+    // Tuesday, inside the dated week: the one period opens on Sunday only.
+    expect(hoursOn({ regular: always, current: always }, '2026-12-08', '2026-12-07')).toMatchObject(
+      { basis: 'current', ranges: open },
+    );
+    expect(hoursOn({ regular: always, current: null }, '2026-12-23', '2026-12-07')).toMatchObject({
+      basis: 'regular',
+      ranges: open,
+    });
+  });
+
   it('answers none when Google gave no hours', () => {
     expect(hoursOn({ regular: null, current: null }, '2026-12-08', '2026-12-07').basis).toBe(
       'none',
