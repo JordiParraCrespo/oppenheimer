@@ -18,6 +18,7 @@ const NOW = new Date('2026-11-29T12:00:00Z');
 function resolverWith(options: {
   choice?: UtilityModelSettings | Error;
   held?: boolean;
+  opens?: boolean;
   server?: boolean;
 }) {
   const settings: UtilityModelSettingsRepositoryPort = {
@@ -29,7 +30,10 @@ function resolverWith(options: {
   };
   const credentials: Pick<TurnCredentialsPort, 'has' | 'forTurn'> = {
     has: vi.fn(async () => options.held ?? false),
-    forTurn: vi.fn(async () => ({ apiKey: 'sk-workspace' })),
+    forTurn: vi.fn(async () => {
+      if (options.opens === false) throw new Error('ChatGPT is refreshing the sign-in');
+      return { apiKey: 'sk-workspace' };
+    }),
   };
   const server = {
     isConfigured: () => options.server ?? false,
@@ -82,6 +86,16 @@ describe('UtilityLlmResolver', () => {
       server: true,
     });
     await expect(resolver.for('org-1', NOW)).resolves.toEqual({ llm: server, sampling: true });
+  });
+
+  it('sends nothing when the chosen provider’s credential is there but will not open', async () => {
+    const { resolver } = resolverWith({
+      choice: { provider: 'chatgpt', model: null },
+      held: true,
+      opens: false,
+      server: true,
+    });
+    await expect(resolver.for('org-1', NOW)).resolves.toBeNull();
   });
 
   it('sends nothing when the workspace chose off, even with a server model', async () => {

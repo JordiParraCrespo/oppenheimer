@@ -370,9 +370,10 @@ one of its models, run on the workspace's credential through a bot engine
 at low effort, so the prompts go only to the provider it pays for; or Off,
 which sends nothing and names every session from its prompt's words. A
 chosen provider whose credential is gone answers as Automatic until it is
-back. A choice that cannot be read is no model, never the server's, so a
-workspace that chose Off is never sent to the server's model by a failed
-read. The choice is one row per workspace (`utility_model_settings`), read
+back. A choice that cannot be read, or a credential that is there but will
+not open (a ChatGPT refresh another replica holds), is no model, never the
+server's, so a workspace that chose its own provider or Off is never sent to
+the server's model by a failure. The choice is one row per workspace (`utility_model_settings`), read
 on each title; `UTILITY_LLM` in the bots module resolves it for the
 sessions and pull-requests modules.
 

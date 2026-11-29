@@ -13,12 +13,12 @@ export const UTILITY_MODEL_CHOICES = [...BOT_PROVIDERS, UTILITY_MODEL_OFF] as co
 export type UtilityModelChoice = (typeof UTILITY_MODEL_CHOICES)[number];
 
 /**
- * `PUT /model-providers/utility`: the workspace's choice, replaced whole. A
+ * `PUT /v1/utility-model`: the workspace's choice, replaced whole. A
  * null provider is automatic, the server's own model (`LLM_*`) when it has
  * one; a bot provider is that provider's credential, at `model` or the
- * provider's default; `off` sends nothing. A chosen provider whose credential
- * is gone falls back to automatic, so a key removed never sends a title to
- * nothing.
+ * provider's default; `off` sends nothing. A chosen provider the workspace
+ * holds no credential for falls back to automatic until it is connected; one
+ * whose credential is there but fails sends nothing rather than go elsewhere.
  */
 export const utilityModelSettingsSchema = z
   .object({
@@ -49,7 +49,7 @@ export const DEFAULT_UTILITY_MODEL_SETTINGS: UtilityModelSettings = Object.freez
 });
 
 /**
- * `GET /model-providers/utility`: the choice, the bot providers the workspace
+ * `GET /v1/utility-model`: the choice, the bot providers the workspace
  * holds a credential for (in `BOT_PROVIDERS` order), and whether the server
  * has a model of its own, which is what automatic runs on.
  */

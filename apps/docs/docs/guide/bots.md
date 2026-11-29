@@ -48,7 +48,7 @@ Keys live in **Settings → Model providers**, encrypted, never shown again; up 
 
 **Make default** picks the provider new bots start on. Without one, a bot uses the first provider that has a key, in the order Anthropic, ChatGPT, OpenAI, Grok, GLM. A bot whose provider has no key cannot answer until one is added.
 
-**Titles & briefs**, the page's third tab, picks the model that names your sessions from their prompts and writes each pull request's brief on the review deck. **Automatic** uses the server's own model, when it has one. One of your providers, with one of its models, runs on your key, so your prompts and code go only to that provider. **Off** sends nothing: sessions are named from the words of their prompt, and a pull request shows its description instead of a brief. A provider you pick before connecting it answers as Automatic until it is connected.
+**Titles & briefs**, the page's third tab, picks the model that names your sessions from their prompts and writes each pull request's brief on the review deck. **Automatic** uses the server's own model, when it has one. One of your providers, with one of its models, runs on your key, so your prompts and code go only to that provider. **Off** sends nothing: sessions are named from the words of their prompt, and a pull request shows its description instead of a brief. A provider you pick before connecting it answers as Automatic until it is connected; once it is connected, a key or sign-in that fails sends nothing anywhere else, and the session is named from its prompt's words.
 
 Groq and ElevenLabs keys serve voice only ([Voice](./voice.md)).
 
