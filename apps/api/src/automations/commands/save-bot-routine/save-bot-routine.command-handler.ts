@@ -83,7 +83,11 @@ export class SaveBotRoutineCommandHandler
       now,
     );
     if (changes.enabled === false) routine.pause('user', now);
-    if (changes.enabled === true) routine.resume(now);
+    if (changes.enabled === true) {
+      // Its Slack app may have been reconnected since the pause: a new app.
+      if (routine.isPaused && !triggers) await this.plan.rebindSlackOnResume(scope, routine, now);
+      routine.resume(now);
+    }
     const outcome = await this.automations.save(routine, version);
     if (outcome === 'conflict') throw new AppError(AutomationErrors.VERSION_CONFLICT);
     return routine.id;

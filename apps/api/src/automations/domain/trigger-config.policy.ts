@@ -119,3 +119,30 @@ export function nextFireOf(trigger: AutomationTriggerProps, after: Date): Date |
 export function neverFires(trigger: AutomationTriggerProps, now: Date): boolean {
   return trigger.source === 'schedule' && nextFireOf(trigger, now) === null;
 }
+
+/** Every channel a routine's Slack triggers watch, once each. */
+export function slackChannelsOf(triggers: readonly AutomationTriggerProps[]): string[] {
+  return [
+    ...new Set(
+      triggers.flatMap((trigger) => (trigger.source === 'slack' ? trigger.config.channels : [])),
+    ),
+  ];
+}
+
+/** The Slack app a trigger is stored against; undefined for a trigger that is not Slack's. */
+export function slackAccountOf(trigger: AutomationTriggerProps): string | undefined {
+  return trigger.source === 'slack' ? trigger.config.accountId : undefined;
+}
+
+/**
+ * The triggers with every Slack one moved to `accountId`, the bot's app as it
+ * is now; the others, and the ids, as they were.
+ */
+export function rebindSlackTriggers(
+  triggers: readonly AutomationTriggerProps[],
+  accountId: string,
+): AutomationTriggerProps[] {
+  return triggers.map((trigger) =>
+    trigger.source === 'slack' ? { ...trigger, config: { ...trigger.config, accountId } } : trigger,
+  );
+}

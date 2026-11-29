@@ -18,10 +18,17 @@ import {
   type SlackChannelsCheck,
 } from '../../slack/domain/slack-channel-watch.policy';
 import { CheckSlackChannelsQuery } from '../../slack/queries/check-slack-channels/check-slack-channels.query';
+import type { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationRepository, AutomationTriggerProps } from '../domain/automation.types';
 import { automationAgentSupported } from '../domain/automation-agent.policy';
 import { AutomationErrors } from '../domain/automations.errors';
-import { neverFires, triggerFromInput } from '../domain/trigger-config.policy';
+import {
+  neverFires,
+  rebindSlackTriggers,
+  slackAccountOf,
+  slackChannelsOf,
+  triggerFromInput,
+} from '../domain/trigger-config.policy';
 
 /**
  * Confirms what an editor save names, through the ports of the modules that
@@ -139,7 +146,36 @@ export class AutomationPlanFactory {
     const channels = [
       ...new Set(inputs.flatMap((input) => (input.source === 'slack' ? input.channels : []))),
     ];
-    if (channels.length === 0) return null;
+    return channels.length === 0 ? null : this.readableSlackApp(scope, botId, channels);
+  }
+
+  /**
+   * A routine about to be resumed, when it watches Slack channels: its bot's
+   * app is asked again whether it can read each one (`AUTOMATIONS_016`
+   * otherwise, and it stays paused), and its triggers move to the app the bot
+   * has now. An app disconnected and connected again is a new app, whose
+   * messages a trigger still naming the old one would never hear.
+   */
+  async rebindSlackOnResume(scope: AccessScope, automation: AutomationEntity, now: Date) {
+    const { target } = automation;
+    if (target.kind !== 'bot') return;
+    const channels = slackChannelsOf(automation.triggers);
+    if (channels.length === 0) return;
+    const accountId = await this.readableSlackApp(scope, target.botId, channels);
+    const moved = automation.triggers.some((trigger) => {
+      const account = slackAccountOf(trigger);
+      return account !== undefined && account !== accountId;
+    });
+    if (moved) {
+      automation.change({ triggers: rebindSlackTriggers(automation.triggers, accountId) }, now);
+    }
+  }
+
+  private async readableSlackApp(
+    scope: AccessScope,
+    botId: string,
+    channels: readonly string[],
+  ): Promise<string> {
     requireTenant(scope);
     const check = await this.queryBus.execute<CheckSlackChannelsQuery, SlackChannelsCheck>(
       new CheckSlackChannelsQuery({ organizationId: scope.organizationId, botId, channels }),

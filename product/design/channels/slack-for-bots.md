@@ -91,6 +91,10 @@ as one more source of the inbound-events hub
   the channel archived or deleted for a watched channel pauses the routines
   watching it with `slack_access_lost`, which the routine's card on the
   Routines tab and the bot's chat say; the person fixes it and resumes.
+  Resuming asks Slack about each channel again (`AUTOMATIONS_016` if one
+  is still unreadable, and the routine stays paused) and moves the routine's
+  triggers to the bot's app as it is now: an app disconnected and connected
+  again is a new app.
 - **What counts.** A message someone writes, a shared file, a reply also
   sent to the channel, another integration's post. Left out: DMs and group
   DMs, edits, deletions, joins and other subtypes, reactions, the app's own

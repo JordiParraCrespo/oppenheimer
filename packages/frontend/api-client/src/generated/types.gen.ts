@@ -13110,6 +13110,10 @@ export type ResumeAutomationErrors = {
      * AUTOMATIONS_001 — Automation not found
      */
     404: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_016 — A routine on Slack channels its bot’s Slack app can no longer read stays paused
+     */
+    422: ProblemDetailsDto;
 };
 
 export type ResumeAutomationError = ResumeAutomationErrors[keyof ResumeAutomationErrors];
@@ -13456,6 +13460,10 @@ export type UpdateBotRoutineErrors = {
      * AUTOMATIONS_003 — The routine changed meanwhile
      */
     409: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_016 — A routine on Slack channels its bot’s Slack app can no longer read stays paused
+     */
+    422: ProblemDetailsDto;
 };
 
 export type UpdateBotRoutineError = UpdateBotRoutineErrors[keyof UpdateBotRoutineErrors];
