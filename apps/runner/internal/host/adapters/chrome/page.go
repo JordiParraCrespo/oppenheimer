@@ -93,17 +93,23 @@ const describe = `
   }
   // focusCommits is whether a key that submits (Enter with any modifier, or
   // Space on a button) commits from where the focus is: a consequential
-  // control, a frame, or, for Enter, any field one types into, a multi-line
-  // one included (a chat sends on Enter or Ctrl+Enter), unless its form says
-  // it only gets (a search). A new line goes in with type, never with a key.
+  // control, a frame, or, for Enter, anything but a link or a button that
+  // does not commit (any field, whatever its ARIA role, a multi-line one
+  // included: a chat sends on Enter or Ctrl+Enter), unless its form says it
+  // only gets (a search). A new line goes in with type, never with a key.
   function focusCommits(enter) {
     var el = document.activeElement;
     if (!el || el === document.body) return false;
     if (el.tagName === 'IFRAME' || el.tagName === 'FRAME') return true;
     if (consequentialOf(el)) return true;
     if (!enter) return false;
-    if (el.isContentEditable) return true;
-    if (roleOf(el) !== 'textbox' && el.tagName !== 'SELECT') return false;
+    // Only what Enter presses like a click is let through: a link, and a
+    // button already found not to commit. Anything else (a field whatever
+    // its role says, a combobox, an editable box) may send what holds it.
+    var tag = el.tagName;
+    if (tag === 'A') return false;
+    if (tag === 'BUTTON' || tag === 'SUMMARY' ||
+        (tag === 'INPUT' && /^(button|reset|checkbox|radio)$/i.test(el.type))) return false;
     var form = formOf(el);
     return !form || !onlyGets(form);
   }

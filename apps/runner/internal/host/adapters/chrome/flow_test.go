@@ -441,6 +441,8 @@ const tricky = `<!doctype html><title>Tricky</title>
 <a id="es" href="#" onclick="document.getElementById('out').innerText = 'comprado'">Comprar ahora</a>
 <div id="chat" contenteditable="true" aria-label="Message" style="width:200px;height:30px;border:1px solid"></div>
 <textarea id="compose" aria-label="Reply" onkeydown="if (event.key === 'Enter') document.getElementById('out').innerText = 'reply sent'"></textarea>
+<form method="post" action="/y" onsubmit="event.preventDefault(); document.getElementById('out').innerText = 'combobox sent'">
+  <label for="city">City</label><input id="city" role="combobox"></form>
 <form method="post" action="/x"><div role="button" aria-label="Continue to review" style="display:inline-block;padding:4px">
   <button onclick="event.preventDefault(); document.getElementById('out').innerText = 'nested pressed'">Finish</button></div></form>
 <form method="get" action="/search"><label for="q">Search</label><input id="q" name="q"></form>
@@ -493,6 +495,7 @@ func TestEveryWayToPressAConsequentialControlNeedsASubmit(t *testing.T) {
 		{refOf(t, current, "textbox", "Card name"), "a form its script sends"},
 		{refOf(t, current, "textbox", "Message"), "a message box"},
 		{refOf(t, current, "textbox", "Reply"), "a textarea that sends on Enter"},
+		{refOf(t, current, "combobox", "City"), "an input whose role is combobox"},
 	} {
 		typing := request(domain.BrowserType)
 		typing.Ref, typing.Snapshot, typing.Text = field.ref, current.Snapshot, "x"
@@ -517,7 +520,7 @@ func TestEveryWayToPressAConsequentialControlNeedsASubmit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, said := range []string{"sent by script", "div pressed", "comprado", "reply sent", "nested pressed"} {
+	for _, said := range []string{"sent by script", "div pressed", "comprado", "reply sent", "nested pressed", "combobox sent"} {
 		if strings.Contains(read.Text, said) {
 			t.Fatalf("a refused press pressed: %q", said)
 		}

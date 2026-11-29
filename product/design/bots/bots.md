@@ -1581,8 +1581,9 @@ for the dynamic tasks left.
   French, Italian and Portuguese. `click` on one is refused (`BROWSER_006`),
   and so is what the runner cannot judge: a click at a point that lands in
   a frame, on a label of such a control or on anything clickable named that
-  way; Enter (with any modifier) in any field one types into, a multi-line one
-  included, unless its form says it only gets (a chat sends on Enter or
+  way; Enter (with any modifier) on anything but a link or a button that does
+  not commit (any field whatever its ARIA role, a multi-line one included),
+  unless its form says it only gets (a chat sends on Enter or
   Ctrl+Enter; a new line goes in with `type`); Space on such a control; and
   a click by ref whose point lands on such a control inside the one the ref
   names. A wrongly marked control only needs a card. A miss is
