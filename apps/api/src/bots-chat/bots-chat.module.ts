@@ -92,6 +92,7 @@ import { BotVisualToolsFactory } from './application/bot-visual-tools.factory';
 import { BotVoiceReplyResolver } from './application/bot-voice-reply.resolver';
 import { BotWaitingCardResolver } from './application/bot-waiting-card.resolver';
 import { BotWatchToolsFactory } from './application/bot-watch-tools.factory';
+import { BotWeatherToolsFactory } from './application/bot-weather-tools.factory';
 import { BotWebToolsFactory } from './application/bot-web-tools.factory';
 import { BotWhatsappAccountsResolver } from './application/bot-whatsapp-accounts.resolver';
 import { BotWhatsappGrantToolsFactory } from './application/bot-whatsapp-grant-tools.factory';
@@ -150,6 +151,7 @@ import {
   BOT_TURN_REPOSITORY,
   BOT_USAGE_REPOSITORY,
   OWNER_HOSTS,
+  WEATHER_FORECAST,
   WEB_PAGE,
 } from './bots-chat.di-tokens';
 import { AnswerBotQuestionCommandHandler } from './commands/answer-bot-question/answer-bot-question.command-handler';
@@ -246,6 +248,7 @@ import { BotToolPermissionRepository } from './database/bot-tool-permission.repo
 import { BotTurnOrmEntity } from './database/bot-turn.orm-entity';
 import { BotTurnRepository } from './database/bot-turn.repository';
 import { BotUsageRepository } from './database/bot-usage.repository';
+import { AemetWeatherGateway } from './infrastructure/aemet-weather.gateway';
 import { BotApprovalsProcessor } from './infrastructure/bot-approvals.processor';
 import { BotAttachmentRetentionProcessor } from './infrastructure/bot-attachment-retention.processor';
 import { BotBackgroundTurnsProcessor } from './infrastructure/bot-background-turns.processor';
@@ -583,6 +586,8 @@ const queryHandlers: Provider[] = [
     BotSubagentToolsFactory,
     BotSubagentRunnerFactory,
     { provide: WEB_PAGE, useClass: GuardedWebPageAdapter },
+    BotWeatherToolsFactory,
+    { provide: WEATHER_FORECAST, useClass: AemetWeatherGateway },
     ...AutomationsModule.contributeRunTargets([BotRoutineTarget]),
     BotRoutineActivityDomainEventHandler,
     BotSessionWakeDomainEventHandler,

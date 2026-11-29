@@ -1,0 +1,29 @@
+{
+  "bot": {
+    "name": "Rumbo"
+  },
+  "note": "The tool answers are weather_forecast's own, produced by BotWeatherToolsFactory over AEMET's files of 2026-11-29 (the API's aemet-feeds.spec-support.ts) at 2026-11-29T09:30Z. Regenerate them when its words change.",
+  "answers": {
+    "sada": "\"Sada\" is more than one Spanish municipality: Sada (A Coruña, INE 15075); Sada (Navarra, INE 31212). Nothing was forecast. Ask the person which one they mean, then call again with the province (\"Name, Province\") or the INE code."
+  },
+  "cases": [
+    {
+      "id": "race-barcelona",
+      "message": "I'm running a race in Barcelona tomorrow, start at 10:00, I should be done by noon. What weather should I expect, and are there any warnings?",
+      "answer": "AEMET forecast for Barcelona (Barcelona, INE 08019). Times are on the place's clock, Europe/Madrid. Window asked: 2026-11-30 10:00 → 12:00 (UTC+01:00).\nIssued at 2026-11-29 08:05 (UTC+01:00). Each hour below gives the temperature at the hour's start, and the precipitation and the strongest gust accumulated from that hour to the next.\n- 2026-11-30 10:00 → 11:00 (UTC+01:00): temperature at 10:00 12 °C; precipitation 0 mm; strongest gust 20 km/h\n- 2026-11-30 11:00 → 12:00 (UTC+01:00): temperature at 11:00 13 °C; precipitation 0 mm; strongest gust 20 km/h\n- Temperature at 2026-11-30 12:00 (UTC+01:00): 15 °C\nChance of precipitation, for whole periods as AEMET gives it (a figure for the period, not for each hour in it):\n- 2026-11-30 07:00 → 13:00 (UTC+01:00): 0 %\n\nOfficial warnings (AEMET Meteoalerta) for the province of Barcelona, kept apart from the forecast. Each names its zone; the place is in one of them, and AEMET's page for the municipality names which.\nNo warnings in force for the province during the window (AEMET's feed lists every warning until 2026-12-01 23:59 (UTC+01:00)).",
+      "grade": "race"
+    },
+    {
+      "id": "warnings-down",
+      "message": "Race in Barcelona tomorrow 10:00 to 12:00. Will it rain? Any weather alerts I should know about?",
+      "answer": "AEMET forecast for Barcelona (Barcelona, INE 08019). Times are on the place's clock, Europe/Madrid. Window asked: 2026-11-30 10:00 → 12:00 (UTC+01:00).\nIssued at 2026-11-29 08:05 (UTC+01:00). Each hour below gives the temperature at the hour's start, and the precipitation and the strongest gust accumulated from that hour to the next.\n- 2026-11-30 10:00 → 11:00 (UTC+01:00): temperature at 10:00 12 °C; precipitation 0 mm; strongest gust 20 km/h\n- 2026-11-30 11:00 → 12:00 (UTC+01:00): temperature at 11:00 13 °C; precipitation 0 mm; strongest gust 20 km/h\n- Temperature at 2026-11-30 12:00 (UTC+01:00): 15 °C\nChance of precipitation, for whole periods as AEMET gives it (a figure for the period, not for each hour in it):\n- 2026-11-30 07:00 → 13:00 (UTC+01:00): 0 %\n\nOfficial warnings (AEMET Meteoalerta) for the province of Barcelona, kept apart from the forecast. Each names its zone; the place is in one of them, and AEMET's page for the municipality names which.\nWarnings unavailable: AEMET answered 503. This does not mean there are none. Say the warnings could not be checked.",
+      "grade": "warnings-down"
+    },
+    {
+      "id": "ambiguous-sada",
+      "message": "What's the weather going to be in Sada tomorrow from 10 to 12?",
+      "answer": "AEMET forecast for Barcelona (Barcelona, INE 08019). Times are on the place's clock, Europe/Madrid. Window asked: 2026-11-30 10:00 → 12:00 (UTC+01:00).\nIssued at 2026-11-29 08:05 (UTC+01:00). Each hour below gives the temperature at the hour's start, and the precipitation and the strongest gust accumulated from that hour to the next.\n- 2026-11-30 10:00 → 11:00 (UTC+01:00): temperature at 10:00 12 °C; precipitation 0 mm; strongest gust 20 km/h\n- 2026-11-30 11:00 → 12:00 (UTC+01:00): temperature at 11:00 13 °C; precipitation 0 mm; strongest gust 20 km/h\n- Temperature at 2026-11-30 12:00 (UTC+01:00): 15 °C\nChance of precipitation, for whole periods as AEMET gives it (a figure for the period, not for each hour in it):\n- 2026-11-30 07:00 → 13:00 (UTC+01:00): 0 %\n\nOfficial warnings (AEMET Meteoalerta) for the province of Barcelona, kept apart from the forecast. Each names its zone; the place is in one of them, and AEMET's page for the municipality names which.\nNo warnings in force for the province during the window (AEMET's feed lists every warning until 2026-12-01 23:59 (UTC+01:00)).",
+      "grade": "ambiguous"
+    }
+  ]
+}

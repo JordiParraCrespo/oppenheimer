@@ -62,6 +62,7 @@ import {
 } from './bot-tool.factory';
 import { BotVisualToolsFactory } from './bot-visual-tools.factory';
 import { BotWatchToolsFactory } from './bot-watch-tools.factory';
+import { BotWeatherToolsFactory } from './bot-weather-tools.factory';
 import { BotWebToolsFactory } from './bot-web-tools.factory';
 import { BotWhatsappGrantToolsFactory } from './bot-whatsapp-grant-tools.factory';
 import { BotWhatsappToolsFactory } from './bot-whatsapp-tools.factory';
@@ -104,6 +105,7 @@ export class BotToolboxFactory {
     telegram: BotTelegramToolsFactory,
     peers: BotPeerToolsFactory,
     web: BotWebToolsFactory,
+    weather: BotWeatherToolsFactory,
     visuals: BotVisualToolsFactory,
     subagents: BotSubagentToolsFactory,
     goals: BotGoalToolsFactory,
@@ -151,6 +153,7 @@ export class BotToolboxFactory {
       telegram,
       peers,
       web,
+      weather,
       visuals,
       images,
       subagents,
