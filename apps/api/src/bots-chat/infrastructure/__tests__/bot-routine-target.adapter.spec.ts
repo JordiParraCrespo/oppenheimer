@@ -332,15 +332,18 @@ describe('BotRoutineTarget', () => {
         'another app connected since the save',
         { accountId: 'acct-2', channels: readable.channels },
       ],
-    ])('skips the run with %s, and queues nothing', async (_name, slack) => {
-      const { target, context, enqueueOnce } = setup({ event: message, slack });
-      await expect(target.decide(context)).resolves.toEqual({
-        kind: 'skip',
-        reason: 'slack_access',
-        pause: null,
-      });
-      expect(enqueueOnce).not.toHaveBeenCalled();
-    });
+    ])(
+      'skips the run with %s, pauses the routine with the reason, and queues nothing',
+      async (_name, slack) => {
+        const { target, context, enqueueOnce } = setup({ event: message, slack });
+        await expect(target.decide(context)).resolves.toEqual({
+          kind: 'skip',
+          reason: 'slack_access',
+          pause: 'slack_access_lost',
+        });
+        expect(enqueueOnce).not.toHaveBeenCalled();
+      },
+    );
 
     it('asks Slack nothing for a run nothing in Slack fired', async () => {
       const { target, context, checkSlack } = setup();

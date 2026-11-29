@@ -816,7 +816,7 @@ the bot's Slack settings, which now asks to read channels), `not_found`,
 A run the owner can no longer start is not an error to the caller: it is recorded
 on the run as `skipped` with a reason (`not_launchable`, `agent_unavailable`,
 `overlapping`, the rate caps, `missed`, `slack_access` for a Slack message whose
-channel its bot's app can no longer read when the run starts), and a reason that would repeat every time
+channel its bot's app can no longer read when the run starts, which also pauses the routine), and a reason that would repeat every time
 pauses the automation with a `pausedReason`.
 
 ## Bots

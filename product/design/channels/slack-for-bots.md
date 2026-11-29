@@ -82,8 +82,8 @@ as one more source of the inbound-events hub
   Anything else refuses the save (`AUTOMATIONS_016`), naming each channel and
   the fix. When a run starts the channel is asked again, and access lost
   since (a revoked app, removed from the channel, another app connected)
-  skips the run as `slack_access`, shown on the run and, once an hour, in
-  the bot's chat.
+  skips the run as `slack_access` and pauses the routine
+  (`slack_access_lost`), in case Slack's own notice never comes.
 - **Access lost pauses.** Slack sends nothing from a channel the app cannot
   read, so a routine left on would look healthy and never run. The app's
   token refused (the first time), the app disconnected, Slack's

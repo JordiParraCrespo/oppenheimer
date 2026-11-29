@@ -16,7 +16,7 @@ A routine with a **Slack** trigger runs on each new message in the channels you 
 
 - The app must be in each channel (`/invite` it there) and made from the current manifest, which asks to read channels. The save is refused, naming each channel and the fix, when it cannot read one; an app made before reads as needing a reinstall from the manifest on the bot's Gateways page.
 - If you disconnect the app, uninstall it or revoke its token in Slack, or the app is removed from a channel the routine watches (or the channel is archived or deleted), the routine is paused, and its card on the Routines tab and the bot's chat say why. Fix it (reconnect the app on the bot's Gateways page, or invite it back to the channel), then turn the routine back on.
-- Each run also checks the channel again as it starts; a run whose channel the app can no longer read is skipped and says so.
+- Each run also checks the channel again as it starts; a run whose channel the app can no longer read is skipped, and the routine is paused with the same explanation.
 - Left out: DMs, edits, deletions, reactions, the bot's own messages, and a message that mentions the bot, which is a question its chat answers. Another integration's post counts.
 - One run per message, even when Slack sends it again. Only messages in watched channels are kept.
 - The message reaches the bot as outside data. The run posts nothing to Slack: with nothing to say it ends quietly and you get no message.

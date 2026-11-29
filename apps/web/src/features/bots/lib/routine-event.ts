@@ -12,7 +12,6 @@ const ROUTINE_REASONS = [
   'bot_provider_missing',
   'owner_lost_access',
   'unattended',
-  'slack_access',
   'slack_access_lost',
 ] as const;
 

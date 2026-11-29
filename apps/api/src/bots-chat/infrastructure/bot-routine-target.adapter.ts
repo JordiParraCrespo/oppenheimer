@@ -55,7 +55,8 @@ class RoutineBusyError extends Error {
  * the credential that saved it. The turn queue is what holds a busy bot and
  * survives a restart, and the turn's source key makes a run dispatched twice
  * queue it once. A run a Slack message fired starts only while the bot's app
- * can still read that channel (`slack_access` otherwise). Its turn is a
+ * can still read that channel; otherwise it is skipped (`slack_access`) and
+ * the routine paused (`slack_access_lost`). Its turn is a
  * routine's, not a Slack chat's: nothing it writes is posted to Slack, and it
  * may end with `nothing_to_report`, which leaves no message and notifies nobody.
  */
@@ -88,7 +89,8 @@ export class BotRoutineTarget implements AutomationRunTargetPort<RoutineLaunch> 
       event?.source === 'slack' &&
       !(await this.slackReadable(automation.organizationId, botId, event))
     ) {
-      return { kind: 'skip', reason: 'slack_access', pause: null };
+      // Paused too, with the reason the Routines tab says: Slack's own notice may never come.
+      return { kind: 'skip', reason: 'slack_access', pause: 'slack_access_lost' };
     }
 
     const instructions = composeRunPrompt(automation.revision.prompt, event);

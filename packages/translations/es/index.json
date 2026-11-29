@@ -2273,7 +2273,6 @@
         "bot_provider_missing": "el proveedor de modelos del bot no tiene clave ni sesión",
         "owner_lost_access": "su propietario ya no puede ejecutarla",
         "unattended": "no estabas; vuelve a funcionar ahora que has vuelto",
-        "slack_access": "su app de Slack ya no puede leer ese canal",
         "slack_access_lost": "su app de Slack ya no puede leer un canal que vigila",
         "unknown": "algo salió mal"
       },
