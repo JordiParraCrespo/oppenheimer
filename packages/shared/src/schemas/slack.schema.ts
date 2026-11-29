@@ -46,16 +46,23 @@ export const SLACK_BOT_SCOPES = [
 /**
  * The events the app subscribes to: a mention in a channel, a message in its
  * DM, and a message in a public or private channel it is in, which only a
- * routine watching that channel reads, and the app taken out of a channel,
- * which pauses the routines watching it.
+ * routine watching that channel reads; and what ends its reading of one
+ * (taken out, archived, deleted) or of all (uninstalled, token revoked),
+ * which pauses the routines watching them.
  */
 export const SLACK_BOT_EVENTS = [
   'app_mention',
+  'app_uninstalled',
+  'channel_archive',
+  'channel_deleted',
   'channel_left',
+  'group_archive',
+  'group_deleted',
   'group_left',
   'message.channels',
   'message.groups',
   'message.im',
+  'tokens_revoked',
 ] as const;
 
 /** A Slack channel's id: a public or private channel (`C…`, an older private one `G…`), never a DM (`D…`). */

@@ -65,7 +65,7 @@
     "owner_lost_access": "En pausa porque su propietario ya no puede ejecutarla.",
     "bot_provider_missing": "En pausa porque el proveedor de modelos de su bot no tiene clave ni sesión. Añade una y reanúdala.",
     "cloud_key_missing": "En pausa porque su propietario no tiene clave para su proveedor en la nube, o el proveedor la rechazó. Conéctalo en Ajustes → Agentes en la nube y reanúdala.",
-    "slack_access_lost": "En pausa porque la app de Slack de su bot ya no puede leer un canal que vigila: se desconectó, Slack rechazó su token o la sacaron del canal. Arréglalo en la página Pasarelas del bot o vuelve a invitar a la app, y reanúdala."
+    "slack_access_lost": "En pausa porque la app de Slack de su bot ya no puede leer un canal que vigila: se desconectó, se desinstaló o se rechazó su token, la sacaron del canal o se archivó el canal. Arréglalo en la página Pasarelas del bot o vuelve a invitar a la app, y reanúdala."
   },
   "frequency": {
     "once": {

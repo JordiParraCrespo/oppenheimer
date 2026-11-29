@@ -961,6 +961,50 @@ describe('a message in a channel a routine watches', () => {
   });
 });
 
+describe('Slack saying a bot’s app is gone, or a watched channel is', () => {
+  const CHANNEL = 'C0ALERTS';
+
+  it.each([
+    ['uninstalled', { type: 'app_uninstalled' }],
+    ['its token revoked', { type: 'tokens_revoked', tokens: { bot: [APP_USER] } }],
+  ])('marks the app revoked when %s, which pauses its routines', async (_name, event) => {
+    const account = app();
+    const { handler, repository } = receiver([account], fakeSlack(), fakeHub([]));
+    await handler.execute(signed(eventOf(event)));
+    expect(account.isConnected).toBe(false);
+    expect(repository.saveStatus).toHaveBeenCalledTimes(1);
+    expect(account.domainEvents).toEqual([
+      expect.objectContaining({ cause: 'revoked', channel: null }),
+    ]);
+  });
+
+  it('leaves the app alone when the revoked tokens are another app’s', async () => {
+    const account = app();
+    const { handler, repository } = receiver([account], fakeSlack(), fakeHub([]));
+    await handler.execute(
+      signed(eventOf({ type: 'tokens_revoked', tokens: { bot: ['U0OTHER'] } })),
+    );
+    expect(account.isConnected).toBe(true);
+    expect(repository.saveStatus).not.toHaveBeenCalled();
+  });
+
+  it.each(['channel_archive', 'group_archive', 'channel_deleted', 'group_deleted'])(
+    'pauses the routines watching a channel Slack reports by %s',
+    async (type) => {
+      const account = app();
+      const { handler, published } = receiver(
+        [account],
+        fakeSlack(),
+        fakeHub([`${account.id}:${CHANNEL}`]),
+      );
+      await handler.execute(signed(eventOf({ type, channel: CHANNEL })));
+      expect(published).toEqual([
+        expect.objectContaining({ cause: 'left_channel', channel: CHANNEL }),
+      ]);
+    },
+  );
+});
+
 describe('a bot’s Slack app losing access to every channel it watches', () => {
   const lost = (account: SlackAccountEntity) =>
     account.domainEvents.filter((event) => event instanceof SlackAccessLostDomainEvent);

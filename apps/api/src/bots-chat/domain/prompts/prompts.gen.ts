@@ -2563,7 +2563,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "routines/wake.saved": "Your routine \"{{name}}\" was saved.",
   "routines/wake.changed": "Your routine \"{{name}}\" was changed.",
   "routines/wake.paused": "Your routine \"{{name}}\" was paused.",
-  "routines/wake.paused-no-slack": "Your routine \"{{name}}\" was paused: your Slack app can no longer read a channel it watches (disconnected, its token refused, or removed from the channel). It stays paused until the person fixes that and turns it back on.",
+  "routines/wake.paused-no-slack": "Your routine \"{{name}}\" was paused: your Slack app can no longer read a channel it watches (disconnected, uninstalled or its token refused, removed from the channel, or the channel archived). It stays paused until the person fixes that and turns it back on.",
   "routines/wake.paused-no-provider": "Your routine \"{{name}}\" was paused: your model provider has no key or sign-in, so it could not run.",
   "routines/wake.resumed": "Your routine \"{{name}}\" was resumed.",
   "routines/wake.deleted": "Your routine \"{{name}}\" was deleted.",

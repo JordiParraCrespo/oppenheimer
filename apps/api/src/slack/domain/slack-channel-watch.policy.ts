@@ -149,12 +149,41 @@ export function slackWatchedMessage(
 }
 
 /**
- * The channel the app was taken out of, when an event says so: Slack's
- * `channel_left` for a public channel and `group_left` for a private one,
- * sent to the app itself. Null for any other event.
+ * The events that end the app's reading of one channel: taken out of it
+ * (`channel_left`, `group_left`), or the channel archived or deleted.
+ */
+const CHANNEL_LOST = new Set([
+  'channel_left',
+  'group_left',
+  'channel_archive',
+  'group_archive',
+  'channel_deleted',
+  'group_deleted',
+]);
+
+/**
+ * The channel the app can no longer read, when an event says so: taken out
+ * of it, or the channel archived or deleted. Null for any other event.
  */
 export function slackChannelLeft(event: { type: string; channel?: unknown }): string | null {
-  if (event.type !== 'channel_left' && event.type !== 'group_left') return null;
+  if (!CHANNEL_LOST.has(event.type)) return null;
   const { channel } = event;
   return typeof channel === 'string' && SLACK_CHANNEL_ID_PATTERN.test(channel) ? channel : null;
+}
+
+/**
+ * Whether an event says the app itself is gone from the workspace: uninstalled
+ * (`app_uninstalled`), or its bot token revoked (`tokens_revoked` naming its
+ * bot user). Slack sends nothing more after either, so this is the one
+ * moment a routine watching its channels can be told.
+ */
+export function slackAppGone(
+  account: { botUserId: string },
+  event: { type: string; tokens?: unknown },
+): boolean {
+  if (event.type === 'app_uninstalled') return true;
+  if (event.type !== 'tokens_revoked') return false;
+  const tokens = event.tokens !== null && typeof event.tokens === 'object' ? event.tokens : {};
+  const bot = (tokens as { bot?: unknown }).bot;
+  return Array.isArray(bot) && bot.includes(account.botUserId);
 }

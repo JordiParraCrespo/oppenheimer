@@ -36353,6 +36353,7 @@
               "owner_lost_access",
               "bot_provider_missing",
               "cloud_key_missing",
+              "slack_access_lost",
               null
             ],
             "nullable": true
@@ -36493,6 +36494,7 @@
               "owner_lost_access",
               "bot_provider_missing",
               "cloud_key_missing",
+              "slack_access_lost",
               null
             ],
             "nullable": true

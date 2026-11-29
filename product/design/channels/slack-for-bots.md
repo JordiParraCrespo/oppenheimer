@@ -86,8 +86,9 @@ as one more source of the inbound-events hub
   the bot's chat.
 - **Access lost pauses.** Slack sends nothing from a channel the app cannot
   read, so a routine left on would look healthy and never run. The app's
-  token refused (the first time), the app disconnected, or Slack's
-  `channel_left`/`group_left` for a watched channel pauses the routines
+  token refused (the first time), the app disconnected, Slack's
+  `app_uninstalled` or `tokens_revoked`, or `channel_left`, `group_left`,
+  the channel archived or deleted for a watched channel pauses the routines
   watching it with `slack_access_lost`, which the routine's card on the
   Routines tab and the bot's chat say; the person fixes it and resumes.
 - **What counts.** A message someone writes, a shared file, a reply also
@@ -107,8 +108,9 @@ as one more source of the inbound-events hub
   writes is posted to Slack, and with nothing to say it ends with
   `nothing_to_report`, which leaves no message and notifies nobody.
 - **The manifest** asks for `channels:history`, `groups:history`,
-  `channels:read` and `groups:read`, the two message events and
-  `channel_left`/`group_left`; an app made
+  `channels:read` and `groups:read`, the two message events, and the events
+  that end its reading (`app_uninstalled`, `tokens_revoked`, a channel left,
+  archived or deleted); an app made
   before them reads as `missing_scope` until reinstalled from it.
 
 ## 3. Who may ask

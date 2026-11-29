@@ -7,7 +7,11 @@ import { FindWatchedSubjectsQuery } from '../../automations/queries/find-watched
 import { ReceiveInboundDeliveryCommand } from '../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
 import type { SlackAccountRepositoryPort } from '../database/slack-account.repository.port';
 import type { SlackAccountEntity } from '../domain/slack-account.entity';
-import { slackChannelLeft, slackWatchedMessage } from '../domain/slack-channel-watch.policy';
+import {
+  slackAppGone,
+  slackChannelLeft,
+  slackWatchedMessage,
+} from '../domain/slack-channel-watch.policy';
 import type { SlackEvent } from '../domain/slack-inbound.policy';
 import {
   SLACK_DELIVERY_EVENT,
@@ -21,8 +25,9 @@ import { SLACK_ACCOUNT_REPOSITORY } from '../slack.di-tokens';
  * channel, and kept nowhere when none does. The hub refuses it twice by
  * Slack's event id and by the message itself (its digest), so a retry Slack
  * sends because the first answer was slow fires nothing again. The app taken
- * out of a watched channel (`channel_left`, `group_left`) says so, and the
- * routines watching it are paused with the reason.
+ * out of a watched channel, or the channel archived or deleted, says so, and
+ * the routines watching it are paused with the reason; the app uninstalled or
+ * its token revoked reads `revoked`, which pauses every routine on its channels.
  */
 @Injectable()
 export class SlackChannelWatchResolver {
@@ -38,6 +43,14 @@ export class SlackChannelWatchResolver {
     eventId: unknown,
     correlationId: string | undefined,
   ): Promise<void> {
+    if (slackAppGone(account, event)) {
+      // Recorded as a refused token is: the app reads `revoked`, and its routines pause.
+      if (account.isConnected) {
+        account.revoke('Slack says the app was uninstalled or its token revoked');
+        await this.accounts.saveStatus(account);
+      }
+      return;
+    }
     const left = slackChannelLeft(event);
     if (left) {
       if (!(await this.watched(account, left))) return;
