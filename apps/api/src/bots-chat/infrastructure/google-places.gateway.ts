@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
@@ -13,6 +14,7 @@ import {
   type PlaceCandidate,
   type PlaceDetails,
   type PlaceSearch,
+  type PlacesAccess,
   type PlacesPort,
   PlacesUnavailableError,
 } from './places.port';
@@ -51,14 +53,14 @@ const HOURS_FIELDS = [
 ];
 
 /**
- * One deployment key, one Google Cloud project: every call counts against
- * it, so there is one bucket. Google's default quota for Places API (New) is
- * 600 calls a minute per method per project; the budget keeps the two
- * methods together under half of one, so a bot never meets Google's refusal
- * on a default quota. A turn makes at most eight calls
- * (`PLACE_SEARCHES_PER_TURN` and `PLACE_LOOKUPS_PER_TURN`).
+ * Each workspace's key is its own Google Cloud project, and every call counts
+ * against it, so a key is a bucket of its own (a digest, never the key).
+ * Google's default quota for Places API (New) is 600 calls a minute per
+ * method per project; the budget keeps the two methods together under half
+ * of one, so a bot never meets Google's refusal on a default quota. A turn
+ * makes at most eight calls (`PLACE_SEARCHES_PER_TURN` and
+ * `PLACE_LOOKUPS_PER_TURN`).
  */
-const BUCKET = 'project';
 const LIMITS = {
   maxInFlight: 4,
   maxQueued: 20,
@@ -67,14 +69,14 @@ const LIMITS = {
 };
 
 /**
- * Google Places API (New), read-only, on the deployment's key
- * (`BOTS_GOOGLE_PLACES_KEY`), sent as `X-Goog-Api-Key` with a field mask on
- * every call (`places.googleapis.com/v1`).
+ * Google Places API (New), read-only, on the workspace's own key (Settings →
+ * Model providers), sent as `X-Goog-Api-Key` with a field mask on every call
+ * (`places.googleapis.com/v1`), so Google bills the workspace's project.
  *
  * The rate-limit budget:
  *
- * - **What is counted.** Calls per project, per method; the key is the
- *   project, so every call carries the one bucket `project`.
+ * - **What is counted.** Calls per project, per method; a key is a project,
+ *   so every call carries its key's bucket, `key:<digest>`.
  * - **The windows.** 600 a minute per method by default (the project's quota
  *   page can lower or raise it); no remaining-calls header.
  * - **How it says stop.** `429` with `{ "error": { "status":
@@ -102,12 +104,12 @@ export class GooglePlacesGateway implements PlacesPort {
     );
   }
 
-  isConfigured(): boolean {
-    return Boolean(this.apiKey);
-  }
-
-  async search(search: PlaceSearch, signal: AbortSignal): Promise<PlaceCandidate[]> {
-    const body = await this.call('POST', '/v1/places:searchText', SEARCH_FIELDS, signal, {
+  async search(
+    access: PlacesAccess,
+    search: PlaceSearch,
+    signal: AbortSignal,
+  ): Promise<PlaceCandidate[]> {
+    const body = await this.call(access, 'POST', '/v1/places:searchText', SEARCH_FIELDS, signal, {
       textQuery: search.textQuery,
       pageSize: SEARCH_RESULTS,
       ...(search.languageCode ? { languageCode: search.languageCode } : {}),
@@ -126,6 +128,7 @@ export class GooglePlacesGateway implements PlacesPort {
   }
 
   async details(
+    access: PlacesAccess,
     placeId: string,
     options: { hours: boolean; languageCode?: string },
     signal: AbortSignal,
@@ -135,6 +138,7 @@ export class GooglePlacesGateway implements PlacesPort {
       ? `?languageCode=${encodeURIComponent(options.languageCode)}`
       : '';
     const body = await this.call(
+      access,
       'GET',
       `/v1/places/${encodeURIComponent(placeId)}${query}`,
       fields,
@@ -150,18 +154,17 @@ export class GooglePlacesGateway implements PlacesPort {
    * own words.
    */
   private async call(
+    { apiKey }: PlacesAccess,
     method: 'GET' | 'POST',
     path: string,
     fieldMask: string,
     signal: AbortSignal,
     body?: unknown,
   ): Promise<unknown> {
-    const apiKey = this.apiKey;
-    if (!apiKey) throw new PlacesUnavailableError('no Places key');
     let exchanged: { response: Response; errorBody: string | null };
     try {
       exchanged = await this.limiter.exchange(
-        BUCKET,
+        keyBucket(apiKey),
         () =>
           fetch(`${this.baseUrl}${path}`, {
             method,
@@ -200,15 +203,16 @@ export class GooglePlacesGateway implements PlacesPort {
     }
   }
 
-  private get apiKey(): string | undefined {
-    return this.configService.get<string>('bots.googlePlacesKey');
-  }
-
   private get baseUrl(): string {
     return (
       this.configService.get<string>('bots.googlePlacesUrl') ?? 'https://places.googleapis.com'
     ).replace(/\/+$/, '');
   }
+}
+
+/** A key's bucket: a digest of it, never the key. */
+function keyBucket(apiKey: string): string {
+  return `key:${createHash('sha256').update(apiKey).digest('hex').slice(0, 16)}`;
 }
 
 const readRateRefusal: RefusalReader = (errorBody) => ({

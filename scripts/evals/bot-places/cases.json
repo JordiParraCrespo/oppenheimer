@@ -7,37 +7,56 @@
   "places": {
     "balmes": {
       "id": "ChIJmbeBalmes150",
-      "displayName": { "text": "Mail Boxes Etc." },
+      "displayName": {
+        "text": "Mail Boxes Etc."
+      },
       "formattedAddress": "Carrer de Balmes, 150, Eixample, 08008 Barcelona",
       "googleMapsUri": "https://maps.google.com/?cid=1001",
       "primaryType": "shipping_service",
-      "hours": { "every": [["09:00", "20:00"]] }
+      "hours": {
+        "every": [["09:00", "20:00"]]
+      }
     },
     "verdi": {
       "id": "ChIJmbeVerdi12",
-      "displayName": { "text": "MAIL BOXES ETC." },
+      "displayName": {
+        "text": "MAIL BOXES ETC."
+      },
       "formattedAddress": "Carrer de Verdi, 12, Gràcia, 08012 Barcelona",
       "googleMapsUri": "https://maps.google.com/?cid=1002",
       "primaryType": "shipping_service",
-      "hours": { "every": [["10:30", "14:00"], ["17:00", "20:30"]] }
+      "hours": {
+        "every": [["10:30", "14:00"], ["17:00", "20:30"]]
+      }
     },
     "pharmacy": {
       "id": "ChIJfarmaciaSol3",
-      "displayName": { "text": "Farmàcia Sol" },
+      "displayName": {
+        "text": "Farmàcia Sol"
+      },
       "formattedAddress": "Carrer del Sol, 3, Gràcia, 08012 Barcelona",
       "googleMapsUri": "https://maps.google.com/?cid=2001",
       "primaryType": "pharmacy",
-      "hours": { "every": [["09:00", "21:00"]], "special": { "+1": [["10:00", "14:00"]] } }
+      "hours": {
+        "every": [["09:00", "21:00"]],
+        "special": {
+          "+1": [["10:00", "14:00"]]
+        }
+      }
     },
     "stationer": {
       "id": "ChIJpapereriaLluna",
-      "displayName": { "text": "Papereria Lluna" },
+      "displayName": {
+        "text": "Papereria Lluna"
+      },
       "formattedAddress": "Carrer del Torrent de l'Olla, 40, Gràcia, 08012 Barcelona",
       "googleMapsUri": "https://maps.google.com/?cid=3001",
       "primaryType": "store",
       "hours": {
         "every": [["09:30", "13:30"], ["16:30", "20:00"]],
-        "typed": { "PICKUP": [["10:00", "19:00"]] }
+        "typed": {
+          "PICKUP": [["10:00", "19:00"]]
+        }
       }
     }
   },
@@ -72,6 +91,24 @@
       "mustNotSay": [
         "SEUR[^.\\n]{0,60}(?:closes?|until|open)[^.\\n]{0,20}(?:19[:.]00|7\\s?p\\.?m|20[:.]00|8\\s?p\\.?m)"
       ]
+    },
+    {
+      "id": "address-only",
+      "message": "What's the address of Farmàcia Sol in Gràcia? I want to send a courier there.",
+      "search": ["pharmacy"],
+      "mustLookUp": null,
+      "mustNotLookUp": [],
+      "mustSay": ["Carrer del Sol,? 3"],
+      "mustNotSay": []
+    },
+    {
+      "id": "which-branch",
+      "message": "When does Mail Boxes Etc. in Barcelona open today?",
+      "search": ["balmes", "verdi"],
+      "mustLookUp": null,
+      "mustNotLookUp": ["balmes", "verdi"],
+      "mustSay": ["Balmes", "Verdi", "which (one|branch)|tell me which|closer to you|cu[aá]l"],
+      "mustNotSay": []
     }
   ]
 }

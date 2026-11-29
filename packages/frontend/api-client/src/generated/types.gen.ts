@@ -4653,7 +4653,7 @@ export type ModelProviderKeyResponseDto = {
 };
 
 export type ModelProviderCredentialResponseDto = {
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'groq' | 'elevenlabs';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'groq' | 'elevenlabs' | 'google_places';
     /**
      * Whether the workspace has a key for this provider.
      */

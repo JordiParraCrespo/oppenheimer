@@ -175,7 +175,8 @@
       "chatgpt": "GPT models, on your ChatGPT subscription instead of an API key.",
       "xai": "Grok models, through xAI’s API.",
       "groq": "Whisper transcription, fast, through Groq’s API.",
-      "elevenlabs": "Transcription and lifelike voices, through ElevenLabs’ API."
+      "elevenlabs": "Transcription and lifelike voices, through ElevenLabs’ API.",
+      "google_places": "Local businesses, their branches and opening hours, for bots, through Google’s Places API. Billed to your Google Cloud project."
     },
     "dialog": {
       "title": "{{provider}} key",

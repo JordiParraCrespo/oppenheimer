@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { TurnCredentialsPort } from '../../../bots/application/turn-credentials.port';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
 import { placeCandidatesOf, placeDetailsOf } from '../../infrastructure/google-places.util';
@@ -110,14 +111,23 @@ const PHARMACY = {
   ],
 };
 
+/** The workspace's Google Places key, as Settings → Model providers holds it. */
+const KEY = { apiKey: 'workspace-places-key', keyId: 'key-1' };
+
 function setup(details: PlaceDetails | null = placeDetailsOf(PHARMACY), configured = true) {
   const places = {
-    isConfigured: vi.fn(() => configured),
     search: vi.fn<PlacesPort['search']>(async () => placeCandidatesOf(TWO_BRANCHES)),
     details: vi.fn<PlacesPort['details']>(async () => details),
   };
-  const [search, lookup] = new BotPlacesToolsFactory(places).definitions();
-  return { places, search, lookup };
+  const credentials = {
+    has: vi.fn<TurnCredentialsPort['has']>(async () => configured),
+    forTurn: vi.fn<TurnCredentialsPort['forTurn']>(async () => KEY),
+  };
+  const [search, lookup] = new BotPlacesToolsFactory(
+    places,
+    credentials as unknown as TurnCredentialsPort,
+  ).definitions();
+  return { places, credentials, search, lookup };
 }
 
 beforeEach(() => {
@@ -154,6 +164,7 @@ describe('places_search', () => {
         { signal },
       );
     expect(places.search).toHaveBeenCalledWith(
+      KEY,
       { textQuery: 'Mail Boxes Etc. in Gràcia, Barcelona', near: null },
       signal,
     );
@@ -170,6 +181,7 @@ describe('places_search', () => {
       { signal },
     );
     expect(places.search).toHaveBeenCalledWith(
+      KEY,
       {
         textQuery: 'Mail Boxes Etc.',
         near: { latitude: 41.4036, longitude: 2.1589, radiusMeters: 2000 },
@@ -202,11 +214,24 @@ describe('places_search', () => {
     expect(places.search).toHaveBeenCalledTimes(PLACE_SEARCHES_PER_TURN);
   });
 
-  it('sends the bot to web search when the deployment has no key, calling nothing', async () => {
-    const { places, search } = setup(null, false);
+  it('sends the bot to web search when the workspace has no key, opening and calling nothing', async () => {
+    const { places, credentials, search, lookup } = setup(null, false);
     const { content } = await search.bind(context()).run({ query: 'Correos' }, { signal });
-    expect(content).toContain('not set up on this deployment');
+    expect(content).toContain('This workspace has no Google Places key.');
+    expect(content).toContain('Settings → Model providers');
+    const details = await lookup.bind(context()).run({ placeId: 'ChIJa' }, { signal });
+    expect(details.content).toContain('This workspace has no Google Places key.');
+    expect(credentials.has).toHaveBeenCalledWith('org-1', 'google_places');
+    expect(credentials.forTurn).not.toHaveBeenCalled();
     expect(places.search).not.toHaveBeenCalled();
+    expect(places.details).not.toHaveBeenCalled();
+  });
+
+  it('calls Google on the workspace’s own key, never another workspace’s', async () => {
+    const { places, credentials, search } = setup();
+    await search.bind(context()).run({ query: 'Correos' }, { signal });
+    expect(credentials.forTurn).toHaveBeenCalledWith('org-1', 'google_places', expect.any(Date));
+    expect(places.search.mock.calls[0]?.[0]).toBe(KEY);
   });
 
   it('says a Google failure in words', async () => {
@@ -224,7 +249,7 @@ describe('place_details', () => {
     const { content } = await lookup
       .bind(context())
       .run({ placeId: 'ChIJfarmaciasol', date: '2026-12-08' }, { signal });
-    expect(places.details).toHaveBeenCalledWith('ChIJfarmaciasol', { hours: true }, signal);
+    expect(places.details).toHaveBeenCalledWith(KEY, 'ChIJfarmaciasol', { hours: true }, signal);
     expect(content).toContain(
       'Opening hours on 2026-12-08 (Tuesday), local to the place: 10:00–14:00.',
     );
@@ -379,7 +404,7 @@ describe('place_details', () => {
     const { content } = await lookup
       .bind(context())
       .run({ placeId: 'ChIJfarmaciasol', hours: false }, { signal });
-    expect(places.details).toHaveBeenCalledWith('ChIJfarmaciasol', { hours: false }, signal);
+    expect(places.details).toHaveBeenCalledWith(KEY, 'ChIJfarmaciasol', { hours: false }, signal);
     expect(content).toContain('Hours were not asked for.');
     expect(content).not.toContain('Opening hours on');
   });

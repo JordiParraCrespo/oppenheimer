@@ -25,7 +25,6 @@ describe('resolveCapabilities', () => {
       voice_transcription: false,
       voice_synthesis: false,
       session_previews: false,
-      places_lookup: false,
     });
   });
 

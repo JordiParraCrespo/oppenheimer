@@ -12,9 +12,15 @@
 // Dates in the fixtures are offsets from today in Barcelona ("+1" is
 // tomorrow), so a holiday is always inside the seven days Google dates.
 //
-// A case is right when the turn looked up `mustLookUp` and none of
-// `mustNotLookUp` (hours of the resolved branch only), and its answer
+// A case is right when the turn looked up `mustLookUp` (if it names one) and
+// none of `mustNotLookUp` (hours of the resolved branch only), and its answer
 // matches every `mustSay` and none of `mustNotSay`.
+//
+// It also prices the runs: the fake port counts each call by what Google
+// bills it as (Text Search Pro, Place Details Pro, Place Details Enterprise),
+// and the report gives billed calls per question, a question's cost at list
+// price, how many questions a month Google's free calls cover, and a month's
+// bill at 300 to 10,000 questions.
 //
 //   pnpm eval:bot-places                         every case, 3 runs each
 //   pnpm eval:bot-places --case holiday-hours --runs 1
@@ -23,6 +29,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { TurnCredentialsPort } from '../../../apps/api/src/bots/application/turn-credentials.port';
 import { BotPlacesToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-places-tools.factory';
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/bot-tool.factory';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
@@ -59,7 +66,8 @@ interface Case {
   id: string;
   message: string;
   search: string[];
-  mustLookUp: string;
+  /** The place the turn must read, or null when the answer needs no `place_details`. */
+  mustLookUp: string | null;
   mustNotLookUp: string[];
   mustSay: string[];
   mustNotSay: string[];
@@ -124,17 +132,62 @@ function googlePlaceOf(place: FixturePlace, today: string) {
   };
 }
 
-function placesPort(data: Cases, item: Case, today: string): PlacesPort {
+/**
+ * What Google bills a call as (Places API (New), by the richest field the
+ * production field masks ask): a search is Text Search Pro, a place without
+ * hours Place Details Pro, a place with hours Place Details Enterprise.
+ */
+type Sku = 'textSearchPro' | 'placeDetailsPro' | 'placeDetailsEnterprise';
+
+/**
+ * Google's list price per SKU, from the pricing list read on 2026-11-29
+ * (developers.google.com/maps/billing-and-pricing/pricing): the calls free
+ * each month, then USD per 1,000 in the first paid tier (up to 100,000).
+ */
+const PRICES: Record<Sku, { label: string; freePerMonth: number; perThousand: number }> = {
+  textSearchPro: { label: 'Text Search Pro', freePerMonth: 5_000, perThousand: 32 },
+  placeDetailsPro: { label: 'Place Details Pro', freePerMonth: 5_000, perThousand: 17 },
+  placeDetailsEnterprise: {
+    label: 'Place Details Enterprise',
+    freePerMonth: 1_000,
+    perThousand: 20,
+  },
+};
+const SKUS = Object.keys(PRICES) as Sku[];
+
+/** A fake Places port over the fixtures, counting each call by what Google would bill it as. */
+function placesPort(
+  data: Cases,
+  item: Case,
+  today: string,
+): { port: PlacesPort; billed: Record<Sku, number> } {
   const google = Object.fromEntries(
     Object.values(data.places).map((place) => [place.id, googlePlaceOf(place, today)]),
   );
-  return {
-    isConfigured: () => true,
-    search: async () =>
-      placeCandidatesOf({ places: item.search.map((key) => google[data.places[key].id]) }),
-    details: async (placeId) => (google[placeId] ? placeDetailsOf(google[placeId]) : null),
+  const billed: Record<Sku, number> = {
+    textSearchPro: 0,
+    placeDetailsPro: 0,
+    placeDetailsEnterprise: 0,
   };
+  const port: PlacesPort = {
+    search: async () => {
+      billed.textSearchPro += 1;
+      return placeCandidatesOf({ places: item.search.map((key) => google[data.places[key].id]) });
+    },
+    details: async (_access, placeId, options) => {
+      if (options.hours) billed.placeDetailsEnterprise += 1;
+      else billed.placeDetailsPro += 1;
+      return google[placeId] ? placeDetailsOf(google[placeId]) : null;
+    },
+  };
+  return { port, billed };
 }
+
+/** The workspace's key, as Settings → Model providers would hand it to a call. */
+const CREDENTIALS = {
+  has: async () => true,
+  forTurn: async () => ({ apiKey: 'eval-places-key' }),
+} as unknown as TurnCredentialsPort;
 
 function context(): BotToolContext {
   return {
@@ -154,7 +207,9 @@ function context(): BotToolContext {
 }
 
 function placesTools(port: PlacesPort): EvalTool[] {
-  const bound = new BotPlacesToolsFactory(port).definitions().map((d) => d.bind(context()));
+  const bound = new BotPlacesToolsFactory(port, CREDENTIALS)
+    .definitions()
+    .map((d) => d.bind(context()));
   return bound.map((tool) => ({
     name: tool.name,
     description: tool.description,
@@ -189,9 +244,8 @@ const WEB: EvalTool[] = [
 async function runOnce(via: ReturnType<typeof transport>, data: Cases, item: Case) {
   const now = new Date();
   const today = placeToday(now, 60, ZONE);
-  const tools = process.argv.includes('--baseline')
-    ? WEB
-    : [...placesTools(placesPort(data, item, today)), ...WEB];
+  const places = placesPort(data, item, today);
+  const tools = process.argv.includes('--baseline') ? WEB : [...placesTools(places.port), ...WEB];
   const system = composeBotSystemPrompt({
     name: data.bot.name,
     description: data.bot.description,
@@ -220,7 +274,9 @@ async function runOnce(via: ReturnType<typeof transport>, data: Cases, item: Cas
     .map((call) => String((call.input as { placeId?: string } | undefined)?.placeId ?? ''));
   const idOf = (key: string) => data.places[key].id;
   const misses: string[] = [];
-  if (!lookedUp.includes(idOf(item.mustLookUp))) misses.push(`did not look up ${item.mustLookUp}`);
+  if (item.mustLookUp && !lookedUp.includes(idOf(item.mustLookUp))) {
+    misses.push(`did not look up ${item.mustLookUp}`);
+  }
   for (const key of item.mustNotLookUp) {
     if (lookedUp.includes(idOf(key))) misses.push(`looked up ${key}`);
   }
@@ -234,9 +290,57 @@ async function runOnce(via: ReturnType<typeof transport>, data: Cases, item: Cas
     right: misses.length === 0,
     misses,
     calls: turn.calls.map((call) => call.tool),
+    billed: places.billed,
     answer: turn.answer,
     stopped: turn.stopped,
   };
+}
+
+const usd = (value: number) => `$${value.toFixed(value < 1 ? 4 : 2)}`;
+
+/** A month's bill for `questions` questions at `perQuestion` billed calls each: past each SKU's free calls, at its first tier. */
+function monthlyCost(perQuestion: Record<Sku, number>, questions: number): number {
+  return SKUS.reduce((sum, sku) => {
+    const calls = perQuestion[sku] * questions;
+    return sum + (Math.max(0, calls - PRICES[sku].freePerMonth) * PRICES[sku].perThousand) / 1_000;
+  }, 0);
+}
+
+/**
+ * What the runs cost at Google's list prices: billed calls per question, by
+ * case and overall, what one question costs with no free calls left, how many
+ * questions a month the free calls cover, and a month's bill at a few volumes.
+ */
+function costReport(results: { id: string; billed: Record<Sku, number> }[]): void {
+  const average = (runs: { billed: Record<Sku, number> }[]) =>
+    Object.fromEntries(
+      SKUS.map((sku) => [sku, runs.reduce((sum, run) => sum + run.billed[sku], 0) / runs.length]),
+    ) as Record<Sku, number>;
+  const priceOf = (perQuestion: Record<Sku, number>) =>
+    SKUS.reduce((sum, sku) => sum + (perQuestion[sku] * PRICES[sku].perThousand) / 1_000, 0);
+  console.log('\nCost at Google list prices (2026-11-29), billed calls per question:');
+  console.log(
+    `  ${'case'.padEnd(20)} ${SKUS.map((sku) => PRICES[sku].label.padEnd(25)).join('')}per question`,
+  );
+  for (const id of [...new Set(results.map((run) => run.id))]) {
+    const perQuestion = average(results.filter((run) => run.id === id));
+    console.log(
+      `  ${id.padEnd(20)} ${SKUS.map((sku) => perQuestion[sku].toFixed(2).padEnd(25)).join('')}${usd(priceOf(perQuestion))}`,
+    );
+  }
+  const overall = average(results);
+  console.log(
+    `  ${'all'.padEnd(20)} ${SKUS.map((sku) => overall[sku].toFixed(2).padEnd(25)).join('')}${usd(priceOf(overall))}`,
+  );
+  const freeQuestions = Math.min(
+    ...SKUS.filter((sku) => overall[sku] > 0).map((sku) => PRICES[sku].freePerMonth / overall[sku]),
+  );
+  console.log(`  Free each month: about ${Math.floor(freeQuestions)} questions like these.`);
+  for (const questions of [300, 1_000, 3_000, 10_000]) {
+    console.log(
+      `  ${String(questions).padStart(6)} questions a month: ${usd(monthlyCost(overall, questions))}`,
+    );
+  }
 }
 
 async function main(): Promise<void> {
@@ -264,6 +368,7 @@ async function main(): Promise<void> {
       console.log(`      ${JSON.stringify(run.answer.slice(0, 300))}`);
     }
   }
+  costReport(results);
   const right = results.filter((run) => run.right).length;
   console.log(
     `\n${via.model} (${via.engine}): ${right}/${results.length} runs right; ${failed} of ${cases.length} cases failed.`,

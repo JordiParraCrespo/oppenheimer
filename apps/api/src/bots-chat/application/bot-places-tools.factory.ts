@@ -1,5 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod/v4';
+import type {
+  TurnCredential,
+  TurnCredentialsPort,
+} from '../../bots/application/turn-credentials.port';
+import { TURN_CREDENTIALS } from '../../bots/bots.di-tokens';
 import { PLACES } from '../bots-chat.di-tokens';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { fenceUntrusted } from '../domain/bot-tool-text.policy';
@@ -62,7 +67,8 @@ const languageCode = z
   .describe(promptText('web/tools-places.places-search-language'));
 
 /**
- * Local businesses, read-only, on Google Places (New): `places_search` finds
+ * Local businesses, read-only, on Google Places (New) with the workspace's
+ * own key (Settings → Model providers): `places_search` finds
  * the candidates for a name, with the addresses that tell branches of one
  * name apart and no hours, and `place_details` reads the one branch the
  * turn settled on, its hours on one local date included. The two steps are
@@ -81,7 +87,19 @@ export class BotPlacesToolsFactory implements BotToolArea {
   /** Where Settings → Permissions lists these tools. */
   readonly group = 'web' as const;
 
-  constructor(@Inject(PLACES) private readonly places: PlacesPort) {}
+  constructor(
+    @Inject(PLACES) private readonly places: PlacesPort,
+    @Inject(TURN_CREDENTIALS) private readonly credentials: TurnCredentialsPort,
+  ) {}
+
+  /**
+   * The workspace's Google Places key (Settings → Model providers), opened for
+   * one call, or null when it has none: the tools then say so and spend nothing.
+   */
+  private async keyOf(organizationId: string): Promise<TurnCredential | null> {
+    if (!(await this.credentials.has(organizationId, 'google_places'))) return null;
+    return this.credentials.forTurn(organizationId, 'google_places', new Date());
+  }
 
   definitions(): readonly BotToolDefinition[] {
     return [
@@ -103,7 +121,8 @@ export class BotPlacesToolsFactory implements BotToolArea {
           languageCode,
         }),
         run: async (input, context, signal) => {
-          if (!this.places.isConfigured()) return promptText('web/tools-places.not-configured');
+          const access = await this.keyOf(context.organizationId);
+          if (!access) return promptText('web/tools-places.not-configured');
           if (!context.budget.take('places_search', PLACE_SEARCHES_PER_TURN)) {
             return promptText('web/tools-places.searches-refused-turn-has', {
               searchesPerTurn: String(PLACE_SEARCHES_PER_TURN),
@@ -112,7 +131,7 @@ export class BotPlacesToolsFactory implements BotToolArea {
           const { search, line } = searchOf(input);
           let found: PlaceCandidate[];
           try {
-            found = await this.places.search(search, signal);
+            found = await this.places.search(access, search, signal);
           } catch (error) {
             return failed(error);
           }
@@ -153,7 +172,8 @@ export class BotPlacesToolsFactory implements BotToolArea {
           languageCode,
         }),
         run: async (input, context, signal) => {
-          if (!this.places.isConfigured()) return promptText('web/tools-places.not-configured');
+          const access = await this.keyOf(context.organizationId);
+          if (!access) return promptText('web/tools-places.not-configured');
           if (!context.budget.take('place_details', PLACE_LOOKUPS_PER_TURN)) {
             return promptText('web/tools-places.lookups-refused-turn-has', {
               lookupsPerTurn: String(PLACE_LOOKUPS_PER_TURN),
@@ -162,6 +182,7 @@ export class BotPlacesToolsFactory implements BotToolArea {
           let place: PlaceDetails | null;
           try {
             place = await this.places.details(
+              access,
               input.placeId,
               {
                 hours: input.hours,

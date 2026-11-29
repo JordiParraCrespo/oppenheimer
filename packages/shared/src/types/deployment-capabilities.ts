@@ -42,10 +42,6 @@
  *
  * `session_previews` says whether sessions' dev servers can be opened from
  * the console: a preview domain (`PREVIEW_BASE_URL`) the relay serves them on.
- *
- * `places_lookup` says whether bots can look up a local business's branch and
- * opening hours on Google Places (`BOTS_GOOGLE_PLACES_KEY`), for the startup
- * log; the tools themselves refuse without it.
  */
 export const DEPLOYMENT_CAPABILITIES = [
   'google_oauth',
@@ -64,7 +60,6 @@ export const DEPLOYMENT_CAPABILITIES = [
   'cloud_agents',
   'slack',
   'session_previews',
-  'places_lookup',
 ] as const;
 
 export type DeploymentCapability = (typeof DEPLOYMENT_CAPABILITIES)[number];

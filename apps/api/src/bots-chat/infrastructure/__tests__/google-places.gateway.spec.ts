@@ -3,7 +3,7 @@ import { GooglePlacesGateway } from '../google-places.gateway';
 import { PlacesUnavailableError } from '../places.port';
 
 /**
- * Google Places (New) against a `fetch` double: the key and the field mask
+ * Google Places (New) against a `fetch` double: the workspace's key and the field mask
  * every call carries (a search asks no hours, a place asks hours only when
  * told to, since Google bills by the richest field), a shared point as a
  * location bias and nothing else, Google's answers read into the port's
@@ -18,15 +18,15 @@ function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status });
 }
 
-function gateway(key: string | null = 'places-test-key'): GooglePlacesGateway {
-  const values: Record<string, string | undefined> = {
-    'bots.googlePlacesKey': key ?? undefined,
-    'bots.googlePlacesUrl': 'https://places.test/',
-  };
+function gateway(): GooglePlacesGateway {
+  const values: Record<string, string> = { 'bots.googlePlacesUrl': 'https://places.test/' };
   return new GooglePlacesGateway({
     get: (name: string) => values[name],
   } as unknown as ConfigService);
 }
+
+/** A workspace's key, as Settings → Model providers hands it to a call. */
+const ACCESS = { apiKey: 'workspace-a-key' };
 
 function stubFetch(...answers: Response[]) {
   const fetch = vi.fn<typeof globalThis.fetch>();
@@ -60,6 +60,7 @@ describe('GooglePlacesGateway', () => {
       }),
     );
     const found = await gateway().search(
+      ACCESS,
       { textQuery: 'Mail Boxes Etc. in Gràcia', near: null },
       signal,
     );
@@ -75,7 +76,7 @@ describe('GooglePlacesGateway', () => {
     const [url, init] = fetch.mock.calls[0] ?? [];
     expect(url).toBe('https://places.test/v1/places:searchText');
     expect(init?.method).toBe('POST');
-    expect(headersOf(fetch)['x-goog-api-key']).toBe('places-test-key');
+    expect(headersOf(fetch)['x-goog-api-key']).toBe('workspace-a-key');
     expect(headersOf(fetch)['x-goog-fieldmask']).not.toMatch(/OpeningHours/);
     expect(JSON.parse(String(init?.body))).toEqual({
       textQuery: 'Mail Boxes Etc. in Gràcia',
@@ -86,6 +87,7 @@ describe('GooglePlacesGateway', () => {
   it('biases a search to a shared point as a circle', async () => {
     const fetch = stubFetch(json(200, {}));
     await gateway().search(
+      ACCESS,
       { textQuery: 'Correos', near: { latitude: 41.4, longitude: 2.15, radiusMeters: 1500 } },
       signal,
     );
@@ -96,8 +98,8 @@ describe('GooglePlacesGateway', () => {
 
   it('asks hours of a place only when told to', async () => {
     const fetch = stubFetch(json(200, { id: 'ChIJa' }), json(200, { id: 'ChIJa' }));
-    await gateway().details('ChIJa', { hours: false }, signal);
-    await gateway().details('ChIJa', { hours: true }, signal);
+    await gateway().details(ACCESS, 'ChIJa', { hours: false }, signal);
+    await gateway().details(ACCESS, 'ChIJa', { hours: true }, signal);
     expect(headersOf(fetch, 0)['x-goog-fieldmask']).not.toMatch(/OpeningHours/);
     expect(headersOf(fetch, 1)['x-goog-fieldmask']).toContain('currentOpeningHours');
     expect(headersOf(fetch, 1)['x-goog-fieldmask']).toContain('currentSecondaryOpeningHours');
@@ -128,7 +130,7 @@ describe('GooglePlacesGateway', () => {
         ],
       }),
     );
-    const place = await gateway().details('ChIJa', { hours: true }, signal);
+    const place = await gateway().details(ACCESS, 'ChIJa', { hours: true }, signal);
     expect(place?.utcOffsetMinutes).toBe(60);
     // The period with no weekday is dropped, not given one.
     expect(place?.current?.periods).toEqual([
@@ -158,18 +160,20 @@ describe('GooglePlacesGateway', () => {
 
   it('answers null for a place Google does not know', async () => {
     stubFetch(json(404, { error: { status: 'NOT_FOUND', message: 'Not found' } }));
-    await expect(gateway().details('ChIJgone', { hours: true }, signal)).resolves.toBeNull();
+    await expect(
+      gateway().details(ACCESS, 'ChIJgone', { hours: true }, signal),
+    ).resolves.toBeNull();
   });
 
   it('turns a quota refusal into BOTS_051, and the next call waits without the network', async () => {
     const fetch = stubFetch(json(429, EXHAUSTED), json(200, {}));
     const places = gateway();
-    await expect(places.search({ textQuery: 'Correos', near: null }, signal)).rejects.toMatchObject(
-      {
-        code: 'BOTS_051',
-      },
-    );
-    await expect(places.details('ChIJa', { hours: true }, signal)).rejects.toMatchObject({
+    await expect(
+      places.search(ACCESS, { textQuery: 'Correos', near: null }, signal),
+    ).rejects.toMatchObject({
+      code: 'BOTS_051',
+    });
+    await expect(places.details(ACCESS, 'ChIJa', { hours: true }, signal)).rejects.toMatchObject({
       code: 'BOTS_051',
     });
     expect(fetch).toHaveBeenCalledTimes(1);
@@ -178,24 +182,29 @@ describe('GooglePlacesGateway', () => {
   it('reads a 403 that says RESOURCE_EXHAUSTED as the quota, not as a bad key', async () => {
     stubFetch(json(403, { error: { ...EXHAUSTED.error, code: 403 } }));
     await expect(
-      gateway().search({ textQuery: 'Correos', near: null }, signal),
+      gateway().search(ACCESS, { textQuery: 'Correos', near: null }, signal),
     ).rejects.toMatchObject({ code: 'BOTS_051' });
   });
 
   it('says any other refusal in Google’s words', async () => {
     stubFetch(json(403, { error: { status: 'PERMISSION_DENIED', message: 'API key not valid.' } }));
-    const failure = gateway().search({ textQuery: 'Correos', near: null }, signal);
+    const failure = gateway().search(ACCESS, { textQuery: 'Correos', near: null }, signal);
     await expect(failure).rejects.toBeInstanceOf(PlacesUnavailableError);
     await expect(failure).rejects.toThrow('Google Places answered 403: API key not valid.');
   });
 
-  it('calls nothing without a key', async () => {
-    const fetch = stubFetch();
-    const places = gateway(null);
-    expect(places.isConfigured()).toBe(false);
+  it('pauses only the refused key: another workspace’s key still reaches Google', async () => {
+    const fetch = stubFetch(json(429, EXHAUSTED), json(200, { places: [] }));
+    const places = gateway();
     await expect(
-      places.search({ textQuery: 'Correos', near: null }, signal),
-    ).rejects.toBeInstanceOf(PlacesUnavailableError);
-    expect(fetch).not.toHaveBeenCalled();
+      places.search(ACCESS, { textQuery: 'Correos', near: null }, signal),
+    ).rejects.toMatchObject({
+      code: 'BOTS_051',
+    });
+    await expect(
+      places.search({ apiKey: 'workspace-b-key' }, { textQuery: 'Correos', near: null }, signal),
+    ).resolves.toEqual([]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(headersOf(fetch, 1)['x-goog-api-key']).toBe('workspace-b-key');
   });
 });

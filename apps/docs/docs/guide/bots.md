@@ -48,7 +48,7 @@ Keys live in **Settings → Model providers**, encrypted, never shown again; up 
 
 **Make default** picks the provider new bots start on. Without one, a bot uses the first provider that has a key, in the order Anthropic, ChatGPT, OpenAI, Grok, GLM. A bot whose provider has no key cannot answer until one is added.
 
-Groq and ElevenLabs keys serve voice only ([Voice](./voice.md)).
+Groq and ElevenLabs keys serve voice only ([Voice](./voice.md)). A **Google Places** key lets a bot look up a local business: the right branch by its address, and its opening hours on the day you ask, special days included. Google bills its own calls to your Google Cloud project: about $0.03 to $0.05 a question at list price, with roughly the first 1,600 questions a month free. Without one, a bot looks businesses up with web search.
 
 ## How a bot works on code
 

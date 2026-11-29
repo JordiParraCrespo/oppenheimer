@@ -2,6 +2,8 @@
 '@oppenheimer/api': minor
 '@oppenheimer/shared': minor
 '@oppenheimer/translations': patch
+'@oppenheimer/web': patch
+'@oppenheimer/api-client': patch
 ---
 
 Bots can look up local businesses on Google Places (issue #1140).
@@ -10,5 +12,6 @@ Bots can look up local businesses on Google Places (issue #1140).
 asked, special hours included. Typed hours such as `PICKUP` stay a separate
 schedule, and a named service inside a shop (a carrier's counter) is reported
 as unknown until the operator's own page says otherwise. Searches go only
-where the person said or shared. Both tools need `BOTS_GOOGLE_PLACES_KEY` (the
-`places_lookup` capability); a rate limit is `BOTS_051`.
+where the person said or shared. Both tools use the workspace's own Google
+Places key, added in Settings → Model providers (a new `google_places`
+provider); a rate limit is `BOTS_051`.

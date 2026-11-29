@@ -29,19 +29,25 @@ export interface PlaceSearch {
   languageCode?: string;
 }
 
+/** The workspace's own Google Places key (Settings → Model providers), opened for one call. */
+export interface PlacesAccess {
+  apiKey: string;
+}
+
 /** Google did not answer, or answered something we could not read. A rate limit is `BOTS_051` instead. */
 export class PlacesUnavailableError extends Error {}
 
 /**
- * Looks local businesses up on Google Places (New), read-only. Searching
+ * Looks local businesses up on Google Places (New), read-only, on the
+ * workspace's own key, so Google bills the workspace's project. Searching
  * costs less than a place's details, and hours cost the most, so a caller
  * resolves the branch first and asks hours of that one place only.
  */
 export interface PlacesPort {
-  isConfigured(): boolean;
-  search(search: PlaceSearch, signal: AbortSignal): Promise<PlaceCandidate[]>;
+  search(access: PlacesAccess, search: PlaceSearch, signal: AbortSignal): Promise<PlaceCandidate[]>;
   /** The place, or null when Google knows no place by that id. */
   details(
+    access: PlacesAccess,
     placeId: string,
     options: { hours: boolean; languageCode?: string },
     signal: AbortSignal,

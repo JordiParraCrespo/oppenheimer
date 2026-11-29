@@ -42334,7 +42334,8 @@
               "chatgpt",
               "xai",
               "groq",
-              "elevenlabs"
+              "elevenlabs",
+              "google_places"
             ]
           },
           "configured": {
