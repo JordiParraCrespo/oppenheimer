@@ -107,8 +107,8 @@ export class TelegramAnswerResolver {
   }
 
   /**
-   * The words of the earlier messages the owner's replies quote, as the chat
-   * stored them (theirs, or the bot's answers): a reply is about that
+   * The words of the earlier messages the owner's replies quote, from the
+   * batch or as the chat stored them (theirs, or the bot's answers): a reply is about that
    * message. One quoting a message no longer kept replies to nothing.
    */
   async quoted(
@@ -121,7 +121,11 @@ export class TelegramAnswerResolver {
     for (const draft of drafts) {
       const action = actionOf(draft);
       if (action.kind !== 'owner' || action.command !== 'message' || !draft.replyToId) continue;
-      const found = await this.messages.findByExternalId(ref, draft.chatId, draft.replyToId);
+      // The batch first: a message and a reply to it can arrive together.
+      const found =
+        drafts.find(
+          (each) => each.chatId === draft.chatId && each.externalId === draft.replyToId,
+        ) ?? (await this.messages.findByExternalId(ref, draft.chatId, draft.replyToId));
       if (found?.text.trim()) quoted.set(draft, found.text.trim());
     }
     return quoted;

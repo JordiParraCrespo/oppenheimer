@@ -373,7 +373,7 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
   // What breaks this: the owner's reply to an older bubble reaching the bot as
   // a bare line it reads as a correction of the request in flight, or quoting
   // a message of another chat.
-  it('carries the words of the stored message the owner’s reply quotes, read in that chat', async () => {
+  it('carries the words of the message the owner’s reply quotes, from the batch or the chat’s store', async () => {
     const messages = fakeMessages({
       findByExternalId: vi.fn(async (_ref, chatId: string, externalId: string) =>
         chatId === '123456789' && externalId === '40'
@@ -387,18 +387,28 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
     linked.claimOwner(code, '123456789', new Date());
     const quoting = { ...inbound, text: 'Which tests?', replyToId: '40' };
     const lost = { ...inbound, key: '123456789/44', id: '44', text: 'And now?', replyToId: '9' };
+    const sameBatch = {
+      ...inbound,
+      key: '123456789/45',
+      id: '45',
+      text: 'Is it flaky?',
+      replyToId: '44',
+    };
     await new ReceiveTelegramMessagesCommandHandler(
       fakeAccounts([linked]).repository,
       messages,
       new TelegramMessageMapper(),
       fakeAnswers(fakeAccounts([linked]).repository, messages),
-    ).execute(new ReceiveTelegramMessagesCommand({ hostId: HOST, messages: [quoting, lost] }));
+    ).execute(
+      new ReceiveTelegramMessagesCommand({ hostId: HOST, messages: [quoting, lost, sameBatch] }),
+    );
 
     const [drafts, owed] = vi.mocked(messages.insertMany).mock.calls[0] ?? [];
     const events = (drafts ?? []).map((draft) => owed?.eventFor(draft)?.('0') ?? null);
     expect(events.map((event) => [event?.text, event?.repliesTo])).toEqual([
       ['Which tests?', 'CI is red on main: 2 tests fail.'],
       ['And now?', null],
+      ['Is it flaky?', 'And now?'],
     ]);
   });
 

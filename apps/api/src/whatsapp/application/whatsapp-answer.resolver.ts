@@ -117,7 +117,7 @@ export class WhatsappAnswerResolver {
 
   /**
    * The words of the earlier messages the owner's replies quote, read from
-   * what the chat stored (theirs, or the bot's answers): a reply is about
+   * the batch or what the chat stored (theirs, or the bot's answers): a reply is about
    * that message. One quoting a message no longer kept, or one with no
    * words, replies to nothing the bot can read.
    */
@@ -130,7 +130,10 @@ export class WhatsappAnswerResolver {
     for (const draft of drafts) {
       const action = actions.get(keyOf(draft));
       if (action?.kind !== 'owner' || action.command !== 'message' || !draft.quotedId) continue;
-      const quoted = await this.messages.findByExternalId(ref, draft.chatId, draft.quotedId);
+      // The batch first: a message and a reply to it can arrive together.
+      const quoted =
+        drafts.find((each) => each.chatId === draft.chatId && each.externalId === draft.quotedId) ??
+        (await this.messages.findByExternalId(ref, draft.chatId, draft.quotedId));
       const words = (quoted?.text || quoted?.transcript || '').trim();
       if (words) actions.set(keyOf(draft), { ...action, repliesTo: words });
     }

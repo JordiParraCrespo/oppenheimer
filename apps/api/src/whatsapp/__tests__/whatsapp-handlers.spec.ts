@@ -649,7 +649,7 @@ describe('ReceiveWhatsappMessagesCommandHandler, the owner’s messages', () => 
   // What breaks this: the owner's quoted reply to an older bubble reaching the
   // bot as a bare line it reads as a correction of the request in flight, or
   // the lookup leaving the chat or the number it was asked about.
-  it('carries the words of the stored message the owner’s reply quotes, read in that chat', async () => {
+  it('carries the words of the message the owner’s reply quotes, from the batch or the chat’s store', async () => {
     const { messages, staged } = storing();
     vi.mocked(messages.findByExternalId).mockImplementation(async (_ref, chatId, externalId) =>
       chatId === OWNER && externalId === 'BOT-REPLY-1'
@@ -668,6 +668,7 @@ describe('ReceiveWhatsappMessagesCommandHandler, the owner’s messages', () => 
           { ...fromOwner('M0', 'Which one was the cheapest?'), quotedId: 'BOT-REPLY-1' },
           { ...fromOwner('M1', 'And the hotel?'), quotedId: 'GONE' },
           fromOwner('M2', 'Thanks'),
+          { ...fromOwner('M3', 'Is that one direct?'), quotedId: 'M2' },
         ],
       }),
     );
@@ -678,6 +679,7 @@ describe('ReceiveWhatsappMessagesCommandHandler, the owner’s messages', () => 
       ['Which one was the cheapest?', 'Three flights: 08:10 for 120 €, 13:40 for 95 €.'],
       ['And the hotel?', null],
       ['Thanks', null],
+      ['Is that one direct?', 'Thanks'],
     ]);
   });
 
