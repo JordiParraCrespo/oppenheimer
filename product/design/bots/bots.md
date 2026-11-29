@@ -882,6 +882,17 @@ of `bot_memory_fact`, with two columns more:
   the turn without asking; a correction above all. The tool no longer asks
   for a duplicate check: a fact that changed is forgotten and remembered
   anew. *Learn automatically* off still saves nothing and asks.
+- **A correction keeps its scope** (2026-11-29, #1148). "A correction is a
+  standing rule" left no room for a one-off, and the dream then turned one
+  ("keep it brief for today's meeting") into a standing preference. Now one
+  rule holds in "How a turn goes", `remember`'s description and the dream: a
+  correction applies to the task at hand first and is saved only when it is
+  meant beyond it; a standing preference is saved at the scope the person
+  gave it (meeting briefs, not every reply); what the person said outranks
+  what the bot inferred, however new, and of two things they said at one
+  scope the later stands. The dream neither promotes a one-off nor brings
+  back a replaced preference. Prompts only: nothing stored changes. Eval:
+  `bot-memory-scope`.
 - **A full memory lets the log go.** A bot keeps at most 500 facts. When
   its own save finds it full, its oldest `log` fact is deleted to make room,
   under the same lock as the count; a fact added by hand is refused
