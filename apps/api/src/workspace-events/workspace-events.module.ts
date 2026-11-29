@@ -1,13 +1,13 @@
 import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { AutomationsModule } from '../automations/automations.module';
+import { ArtifactChangesDomainEventHandler } from './application/event-handlers/artifact-changes.domain-event-handler';
 import { AutomationRunChangesDomainEventHandler } from './application/event-handlers/automation-run-changes.domain-event-handler';
 import { BotApprovalChangesDomainEventHandler } from './application/event-handlers/bot-approval-changes.domain-event-handler';
 import { BotNoticeChangesDomainEventHandler } from './application/event-handlers/bot-notice-changes.domain-event-handler';
 import { BotTurnChangesDomainEventHandler } from './application/event-handlers/bot-turn-changes.domain-event-handler';
 import { HostChangesDomainEventHandler } from './application/event-handlers/host-changes.domain-event-handler';
 import { InboxMarkChangesDomainEventHandler } from './application/event-handlers/inbox-mark-changes.domain-event-handler';
-import { ArtifactChangesDomainEventHandler } from './application/event-handlers/artifact-changes.domain-event-handler';
 import { InboxReportChangesDomainEventHandler } from './application/event-handlers/inbox-report-changes.domain-event-handler';
 import { PlanChangesDomainEventHandler } from './application/event-handlers/plan-changes.domain-event-handler';
 import { ProjectChangesDomainEventHandler } from './application/event-handlers/project-changes.domain-event-handler';
