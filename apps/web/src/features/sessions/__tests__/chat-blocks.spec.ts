@@ -210,6 +210,8 @@ describe('summaryOf', () => {
 describe('the turn header', () => {
   it('says how long the turn ran and on which model, as people say them', () => {
     expect(elapsedOf(turnOf([{ type: 'text', text: 'ok' }]))).toBe('1m 13s');
+    // The hours a turn sat settled before the host woke its agent are not work.
+    expect(elapsedOf({ ...turnOf([{ type: 'text', text: 'ok' }]), idleMs: 60_000 })).toBe('13s');
     expect(modelName('claude-opus-5-5')).toBe('Opus 5.5');
     expect(modelName('claude-haiku-5')).toBe('Haiku 5');
     expect(modelName('gpt-5.6')).toBe('gpt-5.6');

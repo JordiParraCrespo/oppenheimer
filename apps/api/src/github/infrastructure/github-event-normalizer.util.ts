@@ -147,7 +147,11 @@ export function normalizeGithubDelivery(
     type,
     externalId: `${delivery.deliveryId}:${type}${suffix}`,
     subject: { kind: 'repository', ref: String(repoId), name: repoName },
-    actor: { login: str(sender.login), isOwnApp: isOwnAppActor(sender, options) },
+    actor: {
+      login: str(sender.login),
+      isOwnApp: isOwnAppActor(sender, options),
+      id: num(sender.id) === null ? null : String(num(sender.id)),
+    },
     attributes,
     context: { repository: repoName, ...context },
     occurredAt: occurredAt ?? delivery.receivedAt,

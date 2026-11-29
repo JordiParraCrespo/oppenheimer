@@ -13,10 +13,15 @@ import { parseEnv } from './env';
  * (`apps/docs`). With it, a bot reading Oppenheimer's guide links the person
  * to the page it read; without it the bot still reads the same pages, which
  * ship with the API (`@oppenheimer/shared/guide`), and links nothing.
+ *
+ * `googlePlacesUrl` is where `places_search` and `place_details` call Google
+ * Places API (New), moved only for a stub. The key is each workspace's own
+ * (Settings → Model providers), never the deployment's.
  */
 const schema = z.object({
   providerKey: z.string().optional(),
   docsUrl: z.string().url().optional(),
+  googlePlacesUrl: z.string().url().default('https://places.googleapis.com'),
 });
 
 export const botsConfig = registerAs('bots', () =>
@@ -26,6 +31,7 @@ export const botsConfig = registerAs('bots', () =>
     {
       providerKey: 'BOTS_PROVIDER_KEY',
       docsUrl: 'DOCS_URL',
+      googlePlacesUrl: 'BOTS_GOOGLE_PLACES_URL',
     },
     { providerKey: 'bots' },
   ),

@@ -1,6 +1,6 @@
 ---
 name: visualize
-description: Draw a small diagram or chart when a picture explains something faster than sentences - how a design or flow works, which pull requests depend on which, a before and after, options side by side, a number over time. Mermaid for how things connect, an SVG or HTML chart for numbers, shown to the user in the chat or in a pull request. Use for /visualize, or when ketchup, propose or a reply needs a picture.
+description: Draw a small diagram or chart when a picture explains something faster than sentences - how a design or flow works, which pull requests depend on which, a before and after, options side by side, a number over time. Mermaid for how things connect, an SVG or HTML chart for numbers, shown to the user in the chat or in a pull request. Use for /visualize, or when recap, propose or a reply needs a picture.
 ---
 
 # Visualize

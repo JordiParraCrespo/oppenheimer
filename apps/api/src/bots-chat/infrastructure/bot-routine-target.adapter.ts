@@ -1,15 +1,20 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { QueryBus } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
 import { botDefaultModel } from '@oppenheimer/shared';
+import { slackSubjectRef } from '@oppenheimer/shared/automations';
 import type {
   AutomationRunTargetPort,
   RunTargetContext,
   RunTargetDecision,
 } from '../../automations/application/automation-run-target.port';
 import type { RunDispatchRef } from '../../automations/domain/automation.types';
-import { composeRunPrompt } from '../../automations/domain/run-launch.policy';
+import { composeRunPrompt, type RunEventView } from '../../automations/domain/run-launch.policy';
 import type { RunRefusal } from '../../automations/domain/run-refusal.policy';
+import { watchesSlackSubject } from '../../automations/domain/trigger-config.policy';
 import { BotErrors } from '../../bots/domain/bots.errors';
+import type { SlackChannelsCheck } from '../../slack/domain/slack-channel-watch.policy';
+import { CheckSlackChannelsQuery } from '../../slack/queries/check-slack-channels/check-slack-channels.query';
 import { BotModelAccessResolver } from '../application/bot-model-access.resolver';
 import { BotTurnHoldPolicy } from '../application/bot-turn-hold.policy';
 import { BOT_STREAM, BOT_TURN_REPOSITORY } from '../bots-chat.di-tokens';
@@ -50,7 +55,11 @@ class RoutineBusyError extends Error {
  * and effort as they are now, as the routine's owner and within the scopes of
  * the credential that saved it. The turn queue is what holds a busy bot and
  * survives a restart, and the turn's source key makes a run dispatched twice
- * queue it once.
+ * queue it once. A run a Slack message fired starts only while the bot's app
+ * can still read that channel; otherwise it is skipped (`slack_access`) and
+ * the routine paused (`slack_access_lost`). Its turn is a
+ * routine's, not a Slack chat's: nothing it writes is posted to Slack, and it
+ * may end with `nothing_to_report`, which leaves no message and notifies nobody.
  */
 @Injectable()
 export class BotRoutineTarget implements AutomationRunTargetPort<RoutineLaunch> {
@@ -61,6 +70,7 @@ export class BotRoutineTarget implements AutomationRunTargetPort<RoutineLaunch> 
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
     private readonly hold: BotTurnHoldPolicy,
+    private readonly queryBus: QueryBus,
   ) {}
 
   async decide(context: RunTargetContext): Promise<RunTargetDecision<RoutineLaunch>> {
@@ -75,6 +85,20 @@ export class BotRoutineTarget implements AutomationRunTargetPort<RoutineLaunch> 
     // resumes it, rather than fail every hour.
     const model = await this.access.ownModel(automation.organizationId, botId, now);
     if (!model) return { kind: 'skip', reason: 'not_launchable', pause: 'bot_provider_missing' };
+
+    if (
+      event?.source === 'slack' &&
+      !(await this.slackReadable(automation.organizationId, botId, event))
+    ) {
+      // Paused too, with the reason the Routines tab says: Slack's own notice may never come.
+      // Not for a channel its triggers stopped watching since the event: that run is only stale.
+      const stillWatched = watchesSlackSubject(automation.triggers, event.subjectRef);
+      return {
+        kind: 'skip',
+        reason: 'slack_access',
+        pause: stillWatched ? 'slack_access_lost' : null,
+      };
+    }
 
     const instructions = composeRunPrompt(automation.revision.prompt, event);
     if (instructions === null) return { kind: 'skip', reason: 'not_launchable', pause: null };
@@ -138,6 +162,29 @@ export class BotRoutineTarget implements AutomationRunTargetPort<RoutineLaunch> 
       await this.stream.publish(turn.botId, { type: 'turn', turnId, status: 'queued' });
     }
     return { kind: 'bot_turn', turnId };
+  }
+
+  /**
+   * Whether the bot's Slack app can still read the channel a message came
+   * from, asked again as the run starts: its app the one the trigger was saved
+   * against, connected, with the scope, and still in the channel. Access lost
+   * since the save is a skip the run's row explains, never a turn.
+   */
+  private async slackReadable(
+    organizationId: string,
+    botId: string,
+    event: RunEventView,
+  ): Promise<boolean> {
+    const channel = event.attributes.channel;
+    if (typeof channel !== 'string' || !channel) return false;
+    const check = await this.queryBus.execute<CheckSlackChannelsQuery, SlackChannelsCheck>(
+      new CheckSlackChannelsQuery({ organizationId, botId, channels: [channel] }),
+    );
+    return (
+      check.accountId !== null &&
+      event.subjectRef === slackSubjectRef(check.accountId, channel) &&
+      check.channels[0]?.access === 'readable'
+    );
   }
 
   refusalOf(error: unknown): RunRefusal | null {

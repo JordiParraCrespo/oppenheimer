@@ -214,8 +214,11 @@ export function routineActivityText(activity: RoutineActivity): string {
     case 'changed':
       return promptText('routines/wake.changed', { name });
     case 'paused':
-      return activity.reason === 'bot_provider_missing'
-        ? promptText('routines/wake.paused-no-provider', { name })
+      if (activity.reason === 'bot_provider_missing') {
+        return promptText('routines/wake.paused-no-provider', { name });
+      }
+      return activity.reason === 'slack_access_lost'
+        ? promptText('routines/wake.paused-no-slack', { name })
         : promptText('routines/wake.paused', { name });
     case 'resumed':
       return promptText('routines/wake.resumed', { name });
@@ -265,6 +268,12 @@ export function routineActivityLine(activity: RoutineActivity): BotMessageEntity
 export const QUIET_TOOL = 'nothing_to_report';
 
 /**
+ * Set on the data of any other call that ends the turn as `nothing_to_report`
+ * does: a follow-up's check whose outcome the person does not hear.
+ */
+export const QUIET_DATA_KEY = 'quiet';
+
+/**
  * What `nothing_to_report` answers:
  * the turn ends here, with the call as its one activity line and no message,
  * so a heartbeat that found nothing is one collapsed line in the chat.
@@ -290,9 +299,9 @@ export class QuietTurn<Word> {
   private quiet = false;
   private kept: Word[] = [];
 
-  /** A call ended. */
-  finished(tool: string, isError: boolean): void {
-    this.quiet = tool === QUIET_TOOL && !isError;
+  /** A call ended; `quiet` when its answer said it ends the turn quiet (`QUIET_DATA_KEY`). */
+  finished(tool: string, isError: boolean, quiet = false): void {
+    this.quiet = (tool === QUIET_TOOL || quiet) && !isError;
   }
 
   /** The person wrote to the bot mid-turn. */

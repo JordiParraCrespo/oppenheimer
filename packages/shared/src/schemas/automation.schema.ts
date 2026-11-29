@@ -11,6 +11,8 @@ import {
   RUN_WINDOWS,
   SCHEDULE_FREQUENCIES,
   SCHEDULE_MAX_DAY_OF_MONTH,
+  SLACK_EVENT_TYPES,
+  SLACK_TRIGGER_CHANNELS_MAX,
   WEBHOOK_EVENT_TYPES,
 } from '../automations/catalog.js';
 import { CRON_EXPRESSION_MAX, cronProblem } from '../automations/cron.js';
@@ -24,6 +26,7 @@ import {
   installationIdSchema,
   promptSchema,
 } from './primitives.js';
+import { SLACK_CHANNEL_ID_PATTERN, SLACK_USER_ID_PATTERN } from './slack.schema.js';
 
 /**
  * Automation shapes.
@@ -113,16 +116,46 @@ export type GithubTriggerInputDto = z.infer<typeof githubTriggerInputSchema>;
 /** How long a watched Gmail query may be: Gmail's own search box is about this. */
 export const GMAIL_TRIGGER_QUERY_MAX = 500;
 
+/** How far back a tracked watch looks when it catches up: a first watch, a re-enable or a gap. */
+export const GMAIL_TRACK_RECONCILE_DAYS_MAX = 14;
+export const GMAIL_TRACK_PHRASE_MAX = 60;
+export const GMAIL_TRACK_STATES_MAX = 8;
+
+/**
+ * A stateful mail watch (opt in): the trigger follows items (a parcel, an
+ * order's shipment) by an id the mail names right after `keyAfter`, each in
+ * the one of `states` its subject or snippet says first (not one it only
+ * promises or denies: "will be delivered"), the list's order breaking a tie. It
+ * wakes when an item's state changes, never for a mail that repeats a state
+ * already told, and on a first watch, a re-enable or a history gap it reads
+ * the last `reconcileDays` of matching mail once, as one catch-up of the
+ * items' current states rather than one wake per old mail. Literal words, not
+ * patterns: a mail's text is the sender's, and a pattern over it could hang
+ * the poll.
+ */
+export const gmailTrackSchema = z.object({
+  keyAfter: z.string().trim().min(1).max(GMAIL_TRACK_PHRASE_MAX),
+  states: z
+    .array(z.string().trim().min(1).max(GMAIL_TRACK_PHRASE_MAX))
+    .min(1)
+    .max(GMAIL_TRACK_STATES_MAX),
+  reconcileDays: z.number().int().min(1).max(GMAIL_TRACK_RECONCILE_DAYS_MAX).default(3),
+});
+
+export type GmailTrackDto = z.infer<typeof gmailTrackSchema>;
+
 /**
  * A Gmail card: one of the owner's connected accounts, and the Gmail query a
  * new message must match (`from:bank label:work`); without one, every new
- * message in the inbox fires it. Bot routines only.
+ * message in the inbox fires it. With `track`, it follows items' states
+ * instead of waking on each mail. Bot routines only.
  */
 export const gmailTriggerInputSchema = z.object({
   source: z.literal('gmail'),
   event: z.enum(GMAIL_EVENT_TYPES),
   connectionId: z.string().uuid(),
   query: z.string().trim().max(GMAIL_TRIGGER_QUERY_MAX).nullable().default(null),
+  track: gmailTrackSchema.nullable().default(null),
 });
 
 export type GmailTriggerInputDto = z.infer<typeof gmailTriggerInputSchema>;
@@ -140,11 +173,33 @@ export const webhookTriggerInputSchema = z.object({
 
 export type WebhookTriggerInputDto = z.infer<typeof webhookTriggerInputSchema>;
 
+/**
+ * A Slack card: new messages in some channels of the routine's bot's own
+ * Slack app, the workspace that app is installed in. Optionally only one
+ * person's (`author`, a Slack user id), and replies in a thread only when
+ * `threadReplies` says so. Bot routines only; the API checks, on save and
+ * again when a run starts, that the app is connected and in each channel.
+ */
+export const slackTriggerInputSchema = z.object({
+  source: z.literal('slack'),
+  event: z.enum(SLACK_EVENT_TYPES).default('channel_message'),
+  channels: z
+    .array(z.string().regex(SLACK_CHANNEL_ID_PATTERN))
+    .min(1)
+    .max(SLACK_TRIGGER_CHANNELS_MAX)
+    .refine((items) => new Set(items).size === items.length),
+  author: z.string().regex(SLACK_USER_ID_PATTERN).nullable().default(null),
+  threadReplies: z.boolean().default(false),
+});
+
+export type SlackTriggerInputDto = z.infer<typeof slackTriggerInputSchema>;
+
 export const triggerInputSchema = z.union([
   scheduleTriggerInputSchema,
   githubTriggerInputSchema,
   gmailTriggerInputSchema,
   webhookTriggerInputSchema,
+  slackTriggerInputSchema,
 ]);
 
 export type TriggerInputDto = z.infer<typeof triggerInputSchema>;

@@ -25,6 +25,7 @@ describe('ExternalEventReceivedDomainEventHandler', () => {
       subjectRef: '101',
       actorLogin: 'octocat',
       actorIsOwnApp: false,
+      actorId: null,
       attributes: {},
       externalId: 'delivery-1',
       occurredAt: '2026-10-08T12:00:00.000Z',

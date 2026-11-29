@@ -90,6 +90,7 @@ type Device struct {
 	events    app.Events
 	outbox    *Outbox
 	kept      *Kept
+	ids       *identities
 	handler   uint32
 
 	groups sync.Map // types.JID → groupName
@@ -154,13 +155,18 @@ func (d *Device) Open(ctx context.Context, listener app.Events) (app.Paired, err
 		_ = db.Close()
 		return app.Paired{}, err
 	}
+	ids, err := newIdentities(ctx, db)
+	if err != nil {
+		_ = db.Close()
+		return app.Paired{}, err
+	}
 	device, err := container.GetFirstDevice(ctx)
 	if err != nil {
 		_ = db.Close()
 		return app.Paired{}, fmt.Errorf("whatsapp store: %w", err)
 	}
 	d.mu.Lock()
-	d.db, d.container, d.events, d.outbox, d.kept = db, container, listener, outbox, kept
+	d.db, d.container, d.events, d.outbox, d.kept, d.ids = db, container, listener, outbox, kept, ids
 	d.useClientLocked(device)
 	d.mu.Unlock()
 	if device.ID == nil {
@@ -529,6 +535,7 @@ func (d *Device) onEvent(raw any) {
 		}
 		listener.Connected(phone, name)
 		d.readChatsSoon(client, listener)
+		go d.sendIdentities(listener)
 	case *events.GroupInfo:
 		// Only a rename changes the list; joins, leaves and settings do not.
 		if evt.Name != nil {
@@ -538,6 +545,13 @@ func (d *Device) onEvent(raw any) {
 		// A group joined, a contact saved or changed, the phone's contacts
 		// synced: the list Settings shows changed.
 		d.readChatsSoon(client, listener)
+	case *events.IdentityChange:
+		// A contact's number moved to another phone; the control plane
+		// decides whether it was the owner's. Kept and sent here, not on a
+		// goroutine, so the link carries it ahead of the messages WhatsApp
+		// delivers after it: the owner's first message from the new phone
+		// must reach the control plane after the move that holds it.
+		d.identityChanged(client, listener, evt)
 	case *events.Disconnected, *events.KeepAliveTimeout:
 		listener.Disconnected()
 	case *events.LoggedOut:
@@ -560,6 +574,52 @@ func (d *Device) onEvent(raw any) {
 	case *events.HistorySync:
 		// Asked for none; dropped unread.
 	}
+}
+
+// identityChanged keeps a number's move to another phone, by phone number
+// where its id is a `@lid` one, and hands the kept list to the listener.
+func (d *Device) identityChanged(client *whatsmeow.Client, listener app.Events, evt *events.IdentityChange) {
+	d.mu.Lock()
+	ids := d.ids
+	d.mu.Unlock()
+	if ids == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	read := reader{lids: client.Store.LIDs, self: selfOf(client), logger: d.logger}
+	phone := read.phoneOf(ctx, evt.JID, types.EmptyJID).String()
+	at := evt.Timestamp
+	if at.IsZero() {
+		at = time.Now()
+	}
+	if err := ids.record(ctx, phone, at); err != nil {
+		d.logger.Warn("whatsapp: a number's move to another phone could not be kept", slog.Any("error", err))
+		return
+	}
+	d.sendIdentitiesWith(ctx, ids, listener)
+}
+
+// sendIdentities hands the listener every kept move to another phone.
+func (d *Device) sendIdentities(listener app.Events) {
+	d.mu.Lock()
+	ids := d.ids
+	d.mu.Unlock()
+	if ids == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	d.sendIdentitiesWith(ctx, ids, listener)
+}
+
+func (d *Device) sendIdentitiesWith(ctx context.Context, ids *identities, listener app.Events) {
+	changes, err := ids.list(ctx)
+	if err != nil {
+		d.logger.Warn("whatsapp: the numbers that moved to another phone could not be read", slog.Any("error", err))
+		return
+	}
+	listener.Identities(changes)
 }
 
 // readChatsSoon reads the device's chats once the changes around it settle,

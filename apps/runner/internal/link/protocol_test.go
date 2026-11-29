@@ -412,10 +412,12 @@ func TestConstantsMatchTheSchema(t *testing.T) {
 		link.CapabilityTerminalDrive,
 		link.CapabilityComputerUse,
 		link.CapabilityBrowserUse,
+		link.CapabilityBrowserVerified,
 		link.CapabilitySessionWindowsList,
 		link.CapabilitySessionChangesRead,
 		link.CapabilitySessionWindowAgent,
 		link.CapabilityHostSettings,
+		link.CapabilityHostRemoteControl,
 	}) {
 		t.Errorf("capabilities: the schema says %v", constants.Capabilities)
 	}

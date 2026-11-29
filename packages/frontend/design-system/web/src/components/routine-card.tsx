@@ -67,6 +67,7 @@ function RoutineCard({
   onEdit,
   onDelete,
   labels,
+  details,
   className,
   children,
   ...props
@@ -88,6 +89,8 @@ function RoutineCard({
   onEdit?: () => void;
   onDelete?: () => void;
   labels?: Partial<RoutineCardLabels>;
+  /** Lines under the read view, apart from it: its connector's health, its recent runs. */
+  details?: React.ReactNode;
   /** The edit form; present, it replaces the read view. */
   children?: React.ReactNode;
 }) {
@@ -161,6 +164,11 @@ function RoutineCard({
                 </span>
               ) : null}
             </span>
+          ) : null}
+          {details ? (
+            <div data-slot="routine-card-details" className="flex flex-col gap-2 border-t border-border-subtle pt-2.5">
+              {details}
+            </div>
           ) : null}
         </div>
       )}

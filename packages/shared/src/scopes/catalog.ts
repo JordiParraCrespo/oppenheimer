@@ -21,6 +21,7 @@ export const SCOPE_RESOURCES = [
   'tokens',
   'hosts',
   'host-desktops',
+  'claude-app',
   'projects',
   'sessions',
   'cloud-chat',
@@ -332,6 +333,30 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
         scope: 'host-desktops:write',
         label: 'Edit',
         description: "Open a host's desktop, watch it, and take control of its mouse and keyboard.",
+        policies: [{ action: 'update', subject: 'Host' }],
+      },
+    },
+  },
+  {
+    resource: 'claude-app',
+    label: 'Claude app',
+    description:
+      "Whether the credential owner's hosts start Claude Code sessions with Remote Control, so they also open, and can be driven, in the Claude app.",
+    // Turning it on lets the claude.ai account each host's `claude` is signed
+    // in as drive every Claude Code session there. Apart from `hosts`, so a
+    // credential that manages hosts never hands their sessions over.
+    sensitive: true,
+    levels: {
+      read: {
+        scope: 'claude-app:read',
+        label: 'Read',
+        description: 'Nothing on its own: the switch is read with the profile’s settings.',
+        policies: [{ action: 'read', subject: 'Host' }],
+      },
+      write: {
+        scope: 'claude-app:write',
+        label: 'Edit',
+        description: 'Turn Show sessions in the Claude app on or off for every host.',
         policies: [{ action: 'update', subject: 'Host' }],
       },
     },

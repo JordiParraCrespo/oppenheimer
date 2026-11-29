@@ -105,6 +105,64 @@
         ]
       }
     },
+    "/api/v1/profile/claude-remote-control": {
+      "put": {
+        "description": "Every host of the account starts its Claude Code sessions with Remote Control from their next start or restart. Hosts online now are sent it at once; the others when they next connect.",
+        "operationId": "setClaudeRemoteControl",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetClaudeRemoteControlRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSettingsResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Turn Show sessions in the Claude app on or off",
+        "tags": [
+          "Profile"
+        ]
+      }
+    },
     "/api/v1/profile/avatar": {
       "post": {
         "operationId": "uploadAvatar",
@@ -17561,6 +17619,16 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "AUTOMATIONS_016 — A routine on Slack channels its bot’s Slack app can no longer read stays paused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -18091,7 +18159,7 @@
     },
     "/api/v1/bots/{id}/routines": {
       "get": {
-        "description": "The routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run and its latest run. A bot makes and changes them in chat; this is what its Routines tab reads.",
+        "description": "The routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run, its latest run and its recent runs (skips included, each with how its turn ended and whether its Inbox notice was sent). A bot makes and changes them in chat; this is what its Routines tab reads.",
         "operationId": "findBotRoutines",
         "parameters": [
           {
@@ -18217,6 +18285,16 @@
           },
           "409": {
             "description": "AUTOMATIONS_003 — The routine changed meanwhile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AUTOMATIONS_016 — A routine on Slack channels its bot’s Slack app can no longer read stays paused",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21726,6 +21804,85 @@
           }
         ],
         "summary": "Confirm your own number with the code it received",
+        "tags": [
+          "WhatsApp"
+        ]
+      }
+    },
+    "/api/v1/whatsapp/accounts/{id}/owner/trust": {
+      "post": {
+        "description": "WhatsApp said the owner’s number moved to another phone (a new phone, or the SIM in someone else’s) after it was confirmed, so its messages are held and nothing is sent to it. This says it is still the owner: its messages are answered again. A number that is not held is left as it is.",
+        "operationId": "trustWhatsappOwner",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "The linked number.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappAccountResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "WHATSAPP_001 — No such linked number",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WHATSAPP_015 — No owner is confirmed on this number",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Say your number that moved to a new phone is still you",
         "tags": [
           "WhatsApp"
         ]
@@ -25401,6 +25558,74 @@
         ]
       }
     },
+    "/api/v1/bots/{id}/follow-ups/{followUpId}/cancel": {
+      "post": {
+        "description": "Stops a follow-up the bot promised: no check runs after it, a check already queued is cancelled and one running is stopped, so nothing it found reaches the chat. One that already ended is left as it is.",
+        "operationId": "cancelBotFollowUp",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "followUpId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The follow-up has ended."
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_051 — Follow-up not found\n\nBOTS_001 — Bot not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel a bot's follow-up",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
     "/api/v1/bots/{id}/goal": {
       "delete": {
         "description": "Ends the goal the bot set itself, with a line in its chat saying you stopped it, and cancels a continuation still waiting. With no goal, nothing changes.",
@@ -25581,6 +25806,73 @@
           }
         ],
         "summary": "Resume a bot's paused goal",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
+    "/api/v1/bots/{id}/follow-ups": {
+      "get": {
+        "description": "What the bot promised to check back on: the active follow-ups first, then the 50 newest in all, each with its status (active, completed, cancelled, expired), the last state a check verified, and when the next check is due.",
+        "operationId": "findBotFollowUps",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotFollowUpListResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_001 — Bot not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A bot's follow-ups",
         "tags": [
           "Bots"
         ]
@@ -25840,6 +26132,64 @@
           }
         ],
         "summary": "What a bot's chat has spent",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
+    "/api/v1/places-usage": {
+      "get": {
+        "description": "Bots' Google Places calls in the current billing month (Pacific time), by the SKU Google bills them as, each beside the free calls a month Oppenheimer keeps the workspace within: a call past them is refused before it reaches Google.",
+        "operationId": "findPlacesUsage",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacesUsageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The workspace's Google Places calls this month",
         "tags": [
           "Bots"
         ]
@@ -28763,6 +29113,10 @@
           "productUpdates": {
             "type": "boolean"
           },
+          "claudeRemoteControl": {
+            "type": "boolean",
+            "description": "Show sessions in the Claude app: the account's hosts start Claude Code with Remote Control"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -28779,6 +29133,7 @@
           "density",
           "weeklyDigest",
           "productUpdates",
+          "claudeRemoteControl",
           "createdAt",
           "updatedAt"
         ]
@@ -28821,6 +29176,17 @@
           "density",
           "weeklyDigest",
           "productUpdates"
+        ]
+      },
+      "SetClaudeRemoteControlRequest": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
         ]
       },
       "ProfileResponseDto": {
@@ -29457,6 +29823,8 @@
                 "hosts:write",
                 "host-desktops:read",
                 "host-desktops:write",
+                "claude-app:read",
+                "claude-app:write",
                 "projects:read",
                 "projects:write",
                 "sessions:read",
@@ -29522,6 +29890,8 @@
                 "hosts:write",
                 "host-desktops:read",
                 "host-desktops:write",
+                "claude-app:read",
+                "claude-app:write",
                 "projects:read",
                 "projects:write",
                 "sessions:read",
@@ -29629,6 +29999,8 @@
                 "hosts:write",
                 "host-desktops:read",
                 "host-desktops:write",
+                "claude-app:read",
+                "claude-app:write",
                 "projects:read",
                 "projects:write",
                 "sessions:read",
@@ -29760,6 +30132,8 @@
               "hosts:write",
               "host-desktops:read",
               "host-desktops:write",
+              "claude-app:read",
+              "claude-app:write",
               "projects:read",
               "projects:write",
               "sessions:read",
@@ -29852,6 +30226,7 @@
               "tokens",
               "hosts",
               "host-desktops",
+              "claude-app",
               "projects",
               "sessions",
               "cloud-chat",
@@ -29937,6 +30312,8 @@
                 "hosts:write",
                 "host-desktops:read",
                 "host-desktops:write",
+                "claude-app:read",
+                "claude-app:write",
                 "projects:read",
                 "projects:write",
                 "sessions:read",
@@ -30016,6 +30393,8 @@
                 "hosts:write",
                 "host-desktops:read",
                 "host-desktops:write",
+                "claude-app:read",
+                "claude-app:write",
                 "projects:read",
                 "projects:write",
                 "sessions:read",
@@ -30130,6 +30509,8 @@
                 "hosts:write",
                 "host-desktops:read",
                 "host-desktops:write",
+                "claude-app:read",
+                "claude-app:write",
                 "projects:read",
                 "projects:write",
                 "sessions:read",
@@ -36134,6 +36515,16 @@
             "type": "boolean",
             "description": "Whether what it decides to remember is saved without asking."
           },
+          "urgentNoticesTo": {
+            "type": "string",
+            "enum": [
+              "telegram",
+              "whatsapp",
+              "slack"
+            ],
+            "nullable": true,
+            "description": "Where its urgent notices also go, in the owner’s own chat there (only where this bot answers them); null for the Inbox alone."
+          },
           "sections": {
             "type": "array",
             "description": "The console sections whose sidebar lists it beside Employees, in catalog order; empty shows it in Employees only.",
@@ -36185,6 +36576,7 @@
           "permission",
           "createdByBotId",
           "learnAutomatically",
+          "urgentNoticesTo",
           "sections",
           "createdAt",
           "updatedAt",
@@ -36375,6 +36767,16 @@
           },
           "learnAutomatically": {
             "type": "boolean"
+          },
+          "urgentNoticesTo": {
+            "type": "string",
+            "enum": [
+              "telegram",
+              "whatsapp",
+              "slack",
+              null
+            ],
+            "nullable": true
           },
           "sections": {
             "type": "array",
@@ -36906,7 +37308,8 @@
               "chatgpt",
               "xai",
               "groq",
-              "elevenlabs"
+              "elevenlabs",
+              "google_places"
             ]
           },
           "configured": {
@@ -37407,6 +37810,31 @@
           "op"
         ]
       },
+      "GmailTrackResponseDto": {
+        "type": "object",
+        "properties": {
+          "keyAfter": {
+            "type": "string",
+            "description": "The words right before an item’s id in a mail."
+          },
+          "states": {
+            "description": "The states an item can be in, most advanced first.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reconcileDays": {
+            "type": "number",
+            "description": "How many days back a catch-up reads."
+          }
+        },
+        "required": [
+          "keyAfter",
+          "states",
+          "reconcileDays"
+        ]
+      },
       "AutomationTriggerResponseDto": {
         "type": "object",
         "properties": {
@@ -37424,7 +37852,8 @@
               "schedule",
               "github",
               "gmail",
-              "webhook"
+              "webhook",
+              "slack"
             ]
           },
           "event": {
@@ -37445,9 +37874,10 @@
               "check_passed",
               "review",
               "mail_received",
-              "webhook_received"
+              "webhook_received",
+              "channel_message"
             ],
-            "description": "`schedule`, `webhook_received`, or the catalog event (`pr_opened`, `push`, `mail_received`, …)."
+            "description": "`schedule`, `webhook_received`, or the catalog event (`pr_opened`, `push`, `mail_received`, `channel_message`, …)."
           },
           "schedule": {
             "$ref": "#/components/schemas/ScheduleResponseDto"
@@ -37471,6 +37901,32 @@
             "type": "string",
             "nullable": true,
             "description": "Gmail: the query a new message must match; null for every new message."
+          },
+          "track": {
+            "nullable": true,
+            "description": "Gmail: the items it follows by state; null wakes on each new mail.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GmailTrackResponseDto"
+              }
+            ]
+          },
+          "channels": {
+            "description": "Slack: the channel ids it watches, in its bot’s Slack app.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "author": {
+            "type": "string",
+            "nullable": true,
+            "description": "Slack: the one person (a Slack user id) whose messages fire it; null for anyone’s."
+          },
+          "threadReplies": {
+            "type": "boolean",
+            "description": "Slack: whether a reply in a thread fires it too."
           },
           "nextFireAt": {
             "format": "date-time",
@@ -37579,6 +38035,7 @@
               "owner_lost_access",
               "bot_provider_missing",
               "cloud_key_missing",
+              "slack_access_lost",
               null
             ],
             "nullable": true
@@ -37652,6 +38109,85 @@
           "updatedAt"
         ]
       },
+      "BotRoutineRunResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed",
+              "cancelled",
+              "skipped",
+              "expired"
+            ]
+          },
+          "skipReason": {
+            "type": "string",
+            "enum": [
+              "paused",
+              "deleted",
+              "own_event",
+              "own_session_event",
+              "automation_rate_limited",
+              "workspace_rate_limited",
+              "overlapping",
+              "missed",
+              "not_launchable",
+              "agent_unavailable",
+              "unattended",
+              "idle",
+              "slack_access",
+              null
+            ],
+            "nullable": true
+          },
+          "cause": {
+            "type": "string",
+            "enum": [
+              "schedule",
+              "event",
+              "manual"
+            ]
+          },
+          "report": {
+            "type": "string",
+            "enum": [
+              "quiet",
+              "replied",
+              null
+            ],
+            "nullable": true,
+            "description": "A completed turn: `replied` when it wrote in the chat, `quiet` when it wrote nothing. Null otherwise."
+          },
+          "notice": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "failed",
+              null
+            ],
+            "nullable": true,
+            "description": "`sent` once an Inbox notice was stored, `failed` when every one it tried was refused; null when it sent none."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "cause",
+          "createdAt"
+        ]
+      },
       "RoutineWebhookResponseDto": {
         "type": "object",
         "properties": {
@@ -37719,6 +38255,7 @@
               "owner_lost_access",
               "bot_provider_missing",
               "cloud_key_missing",
+              "slack_access_lost",
               null
             ],
             "nullable": true
@@ -37744,6 +38281,13 @@
                 "$ref": "#/components/schemas/AutomationRunSummaryResponseDto"
               }
             ]
+          },
+          "recentRuns": {
+            "description": "Its latest runs over the listed window, newest first, at most six: skipped and expired ones included.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotRoutineRunResponseDto"
+            }
           },
           "webhook": {
             "nullable": true,
@@ -37771,6 +38315,7 @@
           "prompt",
           "status",
           "triggers",
+          "recentRuns",
           "createdAt",
           "updatedAt"
         ]
@@ -38014,6 +38559,40 @@
                       "maxLength": 500,
                       "nullable": true,
                       "default": null
+                    },
+                    "track": {
+                      "type": "object",
+                      "properties": {
+                        "keyAfter": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "states": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 8,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 60
+                          }
+                        },
+                        "reconcileDays": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "exclusiveMinimum": false,
+                          "maximum": 14,
+                          "exclusiveMaximum": false,
+                          "default": 3
+                        }
+                      },
+                      "required": [
+                        "keyAfter",
+                        "states"
+                      ],
+                      "nullable": true,
+                      "default": null
                     }
                   },
                   "required": [
@@ -38041,6 +38620,47 @@
                   },
                   "required": [
                     "source"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "slack"
+                      ]
+                    },
+                    "event": {
+                      "type": "string",
+                      "enum": [
+                        "channel_message"
+                      ],
+                      "default": "channel_message"
+                    },
+                    "channels": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 20,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[CG][A-Z0-9]{2,20}$"
+                      }
+                    },
+                    "author": {
+                      "type": "string",
+                      "pattern": "^[UW][A-Z0-9]{2,20}$",
+                      "nullable": true,
+                      "default": null
+                    },
+                    "threadReplies": {
+                      "type": "boolean",
+                      "default": false
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "channels"
                   ]
                 }
               ]
@@ -38530,6 +39150,40 @@
                       "maxLength": 500,
                       "nullable": true,
                       "default": null
+                    },
+                    "track": {
+                      "type": "object",
+                      "properties": {
+                        "keyAfter": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "states": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 8,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 60
+                          }
+                        },
+                        "reconcileDays": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "exclusiveMinimum": false,
+                          "maximum": 14,
+                          "exclusiveMaximum": false,
+                          "default": 3
+                        }
+                      },
+                      "required": [
+                        "keyAfter",
+                        "states"
+                      ],
+                      "nullable": true,
+                      "default": null
                     }
                   },
                   "required": [
@@ -38557,6 +39211,47 @@
                   },
                   "required": [
                     "source"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "slack"
+                      ]
+                    },
+                    "event": {
+                      "type": "string",
+                      "enum": [
+                        "channel_message"
+                      ],
+                      "default": "channel_message"
+                    },
+                    "channels": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 20,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[CG][A-Z0-9]{2,20}$"
+                      }
+                    },
+                    "author": {
+                      "type": "string",
+                      "pattern": "^[UW][A-Z0-9]{2,20}$",
+                      "nullable": true,
+                      "default": null
+                    },
+                    "threadReplies": {
+                      "type": "boolean",
+                      "default": false
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "channels"
                   ]
                 }
               ]
@@ -38798,6 +39493,7 @@
               "agent_unavailable",
               "unattended",
               "idle",
+              "slack_access",
               null
             ],
             "nullable": true
@@ -39211,6 +39907,7 @@
               "agent_unavailable",
               "unattended",
               "idle",
+              "slack_access",
               null
             ],
             "nullable": true
@@ -40462,6 +41159,51 @@
           "accounts"
         ]
       },
+      "GmailWatchResponseDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unchecked",
+              "disconnected",
+              "failing",
+              "history_reset"
+            ],
+            "description": "`ok`, `unchecked` before any read, `disconnected` when Google dropped the grant, `failing` when the latest read failed, `history_reset` when Gmail no longer kept the history the poll stood on in the last day."
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "failedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "failure": {
+            "type": "string",
+            "enum": [
+              "disconnected",
+              "rate_limited",
+              "unavailable",
+              null
+            ],
+            "nullable": true
+          },
+          "historyResetAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The last time the poll had to start again from now; mail from the gap woke nothing."
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
       "GmailConnectionResponseDto": {
         "type": "object",
         "properties": {
@@ -40490,6 +41232,9 @@
             "type": "string",
             "format": "date-time",
             "description": "When it was first connected."
+          },
+          "watch": {
+            "$ref": "#/components/schemas/GmailWatchResponseDto"
           }
         },
         "required": [
@@ -40497,7 +41242,8 @@
           "accountEmail",
           "label",
           "status",
-          "connectedAt"
+          "connectedAt",
+          "watch"
         ]
       },
       "StartGmailConnectionRequest": {
@@ -40681,6 +41427,12 @@
             "nullable": true,
             "description": "When the waiting code stops working."
           },
+          "ownerMovedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When WhatsApp said the owner’s number moved to another phone since they were last confirmed: their messages are held and nothing is sent to them until they confirm it is them (`POST …/owner/trust`). Null while it has not."
+          },
           "linkedAt": {
             "type": "string",
             "format": "date-time",
@@ -40702,6 +41454,7 @@
           "ownerNumber",
           "ownerPendingNumber",
           "ownerCodeExpiresAt",
+          "ownerMovedAt",
           "linkedAt"
         ]
       },
@@ -40854,6 +41607,15 @@
                 "$ref": "#/components/schemas/WhatsappChatGrantResponseDto"
               }
             ]
+          },
+          "health": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unanswered",
+              "stopped"
+            ],
+            "description": "How an allowed chat stands: `stopped` while the person’s request to stop holds, `unanswered` when the number’s last three messages there went unanswered, else `ok`."
           }
         },
         "required": [
@@ -40862,7 +41624,8 @@
           "chatName",
           "messageCount",
           "lastAt",
-          "grant"
+          "grant",
+          "health"
         ]
       },
       "RouteWhatsappChatsRequest": {
@@ -43334,7 +44097,7 @@
           "chainId": {
             "type": "string",
             "format": "uuid",
-            "description": "The looks at one thing: the id of the turn that set the chain's first look."
+            "description": "The looks at one thing: the follow-up's id, or for a look set before follow-ups were kept, the id of the turn that set the chain's first look."
           },
           "step": {
             "type": "number",
@@ -43349,6 +44112,13 @@
             "type": "string",
             "description": "What the bot is waiting on and what to look at, in its own words.",
             "maxLength": 300
+          },
+          "ended": {
+            "type": "string",
+            "enum": [
+              "expired"
+            ],
+            "description": "Set on the turn that tells the person a follow-up expired; absent on a look."
           }
         },
         "required": [
@@ -43967,6 +44737,131 @@
           }
         }
       },
+      "BotFollowUpResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "target": {
+            "type": "string",
+            "description": "What the bot looks at, in its words.",
+            "maxLength": 300
+          },
+          "condition": {
+            "type": "string",
+            "nullable": true,
+            "description": "What counts as done; null when the bot named none.",
+            "maxLength": 300
+          },
+          "notify": {
+            "type": "string",
+            "enum": [
+              "changes",
+              "outcome",
+              "success"
+            ],
+            "description": "When the person hears: at every verified change and the end, at the end only, or only on success."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "completed",
+              "cancelled",
+              "expired"
+            ]
+          },
+          "looks": {
+            "type": "number",
+            "description": "How many timed checks ran."
+          },
+          "nextCheckAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the next check, or the expiry, is due; null once it ended."
+          },
+          "deadlineAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastCheckedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastOutcome": {
+            "type": "string",
+            "enum": [
+              "unchanged",
+              "changed",
+              "done",
+              "unverified"
+            ],
+            "nullable": true,
+            "description": "What the newest check found; `unverified` when it could not read the source."
+          },
+          "lastVerifiedState": {
+            "type": "string",
+            "nullable": true,
+            "description": "The newest state a check verified; a check that could not verify leaves it. Null while none could.",
+            "maxLength": 300
+          },
+          "lastVerifiedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "evidence": {
+            "type": "string",
+            "nullable": true,
+            "description": "What the check that found it done saw.",
+            "maxLength": 500
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "target",
+          "condition",
+          "notify",
+          "status",
+          "looks",
+          "nextCheckAt",
+          "deadlineAt",
+          "lastCheckedAt",
+          "lastOutcome",
+          "lastVerifiedState",
+          "lastVerifiedAt",
+          "evidence",
+          "createdAt",
+          "endedAt"
+        ]
+      },
+      "BotFollowUpListResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotFollowUpResponseDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
       "BotGoalPauseReason": {
         "type": "string",
         "enum": [
@@ -44307,6 +45202,59 @@
           "activeMs",
           "models",
           "background"
+        ]
+      },
+      "PlacesSkuUsageResponseDto": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string",
+            "enum": [
+              "text_search_pro",
+              "place_details_pro",
+              "place_details_enterprise"
+            ],
+            "description": "What Google bills the call as: a search (Text Search Pro), a place without hours (Place Details Pro), a place with hours (Place Details Enterprise)."
+          },
+          "used": {
+            "type": "number",
+            "description": "Calls made this month."
+          },
+          "free": {
+            "type": "number",
+            "description": "Calls free a month: the most Oppenheimer makes."
+          }
+        },
+        "required": [
+          "sku",
+          "used",
+          "free"
+        ]
+      },
+      "PlacesUsageResponseDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-11",
+            "description": "The billing month, on Pacific time."
+          },
+          "resetsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the next month's free calls start."
+          },
+          "skus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlacesSkuUsageResponseDto"
+            }
+          }
+        },
+        "required": [
+          "month",
+          "resetsAt",
+          "skus"
         ]
       },
       "BotMemoryDreamResponseDto": {

@@ -1,8 +1,9 @@
 'use client';
 
-import { useSuspenseQuery } from '@oppenheimer/frontend-core/react';
+import { useQuery, useSuspenseQuery } from '@oppenheimer/frontend-core/react';
 import type { GmailConnectionEntity, ScheduledMailEntity } from '../modules/mail';
 import { useConsumerApp } from './context';
+import { usePollWhile } from './live-poll';
 import { mailKeys } from './mail.keys';
 import { mutation } from './mutation';
 
@@ -12,6 +13,24 @@ export function useSuspenseGmailConnections() {
   return useSuspenseQuery<GmailConnectionEntity[], Error>({
     queryKey: mailKeys.connections(),
     queryFn: () => app.mail.findConnections(),
+  });
+}
+
+/**
+ * The same accounts without suspending, for a screen that only reads their
+ * health beside something else (a routine's card): fetched only while
+ * `enabled`, and read again every minute while it is, so a disconnect or a
+ * recovery reaches a card left open. An error there is that screen's to show,
+ * not a blank page.
+ */
+export function useGmailConnections({ enabled }: { enabled: boolean }) {
+  const app = useConsumerApp();
+  const queryKey = mailKeys.connections();
+  return useQuery<GmailConnectionEntity[], Error>({
+    queryKey,
+    queryFn: () => app.mail.findConnections(),
+    enabled,
+    ...usePollWhile('gmailWatch', queryKey, enabled),
   });
 }
 

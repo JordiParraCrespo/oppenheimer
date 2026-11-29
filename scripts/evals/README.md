@@ -37,16 +37,20 @@ recording), and add a `pnpm eval:<name>` script.
 | Change touches | Run |
 | --- | --- |
 | Memory: `remember`, the memory sections, `bot-memory.policy.ts` | `pnpm eval:bot-memory` |
+| Whether and at what scope a correction is saved, and the dream (`core/system-how-a-turn-goes`'s save-as-you-go, `memory/tools`, `memory/job-dream`) | `pnpm eval:bot-memory-scope` |
 | Skills: saving, fixing, reading them, `bot-skill-tools.factory.ts` | `pnpm eval:bot-skills`, `pnpm eval:bot-capability-skills` |
 | Starting a session: `start_session`, its model, host, repository | `node scripts/evals/bot-session-launch/run.mjs` (its README) |
 | Closing the sessions a bot started once done (`sessions/wake.md`'s `ask-completed`, "Clean up after yourself"), `close_session` | `pnpm eval:bot-session-housekeeping` |
 | Following, searching and unblocking sessions | `pnpm eval:bot-session-follow`, `eval:bot-session-search`, `eval:bot-session-unblock` |
 | Check-backs, loops, waiting on async work | `pnpm eval:bot-check-back` |
 | A routine's run meeting a blocker | `pnpm eval:bot-blocked-run` |
+| A routine on Slack channels: the routine tool's Slack trigger, a channel message's run (`routines/tools.slack-trigger*`) | `pnpm eval:bot-slack-watch` |
 | Work of several steps: merging a repository's ready pull requests in order past traps | `pnpm eval:bot-merge-train` |
 | Doing what was asked and nothing more (the scope bullet in "How a turn goes") | `pnpm eval:bot-scope` |
 | Channels (Telegram, WhatsApp): answer first, then the work | `pnpm eval:bot-channel-ack` |
 | A WhatsApp group: who a line is for, answering or keeping out (`core/turn-context.contact-group*`, `contactReplyOf`) | `pnpm eval:bot-group-chat` |
+| Local businesses: `places_search`, `place_details`, `web/tools-places.md`, `place-hours.policy.ts` | `pnpm eval:bot-places` |
+| An answer held back when the owner writes again before it went (`core/turn-context.held-reply`, `[replaces]`, `BotHeldReplyResolver`) | `pnpm eval:bot-held-reply` |
 | Getting started, a new bot's first reply | `pnpm eval:bot-first-chat` |
 | Reactions: `react`, the reaction line of how a turn goes | `pnpm eval:bot-react` |
 | Earlier images: `view_image`, the history's image notes (`core/turn-images`, `core/tools-images`) | `pnpm eval:bot-earlier-image` |

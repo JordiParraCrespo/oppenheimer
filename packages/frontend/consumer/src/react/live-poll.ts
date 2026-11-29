@@ -122,6 +122,14 @@ export const LIVE_POLL = {
    * keeps running while the stream is live. Not in the background.
    */
   botActivity: { interval: 15_000, inBackground: false, streamCanCover: true },
+  /**
+   * The health of the Gmail accounts a routine's card shows, while it shows
+   * them: the API's poll reads each watched account once a minute and records
+   * how it went, so a disconnect, a failing read or a recovery lands on the
+   * card within that minute. Not in the background, and the workspace stream
+   * carries no mail health, so it never stands this poll down.
+   */
+  gmailWatch: { interval: 60_000, inBackground: false },
 } as const;
 
 export type LivePollKind = keyof typeof LIVE_POLL;

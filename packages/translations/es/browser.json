@@ -395,6 +395,7 @@
       "PROFILE_CLIENT_011": "Esa imagen es demasiado grande. Elige una de menos de 2 MB.",
       "PROFILE_CLIENT_012": "No hemos podido enviar la confirmación a esa dirección.",
       "PROFILE_CLIENT_013": "No hemos podido eliminar tu cuenta. No se ha borrado nada.",
+      "PROFILE_CLIENT_014": "No hemos podido cambiar Mostrar las sesiones en la app de Claude. Sigue como estaba.",
       "FLAG_001": "Ese feature flag no existe.",
       "FLAG_002": "Esas reglas de segmentación no son válidas para este flag.",
       "FLAG_003": "Esta funcionalidad no está disponible en este momento.",
@@ -436,6 +437,7 @@
       "AUTOMATIONS_013": "La rutina está en pausa. Vuelve a activarla en la pestaña Rutinas.",
       "AUTOMATIONS_014": "Esta rutina no tiene un disparador de webhook. Pide antes al bot que lo añada.",
       "AUTOMATIONS_015": "La firma de webhooks no está configurada en este despliegue.",
+      "AUTOMATIONS_016": "La app de Slack del bot no puede leer ese canal. Comprueba que está conectada e invitada al canal.",
       "TASKS_001": "Esa tarea no existe o se ha eliminado.",
       "TASKS_002": "Ese hito no existe o se ha eliminado.",
       "TASKS_004": "Ese proyecto no admite tareas. Puede que se haya archivado.",
@@ -515,6 +517,9 @@
       "WHATSAPP_016": "Ese chat ya no está permitido en este número.",
       "WHATSAPP_017": "Tu propio chat con el número siempre es tuyo, y el número no puede hablar consigo mismo.",
       "WHATSAPP_018": "Este número ya permite todos los chats que puede. Quita uno primero.",
+      "WHATSAPP_019": "Ese chat no ha respondido a los últimos mensajes. Espera a que alguien escriba.",
+      "WHATSAPP_020": "Esa persona pidió que no le escribamos. Espera a que vuelva a escribir.",
+      "WHATSAPP_021": "Tu número pasó a un teléfono nuevo. Confirma antes en Ajustes → WhatsApp que sigues siendo tú.",
       "TELEGRAM_001": "Ese bot de Telegram ya no está conectado.",
       "TELEGRAM_002": "Telegram pertenece a un espacio de trabajo. Abre uno y vuelve a intentarlo.",
       "TELEGRAM_003": "Ya has conectado tres bots de Telegram, el máximo por persona. Desconecta uno para añadir otro.",
@@ -525,6 +530,7 @@
       "TELEGRAM_008": "Telegram no aceptó el mensaje. Vuelve a intentarlo en un momento.",
       "TELEGRAM_009": "Ese bot de Telegram ya ha enviado todos los mensajes de bots que puede por ahora. Inténtalo más tarde.",
       "TELEGRAM_010": "No hay ningún chat de Telegram así en ese bot.",
+      "TELEGRAM_011": "Ese chat no ha respondido a los últimos mensajes. Espera a que alguien escriba.",
       "SLACK_001": "Esa app de Slack ya no está conectada.",
       "SLACK_002": "Slack pertenece a un espacio de trabajo. Abre uno y vuelve a intentarlo.",
       "SLACK_003": "Este servidor no puede guardar tokens de Slack. Pide a quien lo administra que configure SLACK_TOKEN_KEY.",
@@ -623,7 +629,9 @@
       "BOTS_047": "Algunos valores no encajan con el formulario.",
       "BOTS_048": "Ese formulario ya se envió, o el bot siguió adelante.",
       "BOTS_049": "Ese proveedor ya tiene diez claves. Quita una antes de añadir otra.",
-      "BOTS_050": "Esa clave ya no está. Actualiza para ver las claves del proveedor."
+      "BOTS_050": "Esa clave ya no está. Actualiza para ver las claves del proveedor.",
+      "BOTS_051": "Ese seguimiento ya no está. Actualiza para ver los seguimientos del bot.",
+      "BOTS_052": "Google Places está ocupado. Vuelve a intentarlo en un momento."
     },
     "notFound": {
       "title": "Esta página no existe",
@@ -2272,6 +2280,7 @@
         "bot_provider_missing": "el proveedor de modelos del bot no tiene clave ni sesión",
         "owner_lost_access": "su propietario ya no puede ejecutarla",
         "unattended": "no estabas; vuelve a funcionar ahora que has vuelto",
+        "slack_access_lost": "su app de Slack ya no puede leer un canal que vigila",
         "unknown": "algo salió mal"
       },
       "openSession": "Abrir sesión",
@@ -2609,6 +2618,7 @@
         "github": "GitHub · {{when}}",
         "gmail": "Gmail · {{when}}",
         "webhook": "Webhook · {{when}}",
+        "slack": "Slack · {{when}}",
         "last": "Última",
         "next": "Próxima",
         "more": "Mostrar más",
@@ -2666,6 +2676,37 @@
           "signHow": "Envía x-oppenheimer-signature: t=<segundos unix>,v1=<HMAC-SHA256 en hex de «<t>.<cuerpo>» con este secreto>. Se rechazan las peticiones de hace más de cinco minutos.",
           "done": "Listo",
           "failed": "No se pudo crear la URL."
+        },
+        "recent": "Ejecuciones recientes",
+        "outcome": {
+          "queued": "En cola",
+          "running": "En curso",
+          "quiet": "Se ejecutó, nada que contarte",
+          "replied": "Se ejecutó y escribió en el chat",
+          "notified": "Se ejecutó y te envió un aviso a la bandeja",
+          "completed": "Se ejecutó",
+          "failed": "Falló",
+          "cancelled": "Detenida",
+          "expired": "Caducó antes de ejecutarse"
+        },
+        "notice": {
+          "sent": "Aviso enviado a la bandeja",
+          "failed": "El aviso no llegó a la bandeja"
+        },
+        "health": {
+          "gmail": "Gmail",
+          "account": "Gmail · {{account}}",
+          "ok": "Revisado {{when}}",
+          "unchecked": "Aún sin revisar",
+          "disconnected": "Desconectada: vuelve a conectarla en Ajustes → Correo. No se está revisando el correo.",
+          "failing": {
+            "disconnected": "No se puede leer desde {{when}}: vuelve a conectarla en Ajustes → Correo.",
+            "rate_limited": "Se alcanzó el límite de Gmail a las {{when}}; el correo nuevo espera a la próxima revisión.",
+            "unavailable": "No se puede leer desde {{when}}; se reintenta cada minuto."
+          },
+          "historyReset": "Revisado {{when}}. Gmail perdió su historial a las {{reset}}, así que el correo anterior no se revisó.",
+          "missing": "Esta cuenta de Gmail ya no está conectada. Pídele al bot en el chat que vigile otra.",
+          "loadFailed": "No se pudo leer cómo está la cuenta de Gmail de esta rutina."
         }
       },
       "homeHost": {
@@ -2768,6 +2809,15 @@
         }
       },
       "gateways": {
+        "urgent": {
+          "label": "Avisos urgentes",
+          "hint": "Dónde llega también un aviso que marque como urgente, además de tu bandeja: tu propio chat con él allí. Solo envía algo un canal donde te responda.",
+          "inbox": "Solo la bandeja",
+          "telegram": "Telegram",
+          "whatsapp": "WhatsApp",
+          "slack": "Slack",
+          "failed": "No se pudo guardar dónde llegan los avisos urgentes."
+        },
         "title": "Canales",
         "subtitle": "Dónde la gente habla con este bot: los chats de WhatsApp que responde, los bots de Telegram en los que responde y su propia app de Slack.",
         "whatsappFailed": "No se pudieron cargar tus números de WhatsApp.",
@@ -2957,7 +3007,8 @@
       "not_launchable": "Omitida: la sesión no pudo iniciarse",
       "agent_unavailable": "Omitida: el agente no está en el host",
       "unattended": "Omitida: el propietario de su bot no está",
-      "idle": "Omitida: nada nuevo desde el último latido"
+      "idle": "Omitida: nada nuevo desde el último latido",
+      "slack_access": "Omitida: la app de Slack de su bot ya no puede leer ese canal"
     },
     "pausedReason": {
       "user": "En pausa. Los disparadores se ignoran hasta que la reanudes; Ejecutar ahora sigue funcionando.",
@@ -2965,7 +3016,8 @@
       "host_unpaired": "En pausa porque se quitó su host. Elige otro host en Editar para reanudarla.",
       "owner_lost_access": "En pausa porque su propietario ya no puede ejecutarla.",
       "bot_provider_missing": "En pausa porque el proveedor de modelos de su bot no tiene clave ni sesión. Añade una y reanúdala.",
-      "cloud_key_missing": "En pausa porque su propietario no tiene clave para su proveedor en la nube, o el proveedor la rechazó. Conéctalo en Ajustes → Agentes en la nube y reanúdala."
+      "cloud_key_missing": "En pausa porque su propietario no tiene clave para su proveedor en la nube, o el proveedor la rechazó. Conéctalo en Ajustes → Agentes en la nube y reanúdala.",
+      "slack_access_lost": "En pausa porque la app de Slack de su bot ya no puede leer un canal que vigila: se desconectó, se desinstaló o se rechazó su token, la sacaron del canal o se archivó el canal. Arréglalo en la página Pasarelas del bot o vuelve a invitar a la app, y reanúdala."
     },
     "frequency": {
       "once": {
@@ -3062,6 +3114,9 @@
       "mail": "Correo nuevo que coincide con «{{query}}»",
       "anyMail": "Cualquier correo nuevo",
       "webhook": "Algo enviado a su URL",
+      "slack_one": "Nuevo mensaje de Slack en {{count}} canal",
+      "slack_other": "Nuevos mensajes de Slack en {{count}} canales",
+      "slack_many": "Nuevos mensajes de Slack en {{count}} canales",
       "more": "{{summary}} +{{count}}",
       "manual": "Solo manual",
       "monFri": "lun–vie",
@@ -3195,6 +3250,7 @@
       "targeting": "hacia",
       "labeled": "con la etiqueta",
       "matching": "que coincide con",
+      "from": "de",
       "anyBranch": "cualquier rama",
       "anyLabel": "cualquier etiqueta",
       "branchPlaceholder": "Nombre de la rama",
@@ -4509,7 +4565,7 @@
     },
     "modelProviders": {
       "title": "Proveedores de modelos",
-      "description": "Las claves con las que funcionan tus bots y la voz. Cada bot usa la clave de su proveedor; Groq y ElevenLabs sirven solo para la voz. Una clave se guarda cifrada y no se vuelve a mostrar. Los bots nuevos empiezan con el proveedor predeterminado.",
+      "description": "Las claves con las que funcionan tus bots y la voz. Cada bot usa la clave de su proveedor; Groq y ElevenLabs sirven solo para la voz; Google Places permite a los bots consultar comercios locales y sus horarios. Una clave se guarda cifrada y no se vuelve a mostrar. Los bots nuevos empiezan con el proveedor predeterminado.",
       "tabs": {
         "label": "Vistas de proveedores de modelos",
         "providers": "Proveedores",
@@ -4556,8 +4612,11 @@
         "chatgpt": "Modelos GPT, con tu suscripción de ChatGPT en lugar de una clave de API.",
         "xai": "Modelos Grok, a través de la API de xAI.",
         "groq": "Transcripción con Whisper, rápida, a través de la API de Groq.",
-        "elevenlabs": "Transcripción y voces naturales, a través de la API de ElevenLabs."
+        "elevenlabs": "Transcripción y voces naturales, a través de la API de ElevenLabs.",
+        "google_places": "Comercios locales, sus sucursales y horarios, para los bots, a través de la API de Places de Google en tu propio proyecto de Google Cloud; Oppenheimer no hace más llamadas de las que Google da gratis cada mes."
       },
+      "placesUsageFailed": "No se pudo cargar el uso de Google Places de este mes.",
+      "placesUsage": "Este mes: {{searches}} de {{searchesFree}} búsquedas gratuitas, {{hours}} de {{hoursFree}} consultas de horarios gratuitas. Oppenheimer se detiene en las llamadas gratuitas de Google; cualquier otro uso de esta clave o de su cuenta de facturación también cuenta. Vuelven el {{resetsOn}}.",
       "dialog": {
         "title": "Clave de {{provider}}",
         "description": "Pega la clave de la API. Sustituye a la guardada y los bots de {{provider}} la usan desde su siguiente mensaje.",
@@ -4769,6 +4828,9 @@
         "failed": "No se ha guardado. Inténtalo de nuevo."
       },
       "owner": {
+        "moved": "WhatsApp dice que {{number}} pasó a un teléfono nuevo. Hasta que confirmes que sigues siendo tú, sus mensajes no se responden y no se le envía nada.",
+        "itsMe": "Soy yo",
+        "trustFailed": "No se pudo confirmar que eres tú. Inténtalo de nuevo.",
         "title": "Tu número",
         "none": "Solo se responde a tu propio número. Este número le envía un código, y tú lo introduces aquí.",
         "codeSent": "Hemos enviado un código a {{number}} desde este número. Introdúcelo aquí. Vale hasta las {{time}}.",
@@ -4821,6 +4883,10 @@
         "group": "Grupo",
         "person": "Persona",
         "you": "Tú",
+        "health": {
+          "unanswered": "Sin respuesta",
+          "stopped": "Pidió que paremos"
+        },
         "noMessages": "Aún sin mensajes",
         "justNow": "Ahora mismo",
         "answerLabel": "Quién responde a {{chat}}",
@@ -4922,9 +4988,18 @@
     },
     "agents": {
       "title": "Agentes",
+      "tabs": {
+        "label": "Vistas de agentes",
+        "new-session": "Nueva sesión",
+        "claude-code": "Claude Code"
+      },
+      "pageHint": "Los agentes que ejecutan tus sesiones y cómo se inician.",
       "hint": "Qué agentes ofrece Nueva sesión en este dispositivo. Una sesión que ya usa uno que ocultes lo conserva.",
       "show": "Mostrar {{agent}} en Nueva sesión",
-      "lastShown": "Nueva sesión necesita al menos un agente que ofrecer."
+      "lastShown": "Nueva sesión necesita al menos un agente que ofrecer.",
+      "remoteControl": "Mostrar las sesiones en la app de Claude",
+      "remoteControlHint": "Tus hosts inician las sesiones de Claude Code con Remote Control, así que también se abren en la app de Claude y en claude.ai/code. Una sesión lo toma en su próximo inicio o reinicio. Necesita Claude Code con sesión iniciada en claude.ai en el host.",
+      "remoteControlFailed": "No se ha podido cambiar Mostrar las sesiones en la app de Claude."
     },
     "about": {
       "title": "Acerca de",

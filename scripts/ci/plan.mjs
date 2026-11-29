@@ -115,6 +115,9 @@ export function plan(
   // The pending changesets assemble into the plan the Release workflow builds
   // on main; a changeset mixing an ignored package with versioned ones fails here.
   add('lint', 'Changesets', 'pnpm', ['check:changesets']);
+  // How much of the code is a copy, held under `scripts/duplication-budget.json`;
+  // raising a ceiling is the user's call, like the bundle budget's.
+  add('lint', 'Duplication budget', 'pnpm', ['check:duplication']);
   // oppenheimer:begin runner
   // The runner release path's refusals: no keys, unsigned, tampered.
   add('lint', 'Runner release publishing', 'pnpm', ['check:runner-release']);

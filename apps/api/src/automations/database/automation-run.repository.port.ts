@@ -124,11 +124,16 @@ export interface AutomationRunRepositoryPort {
 
   findOne(scope: AccessScope, id: string): Promise<Option<RunReadModel>>;
 
-  /** For each automation: whether a run is live, how many ran since `since`, and the last six. */
+  /**
+   * For each automation: whether a run is live, how many ran since `since`,
+   * and the last six, of `statuses` (the listed ones, those that became
+   * sessions, unless asked otherwise).
+   */
   digests(
     scope: AccessScope,
     automationIds: readonly string[],
     since: Date,
+    statuses?: readonly AutomationRunStatus[],
   ): Promise<Map<string, AutomationRunDigest>>;
 
   deleteBefore(cutoff: Date, batch: number): Promise<number>;

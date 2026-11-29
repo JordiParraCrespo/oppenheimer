@@ -3,6 +3,7 @@ import type { TelegramAccountRepositoryPort } from '../database/telegram-account
 import type { TelegramMessageRepositoryPort } from '../database/telegram-message.repository.port';
 import type { TelegramAccountEntity } from '../domain/telegram-account.entity';
 import {
+  TELEGRAM_LATE_LINE,
   TELEGRAM_LINKED_LINE,
   TELEGRAM_NEW_LINE,
   TELEGRAM_STOP_LINE,
@@ -20,7 +21,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * What new messages to a Telegram bot come to, and are answered with besides a
  * bot's turn: a `start` link's code records its sender as the owner and says
  * so; a stranger, or a code that records nobody, gets one fixed line a day and
- * nothing else; the owner's `/help`, `/new` and `/stop` get theirs.
+ * nothing else; the owner's `/help`, `/new` and `/stop` get theirs; the
+ * newest of the owner's late messages gets `TELEGRAM_LATE_LINE`, once.
  */
 @Injectable()
 export class TelegramAnswerResolver {
@@ -46,7 +48,7 @@ export class TelegramAnswerResolver {
     const now = new Date();
     const actions = new Map<string, TelegramInboundAction>();
     for (const draft of drafts) {
-      const action = telegramInboundAction(account, draft);
+      const action = telegramInboundAction(account, draft, now);
       const decided: TelegramInboundAction =
         action.kind !== 'link'
           ? action
@@ -65,6 +67,7 @@ export class TelegramAnswerResolver {
     actionOf: (draft: TelegramMessageDraft) => TelegramInboundAction,
   ): Promise<void> {
     const now = new Date();
+    let late: TelegramMessageDraft | null = null;
     for (const draft of inserted) {
       const target = {
         chatId: draft.chatId,
@@ -72,7 +75,9 @@ export class TelegramAnswerResolver {
         replyToId: draft.externalId,
       };
       const action = actionOf(draft);
-      if (action.kind === 'stranger') {
+      if (action.kind === 'late') {
+        late = draft;
+      } else if (action.kind === 'stranger') {
         const ref = { organizationId: account.organizationId, accountId: account.id };
         if (
           await this.messages.wroteInChatSince(ref, draft.chatId, new Date(now.getTime() - DAY_MS))
@@ -92,6 +97,14 @@ export class TelegramAnswerResolver {
         await this.replies.send(account, target, line, null);
       }
     }
+    if (late) {
+      await this.replies.send(
+        account,
+        { chatId: late.chatId, chatName: late.chatName, replyToId: late.externalId },
+        TELEGRAM_LATE_LINE,
+        null,
+      );
+    }
   }
 
   /** Whether `/start <code>` recorded its sender as the owner. */
@@ -104,5 +117,30 @@ export class TelegramAnswerResolver {
     const usedCodeHash = account.ownerLinkCodeHash;
     if (!usedCodeHash || !account.claimOwner(code, draft.senderId, now)) return false;
     return this.accounts.saveOwner(account, usedCodeHash);
+  }
+
+  /**
+   * The words of the earlier messages the owner's replies quote, from the
+   * batch or as the chat stored them (theirs, or the bot's answers): a reply is about that
+   * message. One quoting a message no longer kept replies to nothing.
+   */
+  async quoted(
+    account: TelegramAccountEntity,
+    drafts: readonly TelegramMessageDraft[],
+    actionOf: (draft: TelegramMessageDraft) => TelegramInboundAction,
+  ): Promise<Map<TelegramMessageDraft, string>> {
+    const ref = { organizationId: account.organizationId, accountId: account.id };
+    const quoted = new Map<TelegramMessageDraft, string>();
+    for (const draft of drafts) {
+      const action = actionOf(draft);
+      if (action.kind !== 'owner' || action.command !== 'message' || !draft.replyToId) continue;
+      // The batch first: a message and a reply to it can arrive together.
+      const found =
+        drafts.find(
+          (each) => each.chatId === draft.chatId && each.externalId === draft.replyToId,
+        ) ?? (await this.messages.findByExternalId(ref, draft.chatId, draft.replyToId));
+      if (found?.text.trim()) quoted.set(draft, found.text.trim());
+    }
+    return quoted;
   }
 }

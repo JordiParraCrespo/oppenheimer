@@ -15,6 +15,15 @@
 # ~/claude-cloud-refuse file makes it refuse instead, as the real one does for a
 # session its account does not have, and logs the refusal in
 # ~/claude-cloud-refused.log.
+# `claude --help` lists `--remote-control`, as Claude Code 2.1 does: the runner
+# asks before it turns on "Show sessions in the Claude app". A ~/claude-old
+# file makes it answer like a release from before the flag.
+if [ "$1" = "--help" ]; then
+  echo 'Usage: claude [options] [command] [prompt]'
+  echo '  -p, --print                  Print response and exit'
+  [ -e "$HOME/claude-old" ] || echo '  --remote-control [name]      Start with Remote Control'
+  exit 0
+fi
 if [ "$1" = "-p" ] && [ "$2" = "--cloud" ]; then
   id="$3"
   shift 6

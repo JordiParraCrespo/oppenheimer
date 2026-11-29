@@ -60,4 +60,10 @@ export const TelegramErrors = {
     message: 'No such Telegram chat',
     httpStatus: 404,
   },
+  /** The bot's last messages in the chat went unanswered: it waits for someone to write. */
+  CHAT_UNANSWERED: {
+    code: 'TELEGRAM_011',
+    message: 'That chat has not answered the last messages',
+    httpStatus: 409,
+  },
 } as const satisfies Record<string, ErrorDefinition>;
