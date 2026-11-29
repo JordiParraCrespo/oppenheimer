@@ -18,6 +18,15 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+const OWN_KEYS = [
+  'BOTS_PROVIDER_KEY',
+  'CALENDAR_TOKEN_KEY',
+  'MAIL_TOKEN_KEY',
+  'CLOUD_AGENTS_KEY',
+  'SLACK_TOKEN_KEY',
+  'GITHUB_USER_TOKEN_KEY',
+];
+
 const key = () => randomBytes(32).toString('base64');
 
 function derivedKeys() {
@@ -33,6 +42,7 @@ function derivedKeys() {
 
 describe('SECRETS_MASTER_KEY', () => {
   it('gives every area a valid key of its own', () => {
+    for (const own of OWN_KEYS) vi.stubEnv(own, '');
     vi.stubEnv('SECRETS_MASTER_KEY', key());
     const keys = derivedKeys();
     for (const value of keys) expect(botsProviderKeyOf(value)).not.toBeNull();
@@ -52,6 +62,7 @@ describe('SECRETS_MASTER_KEY', () => {
   });
 
   it('leaves every area off without one, or with one that is not 32 bytes', () => {
+    for (const own of OWN_KEYS) vi.stubEnv(own, '');
     vi.stubEnv('SECRETS_MASTER_KEY', '');
     expect(derivedKeys().every((value) => value === undefined)).toBe(true);
     vi.stubEnv('SECRETS_MASTER_KEY', randomBytes(16).toString('base64'));
