@@ -15,6 +15,7 @@ const page = (over: Partial<SessionTranscriptPage> = {}): SessionTranscriptPage 
   vendorUrl: null,
   entries: [],
   nextCursor: null,
+  startCursor: null,
   atEnd: true,
   hasEarlier: false,
   restarted: false,

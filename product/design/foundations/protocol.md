@@ -380,7 +380,11 @@ runner does with it and point back.
   conversation or not at a line's start is read from the start with
   `restarted`. Sent only to a runner whose `hello` names `transcript.read`,
   and waited on like `fs.list`, for 8 seconds. Nothing is kept by the
-  control plane.
+  control plane. Since 2026-11-28 a Claude Code text over the chat view's
+  cut comes whole, in pieces across consecutive entries of its line, each
+  piece after the first that entry's first block with `continues`, the byte
+  of the text it starts at, and every piece but the last `truncated`; a
+  control plane that does not join them reads each as a cut part.
 - `host.exec` and `host.exec.result` — one program run for a bot
   (2026-11-07, `../bots/bots.md` §4.2, "Commands on a host"): `{ commandId,
   argv, cwd?, home, timeoutSeconds }`, argv run directly with no shell, in
@@ -445,6 +449,20 @@ runner does with it and point back.
   cannot be read. One lane per browser, a retried command id answered with
   the page it left. Sent only to a runner whose `hello` names `browser.use`,
   and waited on for the action's own wait and 75 seconds more.
+  Since 2026-11-29 (`../bots/bots.md` §4.2, "Signing in and submitting"), a
+  runner whose `hello` also names `browser.verified` answers each page with
+  `snapshot` (`p<n>`, a new one per answer) and marks a control that submits
+  something consequential `consequential`, and takes `snapshot?`, `label?`,
+  `details?` (at most 8) and `confirm?` on the act, and two more actions:
+  `handoff` (the page answers `handedOff`) and `submit` (the page answers
+  `submitted`: `confirmed` or `unconfirmed`). Its refusals add `BROWSER_006`
+  a click or key that would press a consequential control, `BROWSER_007` a
+  ref from another snapshot or whose control changed, or a submit whose
+  page no longer shows its details (nothing done), `BROWSER_008` the person
+  has the browser, `BROWSER_009` no screen for a handoff. The control plane
+  sends `click`, `type`, `key`, `back`, `handoff` and `submit` only to such a
+  runner (an older one would press a consequential control unchecked), and
+  leaves `snapshot` off for any other, which still opens and reads.
 - `host.settings.set` and `host.settings` — a bot changing what the host lets
   bots do when the person asked it to (2026-11-24, `../bots/bots.md` §4.2, "The
   host's switches"): `{ commandId, browser?, computer?, execMode?,

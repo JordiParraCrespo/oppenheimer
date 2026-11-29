@@ -1,7 +1,7 @@
 # Hosts in Settings: the backend
 
 The 2026-09-26 export of the version-1 frames adds a **Settings page**
-(`../../mockups/version1/Settings.dc.html`) with a Hosts section: the machines
+(`Settings.dc.html`) with a Hosts section: the machines
 a person has paired, each with a live status, and the controls to add,
 rename and remove one. This note reads that frame against the `hosts/`
 module as built and records what the backend had to add, what it

@@ -39,7 +39,8 @@ func (h *linkHandler) browserAct(ctx context.Context, m link.BrowserAct) {
 		// so the top left corner is a point like any other.
 		Pointed: m.Ref == "" && m.Action == string(hostdomain.BrowserClick),
 		ScrollY: m.ScrollY, Text: m.Text, Keys: m.Keys,
-		Wait:    time.Duration(m.Seconds) * time.Second,
+		Wait:     time.Duration(m.Seconds) * time.Second,
+		Snapshot: m.Snapshot, Label: m.Label, Details: m.Details, Confirm: m.Confirm,
 		Picture: m.Picture, PictureMaxBytes: link.ComputerScreenshotMaxBytes,
 		MaxElements: browserElementsMax, MaxTextBytes: browserTextMax,
 	})
@@ -51,10 +52,12 @@ func (h *linkHandler) browserAct(ctx context.Context, m link.BrowserAct) {
 		Type: link.TypeBrowserPage, CommandID: m.CommandID,
 		URL: cutTo(page.URL, 2048), Title: page.Title, MoreElements: page.MoreElements,
 		Text: page.Text, TextTruncated: page.TextTruncated, Closed: page.Closed,
+		Snapshot: page.Snapshot, HandedOff: page.HandedOff, Submitted: page.Submitted,
 	}
 	for _, element := range page.Elements {
 		left.Elements = append(left.Elements, link.BrowserPageElements{
 			Ref: element.Ref, Role: cutTo(element.Role, 32), Name: element.Name, Value: element.Value,
+			Consequential: element.Consequential,
 		})
 	}
 	if len(page.JPEG) > 0 {

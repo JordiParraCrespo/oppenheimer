@@ -17,6 +17,8 @@ export class WakeOnTelegramCommand extends CommandBase {
   readonly conversationStartsAt: string;
   readonly command: 'message' | 'new' | 'stop';
   readonly text: string;
+  /** The words of the earlier message it replies to, or null (`channelTurn`). */
+  readonly repliesTo: string | null;
 
   constructor(props: CommandProps<WakeOnTelegramCommand>) {
     super(props);
@@ -29,5 +31,6 @@ export class WakeOnTelegramCommand extends CommandBase {
     this.conversationStartsAt = props.conversationStartsAt;
     this.command = props.command;
     this.text = props.text;
+    this.repliesTo = props.repliesTo;
   }
 }

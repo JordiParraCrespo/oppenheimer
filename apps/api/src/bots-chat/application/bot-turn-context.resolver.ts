@@ -47,6 +47,7 @@ import type { OwnerHost, OwnerHostsPort } from '../infrastructure/owner-hosts.po
 import { BotApprovalRequestFactory } from './bot-approval-request.factory';
 import { BotApprovalStartedPolicy, type BotTurnShape } from './bot-approval-started.policy';
 import { BotAutoReviewerFactory } from './bot-auto-reviewer.factory';
+import { BotHeldReplyResolver } from './bot-held-reply.resolver';
 import { BotModelAccessResolver } from './bot-model-access.resolver';
 import { BotOwnerPermissionsResolver } from './bot-owner-permissions.resolver';
 import { BotOwnerScopeResolver } from './bot-owner-scope.resolver';
@@ -110,6 +111,7 @@ export class BotTurnContextResolver {
     private readonly approvalStarted: BotApprovalStartedPolicy,
     private readonly hold: BotTurnHoldPolicy,
     private readonly voiceReplies: BotVoiceReplyResolver,
+    private readonly held: BotHeldReplyResolver,
   ) {}
 
   private readonly logger = new Logger(BotTurnContextResolver.name);
@@ -259,6 +261,7 @@ export class BotTurnContextResolver {
           voiceReplyMaxChars,
           channel: isChannelOrigin(turn.origin) ? turn.origin : null,
           asItGoes: sendsAsItGoes(turn),
+          heldReply: await this.held.before(turn),
         }),
         composeTurnMessage(
           reach.skills ? command : null,

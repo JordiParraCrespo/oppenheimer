@@ -59,6 +59,16 @@ const CLI_LINES: readonly string[] = [
 ];
 
 /**
+ * Whether a user line is the host's: Oppenheimer types it into the agent's
+ * prompt in a frame of its own (a pull request's event, a wake the agent
+ * set, a child session's report). The agent wakes on it; the chat does not
+ * show it. Read as written, so a paste of one stays the person's.
+ */
+export function isHostWake(raw: string): boolean {
+  return withoutReminders(raw).trim().startsWith('<oppenheimer from=');
+}
+
+/**
  * The person's words as they typed them, or `null` for a line that is the
  * CLI's own. The line is told apart as written, wrappers and all, so pasted
  * text that happens to start like one of the CLI's lines stays the person's.

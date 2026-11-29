@@ -132,6 +132,12 @@ export class SessionCheckoutEntity {
  * `POST /sessions/{id}/attach-ticket` mints it. It travels in
  * `Sec-WebSocket-Protocol` and is redeemed by opening `url` on the API's origin.
  */
+/** A session's last finished turn: which one, and when it ended. */
+export interface SessionLastReport {
+  hash: string;
+  at: Date;
+}
+
 /** One port a session's processes listen on, which its Browser tab can open. */
 export interface SessionPort {
   port: number;
@@ -258,6 +264,7 @@ export type SessionEntityProps = Pick<
       | 'cloudSessionId'
       | 'hidden'
       | 'unreadReport'
+      | 'lastReport'
     >
   >;
 
@@ -339,6 +346,12 @@ export class SessionEntity {
    * stays unread whatever else the log records; null once read or with none.
    */
   readonly unreadReport: string | null = null;
+  /**
+   * The last finished turn, read or not (`hash` as `unreadReport` names it,
+   * `at` when it ended); null before any turn ended. The Inbox's reminder
+   * times from it.
+   */
+  readonly lastReport: SessionLastReport | null = null;
 
   constructor(props: SessionEntityProps) {
     assignProps(this, props);
