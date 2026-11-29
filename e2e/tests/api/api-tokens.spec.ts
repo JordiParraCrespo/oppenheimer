@@ -163,3 +163,32 @@ test.describe('Channel owners are named in a browser session only', () => {
     await asToken.dispose();
   });
 });
+
+test.describe('Where titles and briefs run is chosen only by a token that reads them', () => {
+  // What breaks this: a token with only bots:write points the workspace's
+  // titles and briefs at a provider of its choosing, and with them every
+  // session's first prompt and every pull request's diff.
+  test('bots:write alone cannot choose the model; with sessions:read and pulls:read it can', async () => {
+    const { api } = await signedUpContext('utilscope', { verified: true });
+    const narrow = await mintToken(api, ['bots:write'], 'utility narrow');
+    expect(narrow.status, JSON.stringify(narrow.body)).toBe(201);
+    const asNarrow = await tokenContext(narrow.secret as string);
+    const refused = await asNarrow.put('/api/v1/utility-model', {
+      data: { provider: 'off', model: null },
+      failOnStatusCode: false,
+    });
+    expect(refused.status()).toBe(403);
+    expect(((await refused.json()) as { code?: string }).code).toBe('TOKEN_005');
+    await asNarrow.dispose();
+
+    const wide = await mintToken(api, ['bots:write', 'sessions:read', 'pulls:read'], 'utility wide');
+    expect(wide.status, JSON.stringify(wide.body)).toBe(201);
+    const asWide = await tokenContext(wide.secret as string);
+    const saved = await asWide.put('/api/v1/utility-model', {
+      data: { provider: 'off', model: null },
+      failOnStatusCode: false,
+    });
+    expect(saved.status(), await saved.text()).toBe(204);
+    await asWide.dispose();
+  });
+});
