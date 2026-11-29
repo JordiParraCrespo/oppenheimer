@@ -1,5 +1,4 @@
 import { hkdfSync } from 'node:crypto';
-import { orUndefined } from './env';
 
 /**
  * Every secret the API keeps at rest is sealed under a key of its area's own,
@@ -19,7 +18,8 @@ export const SEALING_PURPOSES = {
 export type SealingPurpose = keyof typeof SEALING_PURPOSES;
 
 /**
- * An area's sealing key as its config holds it (base64): the area's own
+ * An area's sealing key as its config holds it (base64), for `parseEnv`'s
+ * `sealed` fields: the area's own
  * variable when it is set, so a deployment that set one keeps every secret
  * already sealed under it; otherwise a key derived from `SECRETS_MASTER_KEY`
  * with HKDF-SHA256, one per area; otherwise none, and the area is off.
@@ -36,7 +36,7 @@ export function sealingKey(own: string | undefined, purpose: SealingPurpose): st
 }
 
 function masterKey(): Buffer | null {
-  const value = orUndefined(process.env.SECRETS_MASTER_KEY);
+  const value = process.env.SECRETS_MASTER_KEY?.trim() ? process.env.SECRETS_MASTER_KEY : undefined;
   if (!value) return null;
   const key = Buffer.from(value, 'base64');
   return key.length === 32 ? key : null;

@@ -109,14 +109,20 @@ export class SessionNamingResolver {
   async propose(session: WorkSessionEntity, text: string): Promise<SessionNameProposal | null> {
     if (this.alreadyNamed(session) || !text.trim()) return null;
 
-    const utility = await this.utility.for(session.organizationId, new Date());
-    const name = await this.askModel(
-      utility,
-      sessionTitleRequest(text),
-      this.namerTimeoutMs,
-      (error) =>
-        this.logger.warn(`No model title; naming the session from its prompt: ${error.message}`),
-    );
+    // The create path waits for this name, so its deadline covers finding the
+    // model too: a ChatGPT sign-in may refresh its token first.
+    const started = Date.now();
+    const deadline = this.namerTimeoutMs;
+    const utility = await this.utilityWithin(session.organizationId, deadline);
+    const left = deadline === undefined ? undefined : deadline - (Date.now() - started);
+    const name =
+      left !== undefined && left <= 0
+        ? null
+        : await this.askModel(utility, sessionTitleRequest(text), left, (error) =>
+            this.logger.warn(
+              `No model title; naming the session from its prompt: ${error.message}`,
+            ),
+          );
     if (name) return { name, source: 'model' };
 
     const fromPrompt = titleFromPrompt(text);
@@ -235,6 +241,27 @@ export class SessionNamingResolver {
       };
     }
     return prompts;
+  }
+
+  /**
+   * The workspace's utility model, or `null` when finding it takes longer than
+   * `timeoutMs`; the lookup is left to finish on its own.
+   */
+  private async utilityWithin(
+    organizationId: string,
+    timeoutMs: number | undefined,
+  ): Promise<UtilityLlm | null> {
+    const lookup = this.utility.for(organizationId, new Date());
+    if (timeoutMs === undefined) return lookup;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), timeoutMs);
+    });
+    try {
+      return await Promise.race([lookup, late]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /** The utility model's title for this request, or `null`, never a rejection. */

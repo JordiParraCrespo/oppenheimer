@@ -16,9 +16,9 @@ export type UtilityModelChoice = (typeof UTILITY_MODEL_CHOICES)[number];
  * `PUT /v1/utility-model`: the workspace's choice, replaced whole. A
  * null provider is automatic, the server's own model (`LLM_*`) when it has
  * one; a bot provider is that provider's credential, at `model` or the
- * provider's default; `off` sends nothing. A chosen provider the workspace
- * holds no credential for falls back to automatic until it is connected; one
- * whose credential is there but fails sends nothing rather than go elsewhere.
+ * provider's default; `off` sends nothing. A chosen provider is the only
+ * place anything goes: one the workspace cannot use (no credential yet, one
+ * that fails) sends nothing until it can, never to the server's model.
  */
 export const utilityModelSettingsSchema = z
   .object({

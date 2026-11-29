@@ -18,13 +18,14 @@ import type { UtilityLlm, UtilityLlmPort } from './utility-llm.port';
  * - a bot provider is that provider's credential, through `TURN_CREDENTIALS`,
  *   on a bot engine at the chosen model (or the provider's default) with low
  *   effort: a title is not reasoning;
- * - automatic, or a chosen provider the workspace holds no credential for,
- *   is the server's own model (`LLM_*`) when it has one.
+ * - automatic is the server's own model (`LLM_*`) when it has one.
  *
- * A failure is no model, never the server's: a choice that cannot be read, or
- * a credential that is there but will not open (a ChatGPT refresh another
- * replica holds, a key sealed under a replaced key). A workspace that picked
- * its own provider, or `off`, is promised its prompts go nowhere else.
+ * A chosen provider is the only place anything goes: when it cannot be used,
+ * for whatever reason (no credential yet, the server holding no sealing key,
+ * a ChatGPT refresh another replica holds, a key sealed under a replaced
+ * key), there is no model, never the server's. So is a choice that cannot be
+ * read. A workspace that picked its own provider, or `off`, is promised its
+ * prompts go nowhere else.
  */
 @Injectable()
 export class UtilityLlmResolver implements UtilityLlmPort {
@@ -70,6 +71,7 @@ export class UtilityLlmResolver implements UtilityLlmPort {
             sampling: false,
           };
         }
+        return null;
       } catch (error) {
         this.logger.warn({
           message: 'No utility model: the workspace’s own credential did not open',
