@@ -177,6 +177,25 @@ describe('SessionNamingResolver.propose', () => {
     expect(request).not.toHaveProperty('maxTokens');
   });
 
+  it('names from the prompt within the deadline when finding the model is slow', async () => {
+    const client = llm(answer('never'));
+    const stuck: UtilityLlmPort = { for: () => new Promise(() => {}) };
+    const resolver = new SessionNamingResolver(
+      repository(),
+      noTranscript(),
+      stuck,
+      config({ 'sessions.namerTimeoutMs': 20 }),
+    );
+
+    const started = Date.now();
+    await expect(resolver.propose(session(), 'add dark mode')).resolves.toEqual({
+      name: 'Add dark mode',
+      source: 'prompt',
+    });
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(client.complete).not.toHaveBeenCalled();
+  });
+
   it('sends the prompt nowhere when the workspace chose no model, and names it from its words', async () => {
     const client = llm(answer('never'));
     const off = vi.fn(async () => null);

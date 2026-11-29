@@ -2,8 +2,9 @@
  * What a workspace's titles and briefs run on, from its choice. What breaks
  * if this regresses: a workspace that chose `off` has its prompts sent to the
  * server's model (the privacy promise of the setting), a chosen provider's
- * credential is ignored and the server's model answers instead, or a key
- * removed leaves titles with no model at all when the server has one.
+ * credential is ignored and the server's model answers instead, or a
+ * provider that cannot be used (no key yet, no sealing key on the server)
+ * quietly sends the workspace's prompts to the server's model.
  */
 import type { BotEngine } from '@oppenheimer/backend-agents';
 import type { LlmService } from '@oppenheimer/backend-llm';
@@ -79,13 +80,13 @@ describe('UtilityLlmResolver', () => {
     await expect(resolver.for('org-1', NOW)).resolves.toMatchObject({ model: 'glm-5.3' });
   });
 
-  it('falls back to the server’s model when the chosen provider’s credential is gone', async () => {
-    const { resolver, server } = resolverWith({
+  it('sends nothing when the chosen provider cannot be used, even with a server model', async () => {
+    const { resolver } = resolverWith({
       choice: { provider: 'openai', model: null },
       held: false,
       server: true,
     });
-    await expect(resolver.for('org-1', NOW)).resolves.toEqual({ llm: server, sampling: true });
+    await expect(resolver.for('org-1', NOW)).resolves.toBeNull();
   });
 
   it('sends nothing when the chosen provider’s credential is there but will not open', async () => {
