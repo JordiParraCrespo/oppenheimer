@@ -4815,12 +4815,15 @@
     },
     "agents": {
       "title": "Agents",
+      "tabs": {
+        "label": "Agents views",
+        "new-session": "New session",
+        "claude-code": "Claude Code"
+      },
       "pageHint": "The agents your sessions run, and how they start.",
-      "newSession": "New session",
       "hint": "Which agents New session offers on this device. A session that already runs one you hide keeps it.",
       "show": "Show {{agent}} in New session",
       "lastShown": "New session needs one agent to offer.",
-      "claudeCode": "Claude Code",
       "remoteControl": "Show sessions in the Claude app",
       "remoteControlHint": "Your hosts start Claude Code sessions with Remote Control, so they also open in the Claude app and on claude.ai/code. A session takes it at its next start or restart. Needs Claude Code signed in to claude.ai on the host.",
       "remoteControlFailed": "Show sessions in the Claude app could not be changed."

@@ -1,10 +1,4 @@
-import {
-  AgentMark,
-  SettingsGroup,
-  SettingsHeading,
-  SettingsRow,
-  Switch,
-} from '@oppenheimer/design-system-web';
+import { SettingsGroup, SettingsRow, Switch } from '@oppenheimer/design-system-web';
 import { useSetClaudeRemoteControl, useUserSettings } from '@oppenheimer/frontend-core/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
@@ -26,11 +20,7 @@ export function ClaudeRemoteControl() {
     : (settings.data?.claudeRemoteControl ?? false);
 
   return (
-    <section aria-labelledby="agents-claude-code" className="flex flex-col gap-2.5">
-      <SettingsHeading id="agents-claude-code" className="flex items-center gap-2">
-        <AgentMark agent="claude-code" />
-        {t('settings.agents.claudeCode')}
-      </SettingsHeading>
+    <section className="flex flex-col gap-2.5">
       <ErrorAlert error={settings.error} fallback={t('settings.agents.remoteControlFailed')} />
       <SettingsGroup>
         <SettingsRow

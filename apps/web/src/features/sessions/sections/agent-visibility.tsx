@@ -1,10 +1,4 @@
-import {
-  AgentMark,
-  SettingsGroup,
-  SettingsHeading,
-  SettingsRow,
-  Switch,
-} from '@oppenheimer/design-system-web';
+import { AgentMark, SettingsGroup, SettingsRow, Switch } from '@oppenheimer/design-system-web';
 import { useStoredList } from '@oppenheimer/frontend-web';
 import { CODING_AGENTS, isCodingAgentId } from '@oppenheimer/shared/agents';
 import { CLOUD_AGENT_LABELS } from '@oppenheimer/shared/schemas/cloud-agent';
@@ -30,8 +24,7 @@ export function AgentVisibility() {
   const hostShown = shownAgents(choices);
 
   return (
-    <section aria-labelledby="agents-new-session" className="flex flex-col gap-2.5">
-      <SettingsHeading id="agents-new-session">{t('settings.agents.newSession')}</SettingsHeading>
+    <section className="flex flex-col gap-2.5">
       <p className="m-0 px-1 text-sm text-fg-muted">{t('settings.agents.hint')}</p>
       <SettingsGroup>
         {CHOOSABLE_AGENT_IDS.map((id) => {
