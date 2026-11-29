@@ -27,7 +27,7 @@ const tunnelInput = 64
 // tunnel is one TCP connection to a port a session listens on, as an
 // attachment: what the port sends goes up as frames under the id, each
 // direction under the link's credit window.
-// Up, the window is the same flowWindow a terminal's PTY pump reads under;
+// Up, the window is the same link.FlowWindow a terminal's PTY pump reads under;
 // down, the relay keeps it, and this side credits each frame the socket took.
 type tunnel struct {
 	id        uint32
@@ -35,7 +35,7 @@ type tunnel struct {
 	conn      net.Conn
 	cancel    context.CancelFunc
 	// flow is the relay's credit for what this tunnel sent it.
-	flow *flowWindow
+	flow *link.FlowWindow
 	// input is the relay's bytes waiting for the socket.
 	input chan []byte
 	// filter, when set, sees what the relay sent before the socket does and
@@ -51,13 +51,14 @@ type tunnelFilter interface {
 	filter(ctx context.Context, chunk []byte) (forward []byte, ok bool)
 }
 
-func (t *tunnel) credit(bytes int) { t.flow.credit(bytes) }
+// Credit is the relay's acknowledgement of bytes it passed on.
+func (t *tunnel) Credit(bytes int) { t.flow.Credit(bytes) }
 
 // close ends the connection; the pumps see it and stop.
 func (t *tunnel) close() {
 	t.once.Do(func() {
 		t.cancel()
-		t.flow.close()
+		t.flow.Close()
 		_ = t.conn.Close()
 	})
 }
@@ -99,7 +100,7 @@ func (h *linkHandler) portOpen(m link.PortOpen, epoch uint64) {
 	ctx, cancel := context.WithCancel(h.life)
 	t := &tunnel{
 		id: m.AttachmentID, sessionID: m.SessionID, conn: conn, cancel: cancel,
-		flow: newFlowWindow(), input: make(chan []byte, tunnelInput),
+		flow: link.NewFlowWindow(), input: make(chan []byte, tunnelInput),
 	}
 	if !h.registerTunnel(t, epoch) {
 		return
@@ -113,16 +114,10 @@ func (h *linkHandler) portOpen(m link.PortOpen, epoch uint64) {
 // it up while it was dialled or the link it was for is gone: then it closes
 // it and reports false.
 func (h *linkHandler) registerTunnel(t *tunnel, epoch uint64) bool {
-	h.mu.Lock()
-	cancelled := h.opening[t.id]
-	delete(h.opening, t.id)
-	if cancelled || !h.linkUp || h.epoch != epoch {
-		h.mu.Unlock()
+	if !h.streams.Dialed(t.id, epoch, t) {
 		t.close()
 		return false
 	}
-	h.tunnels[t.id] = t
-	h.mu.Unlock()
 	return true
 }
 
@@ -130,14 +125,14 @@ func (h *linkHandler) registerTunnel(t *tunnel, epoch uint64) bool {
 // the relay has credit for it.
 func (h *linkHandler) tunnelUp(ctx context.Context, t *tunnel) {
 	buf := make([]byte, tunnelChunk)
-	for t.flow.acquire(ctx) {
+	for t.flow.Acquire(ctx) {
 		n, err := t.conn.Read(buf)
 		if n > 0 {
 			if sendErr := h.client.SendFrame(ctx, t.id, buf[:n]); sendErr != nil {
 				h.endTunnel(t, "link refused a frame")
 				return
 			}
-			t.flow.sent(n)
+			t.flow.Sent(n)
 		}
 		if err != nil {
 			reason := "port closed"
@@ -198,41 +193,27 @@ func (h *linkHandler) endTunnel(t *tunnel, reason string) {
 // closePort is the relay hanging up a port attachment: an open tunnel
 // closes, and one still being dialled is closed when its dial returns.
 func (h *linkHandler) closePort(id uint32) {
-	h.mu.Lock()
-	if _, opening := h.opening[id]; opening {
-		h.opening[id] = true
+	if st, ok := h.streams.HangUp(id, isTunnel); ok {
+		st.(*tunnel).close()
 	}
-	h.mu.Unlock()
-	h.dropTunnel(id)
 }
 
 func (h *linkHandler) forgetOpening(id uint32) {
-	h.mu.Lock()
-	delete(h.opening, id)
-	h.mu.Unlock()
+	h.streams.DialFailed(id)
 }
 
 // dropTunnel forgets and closes a tunnel, and reports whether it was open.
 func (h *linkHandler) dropTunnel(id uint32) bool {
-	h.mu.Lock()
-	t, ok := h.tunnels[id]
-	delete(h.tunnels, id)
-	h.mu.Unlock()
+	st, ok := h.streams.Take(id, isTunnel)
 	if ok {
-		t.close()
+		st.(*tunnel).close()
 	}
 	return ok
 }
 
 func (h *linkHandler) tunnelByID(id uint32) *tunnel {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.tunnels[id]
+	t, _ := h.streams.Get(id).(*tunnel)
+	return t
 }
 
-// stopTunnels closes every tunnel: the link they ran on is gone.
-func stopTunnels(open map[uint32]*tunnel) {
-	for _, t := range open {
-		t.close()
-	}
-}
+func isTunnel(st link.Stream) bool { _, ok := st.(*tunnel); return ok }

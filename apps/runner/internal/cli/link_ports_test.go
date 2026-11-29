@@ -66,10 +66,9 @@ func portsHandler(t *testing.T, listeners sessionListeners) (*linkHandler, *capt
 	sent := &capturedLink{}
 	h := &linkHandler{
 		app: &App{}, logger: logger, client: sent, reporter: link.NewReporter("run-test", sent, logger),
-		attachments: map[uint32]*attachment{}, decided: map[string]bool{},
-		life: context.Background(), lanes: newLanes(),
-		ports: portsapp.New(portsapp.Options{Listeners: listeners}), tunnels: map[uint32]*tunnel{},
-		opening: map[uint32]bool{},
+		decided: map[string]bool{},
+		life:    context.Background(), lanes: newLanes(),
+		ports: portsapp.New(portsapp.Options{Listeners: listeners}),
 	}
 	t.Cleanup(func() { h.lanes.close(time.Second) })
 	h.Connected(context.Background(), 1)

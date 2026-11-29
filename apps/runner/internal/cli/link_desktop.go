@@ -43,7 +43,7 @@ func (h *linkHandler) desktopOpen(m link.DesktopOpen, epoch uint64) {
 	ctx, cancel := context.WithCancel(h.life)
 	t := &tunnel{
 		id: m.AttachmentID, conn: conn, cancel: cancel,
-		flow: newFlowWindow(), input: make(chan []byte, tunnelInput),
+		flow: link.NewFlowWindow(), input: make(chan []byte, tunnelInput),
 	}
 	viewer := &desktopViewer{h: h, t: t, viewer: desktopdomain.NewViewer(m.Control)}
 	t.filter = viewer
@@ -164,6 +164,6 @@ func (h *linkHandler) desktopSend(ctx context.Context, t *tunnel, bytes []byte) 
 		h.endTunnel(t, "link refused a frame")
 		return false
 	}
-	t.flow.sent(len(bytes))
+	t.flow.Sent(len(bytes))
 	return true
 }

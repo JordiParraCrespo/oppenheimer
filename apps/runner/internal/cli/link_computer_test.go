@@ -43,8 +43,8 @@ func newComputerHarness(t *testing.T, desktop *hostfake.Desktop) *computerHarnes
 		})},
 		identity: pairdomain.Identity{HostID: "host-1", AccountID: "acct"},
 		logger:   logger, client: sent, reporter: link.NewReporter("run-test", sent, logger),
-		attachments: map[uint32]*attachment{}, decided: map[string]bool{},
-		life: context.Background(), lanes: newLanes(),
+		decided: map[string]bool{},
+		life:    context.Background(), lanes: newLanes(),
 	}
 	h.startHost()
 	t.Cleanup(func() { h.lanes.close(5 * time.Second) })

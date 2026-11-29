@@ -1,28 +1,26 @@
-package cli
+package link
 
 import (
 	"context"
 	"testing"
 	"time"
-
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 )
 
 func TestFlowWindowPausesAtTheWindowAndResumesOnCredit(t *testing.T) {
-	w := newFlowWindow()
+	w := NewFlowWindow()
 	ctx := context.Background()
-	if !w.acquire(ctx) {
+	if !w.Acquire(ctx) {
 		t.Fatal("a fresh window must admit a read")
 	}
-	w.sent(link.CreditWindow)
+	w.Sent(CreditWindow)
 	acquired := make(chan bool, 1)
-	go func() { acquired <- w.acquire(ctx) }()
+	go func() { acquired <- w.Acquire(ctx) }()
 	select {
 	case <-acquired:
 		t.Fatal("a spent window must block the next read")
 	case <-time.After(50 * time.Millisecond):
 	}
-	w.credit(1)
+	w.Credit(1)
 	select {
 	case ok := <-acquired:
 		if !ok {
@@ -34,19 +32,19 @@ func TestFlowWindowPausesAtTheWindowAndResumesOnCredit(t *testing.T) {
 }
 
 func TestFlowWindowReleasesOnCloseAndOnContext(t *testing.T) {
-	w := newFlowWindow()
-	w.sent(link.CreditWindow)
+	w := NewFlowWindow()
+	w.Sent(CreditWindow)
 	done := make(chan bool, 1)
-	go func() { done <- w.acquire(context.Background()) }()
-	w.close()
+	go func() { done <- w.Acquire(context.Background()) }()
+	w.Close()
 	if ok := <-done; ok {
 		t.Fatal("a closed window must answer false")
 	}
 
-	w2 := newFlowWindow()
-	w2.sent(link.CreditWindow)
+	w2 := NewFlowWindow()
+	w2.Sent(CreditWindow)
 	ctx, cancel := context.WithCancel(context.Background())
-	go func() { done <- w2.acquire(ctx) }()
+	go func() { done <- w2.Acquire(ctx) }()
 	cancel()
 	if ok := <-done; ok {
 		t.Fatal("a cancelled context must answer false")
