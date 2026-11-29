@@ -60,7 +60,12 @@ A bot can also drive a browser of its own here (`browser.act`, `product/design/b
 or Edge headless, one per bot with a profile under
 `~/.oppenheimer/state/browsers/<bot>`, and drives it over the DevTools
 protocol on a pipe (no debugging port is opened; downloads are refused): the page is read as elements with refs, and a ref is what a click
-or typed text acts on.
+or typed text acts on. Each page names its state, and a ref from another
+state, or one whose control changed, is refused. For a sign-in the bot
+hands the browser over: the same profile opens in a window on the host's
+screen until the person closes it. A control that buys, books or sends is
+pressed only by a submit, approved on its own card, while the page still
+shows what was approved, and reported done only when the confirmation shows.
 
 The account's "Show sessions in the Claude app" (Settings, Agents, in the
 console) makes this host's Claude Code sessions reachable from the Claude app

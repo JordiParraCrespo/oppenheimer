@@ -867,6 +867,7 @@ See `product/design/bots/bots.md`.
 | `BOTS_048` <a id="bots_048" />       | The form was already sent | 409  |
 | `BOTS_049` <a id="bots_049" />       | The provider holds as many keys as it can | 409  |
 | `BOTS_050` <a id="bots_050" />       | Provider key not found | 404  |
+| `BOTS_051` <a id="bots_051" />       | Follow-up not found | 404  |
 
 `BOTS_001`, `BOTS_003` and `BOTS_008` are also returned for a bot, group or fact in
 another workspace.
@@ -988,7 +989,9 @@ because a message reached the bot first.
 
 `BOTS_049` is a key added to a model provider that already holds ten; remove
 one first. `BOTS_050` is one of a provider's keys, by id, that the workspace
-does not hold (removed meanwhile, or another provider's).
+does not hold (removed meanwhile, or another provider's). `BOTS_051` is a
+follow-up, by id, that the bot does not hold (another bot's, or cleared with
+its chat).
 
 A home host the caller may not use answers `HOSTS_001`, as a session's does.
 
@@ -1412,6 +1415,10 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | `BROWSER_003` <a id="browser_003" />   | The action does not fit the page             | 400  |
 | `BROWSER_004` <a id="browser_004" />   | The browser or the page failed               | 424  |
 | `BROWSER_005` <a id="browser_005" />   | The host's browser setting cannot be read    | 500  |
+| `BROWSER_006` <a id="browser_006" />   | That control submits something consequential | 409  |
+| `BROWSER_007` <a id="browser_007" />   | The page changed since it was read           | 409  |
+| `BROWSER_008` <a id="browser_008" />   | The person on the host has the browser       | 423  |
+| `BROWSER_009` <a id="browser_009" />   | This host has no screen to hand the browser over on | 424 |
 | `REMOTE_001` <a id="remote_001" />    | This host's Claude Code cannot use Remote Control | 424 |
 | `REMOTE_002` <a id="remote_002" />    | The host's remote control setting cannot be read or written | 500 |
 | `PAIR_001` <a id="pair_001" />         | This host is not paired yet                  | 428  |

@@ -22,8 +22,8 @@
  *    it imports no domain event, and it has a cap too
  *  - a response DTO is built in a mapper: nowhere else constructs one or
  *    casts a value into one
- *  - every ORM entity is registered for the seed (`config/data-source.ts` and
- *    `database/seed.ts`), or seeding the module fails at runtime
+ *  - every ORM entity is registered for the seed (`config/cli-data-source.ts`,
+ *    which the TypeORM CLI and the seed read), or seeding the module fails at runtime
  *
  * Run: pnpm check:api-structure
  */
@@ -623,10 +623,10 @@ function checkModule(name) {
 }
 
 /**
- * The seed builds its own DataSource from two lists of entities, apart from
- * the app's autoloaded ones, so an entity missing from either fails only when
- * someone seeds. A tree with neither file (a fixture that is not
- * about the seed) has nothing to check.
+ * The seed and the TypeORM CLI build their DataSource from one list of
+ * entities, apart from the app's autoloaded ones, so an entity missing from it
+ * fails only when someone seeds. A tree without the file (a fixture that is
+ * not about the seed) has nothing to check.
  */
 /**
  * The text of a DataSource's `entities: [ … ]` array, or the whole file when
@@ -645,7 +645,7 @@ function entityList(source) {
 }
 
 function checkSeedRegistration() {
-  const lists = ['config/data-source.ts', 'database/seed.ts']
+  const lists = ['config/cli-data-source.ts']
     .map((path) => join(srcDir, path))
     .filter((path) => existsSync(path))
     .map((path) => [path, entityList(readFileSync(path, 'utf8'))]);
@@ -658,7 +658,7 @@ function checkSeedRegistration() {
         fail(
           rel(file),
           'orm-entity-unregistered',
-          `${rel(file)}: ${name} is not in ${rel(list)}. The seed's DataSource lists its entities by hand; add it there`,
+          `${rel(file)}: ${name} is not in ${rel(list)}. The seed and the TypeORM CLI list their entities there by hand; add it`,
         );
       }
     }

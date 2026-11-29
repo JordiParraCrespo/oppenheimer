@@ -39,6 +39,17 @@ only the standard library.
   and `Wait(ctx, path)` look without keeping it. The runner's daemon and
   its CLI share the session map and the git stores through it.
 
+`wiretext/wiretext.go`
+
+- Text measured and cut the way a JavaScript schema on the other end counts
+  it, in UTF-16 code units: `Len`, `Fit(s, n)` (never splits a character),
+  `Cut(text, max, mark)` (replaces invalid UTF-8, ends a cut text with mark).
+
+`batch/batch.go`
+
+- `Split(items, maxCount, maxBytes, size)`: in order, at most maxCount per
+  batch and maxBytes by `size`; an item over the bound goes alone.
+
 ## How to use it
 
 A bounded context declares its errors once and returns them with detail; the

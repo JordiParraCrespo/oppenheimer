@@ -287,7 +287,6 @@ export function BotComposer({
         {dropsOn === 'pane' ? <BotPaneDrop onFiles={images.hold} /> : null}
         <DropZone onFiles={images.hold} disabled={dropsOn === 'pane'}>
           <ChatComposer
-            layout="inline"
             onKeyDownCapture={onKeyDownCapture}
             value={draft}
             command={leadingCommand(draft) ?? undefined}

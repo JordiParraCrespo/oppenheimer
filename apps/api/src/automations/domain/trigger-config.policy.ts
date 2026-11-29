@@ -47,6 +47,7 @@ export function triggerFromInput(input: TriggerInputDto, position: number): Auto
       config: {
         connectionId: input.connectionId,
         filter: input.query ? { op: 'equals', value: input.query } : { op: 'any' },
+        track: input.track,
       },
       timezone: null,
       nextFireAt: null,

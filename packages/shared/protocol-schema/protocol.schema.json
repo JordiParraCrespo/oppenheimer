@@ -1791,7 +1791,9 @@
             "scroll",
             "back",
             "wait",
-            "close"
+            "close",
+            "handoff",
+            "submit"
           ]
         },
         "url": {
@@ -1839,6 +1841,30 @@
         },
         "picture": {
           "type": "boolean"
+        },
+        "snapshot": {
+          "type": "string",
+          "pattern": "^p[1-9][0-9]{0,8}$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "details": {
+          "minItems": 1,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "confirm": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
         }
       },
       "required": [
@@ -1887,6 +1913,9 @@
               "value": {
                 "type": "string",
                 "maxLength": 200
+              },
+              "consequential": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -1911,6 +1940,20 @@
         },
         "closed": {
           "type": "boolean"
+        },
+        "snapshot": {
+          "type": "string",
+          "pattern": "^p[1-9][0-9]{0,8}$"
+        },
+        "handedOff": {
+          "type": "boolean"
+        },
+        "submitted": {
+          "type": "string",
+          "enum": [
+            "confirmed",
+            "unconfirmed"
+          ]
         }
       },
       "required": [
@@ -4084,6 +4127,7 @@
       "terminal.drive",
       "computer.use",
       "browser.use",
+      "browser.verified",
       "session.windows.list",
       "session.changes.read",
       "session.window.agent",
