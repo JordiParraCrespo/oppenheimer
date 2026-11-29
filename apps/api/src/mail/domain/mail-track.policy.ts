@@ -129,9 +129,14 @@ function idAfter(text: string, keyAfter: string): string | null {
   return pattern.exec(text)?.[1]?.toUpperCase() ?? null;
 }
 
-/** The words that, right before a state, say it has not happened: "will be delivered", "not shipped". */
+/**
+ * The words that, right before a state, say it has not happened: "will be
+ * delivered", "not shipped", "has not been delivered", "not yet shipped",
+ * "isn't delivered", "is being delivered".
+ */
 const NOT_YET =
-  /(?:^|[^\p{L}\p{N}])(?:not|never|be|will|to|expected|estimated|scheduled)[^\p{L}\p{N}]+$/iu;
+  /(?:^|[^\p{L}\p{N}])(?:not|never|be|being|will|to|expected|estimated|scheduled|\p{L}+n['’]t)(?:[^\p{L}\p{N}]+(?:been|yet|be|being))?[^\p{L}\p{N}]+$/iu;
+/(?:^|[^\p{L}\p{N}])(?:not|never|be|will|to|expected|estimated|scheduled)[^\p{L}\p{N}]+$/iu;
 
 /** The state a text says first, or null; one put off or denied is not said. */
 function stateSaid(text: string, states: readonly string[]): string | null {

@@ -46,6 +46,12 @@ describe('trackedItemOf', () => {
     expect(stateOf('Shipment 1Z884 shipped, will be delivered Friday')).toBe('shipped');
     expect(stateOf('Shipment 1Z884 not delivered, shipped')).toBe('shipped');
     expect(stateOf('Shipment 1Z884: expected to be delivered on Friday')).toBeNull();
+    expect(stateOf('Shipment 1Z884 has not been delivered')).toBeNull();
+    expect(stateOf('Shipment 1Z884 not yet delivered, out for delivery')).toBe('out for delivery');
+    expect(stateOf('Shipment 1Z884 isn’t delivered, shipped')).toBe('shipped');
+    expect(stateOf("Shipment 1Z884 wasn't delivered")).toBeNull();
+    expect(stateOf('Shipment 1Z884 is being delivered today')).toBeNull();
+    expect(stateOf('Shipment 1Z884 has been delivered')).toBe('delivered');
     expect(stateOf('Shipment 1Z884 is on its way', 'It has been delivered to your door')).toBe(
       'delivered',
     );
