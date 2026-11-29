@@ -51,7 +51,7 @@ export class DeliverChannelReplyCommandHandler
         if (text) await this.sendContactReply(turn, text, metadata.correlationId);
         return;
       }
-      if (await this.held.held(turn)) return;
+      if (this.held.held(turn)) return;
       const reply = await this.held.replyOf(turn);
       for (const earlier of await this.held.released(turn, reply.replaces)) {
         await this.channel.send(turn, earlier, metadata.correlationId);

@@ -22,6 +22,7 @@ import { BotMessageMapper } from '../bot-message.mapper';
 import { BotTurnMapper } from '../bot-turn.mapper';
 import { BOT_CONVERSATION_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotChainState, BotChainVerdict } from '../domain/bot-chain.policy';
+import { sendsAsItGoes } from '../domain/bot-channel-turn.policy';
 import type { BotGoalEntity } from '../domain/bot-goal.entity';
 import { HEARTBEAT_QUIET_ORIGINS, type HeartbeatView } from '../domain/bot-heartbeat.policy';
 import type { BotLoopEntity } from '../domain/bot-loop.entity';
@@ -585,6 +586,7 @@ export class BotTurnRepository
         .execute();
       if (result.affected !== 1) return false;
       turn.markPersisted();
+      if (sendsAsItGoes(turn)) await holdReplyWithin(manager, turn);
       await this.outbox.stageEvents(manager, turn.domainEvents);
       turn.clearEvents();
       await stageNext(this.outbox, manager, turn, correlationId);
@@ -653,54 +655,13 @@ export class BotTurnRepository
     });
   }
 
-  async isReplyHeld(turn: BotTurnEntity): Promise<boolean> {
-    if (!turn.endedAt || turn.requestedByUserId === null) return false;
-    // IDX_bot_turn_conversation. The person's next message, past the steers a
-    // turn took (`takenSteer`): held only for a steer that came in before
-    // this turn ended and was left to run as a turn of its own.
-    const [next]: { steer: boolean; early: boolean; open: boolean }[] = await this.repository.query(
-      `SELECT "steer", "createdAt" < $6 AS early,
-                ("startedAt" IS NOT NULL OR "status" IN ('queued', 'running')) AS open
-           FROM bot_turn
-          WHERE "organizationId" = $1 AND "conversationId" = $2 AND id <> $3
-            AND "requestedByUserId" = $4 AND "createdAt" > $5 AND NOT ${takenSteer()}
-          ORDER BY "createdAt", id
-          LIMIT 1`,
-      [
-        turn.organizationId,
-        turn.conversationId,
-        turn.id,
-        turn.requestedByUserId,
-        turn.createdAt,
-        turn.endedAt,
-      ],
-    );
-    return next !== undefined && next.steer && next.early && next.open;
-  }
-
-  async findHeldBefore(turn: BotTurnEntity): Promise<BotTurnEntity | null> {
-    if (!turn.steer || turn.requestedByUserId === null) return null;
-    // IDX_bot_turn_conversation. The person's message before this one, past
-    // the steers a turn took: its answer was held for this turn when it
-    // ended after this came in (`isReplyHeld`, from the other side).
-    const record = await this.repository
-      .createQueryBuilder('turn')
-      .where('turn.organizationId = :organizationId AND turn.conversationId = :conversationId', {
-        organizationId: turn.organizationId,
-        conversationId: turn.conversationId,
-      })
-      .andWhere('turn.id <> :id AND turn.requestedByUserId = :userId', {
-        id: turn.id,
-        userId: turn.requestedByUserId,
-      })
-      .andWhere(`turn.createdAt < :at AND NOT ${takenSteer('turn')}`, {
-        at: turn.createdAt,
-      })
-      .orderBy('turn.createdAt', 'DESC')
-      .addOrderBy('turn.id', 'DESC')
-      .getOne();
-    if (!record?.endedAt || record.endedAt <= turn.createdAt) return null;
-    return this.mapper.toDomain(record);
+  async findHeldFor(turn: BotTurnEntity): Promise<BotTurnEntity | null> {
+    // UQ_bot_turn_held_for.
+    const record = await this.repository.findOneBy({
+      organizationId: turn.organizationId,
+      heldForTurnId: turn.id,
+    });
+    return record ? this.mapper.toDomain(record) : null;
   }
 
   async findRunningIn(
@@ -907,6 +868,41 @@ async function moveSteerWithin(
     [running.organizationId, steer.id, running.id],
   );
   return moved ? { turnId: steer.id, messageId: moved.id, text: moved.content } : null;
+}
+
+/**
+ * Holds an owner's channel turn's answer back, as it ends, when the person's
+ * next message in its conversation is words the turn never took: a steer
+ * still queued, whose own turn's end (or Stop) will release it. Under the caller's
+ * lock on the bot, which queuing a message takes too, so every message sent
+ * before the end is in view and none after it. The next message is the
+ * person's first turn after this one past the steers it took
+ * (`takenSteer`); a voice note, an image or a quoted reply there is no
+ * steer, and holds nothing. The decision is stored, so the delivery and the
+ * next turn read the same one however late either runs.
+ */
+async function holdReplyWithin(manager: EntityManager, turn: BotTurnEntity): Promise<void> {
+  if (turn.requestedByUserId === null) return;
+  // IDX_bot_turn_conversation; this turn's own row orders the next one, in
+  // the database's precision.
+  const [held]: [{ id: string }[], number] = await manager.query(
+    `UPDATE bot_turn SET "heldForTurnId" = next.id
+       FROM (SELECT n.id, n."steer", n."status"
+               FROM bot_turn n, bot_turn this
+              WHERE this."organizationId" = $1 AND this.id = $2
+                AND n."organizationId" = $1 AND n."conversationId" = this."conversationId"
+                AND n."requestedByUserId" = $3 AND n.id <> $2
+                AND (n."createdAt", n.id) > (this."createdAt", this.id)
+                AND NOT ${takenSteer('n')}
+              ORDER BY n."createdAt", n.id
+              LIMIT 1) next
+      WHERE bot_turn."organizationId" = $1 AND bot_turn.id = $2
+        AND next."steer" AND next."status" = 'queued'
+      RETURNING next.id`,
+    [turn.organizationId, turn.id, turn.requestedByUserId],
+  );
+  const next = held[0]?.id;
+  if (next) turn.holdReplyFor(next);
 }
 
 /**

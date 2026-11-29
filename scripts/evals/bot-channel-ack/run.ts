@@ -282,8 +282,7 @@ async function phoneOf(turn: Turn, c: Case): Promise<PhoneLine[]> {
   // One message per case: nothing came in after it, so no answer is held back.
   const turns = {
     findForRun: async () => ({ isNone: () => false, unwrap: () => entity }),
-    isReplyHeld: async () => false,
-    findHeldBefore: async () => null,
+    findHeldFor: async () => null,
   } as unknown as BotTurnRepositoryPort;
   const messages = { findTurnLines: async () => lines } as unknown as BotMessageRepositoryPort;
   // No approval card waits in these cases, so the reply carries no link to one.

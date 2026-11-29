@@ -34,7 +34,8 @@ export interface OwnerChannelReply {
  * An answer held back on the owner's channel chat:
  * when the person writes again while their last request is still being worked
  * on, and the running turn never takes what they wrote (it came after its
- * last tool call), that turn's answer is not sent (`held`). The next turn,
+ * last tool call), that turn's answer is not sent (`held`, decided as the
+ * turn ended and stored as its `heldForTurnId`). The next turn,
  * the one their new message opened, is told what was held (`before`) and
  * says with `[replaces]` when its answer replaces it ("South entrance,
  * sorry"). Its delivery then releases what nobody replaced, oldest first,
@@ -53,15 +54,14 @@ export class BotHeldReplyResolver {
   ) {}
 
   /** Whether the ended turn's answer waits for the person's next message's turn. */
-  held(turn: BotTurnEntity): Promise<boolean> {
-    if (!sendsAsItGoes(turn)) return Promise.resolve(false);
-    return this.turns.isReplyHeld(turn);
+  held(turn: BotTurnEntity): boolean {
+    return sendsAsItGoes(turn) && turn.heldForTurnId !== null;
   }
 
   /** The answer held for this turn, as the chat would have read it; null when none was. */
   async before(turn: BotTurnEntity): Promise<string | null> {
     if (!sendsAsItGoes(turn)) return null;
-    const held = await this.turns.findHeldBefore(turn);
+    const held = await this.turns.findHeldFor(turn);
     if (!held || !sendsAsItGoes(held) || !held.ended) return null;
     return (await this.replyOf(held)).text;
   }
@@ -72,7 +72,7 @@ export class BotHeldReplyResolver {
     let next = turn;
     let replacedByNext = replaces;
     for (let at = 0; at < HELD_CHAIN_MAX && sendsAsItGoes(next); at += 1) {
-      const held = await this.turns.findHeldBefore(next);
+      const held = await this.turns.findHeldFor(next);
       if (!held || !sendsAsItGoes(held) || !held.ended) break;
       const reply = await this.replyOf(held);
       links.push({ held: reply.text, replacedByNext });

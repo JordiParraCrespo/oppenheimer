@@ -116,8 +116,7 @@ function setup(
 ) {
   const turns = {
     findForRun: vi.fn(async (id: string) => (turn && id === turn.id ? Some(turn) : None)),
-    isReplyHeld: vi.fn(async () => false),
-    findHeldBefore: vi.fn(async (): Promise<BotTurnEntity | null> => null),
+    findHeldFor: vi.fn(async (): Promise<BotTurnEntity | null> => null),
   } satisfies Partial<BotTurnRepositoryPort>;
   const messages = {
     findTurnLines: vi.fn(async () => lines),
@@ -667,7 +666,7 @@ describe('DeliverChannelReplyCommandHandler, an answer held back for the next me
     run.messages.findTurnLines.mockImplementation(async (_org: string, id: string) =>
       id === earlier.id ? north : own,
     );
-    run.turns.findHeldBefore.mockImplementation(async (turn: BotTurnEntity) =>
+    run.turns.findHeldFor.mockImplementation(async (turn: BotTurnEntity) =>
       turn.id === later.id ? earlier : null,
     );
     await run.deliver();
@@ -681,11 +680,10 @@ describe('DeliverChannelReplyCommandHandler, an answer held back for the next me
   // where they are, or the chat stops showing the work as over.
   it('sends nothing for a turn whose answer is held, and still ends it on the chat', async () => {
     const turn = ended(whatsapp());
-    const { bus, deliver, turns } = setup(turn, whatsappChat, north);
-    turns.isReplyHeld.mockResolvedValue(true);
+    turn.holdReplyFor(randomUUID());
+    const { bus, deliver } = setup(turn, whatsappChat, north);
     await deliver();
 
-    expect(turns.isReplyHeld).toHaveBeenCalledWith(turn);
     expect(bus.execute).not.toHaveBeenCalledWith(expect.any(ReplyOnWhatsappCommand));
   });
 

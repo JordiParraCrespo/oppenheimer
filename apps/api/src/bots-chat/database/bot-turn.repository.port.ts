@@ -208,8 +208,10 @@ export interface BotTurnRepositoryPort {
   claim(turn: BotTurnEntity): Promise<'claimed' | 'busy' | 'lost'>;
 
   /**
-   * Stores how it ended, conditioned on the status it was loaded in, and
-   * stages the job of the bot's next queued turn, under the same lock on
+   * Stores how it ended, conditioned on the status it was loaded in (on an
+   * owner's channel turn, with whether its answer is held for the person's
+   * next message: `heldForTurnId`), and stages the job of the bot's next
+   * queued turn, under the same lock on
    * the bot `enqueue` takes, so a message sent meanwhile is never left
    * queued with no job; an ask also stages the job that queues its answer
    * on the asker. Whether this write won.
@@ -233,19 +235,11 @@ export interface BotTurnRepositoryPort {
   ): Promise<BotSteerTaken[]>;
 
   /**
-   * Whether an ended turn's answer is held back (`BotHeldReplyResolver`): the
-   * same person wrote again in its conversation after its message and before
-   * it ended, words a steer would have carried, and the turn never took them.
-   * What decides it is fixed once the turn has ended, so its delivery and the
-   * next turn agree however late either runs.
+   * The turn whose answer was held for this one (`heldForTurnId`, decided by
+   * `finish`): the person's previous message, still unanswered when this one
+   * came in. Null when none was.
    */
-  isReplyHeld(turn: BotTurnEntity): Promise<boolean>;
-  /**
-   * The turn whose answer was held for this one (`isReplyHeld`): the latest of
-   * the same person's turns in the conversation queued before it that ended
-   * after it was sent. Null when there is none.
-   */
-  findHeldBefore(turn: BotTurnEntity): Promise<BotTurnEntity | null>;
+  findHeldFor(turn: BotTurnEntity): Promise<BotTurnEntity | null>;
 
   /** Stop on a running turn: the worker sees it and aborts. Whether it was still running. */
   requestCancel(turn: BotTurnEntity, now: Date): Promise<boolean>;

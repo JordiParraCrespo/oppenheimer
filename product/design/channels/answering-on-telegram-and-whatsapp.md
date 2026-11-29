@@ -221,10 +221,11 @@ apart, as OpenClaw and Hermes do.
   nothing done is undone. An answer is held only for the person's very next
   message (past what the turn took), and only when that is words alone: a
   voice note, an image or a quoted reply in between lets it go, so no
-  answer is ever left held with nothing to release it. Which answer is held
-  is fixed by when the messages came and the turn ended (`isReplyHeld`,
-  `findHeldBefore`), so the delivery and the next turn agree however late
-  either runs.
+  answer is ever left held with nothing to release it. The hold is decided
+  once, as the turn ends, under the lock that queuing a message takes too,
+  and stored on the turn (`bot_turn."heldForTurnId"`), so its delivery, the
+  next turn's context and that turn's delivery read one decision however
+  late each runs.
 - **A reply to an earlier message** (2026-11-29): a message the owner sends
   as a quoted reply to an older bubble is about that bubble. Its turn opens
   with the quoted words, never steers the work under way and holds nothing
