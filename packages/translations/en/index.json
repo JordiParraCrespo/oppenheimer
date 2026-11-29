@@ -4514,6 +4514,7 @@
         "elevenlabs": "Transcription and lifelike voices, through ElevenLabs’ API.",
         "google_places": "Local businesses, their branches and opening hours, for bots, through Google’s Places API on your own Google Cloud project; Oppenheimer makes no more calls than Google gives free each month."
       },
+      "placesUsageFailed": "Couldn’t load this month’s Google Places usage.",
       "placesUsage": "This month: {{searches}} of {{searchesFree}} free searches, {{hours}} of {{hoursFree}} free lookups with hours. Oppenheimer stops at Google’s free calls; other use of this key or its billing account counts against them too. They come back on {{resetsOn}}.",
       "dialog": {
         "title": "{{provider}} key",

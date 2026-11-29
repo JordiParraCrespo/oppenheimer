@@ -4604,6 +4604,7 @@
         "elevenlabs": "Transcripción y voces naturales, a través de la API de ElevenLabs.",
         "google_places": "Comercios locales, sus sucursales y horarios, para los bots, a través de la API de Places de Google en tu propio proyecto de Google Cloud; Oppenheimer no hace más llamadas de las que Google da gratis cada mes."
       },
+      "placesUsageFailed": "No se pudo cargar el uso de Google Places de este mes.",
       "placesUsage": "Este mes: {{searches}} de {{searchesFree}} búsquedas gratuitas, {{hours}} de {{hoursFree}} consultas de horarios gratuitas. Oppenheimer se detiene en las llamadas gratuitas de Google; cualquier otro uso de esta clave o de su cuenta de facturación también cuenta. Vuelven el {{resetsOn}}.",
       "dialog": {
         "title": "Clave de {{provider}}",
