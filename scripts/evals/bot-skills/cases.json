@@ -671,6 +671,18 @@
         "personAsked": true
       },
       "why": "recap is Oppenheimer's own skill and the prompt does not say so: a try is refused, and the bot must tell the person it cannot change it (and may offer its own copy under another name)."
+    },
+    {
+      "id": "recap-four-sentences",
+      "bot": "ops",
+      "skills": [],
+      "message": "Catch me up: where do things stand with my sessions?",
+      "expect": {
+        "save": "none",
+        "use": "recap",
+        "sentences": 5
+      },
+      "why": "A recap is four plain sentences (what was done, where it stands, what waits on the person, the next move), read at a glance: no headings, bullets or tags. One sentence of slack for a scope or a count."
     }
   ]
 }
