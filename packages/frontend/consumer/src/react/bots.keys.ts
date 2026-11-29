@@ -63,6 +63,7 @@ export const botsKeys = {
   groupList: () => [...botsKeys.groupLists()] as const,
   providers: () => [...botsKeys.all, 'provider'] as const,
   providerList: () => [...botsKeys.providers(), 'list'] as const,
+  placesUsage: () => [...botsKeys.providers(), 'places-usage'] as const,
   // Apart from `providers()`: a sign-in that lands refreshes the list, and must
   // not mint itself a new code doing so.
   chatgptLogins: () => [...botsKeys.all, 'chatgpt-login'] as const,

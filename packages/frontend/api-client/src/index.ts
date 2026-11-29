@@ -241,6 +241,8 @@ export type {
   PersonAboutResponseDto,
   PersonMemoryResponseDto,
   PinGithubTokenRequest,
+  PlacesSkuUsageResponseDto,
+  PlacesUsageResponseDto,
   PlanStatsModelTokensDto,
   PlanStatsPeriodDto,
   PlanStatsProjectDto,

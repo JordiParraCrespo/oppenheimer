@@ -3,6 +3,7 @@
 import { useQuery, useSuspenseQuery } from '@oppenheimer/frontend-core/react';
 import type { BotProvider } from '@oppenheimer/shared/schemas/bot';
 import type { ModelProvider } from '@oppenheimer/shared/schemas/model-provider';
+import type { PlacesUsage } from '@oppenheimer/shared/schemas/places-usage';
 import { type QueryClient, type UseQueryOptions } from '@tanstack/react-query';
 import type { ModelProviderEntity } from '../modules/bots/bot.entity';
 import { botsKeys } from './bots.keys';
@@ -29,6 +30,19 @@ export function useModelProviders<TData = ModelProviderEntity[]>(
   return useQuery<ModelProviderEntity[], Error, TData>({
     ...useModelProviderListQuery(),
     ...options,
+  });
+}
+
+/**
+ * The workspace's Google Places calls this month beside the free calls
+ * Oppenheimer keeps them within: a line on the Google Places row, which draws
+ * nothing while it loads or when it fails, so it is not a `QueryState` site.
+ */
+export function usePlacesUsage() {
+  const app = useConsumerApp();
+  return useQuery<PlacesUsage, Error>({
+    queryKey: botsKeys.placesUsage(),
+    queryFn: () => app.bots.findPlacesUsage(),
   });
 }
 
