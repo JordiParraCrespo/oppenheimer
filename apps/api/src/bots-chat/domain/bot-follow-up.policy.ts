@@ -1,0 +1,165 @@
+import { createHash } from 'node:crypto';
+import type { BotFollowUpNotify, BotFollowUpOutcome } from '@oppenheimer/shared';
+import {
+  BOT_CHECK_BACK_HORIZON_MS,
+  CHECK_BACK_KEY_PREFIX,
+  checkBackDelayMinutes,
+} from './bot-check-back.policy';
+
+/**
+ * A follow-up a bot promised with `check_back`, as rules: what a promise is keyed
+ * on, when each check is due, what a due check does, and which outcomes the
+ * person hears. Pure.
+ *
+ * A follow-up is a row, so its checks no longer depend on the bot calling
+ * `check_back` again: each due check stages the next before its turn runs,
+ * and the look reports what it found (`report_check`). One row per condition
+ * a bot follows at once: a second promise of the same condition reuses the
+ * first, a different condition on the same target is a row of its own.
+ */
+
+const MINUTE_MS = 60_000;
+
+/**
+ * How long after the check at the deadline the follow-up expires, unless
+ * that check verified the condition: room for its turn to run and report.
+ */
+export const BOT_FOLLOW_UP_EXPIRY_GRACE_MS = 10 * MINUTE_MS;
+
+/**
+ * A check due this close to the deadline, or later, is the last one: the
+ * next thing due is the expiry.
+ */
+const DEADLINE_SLACK_MS = MINUTE_MS;
+
+/** The `bot-check-backs` job of a follow-up; its payload is a `FollowUpJob`, the time as ISO 8601. */
+export const FOLLOW_UP_JOB = 'check-follow-up';
+
+/** What a follow-up's job does when it is due: look, or expire it. */
+export type FollowUpJobKind = 'look' | 'expire';
+
+/** One job of a follow-up: which look it is (the count of looks before it), and what it does. */
+export interface FollowUpJob {
+  followUpId: string;
+  organizationId: string;
+  /** The looks claimed before this one: a job is due only while the row holds this count. */
+  step: number;
+  kind: FollowUpJobKind;
+  at: Date;
+}
+
+/** The key two promises of one condition share: the target and the condition, folded. */
+export function followUpConditionKey(target: string, condition: string | null): string {
+  const fold = (text: string) => text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+  return createHash('sha256')
+    .update(`${fold(target)}\u0000${fold(condition ?? '')}`)
+    .digest('hex');
+}
+
+/**
+ * When a follow-up made now ends at the latest: the deadline the bot gave,
+ * or the horizon; a deadline past the horizon or before now is refused.
+ */
+export function followUpDeadline(
+  deadline: Date | null,
+  now: Date,
+):
+  | { kind: 'ok'; deadlineAt: Date }
+  | { kind: 'past'; deadlineAt: Date }
+  | {
+      kind: 'beyond_horizon';
+      horizonAt: Date;
+    } {
+  const horizonAt = new Date(now.getTime() + BOT_CHECK_BACK_HORIZON_MS);
+  if (!deadline) return { kind: 'ok', deadlineAt: horizonAt };
+  if (deadline.getTime() <= now.getTime()) return { kind: 'past', deadlineAt: deadline };
+  if (deadline.getTime() > horizonAt.getTime()) return { kind: 'beyond_horizon', horizonAt };
+  return { kind: 'ok', deadlineAt: deadline };
+}
+
+/**
+ * The job due after look `step` (from 0) ran at `now`: the next look on the
+ * backoff, or at a time the bot gave, held to the deadline; once a look ran
+ * at the deadline, the expiry a grace later.
+ */
+export function nextFollowUpJob(
+  followUp: { id: string; organizationId: string; deadlineAt: Date },
+  step: number,
+  now: Date,
+  minutes: number | null = null,
+): FollowUpJob {
+  const base = { followUpId: followUp.id, organizationId: followUp.organizationId, step: step + 1 };
+  const deadline = followUp.deadlineAt.getTime();
+  if (now.getTime() >= deadline - DEADLINE_SLACK_MS) {
+    return {
+      ...base,
+      kind: 'expire',
+      at: new Date(Math.max(now.getTime(), deadline) + BOT_FOLLOW_UP_EXPIRY_GRACE_MS),
+    };
+  }
+  const gap = (minutes ?? checkBackDelayMinutes(step + 1)) * MINUTE_MS;
+  return { ...base, kind: 'look', at: new Date(Math.min(now.getTime() + gap, deadline)) };
+}
+
+/** The first job of a follow-up made now: its first look, at the time given or the backoff's first. */
+export function firstFollowUpJob(
+  followUp: { id: string; organizationId: string; deadlineAt: Date },
+  now: Date,
+  minutes: number | null,
+): FollowUpJob {
+  const gap = (minutes ?? checkBackDelayMinutes(0)) * MINUTE_MS;
+  return {
+    followUpId: followUp.id,
+    organizationId: followUp.organizationId,
+    step: 0,
+    kind: 'look',
+    at: new Date(Math.min(now.getTime() + gap, followUp.deadlineAt.getTime())),
+  };
+}
+
+/**
+ * What a due job does, read against the row as it is: `look` claims the
+ * look and queues its turn; `requeue` queues the turn of a look this job
+ * already claimed on an earlier delivery (its turn keyed, so it is one);
+ * `expire` ends it; `skip` does nothing, for a follow-up that ended or a job
+ * another delivery already moved past.
+ */
+export function followUpJobAction(
+  followUp: { status: string; looks: number },
+  job: Pick<FollowUpJob, 'step' | 'kind'>,
+): 'look' | 'requeue' | 'expire' | 'skip' {
+  if (followUp.status !== 'active') return 'skip';
+  if (job.kind === 'expire') return followUp.looks === job.step ? 'expire' : 'skip';
+  if (followUp.looks === job.step) return 'look';
+  if (followUp.looks === job.step + 1) return 'requeue';
+  return 'skip';
+}
+
+/**
+ * Whether the person hears what a check found: a success always, a change
+ * only when the follow-up tells changes, nothing unchanged and nothing that
+ * could not be verified.
+ */
+export function followUpOutcomeIsHeard(
+  outcome: BotFollowUpOutcome,
+  notify: BotFollowUpNotify,
+): boolean {
+  if (outcome === 'done') return true;
+  if (outcome === 'changed') return notify === 'changes';
+  return false;
+}
+
+/** Whether the person hears that a follow-up expired: unless it tells only a success. */
+export function followUpExpiryIsHeard(notify: BotFollowUpNotify): boolean {
+  return notify !== 'success';
+}
+
+/** Where every turn of one follow-up's checks is keyed: `check_back:<id>:`. */
+export function followUpKeyPrefix(followUpId: string): string {
+  return `${CHECK_BACK_KEY_PREFIX}${followUpId}:`;
+}
+
+/** The key of the turn that tells the person a follow-up expired, so it is told once. */
+export function followUpExpiryKey(followUpId: string): string {
+  return `${followUpKeyPrefix(followUpId)}expired`;
+}

@@ -409,7 +409,7 @@ function eventPrompt(event: BotMessageEvent, content: string): string {
     case 'task':
       return taskWakePrompt(event, content);
     case 'check_back':
-      return checkBackPrompt(content);
+      return checkBackPrompt(event, content);
     case 'routine':
     case 'goal':
     case 'loop':

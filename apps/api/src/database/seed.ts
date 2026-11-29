@@ -32,6 +32,7 @@ import { BotApprovalOrmEntity } from '../bots-chat/database/bot-approval.orm-ent
 import { BotAttachmentOrmEntity } from '../bots-chat/database/bot-attachment.orm-entity';
 import { BotConversationOrmEntity } from '../bots-chat/database/bot-conversation.orm-entity';
 import { BotConversationSummaryOrmEntity } from '../bots-chat/database/bot-conversation-summary.orm-entity';
+import { BotFollowUpOrmEntity } from '../bots-chat/database/bot-follow-up.orm-entity';
 import { BotFormOrmEntity } from '../bots-chat/database/bot-form.orm-entity';
 import { BotGoalOrmEntity } from '../bots-chat/database/bot-goal.orm-entity';
 import { BotLoopOrmEntity } from '../bots-chat/database/bot-loop.orm-entity';
@@ -202,6 +203,7 @@ const dataSource = new DataSource({
     BotAttachmentOrmEntity,
     BotSubscriptionOrmEntity,
     BotGoalOrmEntity,
+    BotFollowUpOrmEntity,
     BotLoopOrmEntity,
     BotNoticeOrmEntity,
     BotModelCallOrmEntity,

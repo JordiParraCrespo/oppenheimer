@@ -367,7 +367,8 @@
     "BOTS_047": "Some values do not fit the form.",
     "BOTS_048": "That form was already sent, or the bot moved on.",
     "BOTS_049": "That provider already holds ten keys. Remove one before adding another.",
-    "BOTS_050": "That key is gone. Refresh to see the provider's keys."
+    "BOTS_050": "That key is gone. Refresh to see the provider's keys.",
+    "BOTS_051": "That follow-up is gone. Refresh to see the bot's follow-ups."
   },
   "notFound": {
     "title": "That page does not exist",

@@ -514,6 +514,7 @@ function toEvent(raw: Record<string, unknown> | null): BotMessageEvent | null {
       step: typeof raw.step === 'number' ? raw.step : 0,
       chainStartedAt: raw.chainStartedAt,
       about: String(raw.about ?? ''),
+      ...(raw.ended === 'expired' ? { ended: 'expired' as const } : {}),
     };
   }
   if (raw.kind === 'dream') {
