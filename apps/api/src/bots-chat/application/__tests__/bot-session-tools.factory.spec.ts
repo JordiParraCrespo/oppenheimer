@@ -628,6 +628,23 @@ describe('BotSessionToolsFactory', () => {
       expect(result.content).not.toContain('claude.ai/code/');
     });
 
+    // What breaks this: the wait for the link cut short (an approved call's
+    // minute) read back as a failure, so the bot starts the session again.
+    it('says the session is created when its wait is cut short, never that it failed', async () => {
+      const { queryBus, definitions, approvals } = setup('full');
+      readsBack(queryBus, cloudSession(null));
+      const stop = new AbortController();
+      const running = definitions('start_cloud_session')
+        .bind(context('full', approvals))
+        .run({ task: 'x', project_id: PROJECT, wait_seconds: 30 }, { signal: stop.signal });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      stop.abort();
+      const result = await running;
+      expect(result.isError).toBeFalsy();
+      expect(result.content).toContain('Created session session-1');
+      expect(result.data).toEqual({ sessionId: 'session-1' });
+    });
+
     it('does not wait on a host that is offline', async () => {
       const { commandBus, queryBus, call } = setup('full');
       commandBus.execute.mockResolvedValueOnce({ sessionId: 'session-2', hints: ['host_offline'] });

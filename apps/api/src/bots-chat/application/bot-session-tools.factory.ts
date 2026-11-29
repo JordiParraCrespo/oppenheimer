@@ -367,16 +367,10 @@ export class BotSessionToolsFactory implements BotToolArea {
         const project = await this.project(context, input.project_id);
         const plan = planCloudSession(input, project, context.homeHostId);
         if ('refusal' in plan) throw new BotToolRefusal(plan.refusal);
-        const result = await this.commandBus.execute<
-          CreateSessionCommand | StartCloudSessionCommand,
-          SessionCommandResult
-        >(cloudSessionCommand(plan, context));
-        const { sessionId } = result;
-        const session = result.hints.includes('host_offline')
-          ? null
-          : await this.waits.cloudStart(context, sessionId, input.wait_seconds, signal);
-        const watched = await this.watches.follow(context, sessionId, 'first_task', input.watch);
-        return { content: `${cloudStartAnswer(plan, sessionId, session)} ${watched}`, sessionId };
+        return this.startOneCloud(plan, context, signal, {
+          waitSeconds: input.wait_seconds,
+          watch: input.watch,
+        });
       },
     });
   }
@@ -444,34 +438,17 @@ export class BotSessionToolsFactory implements BotToolArea {
             if (signal.aborted) {
               return `${label}: ${promptText('sessions/tools.start-cloud-sessions-not-reached')}`;
             }
-            let result: SessionCommandResult;
             try {
-              result = await this.commandBus.execute<
-                CreateSessionCommand | StartCloudSessionCommand,
-                SessionCommandResult
-              >(cloudSessionCommand(each.plan, context, index));
+              const { content } = await this.startOneCloud(each.plan, context, signal, {
+                waitSeconds: input.wait_seconds,
+                watch: input.watch,
+                slot: index,
+              });
+              return `${label}: ${content}`;
             } catch (error) {
               const reason = describeToolFailure(error);
               return `${label}: ${promptText('sessions/tools.start-cloud-sessions-failed', { reason })}`;
             }
-            const { sessionId } = result;
-            // From here the session exists: a wait or a watch that fails never says it did not start.
-            const session = result.hints.includes('host_offline')
-              ? null
-              : await this.waits
-                  .cloudStart(context, sessionId, input.wait_seconds, signal)
-                  .catch(() => undefined);
-            const answer =
-              session === undefined
-                ? cloudCreatedAnswer(each.plan, sessionId)
-                : cloudStartAnswer(each.plan, sessionId, session);
-            const watched = await this.watches.follow(
-              context,
-              sessionId,
-              'first_task',
-              input.watch,
-            );
-            return `${label}: ${answer} ${watched}`;
           }),
         );
         const header = promptText('sessions/tools.start-cloud-sessions-header', {
@@ -480,6 +457,38 @@ export class BotSessionToolsFactory implements BotToolArea {
         return [header, ...lines].join('\n');
       },
     });
+  }
+
+  /**
+   * One cloud session started, as `start_cloud_session` and each entry of
+   * `start_cloud_sessions` start it: the sessions' own command, then a wait
+   * for its link (none on an offline host), what came of it in words, and the
+   * watch. Only the create can throw: once the session exists, a wait cut
+   * short (the call's time limit, a stop) says it was created, never that it
+   * failed, so the bot does not start it again.
+   */
+  private async startOneCloud(
+    plan: CloudSessionPlan,
+    context: BotToolCallContext & { approvalId?: string },
+    signal: AbortSignal,
+    options: { waitSeconds: number; watch?: boolean; slot?: number },
+  ): Promise<{ content: string; sessionId: string }> {
+    const result = await this.commandBus.execute<
+      CreateSessionCommand | StartCloudSessionCommand,
+      SessionCommandResult
+    >(cloudSessionCommand(plan, context, options.slot));
+    const { sessionId } = result;
+    const session = result.hints.includes('host_offline')
+      ? null
+      : await this.waits
+          .cloudStart(context, sessionId, options.waitSeconds, signal)
+          .catch(() => undefined);
+    const answer =
+      session === undefined
+        ? cloudCreatedAnswer(plan, sessionId)
+        : cloudStartAnswer(plan, sessionId, session);
+    const watched = await this.watches.follow(context, sessionId, 'first_task', options.watch);
+    return { content: `${answer} ${watched}`, sessionId };
   }
 
   /**
