@@ -7,6 +7,10 @@ import "context"
 // command outlives a dropped link on.
 type Port interface {
 	Send(message any) error
+	// SendFrame sends bytes under an attachment id.
+	SendFrame(ctx context.Context, attachmentID uint32, bytes []byte) error
+	// Streams is the link's open attachments.
+	Streams() *Streams
 	// Fail answers commandID with command.failed, its code read off err.
 	Fail(commandID string, err error)
 	// Run queues job on lane, after the jobs already waiting there.

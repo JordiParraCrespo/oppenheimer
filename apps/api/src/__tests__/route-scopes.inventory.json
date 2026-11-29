@@ -353,6 +353,7 @@
   "PUT /v1/model-providers/:provider": ["bots:write"],
   "PUT /v1/model-providers/:provider/default": ["bots:write"],
   "PUT /v1/model-providers/:provider/keys/:keyId": ["bots:write"],
+  "PUT /v1/profile/claude-remote-control": ["claude-app:write"],
   "PUT /v1/profile/settings": ["profile:write"],
   "PUT /v1/inbox/marks/:itemKey": ["inbox:write"],
   "PUT /v1/pulls/repositories/:installationId/:githubRepoId": ["pulls:write"],

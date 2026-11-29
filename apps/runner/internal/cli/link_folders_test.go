@@ -71,8 +71,8 @@ func newPlacesHarnessReading(t *testing.T, home, account string, transcripts ses
 		},
 		identity: pairdomain.Identity{HostID: "host-1", AccountID: account},
 		logger:   logger, client: sent, reporter: link.NewReporter("run-test", sent, logger),
-		attachments: map[uint32]*attachment{}, decided: map[string]bool{},
-		life: context.Background(), lanes: newLanes(),
+		decided: map[string]bool{},
+		life:    context.Background(), lanes: newLanes(),
 	}
 	h.startHost()
 	h.startSessionReads()
