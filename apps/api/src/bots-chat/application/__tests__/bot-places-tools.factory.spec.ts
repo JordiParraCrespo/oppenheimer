@@ -353,6 +353,27 @@ describe('place_details', () => {
     expect(content).toContain(': 10:00–19:00.');
   });
 
+  it('never gives a several-day opening’s closing time as the next day’s', async () => {
+    const long = {
+      periods: [{ open: { day: 1, hour: 9, minute: 0 }, close: { day: 3, hour: 18, minute: 0 } }],
+    };
+    const { lookup } = setup(
+      placeDetailsOf({
+        ...PHARMACY,
+        regularOpeningHours: long,
+        currentOpeningHours: undefined,
+        regularSecondaryOpeningHours: [],
+      }),
+    );
+    const { content } = await lookup
+      .bind(context())
+      .run({ placeId: 'ChIJfarmaciasol', date: '2026-12-14' }, { signal });
+    expect(content).toContain(
+      'Usual Monday hours, local to the place: from 09:00, staying open past midnight (it closes on a later day).',
+    );
+    expect(content).not.toContain('18:00 (next day)');
+  });
+
   it('asks Google for no hours when the turn needs none', async () => {
     const { places, lookup } = setup();
     const { content } = await lookup

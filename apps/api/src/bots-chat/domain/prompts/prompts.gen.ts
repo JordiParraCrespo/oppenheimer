@@ -1214,6 +1214,7 @@ export type PromptId =
   | "web/tools-places.typed-hours"
   | "web/tools-places.typed-hours-special"
   | "web/tools-places.typed-hours-regular"
+  | "web/tools-places.open-past-midnight"
   | "web/tools-places.from-night-before"
   | "web/tools-places.service-unknown"
   | "web/tools-places.source"
@@ -1783,6 +1784,7 @@ export interface PromptSlots {
   "web/tools-places.typed-hours": { type: string; ranges: string; date: string };
   "web/tools-places.typed-hours-special": { date: string; type: string; weekday: string };
   "web/tools-places.typed-hours-regular": { weekday: string; type: string; ranges: string; date: string };
+  "web/tools-places.open-past-midnight": { opens: string };
   "web/tools-places.from-night-before": { closes: string };
   "web/tools-places.service-unknown": { service: string };
   "web/tools-places.source": { lookedUpAt: string; placeId: string };
@@ -3030,6 +3032,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "web/tools-places.typed-hours": "Google's typed {{type}} hours at this place, a separate schedule from the shop's own: {{ranges}} on {{date}}, read from Google's schedule for the coming days. These are generic {{type}} hours: they are not proof of any one carrier's or service's hours, so never give them as a named service's.",
   "web/tools-places.typed-hours-special": "{{date}} has special {{type}} hours: these replace the usual {{weekday}} {{type}} window.",
   "web/tools-places.typed-hours-regular": "Google's usual {{weekday}} {{type}} hours at this place, a separate schedule from the shop's own: {{ranges}}. Google gives no dated {{type}} hours for {{date}}, so whether that day's {{type}} window differs (a holiday) is unknown: say so if you mention them. These are generic {{type}} hours: they are not proof of any one carrier's or service's hours, so never give them as a named service's.",
+  "web/tools-places.open-past-midnight": "from {{opens}}, staying open past midnight (it closes on a later day)",
   "web/tools-places.from-night-before": "until {{closes}} (open since the night before)",
   "web/tools-places.service-unknown": "{{service}}: hours unknown. Google Places has no schedule for a named service inside a place; neither the shop's hours nor its typed hours say when this one is open. Find the operator's own listing for this branch (web search, then web_fetch on the operator's page) and cite it; if you cannot, tell the person the service's hours are unverified, and keep them apart from the shop's hours you give.",
   "web/tools-places.source": "Source: Google Places (Google Maps), looked up {{lookedUpAt}}. Name Google Maps as the source when you give these details. Place ID {{placeId}}: use it to look this branch up again.",

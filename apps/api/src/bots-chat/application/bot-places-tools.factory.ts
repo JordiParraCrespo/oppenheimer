@@ -361,6 +361,9 @@ function rangesText(day: DayHours): string {
 }
 
 function rangeText(range: DayRange): string {
+  if (range.closes === null && range.closesNextDay) {
+    return promptText('web/tools-places.open-past-midnight', { opens: range.opens });
+  }
   if (range.closes === null) return promptText('web/tools-places.open-around-the-clock');
   if (range.fromDayBefore) {
     return promptText('web/tools-places.from-night-before', { closes: range.closes });

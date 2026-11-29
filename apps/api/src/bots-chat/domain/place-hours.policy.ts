@@ -45,9 +45,12 @@ export interface PlaceTypedHours {
 /** One opening on a day, in the place's local time. */
 export interface DayRange {
   opens: string;
-  /** Null when it does not close (open around the clock). */
+  /**
+   * Null when it does not close this day or the next: open around the clock,
+   * or, with `closesNextDay`, open past midnight until a later day.
+   */
   closes: string | null;
-  /** It closes after midnight, on the next day. */
+  /** It closes after midnight: the next day at `closes`, or later when `closes` is null. */
   closesNextDay: boolean;
   /**
    * It opened the day before and runs past midnight into this one, so
@@ -226,10 +229,14 @@ function rangesOf(periods: readonly PlacePeriod[], date: string, dated: boolean)
       const end = Math.min(close, dayStart + shift + DAY_MINUTES);
       if (end <= start) continue;
       const fromDayBefore = start > open;
-      const pastMidnight = close >= dayStart + shift + DAY_MINUTES;
+      const dayEnd = dayStart + shift + DAY_MINUTES;
+      const pastMidnight = close >= dayEnd;
+      // Its closing clock is only told when it closes by the next midnight:
+      // a later one would read as tomorrow's.
+      const closesWithinADay = close <= dayEnd + DAY_MINUTES;
       ranges.push({
         opens: fromDayBefore ? '00:00' : clockOf(period.open),
-        closes: fromDayBefore && pastMidnight ? null : clockOf(period.close),
+        closes: (fromDayBefore && pastMidnight) || !closesWithinADay ? null : clockOf(period.close),
         closesNextDay: !fromDayBefore && pastMidnight,
         fromDayBefore,
         start: start - shift,

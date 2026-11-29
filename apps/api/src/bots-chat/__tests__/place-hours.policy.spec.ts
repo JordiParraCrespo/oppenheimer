@@ -140,8 +140,9 @@ describe('hoursOn', () => {
     const on = (date: string) =>
       hoursOn({ regular: long, current: null }, date, '2026-12-01').ranges;
     // Monday 2026-12-14 to Wednesday the 16th.
+    // Monday's closing clock is Wednesday's, so it is not told as Tuesday's.
     expect(on('2026-12-14')).toEqual([
-      { opens: '09:00', closes: '18:00', closesNextDay: true, fromDayBefore: false },
+      { opens: '09:00', closes: null, closesNextDay: true, fromDayBefore: false },
     ]);
     expect(on('2026-12-15')).toEqual([
       { opens: '00:00', closes: null, closesNextDay: false, fromDayBefore: true },
