@@ -1,7 +1,6 @@
 import { registerAs } from '@nestjs/config';
 import { z } from 'zod';
 import { parseEnv } from './env';
-import { sealingKey } from './sealing-key';
 
 /**
  * `providerKey` is optional capability config: it is the AES-256-GCM key a
@@ -20,13 +19,17 @@ const schema = z.object({
   docsUrl: z.string().url().optional(),
 });
 
-export const botsConfig = registerAs('bots', () => {
-  const config = parseEnv('bots', schema, {
-    providerKey: 'BOTS_PROVIDER_KEY',
-    docsUrl: 'DOCS_URL',
-  });
-  return { ...config, providerKey: sealingKey(config.providerKey, 'bots') };
-});
+export const botsConfig = registerAs('bots', () =>
+  parseEnv(
+    'bots',
+    schema,
+    {
+      providerKey: 'BOTS_PROVIDER_KEY',
+      docsUrl: 'DOCS_URL',
+    },
+    { providerKey: 'bots' },
+  ),
+);
 
 /** A key `BOTS_PROVIDER_KEY` can hold: 32 bytes, base64; null otherwise. */
 export function botsProviderKeyOf(value: string | undefined): Buffer | null {

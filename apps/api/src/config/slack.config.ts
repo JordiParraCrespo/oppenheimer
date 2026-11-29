@@ -1,7 +1,6 @@
 import { registerAs } from '@nestjs/config';
 import { z } from 'zod';
 import { parseEnv } from './env';
-import { sealingKey } from './sealing-key';
 
 /**
  * Slack: a bot's own Slack app, whose events reach the API over HTTP.
@@ -19,14 +18,18 @@ const schema = z.object({
   apiUrl: z.string().url().default('https://slack.com/api'),
 });
 
-export const slackConfig = registerAs('slack', () => {
-  const config = parseEnv('slack', schema, {
-    tokenKey: 'SLACK_TOKEN_KEY',
-    eventsBaseUrl: 'SLACK_EVENTS_BASE_URL',
-    apiUrl: 'SLACK_API_URL',
-  });
-  return { ...config, tokenKey: sealingKey(config.tokenKey, 'slack') };
-});
+export const slackConfig = registerAs('slack', () =>
+  parseEnv(
+    'slack',
+    schema,
+    {
+      tokenKey: 'SLACK_TOKEN_KEY',
+      eventsBaseUrl: 'SLACK_EVENTS_BASE_URL',
+      apiUrl: 'SLACK_API_URL',
+    },
+    { tokenKey: 'slack' },
+  ),
+);
 
 /** A key `SLACK_TOKEN_KEY` can hold: 32 bytes, base64; null otherwise. */
 export function slackTokenKeyOf(value: string | undefined): Buffer | null {
