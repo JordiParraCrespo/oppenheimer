@@ -28,10 +28,9 @@ const ATTRIBUTE_FIELDS = ['color', 'size', 'material', 'pattern'] as const;
  */
 export class BotProductOfferMapper {
   /**
-   * The JSON-LD blocks in a page's HTML, as their text. It runs on every
-   * page `web_fetch` reads, which a stranger writes, so it is one pass
-   * forward with `indexOf` and never a backtracking pattern over the page:
-   * each `<script` is looked at once, whatever follows it.
+   * A page's JSON-LD blocks, as text. Every page `web_fetch` reads goes
+   * through it, so it is one forward pass with `indexOf`, never a pattern
+   * that backtracks over the page.
    */
   static structuredDataOf(html: string): string[] {
     // ASCII-only lower case keeps every index the same as in `html`.
@@ -172,7 +171,7 @@ function offerOf(offer: Json): ListingOffer {
     priceValidFrom: [text(offer.validFrom), priced ? text(priced.validFrom) : null].filter(
       (from): from is string => from !== null,
     ),
-    periodic: priced !== null && isPeriodic(priced),
+    billing: priced ? billingOf(priced) : null,
     membersOnly:
       stated(offer.validForMemberTier) || (priced !== null && stated(priced.validForMemberTier)),
     eligibleRegions: stated(offer.eligibleRegion) ? regionsOf(offer.eligibleRegion) : null,
@@ -185,11 +184,7 @@ function offerOf(offer: Json): ListingOffer {
   };
 }
 
-/**
- * The price a buyer pays among an offer's price specifications: never a
- * struck-through or list price (`priceType`), which is what it was, not
- * what it is.
- */
+/** The price a buyer pays among an offer's specifications: never a struck-through or list price. */
 function sellingPriceOf(value: unknown): Json | null {
   const selling = asList(value)
     .map(asRecord)
@@ -204,23 +199,17 @@ function sellingPriceOf(value: unknown): Json | null {
   );
 }
 
-/**
- * Whether a price specification is a payment in a plan or a subscription
- * rather than the whole price: it states a billing term, or a price per
- * unit of time (UN/CEFACT `MON`, `ANN`, `WEE`, `DAY`, or "mes", "month").
- */
-function isPeriodic(specification: Json): boolean {
-  if (stated(specification.billingDuration) || stated(specification.billingIncrement)) return true;
-  const unit = [
+/** A price specification's billing terms as it states them: a duration or increment, and its unit. */
+function billingOf(specification: Json): string | null {
+  const terms = [
+    stated(specification.billingDuration) || stated(specification.billingIncrement)
+      ? 'billing'
+      : null,
     text(specification.unitCode),
     text(specification.unitText),
     text(specification.referenceQuantity),
-  ]
-    .filter((said): said is string => said !== null)
-    .join(' ');
-  return /\b(MON|ANN|WEE|DAY|month|monthly|mes|mensual|year|yearly|año|anual|week|semana)\b/i.test(
-    unit,
-  );
+  ].filter((said): said is string => said !== null);
+  return terms.length > 0 ? terms.join(' ') : null;
 }
 
 /** Whether a field is there at all, whatever its shape. */
@@ -229,10 +218,8 @@ function stated(value: unknown): boolean {
 }
 
 /**
- * The places an `eligibleRegion` names, as the page writes them (a code, a
- * `Country`, a `DefinedRegion`), upper case. A place in a shape it cannot
- * read is kept as `?`, which matches no market, so it fails toward "not
- * for this market".
+ * The places an `eligibleRegion` names (a code, a `Country`, a `DefinedRegion`), upper case;
+ * one in a shape it cannot read is `?`, which matches no market.
  */
 function regionsOf(value: unknown): string[] {
   return asList(value).flatMap((region) => {

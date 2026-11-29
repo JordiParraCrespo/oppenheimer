@@ -179,6 +179,14 @@ const NOT_NEW_WORDS = new Set([
 /** A stated condition that is the product new (`NewCondition`, "new", "nuevo"); any other is not. */
 const NEW_CONDITION = /^(new(condition)?|nuev[oa])$/i;
 
+/**
+ * Billing terms that make a price one payment of a plan or a subscription:
+ * a billing term at all, or a price per unit of time (UN/CEFACT `MON`,
+ * `ANN`, `WEE`, `DAY`, or the words in English or Spanish).
+ */
+const PERIODIC =
+  /\b(billing|MON|ANN|WEE|DAY|month|monthly|mes|mensual|year|yearly|año|anual|week|semana)\b/i;
+
 /** schema.org availability that can be bought now. */
 const IN_STOCK = new Set(['InStock', 'LimitedAvailability', 'OnlineOnly']);
 
@@ -215,8 +223,11 @@ export interface ListingOffer {
   priceValidThrough: string | null;
   /** When the offer, and the price specification its price came from, start to hold. */
   priceValidFrom: readonly string[];
-  /** The price is one payment of a plan or a subscription, not the item's price. */
-  periodic: boolean;
+  /**
+   * The billing terms of the price specification the price came from, as
+   * stated (`billing` for a duration or increment, then its unit), or null.
+   */
+  billing: string | null;
   /** The price is a members' tier (`validForMemberTier`), not anyone's. */
   membersOnly: boolean;
   /** Where the offer holds (`eligibleRegion`), upper case; null when not stated. */
@@ -585,7 +596,9 @@ function verifyOffer(
       return promptText('web/tools-product-lookup.not-yet-valid', { from: said });
     }
   }
-  if (offer.periodic) return promptText('web/tools-product-lookup.periodic-price');
+  if (offer.billing !== null && PERIODIC.test(offer.billing)) {
+    return promptText('web/tools-product-lookup.periodic-price');
+  }
   if (offer.membersOnly) return promptText('web/tools-product-lookup.members-only');
   const inMarket = (region: string) =>
     region === query.market.code || marketOf(region)?.code === query.market.code;
