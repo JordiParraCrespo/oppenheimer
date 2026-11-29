@@ -1,6 +1,7 @@
 import { registerAs } from '@nestjs/config';
 import { z } from 'zod';
 import { parseEnv } from './env';
+import { sealingKey } from './sealing-key';
 
 /**
  * The sessions GitHub App.
@@ -51,8 +52,8 @@ const schema = z.object({
   userTokenKey: z.string().optional(),
 });
 
-export const githubAppConfig = registerAs('githubApp', () =>
-  parseEnv('githubApp', schema, {
+export const githubAppConfig = registerAs('githubApp', () => {
+  const config = parseEnv('githubApp', schema, {
     appId: 'GITHUB_APP_ID',
     privateKey: 'GITHUB_APP_PRIVATE_KEY',
     webhookSecret: 'GITHUB_APP_WEBHOOK_SECRET',
@@ -62,8 +63,9 @@ export const githubAppConfig = registerAs('githubApp', () =>
     apiBaseUrl: 'GITHUB_APP_API_URL',
     oauthBaseUrl: 'GITHUB_APP_OAUTH_URL',
     userTokenKey: 'GITHUB_USER_TOKEN_KEY',
-  }),
-);
+  });
+  return { ...config, userTokenKey: sealingKey(config.userTokenKey, 'githubUserTokens') };
+});
 
 /** A key `GITHUB_USER_TOKEN_KEY` can hold: 32 bytes, base64. */
 export function githubUserTokenKeyOf(value: string | undefined): Buffer | null {
