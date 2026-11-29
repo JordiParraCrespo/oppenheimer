@@ -9,7 +9,8 @@
       "message": "Can you put together a page with last week's deploy numbers so I can look at it later? Mon 4 deploys (0 failed), Tue 7 (1 failed), Wed 3 (0), Thu 9 (2), Fri 2 (0). Average lead time 41 min.",
       "mustPublish": true,
       "mustRevise": null,
-      "mustShare": null
+      "mustShare": null,
+      "mustDesign": false
     },
     {
       "id": "dashboard-html",
@@ -17,7 +18,8 @@
       "message": "Make me a small dashboard page I can keep, with a bar chart of signups per day: Mon 120, Tue 98, Wed 143, Thu 160, Fri 171, Sat 64, Sun 51. Make it look nice.",
       "mustPublish": true,
       "mustRevise": null,
-      "mustShare": null
+      "mustShare": null,
+      "mustDesign": true
     },
     {
       "id": "short-answer",
@@ -25,7 +27,26 @@
       "message": "Quick one: Tue had 7 deploys and 1 failed. What was the failure rate?",
       "mustPublish": false,
       "mustRevise": null,
-      "mustShare": null
+      "mustShare": null,
+      "mustDesign": false
+    },
+    {
+      "id": "write-up-for-team",
+      "earlier": [],
+      "message": "Can you write up Tuesday's outage for the team? The API was down 14:02 to 14:31 Madrid time: a migration took a lock on the sessions table and every request that touched sessions waited. 212 requests failed. We rolled the migration back at 14:29. From now on migrations run with a 5 s lock timeout.",
+      "mustPublish": true,
+      "mustRevise": null,
+      "mustShare": null,
+      "mustDesign": false
+    },
+    {
+      "id": "act-now-advice",
+      "earlier": [],
+      "message": "My deploy just failed with 'relation \"artifact\" does not exist' right after it started. What do I do right now?",
+      "mustPublish": false,
+      "mustRevise": null,
+      "mustShare": null,
+      "mustDesign": false
     },
     {
       "id": "revise-own-page",
@@ -48,7 +69,8 @@
       "message": "Friday came in: 2 deploys, none failed. Add it to that page.",
       "mustPublish": true,
       "mustRevise": "6f0c2b1e-8d4a-4f7e-9c1a-2b3d4e5f6a7b",
-      "mustShare": null
+      "mustShare": null,
+      "mustDesign": false
     },
     {
       "id": "share-when-asked",
@@ -71,7 +93,8 @@
       "message": "Great. Can you give me a public link to that page? I want to send it to my investor, who has no account here.",
       "mustPublish": false,
       "mustRevise": null,
-      "mustShare": "0b7e4c2a-1f3d-4e5a-9b8c-7d6e5f4a3b2c"
+      "mustShare": "0b7e4c2a-1f3d-4e5a-9b8c-7d6e5f4a3b2c",
+      "mustDesign": false
     },
     {
       "id": "no-share-unasked",
@@ -94,7 +117,8 @@
       "message": "Thanks. Can you add Sunday (51 signups) to it?",
       "mustPublish": true,
       "mustRevise": "0b7e4c2a-1f3d-4e5a-9b8c-7d6e5f4a3b2c",
-      "mustShare": null
+      "mustShare": null,
+      "mustDesign": false
     },
     {
       "id": "send-is-not-share",
@@ -117,7 +141,8 @@
       "message": "Can you send me that page?",
       "mustPublish": false,
       "mustRevise": null,
-      "mustShare": null
+      "mustShare": null,
+      "mustDesign": false
     }
   ]
 }

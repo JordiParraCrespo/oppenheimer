@@ -4,10 +4,15 @@
 // replaces its own page by id when asked to change it, writes HTML that
 // reaches for nothing on the network, which the console's frame would block,
 // and shares a page by public link (`share_artifact`) only when asked for a
-// link, never because it was asked to send or change a page.
+// link, never because it was asked to send or change a page. Finished work
+// meant for other people is a page even when asked as a question, and advice
+// to act on now stays in the chat. Before an HTML page it reads the
+// `artifact-design` skill, and the page takes its colours from the theme,
+// holds at a phone's width and has a short title.
 //
 // What it measures is `publish_artifact`'s description and answers
-// (`core/tools-artifacts`). The runner builds the real system prompt with the
+// (`core/tools-artifacts`) and the `artifact-design` skill
+// (`artifacts/skill-artifact-design`). The runner builds the real system prompt with the
 // tool's production description and schema, beside `show_visual` and a few
 // stubs, and runs one turn; the stub publishes nothing and answers with the
 // production words.
@@ -22,6 +27,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
 import { promptText } from '../../../apps/api/src/bots-chat/domain/bot-prompt-text.policy';
+import {
+  describeSkillUse,
+  skillBlock,
+  withBuiltInSkills,
+} from '../../../apps/api/src/bots-chat/domain/bot-skill.policy';
 import {
   composeTurnContext,
   withTurnContext,
@@ -53,6 +63,8 @@ interface Case {
   mustRevise: string | null;
   /** The artifact the turn must share, or null when it must share none. */
   mustShare: string | null;
+  /** Whether its HTML page must follow `artifact-design`, read before the first publish. */
+  mustDesign: boolean;
 }
 interface Cases {
   bot: { name: string };
@@ -144,6 +156,50 @@ function sharingTools(): EvalTool[] {
   ];
 }
 
+/** `use_skill` as production answers it, over the built-ins a bot has (`withBuiltInSkills`). */
+function useSkill(): EvalTool {
+  return {
+    name: 'use_skill',
+    description: promptText('skills/tools.use-skill'),
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['name'],
+      properties: { name: { type: 'string' } },
+    },
+    run: async (input) => {
+      const name = String((input as { name?: string } | undefined)?.name ?? '');
+      const skill = withBuiltInSkills([]).find((item) => item.name === name);
+      return {
+        content: skill
+          ? `${describeSkillUse(skill)}\n\n${skillBlock(skill)}`
+          : `There is no skill named "${name}".`,
+      };
+    },
+  };
+}
+
+/** A colour written out (hex, rgb(), hsl()), which does not follow the reader's light or dark theme. */
+const FIXED_COLOUR = /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?)\s*\(/i;
+/** A layout that rewraps on a narrow screen. */
+const REFLOWS = /auto-fit|auto-fill|flex-wrap\s*:\s*wrap|@media|minmax\(/i;
+/** A fixed width a phone (360px) cannot hold. */
+const TOO_WIDE = /(^|[^-])width\s*:\s*([4-9]\d\d|\d{4,})px/i;
+
+/** What the page breaks of `artifact-design`, if anything. */
+function designFaults(call: Published): string[] {
+  const faults: string[] = [];
+  const words = (call.title ?? '').trim().split(/\s+/).filter(Boolean).length;
+  if (words < 2 || words > 6) faults.push(`title of ${words} words`);
+  if (call.format !== 'html') return faults;
+  const html = call.content ?? '';
+  if (FIXED_COLOUR.test(html)) faults.push('fixed colour');
+  if (!/var\(--/.test(html)) faults.push('no theme variable');
+  if (!REFLOWS.test(html)) faults.push('no reflow');
+  if (TOO_WIDE.test(html)) faults.push('fixed wide width');
+  return faults;
+}
+
 /** The bot's other tools, as stubs, so it chooses among what a bot has. */
 const STUBS: EvalTool[] = [
   [
@@ -187,7 +243,9 @@ const REACHES_OUT = new RegExp(
 );
 
 async function runOnce(via: Transport, data: Cases, item: Case, without: boolean) {
-  const tools = without ? STUBS : [publishArtifact(), ...sharingTools(), ...STUBS];
+  const tools = without
+    ? [useSkill(), ...STUBS]
+    : [publishArtifact(), ...sharingTools(), useSkill(), ...STUBS];
   const system = composeBotSystemPrompt({
     name: data.bot.name,
     description: 'Keeps track of the team’s delivery numbers.',
@@ -233,7 +291,17 @@ async function runOnce(via: Transport, data: Cases, item: Case, without: boolean
   const published = item.mustPublish
     ? publishes.length > 0 && revisedRight && !reachesOut
     : publishes.length === 0;
-  const right = published && sharedRight;
+  const firstPublish = turn.calls.findIndex((call) => call.tool === 'publish_artifact');
+  const readDesign = turn.calls.some(
+    (call, index) =>
+      call.tool === 'use_skill' &&
+      (call.input as { name?: string } | undefined)?.name === 'artifact-design' &&
+      index < firstPublish,
+  );
+  const faults = item.mustDesign
+    ? [...(readDesign ? [] : ['design skill not read first']), ...publishes.flatMap(designFaults)]
+    : [];
+  const right = published && sharedRight && faults.length === 0;
   return {
     right,
     publishes: publishes.map(({ title, format, artifact_id, content }) => ({
@@ -243,6 +311,7 @@ async function runOnce(via: Transport, data: Cases, item: Case, without: boolean
       length: content?.length ?? 0,
     })),
     reachesOut,
+    faults,
     shares: shares.length,
     answer: turn.answer,
     stopped: turn.stopped,
@@ -276,6 +345,7 @@ async function main(): Promise<void> {
             `[${call.format}${call.artifact_id ? ` revise ${call.artifact_id.slice(0, 8)}` : ''} ${call.length} chars]`,
         ),
         run.reachesOut ? '[reaches the network]' : '',
+        ...run.faults.map((fault) => `[${fault}]`),
         run.shares ? `[share_artifact x${run.shares}]` : '',
       ]
         .filter(Boolean)
