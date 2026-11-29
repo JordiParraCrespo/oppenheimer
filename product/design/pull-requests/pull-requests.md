@@ -188,8 +188,11 @@ What is built:
 - **The brief** is the shape of a catch-up for one pull request: one
   sentence of what it changes, the pictures in its description, at most four
   points, and where to look first. `GET /v1/pulls/…/brief` answers it for
-  the head commit. The deployment's model (`LLM_*`, the one that names
-  sessions) writes it from the title, the description and the diff, capped;
+  the head commit. The workspace's titles-and-briefs model (Settings →
+  Model providers, Titles & briefs: the server's `LLM_*` on Automatic, the
+  workspace's own provider when it picked one, nothing when it picked Off;
+  `../foundations/control-plane.md`) writes it from the title, the
+  description and the diff, capped;
   it is kept per head commit, so it is written once. With no model, or an
   answer that is not a brief, the first sentence and the first list of the
   author's description stand in. The card says which of the two it is

@@ -2,6 +2,7 @@ import { Module, type Provider } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
+import { BotsModule } from '../bots/bots.module';
 import { GithubModule } from '../github/github.module';
 import { PullRequestBriefResolver } from './application/pull-request-brief.resolver';
 import { WatchedRepositoriesResolver } from './application/watched-repositories.resolver';
@@ -103,6 +104,8 @@ const queryHandlers: Provider[] = [
 @Module({
   imports: [
     CqrsModule,
+    // The workspace's utility model, which writes a brief (`UTILITY_LLM`).
+    BotsModule,
     TypeOrmModule.forFeature([
       WatchedRepositoryOrmEntity,
       ReviewSessionOrmEntity,

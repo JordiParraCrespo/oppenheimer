@@ -63,6 +63,10 @@ import {
   mailPlanSchema,
 } from '@oppenheimer/shared/schemas/mail';
 import type { ModelProvider } from '@oppenheimer/shared/schemas/model-provider';
+import type {
+  UtilityModelSettings,
+  UtilityModelSettingsDto,
+} from '@oppenheimer/shared/schemas/utility-model';
 import { parseVisual, type Visual } from '@oppenheimer/shared/schemas/visual';
 import { inject, injectable, optional } from 'inversify';
 import { TOKENS } from '../../di/tokens';
@@ -1302,6 +1306,26 @@ export class BotsRepository {
   setDefaultModelProvider(provider: BotProvider): Promise<void> {
     return callApi(BotsErrors.SET_DEFAULT_PROVIDER_FAILED, async (api) => {
       await api.result(heyApiSdk.setDefaultModelProvider({ path: { provider } }));
+    });
+  }
+
+  /** What the workspace's session titles and pull request briefs run on, and what it can choose from. */
+  findUtilityModel(): Promise<UtilityModelSettingsDto> {
+    return callApi(BotsErrors.FETCH_UTILITY_MODEL_FAILED, async (api) => {
+      const data = await api.body(heyApiSdk.findUtilityModel());
+      return {
+        provider: data.provider,
+        model: data.model,
+        available: data.available,
+        server: data.server,
+      };
+    });
+  }
+
+  /** Replaces the workspace's utility model choice whole. */
+  updateUtilityModel(settings: UtilityModelSettings): Promise<void> {
+    return callApi(BotsErrors.SAVE_UTILITY_MODEL_FAILED, async (api) => {
+      await api.result(heyApiSdk.updateUtilityModel({ body: settings }));
     });
   }
 

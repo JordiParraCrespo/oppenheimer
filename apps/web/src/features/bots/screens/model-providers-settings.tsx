@@ -3,18 +3,21 @@ import { useDeploymentCapabilities } from '@oppenheimer/frontend-core/react';
 import { QueryState } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { ModelProvidersSkeleton } from '../components/model-providers-skeleton';
+import { UtilityModelSkeleton } from '../components/utility-model-skeleton';
 import { VoiceSettingsSkeleton } from '../components/voice-settings-skeleton';
 import { useModelProvidersTab } from '../hooks/use-model-providers-tab';
 import { MODEL_PROVIDER_TABS, type ModelProviderTab } from '../lib/model-providers-search';
 import { ConnectedProvidersCount } from '../sections/connected-providers-count';
 import { ModelProviders } from '../sections/model-providers';
+import { UtilityModelSection } from '../sections/utility-model';
 import { VoiceSettingsSection } from '../sections/voice-settings';
 
 /**
- * Settings → Model providers, in two tabs (`?tab=`): Providers, one row per
+ * Settings → Model providers, in three tabs (`?tab=`): Providers, one row per
  * provider, bots' and voice-only, with whether the workspace has a key for
- * it; and Voice, which of them hears dictation, speaks voice notes and tidies
- * a transcript. A server with no sealing key says so above both, and the
+ * it; Voice, which of them hears dictation, speaks voice notes and tidies
+ * a transcript; and Titles & briefs, which names sessions and briefs pull
+ * requests. A server with no sealing key says so above both, and the
  * key edits are off. Each tab reads under its own `QueryState`, keyed, so a
  * switch shows the other's placeholder rather than the last tab's failure.
  */
@@ -56,6 +59,16 @@ export function ModelProvidersSettingsScreen() {
           <QueryState.Error fallback={t('settings.modelProviders.loadFailed')} />
           <QueryState.Data>
             <ModelProviders />
+          </QueryState.Data>
+        </QueryState>
+      ) : tab === 'utility' ? (
+        <QueryState key="utility">
+          <QueryState.Pending>
+            <UtilityModelSkeleton />
+          </QueryState.Pending>
+          <QueryState.Error fallback={t('settings.modelProviders.utility.loadFailed')} />
+          <QueryState.Data>
+            <UtilityModelSection />
           </QueryState.Data>
         </QueryState>
       ) : (
