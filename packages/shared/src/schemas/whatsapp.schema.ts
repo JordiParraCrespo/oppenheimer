@@ -172,6 +172,14 @@ export type RouteWhatsappChatsDto = z.infer<typeof routeWhatsappChatsSchema>;
 
 /** What a chat is on WhatsApp: a person's direct chat, or a group. */
 export const WHATSAPP_CHAT_KINDS = ['direct', 'group'] as const;
+
+/**
+ * How a chat a number allows stands: `ok`, `unanswered` when the number's last
+ * `CHANNEL_UNANSWERED_AFTER` messages there went unanswered, `stopped` when
+ * the person asked it to stop writing. A chat it does not allow is `ok`.
+ */
+export const WHATSAPP_CHAT_HEALTHS = ['ok', 'unanswered', 'stopped'] as const;
+export type WhatsappChatHealth = (typeof WHATSAPP_CHAT_HEALTHS)[number];
 export type WhatsappChatKind = (typeof WHATSAPP_CHAT_KINDS)[number];
 
 /**

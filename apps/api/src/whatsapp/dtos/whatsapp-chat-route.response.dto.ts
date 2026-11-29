@@ -1,5 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { WHATSAPP_CHAT_KINDS, type WhatsappChatKind } from '@oppenheimer/shared';
+import {
+  WHATSAPP_CHAT_HEALTHS,
+  WHATSAPP_CHAT_KINDS,
+  type WhatsappChatHealth,
+  type WhatsappChatKind,
+} from '@oppenheimer/shared';
 import { WhatsappChatGrantResponseDto } from './whatsapp-chat-grant.response.dto';
 
 /** One chat a linked number has seen, or allows, and who answers it there. */
@@ -38,4 +43,11 @@ export class WhatsappChatRouteResponseDto {
       'Its grant: the chat is answered, by `botId` (null: the number’s default bot). Null when no one answers it.',
   })
   grant!: WhatsappChatGrantResponseDto | null;
+
+  @ApiProperty({
+    enum: WHATSAPP_CHAT_HEALTHS,
+    description:
+      'How an allowed chat stands: `stopped` while the person’s request to stop holds, `unanswered` when the number’s last three messages there went unanswered, else `ok`.',
+  })
+  health!: WhatsappChatHealth;
 }

@@ -1222,6 +1222,9 @@ one of their hosts, and the messages it sees, kept for their bots. See
 | `WHATSAPP_016` <a id="whatsapp_016" /> | That chat is not allowed on this number                     | 404  |
 | `WHATSAPP_017` <a id="whatsapp_017" /> | That chat cannot be allowed                                 | 422  |
 | `WHATSAPP_018` <a id="whatsapp_018" /> | That is as many chats as one number allows                  | 409  |
+| `WHATSAPP_019` <a id="whatsapp_019" /> | That chat has not answered the last messages                | 409  |
+| `WHATSAPP_020` <a id="whatsapp_020" /> | That person asked not to be written to                      | 409  |
+| `WHATSAPP_021` <a id="whatsapp_021" /> | Your number moved to a new phone; confirm it is you first   | 409  |
 
 `WHATSAPP_005` is a runner that predates WhatsApp, or one started with
 `RUNNER_WHATSAPP=off`: update it, or turn it back on. `WHATSAPP_006` is a host
@@ -1229,6 +1232,18 @@ already holding someone else's number: a runner holds one device. A
 `WHATSAPP_008` whose detail says the host did not answer in time may still
 have sent the message. `WHATSAPP_009` is a bot's share of a day (100 messages
 from one number), or the host's own budget (`WA_004`).
+
+`WHATSAPP_019` and `WHATSAPP_020` keep a bot from writing first where nobody
+wants it: the number's last three messages in that chat are its own, with no
+answer since, or the person asked it to stop ("stop", "leave me alone",
+"deja de escribirme"…) and has not written since. Both clear when the person
+writes; neither applies to the owner's own chat.
+
+`WHATSAPP_021` is the owner's own chat while WhatsApp says their number moved
+to another phone (a new phone, or the SIM in someone else's) since they were
+last confirmed: their messages are held and nothing is sent to them until
+they choose **It's me** in Settings → WhatsApp
+(`POST /v1/whatsapp/accounts/{id}/owner/trust`).
 
 `WHATSAPP_011` to `WHATSAPP_014` are the owner's own number
 (`POST /v1/whatsapp/accounts/{id}/owner` and `…/owner/confirm`): the linked
@@ -1266,6 +1281,7 @@ on one of their hosts, and the messages it receives, kept for their bots. See
 | `TELEGRAM_008` <a id="telegram_008" /> | Telegram did not take the message                                 | 502  |
 | `TELEGRAM_009` <a id="telegram_009" /> | That Telegram bot has sent as many bot messages as it may for now | 429  |
 | `TELEGRAM_010` <a id="telegram_010" /> | No such Telegram chat                                             | 404  |
+| `TELEGRAM_011` <a id="telegram_011" /> | That chat has not answered the last messages                      | 409  |
 
 `TELEGRAM_005` is a runner that predates Telegram, or one started with
 `RUNNER_TELEGRAM=off`: update it, or turn it back on. `TELEGRAM_006` is a host
@@ -1277,6 +1293,9 @@ refused it, often because the person blocked the bot or the bot left the
 group); one whose detail says the host did not answer in time may still have
 sent the message. `TELEGRAM_009` is a bot's share of a day (200 messages
 through one Telegram bot).
+`TELEGRAM_011` is a chat other than the owner's whose last three messages
+are the Telegram bot's own, with no answer since; it clears when someone
+writes there.
 
 Choosing the bot that answers you on a Telegram bot answers `BOTS_001` for a
 bot that is not yours. A one-time owner link for a bot the host has not

@@ -1,4 +1,4 @@
-package cli
+package linkhandler
 
 // `browser.act`: a bot driving a browser of its own on this host (product/design/bots/bots.md §4.2,
 // "Using a browser"), through the host service, which reads this host's own
@@ -12,12 +12,9 @@ import (
 	"strings"
 	"time"
 
-	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 )
-
-// laneBrowser prefixes the lane of one bot's browser.
-const laneBrowser = "browser:"
 
 // The limits of one `browser.page`, as packages/shared's browserPageSchema
 // states them. They do not bound the frame: JSON writes some characters as
@@ -27,17 +24,17 @@ const (
 	browserTextMax     = 24 << 10
 )
 
-func (h *linkHandler) browserAct(ctx context.Context, m link.BrowserAct) {
-	if left, ok := h.pages.get(m.CommandID); ok {
-		_ = h.client.Send(left)
+func (h *Handler) browserAct(ctx context.Context, m link.BrowserAct) {
+	if left, ok := h.pages.Get(m.CommandID); ok {
+		_ = h.port.Send(left)
 		return
 	}
-	page, err := h.app.Host.Browser(ctx, hostdomain.BrowserRequest{
-		Browser: m.Browser, Action: hostdomain.BrowserAction(m.Action),
+	page, err := h.host.Browser(ctx, domain.BrowserRequest{
+		Browser: m.Browser, Action: domain.BrowserAction(m.Action),
 		URL: m.URL, Ref: m.Ref, X: m.X, Y: m.Y,
 		// A click with no ref points at (x, y): the wire leaves a zero out,
 		// so the top left corner is a point like any other.
-		Pointed: m.Ref == "" && m.Action == string(hostdomain.BrowserClick),
+		Pointed: m.Ref == "" && m.Action == string(domain.BrowserClick),
 		ScrollY: m.ScrollY, Text: m.Text, Keys: m.Keys,
 		Wait:     time.Duration(m.Seconds) * time.Second,
 		Snapshot: m.Snapshot, Label: m.Label, Details: m.Details, Confirm: m.Confirm,
@@ -45,7 +42,7 @@ func (h *linkHandler) browserAct(ctx context.Context, m link.BrowserAct) {
 		MaxElements: browserElementsMax, MaxTextBytes: browserTextMax,
 	})
 	if err != nil {
-		h.fail(m.CommandID, err)
+		h.port.Fail(m.CommandID, err)
 		return
 	}
 	left := link.BrowserPage{
@@ -64,12 +61,12 @@ func (h *linkHandler) browserAct(ctx context.Context, m link.BrowserAct) {
 		left.Image = base64.StdEncoding.EncodeToString(page.JPEG)
 	}
 	if !fitBrowserPage(&left, link.MaxFrameBytes) {
-		h.fail(m.CommandID, hostdomain.ErrBrowserFailed.WithDetail("the page is too large to send, even cut down"))
+		h.port.Fail(m.CommandID, domain.ErrBrowserFailed.WithDetail("the page is too large to send, even cut down"))
 		return
 	}
-	h.pages.putWithin(m.CommandID, left, shotsRemembered)
-	if err := h.client.Send(left); err != nil {
-		h.fail(m.CommandID, hostdomain.ErrBrowserFailed.WithDetail("the page could not be sent: %v", err))
+	h.pages.PutWithin(m.CommandID, left, shotsRemembered)
+	if err := h.port.Send(left); err != nil {
+		h.port.Fail(m.CommandID, domain.ErrBrowserFailed.WithDetail("the page could not be sent: %v", err))
 	}
 }
 

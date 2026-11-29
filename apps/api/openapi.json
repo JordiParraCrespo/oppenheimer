@@ -15437,7 +15437,7 @@
     },
     "/api/v1/bots/{id}/routines": {
       "get": {
-        "description": "The routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run and its latest run. A bot makes and changes them in chat; this is what its Routines tab reads.",
+        "description": "The routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run, its latest run and its recent runs (skips included, each with how its turn ended and whether its Inbox notice was sent). A bot makes and changes them in chat; this is what its Routines tab reads.",
         "operationId": "findBotRoutines",
         "parameters": [
           {
@@ -19072,6 +19072,85 @@
           }
         ],
         "summary": "Confirm your own number with the code it received",
+        "tags": [
+          "WhatsApp"
+        ]
+      }
+    },
+    "/api/v1/whatsapp/accounts/{id}/owner/trust": {
+      "post": {
+        "description": "WhatsApp said the owner’s number moved to another phone (a new phone, or the SIM in someone else’s) after it was confirmed, so its messages are held and nothing is sent to it. This says it is still the owner: its messages are answered again. A number that is not held is left as it is.",
+        "operationId": "trustWhatsappOwner",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "The linked number.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappAccountResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "WHATSAPP_001 — No such linked number",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WHATSAPP_015 — No owner is confirmed on this number",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Say your number that moved to a new phone is still you",
         "tags": [
           "WhatsApp"
         ]
@@ -36667,6 +36746,84 @@
           "updatedAt"
         ]
       },
+      "BotRoutineRunResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed",
+              "cancelled",
+              "skipped",
+              "expired"
+            ]
+          },
+          "skipReason": {
+            "type": "string",
+            "enum": [
+              "paused",
+              "deleted",
+              "own_event",
+              "own_session_event",
+              "automation_rate_limited",
+              "workspace_rate_limited",
+              "overlapping",
+              "missed",
+              "not_launchable",
+              "agent_unavailable",
+              "unattended",
+              "idle",
+              null
+            ],
+            "nullable": true
+          },
+          "cause": {
+            "type": "string",
+            "enum": [
+              "schedule",
+              "event",
+              "manual"
+            ]
+          },
+          "report": {
+            "type": "string",
+            "enum": [
+              "quiet",
+              "replied",
+              null
+            ],
+            "nullable": true,
+            "description": "A completed turn: `replied` when it wrote in the chat, `quiet` when it wrote nothing. Null otherwise."
+          },
+          "notice": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "failed",
+              null
+            ],
+            "nullable": true,
+            "description": "`sent` once an Inbox notice was stored, `failed` when every one it tried was refused; null when it sent none."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "cause",
+          "createdAt"
+        ]
+      },
       "RoutineWebhookResponseDto": {
         "type": "object",
         "properties": {
@@ -36760,6 +36917,13 @@
               }
             ]
           },
+          "recentRuns": {
+            "description": "Its latest runs over the listed window, newest first, at most six: skipped and expired ones included.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotRoutineRunResponseDto"
+            }
+          },
           "webhook": {
             "nullable": true,
             "description": "Its webhook URL, once one is issued; null without one. Only a routine with a webhook trigger can have one.",
@@ -36786,6 +36950,7 @@
           "prompt",
           "status",
           "triggers",
+          "recentRuns",
           "createdAt",
           "updatedAt"
         ]
@@ -39545,6 +39710,51 @@
           "accounts"
         ]
       },
+      "GmailWatchResponseDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unchecked",
+              "disconnected",
+              "failing",
+              "history_reset"
+            ],
+            "description": "`ok`, `unchecked` before any read, `disconnected` when Google dropped the grant, `failing` when the latest read failed, `history_reset` when Gmail no longer kept the history the poll stood on in the last day."
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "failedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "failure": {
+            "type": "string",
+            "enum": [
+              "disconnected",
+              "rate_limited",
+              "unavailable",
+              null
+            ],
+            "nullable": true
+          },
+          "historyResetAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The last time the poll had to start again from now; mail from the gap woke nothing."
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
       "GmailConnectionResponseDto": {
         "type": "object",
         "properties": {
@@ -39573,6 +39783,9 @@
             "type": "string",
             "format": "date-time",
             "description": "When it was first connected."
+          },
+          "watch": {
+            "$ref": "#/components/schemas/GmailWatchResponseDto"
           }
         },
         "required": [
@@ -39580,7 +39793,8 @@
           "accountEmail",
           "label",
           "status",
-          "connectedAt"
+          "connectedAt",
+          "watch"
         ]
       },
       "StartGmailConnectionRequest": {
@@ -39764,6 +39978,12 @@
             "nullable": true,
             "description": "When the waiting code stops working."
           },
+          "ownerMovedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When WhatsApp said the owner’s number moved to another phone since they were last confirmed: their messages are held and nothing is sent to them until they confirm it is them (`POST …/owner/trust`). Null while it has not."
+          },
           "linkedAt": {
             "type": "string",
             "format": "date-time",
@@ -39785,6 +40005,7 @@
           "ownerNumber",
           "ownerPendingNumber",
           "ownerCodeExpiresAt",
+          "ownerMovedAt",
           "linkedAt"
         ]
       },
@@ -39937,6 +40158,15 @@
                 "$ref": "#/components/schemas/WhatsappChatGrantResponseDto"
               }
             ]
+          },
+          "health": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unanswered",
+              "stopped"
+            ],
+            "description": "How an allowed chat stands: `stopped` while the person’s request to stop holds, `unanswered` when the number’s last three messages there went unanswered, else `ok`."
           }
         },
         "required": [
@@ -39945,7 +40175,8 @@
           "chatName",
           "messageCount",
           "lastAt",
-          "grant"
+          "grant",
+          "health"
         ]
       },
       "RouteWhatsappChatsRequest": {
@@ -41889,6 +42120,16 @@
             "type": "boolean",
             "description": "Whether what it decides to remember is saved without asking."
           },
+          "urgentNoticesTo": {
+            "type": "string",
+            "enum": [
+              "telegram",
+              "whatsapp",
+              "slack"
+            ],
+            "nullable": true,
+            "description": "Where its urgent notices also go, in the owner’s own chat there (only where this bot answers them); null for the Inbox alone."
+          },
           "sections": {
             "type": "array",
             "description": "The console sections whose sidebar lists it beside Employees, in catalog order; empty shows it in Employees only.",
@@ -41940,6 +42181,7 @@
           "permission",
           "createdByBotId",
           "learnAutomatically",
+          "urgentNoticesTo",
           "sections",
           "createdAt",
           "updatedAt",
@@ -42130,6 +42372,16 @@
           },
           "learnAutomatically": {
             "type": "boolean"
+          },
+          "urgentNoticesTo": {
+            "type": "string",
+            "enum": [
+              "telegram",
+              "whatsapp",
+              "slack",
+              null
+            ],
+            "nullable": true
           },
           "sections": {
             "type": "array",

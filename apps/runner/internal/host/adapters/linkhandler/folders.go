@@ -1,4 +1,4 @@
-package cli
+package linkhandler
 
 // `fs.list` and `fs.find`: the folder picker's directories and its search by
 // name, read through the host context and answered with `fs.listing`
@@ -8,10 +8,10 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 )
 
-func (h *linkHandler) listFolders(m link.FsList) {
-	listing, err := h.app.Host.ListFolders(m.Path)
+func (h *Handler) listFolders(m link.FsList) {
+	listing, err := h.host.ListFolders(m.Path)
 	if err != nil {
-		h.fail(m.CommandID, err)
+		h.port.Fail(m.CommandID, err)
 		return
 	}
 	out := link.FsListing{
@@ -26,13 +26,13 @@ func (h *linkHandler) listFolders(m link.FsList) {
 	for _, entry := range listing.Entries {
 		out.Entries = append(out.Entries, link.FsListingEntries{Name: entry.Name, Branch: entry.Branch})
 	}
-	_ = h.client.Send(out)
+	_ = h.port.Send(out)
 }
 
-func (h *linkHandler) findFolders(m link.FsFind) {
-	search, err := h.app.Host.FindFolders(m.Path, m.Query)
+func (h *Handler) findFolders(m link.FsFind) {
+	search, err := h.host.FindFolders(m.Path, m.Query)
 	if err != nil {
-		h.fail(m.CommandID, err)
+		h.port.Fail(m.CommandID, err)
 		return
 	}
 	out := link.FsFound{
@@ -42,5 +42,5 @@ func (h *linkHandler) findFolders(m link.FsFind) {
 	for _, entry := range search.Entries {
 		out.Entries = append(out.Entries, link.FsFoundEntries{Path: entry.Path, Branch: entry.Branch})
 	}
-	_ = h.client.Send(out)
+	_ = h.port.Send(out)
 }

@@ -259,6 +259,7 @@
   "POST /v1/whatsapp/accounts/:id/grants": "session-only",
   "POST /v1/whatsapp/accounts/:id/owner": "session-only",
   "POST /v1/whatsapp/accounts/:id/owner/confirm": "session-only",
+  "POST /v1/whatsapp/accounts/:id/owner/trust": "session-only",
   "POST /v1/whatsapp/accounts/:id/routes": "session-only",
   "POST /v1/telegram/accounts": ["telegram:write"],
   "POST /v1/telegram/accounts/:id/owner-link": "session-only",

@@ -48,6 +48,8 @@ type noEvents struct{}
 
 func (noEvents) Received(domain.Received) {}
 func (noEvents) Chats([]domain.KnownChat) {}
-func (noEvents) Connected(string, string) {}
-func (noEvents) Disconnected()            {}
-func (noEvents) LoggedOut(string)         {}
+
+func (noEvents) Identities([]domain.IdentityChange) {}
+func (noEvents) Connected(string, string)           {}
+func (noEvents) Disconnected()                      {}
+func (noEvents) LoggedOut(string)                   {}

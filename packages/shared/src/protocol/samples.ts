@@ -219,6 +219,10 @@ export const SAMPLES: Record<ProtocolMessageType, ProtocolMessage> = {
       { chatId: '34600333555@s.whatsapp.net', chatKind: 'direct' },
     ],
   },
+  'whatsapp.identities': {
+    type: 'whatsapp.identities',
+    changes: [{ phone: '34600999888@s.whatsapp.net', at: '2026-11-28T09:00:00Z' }],
+  },
   'whatsapp.messages': {
     type: 'whatsapp.messages',
     messages: [

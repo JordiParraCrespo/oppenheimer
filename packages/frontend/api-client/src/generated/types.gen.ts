@@ -2737,6 +2737,22 @@ export type AutomationResponseDto = {
     updatedAt: string;
 };
 
+export type BotRoutineRunResponseDto = {
+    id: string;
+    status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'skipped' | 'expired';
+    skipReason?: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | null;
+    cause: 'schedule' | 'event' | 'manual';
+    /**
+     * A completed turn: `replied` when it wrote in the chat, `quiet` when it wrote nothing. Null otherwise.
+     */
+    report?: 'quiet' | 'replied' | null;
+    /**
+     * `sent` once an Inbox notice was stored, `failed` when every one it tried was refused; null when it sent none.
+     */
+    notice?: 'sent' | 'failed' | null;
+    createdAt: string;
+};
+
 export type RoutineWebhookResponseDto = {
     /**
      * The start of the URL’s token.
@@ -2778,6 +2794,10 @@ export type BotRoutineResponseDto = {
      * Its latest run over the listed window; null when it has none.
      */
     lastRun?: AutomationRunSummaryResponseDto | null;
+    /**
+     * Its latest runs over the listed window, newest first, at most six: skipped and expired ones included.
+     */
+    recentRuns: Array<BotRoutineRunResponseDto>;
     /**
      * Its webhook URL, once one is issued; null without one. Only a routine with a webhook trigger can have one.
      */
@@ -3531,6 +3551,20 @@ export type GoogleCalendarEventsResponseDto = {
     accounts: Array<GoogleCalendarAccountReadResponseDto>;
 };
 
+export type GmailWatchResponseDto = {
+    /**
+     * `ok`, `unchecked` before any read, `disconnected` when Google dropped the grant, `failing` when the latest read failed, `history_reset` when Gmail no longer kept the history the poll stood on in the last day.
+     */
+    state: 'ok' | 'unchecked' | 'disconnected' | 'failing' | 'history_reset';
+    checkedAt?: string | null;
+    failedAt?: string | null;
+    failure?: 'disconnected' | 'rate_limited' | 'unavailable' | null;
+    /**
+     * The last time the poll had to start again from now; mail from the gap woke nothing.
+     */
+    historyResetAt?: string | null;
+};
+
 export type GmailConnectionResponseDto = {
     id: string;
     accountEmail: string;
@@ -3546,6 +3580,7 @@ export type GmailConnectionResponseDto = {
      * When it was first connected.
      */
     connectedAt: string;
+    watch: GmailWatchResponseDto;
 };
 
 export type StartGmailConnectionRequest = {
@@ -3642,6 +3677,10 @@ export type WhatsappAccountResponseDto = {
      */
     ownerCodeExpiresAt: string | null;
     /**
+     * When WhatsApp said the owner’s number moved to another phone since they were last confirmed: their messages are held and nothing is sent to them until they confirm it is them (`POST …/owner/trust`). Null while it has not.
+     */
+    ownerMovedAt: string | null;
+    /**
      * When it was first linked.
      */
     linkedAt: string;
@@ -3712,6 +3751,10 @@ export type WhatsappChatRouteResponseDto = {
      * Its grant: the chat is answered, by `botId` (null: the number’s default bot). Null when no one answers it.
      */
     grant: WhatsappChatGrantResponseDto | null;
+    /**
+     * How an allowed chat stands: `stopped` while the person’s request to stop holds, `unanswered` when the number’s last three messages there went unanswered, else `ok`.
+     */
+    health: 'ok' | 'unanswered' | 'stopped';
 };
 
 export type RouteWhatsappChatsRequest = {
@@ -4458,6 +4501,10 @@ export type BotResponseDto = {
      */
     learnAutomatically: boolean;
     /**
+     * Where its urgent notices also go, in the owner’s own chat there (only where this bot answers them); null for the Inbox alone.
+     */
+    urgentNoticesTo: 'telegram' | 'whatsapp' | 'slack';
+    /**
      * The console sections whose sidebar lists it beside Employees, in catalog order; empty shows it in Employees only.
      */
     sections: Array<'sessions' | 'automations' | 'plan' | 'pulls'>;
@@ -4504,6 +4551,7 @@ export type UpdateBotRequest = {
     effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | null;
     permission?: 'ask' | 'auto' | 'full';
     learnAutomatically?: boolean;
+    urgentNoticesTo?: 'telegram' | 'whatsapp' | 'slack' | null;
     sections?: Array<'sessions' | 'automations' | 'plan' | 'pulls'>;
 };
 
@@ -15148,6 +15196,45 @@ export type ConfirmWhatsappOwnerResponses = {
 };
 
 export type ConfirmWhatsappOwnerResponse = ConfirmWhatsappOwnerResponses[keyof ConfirmWhatsappOwnerResponses];
+
+export type TrustWhatsappOwnerData = {
+    body?: never;
+    path: {
+        /**
+         * The linked number.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/whatsapp/accounts/{id}/owner/trust';
+};
+
+export type TrustWhatsappOwnerErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * WHATSAPP_001 — No such linked number
+     */
+    404: ProblemDetailsDto;
+    /**
+     * WHATSAPP_015 — No owner is confirmed on this number
+     */
+    409: ProblemDetailsDto;
+};
+
+export type TrustWhatsappOwnerError = TrustWhatsappOwnerErrors[keyof TrustWhatsappOwnerErrors];
+
+export type TrustWhatsappOwnerResponses = {
+    200: WhatsappAccountResponseDto;
+};
+
+export type TrustWhatsappOwnerResponse = TrustWhatsappOwnerResponses[keyof TrustWhatsappOwnerResponses];
 
 export type FindWhatsappChatGrantsData = {
     body?: never;

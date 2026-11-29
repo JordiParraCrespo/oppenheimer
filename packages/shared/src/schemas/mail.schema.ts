@@ -9,6 +9,26 @@ export const GMAIL_ACCOUNTS_MAX = 5;
 /** What a person calls one of their Gmail accounts: "Personal", "Work". */
 export const GMAIL_LABEL_MAX = 64;
 
+/** Why the minute's poll last failed to read a watched account (`gmail_watch_check`). */
+export const GMAIL_WATCH_FAILURES = ['disconnected', 'rate_limited', 'unavailable'] as const;
+export type GmailWatchFailure = (typeof GMAIL_WATCH_FAILURES)[number];
+
+/**
+ * How a watched account stands for the routines that wait on its mail, apart
+ * from what those routines did: `ok` when the last read worked, `unchecked`
+ * before any read, `disconnected` when Google dropped the grant, `failing`
+ * when the latest read failed, and `history_reset` when Gmail no longer kept
+ * the history the poll stood on (recently), so mail in the gap woke nothing.
+ */
+export const GMAIL_WATCH_STATES = [
+  'ok',
+  'unchecked',
+  'disconnected',
+  'failing',
+  'history_reset',
+] as const;
+export type GmailWatchState = (typeof GMAIL_WATCH_STATES)[number];
+
 /**
  * `POST /mail/gmail/connections`: start connecting a Gmail account, or, with a
  * `connectionId`, reconnect that one (Google's account chooser opens on it).
