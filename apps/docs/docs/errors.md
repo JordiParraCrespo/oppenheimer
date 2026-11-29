@@ -1412,6 +1412,8 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | `BROWSER_003` <a id="browser_003" />   | The action does not fit the page             | 400  |
 | `BROWSER_004` <a id="browser_004" />   | The browser or the page failed               | 424  |
 | `BROWSER_005` <a id="browser_005" />   | The host's browser setting cannot be read    | 500  |
+| `REMOTE_001` <a id="remote_001" />    | This host's Claude Code cannot use Remote Control | 424 |
+| `REMOTE_002` <a id="remote_002" />    | The host's remote control setting cannot be read or written | 500 |
 | `PAIR_001` <a id="pair_001" />         | This host is not paired yet                  | 428  |
 | `PAIR_002` <a id="pair_002" />         | This host is already paired                  | 409  |
 | `PAIR_003` <a id="pair_003" />         | The registration token was rejected          | 401  |

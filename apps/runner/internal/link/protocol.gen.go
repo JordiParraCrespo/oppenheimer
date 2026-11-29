@@ -141,6 +141,7 @@ const (
 	CapabilitySessionChangesRead       = "session.changes.read"
 	CapabilitySessionWindowAgent       = "session.window.agent"
 	CapabilityHostSettings             = "host.settings"
+	CapabilityHostRemoteControl        = "host.remote-control"
 )
 
 // The `type` of every message on the link.
@@ -942,22 +943,24 @@ type HostExecResult struct {
 
 // HostSettingsSet is the `host.settings.set` message.
 type HostSettingsSet struct {
-	Type      string   `json:"type"`
-	CommandID string   `json:"commandId"`
-	Browser   string   `json:"browser,omitempty"`
-	Computer  string   `json:"computer,omitempty"`
-	ExecMode  string   `json:"execMode,omitempty"`
-	ExecAllow []string `json:"execAllow,omitempty"`
+	Type          string   `json:"type"`
+	CommandID     string   `json:"commandId"`
+	Browser       string   `json:"browser,omitempty"`
+	Computer      string   `json:"computer,omitempty"`
+	ExecMode      string   `json:"execMode,omitempty"`
+	ExecAllow     []string `json:"execAllow,omitempty"`
+	RemoteControl string   `json:"remoteControl,omitempty"`
 }
 
 // HostSettings is the `host.settings` message.
 type HostSettings struct {
-	Type      string   `json:"type"`
-	CommandID string   `json:"commandId"`
-	Browser   string   `json:"browser"`
-	Computer  string   `json:"computer"`
-	ExecMode  string   `json:"execMode"`
-	ExecAllow []string `json:"execAllow"`
+	Type          string   `json:"type"`
+	CommandID     string   `json:"commandId"`
+	Browser       string   `json:"browser"`
+	Computer      string   `json:"computer"`
+	ExecMode      string   `json:"execMode"`
+	ExecAllow     []string `json:"execAllow"`
+	RemoteControl string   `json:"remoteControl,omitempty"`
 }
 
 // TerminalDrive is the `terminal.drive` message.

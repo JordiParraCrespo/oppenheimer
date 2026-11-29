@@ -1,4 +1,10 @@
-import { AgentMark, SettingsGroup, SettingsRow, Switch } from '@oppenheimer/design-system-web';
+import {
+  AgentMark,
+  SettingsGroup,
+  SettingsHeading,
+  SettingsRow,
+  Switch,
+} from '@oppenheimer/design-system-web';
 import { useStoredList } from '@oppenheimer/frontend-web';
 import { CODING_AGENTS, isCodingAgentId } from '@oppenheimer/shared/agents';
 import { CLOUD_AGENT_LABELS } from '@oppenheimer/shared/schemas/cloud-agent';
@@ -24,31 +30,35 @@ export function AgentVisibility() {
   const hostShown = shownAgents(choices);
 
   return (
-    <SettingsGroup>
-      {CHOOSABLE_AGENT_IDS.map((id) => {
-        const visible = isAgentShown(choices, id);
-        const last = visible && isCodingAgentId(id) && hostShown.length === 1;
-        const label = isCodingAgentId(id) ? CODING_AGENTS[id].label : CLOUD_AGENT_LABELS[id];
-        return (
-          <SettingsRow
-            key={id}
-            label={
-              <span className="flex items-center gap-2">
-                <AgentMark agent={id} />
-                {label}
-              </span>
-            }
-            hint={last ? t('settings.agents.lastShown') : undefined}
-          >
-            <Switch
-              checked={visible}
-              disabled={last}
-              onCheckedChange={(next) => setChoices(withAgentShown(choices, id, next))}
-              aria-label={t('settings.agents.show', { agent: label })}
-            />
-          </SettingsRow>
-        );
-      })}
-    </SettingsGroup>
+    <section aria-labelledby="agents-new-session" className="flex flex-col gap-2.5">
+      <SettingsHeading id="agents-new-session">{t('settings.agents.newSession')}</SettingsHeading>
+      <p className="m-0 px-1 text-sm text-fg-muted">{t('settings.agents.hint')}</p>
+      <SettingsGroup>
+        {CHOOSABLE_AGENT_IDS.map((id) => {
+          const visible = isAgentShown(choices, id);
+          const last = visible && isCodingAgentId(id) && hostShown.length === 1;
+          const label = isCodingAgentId(id) ? CODING_AGENTS[id].label : CLOUD_AGENT_LABELS[id];
+          return (
+            <SettingsRow
+              key={id}
+              label={
+                <span className="flex items-center gap-2">
+                  <AgentMark agent={id} />
+                  {label}
+                </span>
+              }
+              hint={last ? t('settings.agents.lastShown') : undefined}
+            >
+              <Switch
+                checked={visible}
+                disabled={last}
+                onCheckedChange={(next) => setChoices(withAgentShown(choices, id, next))}
+                aria-label={t('settings.agents.show', { agent: label })}
+              />
+            </SettingsRow>
+          );
+        })}
+      </SettingsGroup>
+    </section>
   );
 }

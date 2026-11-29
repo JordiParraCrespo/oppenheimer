@@ -27,6 +27,7 @@ import type { HostAccessPort } from '../../hosts/application/host-access.port';
 import type { HostAssertionPort } from '../../hosts/application/host-assertion.port';
 import type { HostKeyPort } from '../../hosts/application/host-key.port';
 import type { HostPresencePort } from '../../hosts/application/host-presence.port';
+import type { HostRemoteControlPort } from '../../hosts/application/host-remote-control.port';
 import { HostErrors } from '../../hosts/domain/hosts.errors';
 import { InProcessLinkReplies } from '../../links/infrastructure/in-process-link-replies.adapter';
 import { InProcessLinkRegistry } from '../../links/infrastructure/link-registry.adapter';
@@ -54,6 +55,12 @@ import {
   RunnerLinkGateway,
 } from '../infrastructure/runner-link.gateway';
 import { type Held, held, readByServer, settled } from './relay-sockets.spec-support';
+
+/** The owner's remote control switch, sent at each hello; nothing here reads what it sends. */
+const remoteControl: HostRemoteControlPort = {
+  sendToHost: async () => {},
+  sendToOwner: async () => {},
+};
 
 /**
  * The two sockets, end to end, minus Postgres and Redis: a runner that dials
@@ -210,7 +217,7 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
   };
   // `terminal_direct_path` off unless a test turns it on.
   const flags = { isEnabled: vi.fn().mockReturnValue(false) } as unknown as FlagEvaluatorPort;
-  const processor = new RelayEventsProcessor(events, presence, reconciliation);
+  const processor = new RelayEventsProcessor(events, presence, reconciliation, remoteControl);
   const credentials = new CredentialsProcessor(
     lookup,
     { mintRepositoryToken: vi.fn() } as unknown as RepositoryAccessPort,
@@ -643,7 +650,12 @@ describe('runner link', () => {
           };
         }),
       };
-      const processor = new RelayEventsProcessor(events, h.presence, h.reconciliation);
+      const processor = new RelayEventsProcessor(
+        events,
+        h.presence,
+        h.reconciliation,
+        remoteControl,
+      );
       const gateway = new RunnerLinkGateway(
         {} as HostAssertionPort,
         new InProcessLinkRegistry(() => 0),

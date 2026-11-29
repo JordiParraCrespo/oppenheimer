@@ -143,8 +143,18 @@ export const userSessionResponseSchema = z.object({
   expiresAt: z.string().datetime(),
 });
 
+/**
+ * "Show sessions in the Claude app": whether the account's hosts start their
+ * Claude Code sessions with Remote Control. Its own route (`hosts:write`), not
+ * part of the preferences' replace: it changes what every host does.
+ */
+export const updateClaudeRemoteControlSchema = z.object({
+  enabled: z.boolean(),
+});
+
 export const userSettingsResponseSchema = updateUserSettingsSchema.extend({
   userId: z.string().uuid(),
+  claudeRemoteControl: z.boolean(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -153,6 +163,7 @@ export type UpdateProfileDto = z.infer<typeof updateProfileSchema>;
 export type UpdateUserSettingsDto = z.infer<typeof updateUserSettingsSchema>;
 export type UserSettingsDto = UpdateUserSettingsDto;
 export type UserSettingsResponse = z.infer<typeof userSettingsResponseSchema>;
+export type UpdateClaudeRemoteControlDto = z.infer<typeof updateClaudeRemoteControlSchema>;
 export type ChangeEmailDto = z.infer<typeof changeEmailSchema>;
 export type DeleteAccountDto = z.infer<typeof deleteAccountSchema>;
 export type ChangeOwnPasswordDto = z.infer<typeof changeOwnPasswordSchema>;

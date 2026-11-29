@@ -20,6 +20,7 @@ import type { HostAccessPort } from '../../hosts/application/host-access.port';
 import { HostAssertionResolver } from '../../hosts/application/host-assertion.resolver';
 import type { HostKeyPort } from '../../hosts/application/host-key.port';
 import type { HostPresencePort } from '../../hosts/application/host-presence.port';
+import type { HostRemoteControlPort } from '../../hosts/application/host-remote-control.port';
 import type { HostRepositoryPort } from '../../hosts/database/host.repository.port';
 import { HostEntity } from '../../hosts/domain/host.entity';
 import { keyFingerprint } from '../../hosts/infrastructure/host-assertion.util';
@@ -44,6 +45,12 @@ import { DesktopAttachGateway } from '../infrastructure/desktop-attach.gateway';
 import { RelayEventsProcessor } from '../infrastructure/relay-events.processor';
 import { RelayUpgradeGateway } from '../infrastructure/relay-upgrade.gateway';
 import { RunnerLinkGateway } from '../infrastructure/runner-link.gateway';
+
+/** The owner's remote control switch, sent at each hello; nothing here reads what it sends. */
+const remoteControl: HostRemoteControlPort = {
+  sendToHost: async () => {},
+  sendToOwner: async () => {},
+};
 
 /**
  * The real runner binary against the real relay, minus Postgres and Redis. Real: the
@@ -210,7 +217,7 @@ async function boot(): Promise<World> {
   const runners = new RunnerLinkGateway(
     assertions,
     registry,
-    new RelayEventsProcessor(events, presence, reconciliation),
+    new RelayEventsProcessor(events, presence, reconciliation, remoteControl),
     new CredentialsProcessor(
       lookup,
       { mintRepositoryToken: vi.fn() } as unknown as RepositoryAccessPort,

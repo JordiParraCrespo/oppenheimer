@@ -493,13 +493,32 @@ Claude app, and no credential crosses Oppenheimer. Decided:
   than a claude.ai account has no Remote Control: the flag is ignored and
   the session starts as before (checked in a cloud session, whose `claude`
   answers "Unknown command: /remote-control").
-- **Not yet.** A switch in the console (the host reporting it in its facts,
-  `host.settings.set` carrying it, a toggle on the host's page) is the next
-  pull request; an "Open in the Claude app" link would read the session's
+- **Not yet.** An "Open in the Claude app" link would read the session's
   URL off the screen, and is not built. Codex's `remote-control` is
   experimental and left alone. What it costs per session (one open
   connection from each `claude`) is to be measured on a host signed in to
   claude.ai.
+
+### One switch for the account (2026-11-29)
+
+The owner did not want a command to run on each host, nor a switch per host:
+"better to have it in general". So it is the account's:
+
+- **Settings, Agents, "Show sessions in the Claude app".** Stored on the
+  account's preferences (`user_settings."claudeRemoteControl"`, off), set
+  through its own route, `PUT /v1/profile/claude-remote-control`, behind
+  `hosts:write`, not the preferences' `profile:write`: it changes what every
+  host starts.
+- **Every host follows it.** The change raises an event the hosts module
+  sends to each paired host online, as `host.settings.set`'s
+  `remoteControl`; a host that was away is sent it at its next hello. Only a
+  runner that names `host.remote-control` in its hello is sent the field.
+  The runner keeps writing the same file, so the launch above is unchanged.
+- **A `claude` that cannot take it refuses.** The runner asks `claude
+  --help` before writing `on` and answers `REMOTE_001` without writing:
+  that host's sessions start as before, and the refusal is logged.
+- **`runner remote-control` only shows it.** `on` and `off` there would be
+  overwritten at the next connection, so they point at the console.
 
 ## The chat through the extension (2026-11-27)
 

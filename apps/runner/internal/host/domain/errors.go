@@ -58,4 +58,8 @@ var (
 	ErrBrowserAction     = problem.New("BROWSER_003", http.StatusBadRequest, "The action does not fit the page")
 	ErrBrowserFailed     = problem.New("BROWSER_004", http.StatusFailedDependency, "The browser or the page failed")
 	ErrBrowserPolicyFile = problem.New("BROWSER_005", http.StatusInternalServerError, "The host's browser setting cannot be read")
+	// The account's "Show sessions in the Claude app" (`host.settings.set`'s
+	// remoteControl, `runner remote-control`). The codes are the protocol's.
+	ErrRemoteControlUnsupported = problem.New("REMOTE_001", http.StatusFailedDependency, "This host's Claude Code cannot use Remote Control")
+	ErrRemoteControlPolicyFile  = problem.New("REMOTE_002", http.StatusInternalServerError, "The host's remote control setting cannot be read or written")
 )

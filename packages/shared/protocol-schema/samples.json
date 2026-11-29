@@ -614,7 +614,8 @@
     "execAllow": [
       "python3",
       "/home/jordi/scripts/*"
-    ]
+    ],
+    "remoteControl": "on"
   },
   "host.settings": {
     "type": "host.settings",
@@ -625,7 +626,8 @@
     "execAllow": [
       "python3",
       "/home/jordi/scripts/*"
-    ]
+    ],
+    "remoteControl": "on"
   },
   "terminal.drive": {
     "type": "terminal.drive",

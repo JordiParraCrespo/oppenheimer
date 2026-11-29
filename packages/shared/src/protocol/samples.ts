@@ -373,6 +373,7 @@ export const SAMPLES: Record<ProtocolMessageType, ProtocolMessage> = {
     browser: 'on',
     execMode: 'allowlist',
     execAllow: ['python3', '/home/jordi/scripts/*'],
+    remoteControl: 'on',
   },
   'host.settings': {
     type: 'host.settings',
@@ -381,6 +382,7 @@ export const SAMPLES: Record<ProtocolMessageType, ProtocolMessage> = {
     computer: 'off',
     execMode: 'allowlist',
     execAllow: ['python3', '/home/jordi/scripts/*'],
+    remoteControl: 'on',
   },
   'terminal.drive': {
     type: 'terminal.drive',

@@ -319,6 +319,13 @@ export const RUNNER_CAPABILITIES = [
    * (`product/design/bots/bots.md` §4.2, "The host's switches").
    */
   'host.settings',
+  /**
+   * Takes `remoteControl` on `host.settings.set`: the account's "Show sessions
+   * in the Claude app" switch, sent at each hello and whenever it changes
+   * (`product/design/sessions/cloud-agents.md`, "Remote Control for host
+   * sessions"). A runner without it is never sent the field.
+   */
+  'host.remote-control',
 ] as const;
 export type RunnerCapability = (typeof RUNNER_CAPABILITIES)[number];
 
@@ -1126,6 +1133,14 @@ export const hostSettingsSetSchema = z.object({
   computer: z.enum(HOST_SWITCH_STATES).optional(),
   execMode: z.enum(HOST_EXEC_MODES).optional(),
   execAllow: z.array(hostExecAllowEntrySchema).min(1).max(HOST_EXEC_ALLOW_MAX).optional(),
+  /**
+   * The account's "Show sessions in the Claude app": `on` starts this host's
+   * Claude Code sessions with Remote Control from their next start or
+   * restart. Sent only to a runner whose `hello` named `host.remote-control`;
+   * `on` is refused with `REMOTE_001` when this host's `claude` has no
+   * `--remote-control`, and nothing is written.
+   */
+  remoteControl: z.enum(HOST_SWITCH_STATES).optional(),
 });
 
 export type HostSettingsSetMessage = z.infer<typeof hostSettingsSetSchema>;
@@ -1143,6 +1158,8 @@ export const hostSettingsSchema = z.object({
    * here below what that file can carry, or a saved change would read as lost.
    */
   execAllow: z.array(z.string().max(65_536)).max(65_536),
+  /** Whether this host starts Claude Code with Remote Control; from a runner that named `host.remote-control`. */
+  remoteControl: z.enum(HOST_SWITCH_STATES).optional(),
 });
 
 export type HostSettingsMessage = z.infer<typeof hostSettingsSchema>;

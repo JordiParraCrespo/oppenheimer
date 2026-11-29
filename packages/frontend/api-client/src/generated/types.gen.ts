@@ -61,6 +61,10 @@ export type UserSettingsResponseDto = {
     density: 'comfortable' | 'compact';
     weeklyDigest: boolean;
     productUpdates: boolean;
+    /**
+     * Show sessions in the Claude app: the account's hosts start Claude Code with Remote Control
+     */
+    claudeRemoteControl: boolean;
     createdAt: string;
     updatedAt: string;
 };
@@ -71,6 +75,10 @@ export type UpdateUserSettingsRequest = {
     density: 'comfortable' | 'compact';
     weeklyDigest: boolean;
     productUpdates: boolean;
+};
+
+export type SetClaudeRemoteControlRequest = {
+    enabled: boolean;
 };
 
 export type ProfileResponseDto = {
@@ -6139,6 +6147,32 @@ export type UpdateUserSettingsResponses = {
 };
 
 export type UpdateUserSettingsResponse = UpdateUserSettingsResponses[keyof UpdateUserSettingsResponses];
+
+export type SetClaudeRemoteControlData = {
+    body: SetClaudeRemoteControlRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/profile/claude-remote-control';
+};
+
+export type SetClaudeRemoteControlErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type SetClaudeRemoteControlError = SetClaudeRemoteControlErrors[keyof SetClaudeRemoteControlErrors];
+
+export type SetClaudeRemoteControlResponses = {
+    200: UserSettingsResponseDto;
+};
+
+export type SetClaudeRemoteControlResponse = SetClaudeRemoteControlResponses[keyof SetClaudeRemoteControlResponses];
 
 export type DeleteAvatarData = {
     body?: never;
