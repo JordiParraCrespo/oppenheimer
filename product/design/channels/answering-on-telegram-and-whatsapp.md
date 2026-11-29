@@ -188,7 +188,7 @@ apart, as OpenClaw and Hermes do.
   `send_telegram_message` or `send_whatsapp_message`, which asks.
 - **While it works** (2026-11-20, the owner: "first respond, later perform
   the task, and then come back with the result"): on the owner's own chat,
-  each block the bot writes before a tool call is sent as the call begins,
+  each block the bot writes before a tool call is sent as the call begins (since 2026-11-29 only the first, below),
   and the bot is asked to open work that takes tools with one line saying
   what it will do ("On it, checking your sessions"). What the owner writes
   meanwhile, words alone, steers the running turn at its next tool call, as
@@ -199,6 +199,42 @@ apart, as OpenClaw and Hermes do.
   longer for a wait on a session. Telegram's typing action and a line after
   fifteen seconds of silence are not built; WhatsApp shows nothing
   (whatsapp.md §2).
+- **One line, then the outcome** (2026-11-29, issue #1147): what the bot can
+  answer without tools gets only its answer. Work that takes tools gets one
+  short line before it starts, and only that one: what the bot writes
+  between later calls stays in the console, so the chat never reads as the
+  work's log (`SaidAsItGoes`). A message steered in mid-work earns one more
+  line, its answer. A line the turn stored twice (a model call retried
+  after it) goes once. The turn ends with the result or with what blocked
+  it. A contact's turn never sends as it goes: a group reads everything sent
+  to it, so nothing found on the way to the answer reaches it.
+- **A correction before the answer went** (2026-11-29, issue #1147: "I'm at
+  the north entrance", then "South entrance, sorry", got two routes). When
+  the owner writes again while their last request is being worked on, and
+  the work never takes what they wrote (it came after its last tool call),
+  that turn's answer is held, not sent. The turn the new message opens is
+  told the held answer (`core/turn-context.held-reply`); when its answer
+  replaces it (a detail changed, "I meant…"), it opens with `[replaces]`
+  and the chat gets one updated answer. Otherwise the held answer goes
+  first, as it was, then the new one: an unrelated follow-up never swallows
+  an answer, and nothing is merged. What was already sent stays sent, and
+  nothing done is undone. An answer is held only for the person's very next
+  message (past what the turn took), and only when that is words alone: a
+  voice note, an image or a quoted reply in between lets it go, so no
+  answer is ever left held with nothing to release it. The hold is decided
+  once, as the turn ends, under the lock that queuing a message takes too,
+  and stored on the turn (`bot_turn."heldForTurnId"`), so its delivery, the
+  next turn's context and that turn's delivery read one decision however
+  late each runs.
+- **A reply to an earlier message** (2026-11-29): a message the owner sends
+  as a quoted reply to an older bubble is about that bubble. Its turn opens
+  with the quoted words, never steers the work under way and holds nothing
+  back. The words are read from what the chat stored (the owner's message
+  or the bot's answer); a bubble no longer kept is quoted as nothing. A
+  voice note or an image sent as a reply keeps its quote with its pending
+  media, since what it says replaces its opening when the turn reads it,
+  and the quote goes back before those words (2026-11-29). A skill's
+  `/command` sent as a reply opens as written, so the skill still runs.
 - **Reactions** (2026-11-24, the owner: "better the agent decide"): the
   bot's `react` tool reacts on WhatsApp to the message that opened its
   turn, from the number, as its reply is sent: in a chat the bot answers,
@@ -340,7 +376,12 @@ per-chat "Always allow" for sends are unchanged.
    out by replying only `[silent]`, which is sent to no one; the turn and
    its reply stay in the conversation, so the next turn reads that it kept
    out. Measured by `scripts/evals/bot-group-chat`: without the line the bot
-   answered 5 of 5 lines that were not for it.*
+   answered 5 of 5 lines that were not for it.
+   *2026-11-29 (issue #1147): "a question about you someone else has just
+   answered" now reads "a question about you one of them asked another and
+   that person has answered, even if you would put it differently": the
+   bot had cut in to correct Sam's answer to Alex about it. Two cases in the
+   eval, one asked of the bot by mention, one answered by a person.*
 6. **Voice notes**, transcribed through voice's providers, on both.
 
 ## Open questions

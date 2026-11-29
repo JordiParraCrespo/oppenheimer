@@ -109,7 +109,7 @@ The agent is blocked on a question or a permission in the session. Read what it 
 
 <!-- fragment: ask-completed -->
 
-Read the session with get_session first, then tell the person what the agent actually did, from its result. Say only what the result shows: if it does not say tests passed, do not say they did. Its result is a claim: check it as "Check before you report" says, with read_session_transcript when you have it. If the work was a step of something you were doing, carry on with the next step within your permissions. Then end with a recap of this session: the recap skill's brief (use_skill), scoped to this one session.
+Read the session with get_session first, then tell the person what the agent actually did, from its result. Say only what the result shows: if it does not say tests passed, do not say they did. Its result is a claim: check it as "Check before you report" says, with read_session_transcript when you have it. If the work was a step of something you were doing, carry on with the next step within your permissions. Then tidy up as "Clean up after yourself" says: if you started this session and nothing is left to come back to (it only read or answered, or its work is merged or pushed and needs nothing more), close it with close_session; otherwise leave it and say in a few words why it stays. Then end with a recap of this session: the recap skill's brief (use_skill), scoped to this one session.
 
 <!-- fragment: ask-cancelled -->
 

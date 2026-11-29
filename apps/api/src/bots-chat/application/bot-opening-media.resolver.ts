@@ -8,6 +8,7 @@ import {
 import type { BotAttachmentRepositoryPort } from '../database/bot-attachment.repository.port';
 import type { BotMessageRepositoryPort } from '../database/bot-message.repository.port';
 import { BotAttachmentEntity } from '../domain/bot-attachment.entity';
+import { withQuote } from '../domain/bot-channel-turn.policy';
 import type { BotMessageEntity } from '../domain/bot-message.entity';
 import type { BotTurnEntity } from '../domain/bot-turn.entity';
 import type { BotAttachmentFilesPort } from '../infrastructure/bot-attachment-files.port';
@@ -20,7 +21,8 @@ import type { BotOpeningImage, BotOpeningMediaReaderPort } from './bot-opening-m
  * them too and the media is never read twice. The images a reader answers
  * are stored as the chat's own, as a bot's shown image is (no person
  * uploaded them), and the message carries them from then on: the turn is
- * sent them like any image of yours. A message with nothing pending, or of a
+ * sent them like any image of yours. A reply's quote, kept with the media,
+ * goes back before the words (`withQuote`). A message with nothing pending, or of a
  * kind no reader takes, is left as it is.
  */
 @Injectable()
@@ -43,7 +45,7 @@ export class BotOpeningMediaResolver {
       (reading.images ?? []).map((image) => this.store(opening, image)),
     );
     opening.read(
-      reading.words,
+      withQuote(reading.words, pending.quote),
       images.map((image) => image.toMessageAttachment()),
     );
     await this.messages.saveReading(opening);

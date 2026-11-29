@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { SCOPES, type Scope } from '@oppenheimer/shared';
+import { type GmailTrackDto, gmailTrackSchema, SCOPES, type Scope } from '@oppenheimer/shared';
 import {
   AUTOMATION_OVERLAP_POLICIES,
   AUTOMATION_PAUSED_REASONS,
@@ -51,6 +51,12 @@ function asRecord(value: unknown): Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Json)
     : {};
+}
+
+/** A stored trigger's track, or null for one saved before tracking or no longer valid. */
+export function storedTrack(value: unknown): GmailTrackDto | null {
+  const parsed = gmailTrackSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
 function oneOf<T extends string>(values: readonly T[], value: unknown): T | null {
@@ -213,7 +219,11 @@ export class AutomationMapper {
         position: record.position,
         source: 'gmail',
         eventType: record.eventType,
-        config: { connectionId: String(config.connectionId ?? ''), filter: stored },
+        config: {
+          connectionId: String(config.connectionId ?? ''),
+          filter: stored,
+          track: storedTrack(config.track),
+        },
         timezone: null,
         nextFireAt: null,
       };
@@ -452,6 +462,9 @@ export class AutomationMapper {
     } else if (trigger.source === 'gmail') {
       dto.connectionId = trigger.config.connectionId;
       dto.query = trigger.config.filter.op === 'equals' ? trigger.config.filter.value : null;
+      dto.track = trigger.config.track
+        ? { ...trigger.config.track, states: [...trigger.config.track.states] }
+        : null;
     } else {
       dto.repositories = trigger.config.repositories;
       dto.filter = trigger.config.filter;

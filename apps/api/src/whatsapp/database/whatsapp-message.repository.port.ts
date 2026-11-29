@@ -66,6 +66,12 @@ export interface WhatsappMessageRepositoryPort {
   ): Promise<WhatsappMessage[]>;
   /** Messages whose text holds `query`, ignoring case, newest first. */
   search(account: WhatsappAccountRef, query: string, limit: number): Promise<WhatsappMessage[]>;
+  /** One stored message of a chat by WhatsApp's id: what an owner's message replies to. */
+  findByExternalId(
+    account: WhatsappAccountRef,
+    chatId: string,
+    externalId: string,
+  ): Promise<WhatsappMessage | null>;
   /** One stored message by its row id: what a reply quotes. */
   findById(account: WhatsappAccountRef, id: string): Promise<WhatsappMessage | null>;
   /** Keeps what a voice note says on its row, unless one is already there. */

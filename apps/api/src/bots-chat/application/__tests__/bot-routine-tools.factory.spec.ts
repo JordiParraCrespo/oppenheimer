@@ -4,6 +4,7 @@ import { SaveBotRoutineCommand } from '../../../automations/commands/save-bot-ro
 import type { AutomationEntity } from '../../../automations/domain/automation.entity';
 import { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.entity';
 import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
+import { routineTriggers } from '../../bot-routine-tool.mapper';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
@@ -131,6 +132,29 @@ describe('update_routine', () => {
     expect(approvals.request.mock.calls[0][0].summary).toContain('ana@gmail.test');
     expect(approvals.request.mock.calls[0][0].summary).toContain('matching "from:billing@x.test"');
     expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('asks before saving a tracked mail routine, naming what it follows, and stores the track as the trigger says it', async () => {
+    const { call, approvals } = setup();
+    const track = { key_after: 'Shipment', states: ['delivered', 'shipped'], reconcile_days: 5 };
+    await call({
+      ...create,
+      triggers: [{ source: 'gmail', account: 'personal', query: 'from:carrier.test', track }],
+    });
+    const [request] = approvals.request.mock.calls[0];
+    expect(request.summary).toContain('the state of each Shipment in');
+    expect(request.summary).toContain('(delivered, shipped)');
+    expect(routineTriggers(request.input.triggers, 'Europe/Madrid')).toEqual({
+      triggers: [
+        {
+          source: 'gmail',
+          event: 'mail_received',
+          connectionId: ACCOUNT.id,
+          query: 'from:carrier.test',
+          track: { keyAfter: 'Shipment', states: ['delivered', 'shipped'], reconcileDays: 5 },
+        },
+      ],
+    });
   });
 
   it('refuses a mail routine on an account the person has not connected, before any card', async () => {

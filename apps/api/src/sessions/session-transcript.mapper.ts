@@ -44,6 +44,7 @@ export class SessionTranscriptMapper {
       status: SessionTranscriptStatus;
       redactions: number;
       nextCursor: string | null;
+      startCursor: string | null;
       restarted: boolean;
     },
   ): SessionTranscriptPage {
@@ -54,6 +55,7 @@ export class SessionTranscriptMapper {
       vendorUrl: null,
       entries: read.entries,
       nextCursor: read.nextCursor,
+      startCursor: read.startCursor,
       atEnd: page.atEnd,
       hasEarlier: page.from > 0,
       restarted: read.restarted,
@@ -75,6 +77,7 @@ export class SessionTranscriptMapper {
       vendorUrl: extra.vendorUrl ?? null,
       entries: [],
       nextCursor: null,
+      startCursor: null,
       atEnd: false,
       hasEarlier: false,
       restarted: false,
@@ -102,12 +105,56 @@ export class SessionTranscriptMapper {
     );
   }
 
-  /** The entries a page carried, oldest first; one that is not a message is left out. */
+  /**
+   * The entries a page carried, oldest first; one that is not a message is
+   * left out. A text the host sent in pieces (one over the chat view's cut, on
+   * a runner that sends it whole) is joined back into one part: a piece is
+   * the first block of the entry after the one it continues, from the same
+   * line, and says at which byte of the text it starts (`continues`). One that
+   * does not start where the text so far ends (the page left a piece out) is
+   * a part of its own, marked cut, so no gap is passed off as whole.
+   */
   static toEntries(raw: readonly string[]): SessionTranscriptEntry[] {
-    return raw.flatMap((line) => {
+    const entries: SessionTranscriptEntry[] = [];
+    /** The last entry, and where in its text its first part starts (0 unless it is a piece cut off from the one before). */
+    let open: { entry: SessionTranscriptEntry; base: number } | null = null;
+    for (const line of raw) {
       const entry = SessionTranscriptMapper.toEntry(line);
-      return entry ? [entry] : [];
-    });
+      if (!entry) continue;
+      const at = SessionTranscriptMapper.continuesAt(line);
+      const [first, ...rest] = entry.parts;
+      if (at !== null && first?.kind === 'text' && open && open.entry.id === entry.id) {
+        const parts: SessionTranscriptPart[] = open.entry.parts;
+        const last: SessionTranscriptPart | undefined = parts.at(-1);
+        const ends: number | null =
+          last?.kind === 'text'
+            ? (parts.length === 1 ? open.base : 0) + Buffer.byteLength(last.text ?? '', 'utf8')
+            : null;
+        if (last && ends === at) {
+          last.text = `${last.text ?? ''}${first.text ?? ''}`;
+          last.truncated = first.truncated;
+          parts.push(...rest);
+          continue;
+        }
+      }
+      if (at !== null && first?.kind === 'text') first.truncated = true;
+      entries.push(entry);
+      open = { entry, base: at ?? 0 };
+    }
+    return entries;
+  }
+
+  /** Where in a text the entry's first block starts, when it continues one; null otherwise. */
+  private static continuesAt(line: string): number | null {
+    try {
+      const content = recordOf(recordOf(JSON.parse(line)).message).content;
+      const first = Array.isArray(content) ? recordOf(content[0]) : {};
+      return Number.isSafeInteger(first.continues) && (first.continues as number) > 0
+        ? (first.continues as number)
+        : null;
+    } catch {
+      return null;
+    }
   }
 
   static toEntry(line: string): SessionTranscriptEntry | null {

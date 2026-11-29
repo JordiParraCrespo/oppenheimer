@@ -212,8 +212,8 @@ Personal numbers about pull requests. No ranking of people, ever.
 ## 9. Look and feel
 
 - **Use the existing design system**, not a new look:
-  `product/mockups/` (the version-1 export, including
-  `Components.dc.html` and `SessionsConsole.dc.html`) and
+  the version-1 export (its `Components.dc.html` and
+  `SessionsConsole.dc.html`, now in git history) and
   `packages/frontend/design-system/web/src/styles/globals.css`.
 - **The essentials:**
   - light canvas `#ffffff`, sidebar `#fafafb`, rail `#f2f2f4`;

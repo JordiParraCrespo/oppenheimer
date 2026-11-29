@@ -153,8 +153,8 @@
   },
   "unattended": {
     "short": "{{name}} is waiting to move forward",
-    "title": "{{name}} has sat unread for over 30 minutes",
-    "body": "Its turn ended and nobody has opened it since. Reply here to see what it did and give it the next step, or open the session.",
+    "title": "{{name}} has sat idle for over 30 minutes",
+    "body": "Its turn ended over 30 minutes ago and it has waited at its prompt since. Reply here to see what it did and give it the next step, or open the session.",
     "reply": "Reply here",
     "hideReply": "Hide reply",
     "chat": "{{name}}, live"
@@ -201,7 +201,11 @@
     "label": "Move through the Inbox",
     "previous": "Previous",
     "next": "Next",
-    "done": "Done"
+    "done": "Done",
+    "stillWaiting": {
+      "session": "Done hides this card only. The agent keeps waiting on your answer in its session.",
+      "approval": "Done hides this card only. The bot keeps waiting on your decision in its chat."
+    }
   },
   "alert": {
     "doneTitle": "{{name}} finished its turn",

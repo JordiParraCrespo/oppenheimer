@@ -1,6 +1,6 @@
 # 0.2 — Pull requests: the API plan
 
-How to build what `../../mockups/version1/PullRequests.dc.html`
+How to build what `PullRequests.dc.html`
 draws (the 2026-10-05 evening export) in `apps/api`. **The frames are the
 spec for this first version** (owner, 2026-10-05). Where this plan and
 [`pull-requests.md`](pull-requests.md) or the design handoff
