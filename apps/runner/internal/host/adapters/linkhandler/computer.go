@@ -1,4 +1,4 @@
-package cli
+package linkhandler
 
 // `computer.act`: a bot using this host's screen, mouse and keyboard (25
 // §4.2, "Using a computer"), through the host service, which reads this
@@ -10,25 +10,17 @@ import (
 	"encoding/base64"
 	"time"
 
-	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 )
 
-// laneComputer is the one lane every `computer.act` runs on.
-const laneComputer = "computer"
-
-// shotsRemembered is how many `computer.screen` answers are kept for a
-// retry: each holds a screenshot, and a retry of an approved call follows
-// its first try closely, so a few are enough.
-const shotsRemembered = 4
-
-func (h *linkHandler) computerAct(ctx context.Context, m link.ComputerAct) {
-	if left, ok := h.shots.get(m.CommandID); ok {
-		_ = h.client.Send(left)
+func (h *Handler) computerAct(ctx context.Context, m link.ComputerAct) {
+	if left, ok := h.shots.Get(m.CommandID); ok {
+		_ = h.port.Send(left)
 		return
 	}
-	shot, err := h.app.Host.Computer(ctx, hostdomain.ComputerRequest{
-		Action: hostdomain.ComputerAction(m.Action),
+	shot, err := h.host.Computer(ctx, domain.ComputerRequest{
+		Action: domain.ComputerAction(m.Action),
 		X:      m.X, Y: m.Y, ToX: m.ToX, ToY: m.ToY,
 		ScrollX: m.ScrollX, ScrollY: m.ScrollY,
 		Text: m.Text, Keys: m.Keys,
@@ -36,7 +28,7 @@ func (h *linkHandler) computerAct(ctx context.Context, m link.ComputerAct) {
 		MaxEdge: link.ComputerScreenMaxEdge, MaxBytes: link.ComputerScreenshotMaxBytes,
 	})
 	if err != nil {
-		h.fail(m.CommandID, err)
+		h.port.Fail(m.CommandID, err)
 		return
 	}
 	left := link.ComputerScreen{
@@ -44,6 +36,6 @@ func (h *linkHandler) computerAct(ctx context.Context, m link.ComputerAct) {
 		Image: base64.StdEncoding.EncodeToString(shot.JPEG),
 		Width: shot.Width, Height: shot.Height, Display: shot.Display,
 	}
-	h.shots.putWithin(m.CommandID, left, shotsRemembered)
-	_ = h.client.Send(left)
+	h.shots.PutWithin(m.CommandID, left, shotsRemembered)
+	_ = h.port.Send(left)
 }
