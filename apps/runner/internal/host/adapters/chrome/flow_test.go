@@ -442,7 +442,7 @@ const tricky = `<!doctype html><title>Tricky</title>
 <div id="chat" contenteditable="true" aria-label="Message" style="width:200px;height:30px;border:1px solid"></div>
 <textarea id="compose" aria-label="Reply" onkeydown="if (event.key === 'Enter') document.getElementById('out').innerText = 'reply sent'"></textarea>
 <form method="post" action="/z" onsubmit="event.preventDefault(); document.getElementById('out').innerText = 'tab submitted'">
-  <button role="tab">Next step</button><button type="primary">Proceed later</button></form>
+  <button role="tab">Next step</button><button type="primary">Tomorrow</button></form>
 <form method="get" action="/z" onsubmit="event.preventDefault(); document.getElementById('out').innerText = 'override submitted'">
   <label for="promo">Promo</label><input id="promo"><button formmethod="post">Go on</button></form>
 <form method="post" action="/y" onsubmit="event.preventDefault(); document.getElementById('out').innerText = 'combobox sent'">
@@ -472,7 +472,7 @@ func TestEveryWayToPressAConsequentialControlNeedsASubmit(t *testing.T) {
 	for _, element := range current.Elements {
 		want := element.Name == "Continue" || element.Name == "Comprar ahora" || element.Name == "Finish" ||
 			element.Name == "Next step" || element.Name == "Go on" || element.Name == "Send" ||
-			element.Name == "Proceed later"
+			element.Name == "Tomorrow"
 		if element.Consequential != want {
 			t.Fatalf("%s %q consequential = %v, want %v", element.Ref, element.Name, element.Consequential, want)
 		}
@@ -522,8 +522,8 @@ func TestEveryWayToPressAConsequentialControlNeedsASubmit(t *testing.T) {
 	}
 	// A submit button whose role says tab, and one whose formmethod posts
 	// from a form that gets: what they do is what counts, not what they say.
-	for _, name := range []string{"Next step", "Go on", "Proceed later"} {
-		role := map[string]string{"Next step": "tab", "Go on": "button", "Proceed later": "button"}[name]
+	for _, name := range []string{"Next step", "Go on", "Tomorrow"} {
+		role := map[string]string{"Next step": "tab", "Go on": "button", "Tomorrow": "button"}[name]
 		press := request(domain.BrowserClick)
 		press.Ref, press.Snapshot = refOf(t, current, role, name), current.Snapshot
 		if _, err := browsers.Act(ctx, press); !errors.Is(err, domain.ErrBrowserConsequential) {
