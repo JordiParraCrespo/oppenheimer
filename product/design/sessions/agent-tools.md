@@ -137,9 +137,13 @@ command is taught to every agent by `runner --skill`
   claims under its own key, so one whose keys never reached the host does
   not block the next. A session that stopped or closed, or takes no input
   here (a cloud session), drops it.
-- **Not yet.** The console does not show what a session watches, nor a
-  wake in its chat beyond the prompt it typed. A bot follows a pull request
-  through the same events (§6).
+- **In the chat** (2026-11-29). The chat leaves out a line the host frames
+  as `<oppenheimer from=…>`, this one, a §4 wake and a child's report
+  alike: the agent wakes on it, the person does not read it, and the
+  agent's answer reads on in the turn before it. The terminal still shows
+  it as typed.
+- **Not yet.** The console does not show what a session watches. A bot
+  follows a pull request through the same events (§6).
 
 ## 4. Wake later (built 2026-11-02)
 

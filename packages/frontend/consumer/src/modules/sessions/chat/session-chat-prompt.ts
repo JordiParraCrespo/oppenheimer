@@ -48,7 +48,12 @@ const REWRITES: readonly { readonly prefix: string; readonly read: (value: strin
   },
 ];
 
-/** Lines that are the CLI's own, not the person's: a caveat, a command's output. */
+/**
+ * Lines that are not the person's: the CLI's own (a caveat, a command's
+ * output), and the host's, which Oppenheimer types into the agent's prompt in
+ * a frame of its own (a pull request's event, a wake the agent set, a child
+ * session's report). The agent wakes on those; the chat does not show them.
+ */
 const CLI_LINES: readonly string[] = [
   'Caveat:',
   '<local-command-',
@@ -56,6 +61,7 @@ const CLI_LINES: readonly string[] = [
   '<bash-stderr',
   // A reminder left unclosed: the CLI's, whatever follows.
   '<system-reminder>',
+  '<oppenheimer from=',
 ];
 
 /**
