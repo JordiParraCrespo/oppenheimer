@@ -19,11 +19,16 @@ const schema = z.object({
 });
 
 export const slackConfig = registerAs('slack', () =>
-  parseEnv('slack', schema, {
-    tokenKey: 'SLACK_TOKEN_KEY',
-    eventsBaseUrl: 'SLACK_EVENTS_BASE_URL',
-    apiUrl: 'SLACK_API_URL',
-  }),
+  parseEnv(
+    'slack',
+    schema,
+    {
+      tokenKey: 'SLACK_TOKEN_KEY',
+      eventsBaseUrl: 'SLACK_EVENTS_BASE_URL',
+      apiUrl: 'SLACK_API_URL',
+    },
+    { tokenKey: 'slack' },
+  ),
 );
 
 /** A key `SLACK_TOKEN_KEY` can hold: 32 bytes, base64; null otherwise. */

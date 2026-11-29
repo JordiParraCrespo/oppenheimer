@@ -25,11 +25,16 @@ const schema = z.object({
 });
 
 export const botsConfig = registerAs('bots', () =>
-  parseEnv('bots', schema, {
-    providerKey: 'BOTS_PROVIDER_KEY',
-    docsUrl: 'DOCS_URL',
-    googlePlacesUrl: 'BOTS_GOOGLE_PLACES_URL',
-  }),
+  parseEnv(
+    'bots',
+    schema,
+    {
+      providerKey: 'BOTS_PROVIDER_KEY',
+      docsUrl: 'DOCS_URL',
+      googlePlacesUrl: 'BOTS_GOOGLE_PLACES_URL',
+    },
+    { providerKey: 'bots' },
+  ),
 );
 
 /** A key `BOTS_PROVIDER_KEY` can hold: 32 bytes, base64; null otherwise. */
