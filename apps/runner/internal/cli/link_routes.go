@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 
+	hostlink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram"
 	tglink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/adapters/linkhandler"
@@ -30,6 +31,12 @@ func (h *linkHandler) route(r link.Route) {
 		h.routeByType[t] = r
 	}
 	h.routes = append(h.routes, r)
+}
+
+// startHost routes the host's own commands (programs, the screen, a
+// browser, the switches, the folder picker) to the host service.
+func (h *linkHandler) startHost() {
+	h.route(hostlink.New(h.app.Host, linkPort{h}))
 }
 
 // startWhatsApp builds the device (unless the host offers none) and opens it

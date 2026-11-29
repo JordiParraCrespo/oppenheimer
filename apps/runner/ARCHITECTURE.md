@@ -10,6 +10,7 @@ the shared modules under `packages/go/` (the Go counterpart of
 ```
 packages/go/                  shared toolkit, one Go module each (see its README)
   core/problem core/logging   RFC 7807 documents, slog setup
+  core/wiretext core/batch    text cut as a JS schema counts it, frame-sized batches
   config/                     root .env loader, typed env accessors
   httpx/                      router, middleware, JSON, server lifecycle
   auth/ auth/scope            Principal, bearer middleware, scope grammar + guard, JWT
@@ -76,7 +77,7 @@ message does belongs to the context it is about. A context takes its own
 messages through a `link.Route` in `<ctx>/adapters/linkhandler`, holding the
 link only as a `link.Port` (send, fail a command, run on a lane, the daemon's
 lifetime); `internal/cli` builds each route and dispatches to it by message
-type. `telegram` and `whatsapp` are there; the other `cli/link_<feature>.go`
+type. `host`, `telegram` and `whatsapp` are there; the other `cli/link_<feature>.go`
 files move the same way, one context at a time.
 
 `credentials` is still to come (the per-session GitHub token the helper hands
@@ -106,7 +107,7 @@ on a different `net.Listener`.
 
 | Layer         | May import                                                       | Never imports                    |
 | ------------- | ---------------------------------------------------------------- | -------------------------------- |
-| `domain`      | `core/problem` (its catalog entries), `auth/scope`, `scopes`     | anything else                    |
+| `domain`      | `core/problem` (its catalog entries), `auth/scope`, `core/wiretext`, `core/batch`, `scopes` | anything else |
 | `app`         | its own `domain`, `auth`, `core/*`, `scopes`                     | adapters, other contexts         |
 | `adapters`    | its own `app` and `domain`, the wire, any `packages/go` module, `scopes` | other contexts, `server`   |
 | `module.go`   | its own context, any `packages/go` module                        | other contexts                   |

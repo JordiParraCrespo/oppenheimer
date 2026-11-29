@@ -13,6 +13,7 @@ import { ApiExcludeEndpoint } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
+import { rawBodyOf } from '../../../config/raw-body-parser';
 import { type ReceivedSlackEvent, ReceiveSlackEventCommand } from './receive-slack-event.command';
 
 /**
@@ -20,7 +21,8 @@ import { type ReceivedSlackEvent, ReceiveSlackEventCommand } from './receive-sla
  * token, and unthrottled, since a throttled event is a retried one;
  * authenticity is the `X-Slack-Signature` HMAC, checked downstream against the
  * app's signing secret. Reads `req.body` as the raw bytes
- * `mountSlackEventsBodyParser` left there.
+ * `mountSlackEventsBodyParser` left there; a body past its limit is answered
+ * 413, as a problem document, by `rawBodyOf`.
  */
 @Controller('slack')
 export class ReceiveSlackEventHttpController {
@@ -47,11 +49,4 @@ export class ReceiveSlackEventHttpController {
       }),
     );
   }
-}
-
-/** The bytes `mountSlackEventsBodyParser` read; no body at all is an empty one, which no signature matches. */
-function rawBodyOf(request: Request): Buffer {
-  if (Buffer.isBuffer(request.body)) return request.body;
-  if (request.body === undefined) return Buffer.alloc(0);
-  throw new Error('The Slack events body was parsed before the raw parser read it');
 }

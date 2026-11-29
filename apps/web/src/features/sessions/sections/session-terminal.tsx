@@ -1,9 +1,7 @@
 import {
-  Button,
   cn,
   DropZone,
   EmptyState,
-  HostLinkChrome,
   Terminal,
   TerminalStatusBar,
   TerminalStatusItem,
@@ -17,7 +15,6 @@ import { useTranslation } from 'react-i18next';
 import { ChatCover } from '../components/chat-cover';
 import { TerminalColumn } from '../components/terminal-column';
 import { TerminalFailure } from '../components/terminal-failure';
-import { TimeAway } from '../components/time-away';
 import { useFilePaste } from '../hooks/use-file-paste';
 import { useChatReading } from '../hooks/use-session-chat';
 import { useSessionRefresh } from '../hooks/use-session-refresh';
@@ -26,7 +23,7 @@ import type { PaneReading } from '../lib/chat-blocks';
 import { hostLinkLabels } from '../lib/host-link-labels';
 import { hostLinkPhaseOf } from '../lib/host-link-phase';
 import { takeFilePaste } from '../lib/terminal-files';
-import { HostLinkFix } from './host-link-fix';
+import { TerminalHostLink } from './terminal-host-link';
 
 /** Window 0 is the agent's; the pane shows only that one today. */
 const AGENT_WINDOW = 0;
@@ -186,23 +183,13 @@ export function SessionTerminal({
         ) : null}
 
         {phase ? (
-          <HostLinkChrome
-            elapsed={
-              phase === 'offline' && awaySince !== null ? (
-                <TimeAway since={new Date(awaySince)} />
-              ) : undefined
-            }
-            fix={<HostLinkFix host={host} />}
+          <TerminalHostLink
+            phase={phase}
+            awaySince={awaySince}
+            host={host}
             showLive={showLive}
+            onRetryNow={retryNow}
           >
-            {/* Between reconnects the ladder may be waiting up to thirty
-                seconds; this skips the wait. Not while the host is away: the
-                banner says it comes back on its own, and it does. */}
-            {phase === 'reconnecting' ? (
-              <Button variant="ghost" size="xs" onClick={retryNow}>
-                {t('sessions.session.retryNow')}
-              </Button>
-            ) : null}
             {upload.sending ? (
               <TerminalStatusItem>{t('sessions.session.file.sending')}</TerminalStatusItem>
             ) : null}
@@ -211,7 +198,7 @@ export function SessionTerminal({
                 and the control plane report. They stay out until there is
                 something real to put in them. */}
             {statusItems}
-          </HostLinkChrome>
+          </TerminalHostLink>
         ) : (
           <TerminalStatusBar>
             <TerminalStatusItem>{t('sessions.session.status.closed')}</TerminalStatusItem>

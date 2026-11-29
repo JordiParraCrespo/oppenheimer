@@ -1,4 +1,4 @@
-package cli
+package linkhandler
 
 // `host.settings.set`: a bot changes this host's browser, screen or exec
 // switch because the person asked it to (product/design/bots/bots.md §4.2, "The host's switches"),
@@ -7,17 +7,13 @@ package cli
 // `command.failed` with the code of the file that could not be written.
 
 import (
-	hostapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
-	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 )
 
-// laneSettings is one lane for the host: two changes write the same files in
-// the order they were sent.
-const laneSettings = "settings"
-
-func (h *linkHandler) setSettings(m link.HostSettingsSet) {
-	change := hostapp.SettingsChange{Allow: m.ExecAllow}
+func (h *Handler) setSettings(m link.HostSettingsSet) {
+	change := app.SettingsChange{Allow: m.ExecAllow}
 	if on, ok := switchState(m.Browser); ok {
 		change.Browser = &on
 	}
@@ -25,23 +21,23 @@ func (h *linkHandler) setSettings(m link.HostSettingsSet) {
 		change.Computer = &on
 	}
 	if m.ExecMode != "" {
-		mode, err := hostdomain.ParseExecMode(m.ExecMode)
+		mode, err := domain.ParseExecMode(m.ExecMode)
 		if err != nil {
-			h.fail(m.CommandID, hostdomain.ErrExecEntry.WithDetail("%v", err).WithCause(err))
+			h.port.Fail(m.CommandID, domain.ErrExecEntry.WithDetail("%v", err).WithCause(err))
 			return
 		}
 		change.ExecMode = &mode
 	}
-	settings, err := h.app.Host.ApplySettings(change)
+	settings, err := h.host.ApplySettings(change)
 	if err != nil {
-		h.fail(m.CommandID, err)
+		h.port.Fail(m.CommandID, err)
 		return
 	}
 	allow := settings.Exec.Allow
 	if allow == nil {
 		allow = []string{}
 	}
-	_ = h.client.Send(link.HostSettings{
+	_ = h.port.Send(link.HostSettings{
 		Type: link.TypeHostSettings, CommandID: m.CommandID,
 		Browser: switchWord(settings.Browser), Computer: switchWord(settings.Computer),
 		ExecMode: string(settings.Exec.Mode), ExecAllow: allow,
