@@ -303,7 +303,7 @@ func (h *linkHandler) unpaired(ctx context.Context, wipe bool) {
 	}
 }
 
-/* ---------------------------------------------------------------- link.Handler */
+// link.Handler
 
 func (h *linkHandler) Hello(ctx context.Context) (link.Hello, error) {
 	facts, err := h.app.Host.Collect(ctx)
@@ -637,7 +637,7 @@ func (h *linkHandler) retryEvents(ctx context.Context) {
 	}
 }
 
-/* --------------------------------------------------------- sessions.Publisher */
+// sessions.Publisher
 
 // SessionChanged is the session service's publisher: an observed state is a
 // log entry the control plane folds the sidebar dot from.

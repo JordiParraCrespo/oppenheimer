@@ -354,7 +354,7 @@ func (s *Service) Flush(ctx context.Context) {
 	}
 }
 
-/* ---------------------------------------------------------------- Events */
+// Events
 
 // Received keeps a message the domain admits and offers it to the link.
 func (s *Service) Received(r domain.Received) {

@@ -125,7 +125,6 @@ export { hostPathSchema };
  * checkout, each beside a clone of its repository on the host, so every one costs
  * disk and a fetch before the agent starts; and the composer's repository picker
  * has to stay readable. Five covers a service and its neighbours without either.
- * It was one from 2026-09-23 (#56) until runners made several (2026-10-26).
  */
 export const MAX_SESSION_CHECKOUTS = 5;
 

@@ -49,12 +49,10 @@ export function isExternalTriggerSource(value: unknown): value is ExternalTrigge
   return (EXTERNAL_TRIGGER_SOURCES as readonly unknown[]).includes(value);
 }
 
-// ---------------------------------------------------------------------------
 // Schedules
-// ---------------------------------------------------------------------------
 
 /**
- * Every frequency a schedule can have. `cron` (2026-11-20) is a five-field
+ * Every frequency a schedule can have. `cron` is a five-field
  * expression for what the others cannot say; bots write it from plain words,
  * and only a bot's routine holds one (the editor has no field for it).
  */
@@ -96,13 +94,11 @@ export const SCHEDULE_FREQUENCY_CATALOG: readonly ScheduleFrequencyDefinition[] 
  */
 export const SCHEDULE_MAX_DAY_OF_MONTH = 28;
 
-// ---------------------------------------------------------------------------
 // External events
-// ---------------------------------------------------------------------------
 
 /**
  * The GitHub events a trigger can fire on: the frames' eleven, then
- * `check_passed` and `review` (2026-11-02), which a session watching its pull
+ * `check_passed` and `review`, which a session watching its pull
  * request is woken by too. The ids are also the canonical `ExternalEvent.type`
  * the GitHub adapter normalizes a delivery to — one vocabulary from the webhook
  * to the editor.
@@ -457,9 +453,7 @@ function satisfiesAny(
   return definition.anyRequires === undefined || attributes[definition.anyRequires] === true;
 }
 
-// ---------------------------------------------------------------------------
 // Runs
-// ---------------------------------------------------------------------------
 
 /**
  * What became of a firing before any session existed. Once a run is
@@ -499,8 +493,8 @@ export const AUTOMATION_SKIP_REASONS = [
    */
   'unattended',
   /**
-   * A bot's heartbeat with nothing new in its chat since its last beat
-   * (`product/design/bots/bot-routines.md` §6): no model turn is spent to say nothing.
+   * A bot's heartbeat with nothing new in its chat since its last beat:
+   * no model turn is spent to say nothing.
    */
   'idle',
   /**

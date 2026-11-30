@@ -108,11 +108,6 @@ export const githubTriggerInputSchema = z.object({
 
 export type GithubTriggerInputDto = z.infer<typeof githubTriggerInputSchema>;
 
-/**
- * One trigger. A union on `source`, so a new source is a new member rather than
- * a new field on every trigger — the same shape the catalog and the
- * `automation_trigger.config` column take.
- */
 /** How long a watched Gmail query may be: Gmail's own search box is about this. */
 export const GMAIL_TRIGGER_QUERY_MAX = 500;
 

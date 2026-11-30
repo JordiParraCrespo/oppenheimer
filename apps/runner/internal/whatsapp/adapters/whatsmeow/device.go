@@ -422,7 +422,7 @@ func (d *Device) Close() {
 	}
 }
 
-/* ---------------------------------------------------------------- the outbox, on the same file */
+// the outbox, on the same file
 
 func (d *Device) box() (*Outbox, error) {
 	d.mu.Lock()
@@ -469,7 +469,7 @@ func (d *Device) Clear(ctx context.Context) error {
 	return box.Clear(ctx)
 }
 
-/* ---------------------------------------------------------------- kept media, on the same file */
+// kept media, on the same file
 
 func (d *Device) keptStore() (*Kept, error) {
 	d.mu.Lock()
@@ -507,7 +507,7 @@ func (d *Device) ClearKept(ctx context.Context) error {
 	return kept.ClearKept(ctx)
 }
 
-/* ---------------------------------------------------------------- events */
+// events
 
 func (d *Device) onEvent(raw any) {
 	client, listener := d.current()
