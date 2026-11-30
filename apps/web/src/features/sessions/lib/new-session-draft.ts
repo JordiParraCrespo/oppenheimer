@@ -1,4 +1,5 @@
 import type { RepositoryScope } from '@oppenheimer/design-system-web';
+import { rememberedFolder } from '@oppenheimer/frontend-web';
 import {
   CODING_AGENTS,
   type CodingAgentId,
@@ -12,7 +13,6 @@ import {
   type CloudAgentProviderId,
 } from '@oppenheimer/shared/schemas/cloud-agent';
 import { SESSION_PLACES, type SessionPlace } from '@oppenheimer/shared/schemas/session';
-import { rememberedFolder } from './folder-memory';
 import { defaultModelFor, type EffortPicks, engineForPlace } from './session-options';
 
 /**

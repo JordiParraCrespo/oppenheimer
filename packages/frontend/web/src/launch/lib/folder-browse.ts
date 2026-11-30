@@ -1,5 +1,11 @@
-import type { HostFolderEntry, HostFolders } from '@oppenheimer/frontend-consumer';
-import { crumbsOf, HOME, parentOf, parseFolderInput, shortenPath } from './folder-path';
+import {
+  crumbsOf,
+  HOME,
+  parentOf,
+  parseFolderInput,
+  shortenPath,
+} from '@oppenheimer/shared/sessions';
+import type { FolderEntry, FolderListing } from './folder-listing';
 
 /**
  * What New session's folder picker shows for what has been typed and what
@@ -15,7 +21,7 @@ export interface FolderView {
   crumbs: { name: string; dir: string }[];
   /** Where the up row goes; null at the root. */
   up: string | null;
-  rows: HostFolderEntry[];
+  rows: FolderEntry[];
   /** Why there are no rows: no such folder, no name holds what is typed, or none at all. */
   empty: 'missing' | 'filtered' | 'none' | null;
   /** The folder Use opens, absolute, and its branch when it is a repository; null while none exists. */
@@ -33,7 +39,7 @@ export function folderView({
   input: string;
   home: string | null;
   /** The listing of the folder typed, once the host answered. */
-  listing: HostFolders | undefined;
+  listing: FolderListing | undefined;
   /** The host said that folder does not exist, or is not a folder. */
   missing: boolean;
 }): FolderView {
@@ -43,7 +49,7 @@ export function folderView({
     entry.name.toLowerCase().includes(part),
   );
   // The names that start with what is typed first, each group in the host's order.
-  const starts = (entry: HostFolderEntry) => entry.name.toLowerCase().startsWith(part);
+  const starts = (entry: FolderEntry) => entry.name.toLowerCase().startsWith(part);
   const rows = [...named.filter(starts), ...named.filter((entry) => !starts(entry))];
   const exact = fragment ? listing?.entries.find((entry) => entry.name === fragment) : undefined;
   const target = missing

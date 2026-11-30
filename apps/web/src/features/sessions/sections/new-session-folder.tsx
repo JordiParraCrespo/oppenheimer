@@ -1,12 +1,11 @@
 import { ChipSelectEmpty } from '@oppenheimer/design-system-web';
+import { FolderSelect, rememberedFolder, rememberFolder } from '@oppenheimer/frontend-web';
+import { compactPath, shortenPath } from '@oppenheimer/shared/sessions';
 import { useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useController, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { FolderSelect } from '../components/folder-select';
 import { useNewSessionDraft } from '../hooks/use-new-session-form';
-import { rememberedFolder, rememberFolder } from '../lib/folder-memory';
-import { compactPath, shortenPath } from '../lib/folder-path';
 import { NewSessionFolderBrowser } from './new-session-folder-browser';
 import { NewSessionFolderSearch } from './new-session-folder-search';
 
@@ -56,7 +55,7 @@ export function NewSessionFolder() {
         {hostId ? (
           <NewSessionFolderBrowser hostId={hostId} value={field.value} onUse={use} />
         ) : (
-          <ChipSelectEmpty>{t('sessions.new.folder.noHost')}</ChipSelectEmpty>
+          <ChipSelectEmpty>{t('common.launch.folder.noHost')}</ChipSelectEmpty>
         )}
       </FolderSelect>
     </>

@@ -53,6 +53,8 @@ export interface StartSessionValues {
   effort: SessionEffort | null;
   /** The branch the worktree starts from; null is the repository's base branch. */
   branch: string | null;
+  /** With no repository, the folder on the host it opens in, absolute; null is the host's home. */
+  folder: string | null;
 }
 
 /** The body Start session sends, without what the dialog itself adds. */
@@ -61,9 +63,9 @@ export type StartSessionBody =
   | Pick<Extract<StartTaskSessionVariables, { cloud: unknown }>, 'cloud'>;
 
 /**
- * The repository chip's value for "No repository" (`repository: null`):
- * on a host, a folder session in the host's home, as Open terminal starts.
- * A cloud starts from a repository.
+ * The repository chip's value for "Folder on host" (`repository: null`): a
+ * folder session on the host, in the folder picked (`folder`), else the
+ * host's home, as Open terminal starts. A cloud starts from a repository.
  */
 export const NO_REPOSITORY = 'none';
 
@@ -189,12 +191,15 @@ export function startReadiness({
   place,
   promptEmpty,
   noRepository,
+  folderPicked = false,
   hasHosts,
   hostOnline,
 }: {
   place: StartPlace;
   promptEmpty: boolean;
   noRepository: boolean;
+  /** With no repository, a folder was picked: the host need not be asked where home is. */
+  folderPicked?: boolean;
   hasHosts: boolean;
   /** The picked host's presence; null when none is picked. */
   hostOnline: boolean | null;
@@ -208,7 +213,7 @@ export function startReadiness({
         ? 'task'
         : inCloud && noRepository
           ? 'repository'
-          : noRepository && hostOnline === false
+          : noRepository && !folderPicked && hostOnline === false
             ? 'home'
             : null;
   return { hold, queues: hold === null && rule.host !== null && hostOnline === false };
@@ -295,6 +300,7 @@ export function startDefaults(
     permission: DEFAULT_SESSION_PERMISSION,
     effort: null,
     branch: null,
+    folder: null,
   };
 }
 
@@ -304,8 +310,9 @@ export function startDefaults(
  * branch:
  * - on a host, the launch New session sends: the permission level picked
  *   where the agent takes one, the effort picked where the model offers it
- *   (else the CLI's own); with no repository, a folder session in the host's
- *   home (`HOST_HOME`, which the start asks the host for);
+ *   (else the CLI's own); with no repository, a folder session in the
+ *   folder picked on the host, else in its home (`HOST_HOME`, which the
+ *   start asks the host for);
  * - in Claude Code's cloud, New session's `cloud: true` body from the host,
  *   on a task (the cloud takes no permission level);
  * - at a vendor, `POST /sessions/cloud`'s body, on a task, with no host.
@@ -345,7 +352,7 @@ export function toStartSession(
     launch: cloud ? { model: values.model } : hostLaunch(agent, values),
     prompt,
   };
-  if (!checkout) return { session: { ...common, folder: HOST_HOME } };
+  if (!checkout) return { session: { ...common, folder: values.folder ?? HOST_HOME } };
   return {
     session: {
       ...common,

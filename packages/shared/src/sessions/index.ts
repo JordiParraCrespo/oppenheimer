@@ -4,6 +4,9 @@
  */
 // What names one occurrence of a session waiting on a person, for the Inbox
 // and the Chrome extension alike.
+
+// How the folder picker writes a host's paths: `~/…` under its home.
+export * from './folder-path.js';
 export * from './occurrence-keys.js';
 export * from './permission-keys.js';
 export * from './question-keys.js';

@@ -71,6 +71,10 @@ vi.mock('@oppenheimer/frontend-web', async (original) => {
   return {
     ...(await original<typeof import('@oppenheimer/frontend-web')>()),
     BranchSelect: chip('branch', 'develop'),
+    FolderSelect: ({ children }: { children: ReactNode }) => {
+      renders.set('folder', (renders.get('folder') ?? 0) + 1);
+      return <>{children}</>;
+    },
     PermissionSelect: chip('permission', 'ask'),
     AgentSelect: (props: {
       onValueChange: (value: unknown) => void;
@@ -88,14 +92,9 @@ vi.mock('@oppenheimer/frontend-web', async (original) => {
     ),
   };
 });
-// The folder chip draws its popup's body as it is given; the body is the
-// section that reads the host, stubbed to a button that uses one folder.
-vi.mock('../components/folder-select', () => ({
-  FolderSelect: ({ children }: { children: ReactNode }) => {
-    renders.set('folder', (renders.get('folder') ?? 0) + 1);
-    return <>{children}</>;
-  },
-}));
+// The folder chip (in the kit mock above) draws its popup's body as it is
+// given; the body is the section that reads the host, stubbed to a button
+// that uses one folder.
 vi.mock('../sections/new-session-folder-browser', () => ({
   NewSessionFolderBrowser: ({ onUse }: { onUse: (path: string, home: string) => void }) => (
     <button type="button" onClick={() => onUse('/home/me/code/atlas', '/home/me')}>
