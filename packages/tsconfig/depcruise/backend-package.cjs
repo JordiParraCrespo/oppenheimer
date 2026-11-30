@@ -1,14 +1,4 @@
 /**
- * Dependency-cruiser rules for a backend package (`packages/backend/*`). A
- * package is a seam the API builds on: it stays inside its own folder, names
- * every package it uses in its package.json, knows nothing of the apps or the
- * console, and the agent SDKs stay in `agents`, the one package whose job is
- * to wrap them.
- *
- * @param {object} options
- * @param {string} options.name the package's folder under packages/backend
- */
-/**
  * Only @oppenheimer/backend-agents imports an agent SDK (the Claude Agent SDK,
  * Anthropic's, OpenAI's); everything else asks that package. The one list of
  * those SDKs, used here and by the API's own rules.
@@ -26,6 +16,16 @@ function agentSdksLiveInAgents(from = {}) {
   };
 }
 
+/**
+ * Dependency-cruiser rules for a backend package (`packages/backend/*`). A
+ * package is a seam the API builds on: it stays inside its own folder, names
+ * every package it uses in its package.json, knows nothing of the apps or the
+ * console, and the agent SDKs stay in `agents`, the one package whose job is
+ * to wrap them.
+ *
+ * @param {object} options
+ * @param {string} options.name the package's folder under packages/backend
+ */
 module.exports = function backendPackage({ name }) {
   const forbidden = [
     {
