@@ -127,16 +127,15 @@ export class SessionConversationResolver {
 
 /**
  * The read, once the prompts are counted, when the conversation is due a title
- * by them. With a gap, at least one more was left out between the first and
- * the latest.
+ * by them. Only the prompts found count: an unread stretch between the reads
+ * may be all tool output, so it is never taken for one more.
  */
 function titled(
   mark: ConversationMark,
   chosen: PromptsToTitle,
   due: ConversationDue,
 ): ConversationRead | null {
-  const prompts = chosen.prompts.length + (chosen.gapAfter === null ? 0 : 1);
-  return due(mark, prompts) ? { mark, ...chosen } : null;
+  return due(mark, chosen.prompts.length) ? { mark, ...chosen } : null;
 }
 
 /** These transcript lines as entries, redacted, oldest first. */

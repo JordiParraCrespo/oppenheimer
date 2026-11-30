@@ -724,6 +724,25 @@ describe('SessionNamingResolver.renameFromConversation, in the cloud', () => {
     );
   });
 
+  it('titles nothing from one prompt and a long stretch of tool output after it', async () => {
+    const lines = [
+      line('user', 'one'),
+      ...Array.from({ length: 350 }, () => line('assistant', 'tool output')),
+    ];
+    const client = llm(answer('never'));
+    const sessions = repository();
+    await namer(
+      sessions,
+      noTranscript(),
+      client,
+      config(),
+      cloudChat(lines),
+    ).renameFromConversation(cloudSession());
+    // The unread middle is not taken for a second prompt.
+    expect(client.complete).not.toHaveBeenCalled();
+    expect(sessions.appendConversationName).not.toHaveBeenCalled();
+  });
+
   it('parses no lines of a chat that has not doubled since its last title', async () => {
     const chat = cloudChat([line('user', 'one'), line('assistant', 'ok'), line('user', 'two')]);
     const client = llm(answer('never'));
