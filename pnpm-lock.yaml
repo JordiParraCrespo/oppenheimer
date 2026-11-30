@@ -936,6 +936,9 @@ importers:
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
+      dependency-cruiser:
+        specifier: ^18.1.0
+        version: 18.1.0
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -964,6 +967,9 @@ importers:
       '@oppenheimer/tsconfig':
         specifier: workspace:^
         version: link:../../tsconfig
+      dependency-cruiser:
+        specifier: ^18.1.0
+        version: 18.1.0
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -992,6 +998,9 @@ importers:
       '@oppenheimer/tsconfig':
         specifier: workspace:^
         version: link:../../tsconfig
+      dependency-cruiser:
+        specifier: ^18.1.0
+        version: 18.1.0
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -1053,6 +1062,9 @@ importers:
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
+      dependency-cruiser:
+        specifier: ^18.1.0
+        version: 18.1.0
       pino:
         specifier: ^10.3.1
         version: 10.3.1
@@ -1084,6 +1096,9 @@ importers:
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
+      dependency-cruiser:
+        specifier: ^18.1.0
+        version: 18.1.0
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -1124,6 +1139,9 @@ importers:
       '@types/react':
         specifier: 19.2.14
         version: 19.2.14
+      dependency-cruiser:
+        specifier: ^18.1.0
+        version: 18.1.0
       react-dom:
         specifier: 19.2.3
         version: 19.2.3(react@19.2.3)
@@ -1164,6 +1182,9 @@ importers:
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
+      dependency-cruiser:
+        specifier: ^18.1.0
+        version: 18.1.0
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -1189,6 +1210,9 @@ importers:
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
+      dependency-cruiser:
+        specifier: ^18.1.0
+        version: 18.1.0
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -1211,6 +1235,9 @@ importers:
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
+      dependency-cruiser:
+        specifier: ^18.1.0
+        version: 18.1.0
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -1242,6 +1269,9 @@ importers:
       '@oppenheimer/tsconfig':
         specifier: workspace:^
         version: link:../../tsconfig
+      dependency-cruiser:
+        specifier: ^18.1.0
+        version: 18.1.0
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -22393,7 +22423,9 @@ snapshots:
       metro-runtime: 0.84.6
     transitivePeerDependencies:
       - '@babel/core'
+      - bufferutil
       - supports-color
+      - utf-8-validate
 
   '@react-native/normalize-colors@0.86.3': {}
 

@@ -173,6 +173,14 @@ module.exports = {
       },
     },
     {
+      name: 'agent-sdks-live-in-agents',
+      comment:
+        'An agent SDK (Claude Agent SDK, Anthropic, OpenAI) is wrapped by @oppenheimer/backend-agents, the only code that imports one; the API asks that package.',
+      severity: 'error',
+      from: { path: '^src/' },
+      to: { path: 'node_modules/(@anthropic-ai/|@openai/agents/|openai/)' },
+    },
+    {
       name: 'auth-is-a-kernel',
       comment:
         'src/auth is the kernel every other module is built on: it authenticates a request, resolves what its credential authorizes and applies the route’s policy. It must therefore know nothing of the features built on it — a credential kind is contributed with AuthModule.contributeCredentials, what a principal may do is asked through the ABILITY port, and who a credential belongs to through CREDENTIAL_OWNER. An import here is the kernel depending on one of its dependents, which is how the credential resolver came to hard-code API tokens.',
