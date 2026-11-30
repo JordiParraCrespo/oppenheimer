@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import { WorkSessionEntity } from '../domain/work-session.entity';
+import { WorkSessionMapper } from '../work-session.mapper';
+
+/**
+ * Plan's task dialog says which bot works a task by reading `botId` off the
+ * sessions linked to it. Left out of the response, every task would read as
+ * nobody's and the dialog would never offer the bot's chat.
+ */
+describe('a session’s response', () => {
+  const request = (bot: string | null) =>
+    WorkSessionEntity.request({
+      organizationId: 'org-acme',
+      projectId: 'project-1',
+      createdByUserId: 'user-1',
+      hostId: 'host-1',
+      slug: 'bold-otter-3f9a7k',
+      agent: 'claude-code',
+      ...(bot ? { origin: 'bot' as const, botId: bot } : {}),
+    });
+
+  it('names the bot that started it', () => {
+    expect(new WorkSessionMapper().toResponse(request('bot-bohr')).botId).toBe('bot-bohr');
+  });
+
+  it('names no bot for a person’s session', () => {
+    expect(new WorkSessionMapper().toResponse(request(null)).botId).toBeNull();
+  });
+});

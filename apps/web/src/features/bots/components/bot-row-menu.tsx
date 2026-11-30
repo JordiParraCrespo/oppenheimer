@@ -69,7 +69,10 @@ export function BotRowMenu({
       >
         <Ellipsis />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className={pane === 'move' ? 'w-68' : 'min-w-47.5'}>
+      <DropdownMenuContent
+        align="end"
+        className={pane === 'move' ? 'w-47.5 min-w-47.5' : 'min-w-47.5'}
+      >
         {pane === 'root' ? (
           <>
             <DropdownMenuItem onClick={onSettings}>{t('bots.sidebar.settings')}</DropdownMenuItem>
@@ -98,6 +101,7 @@ export function BotRowMenu({
               <DropdownMenuItem disabled>{t('bots.sidebar.moveNone')}</DropdownMenuItem>
             ) : (
               <SearchList
+                size="sm"
                 className="-mx-1 -mb-1"
                 aria-label={t('bots.sidebar.moveTitle')}
                 options={targets.map((target) => ({ value: target.id, label: target.name }))}

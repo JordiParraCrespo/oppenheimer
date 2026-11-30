@@ -1767,6 +1767,10 @@ export type SessionResponseDto = {
      */
     hidden: boolean;
     /**
+     * The bot that started this session, so a task it is linked to can name who works it and open that bot’s chat. Null for a session a person, a script or an automation started, for a bot session from before this was kept, and once that bot is deleted.
+     */
+    botId: string | null;
+    /**
      * The finished turn nobody has read yet (`ready-for-review`, the console’s blue dot), named the same while it stays unread, whatever else the log records: what `POST /sessions/{id}/report/acknowledge` reads. Null when there is none or it was read.
      */
     unreadReport: string | null;

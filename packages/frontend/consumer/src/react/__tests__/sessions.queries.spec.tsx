@@ -18,6 +18,7 @@ import {
   useSessionOpening,
   useSessionStartProgress,
   useSessions,
+  useSessionsById,
   useSessionWindows,
   useSetSessionsHidden,
   useSuspenseSession,
@@ -730,5 +731,33 @@ describe('useSetSessionsHidden', () => {
     expect(outcome.failed).toEqual(['s-1']);
     expect(outcome.reason).toBe(refusal);
     expect(outcome.changed.map((session) => session.id).sort()).toEqual(['s-0', 's-2']);
+  });
+});
+
+describe('useSessionsById', () => {
+  it('reads a closed session the live list leaves out, by its id', async () => {
+    // Regression: Plan's Worked by read the live list, which asks for
+    // `resolved=false`, so a bot whose session was closed vanished from its task.
+    const closed = { id: 's-closed', isLive: false, isResolved: true } as SessionEntity;
+    const findById = vi.fn().mockResolvedValue(closed);
+    const { wrapper } = setup({ findById });
+    const { result } = renderHook(() => useSessionsById(['s-closed']), { wrapper });
+    await waitFor(() => expect(result.current.sessions.get('s-closed')).toBe(closed));
+    expect(findById).toHaveBeenCalledWith('s-closed');
+    expect(result.current.error).toBeNull();
+  });
+
+  it('reports a read that failed, and asks again on refetch', async () => {
+    // A failure drawn as "no session" would read as "no bot works this task".
+    const failure = new Error('offline');
+    const found = { id: 's-1', isLive: true, isResolved: false } as SessionEntity;
+    const findById = vi.fn().mockRejectedValueOnce(failure).mockResolvedValue(found);
+    const { wrapper } = setup({ findById });
+    const { result } = renderHook(() => useSessionsById(['s-1']), { wrapper });
+    await waitFor(() => expect(result.current.error).toBe(failure));
+    expect(result.current.sessions.size).toBe(0);
+    result.current.refetch();
+    await waitFor(() => expect(result.current.sessions.get('s-1')).toBe(found));
+    expect(result.current.error).toBeNull();
   });
 });

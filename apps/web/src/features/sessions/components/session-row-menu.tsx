@@ -124,7 +124,7 @@ export function SessionRowMenu({
       ),
     },
     move: {
-      width: 'w-68',
+      width: 'w-47.5 min-w-47.5',
       render: () => (
         <>
           {back(t('sessions.sidebar.moveTitle'))}
@@ -132,6 +132,7 @@ export function SessionRowMenu({
             <DropdownMenuItem disabled>{t('sessions.sidebar.moveNone')}</DropdownMenuItem>
           ) : (
             <SearchList
+              size="sm"
               className="-mx-1 -mb-1"
               aria-label={t('sessions.sidebar.moveTitle')}
               options={moveProjectOptions(t, projects, currentProjectId)}

@@ -1,6 +1,6 @@
 import type { BotSection } from '@oppenheimer/shared/schemas/bot';
 import { useRouterState } from '@tanstack/react-router';
-import { botChatDestination } from '../lib/bot-chat-destination';
+import { botChatDestination } from '@/lib/nav';
 
 /**
  * Where a bot's chat opens from `section`'s Bots heading, and whether it is
