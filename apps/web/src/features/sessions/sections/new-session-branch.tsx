@@ -1,9 +1,9 @@
 import { useRepositoryBranchesFor } from '@oppenheimer/frontend-consumer/react';
+import { BranchSelect, toBranchOptions } from '@oppenheimer/frontend-web';
 import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { BranchSelect } from '../components/branch-select';
 import { useNewSessionDraft } from '../hooks/use-new-session-form';
-import { parseRepositoryKey, toBranchOptions } from '../lib/session-options';
+import { parseRepositoryKey } from '../lib/session-options';
 
 /**
  * The lone branch chip, bound to the draft's scope.
@@ -27,7 +27,7 @@ export function NewSessionBranch() {
   return (
     <BranchSelect
       branches={toBranchOptions(ref ? (branches.byRepository.get(ref.githubRepoId) ?? []) : [], {
-        default: t('sessions.new.branch.default'),
+        default: t('common.launch.branch.default'),
       })}
       value={only.branch}
       onValueChange={(branch) => {
@@ -36,6 +36,8 @@ export function NewSessionBranch() {
         setValue('scopeChosen', true);
       }}
       loading={branches.isPending}
+      failed={branches.error !== null}
+      onRetry={branches.retry}
       variant="tab"
     />
   );

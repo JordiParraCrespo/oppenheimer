@@ -32,7 +32,7 @@ describe('the bot’s effort, in its model picker', () => {
     const slider = screen.getByRole('slider');
     fireEvent.keyDown(slider, { key: 'ArrowRight' });
     fireEvent.keyDown(slider, { key: 'ArrowRight' });
-    expect(slider.getAttribute('aria-valuetext')).toBe('sessions.new.effort.high');
+    expect(slider.getAttribute('aria-valuetext')).toBe('common.launch.effort.high');
     expect(onEffortChange).not.toHaveBeenCalled();
 
     fireEvent.keyDown(slider, { key: 'Escape' });

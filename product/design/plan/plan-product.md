@@ -107,8 +107,17 @@ for, and a session is where it gets done.
   branch), **Host** (with its live dot), **Agent** and **Model** (with a
   one-line description). ⌘↩ starts. The defaults are the project's.
   Model and agent lists come from `packages/shared/src/agents/catalog.ts`,
-  not the frame's names. Permission and effort take the New session
-  defaults; the frame has no picker for them. **Where it runs** (added
+  not the frame's names. **Branch**, **Permission** and **Effort**
+  (added 2026-11-30, not in the frames) are New session's own pickers:
+  the branch the worktree starts from (the repository's base branch until
+  one is picked), the permission level on a host for an agent that takes
+  one (Auto by default), and the effort slider on the engine button for a
+  model that has one, on a host. They sit as New session's foot row
+  does, one line under the prompt: the host and where on it as one chip
+  (a row per host for each place that needs one), the repository, the
+  branch and the permission level on the left, the agent, model and
+  effort at the right end; in the dialog's width the row wraps rather
+  than cutting a label short. **Where it runs** (added
   2026-10-29, not in the frames) is on a host, Claude Code's cloud from a
   host (Claude Code only), or Cursor's cloud with no host and on a task
   (`../sessions/cloud-agents.md`, "Tasks and automations").

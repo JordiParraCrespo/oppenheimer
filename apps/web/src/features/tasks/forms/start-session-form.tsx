@@ -1,5 +1,4 @@
 import {
-  AgentModelSelect,
   Button,
   Callout,
   ChipSelect,
@@ -8,11 +7,12 @@ import {
   FieldLabel,
   Textarea,
 } from '@oppenheimer/design-system-web';
-import { Cloud, Cpu, GitBranch } from '@oppenheimer/design-system-web/icons';
+import { Cloud, Cpu, Folder } from '@oppenheimer/design-system-web/icons';
 import {
   DictationField,
   dictateIntoField,
   ErrorAlert,
+  PermissionSelect,
   type ResolvedErrorMessage,
   type VoiceInput,
 } from '@oppenheimer/frontend-web';
@@ -20,18 +20,21 @@ import { AUTOMATION_PLACE_RULES, isVendorPlace } from '@oppenheimer/shared/autom
 import type { ReactNode } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { defaultModelFor, toAgentOptions } from '../lib/agent-options';
+import { defaultModelFor } from '../lib/agent-options';
 import {
   agentFor,
-  asAgent,
-  asPlace,
   NO_REPOSITORY,
+  parseWhere,
   type RepositoriesStatus,
   repositoryChipOptions,
   type StartRepository,
   type StartSessionValues,
   startReadiness,
+  takesPermission,
+  whereChipOptions,
+  whereValue,
 } from '../lib/start-session';
+import { StartSessionEngine } from './start-session-engine';
 
 /**
  * The launch dialog's form: the prompt, prefilled from the task, and the repository
@@ -44,6 +47,12 @@ import {
  * a task; in Claude Code's cloud each host names the claude.ai account it would run on,
  * and the picked one is said under the chips. ⌘↩ starts. `offline` is the note for a host
  * that is away, and the button then reads Queue session. The prompt can be dictated.
+ *
+ * The choices are New session's foot row, one line under the box (`ComposerChoices`):
+ * on the left the host and where on it as one chip (`whereChipOptions`), the repository,
+ * the branch the worktree starts from (`branch` draws it for the picked repository) and,
+ * on a host, the permission level where the agent takes one; on the right the agent,
+ * model and, on a host, the effort where the model has one.
  *
  * Validated with React Hook Form's own rules: the body the API checks is built
  * from these choices (`toStartSession`), not typed into them.
@@ -60,6 +69,9 @@ export function StartSessionForm({
   offline,
   homeOffline,
   account,
+  branch,
+  favourites,
+  onFavouritesChange,
   voice,
   pending,
   error,
@@ -86,6 +98,15 @@ export function StartSessionForm({
   homeOffline: (hostId: string) => ReactNode;
   /** The line naming the claude.ai account a session the picked host starts runs on. */
   account: (hostId: string) => ReactNode;
+  /** The branch chip for the picked repository; null is its base branch. */
+  branch: (
+    repository: StartRepository,
+    value: string | null,
+    onValueChange: (branch: string) => void,
+  ) => ReactNode;
+  /** The engine picker's starred models, New session's. */
+  favourites: readonly string[];
+  onFavouritesChange: (favourites: string[]) => void;
   voice: VoiceInput;
   pending: boolean;
   error: ResolvedErrorMessage | null;
@@ -99,7 +120,10 @@ export function StartSessionForm({
   const hostId = useWatch({ control, name: 'hostId' });
   const place = useWatch({ control, name: 'place' });
   const promptEmpty = useWatch({ control, name: 'prompt', compute: (prompt) => !prompt.trim() });
-  const noRepository = useWatch({ control, name: 'repository', compute: (id) => id === null });
+  const repositoryId = useWatch({ control, name: 'repository' });
+  const noRepository = repositoryId === null;
+  const picked = repositories.find((row) => row.key === repositoryId);
+  const agent = useWatch({ control, name: 'agent' });
   const rule = AUTOMATION_PLACE_RULES[place];
   const { hold, queues } = startReadiness({
     place,
@@ -108,6 +132,7 @@ export function StartSessionForm({
     hasHosts: hosts.length > 0,
     hostOnline: hostId && rule.host !== null ? online(hostId) : null,
   });
+  const whereOptions = whereChipOptions({ places, hosts, cloudHosts });
   const repositoryOptions = repositoryChipOptions({
     repositories,
     status: repositoriesStatus,
@@ -115,7 +140,6 @@ export function StartSessionForm({
     t,
   });
   const submit = handleSubmit(onSubmit);
-
   return (
     <form
       className="flex flex-col gap-4"
@@ -134,16 +158,47 @@ export function StartSessionForm({
           <Textarea {...register('prompt')} id="start-prompt" rows={5} />
         </DictationField>
       </Field>
-      <div className="flex flex-wrap items-center gap-2">
+      {/* New session's foot row, which wraps here rather than cutting a label short. */}
+      <div className="-mx-0.5 flex flex-wrap items-center gap-0.5">
+        <ChipSelect
+          value={whereValue(place, hostId)}
+          onValueChange={(value) => {
+            const next = parseWhere(value);
+            if (!next) return;
+            const leftVendor = isVendorPlace(place);
+            setValue('place', next.place);
+            if (next.hostId) setValue('hostId', next.hostId);
+            const agent = agentFor(next.place, getValues('agent'));
+            // A model of another agent, or of the vendor's, does not carry over.
+            if (isVendorPlace(next.place)) setValue('model', null);
+            else if (agent !== getValues('agent') || leftVendor) {
+              setValue('agent', agent);
+              setValue('model', defaultModelFor(agent));
+            }
+          }}
+          options={whereOptions}
+          width={320}
+          icon={rule.host === 'runs' ? <Cpu /> : <Cloud />}
+          variant="tab"
+          aria-label={t('tasks.start.where')}
+          placeholder={t('tasks.start.hostPlaceholder')}
+          searchPlaceholder={t('tasks.start.whereSearch')}
+          emptyText={t('tasks.start.noPlaces')}
+        />
         <Controller
           control={control}
           name="repository"
           render={({ field }) => (
             <ChipSelect
               value={field.value ?? NO_REPOSITORY}
-              onValueChange={(value) => field.onChange(value === NO_REPOSITORY ? null : value)}
+              onValueChange={(value) => {
+                field.onChange(value === NO_REPOSITORY ? null : value);
+                // A branch belongs to one repository.
+                setValue('branch', null);
+              }}
               options={repositoryOptions}
-              icon={<GitBranch />}
+              icon={<Folder />}
+              variant="tab"
               aria-label={t('tasks.start.repository')}
               placeholder={t('tasks.start.repositoryPlaceholder')}
               searchPlaceholder={t('tasks.start.repositorySearch')}
@@ -156,86 +211,36 @@ export function StartSessionForm({
             />
           )}
         />
-        <Controller
-          control={control}
-          name="place"
-          render={({ field }) => (
-            <ChipSelect
-              value={field.value}
-              onValueChange={(value) => {
-                const next = asPlace(value);
-                if (!next) return;
-                const leftVendor = isVendorPlace(field.value);
-                field.onChange(next);
-                const agent = agentFor(next, getValues('agent'));
-                // A model of another agent, or of the vendor's, does not carry over.
-                if (isVendorPlace(next)) setValue('model', null);
-                else if (agent !== getValues('agent') || leftVendor) {
-                  setValue('agent', agent);
-                  setValue('model', defaultModelFor(agent));
-                }
-              }}
-              options={places}
-              icon={<Cloud />}
-              aria-label={t('tasks.start.where')}
-              placeholder={t('tasks.start.where')}
-              searchPlaceholder={t('tasks.start.whereSearch')}
-              emptyText={t('tasks.start.noPlaces')}
+        {picked ? (
+          <Controller
+            control={control}
+            name="branch"
+            render={({ field }) => <>{branch(picked, field.value, field.onChange)}</>}
+          />
+        ) : null}
+        {rule.host === 'runs' && takesPermission(agent) ? (
+          <Controller
+            control={control}
+            name="permission"
+            render={({ field }) => (
+              <PermissionSelect value={field.value} onValueChange={field.onChange} />
+            )}
+          />
+        ) : null}
+        {rule.host === null ? null : (
+          // The agent, model and effort, at the row's right end as in New session's foot row.
+          <span className="ml-auto flex items-center">
+            <StartSessionEngine
+              control={control}
+              place={place}
+              favourites={favourites}
+              onFavouritesChange={onFavouritesChange}
             />
-          )}
-        />
-        {rule.host === null ? null : (
-          <Controller
-            control={control}
-            name="hostId"
-            rules={{ required: true }}
-            render={({ field }) => (
-              <ChipSelect
-                value={field.value}
-                onValueChange={field.onChange}
-                options={rule.host === 'starts' ? cloudHosts : hosts}
-                icon={<Cpu />}
-                aria-label={t('tasks.start.host')}
-                placeholder={t('tasks.start.hostPlaceholder')}
-                searchPlaceholder={t('tasks.start.hostSearch')}
-                emptyText={t('tasks.start.noHosts')}
-              />
-            )}
-          />
-        )}
-        {rule.host === null ? null : (
-          <Controller
-            control={control}
-            name="agent"
-            render={({ field }) => (
-              <Controller
-                control={control}
-                name="model"
-                render={({ field: model }) => (
-                  <AgentModelSelect
-                    // A place that names its agent offers that one alone.
-                    agents={toAgentOptions().filter(
-                      (option) => rule.agent === null || option.id === rule.agent,
-                    )}
-                    value={{ agent: field.value, model: model.value }}
-                    onValueChange={(next) => {
-                      const agent = asAgent(next.agent);
-                      if (!agent) return;
-                      field.onChange(agent);
-                      model.onChange(next.model);
-                    }}
-                    aria-label={t('tasks.start.agent')}
-                    searchPlaceholder={t('tasks.start.agentSearch')}
-                    emptyText={(query) => t('tasks.start.agentEmpty', { query })}
-                    labels={{ moreModels: t('sessions.new.agent.moreModels') }}
-                  />
-                )}
-              />
-            )}
-          />
+          </span>
         )}
       </div>
       {hostId && rule.host === 'starts' ? account(hostId) : null}
+      {hold === 'host' ? <Callout>{t('tasks.start.noHosts')}</Callout> : null}
       {hold === 'task' ? <Callout>{t('tasks.start.cloudNeedsTask')}</Callout> : null}
       {hold === 'repository' ? <Callout>{t('tasks.start.cloudNeedsRepository')}</Callout> : null}
       {hold === 'home' ? homeOffline(hostId) : null}

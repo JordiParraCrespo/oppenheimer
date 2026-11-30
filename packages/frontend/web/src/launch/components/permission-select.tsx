@@ -25,22 +25,22 @@ export function PermissionSelect({
       value={value}
       onValueChange={onValueChange}
       disabled={disabled}
-      aria-label={t('sessions.new.permission.label')}
+      aria-label={t('common.launch.permission.label')}
       options={[
         {
           value: 'ask',
-          label: t('sessions.new.permission.ask.label'),
-          description: t('sessions.new.permission.ask.description'),
+          label: t('common.launch.permission.ask.label'),
+          description: t('common.launch.permission.ask.description'),
         },
         {
           value: 'auto',
-          label: t('sessions.new.permission.auto.label'),
-          description: t('sessions.new.permission.auto.description'),
+          label: t('common.launch.permission.auto.label'),
+          description: t('common.launch.permission.auto.description'),
         },
         {
           value: 'full',
-          label: t('sessions.new.permission.full.label'),
-          description: t('sessions.new.permission.full.description'),
+          label: t('common.launch.permission.full.label'),
+          description: t('common.launch.permission.full.description'),
         },
       ]}
     />

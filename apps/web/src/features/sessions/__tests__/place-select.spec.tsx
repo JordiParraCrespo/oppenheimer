@@ -11,6 +11,8 @@ import { PlaceSelect } from '../components/place-select';
  */
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
+  // The kit's i18n concern registers itself on import.
+  initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 
 afterEach(cleanup);

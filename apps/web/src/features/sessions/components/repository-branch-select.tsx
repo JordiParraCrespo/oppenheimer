@@ -57,7 +57,7 @@ export function RepositoryBranchSelect({
       loading={loading}
       loadingText={t('sessions.new.repository.loading')}
       branchesLoading={branchesLoading}
-      branchesLoadingText={t('sessions.new.branch.loading')}
+      branchesLoadingText={t('common.launch.branch.loading')}
       disabled={disabled}
       variant={variant}
       aria-label={t('sessions.new.repository.label')}
