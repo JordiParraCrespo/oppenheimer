@@ -22,8 +22,6 @@
  *    it imports no domain event, and it has a cap too
  *  - a response DTO is built in a mapper: nowhere else constructs one or
  *    casts a value into one
- *  - every ORM entity is registered for the seed (`config/cli-data-source.ts`,
- *    which the TypeORM CLI and the seed read), or seeding the module fails at runtime
  *
  * Run: pnpm check:api-structure
  */
@@ -630,49 +628,6 @@ function checkModule(name) {
 }
 
 /**
- * The seed and the TypeORM CLI build their DataSource from one list of
- * entities, apart from the app's autoloaded ones, so an entity missing from it
- * fails only when someone seeds. A tree without the file (a fixture that is
- * not about the seed) has nothing to check.
- */
-/**
- * The text of a DataSource's `entities: [ … ]` array, or the whole file when
- * it has none. An import alone registers nothing; only the array does.
- */
-function entityList(source) {
-  const start = source.search(/\bentities\s*:\s*\[/);
-  if (start === -1) return source;
-  const open = source.indexOf('[', start);
-  let depth = 0;
-  for (let i = open; i < source.length; i += 1) {
-    if (source[i] === '[') depth += 1;
-    else if (source[i] === ']' && --depth === 0) return source.slice(open, i + 1);
-  }
-  return source.slice(open);
-}
-
-function checkSeedRegistration() {
-  const lists = ['config/cli-data-source.ts']
-    .map((path) => join(srcDir, path))
-    .filter((path) => existsSync(path))
-    .map((path) => [path, entityList(readFileSync(path, 'utf8'))]);
-  if (lists.length === 0) return;
-  for (const file of walk(srcDir)) {
-    if (!file.endsWith('.orm-entity.ts')) continue;
-    for (const [, name] of readFileSync(file, 'utf8').matchAll(/export\s+class\s+(\w+)/g)) {
-      for (const [list, source] of lists) {
-        if (new RegExp(`\\b${name}\\b`).test(source)) continue;
-        fail(
-          rel(file),
-          'orm-entity-unregistered',
-          `${rel(file)}: ${name} is not in ${rel(list)}. The seed and the TypeORM CLI list their entities there by hand; add it`,
-        );
-      }
-    }
-  }
-}
-
-/**
  * Check one source tree against the contract.
  *
  * Exported so the fixture suite can drive it over a tree it built, which is the
@@ -692,7 +647,6 @@ export function checkApiStructure(dir, options = {}) {
     .map((e) => e.name)
     .sort();
   for (const name of modules) checkModule(name);
-  checkSeedRegistration();
 
   // Subtract the ledger, and hold the ledger to being current: an entry that no
   // longer describes a real violation is debt that has been paid and not

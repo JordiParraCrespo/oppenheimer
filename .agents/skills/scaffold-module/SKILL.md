@@ -154,9 +154,9 @@ reason to have a port, not a reason to skip the contract.
 export class <Module>Module {}
 ```
 
-Then register `<Module>Module` in `apps/api/src/app.module.ts`, and register
-any new ORM entity in `src/config/cli-data-source.ts` (the TypeORM CLI and
-the seed both read it) as well.
+Then register `<Module>Module` in `apps/api/src/app.module.ts`. A new ORM
+entity needs nothing more than its module's `TypeOrmModule.forFeature`: the
+TypeORM CLI and the seed find it by its path, `database/*.orm-entity.ts`.
 
 ## After scaffolding
 
