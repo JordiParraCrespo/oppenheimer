@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AgentSelect } from '../components/agent-select';
 import { toEngineAgents } from '../lib/session-options';
@@ -39,17 +39,18 @@ const options = () => screen.getAllByRole('option').map((option) => option.textC
 const more = () => screen.getByRole('button', { name: 'sessions.new.agent.moreModels' });
 
 describe('the engine button’s Claude Code tab', () => {
-  it('lists the current models, and the earlier ones under More models', () => {
+  it('lists the current models, and the earlier ones in a list beside More models', () => {
     const { onValueChange } = open('claude-opus-5-5');
     expect(options()).toEqual(['Opus 5.5', 'Fable 5.2', 'Sonnet 5.5', 'Haiku 5.5']);
     expect(more().getAttribute('aria-expanded')).toBe('false');
 
     fireEvent.click(more());
-    expect(options()).toEqual([
-      'Opus 5.5',
-      'Fable 5.2',
-      'Sonnet 5.5',
-      'Haiku 5.5',
+    // Beside the list, not in it: the tab still lists the four current models.
+    expect(options()).toEqual(['Opus 5.5', 'Fable 5.2', 'Sonnet 5.5', 'Haiku 5.5']);
+    const earlier = screen.getByRole('menu', { name: 'sessions.new.agent.moreModels' });
+    expect(
+      Array.from(earlier.querySelectorAll('[role="menuitemradio"]')).map((item) => item.textContent),
+    ).toEqual([
       'Fable 5.1',
       'Haiku 4.5',
       'Sonnet 5',
@@ -61,16 +62,38 @@ describe('the engine button’s Claude Code tab', () => {
       'Sonnet 4.6',
     ]);
 
-    fireEvent.click(screen.getByRole('option', { name: 'Opus 4.8' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Opus 4.8' }));
     expect(onValueChange).toHaveBeenCalledWith({ agent: 'claude-code', model: 'claude-opus-4-8' });
   });
 
-  it('opens on the earlier models when the session already runs one', () => {
+  it('names the earlier model the session runs on More models, and checks it beside', () => {
     open('claude-sonnet-4-6');
-    expect(more().getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByRole('option', { name: 'Sonnet 4.6' }).getAttribute('aria-selected')).toBe(
-      'true',
-    );
+    expect(more().textContent).toContain('Sonnet 4.6');
+    fireEvent.click(more());
+    expect(
+      screen.getByRole('menuitemradio', { name: 'Sonnet 4.6' }).getAttribute('aria-checked'),
+    ).toBe('true');
+  });
+
+  /** Opened by the keys, the focus goes into the list; ← brings it back to the search. */
+  it('walks the earlier models from the keys and comes back with ←', async () => {
+    const { onValueChange } = open('claude-opus-5-5');
+    const search = document.activeElement as HTMLInputElement;
+    for (let step = 0; step < 4; step++) fireEvent.keyDown(search, { key: 'ArrowDown' });
+    fireEvent.keyDown(search, { key: 'ArrowRight' });
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Fable 5.1'));
+
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' });
+    expect(document.activeElement?.textContent).toBe('Haiku 4.5');
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowLeft' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(search);
+
+    fireEvent.keyDown(search, { key: 'ArrowRight' });
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Fable 5.1'));
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowUp' });
+    fireEvent.click(document.activeElement as HTMLElement);
+    expect(onValueChange).toHaveBeenCalledWith({ agent: 'claude-code', model: 'claude-sonnet-4-6' });
   });
 
   it('finds an earlier model by search without opening More models', () => {

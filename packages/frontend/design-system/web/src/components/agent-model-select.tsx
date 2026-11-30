@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  ChevronDownIcon,
+  CheckIcon,
   ChevronRightIcon,
   CircleQuestionMarkIcon,
   SearchIcon,
@@ -16,7 +16,7 @@ import { ComboboxField } from '../internal/combobox-field';
 import { ChipSelectCombobox, ChipSelectItem, ChipSelectList, ChipSelectPopup } from './chip-select';
 import { ComposerToolButton } from './composer';
 import { EffortSlider, type EffortStop } from './effort-slider';
-import { Popover, PopoverTrigger } from './popover';
+import { Popover, PopoverContent, PopoverTrigger } from './popover';
 
 /** `legacy`: an earlier generation, kept behind the agent's "More models" row. */
 type AgentModel = { value: string; label: string; legacy?: boolean };
@@ -101,8 +101,8 @@ function rowKey(row: Row): string {
  * and each should wear its mark.
  *
  * An agent's tab lists its current models, then — when it has any — the
- * "More models" row, `more`, and its legacy models under that once
- * `expanded`. A search and Favourites reach legacy models like any other.
+ * "More models" row, whose legacy models, `more`, open in a list beside the
+ * popup. A search and Favourites reach legacy models like any other.
  */
 function rowsFor(
   agents: readonly AgentOption[],
@@ -110,8 +110,7 @@ function rowsFor(
     term,
     tab,
     favourites,
-    expanded,
-  }: { term: string; tab: string; favourites: readonly string[]; expanded: boolean },
+  }: { term: string; tab: string; favourites: readonly string[] },
 ): { rows: Row[]; total: number; mixed: boolean; more: Row[] | null } {
   const all = agents.flatMap(rowsOf);
   if (term) {
@@ -129,8 +128,7 @@ function rowsFor(
   const rows = own.filter((row) => !row.model?.legacy);
   const legacy = own.filter((row) => row.model?.legacy);
   if (legacy.length === 0) return { rows, total: rows.length, mixed: false, more: null };
-  const more = expanded ? legacy : [];
-  return { rows, total: rows.length + 1 + more.length, mixed: false, more };
+  return { rows, total: rows.length + 1, mixed: false, more: legacy };
 }
 
 /** The tab strip: Favourites when the caller keeps them, then one tab per agent's mark. */
@@ -319,6 +317,97 @@ function AgentModelEffortFoot<V extends string>({
  * />
  * ```
  */
+/**
+ * The agent's earlier models, in a list beside the popup that opens off its
+ * More models row, the way a menu opens a submenu: the pointer opens it by
+ * passing over the row, the keys with → or Enter. Opened by the keys, the
+ * focus goes into it: ↑ ↓ walk it, Enter picks, ← or Escape go back to the
+ * search. The current model wears the check.
+ */
+function AgentModelMore({
+  anchor,
+  rows,
+  value,
+  focus,
+  label,
+  onPick,
+  onClose,
+}: {
+  anchor: HTMLElement;
+  rows: Row[];
+  value: Engine;
+  focus: boolean;
+  label: string;
+  onPick: (row: Row) => void;
+  /** `refocus`: the keys closed it, so the focus goes back to the search. */
+  onClose: (refocus: boolean) => void;
+}) {
+  const first = React.useRef<HTMLButtonElement>(null);
+
+  function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    const items = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'),
+    );
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    const move = (to: number) => {
+      event.preventDefault();
+      items[(to + items.length) % items.length]?.focus();
+    };
+    switch (event.key) {
+      case 'ArrowDown':
+        return move(at + 1);
+      case 'ArrowUp':
+        return move(at - 1);
+      case 'Home':
+        return move(0);
+      case 'End':
+        return move(items.length - 1);
+      case 'ArrowLeft':
+      case 'Escape':
+        event.preventDefault();
+        event.stopPropagation();
+        onClose(true);
+    }
+  }
+
+  return (
+    <Popover open onOpenChange={(next) => !next && onClose(false)}>
+      <PopoverContent
+        anchor={anchor}
+        side="right"
+        align="start"
+        sideOffset={8}
+        alignOffset={-4}
+        initialFocus={focus ? first : false}
+        finalFocus={false}
+        className="w-auto min-w-40 gap-0 rounded-md border-0 p-1 shadow-popover"
+      >
+        <div role="menu" aria-label={label} className="flex flex-col" onKeyDown={onKeyDown}>
+          {rows.map((row, index) => {
+            const on = value.agent === row.agent.id && value.model === (row.model?.value ?? null);
+            return (
+              <button
+                key={rowKey(row)}
+                ref={index === 0 ? first : undefined}
+                type="button"
+                role="menuitemradio"
+                aria-checked={on}
+                onClick={() => onPick(row)}
+                className="flex h-8 items-center gap-3 rounded-sm px-2.5 text-left text-[13px] text-fg outline-none hover:bg-hover-surface focus-visible:bg-hover-surface"
+              >
+                <span className="min-w-0 flex-1 truncate">{row.model?.label ?? row.agent.label}</span>
+                <span className="flex w-3.5 shrink-0 justify-center text-link">
+                  {on ? <CheckIcon className="size-3.5" strokeWidth={2.5} aria-hidden /> : null}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function AgentModelSelect<V extends string = string>({
   agents,
   value,
@@ -359,8 +448,12 @@ function AgentModelSelect<V extends string = string>({
   const [open, setOpen] = React.useState(false);
   const [tab, setTab] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState('');
-  // Null until the reader toggles it: open when the current model is a legacy one.
-  const [moreOpen, setMoreOpen] = React.useState<boolean | null>(null);
+  // The list beside the popup that More models opens; `keys` when the keys
+  // opened it, so the focus goes into it, rather than the pointer passing.
+  const [moreOpen, setMoreOpen] = React.useState<false | 'keys' | 'pointer'>(false);
+  const [moreRow, setMoreRow] = React.useState<HTMLElement | null>(null);
+  // The search the keys come back to when the list closes.
+  const searchRef = React.useRef<HTMLElement | null>(null);
   // The effort the popup opened on, named by the button until it closes.
   const [heldEffort, setHeldEffort] = React.useState<V | null>(null);
 
@@ -368,17 +461,10 @@ function AgentModelSelect<V extends string = string>({
   const currentModel = current?.models.find((model) => model.value === value.model);
   const term = query.trim().toLowerCase();
   const shownTab = tab ?? value.agent;
-  const shownAgent = agents.find((agent) => agent.id === shownTab);
-  const expanded =
-    moreOpen ??
-    (shownTab === value.agent &&
-      Boolean(shownAgent?.models.some((model) => model.legacy && model.value === value.model)));
-  const { rows, total, mixed, more } = rowsFor(agents, {
-    term,
-    tab: shownTab,
-    favourites,
-    expanded,
-  });
+  const { rows, total, mixed, more } = rowsFor(agents, { term, tab: shownTab, favourites });
+  const pickedMore = more?.find(
+    (row) => row.agent.id === value.agent && row.model?.value === value.model,
+  );
   const tabs = [
     ...(onFavouritesChange ? [{ id: FAVOURITES, label: label.favourites }] : []),
     ...agents.map((agent) => ({ id: agent.id, label: agent.label })),
@@ -390,7 +476,7 @@ function AgentModelSelect<V extends string = string>({
     if (!next) {
       setTab(null);
       setQuery('');
-      setMoreOpen(null);
+      setMoreOpen(false);
     }
     onOpenChangeProp?.(next);
   }
@@ -398,7 +484,7 @@ function AgentModelSelect<V extends string = string>({
   function pickTab(id: string) {
     setTab(id);
     setQuery('');
-    setMoreOpen(null);
+    setMoreOpen(false);
   }
 
   /**
@@ -421,7 +507,8 @@ function AgentModelSelect<V extends string = string>({
       ? `${row.model.label} · ${row.agent.label}`
       : (row.model?.label ?? row.agent.label);
     return (
-      <div key={key} className="flex items-center">
+      // The pointer on another row closes the list More models opened.
+      <div key={key} className="flex items-center" onPointerEnter={() => setMoreOpen(false)}>
         <ChipSelectItem
           density="engine"
           selected={value.agent === row.agent.id && value.model === (row.model?.value ?? null)}
@@ -521,28 +608,56 @@ function AgentModelSelect<V extends string = string>({
         >
           {rows.map(renderRow)}
           {more ? (
-            <ChipSelectItem
-              density="engine"
-              role="button"
-              aria-expanded={expanded}
-              drills={!expanded}
-              className="text-fg-muted"
-              trailing={
-                expanded ? (
-                  <ChevronDownIcon className="size-3.5 shrink-0" aria-hidden />
-                ) : (
-                  <ChevronRightIcon className="size-3.5 shrink-0" aria-hidden />
-                )
-              }
-              onClick={() => setMoreOpen(!expanded)}
-            >
-              {label.moreModels}
-            </ChipSelectItem>
+            <div ref={setMoreRow}>
+              <ChipSelectItem
+                density="engine"
+                role="button"
+                aria-haspopup="menu"
+                aria-label={label.moreModels}
+                aria-expanded={moreOpen !== false}
+                drills
+                className={cn('text-fg-muted', moreOpen && 'bg-hover-surface')}
+                trailing={
+                  <span className="flex min-w-0 items-center gap-1.5 text-xs">
+                    {pickedMore?.model ? (
+                      <span className="truncate text-fg">{pickedMore.model.label}</span>
+                    ) : null}
+                    <ChevronRightIcon className="size-3.5 shrink-0" aria-hidden />
+                  </span>
+                }
+                onPointerEnter={() => {
+                  if (!moreOpen) setMoreOpen('pointer');
+                }}
+                onClick={(event) => {
+                  // A click from the keys (→, Enter) has no pointer detail.
+                  searchRef.current = document.activeElement as HTMLElement | null;
+                  setMoreOpen(event.detail === 0 ? 'keys' : 'pointer');
+                }}
+              >
+                {label.moreModels}
+              </ChipSelectItem>
+            </div>
           ) : null}
-          {more?.map(renderRow)}
         </ChipSelectList>
         </ChipSelectCombobox>
         {effort ? <AgentModelEffortFoot effort={effort} labels={label} /> : null}
+        {more && moreOpen && moreRow ? (
+          <AgentModelMore
+            anchor={moreRow}
+            rows={more}
+            value={value}
+            focus={moreOpen === 'keys'}
+            label={label.moreModels}
+            onPick={(row) => {
+              onValueChange({ agent: row.agent.id, model: row.model?.value ?? null });
+              onOpenChange(false);
+            }}
+            onClose={(refocus) => {
+              setMoreOpen(false);
+              if (refocus) searchRef.current?.focus();
+            }}
+          />
+        ) : null}
       </ChipSelectPopup>
     </Popover>
   );
