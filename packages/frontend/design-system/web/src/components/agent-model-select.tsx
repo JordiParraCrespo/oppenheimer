@@ -393,7 +393,7 @@ function AgentModelMore({
                 role="menuitemradio"
                 aria-checked={on}
                 onClick={() => onPick(row)}
-                className="flex h-8 items-center gap-3 rounded-sm px-2.5 text-left text-[13px] text-fg outline-none hover:bg-hover-surface focus-visible:bg-hover-surface"
+                className="flex h-(--control-h-md) items-center gap-3 rounded-sm px-2.5 text-left text-[13px] text-fg outline-none hover:bg-hover-surface focus-visible:bg-hover-surface"
               >
                 <span className="min-w-0 flex-1 truncate">{row.model?.label ?? row.agent.label}</span>
                 <span className="flex w-3.5 shrink-0 justify-center text-link">
