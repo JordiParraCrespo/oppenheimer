@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 const SOURCE_ROOT = resolve(__dirname, '../..');
 
 /**
- * The TypeORM CLI and the seed find entities by `entityGlobs`, one module's
+ * The TypeORM CLI and the seed find entities (`@Entity`, `@ViewEntity`,
+ * `@ChildEntity`, an `EntitySchema`) by `entityGlobs`, one module's
  * `database/*.orm-entity.ts` at a time. An entity declared anywhere else is
  * still registered by the app through `forFeature`, but the CLI never sees it:
  * `migration:generate` would diff the schema without it and the seed could
@@ -18,7 +19,11 @@ describe('entity paths', () => {
       .filter(
         (file) => file.endsWith('.ts') && !file.endsWith('.spec.ts') && !file.includes('__tests__'),
       )
-      .filter((file) => /@Entity\(/.test(readFileSync(resolve(SOURCE_ROOT, file), 'utf8')));
+      .filter((file) =>
+        /@(Entity|ViewEntity|ChildEntity)\(|new EntitySchema\b/.test(
+          readFileSync(resolve(SOURCE_ROOT, file), 'utf8'),
+        ),
+      );
     const misplaced = declaring.filter(
       (file) => !/^[^/]+\/database\/[^/]+\.orm-entity\.ts$/.test(file),
     );
