@@ -125,6 +125,18 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
     return shared;
   }
 
+  async saveShareApproval(artifact: ArtifactEntity, approvalId: string): Promise<boolean> {
+    // PK_artifact. Only while the link read is still the open one; an approval already
+    // recorded is left as it is, so two runs of one job both answer the link.
+    const [, affected]: [unknown[], number] = await this.repository.manager.query(
+      `UPDATE artifact SET "shareApprovalIds" = CASE WHEN $4::uuid = ANY("shareApprovalIds")
+          THEN "shareApprovalIds" ELSE array_append("shareApprovalIds", $4::uuid) END
+        WHERE id = $1 AND "organizationId" = $2 AND "shareSlug" = $3`,
+      [artifact.id, artifact.organizationId, artifact.shareSlug, approvalId],
+    );
+    return affected === 1;
+  }
+
   async saveUnshare(artifact: ArtifactEntity): Promise<boolean> {
     const unshared = await this.outbox.transaction(async (manager) => {
       // PK_artifact.

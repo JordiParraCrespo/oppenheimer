@@ -72,7 +72,8 @@ what we took and what we did not is §5.
   link: the page keeps every approval that opened a link to it
   (`shareApprovalIds`, kept when a link is stopped), so the approvals queue
   running a job again after the person stopped that link opens nothing,
-  whatever was shared and stopped in between.
+  whatever was shared and stopped in between. An approval that got back a
+  link already open (the person had shared the page) is kept against it too.
 - **Who shares.** The person, from the page's bar: Share opens a popover
   with who has access (the person, as owner) and General access, **Only
   you** or **Anyone with the link**, which opens or closes the link the

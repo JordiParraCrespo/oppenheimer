@@ -39,7 +39,10 @@ function artifact({
   });
 }
 
-function setup(reads: (ArtifactEntity | null)[], { won = true, off = [] as string[] } = {}) {
+function setup(
+  reads: (ArtifactEntity | null)[],
+  { won = true, off = [] as string[], stillOpen = true } = {},
+) {
   const queue = [...reads];
   const artifacts = {
     findOne: vi.fn(async () => {
@@ -47,6 +50,7 @@ function setup(reads: (ArtifactEntity | null)[], { won = true, off = [] as strin
       return next ? Some(next) : None;
     }),
     saveShare: vi.fn(async (_artifact: ArtifactEntity) => won),
+    saveShareApproval: vi.fn(async (_artifact: ArtifactEntity, _approvalId: string) => stillOpen),
   } satisfies Partial<ArtifactRepositoryPort>;
   const flags = { isEnabled: vi.fn((key: string) => !off.includes(key)) };
   const handler = new ShareArtifactCommandHandler(
@@ -104,6 +108,29 @@ describe('ShareArtifactCommandHandler', () => {
 
     await expect(share('bot-1', null, 'approval-1').catch(code)).resolves.toBe('ARTIFACTS_004');
     expect(artifacts.saveShare).not.toHaveBeenCalled();
+  });
+
+  it('records an approval that got back a link already open, so its retry stays spent', async () => {
+    const { artifacts, share } = setup([artifact({ shareSlug: 'q3Yx8vK2mP0aL7nR4tW9sB' })]);
+
+    await expect(share('bot-1', null, 'approval-1')).resolves.toBe('q3Yx8vK2mP0aL7nR4tW9sB');
+    expect(artifacts.saveShareApproval).toHaveBeenCalledWith(expect.anything(), 'approval-1');
+    expect(artifacts.saveShare).not.toHaveBeenCalled();
+  });
+
+  it('refuses an approval whose open link closed before it was recorded', async () => {
+    const { share } = setup([artifact({ shareSlug: 'q3Yx8vK2mP0aL7nR4tW9sB' })], {
+      stillOpen: false,
+    });
+
+    await expect(share('bot-1', null, 'approval-1').catch(code)).resolves.toBe('ARTIFACTS_004');
+  });
+
+  it('records nothing for the person sharing a page already shared', async () => {
+    const { artifacts, share } = setup([artifact({ shareSlug: 'q3Yx8vK2mP0aL7nR4tW9sB' })]);
+
+    await expect(share()).resolves.toBe('q3Yx8vK2mP0aL7nR4tW9sB');
+    expect(artifacts.saveShareApproval).not.toHaveBeenCalled();
   });
 
   it('lets a new approval share a page an earlier one shared and the person stopped', async () => {

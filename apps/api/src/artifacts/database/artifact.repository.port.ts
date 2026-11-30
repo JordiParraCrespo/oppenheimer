@@ -31,6 +31,14 @@ export interface ArtifactRepositoryPort {
    */
   saveShare(artifact: ArtifactEntity, approvalId: string | null): Promise<boolean>;
 
+  /**
+   * Records `approvalId` against the link the artifact had when read, when a
+   * bot's approved share got back a link that was already open: from then on
+   * that approval opens no other. Whether that link is still the open one; a
+   * stop in between answers false and records nothing.
+   */
+  saveShareApproval(artifact: ArtifactEntity, approvalId: string): Promise<boolean>;
+
   /** Closes the artifact's link. Whether the artifact is still there. */
   saveUnshare(artifact: ArtifactEntity): Promise<boolean>;
 

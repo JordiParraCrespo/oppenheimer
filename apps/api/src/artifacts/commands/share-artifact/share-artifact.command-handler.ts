@@ -22,7 +22,9 @@ import { ShareArtifactCommand } from './share-artifact.command';
  * address back. An approval opens one link: the approvals queue runs a job
  * again when it died after the share and before its result was saved, and
  * that run must not reopen a link the person stopped meanwhile, so it is
- * refused the same way, and the write is conditioned on it too.
+ * refused the same way, and the write is conditioned on it too. An approval
+ * that gets back a link already open is recorded against it as well, so its
+ * run again after the person stops that link opens nothing either.
  */
 @CommandHandler(ShareArtifactCommand)
 export class ShareArtifactCommandHandler implements ICommandHandler<ShareArtifactCommand, string> {
@@ -42,14 +44,23 @@ export class ShareArtifactCommandHandler implements ICommandHandler<ShareArtifac
     const artifact = await this.load(organizationId, artifactId, botId);
     const decided = revision ?? artifact.revision;
     if (artifact.revision !== decided || artifact.spentBy(approvalId)) throw changed(artifactId);
-    if (artifact.shareSlug !== null) return artifact.shareSlug;
+    if (artifact.shareSlug !== null) return this.answerOpen(artifact, approvalId);
     const minted = artifact.share(approvalId);
     if (await this.artifacts.saveShare(artifact, approvalId)) return minted;
     const current = await this.load(organizationId, artifactId, botId);
     if (current.revision !== decided || current.shareSlug === null || current.spentBy(approvalId)) {
       throw changed(artifactId);
     }
-    return current.shareSlug;
+    return this.answerOpen(current, approvalId);
+  }
+
+  /** The link already open, once a bot's approval is recorded against it. */
+  private async answerOpen(artifact: ArtifactEntity, approvalId: string | null): Promise<string> {
+    const slug = artifact.shareSlug;
+    if (slug === null) throw changed(artifact.id);
+    if (approvalId === null || artifact.shareApprovalIds.includes(approvalId)) return slug;
+    if (await this.artifacts.saveShareApproval(artifact, approvalId)) return slug;
+    throw changed(artifact.id);
   }
 
   private async load(

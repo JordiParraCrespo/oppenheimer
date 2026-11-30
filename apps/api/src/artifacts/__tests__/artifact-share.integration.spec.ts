@@ -146,4 +146,22 @@ describe('Artifact share (integration)', () => {
     expect(await artifacts.saveShare(stale, first)).toBe(false);
     expect((await read(page.id)).shareSlug).toBeNull();
   });
+
+  it('keeps spent an approval that only got back the link already open', async () => {
+    const approvalId = randomUUID();
+    const page = await published();
+    page.share(null);
+    expect(await artifacts.saveShare(page, null)).toBe(true);
+    const open = await read(page.id);
+    expect(await artifacts.saveShareApproval(open, approvalId)).toBe(true);
+    expect(await artifacts.saveShareApproval(open, approvalId)).toBe(true);
+    expect((await read(page.id)).shareApprovalIds).toEqual([approvalId]);
+
+    const shared = await read(page.id);
+    shared.unshare();
+    expect(await artifacts.saveUnshare(shared)).toBe(true);
+    expect((await read(page.id)).spentBy(approvalId)).toBe(true);
+    // Recording against a link that is no longer open answers that it is gone.
+    expect(await artifacts.saveShareApproval(open, randomUUID())).toBe(false);
+  });
 });
