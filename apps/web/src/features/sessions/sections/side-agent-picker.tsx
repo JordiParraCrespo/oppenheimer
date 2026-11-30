@@ -1,5 +1,11 @@
 import { Callout } from '@oppenheimer/design-system-web';
-import { useStoredList } from '@oppenheimer/frontend-web';
+import {
+  AgentSelect,
+  effortChoiceFor,
+  PermissionSelect,
+  useModelFavourites,
+  useStoredList,
+} from '@oppenheimer/frontend-web';
 import {
   CODING_AGENTS,
   type CodingAgentId,
@@ -11,17 +17,9 @@ import {
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AgentSelect } from '../components/agent-select';
-import { PermissionSelect } from '../components/permission-select';
 import { SideAgentComposer } from '../components/side-agent-composer';
-import { useModelFavourites } from '../hooks/use-model-favourites';
 import { AGENT_CHOICES_KEY, shownAgents } from '../lib/agent-choices';
-import {
-  defaultModelFor,
-  effortChoiceFor,
-  launchControlsFor,
-  toEngineAgents,
-} from '../lib/session-options';
+import { defaultModelFor, launchControlsFor, toEngineAgents } from '../lib/session-options';
 import { agentsBeside, type SideEngine } from '../lib/side-pane';
 
 /**

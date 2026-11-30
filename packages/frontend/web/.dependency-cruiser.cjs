@@ -12,6 +12,7 @@ module.exports = require('@oppenheimer/tsconfig/depcruise/frontend-kit.cjs')({
     'chat',
     'desktop',
     'visual',
+    'launch',
   ],
   middle: ['layout', 'pairing'],
   top: ['shell', 'auth'],

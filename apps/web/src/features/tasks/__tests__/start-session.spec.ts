@@ -46,6 +46,9 @@ function values(overrides: Partial<StartSessionValues> = {}): StartSessionValues
     hostId: 'h-1',
     agent: 'codex',
     model: null,
+    permission: 'auto',
+    effort: null,
+    branch: null,
     ...overrides,
   };
 }
@@ -65,6 +68,38 @@ describe('the body Start session sends', () => {
         prompt: 'Fix the login',
       },
     });
+  });
+
+  it('sends the permission level, effort and branch picked, as New session does', () => {
+    const body = toStartSession(
+      values({
+        agent: 'claude-code',
+        model: 'claude-opus-5-5',
+        permission: 'ask',
+        effort: 'high',
+        branch: 'release/2.1',
+      }),
+      repositories,
+    );
+    expect(body).toMatchObject({
+      session: {
+        checkouts: [{ ...checkout, baseBranch: 'release/2.1' }],
+        launch: { model: 'claude-opus-5-5', permission: 'ask', effort: 'high' },
+      },
+    });
+  });
+
+  it('never sends an effort the model lacks, nor a permission level to an agent that takes none', () => {
+    // Haiku under Claude Code takes no effort; a pick left from Opus is dropped.
+    expect(
+      toStartSession(
+        values({ agent: 'claude-code', model: 'claude-haiku-4-5', effort: 'high' }),
+        repositories,
+      ),
+    ).not.toHaveProperty('session.launch.effort');
+    expect(
+      toStartSession(values({ agent: 'shell', permission: 'full' }), repositories),
+    ).not.toHaveProperty('session.launch.permission');
   });
 
   it('starts Claude Code in its cloud from the host, with no permission level', () => {

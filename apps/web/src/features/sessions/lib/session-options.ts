@@ -1,7 +1,6 @@
 import type {
   AgentOption,
   ChipSelectOption,
-  EffortStop,
   RepositoryOption,
   RepositoryScope,
 } from '@oppenheimer/design-system-web';
@@ -19,15 +18,14 @@ import {
   type StartCloudSessionInput,
   shortName,
 } from '@oppenheimer/frontend-consumer';
+import { effortChoiceFor } from '@oppenheimer/frontend-web';
 import {
   CODING_AGENT_IDS,
   CODING_AGENTS,
   type CodingAgentId,
-  effortFor,
   HOST_CLOUD_AGENT_IDS,
   type HostCloudAgentId,
   isHostCloudAgent,
-  type SessionEffort,
   type SessionPermission,
 } from '@oppenheimer/shared/agents';
 import {
@@ -335,17 +333,6 @@ export function toRepositoryOptions(
   }));
 }
 
-export function toBranchOptions(
-  branches: readonly BranchEntity[],
-  labels: { default: string },
-): ChipSelectOption[] {
-  return branches.map((branch) => ({
-    value: branch.name,
-    label: branch.name,
-    description: branch.isDefault ? labels.default : undefined,
-  }));
-}
-
 /**
  * The agents, as the engine button's two panes.
  *
@@ -403,36 +390,6 @@ export function launchControlsFor(agent: CodingAgentId): LaunchControls {
 export type EffortPicks = Partial<Record<CodingAgentId, string>>;
 
 /**
- * What the effort slider draws for a draft, and whether it is sent.
- *
- * `levels` are the model's, in its own order. `value` is the pick for this
- * agent when the model offers it, and `chosen` says it is sent. Otherwise —
- * nothing picked, or a pick this model does not have (`ultra` on Sol, then a
- * switch to Luna) — the knob shows the model's own default and nothing is
- * sent: the CLI runs as it would unasked, and the pick stays as it was for a
- * model that has it. Null when the model takes no effort, and the slider is
- * hidden.
- */
-export interface EffortChoice {
-  levels: readonly SessionEffort[];
-  value: SessionEffort;
-  chosen: boolean;
-}
-
-export function effortChoiceFor(
-  agent: CodingAgentId,
-  model: string | null,
-  picked: string | undefined,
-): EffortChoice | null {
-  const effort = effortFor(agent, model);
-  if (!effort) return null;
-  const offered = effort.levels.find((level) => level === picked);
-  return offered
-    ? { levels: effort.levels, value: offered, chosen: true }
-    : { levels: effort.levels, value: effort.default, chosen: false };
-}
-
-/**
  * The foot row as `POST /sessions` takes it: only the controls this agent and
  * model have. A level the composer still holds from the last agent is dropped
  * rather than sent, so a blank terminal records no permission at all, and an
@@ -451,13 +408,6 @@ export function toLaunchInput(draft: {
     ...(controls.permission ? { permission: draft.permission } : {}),
     ...(effort?.chosen ? { effort: effort.value } : {}),
   };
-}
-
-export function toEffortStops(
-  levels: readonly SessionEffort[],
-  labels: Record<SessionEffort, string>,
-): EffortStop<SessionEffort>[] {
-  return levels.map((level) => ({ value: level, label: labels[level] }));
 }
 
 /**

@@ -8,11 +8,14 @@ import {
   type TaskEntity,
 } from '@oppenheimer/frontend-consumer';
 import { HOST_HOME, type StartTaskSessionVariables } from '@oppenheimer/frontend-consumer/react';
+import { effortChoiceFor } from '@oppenheimer/frontend-web';
 import {
   CODING_AGENTS,
   type CodingAgentId,
   DEFAULT_SESSION_PERMISSION,
   isCodingAgentId,
+  type SessionEffort,
+  type SessionPermission,
 } from '@oppenheimer/shared/agents';
 import {
   AUTOMATION_PLACE_RULES,
@@ -40,6 +43,16 @@ export interface StartSessionValues {
   agent: CodingAgentId;
   /** At a vendor, one of the vendor's models; null is the vendor's own pick. */
   model: string | null;
+  /** What the agent may do on the host without asking, as New session's menu; sent where the agent takes one. */
+  permission: SessionPermission;
+  /**
+   * The effort the slider was moved to; null is the model's own. Sent only
+   * where the model offers it (`effortChoiceFor`), so a pick left from another
+   * model is not.
+   */
+  effort: SessionEffort | null;
+  /** The branch the worktree starts from; null is the repository's base branch. */
+  branch: string | null;
 }
 
 /** The body Start session sends, without what the dialog itself adds. */
@@ -279,15 +292,19 @@ export function startDefaults(
     hostId: host?.id ?? '',
     agent,
     model: defaultModelFor(agent),
+    permission: DEFAULT_SESSION_PERMISSION,
+    effort: null,
+    branch: null,
   };
 }
 
 /**
  * The body the choices make, from the one repository picked among
- * `repositories` (`startRepositories`), on its base branch:
- * - on a host, the launch New session would send for this agent unpicked —
- *   the default permission level (`auto`) where the agent takes one, the
- *   CLI's own effort; with no repository, a folder session in the host's
+ * `repositories` (`startRepositories`), on the branch picked, else its base
+ * branch:
+ * - on a host, the launch New session sends: the permission level picked
+ *   where the agent takes one, the effort picked where the model offers it
+ *   (else the CLI's own); with no repository, a folder session in the host's
  *   home (`HOST_HOME`, which the start asks the host for);
  * - in Claude Code's cloud, New session's `cloud: true` body from the host,
  *   on a task (the cloud takes no permission level);
@@ -308,7 +325,7 @@ export function toStartSession(
   const checkout = repository && {
     installationId: repository.installationId,
     githubRepoId: repository.githubRepoId,
-    baseBranch: repository.baseBranch,
+    baseBranch: values.branch ?? repository.baseBranch,
   };
   if (isVendorPlace(values.place) && prompt && checkout) {
     return {
@@ -325,7 +342,7 @@ export function toStartSession(
   const common = {
     hostId: values.hostId,
     agent,
-    launch: cloud ? { model: values.model } : hostLaunch(agent, values.model),
+    launch: cloud ? { model: values.model } : hostLaunch(agent, values),
     prompt,
   };
   if (!checkout) return { session: { ...common, folder: HOST_HOME } };
@@ -339,12 +356,22 @@ export function toStartSession(
   };
 }
 
-/** A session the host runs: the model, and the default permission level where the agent takes one. */
-function hostLaunch(agent: CodingAgentId, model: string | null) {
+/** A session the host runs: the model, the permission level where the agent takes one, the effort where the model does. */
+function hostLaunch(
+  agent: CodingAgentId,
+  values: Pick<StartSessionValues, 'model' | 'permission' | 'effort'>,
+) {
+  const effort = effortChoiceFor(agent, values.model, values.effort ?? undefined);
   return {
-    model,
-    ...(CODING_AGENTS[agent].launch.permission ? { permission: DEFAULT_SESSION_PERMISSION } : {}),
+    model: values.model,
+    ...(takesPermission(agent) ? { permission: values.permission } : {}),
+    ...(effort?.chosen ? { effort: effort.value } : {}),
   };
+}
+
+/** Whether the agent takes a permission level: the menu is drawn, and the level sent, only then. */
+export function takesPermission(agent: CodingAgentId): boolean {
+  return CODING_AGENTS[agent].launch.permission !== undefined;
 }
 
 export function asAgent(value: string): CodingAgentId | null {

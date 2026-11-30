@@ -1,5 +1,4 @@
 import {
-  AgentModelSelect,
   Button,
   Callout,
   ChipSelect,
@@ -10,9 +9,12 @@ import {
 } from '@oppenheimer/design-system-web';
 import { Cloud, Cpu, GitBranch } from '@oppenheimer/design-system-web/icons';
 import {
+  AgentSelect,
   DictationField,
   dictateIntoField,
   ErrorAlert,
+  effortChoiceFor,
+  PermissionSelect,
   type ResolvedErrorMessage,
   type VoiceInput,
 } from '@oppenheimer/frontend-web';
@@ -31,6 +33,7 @@ import {
   type StartRepository,
   type StartSessionValues,
   startReadiness,
+  takesPermission,
 } from '../lib/start-session';
 
 /**
@@ -44,6 +47,10 @@ import {
  * a task; in Claude Code's cloud each host names the claude.ai account it would run on,
  * and the picked one is said under the chips. ⌘↩ starts. `offline` is the note for a host
  * that is away, and the button then reads Queue session. The prompt can be dictated.
+ *
+ * The rest is New session's foot row, with the same pickers: the branch the worktree
+ * starts from (`branch` draws it for the picked repository), and on a host the
+ * permission level where the agent takes one and the effort where the model does.
  *
  * Validated with React Hook Form's own rules: the body the API checks is built
  * from these choices (`toStartSession`), not typed into them.
@@ -60,6 +67,10 @@ export function StartSessionForm({
   offline,
   homeOffline,
   account,
+  branch,
+  favourites,
+  onFavouritesChange,
+  onConfigureAgents,
   voice,
   pending,
   error,
@@ -86,6 +97,17 @@ export function StartSessionForm({
   homeOffline: (hostId: string) => ReactNode;
   /** The line naming the claude.ai account a session the picked host starts runs on. */
   account: (hostId: string) => ReactNode;
+  /** The branch chip for the picked repository; null is its base branch. */
+  branch: (
+    repository: StartRepository,
+    value: string | null,
+    onValueChange: (branch: string) => void,
+  ) => ReactNode;
+  /** The engine picker's starred models, New session's. */
+  favourites: readonly string[];
+  onFavouritesChange: (favourites: string[]) => void;
+  /** Opens where the reader chooses which agents the picker holds. */
+  onConfigureAgents: () => void;
   voice: VoiceInput;
   pending: boolean;
   error: ResolvedErrorMessage | null;
@@ -99,7 +121,10 @@ export function StartSessionForm({
   const hostId = useWatch({ control, name: 'hostId' });
   const place = useWatch({ control, name: 'place' });
   const promptEmpty = useWatch({ control, name: 'prompt', compute: (prompt) => !prompt.trim() });
-  const noRepository = useWatch({ control, name: 'repository', compute: (id) => id === null });
+  const repositoryId = useWatch({ control, name: 'repository' });
+  const noRepository = repositoryId === null;
+  const picked = repositories.find((row) => row.key === repositoryId);
+  const agent = useWatch({ control, name: 'agent' });
   const rule = AUTOMATION_PLACE_RULES[place];
   const { hold, queues } = startReadiness({
     place,
@@ -141,7 +166,11 @@ export function StartSessionForm({
           render={({ field }) => (
             <ChipSelect
               value={field.value ?? NO_REPOSITORY}
-              onValueChange={(value) => field.onChange(value === NO_REPOSITORY ? null : value)}
+              onValueChange={(value) => {
+                field.onChange(value === NO_REPOSITORY ? null : value);
+                // A branch belongs to one repository.
+                setValue('branch', null);
+              }}
               options={repositoryOptions}
               icon={<GitBranch />}
               aria-label={t('tasks.start.repository')}
@@ -156,6 +185,13 @@ export function StartSessionForm({
             />
           )}
         />
+        {picked ? (
+          <Controller
+            control={control}
+            name="branch"
+            render={({ field }) => <>{branch(picked, field.value, field.onChange)}</>}
+          />
+        ) : null}
         <Controller
           control={control}
           name="place"
@@ -212,28 +248,49 @@ export function StartSessionForm({
                 control={control}
                 name="model"
                 render={({ field: model }) => (
-                  <AgentModelSelect
-                    // A place that names its agent offers that one alone.
-                    agents={toAgentOptions().filter(
-                      (option) => rule.agent === null || option.id === rule.agent,
+                  <Controller
+                    control={control}
+                    name="effort"
+                    render={({ field: effort }) => (
+                      <AgentSelect
+                        // A place that names its agent offers that one alone.
+                        agents={toAgentOptions().filter(
+                          (option) => rule.agent === null || option.id === rule.agent,
+                        )}
+                        value={{ agent: field.value, model: model.value }}
+                        onValueChange={(next) => {
+                          const agent = asAgent(next.agent);
+                          if (!agent) return;
+                          field.onChange(agent);
+                          model.onChange(next.model);
+                        }}
+                        favourites={favourites}
+                        onFavouritesChange={onFavouritesChange}
+                        // The cloud runs at its own effort; only a host's CLI takes one.
+                        effort={
+                          rule.host === 'runs'
+                            ? effortChoiceFor(field.value, model.value, effort.value ?? undefined)
+                            : null
+                        }
+                        onEffortChange={effort.onChange}
+                        onConfigure={onConfigureAgents}
+                      />
                     )}
-                    value={{ agent: field.value, model: model.value }}
-                    onValueChange={(next) => {
-                      const agent = asAgent(next.agent);
-                      if (!agent) return;
-                      field.onChange(agent);
-                      model.onChange(next.model);
-                    }}
-                    aria-label={t('tasks.start.agent')}
-                    searchPlaceholder={t('tasks.start.agentSearch')}
-                    emptyText={(query) => t('tasks.start.agentEmpty', { query })}
-                    labels={{ moreModels: t('sessions.new.agent.moreModels') }}
                   />
                 )}
               />
             )}
           />
         )}
+        {rule.host === 'runs' && takesPermission(agent) ? (
+          <Controller
+            control={control}
+            name="permission"
+            render={({ field }) => (
+              <PermissionSelect value={field.value} onValueChange={field.onChange} />
+            )}
+          />
+        ) : null}
       </div>
       {hostId && rule.host === 'starts' ? account(hostId) : null}
       {hold === 'task' ? <Callout>{t('tasks.start.cloudNeedsTask')}</Callout> : null}

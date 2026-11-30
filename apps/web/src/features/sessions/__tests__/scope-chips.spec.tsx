@@ -1,6 +1,6 @@
+import { BranchSelect } from '@oppenheimer/frontend-web';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BranchSelect } from '../components/branch-select';
 import { PlaceSelect } from '../components/place-select';
 import { RepositoryBranchSelect } from '../components/repository-branch-select';
 
@@ -13,6 +13,8 @@ import { RepositoryBranchSelect } from '../components/repository-branch-select';
  */
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
+  // The kit's i18n concern registers itself on import.
+  initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 
 afterEach(cleanup);

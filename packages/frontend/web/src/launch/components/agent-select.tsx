@@ -1,7 +1,7 @@
 import { AgentModelSelect, type AgentOption, type Engine } from '@oppenheimer/design-system-web';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import { useTranslation } from 'react-i18next';
-import { type EffortChoice, toEffortStops } from '../lib/session-options';
+import { type EffortChoice, toEffortStops } from '../lib/effort';
 
 /**
  * The composer's engine button: the agent, its model and how hard it

@@ -1,6 +1,6 @@
+import { AgentSelect } from '@oppenheimer/frontend-web';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AgentSelect } from '../components/agent-select';
 import { toEngineAgents } from '../lib/session-options';
 
 /**
@@ -12,6 +12,8 @@ import { toEngineAgents } from '../lib/session-options';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
+  // The kit's i18n concern registers itself on import.
+  initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 
 afterEach(cleanup);

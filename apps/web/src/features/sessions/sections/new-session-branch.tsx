@@ -1,9 +1,9 @@
 import { useRepositoryBranchesFor } from '@oppenheimer/frontend-consumer/react';
+import { BranchSelect, toBranchOptions } from '@oppenheimer/frontend-web';
 import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { BranchSelect } from '../components/branch-select';
 import { useNewSessionDraft } from '../hooks/use-new-session-form';
-import { parseRepositoryKey, toBranchOptions } from '../lib/session-options';
+import { parseRepositoryKey } from '../lib/session-options';
 
 /**
  * The lone branch chip, bound to the draft's scope.
