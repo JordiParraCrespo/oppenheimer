@@ -142,3 +142,12 @@ export function withPlaceholdersCapped<T extends { placeholder: boolean }>(
   let room = last - tabs.filter((one) => !one.placeholder).length;
   return tabs.filter((one) => !one.placeholder || room-- > 0);
 }
+
+/**
+ * Whether this device keeps New session open as a tab: arriving on it opens
+ * the tab, and it stays, unlit, when the reader steps onto another, so the
+ * strip does not reflow; its close or the session it creates shuts it. Kept
+ * as a list (`["open"]` or none) so every reader shares one value
+ * (`useStoredList`).
+ */
+export const NEW_SESSION_TAB_KEY = 'oppenheimer.sessions.tabs.new';

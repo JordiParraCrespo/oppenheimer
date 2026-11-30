@@ -150,8 +150,43 @@ describe('the tabs over Sessions', () => {
     expect(screen.queryByRole('button', { name: 'sessions.tabs.new' })).toBeNull();
     expect(window.localStorage.getItem('oppenheimer.sessions.tabs')).toBe('["session:a"]');
 
-    fireEvent.click(screen.getByRole('button', { name: 'sessions.tabs.close' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'sessions.tabs.close' })[0]);
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('keeps the New session tab open, unlit, on another tab, so the strip does not reflow, until it is closed', () => {
+    lists.sessions = [sessionEntity({ id: 'a', name: 'Fix login' })];
+    openFirst('a');
+    render(<SessionTabs shown={null} bot={noBot} />);
+    cleanup();
+
+    render(<SessionTabs shown={{ kind: 'session', id: 'a' }} bot={noBot} />);
+    const links = screen.getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual(['Fix login', 'sessions.tabs.new']);
+    expect(links[1].getAttribute('aria-current')).toBeNull();
+    // The tab stands where the plus would: no plus beside it.
+    expect(screen.queryByRole('button', { name: 'sessions.tabs.new' })).toBeNull();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'sessions.tabs.close' })[1]);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['Fix login']);
+    expect(screen.getByRole('button', { name: 'sessions.tabs.new' })).toBeTruthy();
+  });
+
+  it('goes to the last tab when New session on screen is closed, and gives it no close when it is the only one', () => {
+    lists.sessions = [sessionEntity({ id: 'a', name: 'Fix login' })];
+    openFirst('a');
+    render(<SessionTabs shown={null} bot={noBot} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'sessions.tabs.close' })[1]);
+    expect(navigate).toHaveBeenLastCalledWith({
+      to: '/sessions/$sessionId',
+      params: { sessionId: 'a' },
+    });
+
+    cleanup();
+    window.localStorage.clear();
+    render(<SessionTabs shown={null} bot={noBot} />);
+    expect(screen.queryByRole('button', { name: 'sessions.tabs.close' })).toBeNull();
   });
 
   it('holds the place of a tab whose list is still loading, so the strip does not reflow when it lands', () => {
