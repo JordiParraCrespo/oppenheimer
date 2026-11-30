@@ -152,6 +152,38 @@ function linesOf(comment) {
   });
 }
 
+/**
+ * The comments with their non-empty lines, each line carrying the one before
+ * it when that one is adjacent: a run of `//` lines is one comment to the
+ * reader, so the line before is context.
+ */
+function withLines(comments) {
+  let previous = { line: 0, body: '' };
+  return comments.map((comment, index) => ({
+    ...comment,
+    index,
+    lines: linesOf(comment)
+      .filter(({ body }) => body)
+      .map(({ line, body }) => {
+        const before = previous.line === line - 1 ? previous.body : '';
+        previous = { line, body };
+        return { line, body, before };
+      }),
+  }));
+}
+
+/**
+ * The file's header is its first comment: an overview at the top, or after
+ * the imports and set off from the next doc by a blank line.
+ */
+function headerOf(text, [first, second]) {
+  const header =
+    first &&
+    (/^(#!.*)?\s*$/.test(text.slice(0, first.pos)) ||
+      (second && /\n[ \t]*\n/.test(text.slice(first.end, second.pos))));
+  return header ? first : null;
+}
+
 const RULE = '\\-=─━*#~';
 const PURE_RULE = new RegExp(`^[${RULE}\\s]+$`);
 const RULE_COUNT = new RegExp(`[${RULE}]`, 'g');
@@ -182,138 +214,135 @@ function inUrl(body, index) {
 const FINDING = /(?<!\w|\+\s*)F(\d{1,3})\b(?!\.\d)/g;
 const KEY_CONTEXT = /\bkey|keysym|keyboard|keycode|keystroke|press|shortcut|hotkey|\+\s*$|^\s*\+/i;
 
-function findingCodes(body, path) {
-  if (/(^|\/)desktop\//.test(path)) return [];
-  const found = [];
-  for (const match of body.matchAll(FINDING)) {
-    const before = body.slice(Math.max(0, match.index - 24), match.index);
-    const after = body.slice(match.index + match[0].length, match.index + match[0].length + 24);
-    if (KEY_CONTEXT.test(before) || KEY_CONTEXT.test(after)) continue;
-    if (new RegExp(`\\bf${match[1]}\\b`).test(body)) continue;
-    if (inCode(body, match.index) || inUrl(body, match.index)) continue;
-    found.push(match[0]);
-  }
-  return found;
-}
-
 /** A standard's section is a fixed address, not a note of ours. */
 const EXTERNAL_SPEC =
   /\b(RFC|ECMA|ISO|IEC|IEEE|IETF|W3C|WHATWG|OpenID|OAuth|POSIX|Unicode)\b|https?:\/\/|www\./i;
-
-function noteSections(body) {
-  const found = [];
-  for (const match of body.matchAll(/§\s*[\w.]*/g)) {
-    const before = body.slice(Math.max(0, match.index - 30), match.index);
-    if (EXTERNAL_SPEC.test(before) || inUrl(body, match.index)) continue;
-    found.push(match[0].trim());
-  }
-  return found;
-}
 
 const DATE = /\d{4}-\d{2}-\d{2}(?![\dT:])/g;
 const DATA_READ =
   /\b(read|re-read|fetched|refetched|retrieved|accessed|downloaded|pulled|scraped|crawled|measured|sampled|captured|checked|as of)\b[^.;]{0,40}$/i;
 
+/** A rule read line by line: `find(line)` gives the message of each hit on it. */
+const byLine = (find) => (comment) =>
+  comment.lines.flatMap((line) => find(line).map((message) => ({ line: line.line, message })));
+
+const everywhere = () => true;
+
 /**
- * The bare dates of a line, read with the line before it, since a sentence
- * that says a date is when data was read may break before the date.
+ * The standard, one row per kind. A row owns where it applies, every
+ * exception it allows and the words it reports; `find` gets one comment, its
+ * lines (each with the line before) and the file's `{ text, comments, header }`.
  */
-function decisionDates(body, previous = '') {
-  const found = [];
-  for (const match of body.matchAll(DATE)) {
-    const at = match.index;
-    const end = at + match[0].length;
-    // A date before the project's own is a calendar's fixed point (the Unix epoch), never a decision.
-    if (Number(match[0].slice(0, 4)) < 2020) continue;
-    if (inCode(body, at) || inUrl(body, at)) continue;
-    const before = body.slice(0, at);
-    if (DATA_READ.test(`${previous} ${before}`)) continue;
-    const after = body.slice(end);
-    const bare =
-      (/\(\s*$/.test(before) && /^\s*\)/.test(after)) ||
-      (/\bthe\s+$/i.test(before) && /^\s+[a-z]/i.test(after)) ||
-      /\b(on|since)\s+$/i.test(before);
-    if (bare) found.push(match[0]);
-  }
-  return found;
-}
+const RULES = [
+  {
+    kind: 'stacked-doc',
+    appliesTo: (path) => !path.endsWith('.go'),
+    find(comment, { text, comments, header }) {
+      const next = comments[comment.index + 1];
+      // The header is the file's, not a symbol's: the first doc may sit right under it.
+      if (comment === header || !next) return [];
+      const docs = comment.text.startsWith('/**') && next.text.startsWith('/**');
+      if (!docs || !/^\s*$/.test(text.slice(comment.end, next.pos))) return [];
+      return [
+        {
+          line: comment.line,
+          message: `a doc comment sits right on another (line ${next.line}): move this one onto the symbol it names, merge the two, or delete it`,
+        },
+      ];
+    },
+  },
+  {
+    kind: 'divider',
+    appliesTo: everywhere,
+    find: byLine(({ body }) => {
+      const divider = dividerOf(body);
+      if (!divider) return [];
+      return [
+        divider.label
+          ? `a divider around "${divider.label}": keep the label as a plain heading, // ${divider.label}`
+          : 'a rule line: delete it; a section that needs a heading gets one in words',
+      ];
+    }),
+  },
+  {
+    kind: 'finding-code',
+    // A desktop host is driven by keysyms, where F5 is a key, not a finding.
+    appliesTo: (path) => !/(^|\/)desktop\//.test(path),
+    find: byLine(({ body }) =>
+      [...body.matchAll(FINDING)]
+        .filter((match) => {
+          const before = body.slice(Math.max(0, match.index - 24), match.index);
+          const after = body.slice(
+            match.index + match[0].length,
+            match.index + match[0].length + 24,
+          );
+          if (KEY_CONTEXT.test(before) || KEY_CONTEXT.test(after)) return false;
+          if (new RegExp(`\\bf${match[1]}\\b`).test(body)) return false;
+          return !inCode(body, match.index) && !inUrl(body, match.index);
+        })
+        .map(
+          ([code]) =>
+            `"${code}" is a review finding's code: say what the code guards against in words`,
+        ),
+    ),
+  },
+  {
+    kind: 'note-section',
+    appliesTo: everywhere,
+    find: byLine(({ body }) =>
+      [...body.matchAll(/§\s*[\w.]*/g)]
+        .filter((match) => {
+          const before = body.slice(Math.max(0, match.index - 30), match.index);
+          return !EXTERNAL_SPEC.test(before) && !inUrl(body, match.index);
+        })
+        .map(
+          (match) =>
+            `"${match[0].trim()}" points into a note: say what the code does here, or name the code or spec that owns it`,
+        ),
+    ),
+  },
+  {
+    kind: 'decision-date',
+    // An eval records when a model was seen to fail, and the failure follows
+    // the date in words: there the date is the record, not the reason.
+    appliesTo: (path) => !(path.startsWith('scripts/evals/') || path.includes('/scripts/evals/')),
+    // The line before is read too: a sentence that says a date is when data
+    // was read may break before the date.
+    find: byLine(({ body, before: previous }) =>
+      [...body.matchAll(DATE)]
+        .filter((match) => {
+          const at = match.index;
+          // A date before the project's own is a calendar's fixed point (the Unix epoch), never a decision.
+          if (Number(match[0].slice(0, 4)) < 2020) return false;
+          if (inCode(body, at) || inUrl(body, at)) return false;
+          const before = body.slice(0, at);
+          if (DATA_READ.test(`${previous} ${before}`)) return false;
+          const after = body.slice(at + match[0].length);
+          return (
+            (/\(\s*$/.test(before) && /^\s*\)/.test(after)) ||
+            (/\bthe\s+$/i.test(before) && /^\s+[a-z]/i.test(after)) ||
+            /\b(on|since)\s+$/i.test(before)
+          );
+        })
+        .map(
+          ([date]) =>
+            `"${date}" stands in for a reason: say why the code is so, not when it was decided`,
+        ),
+    ),
+  },
+];
 
 /** Every breach of the standard in one file's text: `{ line, kind, message }`. */
 export function hitsIn(text, path = 'file.ts') {
-  const go = path.endsWith('.go');
-  const comments = go ? goComments(text) : tsComments(text, path);
-  const hits = [];
-  const hit = (line, kind, message) => hits.push({ line, kind, message });
-
-  if (!go) {
-    // The file's header is its first comment: an overview at the top, or after
-    // the imports and set off from the next doc by a blank line.
-    const [first, second] = comments;
-    const header =
-      first &&
-      (/^(#!.*)?\s*$/.test(text.slice(0, first.pos)) ||
-        (second && /\n[ \t]*\n/.test(text.slice(first.end, second.pos))));
-    for (let i = header ? 2 : 1; i < comments.length; i++) {
-      const [a, b] = [comments[i - 1], comments[i]];
-      const docs = a.text.startsWith('/**') && b.text.startsWith('/**');
-      if (docs && /^\s*$/.test(text.slice(a.end, b.pos))) {
-        hit(
-          a.line,
-          'stacked-doc',
-          `a doc comment sits right on another (line ${b.line}): move this one onto the symbol it names, merge the two, or delete it`,
-        );
-      }
-    }
-  }
-
-  let previous = { line: 0, body: '' };
-  for (const comment of comments) {
-    for (const { line, body } of linesOf(comment)) {
-      if (!body) continue;
-      // A run of `//` lines is one comment to the reader: the line before is context.
-      const before = previous.line === line - 1 ? previous.body : '';
-      previous = { line, body };
-      const divider = dividerOf(body);
-      if (divider?.label) {
-        hit(
-          line,
-          'divider',
-          `a divider around "${divider.label}": keep the label as a plain heading, // ${divider.label}`,
-        );
-      } else if (divider) {
-        hit(
-          line,
-          'divider',
-          'a rule line: delete it; a section that needs a heading gets one in words',
-        );
-      }
-      for (const code of findingCodes(body, path)) {
-        hit(
-          line,
-          'finding-code',
-          `"${code}" is a review finding's code: say what the code guards against in words`,
-        );
-      }
-      for (const section of noteSections(body)) {
-        hit(
-          line,
-          'note-section',
-          `"${section}" points into a note: say what the code does here, or name the code or spec that owns it`,
-        );
-      }
-      // An eval records when a model was seen to fail, and the failure follows
-      // the date in words: there the date is the record, not the reason.
-      const observed = path.startsWith('scripts/evals/') || path.includes('/scripts/evals/');
-      for (const date of observed ? [] : decisionDates(body, before)) {
-        hit(
-          line,
-          'decision-date',
-          `"${date}" stands in for a reason: say why the code is so, not when it was decided`,
-        );
-      }
-    }
-  }
-  return hits.sort((a, b) => a.line - b.line);
+  const comments = withLines(path.endsWith('.go') ? goComments(text) : tsComments(text, path));
+  const file = { text, comments, header: headerOf(text, comments) };
+  return RULES.filter((rule) => rule.appliesTo(path))
+    .flatMap(({ kind, find }) =>
+      comments.flatMap((comment) =>
+        find(comment, file).map(({ line, message }) => ({ line, kind, message })),
+      ),
+    )
+    .sort((a, b) => a.line - b.line);
 }
 
 function walk(dir, root, out = []) {
