@@ -77,7 +77,7 @@ describe('Artifact share (integration)', () => {
 
     const stopped = await read(page.id);
     expect(stopped.shareSlug).toBeNull();
-    expect(stopped.shareApprovalId).toBe('6f0c2b1e-8d4a-4f7e-9c1a-2b3d4e5f6a7b');
+    expect(stopped.shareApprovalIds).toEqual(['6f0c2b1e-8d4a-4f7e-9c1a-2b3d4e5f6a7b']);
   });
 
   it('refuses the same approval a second link, from a copy read before the stop', async () => {
@@ -112,7 +112,7 @@ describe('Artifact share (integration)', () => {
     again.share(second);
     expect(await artifacts.saveShare(again, second)).toBe(true);
     const reshared = await read(page.id);
-    expect(reshared.shareApprovalId).toBe(second);
+    expect(reshared.shareApprovalIds).toEqual([first, second]);
     reshared.unshare();
     expect(await artifacts.saveUnshare(reshared)).toBe(true);
 
@@ -120,5 +120,30 @@ describe('Artifact share (integration)', () => {
     byThePerson.share(null);
     expect(await artifacts.saveShare(byThePerson, null)).toBe(true);
     expect((await read(page.id)).shareSlug).not.toBeNull();
+  });
+
+  it('refuses an earlier approval a second link after a later one shared and stopped', async () => {
+    const first = randomUUID();
+    const page = await published();
+    const stale = await read(page.id);
+    page.share(first);
+    expect(await artifacts.saveShare(page, first)).toBe(true);
+    const shared = await read(page.id);
+    shared.unshare();
+    expect(await artifacts.saveUnshare(shared)).toBe(true);
+    const second = randomUUID();
+    const again = await read(page.id);
+    again.share(second);
+    expect(await artifacts.saveShare(again, second)).toBe(true);
+    const reshared = await read(page.id);
+    reshared.unshare();
+    expect(await artifacts.saveUnshare(reshared)).toBe(true);
+
+    // The first approval's job runs again, from a fresh read and from a stale one.
+    const fresh = await read(page.id);
+    expect(fresh.spentBy(first)).toBe(true);
+    stale.share(first);
+    expect(await artifacts.saveShare(stale, first)).toBe(false);
+    expect((await read(page.id)).shareSlug).toBeNull();
   });
 });

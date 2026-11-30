@@ -42,7 +42,7 @@ export class AddArtifacts1795953578110 implements MigrationInterface {
         content text NOT NULL,
         "shareSlug" character varying(22),
         "sharedAt" timestamp with time zone,
-        "shareApprovalId" uuid,
+        "shareApprovalIds" uuid[] DEFAULT '{}' NOT NULL,
         "createdAt" timestamp with time zone DEFAULT now() NOT NULL,
         "updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
         CONSTRAINT "PK_artifact" PRIMARY KEY (id),

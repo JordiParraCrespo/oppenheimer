@@ -22,7 +22,7 @@ function artifact({
   botId = 'bot-1',
   shareSlug = null as string | null,
   content = '# Deploys',
-  shareApprovalId = null as string | null,
+  shareApprovalIds = [] as string[],
 } = {}) {
   return ArtifactEntity.create({
     id: ID,
@@ -34,7 +34,7 @@ function artifact({
       content,
       shareSlug,
       sharedAt: shareSlug ? new Date() : null,
-      shareApprovalId,
+      shareApprovalIds,
     },
   });
 }
@@ -78,11 +78,11 @@ describe('ShareArtifactCommandHandler', () => {
 
     await share('bot-1', null, 'approval-1');
 
-    expect(artifacts.saveShare.mock.calls[0][0].shareApprovalId).toBe('approval-1');
+    expect(artifacts.saveShare.mock.calls[0][0].shareApprovalIds).toEqual(['approval-1']);
   });
 
   it('never reopens a link the person stopped when the same approval runs again', async () => {
-    const { artifacts, share } = setup([artifact({ shareApprovalId: 'approval-1' })]);
+    const { artifacts, share } = setup([artifact({ shareApprovalIds: ['approval-1'] })]);
 
     await expect(share('bot-1', null, 'approval-1').catch(code)).resolves.toBe('ARTIFACTS_004');
     expect(artifacts.saveShare).not.toHaveBeenCalled();
@@ -90,18 +90,30 @@ describe('ShareArtifactCommandHandler', () => {
 
   it('answers the same link when the same approval runs again while it is open', async () => {
     const { artifacts, share } = setup([
-      artifact({ shareApprovalId: 'approval-1', shareSlug: 'q3Yx8vK2mP0aL7nR4tW9sB' }),
+      artifact({ shareApprovalIds: ['approval-1'], shareSlug: 'q3Yx8vK2mP0aL7nR4tW9sB' }),
     ]);
 
     await expect(share('bot-1', null, 'approval-1')).resolves.toBe('q3Yx8vK2mP0aL7nR4tW9sB');
     expect(artifacts.saveShare).not.toHaveBeenCalled();
   });
 
+  it('never reopens a link for an earlier approval once a later one shared the page', async () => {
+    const { artifacts, share } = setup([
+      artifact({ shareApprovalIds: ['approval-1', 'approval-2'] }),
+    ]);
+
+    await expect(share('bot-1', null, 'approval-1').catch(code)).resolves.toBe('ARTIFACTS_004');
+    expect(artifacts.saveShare).not.toHaveBeenCalled();
+  });
+
   it('lets a new approval share a page an earlier one shared and the person stopped', async () => {
-    const { artifacts, share } = setup([artifact({ shareApprovalId: 'approval-1' })]);
+    const { artifacts, share } = setup([artifact({ shareApprovalIds: ['approval-1'] })]);
 
     await expect(share('bot-1', null, 'approval-2')).resolves.toMatch(/^[A-Za-z0-9_-]{22}$/);
-    expect(artifacts.saveShare.mock.calls[0][0].shareApprovalId).toBe('approval-2');
+    expect(artifacts.saveShare.mock.calls[0][0].shareApprovalIds).toEqual([
+      'approval-1',
+      'approval-2',
+    ]);
   });
 
   it('mints a 22-character address and stores it', async () => {

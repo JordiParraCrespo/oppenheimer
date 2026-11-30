@@ -25,10 +25,10 @@ export interface ArtifactProps {
   shareSlug: string | null;
   sharedAt: Date | null;
   /**
-   * The bot approval that opened the last link, if one did; kept when the
+   * Every bot approval whose share opened a link to the page; kept when the
    * link is stopped, so one approval opens one link however often it runs.
    */
-  shareApprovalId: string | null;
+  shareApprovalIds: string[];
 }
 
 /** 16 random bytes: a 22-character address nobody can guess, as a shared session's. */
@@ -73,7 +73,7 @@ export class ArtifactEntity extends AggregateRoot<ArtifactProps> {
         ...ArtifactEntity.trimmed(page),
         shareSlug: null,
         sharedAt: null,
-        shareApprovalId: null,
+        shareApprovalIds: [],
       },
     });
     artifact.validate();
@@ -114,8 +114,8 @@ export class ArtifactEntity extends AggregateRoot<ArtifactProps> {
   get sharedAt(): Date | null {
     return this.props.sharedAt;
   }
-  get shareApprovalId(): string | null {
-    return this.props.shareApprovalId;
+  get shareApprovalIds(): readonly string[] {
+    return this.props.shareApprovalIds;
   }
 
   /**
@@ -125,7 +125,7 @@ export class ArtifactEntity extends AggregateRoot<ArtifactProps> {
   spentBy(approvalId: string | null): boolean {
     return (
       approvalId !== null &&
-      this.props.shareApprovalId === approvalId &&
+      this.props.shareApprovalIds.includes(approvalId) &&
       this.props.shareSlug === null
     );
   }
@@ -141,7 +141,9 @@ export class ArtifactEntity extends AggregateRoot<ArtifactProps> {
     const slug = randomBytes(SHARE_SLUG_BYTES).toString('base64url');
     this.props.shareSlug = slug;
     this.props.sharedAt = now;
-    if (approvalId !== null) this.props.shareApprovalId = approvalId;
+    if (approvalId !== null && !this.props.shareApprovalIds.includes(approvalId)) {
+      this.props.shareApprovalIds = [...this.props.shareApprovalIds, approvalId];
+    }
     this.announce('shared');
     return slug;
   }
