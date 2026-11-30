@@ -3747,6 +3747,7 @@
       "workedBy": "Worked by",
       "openChat": "Open chat",
       "openChatWith": "Open chat with {{name}}",
+      "workedByFailed": "Couldn’t load who is working on this task.",
       "startedBy": "Started by {{name}}",
       "sessions": "Sessions",
       "startSession": "Start session",

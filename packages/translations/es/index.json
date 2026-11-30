@@ -3824,6 +3824,7 @@
       "workedBy": "Trabaja en ella",
       "openChat": "Abrir chat",
       "openChatWith": "Abrir el chat con {{name}}",
+      "workedByFailed": "No se ha podido cargar quién trabaja en esta tarea.",
       "startedBy": "Iniciada por {{name}}",
       "sessions": "Sesiones",
       "startSession": "Iniciar sesión de trabajo",
