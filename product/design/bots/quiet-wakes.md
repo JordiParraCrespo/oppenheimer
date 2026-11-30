@@ -1,6 +1,6 @@
 # Quiet wakes: the chat reads like a messenger, the rest goes beside it
 
-**Proposed 2026-11-29, not built.** The owner, after a day of Oppie
+**Proposed 2026-11-29. Slices 1 and 3 built 2026-11-30 (§5.1, "As built"); slice 2, the queue, not built.** The owner, after a day of Oppie
 following pull requests and sessions, with screenshots of its chat:
 "this feels like spaghetti". Three asks:
 
@@ -202,6 +202,38 @@ behind `bots:read` like `botTurn.changed`. No poll.
 
 **On a phone** the bar button opens the same sections as a sheet, and
 the feed fills the screen.
+
+### 5.1 As built (2026-11-30)
+
+The owner asked to see it on the platform rather than in a mockup, so the
+quiet chat (slice 1) and the card and the feed (slice 3) were built first,
+with no change to the API:
+
+- **The chat** hides the first row of §4's table while the tool calls are
+  hidden (`isWakeEvent` in `apps/web/src/features/bots/lib/chat-turns.ts`).
+  The guide says so (`routines-and-watches.md`).
+- **The card** is `ActivityPanel` in the design system, drawn by
+  `BotActivityPanel` beside the chat: docked in a window 1280px wide or more, floating
+  over the chat's top right below it. Its button sits beside the wrench, and
+  whether it shows is kept per device. Its sections: **Now** (a wake running,
+  or how many wait), **Activity · last day** (one row per kind of thing, up
+  to three), **Watching** (the bot's active follow-ups, from
+  `GET /v1/bots/:id/follow-ups`, with when each is next checked) and
+  **Routines** (the next two runs). Recap is not drawn yet: nothing stores
+  the bot's latest recap apart from its words.
+- **The feed** (`BotActivityFeed`) replaces the card in a pane at the chat's
+  right, one Activity list, newest first, each row a `StatusDot` saying what
+  came of it and Open session for a session. Watching stays in the card.
+- **Where it comes from.** The chat's own conversation read: every event is
+  a stored message and its turn says what came of it (queued, running, told
+  you, nothing new, failed, stopped). So the feed holds what the chat has
+  read, and says older activity comes as the chat is scrolled up. The read
+  §5 names (`GET /v1/bots/:id/events`) and `botEvent.created` come when the
+  feed needs more than the chat's window. Watching lists follow-ups only:
+  a bot's subscriptions have no read for the console yet.
+- **Still from before slice 2.** A wake queued behind other work shows the
+  chat's own "Waiting" line and Stop, as any queued turn does, until the
+  queue knows about the owner's conversation.
 
 ## 6. Slices
 

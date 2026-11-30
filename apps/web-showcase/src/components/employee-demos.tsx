@@ -16,8 +16,16 @@ import { BotFaceItem, BotFaces } from '@oppenheimer/design-system-web/bot-faces'
 import { BotItem, BotList } from '@oppenheimer/design-system-web/bot-item';
 import { Button } from '@oppenheimer/design-system-web/button';
 import { IconButton } from '@oppenheimer/design-system-web/icon-button';
-import { ChevronLeftIcon, ClockIcon, EllipsisIcon, LockIcon, PencilIcon, PlusIcon, WebhookIcon, XIcon } from '@oppenheimer/design-system-web/icons';
+import { ChevronLeftIcon, CircleCheckIcon, ClockIcon, EllipsisIcon, EyeIcon, GitMergeIcon, LockIcon, PencilIcon, PlusIcon, WebhookIcon, XIcon, ZapIcon } from '@oppenheimer/design-system-web/icons';
 import { Input } from '@oppenheimer/design-system-web/input';
+import {
+  ActivityFeed,
+  ActivityFeedRow,
+  ActivityPanel,
+  ActivityPanelRow,
+  ActivityPanelSection,
+  ActivityPanelText,
+} from '@oppenheimer/design-system-web/activity-panel';
 import { RoutineCard } from '@oppenheimer/design-system-web/routine-card';
 import { PillTab, PillTabs } from '@oppenheimer/design-system-web/pill-tabs';
 import { SegmentedControl, SegmentedControlItem } from '@oppenheimer/design-system-web/segmented-control';
@@ -523,6 +531,55 @@ export function EmployeesSection() {
         code={`<BotFacePicker value={bot.avatarFace} onValueChange={save} color={bot.avatarColor} seed={bot.id} labels={labels} optionNames={names} />`}
       >
         <BotFacePickerDemo />
+      </Spec>
+
+      <Spec
+        id="activitypanel"
+        title="ActivityPanel · ActivityFeed"
+        meta="activity-panel.tsx"
+        desc="What a bot is doing and what happened under the hood, beside its chat, so the chat holds only the conversation. A 288px card of sections, each a quiet label over a row or two (icon, words, a value at the right); a section with nothing to say is left out. A row that sums up a list opens it, with a chevron. The list is an ActivityFeed: one row per thing that reached the bot, what came of it as a compact StatusDot, and a way to open the thing."
+        code={`<ActivityPanel><ActivityPanelSection label="Now"><ActivityPanelRow icon={<ZapIcon />} detail="2">Updates after you're done</ActivityPanelRow></ActivityPanelSection>…</ActivityPanel>`}
+      >
+        <div className="flex flex-wrap items-start gap-6">
+          <ActivityPanel>
+            <ActivityPanelSection label="Now">
+              <ActivityPanelRow icon={<ZapIcon />} detail="2">
+                Updates after you're done
+              </ActivityPanelRow>
+            </ActivityPanelSection>
+            <ActivityPanelSection label="Activity · last day">
+              <ActivityPanelRow icon={<GitMergeIcon />} onClick={() => {}}>
+                PR #1156 merged · 3 sessions done
+              </ActivityPanelRow>
+            </ActivityPanelSection>
+            <ActivityPanelSection label="Watching">
+              <ActivityPanelRow icon={<EyeIcon />} detail="in 20 min">
+                Release v0.9.4 downloads
+              </ActivityPanelRow>
+            </ActivityPanelSection>
+            <ActivityPanelSection label="Routines">
+              <ActivityPanelRow icon={<ClockIcon />} detail="08:31">
+                Morning brief
+              </ActivityPanelRow>
+            </ActivityPanelSection>
+            <ActivityPanelSection label="Recap">
+              <ActivityPanelText>The Gmail fix is merged. AMM-07 is still running. Nothing waits on you.</ActivityPanelText>
+            </ActivityPanelSection>
+          </ActivityPanel>
+          <div className="w-90 rounded-lg border border-border-subtle bg-card">
+            <ActivityFeed>
+              <ActivityFeedRow icon={<CircleCheckIcon />} time="12:54" outcome={<StatusDot state="waiting" density="compact">After you're done</StatusDot>}>
+                Session “AMM-07” finished
+              </ActivityFeedRow>
+              <ActivityFeedRow icon={<GitMergeIcon />} time="12:37" outcome={<StatusDot state="completed" density="compact">Told you</StatusDot>}>
+                Pull request #1153 merged
+              </ActivityFeedRow>
+              <ActivityFeedRow icon={<EyeIcon />} time="12:20" outcome={<StatusDot state="idle" density="compact">Nothing new</StatusDot>}>
+                Checked back on PR #1154
+              </ActivityFeedRow>
+            </ActivityFeed>
+          </div>
+        </div>
       </Spec>
 
       <Spec

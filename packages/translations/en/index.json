@@ -2323,7 +2323,55 @@
         "empty": "Nothing spent in this chat yet.",
         "loadFailed": "Could not load the usage. Try again."
       },
-      "botReacted": "The bot reacted {{emoji}}"
+      "botReacted": "The bot reacted {{emoji}}",
+      "panel": {
+        "show": "Show activity",
+        "hide": "Hide activity",
+        "label": "Activity",
+        "now": "Now",
+        "working": "Working on an update",
+        "waiting_one": "{{count}} update, after you're done",
+        "waiting_other": "{{count}} updates, after you're done",
+        "activity": "Activity · last day",
+        "nothingToday": "Nothing in the last day",
+        "openFeed": "Open everything that happened",
+        "merged_one": "{{count}} pull request merged",
+        "merged_other": "{{count}} pull requests merged",
+        "pullRequests_one": "{{count}} pull request update",
+        "pullRequests_other": "{{count}} pull request updates",
+        "sessionsDone_one": "{{count}} session done",
+        "sessionsDone_other": "{{count}} sessions done",
+        "sessionsNeedInput_one": "{{count}} session needs input",
+        "sessionsNeedInput_other": "{{count}} sessions need input",
+        "checkBacks_one": "{{count}} check-back",
+        "checkBacks_other": "{{count}} check-backs",
+        "routineRuns_one": "{{count}} routine run",
+        "routineRuns_other": "{{count}} routine runs",
+        "other_one": "{{count}} other update",
+        "other_other": "{{count}} other updates",
+        "watching": "Watching",
+        "routines": "Routines",
+        "paused": "Paused",
+        "feed": {
+          "title": "Activity",
+          "close": "Close activity",
+          "empty": "Nothing has reached the bot yet.",
+          "olderNote": "Older activity shows as you scroll the chat up.",
+          "outcome": {
+            "waiting": "After you're done",
+            "working": "Working on it",
+            "told": "Told you",
+            "quiet": "Nothing new",
+            "failed": "Failed",
+            "stopped": "Stopped"
+          },
+          "routine": "Routine “{{name}}” ran",
+          "task": "Task “{{title}}” changed",
+          "dream": "Tidied its memory",
+          "loop": "Loop run {{run}}",
+          "goal": "Goal: continuation {{step}}"
+        }
+      }
     },
     "settings": {
       "back": "Back to the chat",

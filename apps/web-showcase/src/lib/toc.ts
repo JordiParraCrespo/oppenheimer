@@ -75,6 +75,7 @@ import {
   UnplugIcon,
   WavesIcon,
   AlarmClockIcon,
+  ActivityIcon,
 } from '@oppenheimer/design-system-web/icons';
 
 /**
@@ -252,6 +253,7 @@ export const TOC: TocGroup[] = [
       { id: 'avatarpicker', label: 'AvatarPicker', icon: CircleUserRoundIcon, components: ['avatar-picker'] },
       { id: 'avatarcolorpicker', label: 'AvatarColorPicker', icon: CircleUserRoundIcon, components: [] },
       { id: 'botfacepicker', label: 'BotFacePicker', icon: CircleUserRoundIcon, components: ['bot-face-picker'] },
+      { id: 'activitypanel', label: 'ActivityPanel', icon: ActivityIcon, components: ['activity-panel'] },
       { id: 'routinecard', label: 'RoutineCard', icon: AlarmClockIcon, components: ['routine-card'] },
       { id: 'settingslist', label: 'SettingsListRow · SettingsAddRow', icon: RowsIcon, components: [] },
       { id: 'settingstopbar', label: 'SettingsTopBar', icon: PanelTopIcon, components: [] },

@@ -286,6 +286,22 @@ export function useBotActiveTurn(id: string): BotTurnEntity | null {
   return data ?? null;
 }
 
+/**
+ * The conversation for a reader that draws nothing while it loads (the
+ * activity panel beside the chat, which the chat's own read already fills):
+ * `null` until it lands.
+ */
+export function useBotConversation(id: string): BotConversationEntity | null {
+  const app = useConsumerApp();
+  const queryClient = useQueryClient();
+  const sendings = useBotSendings(id);
+  const { data } = useQuery<BotConversationEntity, Error, BotConversationEntity>({
+    ...conversationQuery(app, queryClient, id),
+    select: (conversation) => withBotSendings(conversation, sendings),
+  });
+  return data ?? null;
+}
+
 const NO_WAITING: readonly BotWaitingMessage[] = [];
 
 /**
@@ -332,8 +348,8 @@ export function useBotRoomLeft(id: string): BotRoomLeft {
 }
 
 /**
- * The chat read again, and its goal and loop (a line or a turn may have set,
- * moved or ended either); when a turn has ended, the bot too (its last activity moved),
+ * The chat read again, and its goal, loop and follow-ups (a line or a turn may
+ * have set, moved or ended any of them); when a turn has ended, the bot too (its last activity moved),
  * its Needs input card (the turn may have raised one), its usage (an open
  * `/usage` card counts the turn) and the composer's suggestion (it answers the
  * bot's last words).
@@ -343,6 +359,7 @@ function refetchChat(queryClient: QueryClient, id: string, ended: boolean): Prom
     queryClient.invalidateQueries({ queryKey: botsKeys.conversation(id) }),
     queryClient.invalidateQueries({ queryKey: botsKeys.goal(id) }),
     queryClient.invalidateQueries({ queryKey: botsKeys.loop(id) }),
+    queryClient.invalidateQueries({ queryKey: botsKeys.followUps(id) }),
   ];
   if (ended) {
     reads.push(queryClient.invalidateQueries({ queryKey: botsKeys.lists() }));

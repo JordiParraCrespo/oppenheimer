@@ -72,6 +72,7 @@ import {
   BotDocumentEntity,
   BotDocumentRevisionEntity,
   BotEntity,
+  type BotFollowUp,
   BotGroupEntity,
   BotMemoryFactEntity,
   BotRoutineEntity,
@@ -788,6 +789,19 @@ export class BotsRepository {
     return callApi(BotsErrors.FETCH_GOAL_FAILED, async (api) => {
       const { goal } = await api.body(heyApiSdk.findBotGoal({ path: { id } }));
       return goal;
+    });
+  }
+
+  /** What the bot promised to check back on: the active ones first, then the newest. */
+  findFollowUps(id: string): Promise<BotFollowUp[]> {
+    return callApi(BotsErrors.FETCH_FOLLOW_UPS_FAILED, async (api) => {
+      const { items } = await api.body(heyApiSdk.findBotFollowUps({ path: { id } }));
+      return items.map((row) => ({
+        id: row.id,
+        target: row.target,
+        status: row.status,
+        nextCheckAt: row.nextCheckAt ? new Date(row.nextCheckAt) : null,
+      }));
     });
   }
 

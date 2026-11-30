@@ -90,4 +90,5 @@ export const BotsErrors = {
     code: 'BOTS_CLIENT_061',
     message: 'Failed to load the Google Places usage',
   },
+  FETCH_FOLLOW_UPS_FAILED: { code: 'BOTS_CLIENT_062', message: 'Failed to load the follow-ups' },
 } as const satisfies Record<string, ErrorDefinition>;

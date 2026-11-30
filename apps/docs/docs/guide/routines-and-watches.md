@@ -66,7 +66,7 @@ A watch can also wake on a line the terminal prints that matches a pattern; the 
 
 **The stall check.** Five minutes after a bot starts a session or sends one a prompt, Oppenheimer checks once whether the task never started or its agent was never seen working (an offline host, an agent stuck at a sign-in). If so the bot is woken once to tell you what looks stuck. It does not restart or prompt the session on its own.
 
-**Looking at the work.** While that task keeps running, the bot looks at it again every ten minutes, for up to an hour: it reads what the agent has done against the task it gave. When the work is on track it says nothing, and the chat shows only "Checked on session …". When the agent has gone idle without finishing, is going in circles or off the task, waits on something or hits an error, the bot tells you, and it may nudge the agent when its instructions cover what the agent needs. Ask it "how is it going?" and it looks right away.
+**Looking at the work.** While that task keeps running, the bot looks at it again every ten minutes, for up to an hour: it reads what the agent has done against the task it gave. When the work is on track it says nothing, and the chat shows nothing at all: the look is listed in the chat's activity panel instead. When the agent has gone idle without finishing, is going in circles or off the task, waits on something or hits an error, the bot tells you, and it may nudge the agent when its instructions cover what the agent needs. Ask it "how is it going?" and it looks right away.
 
 **Checking back.** For anything else it waits on (a deploy, someone's answer), a bot keeps a follow-up with `check_back`: what counts as done, when you hear, a deadline. Checks back off from 5 minutes to 2 hours, quiet until there is news; ask for news, or to stop.
 
@@ -76,7 +76,7 @@ A watch can also wake on a line the terminal prints that matches a pattern; the 
 
 **Projects and milestones.** `watch_project` follows every task of a project, and `watch_milestone` the tasks under one milestone. By default a task being added, moving column, being done or reopened, blocked or unblocked, or deleted wakes the bot; ask it to follow other changes too (a new due date, a task moved to another project, a session attached). The bot is told which task, what changed and whether you did it, never the task's notes, and its own changes never wake it. It follows until it unwatches, with no limit on wakes. "Tell me when anything on Web is blocked" is enough. The chat draws a line for each task update only while the wrench (show tool calls) is on; with it off you see only what the bot says about them, and a wake it had nothing to say to leaves no trace.
 
-Ask a bot "what are you watching?" and it lists its watches. There is no list of them in the bot's settings yet; every wake is a line in the chat, except a project's or milestone's task updates, which show only with the wrench on.
+Ask a bot "what are you watching?" and it lists its watches. What it promised to check back on is under Watching in the chat's activity panel (the button beside the wrench). A wake draws no line in the chat: the bot's words about it are what you read, a wake it had nothing to say about leaves nothing, and every wake is listed in the panel's Activity, with what came of it. Turn the wrench on to see the lines in the chat too.
 
 ## Everything that wakes a bot
 

@@ -448,6 +448,41 @@ describe('a task wake while the tool calls are hidden', () => {
   });
 });
 
+describe('a wake of any kind while the tool calls are hidden', () => {
+  // What breaks this: the quiet chat filling with "Checked on session" and
+  // "Pull request merged" lines for wakes the bot said nothing to
+  // (product/design/bots/quiet-wakes.md §4); or a loop that stopped losing
+  // its line, which is the one notice the owner gets that it stopped.
+  const event = (id: string, turnId: string | null, payload: Record<string, unknown>) =>
+    ({ id, turnId, role: 'event', event: payload }) as unknown as BotMessageEntity;
+  const done = (id: string) => ({ id, status: 'completed' }) as BotTurnEntity;
+  const blocks = chatTurns(
+    conversation(
+      [
+        event('e1', 't1', { kind: 'session', state: 'completed' }),
+        event('e2', 't2', { kind: 'check_back', about: 'the deploy' }),
+        event('e3', 't3', { kind: 'pull_request', event: 'pr_merged' }),
+        message('r3', 't3', 'assistant'),
+        event('e4', null, { kind: 'loop', activity: 'stopped' }),
+      ],
+      [done('t1'), done('t2'), done('t3')],
+    ),
+  );
+
+  it('leaves out the wakes the bot said nothing to and draws only its reply to the one it answered', () => {
+    const hidden = visibleTurns(blocks, false);
+    const t3 = hidden.find((block) => block.key === 't3');
+    expect(hidden.some((block) => block.key === 't1' || block.key === 't2')).toBe(false);
+    expect(t3?.asked).toEqual([]);
+    expect(t3?.answer.map((row) => row.id)).toEqual(['r3']);
+  });
+
+  it('keeps the line of a loop that stopped', () => {
+    const hidden = visibleTurns(blocks, false);
+    expect(hidden.some((block) => block.asked.some((row) => row.id === 'e4'))).toBe(true);
+  });
+});
+
 describe('turnTrail', () => {
   const replied = block('completed', [], [said('r', 'assistant', 'Done.')]);
   const ranTools = block('completed', [], [said('a', 'activity', '')]);
