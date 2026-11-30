@@ -4,6 +4,8 @@
 
 /** Every prompt, by `<file>` or `<file>.<fragment>`, after `<folder>/` when it sits in one. */
 export type PromptId =
+  | "artifacts/skill-artifact-design.description"
+  | "artifacts/skill-artifact-design.body"
   | "bots/system-intro.does"
   | "bots/tools-peer-messages.chain-self"
   | "bots/tools-peer-messages.chain-too-deep"
@@ -205,6 +207,28 @@ export type PromptId =
   | "core/system-what-you-can-do.and-a-browser"
   | "core/tools-approval.asked-for-approval"
   | "core/tools-approval.waiting-for-approval"
+  | "core/tools-artifacts.publish-artifact"
+  | "core/tools-artifacts.publish-artifact-title"
+  | "core/tools-artifacts.publish-artifact-format"
+  | "core/tools-artifacts.publish-artifact-content"
+  | "core/tools-artifacts.publish-artifact-id"
+  | "core/tools-artifacts.published"
+  | "core/tools-artifacts.revised"
+  | "core/tools-artifacts.revised-unshared"
+  | "core/tools-artifacts.not-found"
+  | "core/tools-artifacts.too-many"
+  | "core/tools-artifacts.artifacts-spent"
+  | "core/tools-artifacts.off"
+  | "core/tools-artifacts.share-artifact"
+  | "core/tools-artifacts.share-artifact-id"
+  | "core/tools-artifacts.share-artifact-revision"
+  | "core/tools-artifacts.changed"
+  | "core/tools-artifacts.shared"
+  | "core/tools-artifacts.unshare-artifact"
+  | "core/tools-artifacts.unshare-artifact-id"
+  | "core/tools-artifacts.unshared"
+  | "core/tools-artifacts.sharing-off"
+  | "core/tools-artifacts.none-of-yours"
   | "core/tools-check-back.check-back"
   | "core/tools-check-back.check-back-about"
   | "core/tools-check-back.check-back-condition"
@@ -1515,6 +1539,16 @@ export interface PromptSlots {
   "core/system-what-you-can-do.body": { lines: string; closing: string };
   "core/tools-approval.asked-for-approval": { summary: string };
   "core/tools-approval.waiting-for-approval": { pendingSummary: string };
+  "core/tools-artifacts.publish-artifact": { contentMax: string; artifactsPerTurn: string };
+  "core/tools-artifacts.published": { title: string; artifactId: string };
+  "core/tools-artifacts.revised": { title: string; artifactId: string };
+  "core/tools-artifacts.revised-unshared": { title: string; artifactId: string };
+  "core/tools-artifacts.not-found": { artifactId: string };
+  "core/tools-artifacts.too-many": { artifactsMax: string };
+  "core/tools-artifacts.artifacts-spent": { artifactsPerTurn: string };
+  "core/tools-artifacts.shared": { title: string; link: string };
+  "core/tools-artifacts.unshared": { title: string };
+  "core/tools-artifacts.none-of-yours": { artifactId: string };
   "core/tools-check-back.check-back": { backoff: string; maxGapMinutes: string; horizonHours: string };
   "core/tools-check-back.check-back-deadline": { horizonHours: string };
   "core/tools-check-back.check-back-set": { followUpId: string; at: string; deadline: string };
@@ -2056,6 +2090,8 @@ export interface PromptSlots {
 }
 
 export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
+  "artifacts/skill-artifact-design.description": "How to make a page for Artifacts that reads well in light and dark, on a phone and on a wide screen, inside its sandbox. Read it before your first publish_artifact call in a conversation.",
+  "artifacts/skill-artifact-design.body": "- **The format.** Markdown for prose, lists and tables: the console draws it in its own type, and there is nothing more to design. HTML only for what Markdown cannot draw: figures laid out as cards, a chart, a table the reader sorts.\n- **Effort matches the ask.** A report is clear headings, short paragraphs and a table. \"A dashboard\" or \"make it look nice\" earns a laid-out page. Nothing on the page is decoration: every element carries a figure, a label or a finding.\n- **The title** is what the page is, in two to five words, the name its card shows in the gallery: \"Signups, week 48\", \"Tuesday's outage\". Not \"Report\", not a sentence. The bar above the page already shows it, so the page opens with its point, not with the title again.\n- **The point first.** The headline figure or the conclusion at the top, then the detail. Dates as dates (\"Tue 24 Nov\"), never \"yesterday\"; every figure with its unit, and only figures you read or computed.\n\nFor an HTML page:\n\n- **Colours come only from the theme**, so the page reads in the reader's light or dark theme: `var(--fg)`, `var(--fg-muted)`, `var(--fg-subtle)` for text; `var(--background)`, `var(--card)`, `var(--hover)` for surfaces; `var(--border)`, `var(--border-strong)` for lines; `var(--primary)`, `var(--link)`, `var(--success)`, `var(--warning)`, `var(--danger)` for meaning; `var(--chart-1)` to `var(--chart-5)` for series. Never write a colour out (a hex, `rgb()`, `hsl()`, a colour's name): it stays the same in both themes and turns unreadable in one of them. A tint is `color-mix(in srgb, var(--chart-1) 20%, transparent)`.\n- **Use what the frame already styles** before writing CSS: the body's type (`var(--font-sans)`), `.card` (a bordered box), `.muted`, `.mono`, `.btn`, and tables, which come ruled. A page with a little CSS of its own over these looks like the console.\n- **It holds at a phone's width.** The page is read from 360px wide to a wide desktop pane. Lay cards out with `display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px`, or `flex-wrap: wrap`; never a fixed width over 320px. A chart is an inline `<svg>` with a `viewBox` and `width=\"100%\"`, so it scales. A wide table sits in a box with `overflow-x: auto`. Nothing makes the whole page scroll sideways.\n- **A chart reads without hovering.** Bars or lines in `var(--chart-1)` (one more series, `--chart-2`), each value written beside its mark as `<text>`, labels in `var(--fg-muted)`, a light grid or none. One highlight at most, for the figure the page is about.\n- **Everything inline.** A fragment is enough: `<style>`, the markup, then `<script>` if any. No URL for a script, stylesheet, font or image; a picture is inline SVG or a `data:` URL.\n- **Script only for what the page does** (sort a table, switch a view, compute from the figures), and the page reads in full before any of it runs.\n\nBefore you publish, read the page as the reader will: in a dark theme, on a phone, coming back next week.",
   "bots/system-intro.does": "work with their other bots, create new ones and change their settings",
   "bots/tools-peer-messages.chain-self": "You cannot message yourself. Do the work in this turn instead.",
   "bots/tools-peer-messages.chain-too-deep": "This request has already passed through {{chainDepth}} bots, the most one request of the person may reach ({{maxDepth}} bots deep). Do what you can yourself and tell the person what is left.",
@@ -2257,6 +2293,28 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "core/system-what-you-can-do.and-a-browser": "`use_browser` drives a browser of your own on one of the person's hosts, and only where that host allows it.",
   "core/tools-approval.asked-for-approval": "Not done yet: this needs the person's approval, so it is now waiting on an approval card in the chat (\"{{summary}}\"). Nothing has run. End your turn now: say in one sentence what you asked for and that you will carry on once they answer. Do not try to do it another way meanwhile.",
   "core/tools-approval.waiting-for-approval": "Not done: an earlier request of yours is still waiting for the person's approval (\"{{pendingSummary}}\"), and only one can wait at a time. End your turn now and say you are waiting for their answer.",
+  "core/tools-artifacts.publish-artifact": "Publishes a page to the workspace's Artifacts, where the person opens it from the console's rail and finds it again later: a report, a write-up, a table of findings, a dashboard of figures you gathered, a plan. Use it when a page would be clearer than a chat reply, or when the person will use the page rather than read it once: keep it, come back to it, pass it on. Finished work meant for other people (a write-up for the team, a report for a manager, a plan to show someone) is a page even when it is asked as a question (\"can you write up…?\"): publish it without asking first, since a page stays private to the workspace until the person shares it. Answer in the chat for a quick answer, a figure or two, and advice the person will act on right away; use `show_visual` for figures that belong in this reply. Never make up data: publish only what you read or computed.\n\nBefore your first page in a conversation, follow the `artifact-design` skill: it says how to make the page read well in light and dark and on a phone. Give a `title`, a `format` and the `content`. Prefer `markdown` for prose, lists and tables; `html` only for a page Markdown cannot draw (a laid-out dashboard, a chart in inline SVG, a table the reader sorts). An HTML page runs in a sandbox with the network closed: no fetch, no script, style, image or font from a URL, no frames and no forms; images go in as `data:` URLs or inline SVG. Links open only after the person confirms.\n\nAt most {{contentMax}} characters a page and {{artifactsPerTurn}} publishes a turn. To change a page you published, call again with its `artifact_id` and the whole new content: it replaces the page, keeping its place. Replacing a page that is shared closes its public link. You cannot change another bot's page. After publishing, tell the person in one line that it is in Artifacts; do not paste the page into the chat.",
+  "core/tools-artifacts.publish-artifact-title": "What the page is, in two to five words, the name its card shows: \"Deploys, week 47\".",
+  "core/tools-artifacts.publish-artifact-format": "`markdown` for prose, lists and tables; `html` for a page Markdown cannot draw.",
+  "core/tools-artifacts.publish-artifact-content": "The whole page, in the format given.",
+  "core/tools-artifacts.publish-artifact-id": "The id of a page you published, to replace it; leave it out for a new page.",
+  "core/tools-artifacts.published": "Published to Artifacts: \"{{title}}\" (artifact {{artifactId}}). Tell the person in one line that it is there; to change it later, call again with this id.",
+  "core/tools-artifacts.revised": "Updated in Artifacts: \"{{title}}\" (artifact {{artifactId}}). Tell the person in one line.",
+  "core/tools-artifacts.revised-unshared": "Updated in Artifacts: \"{{title}}\" (artifact {{artifactId}}). It was shared by a public link, and that link is now closed, so the new version is not public. Tell the person in one line; if they want it public again, call `share_artifact`, which asks them first and gives a new link.",
+  "core/tools-artifacts.not-found": "Not published: there is no artifact {{artifactId}} of yours to replace. Leave `artifact_id` out to publish a new page.",
+  "core/tools-artifacts.too-many": "Not published: this workspace keeps {{artifactsMax}} artifacts, the most it may. Ask the person to delete some in Artifacts, or replace one of yours with its `artifact_id`.",
+  "core/tools-artifacts.artifacts-spent": "Not published: this turn has already published {{artifactsPerTurn}} pages, the most one turn may.",
+  "core/tools-artifacts.off": "Not published: Artifacts are turned off in this workspace. Answer in the chat instead.",
+  "core/tools-artifacts.share-artifact": "Opens a public link to one of your artifacts: anyone who has the link reads the page, without an account. Use it only when the person asks for a link, or to share or publish a page with someone. Being asked to send, show, give or update a page is not that: the page is already theirs in Artifacts, so say where it is, and offer a link only if they want to pass it on. It always asks the person first, on a card. Sharing a page that is already shared answers the link it has. When it is approved, give the person the link.",
+  "core/tools-artifacts.share-artifact-id": "The id of the artifact to share, one you published.",
+  "core/tools-artifacts.share-artifact-revision": "Leave it out: filled in when the call is checked, so the person approves the page as it is.",
+  "core/tools-artifacts.changed": "Not shared: the page changed, or its link was stopped, after the person approved sharing it, so it stays private. Ask them again with `share_artifact` if they still want it public.",
+  "core/tools-artifacts.shared": "Shared: \"{{title}}\" is public at {{link}}. Give the person this link; anyone who has it reads the page until the sharing is stopped.",
+  "core/tools-artifacts.unshare-artifact": "Stops sharing one of your artifacts: its public link opens nothing from now on, and sharing it again gives a new link. Use it when the person asks to stop sharing a page or to take a link down. It does not delete the page.",
+  "core/tools-artifacts.unshare-artifact-id": "The id of the artifact to stop sharing, one you published.",
+  "core/tools-artifacts.unshared": "Stopped sharing \"{{title}}\": its link opens nothing now. Tell the person in one line.",
+  "core/tools-artifacts.sharing-off": "Not shared: public links to artifacts are turned off in this workspace. The page stays in Artifacts, where the person can read it.",
+  "core/tools-artifacts.none-of-yours": "There is no artifact {{artifactId}} of yours: you can share or stop sharing only a page you published. The person can share any page from Artifacts.",
   "core/tools-check-back.check-back": "Promises the person a follow-up and wakes you later, with a turn of your own, to check on something you delegated or wait on (a session, a pull request, a deploy, a person, a cloud run, a host update): anything you told the person you would check, report on or carry on with later. Call it before your turn ends whenever you say so, even while you still ask the person for a detail (a URL, a name): promise with what you know, and the check reads their answer; nothing else brings you back. Sessions you start, prompt or unblock are followed and looked at already: use it for anything else, or to look at a session at a time the task needs. The follow-up is kept: its checks go on by themselves until a check reports it done, it is cancelled, or its deadline passes, and the person can see and cancel it. Without minutes the checks back off: {{backoff}}, then every {{maxGapMinutes}} minutes, for at most {{horizonHours}} hours. Promising the same thing again while it is followed starts nothing new and answers where it stands. One per turn.",
   "core/tools-check-back.check-back-about": "What you are waiting on and what to look at, in your words, with the ids you need: \"release session 3f2a…: verify runner 0.1.21 is on dev stable with all four downloads\".",
   "core/tools-check-back.check-back-condition": "What counts as done, when the person said or the task says: \"staging /health answers 200 with status ok\". A different condition on the same thing is a follow-up of its own.",

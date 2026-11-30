@@ -1,21 +1,11 @@
-import {
-  Button,
-  cn,
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Skeleton,
-} from '@oppenheimer/design-system-web';
+import { cn, Skeleton } from '@oppenheimer/design-system-web';
 import { Code2 } from '@oppenheimer/design-system-web/icons';
 import { useDeploymentCapabilities, useFeatureFlag } from '@oppenheimer/frontend-core/react';
 import type { VisualBlock } from '@oppenheimer/shared/schemas/visual';
 import { useTranslation } from 'react-i18next';
 import { useVisualFrame } from '../hooks/use-visual-frame';
 import { VisualBlockTitle } from './visual-block-title';
+import { VisualLinkDialog } from './visual-link-dialog';
 
 type Html = Extract<VisualBlock, { type: 'html' }>;
 
@@ -58,12 +48,6 @@ function VisualHtmlFrame({ block, url }: { block: Html; url: string }) {
 
   if (state === 'failed')
     return <HtmlSource block={block} reason={t('common.visual.html.didNotLoad')} />;
-  let host = '';
-  try {
-    host = link ? new URL(link).host : '';
-  } catch {
-    host = '';
-  }
   return (
     <div className="flex min-w-0 flex-col gap-2">
       {block.title ? <VisualBlockTitle>{block.title}</VisualBlockTitle> : null}
@@ -89,30 +73,7 @@ function VisualHtmlFrame({ block, url }: { block: Html; url: string }) {
           {t('common.visual.html.failedInside', { message: error })}
         </p>
       ) : null}
-      <Dialog open={link !== null} onOpenChange={(open) => (open ? null : closeLink())}>
-        <DialogContent closeLabel={t('common.close')}>
-          <DialogHeader>
-            <DialogTitle>{t('common.visual.html.openLinkTitle')}</DialogTitle>
-            <DialogDescription>{t('common.visual.html.openLinkBody', { host })}</DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <p className="m-0 font-mono text-xs break-all text-fg-muted">{link}</p>
-          </DialogBody>
-          <DialogFooter>
-            <Button variant="ghost" onClick={closeLink}>
-              {t('common.cancel')}
-            </Button>
-            <Button
-              onClick={() => {
-                if (link) window.open(link, '_blank', 'noopener,noreferrer');
-                closeLink();
-              }}
-            >
-              {t('common.visual.html.openLink')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <VisualLinkDialog link={link} onClose={closeLink} />
     </div>
   );
 }

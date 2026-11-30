@@ -46,5 +46,6 @@
   "reviewApprovedAutoMerge": "Aprobada. Se hará merge cuando pasen los checks obligatorios.",
   "botDeleted": "Se ha eliminado «{{name}}».",
   "inboxStillWaiting": "Marcado como hecho. El agente sigue esperando tu respuesta.",
-  "inboxStillWaitingSome": "Marcado como hecho. {{count}} agentes siguen esperando tu respuesta."
+  "inboxStillWaitingSome": "Marcado como hecho. {{count}} agentes siguen esperando tu respuesta.",
+  "artifactDeleted": "Se ha eliminado «{{name}}»."
 }

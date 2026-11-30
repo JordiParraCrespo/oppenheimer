@@ -253,6 +253,7 @@ export const TOC: TocGroup[] = [
       { id: 'avatarcolorpicker', label: 'AvatarColorPicker', icon: CircleUserRoundIcon, components: [] },
       { id: 'botfacepicker', label: 'BotFacePicker', icon: CircleUserRoundIcon, components: ['bot-face-picker'] },
       { id: 'routinecard', label: 'RoutineCard', icon: AlarmClockIcon, components: ['routine-card'] },
+      { id: 'artifactcards', label: 'ArtifactCard', icon: LayoutGridIcon, components: ['artifact-card'] },
       { id: 'settingslist', label: 'SettingsListRow · SettingsAddRow', icon: RowsIcon, components: [] },
       { id: 'settingstopbar', label: 'SettingsTopBar', icon: PanelTopIcon, components: [] },
     ],

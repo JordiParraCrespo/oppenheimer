@@ -1,0 +1,64 @@
+{
+  "title": "Artefactos",
+  "description": "Páginas que tus bots han creado para ti: informes, tablas, resúmenes. Pide a un bot una página para guardar y aparecerá aquí.",
+  "list": {
+    "emptyTitle": "Aún no hay artefactos",
+    "empty": "Pide a un bot un informe o una página para guardar y aparecerá aquí.",
+    "failed": "No se han podido cargar los artefactos.",
+    "byBot": "{{bot}}",
+    "deletedBot": "Un bot eliminado",
+    "html": "Página",
+    "markdown": "Documento",
+    "shared": "Compartida"
+  },
+  "page": {
+    "back": "Artefactos",
+    "failed": "No se ha podido cargar esta página.",
+    "notFoundTitle": "Esta página ya no está",
+    "notFound": "Se ha eliminado, o nunca estuvo en este espacio de trabajo.",
+    "updated": "Actualizada {{when}}",
+    "updatedNow": "Actualizada ahora mismo",
+    "delete": "Eliminar",
+    "deleteTitle": "¿Eliminar «{{title}}»?",
+    "deleteBody": "La página se quita de Artefactos. No se puede recuperar; el bot puede volver a publicarla.",
+    "deleteConfirm": "Eliminar página",
+    "deleting": "Eliminando…",
+    "sandboxNote": "La ha creado un bot. Se ejecuta aislada, sin acceso a tu cuenta ni a la red.",
+    "share": "Compartir",
+    "sharedSince": "Compartida {{when}}",
+    "download": "Descargar",
+    "more": "Más"
+  },
+  "shared": {
+    "home": "Oppenheimer",
+    "byline": "Compartida desde Oppenheimer · creada por un bot",
+    "notFoundTitle": "Este enlace no abre nada",
+    "notFound": "Puede que se haya dejado de compartir o que la página se haya borrado.",
+    "updated": "Actualizada {{when}}"
+  },
+  "share": {
+    "peopleWithAccess": "Personas con acceso",
+    "owner": "Propietario",
+    "generalAccess": "Acceso general",
+    "generalAccessIs": "Acceso general: {{value}}",
+    "access": {
+      "private": {
+        "label": "Solo tú",
+        "hint": "Solo tú puedes abrirla, con la sesión iniciada en este espacio de trabajo.",
+        "footer": "Solo tú puedes abrir este enlace"
+      },
+      "link": {
+        "label": "Cualquiera con el enlace",
+        "hint": "Cualquiera con el enlace puede verla, sin cuenta. Su HTML se ejecuta aislado, sin red.",
+        "footer": "Cualquiera con el enlace puede verla"
+      }
+    },
+    "sharingOff": "Los enlaces públicos están desactivados en este espacio de trabajo.",
+    "copyLink": "Copiar enlace",
+    "copyPrivateLink": "Copiar enlace privado",
+    "copied": "Copiado",
+    "failed": "No se ha podido crear el enlace. Inténtalo de nuevo.",
+    "stopFailed": "No se ha podido dejar de compartir. Inténtalo de nuevo.",
+    "youMark": "(tú)"
+  }
+}

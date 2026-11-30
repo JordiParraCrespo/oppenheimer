@@ -4,6 +4,7 @@ import {
   GitPullRequest,
   Inbox,
   Layers,
+  LayoutGrid,
   Terminal,
 } from '@oppenheimer/design-system-web/icons';
 import type { ConsoleList } from '@/lib/console';
@@ -46,6 +47,12 @@ const LOOK = {
     labelKey: 'nav.plan',
     shortLabelKey: 'nav.plan',
     Icon: Layers,
+  },
+  artifacts: {
+    lists: ['artifacts'],
+    labelKey: 'nav.artifacts',
+    shortLabelKey: 'nav.artifacts',
+    Icon: LayoutGrid,
   },
 } as const satisfies Record<
   RailItemId,

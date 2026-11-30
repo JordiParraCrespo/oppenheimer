@@ -56,7 +56,7 @@ export interface BotCapability {
  * not run it. Listed only to a turn offering every tool in `needsTools`.
  */
 function capabilitySkill(
-  name: 'watch-inbox' | 'use-a-computer' | 'use-a-browser',
+  name: 'watch-inbox' | 'use-a-computer' | 'use-a-browser' | 'artifact-design',
   words: { description: string; body: string },
   needsTools: readonly string[],
 ): BotBuiltInSkill {
@@ -91,6 +91,16 @@ export const USE_A_BROWSER_SKILL = capabilitySkill(
     body: promptText('browser/skill-use-a-browser.body'),
   },
   ['use_browser'],
+);
+
+/** Designing a page for Artifacts, read before the first `publish_artifact`, as Claude Code reads its design guide before an artifact. */
+export const ARTIFACT_DESIGN_SKILL = capabilitySkill(
+  'artifact-design',
+  {
+    description: promptText('artifacts/skill-artifact-design.description'),
+    body: promptText('artifacts/skill-artifact-design.body'),
+  },
+  ['publish_artifact'],
 );
 
 /**
@@ -136,6 +146,12 @@ export const BOT_CAPABILITIES: readonly BotCapability[] = [
         offered.includes('use_browser') ? usingABrowser(offered.includes('use_computer')) : null,
     ],
     skills: [USE_A_BROWSER_SKILL],
+  },
+  {
+    name: 'artifacts',
+    intros: [],
+    sections: [],
+    skills: [ARTIFACT_DESIGN_SKILL],
   },
   {
     name: 'plan',

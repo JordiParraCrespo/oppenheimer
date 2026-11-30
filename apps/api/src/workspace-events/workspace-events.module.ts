@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { AutomationsModule } from '../automations/automations.module';
+import { ArtifactChangesDomainEventHandler } from './application/event-handlers/artifact-changes.domain-event-handler';
 import { AutomationRunChangesDomainEventHandler } from './application/event-handlers/automation-run-changes.domain-event-handler';
 import { BotApprovalChangesDomainEventHandler } from './application/event-handlers/bot-approval-changes.domain-event-handler';
 import { BotNoticeChangesDomainEventHandler } from './application/event-handlers/bot-notice-changes.domain-event-handler';
@@ -43,6 +44,7 @@ import { WORKSPACE_EVENT_BUS } from './workspace-events.di-tokens';
     BotTurnChangesDomainEventHandler,
     InboxMarkChangesDomainEventHandler,
     InboxReportChangesDomainEventHandler,
+    ArtifactChangesDomainEventHandler,
   ],
 })
 export class WorkspaceEventsModule {}

@@ -18,6 +18,7 @@ import {
   opensWithSkill,
 } from '../domain/bot-skill-learning.policy';
 import { type BotPermissions, toolDecision } from '../domain/bot-tool-permission.policy';
+import { BotArtifactToolsFactory } from './bot-artifact-tools.factory';
 import { BotAutomationToolsFactory } from './bot-automation-tools.factory';
 import { BotPeerToolsFactory } from './bot-bots-tools.factory';
 import { BotBrowserToolsFactory } from './bot-browser-tools.factory';
@@ -118,6 +119,7 @@ export class BotToolboxFactory {
     planWatches: BotPlanWatchToolsFactory,
     checkBacks: BotCheckBackToolsFactory,
     images: BotImageToolsFactory,
+    artifacts: BotArtifactToolsFactory,
   ) {
     this.areas = [
       self,
@@ -158,6 +160,7 @@ export class BotToolboxFactory {
       weather,
       places,
       visuals,
+      artifacts,
       images,
       subagents,
     ];

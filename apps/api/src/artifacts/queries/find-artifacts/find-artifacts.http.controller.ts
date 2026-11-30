@@ -1,0 +1,45 @@
+import { Controller, Get, Req, UseGuards, Version } from '@nestjs/common';
+import { QueryBus } from '@nestjs/cqrs';
+import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
+import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
+import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.types';
+import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
+import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
+import { RequireFlag } from '../../../feature-flags/decorators/require-flag.decorator';
+import { ArtifactMapper } from '../../artifact.mapper';
+import type { ArtifactSummary } from '../../domain/artifact.entity';
+import { ArtifactSummaryResponseDto } from '../../dtos/artifact.response.dto';
+import { FindArtifactsQuery } from './find-artifacts.query';
+
+@ApiTags('Artifacts')
+@ApiBearerAuth()
+@ApiAuthProblemResponses()
+@UseGuards(ApiAuthGuard)
+@Controller('artifacts')
+export class FindArtifactsHttpController {
+  constructor(
+    private readonly queryBus: QueryBus,
+    private readonly mapper: ArtifactMapper,
+  ) {}
+
+  @Get()
+  @Version('1')
+  @NoPolicy('lists the artifacts of the workspace the credential acts in')
+  @RequireScopes('artifacts:read')
+  @RequireFlag('artifacts')
+  @ApiOperation({
+    summary: 'List artifacts',
+    description:
+      'The pages the workspace’s bots published, last changed first, without their content. A workspace keeps at most 200, so this is all of them.',
+  })
+  @ApiResponse({ status: 200, type: ArtifactSummaryResponseDto, isArray: true })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  async find(@Req() request: ScopedRequest): Promise<ArtifactSummaryResponseDto[]> {
+    const artifacts = await this.queryBus.execute<FindArtifactsQuery, ArtifactSummary[]>(
+      new FindArtifactsQuery(tenantOrganizationIdOf(request)),
+    );
+    return artifacts.map((artifact) => this.mapper.toSummaryResponse(artifact));
+  }
+}

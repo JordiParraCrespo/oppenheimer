@@ -38,6 +38,8 @@ const ANY_SCOPE: Record<string, string> = {
   'GET /v1/events': "the caller's own workspace change feed, filtered by what they may read",
   'DELETE /v1/hosts/self': "a host's own credential unpairing that host, and only it",
   'GET /v1/hosts/self/images/:commandId': 'a host fetching an image for its own command',
+  'POST /v1/shared-artifacts/lookup':
+    'a public link: the page is already served to anyone who has the address, credential or not',
 };
 
 /**
