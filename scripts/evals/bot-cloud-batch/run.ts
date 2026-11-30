@@ -75,7 +75,7 @@ function cloudStandIn(tool: EvalTool): EvalTool {
       );
       return {
         content: [
-          `Started ${entries.length} cloud sessions side by side. Each line says how one went, in the order you gave them; give the person each link.`,
+          `${entries.length} cloud session starts ran side by side. Each line says how one went, in the order you gave them: give the person each link, and say which did not start and why.`,
           ...lines,
         ].join('\n'),
       };

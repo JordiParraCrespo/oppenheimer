@@ -848,7 +848,7 @@ describe('BotSessionToolsFactory', () => {
       const result = await started.call('start_cloud_sessions', { sessions: batch(3) });
       expect(running.most).toBe(3);
       const lines = result.content.split('\n');
-      expect(lines[0]).toContain('Started 3 cloud sessions side by side');
+      expect(lines[0]).toContain('3 cloud session starts ran side by side');
       expect(lines.slice(1)).toEqual([
         expect.stringMatching(/^1\. Payments-02: .*claude\.ai\/code\/session_cloud_session-\d/),
         expect.stringMatching(/^2\. Payments-03: .*claude\.ai\/code\//),
@@ -921,7 +921,7 @@ describe('BotSessionToolsFactory', () => {
       expect(started.commandBus.execute).toHaveBeenCalledTimes(2);
       expect(result.content).toContain('1. Payments-02: Created session session-');
       expect(result.content).toContain('It exists: do not start it again.');
-      expect(result.content).not.toContain('did not start');
+      expect(result.content).not.toContain(': did not start');
     });
 
     it('starts nothing once the call is stopped before it begins', async () => {

@@ -159,6 +159,45 @@ describe('a batch of cloud sessions on its card', () => {
     expect(summary).toMatch(/and \d+ more$/);
   });
 
+  // What breaks this: the places alone passing the card's limit (one entry
+  // per repository, or per host), so the stored card is cut mid-place.
+  it('names places more coarsely when each one would not fit, keeping the cloud and the key', () => {
+    const repos = {
+      id: 'project-1',
+      repositories: Array.from({ length: 10 }, (_, index) => ({
+        repositoryFullName: `acme-corp/service-${'x'.repeat(20)}-${index}`,
+        isDefault: index === 0,
+      })),
+    } as unknown as ProjectEntity;
+    const perRepository = Array.from({ length: 10 }, (_, index) => ({
+      input: {
+        task: `Review ${index}`,
+        project_id: 'project-1',
+        repository: `acme-corp/service-${'x'.repeat(20)}-${index}`,
+        ...(index === 9 ? { agent: 'cursor' as const } : {}),
+      },
+      project: repos,
+      hostName: index === 9 ? null : 'build-02',
+    }));
+    const byRepository = cloudSessionsSummary(perRepository, 500);
+    expect(Array.from(byRepository).length).toBeLessThanOrEqual(500);
+    expect(byRepository).toContain(
+      'Claude Code from build-02 in 9 repositories (1, 2, 3, 4, 5, 6, 7, 8, 9)',
+    );
+    expect(byRepository).toContain('on your Cursor key (10)');
+
+    const perHost = perRepository.map((item, index) => ({
+      ...item,
+      hostName: index === 9 ? null : `a-very-long-host-name-for-the-build-farm-number-${index}`,
+    }));
+    const byHost = cloudSessionsSummary(perHost, 500);
+    expect(Array.from(byHost).length).toBeLessThanOrEqual(500);
+    expect(byHost).toContain(
+      'Claude Code from 9 hosts in 9 repositories (1, 2, 3, 4, 5, 6, 7, 8, 9)',
+    );
+    expect(byHost).toContain('on your Cursor key (10)');
+  });
+
   it('cuts a long name on code points, never inside an emoji', () => {
     const label = cloudSessionsItemLabel({
       task: 'x',

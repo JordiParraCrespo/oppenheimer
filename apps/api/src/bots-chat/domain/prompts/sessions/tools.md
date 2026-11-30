@@ -255,7 +255,7 @@ Entry {{number}} ({{label}}) cannot start: {{refusal}} Nothing was started; fix 
 
 <!-- fragment: start-cloud-sessions-header -->
 
-Started {{count}} cloud sessions side by side. Each line says how one went, in the order you gave them; give the person each link.
+{{count}} cloud session starts ran side by side. Each line says how one went, in the order you gave them: give the person each link, and say which did not start and why.
 
 <!-- fragment: start-cloud-sessions-failed -->
 

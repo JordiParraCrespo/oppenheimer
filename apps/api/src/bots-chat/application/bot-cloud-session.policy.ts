@@ -221,29 +221,41 @@ export function cloudSessionSummary(
   project: ProjectEntity | null,
   hostName: string | null,
 ): string {
-  const { label, where, key } = cloudSessionPlace(input, project, hostName);
-  return `Start a ${label} cloud session${where}${key}: ${clippedTask(input.task)}`;
+  const place = cloudSessionPlace(input, project, hostName);
+  return `Start a ${place.label} cloud session${fromHost(place.host)} in ${place.repository}${place.key}: ${clippedTask(input.task)}`;
 }
 
 /**
  * Where a call's session would run, as the card says it: the cloud's name,
- * the host and repository (" from build-02 in acme/app"), and for a cloud
- * launched on the owner's key, that key and the model.
+ * the host that starts it (none for a cloud launched on the owner's key), the
+ * repository, and for a launched cloud, that key and the model.
  */
+interface CloudSessionPlace {
+  label: string;
+  /** The host's name; null for a cloud launched on the owner's key. */
+  host: string | null;
+  repository: string;
+  key: string;
+}
+
 function cloudSessionPlace(
   input: StartCloudSessionInput,
   project: ProjectEntity | null,
   hostName: string | null,
-): { label: string; where: string; key: string } {
+): CloudSessionPlace {
   const agent = cloudAgentOf(input);
   const { label } = CLOUD_RULES[agent];
-  const repository = project ? repositoryOf(project, input.repository) : null;
-  const inRepository = repository ? ` in ${repository}` : ` in project ${input.project_id}`;
+  const repository =
+    (project ? repositoryOf(project, input.repository) : null) ?? `project ${input.project_id}`;
   if (isLaunchedCloud(agent)) {
     const model = input.model ? `, model ${input.model}` : '';
-    return { label, where: inRepository, key: `, on your ${label} key${model}` };
+    return { label, host: null, repository, key: `, on your ${label} key${model}` };
   }
-  return { label, where: ` from ${hostName ?? 'no host yet'}${inRepository}`, key: '' };
+  return { label, host: hostName ?? 'no host yet', repository, key: '' };
+}
+
+function fromHost(host: string | null): string {
+  return host === null ? '' : ` from ${host}`;
 }
 
 /** The most sessions one `start_cloud_sessions` call starts: one card the owner can still read. */
@@ -280,32 +292,82 @@ export function cloudSessionsItemLabel(input: StartCloudSessionInput): string {
 }
 
 /**
+ * How finely a batch's card names where its sessions run: each host and
+ * repository, then each host with a count of repositories, then only the
+ * cloud and the key with counts of both. The cloud and the vendor key are
+ * named at every level, so a card never hides which entries spend the
+ * owner's key.
+ */
+const PLACE_DETAIL = ['repository', 'host', 'cloud'] as const;
+
+/**
+ * Where a batch's sessions run, as one phrase per place with the entries it
+ * holds, at a level of `PLACE_DETAIL`.
+ */
+function batchPlaces(
+  places: readonly CloudSessionPlace[],
+  detail: (typeof PLACE_DETAIL)[number],
+): { label: string; rest: string; numbers: number[] }[] {
+  const groups = new Map<string, { place: CloudSessionPlace; members: number[] }>();
+  places.forEach((place, index) => {
+    const key = [
+      place.label,
+      place.key,
+      detail === 'cloud' ? '' : (place.host ?? ''),
+      detail === 'repository' ? place.repository : '',
+    ].join('\u0000');
+    const group = groups.get(key) ?? { place, members: [] };
+    group.members.push(index);
+    groups.set(key, group);
+  });
+  const counted = (values: readonly string[], one: (value: string) => string, many: string) => {
+    const distinct = [...new Set(values)];
+    return distinct.length === 1
+      ? one(distinct[0] as string)
+      : ` ${many.replace('#', String(distinct.length))}`;
+  };
+  return [...groups.values()].map(({ place, members }) => {
+    const of = members.map((index) => places[index] as CloudSessionPlace);
+    const hosts = of.map((each) => each.host).filter((host): host is string => host !== null);
+    const where =
+      (hosts.length === 0 ? '' : counted(hosts, (host) => ` from ${host}`, 'from # hosts')) +
+      counted(
+        of.map((each) => each.repository),
+        (repository) => ` in ${repository}`,
+        'in # repositories',
+      );
+    return { label: place.label, rest: `${where}${place.key}`, numbers: members.map((i) => i + 1) };
+  });
+}
+
+/**
  * The Needs input card's line for a batch, within `max` characters (the
- * card's stored limit): where the sessions run first, so a host or a vendor
- * key is never cut off ("Start 3 Claude Code cloud sessions from build-02 in
- * acme/app", or each place with the entries it holds when they differ), then
- * as many of the sessions' names as fit, the rest counted. The whole call,
- * every task in full, is folded under the card.
+ * card's stored limit): where the sessions run first, as finely as fits
+ * (`PLACE_DETAIL`), so a host or a vendor key is never cut off ("Start 3
+ * Claude Code cloud sessions from build-02 in acme/app", or each place with
+ * the entries it holds), then as many of the sessions' names as fit, the rest
+ * counted. The whole call, every task in full, is folded under the card.
  */
 export function cloudSessionsSummary(items: readonly CloudSessionsItem[], max: number): string {
-  const places = new Map<
-    string,
-    { parts: ReturnType<typeof cloudSessionPlace>; numbers: number[] }
-  >();
-  items.forEach(({ input, project, hostName }, index) => {
-    const parts = cloudSessionPlace(input, project, hostName);
-    const place = `${parts.label}${parts.where}${parts.key}`;
-    const known = places.get(place) ?? { parts, numbers: [] };
-    known.numbers.push(index + 1);
-    places.set(place, known);
-  });
-  const [only] = places.values();
+  const places = items.map(({ input, project, hostName }) =>
+    cloudSessionPlace(input, project, hostName),
+  );
+  const headAt = (detail: (typeof PLACE_DETAIL)[number]) => {
+    const groups = batchPlaces(places, detail);
+    const [only] = groups;
+    if (groups.length === 1 && only) {
+      return `Start ${items.length} ${only.label} cloud sessions${only.rest}`;
+    }
+    return `Start ${items.length} cloud sessions: ${groups
+      .map(({ label, rest, numbers }) => `${label}${rest} (${numbers.join(', ')})`)
+      .join('; ')}`;
+  };
+  // Room after the places for at least "…: N more", so the count is never cut either.
+  const roomForCount = `: ${items.length} more`.length;
+  const heads = PLACE_DETAIL.map(headAt);
   const head =
-    places.size === 1 && only !== undefined
-      ? `Start ${items.length} ${only.parts.label} cloud sessions${only.parts.where}${only.parts.key}`
-      : `Start ${items.length} cloud sessions: ${[...places]
-          .map(([place, { numbers }]) => `${place} (${numbers.join(', ')})`)
-          .join('; ')}`;
+    heads.find((each) => Array.from(each).length + roomForCount <= max) ??
+    (heads[heads.length - 1] as string);
   const names = items.map(({ input }, index) => `${index + 1}. ${cloudSessionsItemLabel(input)}`);
   let line = `${head}:`;
   for (const [index, name] of names.entries()) {
