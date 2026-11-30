@@ -437,8 +437,13 @@ graph can still be unnavigable.
   — the closed directory set, the file names each admits, use-case slice
   completeness, the dissolved buckets, the route rule, the line caps and the
   mapper rule. Its `LEDGER` lists the known breaches, each with a reason, and
-  fails on an entry with none or one that no longer matches. Run
-  `pnpm check:api-structure`.
+  fails on an entry with none or one that no longer matches. It also holds
+  the module graph: `apps/api/module-graph.json` lists which module may
+  import from which (`auth` and `authz` are the kernel and need no entry). A
+  module that starts importing from one it is not listed against fails, so a
+  new coupling between features is a reviewed edit to that file; a listed
+  edge nothing uses any more fails until it is deleted, so the graph only
+  shrinks on its own. Run `pnpm check:api-structure`.
 - **`.dependency-cruiser.cjs`** encodes the boundaries (domain purity, no
   outward domain imports, handlers use ports not adapters, controllers go
   through the bus, TypeORM and Better Auth stay behind adapters, no cross-slice
