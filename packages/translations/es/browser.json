@@ -2443,7 +2443,8 @@
           "task": "La tarea «{{title}}» cambió",
           "loop": "Ejecución {{run}} del bucle",
           "goal": "Objetivo: continuación {{step}}"
-        }
+        },
+        "loadFailed": "No se pudo cargar lo que sigue el bot ni cuándo se ejecutan sus rutinas."
       }
     },
     "settings": {

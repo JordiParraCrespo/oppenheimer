@@ -47,7 +47,14 @@ export function BotChat({ botId, tabs }: { botId: string; tabs?: ReactNode }) {
         actions={
           <>
             <ToolCallsToggle shown={toolCalls.shown} onShownChange={toolCalls.setShown} />
-            <ActivityPanelToggle shown={panel.shown} onShownChange={panel.setShown} />
+            <ActivityPanelToggle
+              shown={panel.shown}
+              onShownChange={(shown) => {
+                panel.setShown(shown);
+                // The feed opens in the panel's place, so it goes with it.
+                if (!shown) setFeedOpen(false);
+              }}
+            />
             <BotActionsMenu
               onSettings={() =>
                 navigate({ to: '/bots/$botId/settings/profile', params: { botId: bot.id } })
@@ -82,7 +89,7 @@ export function BotChat({ botId, tabs }: { botId: string; tabs?: ReactNode }) {
             />
           </div>
         ) : null}
-        {feedOpen ? (
+        {panel.shown && feedOpen ? (
           <BotActivityFeed
             botId={bot.id}
             onClose={() => {

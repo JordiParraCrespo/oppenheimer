@@ -295,9 +295,11 @@ export function useBotConversation(id: string): BotConversationEntity | null {
   const app = useConsumerApp();
   const queryClient = useQueryClient();
   const sendings = useBotSendings(id);
+  const older = useBotOlderMessages(id);
   const { data } = useQuery<BotConversationEntity, Error, BotConversationEntity>({
     ...conversationQuery(app, queryClient, id),
-    select: (conversation) => withBotSendings(conversation, sendings),
+    // With the older pages the reader scrolled up into, as the transcript has them.
+    select: (conversation) => withBotSendings(withOlderMessages(conversation, older), sendings),
   });
   return data ?? null;
 }

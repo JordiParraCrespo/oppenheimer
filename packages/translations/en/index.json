@@ -2375,7 +2375,8 @@
           "task": "Task “{{title}}” changed",
           "loop": "Loop run {{run}}",
           "goal": "Goal: continuation {{step}}"
-        }
+        },
+        "loadFailed": "Could not load what the bot watches and when its routines run."
       }
     },
     "settings": {

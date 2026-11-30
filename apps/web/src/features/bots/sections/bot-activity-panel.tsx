@@ -3,6 +3,7 @@ import {
   ActivityPanelRow,
   ActivityPanelSection,
   ActivityPanelText,
+  Button,
   useNow,
 } from '@oppenheimer/design-system-web';
 import {
@@ -21,7 +22,7 @@ import {
   useBotFollowUps,
   useBotRoutines,
 } from '@oppenheimer/frontend-consumer/react';
-import { dateFormatter, useLocale } from '@oppenheimer/frontend-web';
+import { dateFormatter, ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
 import type * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -73,8 +74,12 @@ export function BotActivityPanel({ botId, onOpenFeed }: { botId: string; onOpenF
   const locale = useLocale();
   const now = useNow(MINUTE);
   const conversation = useBotConversation(botId);
-  const followUps = useBotFollowUps(botId).data ?? [];
-  const routines = useBotRoutines(botId).data ?? [];
+  const followUpsRead = useBotFollowUps(botId);
+  const routinesRead = useBotRoutines(botId);
+  const followUps = followUpsRead.data ?? [];
+  const routines = routinesRead.data ?? [];
+  // A read that failed is said where its section stands, never drawn as an empty one.
+  const failed = followUpsRead.error ?? routinesRead.error;
 
   const items = conversation ? wakeActivityOf(conversation) : [];
   const live = nowOf(items);
@@ -159,7 +164,27 @@ export function BotActivityPanel({ botId, onOpenFeed }: { botId: string; onOpenF
           ))}
         </ActivityPanelSection>
       ) : null}
-      {items.length === 0 && watched.length === 0 && scheduled.length === 0 ? (
+      {failed ? (
+        <ActivityPanelSection label={t('bots.chat.panel.label')}>
+          <ErrorAlert
+            error={failed}
+            fallback={t('bots.chat.panel.loadFailed')}
+            action={
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  if (followUpsRead.error) void followUpsRead.refetch();
+                  if (routinesRead.error) void routinesRead.refetch();
+                }}
+              >
+                {t('common.retry')}
+              </Button>
+            }
+          />
+        </ActivityPanelSection>
+      ) : null}
+      {!failed && items.length === 0 && watched.length === 0 && scheduled.length === 0 ? (
         <ActivityPanelSection label={t('bots.chat.panel.label')}>
           <ActivityPanelText>{t('bots.chat.panel.feed.empty')}</ActivityPanelText>
         </ActivityPanelSection>
