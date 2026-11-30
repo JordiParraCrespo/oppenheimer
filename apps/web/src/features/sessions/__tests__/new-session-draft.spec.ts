@@ -26,7 +26,6 @@ describe('initialDraft', () => {
       cloudProvider: null,
       cloudModel: null,
       projectId: null,
-      name: '',
       hostId: null,
       scope: [],
       scopeChosen: false,

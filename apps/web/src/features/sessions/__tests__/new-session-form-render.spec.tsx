@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { type ReactNode, useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConsoleDialogProvider } from '@/lib/console';
-import { newSessionTask, setNewSessionTask } from '../lib/new-session-task';
+import { newSessionTask, setNewSessionName, setNewSessionTask } from '../lib/new-session-task';
 import { NewSessionForm } from '../sections/new-session-form';
 
 /**
@@ -247,16 +247,24 @@ function rendered(): string[] {
 beforeEach(() => {
   window.localStorage.clear();
   setNewSessionTask('');
+  setNewSessionName('');
   reads.set({ hosts: [], projects: PROJECTS });
-  // The console's dialog owner sits above the composer in the app; here it
-  // holds nothing, so the chips can ask for a dialog and none opens.
+  renderForm();
+  rendered();
+});
+
+/**
+ * The form as the app mounts it. The console's dialog owner sits above the
+ * composer in the app; here it holds nothing, so the chips can ask for a
+ * dialog and none opens.
+ */
+function renderForm() {
   render(
     <ConsoleDialogProvider>
       <NewSessionForm />
     </ConsoleDialogProvider>,
   );
-  rendered();
-});
+}
 
 afterEach(cleanup);
 
@@ -339,6 +347,22 @@ describe('NewSessionForm', () => {
     fireEvent.change(name, { target: { value: 'C' } });
     fireEvent.change(name, { target: { value: 'Checkout' } });
     expect(rendered()).toEqual([]);
+  });
+
+  /**
+   * The name is kept with the task while the screen is away: a remount finds
+   * it, as it finds the task.
+   */
+  it('keeps a typed name when New session is left and opened again', () => {
+    fireEvent.change(screen.getByRole('textbox', { name: 'sessions.new.name.label' }), {
+      target: { value: 'Release blockers' },
+    });
+    cleanup();
+    renderForm();
+    expect(screen.getByRole('textbox', { name: 'sessions.new.name.label' })).toHaveProperty(
+      'value',
+      'Release blockers',
+    );
   });
 
   it('renders no chip while the task is being typed', () => {

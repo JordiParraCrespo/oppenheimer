@@ -184,8 +184,10 @@
   nothing is sent and the session is named from its conversation
   (`design/foundations/control-plane.md`); a name typed there is sent
   with the create, trimmed, as the person's own, and never replaced. It
-  starts empty on every visit: a name belongs to one session, so it is
-  not remembered like the chips' choices. The project chip's foot action is **New project…**, a
+  is kept where the half-written task is: leaving New session or
+  reloading keeps both, and both are forgotten once the session starts.
+  A name belongs to one session, so it is never offered to the next one
+  as the chips' choices are. The project chip's foot action is **New project…**, a
   dialog over the console: the name; Repositories as a field that
   adds one at a time from the App's list (`RepositoryAddField`), whose
   pane ends in the same **Manage repository access** row as the

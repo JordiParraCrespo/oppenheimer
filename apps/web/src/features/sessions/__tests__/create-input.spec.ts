@@ -12,7 +12,6 @@ const draft: NewSessionDraft = {
   cloudProvider: null,
   cloudModel: null,
   projectId: null,
-  name: '',
   hostId: 'host-1',
   scope: [{ id: 'installation-1:42', branch: 'main' }],
   scopeChosen: true,
@@ -32,22 +31,19 @@ const extras = { prompt: 'Fix it', attachmentIds: [] };
  */
 describe('the session name', () => {
   it('sends a typed name, trimmed, on a host session and a vendor’s cloud session', () => {
-    expect(toCreateInput({ ...draft, name: '  Checkout on Safari ' }, extras)).toMatchObject({
+    expect(toCreateInput(draft, { ...extras, name: '  Checkout on Safari ' })).toMatchObject({
       name: 'Checkout on Safari',
     });
     expect(
-      toStartCloudInput(
-        { ...draft, cloudProvider: 'cursor', name: 'Checkout on Safari' },
-        'Fix it',
-      ),
+      toStartCloudInput({ ...draft, cloudProvider: 'cursor' }, 'Fix it', 'Checkout on Safari'),
     ).toMatchObject({ name: 'Checkout on Safari' });
   });
 
   it('sends no name when none was typed, so the conversation names the session', () => {
-    expect(toCreateInput({ ...draft, name: '   ' }, extras)).not.toHaveProperty('name');
-    expect(
-      toStartCloudInput({ ...draft, cloudProvider: 'cursor', name: '' }, 'Fix it'),
-    ).not.toHaveProperty('name');
+    expect(toCreateInput(draft, { ...extras, name: '   ' })).not.toHaveProperty('name');
+    expect(toStartCloudInput({ ...draft, cloudProvider: 'cursor' }, 'Fix it')).not.toHaveProperty(
+      'name',
+    );
   });
 });
 

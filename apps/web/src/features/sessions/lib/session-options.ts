@@ -437,9 +437,10 @@ export function hasPlace(draft: Pick<NewSessionDraft, 'where' | 'scope' | 'folde
  * on one. The project is the caller's to have checked, as for a host session.
  */
 export function toStartCloudInput(
-  draft: Pick<NewSessionDraft, 'cloudProvider' | 'cloudModel' | 'projectId' | 'scope'> &
-    Partial<Pick<NewSessionDraft, 'name'>>,
+  draft: Pick<NewSessionDraft, 'cloudProvider' | 'cloudModel' | 'projectId' | 'scope'>,
   prompt: string,
+  /** The person's name for the session, trimmed; empty sends none. */
+  name = '',
 ): StartCloudSessionInput | null {
   if (!draft.cloudProvider || !prompt.trim()) return null;
   const [checkout] = toCheckouts(draft.scope);
@@ -449,7 +450,7 @@ export function toStartCloudInput(
     checkout,
     prompt,
     ...(draft.projectId ? { projectId: draft.projectId } : {}),
-    ...(draft.name?.trim() ? { name: draft.name.trim() } : {}),
+    ...(name.trim() ? { name: name.trim() } : {}),
     ...(draft.cloudModel ? { model: draft.cloudModel } : {}),
   };
 }
@@ -476,9 +477,8 @@ export function toCreateInput(
     | 'permission'
     | 'efforts'
     | 'codexEnvironment'
-  > &
-    Partial<Pick<NewSessionDraft, 'name'>>,
-  extras: { prompt: string; attachmentIds: readonly string[] },
+  >,
+  extras: { prompt: string; attachmentIds: readonly string[]; name?: string },
 ): CreateSessionInput | null {
   // A vendor's cloud is launched by `POST /sessions/cloud`, with no host.
   if (!draft.hostId || draft.cloudProvider) return null;
@@ -486,7 +486,7 @@ export function toCreateInput(
     hostId: draft.hostId,
     agent: draft.agent,
     ...(draft.projectId ? { projectId: draft.projectId } : {}),
-    ...(draft.name?.trim() ? { name: draft.name.trim() } : {}),
+    ...(extras.name?.trim() ? { name: extras.name.trim() } : {}),
     launch: toLaunchInput(draft),
     ...(extras.prompt ? { prompt: extras.prompt } : {}),
     ...(extras.attachmentIds.length > 0 ? { attachmentIds: [...extras.attachmentIds] } : {}),

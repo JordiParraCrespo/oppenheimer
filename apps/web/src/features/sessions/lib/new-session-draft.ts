@@ -44,11 +44,6 @@ export interface NewSessionDraft {
   cloudModel: string | null;
   /** The body of work the session belongs to; picking one prefills the rest. */
   projectId: string | null;
-  /**
-   * What the person named the session, or empty to let it be named from its
-   * conversation. One session's, so never remembered.
-   */
-  name: string;
   hostId: string | null;
   /** Repository row ids and the branch each is checked out from. */
   scope: RepositoryScope[];
@@ -97,7 +92,6 @@ const FALLBACK: NewSessionDraft = {
   cloudProvider: null,
   cloudModel: null,
   projectId: null,
-  name: '',
   hostId: null,
   scope: [],
   scopeChosen: false,

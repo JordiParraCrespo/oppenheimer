@@ -555,6 +555,8 @@ interface CreateSessionCommon {
 export interface StartCloudSessionInput {
   provider: CloudAgentProviderId;
   projectId?: string;
+  /** The person's name for the session; absent, it is named from its conversation. */
+  name?: string;
   checkout: CreateSessionCheckout;
   prompt: string;
   /** Absent is the vendor's own default. */

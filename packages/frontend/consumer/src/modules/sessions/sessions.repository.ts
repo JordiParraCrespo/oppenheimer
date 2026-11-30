@@ -189,6 +189,7 @@ export function toStartCloudSessionRequest(
     checkout: input.checkout,
     prompt: input.prompt,
     ...(input.projectId ? { projectId: input.projectId } : {}),
+    ...(input.name ? { name: input.name } : {}),
     ...(input.model ? { model: input.model } : {}),
   };
 }
