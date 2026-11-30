@@ -12,6 +12,7 @@ import { QueueModule } from '../queue/queue.module';
 import { BotApprovalRequestFactory } from './application/bot-approval-request.factory';
 import { BotApprovalStartedPolicy } from './application/bot-approval-started.policy';
 import { BotApprovedCallResolver } from './application/bot-approved-call.resolver';
+import { BotArtifactToolsFactory } from './application/bot-artifact-tools.factory';
 import { BotAutoReviewerFactory } from './application/bot-auto-reviewer.factory';
 import { BotAutomationToolsFactory } from './application/bot-automation-tools.factory';
 import { BotPeerToolsFactory } from './application/bot-bots-tools.factory';
@@ -612,6 +613,7 @@ const queryHandlers: Provider[] = [
     BotPlacesToolsFactory,
     BotProductToolsFactory,
     BotVisualToolsFactory,
+    BotArtifactToolsFactory,
     BotImageToolsFactory,
     BotMailToolsFactory,
     BotWhatsappToolsFactory,

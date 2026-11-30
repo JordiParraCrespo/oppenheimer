@@ -58,6 +58,7 @@ import {
 import { AgendaCalendarDemo, DatePickerDemo, MonthCalendarDemo, TodoListDemo } from '../components/calendar-demos';
 import { DiffDemo } from '../components/diff-demos';
 import { ProjectCardsDemo } from '../components/project-demos';
+import { ArtifactCardsDemo } from '../components/artifact-demos';
 import { ChatSection } from '../components/chat-demos';
 import { EmployeesSection } from '../components/employee-demos';
 import { InboxSpec } from '../components/inbox-demos';
@@ -1461,6 +1462,19 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
         bare
       >
         <ProjectCardsDemo />
+      </Spec>
+
+      <Spec
+        id="artifactcards"
+        title="ArtifactCard"
+        meta="artifact-card.tsx"
+        desc="Artifacts' gallery: the pages a bot published. Each card is a flat cover with the page's kind (a code glyph for an HTML page, a document for Markdown), never a preview, since a bot's page runs only in its sandboxed viewer; under it the title over two lines at most and a meta line naming the bot and the page's age, with Shared when it has a public link. The whole card opens the page; it renders a button and takes render for a link. Cards fill rows at 240px or more, and ArtifactCardSkeleton holds a card's place while they load."
+        code={`<ArtifactCardGrid>
+  <ArtifactCard kind="html" title="Signups this week" meta="Ledger · 2h" render={<Link to="/artifacts/$artifactId" params={{ artifactId }} />} />
+</ArtifactCardGrid>`}
+        bare
+      >
+        <ArtifactCardsDemo />
       </Spec>
 
       <Spec

@@ -155,7 +155,9 @@ const FRAGMENT_PRELUDE = `(() => {
  * under this page's `frame-src 'none'`, so it cannot take itself to another
  * site; a second load of it (a navigation that was refused) ends it and tells
  * the console. The shell passes on the theme, and passes back only height,
- * errors and links, from that frame alone.
+ * errors and links, from that frame alone. A `render` with `page: true` (an
+ * artifact) sizes that frame to the shell's whole height, and the page scrolls
+ * inside it; nothing else about it changes.
  */
 export const VISUAL_FRAME_SHELL = `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -168,6 +170,7 @@ export const VISUAL_FRAME_SHELL = `<!doctype html>
   const escape = (value) => String(value).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   let inner = null;
   let loads = 0;
+  let page = false;
   const end = (message) => {
     if (inner) inner.remove();
     inner = null;
@@ -179,7 +182,7 @@ export const VISUAL_FRAME_SHELL = `<!doctype html>
     if (inner && event.source === inner.contentWindow) {
       if (data.type === 'size' && typeof data.height === 'number' && isFinite(data.height)) {
         const height = Math.max(0, Math.min(${VISUAL_FRAME_MAX_HEIGHT}, Math.ceil(data.height)));
-        inner.style.height = height + 'px';
+        if (!page) inner.style.height = height + 'px';
         post({ type: 'size', height });
       } else if (data.type === 'error') post({ type: 'error', message: String(data.message || '').slice(0, 300) });
       else if (data.type === 'escaped') end('the visual tried to open a frame');
@@ -193,7 +196,10 @@ export const VISUAL_FRAME_SHELL = `<!doctype html>
     if (data.type === 'theme' && inner) { inner.contentWindow.postMessage({ type: 'theme', variables: data.variables, dark: data.dark }, '*'); return; }
     if (data.type !== 'render' || inner || typeof data.html !== 'string') return;
     const scheme = data.dark ? 'dark' : 'light';
+    // A page (an artifact) fills the shell and scrolls inside its own frame; a visual is as tall as it draws.
+    page = data.page === true;
     inner = document.createElement('iframe');
+    if (page) inner.style.height = '100vh';
     inner.setAttribute('sandbox', 'allow-scripts');
     inner.setAttribute('title', 'visual');
     inner.addEventListener('load', () => { loads += 1; if (loads > 1) end('the visual tried to leave its frame'); });

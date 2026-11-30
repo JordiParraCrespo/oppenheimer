@@ -183,6 +183,10 @@ does not know tasks exist.
 
 ## 6. The session's "Back to task" chip
 
+> Removed from the console on 2026-11-30 at the owner's request
+> (`decisions.md`); `GET /tasks?sessionId=` stays. The rest of this
+> section is the design as it stood.
+
 The console asks `GET /tasks?sessionId=<id>` when it opens a session
 and shows the task with `origin = 'started'`, else the latest link. The
 sessions module's read model is unchanged.

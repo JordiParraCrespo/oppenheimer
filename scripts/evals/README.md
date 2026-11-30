@@ -55,6 +55,7 @@ recording), and add a `pnpm eval:<name>` script.
 | Getting started, a new bot's first reply | `pnpm eval:bot-first-chat` |
 | Product lookup: `product_lookup`, `web/tools-product-lookup.md`, `bot-product-lookup.policy.ts` | `pnpm eval:bot-product-lookup` |
 | Reactions: `react`, the reaction line of how a turn goes | `pnpm eval:bot-react` |
+| Artifacts: `publish_artifact`, `share_artifact`, `unshare_artifact`, `core/tools-artifacts` | `pnpm eval:bot-artifacts` |
 | Earlier images: `view_image`, the history's image notes (`core/turn-images`, `core/tools-images`) | `pnpm eval:bot-earlier-image` |
 | Research on the web: `web_fetch` and its `find`, `web/system`, `web/tools`, `web-page-find.policy.ts`, `web-page-text.policy.ts` | `pnpm eval:bot-web-research` (and `--baseline` to compare) |
 | The composer's suggested next message | `pnpm eval:bot-suggestion` |

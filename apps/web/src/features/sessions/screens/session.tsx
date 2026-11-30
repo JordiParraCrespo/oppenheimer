@@ -30,12 +30,11 @@ export function SessionScreen({
 }: {
   sessionId: string;
   /**
-   * Present: the screen draws the session's bar. `back` leads it with the
-   * task this session is on; the route composes it, since the task is the
-   * tasks feature's. `open` is the open tabs over Sessions, the bar's title
-   * in every state, the route's too since a bot's tab is the bots feature's.
+   * Present: the screen draws the session's bar. `open` is the open tabs
+   * over Sessions, the bar's title in every state, the route's since a bot's
+   * tab is the bots feature's.
    */
-  bar?: { back?: ReactNode; open?: ReactNode };
+  bar?: { open?: ReactNode };
   /**
    * A bot's chat in the side pane beside the session, from the route: the
    * chat is the bots feature's. Without it the pane offers no bots.

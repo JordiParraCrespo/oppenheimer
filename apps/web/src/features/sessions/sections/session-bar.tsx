@@ -8,9 +8,8 @@ import { agentNoteFor, dotFor } from '../lib/session-run-state';
 import { SessionShareButton } from './session-share-button';
 
 /**
- * A session's bar: the sidebar toggle, the task it came from when there is
- * one, the session's name and its state on a dot, then the view switch and
- * Share on the right. It is the page's bar, not a band inside the terminal,
+ * A session's bar: the sidebar toggle, the session's name and its state on a
+ * dot, then the view switch and Share on the right. It is the page's bar, not a band inside the terminal,
  * so the terminal under it runs to the pane's edges and its own status line
  * keeps only the link.
  *
@@ -27,14 +26,11 @@ import { SessionShareButton } from './session-share-button';
  */
 export function SessionBar({
   session,
-  back,
   open,
   tabs,
   preview,
 }: {
   session: SessionEntity;
-  /** "Back to task", when the route has one. */
-  back?: ReactNode;
   /**
    * The open tabs over Sessions, from the route: the bar's title. The name
    * and state are then this session's tab and its tooltip.
@@ -50,7 +46,6 @@ export function SessionBar({
   const note = agentNoteFor(session);
   return (
     <PageBar
-      leading={back}
       title={open ?? session.name}
       // Beside the name, as the frame draws it, rather than at the far end.
       meta={

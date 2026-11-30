@@ -104,6 +104,7 @@ export const BOT_BUILT_IN_SKILL_NAMES = [
   'watch-inbox',
   'use-a-computer',
   'use-a-browser',
+  'artifact-design',
 ] as const;
 export type BotBuiltInSkillName = (typeof BOT_BUILT_IN_SKILL_NAMES)[number];
 

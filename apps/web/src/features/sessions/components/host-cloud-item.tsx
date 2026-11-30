@@ -30,6 +30,7 @@ export function HostCloudItem({
       selected={selected}
       disabled={!host}
       data-disabled={host ? undefined : ''}
+      drills={Boolean(host)}
       aria-label={label}
       leading={<AgentMark agent={agent} />}
       trailing={

@@ -6,7 +6,8 @@ import { groupByProject, matchesQuery } from '../session-groups';
 /**
  * How a session list is grouped and searched, for the console's sidebar and
  * the phone's Sessions tab: a project keeps its place, a session whose
- * project is gone still shows, and the search narrows on the name.
+ * project is gone still shows, and the search narrows on the name, the
+ * project and the repositories.
  */
 const session = (id: string, projectId: string, repos: string[], name = id): SessionEntity =>
   sessionEntity({
@@ -38,5 +39,20 @@ describe('matchesQuery', () => {
     expect(matchesQuery(row, '  ')).toBe(true);
     expect(matchesQuery(row, 'EMPTY')).toBe(true);
     expect(matchesQuery(row, 'ledger')).toBe(false);
+  });
+
+  it('matches the project the row is listed under and every repository it checked out', () => {
+    const row = sessionEntity({
+      name: 'Fix login',
+      checkouts: [
+        sessionCheckout({ repositoryFullName: 'acme/web' }),
+        sessionCheckout({ repositoryFullName: 'acme/billing-api' }),
+      ],
+    });
+    expect(matchesQuery(row, 'peersyst', 'Peersyst')).toBe(true);
+    expect(matchesQuery(row, 'BILLING')).toBe(true);
+    expect(matchesQuery(row, 'acme/web')).toBe(true);
+    expect(matchesQuery(row, 'peersyst')).toBe(false);
+    expect(matchesQuery(row, 'mobile', 'Peersyst')).toBe(false);
   });
 });

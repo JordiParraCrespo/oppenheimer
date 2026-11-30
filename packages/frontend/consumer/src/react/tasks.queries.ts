@@ -69,15 +69,6 @@ export function useTaskListQuery() {
   return { queryKey: tasksKeys.list(), queryFn: () => app.tasks.findAll() };
 }
 
-/** The tasks a session is on: the session header's "Back to task", derived from the board. */
-export function useSessionTasks(sessionId: string | undefined) {
-  return useTasks({
-    select: (rows) =>
-      rows.filter((row) => row.sessions.some((link) => link.sessionId === sessionId)),
-    enabled: sessionId !== undefined,
-  });
-}
-
 /** The milestones of the workspace, with their progress. */
 export function useMilestones<TData = MilestoneEntity[]>(
   options?: Omit<UseQueryOptions<MilestoneEntity[], Error, TData>, 'queryKey' | 'queryFn'>,

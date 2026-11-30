@@ -1,5 +1,5 @@
+import { PermissionSelect } from '@oppenheimer/frontend-web';
 import { useController, useWatch } from 'react-hook-form';
-import { PermissionSelect } from '../components/permission-select';
 import { useNewSessionDraft } from '../hooks/use-new-session-form';
 import { launchControlsFor } from '../lib/session-options';
 

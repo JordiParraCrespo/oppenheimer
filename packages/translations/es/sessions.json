@@ -136,14 +136,6 @@
       "use": "Usar {{id}}",
       "hint": "Pega un id de los ajustes de Codex Cloud"
     },
-    "branch": {
-      "label": "Rama",
-      "placeholder": "Rama",
-      "search": "Buscar ramas…",
-      "empty": "Ninguna rama coincide.",
-      "loading": "Cargando ramas…",
-      "default": "Por defecto"
-    },
     "folder": {
       "label": "Carpeta",
       "placeholder": "Carpeta",
@@ -170,45 +162,7 @@
       "failed": "No se han podido listar las carpetas de este host."
     },
     "agent": {
-      "label": "Agente y modelo",
-      "search": "Buscar modelos…",
-      "empty": "Ningún modelo coincide con «{{query}}».",
-      "favourites": "Favoritos",
-      "favouritesEmpty": "Marca un modelo con la estrella para tenerlo aquí.",
-      "moreModels": "Más modelos",
-      "configure": "Elegir agentes",
-      "addFavourite": "Añadir {{model}} a favoritos",
-      "removeFavourite": "Quitar {{model}} de favoritos",
       "auto": "Auto"
-    },
-    "permission": {
-      "label": "Nivel de permisos",
-      "ask": {
-        "label": "Pedir aprobación",
-        "description": "El agente pregunta antes de ejecutar nada."
-      },
-      "auto": {
-        "label": "Auto",
-        "description": "Las ediciones y los comandos seguros se ejecutan; el resto sigue preguntando."
-      },
-      "full": {
-        "label": "Acceso total",
-        "description": "No pregunta nada. Puede cambiar esta máquina sin supervisión."
-      }
-    },
-    "effort": {
-      "label": "Esfuerzo",
-      "none": "Desactivado",
-      "minimal": "Mínimo",
-      "low": "Bajo",
-      "medium": "Medio",
-      "high": "Alto",
-      "xhigh": "Muy alto",
-      "max": "Máximo",
-      "ultra": "Ultra",
-      "faster": "Más rápido",
-      "smarter": "Más inteligente",
-      "hint": "Cuánto puede pensar el agente antes de responder. Más esfuerzo cuesta más y tarda más."
     },
     "composer": {
       "placeholder": "Describe una tarea o haz una pregunta",

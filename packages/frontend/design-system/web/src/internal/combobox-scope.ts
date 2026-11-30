@@ -11,6 +11,10 @@ type ComboboxScopeValue = {
   firstOnEnter: boolean;
   /** The pane's own answer to Enter with nothing lit (the folder typed). */
   onEnterUnlit?: () => void;
+  /** A pane with a way back: ← at the search's start, or Backspace in it empty. */
+  onBack?: () => void;
+  /** ← or → in an empty search that nothing else took (a tab strip's walk). */
+  onSideArrow?: (direction: 'left' | 'right') => void;
 };
 
 const ComboboxScope = React.createContext<ComboboxScopeValue | null>(null);
@@ -48,5 +52,46 @@ function enterWithNothingLit(
   first.click();
 }
 
-export { ComboboxScope, enterWithNothingLit };
+/**
+ * The keys that walk between panes, beside ↑ ↓ Enter: → opens the lit row
+ * when it leads to a pane (`ChipSelectItem`'s `drills`), as its click does,
+ * and ← at the search's start or Backspace in it empty take the pane's
+ * `onBack`; ← or → left over in an empty search go to `onSideArrow`, as a
+ * tab strip walks. ← and → move the caret first: they act only with it at the
+ * search's edge and nothing selected, and a modified or composing key is the
+ * field's.
+ */
+function walkPanes(
+  scope: ComboboxScopeValue | null,
+  event: React.KeyboardEvent<HTMLInputElement>,
+) {
+  if (!scope || event.defaultPrevented) return;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+  const input = event.currentTarget;
+  const caret = input.selectionStart === input.selectionEnd ? input.selectionStart : null;
+  if (event.key === 'ArrowRight' && caret === input.value.length) {
+    const id = input.getAttribute('aria-activedescendant');
+    const lit = id ? input.ownerDocument.getElementById(id) : null;
+    if (lit?.hasAttribute('data-drill')) {
+      event.preventDefault();
+      lit.click();
+      return;
+    }
+  }
+  if (
+    scope.onBack &&
+    ((event.key === 'ArrowLeft' && caret === 0) || (event.key === 'Backspace' && input.value === ''))
+  ) {
+    event.preventDefault();
+    scope.onBack();
+    return;
+  }
+  if (scope.onSideArrow && input.value === '' && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+    event.preventDefault();
+    scope.onSideArrow(event.key === 'ArrowLeft' ? 'left' : 'right');
+  }
+}
+
+export { ComboboxScope, enterWithNothingLit, walkPanes };
 export type { ComboboxScopeValue };

@@ -2,7 +2,7 @@ import { useDeleteBot } from '@oppenheimer/frontend-consumer/react';
 import { ConfirmDialog, notifySuccess } from '@oppenheimer/frontend-web';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { sectionShowingChat } from '@/features/bots/lib/bot-chat-destination';
+import { sectionShowingChat } from '@/lib/nav';
 
 /**
  * Delete bot, from the sidebar row, the chat's menu or its settings: the bot,

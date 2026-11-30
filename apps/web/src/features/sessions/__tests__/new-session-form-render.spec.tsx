@@ -60,18 +60,18 @@ vi.mock('../components/repository-branch-select', () => ({
     stale: [{ id: 'installation-1:gone', branch: 'main' }],
   }),
 }));
-vi.mock('../components/branch-select', () => ({ BranchSelect: chip('branch', 'develop') }));
-vi.mock('../components/permission-select', () => ({
-  PermissionSelect: chip('permission', 'ask'),
-}));
-// The engine button holds the effort too: its `effort` button picks a level.
-vi.mock('../components/agent-select', () => {
+// The kit's launch pickers: the branch chip, the permission menu and the
+// engine button, which holds the effort too (its `effort` button picks a level).
+vi.mock('@oppenheimer/frontend-web', async (original) => {
   const Agent = chip(
     'agent',
     { agent: 'codex', model: null },
     { shell: { agent: 'shell', model: null } },
   );
   return {
+    ...(await original<typeof import('@oppenheimer/frontend-web')>()),
+    BranchSelect: chip('branch', 'develop'),
+    PermissionSelect: chip('permission', 'ask'),
     AgentSelect: (props: {
       onValueChange: (value: unknown) => void;
       effort: unknown;

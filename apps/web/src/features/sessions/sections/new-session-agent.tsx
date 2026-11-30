@@ -1,18 +1,20 @@
 import { useCloudAgentModels, useCloudAgentStatus } from '@oppenheimer/frontend-consumer/react';
-import { useStoredList } from '@oppenheimer/frontend-web';
+import {
+  AgentSelect,
+  effortChoiceFor,
+  useModelFavourites,
+  useStoredList,
+} from '@oppenheimer/frontend-web';
 import { isCodingAgentId } from '@oppenheimer/shared/agents';
 import { CLOUD_AGENT_PROVIDERS } from '@oppenheimer/shared/schemas/cloud-agent';
 import { useNavigate } from '@tanstack/react-router';
 import { useController, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { AgentSelect } from '../components/agent-select';
-import { useModelFavourites } from '../hooks/use-model-favourites';
 import { useNewSessionDraft } from '../hooks/use-new-session-form';
 import { AGENT_CHOICES_KEY, withoutHidden } from '../lib/agent-choices';
 import {
   CLOUD_DEFAULT_MODEL,
   defaultModelFor,
-  effortChoiceFor,
   isHostCloud,
   toCloudAgentOption,
   toEngineAgents,

@@ -235,6 +235,57 @@
         "fit": "Ajustar a la ventana",
         "zoomHint": "Desplaza para acercar, arrastra para moverte, doble clic para acercar o volver."
       }
+    },
+    "launch": {
+      "agent": {
+        "label": "Agente y modelo",
+        "search": "Buscar modelos…",
+        "empty": "Ningún modelo coincide con «{{query}}».",
+        "favourites": "Favoritos",
+        "favouritesEmpty": "Marca un modelo con la estrella para tenerlo aquí.",
+        "moreModels": "Más modelos",
+        "configure": "Elegir agentes",
+        "addFavourite": "Añadir {{model}} a favoritos",
+        "removeFavourite": "Quitar {{model}} de favoritos"
+      },
+      "effort": {
+        "label": "Esfuerzo",
+        "none": "Desactivado",
+        "minimal": "Mínimo",
+        "low": "Bajo",
+        "medium": "Medio",
+        "high": "Alto",
+        "xhigh": "Muy alto",
+        "max": "Máximo",
+        "ultra": "Ultra",
+        "faster": "Más rápido",
+        "smarter": "Más inteligente",
+        "hint": "Cuánto puede pensar el agente antes de responder. Más esfuerzo cuesta más y tarda más."
+      },
+      "branch": {
+        "label": "Rama",
+        "placeholder": "Rama",
+        "search": "Buscar ramas…",
+        "empty": "Ninguna rama coincide.",
+        "failed": "No se pudieron cargar las ramas.",
+        "loading": "Cargando ramas…",
+        "default": "Por defecto"
+      },
+      "permission": {
+        "label": "Nivel de permisos",
+        "ask": {
+          "label": "Pedir aprobación",
+          "description": "El agente pregunta antes de ejecutar nada."
+        },
+        "auto": {
+          "label": "Auto",
+          "description": "Las ediciones y los comandos seguros se ejecutan; el resto sigue preguntando."
+        },
+        "full": {
+          "label": "Acceso total",
+          "description": "No pregunta nada. Puede cambiar esta máquina sin supervisión."
+        }
+      }
     }
   },
   "validation": {
@@ -415,6 +466,10 @@
       "HOSTS_008": "El host no está conectado, así que su runner no se puede actualizar ahora. Busca actualizaciones por su cuenta al volver a conectarse.",
       "HOSTS_009": "Alguien cambió este host mientras lo guardabas. Vuelve a cargarlo e inténtalo de nuevo.",
       "HOSTS_010": "No se pudo abrir el escritorio ahora mismo. Vuelve a intentarlo en un momento.",
+      "ARTIFACTS_001": "Ese artefacto ya no está aquí. Recarga Artefactos.",
+      "ARTIFACTS_002": "Este espacio de trabajo guarda 200 artefactos. Borra uno para hacer sitio.",
+      "ARTIFACTS_003": "Este enlace no abre nada. Puede que se haya dejado de compartir o que la página se haya borrado.",
+      "ARTIFACTS_004": "Esta página ha cambiado. Vuelve a mirarla y compártela después.",
       "INBOX_002": "Ese elemento de la bandeja de entrada no se puede marcar. Recarga la bandeja e inténtalo de nuevo.",
       "INBOX_003": "Una posposición tiene que terminar en el futuro. Elige una hora posterior.",
       "INBOX_004": "Ese elemento ya no tiene marca. Recarga la bandeja de entrada.",
@@ -1055,14 +1110,6 @@
         "use": "Usar {{id}}",
         "hint": "Pega un id de los ajustes de Codex Cloud"
       },
-      "branch": {
-        "label": "Rama",
-        "placeholder": "Rama",
-        "search": "Buscar ramas…",
-        "empty": "Ninguna rama coincide.",
-        "loading": "Cargando ramas…",
-        "default": "Por defecto"
-      },
       "folder": {
         "label": "Carpeta",
         "placeholder": "Carpeta",
@@ -1089,45 +1136,7 @@
         "failed": "No se han podido listar las carpetas de este host."
       },
       "agent": {
-        "label": "Agente y modelo",
-        "search": "Buscar modelos…",
-        "empty": "Ningún modelo coincide con «{{query}}».",
-        "favourites": "Favoritos",
-        "favouritesEmpty": "Marca un modelo con la estrella para tenerlo aquí.",
-        "moreModels": "Más modelos",
-        "configure": "Elegir agentes",
-        "addFavourite": "Añadir {{model}} a favoritos",
-        "removeFavourite": "Quitar {{model}} de favoritos",
         "auto": "Auto"
-      },
-      "permission": {
-        "label": "Nivel de permisos",
-        "ask": {
-          "label": "Pedir aprobación",
-          "description": "El agente pregunta antes de ejecutar nada."
-        },
-        "auto": {
-          "label": "Auto",
-          "description": "Las ediciones y los comandos seguros se ejecutan; el resto sigue preguntando."
-        },
-        "full": {
-          "label": "Acceso total",
-          "description": "No pregunta nada. Puede cambiar esta máquina sin supervisión."
-        }
-      },
-      "effort": {
-        "label": "Esfuerzo",
-        "none": "Desactivado",
-        "minimal": "Mínimo",
-        "low": "Bajo",
-        "medium": "Medio",
-        "high": "Alto",
-        "xhigh": "Muy alto",
-        "max": "Máximo",
-        "ultra": "Ultra",
-        "faster": "Más rápido",
-        "smarter": "Más inteligente",
-        "hint": "Cuánto puede pensar el agente antes de responder. Más esfuerzo cuesta más y tarda más."
       },
       "composer": {
         "placeholder": "Describe una tarea o haz una pregunta",
@@ -3706,7 +3715,6 @@
     }
   },
   "tasks": {
-    "backToTask": "Volver a la tarea",
     "nav": {
       "label": "Plan",
       "tasks": "Tareas",
@@ -3817,6 +3825,11 @@
       "milestone": "Hito",
       "none": "Ninguno",
       "due": "Vence",
+      "workedBy": "Trabaja en ella",
+      "openChat": "Abrir chat",
+      "openChatWith": "Abrir el chat con {{name}}",
+      "workedByFailed": "No se ha podido cargar quién trabaja en esta tarea.",
+      "startedBy": "Iniciada por {{name}}",
       "sessions": "Sesiones",
       "startSession": "Iniciar sesión de trabajo",
       "linkExisting": "Vincular existente",
@@ -3872,13 +3885,8 @@
       "cloudAccountUnknown": "{{host}} aún no ha dicho con qué cuenta de claude.ai ha iniciado sesión su Claude Code.",
       "accountUnknown": "Cuenta aún no informada",
       "cannotStartCloud": "Este runner no puede iniciarla",
-      "host": "Host",
       "hostPlaceholder": "Elige un host",
-      "hostSearch": "Buscar hosts",
       "noHosts": "Aún no hay hosts. Añade uno en Ajustes → Hosts.",
-      "agent": "Agente y modelo",
-      "agentSearch": "Buscar modelos",
-      "agentEmpty": "Ningún modelo coincide con «{{query}}».",
       "offlineShort": "Desconectado",
       "offline": "{{host}} está desconectado. La sesión espera en cola y empieza cuando su runner se vuelva a conectar.",
       "offlineSince": "{{host}} lleva desconectado desde {{when}}. La sesión espera en cola y empieza cuando su runner se vuelva a conectar.",
@@ -4469,6 +4477,70 @@
     "alert": {
       "doneTitle": "{{name}} terminó su turno",
       "doneBody": "Abre la sesión para ver qué hizo."
+    }
+  },
+  "artifacts": {
+    "title": "Artefactos",
+    "description": "Páginas que tus bots han creado para ti: informes, tablas, resúmenes. Pide a un bot una página para guardar y aparecerá aquí.",
+    "list": {
+      "emptyTitle": "Aún no hay artefactos",
+      "empty": "Pide a un bot un informe o una página para guardar y aparecerá aquí.",
+      "failed": "No se han podido cargar los artefactos.",
+      "byBot": "{{bot}}",
+      "deletedBot": "Un bot eliminado",
+      "html": "Página",
+      "markdown": "Documento",
+      "shared": "Compartida"
+    },
+    "page": {
+      "back": "Artefactos",
+      "failed": "No se ha podido cargar esta página.",
+      "notFoundTitle": "Esta página ya no está",
+      "notFound": "Se ha eliminado, o nunca estuvo en este espacio de trabajo.",
+      "updated": "Actualizada {{when}}",
+      "updatedNow": "Actualizada ahora mismo",
+      "delete": "Eliminar",
+      "deleteTitle": "¿Eliminar «{{title}}»?",
+      "deleteBody": "La página se quita de Artefactos. No se puede recuperar; el bot puede volver a publicarla.",
+      "deleteConfirm": "Eliminar página",
+      "deleting": "Eliminando…",
+      "sandboxNote": "La ha creado un bot. Se ejecuta aislada, sin acceso a tu cuenta ni a la red.",
+      "share": "Compartir",
+      "sharedSince": "Compartida {{when}}",
+      "download": "Descargar",
+      "more": "Más"
+    },
+    "shared": {
+      "home": "Oppenheimer",
+      "byline": "Compartida desde Oppenheimer · creada por un bot",
+      "notFoundTitle": "Este enlace no abre nada",
+      "notFound": "Puede que se haya dejado de compartir o que la página se haya borrado.",
+      "updated": "Actualizada {{when}}"
+    },
+    "share": {
+      "peopleWithAccess": "Personas con acceso",
+      "owner": "Propietario",
+      "generalAccess": "Acceso general",
+      "generalAccessIs": "Acceso general: {{value}}",
+      "access": {
+        "private": {
+          "label": "Solo tú",
+          "hint": "Solo tú puedes abrirla, con la sesión iniciada en este espacio de trabajo.",
+          "footer": "Solo tú puedes abrir este enlace"
+        },
+        "link": {
+          "label": "Cualquiera con el enlace",
+          "hint": "Cualquiera con el enlace puede verla, sin cuenta. Su HTML se ejecuta aislado, sin red.",
+          "footer": "Cualquiera con el enlace puede verla"
+        }
+      },
+      "sharingOff": "Los enlaces públicos están desactivados en este espacio de trabajo.",
+      "copyLink": "Copiar enlace",
+      "copyPrivateLink": "Copiar enlace privado",
+      "copied": "Copiado",
+      "failed": "No se ha podido crear el enlace. Inténtalo de nuevo.",
+      "stopFailed": "No se ha podido dejar de compartir. Inténtalo de nuevo.",
+      "youMark": "(tú)"
     }
   },
   "settings": {
@@ -5082,7 +5154,8 @@
     "pullRequestsShort": "PRs",
     "inbox": "Bandeja",
     "employeesShort": "Bots",
-    "automationsShort": "Autos"
+    "automationsShort": "Autos",
+    "artifacts": "Artefactos"
   },
   "language": {
     "label": "Idioma",
@@ -5386,6 +5459,7 @@
     "reviewApprovedAutoMerge": "Aprobada. Se hará merge cuando pasen los checks obligatorios.",
     "botDeleted": "Se ha eliminado «{{name}}».",
     "inboxStillWaiting": "Marcado como hecho. El agente sigue esperando tu respuesta.",
-    "inboxStillWaitingSome": "Marcado como hecho. {{count}} agentes siguen esperando tu respuesta."
+    "inboxStillWaitingSome": "Marcado como hecho. {{count}} agentes siguen esperando tu respuesta.",
+    "artifactDeleted": "Se ha eliminado «{{name}}»."
   }
 }

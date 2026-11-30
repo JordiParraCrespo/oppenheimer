@@ -107,8 +107,17 @@ for, and a session is where it gets done.
   branch), **Host** (with its live dot), **Agent** and **Model** (with a
   one-line description). ⌘↩ starts. The defaults are the project's.
   Model and agent lists come from `packages/shared/src/agents/catalog.ts`,
-  not the frame's names. Permission and effort take the New session
-  defaults; the frame has no picker for them. **Where it runs** (added
+  not the frame's names. **Branch**, **Permission** and **Effort**
+  (added 2026-11-30, not in the frames) are New session's own pickers:
+  the branch the worktree starts from (the repository's base branch until
+  one is picked), the permission level on a host for an agent that takes
+  one (Auto by default), and the effort slider on the engine button for a
+  model that has one, on a host. They sit as New session's foot row
+  does, one line under the prompt: the host and where on it as one chip
+  (a row per host for each place that needs one), the repository, the
+  branch and the permission level on the left, the agent, model and
+  effort at the right end; in the dialog's width the row wraps rather
+  than cutting a label short. **Where it runs** (added
   2026-10-29, not in the frames) is on a host, Claude Code's cloud from a
   host (Claude Code only), or Cursor's cloud with no host and on a task
   (`../sessions/cloud-agents.md`, "Tasks and automations").
@@ -132,13 +141,25 @@ for, and a session is where it gets done.
   ("In *project*"), then "Other sessions". A session can be linked to
   more than one task. Each linked row shows its state and age, opens the
   session, and unlinks with ×.
+- **Worked by** (added 2026-11-30, asked for by the owner): when a bot
+  started any of a task's linked sessions (a closed one included), the dialog shows a Worked by
+  row above Sessions, one line per bot (its face, its name, newest link
+  first, each bot once) with **Open chat**, which opens that bot's chat
+  inside Plan (`/plan/bots/<bot>`). The chat is where the bot says what it
+  did and asks what it needs; the sessions stay below as the way to the
+  code, each a bot started wearing that bot's face. Who works a task is
+  read off its sessions (`work_session.botId`, now in the session's
+  response), not stored on the task: workspaces are personal and tasks
+  have no assignee (§6), and a bot that has started no session for a
+  task yet is not shown. A read that fails says so in the row with Try
+  again rather than showing no bot. Not yet: opening the chat at the turn where the
+  bot took the task up.
 - **On the card**, the session line shows the linked session that most
   needs attention (Needs input, then Running, Failed, Idle, Completed),
   its name, and "+n" for the others; clicking it opens that session.
-- **In the session**, a session linked to a task shows the task's title
-  as a chip before its name in the terminal header ("Back to task"),
-  which opens Plan on that task. With several tasks: the one that
-  started it, else the most recently linked.
+- **In the session**, nothing names the task: the "Back to task" chip
+  that led the session's bar was removed on 2026-11-30 at the owner's
+  request (`decisions.md`). The way from a session to its task is Plan.
 
 ## 5. Questions the frames answer
 

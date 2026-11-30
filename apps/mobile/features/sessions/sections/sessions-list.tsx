@@ -100,15 +100,17 @@ export function SessionsList() {
   const all = sessions.data;
   const groupedBy = projects.data;
   const counts = filterCounts(all);
-  const shown = all.filter((s) => matchesFilter(s, filter) && matchesQuery(s, query));
+  const projectName = (id: string) =>
+    groupedBy.find((project) => project.id === id)?.name ?? t('sessions.sidebar.unfiled');
+  const shown = all.filter(
+    (s) => matchesFilter(s, filter) && matchesQuery(s, query, projectName(s.projectId)),
+  );
   const waiting = shown.filter(needsInput);
   const groups = groupByProject(
     groupedBy,
     shown.filter((s) => !needsInput(s)),
   ).filter((group) => group.sessions.length > 0);
 
-  const projectName = (id: string) =>
-    groupedBy.find((project) => project.id === id)?.name ?? t('sessions.sidebar.unfiled');
   const placeOf = (session: SessionEntity) =>
     session.cloud
       ? cloudProviderLabel(session.cloud.provider)

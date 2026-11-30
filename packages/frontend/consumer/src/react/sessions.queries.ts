@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  useQueries,
   useQuery,
   useSuspenseQueries,
   useSuspenseQuery,
@@ -13,6 +14,7 @@ import {
   skipToken,
   type UseMutationOptions,
   type UseQueryOptions,
+  type UseQueryResult,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
@@ -242,6 +244,33 @@ export function useSuspenseSession(id: string) {
  */
 export function useSession(id: string) {
   return useQuery<SessionEntity, Error>(useSessionDetailQuery(id));
+}
+
+/**
+ * Sessions by id, closed ones included, where the live list leaves those out:
+ * the ones a task links to. Each is its own detail read, which the list
+ * already writes for every live row, so only a closed session costs a
+ * request. `error` is the first read that failed; `refetch` asks again.
+ */
+export function useSessionsById(ids: readonly string[]) {
+  const app = useConsumerApp();
+  const queryClient = useQueryClient();
+  return useQueries({
+    queries: ids.map((id) => ({
+      queryKey: sessionsKeys.detail(id),
+      queryFn: () => findSession(app, queryClient, id),
+    })),
+    combine: (results: UseQueryResult<SessionEntity, Error>[]) => ({
+      sessions: new Map(
+        results.flatMap((result) => (result.data ? [[result.data.id, result.data] as const] : [])),
+      ),
+      pending: results.some((result) => result.isPending && !result.isError),
+      error: results.find((result) => result.error)?.error ?? null,
+      refetch: () => {
+        for (const result of results) if (result.isError) void result.refetch();
+      },
+    }),
+  });
 }
 
 /**

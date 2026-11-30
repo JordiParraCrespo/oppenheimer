@@ -1,0 +1,1 @@
+export const ARTIFACT_REPOSITORY = Symbol('ARTIFACT_REPOSITORY');

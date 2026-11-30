@@ -9,7 +9,7 @@ compiles it and tree-shakes what it does not use.
 The kit is organised by concern, not by kind: `src/<concern>/<kind>/`, with
 the same kind directories a feature has. A concern imports another only
 through that concern's `index.ts`, and the concerns are layered — `platform`,
-`theme`, `i18n`, `analytics`, `error-reporting`, `forms`, `markdown`, `dictation` and `chat` are leaves, `layout` and
+`theme`, `i18n`, `analytics`, `error-reporting`, `forms`, `markdown`, `dictation`, `chat` and `launch` are leaves, `layout` and
 `pairing` build on them, `shell` and `auth` sit on top. The kit imports the
 design system and `@oppenheimer/frontend-core`, never a product package: a
 component that needs a product hook is a feature in an app, not kit.
@@ -33,6 +33,7 @@ names the concern and what to reach for first.
   from `@oppenheimer/frontend-core/react`.
 - **markdown** — `Markdown`, someone else's markdown as elements (a pull
   request's description, a bot's reply), inside `Prose` or `ChatReply`.
+- **launch** — the pickers a session is launched with, shared by New session and a task's Start session: `AgentSelect` (agent, model, effort), `PermissionSelect`, `BranchSelect`, with `effortChoiceFor`, `toBranchOptions` and `useModelFavourites`.
 - **dictation** — `dictation={dictationSlots(useDictation(…))}` on any host
   that frames its own field, `DictationField` around a plain `Textarea`, the
   text in through `dictateInto` / `dictateIntoField`; the `voice` comes from

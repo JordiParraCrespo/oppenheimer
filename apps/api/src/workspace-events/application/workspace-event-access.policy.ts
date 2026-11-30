@@ -27,6 +27,7 @@ const READ_BY: Record<
   'botTurn.changed': { subject: 'Bot', scope: 'bots:read' },
   'inboxMark.changed': { subject: null, scope: 'inbox:read' },
   'inboxReport.changed': { subject: null, scope: 'inbox-reports:read' },
+  'artifact.changed': { subject: 'Bot', scope: 'artifacts:read' },
 };
 
 /** The kinds of change this caller may read: its role's ability, and a credential's scopes on top. */

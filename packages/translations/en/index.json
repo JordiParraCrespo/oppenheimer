@@ -232,6 +232,57 @@
         "fit": "Fit to the window",
         "zoomHint": "Scroll to zoom, drag to move around, double-click to zoom in or back out."
       }
+    },
+    "launch": {
+      "agent": {
+        "label": "Agent and model",
+        "search": "Search models…",
+        "empty": "No model matches “{{query}}”.",
+        "favourites": "Favourites",
+        "favouritesEmpty": "Star a model to keep it here.",
+        "moreModels": "More models",
+        "configure": "Choose agents",
+        "addFavourite": "Add {{model}} to favourites",
+        "removeFavourite": "Remove {{model}} from favourites"
+      },
+      "effort": {
+        "label": "Effort",
+        "none": "Off",
+        "minimal": "Minimal",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "xhigh": "Extra high",
+        "max": "Max",
+        "ultra": "Ultra",
+        "faster": "Faster",
+        "smarter": "Smarter",
+        "hint": "How long the agent may think before it answers. Higher effort costs more and takes longer."
+      },
+      "branch": {
+        "label": "Branch",
+        "placeholder": "Branch",
+        "search": "Search branches…",
+        "empty": "No branch matches.",
+        "failed": "Could not load the branches.",
+        "loading": "Loading branches…",
+        "default": "Default"
+      },
+      "permission": {
+        "label": "Permission level",
+        "ask": {
+          "label": "Ask for approval",
+          "description": "The agent asks before it runs anything."
+        },
+        "auto": {
+          "label": "Auto",
+          "description": "Edits and safe commands run; the rest still asks."
+        },
+        "full": {
+          "label": "Full access",
+          "description": "Nothing is asked. It can change this machine unattended."
+        }
+      }
     }
   },
   "validation": {
@@ -412,6 +463,10 @@
       "HOSTS_008": "The host is not connected, so its runner cannot be updated now. It checks for updates itself when it reconnects.",
       "HOSTS_009": "Someone else changed this host while you were saving. Reload it and try again.",
       "HOSTS_010": "The desktop could not be opened just now. Try again in a moment.",
+      "ARTIFACTS_001": "That artifact is not here any more. Reload Artifacts.",
+      "ARTIFACTS_002": "This workspace keeps 200 artifacts. Delete one to make room.",
+      "ARTIFACTS_003": "This link doesn’t open anything. It may have been stopped or the page deleted.",
+      "ARTIFACTS_004": "This page changed since. Look at it again, then share.",
       "INBOX_002": "That Inbox item can’t be marked. Reload the Inbox and try again.",
       "INBOX_003": "A snooze has to end in the future. Pick a later time.",
       "INBOX_004": "That item has no mark any more. Reload the Inbox.",
@@ -1044,14 +1099,6 @@
         "use": "Use {{id}}",
         "hint": "Paste an id from Codex Cloud settings"
       },
-      "branch": {
-        "label": "Branch",
-        "placeholder": "Branch",
-        "search": "Search branches…",
-        "empty": "No branch matches.",
-        "loading": "Loading branches…",
-        "default": "Default"
-      },
       "folder": {
         "label": "Folder",
         "placeholder": "Folder",
@@ -1078,45 +1125,7 @@
         "failed": "Could not list the folders on this host."
       },
       "agent": {
-        "label": "Agent and model",
-        "search": "Search models…",
-        "empty": "No model matches “{{query}}”.",
-        "favourites": "Favourites",
-        "favouritesEmpty": "Star a model to keep it here.",
-        "moreModels": "More models",
-        "configure": "Choose agents",
-        "addFavourite": "Add {{model}} to favourites",
-        "removeFavourite": "Remove {{model}} from favourites",
         "auto": "Auto"
-      },
-      "permission": {
-        "label": "Permission level",
-        "ask": {
-          "label": "Ask for approval",
-          "description": "The agent asks before it runs anything."
-        },
-        "auto": {
-          "label": "Auto",
-          "description": "Edits and safe commands run; the rest still asks."
-        },
-        "full": {
-          "label": "Full access",
-          "description": "Nothing is asked. It can change this machine unattended."
-        }
-      },
-      "effort": {
-        "label": "Effort",
-        "none": "Off",
-        "minimal": "Minimal",
-        "low": "Low",
-        "medium": "Medium",
-        "high": "High",
-        "xhigh": "Extra high",
-        "max": "Max",
-        "ultra": "Ultra",
-        "faster": "Faster",
-        "smarter": "Smarter",
-        "hint": "How long the agent may think before it answers. Higher effort costs more and takes longer."
       },
       "composer": {
         "placeholder": "Describe a task or ask a question",
@@ -3631,7 +3640,6 @@
     }
   },
   "tasks": {
-    "backToTask": "Back to task",
     "nav": {
       "label": "Plan",
       "tasks": "Tasks",
@@ -3740,6 +3748,11 @@
       "milestone": "Milestone",
       "none": "None",
       "due": "Due",
+      "workedBy": "Worked by",
+      "openChat": "Open chat",
+      "openChatWith": "Open chat with {{name}}",
+      "workedByFailed": "Couldn’t load who is working on this task.",
+      "startedBy": "Started by {{name}}",
       "sessions": "Sessions",
       "startSession": "Start session",
       "linkExisting": "Link existing",
@@ -3795,13 +3808,8 @@
       "cloudAccountUnknown": "{{host}} hasn’t said which claude.ai account its Claude Code is signed in to.",
       "accountUnknown": "Account not reported yet",
       "cannotStartCloud": "This runner can’t start it",
-      "host": "Host",
       "hostPlaceholder": "Pick a host",
-      "hostSearch": "Search hosts",
       "noHosts": "No hosts yet. Add one in Settings → Hosts.",
-      "agent": "Agent and model",
-      "agentSearch": "Search models",
-      "agentEmpty": "No model matches “{{query}}”.",
       "offlineShort": "Offline",
       "offline": "{{host}} is offline. The session waits as Queued and starts when its runner reconnects.",
       "offlineSince": "{{host}} has been offline since {{when}}. The session waits as Queued and starts when its runner reconnects.",
@@ -4380,6 +4388,70 @@
     "alert": {
       "doneTitle": "{{name}} finished its turn",
       "doneBody": "Open the session to see what it did."
+    }
+  },
+  "artifacts": {
+    "title": "Artifacts",
+    "description": "Pages your bots built for you: reports, tables, write-ups. Ask a bot for a page to keep and it lands here.",
+    "list": {
+      "emptyTitle": "No artifacts yet",
+      "empty": "Ask a bot for a report or a page to keep, and it shows up here.",
+      "failed": "Could not load Artifacts.",
+      "byBot": "{{bot}}",
+      "deletedBot": "A deleted bot",
+      "html": "Page",
+      "markdown": "Document",
+      "shared": "Shared"
+    },
+    "page": {
+      "back": "Artifacts",
+      "failed": "Could not load this page.",
+      "notFoundTitle": "This page is gone",
+      "notFound": "It was deleted, or it was never in this workspace.",
+      "updated": "Updated {{when}}",
+      "updatedNow": "Updated just now",
+      "delete": "Delete",
+      "deleteTitle": "Delete “{{title}}”?",
+      "deleteBody": "The page is removed from Artifacts. It cannot be brought back; the bot can publish it again.",
+      "deleteConfirm": "Delete page",
+      "deleting": "Deleting…",
+      "sandboxNote": "Built by a bot. It runs sandboxed, with no access to your account or the network.",
+      "share": "Share",
+      "sharedSince": "Shared {{when}}",
+      "download": "Download",
+      "more": "More"
+    },
+    "shared": {
+      "home": "Oppenheimer",
+      "byline": "Shared from Oppenheimer · built by a bot",
+      "notFoundTitle": "This link doesn’t open anything",
+      "notFound": "It may have been stopped, or the page deleted.",
+      "updated": "Updated {{when}}"
+    },
+    "share": {
+      "peopleWithAccess": "People with access",
+      "owner": "Owner",
+      "generalAccess": "General access",
+      "generalAccessIs": "General access: {{value}}",
+      "access": {
+        "private": {
+          "label": "Only you",
+          "hint": "Only you can open it, signed in to this workspace.",
+          "footer": "Only you can open this link"
+        },
+        "link": {
+          "label": "Anyone with the link",
+          "hint": "Anyone with the link can view it, no account needed. Its HTML runs sandboxed, with no network.",
+          "footer": "Anyone with the link can view"
+        }
+      },
+      "sharingOff": "Public links are turned off in this workspace.",
+      "copyLink": "Copy link",
+      "copyPrivateLink": "Copy private link",
+      "copied": "Copied",
+      "failed": "Could not make the link. Try again.",
+      "stopFailed": "Could not stop sharing. Try again.",
+      "youMark": "(you)"
     }
   },
   "settings": {
@@ -4984,7 +5056,8 @@
     "pullRequestsShort": "PRs",
     "inbox": "Inbox",
     "employeesShort": "Bots",
-    "automationsShort": "Autos"
+    "automationsShort": "Autos",
+    "artifacts": "Artifacts"
   },
   "language": {
     "label": "Language",
@@ -5288,7 +5361,8 @@
     "reviewApprovedAutoMerge": "Approved. It merges once the required checks pass.",
     "botDeleted": "“{{name}}” deleted.",
     "inboxStillWaiting": "Marked done. The agent is still waiting on your answer.",
-    "inboxStillWaitingSome": "Marked done. {{count}} agents are still waiting on your answer."
+    "inboxStillWaitingSome": "Marked done. {{count}} agents are still waiting on your answer.",
+    "artifactDeleted": "“{{name}}” deleted."
   },
   "emails": {
     "common": {

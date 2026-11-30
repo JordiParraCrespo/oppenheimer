@@ -42,6 +42,8 @@ const AUTHENTICATING = new Set(['ApiAuthGuard', 'HostPrincipalGuard']);
 /** Routes an anonymous caller reaches, and what stands in for a signed-in caller. */
 const PUBLIC: Record<string, string> = {
   'GET /v1/health': 'liveness probe; the container healthcheck calls it with no credential',
+  'POST /v1/shared-artifacts/lookup':
+    'an artifact’s public link; the unguessable 128-bit address in the body admits whoever has it, throttled per caller',
   'GET /v1/ready': 'readiness probe; the deploy gate calls it with no credential',
   'GET /v1/health/capabilities':
     'what the login page needs to draw itself, read before anyone is signed in',

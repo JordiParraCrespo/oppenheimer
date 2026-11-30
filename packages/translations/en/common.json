@@ -231,5 +231,56 @@
       "fit": "Fit to the window",
       "zoomHint": "Scroll to zoom, drag to move around, double-click to zoom in or back out."
     }
+  },
+  "launch": {
+    "agent": {
+      "label": "Agent and model",
+      "search": "Search models…",
+      "empty": "No model matches “{{query}}”.",
+      "favourites": "Favourites",
+      "favouritesEmpty": "Star a model to keep it here.",
+      "moreModels": "More models",
+      "configure": "Choose agents",
+      "addFavourite": "Add {{model}} to favourites",
+      "removeFavourite": "Remove {{model}} from favourites"
+    },
+    "effort": {
+      "label": "Effort",
+      "none": "Off",
+      "minimal": "Minimal",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "xhigh": "Extra high",
+      "max": "Max",
+      "ultra": "Ultra",
+      "faster": "Faster",
+      "smarter": "Smarter",
+      "hint": "How long the agent may think before it answers. Higher effort costs more and takes longer."
+    },
+    "branch": {
+      "label": "Branch",
+      "placeholder": "Branch",
+      "search": "Search branches…",
+      "empty": "No branch matches.",
+      "failed": "Could not load the branches.",
+      "loading": "Loading branches…",
+      "default": "Default"
+    },
+    "permission": {
+      "label": "Permission level",
+      "ask": {
+        "label": "Ask for approval",
+        "description": "The agent asks before it runs anything."
+      },
+      "auto": {
+        "label": "Auto",
+        "description": "Edits and safe commands run; the rest still asks."
+      },
+      "full": {
+        "label": "Full access",
+        "description": "Nothing is asked. It can change this machine unattended."
+      }
+    }
   }
 }

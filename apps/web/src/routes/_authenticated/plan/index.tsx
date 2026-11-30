@@ -5,7 +5,7 @@ import { BoardScreen } from '@/features/tasks/screens/board';
 
 /**
  * Plan's board: `?project=` and `?milestone=` filter it, `?task=` opens a
- * task (the session header's "Back to task"), `?start=` the Start session
+ * task, `?start=` the Start session
  * dialog. A visit with no filter in the address takes the one the board was
  * last left with on this device.
  */

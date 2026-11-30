@@ -63,6 +63,7 @@ function SearchList<V extends string | null>({
   searchPlaceholder,
   emptyText,
   rows = 8,
+  size = 'md',
   className,
   'aria-label': ariaLabel,
 }: {
@@ -74,6 +75,11 @@ function SearchList<V extends string | null>({
   emptyText: (query: string) => React.ReactNode;
   /** Rows visible before the list scrolls. */
   rows?: number;
+  /**
+   * The field's rung: `sm` (28px, 13px type) in a menu's pane, where it
+   * stands among 30px rows; `md` in a picker of its own.
+   */
+  size?: 'sm' | 'md';
   className?: string;
   'aria-label'?: string;
 }) {
@@ -92,6 +98,7 @@ function SearchList<V extends string | null>({
       <ChipSelectCombobox query={query} onQueryChange={setQuery} autoHighlight="always">
         <div className="px-1 pt-1">
           <ComboboxField
+            size={size}
             quiet
             leading={<SearchIcon className="size-3.5" />}
             placeholder={searchPlaceholder}
