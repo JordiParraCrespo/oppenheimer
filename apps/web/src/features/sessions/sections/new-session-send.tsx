@@ -20,6 +20,7 @@ import { CloudLaunchAlert } from '../components/cloud-launch-alert';
 import { NewSessionComposer } from '../components/new-session-composer';
 import { useAutoStart } from '../hooks/use-auto-start';
 import { useNewSessionDraft } from '../hooks/use-new-session-form';
+import { useNewSessionTab } from '../hooks/use-new-session-tab';
 import { cloudLaunchFailure } from '../lib/cloud-launch-failure';
 import { dictationVocabulary } from '../lib/dictation-vocabulary';
 import { forgetSentTask } from '../lib/new-session-task';
@@ -47,6 +48,8 @@ export function NewSessionSend({
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  // The session created takes the New session tab's place in the strip.
+  const newTab = useNewSessionTab();
   const search = useSearch({ from: '/_authenticated/sessions/new' });
   const { control, getValues } = useNewSessionDraft();
   const hostId = useWatch({ control, name: 'hostId' });
@@ -102,6 +105,7 @@ export function NewSessionSend({
     onSuccess: (session, { input }) => {
       attempt.current = null;
       forgetSentTask(input.prompt);
+      newTab.close();
       navigate({ to: '/sessions/$sessionId', params: { sessionId: session.id } });
     },
   });
@@ -109,6 +113,7 @@ export function NewSessionSend({
     onSuccess: (session, { input }) => {
       attempt.current = null;
       forgetSentTask(input.prompt);
+      newTab.close();
       navigate({ to: '/sessions/$sessionId', params: { sessionId: session.id } });
     },
   });

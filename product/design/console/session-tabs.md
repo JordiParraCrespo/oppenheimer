@@ -81,6 +81,18 @@ maybe we should preallocate"): a tab is 160px while the strip has room
 keeps its room, so the lit New session tab turns into the session's tab in
 its place and no other tab moves.
 
+On 2026-11-30 the owner found the strip still shifting when they stepped
+from New session onto another tab, its New session tab gone ("when I
+created a new tab and click into another open I do not want a layout
+shift. Therefore keep the new tab opened"). New session is now a kept tab:
+arriving on it opens it, at the strip's end, and it stays there, unlit,
+while another tab is on screen, the plus still stepping aside with its room
+kept, so stepping between New session and the tabs moves nothing. Its close
+shuts it (on screen, the strip's last tab is shown; it has none when it is
+the only page), and creating the session shuts it, the session's tab landing
+where it stood. Like the other tabs it is kept in this browser
+(`oppenheimer.sessions.tabs.new`).
+
 ## 3. One line
 
 The bar is one line: the sidebar toggle, "Back to task" when there is one,

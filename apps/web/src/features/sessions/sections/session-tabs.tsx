@@ -14,6 +14,7 @@ import { Fragment, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SessionTabMenu, type TabMenuPoint } from '../components/session-tab-menu';
 import { useDrawnTabs } from '../hooks/use-drawn-tabs';
+import { useNewSessionTab } from '../hooks/use-new-session-tab';
 import {
   type CloseTabs,
   type OpenTab,
@@ -44,9 +45,12 @@ const TABS_GROUP = 'tabs';
  * is shown if it stays, else its neighbour, else New session.
  *
  * New session keeps the strip, the tabs open as they were, and ends it with
- * a lit New session tab of its own, which is not kept: the plus that leads
- * there steps aside while it shows, its room kept so the tabs keep their
- * width when the session is created, and leaving the page leaves no tab.
+ * a New session tab of its own, which stays open, unlit, when the reader
+ * steps onto another tab, so the strip never reflows between them
+ * (`useNewSessionTab`). The plus that leads there steps aside while the tab
+ * is open, its room kept so the tabs keep their width when the session is
+ * created; the tab shuts with its close, or once its session is created,
+ * whose tab then lands where it stood.
  *
  * A tab whose session or bot is gone (deleted here or on another device)
  * is left off once the list it belongs to has answered without it; until a
@@ -70,6 +74,7 @@ export function SessionTabs({
   const shownKey = shown ? openTabKey(shown) : null;
   const { drawn, sessions, close: closeTab, reorder } = useDrawnTabs(shownKey);
   const order = drawn.map((one) => one.key);
+  const newTab = useNewSessionTab(shown === null);
   const dragLabels = useDragLabels();
   const drag = useSortableGroups(
     { [TABS_GROUP]: order },
@@ -85,8 +90,18 @@ export function SessionTabs({
     const closed = tabsToClose(order, key, which);
     const next = tabAfterClosingMany(order, shownKey, key, closed);
     closeTab(closed);
-    if (next === shownKey) return;
-    const tab = next ? openTabOf(next) : null;
+    if (next !== shownKey) goTo(next);
+  };
+
+  // Closing New session on screen goes to the tab before it, the strip's last.
+  const closeNew = () => {
+    newTab.close();
+    const last = order.at(-1);
+    if (shown === null && last) goTo(last);
+  };
+
+  const goTo = (key: string | null) => {
+    const tab = key ? openTabOf(key) : null;
     if (!tab) void navigate({ to: '/sessions/new' });
     else if (tab.kind === 'session') {
       void navigate({ to: '/sessions/$sessionId', params: { sessionId: tab.id } });
@@ -119,7 +134,7 @@ export function SessionTabs({
     <ChatTabStrip
       navigation
       label={t('sessions.tabs.label')}
-      onNew={shown ? () => void navigate({ to: '/sessions/new' }) : undefined}
+      onNew={newTab.open ? undefined : () => void navigate({ to: '/sessions/new' })}
       newLabel={t('sessions.tabs.new')}
     >
       <DragProvider
@@ -162,15 +177,22 @@ export function SessionTabs({
         }}
         onDismiss={() => setMenu((current) => current && { ...current, open: false })}
       />
-      {shown ? null : (
+      {newTab.open ? (
         <>
-          <ChatTab active icon={<PlusIcon />} render={<Link to="/sessions/new" search={true} />}>
+          <ChatTab
+            active={shown === null}
+            icon={<PlusIcon />}
+            render={<Link to="/sessions/new" search={true} />}
+            // The last page left: New session is where closing every other tab goes, so it has no close of its own.
+            onClose={order.length > 0 ? closeNew : undefined}
+            closeLabel={t('sessions.tabs.close', { name: t('sessions.tabs.new') })}
+          >
             {t('sessions.tabs.new')}
           </ChatTab>
           {/* The plus's room, kept while it steps aside, so no tab narrows when the session is created. */}
           <span aria-hidden className="ml-0.5 size-(--control-h-sm) shrink-0" />
         </>
-      )}
+      ) : null}
     </ChatTabStrip>
   );
 }
