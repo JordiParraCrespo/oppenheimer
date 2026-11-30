@@ -383,7 +383,9 @@ measured from its last line alone, and parsed only once it is due. A person's re
 any time stops it for good. The write is conditional, under the session's
 lock, on the name still being derived and on no title having been recorded at
 that doubling or past it, so an answer that comes back late (from another
-replica) never puts an older title back. Without a model nothing is renamed:
+replica) never puts back an older title of the same conversation. One from a
+conversation the agent has since left (`/clear`) can still land; the next
+answer titles the new one. Without a model nothing is renamed:
 the prompt's own words already named it. What leaves the host is still only
 what the person wrote, with secrets taken out.
 
