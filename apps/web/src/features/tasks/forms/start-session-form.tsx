@@ -230,7 +230,7 @@ export function StartSessionForm({
           aria-label={t('tasks.start.where')}
           placeholder={t('tasks.start.hostPlaceholder')}
           searchPlaceholder={t('tasks.start.whereSearch')}
-          emptyText={t('tasks.start.noHosts')}
+          emptyText={t('tasks.start.noPlaces')}
         />
         <Controller
           control={control}
@@ -277,6 +277,7 @@ export function StartSessionForm({
         {engine ? <span className="ml-auto flex items-center">{engine}</span> : null}
       </div>
       {hostId && rule.host === 'starts' ? account(hostId) : null}
+      {hold === 'host' ? <Callout>{t('tasks.start.noHosts')}</Callout> : null}
       {hold === 'task' ? <Callout>{t('tasks.start.cloudNeedsTask')}</Callout> : null}
       {hold === 'repository' ? <Callout>{t('tasks.start.cloudNeedsRepository')}</Callout> : null}
       {hold === 'home' ? homeOffline(hostId) : null}
