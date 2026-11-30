@@ -167,7 +167,12 @@ export function NewSessionSend({
     }
   }
 
-  async function start(prompt: string, files: File[]) {
+  /**
+   * Starts the session the draft describes. `name` is the person's name for
+   * it, the one typed beside the project, unless the start is not the
+   * person's press (below).
+   */
+  async function start(prompt: string, files: File[], name = newSessionName()) {
     if (getValues('cloudProvider')) {
       sendToCloud(prompt, files);
       return;
@@ -179,10 +184,7 @@ export function NewSessionSend({
     const attachmentIds = await attach(files);
     if (!attachmentIds) return;
     const projectId = projects()?.find((project) => project.id === draft.projectId)?.id ?? null;
-    const input = toCreateInput(
-      { ...draft, projectId },
-      { prompt, attachmentIds, name: newSessionName() },
-    );
+    const input = toCreateInput({ ...draft, projectId }, { prompt, attachmentIds, name });
     if (!input) return;
     const body = JSON.stringify(input);
     if (attempt.current?.body !== body) attempt.current = { key: crypto.randomUUID(), body };
@@ -192,7 +194,9 @@ export function NewSessionSend({
   useAutoStart(
     search.start === true,
     !atVendor && Boolean(hostId) && hostKnown === true && placed,
-    () => start('', []),
+    // Another screen's Open terminal starts a blank terminal through here: the
+    // name held for the session being written is not this one's, and is kept.
+    () => start('', [], ''),
   );
 
   const failure = lastFailure([upload, create, startCloud]);

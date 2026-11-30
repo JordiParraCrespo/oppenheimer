@@ -2,7 +2,12 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { type ReactNode, useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConsoleDialogProvider } from '@/lib/console';
-import { newSessionTask, setNewSessionName, setNewSessionTask } from '../lib/new-session-task';
+import {
+  newSessionName,
+  newSessionTask,
+  setNewSessionName,
+  setNewSessionTask,
+} from '../lib/new-session-task';
 import { NewSessionForm } from '../sections/new-session-form';
 
 /**
@@ -18,7 +23,12 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn(), useSearch: () => ({}) }));
+/** The address New session opens on; a test that needs `?start=true` sets it before rendering. */
+const search = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
+vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => vi.fn(),
+  useSearch: () => search.value,
+}));
 
 const renders = vi.hoisted(() => new Map<string, number>());
 const prepared = vi.hoisted(() => vi.fn());
@@ -245,6 +255,7 @@ function rendered(): string[] {
 }
 
 beforeEach(() => {
+  search.value = {};
   window.localStorage.clear();
   setNewSessionTask('');
   setNewSessionName('');
@@ -504,6 +515,27 @@ describe('NewSessionForm', () => {
         folder: '/home/me/code/atlas',
         launch: { model: null },
       });
+    });
+
+    /**
+     * Open terminal on another screen starts a blank terminal through New
+     * session (`?start=true`). The name held for the session being written is
+     * not that terminal's: it is not sent, and it is still held afterwards.
+     */
+    it('names nothing it starts on its own, and keeps the name held for the draft', async () => {
+      cleanup();
+      setNewSessionName('Release blockers');
+      search.value = { start: true };
+      renderForm();
+      created.mockClear();
+      fireEvent.click(screen.getByRole('button', { name: 'where' }));
+      fireEvent.click(screen.getByRole('button', { name: 'host' }));
+      fireEvent.click(screen.getByRole('button', { name: 'folder:use' }));
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'agent:shell' })));
+
+      expect(created).toHaveBeenCalledTimes(1);
+      expect(created.mock.calls[0]?.[0].input).not.toHaveProperty('name');
+      expect(newSessionName()).toBe('Release blockers');
     });
 
     it('keeps a task rewritten while the start was in flight, which was not sent', async () => {
