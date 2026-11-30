@@ -21,7 +21,7 @@ import { ChevronRight } from '@oppenheimer/design-system-web/icons';
 import type { CodingAgentId, HostCloudAgentId } from '@oppenheimer/shared/agents';
 import type { CloudAgentProviderId } from '@oppenheimer/shared/schemas/cloud-agent';
 import { SESSION_PLACES, type SessionPlace } from '@oppenheimer/shared/schemas/session';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -85,7 +85,8 @@ type Tab = 'hosts' | 'cloud';
  *
  * Each pane is one list under one search: the tab's hosts or clouds, a host's
  * places, or the hosts to start from. The arrows move through it and Enter
- * takes the row, as in `ChipSelect`.
+ * takes the row, as in `ChipSelect`; → opens a row with a pane behind it,
+ * ← or Backspace in an empty search steps back, and Tab switches the tabs.
  *
  * A list that has not arrived is `loading`, not `disabled`: a greyed chip
  * reads as one this workspace may not use.
@@ -240,6 +241,51 @@ export function PlaceSelect({
     setTab(next);
   }
 
+  /** The pane a step back leads to: Environments to Start from, any other to the root. */
+  function back() {
+    if (pane.kind === 'environments') show({ pane: { kind: 'start-from', cloud: pane.cloud } });
+    else if (pane.kind !== 'root') show({ pane: ROOT });
+  }
+
+  /**
+   * The keys past ↑ ↓ and Enter, which the combobox has: → opens the lit row
+   * when it leads somewhere (a host, a host's cloud), ← and Backspace in an
+   * empty search step back out, and Tab moves between the root's tabs. ← and
+   * → move the caret first: they act only with it at the search's edge.
+   */
+  function onSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.nativeEvent.isComposing) return;
+    const input = event.currentTarget;
+    const caret = input.selectionStart === input.selectionEnd ? input.selectionStart : null;
+    switch (event.key) {
+      case 'ArrowRight': {
+        if (event.shiftKey || caret !== input.value.length) return;
+        const id = input.getAttribute('aria-activedescendant');
+        const lit = id ? document.getElementById(id) : null;
+        if (!lit?.hasAttribute('data-drill')) return;
+        event.preventDefault();
+        lit.click();
+        return;
+      }
+      case 'ArrowLeft':
+        if (event.shiftKey || caret !== 0 || pane.kind === 'root') return;
+        event.preventDefault();
+        back();
+        return;
+      case 'Backspace':
+        if (input.value !== '' || pane.kind === 'root') return;
+        event.preventDefault();
+        back();
+        return;
+      case 'Tab':
+        if (pane.kind !== 'root') return;
+        event.preventDefault();
+        pickTab(tab === 'hosts' ? 'cloud' : 'hosts');
+        return;
+    }
+  }
+
   /** A place on a host, from its pane. */
   function pickPlace(target: string, next: SessionPlace) {
     if (target !== hostId) onHostChange(target);
@@ -358,6 +404,8 @@ export function PlaceSelect({
       <ChipSelectItem
         key={option.value}
         selected={chosen}
+        // A host opens its Start in pane, so → opens it as a click does.
+        data-drill={vendor ? undefined : ''}
         aria-label={option.label}
         leading={
           vendor ? (
@@ -469,7 +517,11 @@ export function PlaceSelect({
           // Enter would trade for the first row if one were lit.
           autoHighlight={pane.kind === 'environments' ? false : 'always'}
         >
-          <ChipSelectSearch placeholder={list.search} aria-label={list.search} />
+          <ChipSelectSearch
+            placeholder={list.search}
+            aria-label={list.search}
+            onKeyDown={onSearchKeyDown}
+          />
           {paneHead()}
           {pane.kind === 'environments' && environments ? (
             environments({
