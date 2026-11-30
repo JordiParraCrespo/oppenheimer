@@ -16,7 +16,8 @@ import { NEW_SESSION_NAME, newSessionTexts, setNewSessionName } from '../lib/new
  *
  * It reads its own text, so a keystroke re-renders this field and nothing else
  * (`new-session-form-render.spec.tsx`). It sits beside the project chip in
- * muted text without a hover box or focus outline, keeping the input quiet over
+ * muted text without a hover or focus background box, showing an outline only
+ * for keyboard focus (`has-focus-visible`) so clicking to type stays quiet over
  * the composer.
  */
 export function NewSessionName() {
@@ -24,7 +25,7 @@ export function NewSessionName() {
   const name = useStoredText(newSessionTexts, NEW_SESSION_NAME);
 
   return (
-    <label className="inline-flex h-(--control-h-sm) min-w-0 items-center gap-1.5 px-2.5 text-[13px] text-fg-muted transition-colors duration-fast ease-standard hover:text-fg focus-within:text-fg">
+    <label className="inline-flex h-(--control-h-sm) min-w-0 items-center gap-1.5 rounded-sm px-2.5 text-[13px] text-fg-muted transition-colors duration-fast ease-standard hover:text-fg focus-within:text-fg has-focus-visible:outline-2 has-focus-visible:outline-primary">
       <PenLine className="size-3.5 shrink-0" aria-hidden />
       <input
         name="name"
