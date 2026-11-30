@@ -169,26 +169,23 @@ export interface PromptsToTitle {
 
 /**
  * The prompts a conversation's title is written from, out of what two reads of
- * it found: `head` from its start, `tail` from its end. All of them when there
- * are few; else the first and the latest, with the gap marked between.
- *
- * `met` says the reads left nothing unread between them. `overlap` says they
- * may have read the same stretch twice (a host's transcript is read by byte
- * offset, not by entry): the tail's prompts that the head already ends with
- * (the longest such run) are counted once. A cloud chat's reads are cut apart
- * by line number and never overlap.
+ * it found: `head` from its start, `tail` from its end (none when one read
+ * held it all). All of them when there are few; else the first and the latest,
+ * with the gap marked between. `met` says the reads left nothing unread
+ * between them and do not overlap; a reader whose reads may overlap joins
+ * them itself, by entry, and passes them as one `head`.
  */
 export function promptsToTitle(
   head: readonly string[],
   tail: readonly string[] = [],
-  { met = true, overlap = false }: { met?: boolean; overlap?: boolean } = {},
+  { met = true }: { met?: boolean } = {},
 ): PromptsToTitle {
   if (!met) {
     const first = head.slice(0, CONVERSATION_FIRST_PROMPTS);
     const latest = tail.slice(-CONVERSATION_LATEST_PROMPTS);
     return { prompts: [...first, ...latest], gapAfter: first.length };
   }
-  const all = [...head, ...tail.slice(overlap ? sharedRun(head, tail) : 0)];
+  const all = [...head, ...tail];
   if (all.length <= CONVERSATION_FIRST_PROMPTS + CONVERSATION_LATEST_PROMPTS) {
     return { prompts: all, gapAfter: null };
   }
@@ -199,15 +196,6 @@ export function promptsToTitle(
     ],
     gapAfter: CONVERSATION_FIRST_PROMPTS,
   };
-}
-
-/** How many prompts `head` ends with that `tail` opens with: the longest such run. */
-function sharedRun(head: readonly string[], tail: readonly string[]): number {
-  for (let run = Math.min(head.length, tail.length); run > 0; run -= 1) {
-    const end = head.slice(head.length - run);
-    if (end.every((prompt, index) => prompt === tail[index])) return run;
-  }
-  return 0;
 }
 
 /** Lines of the CLI's own that open the person's turn: nothing the person typed. */

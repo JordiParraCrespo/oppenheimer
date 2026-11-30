@@ -365,8 +365,10 @@ session at a time (a cloud session's hook posts every few hundred
 milliseconds while the agent works).
 
 The check reads the conversation's end first, which says how long it is and
-what the person asks now, and its start only once a title is due, for what
-they set out to do. A session on a host is read off the host
+what the person asks now, and, once it has grown enough to be due, its start
+when the end does not reach it, for what they set out to do; the prompts are
+counted on both together (an end of tool output can hold none), and an entry
+both reads hold is counted once, by its id. A session on a host is read off the host
 (`transcript.read`, a hundred entries from the end, forty from the start),
 checked each time the agent finishes an answer; a Claude Code cloud session
 from the copy its hook or the browser extension sent here, checked when new
@@ -378,8 +380,10 @@ right is not reworded at every doubling. The title is recorded as
 (`extent`, bytes of a host's transcript or lines of a cloud copy, with the
 conversation's id), which the next check measures from. A cloud copy is
 measured from its last line alone, and parsed only once it is due. A person's rename at
-any time stops it for good, and the write is conditional on the name still
-being derived under the session's lock. Without a model nothing is renamed:
+any time stops it for good. The write is conditional, under the session's
+lock, on the name still being derived and on no title having been recorded at
+that doubling or past it, so an answer that comes back late (from another
+replica) never puts an older title back. Without a model nothing is renamed:
 the prompt's own words already named it. What leaves the host is still only
 what the person wrote, with secrets taken out.
 

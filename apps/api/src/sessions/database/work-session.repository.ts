@@ -6,14 +6,18 @@ import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository, type SelectQueryBuilder } from 'typeorm';
 import type { SessionCheckoutEntity } from '../domain/session-checkout.entity';
 import type { SessionCloudRunEntity } from '../domain/session-cloud-run.entity';
-import type { ConversationMark } from '../domain/session-name.policy';
+import { type ConversationMark, conversationRenameDue } from '../domain/session-name.policy';
 import {
   groupSessionHits,
   SESSION_NAME_HIT,
   SESSION_SEARCH_HITS_PER_SESSION,
   SESSION_SEARCH_KINDS,
 } from '../domain/session-search.policy';
-import { SESSION_EVENT_KINDS, type SessionFold } from '../domain/session-state.policy';
+import {
+  isDerivedName,
+  SESSION_EVENT_KINDS,
+  type SessionFold,
+} from '../domain/session-state.policy';
 import type { SessionTurnFold } from '../domain/session-turn.policy';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
 import {
@@ -222,6 +226,29 @@ export class WorkSessionRepository
     });
     session.clearEvents();
     return outcome;
+  }
+
+  async appendConversationName(
+    session: WorkSessionEntity,
+    event: NewSessionEvent,
+    mark: ConversationMark,
+  ): Promise<boolean> {
+    const outcome = await this.outbox.transaction(async (manager) => {
+      const locked = await this.lock(manager, session.id);
+      if (!locked) return null;
+      session.reseatFold(this.mapper.foldOf(locked));
+      await this.reseatLatestTurn(manager, session);
+      if (!isDerivedName(session.fold.nameSource)) return null;
+      // Read under the row lock every namer takes, so a title from another
+      // replica that landed while this one's model was thinking is seen here.
+      const last = await new WorkSessionEventRepository(manager).findConversationNameMark(
+        session.id,
+      );
+      if (!conversationRenameDue(last, mark, Number.POSITIVE_INFINITY)) return null;
+      return this.appendLocked(manager, session, [event]);
+    });
+    session.clearEvents();
+    return outcome !== null;
   }
 
   async appendEventsForHost(

@@ -243,6 +243,20 @@ export interface WorkSessionRepositoryPort {
   ): Promise<SessionAppendOutcome | null>;
 
   /**
+   * Records a title from the conversation, only while, under the session's
+   * lock, its name is still derived (a person's rename typed while the model
+   * was thinking wins) and no title has been recorded at this mark or past it
+   * (an answer that comes back after a newer one, from another replica, is
+   * dropped rather than putting the older title and its mark back). Whether
+   * it was written.
+   */
+  appendConversationName(
+    session: WorkSessionEntity,
+    event: NewSessionEvent,
+    mark: ConversationMark,
+  ): Promise<boolean>;
+
+  /**
    * The runner's append to a session its authenticated host holds. The row lock
    * checks the host, so nothing is read before the transaction, and the aggregate is
    * built from the locked row. Checkouts are loaded, in the transaction, only when

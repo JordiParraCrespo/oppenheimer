@@ -8,7 +8,6 @@ import type {
 } from '../../database/session-cloud-chat.repository.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import type { ConversationMark } from '../../domain/session-name.policy';
-import type { SessionFold } from '../../domain/session-state.policy';
 import type { WorkSessionEntity } from '../../domain/work-session.entity';
 import type { WorkSessionEventEntity } from '../../domain/work-session-event.entity';
 import { SessionConversationResolver } from '../session-conversation.resolver';
@@ -73,15 +72,21 @@ function repository(lastMark: ConversationMark | null = null): WorkSessionReposi
   return {
     appendEvents: vi.fn().mockResolvedValue({}),
     appendEventsIf: vi.fn().mockResolvedValue({}),
+    appendConversationName: vi.fn().mockResolvedValue(true),
     findConversationNameMark: vi.fn().mockResolvedValue(lastMark),
   } as unknown as WorkSessionRepositoryPort;
 }
 
 /** Claude Code's transcript lines, as the runner hands them over. */
-const line = (role: 'user' | 'assistant', content: unknown, flags: Record<string, boolean> = {}) =>
+const line = (
+  role: 'user' | 'assistant',
+  content: unknown,
+  flags: Record<string, boolean> = {},
+  uuid = `${role}-${Math.random()}`,
+) =>
   JSON.stringify({
     type: role,
-    uuid: `${role}-${Math.random()}`,
+    uuid,
     ...flags,
     message: { role, content },
   });
@@ -314,7 +319,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
       ),
     );
 
-  it('renames a derived title from the person’s prompts and its current name, conditional on it still being derived', async () => {
+  it('renames a derived title from the person’s prompts and its current name, at the mark it read', async () => {
     const sessions = repository();
     const client = llm(answer('Wallet list empty on mobile'));
     const resolver = namer(sessions, twoPrompts(), client, config());
@@ -331,25 +336,22 @@ describe('SessionNamingResolver.nameFromBatch', () => {
     expect(sent).not.toContain('/clear');
     expect(sent).not.toContain('sk-ant-');
 
-    const [, events, holds] = vi.mocked(sessions.appendEventsIf).mock.calls[0];
-    expect(events).toEqual([
-      {
-        // Keyed by the doubling it was made at (2^12 ≤ 5000 bytes < 2^13).
-        idempotencyKey: 'session.named:conversation:c1:12',
-        source: 'api',
-        kind: 'session.named',
-        payload: {
-          name: 'Wallet list empty on mobile',
-          source: 'conversation',
-          extent: 5_000,
-          conversation: 'c1',
-        },
+    // The write is conditional under the session's lock on the name still
+    // being derived and on no newer title (session-cloud-chat.integration.spec.ts).
+    const [, event, mark] = vi.mocked(sessions.appendConversationName).mock.calls[0];
+    expect(event).toEqual({
+      // Keyed by the doubling it was made at (2^12 ≤ 5000 bytes < 2^13).
+      idempotencyKey: 'session.named:conversation:c1:12',
+      source: 'api',
+      kind: 'session.named',
+      payload: {
+        name: 'Wallet list empty on mobile',
+        source: 'conversation',
+        extent: 5_000,
+        conversation: 'c1',
       },
-    ]);
-    // A rename typed while the model was thinking wins.
-    expect(holds({ nameSource: 'user' } as SessionFold, null)).toBe(false);
-    expect(holds({ nameSource: 'prompt' } as SessionFold, null)).toBe(true);
-    expect(holds({ nameSource: 'conversation' } as SessionFold, null)).toBe(true);
+    });
+    expect(mark).toEqual({ extent: 5_000, conversation: 'c1' });
   });
 
   it('counts only what the person typed: not an interruption, a caveat, a skill’s body or a subagent', async () => {
@@ -370,7 +372,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
     );
     await namer(sessions, noise, client, config()).nameFromBatch(session('model'), answered);
     expect(client.complete).not.toHaveBeenCalled();
-    expect(sessions.appendEventsIf).not.toHaveBeenCalled();
+    expect(sessions.appendConversationName).not.toHaveBeenCalled();
   });
 
   it('names a long conversation from its first and latest prompts, marking what was left out', async () => {
@@ -404,17 +406,18 @@ describe('SessionNamingResolver.nameFromBatch', () => {
     expect(vi.mocked(client.complete).mock.calls[0][0].messages[0].content).toBe(
       '<request>\n1. one\n\n2. two\n\n(…)\n\n3. four\n\n4. five\n\n5. six\n\n6. seven\n</request>\n\n<current-name>Fix the bug</current-name>',
     );
-    expect(sessions.appendEventsIf).toHaveBeenCalled();
+    expect(sessions.appendConversationName).toHaveBeenCalled();
   });
 
-  it('counts a prompt both reads found once', async () => {
+  it('counts an entry both reads found once, by its id', async () => {
+    const two = line('user', 'two', {}, 'u-two');
     const reader: SessionTranscriptPort = {
       read: vi
         .fn()
         .mockResolvedValueOnce({
           kind: 'page',
           page: {
-            entries: [line('user', 'two'), line('user', 'three')],
+            entries: [two, line('user', 'three')],
             from: 3_000,
             next: 6_000,
             atEnd: true,
@@ -424,7 +427,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
         .mockResolvedValueOnce({
           kind: 'page',
           page: {
-            entries: [line('user', 'one'), line('user', 'two')],
+            entries: [line('user', 'one'), two],
             from: 0,
             next: 4_000,
             atEnd: false,
@@ -437,6 +440,41 @@ describe('SessionNamingResolver.nameFromBatch', () => {
     expect(vi.mocked(client.complete).mock.calls[0][0].messages[0].content).toContain(
       '<request>\n1. one\n\n2. two\n\n3. three\n</request>',
     );
+  });
+
+  it('keeps two prompts that only read alike, where the reads meet', async () => {
+    const reader: SessionTranscriptPort = {
+      read: vi
+        .fn()
+        .mockResolvedValueOnce({
+          kind: 'page',
+          page: {
+            entries: [line('user', 'continue')],
+            from: 3_000,
+            next: 6_000,
+            atEnd: true,
+            conversation: 'c1',
+          },
+        })
+        .mockResolvedValueOnce({
+          kind: 'page',
+          page: {
+            entries: [line('assistant', 'Restored.'), line('user', 'continue')],
+            from: 0,
+            next: 3_000,
+            atEnd: false,
+            conversation: 'c1',
+          },
+        }),
+    };
+    const client = llm(answer('Continue'));
+    const sessions = repository();
+    await namer(sessions, reader, client, config()).nameFromBatch(session('model'), answered);
+    // Two prompts: the conversation is due, though both say the same thing.
+    expect(vi.mocked(client.complete).mock.calls[0][0].messages[0].content).toContain(
+      '1. continue\n\n2. continue',
+    );
+    expect(sessions.appendConversationName).toHaveBeenCalled();
   });
 
   it('counts a slash command with arguments as a prompt, as the runner does', async () => {
@@ -454,7 +492,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
     expect(vi.mocked(client.complete).mock.calls[0][0].messages[0].content).toContain(
       '1. /review the auth module',
     );
-    expect(sessions.appendEventsIf).toHaveBeenCalled();
+    expect(sessions.appendConversationName).toHaveBeenCalled();
   });
 
   it('names nothing when another conversation opened between the two reads', async () => {
@@ -486,7 +524,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
     const client = llm(answer('never'));
     await namer(sessions, reader, client, config()).nameFromBatch(session('model'), answered);
     expect(client.complete).not.toHaveBeenCalled();
-    expect(sessions.appendEventsIf).not.toHaveBeenCalled();
+    expect(sessions.appendConversationName).not.toHaveBeenCalled();
   });
 
   it('waits for a second prompt before renaming', async () => {
@@ -495,7 +533,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
     const onePrompt = transcript(line('user', 'fix the bug'), line('assistant', 'Done.'));
     await namer(sessions, onePrompt, client, config()).nameFromBatch(session('model'), answered);
     expect(client.complete).not.toHaveBeenCalled();
-    expect(sessions.appendEventsIf).not.toHaveBeenCalled();
+    expect(sessions.appendConversationName).not.toHaveBeenCalled();
   });
 
   it('leaves a conversation title until the conversation has doubled since', async () => {
@@ -507,7 +545,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
     );
     // The end alone said it was not due: the start is never read, the model never asked.
     expect(client.complete).not.toHaveBeenCalled();
-    expect(sessions.appendEventsIf).not.toHaveBeenCalled();
+    expect(sessions.appendConversationName).not.toHaveBeenCalled();
   });
 
   it('titles a conversation title again once the conversation has doubled', async () => {
@@ -517,7 +555,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
       session('conversation'),
       answered,
     );
-    expect(sessions.appendEventsIf).toHaveBeenCalled();
+    expect(sessions.appendConversationName).toHaveBeenCalled();
   });
 
   it('titles a conversation the agent opened afresh, however short', async () => {
@@ -527,7 +565,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
       session('conversation'),
       answered,
     );
-    expect(sessions.appendEventsIf).toHaveBeenCalled();
+    expect(sessions.appendConversationName).toHaveBeenCalled();
   });
 
   it('asks the model once when checks for one session overlap, as a cloud hook’s posts do', async () => {
@@ -553,17 +591,18 @@ describe('SessionNamingResolver.nameFromBatch', () => {
     });
     await first;
     expect(client.complete).toHaveBeenCalledTimes(1);
-    expect(sessions.appendEventsIf).toHaveBeenCalledTimes(1);
+    expect(sessions.appendConversationName).toHaveBeenCalledTimes(1);
   });
 
   it('titles nothing from one prompt when the conversation opened with other lines', async () => {
+    const only = line('user', 'only prompt', {}, 'u-only');
     const reader: SessionTranscriptPort = {
       read: vi
         .fn()
         .mockResolvedValueOnce({
           kind: 'page',
           page: {
-            entries: [line('user', 'only prompt'), line('assistant', 'Done.')],
+            entries: [only, line('assistant', 'Done.')],
             from: 900,
             next: 6_000,
             atEnd: true,
@@ -573,7 +612,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
         .mockResolvedValueOnce({
           kind: 'page',
           page: {
-            entries: [line('assistant', 'Session restored.'), line('user', 'only prompt')],
+            entries: [line('assistant', 'Session restored.'), only],
             from: 0,
             next: 1_200,
             atEnd: false,
@@ -585,7 +624,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
     const sessions = repository();
     await namer(sessions, reader, client, config()).nameFromBatch(session('model'), answered);
     expect(client.complete).not.toHaveBeenCalled();
-    expect(sessions.appendEventsIf).not.toHaveBeenCalled();
+    expect(sessions.appendConversationName).not.toHaveBeenCalled();
   });
 
   it('never reads the conversation of a session a person named', async () => {
@@ -606,7 +645,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
       config(),
     ).nameFromBatch(session('prompt'), answered);
     expect(reader.read).not.toHaveBeenCalled();
-    expect(sessions.appendEventsIf).not.toHaveBeenCalled();
+    expect(sessions.appendConversationName).not.toHaveBeenCalled();
   });
 
   it('reads nothing while the agent is still working', async () => {
@@ -643,8 +682,8 @@ describe('SessionNamingResolver.renameFromConversation, in the cloud', () => {
     expect(vi.mocked(client.complete).mock.calls[0][0].messages[0].content).toContain(
       '1. look at the PR\n\n2. the checkout button does nothing on Safari',
     );
-    const [, events] = vi.mocked(sessions.appendEventsIf).mock.calls[0];
-    expect(events[0]).toMatchObject({
+    const [, event] = vi.mocked(sessions.appendConversationName).mock.calls[0];
+    expect(event).toMatchObject({
       idempotencyKey: 'session.named:conversation:-:1',
       payload: { source: 'conversation', extent: 3, conversation: null },
     });
@@ -663,6 +702,25 @@ describe('SessionNamingResolver.renameFromConversation, in the cloud', () => {
     );
     expect(vi.mocked(client.complete).mock.calls[0][0].messages[0].content).toContain(
       '<request>\n1. one\n\n(…)\n\n2. two\n</request>',
+    );
+  });
+
+  it('reads the start of a chat whose end is all tool output', async () => {
+    const lines = [
+      line('user', 'one'),
+      line('user', 'two'),
+      ...Array.from({ length: 250 }, () => line('assistant', 'tool output')),
+    ];
+    const client = llm(answer('Two'));
+    await namer(
+      repository(),
+      noTranscript(),
+      client,
+      config(),
+      cloudChat(lines),
+    ).renameFromConversation(cloudSession());
+    expect(vi.mocked(client.complete).mock.calls[0][0].messages[0].content).toContain(
+      '1. one\n\n2. two',
     );
   });
 

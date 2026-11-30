@@ -490,6 +490,47 @@ describe('sessions: cloud chat replies (integration)', () => {
       });
     });
 
+    it('writes a conversation title only past the newest one, and never over a person’s name', async () => {
+      const work = (await sessions.findOneByIdForMachine(cloudId)).unwrap();
+      const title = (name: string, extent: number) => ({
+        event: {
+          idempotencyKey: `title-${name}`,
+          source: 'api' as const,
+          kind: SESSION_EVENT_KINDS.NAMED,
+          payload: { name, source: 'conversation', extent, conversation: null },
+        },
+        mark: { extent, conversation: null },
+      });
+      const write = ({ event, mark }: ReturnType<typeof title>) =>
+        sessions.appendConversationName(work, event, mark);
+      const nameNow = async () =>
+        (
+          await dataSource.query(`SELECT name, "nameSource" FROM work_session WHERE id = $1`, [
+            cloudId,
+          ])
+        )[0];
+
+      expect(await write(title('Level three', 9))).toBe(true);
+      // Breaks if an answer that comes back after a newer title (another
+      // replica's) puts the older title and its mark back.
+      expect(await write(title('Late level two', 5))).toBe(false);
+      expect(await write(title('Also level three', 12))).toBe(false);
+      expect(await nameNow()).toEqual({ name: 'Level three', nameSource: 'conversation' });
+      expect(await write(title('Level four', 16))).toBe(true);
+
+      await sessions.appendEvents(work, [
+        {
+          idempotencyKey: 'person',
+          source: 'api',
+          kind: SESSION_EVENT_KINDS.NAMED,
+          payload: { name: 'Mine' },
+        },
+      ]);
+      // Breaks if a title the model was thinking about lands over a name the person typed.
+      expect(await write(title('Level five', 40))).toBe(false);
+      expect(await nameNow()).toEqual({ name: 'Mine', nameSource: 'user' });
+    });
+
     it('moves an adopted session’s title to a model’s, and leaves one the person renamed', async () => {
       const renamed = await adopt();
       await dataSource.query(

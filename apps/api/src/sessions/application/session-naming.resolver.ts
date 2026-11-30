@@ -179,9 +179,9 @@ export class SessionNamingResolver {
    * reading anything. It needs a model: the prompt's own words already named
    * the session, and guessing again without one would only churn the name. The
    * conversation is read from its end first, and its start only once that
-   * shows a title is due. The write is conditional on the name still being
-   * derived when it lands, under the session's lock, so a rename typed while
-   * the model was thinking wins.
+   * shows a title is due. The write is conditional, under the session's lock,
+   * on the name still being derived (a rename typed while the model was
+   * thinking wins) and on no newer title having landed meanwhile.
    */
   async renameFromConversation(session: WorkSessionEntity): Promise<void> {
     if (!isDerivedName(session.nameSource) || !this.conversations.readable(session)) return;
@@ -207,22 +207,20 @@ export class SessionNamingResolver {
         (error) => this.logger.warn(`No conversation title for ${session.slug}: ${error.message}`),
       );
       if (!name) return;
-      await this.sessions.appendEventsIf(
+      await this.sessions.appendConversationName(
         session,
-        [
-          {
-            idempotencyKey: conversationNamedKey(read.mark),
-            source: 'api',
-            kind: SESSION_EVENT_KINDS.NAMED,
-            payload: {
-              name,
-              source: 'conversation',
-              extent: read.mark.extent,
-              conversation: read.mark.conversation,
-            },
+        {
+          idempotencyKey: conversationNamedKey(read.mark),
+          source: 'api',
+          kind: SESSION_EVENT_KINDS.NAMED,
+          payload: {
+            name,
+            source: 'conversation',
+            extent: read.mark.extent,
+            conversation: read.mark.conversation,
           },
-        ],
-        (fold) => isDerivedName(fold.nameSource),
+        },
+        read.mark,
       );
     } catch (error) {
       this.logger.warn(`Renaming session ${session.slug} failed: ${(error as Error).message}`);

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { SessionTranscriptEntry } from '@oppenheimer/shared';
 import type { SessionCloudChatRepositoryPort } from '../database/session-cloud-chat.repository.port';
 import { hasCloudChat } from '../domain/cloud-chat.policy';
 import {
@@ -38,8 +39,10 @@ const CLOUD_HEAD_LINES = 100;
 
 /**
  * Reads a session's conversation for the namer: its end first, which says how
- * far it has gone and what the person asks now, and its start only when the
- * caller finds the end worth it, for what they set out to do.
+ * far it has gone and what the person asks now, and, once that has grown
+ * enough to be due, its start when the end does not reach it, for what they
+ * set out to do. The prompts are counted on both reads together: a long
+ * stretch of tool output at the end can hold none of them.
  *
  * A session on a host is read from the host (its runner reads the agent's
  * transcript); a Claude Code cloud session from the copy its hook or the
@@ -76,13 +79,8 @@ export class SessionConversationResolver {
     if (end.kind !== 'page') return null;
     const mark = { extent: end.page.next, conversation: end.page.conversation ?? null };
     if (!due(mark, Number.POSITIVE_INFINITY)) return null;
-    const latest = promptsIn(end.page.entries);
-    // A conversation usually opens with a prompt, so one that started before
-    // this page likely has one more than the page shows; the count is made
-    // again once its start is read.
-    const earlier = end.page.from > 0;
-    if (!due(mark, latest.length + (earlier ? 1 : 0))) return null;
-    if (!earlier) return { mark, ...promptsToTitle(latest) };
+    const latest = entriesIn(end.page.entries);
+    if (end.page.from === 0) return titled(mark, promptsToTitle(promptsOf(latest)), due);
 
     const start = await this.transcripts.read(hostId, sessionId, {
       limit: HOST_HEAD_ENTRIES,
@@ -92,9 +90,15 @@ export class SessionConversationResolver {
     if (start.kind !== 'page' || (start.page.conversation ?? null) !== mark.conversation) {
       return null;
     }
-    const met = start.page.atEnd || start.page.next >= end.page.from;
-    const chosen = promptsToTitle(promptsIn(start.page.entries), latest, { met, overlap: true });
-    return due(mark, counted(chosen)) ? { mark, ...chosen } : null;
+    const first = entriesIn(start.page.entries);
+    if (!start.page.atEnd && start.page.next < end.page.from) {
+      return titled(mark, promptsToTitle(promptsOf(first), promptsOf(latest), { met: false }), due);
+    }
+    // The reads met, and pages cut by bytes may hold the same entries: an entry
+    // is counted once by its id, so two prompts that only read alike are both kept.
+    const seen = new Set(first.flatMap((entry) => (entry.id ? [entry.id] : [])));
+    const rest = latest.filter((entry) => !entry.id || !seen.has(entry.id));
+    return titled(mark, promptsToTitle(promptsOf([...first, ...rest])), due);
   }
 
   private async readCloud(
@@ -108,29 +112,34 @@ export class SessionConversationResolver {
     const mark = { extent: last.seq + 1, conversation: null };
     if (!due(mark, Number.POSITIVE_INFINITY)) return null;
     const end = await this.chat.findLastLines(sessionId, CLOUD_TAIL_LINES);
-    const latest = promptsIn(end.map((line) => line.line));
+    const latest = promptsOf(entriesIn(end.map((line) => line.line)));
     const firstSeq = end[0]?.seq ?? 0;
-    const earlier = firstSeq > 0;
-    if (!due(mark, latest.length + (earlier ? 1 : 0))) return null;
-    if (!earlier) return { mark, ...promptsToTitle(latest) };
+    if (firstSeq === 0) return titled(mark, promptsToTitle(latest), due);
 
+    // Lines are numbered, so the start is cut where the end begins and the two never overlap.
     const start = await this.chat.findLines(sessionId, undefined, CLOUD_HEAD_LINES);
     const before = start.filter((line) => line.seq < firstSeq);
     const met = before.length < start.length || start.length < CLOUD_HEAD_LINES;
-    const chosen = promptsToTitle(promptsIn(before.map((line) => line.line)), latest, { met });
-    return due(mark, counted(chosen)) ? { mark, ...chosen } : null;
+    const first = promptsOf(entriesIn(before.map((line) => line.line)));
+    return titled(mark, promptsToTitle(first, latest, { met }), due);
   }
 }
 
-/** How many prompts the conversation has at least, from what was chosen of it. */
-function counted(chosen: PromptsToTitle): number {
-  // With a gap, some were left out between: at least one.
-  return chosen.prompts.length + (chosen.gapAfter === null ? 0 : 1);
+/**
+ * The read, once the prompts are counted, when the conversation is due a title
+ * by them. With a gap, at least one more was left out between the first and
+ * the latest.
+ */
+function titled(
+  mark: ConversationMark,
+  chosen: PromptsToTitle,
+  due: ConversationDue,
+): ConversationRead | null {
+  const prompts = chosen.prompts.length + (chosen.gapAfter === null ? 0 : 1);
+  return due(mark, prompts) ? { mark, ...chosen } : null;
 }
 
-/** The person's prompts among these transcript lines, redacted, oldest first. */
-function promptsIn(lines: readonly string[]): string[] {
-  return promptsOf(
-    SessionTranscriptMapper.toTypedEntries(lines).map((entry) => redactEntry(entry).entry),
-  );
+/** These transcript lines as entries, redacted, oldest first. */
+function entriesIn(lines: readonly string[]): SessionTranscriptEntry[] {
+  return SessionTranscriptMapper.toTypedEntries(lines).map((entry) => redactEntry(entry).entry);
 }
