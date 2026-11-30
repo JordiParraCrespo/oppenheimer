@@ -19,7 +19,7 @@ import { IconButton } from './icon-button';
  * instructions it proposes for itself.
  */
 
-/* ── Changed files ───────────────────────────────────────────────────────── */
+// Changed files
 
 /**
  * ChangedFilesCard — what a turn changed, as Claude's app draws a file it
@@ -133,7 +133,7 @@ function ChangedFileRow({
   );
 }
 
-/* ── Proposed plan ───────────────────────────────────────────────────────── */
+// Proposed plan
 
 type ProposedPlanLabels = {
   badge: string;
@@ -237,7 +237,7 @@ function ProposedPlanCard({
   );
 }
 
-/* ── Subagent run ────────────────────────────────────────────────────────── */
+// Subagent run
 
 /**
  * SubagentRunCard — where a turn launched subagents, unboxed: a 28px line
@@ -384,7 +384,7 @@ function SubagentRow({
   );
 }
 
-/* ── Questions ───────────────────────────────────────────────────────────── */
+// Questions
 
 /**
  * QuestionsPill — questions the agent asked without stopping, folded into a
@@ -441,7 +441,7 @@ function AnsweredQuestions({
   );
 }
 
-/* ── Bot to bot ──────────────────────────────────────────────────────────── */
+// Bot to bot
 
 /**
  * BotExchange — what one bot said to another, in the transcript: a hairline
@@ -554,7 +554,7 @@ function BotExchangeFoldTurn({
   );
 }
 
-/* ── Proposed instructions ───────────────────────────────────────────────── */
+// Proposed instructions
 
 /**
  * ProposedFile — a file a bot proposes for itself (its INSTRUCTIONS.md), on
@@ -639,7 +639,7 @@ function ProposedFileLine({ added = false, children }: { added?: boolean; childr
   );
 }
 
-/* ── Context cards ───────────────────────────────────────────────────────── */
+// Context cards
 
 /**
  * ContextCard — an object the agent created or was handed (a pull request,

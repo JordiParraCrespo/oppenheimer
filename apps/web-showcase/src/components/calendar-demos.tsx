@@ -32,7 +32,7 @@ import * as React from 'react';
 
 import { TODAY } from './plan-fixtures';
 
-/* ------------------------------------------------------------------ the calendar */
+// the calendar
 
 const ENTRIES: CalendarEntryData[] = [
   { id: 'e1', date: '2026-10-01', kind: 'automation', title: 'Monthly cost report', time: '08:00', draggable: false },
@@ -133,7 +133,7 @@ export function MonthCalendarDemo() {
   );
 }
 
-/* ------------------------------------------------------------------ day and week */
+// day and week
 
 const WEEK = ['2026-10-05', '2026-10-06', '2026-10-07', '2026-10-08', '2026-10-09', '2026-10-10', '2026-10-11'];
 
@@ -195,7 +195,7 @@ export function AgendaCalendarDemo() {
   );
 }
 
-/* ------------------------------------------------------------------ to do */
+// to do
 
 const TODOS = [
   { id: 'd1', title: 'Address review comments on PR #121', detail: 'Wallet 2.0 · in progress', time: '10:00', tag: 'XRP Mobile', done: false },
@@ -253,7 +253,7 @@ export function TodoListDemo() {
   );
 }
 
-/* ------------------------------------------------------------------ the date picker */
+// the date picker
 
 export function DatePickerDemo() {
   const [due, setDue] = React.useState<string | null>('2026-10-10');

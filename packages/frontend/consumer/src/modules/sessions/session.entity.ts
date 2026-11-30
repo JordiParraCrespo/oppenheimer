@@ -127,11 +127,6 @@ export class SessionCheckoutEntity {
   }
 }
 
-/**
- * A single-use pass to one window of a session's terminal, as
- * `POST /sessions/{id}/attach-ticket` mints it. It travels in
- * `Sec-WebSocket-Protocol` and is redeemed by opening `url` on the API's origin.
- */
 /** A session's last finished turn: which one, and when it ended. */
 export interface SessionLastReport {
   hash: string;
@@ -192,6 +187,11 @@ export interface SessionPreview {
   expiresAt: Date;
 }
 
+/**
+ * A single-use pass to one window of a session's terminal, as
+ * `POST /sessions/{id}/attach-ticket` mints it. It travels in
+ * `Sec-WebSocket-Protocol` and is redeemed by opening `url` on the API's origin.
+ */
 export interface AttachTicket {
   ticket: string;
   /** A path on the API's own origin, e.g. `/api/v1/relay/attach`. */

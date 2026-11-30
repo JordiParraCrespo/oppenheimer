@@ -421,12 +421,12 @@ class Transcript {
   /** A tail whose first line was not among those held: the conversation is drawn from the tail. */
   private restarted = false;
 
-  /** A replay has not yet sent again every line held. */
   /** Nothing of the conversation is held yet. */
   get empty(): boolean {
     return this.lines.length === 0;
   }
 
+  /** A replay has not yet sent again every line held. */
   get replaying(): boolean {
     return this.replayed !== null;
   }

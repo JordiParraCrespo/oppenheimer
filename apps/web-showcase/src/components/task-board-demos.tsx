@@ -31,8 +31,6 @@ import * as React from 'react';
 
 import { COLUMNS } from './plan-fixtures';
 
-/* ------------------------------------------------------------------ the board */
-
 interface Task {
   id: string;
   title: string;

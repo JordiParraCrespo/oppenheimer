@@ -25,7 +25,7 @@ import { SearchList } from '@oppenheimer/design-system-web/search-list';
 
 import { TODAY } from './plan-fixtures';
 
-/* ── FacetSelect ─────────────────────────────────────────────────────────── */
+// FacetSelect
 
 export function FacetSelectDemo() {
   const [projects, setProjects] = React.useState<string[]>(['web', 'xrp']);
@@ -127,7 +127,7 @@ export function FacetSelectDemo() {
   );
 }
 
-/* ── MilestoneTimeline ───────────────────────────────────────────────────── */
+// MilestoneTimeline
 
 const ROWS: TimelineRow[] = [
   {
@@ -155,7 +155,7 @@ export function MilestoneTimelineDemo() {
   return <MilestoneTimeline rows={ROWS} today={TODAY} onOpenMilestone={() => {}} onOpenRow={() => {}} />;
 }
 
-/* ── DateRangePicker ─────────────────────────────────────────────────────── */
+// DateRangePicker
 
 const PRESETS = [
   { id: '7d', label: 'Last 7 days', range: { from: '2026-09-29', to: TODAY } },
@@ -182,7 +182,7 @@ export function DateRangePickerDemo() {
   );
 }
 
-/* ── AreaChart ───────────────────────────────────────────────────────────── */
+// AreaChart
 
 const TOKEN_SERIES: ChartSeries[] = [
   { key: 'sonnet', label: 'Claude Sonnet 4.5', tone: 'chart-1' },
@@ -229,7 +229,7 @@ export function AreaChartDemo() {
   );
 }
 
-/* ── CalendarAccountList ─────────────────────────────────────────────────── */
+// CalendarAccountList
 
 export function CalendarAccountsDemo() {
   const [accounts, setAccounts] = React.useState(['jordi@acme.dev', 'jordi.parra@gmail.com']);

@@ -323,10 +323,6 @@ export class BotConversationEntity {
 }
 
 /**
- * A Needs input card: one call the bot asked to make, waiting for you, or what
- * you decided about it.
- */
-/**
  * What a Needs input card shows past its line: the call as it will run, the
  * thing it acts on, whether it sends something out of Oppenheimer, why a rule
  * paused it, and the ways a yes may reach.
@@ -359,6 +355,10 @@ const NO_APPROVAL_DETAILS: BotApprovalDetails = {
   decisions: ['approve', 'deny', 'stop'],
 };
 
+/**
+ * A Needs input card: one call the bot asked to make, waiting for you, or what
+ * you decided about it.
+ */
 export class BotApprovalEntity {
   constructor(
     public readonly id: string,

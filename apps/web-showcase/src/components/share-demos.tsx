@@ -16,7 +16,7 @@ const MEMBERS: Person[] = [
   { id: 'tom', name: 'Tom Okafor', email: 'tom@acme.dev', initials: 'TO' },
 ];
 
-/* ── PeoplePicker ────────────────────────────────────────────────────────── */
+// PeoplePicker
 
 export function PeoplePickerDemo() {
   const [picked, setPicked] = React.useState<Person[]>([
@@ -37,7 +37,7 @@ export function PeoplePickerDemo() {
   );
 }
 
-/* ── AccessList ──────────────────────────────────────────────────────────── */
+// AccessList
 
 function Initials({ children, accent }: { children: string; accent?: boolean }) {
   return (

@@ -40,7 +40,7 @@ import { Textarea } from '@oppenheimer/design-system-web/textarea';
 
 import { GroupHead, Spec } from './page-shell';
 
-/* ── BotItem ─────────────────────────────────────────────────────────────── */
+// BotItem
 
 const BUILT_IN = [
   { id: 'plan', name: 'Plan Bot', initials: 'PB', color: 'lilac', preview: 'Friday’s milestone has two tasks left.' },
@@ -114,7 +114,7 @@ export function BotItemsDemo() {
   );
 }
 
-/* ── BotFaces ────────────────────────────────────────────────────────────── */
+// BotFaces
 
 const FOLDED = [
   { id: 'deploy', name: 'Deploy Bot', initials: 'DB', color: 'sky', preview: 'Tag v0.9.0 and push it?', needsInput: true },
@@ -180,7 +180,7 @@ export function BotFacesDemo() {
   );
 }
 
-/* ── AvatarPicker ────────────────────────────────────────────────────────── */
+// AvatarPicker
 
 const PHOTOS: AvatarOption[] = Array.from({ length: 9 }, (_, i) => ({
   id: `p${i + 1}`,
@@ -274,7 +274,7 @@ export function AvatarColorPickerDemo() {
   );
 }
 
-/* ── RoutineCard ─────────────────────────────────────────────────────────── */
+// RoutineCard
 
 export function RoutineCardsDemo() {
   const [on, setOn] = React.useState({ digest: true, triage: false });
@@ -346,7 +346,7 @@ export function RoutineCardsDemo() {
   );
 }
 
-/* ── SettingsListRow · SettingsAddRow ────────────────────────────────────── */
+// SettingsListRow · SettingsAddRow
 
 export function SettingsListDemo() {
   const [facts, setFacts] = React.useState([
@@ -438,7 +438,7 @@ export function SettingsListDemo() {
   );
 }
 
-/* ── SettingsTopBar ──────────────────────────────────────────────────────── */
+// SettingsTopBar
 
 export function SettingsTopBarDemo() {
   return (

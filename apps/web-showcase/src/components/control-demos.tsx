@@ -21,7 +21,7 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   );
 }
 
-/* ── Switch ──────────────────────────────────────────────────────────────── */
+// Switch
 
 export function SwitchDemo() {
   const [learn, setLearn] = React.useState(true);
@@ -48,7 +48,7 @@ export function SwitchDemo() {
   );
 }
 
-/* ── PillGroup ───────────────────────────────────────────────────────────── */
+// PillGroup
 
 export function PillGroupDemo() {
   const [ttl, setTtl] = React.useState('1d');
@@ -139,7 +139,7 @@ export function PillGroupDemo() {
   );
 }
 
-/* ── NumberStepper ───────────────────────────────────────────────────────── */
+// NumberStepper
 
 export function NumberStepperDemo() {
   const [parallel, setParallel] = React.useState(3);

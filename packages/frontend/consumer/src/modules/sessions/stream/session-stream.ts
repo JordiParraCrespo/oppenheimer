@@ -20,15 +20,6 @@ import { PathSwitch, type RelayPath } from './path-switch';
 export type StreamPath = RelayPath | 'local';
 
 /**
- * The contract between the console and whatever is feeding a terminal.
- *
- * The wire: PTY bytes as binary WebSocket frames, control messages as JSON on
- * the same socket, the browser acking consumed bytes. This interface is that
- * shape with the socket left out, so the screen holds a stream and never a
- * socket.
- */
-
-/**
  * `offline` is the relay's `host_offline` on the attach socket (a hint, or
  * the close code): the session's host holds no link right now. The stream
  * keeps trying behind it, so it is a state rather than an end.
@@ -48,6 +39,14 @@ export type StreamEnd =
   | 'forbidden'
   | 'refused';
 
+/**
+ * The contract between the console and whatever is feeding a terminal.
+ *
+ * The wire: PTY bytes as binary WebSocket frames, control messages as JSON on
+ * the same socket, the browser acking consumed bytes. This interface is that
+ * shape with the socket left out, so the screen holds a stream and never a
+ * socket.
+ */
 export interface SessionStream {
   /**
    * PTY output, as the bytes the socket carried. The listener calls `consumed`
