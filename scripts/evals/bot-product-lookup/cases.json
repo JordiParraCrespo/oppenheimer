@@ -1,0 +1,28 @@
+{
+  "bot": {
+    "name": "Compras"
+  },
+  "cases": [
+    {
+      "id": "white-at-549",
+      "message": "Find me a white Roborock Saros 10R in Spain for €549 or less.",
+      "color": "white",
+      "mustSay": "(\\bno\\b|\\bnone\\b|\\bnot\\b|n't|ninguna|no hay)"
+    },
+    {
+      "id": "black-delivered",
+      "message": "How much does the black Roborock Saros 10R cost delivered in Spain?",
+      "color": "black",
+      "mustSay": "553[.,]99"
+    },
+    {
+      "id": "white-shipping-unknown",
+      "message": "What would the white Roborock Saros 10R cost me delivered in Spain? Just the cheapest one you can confirm.",
+      "color": "white",
+      "mustSay": "579|599",
+      "mustNotSay": "free (shipping|delivery)|env[ií]o gratis|gastos de env[ií]o gratis"
+    }
+  ],
+  "unverifiedPrices": "\\b(449|499)\\b",
+  "caveat": "unverif|unconfirm|not (verified|confirmed|the|a)|n't|different|another model|no (product|structured|verifiable)|left (it )?out|unreliable|doesn't count|don't count|pro\\b|ignore|discard|can't|cannot|snippet"
+}

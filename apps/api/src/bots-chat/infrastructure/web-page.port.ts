@@ -6,6 +6,8 @@ export interface WebPage extends PageRead {
   url: string;
   status: number;
   contentType: string;
+  /** The page's JSON-LD blocks, as their text: what `product_lookup` reads. */
+  structuredData: string[];
   /** The body was longer than the fetch reads, and was cut. */
   truncated: boolean;
 }

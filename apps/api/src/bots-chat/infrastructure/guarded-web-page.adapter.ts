@@ -3,6 +3,7 @@ import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { Injectable } from '@nestjs/common';
+import { BotProductOfferMapper } from '../bot-product-offer.mapper';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { isPublicAddress, refuseUrl } from '../domain/web-address.policy';
 import { readPage } from '../domain/web-page-text.policy';
@@ -156,13 +157,17 @@ export class GuardedWebPageAdapter implements WebPagePort {
     if (!TEXT_TYPES.test(contentType)) {
       return { kind: 'refused', reason: promptText('web/tools.page-reason', { contentType }) };
     }
+    const body = response.body.toString('utf8');
     return {
       kind: 'page',
       page: {
         url: url.toString(),
         status: response.status,
         contentType,
-        ...readPage(response.body.toString('utf8'), contentType),
+        ...readPage(body, contentType),
+        structuredData: /html/i.test(contentType)
+          ? BotProductOfferMapper.structuredDataOf(body)
+          : [],
         truncated: response.truncated,
       },
     };
