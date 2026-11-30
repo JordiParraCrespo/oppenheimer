@@ -57,8 +57,8 @@ run arch`). A package:
   devDependency at runtime (a type-only import may name one);
 - imports nothing from `apps/*` or `packages/frontend/*`, and no import cycle;
 - `ddd` imports no workspace package at all: it is the bottom of the stack;
-- only `agents` imports an agent SDK (`@anthropic-ai/*`, `@openai/agents`,
-  `openai`); the API's own `agent-sdks-live-in-agents` rule says the same.
+- only `agents` imports an agent SDK. The list of SDKs is
+  `agentSdksLiveInAgents` in that file, which the API's rules use too.
 
 ## A driver's lifecycle
 

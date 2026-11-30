@@ -10,6 +10,8 @@
  * one of those lists needs the same scrutiny as deleting the rule.
  */
 
+const { agentSdksLiveInAgents } = require('@oppenheimer/tsconfig/depcruise/backend-package.cjs');
+
 /**
  * A spec asserts on the thing it tests, and some of them (the route-policy and
  * error-catalog sweeps) deliberately enumerate every controller in the app.
@@ -172,14 +174,7 @@ module.exports = {
         ],
       },
     },
-    {
-      name: 'agent-sdks-live-in-agents',
-      comment:
-        'An agent SDK (Claude Agent SDK, Anthropic, OpenAI) is wrapped by @oppenheimer/backend-agents, the only code that imports one; the API asks that package.',
-      severity: 'error',
-      from: { path: '^src/' },
-      to: { path: 'node_modules/(@anthropic-ai/|@openai/agents|openai/)' },
-    },
+    agentSdksLiveInAgents({ path: '^src/' }),
     {
       name: 'auth-is-a-kernel',
       comment:

@@ -8,6 +8,24 @@
  * @param {object} options
  * @param {string} options.name the package's folder under packages/backend
  */
+/**
+ * Only @oppenheimer/backend-agents imports an agent SDK (the Claude Agent SDK,
+ * Anthropic's, OpenAI's); everything else asks that package. The one list of
+ * those SDKs, used here and by the API's own rules.
+ *
+ * @param {object} [from] the files the rule holds (default: all of them)
+ */
+function agentSdksLiveInAgents(from = {}) {
+  return {
+    name: 'agent-sdks-live-in-agents',
+    comment:
+      'An agent SDK (Claude Agent SDK, Anthropic, OpenAI) is wrapped by @oppenheimer/backend-agents, the only code that imports one.',
+    severity: 'error',
+    from,
+    to: { path: 'node_modules/(@anthropic-ai/|@openai/agents|openai/)' },
+  };
+}
+
 module.exports = function backendPackage({ name }) {
   const forbidden = [
     {
@@ -66,14 +84,7 @@ module.exports = function backendPackage({ name }) {
     });
   }
   if (name !== 'agents') {
-    forbidden.push({
-      name: 'agent-sdks-live-in-agents',
-      comment:
-        'An agent SDK (Claude Agent SDK, Anthropic, OpenAI) is wrapped by @oppenheimer/backend-agents, the only code that imports one.',
-      severity: 'error',
-      from: {},
-      to: { path: 'node_modules/(@anthropic-ai/|@openai/agents|openai/)' },
-    });
+    forbidden.push(agentSdksLiveInAgents());
   }
   return {
     forbidden,
@@ -90,3 +101,5 @@ module.exports = function backendPackage({ name }) {
     },
   };
 };
+
+module.exports.agentSdksLiveInAgents = agentSdksLiveInAgents;
