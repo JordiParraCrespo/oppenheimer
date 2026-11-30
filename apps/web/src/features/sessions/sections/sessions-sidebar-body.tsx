@@ -124,12 +124,15 @@ export function SessionsSidebarBody() {
   const dialogs = useConsoleDialog();
   const dragLabels = useDragLabels();
 
+  const projectNames = new Map(
+    projects.map((project) => [
+      project.id,
+      project.isUnassigned ? t('projects.unassigned') : project.name,
+    ]),
+  );
   const options = {
     project: projectOptions(
-      projects.map((project) => ({
-        id: project.id,
-        name: project.isUnassigned ? t('projects.unassigned') : project.name,
-      })),
+      [...projectNames].map(([id, name]) => ({ id, name })),
       t('sessions.filters.allProjects'),
     ),
     repository: repositoryOptions(all, t('sessions.filters.allRepositories')),
@@ -143,7 +146,7 @@ export function SessionsSidebarBody() {
   const [filters, setFilters] = useSessionFilters(options);
   const hiddenSessions = listedSessions(all, showHidden);
   const visible = applyFilters(hiddenSessions.sessions, filters).filter((session) =>
-    matchesQuery(session, query),
+    matchesQuery(session, query, projectNames.get(session.projectId)),
   );
   const dirty = isFiltered(filters);
   const narrowed = dirty || query.trim().length > 0;
