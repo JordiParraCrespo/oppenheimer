@@ -65,7 +65,7 @@ export function SessionTabs({
   shown,
   bot,
 }: {
-  /** The page on screen; null on New session, which opens no tab. */
+  /** The page on screen; null on New session, whose tab is kept apart (`useNewSessionTab`). */
   shown: OpenTab | null;
   bot: (botId: string, tab: { active: boolean; onClose: () => void }) => ReactNode;
 }) {
