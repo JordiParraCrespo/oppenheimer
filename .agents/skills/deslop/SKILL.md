@@ -8,6 +8,12 @@ description: "Comments-only cleanup of the current branch diff: strip comments t
 Adapted from openclaw's `deslop` skill (`openclaw/openclaw`, `.agents/skills/deslop/`),
 cut down to the one pass that cannot change behavior: comments.
 
+`pnpm check:comments` (`scripts/check-comments.mjs`, in CI's lint job) holds
+the part of this standard a pattern gets right: no divider lines, no two doc
+blocks back to back, no section numbers into our notes, no bare decision
+dates, no review-finding codes. Everything else here needs judgement, and is
+this pass.
+
 ## Scope
 
 The branch diff: `git diff` against `origin/main`, or the merge base when it
