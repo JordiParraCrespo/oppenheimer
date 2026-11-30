@@ -31,6 +31,7 @@ import {
   sessionPlaceRefusal,
   sessionSummary,
 } from '../bot-session-tool.mapper';
+import { BOT_APPROVAL_SUMMARY_MAX } from '../domain/bot-approval.entity';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { answerNeedsPerson, SESSION_UNBLOCK_RULE } from '../domain/bot-session-decision.policy';
 import { modelChoicesByAgent } from '../domain/bot-session-launch.policy';
@@ -38,12 +39,23 @@ import { botSessionRefusal } from '../domain/bot-session-ownership.policy';
 import { idempotencyKeyOf } from '../domain/bot-tool-idempotency.policy';
 import {
   CLOUD_SESSION_AGENTS,
+  CLOUD_SESSIONS_MAX,
+  CLOUD_SESSIONS_WAIT_MAX_SECONDS,
   type CloudSessionPlan,
+  type CloudSessionsItem,
+  cloudBatchAnswer,
+  cloudBatchFailedLine,
+  cloudBatchLine,
+  cloudBatchNotReachedLine,
+  cloudCreatedAnswer,
   cloudFieldRefusal,
   cloudSessionHostId,
   cloudSessionSummary,
+  cloudSessionsItemLabel,
+  cloudSessionsSummary,
   cloudStartAnswer,
   planCloudSession,
+  type StartCloudSessionInput,
 } from './bot-cloud-session.policy';
 import { BotSessionLinkResolver } from './bot-session-link.resolver';
 import { BotSessionWaitResolver } from './bot-session-wait.resolver';
@@ -54,6 +66,7 @@ import {
   type BotToolDefinition,
   BotToolRefusal,
   defineBotTool,
+  describeToolFailure,
 } from './bot-tool.factory';
 
 /** How long `start_cloud_session` waits for the cloud session's id: the runner's own start limit. */
@@ -78,6 +91,63 @@ const HIDDEN_SESSION_INPUT = z
   .optional()
   .describe(promptText('sessions/tools.hidden-session'));
 
+/**
+ * One cloud session as `start_cloud_session` takes it, and as each entry of
+ * `start_cloud_sessions` does: one contract for both, so the batch never
+ * drifts from the single start.
+ */
+function cloudSessionFields() {
+  return {
+    task: z
+      .string()
+      .trim()
+      .min(FIELD_BOUNDS.prompt.min)
+      .max(FIELD_BOUNDS.prompt.maxBytes)
+      .refine(fitsPromptBound, {
+        message: promptText('sessions/tools.start-cloud-session-task-message', {
+          maxBytes: String(FIELD_BOUNDS.prompt.maxBytes),
+        }),
+      })
+      .describe(
+        promptText('sessions/tools.start-cloud-session-task', {
+          maxBytes: String(FIELD_BOUNDS.prompt.maxBytes),
+        }),
+      ),
+    project_id: z.uuid().describe(promptText('sessions/tools.start-cloud-session-project-id')),
+    repository: z
+      .string()
+      .max(200)
+      .optional()
+      .describe(promptText('sessions/tools.start-session-repository')),
+    agent: z
+      .enum(CLOUD_SESSION_AGENTS)
+      .optional()
+      .describe(promptText('sessions/tools.start-cloud-session-agent')),
+    host_id: z.uuid().optional().describe(promptText('sessions/tools.start-cloud-session-host-id')),
+    codex_environment: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe(promptText('sessions/tools.start-cloud-session-codex-environment')),
+    model: z
+      .string()
+      .trim()
+      .min(1)
+      .max(128)
+      .optional()
+      .describe(promptText('sessions/tools.start-cloud-session-model')),
+    name: z
+      .string()
+      .min(1)
+      .max(80)
+      .optional()
+      .describe(promptText('sessions/tools.start-session-name')),
+    hidden: HIDDEN_SESSION_INPUT,
+  };
+}
+
 @Injectable()
 export class BotSessionToolsFactory implements BotToolArea {
   /** Where Settings → Permissions lists these tools. */
@@ -95,6 +165,7 @@ export class BotSessionToolsFactory implements BotToolArea {
     return [
       this.startSession(),
       this.startCloudSession(),
+      this.startCloudSessions(),
       this.sendToSession(),
       this.answerSession(),
       this.stopSession(),
@@ -273,56 +344,7 @@ export class BotSessionToolsFactory implements BotToolArea {
       },
       description: promptText('sessions/tools.start-cloud-session'),
       input: z.object({
-        task: z
-          .string()
-          .trim()
-          .min(FIELD_BOUNDS.prompt.min)
-          .max(FIELD_BOUNDS.prompt.maxBytes)
-          .refine(fitsPromptBound, {
-            message: promptText('sessions/tools.start-cloud-session-task-message', {
-              maxBytes: String(FIELD_BOUNDS.prompt.maxBytes),
-            }),
-          })
-          .describe(
-            promptText('sessions/tools.start-cloud-session-task', {
-              maxBytes: String(FIELD_BOUNDS.prompt.maxBytes),
-            }),
-          ),
-        project_id: z.uuid().describe(promptText('sessions/tools.start-cloud-session-project-id')),
-        repository: z
-          .string()
-          .max(200)
-          .optional()
-          .describe(promptText('sessions/tools.start-session-repository')),
-        agent: z
-          .enum(CLOUD_SESSION_AGENTS)
-          .optional()
-          .describe(promptText('sessions/tools.start-cloud-session-agent')),
-        host_id: z
-          .uuid()
-          .optional()
-          .describe(promptText('sessions/tools.start-cloud-session-host-id')),
-        codex_environment: z
-          .string()
-          .trim()
-          .min(1)
-          .max(200)
-          .optional()
-          .describe(promptText('sessions/tools.start-cloud-session-codex-environment')),
-        model: z
-          .string()
-          .trim()
-          .min(1)
-          .max(128)
-          .optional()
-          .describe(promptText('sessions/tools.start-cloud-session-model')),
-        name: z
-          .string()
-          .min(1)
-          .max(80)
-          .optional()
-          .describe(promptText('sessions/tools.start-session-name')),
-        hidden: HIDDEN_SESSION_INPUT,
+        ...cloudSessionFields(),
         watch: z
           .boolean()
           .optional()
@@ -349,18 +371,173 @@ export class BotSessionToolsFactory implements BotToolArea {
         const project = await this.project(context, input.project_id);
         const plan = planCloudSession(input, project, context.homeHostId);
         if ('refusal' in plan) throw new BotToolRefusal(plan.refusal);
-        const result = await this.commandBus.execute<
-          CreateSessionCommand | StartCloudSessionCommand,
-          SessionCommandResult
-        >(cloudSessionCommand(plan, context));
-        const { sessionId } = result;
-        const session = result.hints.includes('host_offline')
-          ? null
-          : await this.waits.cloudStart(context, sessionId, input.wait_seconds, signal);
-        const watched = await this.watches.follow(context, sessionId, 'first_task', input.watch);
-        return { content: `${cloudStartAnswer(plan, sessionId, session)} ${watched}`, sessionId };
+        const { sessionId, session, watched } = await this.startOneCloud(plan, context, signal, {
+          waitSeconds: input.wait_seconds,
+          watch: input.watch,
+        });
+        const answer =
+          session === undefined
+            ? cloudCreatedAnswer(plan, sessionId)
+            : cloudStartAnswer(plan, sessionId, session);
+        return { content: `${answer} ${watched}`, sessionId };
       },
     });
+  }
+
+  /**
+   * Several cloud sessions on one card: each entry is what
+   * `start_cloud_session` takes, all of them checked before the card is
+   * raised (one that cannot start refuses the call, so a yes never starts
+   * half a batch by surprise), then started side by side, at most
+   * `CLOUD_SESSIONS_CONCURRENCY` at once, each waited on and followed as the
+   * single start does. One that fails is its own line in the answer; it never
+   * stops the others.
+   */
+  private startCloudSessions(): BotToolDefinition {
+    const bounds = { min: '2', max: String(CLOUD_SESSIONS_MAX) };
+    return defineBotTool({
+      name: 'start_cloud_sessions',
+      scope: 'sessions:write',
+      asks: true,
+      subject: async (input, context) => {
+        const projects = new Set(input.sessions.map((each) => each.project_id));
+        const [projectId] = projects;
+        if (projects.size !== 1 || projectId === undefined) return null;
+        const project = await this.project(context, projectId).catch(() => null);
+        return { kind: 'project', key: projectId, label: project?.name ?? `project ${projectId}` };
+      },
+      description: promptText('sessions/tools.start-cloud-sessions', bounds),
+      input: z.object({
+        sessions: z
+          .array(z.object(cloudSessionFields()))
+          .min(2)
+          .max(CLOUD_SESSIONS_MAX)
+          .describe(promptText('sessions/tools.start-cloud-sessions-sessions', bounds)),
+        watch: z
+          .boolean()
+          .optional()
+          .describe(promptText('sessions/tools.start-cloud-session-watch')),
+        wait_seconds: z
+          .number()
+          .int()
+          .min(0)
+          .max(CLOUD_SESSIONS_WAIT_MAX_SECONDS)
+          .default(CLOUD_SESSIONS_WAIT_MAX_SECONDS)
+          .describe(promptText('sessions/tools.start-cloud-session-wait-seconds')),
+      }),
+      summarize: async (input, context) => {
+        const planned = await this.planCloudBatch(input.sessions, context);
+        const items: CloudSessionsItem[] = await Promise.all(
+          planned.map(async ({ input: entry, project, plan }) => ({
+            input: entry,
+            project,
+            hostName: plan.kind === 'host' ? await this.hostName(context, plan.hostId) : null,
+          })),
+        );
+        return cloudSessionsSummary(items, BOT_APPROVAL_SUMMARY_MAX);
+      },
+      run: async (input, context, signal) => {
+        const planned = await this.planCloudBatch(input.sessions, context);
+        // Every start at once, so the batch waits once: a second wave would
+        // outlast an approved call's time limit and its sessions' links.
+        const outcomes = await Promise.all(
+          planned.map(async (each, index) => {
+            const number = index + 1;
+            // A stopped call starts nothing more; what it already started stands.
+            if (signal.aborted) {
+              return { line: cloudBatchNotReachedLine(number, each.input), watched: null };
+            }
+            try {
+              const { sessionId, session, watched } = await this.startOneCloud(
+                each.plan,
+                context,
+                signal,
+                { waitSeconds: input.wait_seconds, watch: input.watch, slot: index },
+              );
+              return { line: cloudBatchLine(number, each.input, sessionId, session), watched };
+            } catch (error) {
+              const reason = describeToolFailure(error);
+              return { line: cloudBatchFailedLine(number, each.input, reason), watched: null };
+            }
+          }),
+        );
+        return cloudBatchAnswer(
+          outcomes.map((outcome) => outcome.line),
+          outcomes.map((outcome) => outcome.watched),
+        );
+      },
+    });
+  }
+
+  /**
+   * One cloud session started, as `start_cloud_session` and each entry of
+   * `start_cloud_sessions` start it: the sessions' own command, then a wait
+   * for its link (none on an offline host: `session` null), and the watch;
+   * each tool words what came of it. Only the create can throw: once the
+   * session exists, a wait cut short (the call's time limit, a stop) is
+   * `session` undefined, said as created, never as failed, so the bot does
+   * not start it again.
+   */
+  private async startOneCloud(
+    plan: CloudSessionPlan,
+    context: BotToolCallContext & { approvalId?: string },
+    signal: AbortSignal,
+    options: { waitSeconds: number; watch?: boolean; slot?: number },
+  ): Promise<{
+    sessionId: string;
+    session: WorkSessionEntity | null | undefined;
+    watched: string;
+  }> {
+    const result = await this.commandBus.execute<
+      CreateSessionCommand | StartCloudSessionCommand,
+      SessionCommandResult
+    >(cloudSessionCommand(plan, context, options.slot));
+    const { sessionId } = result;
+    const session = result.hints.includes('host_offline')
+      ? null
+      : await this.waits
+          .cloudStart(context, sessionId, options.waitSeconds, signal)
+          .catch(() => undefined);
+    const watched = await this.watches.follow(context, sessionId, 'first_task', options.watch);
+    return { sessionId, session, watched };
+  }
+
+  /**
+   * Each entry of a batch as the command that would start it, every one
+   * planned before any starts: the first that cannot start refuses the
+   * whole call, by its number. Each project is read once however many
+   * entries share it.
+   */
+  private async planCloudBatch(
+    entries: readonly StartCloudSessionInput[],
+    context: BotToolCallContext,
+  ): Promise<{ input: StartCloudSessionInput; project: ProjectEntity; plan: CloudSessionPlan }[]> {
+    const projects = new Map<string, Promise<ProjectEntity>>();
+    const projectOf = (id: string) => {
+      const known = projects.get(id) ?? this.project(context, id);
+      projects.set(id, known);
+      return known;
+    };
+    const planned = [];
+    for (const [index, input] of entries.entries()) {
+      const refused = (refusal: string) =>
+        new BotToolRefusal(
+          promptText('sessions/tools.start-cloud-sessions-refused', {
+            number: String(index + 1),
+            label: cloudSessionsItemLabel(input),
+            refusal,
+          }),
+        );
+      const misfit = cloudFieldRefusal(input);
+      if (misfit) throw refused(misfit);
+      const project = await projectOf(input.project_id).catch((error: unknown) => {
+        throw refused(describeToolFailure(error));
+      });
+      const plan = planCloudSession(input, project, context.homeHostId);
+      if ('refusal' in plan) throw refused(plan.refusal);
+      planned.push({ input, project, plan });
+    }
+    return planned;
   }
 
   private sendToSession(): BotToolDefinition {
@@ -695,11 +872,23 @@ function restartRefusal(session: WorkSessionEntity): string | null {
 function cloudSessionCommand(
   plan: CloudSessionPlan,
   context: BotToolCallContext & { approvalId?: string },
+  slot?: number,
 ): CreateSessionCommand | StartCloudSessionCommand {
+  // A batch's entries share one approval and may share a body, so each is
+  // keyed by its place in the batch: a retried approval starts each once, and
+  // two identical entries start two sessions.
+  const idempotencyKey =
+    slot === undefined
+      ? idempotencyKeyOf(context.turnId, plan.body, context.approvalId)
+      : idempotencyKeyOf(
+          context.turnId,
+          { slot, body: plan.body },
+          context.approvalId && `${context.approvalId}:${slot}`,
+        );
   const props = {
     scope: context.owner,
     userId: context.owner.userId,
-    idempotencyKey: idempotencyKeyOf(context.turnId, plan.body, context.approvalId),
+    idempotencyKey,
     origin: 'bot' as const,
     botId: context.botId,
   };
