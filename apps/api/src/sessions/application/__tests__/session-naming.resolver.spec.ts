@@ -334,7 +334,8 @@ describe('SessionNamingResolver.nameFromBatch', () => {
     const [, events, holds] = vi.mocked(sessions.appendEventsIf).mock.calls[0];
     expect(events).toEqual([
       {
-        idempotencyKey: 'session.named:conversation:c1:5000',
+        // Keyed by the doubling it was made at (2^12 ≤ 5000 bytes < 2^13).
+        idempotencyKey: 'session.named:conversation:c1:12',
         source: 'api',
         kind: 'session.named',
         payload: {
@@ -498,7 +499,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
   });
 
   it('leaves a conversation title until the conversation has doubled since', async () => {
-    const sessions = repository({ extent: 3_000, conversation: 'c1' });
+    const sessions = repository({ extent: 4_500, conversation: 'c1' });
     const client = llm(answer('never'));
     await namer(sessions, twoPrompts(), client, config()).nameFromBatch(
       session('conversation'),
@@ -527,6 +528,64 @@ describe('SessionNamingResolver.nameFromBatch', () => {
       answered,
     );
     expect(sessions.appendEventsIf).toHaveBeenCalled();
+  });
+
+  it('asks the model once when checks for one session overlap, as a cloud hook’s posts do', async () => {
+    let answer_: (value: Awaited<ReturnType<LlmService['complete']>>) => void = () => {};
+    const client = llm(
+      () =>
+        new Promise((resolve) => {
+          answer_ = resolve;
+        }),
+    );
+    const sessions = repository();
+    const resolver = namer(sessions, twoPrompts(), client, config());
+    const first = resolver.nameFromBatch(session('model'), answered);
+    await vi.waitFor(() => expect(client.complete).toHaveBeenCalledTimes(1));
+    // A second batch while the model is still thinking reads nothing and asks nothing.
+    await resolver.nameFromBatch(session('model'), answered);
+    answer_({
+      text: 'Wallet list',
+      model: 'm',
+      provider: 'openrouter',
+      finishReason: 'stop',
+      usage: null,
+    });
+    await first;
+    expect(client.complete).toHaveBeenCalledTimes(1);
+    expect(sessions.appendEventsIf).toHaveBeenCalledTimes(1);
+  });
+
+  it('titles nothing from one prompt when the conversation opened with other lines', async () => {
+    const reader: SessionTranscriptPort = {
+      read: vi
+        .fn()
+        .mockResolvedValueOnce({
+          kind: 'page',
+          page: {
+            entries: [line('user', 'only prompt'), line('assistant', 'Done.')],
+            from: 900,
+            next: 6_000,
+            atEnd: true,
+            conversation: 'c1',
+          },
+        })
+        .mockResolvedValueOnce({
+          kind: 'page',
+          page: {
+            entries: [line('assistant', 'Session restored.'), line('user', 'only prompt')],
+            from: 0,
+            next: 1_200,
+            atEnd: false,
+            conversation: 'c1',
+          },
+        }),
+    };
+    const client = llm(answer('never'));
+    const sessions = repository();
+    await namer(sessions, reader, client, config()).nameFromBatch(session('model'), answered);
+    expect(client.complete).not.toHaveBeenCalled();
+    expect(sessions.appendEventsIf).not.toHaveBeenCalled();
   });
 
   it('never reads the conversation of a session a person named', async () => {
@@ -586,7 +645,7 @@ describe('SessionNamingResolver.renameFromConversation, in the cloud', () => {
     );
     const [, events] = vi.mocked(sessions.appendEventsIf).mock.calls[0];
     expect(events[0]).toMatchObject({
-      idempotencyKey: 'session.named:conversation:-:3',
+      idempotencyKey: 'session.named:conversation:-:1',
       payload: { source: 'conversation', extent: 3, conversation: null },
     });
   });
@@ -605,6 +664,21 @@ describe('SessionNamingResolver.renameFromConversation, in the cloud', () => {
     expect(vi.mocked(client.complete).mock.calls[0][0].messages[0].content).toContain(
       '<request>\n1. one\n\n(…)\n\n2. two\n</request>',
     );
+  });
+
+  it('parses no lines of a chat that has not doubled since its last title', async () => {
+    const chat = cloudChat([line('user', 'one'), line('assistant', 'ok'), line('user', 'two')]);
+    const client = llm(answer('never'));
+    await namer(
+      repository({ extent: 2, conversation: null }),
+      noTranscript(),
+      client,
+      config(),
+      chat,
+    ).renameFromConversation(cloudSession());
+    // One line read, to learn how far it has gone; nothing more.
+    expect(vi.mocked(chat.findLastLines).mock.calls).toEqual([['session-1', 1]]);
+    expect(client.complete).not.toHaveBeenCalled();
   });
 
   it('leaves a cloud session a person named', async () => {

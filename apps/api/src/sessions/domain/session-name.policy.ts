@@ -91,14 +91,13 @@ export function sessionTitleRequest(prompt: string): SessionTitleRequest {
  */
 export const CONVERSATION_RENAME_MIN_PROMPTS = 2;
 
-/**
- * How much a conversation grows between two titles: it is titled again once it
- * is this many times as long as when it was last titled. Doubling keeps the
- * number of titles a session ever gets to the logarithm of its length (a
- * session a thousand times longer than its first rename is renamed ten more
- * times), and the name follows the work while it is young, when it moves most.
+/*
+ * A conversation is titled again each time its length crosses a power of two
+ * ({@link conversationLevel}): the number of titles a session ever gets is the
+ * logarithm of its length (a session a thousand times longer than its first
+ * title gets about ten more), and the name follows the work while it is young,
+ * when it moves most.
  */
-export const CONVERSATION_RENAME_GROWTH = 2;
 
 /**
  * How far a conversation had gone when it was titled: its length in whatever
@@ -112,10 +111,22 @@ export interface ConversationMark {
 }
 
 /**
+ * How many times over a conversation has doubled: its length's power of two,
+ * or -1 before it has any. Titles are written at most once per level
+ * ({@link conversationRenameDue}), so the level also keys the title's entry,
+ * and two checks that race on one level write one title.
+ */
+export function conversationLevel(extent: number): number {
+  return extent >= 1 ? Math.floor(Math.log2(extent)) : -1;
+}
+
+/**
  * Whether a conversation is due a new title: it has enough of the person's
  * prompts, and it was never titled, or it is a new conversation, or it has
- * grown {@link CONVERSATION_RENAME_GROWTH} times over since. `prompts` may be a
- * lower bound (a long conversation is not read whole).
+ * doubled into a level ({@link conversationLevel}) past the one it was last
+ * titled at. `prompts` may be a lower bound (a
+ * long conversation is not read whole); a caller that has not counted them yet
+ * passes `Infinity` to ask only whether the conversation has grown enough.
  */
 export function conversationRenameDue(
   last: ConversationMark | null,
@@ -124,7 +135,7 @@ export function conversationRenameDue(
 ): boolean {
   if (prompts < CONVERSATION_RENAME_MIN_PROMPTS) return false;
   if (!last || last.conversation !== now.conversation) return true;
-  return now.extent >= last.extent * CONVERSATION_RENAME_GROWTH && now.extent > last.extent;
+  return conversationLevel(now.extent) > conversationLevel(last.extent);
 }
 
 /**

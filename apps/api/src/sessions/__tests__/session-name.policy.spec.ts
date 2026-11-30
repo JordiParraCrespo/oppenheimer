@@ -228,9 +228,14 @@ describe('conversationRenameDue', () => {
     expect(conversationRenameDue(null, at(10), 2)).toBe(true);
   });
 
-  it('is due again once the conversation has doubled, not before', () => {
-    expect(conversationRenameDue(at(1_000), at(1_999), 9)).toBe(false);
-    expect(conversationRenameDue(at(1_000), at(2_000), 9)).toBe(true);
+  it('is due again once the conversation has doubled into a new level, not before', () => {
+    expect(conversationRenameDue(at(1_100), at(2_047), 9)).toBe(false);
+    expect(conversationRenameDue(at(1_100), at(2_048), 9)).toBe(true);
+  });
+
+  it('asks only about growth while the prompts are not counted', () => {
+    expect(conversationRenameDue(at(1_100), at(1_500), Number.POSITIVE_INFINITY)).toBe(false);
+    expect(conversationRenameDue(null, at(10), Number.POSITIVE_INFINITY)).toBe(true);
   });
 
   it('is due for a conversation the agent opened afresh, however short', () => {

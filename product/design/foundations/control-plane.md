@@ -355,10 +355,14 @@ at each doubling since 2026-11-30). The first prompt alone often says little
 ("fix the bug"), and a session's work moves on from where it started. While
 the name is still derived (`model`, `prompt` or `conversation`), the API
 titles the session again from the person's prompts once they have asked a
-second thing, and then each time the conversation has doubled in length since
-the last such title, or the agent opened a new one (`/clear`). Doubling keeps
-the number of renames to the logarithm of a session's length: often while it
-is young and moving, rarely once it is long.
+second thing, and then each time the conversation's length crosses the next
+power of two past the one it was last titled at (it has doubled), or the agent
+opened a new one (`/clear`). Doubling keeps the number of renames to the
+logarithm of a session's length: often while it is young and moving, rarely
+once it is long. The power of two keys the title's entry, so two checks that
+race on one doubling write one title, and each API process runs one check per
+session at a time (a cloud session's hook posts every few hundred
+milliseconds while the agent works).
 
 The check reads the conversation's end first, which says how long it is and
 what the person asks now, and its start only once a title is due, for what
@@ -372,7 +376,8 @@ session's current name, which it keeps when it still fits, so a name that is
 right is not reworded at every doubling. The title is recorded as
 `session.named` with `source: conversation` and the length it was made at
 (`extent`, bytes of a host's transcript or lines of a cloud copy, with the
-conversation's id), which the next check measures from. A person's rename at
+conversation's id), which the next check measures from. A cloud copy is
+measured from its last line alone, and parsed only once it is due. A person's rename at
 any time stops it for good, and the write is conditional on the name still
 being derived under the session's lock. Without a model nothing is renamed:
 the prompt's own words already named it. What leaves the host is still only

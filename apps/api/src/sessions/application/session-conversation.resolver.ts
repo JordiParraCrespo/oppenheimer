@@ -19,8 +19,9 @@ export interface ConversationRead extends PromptsToTitle {
 }
 
 /**
- * Whether the conversation, as far as the end has shown it, is worth reading
- * the rest of: its mark, and how many of the person's prompts it has at least.
+ * Whether the conversation is due a title: its mark, and how many of the
+ * person's prompts it has at least (`Infinity` while they are not counted yet,
+ * to ask only whether it has grown enough to read further).
  */
 export type ConversationDue = (mark: ConversationMark, prompts: number) => boolean;
 
@@ -74,9 +75,11 @@ export class SessionConversationResolver {
     const end = await this.transcripts.read(hostId, sessionId, { limit: HOST_TAIL_ENTRIES });
     if (end.kind !== 'page') return null;
     const mark = { extent: end.page.next, conversation: end.page.conversation ?? null };
+    if (!due(mark, Number.POSITIVE_INFINITY)) return null;
     const latest = promptsIn(end.page.entries);
-    // A conversation always opens with a prompt, so one that started before
-    // this page has at least one more than the page shows.
+    // A conversation usually opens with a prompt, so one that started before
+    // this page likely has one more than the page shows; the count is made
+    // again once its start is read.
     const earlier = end.page.from > 0;
     if (!due(mark, latest.length + (earlier ? 1 : 0))) return null;
     if (!earlier) return { mark, ...promptsToTitle(latest) };
@@ -90,20 +93,21 @@ export class SessionConversationResolver {
       return null;
     }
     const met = start.page.atEnd || start.page.next >= end.page.from;
-    return {
-      mark,
-      ...promptsToTitle(promptsIn(start.page.entries), latest, { met, overlap: true }),
-    };
+    const chosen = promptsToTitle(promptsIn(start.page.entries), latest, { met, overlap: true });
+    return due(mark, counted(chosen)) ? { mark, ...chosen } : null;
   }
 
   private async readCloud(
     sessionId: string,
     due: ConversationDue,
   ): Promise<ConversationRead | null> {
-    const end = await this.chat.findLastLines(sessionId, CLOUD_TAIL_LINES);
-    const last = end.at(-1);
+    // One line says how far the copy has gone; the lines are parsed only once
+    // it has grown enough to be due.
+    const [last] = await this.chat.findLastLines(sessionId, 1);
     if (!last) return null;
     const mark = { extent: last.seq + 1, conversation: null };
+    if (!due(mark, Number.POSITIVE_INFINITY)) return null;
+    const end = await this.chat.findLastLines(sessionId, CLOUD_TAIL_LINES);
     const latest = promptsIn(end.map((line) => line.line));
     const firstSeq = end[0]?.seq ?? 0;
     const earlier = firstSeq > 0;
@@ -113,11 +117,15 @@ export class SessionConversationResolver {
     const start = await this.chat.findLines(sessionId, undefined, CLOUD_HEAD_LINES);
     const before = start.filter((line) => line.seq < firstSeq);
     const met = before.length < start.length || start.length < CLOUD_HEAD_LINES;
-    return {
-      mark,
-      ...promptsToTitle(promptsIn(before.map((line) => line.line)), latest, { met }),
-    };
+    const chosen = promptsToTitle(promptsIn(before.map((line) => line.line)), latest, { met });
+    return due(mark, counted(chosen)) ? { mark, ...chosen } : null;
   }
+}
+
+/** How many prompts the conversation has at least, from what was chosen of it. */
+function counted(chosen: PromptsToTitle): number {
+  // With a gap, some were left out between: at least one.
+  return chosen.prompts.length + (chosen.gapAfter === null ? 0 : 1);
 }
 
 /** The person's prompts among these transcript lines, redacted, oldest first. */

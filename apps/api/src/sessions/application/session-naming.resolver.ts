@@ -5,6 +5,7 @@ import { UTILITY_LLM } from '../../bots/bots.di-tokens';
 import type { WorkSessionRepositoryPort } from '../database/work-session.repository.port';
 import {
   cleanModelTitle,
+  conversationLevel,
   conversationRenameDue,
   conversationTitleRequest,
   type SessionTitleRequest,
@@ -34,11 +35,14 @@ export interface SessionNameProposal {
 const CONVERSATION_TIMEOUT_MS = 15_000;
 
 /**
- * The key a conversation's title is recorded under: one per mark, so a batch
- * replayed, or two that race on the same mark, write it once.
+ * The key a conversation's title is recorded under: one per conversation and
+ * level, so a batch replayed, or two checks that race on the same doubling
+ * (on two replicas), write one title, and a late answer from an older read
+ * cannot write a second.
  */
 function conversationNamedKey(mark: { extent: number; conversation: string | null }): string {
-  return `${SESSION_EVENT_KINDS.NAMED}:conversation:${mark.conversation ?? '-'}:${mark.extent}`;
+  const level = conversationLevel(mark.extent);
+  return `${SESSION_EVENT_KINDS.NAMED}:conversation:${mark.conversation ?? '-'}:${level}`;
 }
 
 /**
@@ -71,6 +75,13 @@ function conversationNamedKey(mark: { extent: number; conversation: string | nul
 @Injectable()
 export class SessionNamingResolver {
   private readonly logger = new Logger(SessionNamingResolver.name);
+  /**
+   * The sessions whose conversation this process is checking now. A cloud
+   * session's hook posts every few hundred milliseconds while the agent
+   * works, each a check; one at a time per session keeps a doubling to one
+   * model call here, and the key keeps it to one title across replicas.
+   */
+  private readonly renaming = new Set<string>();
 
   constructor(
     @Inject(WORK_SESSION_REPOSITORY)
@@ -174,6 +185,8 @@ export class SessionNamingResolver {
    */
   async renameFromConversation(session: WorkSessionEntity): Promise<void> {
     if (!isDerivedName(session.nameSource) || !this.conversations.readable(session)) return;
+    if (this.renaming.has(session.id)) return;
+    this.renaming.add(session.id);
 
     try {
       const utility = await this.utility.for(session.organizationId, new Date());
@@ -213,6 +226,8 @@ export class SessionNamingResolver {
       );
     } catch (error) {
       this.logger.warn(`Renaming session ${session.slug} failed: ${(error as Error).message}`);
+    } finally {
+      this.renaming.delete(session.id);
     }
   }
 
