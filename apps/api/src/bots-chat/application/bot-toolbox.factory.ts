@@ -41,6 +41,7 @@ import { BotNoticeToolsFactory } from './bot-notice-tools.factory';
 import { BotPlacesToolsFactory } from './bot-places-tools.factory';
 import { BotPlanToolsFactory } from './bot-plan-tools.factory';
 import { BotPlanWatchToolsFactory } from './bot-plan-watch-tools.factory';
+import { BotProductToolsFactory } from './bot-product-tools.factory';
 import { BotProjectToolsFactory } from './bot-project-tools.factory';
 import { BotPullRequestToolsFactory } from './bot-pull-request-tools.factory';
 import { BotPullRequestWatchToolsFactory } from './bot-pull-request-watch-tools.factory';
@@ -109,6 +110,7 @@ export class BotToolboxFactory {
     web: BotWebToolsFactory,
     weather: BotWeatherToolsFactory,
     places: BotPlacesToolsFactory,
+    products: BotProductToolsFactory,
     visuals: BotVisualToolsFactory,
     subagents: BotSubagentToolsFactory,
     goals: BotGoalToolsFactory,
@@ -159,6 +161,7 @@ export class BotToolboxFactory {
       web,
       weather,
       places,
+      products,
       visuals,
       artifacts,
       images,

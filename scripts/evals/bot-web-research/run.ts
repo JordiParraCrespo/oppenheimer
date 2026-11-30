@@ -156,6 +156,7 @@ function fakeWeb(item: Case): WebPagePort {
           title: 'Not found',
           text: 'Not found',
           headings: [],
+          structuredData: [],
           truncated: false,
         },
       };
