@@ -16,7 +16,6 @@ import {
   useMilestones,
   useMoveTask,
   useMoveTasks,
-  useSessionTasks,
   useStartTaskSession,
   useTasks,
   useUpdateTask,
@@ -402,24 +401,6 @@ describe('the milestones', () => {
     await act(() => result.current.update.mutateAsync({ id: 'a', input: { milestoneId: 'g-1' } }));
 
     await waitFor(() => expect(findMilestones).toHaveBeenCalledTimes(2));
-  });
-});
-
-describe('useSessionTasks', () => {
-  it("answers from the board, with no read of the session's own", async () => {
-    const findAll = vi
-      .fn()
-      .mockResolvedValue([task('a', { sessionIds: ['s-1'] }), task('b', { sessionIds: ['s-2'] })]);
-    const { wrapper } = setup({ findAll });
-    const { result } = renderHook(() => ({ board: useTasks(), mine: useSessionTasks('s-1') }), {
-      wrapper,
-    });
-
-    await waitFor(() => expect(result.current.mine.data?.map((row) => row.id)).toEqual(['a']));
-    expect(findAll).toHaveBeenCalledTimes(1);
-    expect(findAll).not.toHaveBeenCalledWith(
-      expect.objectContaining({ sessionId: expect.anything() }),
-    );
   });
 });
 

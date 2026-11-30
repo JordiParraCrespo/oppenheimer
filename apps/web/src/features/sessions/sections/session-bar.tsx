@@ -27,14 +27,11 @@ import { SessionShareButton } from './session-share-button';
  */
 export function SessionBar({
   session,
-  back,
   open,
   tabs,
   preview,
 }: {
   session: SessionEntity;
-  /** "Back to task", when the route has one. */
-  back?: ReactNode;
   /**
    * The open tabs over Sessions, from the route: the bar's title. The name
    * and state are then this session's tab and its tooltip.
@@ -50,7 +47,6 @@ export function SessionBar({
   const note = agentNoteFor(session);
   return (
     <PageBar
-      leading={back}
       title={open ?? session.name}
       // Beside the name, as the frame draws it, rather than at the far end.
       meta={

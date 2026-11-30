@@ -7,7 +7,8 @@ automation runs. Plan is in the MVP (decided 1). This note is the
 overview; `plan-product.md`, `plan-tasks-and-goals.md` and `plan-calendar.md` read the design as a product and as a backend.
 
 The frames are `Tasks.dc.html` (Plan) and the
-"Back to task" chip in `SessionsConsole.dc.html`.
+"Back to task" chip in `SessionsConsole.dc.html` (removed from the console
+on 2026-11-30, `decisions.md`).
 They are the source of truth for what Plan *is*; these notes decide how
 the control plane and the console make it true. The product word is
 **Plan** for the section, **task** and **goal** for the things in it.

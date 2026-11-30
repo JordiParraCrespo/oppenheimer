@@ -3710,7 +3710,6 @@
     }
   },
   "tasks": {
-    "backToTask": "Volver a la tarea",
     "nav": {
       "label": "Plan",
       "tasks": "Tareas",

@@ -6,7 +6,7 @@ import { z } from 'zod';
  * `unassigned`), the milestone, which task's dialog is open (`new` for New
  * task), which task the Start session dialog is for, and whether Done shows
  * its older tasks (`?older=1`; without it, the past week's). Each one is a
- * link someone can send; the session header's "Back to task" is `?task=`.
+ * link someone can send.
  */
 export const boardSearchSchema = z.object({
   project: searchText,

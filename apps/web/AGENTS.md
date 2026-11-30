@@ -101,7 +101,7 @@ recovery path for an account that ended up with no workspace. Only
   automation editor are dialogs too, not pages
   (`product/design/console/screens.md`, `product/design/automations/automations.md`). Plan's task,
   milestone and Start session dialogs open from the address (`?task=`, `?start=`)
-  so "Back to task" is a link (`product/design/plan/plan-product.md`).
+  so each is a link someone can send (`product/design/plan/plan-product.md`).
 - Putting `useWatch` or a query in the page and threading the value down.
   Subscribe at the leaf — `src/features/projects/components/project-save-button.tsx`
   for a form value, `src/features/sessions/screens/session.tsx` for a query:
