@@ -96,6 +96,7 @@ import { BotVisualToolsFactory } from './application/bot-visual-tools.factory';
 import { BotVoiceReplyResolver } from './application/bot-voice-reply.resolver';
 import { BotWaitingCardResolver } from './application/bot-waiting-card.resolver';
 import { BotWatchToolsFactory } from './application/bot-watch-tools.factory';
+import { BotWeatherToolsFactory } from './application/bot-weather-tools.factory';
 import { BotWebToolsFactory } from './application/bot-web-tools.factory';
 import { BotWhatsappAccountsResolver } from './application/bot-whatsapp-accounts.resolver';
 import { BotWhatsappGrantToolsFactory } from './application/bot-whatsapp-grant-tools.factory';
@@ -157,7 +158,10 @@ import {
   OWNER_HOSTS,
   PLACES,
   PLACES_USAGE_REPOSITORY,
+  WEATHER_FORECAST,
+  WEATHER_LOCATOR,
   WEB_PAGE,
+  WORLD_WEATHER_FORECAST,
 } from './bots-chat.di-tokens';
 import { AnswerBotQuestionCommandHandler } from './commands/answer-bot-question/answer-bot-question.command-handler';
 import { AnswerBotQuestionHttpController } from './commands/answer-bot-question/answer-bot-question.http.controller';
@@ -260,6 +264,7 @@ import { BotTurnRepository } from './database/bot-turn.repository';
 import { BotUsageRepository } from './database/bot-usage.repository';
 import { PlacesUsageOrmEntity } from './database/places-usage.orm-entity';
 import { PlacesUsageRepository } from './database/places-usage.repository';
+import { AemetWeatherGateway } from './infrastructure/aemet-weather.gateway';
 import { BotApprovalsProcessor } from './infrastructure/bot-approvals.processor';
 import { BotAttachmentRetentionProcessor } from './infrastructure/bot-attachment-retention.processor';
 import { BotBackgroundTurnsProcessor } from './infrastructure/bot-background-turns.processor';
@@ -280,6 +285,7 @@ import { OutboxBotStallChecksAdapter } from './infrastructure/outbox-bot-stall-c
 import { QueryBusOwnerHostsAdapter } from './infrastructure/query-bus-owner-hosts.adapter';
 import { RedisBotStreamAdapter } from './infrastructure/redis-bot-stream.adapter';
 import { StorageBotAttachmentFilesAdapter } from './infrastructure/storage-bot-attachment-files.adapter';
+import { WorldWeatherGateway } from './infrastructure/world-weather.gateway';
 import { PlacesUsageMapper } from './places-usage.mapper';
 import { ExportBotConversationHttpController } from './queries/export-bot-conversation/export-bot-conversation.http.controller';
 import { ExportBotConversationQueryHandler } from './queries/export-bot-conversation/export-bot-conversation.query-handler';
@@ -617,6 +623,11 @@ const queryHandlers: Provider[] = [
     BotSubagentToolsFactory,
     BotSubagentRunnerFactory,
     { provide: WEB_PAGE, useClass: GuardedWebPageAdapter },
+    BotWeatherToolsFactory,
+    { provide: WEATHER_FORECAST, useClass: AemetWeatherGateway },
+    WorldWeatherGateway,
+    { provide: WORLD_WEATHER_FORECAST, useExisting: WorldWeatherGateway },
+    { provide: WEATHER_LOCATOR, useExisting: WorldWeatherGateway },
     { provide: PLACES, useClass: GooglePlacesGateway },
     { provide: PLACES_USAGE_REPOSITORY, useClass: PlacesUsageRepository },
     ...AutomationsModule.contributeRunTargets([BotRoutineTarget]),

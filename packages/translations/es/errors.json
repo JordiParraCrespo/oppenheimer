@@ -367,6 +367,10 @@
     "SESSIONS_058": "Esa terminal ya no está abierta.",
     "SESSIONS_059": "El host rechazó cambiar las terminales de la sesión.",
     "SESSIONS_060": "El runner de este host no puede iniciar un segundo agente. Actualiza el runner del host.",
+    "SESSIONS_061": "El host está desconectado, así que no se pueden leer ni cambiar sus ajustes. Inicia el runner y vuelve a intentarlo.",
+    "SESSIONS_062": "El runner de este host es demasiado antiguo para recibir sus ajustes desde aquí. Actualiza el runner del host.",
+    "SESSIONS_063": "El host no respondió a tiempo. Vuelve a intentarlo.",
+    "SESSIONS_064": "El host rechazó los ajustes.",
     "BOTS_044": "Ese mensaje ya no está en este chat.",
     "BOTS_045": "Solo tus mensajes y las palabras del bot admiten una reacción.",
     "BOTS_046": "Ese formulario ya no está.",
@@ -375,7 +379,8 @@
     "BOTS_049": "Ese proveedor ya tiene diez claves. Quita una antes de añadir otra.",
     "BOTS_050": "Esa clave ya no está. Actualiza para ver las claves del proveedor.",
     "BOTS_051": "Ese seguimiento ya no está. Actualiza para ver los seguimientos del bot.",
-    "BOTS_052": "Google Places está ocupado. Vuelve a intentarlo en un momento."
+    "BOTS_052": "Google Places está ocupado. Vuelve a intentarlo en un momento.",
+    "BOTS_053": "El servicio del tiempo está ocupado. Inténtalo de nuevo en un momento."
   },
   "notFound": {
     "title": "Esta página no existe",

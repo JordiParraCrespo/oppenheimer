@@ -3,7 +3,6 @@ import type { BotTurnStatus } from '@oppenheimer/shared/schemas/bot';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BotTurn } from '../components/bot-turn';
-import { BotTurnLiveLine } from '../components/bot-turn-live-line';
 import { ToolCallsShownContext } from '../hooks/use-tool-calls-shown';
 import type { ChatTurnBlock } from '../lib/chat-turns';
 
@@ -54,7 +53,14 @@ function draw(status: BotTurnStatus, answer: BotMessageEntity[], onRetry?: () =>
   const block: ChatTurnBlock = { key: 't1', turnId: 't1', turn: turn(status), asked: [], answer };
   render(
     <ToolCallsShownContext value={false}>
-      <BotTurn block={block} live={undefined} images={() => null} onRetry={onRetry} />
+      <BotTurn
+        block={block}
+        live={undefined}
+        current
+        subagents={{}}
+        images={() => null}
+        onRetry={onRetry}
+      />
     </ToolCallsShownContext>,
   );
 }
@@ -100,18 +106,7 @@ describe('BotTurn with tool calls hidden', () => {
    * the words as they stream in, so a messenger's "typing" reads as a log.
    */
   it('says only that the bot is thinking while a call runs, with no call named', () => {
-    const block: ChatTurnBlock = {
-      key: 't1',
-      turnId: 't1',
-      turn: turn('running'),
-      asked: [],
-      answer: [running],
-    };
-    render(
-      <ToolCallsShownContext value={false}>
-        <BotTurnLiveLine block={block} live={undefined} subagents={{}} />
-      </ToolCallsShownContext>,
-    );
+    draw('running', [running]);
     const line = screen.getByText(/bots\.chat\.turn\.musing\./);
     expect(line.textContent).not.toMatch(/activity/);
   });
@@ -126,7 +121,7 @@ describe('BotTurn with tool calls hidden', () => {
     };
     render(
       <ToolCallsShownContext value={false}>
-        <BotTurnLiveLine block={block} live="Hello" subagents={{}} />
+        <BotTurn block={block} live="Hello" current subagents={{}} images={() => null} />
       </ToolCallsShownContext>,
     );
     expect(screen.queryByText(/bots\.chat\.turn\./)).toBeNull();
@@ -156,7 +151,7 @@ function drawShown(status: BotTurnStatus, answer: BotMessageEntity[]) {
   const block: ChatTurnBlock = { key: 't1', turnId: 't1', turn: turn(status), asked: [], answer };
   render(
     <ToolCallsShownContext value>
-      <BotTurn block={block} live={undefined} images={() => null} />
+      <BotTurn block={block} live={undefined} current subagents={{}} images={() => null} />
     </ToolCallsShownContext>,
   );
 }

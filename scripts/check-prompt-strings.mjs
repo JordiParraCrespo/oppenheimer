@@ -40,6 +40,10 @@ const MIN_CHARS = 28;
  */
 export const LEDGER = [
   {
+    file: 'bots-chat/domain/weather-places-es.policy.ts',
+    why: "Spain's municipality names, data a place is looked up in, not words for a model",
+  },
+  {
     file: 'bots-chat/infrastructure/metered-bot-engine.adapter.ts',
     why: 'metric descriptions, read in the monitoring stack',
   },

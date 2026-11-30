@@ -2,6 +2,7 @@ import { Module, type Provider } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
+import { BotsModule } from '../bots/bots.module';
 import { CloudAgentsModule } from '../cloud-agents/cloud-agents.module';
 import { GithubModule } from '../github/github.module';
 import { HostsModule } from '../hosts/hosts.module';
@@ -106,6 +107,8 @@ import { StopSessionHttpController } from './commands/stop-session/stop-session.
 import { StopSessionShareCommandHandler } from './commands/stop-session-share/stop-session-share.command-handler';
 import { StopSessionShareHttpController } from './commands/stop-session-share/stop-session-share.http.controller';
 import { UnwatchSessionTerminalCommandHandler } from './commands/unwatch-session-terminal/unwatch-session-terminal.command-handler';
+import { UpdateHostPreferencesCommandHandler } from './commands/update-host-preferences/update-host-preferences.command-handler';
+import { UpdateHostPreferencesHttpController } from './commands/update-host-preferences/update-host-preferences.http.controller';
 import { UploadSessionAttachmentCommandHandler } from './commands/upload-session-attachment/upload-session-attachment.command-handler';
 import { UploadSessionAttachmentHttpController } from './commands/upload-session-attachment/upload-session-attachment.http.controller';
 import { UseHostBrowserCommandHandler } from './commands/use-host-browser/use-host-browser.command-handler';
@@ -137,6 +140,8 @@ import { FindCloudFileHttpController } from './queries/find-cloud-file/find-clou
 import { FindCloudFileQueryHandler } from './queries/find-cloud-file/find-cloud-file.query-handler';
 import { FindHostFoldersHttpController } from './queries/find-host-folders/find-host-folders.http.controller';
 import { FindHostFoldersQueryHandler } from './queries/find-host-folders/find-host-folders.query-handler';
+import { FindHostPreferencesHttpController } from './queries/find-host-preferences/find-host-preferences.http.controller';
+import { FindHostPreferencesQueryHandler } from './queries/find-host-preferences/find-host-preferences.query-handler';
 import { FindLatestSessionEventsQueryHandler } from './queries/find-latest-session-events/find-latest-session-events.query-handler';
 import { FindSessionHttpController } from './queries/find-session/find-session.http.controller';
 import { FindSessionQueryHandler } from './queries/find-session/find-session.query-handler';
@@ -224,6 +229,8 @@ const httpControllers = [
   CloseSessionHttpController,
   // `hosts/:id/folders`: the folder picker, here because its recent folders are sessions.
   FindHostFoldersHttpController,
+  FindHostPreferencesHttpController,
+  UpdateHostPreferencesHttpController,
   SearchHostFoldersHttpController,
   FindSessionPortsHttpController,
   FindSessionWindowsHttpController,
@@ -288,6 +295,8 @@ const queryHandlers: Provider[] = [
   FindSessionShareQueryHandler,
   FindSharedSessionQueryHandler,
   FindHostFoldersQueryHandler,
+  FindHostPreferencesQueryHandler,
+  UpdateHostPreferencesCommandHandler,
   SearchHostFoldersQueryHandler,
   FindSessionPortsQueryHandler,
   FindSessionWindowsQueryHandler,
@@ -324,6 +333,8 @@ const adapters: Provider[] = [
       SessionTerminalWatchOrmEntity,
     ]),
     AuthzKernelModule.forFeature([SessionResource]),
+    // The workspace's utility model, which names a session (`UTILITY_LLM`).
+    BotsModule,
     // The three modules this one is built on, imported rather than assumed: the
     // project a session belongs to, the machine it may run on, and what a
     // repository is called. The edges that run the other way — "is this project

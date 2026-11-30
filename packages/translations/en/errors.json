@@ -367,6 +367,10 @@
     "SESSIONS_058": "That terminal is no longer open.",
     "SESSIONS_059": "The host refused to change the session's terminals.",
     "SESSIONS_060": "This host's runner can't start a second agent. Update the runner on the host.",
+    "SESSIONS_061": "The host is offline, so its settings can't be read or changed. Start the runner on it and try again.",
+    "SESSIONS_062": "This host's runner is too old to take its settings from here. Update the runner on the host.",
+    "SESSIONS_063": "The host didn't answer in time. Try again.",
+    "SESSIONS_064": "The host refused the settings.",
     "BOTS_044": "That message is no longer in this chat.",
     "BOTS_045": "Only your messages and the bot's words take a reaction.",
     "BOTS_046": "That form is no longer here.",
@@ -375,7 +379,8 @@
     "BOTS_049": "That provider already holds ten keys. Remove one before adding another.",
     "BOTS_050": "That key is gone. Refresh to see the provider's keys.",
     "BOTS_051": "That follow-up is gone. Refresh to see the bot's follow-ups.",
-    "BOTS_052": "Google Places is busy. Try again in a moment."
+    "BOTS_052": "Google Places is busy. Try again in a moment.",
+    "BOTS_053": "The weather service is busy. Try again in a moment."
   },
   "notFound": {
     "title": "That page does not exist",

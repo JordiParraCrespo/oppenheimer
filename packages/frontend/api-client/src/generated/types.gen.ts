@@ -2333,6 +2333,38 @@ export type HostFoldersResponseDto = {
     recent: Array<HostRecentFolderResponseDto>;
 };
 
+export type HostPreferencesResponseDto = {
+    /**
+     * `default`, `off`, or minutes or hours (`90m`, `4h`).
+     */
+    idleStop: string;
+    agentUpdates: 'default' | 'on' | 'off';
+    whatsapp: 'default' | 'on' | 'off';
+    telegram: 'default' | 'on' | 'off';
+    /**
+     * `default`, `full`, or pixels from 160 to 4096.
+     */
+    deviceScreenWidth: string;
+    releaseChannel: 'stable' | 'beta';
+    /**
+     * Set by the runner’s environment on the host; this API cannot change them.
+     */
+    pinned: Array<'idleStop' | 'agentUpdates' | 'whatsapp' | 'telegram' | 'deviceScreenWidth'>;
+    /**
+     * Whether the runner is restarting to apply the change this answers.
+     */
+    restarting: boolean;
+};
+
+export type UpdateHostPreferencesRequest = {
+    idleStop?: string;
+    agentUpdates?: 'default' | 'on' | 'off';
+    whatsapp?: 'default' | 'on' | 'off';
+    telegram?: 'default' | 'on' | 'off';
+    deviceScreenWidth?: string;
+    releaseChannel?: 'stable' | 'beta';
+};
+
 export type HostFoundFolderResponseDto = {
     /**
      * Its absolute path on the host.
@@ -2506,6 +2538,379 @@ export type ClosedSessionWindowResponseDto = {
      * The session’s tmux windows left, in index order.
      */
     windows: Array<SessionTerminalWindowDto>;
+};
+
+export type BotFaceDto = {
+    hat: 'fedora' | 'porkpie' | 'bowler' | 'tophat' | 'cap' | 'beanie';
+    eyes: 'dots' | 'happy' | 'wink' | 'big';
+    mouth: 'smile' | 'grin' | 'o';
+};
+
+export type BotResponseDto = {
+    id: string;
+    name: string;
+    description: string;
+    /**
+     * The colour its face is drawn in.
+     */
+    avatarColor: 'mint' | 'tangerine' | 'snow' | 'sky' | 'lilac' | 'lemon' | 'coral' | 'moss';
+    /**
+     * The face its owner picked; null wears the one its id picks.
+     */
+    avatarFace: BotFaceDto | null;
+    /**
+     * Its sidebar group; null is ungrouped.
+     */
+    groupId: string | null;
+    /**
+     * Its order inside its group, from 0.
+     */
+    position: number;
+    /**
+     * The host its turns run on; null until one is chosen.
+     */
+    homeHostId: string | null;
+    /**
+     * Who answers it, and so which engine runs.
+     */
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai';
+    /**
+     * A model id the provider offers; null runs the provider's default.
+     */
+    model: string | null;
+    /**
+     * The effort level; null is Auto: turns run at medium on a model whose own default is lower, else at its own default.
+     */
+    effort: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | null;
+    /**
+     * How far a turn may go without asking.
+     */
+    permission: 'ask' | 'auto' | 'full';
+    /**
+     * The bot that created it (`create_bot`); null when it was made in the console, or once that bot is deleted.
+     */
+    createdByBotId: string | null;
+    /**
+     * Whether what it decides to remember is saved without asking.
+     */
+    learnAutomatically: boolean;
+    /**
+     * Where its urgent notices also go, in the owner’s own chat there (only where this bot answers them); null for the Inbox alone.
+     */
+    urgentNoticesTo: 'telegram' | 'whatsapp' | 'slack';
+    /**
+     * The console sections whose sidebar lists it beside Employees, in catalog order; empty shows it in Employees only.
+     */
+    sections: Array<'sessions' | 'automations' | 'plan' | 'pulls'>;
+    createdAt: string;
+    updatedAt: string;
+    /**
+     * Its last message, or when it last changed before it had one.
+     */
+    lastActivityAt: string;
+    /**
+     * The start of its last message, for the sidebar; null before the first.
+     */
+    lastMessagePreview: string | null;
+    /**
+     * Whether it replied since you last read its chat (`POST /bots/:id/acknowledge`); your own messages never make it unread.
+     */
+    unread: boolean;
+};
+
+export type CreateBotRequest = {
+    name?: string;
+    description?: string;
+    avatarColor?: 'mint' | 'tangerine' | 'snow' | 'sky' | 'lilac' | 'lemon' | 'coral' | 'moss';
+    groupId?: string | null;
+    homeHostId?: string | null;
+    provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai';
+    sections?: Array<'sessions' | 'automations' | 'plan' | 'pulls'>;
+};
+
+export type UpdateBotRequest = {
+    name?: string;
+    description?: string;
+    avatarColor?: 'mint' | 'tangerine' | 'snow' | 'sky' | 'lilac' | 'lemon' | 'coral' | 'moss';
+    avatarFace?: {
+        hat: 'fedora' | 'porkpie' | 'bowler' | 'tophat' | 'cap' | 'beanie';
+        eyes: 'dots' | 'happy' | 'wink' | 'big';
+        mouth: 'smile' | 'grin' | 'o';
+    } | null;
+    groupId?: string | null;
+    position?: number;
+    homeHostId?: string | null;
+    provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai';
+    model?: string | null;
+    effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | null;
+    permission?: 'ask' | 'auto' | 'full';
+    learnAutomatically?: boolean;
+    urgentNoticesTo?: 'telegram' | 'whatsapp' | 'slack' | null;
+    sections?: Array<'sessions' | 'automations' | 'plan' | 'pulls'>;
+};
+
+export type BotDocumentResponseDto = {
+    /**
+     * `SOUL.md` or `INSTRUCTIONS.md`.
+     */
+    name: 'soul' | 'instructions';
+    content: string;
+    /**
+     * Goes up on every saved change. Send it back as `baseRevision` to save over it.
+     */
+    revision: number;
+    updatedBy: 'user' | 'bot';
+    updatedByUserId: string | null;
+    updatedAt: string;
+};
+
+export type UpdateBotDocumentRequest = {
+    content: string;
+    baseRevision: number;
+    note?: string;
+};
+
+export type BotDocumentRevisionResponseDto = {
+    id: string;
+    name: 'soul' | 'instructions';
+    /**
+     * Revision 1 is the one the bot was created with.
+     */
+    revision: number;
+    content: string;
+    author: 'user' | 'bot';
+    authorUserId: string | null;
+    /**
+     * What the writer said about the change; may be empty.
+     */
+    note: string;
+    /**
+     * The revision whose content this one restored, when it is a revert.
+     */
+    revertedFrom: number | null;
+    createdAt: string;
+};
+
+export type BotMemoryFactResponseDto = {
+    id: string;
+    content: string;
+    /**
+     * Who wrote it last.
+     */
+    source: 'user' | 'bot';
+    /**
+     * `profile`: in mind in every turn. `log`: kept to be looked up with `recall`.
+     */
+    tier: 'profile' | 'log';
+    /**
+     * `bot`: this bot's alone. `person`: about its owner, read by every bot of theirs in the workspace.
+     */
+    scope: 'bot' | 'person';
+    /**
+     * The bot that keeps it; another bot of the same owner for a shared fact.
+     */
+    botId: string;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type PersonAboutResponseDto = {
+    /**
+     * What the person wrote about themselves; empty when nothing was written.
+     */
+    about: string;
+    /**
+     * When it was last saved; null when it never was.
+     */
+    updatedAt: string | null;
+};
+
+export type PersonMemoryResponseDto = {
+    /**
+     * In every one of the person's bots' system prompt; the bots never change it.
+     */
+    about: PersonAboutResponseDto;
+    /**
+     * Every fact about the person (`scope: person`) that any of their bots keeps, newest first. Each is changed on the bot that keeps it (`botId`).
+     */
+    facts: Array<BotMemoryFactResponseDto>;
+};
+
+export type UpdatePersonAboutRequest = {
+    about: string;
+};
+
+export type CreateBotMemoryFactRequest = {
+    content: string;
+    tier?: 'profile' | 'log';
+    scope?: 'bot' | 'person';
+};
+
+export type UpdateBotMemoryFactRequest = {
+    content?: string;
+    tier?: 'profile' | 'log';
+    scope?: 'bot' | 'person';
+};
+
+export type BotSkillResponseDto = {
+    id: string;
+    /**
+     * Lowercase letters, digits and hyphens: the slash command that runs it.
+     */
+    name: string;
+    /**
+     * When to use it; every turn of the bot lists it.
+     */
+    description: string;
+    /**
+     * The skill itself, in Markdown: the steps, the checks, what to report.
+     */
+    body: string;
+    /**
+     * The person may run it by typing `/<name>` in the chat.
+     */
+    userInvocable: boolean;
+    /**
+     * The bot's prompt lists it, so the bot may use it unasked.
+     */
+    modelInvocable: boolean;
+    /**
+     * Who wrote it last.
+     */
+    source: 'user' | 'bot';
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type CreateBotSkillRequest = {
+    name: string;
+    description: string;
+    body: string;
+    userInvocable?: boolean;
+    modelInvocable?: boolean;
+};
+
+export type UpdateBotSkillRequest = {
+    name?: string;
+    description?: string;
+    body?: string;
+    userInvocable?: boolean;
+    modelInvocable?: boolean;
+};
+
+export type BotGroupResponseDto = {
+    id: string;
+    name: string;
+    /**
+     * Its order in the sidebar, from 0.
+     */
+    position: number;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type CreateBotGroupRequest = {
+    name: string;
+};
+
+export type UpdateBotGroupRequest = {
+    name?: string;
+    position?: number;
+};
+
+export type ModelProviderKeyResponseDto = {
+    id: string;
+    /**
+     * The key's last four characters, so a person can tell which one it is.
+     */
+    keyHint: string;
+    /**
+     * When a call on it was refused because the account behind it is out of credit or quota; null while it is not known to be spent. Calls move on to the next key, and come back to a spent one only once every key is spent.
+     */
+    spentAt: string | null;
+    updatedAt: string;
+};
+
+export type ModelProviderCredentialResponseDto = {
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'groq' | 'elevenlabs' | 'google_places';
+    /**
+     * Whether the workspace has a key for this provider.
+     */
+    configured: boolean;
+    /**
+     * The first key's last four characters, so a person can tell which one is stored.
+     */
+    keyHint: string | null;
+    /**
+     * Every key stored for the provider, in the order a call tries them while none is spent. A sign-in is one.
+     */
+    keys: Array<ModelProviderKeyResponseDto>;
+    updatedAt: string | null;
+    /**
+     * Whether a new bot starts on this provider: the one the workspace marked, else the key it stored first, else Anthropic. Exactly one row is.
+     */
+    isDefault: boolean;
+};
+
+export type UtilityModelResponseDto = {
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'off';
+    model: string | null;
+    /**
+     * The bot providers the workspace holds a credential for.
+     */
+    available: Array<'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai'>;
+    /**
+     * Whether the server has a model of its own: what automatic runs on.
+     */
+    server: boolean;
+};
+
+export type UpdateUtilityModelRequest = {
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'off' | null;
+    model: string | null;
+};
+
+export type PutModelProviderCredentialRequest = {
+    apiKey: string;
+};
+
+export type AddModelProviderKeyRequest = {
+    apiKey: string;
+};
+
+export type ReplaceModelProviderKeyRequest = {
+    apiKey: string;
+};
+
+export type ChatgptLoginResponseDto = {
+    /**
+     * The sign-in, sealed: opaque to the console, handed back on every poll.
+     */
+    flowId: string;
+    /**
+     * The code the person types on `verificationUrl`.
+     */
+    userCode: string;
+    /**
+     * OpenAI's page where the code is typed.
+     */
+    verificationUrl: string;
+    /**
+     * How long to wait between polls, in seconds.
+     */
+    intervalSeconds: number;
+    /**
+     * When the code stops working.
+     */
+    expiresAt: string;
+};
+
+export type PollChatgptLoginRequest = {
+    flowId: string;
+};
+
+export type ChatgptLoginStatusResponseDto = {
+    status: 'pending' | 'connected';
 };
 
 export type CloudAgentProviderStatusDto = {
@@ -4468,361 +4873,6 @@ export type ReviewSessionStartedResponseDto = {
      * What the control plane could not do just now: `host_offline` when the session waits for its host.
      */
     hints: Array<string>;
-};
-
-export type BotFaceDto = {
-    hat: 'fedora' | 'porkpie' | 'bowler' | 'tophat' | 'cap' | 'beanie';
-    eyes: 'dots' | 'happy' | 'wink' | 'big';
-    mouth: 'smile' | 'grin' | 'o';
-};
-
-export type BotResponseDto = {
-    id: string;
-    name: string;
-    description: string;
-    /**
-     * The colour its face is drawn in.
-     */
-    avatarColor: 'mint' | 'tangerine' | 'snow' | 'sky' | 'lilac' | 'lemon' | 'coral' | 'moss';
-    /**
-     * The face its owner picked; null wears the one its id picks.
-     */
-    avatarFace: BotFaceDto | null;
-    /**
-     * Its sidebar group; null is ungrouped.
-     */
-    groupId: string | null;
-    /**
-     * Its order inside its group, from 0.
-     */
-    position: number;
-    /**
-     * The host its turns run on; null until one is chosen.
-     */
-    homeHostId: string | null;
-    /**
-     * Who answers it, and so which engine runs.
-     */
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai';
-    /**
-     * A model id the provider offers; null runs the provider's default.
-     */
-    model: string | null;
-    /**
-     * The effort level; null is Auto: turns run at medium on a model whose own default is lower, else at its own default.
-     */
-    effort: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | null;
-    /**
-     * How far a turn may go without asking.
-     */
-    permission: 'ask' | 'auto' | 'full';
-    /**
-     * The bot that created it (`create_bot`); null when it was made in the console, or once that bot is deleted.
-     */
-    createdByBotId: string | null;
-    /**
-     * Whether what it decides to remember is saved without asking.
-     */
-    learnAutomatically: boolean;
-    /**
-     * Where its urgent notices also go, in the owner’s own chat there (only where this bot answers them); null for the Inbox alone.
-     */
-    urgentNoticesTo: 'telegram' | 'whatsapp' | 'slack';
-    /**
-     * The console sections whose sidebar lists it beside Employees, in catalog order; empty shows it in Employees only.
-     */
-    sections: Array<'sessions' | 'automations' | 'plan' | 'pulls'>;
-    createdAt: string;
-    updatedAt: string;
-    /**
-     * Its last message, or when it last changed before it had one.
-     */
-    lastActivityAt: string;
-    /**
-     * The start of its last message, for the sidebar; null before the first.
-     */
-    lastMessagePreview: string | null;
-    /**
-     * Whether it replied since you last read its chat (`POST /bots/:id/acknowledge`); your own messages never make it unread.
-     */
-    unread: boolean;
-};
-
-export type CreateBotRequest = {
-    name?: string;
-    description?: string;
-    avatarColor?: 'mint' | 'tangerine' | 'snow' | 'sky' | 'lilac' | 'lemon' | 'coral' | 'moss';
-    groupId?: string | null;
-    homeHostId?: string | null;
-    provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai';
-    sections?: Array<'sessions' | 'automations' | 'plan' | 'pulls'>;
-};
-
-export type UpdateBotRequest = {
-    name?: string;
-    description?: string;
-    avatarColor?: 'mint' | 'tangerine' | 'snow' | 'sky' | 'lilac' | 'lemon' | 'coral' | 'moss';
-    avatarFace?: {
-        hat: 'fedora' | 'porkpie' | 'bowler' | 'tophat' | 'cap' | 'beanie';
-        eyes: 'dots' | 'happy' | 'wink' | 'big';
-        mouth: 'smile' | 'grin' | 'o';
-    } | null;
-    groupId?: string | null;
-    position?: number;
-    homeHostId?: string | null;
-    provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai';
-    model?: string | null;
-    effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | null;
-    permission?: 'ask' | 'auto' | 'full';
-    learnAutomatically?: boolean;
-    urgentNoticesTo?: 'telegram' | 'whatsapp' | 'slack' | null;
-    sections?: Array<'sessions' | 'automations' | 'plan' | 'pulls'>;
-};
-
-export type BotDocumentResponseDto = {
-    /**
-     * `SOUL.md` or `INSTRUCTIONS.md`.
-     */
-    name: 'soul' | 'instructions';
-    content: string;
-    /**
-     * Goes up on every saved change. Send it back as `baseRevision` to save over it.
-     */
-    revision: number;
-    updatedBy: 'user' | 'bot';
-    updatedByUserId: string | null;
-    updatedAt: string;
-};
-
-export type UpdateBotDocumentRequest = {
-    content: string;
-    baseRevision: number;
-    note?: string;
-};
-
-export type BotDocumentRevisionResponseDto = {
-    id: string;
-    name: 'soul' | 'instructions';
-    /**
-     * Revision 1 is the one the bot was created with.
-     */
-    revision: number;
-    content: string;
-    author: 'user' | 'bot';
-    authorUserId: string | null;
-    /**
-     * What the writer said about the change; may be empty.
-     */
-    note: string;
-    /**
-     * The revision whose content this one restored, when it is a revert.
-     */
-    revertedFrom: number | null;
-    createdAt: string;
-};
-
-export type BotMemoryFactResponseDto = {
-    id: string;
-    content: string;
-    /**
-     * Who wrote it last.
-     */
-    source: 'user' | 'bot';
-    /**
-     * `profile`: in mind in every turn. `log`: kept to be looked up with `recall`.
-     */
-    tier: 'profile' | 'log';
-    /**
-     * `bot`: this bot's alone. `person`: about its owner, read by every bot of theirs in the workspace.
-     */
-    scope: 'bot' | 'person';
-    /**
-     * The bot that keeps it; another bot of the same owner for a shared fact.
-     */
-    botId: string;
-    createdAt: string;
-    updatedAt: string;
-};
-
-export type PersonAboutResponseDto = {
-    /**
-     * What the person wrote about themselves; empty when nothing was written.
-     */
-    about: string;
-    /**
-     * When it was last saved; null when it never was.
-     */
-    updatedAt: string | null;
-};
-
-export type PersonMemoryResponseDto = {
-    /**
-     * In every one of the person's bots' system prompt; the bots never change it.
-     */
-    about: PersonAboutResponseDto;
-    /**
-     * Every fact about the person (`scope: person`) that any of their bots keeps, newest first. Each is changed on the bot that keeps it (`botId`).
-     */
-    facts: Array<BotMemoryFactResponseDto>;
-};
-
-export type UpdatePersonAboutRequest = {
-    about: string;
-};
-
-export type CreateBotMemoryFactRequest = {
-    content: string;
-    tier?: 'profile' | 'log';
-    scope?: 'bot' | 'person';
-};
-
-export type UpdateBotMemoryFactRequest = {
-    content?: string;
-    tier?: 'profile' | 'log';
-    scope?: 'bot' | 'person';
-};
-
-export type BotSkillResponseDto = {
-    id: string;
-    /**
-     * Lowercase letters, digits and hyphens: the slash command that runs it.
-     */
-    name: string;
-    /**
-     * When to use it; every turn of the bot lists it.
-     */
-    description: string;
-    /**
-     * The skill itself, in Markdown: the steps, the checks, what to report.
-     */
-    body: string;
-    /**
-     * The person may run it by typing `/<name>` in the chat.
-     */
-    userInvocable: boolean;
-    /**
-     * The bot's prompt lists it, so the bot may use it unasked.
-     */
-    modelInvocable: boolean;
-    /**
-     * Who wrote it last.
-     */
-    source: 'user' | 'bot';
-    createdAt: string;
-    updatedAt: string;
-};
-
-export type CreateBotSkillRequest = {
-    name: string;
-    description: string;
-    body: string;
-    userInvocable?: boolean;
-    modelInvocable?: boolean;
-};
-
-export type UpdateBotSkillRequest = {
-    name?: string;
-    description?: string;
-    body?: string;
-    userInvocable?: boolean;
-    modelInvocable?: boolean;
-};
-
-export type BotGroupResponseDto = {
-    id: string;
-    name: string;
-    /**
-     * Its order in the sidebar, from 0.
-     */
-    position: number;
-    createdAt: string;
-    updatedAt: string;
-};
-
-export type CreateBotGroupRequest = {
-    name: string;
-};
-
-export type UpdateBotGroupRequest = {
-    name?: string;
-    position?: number;
-};
-
-export type ModelProviderKeyResponseDto = {
-    id: string;
-    /**
-     * The key's last four characters, so a person can tell which one it is.
-     */
-    keyHint: string;
-    /**
-     * When a call on it was refused because the account behind it is out of credit or quota; null while it is not known to be spent. Calls move on to the next key, and come back to a spent one only once every key is spent.
-     */
-    spentAt: string | null;
-    updatedAt: string;
-};
-
-export type ModelProviderCredentialResponseDto = {
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'groq' | 'elevenlabs' | 'google_places';
-    /**
-     * Whether the workspace has a key for this provider.
-     */
-    configured: boolean;
-    /**
-     * The first key's last four characters, so a person can tell which one is stored.
-     */
-    keyHint: string | null;
-    /**
-     * Every key stored for the provider, in the order a call tries them while none is spent. A sign-in is one.
-     */
-    keys: Array<ModelProviderKeyResponseDto>;
-    updatedAt: string | null;
-    /**
-     * Whether a new bot starts on this provider: the one the workspace marked, else the key it stored first, else Anthropic. Exactly one row is.
-     */
-    isDefault: boolean;
-};
-
-export type PutModelProviderCredentialRequest = {
-    apiKey: string;
-};
-
-export type AddModelProviderKeyRequest = {
-    apiKey: string;
-};
-
-export type ReplaceModelProviderKeyRequest = {
-    apiKey: string;
-};
-
-export type ChatgptLoginResponseDto = {
-    /**
-     * The sign-in, sealed: opaque to the console, handed back on every poll.
-     */
-    flowId: string;
-    /**
-     * The code the person types on `verificationUrl`.
-     */
-    userCode: string;
-    /**
-     * OpenAI's page where the code is typed.
-     */
-    verificationUrl: string;
-    /**
-     * How long to wait between polls, in seconds.
-     */
-    intervalSeconds: number;
-    /**
-     * When the code stops working.
-     */
-    expiresAt: string;
-};
-
-export type PollChatgptLoginRequest = {
-    flowId: string;
-};
-
-export type ChatgptLoginStatusResponseDto = {
-    status: 'pending' | 'connected';
 };
 
 export type BotApprovalEventResponseDto = {
@@ -12495,6 +12545,102 @@ export type FindHostFoldersResponses = {
 
 export type FindHostFoldersResponse = FindHostFoldersResponses[keyof FindHostFoldersResponses];
 
+export type FindHostPreferencesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/hosts/{id}/preferences';
+};
+
+export type FindHostPreferencesErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SESSIONS_062 — Runner too old
+     */
+    409: ProblemDetailsDto;
+    /**
+     * SESSIONS_064 — The host refused
+     */
+    422: ProblemDetailsDto;
+    /**
+     * SESSIONS_061 — The host is offline
+     */
+    503: ProblemDetailsDto;
+    /**
+     * SESSIONS_063 — No answer in time
+     */
+    504: ProblemDetailsDto;
+};
+
+export type FindHostPreferencesError = FindHostPreferencesErrors[keyof FindHostPreferencesErrors];
+
+export type FindHostPreferencesResponses = {
+    200: HostPreferencesResponseDto;
+};
+
+export type FindHostPreferencesResponse = FindHostPreferencesResponses[keyof FindHostPreferencesResponses];
+
+export type UpdateHostPreferencesData = {
+    body: UpdateHostPreferencesRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/hosts/{id}/preferences';
+};
+
+export type UpdateHostPreferencesErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SESSIONS_062 — Runner too old
+     */
+    409: ProblemDetailsDto;
+    /**
+     * SESSIONS_064 — The host refused
+     */
+    422: ProblemDetailsDto;
+    /**
+     * SESSIONS_061 — The host is offline
+     */
+    503: ProblemDetailsDto;
+    /**
+     * SESSIONS_063 — No answer in time
+     */
+    504: ProblemDetailsDto;
+};
+
+export type UpdateHostPreferencesError = UpdateHostPreferencesErrors[keyof UpdateHostPreferencesErrors];
+
+export type UpdateHostPreferencesResponses = {
+    200: HostPreferencesResponseDto;
+};
+
+export type UpdateHostPreferencesResponse = UpdateHostPreferencesResponses[keyof UpdateHostPreferencesResponses];
+
 export type SearchHostFoldersData = {
     body?: never;
     path: {
@@ -12792,6 +12938,1270 @@ export type CloseSessionWindowResponses = {
 };
 
 export type CloseSessionWindowResponse = CloseSessionWindowResponses[keyof CloseSessionWindowResponses];
+
+export type FindBotsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/bots';
+};
+
+export type FindBotsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindBotsError = FindBotsErrors[keyof FindBotsErrors];
+
+export type FindBotsResponses = {
+    200: Array<BotResponseDto>;
+};
+
+export type FindBotsResponse = FindBotsResponses[keyof FindBotsResponses];
+
+export type CreateBotData = {
+    body: CreateBotRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/bots';
+};
+
+export type CreateBotErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     *
+     * BOTS_003 — Bot group not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type CreateBotError = CreateBotErrors[keyof CreateBotErrors];
+
+export type CreateBotResponses = {
+    201: BotResponseDto;
+};
+
+export type CreateBotResponse = CreateBotResponses[keyof CreateBotResponses];
+
+export type DeleteBotData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}';
+};
+
+export type DeleteBotErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_042 / BOTS_043 — The bot answers on a Telegram bot, or is a WhatsApp number’s default
+     */
+    409: ProblemDetailsDto;
+};
+
+export type DeleteBotError = DeleteBotErrors[keyof DeleteBotErrors];
+
+export type DeleteBotResponses = {
+    204: void;
+};
+
+export type DeleteBotResponse = DeleteBotResponses[keyof DeleteBotResponses];
+
+export type FindBotData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}';
+};
+
+export type FindBotErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindBotError = FindBotErrors[keyof FindBotErrors];
+
+export type FindBotResponses = {
+    200: BotResponseDto;
+};
+
+export type FindBotResponse = FindBotResponses[keyof FindBotResponses];
+
+export type UpdateBotData = {
+    body: UpdateBotRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}';
+};
+
+export type UpdateBotErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     *
+     * BOTS_003 — Bot group not found
+     *
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_010 — That model cannot run a bot
+     */
+    422: ProblemDetailsDto;
+};
+
+export type UpdateBotError = UpdateBotErrors[keyof UpdateBotErrors];
+
+export type UpdateBotResponses = {
+    200: BotResponseDto;
+};
+
+export type UpdateBotResponse = UpdateBotResponses[keyof UpdateBotResponses];
+
+export type AcknowledgeBotData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/acknowledge';
+};
+
+export type AcknowledgeBotErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type AcknowledgeBotError = AcknowledgeBotErrors[keyof AcknowledgeBotErrors];
+
+export type AcknowledgeBotResponses = {
+    /**
+     * Read
+     */
+    204: void;
+};
+
+export type AcknowledgeBotResponse = AcknowledgeBotResponses[keyof AcknowledgeBotResponses];
+
+export type FindBotDocumentsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/documents';
+};
+
+export type FindBotDocumentsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindBotDocumentsError = FindBotDocumentsErrors[keyof FindBotDocumentsErrors];
+
+export type FindBotDocumentsResponses = {
+    200: Array<BotDocumentResponseDto>;
+};
+
+export type FindBotDocumentsResponse = FindBotDocumentsResponses[keyof FindBotDocumentsResponses];
+
+export type UpdateBotDocumentData = {
+    body: UpdateBotDocumentRequest;
+    path: {
+        id: string;
+        name: 'soul' | 'instructions';
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/documents/{name}';
+};
+
+export type UpdateBotDocumentErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_005 — Bot document not found
+     *
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_006 — The document was changed since it was loaded
+     */
+    409: ProblemDetailsDto;
+};
+
+export type UpdateBotDocumentError = UpdateBotDocumentErrors[keyof UpdateBotDocumentErrors];
+
+export type UpdateBotDocumentResponses = {
+    200: BotDocumentResponseDto;
+};
+
+export type UpdateBotDocumentResponse = UpdateBotDocumentResponses[keyof UpdateBotDocumentResponses];
+
+export type FindBotDocumentRevisionsData = {
+    body?: never;
+    path: {
+        id: string;
+        name: 'soul' | 'instructions';
+    };
+    query?: {
+        /**
+         * At most 100; 50 unless asked.
+         */
+        limit?: number;
+    };
+    url: '/api/v1/bots/{id}/documents/{name}/revisions';
+};
+
+export type FindBotDocumentRevisionsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_005 — Bot document not found
+     *
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindBotDocumentRevisionsError = FindBotDocumentRevisionsErrors[keyof FindBotDocumentRevisionsErrors];
+
+export type FindBotDocumentRevisionsResponses = {
+    200: Array<BotDocumentRevisionResponseDto>;
+};
+
+export type FindBotDocumentRevisionsResponse = FindBotDocumentRevisionsResponses[keyof FindBotDocumentRevisionsResponses];
+
+export type RevertBotDocumentData = {
+    body?: never;
+    path: {
+        id: string;
+        name: 'soul' | 'instructions';
+        revision: number;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/documents/{name}/revisions/{revision}/revert';
+};
+
+export type RevertBotDocumentErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_007 — Revision not found
+     *
+     * BOTS_005 — Bot document not found
+     *
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_006 — The document was changed since it was loaded
+     */
+    409: ProblemDetailsDto;
+};
+
+export type RevertBotDocumentError = RevertBotDocumentErrors[keyof RevertBotDocumentErrors];
+
+export type RevertBotDocumentResponses = {
+    200: BotDocumentResponseDto;
+};
+
+export type RevertBotDocumentResponse = RevertBotDocumentResponses[keyof RevertBotDocumentResponses];
+
+export type ClearBotMemoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/memory';
+};
+
+export type ClearBotMemoryErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type ClearBotMemoryError = ClearBotMemoryErrors[keyof ClearBotMemoryErrors];
+
+export type ClearBotMemoryResponses = {
+    204: void;
+};
+
+export type ClearBotMemoryResponse = ClearBotMemoryResponses[keyof ClearBotMemoryResponses];
+
+export type FindBotMemoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/memory';
+};
+
+export type FindBotMemoryErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindBotMemoryError = FindBotMemoryErrors[keyof FindBotMemoryErrors];
+
+export type FindBotMemoryResponses = {
+    200: Array<BotMemoryFactResponseDto>;
+};
+
+export type FindBotMemoryResponse = FindBotMemoryResponses[keyof FindBotMemoryResponses];
+
+export type CreateBotMemoryFactData = {
+    body: CreateBotMemoryFactRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/memory';
+};
+
+export type CreateBotMemoryFactErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_009 — The bot remembers as much as it can
+     */
+    422: ProblemDetailsDto;
+};
+
+export type CreateBotMemoryFactError = CreateBotMemoryFactErrors[keyof CreateBotMemoryFactErrors];
+
+export type CreateBotMemoryFactResponses = {
+    201: BotMemoryFactResponseDto;
+};
+
+export type CreateBotMemoryFactResponse = CreateBotMemoryFactResponses[keyof CreateBotMemoryFactResponses];
+
+export type FindPersonMemoryData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/bot-memory/person';
+};
+
+export type FindPersonMemoryErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindPersonMemoryError = FindPersonMemoryErrors[keyof FindPersonMemoryErrors];
+
+export type FindPersonMemoryResponses = {
+    200: PersonMemoryResponseDto;
+};
+
+export type FindPersonMemoryResponse = FindPersonMemoryResponses[keyof FindPersonMemoryResponses];
+
+export type UpdatePersonAboutData = {
+    body: UpdatePersonAboutRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/bot-memory/person/about';
+};
+
+export type UpdatePersonAboutErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type UpdatePersonAboutError = UpdatePersonAboutErrors[keyof UpdatePersonAboutErrors];
+
+export type UpdatePersonAboutResponses = {
+    200: PersonAboutResponseDto;
+};
+
+export type UpdatePersonAboutResponse = UpdatePersonAboutResponses[keyof UpdatePersonAboutResponses];
+
+export type DeleteBotMemoryFactData = {
+    body?: never;
+    path: {
+        id: string;
+        factId: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/memory/{factId}';
+};
+
+export type DeleteBotMemoryFactErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_008 — Memory fact not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type DeleteBotMemoryFactError = DeleteBotMemoryFactErrors[keyof DeleteBotMemoryFactErrors];
+
+export type DeleteBotMemoryFactResponses = {
+    204: void;
+};
+
+export type DeleteBotMemoryFactResponse = DeleteBotMemoryFactResponses[keyof DeleteBotMemoryFactResponses];
+
+export type UpdateBotMemoryFactData = {
+    body: UpdateBotMemoryFactRequest;
+    path: {
+        id: string;
+        factId: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/memory/{factId}';
+};
+
+export type UpdateBotMemoryFactErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_008 — Memory fact not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type UpdateBotMemoryFactError = UpdateBotMemoryFactErrors[keyof UpdateBotMemoryFactErrors];
+
+export type UpdateBotMemoryFactResponses = {
+    200: BotMemoryFactResponseDto;
+};
+
+export type UpdateBotMemoryFactResponse = UpdateBotMemoryFactResponses[keyof UpdateBotMemoryFactResponses];
+
+export type FindBotSkillsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/skills';
+};
+
+export type FindBotSkillsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindBotSkillsError = FindBotSkillsErrors[keyof FindBotSkillsErrors];
+
+export type FindBotSkillsResponses = {
+    200: Array<BotSkillResponseDto>;
+};
+
+export type FindBotSkillsResponse = FindBotSkillsResponses[keyof FindBotSkillsResponses];
+
+export type CreateBotSkillData = {
+    body: CreateBotSkillRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/skills';
+};
+
+export type CreateBotSkillErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_039 — The name is taken
+     */
+    409: ProblemDetailsDto;
+    /**
+     * BOTS_040 — The bot has as many skills as it can keep
+     */
+    422: ProblemDetailsDto;
+};
+
+export type CreateBotSkillError = CreateBotSkillErrors[keyof CreateBotSkillErrors];
+
+export type CreateBotSkillResponses = {
+    201: BotSkillResponseDto;
+};
+
+export type CreateBotSkillResponse = CreateBotSkillResponses[keyof CreateBotSkillResponses];
+
+export type DeleteBotSkillData = {
+    body?: never;
+    path: {
+        id: string;
+        skillId: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/skills/{skillId}';
+};
+
+export type DeleteBotSkillErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_038 — Skill not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type DeleteBotSkillError = DeleteBotSkillErrors[keyof DeleteBotSkillErrors];
+
+export type DeleteBotSkillResponses = {
+    204: void;
+};
+
+export type DeleteBotSkillResponse = DeleteBotSkillResponses[keyof DeleteBotSkillResponses];
+
+export type UpdateBotSkillData = {
+    body: UpdateBotSkillRequest;
+    path: {
+        id: string;
+        skillId: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/skills/{skillId}';
+};
+
+export type UpdateBotSkillErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_038 — Skill not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_039 — The name is taken
+     */
+    409: ProblemDetailsDto;
+};
+
+export type UpdateBotSkillError = UpdateBotSkillErrors[keyof UpdateBotSkillErrors];
+
+export type UpdateBotSkillResponses = {
+    200: BotSkillResponseDto;
+};
+
+export type UpdateBotSkillResponse = UpdateBotSkillResponses[keyof UpdateBotSkillResponses];
+
+export type FindBotGroupsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/bot-groups';
+};
+
+export type FindBotGroupsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindBotGroupsError = FindBotGroupsErrors[keyof FindBotGroupsErrors];
+
+export type FindBotGroupsResponses = {
+    200: Array<BotGroupResponseDto>;
+};
+
+export type FindBotGroupsResponse = FindBotGroupsResponses[keyof FindBotGroupsResponses];
+
+export type CreateBotGroupData = {
+    body: CreateBotGroupRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/bot-groups';
+};
+
+export type CreateBotGroupErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_004 — A group with that name already exists
+     */
+    409: ProblemDetailsDto;
+};
+
+export type CreateBotGroupError = CreateBotGroupErrors[keyof CreateBotGroupErrors];
+
+export type CreateBotGroupResponses = {
+    201: BotGroupResponseDto;
+};
+
+export type CreateBotGroupResponse = CreateBotGroupResponses[keyof CreateBotGroupResponses];
+
+export type DeleteBotGroupData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bot-groups/{id}';
+};
+
+export type DeleteBotGroupErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_003 — Bot group not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type DeleteBotGroupError = DeleteBotGroupErrors[keyof DeleteBotGroupErrors];
+
+export type DeleteBotGroupResponses = {
+    204: void;
+};
+
+export type DeleteBotGroupResponse = DeleteBotGroupResponses[keyof DeleteBotGroupResponses];
+
+export type UpdateBotGroupData = {
+    body: UpdateBotGroupRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bot-groups/{id}';
+};
+
+export type UpdateBotGroupErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_003 — Bot group not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_004 — A group with that name already exists
+     */
+    409: ProblemDetailsDto;
+};
+
+export type UpdateBotGroupError = UpdateBotGroupErrors[keyof UpdateBotGroupErrors];
+
+export type UpdateBotGroupResponses = {
+    200: BotGroupResponseDto;
+};
+
+export type UpdateBotGroupResponse = UpdateBotGroupResponses[keyof UpdateBotGroupResponses];
+
+export type FindModelProviderCredentialsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/model-providers';
+};
+
+export type FindModelProviderCredentialsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindModelProviderCredentialsError = FindModelProviderCredentialsErrors[keyof FindModelProviderCredentialsErrors];
+
+export type FindModelProviderCredentialsResponses = {
+    200: Array<ModelProviderCredentialResponseDto>;
+};
+
+export type FindModelProviderCredentialsResponse = FindModelProviderCredentialsResponses[keyof FindModelProviderCredentialsResponses];
+
+export type FindUtilityModelData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/utility-model';
+};
+
+export type FindUtilityModelErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindUtilityModelError = FindUtilityModelErrors[keyof FindUtilityModelErrors];
+
+export type FindUtilityModelResponses = {
+    200: UtilityModelResponseDto;
+};
+
+export type FindUtilityModelResponse = FindUtilityModelResponses[keyof FindUtilityModelResponses];
+
+export type UpdateUtilityModelData = {
+    body: UpdateUtilityModelRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/utility-model';
+};
+
+export type UpdateUtilityModelErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type UpdateUtilityModelError = UpdateUtilityModelErrors[keyof UpdateUtilityModelErrors];
+
+export type UpdateUtilityModelResponses = {
+    204: void;
+};
+
+export type UpdateUtilityModelResponse = UpdateUtilityModelResponses[keyof UpdateUtilityModelResponses];
+
+export type DeleteModelProviderCredentialData = {
+    body?: never;
+    path: {
+        provider: string;
+    };
+    query?: never;
+    url: '/api/v1/model-providers/{provider}';
+};
+
+export type DeleteModelProviderCredentialErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_012 — No such model provider
+     */
+    404: ProblemDetailsDto;
+};
+
+export type DeleteModelProviderCredentialError = DeleteModelProviderCredentialErrors[keyof DeleteModelProviderCredentialErrors];
+
+export type DeleteModelProviderCredentialResponses = {
+    204: void;
+};
+
+export type DeleteModelProviderCredentialResponse = DeleteModelProviderCredentialResponses[keyof DeleteModelProviderCredentialResponses];
+
+export type PutModelProviderCredentialData = {
+    body: PutModelProviderCredentialRequest;
+    path: {
+        provider: string;
+    };
+    query?: never;
+    url: '/api/v1/model-providers/{provider}';
+};
+
+export type PutModelProviderCredentialErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_012 — No such model provider
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_017 — ChatGPT connects by signing in, not with a key
+     */
+    422: ProblemDetailsDto;
+    /**
+     * BOTS_011 — Model providers are not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type PutModelProviderCredentialError = PutModelProviderCredentialErrors[keyof PutModelProviderCredentialErrors];
+
+export type PutModelProviderCredentialResponses = {
+    204: void;
+};
+
+export type PutModelProviderCredentialResponse = PutModelProviderCredentialResponses[keyof PutModelProviderCredentialResponses];
+
+export type AddModelProviderKeyData = {
+    body: AddModelProviderKeyRequest;
+    path: {
+        provider: string;
+    };
+    query?: never;
+    url: '/api/v1/model-providers/{provider}/keys';
+};
+
+export type AddModelProviderKeyErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_012 — No such model provider
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_049 — The provider holds as many keys as it can
+     */
+    409: ProblemDetailsDto;
+    /**
+     * BOTS_017 — ChatGPT connects by signing in, not with a key
+     */
+    422: ProblemDetailsDto;
+    /**
+     * BOTS_011 — Model providers are not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type AddModelProviderKeyError = AddModelProviderKeyErrors[keyof AddModelProviderKeyErrors];
+
+export type AddModelProviderKeyResponses = {
+    204: void;
+};
+
+export type AddModelProviderKeyResponse = AddModelProviderKeyResponses[keyof AddModelProviderKeyResponses];
+
+export type DeleteModelProviderKeyData = {
+    body?: never;
+    path: {
+        provider: string;
+        keyId: string;
+    };
+    query?: never;
+    url: '/api/v1/model-providers/{provider}/keys/{keyId}';
+};
+
+export type DeleteModelProviderKeyErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_012 — No such model provider
+     */
+    404: ProblemDetailsDto;
+};
+
+export type DeleteModelProviderKeyError = DeleteModelProviderKeyErrors[keyof DeleteModelProviderKeyErrors];
+
+export type DeleteModelProviderKeyResponses = {
+    204: void;
+};
+
+export type DeleteModelProviderKeyResponse = DeleteModelProviderKeyResponses[keyof DeleteModelProviderKeyResponses];
+
+export type ReplaceModelProviderKeyData = {
+    body: ReplaceModelProviderKeyRequest;
+    path: {
+        provider: string;
+        keyId: string;
+    };
+    query?: never;
+    url: '/api/v1/model-providers/{provider}/keys/{keyId}';
+};
+
+export type ReplaceModelProviderKeyErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_050 — Provider key not found
+     *
+     * BOTS_012 — No such model provider
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_017 — ChatGPT connects by signing in, not with a key
+     */
+    422: ProblemDetailsDto;
+    /**
+     * BOTS_011 — Model providers are not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type ReplaceModelProviderKeyError = ReplaceModelProviderKeyErrors[keyof ReplaceModelProviderKeyErrors];
+
+export type ReplaceModelProviderKeyResponses = {
+    204: void;
+};
+
+export type ReplaceModelProviderKeyResponse = ReplaceModelProviderKeyResponses[keyof ReplaceModelProviderKeyResponses];
+
+export type SetDefaultModelProviderData = {
+    body?: never;
+    path: {
+        provider: string;
+    };
+    query?: never;
+    url: '/api/v1/model-providers/{provider}/default';
+};
+
+export type SetDefaultModelProviderErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_012 — No such model provider
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_023 — That model provider has no key
+     */
+    409: ProblemDetailsDto;
+};
+
+export type SetDefaultModelProviderError = SetDefaultModelProviderErrors[keyof SetDefaultModelProviderErrors];
+
+export type SetDefaultModelProviderResponses = {
+    204: void;
+};
+
+export type SetDefaultModelProviderResponse = SetDefaultModelProviderResponses[keyof SetDefaultModelProviderResponses];
+
+export type StartChatgptLoginData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/model-providers/chatgpt/login';
+};
+
+export type StartChatgptLoginErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_019 / RATE_001 — ChatGPT's sign-in is busy, or this route's rate limit was reached
+     */
+    429: ProblemDetailsDto;
+    /**
+     * BOTS_020 — ChatGPT's sign-in could not be reached
+     */
+    502: ProblemDetailsDto;
+    /**
+     * BOTS_011 — Model providers are not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type StartChatgptLoginError = StartChatgptLoginErrors[keyof StartChatgptLoginErrors];
+
+export type StartChatgptLoginResponses = {
+    200: ChatgptLoginResponseDto;
+};
+
+export type StartChatgptLoginResponse = StartChatgptLoginResponses[keyof StartChatgptLoginResponses];
+
+export type PollChatgptLoginData = {
+    body: PollChatgptLoginRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/model-providers/chatgpt/login/poll';
+};
+
+export type PollChatgptLoginErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_018 — The ChatGPT sign-in expired
+     */
+    410: ProblemDetailsDto;
+    /**
+     * BOTS_019 / RATE_001 — ChatGPT's sign-in is busy, or this route's rate limit was reached
+     */
+    429: ProblemDetailsDto;
+    /**
+     * BOTS_020 — ChatGPT's sign-in could not be reached
+     */
+    502: ProblemDetailsDto;
+    /**
+     * BOTS_011 — Model providers are not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type PollChatgptLoginError = PollChatgptLoginErrors[keyof PollChatgptLoginErrors];
+
+export type PollChatgptLoginResponses = {
+    200: ChatgptLoginStatusResponseDto;
+};
+
+export type PollChatgptLoginResponse = PollChatgptLoginResponses[keyof PollChatgptLoginResponses];
 
 export type FindCloudAgentStatusData = {
     body?: never;
@@ -16715,1210 +18125,6 @@ export type StartReviewSessionResponses = {
 };
 
 export type StartReviewSessionResponse = StartReviewSessionResponses[keyof StartReviewSessionResponses];
-
-export type FindBotsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/bots';
-};
-
-export type FindBotsErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindBotsError = FindBotsErrors[keyof FindBotsErrors];
-
-export type FindBotsResponses = {
-    200: Array<BotResponseDto>;
-};
-
-export type FindBotsResponse = FindBotsResponses[keyof FindBotsResponses];
-
-export type CreateBotData = {
-    body: CreateBotRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/bots';
-};
-
-export type CreateBotErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * HOSTS_001 — Host not found
-     *
-     * BOTS_003 — Bot group not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type CreateBotError = CreateBotErrors[keyof CreateBotErrors];
-
-export type CreateBotResponses = {
-    201: BotResponseDto;
-};
-
-export type CreateBotResponse = CreateBotResponses[keyof CreateBotResponses];
-
-export type DeleteBotData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}';
-};
-
-export type DeleteBotErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_001 — Bot not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * BOTS_042 / BOTS_043 — The bot answers on a Telegram bot, or is a WhatsApp number’s default
-     */
-    409: ProblemDetailsDto;
-};
-
-export type DeleteBotError = DeleteBotErrors[keyof DeleteBotErrors];
-
-export type DeleteBotResponses = {
-    204: void;
-};
-
-export type DeleteBotResponse = DeleteBotResponses[keyof DeleteBotResponses];
-
-export type FindBotData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}';
-};
-
-export type FindBotErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_001 — Bot not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type FindBotError = FindBotErrors[keyof FindBotErrors];
-
-export type FindBotResponses = {
-    200: BotResponseDto;
-};
-
-export type FindBotResponse = FindBotResponses[keyof FindBotResponses];
-
-export type UpdateBotData = {
-    body: UpdateBotRequest;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}';
-};
-
-export type UpdateBotErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * HOSTS_001 — Host not found
-     *
-     * BOTS_003 — Bot group not found
-     *
-     * BOTS_001 — Bot not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * BOTS_010 — That model cannot run a bot
-     */
-    422: ProblemDetailsDto;
-};
-
-export type UpdateBotError = UpdateBotErrors[keyof UpdateBotErrors];
-
-export type UpdateBotResponses = {
-    200: BotResponseDto;
-};
-
-export type UpdateBotResponse = UpdateBotResponses[keyof UpdateBotResponses];
-
-export type AcknowledgeBotData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}/acknowledge';
-};
-
-export type AcknowledgeBotErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_001 — Bot not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type AcknowledgeBotError = AcknowledgeBotErrors[keyof AcknowledgeBotErrors];
-
-export type AcknowledgeBotResponses = {
-    /**
-     * Read
-     */
-    204: void;
-};
-
-export type AcknowledgeBotResponse = AcknowledgeBotResponses[keyof AcknowledgeBotResponses];
-
-export type FindBotDocumentsData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}/documents';
-};
-
-export type FindBotDocumentsErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_001 — Bot not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type FindBotDocumentsError = FindBotDocumentsErrors[keyof FindBotDocumentsErrors];
-
-export type FindBotDocumentsResponses = {
-    200: Array<BotDocumentResponseDto>;
-};
-
-export type FindBotDocumentsResponse = FindBotDocumentsResponses[keyof FindBotDocumentsResponses];
-
-export type UpdateBotDocumentData = {
-    body: UpdateBotDocumentRequest;
-    path: {
-        id: string;
-        name: 'soul' | 'instructions';
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}/documents/{name}';
-};
-
-export type UpdateBotDocumentErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_005 — Bot document not found
-     *
-     * BOTS_001 — Bot not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * BOTS_006 — The document was changed since it was loaded
-     */
-    409: ProblemDetailsDto;
-};
-
-export type UpdateBotDocumentError = UpdateBotDocumentErrors[keyof UpdateBotDocumentErrors];
-
-export type UpdateBotDocumentResponses = {
-    200: BotDocumentResponseDto;
-};
-
-export type UpdateBotDocumentResponse = UpdateBotDocumentResponses[keyof UpdateBotDocumentResponses];
-
-export type FindBotDocumentRevisionsData = {
-    body?: never;
-    path: {
-        id: string;
-        name: 'soul' | 'instructions';
-    };
-    query?: {
-        /**
-         * At most 100; 50 unless asked.
-         */
-        limit?: number;
-    };
-    url: '/api/v1/bots/{id}/documents/{name}/revisions';
-};
-
-export type FindBotDocumentRevisionsErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_005 — Bot document not found
-     *
-     * BOTS_001 — Bot not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type FindBotDocumentRevisionsError = FindBotDocumentRevisionsErrors[keyof FindBotDocumentRevisionsErrors];
-
-export type FindBotDocumentRevisionsResponses = {
-    200: Array<BotDocumentRevisionResponseDto>;
-};
-
-export type FindBotDocumentRevisionsResponse = FindBotDocumentRevisionsResponses[keyof FindBotDocumentRevisionsResponses];
-
-export type RevertBotDocumentData = {
-    body?: never;
-    path: {
-        id: string;
-        name: 'soul' | 'instructions';
-        revision: number;
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}/documents/{name}/revisions/{revision}/revert';
-};
-
-export type RevertBotDocumentErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_007 — Revision not found
-     *
-     * BOTS_005 — Bot document not found
-     *
-     * BOTS_001 — Bot not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * BOTS_006 — The document was changed since it was loaded
-     */
-    409: ProblemDetailsDto;
-};
-
-export type RevertBotDocumentError = RevertBotDocumentErrors[keyof RevertBotDocumentErrors];
-
-export type RevertBotDocumentResponses = {
-    200: BotDocumentResponseDto;
-};
-
-export type RevertBotDocumentResponse = RevertBotDocumentResponses[keyof RevertBotDocumentResponses];
-
-export type ClearBotMemoryData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}/memory';
-};
-
-export type ClearBotMemoryErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_001 — Bot not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type ClearBotMemoryError = ClearBotMemoryErrors[keyof ClearBotMemoryErrors];
-
-export type ClearBotMemoryResponses = {
-    204: void;
-};
-
-export type ClearBotMemoryResponse = ClearBotMemoryResponses[keyof ClearBotMemoryResponses];
-
-export type FindBotMemoryData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}/memory';
-};
-
-export type FindBotMemoryErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_001 — Bot not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type FindBotMemoryError = FindBotMemoryErrors[keyof FindBotMemoryErrors];
-
-export type FindBotMemoryResponses = {
-    200: Array<BotMemoryFactResponseDto>;
-};
-
-export type FindBotMemoryResponse = FindBotMemoryResponses[keyof FindBotMemoryResponses];
-
-export type CreateBotMemoryFactData = {
-    body: CreateBotMemoryFactRequest;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}/memory';
-};
-
-export type CreateBotMemoryFactErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_001 — Bot not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * BOTS_009 — The bot remembers as much as it can
-     */
-    422: ProblemDetailsDto;
-};
-
-export type CreateBotMemoryFactError = CreateBotMemoryFactErrors[keyof CreateBotMemoryFactErrors];
-
-export type CreateBotMemoryFactResponses = {
-    201: BotMemoryFactResponseDto;
-};
-
-export type CreateBotMemoryFactResponse = CreateBotMemoryFactResponses[keyof CreateBotMemoryFactResponses];
-
-export type FindPersonMemoryData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/bot-memory/person';
-};
-
-export type FindPersonMemoryErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindPersonMemoryError = FindPersonMemoryErrors[keyof FindPersonMemoryErrors];
-
-export type FindPersonMemoryResponses = {
-    200: PersonMemoryResponseDto;
-};
-
-export type FindPersonMemoryResponse = FindPersonMemoryResponses[keyof FindPersonMemoryResponses];
-
-export type UpdatePersonAboutData = {
-    body: UpdatePersonAboutRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/bot-memory/person/about';
-};
-
-export type UpdatePersonAboutErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type UpdatePersonAboutError = UpdatePersonAboutErrors[keyof UpdatePersonAboutErrors];
-
-export type UpdatePersonAboutResponses = {
-    200: PersonAboutResponseDto;
-};
-
-export type UpdatePersonAboutResponse = UpdatePersonAboutResponses[keyof UpdatePersonAboutResponses];
-
-export type DeleteBotMemoryFactData = {
-    body?: never;
-    path: {
-        id: string;
-        factId: string;
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}/memory/{factId}';
-};
-
-export type DeleteBotMemoryFactErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_008 — Memory fact not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type DeleteBotMemoryFactError = DeleteBotMemoryFactErrors[keyof DeleteBotMemoryFactErrors];
-
-export type DeleteBotMemoryFactResponses = {
-    204: void;
-};
-
-export type DeleteBotMemoryFactResponse = DeleteBotMemoryFactResponses[keyof DeleteBotMemoryFactResponses];
-
-export type UpdateBotMemoryFactData = {
-    body: UpdateBotMemoryFactRequest;
-    path: {
-        id: string;
-        factId: string;
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}/memory/{factId}';
-};
-
-export type UpdateBotMemoryFactErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_008 — Memory fact not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type UpdateBotMemoryFactError = UpdateBotMemoryFactErrors[keyof UpdateBotMemoryFactErrors];
-
-export type UpdateBotMemoryFactResponses = {
-    200: BotMemoryFactResponseDto;
-};
-
-export type UpdateBotMemoryFactResponse = UpdateBotMemoryFactResponses[keyof UpdateBotMemoryFactResponses];
-
-export type FindBotSkillsData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}/skills';
-};
-
-export type FindBotSkillsErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_001 — Bot not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type FindBotSkillsError = FindBotSkillsErrors[keyof FindBotSkillsErrors];
-
-export type FindBotSkillsResponses = {
-    200: Array<BotSkillResponseDto>;
-};
-
-export type FindBotSkillsResponse = FindBotSkillsResponses[keyof FindBotSkillsResponses];
-
-export type CreateBotSkillData = {
-    body: CreateBotSkillRequest;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}/skills';
-};
-
-export type CreateBotSkillErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_001 — Bot not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * BOTS_039 — The name is taken
-     */
-    409: ProblemDetailsDto;
-    /**
-     * BOTS_040 — The bot has as many skills as it can keep
-     */
-    422: ProblemDetailsDto;
-};
-
-export type CreateBotSkillError = CreateBotSkillErrors[keyof CreateBotSkillErrors];
-
-export type CreateBotSkillResponses = {
-    201: BotSkillResponseDto;
-};
-
-export type CreateBotSkillResponse = CreateBotSkillResponses[keyof CreateBotSkillResponses];
-
-export type DeleteBotSkillData = {
-    body?: never;
-    path: {
-        id: string;
-        skillId: string;
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}/skills/{skillId}';
-};
-
-export type DeleteBotSkillErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_038 — Skill not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type DeleteBotSkillError = DeleteBotSkillErrors[keyof DeleteBotSkillErrors];
-
-export type DeleteBotSkillResponses = {
-    204: void;
-};
-
-export type DeleteBotSkillResponse = DeleteBotSkillResponses[keyof DeleteBotSkillResponses];
-
-export type UpdateBotSkillData = {
-    body: UpdateBotSkillRequest;
-    path: {
-        id: string;
-        skillId: string;
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}/skills/{skillId}';
-};
-
-export type UpdateBotSkillErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_038 — Skill not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * BOTS_039 — The name is taken
-     */
-    409: ProblemDetailsDto;
-};
-
-export type UpdateBotSkillError = UpdateBotSkillErrors[keyof UpdateBotSkillErrors];
-
-export type UpdateBotSkillResponses = {
-    200: BotSkillResponseDto;
-};
-
-export type UpdateBotSkillResponse = UpdateBotSkillResponses[keyof UpdateBotSkillResponses];
-
-export type FindBotGroupsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/bot-groups';
-};
-
-export type FindBotGroupsErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindBotGroupsError = FindBotGroupsErrors[keyof FindBotGroupsErrors];
-
-export type FindBotGroupsResponses = {
-    200: Array<BotGroupResponseDto>;
-};
-
-export type FindBotGroupsResponse = FindBotGroupsResponses[keyof FindBotGroupsResponses];
-
-export type CreateBotGroupData = {
-    body: CreateBotGroupRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/bot-groups';
-};
-
-export type CreateBotGroupErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_004 — A group with that name already exists
-     */
-    409: ProblemDetailsDto;
-};
-
-export type CreateBotGroupError = CreateBotGroupErrors[keyof CreateBotGroupErrors];
-
-export type CreateBotGroupResponses = {
-    201: BotGroupResponseDto;
-};
-
-export type CreateBotGroupResponse = CreateBotGroupResponses[keyof CreateBotGroupResponses];
-
-export type DeleteBotGroupData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/bot-groups/{id}';
-};
-
-export type DeleteBotGroupErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_003 — Bot group not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type DeleteBotGroupError = DeleteBotGroupErrors[keyof DeleteBotGroupErrors];
-
-export type DeleteBotGroupResponses = {
-    204: void;
-};
-
-export type DeleteBotGroupResponse = DeleteBotGroupResponses[keyof DeleteBotGroupResponses];
-
-export type UpdateBotGroupData = {
-    body: UpdateBotGroupRequest;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/bot-groups/{id}';
-};
-
-export type UpdateBotGroupErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_003 — Bot group not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * BOTS_004 — A group with that name already exists
-     */
-    409: ProblemDetailsDto;
-};
-
-export type UpdateBotGroupError = UpdateBotGroupErrors[keyof UpdateBotGroupErrors];
-
-export type UpdateBotGroupResponses = {
-    200: BotGroupResponseDto;
-};
-
-export type UpdateBotGroupResponse = UpdateBotGroupResponses[keyof UpdateBotGroupResponses];
-
-export type FindModelProviderCredentialsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/model-providers';
-};
-
-export type FindModelProviderCredentialsErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindModelProviderCredentialsError = FindModelProviderCredentialsErrors[keyof FindModelProviderCredentialsErrors];
-
-export type FindModelProviderCredentialsResponses = {
-    200: Array<ModelProviderCredentialResponseDto>;
-};
-
-export type FindModelProviderCredentialsResponse = FindModelProviderCredentialsResponses[keyof FindModelProviderCredentialsResponses];
-
-export type DeleteModelProviderCredentialData = {
-    body?: never;
-    path: {
-        provider: string;
-    };
-    query?: never;
-    url: '/api/v1/model-providers/{provider}';
-};
-
-export type DeleteModelProviderCredentialErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_012 — No such model provider
-     */
-    404: ProblemDetailsDto;
-};
-
-export type DeleteModelProviderCredentialError = DeleteModelProviderCredentialErrors[keyof DeleteModelProviderCredentialErrors];
-
-export type DeleteModelProviderCredentialResponses = {
-    204: void;
-};
-
-export type DeleteModelProviderCredentialResponse = DeleteModelProviderCredentialResponses[keyof DeleteModelProviderCredentialResponses];
-
-export type PutModelProviderCredentialData = {
-    body: PutModelProviderCredentialRequest;
-    path: {
-        provider: string;
-    };
-    query?: never;
-    url: '/api/v1/model-providers/{provider}';
-};
-
-export type PutModelProviderCredentialErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_012 — No such model provider
-     */
-    404: ProblemDetailsDto;
-    /**
-     * BOTS_017 — ChatGPT connects by signing in, not with a key
-     */
-    422: ProblemDetailsDto;
-    /**
-     * BOTS_011 — Model providers are not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type PutModelProviderCredentialError = PutModelProviderCredentialErrors[keyof PutModelProviderCredentialErrors];
-
-export type PutModelProviderCredentialResponses = {
-    204: void;
-};
-
-export type PutModelProviderCredentialResponse = PutModelProviderCredentialResponses[keyof PutModelProviderCredentialResponses];
-
-export type AddModelProviderKeyData = {
-    body: AddModelProviderKeyRequest;
-    path: {
-        provider: string;
-    };
-    query?: never;
-    url: '/api/v1/model-providers/{provider}/keys';
-};
-
-export type AddModelProviderKeyErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_012 — No such model provider
-     */
-    404: ProblemDetailsDto;
-    /**
-     * BOTS_049 — The provider holds as many keys as it can
-     */
-    409: ProblemDetailsDto;
-    /**
-     * BOTS_017 — ChatGPT connects by signing in, not with a key
-     */
-    422: ProblemDetailsDto;
-    /**
-     * BOTS_011 — Model providers are not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type AddModelProviderKeyError = AddModelProviderKeyErrors[keyof AddModelProviderKeyErrors];
-
-export type AddModelProviderKeyResponses = {
-    204: void;
-};
-
-export type AddModelProviderKeyResponse = AddModelProviderKeyResponses[keyof AddModelProviderKeyResponses];
-
-export type DeleteModelProviderKeyData = {
-    body?: never;
-    path: {
-        provider: string;
-        keyId: string;
-    };
-    query?: never;
-    url: '/api/v1/model-providers/{provider}/keys/{keyId}';
-};
-
-export type DeleteModelProviderKeyErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_012 — No such model provider
-     */
-    404: ProblemDetailsDto;
-};
-
-export type DeleteModelProviderKeyError = DeleteModelProviderKeyErrors[keyof DeleteModelProviderKeyErrors];
-
-export type DeleteModelProviderKeyResponses = {
-    204: void;
-};
-
-export type DeleteModelProviderKeyResponse = DeleteModelProviderKeyResponses[keyof DeleteModelProviderKeyResponses];
-
-export type ReplaceModelProviderKeyData = {
-    body: ReplaceModelProviderKeyRequest;
-    path: {
-        provider: string;
-        keyId: string;
-    };
-    query?: never;
-    url: '/api/v1/model-providers/{provider}/keys/{keyId}';
-};
-
-export type ReplaceModelProviderKeyErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_050 — Provider key not found
-     *
-     * BOTS_012 — No such model provider
-     */
-    404: ProblemDetailsDto;
-    /**
-     * BOTS_017 — ChatGPT connects by signing in, not with a key
-     */
-    422: ProblemDetailsDto;
-    /**
-     * BOTS_011 — Model providers are not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type ReplaceModelProviderKeyError = ReplaceModelProviderKeyErrors[keyof ReplaceModelProviderKeyErrors];
-
-export type ReplaceModelProviderKeyResponses = {
-    204: void;
-};
-
-export type ReplaceModelProviderKeyResponse = ReplaceModelProviderKeyResponses[keyof ReplaceModelProviderKeyResponses];
-
-export type SetDefaultModelProviderData = {
-    body?: never;
-    path: {
-        provider: string;
-    };
-    query?: never;
-    url: '/api/v1/model-providers/{provider}/default';
-};
-
-export type SetDefaultModelProviderErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_012 — No such model provider
-     */
-    404: ProblemDetailsDto;
-    /**
-     * BOTS_023 — That model provider has no key
-     */
-    409: ProblemDetailsDto;
-};
-
-export type SetDefaultModelProviderError = SetDefaultModelProviderErrors[keyof SetDefaultModelProviderErrors];
-
-export type SetDefaultModelProviderResponses = {
-    204: void;
-};
-
-export type SetDefaultModelProviderResponse = SetDefaultModelProviderResponses[keyof SetDefaultModelProviderResponses];
-
-export type StartChatgptLoginData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/model-providers/chatgpt/login';
-};
-
-export type StartChatgptLoginErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_019 / RATE_001 — ChatGPT's sign-in is busy, or this route's rate limit was reached
-     */
-    429: ProblemDetailsDto;
-    /**
-     * BOTS_020 — ChatGPT's sign-in could not be reached
-     */
-    502: ProblemDetailsDto;
-    /**
-     * BOTS_011 — Model providers are not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type StartChatgptLoginError = StartChatgptLoginErrors[keyof StartChatgptLoginErrors];
-
-export type StartChatgptLoginResponses = {
-    200: ChatgptLoginResponseDto;
-};
-
-export type StartChatgptLoginResponse = StartChatgptLoginResponses[keyof StartChatgptLoginResponses];
-
-export type PollChatgptLoginData = {
-    body: PollChatgptLoginRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/model-providers/chatgpt/login/poll';
-};
-
-export type PollChatgptLoginErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_018 — The ChatGPT sign-in expired
-     */
-    410: ProblemDetailsDto;
-    /**
-     * BOTS_019 / RATE_001 — ChatGPT's sign-in is busy, or this route's rate limit was reached
-     */
-    429: ProblemDetailsDto;
-    /**
-     * BOTS_020 — ChatGPT's sign-in could not be reached
-     */
-    502: ProblemDetailsDto;
-    /**
-     * BOTS_011 — Model providers are not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type PollChatgptLoginError = PollChatgptLoginErrors[keyof PollChatgptLoginErrors];
-
-export type PollChatgptLoginResponses = {
-    200: ChatgptLoginStatusResponseDto;
-};
-
-export type PollChatgptLoginResponse = PollChatgptLoginResponses[keyof PollChatgptLoginResponses];
 
 export type ExportBotConversationData = {
     body?: never;

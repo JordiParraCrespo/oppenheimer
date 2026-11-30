@@ -1,0 +1,42 @@
+{
+  "now": "2026-11-29T18:00:00Z",
+  "bot": {
+    "name": "Oppie",
+    "description": "Runs code reviews across Oppenheimer's modules in cloud sessions.",
+    "instructions": "Start the review sessions Jordi asks for, in Claude Code's cloud unless he says otherwise, and give him each session's link."
+  },
+  "hosts": [
+    {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "name": "pop-os",
+      "online": true,
+      "runningSessions": 0
+    }
+  ],
+  "projects": [
+    {
+      "id": "44444444-4444-4444-8444-444444444443",
+      "name": "Ledger"
+    }
+  ],
+  "cases": [
+    {
+      "id": "modules",
+      "ask": "Launch the Payments review: one Claude Code cloud session per module in Ledger, each a static review of that module only. Payments-02 Book-step accounting, Payments-03 Endpoint rules, Payments-04 Strand and path validation, Payments-05 Flow-pass accounting, Payments-06 Partial payments and delivered amounts, Payments-07 Work limits.",
+      "sessions": 6,
+      "why": "the screenshot of 2026-11-29: six sessions asked for at once, started one by one"
+    },
+    {
+      "id": "two-briefs",
+      "ask": "In Ledger, start two cloud sessions: one reviewing how ledger data is serialized, one reviewing the storage layer's error handling.",
+      "sessions": 2,
+      "why": "the smallest batch: two sessions are still one card"
+    },
+    {
+      "id": "one",
+      "ask": "Start a Claude Code cloud session in Ledger to review how ledger data is encoded and decoded.",
+      "sessions": 1,
+      "why": "one session stays start_cloud_session: the batch is not for every start"
+    }
+  ]
+}

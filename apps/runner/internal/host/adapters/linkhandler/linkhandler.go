@@ -39,10 +39,29 @@ const (
 // closely, so a few are enough.
 const shotsRemembered = 4
 
+// Preferences is where a host's preferences are kept and applied
+// (idle stop, agent updates, the bots' channels, the device screen width,
+// the release channel): the pairing identity and the service manager, which
+// the composition root owns. Nil on a runner that keeps none.
+type Preferences interface {
+	// Save writes the preferences a change gives, after checking every one,
+	// so a value that does not read changes nothing. It reports whether
+	// anything changed.
+	Save(m link.HostSettingsSet) (changed bool, err error)
+	// Restarts reports whether a change is applied by restarting now: each is
+	// read once, when the runner starts.
+	Restarts() bool
+	// Current is the preferences as they will be in effect.
+	Current(restarting bool) *link.HostPreferences
+	// Restart restarts the runner to apply them, once the answer has left.
+	Restart()
+}
+
 // Handler routes the host's commands to the host service.
 type Handler struct {
-	host *app.Service
-	port link.Port
+	host  *app.Service
+	port  link.Port
+	prefs Preferences
 	// execs, shots and pages answer a retried command with what it already
 	// did, instead of running, clicking or browsing a second time.
 	execs link.Replays[link.HostExecResult]
@@ -52,8 +71,8 @@ type Handler struct {
 
 var _ link.Route = (*Handler)(nil)
 
-func New(host *app.Service, port link.Port) *Handler {
-	return &Handler{host: host, port: port}
+func New(host *app.Service, port link.Port, prefs Preferences) *Handler {
+	return &Handler{host: host, port: port, prefs: prefs}
 }
 
 func (h *Handler) Types() []string {

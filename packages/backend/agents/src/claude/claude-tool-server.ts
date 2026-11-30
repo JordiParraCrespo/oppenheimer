@@ -63,6 +63,9 @@ export function createToolServer(
       name: tool.name,
       description: tool.description,
       inputSchema: { type: 'object' as const, ...tool.inputSchema },
+      // Claude Code runs a turn's calls side by side only when every one of
+      // them says it only reads; without the hint it runs them one by one.
+      ...(tool.readOnly ? { annotations: { readOnlyHint: true } } : {}),
       // A tool that may not wait is loaded up front; the rest Claude Code may
       // defer behind its tool search (`claudeToolSearch`).
       ...(tool.deferrable ? {} : { _meta: { 'anthropic/alwaysLoad': true } }),

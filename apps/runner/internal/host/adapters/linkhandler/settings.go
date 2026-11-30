@@ -6,7 +6,8 @@ package linkhandler
 // exec` do; and the control plane sends the account's "Show sessions in the
 // Claude app" as remoteControl, at each hello and when it changes. Answered
 // with `host.settings`, what the host now allows, or `command.failed` with
-// the code of the file that could not be written.
+// the code of the file that could not be written. The console's choices for
+// the host's preferences ride the same message (Preferences, below).
 
 import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
@@ -38,10 +39,24 @@ func (h *Handler) setSettings(m link.HostSettingsSet) {
 			return
 		}
 	}
+	changed := false
+	if h.prefs != nil {
+		saved, err := h.prefs.Save(m)
+		if err != nil {
+			h.port.Fail(m.CommandID, err)
+			return
+		}
+		changed = saved
+	}
 	settings, err := h.host.ApplySettings(change)
 	if err != nil {
 		h.port.Fail(m.CommandID, err)
 		return
+	}
+	restarting := changed && h.prefs.Restarts()
+	var preferences *link.HostPreferences
+	if h.prefs != nil {
+		preferences = h.prefs.Current(restarting)
 	}
 	allow := settings.Exec.Allow
 	if allow == nil {
@@ -52,7 +67,11 @@ func (h *Handler) setSettings(m link.HostSettingsSet) {
 		Browser: switchWord(settings.Browser), Computer: switchWord(settings.Computer),
 		ExecMode: string(settings.Exec.Mode), ExecAllow: allow,
 		RemoteControl: h.remoteControlWord(),
+		Preferences:   preferences,
 	})
+	if restarting {
+		go h.prefs.Restart()
+	}
 }
 
 // remoteControlWord is the switch as the answer reports it, "" (left out)

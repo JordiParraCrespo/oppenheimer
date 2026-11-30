@@ -16,6 +16,7 @@
  * ['hosts', 'detail', id, 'folders']          folderLists(id)
  * ['hosts', 'detail', id, 'folders', path]    folders(id, path)                one directory; null is home
  * ['hosts', 'detail', id, 'folder-search', text]   folderSearch(id, text)    the picker's search; null asks nothing
+ * ['hosts', 'detail', id, 'preferences']      preferences(id)                  its settings, asked of its runner
  * ```
  *
  * A pairing detail's `queryFn` mints: refetching it issues a new token under
@@ -37,4 +38,6 @@ export const hostsKeys = {
   folders: (id: string, path: string | null) => [...hostsKeys.folderLists(id), path] as const,
   folderSearch: (id: string, text: string | null) =>
     [...hostsKeys.detail(id), 'folder-search', text] as const,
+  // Asked of the host's runner live; never persisted.
+  preferences: (id: string) => [...hostsKeys.detail(id), 'preferences'] as const,
 };
