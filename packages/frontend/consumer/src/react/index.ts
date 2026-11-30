@@ -179,9 +179,9 @@ export {
   useSuspenseCloudAgentStatus,
 } from './cloud-agents.queries';
 export { useHostDesktop } from './hosts.desktop';
+export { type HostFolderPicker, useHostFolderPicker } from './hosts.folder-picker';
 export { type HostPairingFlow, useHostPairing } from './hosts.pairing';
 export {
-  useHostFolderSearch,
   useHostFolders,
   useHostPresence,
   useHosts,

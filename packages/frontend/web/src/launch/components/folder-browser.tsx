@@ -15,12 +15,12 @@ import {
   LoaderCircle,
   RotateCw,
 } from '@oppenheimer/design-system-web/icons';
-import type { HostFolderSearch, HostFolders } from '@oppenheimer/frontend-consumer';
-import { compactAge } from '@oppenheimer/frontend-web';
+import { folderInput, leafOf, shortenPath } from '@oppenheimer/shared/sessions';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { compactAge } from '../../i18n';
 import { folderView } from '../lib/folder-browse';
-import { folderInput, leafOf, shortenPath } from '../lib/folder-path';
+import type { FolderListing, FolderSearchResult } from '../lib/folder-listing';
 import { FolderRow } from './folder-row';
 
 /**
@@ -54,14 +54,14 @@ export function FolderBrowser({
   hostName: string;
   /** The host's home, once any listing has said it. */
   home: string | null;
-  listing: HostFolders | undefined;
+  listing: FolderListing | undefined;
   /** The host said the folder typed does not exist, or is a file. */
   missing: boolean;
   loading: boolean;
   /** Why the host could not list it (offline, an old runner, no answer). */
   failure?: string;
   /** What the host found under home for the bare name typed, once it answered. */
-  search?: HostFolderSearch;
+  search?: FolderSearchResult;
   /** A search for what is typed is on its way. */
   searching?: boolean;
   /** Why the host could not search, said where the results would be. */
@@ -88,15 +88,15 @@ export function FolderBrowser({
 
   const emptyText =
     view.empty === 'missing'
-      ? t('sessions.new.folder.emptyMissing', { dir: view.dir, host: hostName })
+      ? t('common.launch.folder.emptyMissing', { dir: view.dir, host: hostName })
       : view.empty === 'filtered'
-        ? t('sessions.new.folder.emptyFiltered', { dir: view.dir, fragment: view.fragment })
-        : t('sessions.new.folder.emptyNone');
+        ? t('common.launch.folder.emptyFiltered', { dir: view.dir, fragment: view.fragment })
+        : t('common.launch.folder.emptyNone');
   const footNote = !view.target
-    ? t('sessions.new.folder.footMissing')
+    ? t('common.launch.folder.footMissing')
     : view.target.branch
-      ? t('sessions.new.folder.footRepository', { branch: view.target.branch })
-      : t('sessions.new.folder.footFolder');
+      ? t('common.launch.folder.footRepository', { branch: view.target.branch })
+      : t('common.launch.folder.footFolder');
 
   /** Moves to another folder, as against typing towards one. */
   function open(path: string) {
@@ -125,12 +125,12 @@ export function FolderBrowser({
           trailing={
             home ? (
               <span className="shrink-0 truncate text-micro text-fg-subtle">
-                {t('sessions.new.folder.homeHint', { home })}
+                {t('common.launch.folder.homeHint', { home })}
               </span>
             ) : null
           }
-          placeholder={t('sessions.new.folder.inputPlaceholder')}
-          aria-label={t('sessions.new.folder.input')}
+          placeholder={t('common.launch.folder.inputPlaceholder')}
+          aria-label={t('common.launch.folder.input')}
           spellCheck={false}
           className="font-mono text-xs"
         />
@@ -139,15 +139,15 @@ export function FolderBrowser({
           {view.up !== null ? (
             <IconButton
               size="sm"
-              aria-label={t('sessions.new.folder.up')}
-              title={t('sessions.new.folder.up')}
+              aria-label={t('common.launch.folder.up')}
+              title={t('common.launch.folder.up')}
               onClick={() => open(folderInput(view.up ?? '/'))}
             >
               <ChevronLeft />
             </IconButton>
           ) : null}
           <nav
-            aria-label={t('sessions.new.folder.crumbs')}
+            aria-label={t('common.launch.folder.crumbs')}
             className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5 font-mono text-xs"
           >
             {view.crumbs.map((crumb, index) => (
@@ -169,15 +169,15 @@ export function FolderBrowser({
         </div>
 
         <ChipSelectList
-          aria-label={t('sessions.new.folder.label')}
+          aria-label={t('common.launch.folder.label')}
           loading={loading}
-          loadingText={t('sessions.new.folder.loading')}
+          loadingText={t('common.launch.folder.loading')}
           className="max-h-62"
         >
           {recent.length > 0 ? (
             <div className="mb-1 flex flex-col border-b border-border-subtle pb-1">
               <span className="px-2.5 pt-1.5 pb-1 text-micro font-medium text-fg-subtle uppercase">
-                {t('sessions.new.folder.recent', { host: hostName })}
+                {t('common.launch.folder.recent', { host: hostName })}
               </span>
               {recent.map((folder) => {
                 const age = compactAge(folder.lastUsedAt, now);
@@ -226,7 +226,7 @@ export function FolderBrowser({
               data-slot="folder-search"
             >
               <span className="px-2.5 pt-1.5 pb-1 text-micro font-medium text-fg-subtle uppercase">
-                {t('sessions.new.folder.searchHeading')}
+                {t('common.launch.folder.searchHeading')}
               </span>
               {found.map((entry) => (
                 <FolderRow
@@ -241,7 +241,7 @@ export function FolderBrowser({
               ))}
               {search?.truncated ? (
                 <span className="px-2.5 py-1.5 text-micro text-fg-subtle">
-                  {t('sessions.new.folder.searchTruncated')}
+                  {t('common.launch.folder.searchTruncated')}
                 </span>
               ) : null}
             </div>
@@ -270,7 +270,7 @@ export function FolderBrowser({
               data-slot="folder-search"
             >
               <LoaderCircle className="size-3.5 shrink-0 motion-safe:animate-spin" />
-              {t('sessions.new.folder.searching')}
+              {t('common.launch.folder.searching')}
             </div>
           ) : null}
         </ChipSelectList>
@@ -287,8 +287,8 @@ export function FolderBrowser({
           }}
         >
           {view.target
-            ? t('sessions.new.folder.use', { name: leafOf(shown(view.target.path)) })
-            : t('sessions.new.folder.useNone')}
+            ? t('common.launch.folder.use', { name: leafOf(shown(view.target.path)) })
+            : t('common.launch.folder.useNone')}
         </Button>
       </div>
     </div>

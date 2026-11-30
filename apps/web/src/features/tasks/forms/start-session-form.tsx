@@ -70,6 +70,7 @@ export function StartSessionForm({
   homeOffline,
   account,
   branch,
+  folder,
   favourites,
   onFavouritesChange,
   voice,
@@ -104,6 +105,12 @@ export function StartSessionForm({
     value: string | null,
     onValueChange: (branch: string) => void,
   ) => ReactNode;
+  /** The folder chip for the picked host, with no repository; null is the host's home. */
+  folder: (
+    hostId: string,
+    value: string | null,
+    onValueChange: (path: string) => void,
+  ) => ReactNode;
   /** The engine picker's starred models, New session's. */
   favourites: readonly string[];
   onFavouritesChange: (favourites: string[]) => void;
@@ -122,6 +129,7 @@ export function StartSessionForm({
   const promptEmpty = useWatch({ control, name: 'prompt', compute: (prompt) => !prompt.trim() });
   const repositoryId = useWatch({ control, name: 'repository' });
   const noRepository = repositoryId === null;
+  const folderPicked = useWatch({ control, name: 'folder', compute: (path) => path !== null });
   const picked = repositories.find((row) => row.key === repositoryId);
   const agent = useWatch({ control, name: 'agent' });
   const rule = AUTOMATION_PLACE_RULES[place];
@@ -129,6 +137,7 @@ export function StartSessionForm({
     place,
     promptEmpty,
     noRepository,
+    folderPicked,
     hasHosts: hosts.length > 0,
     hostOnline: hostId && rule.host !== null ? online(hostId) : null,
   });
@@ -167,7 +176,11 @@ export function StartSessionForm({
             if (!next) return;
             const leftVendor = isVendorPlace(place);
             setValue('place', next.place);
-            if (next.hostId) setValue('hostId', next.hostId);
+            if (next.hostId && next.hostId !== hostId) {
+              setValue('hostId', next.hostId);
+              // A folder belongs to one host.
+              setValue('folder', null);
+            }
             const agent = agentFor(next.place, getValues('agent'));
             // A model of another agent, or of the vendor's, does not carry over.
             if (isVendorPlace(next.place)) setValue('model', null);
@@ -211,6 +224,13 @@ export function StartSessionForm({
             />
           )}
         />
+        {noRepository && rule.host === 'runs' && hostId ? (
+          <Controller
+            control={control}
+            name="folder"
+            render={({ field }) => <>{folder(hostId, field.value, field.onChange)}</>}
+          />
+        ) : null}
         {picked ? (
           <Controller
             control={control}

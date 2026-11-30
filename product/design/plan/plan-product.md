@@ -125,7 +125,12 @@ for, and a session is where it gets done.
   the default for a project with none: on a host the session is a folder
   session in the host's home, as Open terminal starts (`../sessions/session-places.md` §3), so an
   offline host, which cannot say where home is, holds the start. A cloud
-  starts from a repository, so there it is not offered.
+  starts from a repository, so there it is not offered. Since 2026-11-30
+  it reads **Folder on host**, as New session's place does, and brings
+  New session's folder chip: the host's folders read through its runner,
+  opening on home (`~`), and the session opens in the folder picked,
+  as it is, nothing cloned. A folder picked needs no word from the host
+  about home, so an offline host queues it like any other start.
 - **One status rule for attaching a session.** Start and Link existing
   both link the session, and both move a task that is in To do (Later, before 2026-11-05)
   to **In progress**; In progress and Done stay as they are. So a card

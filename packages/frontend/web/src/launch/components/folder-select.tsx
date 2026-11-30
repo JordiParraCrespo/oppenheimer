@@ -42,8 +42,8 @@ export function FolderSelect({
             icon={open ? <FolderOpen /> : <Folder />}
             open={open}
             variant={variant}
-            placeholder={t('sessions.new.folder.placeholder')}
-            aria-label={t('sessions.new.folder.label')}
+            placeholder={t('common.launch.folder.placeholder')}
+            aria-label={t('common.launch.folder.label')}
             title={title}
           >
             {label ? (

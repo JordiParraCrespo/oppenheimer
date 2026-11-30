@@ -52,6 +52,7 @@ function values(overrides: Partial<StartSessionValues> = {}): StartSessionValues
     permission: 'auto',
     effort: null,
     branch: null,
+    folder: null,
     ...overrides,
   };
 }
@@ -139,6 +140,12 @@ describe('the body Start session sends', () => {
     expect(toStartSession({ ...none, place: 'claude-cloud' }, repositories)).toBeNull();
     expect(toStartSession({ ...none, place: 'cursor' }, repositories)).toBeNull();
   });
+
+  it('opens a session with no repository in the folder picked on the host', () => {
+    expect(
+      toStartSession(values({ repository: null, folder: '/home/me/code/atlas' }), repositories),
+    ).toMatchObject({ session: { hostId: 'h-1', folder: '/home/me/code/atlas' } });
+  });
 });
 
 describe('the repositories Start session offers', () => {
@@ -216,6 +223,10 @@ describe('whether Start session can start', () => {
       queues: false,
     });
     expect(startReadiness({ ...ready, noRepository: true })).toEqual({ hold: null, queues: false });
+    // A folder picked needs no word from the host about home: it is queued.
+    expect(
+      startReadiness({ ...ready, hostOnline: false, noRepository: true, folderPicked: true }),
+    ).toEqual({ hold: null, queues: true });
   });
 
   it('holds a cloud start without a task or a repository, and any start with no host to run it', () => {

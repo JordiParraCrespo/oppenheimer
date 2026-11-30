@@ -1,8 +1,8 @@
-import type { HostFolders } from '@oppenheimer/frontend-consumer';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { type ComponentProps, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FolderBrowser } from '../components/folder-browser';
+import type { FolderListing } from '../lib/folder-listing';
+import { FolderBrowser } from './folder-browser';
 
 /**
  * New session's folder picker, given what the host listed: it narrows as a
@@ -23,7 +23,7 @@ afterEach(cleanup);
 
 const NOW = Date.parse('2026-10-14T12:00:00Z');
 
-const HOME_LISTING: HostFolders = {
+const HOME_LISTING: FolderListing = {
   path: '/home/jordi',
   parent: '/home',
   home: '/home/jordi',
@@ -59,7 +59,7 @@ function Harness(props: Partial<ComponentProps<typeof FolderBrowser>> & { initia
 
 const field = () => screen.getByRole<HTMLInputElement>('combobox');
 const useButton = () =>
-  screen.getByRole<HTMLButtonElement>('button', { name: /^sessions\.new\.folder\.use/ });
+  screen.getByRole<HTMLButtonElement>('button', { name: /^common\.launch\.folder\.use/ });
 
 describe('FolderBrowser', () => {
   it('lists the folders of home, the recent ones above them, and uses home itself', () => {
@@ -69,7 +69,7 @@ describe('FolderBrowser', () => {
     expect(screen.getByText('code')).toBeDefined();
     expect(screen.getByText('~/code/ledger')).toBeDefined();
     expect(screen.getByText('common.relative.hour{"count":2}')).toBeDefined();
-    expect(screen.getByText('sessions.new.folder.footFolder')).toBeDefined();
+    expect(screen.getByText('common.launch.folder.footFolder')).toBeDefined();
 
     fireEvent.click(useButton());
     expect(onUse).toHaveBeenCalledWith('/home/jordi');
@@ -94,7 +94,7 @@ describe('FolderBrowser', () => {
     expect(screen.queryByText('~/code/ledger')).toBeNull();
     // `no` is not a folder yet: nothing to use.
     expect(useButton().disabled).toBe(true);
-    expect(screen.getByText('sessions.new.folder.footMissing')).toBeDefined();
+    expect(screen.getByText('common.launch.folder.footMissing')).toBeDefined();
   });
 
   it('narrows to names that hold what is typed, those that start with it first', () => {
@@ -127,10 +127,10 @@ describe('FolderBrowser', () => {
       />,
     );
 
-    expect(screen.getByText('sessions.new.folder.searchHeading')).toBeDefined();
+    expect(screen.getByText('common.launch.folder.searchHeading')).toBeDefined();
     expect(screen.getAllByText('~/notes')).toBeDefined();
     expect(screen.queryByText(/emptyFiltered/)).toBeNull();
-    expect(screen.getByText('sessions.new.folder.searchTruncated')).toBeDefined();
+    expect(screen.getByText('common.launch.folder.searchTruncated')).toBeDefined();
 
     fireEvent.click(screen.getByText('~/code/acme/billing'));
     expect(field().value).toBe('~/code/acme/billing/');
@@ -139,7 +139,7 @@ describe('FolderBrowser', () => {
   it('says it is searching, not that nothing matched, while the host looks', () => {
     render(<Harness initial="zz" searching />);
 
-    expect(screen.getByText('sessions.new.folder.searching')).toBeDefined();
+    expect(screen.getByText('common.launch.folder.searching')).toBeDefined();
     expect(screen.queryByText(/emptyFiltered/)).toBeNull();
   });
 
@@ -161,7 +161,7 @@ describe('FolderBrowser', () => {
     );
 
     expect(screen.queryByText(/emptyFiltered/)).toBeNull();
-    expect(screen.queryByText('sessions.new.folder.searchHeading')).toBeNull();
+    expect(screen.queryByText('common.launch.folder.searchHeading')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
     expect(onRetrySearch).toHaveBeenCalled();
   });
@@ -170,7 +170,7 @@ describe('FolderBrowser', () => {
     render(<Harness initial="~/zz" />);
 
     expect(
-      screen.getByText('sessions.new.folder.emptyFiltered{"dir":"~","fragment":"zz"}'),
+      screen.getByText('common.launch.folder.emptyFiltered{"dir":"~","fragment":"zz"}'),
     ).toBeDefined();
   });
 
@@ -178,7 +178,7 @@ describe('FolderBrowser', () => {
     const onUse = vi.fn();
     render(<Harness initial="~/atlas" onUse={onUse} />);
 
-    expect(screen.getByText('sessions.new.folder.footRepository{"branch":"main"}')).toBeDefined();
+    expect(screen.getByText('common.launch.folder.footRepository{"branch":"main"}')).toBeDefined();
     fireEvent.keyDown(field(), { key: 'Enter' });
     expect(onUse).toHaveBeenCalledWith('/home/jordi/atlas');
   });
@@ -197,7 +197,7 @@ describe('FolderBrowser', () => {
     fireEvent.click(screen.getByRole('button', { name: 'code' }));
     expect(field().value).toBe('~/code/');
 
-    fireEvent.click(screen.getByRole('button', { name: 'sessions.new.folder.up' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common.launch.folder.up' }));
     expect(field().value).toBe('~');
   });
 
@@ -205,7 +205,7 @@ describe('FolderBrowser', () => {
     render(<Harness initial="~/gone/" listing={undefined} missing />);
 
     expect(
-      screen.getByText('sessions.new.folder.emptyMissing{"dir":"~/gone","host":"studio"}'),
+      screen.getByText('common.launch.folder.emptyMissing{"dir":"~/gone","host":"studio"}'),
     ).toBeDefined();
     expect(useButton().disabled).toBe(true);
   });
@@ -214,7 +214,7 @@ describe('FolderBrowser', () => {
     const empty = { ...HOME_LISTING, path: '/home/jordi/notes', entries: [], recent: [] };
     render(<Harness initial="~/notes/" listing={empty} />);
 
-    expect(screen.getByText('sessions.new.folder.emptyNone')).toBeDefined();
+    expect(screen.getByText('common.launch.folder.emptyNone')).toBeDefined();
     expect(useButton().disabled).toBe(false);
   });
 
