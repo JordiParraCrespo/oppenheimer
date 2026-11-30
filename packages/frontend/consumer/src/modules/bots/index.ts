@@ -3,6 +3,7 @@ export {
   BotDocumentEntity,
   BotDocumentRevisionEntity,
   BotEntity,
+  type BotFollowUp,
   BotGroupEntity,
   BotMemoryFactEntity,
   BotRoutineEntity,

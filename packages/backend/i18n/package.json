@@ -17,7 +17,8 @@
     "clean": "rm -rf dist",
     "lint": "biome check src/",
     "test": "vitest run --passWithNoTests",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "arch": "depcruise src --config .dependency-cruiser.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.28"
@@ -27,6 +28,7 @@
     "@types/node": "^22.20.1",
     "reflect-metadata": "^0.2.2",
     "typescript": "^6.0.3",
-    "vitest": "^5.0.0"
+    "vitest": "^5.0.0",
+    "dependency-cruiser": "^18.1.0"
   }
 }

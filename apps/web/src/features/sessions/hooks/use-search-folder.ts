@@ -1,6 +1,6 @@
 import { useHostFolders } from '@oppenheimer/frontend-consumer/react';
+import { expandPath } from '@oppenheimer/shared/sessions';
 import { useEffect, useRef } from 'react';
-import { expandPath } from '../lib/folder-path';
 
 /**
  * Turn an address's `?path=~/…` into the host's absolute path once the host

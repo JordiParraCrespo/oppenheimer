@@ -28,6 +28,7 @@ import {
   toStartSession,
 } from '../lib/start-session';
 import { StartSessionBranch } from './start-session-branch';
+import { StartSessionFolder } from './start-session-folder';
 
 /**
  * Start session's form, in `StartSessionDialog`'s `QueryState.Data`: it reads
@@ -89,6 +90,9 @@ export function StartSessionDraft({ taskId, onClose }: { taskId: string; onClose
         voice={voice}
         branch={(repository, value, onValueChange) => (
           <StartSessionBranch repository={repository} value={value} onValueChange={onValueChange} />
+        )}
+        folder={(hostId, value, onValueChange) => (
+          <StartSessionFolder hostId={hostId} value={value} onValueChange={onValueChange} />
         )}
         favourites={favourites}
         onFavouritesChange={setFavourites}

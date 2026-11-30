@@ -30,6 +30,7 @@ export const botsKeys = {
   goal: (id: string) => [...botsKeys.detail(id), 'goal'] as const,
   usage: (id: string) => [...botsKeys.detail(id), 'usage'] as const,
   loop: (id: string) => [...botsKeys.detail(id), 'loop'] as const,
+  followUps: (id: string) => [...botsKeys.detail(id), 'follow-ups'] as const,
   suggestion: (id: string) => [...botsKeys.detail(id), 'suggestion'] as const,
   routines: (id: string) => [...botsKeys.detail(id), 'routines'] as const,
   routineList: (id: string) => [...botsKeys.routines(id), 'list'] as const,

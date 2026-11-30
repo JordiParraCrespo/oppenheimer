@@ -1,5 +1,5 @@
 /**
- * Paths as New session's folder picker writes and reads them. The host's own
+ * Paths as the folder picker (New session, Start session) writes and reads them. The host's own
  * paths are absolute; the picker shows the ones under the home directory as
  * `~/…`, the way a shell does, and takes `~` back from whoever types it. Pure:
  * the home comes from the host's listing (`useHostFolders`).

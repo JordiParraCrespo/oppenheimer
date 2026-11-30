@@ -286,6 +286,24 @@ export function useBotActiveTurn(id: string): BotTurnEntity | null {
   return data ?? null;
 }
 
+/**
+ * The conversation for a reader that draws nothing while it loads (the
+ * activity panel beside the chat, which the chat's own read already fills):
+ * `null` until it lands.
+ */
+export function useBotConversation(id: string): BotConversationEntity | null {
+  const app = useConsumerApp();
+  const queryClient = useQueryClient();
+  const sendings = useBotSendings(id);
+  const older = useBotOlderMessages(id);
+  const { data } = useQuery<BotConversationEntity, Error, BotConversationEntity>({
+    ...conversationQuery(app, queryClient, id),
+    // With the older pages the reader scrolled up into, as the transcript has them.
+    select: (conversation) => withBotSendings(withOlderMessages(conversation, older), sendings),
+  });
+  return data ?? null;
+}
+
 const NO_WAITING: readonly BotWaitingMessage[] = [];
 
 /**
@@ -332,22 +350,26 @@ export function useBotRoomLeft(id: string): BotRoomLeft {
 }
 
 /**
- * The chat read again, and its goal and loop (a line or a turn may have set,
- * moved or ended either); when a turn has ended, the bot too (its last activity moved),
+ * The chat read again, and its goal, loop and follow-ups (a line or a turn may
+ * have set, moved or ended any of them); when a turn has ended, the bot too (its last activity moved),
  * its Needs input card (the turn may have raised one), its usage (an open
  * `/usage` card counts the turn) and the composer's suggestion (it answers the
- * bot's last words).
+ * bot's last words) and its routines (the turn may have run, saved or deleted one).
  */
 function refetchChat(queryClient: QueryClient, id: string, ended: boolean): Promise<unknown> {
   const reads = [
     queryClient.invalidateQueries({ queryKey: botsKeys.conversation(id) }),
     queryClient.invalidateQueries({ queryKey: botsKeys.goal(id) }),
     queryClient.invalidateQueries({ queryKey: botsKeys.loop(id) }),
+    queryClient.invalidateQueries({ queryKey: botsKeys.followUps(id) }),
   ];
   if (ended) {
     reads.push(queryClient.invalidateQueries({ queryKey: botsKeys.lists() }));
     reads.push(queryClient.invalidateQueries({ queryKey: botsKeys.approvals(id) }));
     reads.push(queryClient.invalidateQueries({ queryKey: botsKeys.usage(id) }));
+    // A turn may have run a routine, or saved, changed or deleted one: the
+    // activity panel's next runs and the Routines tab follow it.
+    reads.push(queryClient.invalidateQueries({ queryKey: botsKeys.routines(id) }));
     // Reset, not just marked stale: the guess at an answer to the bot's earlier words is never shown beside its new ones.
     reads.push(queryClient.resetQueries({ queryKey: botsKeys.suggestion(id) }));
   }

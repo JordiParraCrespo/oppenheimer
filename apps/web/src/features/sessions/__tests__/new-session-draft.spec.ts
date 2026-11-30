@@ -1,5 +1,5 @@
+import { rememberFolder } from '@oppenheimer/frontend-web';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { rememberFolder } from '../lib/folder-memory';
 import { initialDraft, onlyFields, openDraft, rememberDraft } from '../lib/new-session-draft';
 import { defaultModelFor } from '../lib/session-options';
 

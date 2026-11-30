@@ -7,7 +7,7 @@ import {
   parentOf,
   parseFolderInput,
   shortenPath,
-} from '../lib/folder-path';
+} from '../folder-path.js';
 
 /**
  * The folder picker shows a host's paths under its home as `~/…` and takes
