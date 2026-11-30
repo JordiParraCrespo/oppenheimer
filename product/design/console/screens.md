@@ -179,7 +179,13 @@
   chip sits over the box, apart from the row, because picking a project
   offers the rest; it starts on the workspace's **Unassigned** project,
   which is where a session that names none is listed, so the chip and
-  the session never disagree. Its foot action is **New project…**, a
+  the session never disagree. Beside it, the **name field** (added
+  2026-11-30): "Name (optional)" in the chip's muted style. Left empty,
+  nothing is sent and the session is named from its conversation
+  (`design/foundations/control-plane.md`); a name typed there is sent
+  with the create, trimmed, as the person's own, and never replaced. It
+  starts empty on every visit: a name belongs to one session, so it is
+  not remembered like the chips' choices. The project chip's foot action is **New project…**, a
   dialog over the console: the name; Repositories as a field that
   adds one at a time from the App's list (`RepositoryAddField`), whose
   pane ends in the same **Manage repository access** row as the

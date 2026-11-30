@@ -260,6 +260,15 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+/** The task's box: the one text area, beside the name field's input. */
+function taskField(): HTMLTextAreaElement {
+  const [field] = screen
+    .getAllByRole('textbox')
+    .filter((each): each is HTMLTextAreaElement => each instanceof HTMLTextAreaElement);
+  if (!field) throw new Error('no task field');
+  return field;
+}
+
 describe('NewSessionForm', () => {
   it('renders only the engine button when an effort is picked', () => {
     fireEvent.click(screen.getByRole('button', { name: 'effort' }));
@@ -325,8 +334,15 @@ describe('NewSessionForm', () => {
     expect(rendered()).toEqual(['project']);
   });
 
+  it('renders no chip while a name is being typed', () => {
+    const name = screen.getByRole('textbox', { name: 'sessions.new.name.label' });
+    fireEvent.change(name, { target: { value: 'C' } });
+    fireEvent.change(name, { target: { value: 'Checkout' } });
+    expect(rendered()).toEqual([]);
+  });
+
   it('renders no chip while the task is being typed', () => {
-    const textarea = screen.getByRole('textbox');
+    const textarea = taskField();
     fireEvent.change(textarea, { target: { value: 'F' } });
     fireEvent.change(textarea, { target: { value: 'Fix' } });
     expect(rendered()).toEqual([]);
@@ -336,7 +352,7 @@ describe('NewSessionForm', () => {
   describe('the send gate', () => {
     function composer() {
       return {
-        field: screen.getByRole<HTMLTextAreaElement>('textbox'),
+        field: taskField(),
         send: screen.getByRole<HTMLButtonElement>('button', { name: 'sessions.new.composer.send' }),
       };
     }
@@ -415,7 +431,7 @@ describe('NewSessionForm', () => {
         screen.getByRole<HTMLButtonElement>('button', { name: 'sessions.new.composer.send' });
       fireEvent.click(screen.getByRole('button', { name: 'where' }));
       fireEvent.click(screen.getByRole('button', { name: 'host' }));
-      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Tidy the notes' } });
+      fireEvent.change(taskField(), { target: { value: 'Tidy the notes' } });
       expect(send().disabled).toBe(true);
 
       fireEvent.click(screen.getByRole('button', { name: 'folder:use' }));
@@ -471,7 +487,7 @@ describe('NewSessionForm', () => {
       fireEvent.click(screen.getByRole('button', { name: 'where' }));
       fireEvent.click(screen.getByRole('button', { name: 'host' }));
       fireEvent.click(screen.getByRole('button', { name: 'folder:use' }));
-      const textarea = screen.getByRole('textbox');
+      const textarea = taskField();
       fireEvent.change(textarea, { target: { value: 'Fix the wallet' } });
       await act(async () =>
         fireEvent.click(screen.getByRole('button', { name: 'sessions.new.composer.send' })),
@@ -505,7 +521,7 @@ describe('NewSessionForm', () => {
       fireEvent.click(screen.getByRole('button', { name: 'where' }));
       fireEvent.click(screen.getByRole('button', { name: 'host' }));
       fireEvent.click(screen.getByRole('button', { name: 'folder:use' }));
-      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Fix the wallet' } });
+      fireEvent.change(taskField(), { target: { value: 'Fix the wallet' } });
       await act(async () =>
         fireEvent.click(screen.getByRole('button', { name: 'sessions.new.composer.send' })),
       );

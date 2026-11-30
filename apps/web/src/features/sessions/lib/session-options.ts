@@ -437,7 +437,8 @@ export function hasPlace(draft: Pick<NewSessionDraft, 'where' | 'scope' | 'folde
  * on one. The project is the caller's to have checked, as for a host session.
  */
 export function toStartCloudInput(
-  draft: Pick<NewSessionDraft, 'cloudProvider' | 'cloudModel' | 'projectId' | 'scope'>,
+  draft: Pick<NewSessionDraft, 'cloudProvider' | 'cloudModel' | 'projectId' | 'scope'> &
+    Partial<Pick<NewSessionDraft, 'name'>>,
   prompt: string,
 ): StartCloudSessionInput | null {
   if (!draft.cloudProvider || !prompt.trim()) return null;
@@ -448,6 +449,7 @@ export function toStartCloudInput(
     checkout,
     prompt,
     ...(draft.projectId ? { projectId: draft.projectId } : {}),
+    ...(draft.name?.trim() ? { name: draft.name.trim() } : {}),
     ...(draft.cloudModel ? { model: draft.cloudModel } : {}),
   };
 }
@@ -474,7 +476,8 @@ export function toCreateInput(
     | 'permission'
     | 'efforts'
     | 'codexEnvironment'
-  >,
+  > &
+    Partial<Pick<NewSessionDraft, 'name'>>,
   extras: { prompt: string; attachmentIds: readonly string[] },
 ): CreateSessionInput | null {
   // A vendor's cloud is launched by `POST /sessions/cloud`, with no host.
@@ -483,6 +486,7 @@ export function toCreateInput(
     hostId: draft.hostId,
     agent: draft.agent,
     ...(draft.projectId ? { projectId: draft.projectId } : {}),
+    ...(draft.name?.trim() ? { name: draft.name.trim() } : {}),
     launch: toLaunchInput(draft),
     ...(extras.prompt ? { prompt: extras.prompt } : {}),
     ...(extras.attachmentIds.length > 0 ? { attachmentIds: [...extras.attachmentIds] } : {}),
