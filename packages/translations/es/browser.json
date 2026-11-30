@@ -2401,7 +2401,6 @@
         "waiting_many": "{{count}} novedades, cuando termines",
         "activity": "Actividad · último día",
         "nothingToday": "Nada en el último día",
-        "openFeed": "Abrir todo lo que ha pasado",
         "merged_one": "{{count}} pull request fusionada",
         "merged_other": "{{count}} pull requests fusionadas",
         "merged_many": "{{count}} pull requests fusionadas",
@@ -2437,11 +2436,11 @@
             "told": "Te lo dijo",
             "quiet": "Nada nuevo",
             "failed": "Falló",
-            "stopped": "Detenido"
+            "stopped": "Detenido",
+            "noted": "Hecho"
           },
           "routine": "La rutina «{{name}}» se ejecutó",
           "task": "La tarea «{{title}}» cambió",
-          "dream": "Ordenó su memoria",
           "loop": "Ejecución {{run}} del bucle",
           "goal": "Objetivo: continuación {{step}}"
         }

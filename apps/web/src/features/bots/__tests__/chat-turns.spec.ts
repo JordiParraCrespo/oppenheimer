@@ -477,6 +477,18 @@ describe('a wake of any kind while the tool calls are hidden', () => {
     expect(t3?.answer.map((row) => row.id)).toEqual(['r3']);
   });
 
+  it('leaves out a dream outside any turn whole, so the next turn keeps its day', () => {
+    // What breaks this: an empty block standing where the overnight dream was,
+    // with no time of its own, so the next morning's turn lost its day divider.
+    const dreamt = chatTurns(
+      conversation(
+        [event('d1', null, { kind: 'dream', activity: 'dreamed' }), message('m1', 't9', 'user')],
+        [done('t9')],
+      ),
+    );
+    expect(visibleTurns(dreamt, false).map((block) => block.key)).toEqual(['t9']);
+  });
+
   it('keeps the line of a loop that stopped', () => {
     const hidden = visibleTurns(blocks, false);
     expect(hidden.some((block) => block.asked.some((row) => row.id === 'e4'))).toBe(true);

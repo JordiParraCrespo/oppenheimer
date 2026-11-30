@@ -2340,7 +2340,6 @@
         "waiting_other": "{{count}} updates, after you're done",
         "activity": "Activity · last day",
         "nothingToday": "Nothing in the last day",
-        "openFeed": "Open everything that happened",
         "merged_one": "{{count}} pull request merged",
         "merged_other": "{{count}} pull requests merged",
         "pullRequests_one": "{{count}} pull request update",
@@ -2369,11 +2368,11 @@
             "told": "Told you",
             "quiet": "Nothing new",
             "failed": "Failed",
-            "stopped": "Stopped"
+            "stopped": "Stopped",
+            "noted": "Done"
           },
           "routine": "Routine “{{name}}” ran",
           "task": "Task “{{title}}” changed",
-          "dream": "Tidied its memory",
           "loop": "Loop run {{run}}",
           "goal": "Goal: continuation {{step}}"
         }

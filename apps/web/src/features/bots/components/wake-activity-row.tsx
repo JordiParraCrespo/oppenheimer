@@ -27,6 +27,7 @@ const OUTCOME_STATE = {
   quiet: 'idle',
   failed: 'failed',
   stopped: 'idle',
+  noted: 'completed',
 } as const satisfies Record<WakeOutcome, string>;
 
 function iconOf(event: BotMessageEvent): ReactNode {
@@ -99,4 +100,5 @@ const OUTCOME_KEYS = {
   quiet: 'bots.chat.panel.feed.outcome.quiet',
   failed: 'bots.chat.panel.feed.outcome.failed',
   stopped: 'bots.chat.panel.feed.outcome.stopped',
+  noted: 'bots.chat.panel.feed.outcome.noted',
 } as const satisfies Record<WakeOutcome, string>;

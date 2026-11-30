@@ -75,6 +75,25 @@ describe('wakeActivityOf', () => {
   });
 });
 
+describe('a line outside any turn', () => {
+  it('reads as noted, never as told you', () => {
+    const chat = conversation(
+      [
+        {
+          id: 'd1',
+          turnId: null,
+          role: 'event',
+          content: '',
+          event: { kind: 'dream', activity: 'dreamed' },
+          createdAt: minutesAgo(5),
+        } as unknown as BotMessageEntity,
+      ],
+      [],
+    );
+    expect(wakeActivityOf(chat).map((item) => item.outcome)).toEqual(['noted']);
+  });
+});
+
 describe('summaryOf', () => {
   it('sums the last day by kind and leaves older wakes out', () => {
     const chat = conversation(
@@ -90,5 +109,15 @@ describe('summaryOf', () => {
       sessionsNeedInput: 1,
       sessionsDone: 0,
     });
+  });
+});
+
+describe('a session that asked for input', () => {
+  it('is not counted as needing you once its turn was stopped', () => {
+    const chat = conversation(
+      [event('e1', 't1', { kind: 'session', state: 'requires_action' })],
+      [turn('t1', 'cancelled')],
+    );
+    expect(summaryOf(wakeActivityOf(chat), NOW).sessionsNeedInput).toBe(0);
   });
 });

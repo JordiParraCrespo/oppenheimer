@@ -37,6 +37,8 @@ export function BotActivityFeed({ botId, onClose }: { botId: string; onClose: ()
           aria-label={t('bots.chat.panel.feed.close')}
           title={t('bots.chat.panel.feed.close')}
           onClick={onClose}
+          // The feed opens from a row that is hidden with it: the focus moves here.
+          ref={(button) => button?.focus()}
         >
           <X />
         </IconButton>

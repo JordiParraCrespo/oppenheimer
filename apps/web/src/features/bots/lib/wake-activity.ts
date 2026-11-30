@@ -11,9 +11,10 @@ import { isWakeEvent } from '@/features/bots/lib/chat-turns';
  * - `told`: its turn ended with words for the reader;
  * - `quiet`: its turn ended with nothing to say;
  * - `failed`: its turn failed;
- * - `stopped`: its turn was stopped.
+ * - `stopped`: its turn was stopped;
+ * - `noted`: it opened no turn (a dream, a loop's or goal's end): the line is all there is.
  */
-export type WakeOutcome = 'waiting' | 'working' | 'told' | 'quiet' | 'failed' | 'stopped';
+export type WakeOutcome = 'waiting' | 'working' | 'told' | 'quiet' | 'failed' | 'stopped' | 'noted';
 
 export interface WakeActivity {
   /** The message that carried the event: its id, its time. */
@@ -31,7 +32,7 @@ function listsEvent(event: BotMessageEvent): boolean {
 /** What came of a wake, from its turn and whether the turn kept any of the bot's words. */
 function outcomeOf(conversation: BotConversationEntity, message: BotMessageEntity): WakeOutcome {
   const turn = conversation.turns.find((candidate) => candidate.id === message.turnId);
-  if (!turn) return 'told';
+  if (!turn) return message.turnId === null ? 'noted' : 'told';
   if (turn.status === 'queued') return 'waiting';
   if (turn.status === 'running') return 'working';
   if (turn.status === 'failed') return 'failed';
@@ -83,14 +84,16 @@ export function summaryOf(items: readonly WakeActivity[], now: number): WakeSumm
     routineRuns: 0,
     other: 0,
   };
-  for (const { event, message } of items) {
+  for (const { event, message, outcome } of items) {
     if (now - message.createdAt.getTime() > DAY) continue;
     if (event.kind === 'pull_request') {
       if (event.event === 'pr_merged') summary.merged += 1;
       else summary.pullRequests += 1;
     } else if (event.kind === 'session') {
-      if (event.state === 'requires_action') summary.sessionsNeedInput += 1;
-      else if (['completed', 'failed', 'cancelled', 'expired'].includes(event.state))
+      if (event.state === 'requires_action') {
+        // Asked for input, but its turn was stopped or failed: nothing waits on the reader.
+        if (outcome !== 'stopped' && outcome !== 'failed') summary.sessionsNeedInput += 1;
+      } else if (['completed', 'failed', 'cancelled', 'expired'].includes(event.state))
         summary.sessionsDone += 1;
       else summary.other += 1;
     } else if (event.kind === 'check_back') summary.checkBacks += 1;

@@ -243,7 +243,7 @@ export function isWakeEvent(event: BotMessageEvent): boolean {
 }
 
 function isToolEvent(message: BotMessageEntity): boolean {
-  return message.event !== null && isWakeEvent(message.event);
+  return message.event ? isWakeEvent(message.event) : false;
 }
 
 /** The block as it reads while tool calls are hidden: without the lines only they show. */
@@ -264,7 +264,19 @@ export function visibleTurns(
   toolCallsShown: boolean,
 ): ChatTurnBlock[] {
   if (toolCallsShown) return [...blocks];
-  return blocks.map(withoutToolEvents).filter((block) => !isQuietRoutineRun(block, false));
+  return blocks
+    .map(withoutToolEvents)
+    .filter((block) => !isQuietRoutineRun(block, false) && !isEmptyLine(block));
+}
+
+/**
+ * A line outside any turn whose only event the quiet chat hides (a dream,
+ * which runs overnight): nothing is left to draw, and a block with nothing
+ * in it has no time, so the day marker before the next turn would be lost
+ * and a chat of only such lines would read as blank, not empty.
+ */
+function isEmptyLine(block: ChatTurnBlock): boolean {
+  return block.turnId === null && block.asked.length === 0 && block.answer.length === 0;
 }
 
 /** What the bot said in a turn, as one text to copy: its replies, a blank line apart. */

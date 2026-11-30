@@ -50,7 +50,12 @@ export function WakeTitle({ event }: { event: BotMessageEvent }) {
     case 'task':
       return t('bots.chat.panel.feed.task', { title: event.title });
     case 'dream':
-      return t('bots.chat.panel.feed.dream');
+      return event.activity === 'undone'
+        ? t('bots.chat.event.dream.undone', { before: event.factsBefore })
+        : t('bots.chat.event.dream.dreamed', {
+            before: event.factsBefore,
+            after: event.factsAfter,
+          });
     case 'loop':
       return t('bots.chat.panel.feed.loop', { run: event.run });
     case 'goal':
