@@ -279,6 +279,16 @@ function isEmptyLine(block: ChatTurnBlock): boolean {
   return block.turnId === null && block.asked.length === 0 && block.answer.length === 0;
 }
 
+/**
+ * Whether the chat greets instead of drawing a transcript: nothing it would
+ * draw, and nothing older to scroll up to. Read on the blocks it draws, so a
+ * chat of only lines the quiet chat hides (an overnight dream) greets
+ * rather than reading blank.
+ */
+export function greets(blocks: readonly ChatTurnBlock[], hasOlder: boolean): boolean {
+  return blocks.length === 0 && !hasOlder;
+}
+
 /** What the bot said in a turn, as one text to copy: its replies, a blank line apart. */
 export function replyText(block: ChatTurnBlock): string {
   return block.answer

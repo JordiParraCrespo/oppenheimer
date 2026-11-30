@@ -10,6 +10,7 @@ import {
   type ChatTurnBlock,
   chatTurns,
   compactTokens,
+  greets,
   isQuietRoutineRun,
   liveLineFor,
   markersBefore,
@@ -487,6 +488,17 @@ describe('a wake of any kind while the tool calls are hidden', () => {
       ),
     );
     expect(visibleTurns(dreamt, false).map((block) => block.key)).toEqual(['t9']);
+  });
+
+  it('greets in a chat of only a hidden dream, and not in one with older pages to read', () => {
+    // What breaks this: a bot whose only message is an overnight dream
+    // drawing a blank chat in place of its greeting.
+    const onlyDream = chatTurns(
+      conversation([event('d1', null, { kind: 'dream', activity: 'dreamed' })], []),
+    );
+    expect(greets(visibleTurns(onlyDream, false), false)).toBe(true);
+    expect(greets(visibleTurns(onlyDream, false), true)).toBe(false);
+    expect(greets(visibleTurns(onlyDream, true), false)).toBe(false);
   });
 
   it('keeps the line of a loop that stopped', () => {
