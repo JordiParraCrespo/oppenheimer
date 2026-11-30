@@ -30,8 +30,8 @@ export function NewSessionName() {
     <label
       onPointerDown={focus.onPointerDown}
       className={cn(
-        'inline-flex h-(--control-h-sm) min-w-0 items-center gap-1.5 rounded-sm px-2.5 text-[13px] text-fg-muted transition-colors duration-fast ease-standard hover:text-fg focus-within:text-fg',
-        focus.focused && 'outline-2 outline-primary',
+        'inline-flex h-(--control-h-sm) min-w-0 items-center gap-1.5 rounded-sm px-2.5 text-[13px] text-fg-muted outline-primary transition-colors duration-fast ease-standard hover:text-fg focus-within:text-fg',
+        focus.focused && 'outline-2',
       )}
     >
       <PenLine className="size-3.5 shrink-0" aria-hidden />
