@@ -1,6 +1,6 @@
 'use client';
 
-import { useSuspenseQuery, withCacheOnSuccess } from '@oppenheimer/frontend-core/react';
+import { useQuery, useSuspenseQuery, withCacheOnSuccess } from '@oppenheimer/frontend-core/react';
 import { type UseMutationOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { BotRoutineEntity, IssuedBotRoutineWebhook } from '../modules/bots/bot.entity';
 import { botsKeys } from './bots.keys';
@@ -25,6 +25,19 @@ export function useSuspenseBotRoutines(id: string) {
       botsKeys.routineList(id),
       (rows) => rows?.some((routine) => routine.isRunning) ?? false,
     ),
+  });
+}
+
+/**
+ * A bot's routines for a reader that draws nothing while they load (the
+ * activity panel's next run), on the Routines tab's key, so either read
+ * fills the other.
+ */
+export function useBotRoutines(id: string) {
+  const app = useConsumerApp();
+  return useQuery<BotRoutineEntity[], Error>({
+    queryKey: botsKeys.routineList(id),
+    queryFn: () => app.bots.findRoutines(id),
   });
 }
 

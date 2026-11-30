@@ -98,4 +98,5 @@ export const BotsErrors = {
     code: 'BOTS_CLIENT_063',
     message: 'Failed to save what titles and briefs run on',
   },
+  FETCH_FOLLOW_UPS_FAILED: { code: 'BOTS_CLIENT_064', message: 'Failed to load the follow-ups' },
 } as const satisfies Record<string, ErrorDefinition>;

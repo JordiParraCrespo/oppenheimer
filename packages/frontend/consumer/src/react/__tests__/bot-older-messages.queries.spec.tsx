@@ -16,7 +16,11 @@ import { type ReactNode, Suspense } from 'react';
 import { describe, expect, it } from 'vitest';
 import { TOKENS } from '../../di/tokens';
 import { BotConversationEntity, BotMessageEntity } from '../../modules/bots';
-import { useLoadOlderBotMessages, useSuspenseBotConversation } from '../bot-chat.queries';
+import {
+  useBotConversation,
+  useLoadOlderBotMessages,
+  useSuspenseBotConversation,
+} from '../bot-chat.queries';
 import { useReactToBotMessage } from '../bot-reactions.queries';
 import { botsKeys } from '../bots.keys';
 import { fakeKernel } from './fake-kernel';
@@ -75,6 +79,7 @@ function setup(count: number, { sameTime = false } = {}) {
   const { result } = renderHook(
     () => ({
       chat: useSuspenseBotConversation('bot-1').data,
+      panel: useBotConversation('bot-1'),
       older: useLoadOlderBotMessages('bot-1'),
       react: useReactToBotMessage(),
     }),
@@ -120,6 +125,17 @@ const messages = (from: number, to: number) =>
   Array.from({ length: to - from }, (_, index) => `Message ${from + index}`);
 
 describe('a bot chat scrolled up past its window', () => {
+  // What breaks this: the activity panel reading only the newest window, so
+  // the feed's "older activity shows as you scroll the chat up" never comes true.
+  it('gives the activity panel the older pages the chat scrolled into', async () => {
+    const chat = setup(8);
+    await waitFor(() => expect(chat.drawn()).toEqual(messages(5, 8)));
+    await chat.scrollUp();
+    expect(chat.result.current.panel?.messages.map((message) => message.content)).toEqual(
+      messages(2, 8),
+    );
+  });
+
   it('reads older pages one at a time until the first message, each once, oldest first', async () => {
     const chat = setup(8);
     await waitFor(() => expect(chat.drawn()).toEqual(messages(5, 8)));
