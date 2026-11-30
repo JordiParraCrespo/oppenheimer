@@ -283,9 +283,13 @@ function nameSourceRank(source: SessionNameSource | null): number {
   return source === null ? 0 : NAME_SOURCE_RANK[source];
 }
 
-/** A name the namer chose and may still replace: from the first prompt, by a model or its words. */
-export function isFirstPromptName(source: SessionNameSource | null): boolean {
-  return source === 'model' || source === 'prompt';
+/**
+ * A name nobody typed: the first prompt's (by a model or its own words), or a
+ * title the conversation was given. The namer may write it again as the
+ * conversation goes on; a person's name it never touches.
+ */
+export function isDerivedName(source: SessionNameSource | null): boolean {
+  return source === 'model' || source === 'prompt' || source === 'conversation';
 }
 
 /**

@@ -5,6 +5,7 @@ import type { SessionCheckoutEntity } from '../domain/session-checkout.entity';
 import type { SessionCloudRunEntity } from '../domain/session-cloud-run.entity';
 import type { SessionLaunchFile } from '../domain/session-launch-file.types';
 import type { SessionListCursor } from '../domain/session-list-cursor.policy';
+import type { ConversationMark } from '../domain/session-name.policy';
 import type { SessionFold } from '../domain/session-state.policy';
 import type { SessionTurnFold } from '../domain/session-turn.policy';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
@@ -242,6 +243,20 @@ export interface WorkSessionRepositoryPort {
   ): Promise<SessionAppendOutcome | null>;
 
   /**
+   * Records a title from the conversation, only while, under the session's
+   * lock, its name is still derived (a person's rename typed while the model
+   * was thinking wins) and no title has been recorded at this mark or past it
+   * (an answer that comes back after a newer one, from another replica, is
+   * dropped rather than putting the older title and its mark back). Whether
+   * it was written.
+   */
+  appendConversationName(
+    session: WorkSessionEntity,
+    event: NewSessionEvent,
+    mark: ConversationMark,
+  ): Promise<boolean>;
+
+  /**
    * The runner's append to a session its authenticated host holds. The row lock
    * checks the host, so nothing is read before the transaction, and the aggregate is
    * built from the locked row. Checkouts are loaded, in the transaction, only when
@@ -335,6 +350,12 @@ export interface WorkSessionRepositoryPort {
    * session is the authorization.
    */
   findFirstPrompt(session: WorkSessionEntity): Promise<Omit<HostSessionRow, 'session'>>;
+
+  /**
+   * How far the conversation had gone when the namer last titled the session
+   * from it, or `null` when it never has. The session is the authorization.
+   */
+  findConversationNameMark(session: WorkSessionEntity): Promise<ConversationMark | null>;
 
   /** A page of the log, by `seq`. The session is the authorization. */
   findEvents(

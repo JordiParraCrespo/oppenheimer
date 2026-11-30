@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
+import { SessionNamingResolver } from '../../application/session-naming.resolver';
 import type { SessionCloudChatRepositoryPort } from '../../database/session-cloud-chat.repository.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import { hasCloudChat } from '../../domain/cloud-chat.policy';
@@ -13,7 +14,8 @@ import { AppendCloudTranscriptCommand } from './append-cloud-transcript.command'
  * SessionStart hook in that session. The session is found by its cloud id in
  * the caller's scope, so a credential reaches only its own workspace's
  * sessions, and only one this workspace launched keeps a chat here. Lines are
- * numbered by the hook, so a batch sent again stores nothing twice.
+ * numbered by the hook, so a batch sent again stores nothing twice. New
+ * lines may make the session due a new name from its conversation.
  */
 @CommandHandler(AppendCloudTranscriptCommand)
 export class AppendCloudTranscriptCommandHandler
@@ -24,6 +26,7 @@ export class AppendCloudTranscriptCommandHandler
     private readonly sessions: WorkSessionRepositoryPort,
     @Inject(SESSION_CLOUD_CHAT_REPOSITORY)
     private readonly chat: SessionCloudChatRepositoryPort,
+    private readonly naming: SessionNamingResolver,
   ) {}
 
   async execute(command: AppendCloudTranscriptCommand): Promise<number> {
@@ -35,6 +38,14 @@ export class AppendCloudTranscriptCommandHandler
         detail: `No Claude Code cloud session ${command.cloudSessionId} in this workspace`,
       });
     }
-    return this.chat.appendLines(session.organizationId, session.id, command.from, command.lines);
+    const accepted = await this.chat.appendLines(
+      session.organizationId,
+      session.id,
+      command.from,
+      command.lines,
+    );
+    // Not awaited, as a runner's batch is not: the hook must not wait on a model.
+    if (accepted > 0) void this.naming.renameFromConversation(session);
+    return accepted;
   }
 }

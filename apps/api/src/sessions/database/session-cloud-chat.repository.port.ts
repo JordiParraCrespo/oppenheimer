@@ -74,6 +74,8 @@ export interface SessionCloudChatRepositoryPort {
   countLinesBefore(sessionId: string, before: number): Promise<number>;
   /** Where the session's lines came from: the extension once it has sent any, else the hook. */
   findSource(sessionId: string): Promise<CloudChatSource>;
+  /** The last `limit` lines, in order. */
+  findLastLines(sessionId: string, limit: number): Promise<CloudChatLine[]>;
   /** The lines numbered `from` and on, in order, at most `limit`. */
   /** The lines from `from` on, in order; with no `from`, from the copy's first line. */
   findLines(sessionId: string, from: number | undefined, limit: number): Promise<CloudChatLine[]>;

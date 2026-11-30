@@ -350,17 +350,49 @@ overwrites a name a person typed, and that rule is in the fold; it is also
 what stops a second naming from the first prompt, since there is only one of
 those. The one line that leaves the host is the person's own prompt.
 
-**Then named once more, from the conversation.** The first prompt alone often
-says little ("fix the bug"). Once the agent has answered the person's second
-prompt, and only while the name is still derived (`model` or `prompt`), the
-API reads the conversation off the host (`transcript.read`, from its start),
-asks the model for a title from the person's prompts so far (at most six, the
-agent's answers never), and records `session.named` with `source:
-conversation`, once per session. A person's rename at any time stops it for
-good, and the write is conditional on the name still being derived under the
-session's lock. Without a model nothing is renamed: the prompt's own words
-already named it. What leaves the host is still only what the person wrote,
-with secrets taken out.
+**Then named again as the conversation goes on** (decided 2026-11-19; again
+at each doubling since 2026-11-30). The first prompt alone often says little
+("fix the bug"), and a session's work moves on from where it started. While
+the name is still derived (`model`, `prompt` or `conversation`), the API
+titles the session again from the person's prompts once they have asked a
+second thing, and then each time the conversation's length crosses the next
+power of two past the one it was last titled at (it has doubled), or the agent
+opened a new one (`/clear`). Doubling keeps the number of renames to the
+logarithm of a session's length: often while it is young and moving, rarely
+once it is long. The power of two keys the title's entry, so two checks that
+race on one doubling write one title, and each API process runs one check per
+session at a time (a cloud session's hook posts every few hundred
+milliseconds while the agent works).
+
+The check reads the conversation's end first, which says how long it is and
+what the person asks now, and, once it has grown enough to be due, its start
+when the end does not reach it, for what they set out to do; the prompts are
+counted on both together (an end of tool output can hold none), and an entry
+both reads hold is counted once, by its id. A session on a host is read off the host
+(`transcript.read`, a hundred entries from the end, forty from the start),
+checked each time the agent finishes an answer; a Claude Code cloud session
+from the copy its hook or the browser extension sent here, checked when new
+lines arrive. The model is given the first two and the latest four prompts
+(all of them when there are six or fewer, the agent's answers never) and the
+session's current name, which it keeps when it still fits, so a name that is
+right is not reworded at every doubling. The title is recorded as
+`session.named` with `source: conversation` and the length it was made at
+(`extent`, bytes of a host's transcript or lines of a cloud copy, with the
+conversation's id), which the next check measures from. A cloud copy is
+measured from its last line alone, and parsed only once it is due. A person's rename at
+any time stops it for good. The write is conditional, under the session's
+lock, on the name still being derived and on no title having been recorded at
+that doubling or past it, so an answer that comes back late (from another
+replica) never puts back an older title of the same conversation. One from a
+conversation the agent has since left (`/clear`) can still land; the next
+answer titles the new one. Without a model nothing is renamed:
+the prompt's own words already named it. What leaves the host is still only
+what the person wrote, with secrets taken out.
+
+A cloud session the browser extension adopts is named after its claude.ai
+title, which is claude.ai's model's and not the person's: it is recorded as
+`model`, so the conversation renames it too (until 2026-11-30 it was
+recorded as the person's, and kept its first title for good).
 
 **The model is the workspace's choice** (decided 2026-11-29). Settings →
 Model providers has a third tab, Titles & briefs (`?tab=utility`), with one

@@ -146,6 +146,11 @@ export interface CreateCloudSessionProps {
   slug: string;
   agent: SessionAgent;
   name?: string;
+  /**
+   * Who chose `name`: the person (the default), or a model elsewhere (an
+   * adopted session's claude.ai title), which the namer may replace.
+   */
+  nameSource?: 'user' | 'model';
   idempotencyKey?: string | null;
   origin?: SessionOrigin;
   botId?: string | null;
@@ -265,7 +270,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
         botId: botIdOf(props),
         latestTurn: null,
         name: props.name ?? props.slug,
-        nameSource: props.name ? 'user' : null,
+        nameSource: props.name ? (props.nameSource ?? 'user') : null,
       },
     });
   }

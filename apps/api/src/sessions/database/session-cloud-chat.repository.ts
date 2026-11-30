@@ -180,6 +180,17 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
     return rows;
   }
 
+  async findLastLines(sessionId: string, limit: number): Promise<CloudChatLine[]> {
+    // PK_session_cloud_line, read backwards, then put back in order.
+    const rows: CloudChatLine[] = await this.lines.query(
+      `SELECT "seq", "line" FROM session_cloud_line
+        WHERE "sessionId" = $1
+        ORDER BY "seq" DESC LIMIT $2`,
+      [sessionId, limit],
+    );
+    return rows.reverse();
+  }
+
   async countLinesBefore(sessionId: string, before: number): Promise<number> {
     // PK_session_cloud_line: a range of one session's numbers, counted in the index.
     const [row]: { held: string }[] = await this.lines.query(

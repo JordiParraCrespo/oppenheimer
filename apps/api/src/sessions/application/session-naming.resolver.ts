@@ -1,44 +1,31 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { TRANSCRIPT_PAGE_MAX_ENTRIES } from '@oppenheimer/shared/protocol';
 import type { UtilityLlm, UtilityLlmPort } from '../../bots/application/utility-llm.port';
 import { UTILITY_LLM } from '../../bots/bots.di-tokens';
 import type { WorkSessionRepositoryPort } from '../database/work-session.repository.port';
 import {
-  CONVERSATION_RENAME_AFTER_PROMPTS,
   cleanModelTitle,
+  conversationLevel,
+  conversationRenameDue,
   conversationTitleRequest,
-  promptsOf,
   type SessionTitleRequest,
   sessionTitleRequest,
   titleFromPrompt,
 } from '../domain/session-name.policy';
 import {
-  isFirstPromptName,
+  isDerivedName,
   SESSION_EVENT_KINDS,
   type SessionNameSource,
 } from '../domain/session-state.policy';
-import { redactEntry } from '../domain/session-transcript.policy';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
 import type { WorkSessionEventEntity } from '../domain/work-session-event.entity';
-import { SessionTranscriptMapper } from '../session-transcript.mapper';
-import { SESSION_TRANSCRIPT, WORK_SESSION_REPOSITORY } from '../sessions.di-tokens';
-import type { HostTranscriptRequest, SessionTranscriptPort } from './session-transcript.port';
+import { WORK_SESSION_REPOSITORY } from '../sessions.di-tokens';
+import { SessionConversationResolver } from './session-conversation.resolver';
 
 export interface SessionNameProposal {
   name: string;
   source: Exclude<SessionNameSource, 'user' | 'conversation'>;
 }
-
-/**
- * How the conversation is read to find the person's prompts: from its first
- * line, a page at a time, until enough of them are found or it ends. Every tool
- * call and its result is an entry of its own, so one long answer can take
- * pages; past the last page read, this answer is given up and the next one
- * reads again.
- */
-const CONVERSATION_PAGE_ENTRIES = TRANSCRIPT_PAGE_MAX_ENTRIES;
-const CONVERSATION_MAX_PAGES = 5;
 
 /**
  * The model's deadline for a conversation's title. Nobody waits on it (it runs
@@ -47,11 +34,19 @@ const CONVERSATION_MAX_PAGES = 5;
  */
 const CONVERSATION_TIMEOUT_MS = 15_000;
 
-/** The one `session.named` a conversation's title is recorded under, so it is written once. */
-const CONVERSATION_NAMED_KEY = `${SESSION_EVENT_KINDS.NAMED}:conversation`;
+/**
+ * The key a conversation's title is recorded under: one per conversation and
+ * level, so a batch replayed, or two checks that race on the same doubling
+ * (on two replicas), write one title, and a late answer from an older read
+ * cannot write a second.
+ */
+function conversationNamedKey(mark: { extent: number; conversation: string | null }): string {
+  const level = conversationLevel(mark.extent);
+  return `${SESSION_EVENT_KINDS.NAMED}:conversation:${mark.conversation ?? '-'}:${level}`;
+}
 
 /**
- * Names a session from its first prompt, then once more from its conversation.
+ * Names a session from its first prompt, then again from its conversation as it goes on.
  *
  * **Model first, the prompt's own words if it is not quick.** The model is the
  * workspace's utility model (`UTILITY_LLM`: its own provider, the server's, or
@@ -68,22 +63,30 @@ const CONVERSATION_NAMED_KEY = `${SESSION_EVENT_KINDS.NAMED}:conversation`;
  * terminal; the runner reads Claude Code's today). {@link alreadyNamed} stops the second
  * renaming: a session named by anybody has had its first prompt.
  *
- * **Once more, when the conversation has gone further.** After the agent answers
- * the person's {@link CONVERSATION_RENAME_AFTER_PROMPTS}th prompt, a model titles
- * the session again from all of their prompts so far ({@link renameFromConversation}),
- * once, and only over a derived title: a name a person typed stays.
+ * **Again, as the conversation goes on.** Once the person has asked a second
+ * thing, and each time the conversation has doubled since, a model titles the
+ * session again from their first and latest prompts and its current name
+ * ({@link renameFromConversation}), only over a derived title: a name a person
+ * typed stays. A host's session is checked when the agent finishes an answer;
+ * a cloud session when its transcript arrives.
  *
  * Nothing here throws: a title is not worth failing a create or an acknowledgement.
  */
 @Injectable()
 export class SessionNamingResolver {
   private readonly logger = new Logger(SessionNamingResolver.name);
+  /**
+   * The sessions whose conversation this process is checking now. A cloud
+   * session's hook posts every few hundred milliseconds while the agent
+   * works, each a check; one at a time per session keeps a doubling to one
+   * model call here, and the key keeps it to one title across replicas.
+   */
+  private readonly renaming = new Set<string>();
 
   constructor(
     @Inject(WORK_SESSION_REPOSITORY)
     private readonly sessions: WorkSessionRepositoryPort,
-    @Inject(SESSION_TRANSCRIPT)
-    private readonly transcripts: SessionTranscriptPort,
+    private readonly conversations: SessionConversationResolver,
     @Inject(UTILITY_LLM) private readonly utility: UtilityLlmPort,
     private readonly config: ConfigService,
   ) {}
@@ -168,79 +171,62 @@ export class SessionNamingResolver {
   }
 
   /**
-   * Titles the session again from the person's prompts so far, once the
-   * conversation has {@link CONVERSATION_RENAME_AFTER_PROMPTS} of them, and
-   * records it as `conversation`.
+   * Titles the session again from the person's prompts when its conversation
+   * is due one (`conversationRenameDue`: two prompts, then each doubling), and
+   * records it as `conversation` with the mark it was made at.
    *
-   * Only over a title derived from the first prompt: a session a person named,
-   * or one already renamed this way, is left alone without reading anything,
-   * so the host is asked for the conversation only until the rename lands. It
-   * needs a model: the prompt's own words already named the session, and
-   * guessing again without one would only churn the name. The write is
-   * conditional on the name still being derived when it lands, under the
-   * session's lock, so a rename typed while the model was thinking wins.
+   * Only over a derived title: a session a person named is left alone without
+   * reading anything. It needs a model: the prompt's own words already named
+   * the session, and guessing again without one would only churn the name. The
+   * conversation is read from its end first, and its start only once that
+   * shows a title is due. The write is conditional, under the session's lock,
+   * on the name still being derived (a rename typed while the model was
+   * thinking wins) and on no newer title having landed meanwhile.
    */
   async renameFromConversation(session: WorkSessionEntity): Promise<void> {
-    if (!isFirstPromptName(session.nameSource)) return;
-    if (session.place === 'cloud' || session.hostId === null) return;
+    if (!isDerivedName(session.nameSource) || !this.conversations.readable(session)) return;
+    if (this.renaming.has(session.id)) return;
+    this.renaming.add(session.id);
 
     try {
       const utility = await this.utility.for(session.organizationId, new Date());
       if (!utility || !this.modelFor(utility)) return;
-      const prompts = await this.promptsSoFar(session.hostId, session.id);
-      if (prompts.length < CONVERSATION_RENAME_AFTER_PROMPTS) return;
+      const last = await this.sessions.findConversationNameMark(session);
+      const read = await this.conversations.read(session, (mark, prompts) =>
+        conversationRenameDue(last, mark, prompts),
+      );
+      if (!read) return;
 
       const name = await this.askModel(
         utility,
-        conversationTitleRequest(prompts),
+        conversationTitleRequest(read.prompts, {
+          gapAfter: read.gapAfter,
+          current: session.name,
+        }),
         CONVERSATION_TIMEOUT_MS,
         (error) => this.logger.warn(`No conversation title for ${session.slug}: ${error.message}`),
       );
       if (!name) return;
-      await this.sessions.appendEventsIf(
+      await this.sessions.appendConversationName(
         session,
-        [
-          {
-            idempotencyKey: CONVERSATION_NAMED_KEY,
-            source: 'api',
-            kind: SESSION_EVENT_KINDS.NAMED,
-            payload: { name, source: 'conversation' },
+        {
+          idempotencyKey: conversationNamedKey(read.mark),
+          source: 'api',
+          kind: SESSION_EVENT_KINDS.NAMED,
+          payload: {
+            name,
+            source: 'conversation',
+            extent: read.mark.extent,
+            conversation: read.mark.conversation,
           },
-        ],
-        (fold) => isFirstPromptName(fold.nameSource),
+        },
+        read.mark,
       );
     } catch (error) {
       this.logger.warn(`Renaming session ${session.slug} failed: ${(error as Error).message}`);
+    } finally {
+      this.renaming.delete(session.id);
     }
-  }
-
-  /**
-   * The person's prompts, redacted, read forward from the conversation's start
-   * until there are enough to rename by, it ends, or the page budget is spent.
-   */
-  private async promptsSoFar(hostId: string, sessionId: string): Promise<string[]> {
-    const prompts: string[] = [];
-    let request: HostTranscriptRequest = { limit: CONVERSATION_PAGE_ENTRIES, from: 'start' };
-    for (let read = 0; read < CONVERSATION_MAX_PAGES; read += 1) {
-      const outcome = await this.transcripts.read(hostId, sessionId, request);
-      if (outcome.kind !== 'page') break;
-      const { page } = outcome;
-      // The conversation changed under the read (cleared, or another one
-      // opened): what was counted belongs to the old one, so nothing is.
-      if (read > 0 && page.restarted) return [];
-      const entries = SessionTranscriptMapper.toTypedEntries(page.entries).map(
-        (entry) => redactEntry(entry).entry,
-      );
-      prompts.push(...promptsOf(entries));
-      if (prompts.length >= CONVERSATION_RENAME_AFTER_PROMPTS) break;
-      if (page.atEnd || !page.conversation || page.next <= page.from) break;
-      request = {
-        limit: CONVERSATION_PAGE_ENTRIES,
-        conversation: page.conversation,
-        after: page.next,
-      };
-    }
-    return prompts;
   }
 
   /**

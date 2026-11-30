@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SessionNamingResolver } from '../../../application/session-naming.resolver';
 import type { SessionPlanFactory } from '../../../application/session-plan.factory';
 import type { SessionCloudChatRepositoryPort } from '../../../database/session-cloud-chat.repository.port';
 import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
@@ -48,6 +49,7 @@ describe('RecordCloudEventsCommandHandler', () => {
     createIfUnclaimed: ReturnType<typeof vi.fn>;
   };
   let chat: { appendEvents: ReturnType<typeof vi.fn> };
+  let naming: { renameFromConversation: ReturnType<typeof vi.fn> };
   let handler: RecordCloudEventsCommandHandler;
 
   const record = (title?: string) =>
@@ -75,10 +77,12 @@ describe('RecordCloudEventsCommandHandler', () => {
     const plan = {
       resolveProject: vi.fn().mockResolvedValue({ id: 'unassigned-1', slug: 'unassigned' }),
     };
+    naming = { renameFromConversation: vi.fn().mockResolvedValue(undefined) };
     handler = new RecordCloudEventsCommandHandler(
       sessions as unknown as WorkSessionRepositoryPort,
       chat as unknown as SessionCloudChatRepositoryPort,
       plan as unknown as SessionPlanFactory,
+      naming as unknown as SessionNamingResolver,
     );
   });
 
@@ -88,6 +92,16 @@ describe('RecordCloudEventsCommandHandler', () => {
     expect(await record()).toEqual({ sessionId: known.id, accepted: 1 });
     expect(sessions.createIfUnclaimed).not.toHaveBeenCalled();
     expect(chat.appendEvents).toHaveBeenCalledWith('org-acme', known.id, EVENTS, undefined);
+    // Breaks if new lines stop making the session due a name from its conversation.
+    expect(naming.renameFromConversation).toHaveBeenCalledWith(known);
+  });
+
+  it('asks for no new name when the batch held nothing new', async () => {
+    const known = cloudSession();
+    sessions.findCloudByCloudIds.mockResolvedValue([known]);
+    chat.appendEvents.mockResolvedValue(0);
+    await record();
+    expect(naming.renameFromConversation).not.toHaveBeenCalled();
   });
 
   it('adopts a session started on claude.ai: hostless, claude-code, named after its title, keyed on its id', async () => {
@@ -103,6 +117,8 @@ describe('RecordCloudEventsCommandHandler', () => {
       agent: 'claude-code',
       place: 'cloud',
       name: 'Fix the login page',
+      // claude.ai's title, not the person's: the conversation may rename it.
+      nameSource: 'model',
     });
     expect(adopted.idempotencyKey).toBe(`claude-cloud:${CLOUD_ID}`);
     // Breaks if the start does not carry the claude.ai id every cloud read finds it by.

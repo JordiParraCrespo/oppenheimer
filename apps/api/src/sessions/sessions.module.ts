@@ -25,6 +25,7 @@ import { RecordSessionEventsResolver } from './application/record-session-events
 import { RepositoryTokenFactory } from './application/repository-token.factory';
 import { SessionAccountErasure } from './application/session-account-erasure.resolver';
 import { SessionAttachmentsResolver } from './application/session-attachments.resolver';
+import { SessionConversationResolver } from './application/session-conversation.resolver';
 import { SessionHostUsage } from './application/session-host-usage.resolver';
 import { SessionLaunchSpecFactory } from './application/session-launch.factory';
 import { SessionLaunchCredentials } from './application/session-launch-credentials.resolver';
@@ -372,6 +373,7 @@ const adapters: Provider[] = [
     SessionLaunchSpecFactory,
     SessionLaunchCredentials,
     RepositoryTokenFactory,
+    SessionConversationResolver,
     SessionNamingResolver,
     SessionLoaderResolver,
     SessionAttachmentsResolver,

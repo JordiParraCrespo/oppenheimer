@@ -3,6 +3,7 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
 import { throwIfRefused } from '../../application/session-create-refusal.policy';
+import { SessionNamingResolver } from '../../application/session-naming.resolver';
 import { SessionPlanFactory } from '../../application/session-plan.factory';
 import type { SessionCloudChatRepositoryPort } from '../../database/session-cloud-chat.repository.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
@@ -27,9 +28,11 @@ export interface RecordCloudEventsResult {
  *
  * A session this workspace does not know yet, started on claude.ai, the phone
  * or `claude --cloud`, is adopted: a cloud session with no host and no vendor
- * run, in the unassigned project, named after its claude.ai title. Adopting is
- * keyed on the claude.ai id, so two batches racing adopt it once. A session the
- * person closed here stays closed: its events are not kept again.
+ * run, in the unassigned project, named after its claude.ai title. That title is
+ * claude.ai's, not one the person typed here, so it is recorded as a model's
+ * and the conversation renames it as it goes on, as any derived name. Adopting
+ * is keyed on the claude.ai id, so two batches racing adopt it once. A session
+ * the person closed here stays closed: its events are not kept again.
  */
 @CommandHandler(RecordCloudEventsCommand)
 export class RecordCloudEventsCommandHandler
@@ -41,6 +44,7 @@ export class RecordCloudEventsCommandHandler
     @Inject(SESSION_CLOUD_CHAT_REPOSITORY)
     private readonly chat: SessionCloudChatRepositoryPort,
     private readonly plan: SessionPlanFactory,
+    private readonly naming: SessionNamingResolver,
   ) {}
 
   async execute(command: RecordCloudEventsCommand): Promise<RecordCloudEventsResult> {
@@ -66,6 +70,8 @@ export class RecordCloudEventsCommandHandler
       command.events,
       command.from,
     );
+    // Not awaited: the extension's sync must not wait on a model.
+    if (accepted > 0) void this.naming.renameFromConversation(session);
     return { sessionId: session.id, accepted };
   }
 
@@ -84,6 +90,7 @@ export class RecordCloudEventsCommandHandler
       slug: mintSessionSlug(),
       agent: 'claude-code',
       name: command.title || undefined,
+      nameSource: 'model',
       idempotencyKey: adoptionKey(command.cloudSessionId),
     });
     const outcome = await this.sessions.createIfUnclaimed(

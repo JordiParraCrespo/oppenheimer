@@ -1,6 +1,7 @@
 import { type EntityManager, In } from 'typeorm';
 import type { SessionLaunchFile } from '../domain/session-launch-file.types';
 import { readFirstPrompt } from '../domain/session-log-entry.factory';
+import { type ConversationMark, conversationMarkOf } from '../domain/session-name.policy';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
 import type { WorkSessionEventEntity } from '../domain/work-session-event.entity';
 import { type AppendedEventRow, WorkSessionEventMapper } from '../work-session-event.mapper';
@@ -111,6 +112,24 @@ export class WorkSessionEventRepository {
       .take(limit)
       .getMany();
     return records.reverse().map((record) => WorkSessionEventMapper.toDomain(record));
+  }
+
+  /**
+   * The mark of the session's latest title from its conversation, or `null`.
+   * Backwards along IDX_work_session_event_session_seq, stopping at the first
+   * match; a session's renames are among its latest entries.
+   */
+  async findConversationNameMark(sessionId: string): Promise<ConversationMark | null> {
+    const record = await this.manager
+      .getRepository(WorkSessionEventOrmEntity)
+      .createQueryBuilder('event')
+      .select(['event.payload'])
+      .where('event.sessionId = :sessionId', { sessionId })
+      .andWhere('event.kind = :kind', { kind: SESSION_EVENT_KINDS.NAMED })
+      .andWhere(`event.payload ->> 'source' = 'conversation'`)
+      .orderBy('event.seq', 'DESC')
+      .getOne();
+    return record ? conversationMarkOf(record.payload) : null;
   }
 
   /** Each session's first task, with the images it names, for those that have one. */

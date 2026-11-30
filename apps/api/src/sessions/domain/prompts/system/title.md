@@ -4,9 +4,15 @@
 Name a software work session from the first request the person made in it, which is between the <request> tags. Do not answer or carry out the request: only name it.
 
 <!-- fragment: conversation -->
-<!-- Only the person's prompts are sent, numbered in order; never the agent's answers. -->
+<!-- Only the person's prompts are sent, numbered in order; never the agent's answers. A long conversation sends its first and its latest, with (…) where the rest were left out. The session is named again each time its conversation doubles, so the current name is sent too: without it a name that still fits gets reworded every time, and a name that keeps changing is as hard to find as a bad one. -->
 
-Name a software work session from the requests the person made in it, numbered in order between the <request> tags. Do not answer or carry them out: only name the session. The first may be vague ("fix the bug", "continue"); name what the conversation turned out to be about.
+Name a software work session from the requests the person made in it, numbered in order between the <request> tags; a (…) line stands for requests left out between the first and the latest. Do not answer or carry them out: only name the session. The first may be vague ("fix the bug", "continue"); name what the conversation turned out to be about, and when it has moved on from where it started, what it is about now.
+
+When the session's current name is given between the <current-name> tags, the person already finds the session by that name. Answer with it word for word while the requests are still about the same thing: a detail they added, a narrower case, a fix they tried or a test they asked for is not a reason to rename it. Only when the latest requests are about something else, or the name says nothing (a vague first request), answer with a new name for what the session is about now.
+
+Examples:
+- 1. "the export to Excel is slow" 2. "it only happens with files over 10 MB" 3. "try streaming the rows" with the current name "Slow Excel export" → Slow Excel export
+- 1. "the export to Excel is slow" 2. "fixed, thanks" 3. "now the PDF invoice has the wrong logo" with the current name "Slow Excel export" → PDF invoice wrong logo
 
 <!-- fragment: rules -->
 <!-- What makes a name good in the sidebar: short, and easy to tell apart from the person's other sessions on the same part of the product. The examples are from domains and languages the eval (scripts/evals/session-title) does not use, so the prompt is not fitted to its cases, and as short as the names should be: a model copies the examples' length more than it follows a number. -->

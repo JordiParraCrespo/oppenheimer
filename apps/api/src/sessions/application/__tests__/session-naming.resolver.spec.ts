@@ -2,10 +2,15 @@ import type { ConfigService } from '@nestjs/config';
 import { LlmError, type LlmService } from '@oppenheimer/backend-llm';
 import { describe, expect, it, vi } from 'vitest';
 import type { UtilityLlm, UtilityLlmPort } from '../../../bots/application/utility-llm.port';
+import type {
+  CloudChatLine,
+  SessionCloudChatRepositoryPort,
+} from '../../database/session-cloud-chat.repository.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
-import type { SessionFold } from '../../domain/session-state.policy';
+import type { ConversationMark } from '../../domain/session-name.policy';
 import type { WorkSessionEntity } from '../../domain/work-session.entity';
 import type { WorkSessionEventEntity } from '../../domain/work-session-event.entity';
+import { SessionConversationResolver } from '../session-conversation.resolver';
 import { SessionNamingResolver } from '../session-naming.resolver';
 import type { SessionTranscriptOutcome, SessionTranscriptPort } from '../session-transcript.port';
 
@@ -22,7 +27,20 @@ function session(nameSource: NameSource = null): WorkSessionEntity {
     hostId: 'host-1',
     organizationId: 'org-1',
     place: 'host',
+    agent: 'claude-code',
+    cloudSessionId: null,
+    name: 'Fix the bug',
     nameSource,
+  } as WorkSessionEntity;
+}
+
+/** A Claude Code cloud session whose chat its hook sends here. */
+function cloudSession(nameSource: NameSource = 'model'): WorkSessionEntity {
+  return {
+    ...session(nameSource),
+    hostId: null,
+    place: 'cloud',
+    cloudSessionId: 'cse_1',
   } as WorkSessionEntity;
 }
 
@@ -50,28 +68,47 @@ function config(values: Record<string, unknown> = {}): ConfigService {
   return { get: (key: string) => all[key] } as ConfigService;
 }
 
-function repository(): WorkSessionRepositoryPort {
+function repository(lastMark: ConversationMark | null = null): WorkSessionRepositoryPort {
   return {
     appendEvents: vi.fn().mockResolvedValue({}),
     appendEventsIf: vi.fn().mockResolvedValue({}),
+    appendConversationName: vi.fn().mockResolvedValue(true),
+    findConversationNameMark: vi.fn().mockResolvedValue(lastMark),
   } as unknown as WorkSessionRepositoryPort;
 }
 
 /** Claude Code's transcript lines, as the runner hands them over. */
-const line = (role: 'user' | 'assistant', content: unknown, flags: Record<string, boolean> = {}) =>
+const line = (
+  role: 'user' | 'assistant',
+  content: unknown,
+  flags: Record<string, boolean> = {},
+  uuid = `${role}-${Math.random()}`,
+) =>
   JSON.stringify({
     type: role,
-    uuid: `${role}-${Math.random()}`,
+    uuid,
     ...flags,
     message: { role, content },
   });
 
+/** A conversation short enough that the read from its end holds all of it. */
 function transcript(...entries: string[]): SessionTranscriptPort {
   const outcome: SessionTranscriptOutcome = {
     kind: 'page',
-    page: { entries, from: 0, next: 0, atEnd: true, conversation: 'c1' },
+    page: { entries, from: 0, next: 5_000, atEnd: true, conversation: 'c1' },
   };
   return { read: vi.fn().mockResolvedValue(outcome) };
+}
+
+/** A cloud session's stored chat: the lines numbered from `first` on. */
+function cloudChat(lines: string[], first = 0): SessionCloudChatRepositoryPort {
+  const held: CloudChatLine[] = lines.map((line, index) => ({ seq: first + index, line }));
+  return {
+    findLastLines: vi.fn(async (_id: string, limit: number) => held.slice(-limit)),
+    findLines: vi.fn(async (_id: string, _from: number | undefined, limit: number) =>
+      held.slice(0, limit),
+    ),
+  } as unknown as SessionCloudChatRepositoryPort;
 }
 
 const noTranscript = (): SessionTranscriptPort => ({ read: vi.fn() });
@@ -86,8 +123,14 @@ function namer(
   transcripts: SessionTranscriptPort,
   client: LlmService,
   values: ConfigService,
+  chat: SessionCloudChatRepositoryPort = cloudChat([]),
 ): SessionNamingResolver {
-  return new SessionNamingResolver(sessions, transcripts, serverModel(client), values);
+  return new SessionNamingResolver(
+    sessions,
+    new SessionConversationResolver(transcripts, chat),
+    serverModel(client),
+    values,
+  );
 }
 
 const resolverWith = (client: LlmService, values?: Record<string, unknown>) =>
@@ -255,8 +298,9 @@ describe('SessionNamingResolver.record', () => {
 });
 
 /**
- * Once the person has asked a second thing and the agent has answered, the title
- * is written again from everything they asked, unless they named it themselves.
+ * Once the person has asked a second thing, and each time the conversation has
+ * doubled since, the title is written again from what they asked, unless they
+ * named the session themselves.
  */
 describe('SessionNamingResolver.nameFromBatch', () => {
   const answered = [
@@ -275,7 +319,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
       ),
     );
 
-  it('renames a derived title from the person’s prompts, conditional on it still being derived', async () => {
+  it('renames a derived title from the person’s prompts and its current name, at the mark it read', async () => {
     const sessions = repository();
     const client = llm(answer('Wallet list empty on mobile'));
     const resolver = namer(sessions, twoPrompts(), client, config());
@@ -286,23 +330,28 @@ describe('SessionNamingResolver.nameFromBatch', () => {
     const sent = request.messages[0].content;
     expect(sent).toContain('1. fix the bug');
     expect(sent).toContain('2. the wallet list is empty on mobile');
+    expect(sent).toContain('<current-name>Fix the bug</current-name>');
     // Only what the person wrote leaves the host, with secrets taken out.
     expect(sent).not.toContain('Which bug?');
     expect(sent).not.toContain('/clear');
     expect(sent).not.toContain('sk-ant-');
 
-    const [, events, holds] = vi.mocked(sessions.appendEventsIf).mock.calls[0];
-    expect(events).toEqual([
-      {
-        idempotencyKey: 'session.named:conversation',
-        source: 'api',
-        kind: 'session.named',
-        payload: { name: 'Wallet list empty on mobile', source: 'conversation' },
+    // The write is conditional under the session's lock on the name still
+    // being derived and on no newer title (session-cloud-chat.integration.spec.ts).
+    const [, event, mark] = vi.mocked(sessions.appendConversationName).mock.calls[0];
+    expect(event).toEqual({
+      // Keyed by the doubling it was made at (2^12 ≤ 5000 bytes < 2^13).
+      idempotencyKey: 'session.named:conversation:c1:12',
+      source: 'api',
+      kind: 'session.named',
+      payload: {
+        name: 'Wallet list empty on mobile',
+        source: 'conversation',
+        extent: 5_000,
+        conversation: 'c1',
       },
-    ]);
-    // A rename typed while the model was thinking wins.
-    expect(holds({ nameSource: 'user' } as SessionFold, null)).toBe(false);
-    expect(holds({ nameSource: 'prompt' } as SessionFold, null)).toBe(true);
+    });
+    expect(mark).toEqual({ extent: 5_000, conversation: 'c1' });
   });
 
   it('counts only what the person typed: not an interruption, a caveat, a skill’s body or a subagent', async () => {
@@ -323,33 +372,109 @@ describe('SessionNamingResolver.nameFromBatch', () => {
     );
     await namer(sessions, noise, client, config()).nameFromBatch(session('model'), answered);
     expect(client.complete).not.toHaveBeenCalled();
-    expect(sessions.appendEventsIf).not.toHaveBeenCalled();
+    expect(sessions.appendConversationName).not.toHaveBeenCalled();
   });
 
-  it('reads on past a long first answer to find the second prompt', async () => {
-    const page = (entries: string[], from: number, atEnd: boolean): SessionTranscriptOutcome => ({
-      kind: 'page',
-      page: { entries, from, next: from + 1, atEnd, conversation: 'c1' },
-    });
+  it('names a long conversation from its first and latest prompts, marking what was left out', async () => {
+    const latest = ['three', 'four', 'five', 'six', 'seven'].map((text) => line('user', text));
     const reader: SessionTranscriptPort = {
       read: vi
         .fn()
-        .mockResolvedValueOnce(
-          page([line('user', 'fix the bug'), line('assistant', 'Looking.')], 0, false),
-        )
-        .mockResolvedValueOnce(page([line('user', 'the wallet list one')], 1, true)),
+        .mockResolvedValueOnce({
+          kind: 'page',
+          page: { entries: latest, from: 90_000, next: 120_000, atEnd: true, conversation: 'c1' },
+        })
+        .mockResolvedValueOnce({
+          kind: 'page',
+          page: {
+            entries: [line('user', 'one'), line('assistant', 'Ok.'), line('user', 'two')],
+            from: 0,
+            next: 4_000,
+            atEnd: false,
+            conversation: 'c1',
+          },
+        }),
     };
     const sessions = repository();
-    await namer(sessions, reader, llm(answer('Wallet list')), config()).nameFromBatch(
-      session('model'),
-      answered,
+    const client = llm(answer('Seven'));
+    await namer(sessions, reader, client, config()).nameFromBatch(session('model'), answered);
+
+    expect(vi.mocked(reader.read).mock.calls.map((call) => call[2])).toEqual([
+      { limit: 100 },
+      { limit: 40, from: 'start' },
+    ]);
+    expect(vi.mocked(client.complete).mock.calls[0][0].messages[0].content).toBe(
+      '<request>\n1. one\n\n2. two\n\n(…)\n\n3. four\n\n4. five\n\n5. six\n\n6. seven\n</request>\n\n<current-name>Fix the bug</current-name>',
     );
-    expect(vi.mocked(reader.read).mock.calls[1]?.[2]).toEqual({
-      limit: 200,
-      conversation: 'c1',
-      after: 1,
-    });
-    expect(sessions.appendEventsIf).toHaveBeenCalled();
+    expect(sessions.appendConversationName).toHaveBeenCalled();
+  });
+
+  it('counts an entry both reads found once, by its id', async () => {
+    const two = line('user', 'two', {}, 'u-two');
+    const reader: SessionTranscriptPort = {
+      read: vi
+        .fn()
+        .mockResolvedValueOnce({
+          kind: 'page',
+          page: {
+            entries: [two, line('user', 'three')],
+            from: 3_000,
+            next: 6_000,
+            atEnd: true,
+            conversation: 'c1',
+          },
+        })
+        .mockResolvedValueOnce({
+          kind: 'page',
+          page: {
+            entries: [line('user', 'one'), two],
+            from: 0,
+            next: 4_000,
+            atEnd: false,
+            conversation: 'c1',
+          },
+        }),
+    };
+    const client = llm(answer('Three'));
+    await namer(repository(), reader, client, config()).nameFromBatch(session('model'), answered);
+    expect(vi.mocked(client.complete).mock.calls[0][0].messages[0].content).toContain(
+      '<request>\n1. one\n\n2. two\n\n3. three\n</request>',
+    );
+  });
+
+  it('keeps two prompts that only read alike, where the reads meet', async () => {
+    const reader: SessionTranscriptPort = {
+      read: vi
+        .fn()
+        .mockResolvedValueOnce({
+          kind: 'page',
+          page: {
+            entries: [line('user', 'continue')],
+            from: 3_000,
+            next: 6_000,
+            atEnd: true,
+            conversation: 'c1',
+          },
+        })
+        .mockResolvedValueOnce({
+          kind: 'page',
+          page: {
+            entries: [line('assistant', 'Restored.'), line('user', 'continue')],
+            from: 0,
+            next: 3_000,
+            atEnd: false,
+            conversation: 'c1',
+          },
+        }),
+    };
+    const client = llm(answer('Continue'));
+    const sessions = repository();
+    await namer(sessions, reader, client, config()).nameFromBatch(session('model'), answered);
+    // Two prompts: the conversation is due, though both say the same thing.
+    expect(vi.mocked(client.complete).mock.calls[0][0].messages[0].content).toContain(
+      '1. continue\n\n2. continue',
+    );
+    expect(sessions.appendConversationName).toHaveBeenCalled();
   });
 
   it('counts a slash command with arguments as a prompt, as the runner does', async () => {
@@ -367,41 +492,39 @@ describe('SessionNamingResolver.nameFromBatch', () => {
     expect(vi.mocked(client.complete).mock.calls[0][0].messages[0].content).toContain(
       '1. /review the auth module',
     );
-    expect(sessions.appendEventsIf).toHaveBeenCalled();
+    expect(sessions.appendConversationName).toHaveBeenCalled();
   });
 
-  it('counts nothing when the conversation started over between two reads', async () => {
+  it('names nothing when another conversation opened between the two reads', async () => {
     const reader: SessionTranscriptPort = {
       read: vi
         .fn()
         .mockResolvedValueOnce({
           kind: 'page',
           page: {
-            entries: [line('user', 'fix the bug')],
-            from: 0,
-            next: 1,
-            atEnd: false,
+            entries: [line('user', 'two')],
+            from: 3_000,
+            next: 6_000,
+            atEnd: true,
             conversation: 'c1',
           },
         })
         .mockResolvedValueOnce({
           kind: 'page',
           page: {
-            entries: [line('user', 'fix the bug')],
+            entries: [line('user', 'fresh start')],
             from: 0,
-            next: 1,
+            next: 100,
             atEnd: true,
             conversation: 'c2',
-            restarted: true,
           },
         }),
     };
     const sessions = repository();
-    await namer(sessions, reader, llm(answer('never')), config()).nameFromBatch(
-      session('model'),
-      answered,
-    );
-    expect(sessions.appendEventsIf).not.toHaveBeenCalled();
+    const client = llm(answer('never'));
+    await namer(sessions, reader, client, config()).nameFromBatch(session('model'), answered);
+    expect(client.complete).not.toHaveBeenCalled();
+    expect(sessions.appendConversationName).not.toHaveBeenCalled();
   });
 
   it('waits for a second prompt before renaming', async () => {
@@ -410,19 +533,107 @@ describe('SessionNamingResolver.nameFromBatch', () => {
     const onePrompt = transcript(line('user', 'fix the bug'), line('assistant', 'Done.'));
     await namer(sessions, onePrompt, client, config()).nameFromBatch(session('model'), answered);
     expect(client.complete).not.toHaveBeenCalled();
-    expect(sessions.appendEventsIf).not.toHaveBeenCalled();
+    expect(sessions.appendConversationName).not.toHaveBeenCalled();
   });
 
-  it.each(['user', 'conversation'] as const)(
-    'never reads the conversation of a session named by %s',
-    async (source) => {
-      const reader = twoPrompts();
-      const client = llm(answer('never'));
-      await namer(repository(), reader, client, config()).nameFromBatch(session(source), answered);
-      expect(reader.read).not.toHaveBeenCalled();
-      expect(client.complete).not.toHaveBeenCalled();
-    },
-  );
+  it('leaves a conversation title until the conversation has doubled since', async () => {
+    const sessions = repository({ extent: 4_500, conversation: 'c1' });
+    const client = llm(answer('never'));
+    await namer(sessions, twoPrompts(), client, config()).nameFromBatch(
+      session('conversation'),
+      answered,
+    );
+    // The end alone said it was not due: the start is never read, the model never asked.
+    expect(client.complete).not.toHaveBeenCalled();
+    expect(sessions.appendConversationName).not.toHaveBeenCalled();
+  });
+
+  it('titles a conversation title again once the conversation has doubled', async () => {
+    const sessions = repository({ extent: 2_500, conversation: 'c1' });
+    const client = llm(answer('Wallet list on mobile'));
+    await namer(sessions, twoPrompts(), client, config()).nameFromBatch(
+      session('conversation'),
+      answered,
+    );
+    expect(sessions.appendConversationName).toHaveBeenCalled();
+  });
+
+  it('titles a conversation the agent opened afresh, however short', async () => {
+    const sessions = repository({ extent: 900_000, conversation: 'an-older-one' });
+    const client = llm(answer('Wallet list on mobile'));
+    await namer(sessions, twoPrompts(), client, config()).nameFromBatch(
+      session('conversation'),
+      answered,
+    );
+    expect(sessions.appendConversationName).toHaveBeenCalled();
+  });
+
+  it('asks the model once when checks for one session overlap, as a cloud hook’s posts do', async () => {
+    let answer_: (value: Awaited<ReturnType<LlmService['complete']>>) => void = () => {};
+    const client = llm(
+      () =>
+        new Promise((resolve) => {
+          answer_ = resolve;
+        }),
+    );
+    const sessions = repository();
+    const resolver = namer(sessions, twoPrompts(), client, config());
+    const first = resolver.nameFromBatch(session('model'), answered);
+    await vi.waitFor(() => expect(client.complete).toHaveBeenCalledTimes(1));
+    // A second batch while the model is still thinking reads nothing and asks nothing.
+    await resolver.nameFromBatch(session('model'), answered);
+    answer_({
+      text: 'Wallet list',
+      model: 'm',
+      provider: 'openrouter',
+      finishReason: 'stop',
+      usage: null,
+    });
+    await first;
+    expect(client.complete).toHaveBeenCalledTimes(1);
+    expect(sessions.appendConversationName).toHaveBeenCalledTimes(1);
+  });
+
+  it('titles nothing from one prompt when the conversation opened with other lines', async () => {
+    const only = line('user', 'only prompt', {}, 'u-only');
+    const reader: SessionTranscriptPort = {
+      read: vi
+        .fn()
+        .mockResolvedValueOnce({
+          kind: 'page',
+          page: {
+            entries: [only, line('assistant', 'Done.')],
+            from: 900,
+            next: 6_000,
+            atEnd: true,
+            conversation: 'c1',
+          },
+        })
+        .mockResolvedValueOnce({
+          kind: 'page',
+          page: {
+            entries: [line('assistant', 'Session restored.'), only],
+            from: 0,
+            next: 1_200,
+            atEnd: false,
+            conversation: 'c1',
+          },
+        }),
+    };
+    const client = llm(answer('never'));
+    const sessions = repository();
+    await namer(sessions, reader, client, config()).nameFromBatch(session('model'), answered);
+    expect(client.complete).not.toHaveBeenCalled();
+    expect(sessions.appendConversationName).not.toHaveBeenCalled();
+  });
+
+  it('never reads the conversation of a session a person named', async () => {
+    const reader = twoPrompts();
+    const client = llm(answer('never'));
+    await namer(repository(), reader, client, config()).nameFromBatch(session('user'), answered);
+    expect(reader.read).not.toHaveBeenCalled();
+    expect(client.complete).not.toHaveBeenCalled();
+  });
 
   it('leaves the name when no model is configured', async () => {
     const reader = twoPrompts();
@@ -434,7 +645,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
       config(),
     ).nameFromBatch(session('prompt'), answered);
     expect(reader.read).not.toHaveBeenCalled();
-    expect(sessions.appendEventsIf).not.toHaveBeenCalled();
+    expect(sessions.appendConversationName).not.toHaveBeenCalled();
   });
 
   it('reads nothing while the agent is still working', async () => {
@@ -447,5 +658,113 @@ describe('SessionNamingResolver.nameFromBatch', () => {
       working,
     );
     expect(reader.read).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * A Claude Code cloud session has no host to read: its conversation is the copy
+ * its hook or the browser extension sent here, renamed by the same rule.
+ */
+describe('SessionNamingResolver.renameFromConversation, in the cloud', () => {
+  it('renames a cloud session from its stored chat, marked by its lines', async () => {
+    const chat = cloudChat([
+      line('user', 'look at the PR'),
+      line('assistant', 'Which one?'),
+      line('user', 'the checkout button does nothing on Safari'),
+    ]);
+    const sessions = repository();
+    const reader = noTranscript();
+    const client = llm(answer('Checkout button on Safari'));
+
+    await namer(sessions, reader, client, config(), chat).renameFromConversation(cloudSession());
+
+    expect(reader.read).not.toHaveBeenCalled();
+    expect(vi.mocked(client.complete).mock.calls[0][0].messages[0].content).toContain(
+      '1. look at the PR\n\n2. the checkout button does nothing on Safari',
+    );
+    const [, event] = vi.mocked(sessions.appendConversationName).mock.calls[0];
+    expect(event).toMatchObject({
+      idempotencyKey: 'session.named:conversation:-:1',
+      payload: { source: 'conversation', extent: 3, conversation: null },
+    });
+  });
+
+  it('reads the start of a long chat only for the lines before its end', async () => {
+    const lines = [
+      line('user', 'one'),
+      ...Array.from({ length: 300 }, () => line('assistant', 'working')),
+      line('user', 'two'),
+    ];
+    const chat = cloudChat(lines);
+    const client = llm(answer('Two'));
+    await namer(repository(), noTranscript(), client, config(), chat).renameFromConversation(
+      cloudSession(),
+    );
+    expect(vi.mocked(client.complete).mock.calls[0][0].messages[0].content).toContain(
+      '<request>\n1. one\n\n(…)\n\n2. two\n</request>',
+    );
+  });
+
+  it('reads the start of a chat whose end is all tool output', async () => {
+    const lines = [
+      line('user', 'one'),
+      line('user', 'two'),
+      ...Array.from({ length: 250 }, () => line('assistant', 'tool output')),
+    ];
+    const client = llm(answer('Two'));
+    await namer(
+      repository(),
+      noTranscript(),
+      client,
+      config(),
+      cloudChat(lines),
+    ).renameFromConversation(cloudSession());
+    expect(vi.mocked(client.complete).mock.calls[0][0].messages[0].content).toContain(
+      '1. one\n\n2. two',
+    );
+  });
+
+  it('titles nothing from one prompt and a long stretch of tool output after it', async () => {
+    const lines = [
+      line('user', 'one'),
+      ...Array.from({ length: 350 }, () => line('assistant', 'tool output')),
+    ];
+    const client = llm(answer('never'));
+    const sessions = repository();
+    await namer(
+      sessions,
+      noTranscript(),
+      client,
+      config(),
+      cloudChat(lines),
+    ).renameFromConversation(cloudSession());
+    // The unread middle is not taken for a second prompt.
+    expect(client.complete).not.toHaveBeenCalled();
+    expect(sessions.appendConversationName).not.toHaveBeenCalled();
+  });
+
+  it('parses no lines of a chat that has not doubled since its last title', async () => {
+    const chat = cloudChat([line('user', 'one'), line('assistant', 'ok'), line('user', 'two')]);
+    const client = llm(answer('never'));
+    await namer(
+      repository({ extent: 2, conversation: null }),
+      noTranscript(),
+      client,
+      config(),
+      chat,
+    ).renameFromConversation(cloudSession());
+    // One line read, to learn how far it has gone; nothing more.
+    expect(vi.mocked(chat.findLastLines).mock.calls).toEqual([['session-1', 1]]);
+    expect(client.complete).not.toHaveBeenCalled();
+  });
+
+  it('leaves a cloud session a person named', async () => {
+    const chat = cloudChat([line('user', 'one'), line('user', 'two')]);
+    const client = llm(answer('never'));
+    await namer(repository(), noTranscript(), client, config(), chat).renameFromConversation(
+      cloudSession('user'),
+    );
+    expect(chat.findLastLines).not.toHaveBeenCalled();
+    expect(client.complete).not.toHaveBeenCalled();
   });
 });
