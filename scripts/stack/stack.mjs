@@ -151,7 +151,7 @@ async function waitFor(what, check, { timeout = 60_000, logFile } = {}) {
   fail(`${what} did not come up within ${timeout / 1000}s${tail}`);
 }
 
-// --------------------------------------------------------------- Postgres, Redis
+// Postgres, Redis
 
 /** Whether this call had to start the daemon. */
 async function ensureDocker() {
@@ -234,7 +234,7 @@ async function startInfrastructure() {
   log('Postgres and Redis are up');
 }
 
-// ------------------------------------------------------------------- the API
+// the API
 
 function parseEnv(file) {
   const env = {};
@@ -320,7 +320,7 @@ async function startWeb() {
 }
 // oppenheimer:end web
 
-// -------------------------------------------------------------------- commands
+// commands
 
 /** The fingerprint of the branch's running code now; what `verified` compares against. */
 function codeFingerprint() {

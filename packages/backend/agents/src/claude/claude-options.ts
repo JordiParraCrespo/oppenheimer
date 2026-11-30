@@ -218,7 +218,7 @@ export function claudeEnv(
  * a stored session would make a turn depend on files kept from the last
  * one; a transcript keeps every turn stateless. It goes in the message, not
  * the system prompt: there it changed the system prompt on every turn, so
- * the provider's prompt cache missed on all of it (2026-11-08).
+ * the provider's prompt cache missed on all of it.
  */
 export function renderTranscript(history: BotTurnRequest['history']): string {
   if (history.length === 0) return '';
@@ -259,7 +259,7 @@ export function claudeMessageParts(
 export const DEFER_TOOLS_ABOVE_CHARS = 20_000;
 
 /**
- * Whether Claude Code defers our tools behind its tool search (2026-11-23):
+ * Whether Claude Code defers our tools behind its tool search:
  * only on Anthropic's own API, where `defer_loading` and the search are
  * served (z.ai's endpoint is not known to serve them), and only when the
  * tools that may wait are big enough to be worth a search

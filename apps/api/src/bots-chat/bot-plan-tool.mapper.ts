@@ -22,6 +22,7 @@ import { cut, formatToolTime } from './domain/bot-tool-text.policy';
  * projects and summaries as labelled lines, the day in the sender's zone, and
  * the actor the bot writes as. Pure.
  */
+
 /** The board's columns as a person reads them. */
 export const COLUMN_NAMES: Record<TaskStatus, string> = {
   todo: 'Not started',

@@ -62,12 +62,12 @@ export interface TelegramMessageRepositoryPort {
   ): Promise<TelegramMessage[]>;
   /** Messages whose text holds `query`, ignoring case, newest first. */
   search(account: TelegramAccountRef, query: string, limit: number): Promise<TelegramMessage[]>;
-  /** How many messages bots sent through the account since `since`. */
   /** One stored message of a chat by Telegram's id: what an owner's message replies to. */
   findByExternalId(
     account: TelegramAccountRef,
     chatId: string,
     externalId: string,
   ): Promise<TelegramMessage | null>;
+  /** How many messages bots sent through the account since `since`. */
   countBotSendsSince(account: TelegramAccountRef, since: Date): Promise<number>;
 }

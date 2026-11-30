@@ -574,17 +574,17 @@ class BrowserAttachment implements AttachmentSink {
     }
   }
 
+  /** Whether the host reads a watcher's scrollback (`attachment.history`). */
+  private answersHistory(): boolean {
+    return this.link.capabilities.includes('attachment.history');
+  }
+
   /**
    * The reader scrolled back through the terminal and asks for its
    * scrollback: a watcher, whose wheel never reaches tmux. It reads what the
    * attachment already shows, so a share that lets someone watch lets them
    * scroll back too. A runner that does not answer is asked nothing.
    */
-  /** Whether the host reads a watcher's scrollback (`attachment.history`). */
-  private answersHistory(): boolean {
-    return this.link.capabilities.includes('attachment.history');
-  }
-
   private historyAsk(lines: number): void {
     if (!this.attached || this.attachmentId === null) return;
     if (!this.answersHistory()) return;
