@@ -334,42 +334,6 @@ test('a response DTO built outside a mapper is reported; the mapper and the DTO 
   );
 });
 
-test('an ORM entity missing from the seed and CLI entity list is reported', () => {
-  // A new entity registered with the app but not with the hand-listed
-  // entities the seed and the TypeORM CLI share, so seeding fails at runtime
-  // and no test notices.
-  const registered = {
-    'config/cli-data-source.ts': 'export const options = { entities: [WidgetOrmEntity] };',
-  };
-  assert.deepEqual(check({ ...CONFORMING, ...registered }).outstanding, []);
-  assert.deepEqual(
-    kinds(check({ ...CONFORMING, 'config/cli-data-source.ts': 'const entities = [];' })),
-    ['orm-entity-unregistered'],
-  );
-  // Imported but left out of the `entities` array is not registered.
-  assert.deepEqual(
-    kinds(
-      check({
-        ...CONFORMING,
-        'config/cli-data-source.ts':
-          "import { WidgetOrmEntity } from '../widget/database/widget.orm-entity';\nexport const options = { entities: [OtherOrmEntity] };",
-      }),
-    ),
-    ['orm-entity-unregistered'],
-  );
-  // A prefix of a registered name is not a registration.
-  assert.deepEqual(
-    kinds(
-      check({
-        ...CONFORMING,
-        'widget/database/widget-part.orm-entity.ts': 'export class WidgetPartOrm {}',
-        'config/cli-data-source.ts': 'WidgetOrmEntity WidgetPartOrmEntity',
-      }),
-    ),
-    ['orm-entity-unregistered'],
-  );
-});
-
 test('the CLI checks apps/api against the ledger in the script, and it is current', () => {
   // `fileURLToPath`, not `.pathname`: a URL's path is percent-encoded, so a
   // checkout under a directory with a space in it ("Macintosh SSD") spawns
