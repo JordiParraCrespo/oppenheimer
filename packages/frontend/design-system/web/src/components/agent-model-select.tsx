@@ -305,6 +305,14 @@ function AgentModelMore({
 }) {
   const first = React.useRef<HTMLButtonElement>(null);
 
+  // The keys can take over a list the pointer opened: `initialFocus` only
+  // acts on the opening, so the focus moves in here whenever they do.
+  React.useEffect(() => {
+    if (!focus) return;
+    const frame = requestAnimationFrame(() => first.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [focus]);
+
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     const items = Array.from(
       event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'),
@@ -381,8 +389,9 @@ function AgentModelMore({
  * always valid.
  *
  * An agent's earlier generations, its `legacy` models, wait behind a "More
- * models" row at the foot of its tab, open from the start when one of them is
- * the current model; a search finds them like any other.
+ * models" row at the foot of its tab, which opens them in a list beside the
+ * popup and names the one the session runs on, if any; a search finds them
+ * like any other.
  *
  * Three parts are the caller's to switch on. With `onFavouritesChange`, a
  * Favourites tab leads the strip and each row ends in a star; the caller keeps
