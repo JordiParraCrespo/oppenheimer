@@ -634,8 +634,8 @@ function checkModule(name) {
  */
 const KERNELS = new Set(['auth', 'authz']);
 
-/** A static, re-export or dynamic import's specifier. */
-const IMPORT_SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*)['"]([^'"]+)['"]/g;
+/** A static, re-export, side-effect or dynamic import's specifier. */
+const IMPORT_SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s*)['"]([^'"]+)['"]/gm;
 
 /**
  * The modules each module's production code imports from, kernels and
@@ -678,6 +678,16 @@ function checkModuleGraph(modules) {
   const graphFile = join(srcDir, '..', 'module-graph.json');
   if (!existsSync(graphFile)) return;
   const listed = JSON.parse(readFileSync(graphFile, 'utf8')).modules ?? {};
+  for (const [from, targets] of Object.entries(listed)) {
+    if (!Array.isArray(targets)) {
+      fail(
+        'module-graph.json',
+        'module-graph-malformed',
+        `module-graph.json lists ${from} with ${JSON.stringify(targets)}: list module names in an array`,
+      );
+      listed[from] = [];
+    }
+  }
   const actual = moduleImports(modules);
   for (const [from, targets] of actual) {
     for (const [to, file] of targets) {
