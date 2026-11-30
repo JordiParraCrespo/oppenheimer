@@ -321,3 +321,168 @@ func mustJSON(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
 }
+
+// Paginated ReadPage (`After > 0`) starts with a fresh transcriber mid-turn and
+// must still emit remaining tool results from that turn instead of dropping them.
+// Regression: a bot or `opp` reading page 2 of a multi-tool Antigravity turn
+// losing every tool result until the next planner response.
+func TestAntigravityReadPageKeepsToolResultsAcrossPageBoundary(t *testing.T) {
+	home := t.TempDir()
+	worktree := filepath.Join(t.TempDir(), "worktree")
+	if err := os.MkdirAll(worktree, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Join([]string{
+		`{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","content":"<USER_REQUEST>\nrun two commands\n</USER_REQUEST>"}`,
+		`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","tool_calls":[{"name":"run_command","args":{"CommandLine":"echo one"}},{"name":"run_command","args":{"CommandLine":"echo two"}}]}`,
+		`{"step_index":2,"source":"MODEL","type":"GENERIC","status":"DONE","content":"one"}`,
+		`{"step_index":3,"source":"MODEL","type":"GENERIC","status":"DONE","content":"two"}`,
+		`{"step_index":4,"source":"MODEL","type":"PLANNER_RESPONSE","content":"all done"}`,
+	}, "\n") + "\n"
+	now := time.Now()
+	writeAgyTranscript(t, home, "conv-page", lines, now)
+	writeAgyLastConversations(t, home, map[string]string{worktree: "conv-page"})
+
+	reader := transcript.New(transcript.Options{AntigravityHome: home})
+	session := domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)}
+
+	page1, err := reader.ReadPage(session, app.TranscriptPageRequest{EntryMax: 64 << 10, BytesMax: 128 << 10, Limit: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page1.Entries) != 2 || page1.AtEnd {
+		t.Fatalf("page1 = %d entries (atEnd=%v), want 2 and !atEnd", len(page1.Entries), page1.AtEnd)
+	}
+
+	page2, err := reader.ReadPage(session, app.TranscriptPageRequest{
+		Conversation: page1.Conversation, After: page1.Next,
+		EntryMax: 64 << 10, BytesMax: 128 << 10, Limit: 10,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page2.Entries) != 3 || !page2.AtEnd || page2.Dropped != 0 {
+		t.Fatalf("page2 = %d entries (atEnd=%v, dropped=%d), want 3 entries (both tool results + final reply)", len(page2.Entries), page2.AtEnd, page2.Dropped)
+	}
+	var r1, r2 map[string]any
+	_ = json.Unmarshal([]byte(page2.Entries[0]), &r1)
+	_ = json.Unmarshal([]byte(page2.Entries[1]), &r2)
+	if blockOf(r1)["content"] != "one" || blockOf(r2)["content"] != "two" {
+		t.Fatalf("page2 tool results = %v, %v; want 'one' and 'two'", r1, r2)
+	}
+}
+
+// A planner turn with many parallel tool calls whose combined JSON exceeds
+// EntryMax splits across multiple assistant entries (keeping token usage on the
+// first chunk only) instead of dropping the whole turn, and tool results stay
+// paired to each emitted call ID. Regression: losing an entire parallel-edit
+// turn over 64 KB with Dropped=0.
+func TestAntigravitySplitsOversizedParallelPlannerTurn(t *testing.T) {
+	home := t.TempDir()
+	worktree := filepath.Join(t.TempDir(), "worktree")
+	if err := os.MkdirAll(worktree, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	big := strings.Repeat("x", 1200)
+	step := map[string]any{
+		"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE",
+		"model": "gemini-4-neon-high", "input_tokens": 500, "output_tokens": 100,
+		"thinking": "Applying three edits in parallel.",
+		"tool_calls": []map[string]any{
+			{"name": "edit_file", "args": map[string]any{"Path": "a.go", "Target": big, "Replacement": big}},
+			{"name": "edit_file", "args": map[string]any{"Path": "b.go", "Target": big, "Replacement": big}},
+			{"name": "edit_file", "args": map[string]any{"Path": "c.go", "Target": big, "Replacement": big}},
+		},
+	}
+	stepJSON, _ := json.Marshal(step)
+	lines := strings.Join([]string{
+		string(stepJSON),
+		`{"step_index":2,"source":"MODEL","type":"GENERIC","status":"DONE","content":"ok a"}`,
+		`{"step_index":3,"source":"MODEL","type":"GENERIC","status":"DONE","content":"ok b"}`,
+		`{"step_index":4,"source":"MODEL","type":"GENERIC","status":"DONE","content":"ok c"}`,
+	}, "\n") + "\n"
+	now := time.Now()
+	writeAgyTranscript(t, home, "conv-big", lines, now)
+	writeAgyLastConversations(t, home, map[string]string{worktree: "conv-big"})
+
+	reader := transcript.New(transcript.Options{AntigravityHome: home})
+	page, err := reader.ReadPage(
+		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)},
+		// 4 KB cap forces the 3 × ~2.4 KB edit calls to split into multiple assistant entries.
+		app.TranscriptPageRequest{EntryMax: 4 << 10, BytesMax: 128 << 10, Limit: 20},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Dropped != 0 || len(page.Entries) < 5 {
+		t.Fatalf("entries=%d dropped=%d, want split assistant chunks + 3 tool results with 0 dropped", len(page.Entries), page.Dropped)
+	}
+	var emittedIDs []string
+	var resultIDs []string
+	usageCount := 0
+	for _, raw := range page.Entries {
+		if len(raw) > 4<<10 {
+			t.Fatalf("emitted entry of %d bytes exceeded EntryMax", len(raw))
+		}
+		var entry map[string]any
+		_ = json.Unmarshal([]byte(raw), &entry)
+		if msg, _ := entry["message"].(map[string]any); msg["usage"] != nil {
+			usageCount++
+		}
+		for _, b := range blocksOf(entry) {
+			switch b["type"] {
+			case "tool_use":
+				emittedIDs = append(emittedIDs, b["id"].(string))
+			case "tool_result":
+				resultIDs = append(resultIDs, b["tool_use_id"].(string))
+			}
+		}
+	}
+	if usageCount != 1 {
+		t.Fatalf("usage emitted %d times across split chunks, want 1", usageCount)
+	}
+	if strings.Join(emittedIDs, ",") != strings.Join(resultIDs, ",") || len(emittedIDs) != 3 {
+		t.Fatalf("call IDs %v != result IDs %v, want 3 matched calls", emittedIDs, resultIDs)
+	}
+}
+
+// Prompts mentioning `</USER_REQUEST>` in text or code fences, or unwrapped
+// prompts mentioning `<USER_REQUEST>` mid-sentence, must not be truncated.
+// Regression: `strings.Index` cutting inside user text on inner XML tags.
+func TestAntigravityUserTextPreservesInnerAndUnwrappedRequestTags(t *testing.T) {
+	home := t.TempDir()
+	worktree := filepath.Join(t.TempDir(), "worktree")
+	if err := os.MkdirAll(worktree, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	wrappedWithTag := "<USER_REQUEST>\nFix how agyUserText handles `</USER_REQUEST>` tags\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nnow\n</ADDITIONAL_METADATA>"
+	unwrappedWithTag := "Explain <USER_REQUEST> extraction in antigravity.go"
+	lines := strings.Join([]string{
+		`{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","content":` + mustJSON(wrappedWithTag) + `}`,
+		`{"step_index":1,"source":"USER_EXPLICIT","type":"USER_INPUT","content":` + mustJSON(unwrappedWithTag) + `}`,
+	}, "\n") + "\n"
+	now := time.Now()
+	writeAgyTranscript(t, home, "conv-tags", lines, now)
+	writeAgyLastConversations(t, home, map[string]string{worktree: "conv-tags"})
+
+	reader := transcript.New(transcript.Options{AntigravityHome: home})
+	page, err := reader.ReadPage(
+		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)},
+		app.TranscriptPageRequest{EntryMax: 64 << 10, BytesMax: 128 << 10, Limit: 10},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Entries) != 2 {
+		t.Fatalf("entries = %d, want 2", len(page.Entries))
+	}
+	var e0, e1 map[string]any
+	_ = json.Unmarshal([]byte(page.Entries[0]), &e0)
+	_ = json.Unmarshal([]byte(page.Entries[1]), &e1)
+	if got := blockOf(e0)["text"]; got != "Fix how agyUserText handles `</USER_REQUEST>` tags" {
+		t.Fatalf("wrapped prompt = %q, want inner </USER_REQUEST> preserved", got)
+	}
+	if got := blockOf(e1)["text"]; got != unwrappedWithTag {
+		t.Fatalf("unwrapped prompt = %q, want full text %q", got, unwrappedWithTag)
+	}
+}

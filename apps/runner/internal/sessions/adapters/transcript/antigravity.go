@@ -290,9 +290,10 @@ type agyMedia struct {
 // tool calls from each `PLANNER_RESPONSE` with the `MODEL` result steps that
 // follow in order.
 type antigravityChat struct {
-	home    string
-	lines   int
-	pending []string
+	home        string
+	lines       int
+	seenPlanner bool
+	pending     []string
 }
 
 func (c *antigravityChat) line(raw []byte, max int) [][]byte {
@@ -309,9 +310,11 @@ func (c *antigravityChat) line(raw []byte, max int) [][]byte {
 	switch {
 	case step.Source == "USER_EXPLICIT" && step.Type == "USER_INPUT":
 		c.pending = nil
+		c.seenPlanner = true
 		return c.userInput(id, step, max)
 	case step.Source == "MODEL" && step.Type == "PLANNER_RESPONSE":
 		c.pending = nil
+		c.seenPlanner = true
 		return c.plannerResponse(id, step, max)
 	case step.Source == "MODEL":
 		return c.toolResult(id, step, max)
@@ -356,7 +359,6 @@ func (c *antigravityChat) plannerResponse(id string, step agyStep, max int) [][]
 	}
 	for i, tc := range step.ToolCalls {
 		callID := id + ":" + strconv.Itoa(i)
-		c.pending = append(c.pending, callID)
 		name, input := agyTool(tc.Name, tc.Args)
 		compact, cut := compactValue(input, chatToolInputMax)
 		blocks = append(blocks, chatBlock{
@@ -374,22 +376,83 @@ func (c *antigravityChat) plannerResponse(id string, step agyStep, max int) [][]
 			OutputTokens:         step.OutputTokens,
 		}
 	}
-	encoded, err := json.Marshal(chatEntry{
-		Type: "assistant", UUID: id, Timestamp: step.CreatedAt,
-		Message: chatMessage{Role: "assistant", Model: step.Model, Content: blocks, Usage: usage},
-	})
-	if err != nil || (max > 0 && len(encoded) > max) {
-		return nil
+	makeEntry := func(part int, chunk []chatBlock) ([]byte, error) {
+		entryID := id
+		chunkUsage := usage
+		if part > 0 {
+			entryID = id + ":p" + strconv.Itoa(part)
+			chunkUsage = nil
+		}
+		return json.Marshal(chatEntry{
+			Type: "assistant", UUID: entryID, Timestamp: step.CreatedAt,
+			Message: chatMessage{Role: "assistant", Model: step.Model, Content: chunk, Usage: chunkUsage},
+		})
 	}
-	return [][]byte{encoded}
+	if encoded, err := makeEntry(0, blocks); err == nil && (max <= 0 || len(encoded) <= max) {
+		for _, b := range blocks {
+			if b.Type == "tool_use" {
+				c.pending = append(c.pending, b.ID)
+			}
+		}
+		return [][]byte{encoded}
+	}
+
+	// Split large parallel turns across entries under max so no tool call or
+	// reply is silently dropped; a single block still over max is emitted as-is
+	// so ReadPage counts it in Dropped and Follow leaves it out.
+	var out [][]byte
+	for i, part := 0, 0; i < len(blocks); part++ {
+		end := i + 1
+		encoded, err := makeEntry(part, blocks[i:end])
+		if err != nil {
+			if blocks[i].Type == "tool_use" {
+				c.pending = append(c.pending, "")
+			}
+			i = end
+			continue
+		}
+		if len(encoded) <= max {
+			for end < len(blocks) {
+				next, nextErr := makeEntry(part, blocks[i:end+1])
+				if nextErr != nil || len(next) > max {
+					break
+				}
+				encoded = next
+				end++
+			}
+		}
+		fits := max <= 0 || len(encoded) <= max
+		for _, b := range blocks[i:end] {
+			if b.Type == "tool_use" {
+				if fits {
+					c.pending = append(c.pending, b.ID)
+				} else {
+					c.pending = append(c.pending, "")
+				}
+			}
+		}
+		out = append(out, encoded)
+		i = end
+	}
+	return out
 }
 
 func (c *antigravityChat) toolResult(id string, step agyStep, max int) [][]byte {
-	if len(c.pending) == 0 {
+	var callID string
+	switch {
+	case len(c.pending) > 0:
+		callID = c.pending[0]
+		c.pending = c.pending[1:]
+		if callID == "" {
+			return nil
+		}
+	case !c.seenPlanner:
+		// A ReadPage continuation (After > 0) starts mid-turn with a fresh
+		// transcriber; emit the result rather than dropping it silently.
+		callID = id
+	default:
 		return nil
 	}
-	callID := c.pending[0]
-	c.pending = c.pending[1:]
 
 	text := agyCleanResult(step.Content)
 	failed := step.Status == "ERROR" || step.Error != ""
@@ -418,14 +481,14 @@ func (c *antigravityChat) toolResult(id string, step agyStep, max int) [][]byte 
 	return agyEncodeWithMedia(entry, blocks, imagePaths, max)
 }
 
-func (*antigravityChat) systemStep(id string, step agyStep, max int) [][]byte {
+func (*antigravityChat) systemStep(id string, step agyStep, _ int) [][]byte {
 	switch step.Type {
 	case "CHECKPOINT":
 		encoded, err := json.Marshal(chatEntry{
 			Type: "user", UUID: id, Timestamp: step.CreatedAt, IsCompactSummary: true,
 			Message: chatMessage{Role: "user", Content: "compacted"},
 		})
-		if err != nil || (max > 0 && len(encoded) > max) {
+		if err != nil {
 			return nil
 		}
 		return [][]byte{encoded}
@@ -438,7 +501,7 @@ func (*antigravityChat) systemStep(id string, step agyStep, max int) [][]byte {
 			Type: "assistant", UUID: id, Timestamp: step.CreatedAt,
 			Message: chatMessage{Role: "assistant", Content: []chatBlock{{Type: "text", Text: cut, Truncated: truncated}}},
 		})
-		if err != nil || (max > 0 && len(encoded) > max) {
+		if err != nil {
 			return nil
 		}
 		return [][]byte{encoded}
@@ -448,18 +511,21 @@ func (*antigravityChat) systemStep(id string, step agyStep, max int) [][]byte {
 
 // agyUserText extracts what the person typed from Antigravity's wrapped
 // `USER_INPUT` content (`<USER_REQUEST>\n...\n</USER_REQUEST>` followed by
-// `<ADDITIONAL_METADATA>` and optional `<USER_SETTINGS_CHANGE>`).
+// `<ADDITIONAL_METADATA>` and optional `<USER_SETTINGS_CHANGE>`). Requires the
+// opening tag at the start and uses the last closing tag so prompts mentioning
+// `<USER_REQUEST>` or `</USER_REQUEST>` in text or code fences stay intact.
 func agyUserText(content string) string {
 	const openTag = "<USER_REQUEST>"
 	const closeTag = "</USER_REQUEST>"
-	if start := strings.Index(content, openTag); start >= 0 {
-		rest := content[start+len(openTag):]
-		if end := strings.Index(rest, closeTag); end >= 0 {
-			return strings.TrimSpace(rest[:end])
-		}
-		return strings.TrimSpace(rest)
+	trimmed := strings.TrimSpace(content)
+	if !strings.HasPrefix(trimmed, openTag) {
+		return trimmed
 	}
-	return strings.TrimSpace(content)
+	rest := trimmed[len(openTag):]
+	if end := strings.LastIndex(rest, closeTag); end >= 0 {
+		return strings.TrimSpace(rest[:end])
+	}
+	return strings.TrimSpace(rest)
 }
 
 // agyCleanResult strips the leading `Created At:` / `Completed At:` timestamp
@@ -611,13 +677,14 @@ func agyImagePaths(home string, media []agyMedia) []string {
 }
 
 // agyEncodeWithMedia marshals entry and fills in scaled JPEG previews for any
-// readable image paths that fit under max.
+// readable image paths that fit under max. An entry already over max before
+// previews is still returned so ReadPage counts it in Dropped and Follow drops it.
 func agyEncodeWithMedia(entry chatEntry, blocks []chatBlock, imagePaths []string, max int) [][]byte {
 	bare, err := json.Marshal(entry)
-	if err != nil || (max > 0 && len(bare) > max) {
+	if err != nil {
 		return nil
 	}
-	if len(imagePaths) == 0 || max <= 0 {
+	if len(imagePaths) == 0 || max <= 0 || len(bare) > max {
 		return [][]byte{bare}
 	}
 	share := (max - len(bare) - len(imagePaths)*previewOverhead) / len(imagePaths)
