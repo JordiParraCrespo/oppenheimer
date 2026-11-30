@@ -166,6 +166,11 @@ export const LEDGER = [
     why: "a storage error's message",
   },
   {
+    file: 'bots-chat/application/bot-cloud-session.policy.ts',
+    starts: 'Start a   cloud session',
+    why: "the line on the person's approval card for a cloud session",
+  },
+  {
     file: 'bots-chat/bot-session-tool.mapper.ts',
     starts: ', and hear back when it ends',
     why: "part of the line on the person's approval card for a session",
