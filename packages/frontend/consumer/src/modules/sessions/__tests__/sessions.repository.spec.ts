@@ -1,7 +1,11 @@
 import { heyApiSdk } from '@oppenheimer/api-client';
 import { AppError } from '@oppenheimer/frontend-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { SessionsRepository, toCreateSessionRequest } from '../sessions.repository';
+import {
+  SessionsRepository,
+  toCreateSessionRequest,
+  toStartCloudSessionRequest,
+} from '../sessions.repository';
 
 vi.mock('@oppenheimer/api-client', () => ({
   heyApiSdk: {
@@ -247,6 +251,25 @@ describe('toCreateSessionRequest', () => {
  * what the runner left out read as null, and an answer goes to the decision
  * route as the body the API takes.
  */
+/** A vendor's cloud session carries the name the person typed, as a host session does. */
+describe('toStartCloudSessionRequest', () => {
+  const start = {
+    provider: 'cursor' as const,
+    checkout: { installationId: 'i-1', githubRepoId: 42, baseBranch: 'main' },
+    prompt: 'Fix it',
+  };
+
+  it('sends the name the person typed', () => {
+    expect(toStartCloudSessionRequest({ ...start, name: 'Release blockers' })).toMatchObject({
+      name: 'Release blockers',
+    });
+  });
+
+  it('sends no name when none was typed, so the conversation names it', () => {
+    expect(toStartCloudSessionRequest(start)).not.toHaveProperty('name');
+  });
+});
+
 describe('SessionsRepository decisions', () => {
   let repository: SessionsRepository;
 

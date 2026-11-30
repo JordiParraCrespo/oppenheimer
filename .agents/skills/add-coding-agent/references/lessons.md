@@ -215,6 +215,12 @@ to `SKILL.md`.
 - **The next version moves fields.** Codex 0.167 moved what the reader read
   (`c18fdf18d`): test on samples a real session wrote, and say in the reader
   when the shape is undocumented.
+- **`--prompt-interactive` can leave a DB index empty.** Antigravity (`agy`
+  1.5.20) leaves `workspace_uris` empty in `conversation_summaries.db` when a
+  conversation starts from `--prompt-interactive`, even though interactive
+  conversations populate it; `cache/last_conversations.json` maps the workspace
+  directory to the active conversation ID in both cases, so reading that map
+  first (with the DB as fallback) covers every launch mode.
 - **One version, two screens.** Claude Code 2.1.331 draws a running shell
   call's last output lines under it on its inline renderer and only "(8s ·
   9 lines)" on its fullscreen one (`CLAUDE_CODE_NO_FLICKER` picks); a

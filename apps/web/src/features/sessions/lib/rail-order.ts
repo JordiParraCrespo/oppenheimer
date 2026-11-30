@@ -1,10 +1,10 @@
 import {
   AlarmClock,
   Bot,
+  FileStack,
   GitPullRequest,
   Inbox,
   Layers,
-  LayoutGrid,
   Terminal,
 } from '@oppenheimer/design-system-web/icons';
 import type { ConsoleList } from '@/lib/console';
@@ -52,7 +52,7 @@ const LOOK = {
     lists: ['artifacts'],
     labelKey: 'nav.artifacts',
     shortLabelKey: 'nav.artifacts',
-    Icon: LayoutGrid,
+    Icon: FileStack,
   },
 } as const satisfies Record<
   RailItemId,
