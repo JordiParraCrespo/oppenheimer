@@ -103,10 +103,23 @@ describe('the scope chips', () => {
   it('says the branches are loading rather than that none match', () => {
     render(<BranchSelect branches={[]} value={null} onValueChange={vi.fn()} loading />);
 
-    expect(chip('sessions.new.branch.label').disabled).toBe(false);
-    const popup = openChip('sessions.new.branch.label');
-    expect(within(popup).getByText('sessions.new.branch.loading')).toBeDefined();
-    expect(within(popup).queryByText('sessions.new.branch.empty')).toBeNull();
+    expect(chip('common.launch.branch.label').disabled).toBe(false);
+    const popup = openChip('common.launch.branch.label');
+    expect(within(popup).getByText('common.launch.branch.loading')).toBeDefined();
+    expect(within(popup).queryByText('common.launch.branch.empty')).toBeNull();
+  });
+
+  it('says a failed branch read failed, with a row that asks again, rather than that none match', () => {
+    const onRetry = vi.fn();
+    render(
+      <BranchSelect branches={[]} value="main" onValueChange={vi.fn()} failed onRetry={onRetry} />,
+    );
+
+    const popup = openChip('common.launch.branch.label');
+    expect(within(popup).getByText('common.launch.branch.failed')).toBeDefined();
+    expect(within(popup).queryByText('common.launch.branch.empty')).toBeNull();
+    fireEvent.click(screen.getByText('common.retry'));
+    expect(onRetry).toHaveBeenCalledOnce();
   });
 
   it('leads with the repositories picked before it opened, and keeps a new pick in place', () => {
@@ -144,7 +157,7 @@ describe('the scope chips', () => {
       />,
     );
 
-    const options = within(openChip('sessions.new.branch.label')).getAllByRole('option');
+    const options = within(openChip('common.launch.branch.label')).getAllByRole('option');
     expect(options.map((option) => option.textContent)).toEqual(['release', 'develop', 'main']);
   });
 

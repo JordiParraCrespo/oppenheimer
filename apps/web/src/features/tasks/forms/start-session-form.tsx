@@ -9,11 +9,9 @@ import {
 } from '@oppenheimer/design-system-web';
 import { Cloud, Cpu, Folder } from '@oppenheimer/design-system-web/icons';
 import {
-  AgentSelect,
   DictationField,
   dictateIntoField,
   ErrorAlert,
-  effortChoiceFor,
   PermissionSelect,
   type ResolvedErrorMessage,
   type VoiceInput,
@@ -22,10 +20,9 @@ import { AUTOMATION_PLACE_RULES, isVendorPlace } from '@oppenheimer/shared/autom
 import type { ReactNode } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { defaultModelFor, toAgentOptions } from '../lib/agent-options';
+import { defaultModelFor } from '../lib/agent-options';
 import {
   agentFor,
-  asAgent,
   NO_REPOSITORY,
   parseWhere,
   type RepositoriesStatus,
@@ -37,6 +34,7 @@ import {
   whereChipOptions,
   whereValue,
 } from '../lib/start-session';
+import { StartSessionEngine } from './start-session-engine';
 
 /**
  * The launch dialog's form: the prompt, prefilled from the task, and the repository
@@ -142,51 +140,6 @@ export function StartSessionForm({
     t,
   });
   const submit = handleSubmit(onSubmit);
-  // The agent, model and effort, at the row's right end as in New session's foot row.
-  const engine =
-    rule.host === null ? null : (
-      <Controller
-        control={control}
-        name="agent"
-        render={({ field }) => (
-          <Controller
-            control={control}
-            name="model"
-            render={({ field: model }) => (
-              <Controller
-                control={control}
-                name="effort"
-                render={({ field: effort }) => (
-                  <AgentSelect
-                    // A place that names its agent offers that one alone.
-                    agents={toAgentOptions().filter(
-                      (option) => rule.agent === null || option.id === rule.agent,
-                    )}
-                    value={{ agent: field.value, model: model.value }}
-                    onValueChange={(next) => {
-                      const agent = asAgent(next.agent);
-                      if (!agent) return;
-                      field.onChange(agent);
-                      model.onChange(next.model);
-                    }}
-                    favourites={favourites}
-                    onFavouritesChange={onFavouritesChange}
-                    // The cloud runs at its own effort; only a host's CLI takes one.
-                    effort={
-                      rule.host === 'runs'
-                        ? effortChoiceFor(field.value, model.value, effort.value ?? undefined)
-                        : null
-                    }
-                    onEffortChange={effort.onChange}
-                  />
-                )}
-              />
-            )}
-          />
-        )}
-      />
-    );
-
   return (
     <form
       className="flex flex-col gap-4"
@@ -274,7 +227,17 @@ export function StartSessionForm({
             )}
           />
         ) : null}
-        {engine ? <span className="ml-auto flex items-center">{engine}</span> : null}
+        {rule.host === null ? null : (
+          // The agent, model and effort, at the row's right end as in New session's foot row.
+          <span className="ml-auto flex items-center">
+            <StartSessionEngine
+              control={control}
+              place={place}
+              favourites={favourites}
+              onFavouritesChange={onFavouritesChange}
+            />
+          </span>
+        )}
       </div>
       {hostId && rule.host === 'starts' ? account(hostId) : null}
       {hold === 'host' ? <Callout>{t('tasks.start.noHosts')}</Callout> : null}

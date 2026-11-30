@@ -3,7 +3,7 @@ import {
   type ChipSelectOption,
   type ChipSelectTriggerVariant,
 } from '@oppenheimer/design-system-web';
-import { GitBranch } from '@oppenheimer/design-system-web/icons';
+import { GitBranch, RotateCw } from '@oppenheimer/design-system-web/icons';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -21,6 +21,8 @@ export function BranchSelect({
   value,
   onValueChange,
   loading,
+  failed,
+  onRetry,
   disabled,
   variant,
 }: {
@@ -28,6 +30,9 @@ export function BranchSelect({
   value: string | null;
   onValueChange: (value: string) => void;
   loading?: boolean;
+  /** The branches could not be read: the popup says so, with a row that asks again. */
+  failed?: boolean;
+  onRetry?: () => void;
   disabled?: boolean;
   variant?: ChipSelectTriggerVariant;
 }) {
@@ -40,13 +45,18 @@ export function BranchSelect({
       options={branches}
       icon={<GitBranch />}
       loading={loading}
-      loadingText={t('sessions.new.branch.loading')}
+      loadingText={t('common.launch.branch.loading')}
       disabled={disabled}
       variant={variant}
-      aria-label={t('sessions.new.branch.label')}
-      placeholder={t('sessions.new.branch.placeholder')}
-      searchPlaceholder={t('sessions.new.branch.search')}
-      emptyText={t('sessions.new.branch.empty')}
+      aria-label={t('common.launch.branch.label')}
+      placeholder={t('common.launch.branch.placeholder')}
+      searchPlaceholder={t('common.launch.branch.search')}
+      emptyText={t(failed ? 'common.launch.branch.failed' : 'common.launch.branch.empty')}
+      action={
+        failed && onRetry
+          ? { label: t('common.retry'), icon: <RotateCw />, onSelect: onRetry }
+          : undefined
+      }
     />
   );
 }

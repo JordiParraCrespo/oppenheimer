@@ -26,11 +26,13 @@ export function StartSessionBranch({
   return (
     <BranchSelect
       branches={toBranchOptions(branches.byRepository.get(repository.githubRepoId) ?? [], {
-        default: t('sessions.new.branch.default'),
+        default: t('common.launch.branch.default'),
       })}
       value={value ?? repository.baseBranch}
       onValueChange={onValueChange}
       loading={branches.isPending}
+      failed={branches.error !== null}
+      onRetry={branches.retry}
       variant="tab"
     />
   );

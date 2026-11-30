@@ -27,7 +27,7 @@ export function NewSessionBranch() {
   return (
     <BranchSelect
       branches={toBranchOptions(ref ? (branches.byRepository.get(ref.githubRepoId) ?? []) : [], {
-        default: t('sessions.new.branch.default'),
+        default: t('common.launch.branch.default'),
       })}
       value={only.branch}
       onValueChange={(branch) => {
@@ -36,6 +36,8 @@ export function NewSessionBranch() {
         setValue('scopeChosen', true);
       }}
       loading={branches.isPending}
+      failed={branches.error !== null}
+      onRetry={branches.retry}
       variant="tab"
     />
   );

@@ -33,12 +33,12 @@ function open(model: string) {
       onConfigure={onConfigure}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'sessions.new.agent.label' }));
+  fireEvent.click(screen.getByRole('button', { name: 'common.launch.agent.label' }));
   return { onValueChange, onConfigure };
 }
 
 const options = () => screen.getAllByRole('option').map((option) => option.textContent);
-const more = () => screen.getByRole('button', { name: 'sessions.new.agent.moreModels' });
+const more = () => screen.getByRole('button', { name: 'common.launch.agent.moreModels' });
 
 describe('the engine button’s Claude Code tab', () => {
   it('lists the current models, and the earlier ones in a list beside More models', () => {
@@ -49,7 +49,7 @@ describe('the engine button’s Claude Code tab', () => {
     fireEvent.click(more());
     // Beside the list, not in it: the tab still lists the four current models.
     expect(options()).toEqual(['Opus 5.5', 'Fable 5.2', 'Sonnet 5.5', 'Haiku 5.5']);
-    const earlier = screen.getByRole('menu', { name: 'sessions.new.agent.moreModels' });
+    const earlier = screen.getByRole('menu', { name: 'common.launch.agent.moreModels' });
     expect(
       Array.from(earlier.querySelectorAll('[role="menuitemradio"]')).map(
         (item) => item.textContent,
@@ -130,7 +130,7 @@ describe('the engine button’s Claude Code tab', () => {
 describe('the engine popup’s configure glyph', () => {
   it('sits outside the tabs, calls through and closes the popup', () => {
     const { onConfigure } = open('claude-opus-5-5');
-    const gear = screen.getByRole('button', { name: 'sessions.new.agent.configure' });
+    const gear = screen.getByRole('button', { name: 'common.launch.agent.configure' });
 
     expect(screen.getAllByRole('tab').includes(gear)).toBe(false);
     fireEvent.click(gear);
