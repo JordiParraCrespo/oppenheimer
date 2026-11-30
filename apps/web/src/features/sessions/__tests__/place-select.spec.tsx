@@ -142,7 +142,7 @@ describe('PlaceSelect', () => {
    * back out, and Tab moves between Hosts and Cloud. A regression here leaves
    * the reader reaching for the pointer halfway through a keyboard pick.
    */
-  it('opens a host with →, steps back with ← and Backspace, and switches tabs with Tab', () => {
+  it('opens a host with →, steps back with ← and Backspace, and switches tabs with Tab without trapping the focus', () => {
     const { onHostChange, onPlaceChange } = renderChip();
     const search = () => document.activeElement as HTMLInputElement;
 
@@ -162,10 +162,14 @@ describe('PlaceSelect', () => {
     expect(
       screen.getByRole('tab', { name: /sessions.new.where.clouds/ }).getAttribute('aria-selected'),
     ).toBe('true');
-    fireEvent.keyDown(search(), { key: 'Tab' });
+    // On the last tab Tab is the browser's again, so the focus can reach Add host….
+    const onward = fireEvent.keyDown(search(), { key: 'Tab' });
+    expect(onward).toBe(true);
+    fireEvent.keyDown(search(), { key: 'Tab', shiftKey: true });
     expect(
       screen.getByRole('tab', { name: /sessions.new.where.hosts/ }).getAttribute('aria-selected'),
     ).toBe('true');
+    expect(fireEvent.keyDown(search(), { key: 'Tab', shiftKey: true })).toBe(true);
 
     fireEvent.keyDown(search(), { key: 'ArrowDown' });
     fireEvent.keyDown(search(), { key: 'ArrowRight' });

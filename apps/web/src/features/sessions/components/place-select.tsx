@@ -86,7 +86,8 @@ type Tab = 'hosts' | 'cloud';
  * Each pane is one list under one search: the tab's hosts or clouds, a host's
  * places, or the hosts to start from. The arrows move through it and Enter
  * takes the row, as in `ChipSelect`; → opens a row with a pane behind it,
- * ← or Backspace in an empty search steps back, and Tab switches the tabs.
+ * ← or Backspace in an empty search steps back, and Tab / Shift+Tab move
+ * between the tabs before they move the focus on.
  *
  * A list that has not arrived is `loading`, not `disabled`: a greyed chip
  * reads as one this workspace may not use.
@@ -250,7 +251,7 @@ export function PlaceSelect({
   /**
    * The keys past ↑ ↓ and Enter, which the combobox has: → opens the lit row
    * when it leads somewhere (a host, a host's cloud), ← and Backspace in an
-   * empty search step back out, and Tab moves between the root's tabs. ← and
+   * empty search step back out, and Tab moves on to Cloud, Shift+Tab back to Hosts. ← and
    * → move the caret first: they act only with it at the search's edge.
    */
   function onSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -278,11 +279,15 @@ export function PlaceSelect({
         event.preventDefault();
         back();
         return;
-      case 'Tab':
-        if (pane.kind !== 'root') return;
+      case 'Tab': {
+        // Tab walks Hosts → Cloud and Shift+Tab back; past either end it moves
+        // the focus as it always does, so Add host… stays in reach.
+        const next = event.shiftKey ? 'hosts' : 'cloud';
+        if (pane.kind !== 'root' || tab === next) return;
         event.preventDefault();
-        pickTab(tab === 'hosts' ? 'cloud' : 'hosts');
+        pickTab(next);
         return;
+      }
     }
   }
 
