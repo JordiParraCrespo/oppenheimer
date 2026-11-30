@@ -189,6 +189,9 @@ type launchMap struct {
 	// how the session is run rather than what it is asked to do.
 	always []string
 	model  []string
+	// modelFile names the settings file of the agent's own the model goes
+	// in, for an agent with no flag for one: `zcode`. ModelSetting reads it.
+	modelFile string
 	// defaultModel is the model a launch that names none runs, which is the
 	// one whose effort levels apply.
 	defaultModel string
@@ -367,6 +370,41 @@ func (l Launch) conversation(m launchMap) conversationArgs {
 	default:
 		return conversationArgs{prompt: true}
 	}
+}
+
+// ModelSetting is a launch's model as it goes in the agent's own settings
+// file, for an agent that takes no model on its command line
+// (launchMap.modelFile).
+type ModelSetting struct {
+	// File names the file and how it is edited: `zcode`.
+	File  string
+	Model string
+	// Level is the effort level chosen, "" when none was or the model does
+	// not offer it; Levels are the ones the model offers, in the catalog's
+	// order from faster to smarter.
+	Level  string
+	Levels []string
+}
+
+// ModelSetting is what the launch writes in agent's settings file before
+// it starts, and false when there is nothing to write: an agent that takes
+// its model on argv, a launch that names no model (the host's saved choice
+// stands), or a model the catalog does not list, since its id is then a
+// caller's and not catalog data.
+func (l Launch) ModelSetting(agent Agent) (ModelSetting, bool) {
+	m, ok := launchCatalog[agent.CatalogID()]
+	if !ok || m.modelFile == "" || l.Model == "" {
+		return ModelSetting{}, false
+	}
+	levels, listed := m.effortLevels[l.Model]
+	if !listed && l.Model != m.defaultModel {
+		return ModelSetting{}, false
+	}
+	setting := ModelSetting{File: m.modelFile, Model: l.Model, Levels: slices.Clone(levels)}
+	if l.EffortIsLevel && slices.Contains(levels, l.Effort) {
+		setting.Level = l.Effort
+	}
+	return setting, true
 }
 
 // effortLevel is the chosen effort level, spelled for the model this launch

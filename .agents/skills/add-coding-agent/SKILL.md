@@ -27,7 +27,7 @@ with the version:
 
 - **The binary**, and how a person installs it: a release with checksums, an
   npm or Bun package, or nothing.
-- **Model**: the flag, the ids, the default. No `--model` means no models.
+- **Model**: the flag, the ids, the default. No `--model` means no models, unless the CLI starts from a model saved in its own settings (`launch.modelFile`).
 - **Permission**: the values for Ask, Auto and Full access. Ask is sent even
   when the CLI's default is permissive; no approvals means no `permission`.
 - **Effort**: the flag and the levels each model takes.

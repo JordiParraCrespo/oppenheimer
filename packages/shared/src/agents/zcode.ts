@@ -1,12 +1,16 @@
 /**
  * Z.ai's ZCode (`zai-org/ZCode`, Apache 2.0), whose terminal binary is
  * `zcode`. Everything below is read off the CLI's source at 4.0.0 (CLI
- * 0.18.0): `apps/zcode-cli/packages/cli/src/arguments.ts` and `run.ts`, and
- * its usage guide (`docs/usage/02-cli-reference.md`, `05-permissions.md`,
- * `06-sessions.md`). Not yet watched in a live session.
+ * 0.18.0): `apps/zcode-cli/packages/cli/src/arguments.ts` and `run.ts`, its
+ * built-in provider catalog (`config/provider/zcode-builtin.json`), and its
+ * usage guide (`docs/usage/02-cli-reference.md`, `05-permissions.md`,
+ * `06-sessions.md`, `03-config.md`). Not yet watched in a live session.
  */
 import type { CodingAgentDefinition } from './catalog.js';
+import { levels } from './effort-levels.js';
 import { TYPED_INPUT } from './typed-input.js';
+
+const GLM_5_3_LEVELS = ['low', 'high', 'max'] as const;
 
 export const ZCODE_AGENT: CodingAgentDefinition = Object.freeze({
   id: 'zcode',
@@ -22,12 +26,38 @@ export const ZCODE_AGENT: CodingAgentDefinition = Object.freeze({
   // warns against depending on the schema. No `configDirEnv`: nothing the
   // guide names moves the login without also moving the sessions.
   //
-  // No models. ZCode has no `--model` (the guide lists it among the flags it
-  // does not take): the model is the person's provider config
-  // (`~/.zcode/v2/provider_config.json`) or their GLM Coding Plan sign-in,
-  // picked in the TUI.
-  models: Object.freeze([]),
+  // The models ZCode's own plans serve, read off its built-in provider
+  // catalog (`config/provider/zcode-builtin.json`, revision 44, in 4.0.0):
+  // every `account:` provider (the Z.ai and BigModel Coding Plans, team,
+  // off-peak and high-speed) lists GLM-5.3 and GLM-5.3-Flash; the Start plan
+  // lists GLM-5.3-Flash, GLM-5.2 and GLM-5-Turbo. Turbo is left out: its only
+  // levels are `disabled` and `enabled`, which are no effort level here.
+  //
+  // ZCode has no `--model` (its CLI reference lists it among the flags it
+  // does not take), so the choice reaches it through `launch.modelFile`.
+  // Each row's levels are its `reasoningLevel` values in that catalog
+  // (`modelRules`, `.*glm-5\.3.*` and `.*GLM-5\.2.*`; GLM-5.2's `disabled`
+  // has no name here), and the default is the last of them, which is the
+  // one ZCode picks unasked (`provider-registry-selection.ts`).
+  models: Object.freeze([
+    Object.freeze({
+      id: 'GLM-5.3',
+      label: 'GLM-5.3',
+      default: true as const,
+      effort: levels(GLM_5_3_LEVELS, 'max'),
+    }),
+    Object.freeze({
+      id: 'GLM-5.3-Flash',
+      label: 'GLM-5.3 Flash',
+      effort: levels(GLM_5_3_LEVELS, 'max'),
+    }),
+    Object.freeze({ id: 'GLM-5.2', label: 'GLM-5.2', effort: levels(['high', 'max'], 'max') }),
+  ]),
   launch: Object.freeze({
+    // The model and its level go in ZCode's own settings, the
+    // `defaultModelSelection` of `~/.zcode/v2/provider_config.json` that every
+    // new ZCode starts from (`03-config.md`, `provider-config-file-codec.ts`).
+    modelFile: 'zcode' as const,
     // No `conversation`. `--continue` exits with "No resumable session
     // found" before the TUI starts when ZCode saved nothing in the folder
     // (`resume.ts`), which a session restarted before its first message
