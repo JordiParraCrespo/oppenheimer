@@ -1,10 +1,9 @@
-package agenttrust
+package agentmodel
 
 import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -30,22 +29,6 @@ type zcodeSelectionOption struct {
 	ReasoningLevel string `json:"reasoningLevel,omitempty"`
 }
 
-// SetModel puts a launch's model in the agent's own settings file before it
-// starts (domain.Launch.ModelSetting), for an agent that takes none on its
-// command line. Best-effort, as Trust is: a file it cannot edit leaves the
-// agent on the model it had, and is logged.
-func (s *Store) SetModel(agent domain.Agent, setting domain.ModelSetting) error {
-	if setting.File != "zcode" || s.zcodeProviders == "" {
-		return nil
-	}
-	err := s.setZCodeModel(setting)
-	if err != nil {
-		s.logger.Warn("could not set ZCode's model; it starts on the one it had",
-			slog.String("agent", string(agent)), slog.String("model", setting.Model), slog.Any("error", err))
-	}
-	return err
-}
-
 // setZCodeModel writes the model and its level into ZCode's
 // `defaultModelSelection`, which a new ZCode starts from. The provider is the
 // one already saved there: which plan serves a model is the person's sign-in,
@@ -65,7 +48,7 @@ func (s *Store) SetModel(agent domain.Agent, setting domain.ModelSetting) error 
 func (s *Store) setZCodeModel(setting domain.ModelSetting) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	file, err := readConfig(s.zcodeProviders)
+	file, err := readFile(s.zcodeProviders)
 	if err != nil || file.raw == nil {
 		return err
 	}

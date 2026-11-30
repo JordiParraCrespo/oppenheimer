@@ -17,7 +17,7 @@ import (
 
 // Store is app.Trust over Claude Code's state file and Codex's config file.
 // Other agents have no such question this runner answers yet, and are left
-// alone. It is also app.ModelSettings over ZCode's provider file (zcode.go).
+// alone.
 type Store struct {
 	// claudeConfig is Claude Code's global state, `~/.claude.json`, or
 	// `$CLAUDE_CONFIG_DIR/.claude.json` when that is set.
@@ -28,12 +28,8 @@ type Store struct {
 	// codexConfig is Codex's config, `~/.codex/config.toml`, or
 	// `$CODEX_HOME/config.toml` when that is set.
 	codexConfig string
-	// zcodeProviders is ZCode's personal provider file,
-	// `~/.zcode/v2/provider_config.json`, whose `defaultModelSelection`
-	// SetModel edits.
-	zcodeProviders string
-	logger         *slog.Logger
-	mu             sync.Mutex
+	logger      *slog.Logger
+	mu          sync.Mutex
 }
 
 // Options names the files the store edits.
@@ -44,9 +40,6 @@ type Options struct {
 	ClaudeProjects string
 	// CodexConfig is Codex's `config.toml`; empty leaves Codex to ask.
 	CodexConfig string
-	// ZCodeProviders is ZCode's `provider_config.json`; empty leaves ZCode on
-	// the model it had.
-	ZCodeProviders string
 	// Logger reports a mark that failed, which the session service drops
 	// (app.Trust is best-effort); nil is the process's default logger.
 	Logger *slog.Logger
@@ -60,7 +53,7 @@ func New(opts Options) *Store {
 	}
 	return &Store{
 		claudeConfig: opts.ClaudeConfig, claudeProjects: opts.ClaudeProjects,
-		codexConfig: opts.CodexConfig, zcodeProviders: opts.ZCodeProviders, logger: logger,
+		codexConfig: opts.CodexConfig, logger: logger,
 	}
 }
 

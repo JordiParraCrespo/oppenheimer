@@ -36,6 +36,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/adapters/systemd"
 	svcapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/app"
 	svcdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/domain"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agentmodel"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agenttrust"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
 	filestore "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/files"
@@ -229,9 +230,9 @@ func New(version string) (*App, error) {
 	programStatus := statuspty.New(statuspty.Options{Executable: runnerExecutable(), Dir: programStatusDir(paths)})
 	trust := agenttrust.New(agenttrust.Options{
 		ClaudeConfig: claudeConfigPath(paths), ClaudeProjects: claudeProjectsPath(paths),
-		CodexConfig:    agentHomeFile(paths, "CODEX_HOME", ".codex", "config.toml"),
-		ZCodeProviders: zcodeProvidersPath(paths),
+		CodexConfig: agentHomeFile(paths, "CODEX_HOME", ".codex", "config.toml"),
 	})
+	models := agentmodel.New(agentmodel.Options{ZCodeProviders: zcodeProvidersPath(paths)})
 	transcripts := transcript.New(transcript.Options{
 		ClaudeProjects: claudeProjectsPath(paths),
 		StatusDir:      StatusDir(paths),
@@ -268,7 +269,7 @@ func New(version string) (*App, error) {
 		Trust: trust,
 		// ZCode takes no `--model`: the model a session picked goes in its
 		// own settings just before it starts.
-		ModelSettings: trust,
+		ModelSettings: models,
 		// A session launched with no task is named from the first message
 		// typed into its agent, read off the agent's own transcript.
 		Transcripts: transcripts,

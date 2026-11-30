@@ -222,7 +222,7 @@ export interface CodingAgentLaunch {
    * The model and its effort level go in a settings file of the agent's own,
    * which the runner edits before each launch, rather than on its command
    * line: for a CLI with no `--model`. The value names the file and how it is
-   * edited, which is the runner's code (`sessions/adapters/agenttrust`).
+   * edited, which is the runner's code (`sessions/adapters/agentmodel`).
    *
    * `zcode`: `defaultModelSelection` in `~/.zcode/v2/provider_config.json`,
    * which every new ZCode starts from. The provider saved there is kept,

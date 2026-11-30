@@ -1,4 +1,4 @@
-package agenttrust_test
+package agentmodel_test
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agenttrust"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agentmodel"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -82,7 +82,7 @@ func selectionOf(root map[string]any) map[string]any {
 // survives the edit.
 func TestSetModelPutsTheModelInZCodesSelectionUnderTheSavedProvider(t *testing.T) {
 	path := writeZCode(t, zcodeFile)
-	store := agenttrust.New(agenttrust.Options{ZCodeProviders: path})
+	store := agentmodel.New(agentmodel.Options{ZCodeProviders: path})
 
 	if err := store.SetModel(domain.AgentZCode, zcodeSetting("GLM-5.3", "low", "low", "high", "max")); err != nil {
 		t.Fatal(err)
@@ -122,7 +122,7 @@ func TestSetModelAlwaysWritesALevelTheModelOffers(t *testing.T) {
 	}
 	for _, c := range cases {
 		path := writeZCode(t, zcodeFile)
-		if err := agenttrust.New(agenttrust.Options{ZCodeProviders: path}).SetModel(domain.AgentZCode, c.setting); err != nil {
+		if err := agentmodel.New(agentmodel.Options{ZCodeProviders: path}).SetModel(domain.AgentZCode, c.setting); err != nil {
 			t.Fatal(err)
 		}
 		level := selectionOf(readZCode(t, path))["options"].(map[string]any)["reasoningLevel"]
@@ -137,7 +137,7 @@ func TestSetModelAlwaysWritesALevelTheModelOffers(t *testing.T) {
 // name, so it writes nothing and ZCode asks for a model as it always did.
 func TestSetModelLeavesZCodeAloneWithNoProviderSaved(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "provider_config.json")
-	if err := agenttrust.New(agenttrust.Options{ZCodeProviders: missing}).SetModel(domain.AgentZCode, zcodeSetting("GLM-5.3", "", "max")); err != nil {
+	if err := agentmodel.New(agentmodel.Options{ZCodeProviders: missing}).SetModel(domain.AgentZCode, zcodeSetting("GLM-5.3", "", "max")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(missing); !os.IsNotExist(err) {
@@ -146,7 +146,7 @@ func TestSetModelLeavesZCodeAloneWithNoProviderSaved(t *testing.T) {
 
 	unselected := `{"schemaVersion": 1, "config": {"providerConfigRules": {}, "modelConfigRules": {}}}`
 	path := writeZCode(t, unselected)
-	if err := agenttrust.New(agenttrust.Options{ZCodeProviders: path}).SetModel(domain.AgentZCode, zcodeSetting("GLM-5.3", "", "max")); err != nil {
+	if err := agentmodel.New(agentmodel.Options{ZCodeProviders: path}).SetModel(domain.AgentZCode, zcodeSetting("GLM-5.3", "", "max")); err != nil {
 		t.Fatal(err)
 	}
 	if raw, _ := os.ReadFile(path); string(raw) != unselected {
@@ -159,7 +159,7 @@ func TestSetModelLeavesZCodeAloneWithNoProviderSaved(t *testing.T) {
 func TestSetModelRefusesAZCodeFileOfAnotherSchema(t *testing.T) {
 	later := `{"schemaVersion": 2, "config": {"defaultModelSelection": {"providerId": "p", "modelId": "m"}}}`
 	path := writeZCode(t, later)
-	if err := agenttrust.New(agenttrust.Options{ZCodeProviders: path}).SetModel(domain.AgentZCode, zcodeSetting("GLM-5.3", "", "max")); err == nil {
+	if err := agentmodel.New(agentmodel.Options{ZCodeProviders: path}).SetModel(domain.AgentZCode, zcodeSetting("GLM-5.3", "", "max")); err == nil {
 		t.Fatal("edited a schema it does not know")
 	}
 	if raw, _ := os.ReadFile(path); string(raw) != later {
@@ -194,7 +194,7 @@ func TestSetModelLeavesZCodeAloneWhenItsProviderDoesNotServeTheModel(t *testing.
 			t.Fatalf("%s: fixture did not change", c.name)
 		}
 		path := writeZCode(t, c.file)
-		if err := agenttrust.New(agenttrust.Options{ZCodeProviders: path}).SetModel(domain.AgentZCode, zcodeSetting(c.model, "", c.levels...)); err != nil {
+		if err := agentmodel.New(agentmodel.Options{ZCodeProviders: path}).SetModel(domain.AgentZCode, zcodeSetting(c.model, "", c.levels...)); err != nil {
 			t.Fatal(err)
 		}
 		if raw, _ := os.ReadFile(path); string(raw) != c.file {
@@ -204,14 +204,14 @@ func TestSetModelLeavesZCodeAloneWhenItsProviderDoesNotServeTheModel(t *testing.
 
 	// The Start plan does serve GLM-5.2, and a custom provider its own model.
 	path := writeZCode(t, start)
-	if err := agenttrust.New(agenttrust.Options{ZCodeProviders: path}).SetModel(domain.AgentZCode, zcodeSetting("GLM-5.2", "", "high", "max")); err != nil {
+	if err := agentmodel.New(agentmodel.Options{ZCodeProviders: path}).SetModel(domain.AgentZCode, zcodeSetting("GLM-5.2", "", "high", "max")); err != nil {
 		t.Fatal(err)
 	}
 	if got := selectionOf(readZCode(t, path))["modelId"]; got != "GLM-5.2" {
 		t.Fatalf("Start plan GLM-5.2: model = %v", got)
 	}
 	path = writeZCode(t, custom)
-	if err := agenttrust.New(agenttrust.Options{ZCodeProviders: path}).SetModel(domain.AgentZCode, zcodeSetting("example-model", "")); err != nil {
+	if err := agentmodel.New(agentmodel.Options{ZCodeProviders: path}).SetModel(domain.AgentZCode, zcodeSetting("example-model", "")); err != nil {
 		t.Fatal(err)
 	}
 	if got := selectionOf(readZCode(t, path)); got["modelId"] != "example-model" || got["options"] != nil {
@@ -222,7 +222,7 @@ func TestSetModelLeavesZCodeAloneWhenItsProviderDoesNotServeTheModel(t *testing.
 	if err := os.WriteFile(noCatalog, []byte(zcodeFile), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := agenttrust.New(agenttrust.Options{ZCodeProviders: noCatalog}).SetModel(domain.AgentZCode, zcodeSetting("GLM-5.3", "", "max")); err != nil {
+	if err := agentmodel.New(agentmodel.Options{ZCodeProviders: noCatalog}).SetModel(domain.AgentZCode, zcodeSetting("GLM-5.3", "", "max")); err != nil {
 		t.Fatal(err)
 	}
 	if raw, _ := os.ReadFile(noCatalog); string(raw) != zcodeFile {
@@ -242,7 +242,7 @@ func TestSetModelFollowsALinkedZCodeFileAndFindsTheCatalogBesideTheLink(t *testi
 	if err := os.Symlink(dotfiles, path); err != nil {
 		t.Fatal(err)
 	}
-	if err := agenttrust.New(agenttrust.Options{ZCodeProviders: path}).SetModel(domain.AgentZCode, zcodeSetting("GLM-5.3", "", "low", "high", "max")); err != nil {
+	if err := agentmodel.New(agentmodel.Options{ZCodeProviders: path}).SetModel(domain.AgentZCode, zcodeSetting("GLM-5.3", "", "low", "high", "max")); err != nil {
 		t.Fatal(err)
 	}
 	if target, err := os.Readlink(path); err != nil || target != dotfiles {
