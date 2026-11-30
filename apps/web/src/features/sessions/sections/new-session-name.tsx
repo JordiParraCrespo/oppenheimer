@@ -15,16 +15,16 @@ import { NEW_SESSION_NAME, newSessionTexts, setNewSessionName } from '../lib/new
  * and is never offered to the next one as the chips' choices are.
  *
  * It reads its own text, so a keystroke re-renders this field and nothing else
- * (`new-session-form-render.spec.tsx`). It is drawn as the project chip beside
- * it is (`ChipSelect`'s `tab` trigger): borderless and muted, the hover wash on
- * hover and while it has focus, with the focus ring the outline would have drawn.
+ * (`new-session-form-render.spec.tsx`). It sits beside the project chip in
+ * muted text without a hover box or focus outline, keeping the input quiet over
+ * the composer.
  */
 export function NewSessionName() {
   const { t } = useTranslation();
   const name = useStoredText(newSessionTexts, NEW_SESSION_NAME);
 
   return (
-    <label className="inline-flex h-(--control-h-sm) min-w-0 items-center gap-1.5 rounded-sm px-2.5 text-[13px] text-fg-muted transition-colors duration-fast ease-standard hover:bg-hover-surface hover:text-fg focus-within:bg-hover-surface focus-within:text-fg focus-within:outline-2 focus-within:outline-primary focus-within:outline-offset-2">
+    <label className="inline-flex h-(--control-h-sm) min-w-0 items-center gap-1.5 px-2.5 text-[13px] text-fg-muted transition-colors duration-fast ease-standard hover:text-fg focus-within:text-fg">
       <PenLine className="size-3.5 shrink-0" aria-hidden />
       <input
         name="name"
