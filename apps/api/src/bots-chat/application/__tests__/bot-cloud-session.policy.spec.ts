@@ -198,7 +198,7 @@ describe('a batch of cloud sessions on its card', () => {
     expect(byHost).toContain('on your Cursor key (10)');
   });
 
-  it('merges a vendor key's entries across models when nothing finer fits, counting the models', () => {
+  it('merges a vendor key’s entries across models when nothing finer fits, counting the models', () => {
     const repos = {
       id: 'project-1',
       repositories: Array.from({ length: 10 }, (_, index) => ({
