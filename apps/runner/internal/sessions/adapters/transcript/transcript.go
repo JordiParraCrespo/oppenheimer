@@ -94,6 +94,9 @@ type Options struct {
 	// HermesState is Hermes' database, `~/.hermes/state.db` or
 	// `$HERMES_HOME/state.db`, for the chat view.
 	HermesState string
+	// AntigravityHome is Antigravity's data folder, `~/.gemini/antigravity-cli`,
+	// for the chat view.
+	AntigravityHome string
 	// Logger reports a transcript that could not be read, which the session
 	// service treats as none yet; nil is the process's default logger.
 	Logger *slog.Logger
@@ -120,6 +123,9 @@ func New(opts Options) *Reader {
 	}
 	if opts.QwenProjects != "" {
 		chats[domain.AgentQwen] = qwenSource{projects: opts.QwenProjects}
+	}
+	if opts.AntigravityHome != "" {
+		chats[domain.AgentAntigravity] = antigravitySource{home: opts.AntigravityHome}
 	}
 	return &Reader{
 		agents: agents, chats: chats, logger: logger, statusDir: opts.StatusDir, filesDir: opts.FilesDir,

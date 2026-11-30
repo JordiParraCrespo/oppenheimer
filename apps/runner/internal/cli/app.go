@@ -232,14 +232,15 @@ func New(version string) (*App, error) {
 		CodexConfig: agentHomeFile(paths, "CODEX_HOME", ".codex", "config.toml"),
 	})
 	transcripts := transcript.New(transcript.Options{
-		ClaudeProjects: claudeProjectsPath(paths),
-		StatusDir:      StatusDir(paths),
-		FilesDir:       paths.Files(),
-		CodexSessions:  agentSessionsPath(paths, "CODEX_HOME", ".codex"),
-		GrokSessions:   agentSessionsPath(paths, "GROK_HOME", ".grok"),
-		QwenProjects:   agentHomeFile(paths, "QWEN_HOME", ".qwen", "projects"),
-		ZCodeDatabase:  zcodeDatabase(paths),
-		HermesState:    agentHomeFile(paths, "HERMES_HOME", ".hermes", "state.db"),
+		ClaudeProjects:  claudeProjectsPath(paths),
+		StatusDir:       StatusDir(paths),
+		FilesDir:        paths.Files(),
+		CodexSessions:   agentSessionsPath(paths, "CODEX_HOME", ".codex"),
+		GrokSessions:    agentSessionsPath(paths, "GROK_HOME", ".grok"),
+		QwenProjects:    agentHomeFile(paths, "QWEN_HOME", ".qwen", "projects"),
+		ZCodeDatabase:   zcodeDatabase(paths),
+		HermesState:     agentHomeFile(paths, "HERMES_HOME", ".hermes", "state.db"),
+		AntigravityHome: antigravityHome(paths),
 	})
 	sessions, err := sessionsapp.New(sessionsapp.Options{
 		Terminals:  terminals,
@@ -630,6 +631,15 @@ func zcodeDatabase(paths Paths) string {
 		return ""
 	}
 	return filepath.Join(paths.UserHome, ".zcode", "cli", "db", "db.sqlite")
+}
+
+// antigravityHome is where Antigravity (`agy`) keeps its conversations and
+// workspace map, under the person's home; "" when there is no home to look in.
+func antigravityHome(paths Paths) string {
+	if paths.UserHome == "" {
+		return ""
+	}
+	return filepath.Join(paths.UserHome, ".gemini", "antigravity-cli")
 }
 
 // agentHomeFile is name inside an agent CLI's home: `$<homeEnv>` when that is
