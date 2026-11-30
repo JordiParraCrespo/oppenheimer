@@ -359,6 +359,25 @@ describe('NewSessionForm', () => {
     expect(rendered()).toEqual([]);
   });
 
+  it('draws the focus outline only on keyboard focus, not on pointer clicks', () => {
+    const name = screen.getByRole('textbox', { name: 'sessions.new.name.label' });
+    const label = name.closest('label');
+    expect(label).not.toBeNull();
+
+    fireEvent.pointerDown(name);
+    fireEvent.focus(name);
+    expect(label?.className).not.toContain('outline-2');
+
+    fireEvent.blur(name);
+    fireEvent.keyDown(window, { key: 'Tab' });
+    fireEvent.focus(name);
+    expect(label?.className).toContain('outline-2');
+
+    // A pointer click while keyboard-focused clears the outline.
+    fireEvent.pointerDown(name);
+    expect(label?.className).not.toContain('outline-2');
+  });
+
   /**
    * The name is kept with the task while the screen is away: a remount finds
    * it, as it finds the task.

@@ -1,7 +1,9 @@
+import { cn } from '@oppenheimer/design-system-web';
 import { PenLine } from '@oppenheimer/design-system-web/icons';
 import { useStoredText } from '@oppenheimer/frontend-web';
 import { FIELD_BOUNDS } from '@oppenheimer/shared';
 import { useTranslation } from 'react-i18next';
+import { useKeyboardFocus } from '../hooks/use-keyboard-focus';
 import { NEW_SESSION_NAME, newSessionTexts, setNewSessionName } from '../lib/new-session-task';
 
 /**
@@ -16,21 +18,29 @@ import { NEW_SESSION_NAME, newSessionTexts, setNewSessionName } from '../lib/new
  *
  * It reads its own text, so a keystroke re-renders this field and nothing else
  * (`new-session-form-render.spec.tsx`). It sits beside the project chip in
- * muted text without a hover or focus background box, showing an outline only
- * for keyboard focus (`has-focus-visible`) so clicking to type stays quiet over
- * the composer.
+ * muted text without a hover or focus background box, showing a focus outline
+ * only on keyboard focus (`useKeyboardFocus`).
  */
 export function NewSessionName() {
   const { t } = useTranslation();
   const name = useStoredText(newSessionTexts, NEW_SESSION_NAME);
+  const focus = useKeyboardFocus();
 
   return (
-    <label className="inline-flex h-(--control-h-sm) min-w-0 items-center gap-1.5 rounded-sm px-2.5 text-[13px] text-fg-muted transition-colors duration-fast ease-standard hover:text-fg focus-within:text-fg has-focus-visible:outline-2 has-focus-visible:outline-primary">
+    <label
+      onPointerDown={focus.onPointerDown}
+      className={cn(
+        'inline-flex h-(--control-h-sm) min-w-0 items-center gap-1.5 rounded-sm px-2.5 text-[13px] text-fg-muted transition-colors duration-fast ease-standard hover:text-fg focus-within:text-fg',
+        focus.focused && 'outline-2 outline-primary',
+      )}
+    >
       <PenLine className="size-3.5 shrink-0" aria-hidden />
       <input
         name="name"
         value={name}
         onChange={(event) => setNewSessionName(event.target.value)}
+        onFocus={focus.onFocus}
+        onBlur={focus.onBlur}
         maxLength={FIELD_BOUNDS.displayName.max}
         autoComplete="off"
         aria-label={t('sessions.new.name.label')}
