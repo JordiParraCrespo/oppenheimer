@@ -189,6 +189,11 @@ export const slackTriggerInputSchema = z.object({
 
 export type SlackTriggerInputDto = z.infer<typeof slackTriggerInputSchema>;
 
+/**
+ * One trigger. A union on `source`, so a new source is a new member rather than
+ * a new field on every trigger: the same shape the catalog and the
+ * `automation_trigger.config` column take.
+ */
 export const triggerInputSchema = z.union([
   scheduleTriggerInputSchema,
   githubTriggerInputSchema,

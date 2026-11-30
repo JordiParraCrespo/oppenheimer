@@ -488,8 +488,8 @@ export const AUTOMATION_SKIP_REASONS = [
   /** The host cannot run the agent (never probed, or no headless mode). */
   'agent_unavailable',
   /**
-   * A bot's routine while its owner was away, from the spend guard, removed on
-   * 2026-11-10. Nothing records it now; it stays for the runs that did.
+   * A bot's routine while its owner was away, from the spend guard, which is
+   * gone. Nothing records it now; it stays for the runs that did.
    */
   'unattended',
   /**

@@ -42,6 +42,8 @@ const SKIPPED = [
   /\.gen\.|_gen\./,
   /^packages\/frontend\/api-client\/src\/generated\//,
   /^scripts\/evals\/[^/]+\/cases\//,
+  // Repositories an eval plants its findings in, not code of ours.
+  /^scripts\/evals\/(autoreview\/base|query-keys\/(hidden|controls))\//,
   /(^|\/)(node_modules|dist)\//,
 ];
 const GENERATED_HEADER =
