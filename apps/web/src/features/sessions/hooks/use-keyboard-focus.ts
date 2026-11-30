@@ -31,7 +31,6 @@ export function useKeyboardFocus() {
       pointer.current = false;
     },
     onBlur: () => {
-      pointer.current = false;
       setFocused(false);
     },
   };
