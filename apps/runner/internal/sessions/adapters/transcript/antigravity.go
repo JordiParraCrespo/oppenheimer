@@ -90,6 +90,25 @@ func (s *antigravityScan) find() string {
 	return s.dbFound
 }
 
+// agyTranscriptPick selects the newest valid Antigravity transcript written at
+// or after since across candidate conversation IDs, breaking ties by path.
+type agyTranscriptPick struct {
+	home  string
+	since time.Time
+	path  string
+	at    time.Time
+}
+
+func (p *agyTranscriptPick) consider(id string) {
+	candidate, mod, ok := agyTranscriptFile(p.home, id, p.since)
+	if !ok {
+		return
+	}
+	if p.path == "" || mod.After(p.at) || (mod.Equal(p.at) && candidate < p.path) {
+		p.path, p.at = candidate, mod
+	}
+}
+
 // agyLastConversation reads `cache/last_conversations.json` (`cwd -> id`) and
 // returns the newest matching transcript written at or after since, or "".
 func agyLastConversation(home string, dirs map[string]bool, since time.Time) string {
@@ -102,21 +121,13 @@ func agyLastConversation(home string, dirs map[string]bool, since time.Time) str
 	if json.Unmarshal(raw, &mapping) != nil {
 		return ""
 	}
-	var best string
-	var bestAt time.Time
+	pick := agyTranscriptPick{home: home, since: since}
 	for dir, id := range mapping {
-		if !conversationPattern.MatchString(id) || !agyMatchesDir(dir, dirs) {
-			continue
-		}
-		candidate, mod, ok := agyTranscriptFile(home, id, since)
-		if !ok {
-			continue
-		}
-		if best == "" || mod.After(bestAt) || (mod.Equal(bestAt) && candidate < best) {
-			best, bestAt = candidate, mod
+		if agyMatchesDir(dir, dirs) {
+			pick.consider(id)
 		}
 	}
-	return best
+	return pick.path
 }
 
 func agyMatchesDir(dir string, dirs map[string]bool) bool {
@@ -192,25 +203,17 @@ func agySummaryConversation(home string, dirs map[string]bool, since time.Time) 
 	}
 	defer func() { _ = rows.Close() }()
 
-	var best string
-	var bestAt time.Time
+	pick := agyTranscriptPick{home: home, since: since}
 	for rows.Next() {
 		var id, urisRaw string
-		if rows.Scan(&id, &urisRaw) != nil || !conversationPattern.MatchString(id) || urisRaw == "" {
+		if rows.Scan(&id, &urisRaw) != nil || urisRaw == "" {
 			continue
 		}
-		if !agyWorkspaceURIsMatch(urisRaw, dirs) {
-			continue
-		}
-		path, mod, ok := agyTranscriptFile(home, id, since)
-		if !ok {
-			continue
-		}
-		if best == "" || mod.After(bestAt) || (mod.Equal(bestAt) && path < best) {
-			best, bestAt = path, mod
+		if agyWorkspaceURIsMatch(urisRaw, dirs) {
+			pick.consider(id)
 		}
 	}
-	return best
+	return pick.path
 }
 
 func agyTableColumns(ctx context.Context, db *sql.DB) map[string]bool {
@@ -388,33 +391,37 @@ func (c *antigravityChat) plannerResponse(id string, step agyStep, max int) [][]
 			Message: chatMessage{Role: "assistant", Model: step.Model, Content: chunk, Usage: chunkUsage},
 		})
 	}
-	if encoded, err := makeEntry(0, blocks); err == nil && (max <= 0 || len(encoded) <= max) {
-		for _, b := range blocks {
-			if b.Type == "tool_use" {
-				c.pending = append(c.pending, b.ID)
-			}
-		}
-		return [][]byte{encoded}
-	}
+	entries, callIDs := agyPackBlocks(blocks, makeEntry, max)
+	c.pending = append(c.pending, callIDs...)
+	return entries
+}
 
-	// Split large parallel turns across entries under max so no tool call or
-	// reply is silently dropped; a single block still over max is emitted as-is
-	// so ReadPage counts it in Dropped and Follow leaves it out.
+// agyPackBlocks packs assistant blocks into one or more entries under max and
+// returns the encoded entries along with each `tool_use` block's ID in call
+// order (or "" for a single block that still exceeds max, occupying its FIFO
+// slot so later results stay aligned while that result is dropped).
+func agyPackBlocks(
+	blocks []chatBlock,
+	makeEntry func(part int, chunk []chatBlock) ([]byte, error),
+	max int,
+) ([][]byte, []string) {
+	if encoded, err := makeEntry(0, blocks); err == nil && (max <= 0 || len(encoded) <= max) {
+		return [][]byte{encoded}, agyToolIDs(blocks, true)
+	}
 	var out [][]byte
+	var callIDs []string
 	for i, part := 0, 0; i < len(blocks); part++ {
 		end := i + 1
 		encoded, err := makeEntry(part, blocks[i:end])
 		if err != nil {
-			if blocks[i].Type == "tool_use" {
-				c.pending = append(c.pending, "")
-			}
+			callIDs = append(callIDs, agyToolIDs(blocks[i:end], false)...)
 			i = end
 			continue
 		}
-		if len(encoded) <= max {
+		if max <= 0 || len(encoded) <= max {
 			for end < len(blocks) {
 				next, nextErr := makeEntry(part, blocks[i:end+1])
-				if nextErr != nil || len(next) > max {
+				if nextErr != nil || (max > 0 && len(next) > max) {
 					break
 				}
 				encoded = next
@@ -422,19 +429,26 @@ func (c *antigravityChat) plannerResponse(id string, step agyStep, max int) [][]
 			}
 		}
 		fits := max <= 0 || len(encoded) <= max
-		for _, b := range blocks[i:end] {
-			if b.Type == "tool_use" {
-				if fits {
-					c.pending = append(c.pending, b.ID)
-				} else {
-					c.pending = append(c.pending, "")
-				}
-			}
-		}
+		callIDs = append(callIDs, agyToolIDs(blocks[i:end], fits)...)
 		out = append(out, encoded)
 		i = end
 	}
-	return out
+	return out, callIDs
+}
+
+func agyToolIDs(blocks []chatBlock, emitted bool) []string {
+	var ids []string
+	for _, b := range blocks {
+		if b.Type != "tool_use" {
+			continue
+		}
+		if emitted {
+			ids = append(ids, b.ID)
+		} else {
+			ids = append(ids, "")
+		}
+	}
+	return ids
 }
 
 func (c *antigravityChat) toolResult(id string, step agyStep, max int) [][]byte {
