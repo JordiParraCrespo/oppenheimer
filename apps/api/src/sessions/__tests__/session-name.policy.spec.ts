@@ -4,6 +4,8 @@ import type { SessionTranscriptPartKind } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
 import {
   cleanModelTitle,
+  conversationMarkOf,
+  conversationRenameDue,
   conversationTitleRequest,
   promptsOf,
   SESSION_NAME_MAX_LENGTH,
@@ -211,5 +213,62 @@ describe('promptsOf', () => {
     expect(promptsOf([user(part('ok', { kind: 'tool_result' }), part('and the next'))])).toEqual(
       [],
     );
+  });
+});
+
+/**
+ * A conversation is titled again each time it doubles: often while it is young
+ * and moving, rarely once it is long, and never on one prompt.
+ */
+describe('conversationRenameDue', () => {
+  const at = (extent: number, conversation: string | null = 'c1') => ({ extent, conversation });
+
+  it('waits for the person’s second prompt', () => {
+    expect(conversationRenameDue(null, at(10), 1)).toBe(false);
+    expect(conversationRenameDue(null, at(10), 2)).toBe(true);
+  });
+
+  it('is due again once the conversation has doubled, not before', () => {
+    expect(conversationRenameDue(at(1_000), at(1_999), 9)).toBe(false);
+    expect(conversationRenameDue(at(1_000), at(2_000), 9)).toBe(true);
+  });
+
+  it('is due for a conversation the agent opened afresh, however short', () => {
+    expect(conversationRenameDue(at(50_000, 'c1'), at(400, 'c2'), 2)).toBe(true);
+  });
+
+  it('is not due on a conversation that shrank or did not move', () => {
+    expect(conversationRenameDue(at(1_000), at(800), 9)).toBe(false);
+    // A title recorded before marks were (extent 0) is due once, not on every answer after.
+    expect(conversationRenameDue(at(0), at(0), 9)).toBe(false);
+  });
+});
+
+describe('conversationMarkOf', () => {
+  it('reads the mark a conversation title recorded', () => {
+    expect(
+      conversationMarkOf({ name: 'x', source: 'conversation', extent: 42, conversation: 'c1' }),
+    ).toEqual({ extent: 42, conversation: 'c1' });
+  });
+
+  it('reads one recorded before marks were as made at the start', () => {
+    expect(conversationMarkOf({ name: 'x', source: 'conversation' })).toEqual({
+      extent: 0,
+      conversation: null,
+    });
+  });
+
+  it('is nothing for a name from anywhere else', () => {
+    expect(conversationMarkOf({ name: 'x', source: 'user' })).toBeNull();
+    expect(conversationMarkOf(null)).toBeNull();
+  });
+});
+
+describe('conversationTitleRequest, cut', () => {
+  it('cuts a long prompt on a code point, never inside an emoji', () => {
+    const request = conversationTitleRequest(['one', `${'a'.repeat(599)}😀😀`]);
+    const sent = request.messages[0].content;
+    expect(sent).toContain(`2. ${'a'.repeat(599)}😀\n`);
+    expect(sent).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
   });
 });

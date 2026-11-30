@@ -197,6 +197,58 @@
       "prompts": ["ajoute un raccourci clavier pour ouvrir les paramètres"],
       "about": "a keyboard shortcut to open settings",
       "detail": "a keyboard shortcut"
+    },
+    {
+      "id": "checkout-moved-to-email",
+      "group": "checkout",
+      "lang": "en",
+      "current": "Checkout button on Safari",
+      "keep": false,
+      "prompts": [
+        "the checkout button does nothing on Safari",
+        "ok that works now, thanks",
+        "now the order confirmation email shows the wrong total"
+      ],
+      "about": "the order confirmation email showing the wrong total",
+      "detail": "the confirmation email, or its wrong total"
+    },
+    {
+      "id": "checkout-safari-still",
+      "group": "checkout",
+      "lang": "en",
+      "current": "Checkout button on Safari",
+      "keep": true,
+      "prompts": [
+        "the checkout button does nothing on Safari",
+        "it is broken on iOS Safari too",
+        "try listening for touchend instead of click"
+      ],
+      "about": "the checkout button doing nothing on Safari",
+      "detail": "Safari"
+    },
+    {
+      "id": "checkout-vague-start",
+      "group": "checkout",
+      "lang": "en",
+      "current": "Continue",
+      "keep": false,
+      "prompts": ["continue", "the wishlist loses its items after signing in on iPhone"],
+      "about": "the wishlist losing its items after signing in on an iPhone",
+      "detail": "the wishlist losing items, or signing in"
+    },
+    {
+      "id": "checkout-coupon-still",
+      "group": "checkout",
+      "lang": "en",
+      "current": "Coupon code ignored at checkout",
+      "keep": true,
+      "prompts": [
+        "the coupon code is ignored at checkout",
+        "it only happens with percentage coupons",
+        "add a test for it"
+      ],
+      "about": "coupon codes being ignored at checkout",
+      "detail": "the coupon code being ignored"
     }
   ]
 }

@@ -5,6 +5,7 @@ import type { SessionCheckoutEntity } from '../domain/session-checkout.entity';
 import type { SessionCloudRunEntity } from '../domain/session-cloud-run.entity';
 import type { SessionLaunchFile } from '../domain/session-launch-file.types';
 import type { SessionListCursor } from '../domain/session-list-cursor.policy';
+import type { ConversationMark } from '../domain/session-name.policy';
 import type { SessionFold } from '../domain/session-state.policy';
 import type { SessionTurnFold } from '../domain/session-turn.policy';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
@@ -335,6 +336,12 @@ export interface WorkSessionRepositoryPort {
    * session is the authorization.
    */
   findFirstPrompt(session: WorkSessionEntity): Promise<Omit<HostSessionRow, 'session'>>;
+
+  /**
+   * How far the conversation had gone when the namer last titled the session
+   * from it, or `null` when it never has. The session is the authorization.
+   */
+  findConversationNameMark(session: WorkSessionEntity): Promise<ConversationMark | null>;
 
   /** A page of the log, by `seq`. The session is the authorization. */
   findEvents(

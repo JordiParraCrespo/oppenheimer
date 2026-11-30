@@ -4,8 +4,8 @@ import { sessionPromptText } from './session-prompt-text.policy';
 /**
  * What a session is called once its first prompt exists: a model's title, cleaned
  * by {@link cleanModelTitle}, or {@link titleFromPrompt} when no model is configured
- * or its answer does not arrive in time. Once the conversation has gone further
- * ({@link CONVERSATION_RENAME_AFTER_PROMPTS}), a model titles it once more from
+ * or its answer does not arrive in time. As the conversation goes on
+ * ({@link conversationRenameDue}), a model titles it again from
  * {@link conversationTitleRequest}.
  */
 
@@ -85,17 +85,119 @@ export function sessionTitleRequest(prompt: string): SessionTitleRequest {
 }
 
 /**
- * How many of the person's prompts a conversation needs, each answered, before
- * its title is written again from all of them. The first prompt alone often
- * says too little ("fix the bug", "continue"); by the second answered one the
- * task has usually shown where it is going.
+ * How many of the person's prompts a conversation needs before its title is
+ * written from them. The first prompt alone often says too little ("fix the
+ * bug", "continue"); by the second the task has usually shown where it is going.
  */
-export const CONVERSATION_RENAME_AFTER_PROMPTS = 2;
+export const CONVERSATION_RENAME_MIN_PROMPTS = 2;
 
-/** At most this many of the person's prompts are sent, from the first. */
-const CONVERSATION_MAX_PROMPTS = 6;
-/** And each is cut here: a prompt's opening carries what it is about. */
+/**
+ * How much a conversation grows between two titles: it is titled again once it
+ * is this many times as long as when it was last titled. Doubling keeps the
+ * number of titles a session ever gets to the logarithm of its length (a
+ * session a thousand times longer than its first rename is renamed ten more
+ * times), and the name follows the work while it is young, when it moves most.
+ */
+export const CONVERSATION_RENAME_GROWTH = 2;
+
+/**
+ * How far a conversation had gone when it was titled: its length in whatever
+ * unit its reader counts (bytes of a host's transcript, lines of a cloud
+ * session's copy), and which conversation it was (a host's agent opens a new
+ * one on `/clear`; a cloud session has one).
+ */
+export interface ConversationMark {
+  extent: number;
+  conversation: string | null;
+}
+
+/**
+ * Whether a conversation is due a new title: it has enough of the person's
+ * prompts, and it was never titled, or it is a new conversation, or it has
+ * grown {@link CONVERSATION_RENAME_GROWTH} times over since. `prompts` may be a
+ * lower bound (a long conversation is not read whole).
+ */
+export function conversationRenameDue(
+  last: ConversationMark | null,
+  now: ConversationMark,
+  prompts: number,
+): boolean {
+  if (prompts < CONVERSATION_RENAME_MIN_PROMPTS) return false;
+  if (!last || last.conversation !== now.conversation) return true;
+  return now.extent >= last.extent * CONVERSATION_RENAME_GROWTH && now.extent > last.extent;
+}
+
+/**
+ * The mark a `session.named` entry from the conversation carries, or `null`
+ * for any other entry. One written before marks were recorded counts as made
+ * at the very start, so it is due again at the next answer, once.
+ */
+export function conversationMarkOf(payload: unknown): ConversationMark | null {
+  if (typeof payload !== 'object' || payload === null) return null;
+  if (Reflect.get(payload, 'source') !== 'conversation') return null;
+  const extent = Reflect.get(payload, 'extent');
+  const conversation = Reflect.get(payload, 'conversation');
+  return {
+    extent: typeof extent === 'number' && Number.isFinite(extent) && extent > 0 ? extent : 0,
+    conversation: typeof conversation === 'string' ? conversation : null,
+  };
+}
+
+/** At most this many of the person's first prompts are sent: they say what the session set out to do. */
+const CONVERSATION_FIRST_PROMPTS = 2;
+/** And at most this many of their latest: they say what it is about now. */
+const CONVERSATION_LATEST_PROMPTS = 4;
+/** Each is cut here: a prompt's opening carries what it is about. */
 const CONVERSATION_PROMPT_MAX_CHARS = 600;
+
+/** The prompts a title is written from, and after how many of them some were left out (`null`: none). */
+export interface PromptsToTitle {
+  prompts: string[];
+  gapAfter: number | null;
+}
+
+/**
+ * The prompts a conversation's title is written from, out of what two reads of
+ * it found: `head` from its start, `tail` from its end. All of them when there
+ * are few; else the first and the latest, with the gap marked between.
+ *
+ * `met` says the reads left nothing unread between them. `overlap` says they
+ * may have read the same stretch twice (a host's transcript is read by byte
+ * offset, not by entry): the tail's prompts that the head already ends with
+ * (the longest such run) are counted once. A cloud chat's reads are cut apart
+ * by line number and never overlap.
+ */
+export function promptsToTitle(
+  head: readonly string[],
+  tail: readonly string[] = [],
+  { met = true, overlap = false }: { met?: boolean; overlap?: boolean } = {},
+): PromptsToTitle {
+  if (!met) {
+    const first = head.slice(0, CONVERSATION_FIRST_PROMPTS);
+    const latest = tail.slice(-CONVERSATION_LATEST_PROMPTS);
+    return { prompts: [...first, ...latest], gapAfter: first.length };
+  }
+  const all = [...head, ...tail.slice(overlap ? sharedRun(head, tail) : 0)];
+  if (all.length <= CONVERSATION_FIRST_PROMPTS + CONVERSATION_LATEST_PROMPTS) {
+    return { prompts: all, gapAfter: null };
+  }
+  return {
+    prompts: [
+      ...all.slice(0, CONVERSATION_FIRST_PROMPTS),
+      ...all.slice(-CONVERSATION_LATEST_PROMPTS),
+    ],
+    gapAfter: CONVERSATION_FIRST_PROMPTS,
+  };
+}
+
+/** How many prompts `head` ends with that `tail` opens with: the longest such run. */
+function sharedRun(head: readonly string[], tail: readonly string[]): number {
+  for (let run = Math.min(head.length, tail.length); run > 0; run -= 1) {
+    const end = head.slice(head.length - run);
+    if (end.every((prompt, index) => prompt === tail[index])) return run;
+  }
+  return 0;
+}
 
 /** Lines of the CLI's own that open the person's turn: nothing the person typed. */
 const CLI_LINES = [
@@ -186,20 +288,42 @@ export function promptsOf(entries: readonly SessionTranscriptEntry[]): string[] 
 /**
  * The request that asks a model for a conversation's title, from the person's
  * prompts alone: what leaves the host is still only what the person wrote,
- * never the agent's answers or the code it read. Strict and deterministic for
- * the same reasons as {@link sessionTitleRequest}.
+ * never the agent's answers or the code it read. `gapAfter` marks prompts left
+ * out between the first and the latest ({@link promptsToTitle}); the
+ * session's `current` name is sent so a name that still fits is kept rather
+ * than reworded. Strict and deterministic for the same reasons as
+ * {@link sessionTitleRequest}.
  */
-export function conversationTitleRequest(prompts: readonly string[]): SessionTitleRequest {
-  const listed = prompts
-    .slice(0, CONVERSATION_MAX_PROMPTS)
-    .map((prompt, index) => `${index + 1}. ${prompt.slice(0, CONVERSATION_PROMPT_MAX_CHARS)}`)
-    .join('\n\n');
+export function conversationTitleRequest(
+  prompts: readonly string[],
+  options: { gapAfter?: number | null; current?: string | null } = {},
+): SessionTitleRequest {
+  const listed = prompts.map(
+    (prompt, index) => `${index + 1}. ${codePoints(prompt, CONVERSATION_PROMPT_MAX_CHARS)}`,
+  );
+  const { gapAfter } = options;
+  if (typeof gapAfter === 'number' && gapAfter > 0 && gapAfter < listed.length) {
+    listed.splice(gapAfter, 0, '(…)');
+  }
+  const current = options.current?.trim();
+  const request = quoted(listed.join('\n\n'));
   return {
     system: titleInstruction('system/title.conversation'),
-    messages: [{ role: 'user', content: quoted(listed) }],
+    messages: [
+      {
+        role: 'user',
+        content: current ? `${request}\n\n<current-name>${current}</current-name>` : request,
+      },
+    ],
     maxTokens: 32,
     temperature: 0,
   };
+}
+
+/** The first `max` code points of `text`, so no emoji is cut in half. */
+function codePoints(text: string, max: number): string {
+  const points = Array.from(text);
+  return points.length <= max ? text : points.slice(0, max).join('');
 }
 
 /**

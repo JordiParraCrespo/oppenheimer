@@ -3,8 +3,9 @@
 Is a session's name short, and does it tell the session apart from the ones
 beside it on the same part of the product?
 
-A session is named from its first prompt and, once the agent has answered
-the second, once more from all of them (`sessionTitleRequest` and
+A session is named from its first prompt and then again from its
+conversation, from the second prompt on and at each doubling, given the
+current name to keep when it still fits (`sessionTitleRequest` and
 `conversationTitleRequest` in
 `apps/api/src/sessions/domain/session-name.policy.ts`). What the model is told
 is `apps/api/src/sessions/domain/prompts/system/title.md`. A change to those
@@ -18,7 +19,9 @@ group are on the **same** component and differ only in one detail, the way
 they sit together in the sidebar: the runner's self-update (macOS signature,
 Debian old binary, download loop, rollback), dragging in the sidebar, the
 invoice email, sign-in (in Spanish), session search (in Catalan) and settings
-(in French). Each case has:
+(in French). A seventh group of four, checkout, is renamed with a name it
+already has (`current`): two whose name still fits and should be kept, two
+whose conversation moved on and should get a new one (`keep`). Each case has:
 
 - `prompts`: what the person typed. Several open with something vague
   ("continue", "arregla el bug") or with a pull request to look at ("revisa
@@ -38,6 +41,7 @@ Portuguese, which no case uses, so the prompt is not fitted to these cases.
 pnpm eval:session-title                          # every case, 3 runs
 pnpm eval:session-title --against f9b018c8       # and the prompt at that commit, on the same jobs
 pnpm eval:session-title --case login-google-safari --runs 5
+pnpm eval:session-title --concurrency 2           # fewer cases at once, for a low rate limit
 ```
 
 `--against <git ref>` loads the policy and prompts as they were at that
@@ -73,6 +77,9 @@ runs, and the eval exits 1 when one does not.
 - **language**: the grader says the name is in the person's language,
   judged by its own words. Technical loanwords (login, token, 2FA, upload) do
   not count against it; a name wholly in another language does.
+- **steady**: a case with a `current` name keeps it word for word when
+  `keep` is true and replaces it when false; the other cases pass. A name
+  that is reworded at every rename is as hard to find as a bad one.
 - **tellable**: the grader reads only `about` (not the person's words, so it
   cannot match them), then picks the session's name out of its group's four.
 

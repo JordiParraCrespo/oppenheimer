@@ -72,6 +72,10 @@ interface Case {
   prompts: string[];
   about: string;
   detail: string;
+  /** The name the session has now, sent with a conversation's prompts. */
+  current?: string;
+  /** Whether that name still fits (keep it) or the conversation moved on (replace it). */
+  keep?: boolean;
 }
 
 type Request = ReturnType<typeof current.sessionTitleRequest>;
@@ -79,11 +83,14 @@ type Request = ReturnType<typeof current.sessionTitleRequest>;
 interface Policy {
   label: string;
   sessionTitleRequest(prompt: string): Request;
-  conversationTitleRequest(prompts: readonly string[]): Request;
+  conversationTitleRequest(
+    prompts: readonly string[],
+    options?: { current?: string | null },
+  ): Request;
   cleanModelTitle(answer: string): string | null;
 }
 
-const CHECKS = ['fits', 'short', 'lean', 'detail', 'language', 'tellable'] as const;
+const CHECKS = ['fits', 'short', 'lean', 'detail', 'language', 'tellable', 'steady'] as const;
 type Check = (typeof CHECKS)[number];
 
 interface Graded {
@@ -133,7 +140,7 @@ function requestFor(policy: Policy, each: Case): Request {
   const [first, ...rest] = each.prompts;
   return rest.length === 0
     ? policy.sessionTitleRequest(first ?? '')
-    : policy.conversationTitleRequest(each.prompts);
+    : policy.conversationTitleRequest(each.prompts, { current: each.current ?? null });
 }
 
 async function ask(model: Transport, request: Request): Promise<string> {
@@ -202,6 +209,16 @@ function uncut(answer: string): string {
     .trim();
 }
 
+/**
+ * A case with a current name: kept when it still fits, replaced when the
+ * conversation moved on. Every other case passes.
+ */
+function steadyName(each: Case, name: string): boolean {
+  if (each.keep === undefined || each.current === undefined) return true;
+  const same = name.trim().toLowerCase() === each.current.trim().toLowerCase();
+  return each.keep ? same : !same;
+}
+
 const wordsOf = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
 function digest(policy: Policy): string {
@@ -229,6 +246,8 @@ async function main(): Promise<void> {
   const only = arg('case');
   const runs = Number(arg('runs') ?? 3);
   const against = arg('against');
+  // An endpoint with a low request rate (GLM on Z.ai) takes fewer at once.
+  const concurrency = Number(arg('concurrency') ?? 6);
   const groups = new Set(all.filter((each) => !only || each.id === only).map((each) => each.group));
   if (groups.size === 0) throw new Error(`No case ${only}`);
   const cases = all.filter((each) => groups.has(each.group));
@@ -245,7 +264,7 @@ async function main(): Promise<void> {
   const jobs = policies.flatMap((policy) =>
     cases.flatMap((each) => Array.from({ length: runs }, (_, run) => ({ policy, each, run }))),
   );
-  const named = await pool(jobs, 6, async ({ policy, each, run }) => {
+  const named = await pool(jobs, concurrency, async ({ policy, each, run }) => {
     const answer = await ask(namer, requestFor(policy, each));
     return {
       variant: policy.label,
@@ -256,7 +275,7 @@ async function main(): Promise<void> {
     };
   });
 
-  const graded: Graded[] = await pool(named, 6, async (one) => {
+  const graded: Graded[] = await pool(named, concurrency, async (one) => {
     const siblings = named.filter(
       (other) =>
         other.variant === one.variant &&
@@ -292,6 +311,7 @@ async function main(): Promise<void> {
         detail,
         language: inLanguage,
         tellable: order[chosen] === one,
+        steady: steadyName(one.case, one.name),
       },
     };
   });

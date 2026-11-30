@@ -3,6 +3,7 @@ import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { DeriveAdoptedCloudSessionNames1796041841720 } from '../database/migrations/1796041841720-DeriveAdoptedCloudSessionNames';
 import { SessionCheckoutOrmEntity } from '../database/session-checkout.orm-entity';
 import {
   SessionCloudChatRepository,
@@ -199,6 +200,7 @@ describe('sessions: cloud chat replies (integration)', () => {
         slug: `calm-heron-${randomUUID().slice(0, 6)}`,
         agent: 'claude-code',
         name: 'Fix the login page',
+        nameSource: 'model',
         idempotencyKey: adoptionKey(claudeId),
       });
       const outcome = await sessions.createIfUnclaimed(
@@ -449,6 +451,72 @@ describe('sessions: cloud chat replies (integration)', () => {
       // Confirmed, nothing holds it: no wake comes again.
       await chat.confirmBrowserDelivery(organizationId, authorId, reply.id);
       expect(await chat.deferWakeWhileLeased(cloudId, reply.id)).toBeNull();
+    });
+
+    it('reads the end of a chat, in order, and how far it has gone', async () => {
+      await chat.appendLines(
+        organizationId,
+        cloudId,
+        0,
+        Array.from({ length: 12 }, (_, index) => `{"n":${index}}`),
+      );
+      // Breaks if the namer reads the chat's start for its end, or its last lines out of order.
+      const last = await chat.findLastLines(cloudId, 3);
+      expect(last).toEqual([
+        { seq: 9, line: '{"n":9}' },
+        { seq: 10, line: '{"n":10}' },
+        { seq: 11, line: '{"n":11}' },
+      ]);
+    });
+
+    it('finds the mark of the latest title from the conversation, past a person’s rename', async () => {
+      const work = (await sessions.findOneByIdForMachine(cloudId)).unwrap();
+      expect(await sessions.findConversationNameMark(work)).toBeNull();
+      const named = (key: string, payload: Record<string, unknown>) => ({
+        idempotencyKey: key,
+        source: 'api' as const,
+        kind: SESSION_EVENT_KINDS.NAMED,
+        payload,
+      });
+      await sessions.appendEvents(work, [
+        named('n1', { name: 'One', source: 'conversation', extent: 10, conversation: null }),
+        named('n2', { name: 'Two', source: 'conversation', extent: 25, conversation: null }),
+        named('n3', { name: 'Mine' }),
+      ]);
+      // Breaks if the mark is read off the first title, or off a name the person typed.
+      expect(await sessions.findConversationNameMark(work)).toEqual({
+        extent: 25,
+        conversation: null,
+      });
+    });
+
+    it('moves an adopted session’s title to a model’s, and leaves one the person renamed', async () => {
+      const renamed = await adopt();
+      await dataSource.query(
+        `UPDATE work_session SET "nameSource" = 'user' WHERE id = ANY($1::uuid[])`,
+        [[cloudId, renamed.id]],
+      );
+      await dataSource.query(
+        `INSERT INTO work_session_event ("sessionId", seq, "idempotencyKey", source, kind, payload, "occurredAt")
+         VALUES ($1, 99, 'rename', 'api', 'session.named', '{"name":"Mine"}', now())`,
+        [renamed.id],
+      );
+      const runner = dataSource.createQueryRunner();
+      try {
+        await new DeriveAdoptedCloudSessionNames1796041841720().up(runner);
+      } finally {
+        await runner.release();
+      }
+      const rows: { id: string; nameSource: string }[] = await dataSource.query(
+        `SELECT id, "nameSource" FROM work_session WHERE id = ANY($1::uuid[])`,
+        [[cloudId, renamed.id]],
+      );
+      // Breaks if an adopted claude.ai title stays locked as a person's, or a
+      // name the person typed here becomes one the namer may replace.
+      expect(Object.fromEntries(rows.map((r) => [r.id, r.nameSource]))).toEqual({
+        [cloudId]: 'model',
+        [renamed.id]: 'user',
+      });
     });
   });
 });

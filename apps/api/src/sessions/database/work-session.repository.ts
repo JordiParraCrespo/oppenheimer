@@ -6,6 +6,7 @@ import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository, type SelectQueryBuilder } from 'typeorm';
 import type { SessionCheckoutEntity } from '../domain/session-checkout.entity';
 import type { SessionCloudRunEntity } from '../domain/session-cloud-run.entity';
+import type { ConversationMark } from '../domain/session-name.policy';
 import {
   groupSessionHits,
   SESSION_NAME_HIT,
@@ -653,6 +654,10 @@ export class WorkSessionRepository
     limit: number,
   ): Promise<SessionEventPage> {
     return this.log.findPage(session.id, afterSeq, limit);
+  }
+
+  findConversationNameMark(session: WorkSessionEntity): Promise<ConversationMark | null> {
+    return this.log.findConversationNameMark(session.id);
   }
 
   findLatestEvents(session: WorkSessionEntity, limit: number): Promise<WorkSessionEventEntity[]> {
