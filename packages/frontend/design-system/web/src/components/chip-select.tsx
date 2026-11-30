@@ -618,7 +618,7 @@ function ChipSelectEmpty({
     <div
       data-slot="chip-select-empty"
       aria-live={live ? 'polite' : undefined}
-      className={cn('px-3 py-3.5 text-center text-[12.5px] text-fg-muted', className)}
+      className={cn('px-3 py-3.5 text-center text-[12.5px] wrap-anywhere text-fg-muted', className)}
       {...props}
     />
   );
