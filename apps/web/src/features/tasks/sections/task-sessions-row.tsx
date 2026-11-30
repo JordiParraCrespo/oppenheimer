@@ -1,8 +1,13 @@
-import { Button, IconButton, Skeleton, StatusDot } from '@oppenheimer/design-system-web';
+import { BotAvatar, Button, IconButton, Skeleton, StatusDot } from '@oppenheimer/design-system-web';
 import { Play, X } from '@oppenheimer/design-system-web/icons';
 import type { TaskEntity } from '@oppenheimer/frontend-consumer';
 import { sessionStateOf } from '@oppenheimer/frontend-consumer';
-import { useHosts, useSessions, useUnlinkTaskSession } from '@oppenheimer/frontend-consumer/react';
+import {
+  useBots,
+  useHosts,
+  useSessions,
+  useUnlinkTaskSession,
+} from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, RelativeTime } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +16,7 @@ import { LinkSessionPicker } from './link-session-picker';
 
 /**
  * The task dialog's Sessions row: each linked session with its state and age,
- * opening it, × to unlink; then Start session and Link existing. Both of
+ * the face of the bot that started it, opening it, × to unlink; then Start session and Link existing. Both of
  * those attach, and attaching is what moves a task out of To do.
  */
 export function TaskSessionsRow({
@@ -26,6 +31,7 @@ export function TaskSessionsRow({
     select: (rows) => new Map(rows.map((row) => [row.id, row])),
   });
   const { data: hosts } = useHosts({ select: (rows) => new Map(rows.map((row) => [row.id, row])) });
+  const { data: bots } = useBots({ select: (rows) => new Map(rows.map((row) => [row.id, row])) });
   const unlink = useUnlinkTaskSession();
   const linked = task.sessions.flatMap((link) => {
     const session = sessions?.get(link.sessionId);
@@ -41,11 +47,22 @@ export function TaskSessionsRow({
             session,
             session.hostId ? hosts?.get(session.hostId)?.online : undefined,
           );
+          const bot = session.botId ? bots?.get(session.botId) : undefined;
           return (
             <div
               key={session.id}
               className="flex min-w-0 items-center gap-2 rounded-sm bg-hover-surface py-1 pr-1 pl-2 text-sm"
             >
+              {bot ? (
+                <span
+                  role="img"
+                  aria-label={t('tasks.dialog.startedBy', { name: bot.name })}
+                  title={t('tasks.dialog.startedBy', { name: bot.name })}
+                  className="inline-flex shrink-0"
+                >
+                  <BotAvatar option={{ initials: bot.initials }} size={16} face={bot.face} />
+                </span>
+              ) : null}
               <Link
                 to="/sessions/$sessionId"
                 params={{ sessionId: session.id }}

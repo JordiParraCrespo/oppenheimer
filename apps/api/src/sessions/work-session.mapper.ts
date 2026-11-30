@@ -263,6 +263,7 @@ export class WorkSessionMapper
     );
     dto.cloud = entity.cloudRun ? SessionCloudRunMapper.toResponse(entity.cloudRun) : null;
     dto.hidden = entity.hidden;
+    dto.botId = entity.botId;
     dto.unreadReport = entity.unreadReportHash;
     dto.lastReport = entity.lastReport;
     return dto;

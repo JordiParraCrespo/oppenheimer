@@ -132,6 +132,18 @@ for, and a session is where it gets done.
   ("In *project*"), then "Other sessions". A session can be linked to
   more than one task. Each linked row shows its state and age, opens the
   session, and unlinks with ×.
+- **Worked by** (added 2026-11-30, asked for by the owner): when a bot
+  started any of a task's linked sessions, the dialog shows a Worked by
+  row above Sessions, one line per bot (its face, its name, newest link
+  first, each bot once) with **Open chat**, which opens that bot's chat
+  inside Plan (`/plan/bots/<bot>`). The chat is where the bot says what it
+  did and asks what it needs; the sessions stay below as the way to the
+  code, each a bot started wearing that bot's face. Who works a task is
+  read off its sessions (`work_session.botId`, now in the session's
+  response), not stored on the task: workspaces are personal and tasks
+  have no assignee (§6), and a bot that has started no session for a
+  task yet is not shown. Not yet: opening the chat at the turn where the
+  bot took the task up.
 - **On the card**, the session line shows the linked session that most
   needs attention (Needs input, then Running, Failed, Idle, Completed),
   its name, and "+n" for the others; clicking it opens that session.

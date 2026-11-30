@@ -263,6 +263,7 @@ export type SessionEntityProps = Pick<
       | 'cloud'
       | 'cloudSessionId'
       | 'hidden'
+      | 'botId'
       | 'unreadReport'
       | 'lastReport'
     >
@@ -341,6 +342,8 @@ export class SessionEntity {
    * a script or the reader hid. Kept by the API, so every device agrees.
    */
   readonly hidden: boolean = false;
+  /** The bot that started it; null for one a person, a script or an automation started. */
+  readonly botId: string | null = null;
   /**
    * The finished turn nobody has read yet (`turn:<seq>`), the same while it
    * stays unread whatever else the log records; null once read or with none.

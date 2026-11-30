@@ -15,6 +15,7 @@ import { TaskForm } from '../forms/task-form';
 import { useToday } from '../hooks/use-today';
 import { newTaskValues, type TaskFormOutput, taskValues } from '../lib/task-form';
 import { TaskSessionsRow } from './task-sessions-row';
+import { TaskWorkedByRow } from './task-worked-by-row';
 
 /**
  * The task dialog's body: the task (or a new one's values, filed where the
@@ -98,7 +99,14 @@ export function TaskEditor({
         projects={choices}
         milestones={milestones}
         today={today}
-        sessions={task ? <TaskSessionsRow task={task} onStartSession={onStartSession} /> : null}
+        sessions={
+          task ? (
+            <>
+              <TaskWorkedByRow task={task} />
+              <TaskSessionsRow task={task} onStartSession={onStartSession} />
+            </>
+          ) : null
+        }
         voice={voice}
         pending={pending}
         error={failure ? resolveError(failure, t('tasks.dialog.saveFailed')) : null}
