@@ -110,3 +110,47 @@ describe('the engine popup’s configure glyph', () => {
     expect(onValueChange).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * The tab strip answers the arrows as it reads: with nothing typed, ← and →
+ * step through the tabs, wrapping at the ends, and → on a closed More models
+ * opens it. A typed search spans every tab, so there they stay the caret's.
+ * What breaks this: the arrows lost to the caret on an empty search, leaving
+ * the reader reaching for the pointer to change agent.
+ */
+describe('the engine popup’s arrow keys', () => {
+  const selectedTab = () =>
+    screen.getAllByRole('tab').find((tab) => tab.getAttribute('aria-selected') === 'true');
+  const search = () => document.activeElement as HTMLInputElement;
+
+  it('walks the tabs with ← and →, wrapping, and opens More models with →', () => {
+    open('claude-opus-5-5');
+    const tabs = screen.getAllByRole('tab');
+    const claude = selectedTab();
+    const at = tabs.indexOf(claude as HTMLElement);
+
+    fireEvent.keyDown(search(), { key: 'ArrowRight' });
+    expect(selectedTab()).toBe(tabs[(at + 1) % tabs.length]);
+    fireEvent.keyDown(search(), { key: 'ArrowLeft' });
+    fireEvent.keyDown(search(), { key: 'ArrowLeft' });
+    expect(selectedTab()).toBe(tabs[(at - 1 + tabs.length) % tabs.length]);
+    fireEvent.keyDown(search(), { key: 'ArrowRight' });
+    expect(selectedTab()).toBe(claude);
+
+    // Down past the four current models to More models, then → opens it.
+    for (let step = 0; step < 4; step++) fireEvent.keyDown(search(), { key: 'ArrowDown' });
+    fireEvent.keyDown(search(), { key: 'ArrowRight' });
+    expect(more().getAttribute('aria-expanded')).toBe('true');
+    expect(selectedTab()).toBe(claude);
+  });
+
+  it('leaves ← and → to the caret once a search is typed', () => {
+    open('claude-opus-5-5');
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'opus' } });
+    const before = screen.getAllByRole('option').length;
+    fireEvent.keyDown(search(), { key: 'ArrowRight' });
+    fireEvent.keyDown(search(), { key: 'ArrowLeft' });
+    expect(screen.getAllByRole('option').length).toBe(before);
+    expect(search().value).toBe('opus');
+  });
+});

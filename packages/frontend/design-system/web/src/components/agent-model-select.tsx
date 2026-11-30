@@ -395,6 +395,34 @@ function AgentModelSelect<V extends string = string>({
     onOpenChangeProp?.(next);
   }
 
+  /**
+   * ← and → with nothing typed walk the tabs, wrapping at the ends, as the
+   * strip above the search reads; a typed search spans every tab, so there
+   * they move the caret. → on a closed More models is the combobox's own
+   * (`drills`): it opens the earlier models as a click does.
+   */
+  function onSearchKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.nativeEvent.isComposing || event.currentTarget.value !== '') return;
+    if (event.key === 'ArrowRight') {
+      const id = event.currentTarget.getAttribute('aria-activedescendant');
+      if (id && event.currentTarget.ownerDocument.getElementById(id)?.hasAttribute('data-drill'))
+        return;
+    }
+    const at = tabs.findIndex((item) => item.id === shownTab);
+    if (at === -1 || tabs.length < 2) return;
+    event.preventDefault();
+    const step = event.key === 'ArrowRight' ? 1 : -1;
+    pickTab(tabs[(at + step + tabs.length) % tabs.length].id);
+  }
+
+  function pickTab(id: string) {
+    setTab(id);
+    setQuery('');
+    setMoreOpen(null);
+  }
+
   function renderRow(row: Row) {
     const key = rowKey(row);
     // A mark is aria-hidden: where agents mix, the name says whose row it is,
@@ -459,11 +487,7 @@ function AgentModelSelect<V extends string = string>({
         <AgentModelTabs
           tabs={tabs}
           selected={term ? null : shownTab}
-          onSelect={(id) => {
-            setTab(id);
-            setQuery('');
-            setMoreOpen(null);
-          }}
+          onSelect={pickTab}
           configure={
             onConfigure
               ? {
@@ -477,7 +501,13 @@ function AgentModelSelect<V extends string = string>({
           }
           aria-label={ariaLabel}
         />
-        <ChipSelectCombobox query={query} onQueryChange={setQuery} autoHighlight="always">
+        <ChipSelectCombobox
+          // Another tab starts its highlight on its own first row.
+          resetOn={shownTab}
+          query={query}
+          onQueryChange={setQuery}
+          autoHighlight="always"
+        >
         <div className="px-1.5 pt-1.5">
           <ComboboxField
             size="sm"
@@ -486,6 +516,7 @@ function AgentModelSelect<V extends string = string>({
             className="has-focus-visible:ring-0"
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
+            onKeyDown={onSearchKeyDown}
           />
         </div>
         <ChipSelectList
@@ -504,6 +535,7 @@ function AgentModelSelect<V extends string = string>({
               density="engine"
               role="button"
               aria-expanded={expanded}
+              drills={!expanded}
               className="text-fg-muted"
               trailing={
                 expanded ? (
