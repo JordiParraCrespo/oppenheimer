@@ -11,5 +11,5 @@ reasoning levels.
   file rather than on its command line.
 - `@oppenheimer/runner`: before ZCode starts, the session's model and level
   are written to `defaultModelSelection` in `~/.zcode/v2/provider_config.json`,
-  under the plan provider already saved there; with none saved, nothing is
-  written and ZCode asks.
+  under the plan provider already saved there, when ZCode's own catalog says
+  that provider serves the model; otherwise the host keeps the model it had.

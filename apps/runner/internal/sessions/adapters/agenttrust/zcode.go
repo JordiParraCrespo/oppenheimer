@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"slices"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
@@ -50,6 +52,12 @@ func (s *Store) SetModel(agent domain.Agent, setting domain.ModelSetting) error 
 // which the runner does not know, so with no provider saved yet (ZCode never
 // set up, or no model ever picked) nothing is written and ZCode asks.
 //
+// Nor is anything written unless ZCode's own catalog says that provider
+// serves the model (zcodeServes): the Start plan has no GLM-5.3 and a custom
+// provider has its own models, and a selection naming a model its provider
+// lacks would leave every ZCode on the host, a hand-started one included,
+// asking for a model. Unproven, the host keeps the model it had.
+//
 // The level is the one chosen when the model offers it; else the one saved
 // when the model offers that; else the model's last, which is the level
 // ZCode itself picks unasked. ZCode refuses a selection without a level the
@@ -81,7 +89,7 @@ func (s *Store) setZCodeModel(setting domain.ModelSetting) error {
 	if err := json.Unmarshal(saved, &selection); err != nil {
 		return fmt.Errorf("%s: defaultModelSelection: %w", file.path, err)
 	}
-	if selection.ProviderID == "" {
+	if selection.ProviderID == "" || !zcodeServes(file.path, config, selection.ProviderID, setting.Model) {
 		return nil
 	}
 	savedLevel := ""
@@ -133,4 +141,83 @@ func compact(raw json.RawMessage) []byte {
 		return nil
 	}
 	return out.Bytes()
+}
+
+// zcodeBuiltinGlob finds ZCode's built-in provider catalog under its
+// `v2` folder, as ZCode keeps it per platform, app version and endpoint
+// (`runtime/provider/<platform>/<version>/<endpoint>/zcode-builtin.json`,
+// `zcode-builtin-cache-paths.ts`, ZCode 4.0.0).
+var zcodeBuiltinGlob = filepath.Join("runtime", "provider", "*", "*", "*", "zcode-builtin.json")
+
+// zcodeServes reports whether ZCode lists model under provider: a plan
+// provider's `builtinModelIds` in the built-in catalog ZCode last wrote
+// beside the personal file, or a custom provider's `personalModelIds` in
+// the personal file itself (its `config`). Anything it cannot read is no.
+func zcodeServes(personal string, config map[string]json.RawMessage, provider, model string) bool {
+	if slices.Contains(zcodeProviderModels(config["providerConfigRules"], provider, "personalModelIds"), model) {
+		return true
+	}
+	builtin := newestFile(filepath.Join(filepath.Dir(personal), zcodeBuiltinGlob))
+	if builtin == "" {
+		return false
+	}
+	raw, err := os.ReadFile(builtin) //nolint:gosec // ZCode's own catalog, beside the file the runner was told of
+	if err != nil {
+		return false
+	}
+	var release struct {
+		Config struct {
+			ProviderConfigRules json.RawMessage `json:"providerConfigRules"`
+		} `json:"config"`
+	}
+	if json.Unmarshal(raw, &release) != nil {
+		return false
+	}
+	return slices.Contains(zcodeProviderModels(release.Config.ProviderConfigRules, provider, "builtinModelIds"), model)
+}
+
+// zcodeProviderModels is the model ids one provider's rule lists under key
+// in its `config`, in a `providerConfigRules` object: `{"providerRules":
+// [{"providerId", "config": {key: [...]}}]}`, the shape of both files.
+func zcodeProviderModels(rules json.RawMessage, provider, key string) []string {
+	var parsed struct {
+		ProviderRules []map[string]json.RawMessage `json:"providerRules"`
+	}
+	if json.Unmarshal(rules, &parsed) != nil {
+		return nil
+	}
+	for _, rule := range parsed.ProviderRules {
+		var id string
+		if json.Unmarshal(rule["providerId"], &id) != nil || id != provider {
+			continue
+		}
+		var config map[string]json.RawMessage
+		var ids []string
+		if json.Unmarshal(rule["config"], &config) == nil {
+			_ = json.Unmarshal(config[key], &ids)
+		}
+		return ids
+	}
+	return nil
+}
+
+// newestFile is the most recently written file pattern matches, "" for none:
+// ZCode leaves one catalog per version it has run, and the newest is the one
+// the ZCode now installed reads.
+func newestFile(pattern string) string {
+	matches, err := filepath.Glob(pattern)
+	if err != nil {
+		return ""
+	}
+	newest, newestAt := "", int64(0)
+	for _, match := range matches {
+		info, err := os.Stat(match)
+		if err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		if at := info.ModTime().UnixNano(); newest == "" || at > newestAt {
+			newest, newestAt = match, at
+		}
+	}
+	return newest
 }

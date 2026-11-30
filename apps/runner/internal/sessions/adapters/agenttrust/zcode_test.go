@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agenttrust"
@@ -16,7 +17,7 @@ const zcodeFile = `{
   "schemaVersion": 1,
   "config": {
     "providerOrder": ["account:zai-individual-coding-plan", "example"],
-    "providerConfigRules": {"providerRules": [{"providerId": "example", "personalModelIds": ["example-model"]}]},
+    "providerConfigRules": {"providerRules": [{"providerId": "example", "config": {"personalModelIds": ["example-model"]}}]},
     "modelConfigRules": {"providerModelRules": [], "manualProviderModelRules": []},
     "defaultModelSelection": {
       "providerId": "account:zai-individual-coding-plan",
@@ -31,12 +32,26 @@ func zcodeSetting(model, level string, levels ...string) domain.ModelSetting {
 	return domain.ModelSetting{File: "zcode", Model: model, Level: level, Levels: levels}
 }
 
+// zcodeBuiltin is the part of ZCode 4.0.0's built-in provider catalog the
+// runner reads: which models each plan provider serves.
+const zcodeBuiltin = `{"schemaVersion": 1, "revision": 44, "config": {"providerConfigRules": {"providerRules": [
+  {"providerId": "account:zai-individual-coding-plan", "config": {"builtinModelIds": ["GLM-5.3", "GLM-5.3-Flash"]}},
+  {"providerId": "account:zai-start-plan", "config": {"builtinModelIds": ["GLM-5.3-Flash", "GLM-5.2", "GLM-5-Turbo"]}}
+]}}}`
+
+// writeZCode lays out a ZCode home as 4.0.0 leaves it: the personal file,
+// and the built-in catalog it cached for its platform, version and endpoint.
 func writeZCode(t *testing.T, content string) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), ".zcode", "v2", "provider_config.json")
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	v2 := filepath.Join(t.TempDir(), ".zcode", "v2")
+	builtin := filepath.Join(v2, "runtime", "provider", "linux-x86_64", "4.0.0", "endpoint-0f3a", "zcode-builtin.json")
+	if err := os.MkdirAll(filepath.Dir(builtin), 0o700); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(builtin, []byte(zcodeBuiltin), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(v2, "provider_config.json")
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +118,7 @@ func TestSetModelAlwaysWritesALevelTheModelOffers(t *testing.T) {
 		want    string
 	}{
 		{"saved level offered", zcodeSetting("GLM-5.3", "", "low", "high", "max"), "high"},
-		{"saved level not offered", zcodeSetting("GLM-5.2", "", "max"), "max"},
+		{"saved level not offered", zcodeSetting("GLM-5.3-Flash", "", "low", "max"), "max"},
 	}
 	for _, c := range cases {
 		path := writeZCode(t, zcodeFile)
@@ -156,4 +171,61 @@ func jsonEqual(a, b any) bool {
 	x, _ := json.Marshal(a)
 	y, _ := json.Marshal(b)
 	return string(x) == string(y)
+}
+
+// The console always sends a model, GLM-5.3 when nobody opened the picker.
+// Written under a provider that lacks it (the Start plan, a custom provider),
+// it would leave every ZCode on the host asking for a model, a hand-started
+// one included, so the file is left as it was; and so it is when ZCode's
+// catalog cannot be found to say.
+func TestSetModelLeavesZCodeAloneWhenItsProviderDoesNotServeTheModel(t *testing.T) {
+	start := strings.Replace(zcodeFile, "account:zai-individual-coding-plan\",\n      \"modelId\"", "account:zai-start-plan\",\n      \"modelId\"", 1)
+	custom := strings.Replace(zcodeFile, "account:zai-individual-coding-plan\",\n      \"modelId\"", "example\",\n      \"modelId\"", 1)
+	cases := []struct {
+		name, file, model string
+		levels            []string
+	}{
+		{"Start plan, GLM-5.3", start, "GLM-5.3", []string{"low", "high", "max"}},
+		{"Coding Plan, GLM-5.2", zcodeFile, "GLM-5.2", []string{"high", "max"}},
+		{"custom provider", custom, "GLM-5.3", []string{"low", "high", "max"}},
+	}
+	for _, c := range cases {
+		if c.file == zcodeFile && c.name != "Coding Plan, GLM-5.2" {
+			t.Fatalf("%s: fixture did not change", c.name)
+		}
+		path := writeZCode(t, c.file)
+		if err := agenttrust.New(agenttrust.Options{ZCodeProviders: path}).SetModel(domain.AgentZCode, zcodeSetting(c.model, "", c.levels...)); err != nil {
+			t.Fatal(err)
+		}
+		if raw, _ := os.ReadFile(path); string(raw) != c.file {
+			t.Fatalf("%s: rewrote the selection:\n%s", c.name, raw)
+		}
+	}
+
+	// The Start plan does serve GLM-5.2, and a custom provider its own model.
+	path := writeZCode(t, start)
+	if err := agenttrust.New(agenttrust.Options{ZCodeProviders: path}).SetModel(domain.AgentZCode, zcodeSetting("GLM-5.2", "", "high", "max")); err != nil {
+		t.Fatal(err)
+	}
+	if got := selectionOf(readZCode(t, path))["modelId"]; got != "GLM-5.2" {
+		t.Fatalf("Start plan GLM-5.2: model = %v", got)
+	}
+	path = writeZCode(t, custom)
+	if err := agenttrust.New(agenttrust.Options{ZCodeProviders: path}).SetModel(domain.AgentZCode, zcodeSetting("example-model", "")); err != nil {
+		t.Fatal(err)
+	}
+	if got := selectionOf(readZCode(t, path)); got["modelId"] != "example-model" || got["options"] != nil {
+		t.Fatalf("custom provider: selection = %v", got)
+	}
+
+	noCatalog := filepath.Join(t.TempDir(), "provider_config.json")
+	if err := os.WriteFile(noCatalog, []byte(zcodeFile), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := agenttrust.New(agenttrust.Options{ZCodeProviders: noCatalog}).SetModel(domain.AgentZCode, zcodeSetting("GLM-5.3", "", "max")); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := os.ReadFile(noCatalog); string(raw) != zcodeFile {
+		t.Fatalf("wrote with no catalog to check against:\n%s", raw)
+	}
 }
