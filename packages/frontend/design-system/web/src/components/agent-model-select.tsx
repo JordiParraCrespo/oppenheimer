@@ -403,23 +403,13 @@ function AgentModelSelect<V extends string = string>({
 
   /**
    * ← and → with nothing typed walk the tabs, wrapping at the ends, as the
-   * strip above the search reads; a typed search spans every tab, so there
-   * they move the caret. → on a closed More models is the combobox's own
-   * (`drills`): it opens the earlier models as a click does.
+   * strip above the search reads; the combobox calls it once a closed More
+   * models (`drills`) has not taken →, and a typed search keeps the caret's.
    */
-  function onSearchKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if (event.nativeEvent.isComposing || event.currentTarget.value !== '') return;
-    if (event.key === 'ArrowRight') {
-      const id = event.currentTarget.getAttribute('aria-activedescendant');
-      if (id && event.currentTarget.ownerDocument.getElementById(id)?.hasAttribute('data-drill'))
-        return;
-    }
+  function walkTabs(direction: 'left' | 'right') {
     const at = tabs.findIndex((item) => item.id === shownTab);
     if (at === -1 || tabs.length < 2) return;
-    event.preventDefault();
-    const step = event.key === 'ArrowRight' ? 1 : -1;
+    const step = direction === 'right' ? 1 : -1;
     pickTab(tabs[(at + step + tabs.length) % tabs.length].id);
   }
 
@@ -506,6 +496,7 @@ function AgentModelSelect<V extends string = string>({
           resetOn={shownTab}
           query={query}
           onQueryChange={setQuery}
+          onSideArrow={walkTabs}
           autoHighlight="always"
         >
         <div className="px-1.5 pt-1.5">
@@ -516,7 +507,6 @@ function AgentModelSelect<V extends string = string>({
             className="has-focus-visible:ring-0"
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
-            onKeyDown={onSearchKeyDown}
           />
         </div>
         <ChipSelectList

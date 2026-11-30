@@ -96,6 +96,7 @@ function ChipSelectCombobox({
   resetOn,
   onEnterUnlit,
   onBack,
+  onSideArrow,
   children,
 }: {
   query: string;
@@ -112,6 +113,8 @@ function ChipSelectCombobox({
   onEnterUnlit?: () => void;
   /** The way out of a pane inside another: ← at the search's start, Backspace in it empty. */
   onBack?: () => void;
+  /** ← or → in an empty search that neither a drill row nor `onBack` took: a tab strip's walk. */
+  onSideArrow?: (direction: 'left' | 'right') => void;
   children: React.ReactNode;
 }) {
   const [list, setList] = React.useState<HTMLElement | null>(null);
@@ -122,8 +125,9 @@ function ChipSelectCombobox({
       firstOnEnter: autoHighlight === 'always',
       onEnterUnlit,
       onBack,
+      onSideArrow,
     }),
-    [list, autoHighlight, onEnterUnlit, onBack],
+    [list, autoHighlight, onEnterUnlit, onBack, onSideArrow],
   );
   return (
     <ComboboxPrimitive.Root
