@@ -73,7 +73,10 @@ export interface WakeSummary {
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** The things of the last day, summed by kind; `now` is the reader's clock. */
+/**
+ * The things of the last day, summed by kind; `now` is the reader's clock.
+ * `items` is newest first, as `wakeActivityOf` answers it.
+ */
 export function summaryOf(items: readonly WakeActivity[], now: number): WakeSummary {
   const summary: WakeSummary = {
     merged: 0,
@@ -84,8 +87,15 @@ export function summaryOf(items: readonly WakeActivity[], now: number): WakeSumm
     routineRuns: 0,
     other: 0,
   };
+  // A session counts once, by where its latest wake left it: one that asked
+  // for input and then finished is done, not still waiting on the reader.
+  const sessionsSeen = new Set<string>();
   for (const { event, message, outcome } of items) {
     if (now - message.createdAt.getTime() > DAY) continue;
+    if (event.kind === 'session') {
+      if (sessionsSeen.has(event.sessionId)) continue;
+      sessionsSeen.add(event.sessionId);
+    }
     if (event.kind === 'pull_request') {
       if (event.event === 'pr_merged') summary.merged += 1;
       else summary.pullRequests += 1;

@@ -121,3 +121,22 @@ describe('a session that asked for input', () => {
     expect(summaryOf(wakeActivityOf(chat), NOW).sessionsNeedInput).toBe(0);
   });
 });
+
+describe('a session that asked for input and then finished', () => {
+  // What breaks this: "1 session needs input" standing all day after that
+  // session's task finished, because its earlier ask was still counted.
+  it('counts once, as done', () => {
+    const at = (minutes: number) => minutesAgo(minutes);
+    const chat = conversation(
+      [
+        event('e1', 't1', { kind: 'session', sessionId: 's1', state: 'requires_action' }, at(30)),
+        event('e2', 't2', { kind: 'session', sessionId: 's1', state: 'completed' }, at(10)),
+      ],
+      [turn('t1', 'completed'), turn('t2', 'completed')],
+    );
+    expect(summaryOf(wakeActivityOf(chat), NOW)).toMatchObject({
+      sessionsNeedInput: 0,
+      sessionsDone: 1,
+    });
+  });
+});
