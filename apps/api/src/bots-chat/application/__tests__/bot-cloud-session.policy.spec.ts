@@ -198,6 +198,32 @@ describe('a batch of cloud sessions on its card', () => {
     expect(byHost).toContain('on your Cursor key (10)');
   });
 
+  it('merges a vendor key's entries across models when nothing finer fits, counting the models', () => {
+    const repos = {
+      id: 'project-1',
+      repositories: Array.from({ length: 10 }, (_, index) => ({
+        repositoryFullName: `acme-corp/service-${index}`,
+        isDefault: index === 0,
+      })),
+    } as unknown as ProjectEntity;
+    const models = ['m-a', 'm-b', 'm-c', 'm-d', 'm-e', 'm-f'].map((m) => `${m}-${'x'.repeat(44)}`);
+    const items = Array.from({ length: 10 }, (_, index) => ({
+      input: {
+        task: `Review ${index}`,
+        project_id: 'project-1',
+        repository: `acme-corp/service-${index}`,
+        ...(index >= 4 ? { agent: 'cursor' as const, model: models[index - 4] } : {}),
+      },
+      project: repos,
+      hostName: index >= 4 ? null : `host-${'h'.repeat(40)}-${index}`,
+    }));
+    const summary = cloudSessionsSummary(items, 500);
+    expect(Array.from(summary).length).toBeLessThanOrEqual(500);
+    expect(summary).toContain(
+      'Cursor in 6 repositories, on your Cursor key, 6 models (5, 6, 7, 8, 9, 10)',
+    );
+  });
+
   it('cuts a long name on code points, never inside an emoji', () => {
     const label = cloudSessionsItemLabel({
       task: 'x',

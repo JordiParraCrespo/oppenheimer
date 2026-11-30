@@ -70,13 +70,16 @@ function cloudStandIn(tool: EvalTool): EvalTool {
     run: async (input) => {
       if (tool.name === 'start_cloud_session') return { content: startedLine() };
       const entries = (input as { sessions?: { name?: string; task?: string }[] }).sessions ?? [];
-      const lines = entries.map(
-        (entry, index) => `${index + 1}. ${entry.name ?? entry.task}: ${startedLine()}`,
-      );
+      const lines = entries.map((entry, index) => {
+        started += 1;
+        const n = String(started).padStart(12, '0');
+        return `${index + 1}. ${entry.name ?? entry.task}: https://claude.ai/code/session_01Eval${n.slice(-4)} (session c10d0000-0000-4000-8000-${n})`;
+      });
       return {
         content: [
           `${entries.length} cloud session starts ran side by side. Each line says how one went, in the order you gave them: give the person each link, and say which did not start and why.`,
           ...lines,
+          'You are subscribed to it and will be woken when the task needs input or ends.',
         ].join('\n'),
       };
     },

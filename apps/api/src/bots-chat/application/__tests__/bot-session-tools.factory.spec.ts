@@ -16,6 +16,7 @@ import { SESSION_EVENT_KINDS } from '../../../sessions/domain/session-state.poli
 import type { SessionTurnFold } from '../../../sessions/domain/session-turn.policy';
 import { WorkSessionEntity } from '../../../sessions/domain/work-session.entity';
 import { FindSessionQuery } from '../../../sessions/queries/find-session/find-session.query';
+import { BOT_APPROVAL_RESULT_MAX } from '../../domain/bot-approval.entity';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
@@ -850,9 +851,13 @@ describe('BotSessionToolsFactory', () => {
       const lines = result.content.split('\n');
       expect(lines[0]).toContain('3 cloud session starts ran side by side');
       expect(lines.slice(1)).toEqual([
-        expect.stringMatching(/^1\. Payments-02: .*claude\.ai\/code\/session_cloud_session-\d/),
-        expect.stringMatching(/^2\. Payments-03: .*claude\.ai\/code\//),
-        expect.stringMatching(/^3\. Payments-04: .*claude\.ai\/code\//),
+        expect.stringMatching(
+          /^1\. Payments-02: https:\/\/claude\.ai\/code\/session_cloud_session-\d \(session session-\d\)$/,
+        ),
+        expect.stringMatching(/^2\. Payments-03: https:\/\/claude\.ai\/code\//),
+        expect.stringMatching(/^3\. Payments-04: https:\/\/claude\.ai\/code\//),
+        // Every watch said the same: once, after the lines.
+        'You are subscribed to it.',
       ]);
       expect(started.watches.follow).toHaveBeenCalledTimes(3);
     });
@@ -919,8 +924,8 @@ describe('BotSessionToolsFactory', () => {
       stop.abort();
       const result = await running;
       expect(started.commandBus.execute).toHaveBeenCalledTimes(2);
-      expect(result.content).toContain('1. Payments-02: Created session session-');
-      expect(result.content).toContain('It exists: do not start it again.');
+      expect(result.content).toMatch(/1\. Payments-02: still starting, .*\(session session-\d\)/);
+      expect(result.content).toContain('it exists, do not start it again');
       expect(result.content).not.toContain(': did not start');
     });
 
@@ -950,6 +955,27 @@ describe('BotSessionToolsFactory', () => {
       expect(result.content).toMatch(
         /\d\. Payments-0\d: did not start: CLOUD_AGENTS_004: No cloud agent key\. Add a Cursor key/,
       );
+    });
+
+    // What breaks this: a batch's answer longer than an approved call's stored
+    // result (BOT_APPROVAL_RESULT_MAX), so the later sessions never reach the bot.
+    it('answers ten long-named sessions within what an approved call stores', async () => {
+      const started = setup('full');
+      startsEach(started);
+      const sessions = Array.from({ length: 10 }, (_, index) => ({
+        task: 'x',
+        project_id: PROJECT,
+        name: `${'A very long session name '.repeat(3)}${index}`,
+      }));
+      const result = await started.call('start_cloud_sessions', { sessions });
+      expect(Array.from(result.content).length).toBeLessThanOrEqual(BOT_APPROVAL_RESULT_MAX);
+      const lines = result.content.split('\n');
+      for (let number = 1; number <= 10; number++) {
+        expect(
+          lines.some((line) => line.startsWith(`${number}. `) && line.includes('claude.ai/code/')),
+        ).toBe(true);
+      }
+      expect(result.content.match(/You are subscribed to it\./g)).toHaveLength(1);
     });
 
     it('takes at most the batch cap, so the card stays readable', async () => {

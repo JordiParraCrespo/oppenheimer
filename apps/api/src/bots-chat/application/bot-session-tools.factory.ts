@@ -43,6 +43,10 @@ import {
   CLOUD_SESSIONS_WAIT_MAX_SECONDS,
   type CloudSessionPlan,
   type CloudSessionsItem,
+  cloudBatchAnswer,
+  cloudBatchFailedLine,
+  cloudBatchLine,
+  cloudBatchNotReachedLine,
   cloudCreatedAnswer,
   cloudFieldRefusal,
   cloudSessionHostId,
@@ -367,10 +371,15 @@ export class BotSessionToolsFactory implements BotToolArea {
         const project = await this.project(context, input.project_id);
         const plan = planCloudSession(input, project, context.homeHostId);
         if ('refusal' in plan) throw new BotToolRefusal(plan.refusal);
-        return this.startOneCloud(plan, context, signal, {
+        const { sessionId, session, watched } = await this.startOneCloud(plan, context, signal, {
           waitSeconds: input.wait_seconds,
           watch: input.watch,
         });
+        const answer =
+          session === undefined
+            ? cloudCreatedAnswer(plan, sessionId)
+            : cloudStartAnswer(plan, sessionId, session);
+        return { content: `${answer} ${watched}`, sessionId };
       },
     });
   }
@@ -431,30 +440,31 @@ export class BotSessionToolsFactory implements BotToolArea {
         const planned = await this.planCloudBatch(input.sessions, context);
         // Every start at once, so the batch waits once: a second wave would
         // outlast an approved call's time limit and its sessions' links.
-        const lines = await Promise.all(
+        const outcomes = await Promise.all(
           planned.map(async (each, index) => {
-            const label = `${index + 1}. ${cloudSessionsItemLabel(each.input)}`;
+            const number = index + 1;
             // A stopped call starts nothing more; what it already started stands.
             if (signal.aborted) {
-              return `${label}: ${promptText('sessions/tools.start-cloud-sessions-not-reached')}`;
+              return { line: cloudBatchNotReachedLine(number, each.input), watched: null };
             }
             try {
-              const { content } = await this.startOneCloud(each.plan, context, signal, {
-                waitSeconds: input.wait_seconds,
-                watch: input.watch,
-                slot: index,
-              });
-              return `${label}: ${content}`;
+              const { sessionId, session, watched } = await this.startOneCloud(
+                each.plan,
+                context,
+                signal,
+                { waitSeconds: input.wait_seconds, watch: input.watch, slot: index },
+              );
+              return { line: cloudBatchLine(number, each.input, sessionId, session), watched };
             } catch (error) {
               const reason = describeToolFailure(error);
-              return `${label}: ${promptText('sessions/tools.start-cloud-sessions-failed', { reason })}`;
+              return { line: cloudBatchFailedLine(number, each.input, reason), watched: null };
             }
           }),
         );
-        const header = promptText('sessions/tools.start-cloud-sessions-header', {
-          count: String(planned.length),
-        });
-        return [header, ...lines].join('\n');
+        return cloudBatchAnswer(
+          outcomes.map((outcome) => outcome.line),
+          outcomes.map((outcome) => outcome.watched),
+        );
       },
     });
   }
@@ -462,17 +472,22 @@ export class BotSessionToolsFactory implements BotToolArea {
   /**
    * One cloud session started, as `start_cloud_session` and each entry of
    * `start_cloud_sessions` start it: the sessions' own command, then a wait
-   * for its link (none on an offline host), what came of it in words, and the
-   * watch. Only the create can throw: once the session exists, a wait cut
-   * short (the call's time limit, a stop) says it was created, never that it
-   * failed, so the bot does not start it again.
+   * for its link (none on an offline host: `session` null), and the watch;
+   * each tool words what came of it. Only the create can throw: once the
+   * session exists, a wait cut short (the call's time limit, a stop) is
+   * `session` undefined, said as created, never as failed, so the bot does
+   * not start it again.
    */
   private async startOneCloud(
     plan: CloudSessionPlan,
     context: BotToolCallContext & { approvalId?: string },
     signal: AbortSignal,
     options: { waitSeconds: number; watch?: boolean; slot?: number },
-  ): Promise<{ content: string; sessionId: string }> {
+  ): Promise<{
+    sessionId: string;
+    session: WorkSessionEntity | null | undefined;
+    watched: string;
+  }> {
     const result = await this.commandBus.execute<
       CreateSessionCommand | StartCloudSessionCommand,
       SessionCommandResult
@@ -483,12 +498,8 @@ export class BotSessionToolsFactory implements BotToolArea {
       : await this.waits
           .cloudStart(context, sessionId, options.waitSeconds, signal)
           .catch(() => undefined);
-    const answer =
-      session === undefined
-        ? cloudCreatedAnswer(plan, sessionId)
-        : cloudStartAnswer(plan, sessionId, session);
     const watched = await this.watches.follow(context, sessionId, 'first_task', options.watch);
-    return { content: `${answer} ${watched}`, sessionId };
+    return { sessionId, session, watched };
   }
 
   /**

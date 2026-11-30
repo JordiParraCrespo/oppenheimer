@@ -261,6 +261,22 @@ Entry {{number}} ({{label}}) cannot start: {{refusal}} Nothing was started; fix 
 
 did not start: {{reason}}
 
+<!-- fragment: start-cloud-sessions-line-started -->
+
+{{link}} (session {{sessionId}})
+
+<!-- fragment: start-cloud-sessions-line-starting -->
+
+still starting, its link not named yet (session {{sessionId}}); it exists, do not start it again: get_session shows the link
+
+<!-- fragment: start-cloud-sessions-line-offline -->
+
+waits for its host to come back online (session {{sessionId}}); get_session shows the link once it starts
+
+<!-- fragment: start-cloud-sessions-line-failed -->
+
+could not start, now {{state}} (session {{sessionId}}); read_session says why
+
 <!-- fragment: start-cloud-sessions-not-reached -->
 
 not started: the call was stopped before this one began. Nothing exists for it.

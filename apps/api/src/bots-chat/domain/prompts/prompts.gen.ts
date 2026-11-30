@@ -1114,6 +1114,10 @@ export type PromptId =
   | "sessions/tools.start-cloud-sessions-refused"
   | "sessions/tools.start-cloud-sessions-header"
   | "sessions/tools.start-cloud-sessions-failed"
+  | "sessions/tools.start-cloud-sessions-line-started"
+  | "sessions/tools.start-cloud-sessions-line-starting"
+  | "sessions/tools.start-cloud-sessions-line-offline"
+  | "sessions/tools.start-cloud-sessions-line-failed"
   | "sessions/tools.start-cloud-sessions-not-reached"
   | "sessions/tools.start-cloud-sessions-created"
   | "sessions/tools.send-to-session"
@@ -1889,6 +1893,10 @@ export interface PromptSlots {
   "sessions/tools.start-cloud-sessions-refused": { number: string; label: string; refusal: string };
   "sessions/tools.start-cloud-sessions-header": { count: string };
   "sessions/tools.start-cloud-sessions-failed": { reason: string };
+  "sessions/tools.start-cloud-sessions-line-started": { link: string; sessionId: string };
+  "sessions/tools.start-cloud-sessions-line-starting": { sessionId: string };
+  "sessions/tools.start-cloud-sessions-line-offline": { sessionId: string };
+  "sessions/tools.start-cloud-sessions-line-failed": { state: string; sessionId: string };
   "sessions/tools.start-cloud-sessions-created": { sessionId: string; label: string; site: string };
   "sessions/tools.send-to-session-stopped": { id: string };
   "sessions/tools.send-to-session-text-message": { maxBytes: string };
@@ -3158,6 +3166,10 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "sessions/tools.start-cloud-sessions-refused": "Entry {{number}} ({{label}}) cannot start: {{refusal}} Nothing was started; fix that entry and call again.",
   "sessions/tools.start-cloud-sessions-header": "{{count}} cloud session starts ran side by side. Each line says how one went, in the order you gave them: give the person each link, and say which did not start and why.",
   "sessions/tools.start-cloud-sessions-failed": "did not start: {{reason}}",
+  "sessions/tools.start-cloud-sessions-line-started": "{{link}} (session {{sessionId}})",
+  "sessions/tools.start-cloud-sessions-line-starting": "still starting, its link not named yet (session {{sessionId}}); it exists, do not start it again: get_session shows the link",
+  "sessions/tools.start-cloud-sessions-line-offline": "waits for its host to come back online (session {{sessionId}}); get_session shows the link once it starts",
+  "sessions/tools.start-cloud-sessions-line-failed": "could not start, now {{state}} (session {{sessionId}}); read_session says why",
   "sessions/tools.start-cloud-sessions-not-reached": "not started: the call was stopped before this one began. Nothing exists for it.",
   "sessions/tools.start-cloud-sessions-created": "Created session {{sessionId}}, whose {{label}} cloud session was still starting when the call stopped waiting. It exists: do not start it again. get_session shows its {{site}} link once it has one.",
   "sessions/tools.send-to-session": "Types a follow-up prompt into a running session's agent, as a person would at its prompt: more instructions, a correction, the next step. Only while the agent waits at its prompt (get_session's group idle or ready-for-review); while it works the prompt is refused, so end your turn and let your watch wake you when it is back at its prompt; when it asks a question or a permission, use answer_session. Nothing is queued: a refused prompt is not sent later. A closed session takes no prompt, ever; a stopped one (stopped idle after hours unwatched, or by a host reboot) takes none until restart_session brings it back. A Cursor cloud session takes it as a new run once its last run ended; a Claude Code or Codex cloud session takes none (it is answered at its vendor). The session's log records the prompt as yours, and the answer gives the entry it was sent at: read_session with that after_seq shows what followed, and read_session_transcript shows the agent's own words. You are subscribed to the task it starts unless watch is false.",

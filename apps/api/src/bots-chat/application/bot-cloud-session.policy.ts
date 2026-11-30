@@ -222,20 +222,23 @@ export function cloudSessionSummary(
   hostName: string | null,
 ): string {
   const place = cloudSessionPlace(input, project, hostName);
-  return `Start a ${place.label} cloud session${fromHost(place.host)} in ${place.repository}${place.key}: ${clippedTask(input.task)}`;
+  return `Start a ${place.label} cloud session${fromHost(place.host)} in ${place.repository}${keyPhrase(place, place.model === null ? [] : [place.model])}: ${clippedTask(input.task)}`;
 }
 
 /**
  * Where a call's session would run, as the card says it: the cloud's name,
  * the host that starts it (none for a cloud launched on the owner's key), the
- * repository, and for a launched cloud, that key and the model.
+ * repository, and for a launched cloud, that it runs on the owner's key and
+ * the model.
  */
 interface CloudSessionPlace {
   label: string;
   /** The host's name; null for a cloud launched on the owner's key. */
   host: string | null;
   repository: string;
-  key: string;
+  /** It runs on the owner's own key for its vendor. */
+  onKey: boolean;
+  model: string | null;
 }
 
 function cloudSessionPlace(
@@ -248,10 +251,25 @@ function cloudSessionPlace(
   const repository =
     (project ? repositoryOf(project, input.repository) : null) ?? `project ${input.project_id}`;
   if (isLaunchedCloud(agent)) {
-    const model = input.model ? `, model ${input.model}` : '';
-    return { label, host: null, repository, key: `, on your ${label} key${model}` };
+    return { label, host: null, repository, onKey: true, model: input.model ?? null };
   }
-  return { label, host: hostName ?? 'no host yet', repository, key: '' };
+  return { label, host: hostName ?? 'no host yet', repository, onKey: false, model: null };
+}
+
+/** ", on your Cursor key, model X" for a launched cloud, the models counted when several. */
+function keyPhrase(
+  place: Pick<CloudSessionPlace, 'label' | 'onKey'>,
+  models: readonly string[],
+): string {
+  if (!place.onKey) return '';
+  const distinct = [...new Set(models)];
+  const model =
+    distinct.length === 0
+      ? ''
+      : distinct.length === 1
+        ? `, model ${distinct[0]}`
+        : `, ${distinct.length} models`;
+  return `, on your ${place.label} key${model}`;
 }
 
 function fromHost(host: string | null): string {
@@ -292,9 +310,10 @@ export function cloudSessionsItemLabel(input: StartCloudSessionInput): string {
 }
 
 /**
- * How finely a batch's card names where its sessions run: each host and
- * repository, then each host with a count of repositories, then only the
- * cloud and the key with counts of both. The cloud and the vendor key are
+ * How finely a batch's card names where its sessions run: each host,
+ * repository and model, then each host with a count of repositories, then
+ * only the cloud and the key with counts of hosts, repositories and models
+ * (at most one group per cloud and key, so it always fits). The cloud and the vendor key are
  * named at every level, so a card never hides which entries spend the
  * owner's key.
  */
@@ -312,7 +331,8 @@ function batchPlaces(
   places.forEach((place, index) => {
     const key = [
       place.label,
-      place.key,
+      String(place.onKey),
+      detail === 'cloud' ? '' : (place.model ?? ''),
       detail === 'cloud' ? '' : (place.host ?? ''),
       detail === 'repository' ? place.repository : '',
     ].join('\u0000');
@@ -336,7 +356,12 @@ function batchPlaces(
         (repository) => ` in ${repository}`,
         'in # repositories',
       );
-    return { label: place.label, rest: `${where}${place.key}`, numbers: members.map((i) => i + 1) };
+    const models = of.map((each) => each.model).filter((model): model is string => model !== null);
+    return {
+      label: place.label,
+      rest: `${where}${keyPhrase(place, models)}`,
+      numbers: members.map((i) => i + 1),
+    };
   });
 }
 
@@ -380,6 +405,83 @@ export function cloudSessionsSummary(items: readonly CloudSessionsItem[], max: n
     line = next;
   }
   return line;
+}
+
+/** How much of a failed start's reason one line of a batch's answer keeps. */
+const BATCH_REASON_MAX = 100;
+
+/** How much of a session's name one line of a batch's answer keeps. */
+const BATCH_ANSWER_LABEL_MAX = 40;
+
+/**
+ * One session of a batch as its answer says it, in one short line: its link
+ * and id, or where it stands without one. Short because an approved call's
+ * whole answer is stored in `BOT_APPROVAL_RESULT_MAX` characters, and ten of
+ * the single start's answers would not fit: what is cut there never reaches
+ * the bot. `session` is the read after the wait: null for an offline host,
+ * undefined when the wait was cut short.
+ */
+export function cloudBatchLine(
+  number: number,
+  input: StartCloudSessionInput,
+  sessionId: string,
+  session: WorkSessionEntity | null | undefined,
+): string {
+  const label = `${number}. ${clipPoints(cloudSessionsItemLabel(input), BATCH_ANSWER_LABEL_MAX)}`;
+  const link = session ? cloudLinkOf(session) : null;
+  if (session === null) {
+    return `${label}: ${promptText('sessions/tools.start-cloud-sessions-line-offline', { sessionId })}`;
+  }
+  if (link) {
+    return `${label}: ${promptText('sessions/tools.start-cloud-sessions-line-started', { link, sessionId })}`;
+  }
+  if (session && (session.state === 'failed' || session.isResolved)) {
+    return `${label}: ${promptText('sessions/tools.start-cloud-sessions-line-failed', { sessionId, state: session.state })}`;
+  }
+  return `${label}: ${promptText('sessions/tools.start-cloud-sessions-line-starting', { sessionId })}`;
+}
+
+/** A batch's line for an entry whose start was refused or threw, its reason kept short. */
+export function cloudBatchFailedLine(
+  number: number,
+  input: StartCloudSessionInput,
+  reason: string,
+): string {
+  const label = `${number}. ${clipPoints(cloudSessionsItemLabel(input), BATCH_ANSWER_LABEL_MAX)}`;
+  return `${label}: ${promptText('sessions/tools.start-cloud-sessions-failed', {
+    reason: clipPoints(reason, BATCH_REASON_MAX),
+  })}`;
+}
+
+/** A batch's line for an entry the call never began, being stopped first. */
+export function cloudBatchNotReachedLine(number: number, input: StartCloudSessionInput): string {
+  const label = `${number}. ${clipPoints(cloudSessionsItemLabel(input), BATCH_ANSWER_LABEL_MAX)}`;
+  return `${label}: ${promptText('sessions/tools.start-cloud-sessions-not-reached')}`;
+}
+
+/**
+ * A batch's whole answer: the header, a line per entry, and what the watches
+ * said, once when every watch said the same (the usual case), else beside
+ * nothing and listed per session number.
+ */
+export function cloudBatchAnswer(
+  lines: readonly string[],
+  watched: readonly (string | null)[],
+): string {
+  const header = promptText('sessions/tools.start-cloud-sessions-header', {
+    count: String(lines.length),
+  });
+  const said = [...new Set(watched.filter((each): each is string => each !== null))];
+  const watches =
+    said.length <= 1
+      ? said
+      : watched.flatMap((each, index) => (each === null ? [] : [`${index + 1}: ${each}`]));
+  return [header, ...lines, ...watches].join('\n');
+}
+
+function clipPoints(text: string, max: number): string {
+  const points = Array.from(text);
+  return points.length > max ? `${points.slice(0, max - 1).join('')}…` : text;
 }
 
 /**
