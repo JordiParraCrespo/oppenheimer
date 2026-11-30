@@ -453,6 +453,7 @@ export function defineBotTool<Input extends z.ZodType>(
         name: spec.name,
         description: spec.description,
         inputSchema,
+        ...(spec.readOnly ? { readOnly: true } : {}),
         run: async (input, { signal, callId }) => {
           const parsed = spec.input.safeParse(input ?? {});
           if (!parsed.success) {

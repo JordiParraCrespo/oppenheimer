@@ -105,7 +105,7 @@ export const BOT_CAPABILITIES: readonly BotCapability[] = [
     intros: [
       {
         does: 'sessions/system-intro.hosts-does',
-        doneBy: ['start_session', 'start_cloud_session'],
+        doneBy: ['start_session', 'start_cloud_session', 'start_cloud_sessions'],
         connects: 'sessions/system-intro.hosts-connects',
         example: 'sessions/system-intro.hosts-example',
       },
