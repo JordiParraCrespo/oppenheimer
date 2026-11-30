@@ -21,7 +21,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
-func writeAgyTranscript(t *testing.T, home, id, body string, at time.Time) string {
+func writeAgyTranscript(t *testing.T, home, id, body string, at time.Time) {
 	t.Helper()
 	path := filepath.Join(home, "brain", id, ".system_generated", "logs", "transcript_full.jsonl")
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -33,7 +33,6 @@ func writeAgyTranscript(t *testing.T, home, id, body string, at time.Time) strin
 	if err := os.Chtimes(path, at, at); err != nil {
 		t.Fatal(err)
 	}
-	return path
 }
 
 func writeAgyLastConversations(t *testing.T, home string, mapping map[string]string) {
