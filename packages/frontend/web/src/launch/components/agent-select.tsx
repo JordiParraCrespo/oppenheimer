@@ -1,7 +1,7 @@
 import { AgentModelSelect, type AgentOption, type Engine } from '@oppenheimer/design-system-web';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import { useTranslation } from 'react-i18next';
-import { type EffortChoice, toEffortStops } from '../lib/session-options';
+import { type EffortChoice, toEffortStops } from '../lib/effort';
 
 /**
  * The composer's engine button: the agent, its model and how hard it
@@ -36,8 +36,8 @@ export function AgentSelect({
   /** The current model's levels and the one shown; none for a model without effort. */
   effort: Pick<EffortChoice, 'levels' | 'value'> | null;
   onEffortChange: (value: SessionEffort) => void;
-  /** Opens where the reader chooses which agents the popup's strip holds. */
-  onConfigure: () => void;
+  /** Opens where the reader chooses which agents the popup's strip holds; without it, no gear. */
+  onConfigure?: () => void;
   disabled?: boolean;
 }) {
   const { t } = useTranslation();
@@ -55,34 +55,34 @@ export function AgentSelect({
               value: effort.value,
               onValueChange: onEffortChange,
               stops: toEffortStops(effort.levels, {
-                none: t('sessions.new.effort.none'),
-                minimal: t('sessions.new.effort.minimal'),
-                low: t('sessions.new.effort.low'),
-                medium: t('sessions.new.effort.medium'),
-                high: t('sessions.new.effort.high'),
-                xhigh: t('sessions.new.effort.xhigh'),
-                max: t('sessions.new.effort.max'),
-                ultra: t('sessions.new.effort.ultra'),
+                none: t('common.launch.effort.none'),
+                minimal: t('common.launch.effort.minimal'),
+                low: t('common.launch.effort.low'),
+                medium: t('common.launch.effort.medium'),
+                high: t('common.launch.effort.high'),
+                xhigh: t('common.launch.effort.xhigh'),
+                max: t('common.launch.effort.max'),
+                ultra: t('common.launch.effort.ultra'),
               }),
             }
           : undefined
       }
       onConfigure={onConfigure}
       disabled={disabled}
-      aria-label={t('sessions.new.agent.label')}
-      searchPlaceholder={t('sessions.new.agent.search')}
-      emptyText={(query) => t('sessions.new.agent.empty', { query })}
+      aria-label={t('common.launch.agent.label')}
+      searchPlaceholder={t('common.launch.agent.search')}
+      emptyText={(query) => t('common.launch.agent.empty', { query })}
       labels={{
-        favourites: t('sessions.new.agent.favourites'),
-        favouritesEmpty: t('sessions.new.agent.favouritesEmpty'),
-        addFavourite: (model) => t('sessions.new.agent.addFavourite', { model }),
-        removeFavourite: (model) => t('sessions.new.agent.removeFavourite', { model }),
-        effort: t('sessions.new.effort.label'),
-        faster: t('sessions.new.effort.faster'),
-        smarter: t('sessions.new.effort.smarter'),
-        effortHint: t('sessions.new.effort.hint'),
-        moreModels: t('sessions.new.agent.moreModels'),
-        configure: t('sessions.new.agent.configure'),
+        favourites: t('common.launch.agent.favourites'),
+        favouritesEmpty: t('common.launch.agent.favouritesEmpty'),
+        addFavourite: (model) => t('common.launch.agent.addFavourite', { model }),
+        removeFavourite: (model) => t('common.launch.agent.removeFavourite', { model }),
+        effort: t('common.launch.effort.label'),
+        faster: t('common.launch.effort.faster'),
+        smarter: t('common.launch.effort.smarter'),
+        effortHint: t('common.launch.effort.hint'),
+        moreModels: t('common.launch.agent.moreModels'),
+        configure: t('common.launch.agent.configure'),
       }}
     />
   );

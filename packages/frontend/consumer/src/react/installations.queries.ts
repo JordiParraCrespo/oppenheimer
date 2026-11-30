@@ -117,6 +117,12 @@ export function useRepositoryBranchesFor(repositories: readonly RepositoryRef[])
           }),
         ),
         isPending: results.some((result) => result.isPending),
+        /** A read that failed, so a picker says so rather than drawing an empty list. */
+        error: results.find((result) => result.error)?.error ?? null,
+        /** Asks again for the repositories whose read failed. */
+        retry: () => {
+          for (const result of results) if (result.error) void result.refetch();
+        },
       };
     },
     [asked],

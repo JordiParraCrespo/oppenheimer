@@ -63,14 +63,14 @@ export function BotEngineChips({
         levels
           ? {
               stops: effortStops(levels.levels, {
-                none: t('sessions.new.effort.none'),
-                minimal: t('sessions.new.effort.minimal'),
-                low: t('sessions.new.effort.low'),
-                medium: t('sessions.new.effort.medium'),
-                high: t('sessions.new.effort.high'),
-                xhigh: t('sessions.new.effort.xhigh'),
-                max: t('sessions.new.effort.max'),
-                ultra: t('sessions.new.effort.ultra'),
+                none: t('common.launch.effort.none'),
+                minimal: t('common.launch.effort.minimal'),
+                low: t('common.launch.effort.low'),
+                medium: t('common.launch.effort.medium'),
+                high: t('common.launch.effort.high'),
+                xhigh: t('common.launch.effort.xhigh'),
+                max: t('common.launch.effort.max'),
+                ultra: t('common.launch.effort.ultra'),
               }),
               value: draft ?? levels.value,
               onValueChange: setDraft,
@@ -89,11 +89,11 @@ export function BotEngineChips({
       searchPlaceholder={t('bots.chat.searchModels')}
       emptyText={(query) => t('bots.chat.noModel', { query })}
       labels={{
-        moreModels: t('sessions.new.agent.moreModels'),
-        effort: t('sessions.new.effort.label'),
-        faster: t('sessions.new.effort.faster'),
-        smarter: t('sessions.new.effort.smarter'),
-        effortHint: t('sessions.new.effort.hint'),
+        moreModels: t('common.launch.agent.moreModels'),
+        effort: t('common.launch.effort.label'),
+        faster: t('common.launch.effort.faster'),
+        smarter: t('common.launch.effort.smarter'),
+        effortHint: t('common.launch.effort.hint'),
       }}
     />
   );
