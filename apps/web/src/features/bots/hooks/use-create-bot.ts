@@ -1,7 +1,7 @@
 import { useCreateBot } from '@oppenheimer/frontend-consumer/react';
 import type { BotSection } from '@oppenheimer/shared/schemas/bot';
 import { useNavigate } from '@tanstack/react-router';
-import { botChatDestination } from '@/features/bots/lib/bot-chat-destination';
+import { botChatDestination } from '@/lib/nav';
 
 /**
  * New bot: a blank bot (a physicist's name such as "Feynman", no

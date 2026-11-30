@@ -5,6 +5,8 @@ import { useBots, useSessionsById } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { botChatDestination } from '@/lib/nav';
+import { TASK_DIALOG_CHIP, TaskDialogListRow } from '../components/task-dialog-list-row';
 import { botsWorking } from '../lib/worked-by';
 
 /**
@@ -25,44 +27,41 @@ export function TaskWorkedByRow({ task }: { task: TaskEntity }) {
   if (working.length === 0 && !error) return null;
 
   return (
-    <div className="grid grid-cols-[96px_1fr] items-start gap-3">
-      <span className="pt-1 text-sm text-fg-muted">{t('tasks.dialog.workedBy')}</span>
-      <div className="flex min-w-0 flex-col gap-1.5">
-        {working.map((bot) => (
-          <div
-            key={bot.id}
-            className="flex min-w-0 items-center gap-2 rounded-sm bg-hover-surface py-1 pr-1 pl-2 text-sm"
-          >
+    <TaskDialogListRow label={t('tasks.dialog.workedBy')}>
+      {working.map((bot) => {
+        const chat = botChatDestination('plan', bot.id);
+        return (
+          <div key={bot.id} className={TASK_DIALOG_CHIP}>
             <BotAvatar option={{ initials: bot.initials }} size={20} face={bot.face} />
             <span className="min-w-0 flex-1 truncate text-fg">{bot.name}</span>
             <Button
               variant="ghost"
               size="sm"
               aria-label={t('tasks.dialog.openChatWith', { name: bot.name })}
-              render={<Link to="/plan/bots/$botId" params={{ botId: bot.id }} />}
+              render={<Link to={chat.to} params={chat.params} />}
             >
               <MessageCircle />
               {t('tasks.dialog.openChat')}
             </Button>
           </div>
-        ))}
-        <ErrorAlert
-          error={error}
-          fallback={t('tasks.dialog.workedByFailed')}
-          action={
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                linked.refetch();
-                if (bots.isError) void bots.refetch();
-              }}
-            >
-              {t('common.retry')}
-            </Button>
-          }
-        />
-      </div>
-    </div>
+        );
+      })}
+      <ErrorAlert
+        error={error}
+        fallback={t('tasks.dialog.workedByFailed')}
+        action={
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              linked.refetch();
+              if (bots.isError) void bots.refetch();
+            }}
+          >
+            {t('common.retry')}
+          </Button>
+        }
+      />
+    </TaskDialogListRow>
   );
 }
