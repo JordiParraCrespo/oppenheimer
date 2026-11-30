@@ -86,8 +86,8 @@ type Tab = 'hosts' | 'cloud';
  * Each pane is one list under one search: the tab's hosts or clouds, a host's
  * places, or the hosts to start from. The arrows move through it and Enter
  * takes the row, as in `ChipSelect`; → opens a row with a pane behind it,
- * ← or Backspace in an empty search steps back, and Tab / Shift+Tab move
- * between the tabs before they move the focus on.
+ * ← or Backspace in an empty search steps back (the combobox's keys), and
+ * Tab / Shift+Tab move between the tabs before they move the focus on.
  *
  * A list that has not arrived is `loading`, not `disabled`: a greyed chip
  * reads as one this workspace may not use.
@@ -242,53 +242,24 @@ export function PlaceSelect({
     setTab(next);
   }
 
-  /** The pane a step back leads to: Environments to Start from, any other to the root. */
+  /** A step back, by the pane's back row or the keys: Environments to Start from, any other to the root. */
   function back() {
     if (pane.kind === 'environments') show({ pane: { kind: 'start-from', cloud: pane.cloud } });
     else if (pane.kind !== 'root') show({ pane: ROOT });
   }
 
   /**
-   * The keys past ↑ ↓ and Enter, which the combobox has: → opens the lit row
-   * when it leads somewhere (a host, a host's cloud), ← and Backspace in an
-   * empty search step back out, and Tab moves on to Cloud, Shift+Tab back to Hosts. ← and
-   * → move the caret first: they act only with it at the search's edge.
+   * Tab walks Hosts → Cloud and Shift+Tab back; past either end it moves the
+   * focus as it always does, so Add host… stays in reach. → and ← between the
+   * panes are the combobox's (`drills`, `onBack`).
    */
   function onSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== 'Tab' || pane.kind !== 'root') return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.nativeEvent.isComposing) return;
-    const input = event.currentTarget;
-    const caret = input.selectionStart === input.selectionEnd ? input.selectionStart : null;
-    switch (event.key) {
-      case 'ArrowRight': {
-        if (event.shiftKey || caret !== input.value.length) return;
-        const id = input.getAttribute('aria-activedescendant');
-        const lit = id ? document.getElementById(id) : null;
-        if (!lit?.hasAttribute('data-drill')) return;
-        event.preventDefault();
-        lit.click();
-        return;
-      }
-      case 'ArrowLeft':
-        if (event.shiftKey || caret !== 0 || pane.kind === 'root') return;
-        event.preventDefault();
-        back();
-        return;
-      case 'Backspace':
-        if (input.value !== '' || pane.kind === 'root') return;
-        event.preventDefault();
-        back();
-        return;
-      case 'Tab': {
-        // Tab walks Hosts → Cloud and Shift+Tab back; past either end it moves
-        // the focus as it always does, so Add host… stays in reach.
-        const next = event.shiftKey ? 'hosts' : 'cloud';
-        if (pane.kind !== 'root' || tab === next) return;
-        event.preventDefault();
-        pickTab(next);
-        return;
-      }
-    }
+    const next = event.shiftKey ? 'hosts' : 'cloud';
+    if (tab === next) return;
+    event.preventDefault();
+    pickTab(next);
   }
 
   /** A place on a host, from its pane. */
@@ -409,8 +380,7 @@ export function PlaceSelect({
       <ChipSelectItem
         key={option.value}
         selected={chosen}
-        // A host opens its Start in pane, so → opens it as a click does.
-        data-drill={vendor ? undefined : ''}
+        drills={!vendor}
         aria-label={option.label}
         leading={
           vendor ? (
@@ -440,7 +410,7 @@ export function PlaceSelect({
       case 'host':
         return (
           <>
-            <ChipSelectBack onClick={() => show({ pane: ROOT })}>
+            <ChipSelectBack onClick={back}>
               <span className="flex items-center gap-2">
                 <span className={dotVariants({ state: pane.host.online ? 'running' : 'idle' })} />
                 {pane.host.label}
@@ -453,10 +423,10 @@ export function PlaceSelect({
           </>
         );
       case 'start-from':
-        return <StartFromHead agent={pane.cloud.agent} onBack={() => show({ pane: ROOT })} />;
+        return <StartFromHead agent={pane.cloud.agent} onBack={back} />;
       case 'environments':
         return (
-          <ChipSelectBack onClick={() => show({ pane: { kind: 'start-from', cloud: pane.cloud } })}>
+          <ChipSelectBack onClick={back}>
             <span className="flex items-center gap-2">
               <AgentMark agent={pane.cloud.agent} />
               {pane.host.label}
@@ -518,6 +488,7 @@ export function PlaceSelect({
           resetOn={pane.kind === 'root' ? `root-${tab}` : pane.kind}
           query={query}
           onQueryChange={(next) => show({ query: next })}
+          onBack={pane.kind === 'root' ? undefined : back}
           // The environments pane's search can be an id to use as typed, which
           // Enter would trade for the first row if one were lit.
           autoHighlight={pane.kind === 'environments' ? false : 'always'}

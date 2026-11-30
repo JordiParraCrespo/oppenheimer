@@ -30,8 +30,7 @@ export function HostCloudItem({
       selected={selected}
       disabled={!host}
       data-disabled={host ? undefined : ''}
-      // It opens the Start from pane, so → in the search opens it as a click does.
-      data-drill={host ? '' : undefined}
+      drills={Boolean(host)}
       aria-label={label}
       leading={<AgentMark agent={agent} />}
       trailing={

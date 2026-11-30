@@ -4,7 +4,7 @@ import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox';
 import * as React from 'react';
 
 import { inputVariants } from '../components/input';
-import { ComboboxScope, enterWithNothingLit } from './combobox-scope';
+import { ComboboxScope, enterWithNothingLit, walkPanes } from './combobox-scope';
 import { cn } from '../lib/utils';
 
 /**
@@ -45,6 +45,7 @@ function ComboboxField({
         onKeyDown={(event) => {
           onKeyDown?.(event);
           if (!event.defaultPrevented) enterWithNothingLit(scope, event);
+          walkPanes(scope, event);
         }}
         {...props}
       />
