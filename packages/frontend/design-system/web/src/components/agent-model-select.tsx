@@ -395,6 +395,12 @@ function AgentModelSelect<V extends string = string>({
     onOpenChangeProp?.(next);
   }
 
+  function pickTab(id: string) {
+    setTab(id);
+    setQuery('');
+    setMoreOpen(null);
+  }
+
   /**
    * ← and → with nothing typed walk the tabs, wrapping at the ends, as the
    * strip above the search reads; a typed search spans every tab, so there
@@ -415,12 +421,6 @@ function AgentModelSelect<V extends string = string>({
     event.preventDefault();
     const step = event.key === 'ArrowRight' ? 1 : -1;
     pickTab(tabs[(at + step + tabs.length) % tabs.length].id);
-  }
-
-  function pickTab(id: string) {
-    setTab(id);
-    setQuery('');
-    setMoreOpen(null);
   }
 
   function renderRow(row: Row) {
