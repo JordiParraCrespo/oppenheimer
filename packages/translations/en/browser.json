@@ -3640,7 +3640,6 @@
     }
   },
   "tasks": {
-    "backToTask": "Back to task",
     "nav": {
       "label": "Plan",
       "tasks": "Tasks",

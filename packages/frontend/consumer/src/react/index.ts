@@ -382,7 +382,6 @@ export {
   useMilestones,
   useMoveTask,
   useMoveTasks,
-  useSessionTasks,
   useStartTaskSession,
   useSuspensePlan,
   useSuspensePlanStats,

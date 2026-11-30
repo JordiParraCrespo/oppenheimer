@@ -82,10 +82,10 @@ export function SessionPane({
    */
   terminal: (session: SessionEntity, reading: PaneReading, status: ReactNode) => ReactNode;
   /**
-   * Present: the pane draws the session's bar, led by `back` ("Back to task"),
-   * with the open tabs (`open`) for its title under Sessions.
+   * Present: the pane draws the session's bar, with the open tabs (`open`)
+   * for its title under Sessions.
    */
-  bar?: { back?: ReactNode; open?: ReactNode };
+  bar?: { open?: ReactNode };
   /**
    * What the side pane draws for another session and for a bot's chat, from
    * the screen: the first is this pane, which cannot import itself, the second
@@ -171,7 +171,6 @@ export function SessionPane({
         head: (
           <SessionBar
             session={session}
-            back={bar.back}
             open={bar.open}
             tabs={
               session.isLive && chatOffered ? (

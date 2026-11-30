@@ -95,8 +95,7 @@ where it stood. Like the other tabs it is kept in this browser
 
 ## 3. One line
 
-The bar is one line: the sidebar toggle, "Back to task" when there is one,
-the tabs, and on the right Terminal and Chat as two quiet square icons (the
+The bar is one line: the sidebar toggle, the tabs, and on the right Terminal and Chat as two quiet square icons (the
 view on screen lit), a hairline, the side pane's toggle and Share as an
 icon, lit while the session is shared. The session's branch or folder, its
 state word and what its agent said it waits on move to its tab's tooltip.

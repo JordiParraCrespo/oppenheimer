@@ -157,10 +157,9 @@ for, and a session is where it gets done.
 - **On the card**, the session line shows the linked session that most
   needs attention (Needs input, then Running, Failed, Idle, Completed),
   its name, and "+n" for the others; clicking it opens that session.
-- **In the session**, a session linked to a task shows the task's title
-  as a chip before its name in the terminal header ("Back to task"),
-  which opens Plan on that task. With several tasks: the one that
-  started it, else the most recently linked.
+- **In the session**, nothing names the task: the "Back to task" chip
+  that led the session's bar was removed on 2026-11-30 at the owner's
+  request (`decisions.md`). The way from a session to its task is Plan.
 
 ## 5. Questions the frames answer
 
