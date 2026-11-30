@@ -61,10 +61,10 @@ export function BotChat({ botId, tabs }: { botId: string; tabs?: ReactNode }) {
             <ErrorAlert error={error} fallback={t('bots.chat.loadFailed')} className="mb-4" />
           </BotChatBody>
         </div>
-        {/* Beside the chat where the pane has room, floating over its top
-            right where it has not, so it never covers the words on a wide one. */}
+        {/* A full-height column at the chat's right where the window has
+            room; over the chat's right edge where it has not. */}
         {panel.shown && !feedOpen ? (
-          <div className="shrink-0 overflow-y-auto p-3 max-xl:absolute max-xl:top-0 max-xl:right-0 max-xl:z-20 max-xl:max-h-full max-xl:[&>aside]:shadow-popover">
+          <div className="flex shrink-0 bg-chat-ground max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-20 max-xl:shadow-popover">
             <BotActivityPanel botId={bot.id} onOpenFeed={() => setFeedOpen(true)} />
           </div>
         ) : null}

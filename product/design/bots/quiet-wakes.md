@@ -212,9 +212,12 @@ with no change to the API:
 - **The chat** hides the first row of §4's table while the tool calls are
   hidden (`isWakeEvent` in `apps/web/src/features/bots/lib/chat-turns.ts`).
   The guide says so (`routines-and-watches.md`).
-- **The card** is `ActivityPanel` in the design system, drawn by
-  `BotActivityPanel` beside the chat: docked in a window 1280px wide or more, floating
-  over the chat's top right below it. Its button sits beside the wrench, and
+- **The panel** is `ActivityPanel` in the design system, drawn by
+  `BotActivityPanel`: a full-height 320px column at the chat's right, a
+  hairline on its left edge, after Claude Code on the web's environment
+  panel rather than Synara's floating card (the owner's call, 2026-11-30).
+  Beside the chat in a window 1280px wide or more; over the chat's right
+  edge, the same column, below that. Its button sits beside the wrench, and
   whether it shows is kept per device. Its sections: **Now** (a wake running,
   or how many wait), **Activity · last day** (one row per kind of thing, up
   to three), **Watching** (the bot's active follow-ups, from
@@ -233,7 +236,7 @@ with no change to the API:
   a bot's subscriptions have no read for the console yet.
 - **Screenshots** of it on the local stack, light and dark, are beside
   this note: `quiet-wakes/console-activity-panel-1440-*.png`, the feed
-  `console-activity-feed-1440-*.png`, and the panel floating at 900px
+  `console-activity-feed-1440-*.png`, and the panel over the chat at 900px
   `console-activity-panel-900-*.png`.
 - **Still from before slice 2.** A wake queued behind other work shows the
   chat's own "Waiting" line and Stop, as any queued turn does, until the

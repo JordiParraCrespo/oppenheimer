@@ -537,11 +537,11 @@ export function EmployeesSection() {
         id="activitypanel"
         title="ActivityPanel · ActivityFeed"
         meta="activity-panel.tsx"
-        desc="What a bot is doing and what happened under the hood, beside its chat, so the chat holds only the conversation. A 288px card of sections, each a quiet label over a row or two (icon, words, a value at the right); a section with nothing to say is left out. A row that sums up a list opens it, with a chevron. The list is an ActivityFeed: one row per thing that reached the bot, what came of it as a compact StatusDot, and a way to open the thing."
+        desc="What a bot is doing and what happened under the hood, beside its chat, so the chat holds only the conversation. A full-height 320px column at the chat's right, after Claude Code on the web's environment panel: sections, each a label over a row or two (icon, words, a value at the right); a section with nothing to say is left out. A row that sums up a list opens it, with a chevron. The list is an ActivityFeed: one row per thing that reached the bot, what came of it as a compact StatusDot, and a way to open the thing."
         code={`<ActivityPanel><ActivityPanelSection label="Now"><ActivityPanelRow icon={<ZapIcon />} detail="2">Updates after you're done</ActivityPanelRow></ActivityPanelSection>…</ActivityPanel>`}
       >
         <div className="flex flex-wrap items-start gap-6">
-          <ActivityPanel>
+          <ActivityPanel className="h-auto rounded-lg border">
             <ActivityPanelSection label="Now">
               <ActivityPanelRow icon={<ZapIcon />} detail="2">
                 Updates after you're done

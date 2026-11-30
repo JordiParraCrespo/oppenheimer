@@ -4,21 +4,22 @@ import type * as React from 'react';
 import { cn } from '../lib/utils';
 
 /**
- * ActivityPanel — what a bot is doing and what happened under the hood, as a
- * card beside its chat, so the chat itself holds only the conversation.
- * After Synara's Environment card: a 288px card of sections, each a quiet
- * label over one or two rows of one shape (icon, words, a value on the
- * right), a hairline between sections. A section with nothing to say is left
- * out by its caller, never drawn empty. A busy section stays a row or two;
- * the full list opens beside it (`ActivityFeed`). It is a surface, so it
- * casts no shadow: it stands beside the chat, never over it.
+ * ActivityPanel — what a bot is doing and what happened under the hood, in a
+ * full-height column at the right of its chat, so the chat itself holds only
+ * the conversation. After Claude Code on the web's environment panel: a
+ * 320px column, a hairline on its left edge, of sections, each a label over
+ * a row or two of one shape (icon, words, a value on the right), a hairline
+ * between sections. A section with nothing to say is left out by its caller,
+ * never drawn empty. A busy section stays a row or two; the full list opens
+ * in its place (`ActivityFeed`). It takes the ground of the pane it stands
+ * in, which its caller paints.
  */
 function ActivityPanel({ className, ...props }: React.ComponentProps<'aside'>) {
   return (
     <aside
       data-slot="activity-panel"
       className={cn(
-        'flex w-72 min-w-0 flex-col rounded-lg border border-border-subtle bg-card p-1.5 text-card-foreground',
+        'flex h-full w-80 min-w-0 flex-col overflow-y-auto border-l border-border-subtle px-3 py-4 text-fg',
         className,
       )}
       {...props}
@@ -42,13 +43,13 @@ function ActivityPanelSection({
     <section
       data-slot="activity-panel-section"
       className={cn(
-        'flex flex-col gap-0.5 [&+&]:mt-1 [&+&]:border-t [&+&]:border-border-subtle [&+&]:pt-1',
+        'flex flex-col gap-0.5 [&+&]:mt-3 [&+&]:border-t [&+&]:border-border-subtle [&+&]:pt-3',
         className,
       )}
       {...props}
     >
-      <div className="flex min-h-6 items-center gap-2 px-2 pt-0.5">
-        <h3 className="m-0 flex-1 truncate text-[12px] font-normal text-fg-muted">{label}</h3>
+      <div className="flex min-h-7 items-center gap-2 px-2 pb-0.5">
+        <h3 className="m-0 flex-1 truncate text-[13px] font-medium text-fg-muted">{label}</h3>
         {action}
       </div>
       {children}
@@ -57,7 +58,7 @@ function ActivityPanelSection({
 }
 
 const ROW =
-  'flex min-h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left text-[13.5px] text-fg [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-fg-muted';
+  'flex min-h-9 w-full min-w-0 items-center gap-3 rounded-md px-2 py-1.5 text-left text-[14px] text-fg [&>svg]:size-4.5 [&>svg]:shrink-0 [&>svg]:text-fg-muted';
 
 /**
  * A row: its icon, its words (truncated), and `detail` on the right in
