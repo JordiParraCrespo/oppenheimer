@@ -27,6 +27,7 @@ import { useToolCallsShownInChat } from '@/features/bots/hooks/use-tool-calls-sh
 import { runningApprovedCalls } from '@/features/bots/lib/approval-event';
 import {
   chatTurns,
+  greets,
   markersBefore,
   newestSentId,
   newestTurn,
@@ -99,7 +100,7 @@ export function BotTranscript({
   return (
     <>
       <ErrorAlert error={error} fallback={t('bots.chat.loadFailed')} className="mb-4" />
-      {all.length === 0 ? (
+      {greets(blocks, conversation.hasOlder) ? (
         hello
       ) : (
         <>

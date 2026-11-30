@@ -6,6 +6,7 @@ import {
   useNewSessionForm,
 } from '../hooks/use-new-session-form';
 import { NewSessionAgent } from './new-session-agent';
+import { NewSessionName } from './new-session-name';
 import { NewSessionPermission } from './new-session-permission';
 import { NewSessionPrepare } from './new-session-prepare';
 import { NewSessionProject } from './new-session-project';
@@ -43,8 +44,9 @@ export function NewSessionForm({ heading }: { heading?: ReactNode }) {
       <NewSessionLandingContext.Provider value={fillable}>
         <NewSessionPrepare />
         {heading}
-        <div className="-mb-2 flex">
+        <div className="-mb-2 flex min-w-0 items-center gap-1">
           <NewSessionProject />
+          <NewSessionName />
         </div>
         <NewSessionSend
           // Pending is `loading`, settled-and-empty is the empty line plus the

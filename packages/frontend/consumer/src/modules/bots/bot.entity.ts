@@ -419,3 +419,17 @@ export class BotRoutineEntity {
     return this.triggers.some((trigger) => trigger.source === 'webhook');
   }
 }
+
+/**
+ * Something the bot promised to check back on (`check_back`), as the chat's
+ * activity panel lists it: what it looks at, whether its checks go on, and
+ * when the next one is due.
+ */
+export interface BotFollowUp {
+  id: string;
+  /** What the bot looks at, in its words. */
+  target: string;
+  status: 'active' | 'completed' | 'cancelled' | 'expired';
+  /** When the next check, or the expiry, is due; null once it ended. */
+  nextCheckAt: Date | null;
+}

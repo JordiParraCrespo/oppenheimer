@@ -25,6 +25,28 @@ const draft: NewSessionDraft = {
 
 const extras = { prompt: 'Fix it', attachmentIds: [] };
 
+/**
+ * A name typed beside the project is the person's, sent trimmed; an empty or
+ * blank one is not sent, so the session is named from its conversation.
+ */
+describe('the session name', () => {
+  it('sends a typed name, trimmed, on a host session and a vendor’s cloud session', () => {
+    expect(toCreateInput(draft, { ...extras, name: '  Checkout on Safari ' })).toMatchObject({
+      name: 'Checkout on Safari',
+    });
+    expect(
+      toStartCloudInput({ ...draft, cloudProvider: 'cursor' }, 'Fix it', 'Checkout on Safari'),
+    ).toMatchObject({ name: 'Checkout on Safari' });
+  });
+
+  it('sends no name when none was typed, so the conversation names the session', () => {
+    expect(toCreateInput(draft, { ...extras, name: '   ' })).not.toHaveProperty('name');
+    expect(toStartCloudInput({ ...draft, cloudProvider: 'cursor' }, 'Fix it')).not.toHaveProperty(
+      'name',
+    );
+  });
+});
+
 describe('toCreateInput', () => {
   // Codex's cloud runs the task in the environment picked on this host, or
   // in Codex's default environment when none was.

@@ -8,8 +8,15 @@ import { type StoredTexts, storedTexts } from '@oppenheimer/frontend-web';
  */
 export const newSessionTexts: StoredTexts = storedTexts('oppenheimer.new-session.');
 
-/** The one text New session keeps, under `oppenheimer.new-session.task`. */
+/** The task New session keeps, under `oppenheimer.new-session.task`. */
 export const NEW_SESSION_TASK = 'task';
+
+/**
+ * The session's name typed beside the project, under
+ * `oppenheimer.new-session.name`: kept with the task it belongs to while you
+ * are away, and forgotten with it once the session is started.
+ */
+export const NEW_SESSION_NAME = 'name';
 
 /** The task being written. */
 export function newSessionTask(): string {
@@ -27,4 +34,21 @@ export function setNewSessionTask(text: string): void {
  */
 export function forgetSentTask(sent: string | undefined): void {
   if (sent && newSessionTask().trim() === sent) setNewSessionTask('');
+}
+
+/** The name being typed, as it will be sent: trimmed, and empty for none. */
+export function newSessionName(): string {
+  return newSessionTexts.read(NEW_SESSION_NAME).trim();
+}
+
+export function setNewSessionName(text: string): void {
+  newSessionTexts.write(NEW_SESSION_NAME, text);
+}
+
+/**
+ * Forgets the name once a session has started with it, on the same terms as
+ * the task: only when what was sent is what is still held.
+ */
+export function forgetSentName(sent: string | undefined): void {
+  if (sent && newSessionName() === sent) setNewSessionName('');
 }

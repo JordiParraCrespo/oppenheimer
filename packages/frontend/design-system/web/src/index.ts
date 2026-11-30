@@ -1,4 +1,12 @@
 export { AccessList, AccessRow } from './components/access-list';
+export {
+  ActivityFeed,
+  ActivityFeedRow,
+  ActivityPanel,
+  ActivityPanelRow,
+  ActivityPanelSection,
+  ActivityPanelText,
+} from './components/activity-panel';
 export type { AgendaEntryData } from './components/agenda-calendar';
 export { AgendaCalendar, agendaSlot, agendaSlotId } from './components/agenda-calendar';
 export type { AgentId } from './components/agent-mark';

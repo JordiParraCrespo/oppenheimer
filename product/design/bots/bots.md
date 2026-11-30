@@ -1919,6 +1919,11 @@ one.
 | 2. `bots` | Messages and `ask_bot` calls from other bots |
 | 3. `background` | Delegated jobs and other work nobody waits on |
 
+**Proposed 2026-11-29** (`quiet-wakes.md` §3, not built): a `background`
+turn is held while the owner is in a conversation with the bot, yields to
+an owner message while it has only read, and the ones waiting when the
+hold lifts run as one turn.
+
 ### 4.7 Work and the web
 | Tool | Does | Default |
 |------|------|---------|

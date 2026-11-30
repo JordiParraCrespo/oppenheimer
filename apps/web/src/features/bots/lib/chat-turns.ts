@@ -213,18 +213,37 @@ function stepShowsWithToolsHidden(step: BotToolStep): boolean {
 }
 
 /**
- * The kinds of event the chat draws only while its tool calls are shown: a
- * task on a project or milestone the bot follows changing is the bot's own
- * plumbing, read by the bot rather than the reader. Hidden, its turn is
- * opened unseen, as a routine's run is, so a wake the bot answered with
- * nothing to say leaves no gap and one it replied to reads as the bot
- * writing to you.
+ * The kinds of event the chat draws only while its tool calls are shown: what
+ * woke the bot under the hood (a followed session, pull request or task
+ * moving, a look it asked for with `check_back`, a dream of its memory). The
+ * bot reads them; the reader reads what the bot says of them, and finds the
+ * events themselves in the activity panel beside the chat
+ * (`product/design/bots/quiet-wakes.md` §4). Hidden, its turn is opened
+ * unseen, as a routine's run is, so a wake the bot answered with nothing to
+ * say leaves no gap and one it replied to reads as the bot writing to you.
  */
-const TOOL_EVENT_KINDS = ['task'] as const satisfies readonly BotMessageEvent['kind'][];
+const WAKE_EVENT_KINDS = [
+  'task',
+  'session',
+  'pull_request',
+  'check_back',
+  'dream',
+] as const satisfies readonly BotMessageEvent['kind'][];
+
+/**
+ * An event that woke the bot under the hood: one of `WAKE_EVENT_KINDS`, a
+ * run of its loop or a continuation of its goal. A loop or a goal that
+ * stopped, ran out or paused is not: it comes outside any turn and needs the
+ * reader, so it keeps its line.
+ */
+export function isWakeEvent(event: BotMessageEvent): boolean {
+  if (event.kind === 'loop') return event.activity === 'ran';
+  if (event.kind === 'goal') return event.activity === 'continued';
+  return (WAKE_EVENT_KINDS as readonly string[]).includes(event.kind);
+}
 
 function isToolEvent(message: BotMessageEntity): boolean {
-  const kind = message.event?.kind;
-  return kind !== undefined && (TOOL_EVENT_KINDS as readonly string[]).includes(kind);
+  return message.event ? isWakeEvent(message.event) : false;
 }
 
 /** The block as it reads while tool calls are hidden: without the lines only they show. */
@@ -236,7 +255,7 @@ function withoutToolEvents(block: ChatTurnBlock): ChatTurnBlock {
 
 /**
  * The blocks the chat draws. While the tool calls are hidden, without the
- * events only they show (`TOOL_EVENT_KINDS`), and without a quiet run, a
+ * events only they show (`isWakeEvent`), and without a quiet run, a
  * routine's or a wake's. The day and model markers are read between these,
  * so a change that happened on a hidden run shows on the next drawn turn.
  */
@@ -245,7 +264,29 @@ export function visibleTurns(
   toolCallsShown: boolean,
 ): ChatTurnBlock[] {
   if (toolCallsShown) return [...blocks];
-  return blocks.map(withoutToolEvents).filter((block) => !isQuietRoutineRun(block, false));
+  return blocks
+    .map(withoutToolEvents)
+    .filter((block) => !isQuietRoutineRun(block, false) && !isEmptyLine(block));
+}
+
+/**
+ * A line outside any turn whose only event the quiet chat hides (a dream,
+ * which runs overnight): nothing is left to draw, and a block with nothing
+ * in it has no time, so the day marker before the next turn would be lost
+ * and a chat of only such lines would read as blank, not empty.
+ */
+function isEmptyLine(block: ChatTurnBlock): boolean {
+  return block.turnId === null && block.asked.length === 0 && block.answer.length === 0;
+}
+
+/**
+ * Whether the chat greets instead of drawing a transcript: nothing it would
+ * draw, and nothing older to scroll up to. Read on the blocks it draws, so a
+ * chat of only lines the quiet chat hides (an overnight dream) greets
+ * rather than reading blank.
+ */
+export function greets(blocks: readonly ChatTurnBlock[], hasOlder: boolean): boolean {
+  return blocks.length === 0 && !hasOlder;
 }
 
 /** What the bot said in a turn, as one text to copy: its replies, a blank line apart. */

@@ -42,6 +42,7 @@ export {
   type ExportBotConversationVariables,
   type SendBotMessageVariables,
   useBotActiveTurn,
+  useBotConversation,
   useBotImages,
   useBotLive,
   useBotRoomLeft,
@@ -61,6 +62,7 @@ export {
   useRequestBotMemoryDream,
   useUndoBotMemoryDream,
 } from './bot-dream.queries';
+export { useBotFollowUps } from './bot-follow-ups.queries';
 export {
   type SubmitBotFormVariables,
   useBotPendingForm,
@@ -92,6 +94,7 @@ export {
   type RunBotRoutineVariables,
   type SetBotRoutineEnabledVariables,
   type UpdateBotRoutineVariables,
+  useBotRoutines,
   useDeleteBotRoutine,
   useIssueBotRoutineWebhook,
   useRevokeBotRoutineWebhook,
