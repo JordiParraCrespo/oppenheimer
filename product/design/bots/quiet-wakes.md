@@ -231,6 +231,10 @@ with no change to the API:
   §5 names (`GET /v1/bots/:id/events`) and `botEvent.created` come when the
   feed needs more than the chat's window. Watching lists follow-ups only:
   a bot's subscriptions have no read for the console yet.
+- **Screenshots** of it on the local stack, light and dark, are beside
+  this note: `quiet-wakes/console-activity-panel-1440-*.png`, the feed
+  `console-activity-feed-1440-*.png`, and the panel floating at 900px
+  `console-activity-panel-900-*.png`.
 - **Still from before slice 2.** A wake queued behind other work shows the
   chat's own "Waiting" line and Stop, as any queued turn does, until the
   queue knows about the owner's conversation.
