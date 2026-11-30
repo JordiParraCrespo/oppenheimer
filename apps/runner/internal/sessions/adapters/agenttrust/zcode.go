@@ -89,7 +89,9 @@ func (s *Store) setZCodeModel(setting domain.ModelSetting) error {
 	if err := json.Unmarshal(saved, &selection); err != nil {
 		return fmt.Errorf("%s: defaultModelSelection: %w", file.path, err)
 	}
-	if selection.ProviderID == "" || !zcodeServes(file.path, config, selection.ProviderID, setting.Model) {
+	// The catalog is looked for beside the path ZCode was given, not a
+	// symlink's target: ZCode itself writes it under its own `v2` folder.
+	if selection.ProviderID == "" || !zcodeServes(s.zcodeProviders, config, selection.ProviderID, setting.Model) {
 		return nil
 	}
 	savedLevel := ""

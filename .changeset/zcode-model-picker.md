@@ -3,7 +3,7 @@
 "@oppenheimer/runner": minor
 ---
 
-ZCode gets a model picker: GLM-5.3, GLM-5.3 Flash and GLM-5.2, each with its
+ZCode gets a model picker: GLM-5.4, GLM-5.3, GLM-5.3 Flash and GLM-5.2, each with its
 reasoning levels.
 
 - `@oppenheimer/shared`: ZCode's catalog entry lists the models its plans

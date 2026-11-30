@@ -214,13 +214,14 @@ var launchCatalog = map[string]launchMap{
 	"zcode": {
 		command:      "zcode",
 		modelFile:    "zcode",
-		defaultModel: "GLM-5.3",
+		defaultModel: "GLM-5.4",
 		permission: map[string]launchLevel{
 			"ask":  {argv: []string{"--mode", "build"}},
 			"auto": {argv: []string{"--mode", "edit"}},
 			"full": {argv: []string{"--mode", "yolo"}},
 		},
 		effortLevels: map[string][]string{
+			"GLM-5.4":       {"low", "high", "max"},
 			"GLM-5.3":       {"low", "high", "max"},
 			"GLM-5.3-Flash": {"low", "high", "max"},
 			"GLM-5.2":       {"high", "max"},

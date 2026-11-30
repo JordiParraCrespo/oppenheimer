@@ -229,3 +229,26 @@ func TestSetModelLeavesZCodeAloneWhenItsProviderDoesNotServeTheModel(t *testing.
 		t.Fatalf("wrote with no catalog to check against:\n%s", raw)
 	}
 }
+
+// A provider file kept in a dotfiles repository is a symlink into it, while
+// ZCode keeps its catalog under its own `v2` folder: the catalog is found
+// beside the link, so the model is still written, into the link's target.
+func TestSetModelFollowsALinkedZCodeFileAndFindsTheCatalogBesideTheLink(t *testing.T) {
+	path := writeZCode(t, zcodeFile)
+	dotfiles := filepath.Join(t.TempDir(), "provider_config.json")
+	if err := os.Rename(path, dotfiles); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(dotfiles, path); err != nil {
+		t.Fatal(err)
+	}
+	if err := agenttrust.New(agenttrust.Options{ZCodeProviders: path}).SetModel(domain.AgentZCode, zcodeSetting("GLM-5.3", "", "low", "high", "max")); err != nil {
+		t.Fatal(err)
+	}
+	if target, err := os.Readlink(path); err != nil || target != dotfiles {
+		t.Fatalf("the link was replaced: %q %v", target, err)
+	}
+	if got := selectionOf(readZCode(t, dotfiles))["modelId"]; got != "GLM-5.3" {
+		t.Fatalf("model = %v", got)
+	}
+}
