@@ -4,7 +4,7 @@ import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox';
 import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, SearchIcon } from 'lucide-react';
 import * as React from 'react';
 
-import { ComboboxScope, enterWithNothingLit } from '../internal/combobox-scope';
+import { ComboboxScope, enterWithNothingLit, walkPanes } from '../internal/combobox-scope';
 import { selectedFirst } from '../internal/selected-first';
 import { cn } from '../lib/utils';
 import { Link } from './link';
@@ -95,6 +95,7 @@ function ChipSelectCombobox({
   autoHighlight = true,
   resetOn,
   onEnterUnlit,
+  onBack,
   children,
 }: {
   query: string;
@@ -109,12 +110,20 @@ function ChipSelectCombobox({
   resetOn?: React.Key;
   /** Enter with nothing lit, in a pane that does not take its first row. */
   onEnterUnlit?: () => void;
+  /** The way out of a pane inside another: ← at the search's start, Backspace in it empty. */
+  onBack?: () => void;
   children: React.ReactNode;
 }) {
   const [list, setList] = React.useState<HTMLElement | null>(null);
   const scope = React.useMemo(
-    () => ({ registerList: setList, list, firstOnEnter: autoHighlight === 'always', onEnterUnlit }),
-    [list, autoHighlight, onEnterUnlit],
+    () => ({
+      registerList: setList,
+      list,
+      firstOnEnter: autoHighlight === 'always',
+      onEnterUnlit,
+      onBack,
+    }),
+    [list, autoHighlight, onEnterUnlit, onBack],
   );
   return (
     <ComboboxPrimitive.Root
@@ -311,6 +320,7 @@ function ChipSelectSearch({
           onKeyDown={(event) => {
             onKeyDown?.(event);
             if (!event.defaultPrevented) enterWithNothingLit(combobox, event);
+            walkPanes(combobox, event);
           }}
         />
       ) : (
@@ -503,6 +513,7 @@ function ChipSelectItem({
   mono,
   trailing,
   count,
+  drills,
   className,
   children,
   ...props
@@ -516,6 +527,8 @@ function ChipSelectItem({
   trailing?: React.ReactNode;
   /** In mono before the check. */
   count?: number;
+  /** The row opens a pane of its own, so → in the combobox's search opens it as a click does. */
+  drills?: boolean;
 }) {
   const combobox = React.useContext(ComboboxScope);
   const value = React.useId();
@@ -523,6 +536,7 @@ function ChipSelectItem({
     'aria-selected': selected,
     'data-slot': 'chip-select-option',
     'data-selected': selected || undefined,
+    'data-drill': drills ? '' : undefined,
     className: cn(
       ITEM_CLASSES,
       ROW_GAP[density],

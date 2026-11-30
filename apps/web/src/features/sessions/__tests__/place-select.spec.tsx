@@ -138,6 +138,59 @@ describe('PlaceSelect', () => {
   });
 
   /**
+   * → opens the lit host as the chevron says it would, ← and Backspace step
+   * back out, and Tab moves between Hosts and Cloud. A regression here leaves
+   * the reader reaching for the pointer halfway through a keyboard pick.
+   */
+  it('opens a host with →, steps back with ← and Backspace, and switches tabs with Tab without trapping the focus', () => {
+    const { onHostChange, onPlaceChange } = renderChip();
+    const search = () => document.activeElement as HTMLInputElement;
+
+    fireEvent.keyDown(search(), { key: 'ArrowDown' });
+    fireEvent.keyDown(search(), { key: 'ArrowRight' });
+    expect(screen.getByText('sessions.new.where.startIn')).toBeTruthy();
+
+    fireEvent.keyDown(search(), { key: 'ArrowLeft' });
+    expect(screen.getByRole('tab', { name: /sessions.new.where.hosts/ })).toBeTruthy();
+
+    fireEvent.keyDown(search(), { key: 'ArrowDown' });
+    fireEvent.keyDown(search(), { key: 'ArrowRight' });
+    fireEvent.keyDown(search(), { key: 'Backspace' });
+    expect(screen.queryByText('sessions.new.where.startIn')).toBeNull();
+
+    fireEvent.keyDown(search(), { key: 'Tab' });
+    expect(
+      screen.getByRole('tab', { name: /sessions.new.where.clouds/ }).getAttribute('aria-selected'),
+    ).toBe('true');
+    // On the last tab Tab is the browser's again, so the focus can reach Add host….
+    const onward = fireEvent.keyDown(search(), { key: 'Tab' });
+    expect(onward).toBe(true);
+    fireEvent.keyDown(search(), { key: 'Tab', shiftKey: true });
+    expect(
+      screen.getByRole('tab', { name: /sessions.new.where.hosts/ }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(fireEvent.keyDown(search(), { key: 'Tab', shiftKey: true })).toBe(true);
+
+    fireEvent.keyDown(search(), { key: 'ArrowDown' });
+    fireEvent.keyDown(search(), { key: 'ArrowRight' });
+    fireEvent.keyDown(search(), { key: 'ArrowDown' });
+    fireEvent.keyDown(search(), { key: 'Enter' });
+    expect(onHostChange).toHaveBeenCalledWith('host-2');
+    expect(onPlaceChange).toHaveBeenCalledWith('folder');
+  });
+
+  /** → leaves a search's caret alone until it reaches the end. */
+  it('moves the caret with → in the middle of a query rather than opening the row', () => {
+    renderChip();
+    const search = screen.getByRole('combobox', { name: 'sessions.new.host.search' });
+    fireEvent.change(search, { target: { value: 'mac' } });
+    const input = document.activeElement as HTMLInputElement;
+    input.setSelectionRange(1, 1);
+    fireEvent.keyDown(input, { key: 'ArrowRight' });
+    expect(screen.queryByText('sessions.new.where.startIn')).toBeNull();
+  });
+
+  /**
    * Beside the hosts, the clouds: a vendor with the reader's key is picked
    * outright, as the place; one without sends the reader to connect it
    * rather than starting a session it would refuse.
