@@ -101,6 +101,17 @@ describe('the engine button’s Claude Code tab', () => {
     });
   });
 
+  /** A search hides More models; clearing it must not bring the list back with no pointer on the row. */
+  it('closes the earlier models when the search is typed, and keeps them closed once cleared', () => {
+    open('claude-opus-5-5');
+    fireEvent.pointerEnter(more());
+    expect(screen.getByRole('menu')).toBeTruthy();
+    const search = screen.getByRole('combobox');
+    fireEvent.change(search, { target: { value: 'op' } });
+    fireEvent.change(search, { target: { value: '' } });
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
   it('finds an earlier model by search without opening More models', () => {
     open('claude-opus-5-5');
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'opus 4' } });

@@ -279,45 +279,6 @@ function AgentModelEffortFoot<V extends string>({
 }
 
 /**
- * AgentModelSelect — the engine button in the composer's foot row: the
- * agent's mark, the model's name and, muted after it, the effort. One button
- * for all three, so the row stays one line.
- *
- * It opens on a strip of tabs, one per agent's mark, the current agent's
- * open; its models list below a search row, the current one checked. Typing
- * searches every agent's models at once, and a row from another agent wears
- * that agent's mark. Picking a model picks its agent with it, so the pair is
- * always valid.
- *
- * An agent's earlier generations, its `legacy` models, wait behind a "More
- * models" row at the foot of its tab, open from the start when one of them is
- * the current model; a search finds them like any other.
- *
- * Three parts are the caller's to switch on. With `onFavouritesChange`, a
- * Favourites tab leads the strip and each row ends in a star; the caller keeps
- * the list, as `engineKey`s. With `onConfigure`, a settings glyph ends the
- * strip, outside the tabs, for where the caller chooses which agents the
- * strip holds; the popup closes as it is pressed. With `effort`, the popup ends in the effort
- * slider for the current model and the button names the level, muted after
- * the model ("Opus 5.5 Medium"), as wide as that level. While the popup is
- * open the button holds the level it opened on, so it never changes width
- * under the popup anchored to it; the foot's header follows the slider, and
- * the button catches up when the popup closes. `onOpenChange` tells the
- * caller when it opens and closes, for a caller that saves the level once,
- * on close, rather than on every stop.
- *
- * ```tsx
- * <AgentModelSelect
- *   agents={[{ id: 'claude-code', label: 'Claude Code', models: [{ value: 'claude-opus-5-5', label: 'Opus 5.5' }] }]}
- *   value={{ agent: 'claude-code', model: 'claude-opus-5-5' }}
- *   onValueChange={setEngine}
- *   favourites={favourites}
- *   onFavouritesChange={setFavourites}
- *   effort={{ stops, value: effort, onValueChange: setEffort }}
- * />
- * ```
- */
-/**
  * The agent's earlier models, in a list beside the popup that opens off its
  * More models row, the way a menu opens a submenu: the pointer opens it by
  * passing over the row, the keys with → or Enter. Opened by the keys, the
@@ -408,6 +369,45 @@ function AgentModelMore({
   );
 }
 
+/**
+ * AgentModelSelect — the engine button in the composer's foot row: the
+ * agent's mark, the model's name and, muted after it, the effort. One button
+ * for all three, so the row stays one line.
+ *
+ * It opens on a strip of tabs, one per agent's mark, the current agent's
+ * open; its models list below a search row, the current one checked. Typing
+ * searches every agent's models at once, and a row from another agent wears
+ * that agent's mark. Picking a model picks its agent with it, so the pair is
+ * always valid.
+ *
+ * An agent's earlier generations, its `legacy` models, wait behind a "More
+ * models" row at the foot of its tab, open from the start when one of them is
+ * the current model; a search finds them like any other.
+ *
+ * Three parts are the caller's to switch on. With `onFavouritesChange`, a
+ * Favourites tab leads the strip and each row ends in a star; the caller keeps
+ * the list, as `engineKey`s. With `onConfigure`, a settings glyph ends the
+ * strip, outside the tabs, for where the caller chooses which agents the
+ * strip holds; the popup closes as it is pressed. With `effort`, the popup ends in the effort
+ * slider for the current model and the button names the level, muted after
+ * the model ("Opus 5.5 Medium"), as wide as that level. While the popup is
+ * open the button holds the level it opened on, so it never changes width
+ * under the popup anchored to it; the foot's header follows the slider, and
+ * the button catches up when the popup closes. `onOpenChange` tells the
+ * caller when it opens and closes, for a caller that saves the level once,
+ * on close, rather than on every stop.
+ *
+ * ```tsx
+ * <AgentModelSelect
+ *   agents={[{ id: 'claude-code', label: 'Claude Code', models: [{ value: 'claude-opus-5-5', label: 'Opus 5.5' }] }]}
+ *   value={{ agent: 'claude-code', model: 'claude-opus-5-5' }}
+ *   onValueChange={setEngine}
+ *   favourites={favourites}
+ *   onFavouritesChange={setFavourites}
+ *   effort={{ stops, value: effort, onValueChange: setEffort }}
+ * />
+ * ```
+ */
 function AgentModelSelect<V extends string = string>({
   agents,
   value,
@@ -582,7 +582,11 @@ function AgentModelSelect<V extends string = string>({
           // Another tab starts its highlight on its own first row.
           resetOn={shownTab}
           query={query}
-          onQueryChange={setQuery}
+          onQueryChange={(next) => {
+            setQuery(next);
+            // A search hides More models; its list does not come back with the query cleared.
+            setMoreOpen(false);
+          }}
           onSideArrow={walkTabs}
           autoHighlight="always"
         >
