@@ -7,7 +7,7 @@ import {
   FieldLabel,
   Textarea,
 } from '@oppenheimer/design-system-web';
-import { Cloud, Cpu, GitBranch } from '@oppenheimer/design-system-web/icons';
+import { Cloud, Cpu, Folder } from '@oppenheimer/design-system-web/icons';
 import {
   AgentSelect,
   DictationField,
@@ -26,14 +26,16 @@ import { defaultModelFor, toAgentOptions } from '../lib/agent-options';
 import {
   agentFor,
   asAgent,
-  asPlace,
   NO_REPOSITORY,
+  parseWhere,
   type RepositoriesStatus,
   repositoryChipOptions,
   type StartRepository,
   type StartSessionValues,
   startReadiness,
   takesPermission,
+  whereChipOptions,
+  whereValue,
 } from '../lib/start-session';
 
 /**
@@ -48,9 +50,11 @@ import {
  * and the picked one is said under the chips. ⌘↩ starts. `offline` is the note for a host
  * that is away, and the button then reads Queue session. The prompt can be dictated.
  *
- * The rest is New session's foot row, with the same pickers: the branch the worktree
- * starts from (`branch` draws it for the picked repository), and on a host the
- * permission level where the agent takes one and the effort where the model does.
+ * The choices are New session's foot row, one line under the box (`ComposerChoices`):
+ * on the left the host and where on it as one chip (`whereChipOptions`), the repository,
+ * the branch the worktree starts from (`branch` draws it for the picked repository) and,
+ * on a host, the permission level where the agent takes one; on the right the agent,
+ * model and, on a host, the effort where the model has one.
  *
  * Validated with React Hook Form's own rules: the body the API checks is built
  * from these choices (`toStartSession`), not typed into them.
@@ -130,6 +134,7 @@ export function StartSessionForm({
     hasHosts: hosts.length > 0,
     hostOnline: hostId && rule.host !== null ? online(hostId) : null,
   });
+  const whereOptions = whereChipOptions({ places, hosts, cloudHosts });
   const repositoryOptions = repositoryChipOptions({
     repositories,
     status: repositoriesStatus,
@@ -137,6 +142,50 @@ export function StartSessionForm({
     t,
   });
   const submit = handleSubmit(onSubmit);
+  // The agent, model and effort, at the row's right end as in New session's foot row.
+  const engine =
+    rule.host === null ? null : (
+      <Controller
+        control={control}
+        name="agent"
+        render={({ field }) => (
+          <Controller
+            control={control}
+            name="model"
+            render={({ field: model }) => (
+              <Controller
+                control={control}
+                name="effort"
+                render={({ field: effort }) => (
+                  <AgentSelect
+                    // A place that names its agent offers that one alone.
+                    agents={toAgentOptions().filter(
+                      (option) => rule.agent === null || option.id === rule.agent,
+                    )}
+                    value={{ agent: field.value, model: model.value }}
+                    onValueChange={(next) => {
+                      const agent = asAgent(next.agent);
+                      if (!agent) return;
+                      field.onChange(agent);
+                      model.onChange(next.model);
+                    }}
+                    favourites={favourites}
+                    onFavouritesChange={onFavouritesChange}
+                    // The cloud runs at its own effort; only a host's CLI takes one.
+                    effort={
+                      rule.host === 'runs'
+                        ? effortChoiceFor(field.value, model.value, effort.value ?? undefined)
+                        : null
+                    }
+                    onEffortChange={effort.onChange}
+                  />
+                )}
+              />
+            )}
+          />
+        )}
+      />
+    );
 
   return (
     <form
@@ -156,7 +205,33 @@ export function StartSessionForm({
           <Textarea {...register('prompt')} id="start-prompt" rows={5} />
         </DictationField>
       </Field>
-      <div className="flex flex-wrap items-center gap-2">
+      {/* New session's foot row, which wraps here rather than cutting a label short. */}
+      <div className="-mx-0.5 flex flex-wrap items-center gap-0.5">
+        <ChipSelect
+          value={whereValue(place, hostId)}
+          onValueChange={(value) => {
+            const next = parseWhere(value);
+            if (!next) return;
+            const leftVendor = isVendorPlace(place);
+            setValue('place', next.place);
+            if (next.hostId) setValue('hostId', next.hostId);
+            const agent = agentFor(next.place, getValues('agent'));
+            // A model of another agent, or of the vendor's, does not carry over.
+            if (isVendorPlace(next.place)) setValue('model', null);
+            else if (agent !== getValues('agent') || leftVendor) {
+              setValue('agent', agent);
+              setValue('model', defaultModelFor(agent));
+            }
+          }}
+          options={whereOptions}
+          width={320}
+          icon={rule.host === 'runs' ? <Cpu /> : <Cloud />}
+          variant="tab"
+          aria-label={t('tasks.start.where')}
+          placeholder={t('tasks.start.hostPlaceholder')}
+          searchPlaceholder={t('tasks.start.whereSearch')}
+          emptyText={t('tasks.start.noHosts')}
+        />
         <Controller
           control={control}
           name="repository"
@@ -169,7 +244,8 @@ export function StartSessionForm({
                 setValue('branch', null);
               }}
               options={repositoryOptions}
-              icon={<GitBranch />}
+              icon={<Folder />}
+              variant="tab"
               aria-label={t('tasks.start.repository')}
               placeholder={t('tasks.start.repositoryPlaceholder')}
               searchPlaceholder={t('tasks.start.repositorySearch')}
@@ -189,95 +265,6 @@ export function StartSessionForm({
             render={({ field }) => <>{branch(picked, field.value, field.onChange)}</>}
           />
         ) : null}
-        <Controller
-          control={control}
-          name="place"
-          render={({ field }) => (
-            <ChipSelect
-              value={field.value}
-              onValueChange={(value) => {
-                const next = asPlace(value);
-                if (!next) return;
-                const leftVendor = isVendorPlace(field.value);
-                field.onChange(next);
-                const agent = agentFor(next, getValues('agent'));
-                // A model of another agent, or of the vendor's, does not carry over.
-                if (isVendorPlace(next)) setValue('model', null);
-                else if (agent !== getValues('agent') || leftVendor) {
-                  setValue('agent', agent);
-                  setValue('model', defaultModelFor(agent));
-                }
-              }}
-              options={places}
-              icon={<Cloud />}
-              aria-label={t('tasks.start.where')}
-              placeholder={t('tasks.start.where')}
-              searchPlaceholder={t('tasks.start.whereSearch')}
-              emptyText={t('tasks.start.noPlaces')}
-            />
-          )}
-        />
-        {rule.host === null ? null : (
-          <Controller
-            control={control}
-            name="hostId"
-            rules={{ required: true }}
-            render={({ field }) => (
-              <ChipSelect
-                value={field.value}
-                onValueChange={field.onChange}
-                options={rule.host === 'starts' ? cloudHosts : hosts}
-                icon={<Cpu />}
-                aria-label={t('tasks.start.host')}
-                placeholder={t('tasks.start.hostPlaceholder')}
-                searchPlaceholder={t('tasks.start.hostSearch')}
-                emptyText={t('tasks.start.noHosts')}
-              />
-            )}
-          />
-        )}
-        {rule.host === null ? null : (
-          <Controller
-            control={control}
-            name="agent"
-            render={({ field }) => (
-              <Controller
-                control={control}
-                name="model"
-                render={({ field: model }) => (
-                  <Controller
-                    control={control}
-                    name="effort"
-                    render={({ field: effort }) => (
-                      <AgentSelect
-                        // A place that names its agent offers that one alone.
-                        agents={toAgentOptions().filter(
-                          (option) => rule.agent === null || option.id === rule.agent,
-                        )}
-                        value={{ agent: field.value, model: model.value }}
-                        onValueChange={(next) => {
-                          const agent = asAgent(next.agent);
-                          if (!agent) return;
-                          field.onChange(agent);
-                          model.onChange(next.model);
-                        }}
-                        favourites={favourites}
-                        onFavouritesChange={onFavouritesChange}
-                        // The cloud runs at its own effort; only a host's CLI takes one.
-                        effort={
-                          rule.host === 'runs'
-                            ? effortChoiceFor(field.value, model.value, effort.value ?? undefined)
-                            : null
-                        }
-                        onEffortChange={effort.onChange}
-                      />
-                    )}
-                  />
-                )}
-              />
-            )}
-          />
-        )}
         {rule.host === 'runs' && takesPermission(agent) ? (
           <Controller
             control={control}
@@ -287,6 +274,7 @@ export function StartSessionForm({
             )}
           />
         ) : null}
+        {engine ? <span className="ml-auto flex items-center">{engine}</span> : null}
       </div>
       {hostId && rule.host === 'starts' ? account(hostId) : null}
       {hold === 'task' ? <Callout>{t('tasks.start.cloudNeedsTask')}</Callout> : null}

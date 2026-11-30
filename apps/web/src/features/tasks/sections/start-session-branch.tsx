@@ -31,6 +31,7 @@ export function StartSessionBranch({
       value={value ?? repository.baseBranch}
       onValueChange={onValueChange}
       loading={branches.isPending}
+      variant="tab"
     />
   );
 }

@@ -214,7 +214,7 @@ export function startReadiness({
   return { hold, queues: hold === null && rule.host !== null && hostOnline === false };
 }
 
-export function asPlace(value: string): StartPlace | null {
+function asPlace(value: string): StartPlace | null {
   return (AUTOMATION_PLACES as readonly string[]).includes(value) ? (value as StartPlace) : null;
 }
 
@@ -376,4 +376,50 @@ export function takesPermission(agent: CodingAgentId): boolean {
 
 export function asAgent(value: string): CodingAgentId | null {
   return isCodingAgentId(value) ? value : null;
+}
+
+/** The place chip's value for a place and, where it takes one, the host. */
+export function whereValue(place: StartPlace, hostId: string | null): string {
+  return AUTOMATION_PLACE_RULES[place].host === null || !hostId ? place : `${place}:${hostId}`;
+}
+
+/** The place and host a place chip's value names; null for one that names no place. */
+export function parseWhere(value: string): { place: StartPlace; hostId: string | null } | null {
+  const at = value.indexOf(':');
+  const place = asPlace(at === -1 ? value : value.slice(0, at));
+  if (!place) return null;
+  return { place, hostId: at === -1 ? null : value.slice(at + 1) };
+}
+
+/**
+ * The place chip's rows, New session's one chip for the host and where on it:
+ * a place that needs a host is a row per host ("Mac-Studio" on it, "Mac-Studio ·
+ * Claude Code cloud" for a cloud it starts), each
+ * with what that host says for the place (its presence, or for a cloud it
+ * starts the claude.ai account); a place with none (Cursor's cloud) is one row.
+ * A row is disabled when its place or its host cannot start it.
+ */
+export function whereChipOptions({
+  places,
+  hosts,
+  cloudHosts,
+}: {
+  places: readonly ChipSelectOption[];
+  hosts: readonly ChipSelectOption[];
+  cloudHosts: readonly ChipSelectOption[];
+}): ChipSelectOption[] {
+  return places.flatMap((option) => {
+    const place = asPlace(option.value);
+    if (!place) return [];
+    const rule = AUTOMATION_PLACE_RULES[place];
+    if (rule.host === null) return [{ ...option, value: whereValue(place, null) }];
+    return (rule.host === 'starts' ? cloudHosts : hosts).map((host) => ({
+      value: whereValue(place, host.value),
+      // On a host the host is the place; a cloud says whose host starts it.
+      label: rule.host === 'runs' ? host.label : `${host.label} · ${option.label}`,
+      keywords: [option.label, option.description].filter(Boolean).join(' '),
+      description: host.description,
+      disabled: Boolean(option.disabled || host.disabled),
+    }));
+  });
 }
