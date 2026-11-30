@@ -49,7 +49,9 @@ describe('the engine button’s Claude Code tab', () => {
     expect(options()).toEqual(['Opus 5.5', 'Fable 5.2', 'Sonnet 5.5', 'Haiku 5.5']);
     const earlier = screen.getByRole('menu', { name: 'sessions.new.agent.moreModels' });
     expect(
-      Array.from(earlier.querySelectorAll('[role="menuitemradio"]')).map((item) => item.textContent),
+      Array.from(earlier.querySelectorAll('[role="menuitemradio"]')).map(
+        (item) => item.textContent,
+      ),
     ).toEqual([
       'Fable 5.1',
       'Haiku 4.5',
@@ -93,7 +95,10 @@ describe('the engine button’s Claude Code tab', () => {
     await waitFor(() => expect(document.activeElement?.textContent).toBe('Fable 5.1'));
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowUp' });
     fireEvent.click(document.activeElement as HTMLElement);
-    expect(onValueChange).toHaveBeenCalledWith({ agent: 'claude-code', model: 'claude-sonnet-4-6' });
+    expect(onValueChange).toHaveBeenCalledWith({
+      agent: 'claude-code',
+      model: 'claude-sonnet-4-6',
+    });
   });
 
   it('finds an earlier model by search without opening More models', () => {
