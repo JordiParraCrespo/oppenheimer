@@ -26,7 +26,7 @@
  * Run: pnpm check:api-structure
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, posix, relative } from 'node:path';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // `fileURLToPath`, not `new URL(...).pathname`: a pathname is URL-encoded, so a
@@ -628,90 +628,6 @@ function checkModule(name) {
 }
 
 /**
- * The modules every other module may import from without saying so: the
- * authentication and authorization kernel (`auth-is-a-kernel` in
- * `.dependency-cruiser.cjs`).
- */
-const KERNELS = new Set(['auth', 'authz']);
-
-/** A static, re-export, side-effect or dynamic import's specifier. */
-const IMPORT_SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s*)['"]([^'"]+)['"]/gm;
-
-/**
- * The modules each module's production code imports from, kernels and
- * non-modules left out, with one importing file per edge for the message.
- * Relative specifiers and the `@/` alias (`apps/api/tsconfig.json`) both count.
- */
-function moduleImports(modules) {
-  const known = new Set(modules);
-  const graph = new Map(modules.map((name) => [name, new Map()]));
-  for (const name of modules) {
-    for (const file of walk(join(srcDir, name))) {
-      const path = relative(srcDir, file).split('\\').join('/');
-      if (!path.endsWith('.ts') || path.endsWith('.spec.ts') || path.includes('/__tests__/'))
-        continue;
-      for (const [, spec] of readFileSync(file, 'utf8').matchAll(IMPORT_SPECIFIER)) {
-        let target;
-        if (spec.startsWith('@/')) target = spec.slice(2);
-        else if (spec.startsWith('.'))
-          target = posix.normalize(posix.join(posix.dirname(path), spec));
-        else continue;
-        const to = target.split('/')[0];
-        if (to === name || !known.has(to) || KERNELS.has(to)) continue;
-        if (!graph.get(name).has(to)) graph.get(name).set(to, path);
-      }
-    }
-  }
-  return graph;
-}
-
-/**
- * Which module may import from which is written down in
- * `apps/api/module-graph.json`, beside `src`. A module that starts importing
- * from one it is not listed against fails, so a new coupling between features
- * is a reviewed edit to that file rather than a line nobody notices; a listed
- * edge nothing uses any more fails too, so the graph only ever shrinks
- * silently. A tree without the file (a fixture not about the graph) has
- * nothing to check.
- */
-function checkModuleGraph(modules) {
-  const graphFile = join(srcDir, '..', 'module-graph.json');
-  if (!existsSync(graphFile)) return;
-  const listed = JSON.parse(readFileSync(graphFile, 'utf8')).modules ?? {};
-  for (const [from, targets] of Object.entries(listed)) {
-    if (!Array.isArray(targets)) {
-      fail(
-        'module-graph.json',
-        'module-graph-malformed',
-        `module-graph.json lists ${from} with ${JSON.stringify(targets)}: list module names in an array`,
-      );
-      listed[from] = [];
-    }
-  }
-  const actual = moduleImports(modules);
-  for (const [from, targets] of actual) {
-    for (const [to, file] of targets) {
-      if ((listed[from] ?? []).includes(to)) continue;
-      fail(
-        `src/${from}`,
-        'module-dependency-unlisted',
-        `src/${from} imports from ${to} (${file}), which module-graph.json does not list: add "${to}" under "${from}" in apps/api/module-graph.json if the coupling is meant, or import through a port instead`,
-      );
-    }
-  }
-  for (const [from, targets] of Object.entries(listed)) {
-    for (const to of targets) {
-      if (actual.get(from)?.has(to)) continue;
-      fail(
-        'module-graph.json',
-        'module-dependency-unused',
-        `module-graph.json lists ${from} → ${to}, but nothing in src/${from} imports from ${to} any more: delete it`,
-      );
-    }
-  }
-}
-
-/**
  * Check one source tree against the contract.
  *
  * Exported so the fixture suite can drive it over a tree it built, which is the
@@ -731,7 +647,6 @@ export function checkApiStructure(dir, options = {}) {
     .map((e) => e.name)
     .sort();
   for (const name of modules) checkModule(name);
-  checkModuleGraph(modules);
 
   // Subtract the ledger, and hold the ledger to being current: an entry that no
   // longer describes a real violation is debt that has been paid and not

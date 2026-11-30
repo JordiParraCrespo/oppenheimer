@@ -1,5 +1,5 @@
 {
-  "$comment": "Which API module may import from which. Checked by scripts/check-api-structure.mjs; auth and authz are the kernel and need no entry. A new edge is a reviewed edit here; an unused one fails until it is deleted.",
+  "$comment": "Which API module may import from which. Checked by scripts/check-api-module-graph.mjs (pnpm check:api-structure); auth and authz are the kernel and need no entry. A new edge is a reviewed edit here; an unused one fails until it is deleted.",
   "modules": {
     "api-tokens": ["feature-flags", "organizations", "roles"],
     "artifacts": ["feature-flags"],
