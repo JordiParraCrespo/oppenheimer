@@ -17,7 +17,6 @@ import {
   useManageRepositoryAccess,
   useModelFavourites,
 } from '@oppenheimer/frontend-web';
-import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StartSessionForm } from '../forms/start-session-form';
@@ -57,7 +56,6 @@ export function StartSessionDraft({ taskId, onClose }: { taskId: string; onClose
   const manageAccess = useManageRepositoryAccess(useStartInstallation(), useRefreshInstallations());
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [favourites, setFavourites] = useModelFavourites();
-  const navigate = useNavigate();
   const voice = useVoiceDictation(() => (project ? [project.name] : []));
   const launch = useStartTaskSession({
     onSuccess: (started) => {
@@ -94,7 +92,6 @@ export function StartSessionDraft({ taskId, onClose }: { taskId: string; onClose
         )}
         favourites={favourites}
         onFavouritesChange={setFavourites}
-        onConfigureAgents={() => navigate({ to: '/settings/agents' })}
         repositories={repositories}
         repositoriesStatus={repositoriesStatusOf([installations, reachable])}
         onManageRepositories={manageAccess.onManage}

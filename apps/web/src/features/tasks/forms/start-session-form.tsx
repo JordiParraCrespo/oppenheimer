@@ -70,7 +70,6 @@ export function StartSessionForm({
   branch,
   favourites,
   onFavouritesChange,
-  onConfigureAgents,
   voice,
   pending,
   error,
@@ -106,8 +105,6 @@ export function StartSessionForm({
   /** The engine picker's starred models, New session's. */
   favourites: readonly string[];
   onFavouritesChange: (favourites: string[]) => void;
-  /** Opens where the reader chooses which agents the picker holds. */
-  onConfigureAgents: () => void;
   voice: VoiceInput;
   pending: boolean;
   error: ResolvedErrorMessage | null;
@@ -273,7 +270,6 @@ export function StartSessionForm({
                             : null
                         }
                         onEffortChange={effort.onChange}
-                        onConfigure={onConfigureAgents}
                       />
                     )}
                   />
