@@ -338,6 +338,7 @@ export {
   useSessionShare,
   useSessionStartProgress,
   useSessions,
+  useSessionsById,
   useSessionWindows,
   useSetSessionHidden,
   useSetSessionSharePeople,

@@ -35112,6 +35112,12 @@
             "description": "Hidden from the console’s sidebar until the person shows hidden sessions (`PUT /sessions/{id}/visibility`, or `hidden` at create). Display only: a hidden session runs like any other.",
             "example": false
           },
+          "botId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The bot that started this session, so a task it is linked to can name who works it and open that bot’s chat. Null for a session a person, a script or an automation started, for a bot session from before this was kept, and once that bot is deleted."
+          },
           "unreadReport": {
             "type": "string",
             "nullable": true,
@@ -35214,6 +35220,7 @@
           "checkouts",
           "cloud",
           "hidden",
+          "botId",
           "unreadReport",
           "lastReport",
           "hints",
