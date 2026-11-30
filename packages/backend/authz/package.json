@@ -17,7 +17,8 @@
     "clean": "rm -rf dist",
     "lint": "biome check src/",
     "test": "vitest run --passWithNoTests",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "arch": "depcruise src --config .dependency-cruiser.cjs"
   },
   "dependencies": {
     "@casl/ability": "^6.8.1",
@@ -35,6 +36,7 @@
     "rxjs": "^7.8.2",
     "typeorm": "^0.3.28",
     "typescript": "^6.0.3",
-    "vitest": "^5.0.0"
+    "vitest": "^5.0.0",
+    "dependency-cruiser": "^18.1.0"
   }
 }

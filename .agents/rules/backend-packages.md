@@ -45,6 +45,21 @@ still follow the CJS export and shared-config rules below. `@oppenheimer/backend
 holds the DDD/hexagon primitives; `@oppenheimer/backend-core` holds cross-cutting
 NestJS infrastructure.
 
+## Imports
+
+`pnpm --filter <package> arch` holds each package's imports, with the rules in
+`packages/tsconfig/depcruise/backend-package.cjs` (CI runs it through `turbo
+run arch`). A package:
+
+- stays in its own folder: another package is imported by its name, never by
+  a relative path into its source;
+- declares in its `package.json` every package it imports, and loads no
+  devDependency at runtime (a type-only import may name one);
+- imports nothing from `apps/*` or `packages/frontend/*`, and no import cycle;
+- `ddd` imports no workspace package at all: it is the bottom of the stack;
+- only `agents` imports an agent SDK. The list of SDKs is
+  `agentSdksLiveInAgents` in that file, which the API's rules use too.
+
 ## A driver's lifecycle
 
 A driver — any class a pluggable module builds behind its abstract service —
