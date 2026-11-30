@@ -62,7 +62,7 @@ const SUMMARY_ROWS = 3;
 
 /**
  * What the bot is doing and what happened under the hood, beside its chat
- * (`product/design/bots/quiet-wakes.md` §5): Now (a wake running, or waiting
+^ * (`product/design/bots/quiet-wakes.md`): Now (a wake running, or waiting
  * behind your conversation), Activity (the last day summed up, opening the
  * feed), Watching (what it promised to check back on) and Routines (when each
  * runs next). Each section is left out when it has nothing to say. It reads
