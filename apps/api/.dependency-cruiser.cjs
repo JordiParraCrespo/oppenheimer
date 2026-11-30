@@ -178,7 +178,7 @@ module.exports = {
         'An agent SDK (Claude Agent SDK, Anthropic, OpenAI) is wrapped by @oppenheimer/backend-agents, the only code that imports one; the API asks that package.',
       severity: 'error',
       from: { path: '^src/' },
-      to: { path: 'node_modules/(@anthropic-ai/|@openai/agents/|openai/)' },
+      to: { path: 'node_modules/(@anthropic-ai/|@openai/agents|openai/)' },
     },
     {
       name: 'auth-is-a-kernel',

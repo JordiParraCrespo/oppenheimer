@@ -72,7 +72,7 @@ module.exports = function backendPackage({ name }) {
         'An agent SDK (Claude Agent SDK, Anthropic, OpenAI) is wrapped by @oppenheimer/backend-agents, the only code that imports one.',
       severity: 'error',
       from: {},
-      to: { path: 'node_modules/(@anthropic-ai/|@openai/agents/|openai/)' },
+      to: { path: 'node_modules/(@anthropic-ai/|@openai/agents|openai/)' },
     });
   }
   return {
