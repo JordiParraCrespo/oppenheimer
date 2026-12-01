@@ -385,6 +385,24 @@ describe('NewSessionForm', () => {
     expect(label.className).not.toContain('outline-2');
   });
 
+  it('shows the translucent pill background only once a non-blank name is typed', () => {
+    const name = screen.getByRole('textbox', { name: 'sessions.new.name.label' });
+    const label = name.closest('label');
+    if (!label) throw new Error('Expected wrapping label');
+
+    expect(label.className).not.toContain('bg-hover-surface');
+
+    fireEvent.change(name, { target: { value: '   ' } });
+    expect(label.className).not.toContain('bg-hover-surface');
+
+    fireEvent.change(name, { target: { value: 'Fix login' } });
+    expect(label.className).toContain('bg-hover-surface');
+
+    fireEvent.change(name, { target: { value: '' } });
+    expect(label.className).not.toContain('bg-hover-surface');
+    expect(rendered()).toEqual([]);
+  });
+
   /**
    * The name is kept with the task while the screen is away: a remount finds
    * it, as it finds the task.
