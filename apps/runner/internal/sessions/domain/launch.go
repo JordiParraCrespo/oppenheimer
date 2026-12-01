@@ -285,6 +285,31 @@ func (l Launch) Args(agent Agent) []string {
 	return args
 }
 
+// CloudArgs is the part of the launch a start in the agent's cloud carries
+// (`claude --cloud`): the model, the permission level and the effort level, as
+// the catalog spells each for a launch on the host. Nothing of how the host
+// runs the agent (a status line, a briefing, a conversation) goes to a session
+// that runs elsewhere.
+//
+// "Ask" is not sent: a launch that names no level arrives as "ask" too, and a
+// cloud start that named none has always run at the cloud's own default, which
+// is where the person answers its questions anyway. A choice the catalog does
+// not spell is dropped, as on the host.
+func (l Launch) CloudArgs(agent Agent) []string {
+	m, ok := launchCatalog[agent.CatalogID()]
+	if !ok {
+		return nil
+	}
+	var args []string
+	if l.Model != "" && m.model != nil {
+		args = append(args, substitute(m.model, "<model>", l.Model)...)
+	}
+	if l.Permission != "" && l.Permission != "ask" {
+		args = append(args, m.permission[l.Permission].argv...)
+	}
+	return append(args, l.effortLevel(m).argv...)
+}
+
 // conversationArgs is how a launch opens the agent's conversation: the
 // vector that follows the flags every launch carries (or leads them, for a
 // subcommand), and whether the first task rides after it.

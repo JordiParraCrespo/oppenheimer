@@ -11,6 +11,8 @@ import {
   CODING_AGENTS,
   HOST_CLOUD_AGENT_IDS,
   type HostCloudAgentId,
+  type SessionEffort,
+  type SessionPermission,
 } from '@oppenheimer/shared/agents';
 import type { ProjectEntity } from '../../projects/domain/project.entity';
 import type { WorkSessionEntity } from '../../sessions/domain/work-session.entity';
@@ -22,6 +24,7 @@ import {
   sessionHostId,
 } from '../bot-session-tool.mapper';
 import { promptText } from '../domain/bot-prompt-text.policy';
+import { launchPhrase, planBotSessionLaunch } from '../domain/bot-session-launch.policy';
 
 /**
  * `start_cloud_session`, decided in one place: which cloud a call names,
@@ -41,7 +44,7 @@ export const CLOUD_SESSION_AGENTS = [...HOST_CLOUD_AGENT_IDS, ...CLOUD_AGENT_PRO
 export type CloudSessionAgent = (typeof CLOUD_SESSION_AGENTS)[number];
 
 /** The input fields only some clouds take. */
-const CLOUD_FIELDS = ['host_id', 'codex_environment', 'model'] as const;
+const CLOUD_FIELDS = ['host_id', 'codex_environment', 'model', 'effort', 'permission'] as const;
 type CloudField = (typeof CLOUD_FIELDS)[number];
 
 /** What `start_cloud_session` takes. */
@@ -53,7 +56,14 @@ export interface StartCloudSessionInput {
   agent?: CloudSessionAgent;
   host_id?: string;
   codex_environment?: string;
+  /** Claude Code's: a catalog model, its name or family; Cursor's: the vendor's model id. */
   model?: string;
+  /** Claude Code's only: the effort level its model offers. */
+  effort?: SessionEffort;
+  /** Claude Code's only: the cloud session's permission mode; its own default when omitted. */
+  permission?: SessionPermission;
+  /** The branch the cloud session starts from; the repository's default branch when omitted. */
+  base_branch?: string;
   /** Start it hidden from the console's sidebar; shown when omitted. */
   hidden?: boolean;
 }
@@ -75,7 +85,7 @@ const CLOUD_RULES: Readonly<Record<CloudSessionAgent, CloudRule>> = {
     cli: 'claude',
     label: CODING_AGENTS['claude-code'].label,
     site: 'claude.ai',
-    fields: ['host_id'],
+    fields: ['host_id', 'model', 'effort', 'permission'],
   },
   codex: {
     start: 'host',
@@ -125,8 +135,9 @@ export function planCloudSession(
   const agent = cloudAgentOf(input);
   const misfit = cloudFieldRefusal(input);
   if (misfit) return { refusal: misfit };
-  const checkout = pickRepository(project, input.repository);
-  if ('reason' in checkout) return { refusal: checkout.reason };
+  const picked = pickRepository(project, input.repository);
+  if ('reason' in picked) return { refusal: picked.reason };
+  const checkout = input.base_branch ? { ...picked, baseBranch: input.base_branch } : picked;
   const common = {
     projectId: project.id,
     name: input.name,
@@ -161,12 +172,15 @@ export function planCloudSession(
       }),
     };
   }
+  const launch = cloudLaunchOf(agent, input);
+  if ('refusal' in launch) return { refusal: launch.refusal };
   const parsed = createSessionSchema.safeParse({
     ...common,
     hostId,
     agent,
     cloud: true,
     checkouts: [checkout],
+    ...(launch.launch ? { launch: launch.launch } : {}),
     ...(input.codex_environment === undefined ? {} : { codexEnvironment: input.codex_environment }),
   });
   if (!parsed.success) {
@@ -178,6 +192,32 @@ export function planCloudSession(
     };
   }
   return { kind: 'host', agent, hostId, body: parsed.data };
+}
+
+/**
+ * The launch a host's cloud session starts with: only what the call chose, so
+ * a call that chose nothing starts at the cloud's own defaults, as a cloud
+ * start always has (unlike `start_session`, nothing defaults to `auto`). The
+ * model and the effort are checked against the agent's catalog, as
+ * `start_session` checks them.
+ */
+function cloudLaunchOf(
+  agent: HostCloudAgentId,
+  input: StartCloudSessionInput,
+): { launch: CreateSessionDto['launch'] } | { refusal: string } {
+  const { model, effort, permission } = input;
+  if (model === undefined && effort === undefined && permission === undefined) {
+    return { launch: undefined };
+  }
+  const planned = planBotSessionLaunch(agent, { model, effort, permission });
+  if ('refusal' in planned) return planned;
+  return {
+    launch: {
+      ...(planned.launch.model ? { model: planned.launch.model } : {}),
+      ...(effort ? { effort } : {}),
+      ...(permission ? { permission } : {}),
+    },
+  };
 }
 
 /**
@@ -222,7 +262,20 @@ export function cloudSessionSummary(
   hostName: string | null,
 ): string {
   const place = cloudSessionPlace(input, project, hostName);
-  return `Start a ${place.label} cloud session${fromHost(place.host)} in ${place.repository}${keyPhrase(place, place.model === null ? [] : [place.model])}: ${clippedTask(input.task)}`;
+  return `Start a ${place.label} cloud session${fromHost(place.host)} in ${place.repository}${keyPhrase(place, place.model === null ? [] : [place.model])}${launchOnCard(input)}: ${clippedTask(input.task)}`;
+}
+
+/**
+ * " (Opus 5.5, high effort, full access), branch main" for a host's cloud: what
+ * the call chose beyond the defaults, so the card says what will differ. A
+ * launched cloud's model is already in its key phrase.
+ */
+function launchOnCard(input: StartCloudSessionInput): string {
+  const agent = cloudAgentOf(input);
+  const chosen = isLaunchedCloud(agent) ? '' : launchPhrase(agent, input);
+  const how = chosen ? ` (${chosen})` : '';
+  const from = input.base_branch ? `, branch ${input.base_branch}` : '';
+  return `${how}${from}`;
 }
 
 /**
@@ -377,15 +430,26 @@ export function cloudSessionsSummary(items: readonly CloudSessionsItem[], max: n
   const places = items.map(({ input, project, hostName }) =>
     cloudSessionPlace(input, project, hostName),
   );
+  // Full access is named at every level of detail: it is what the owner is
+  // asked to allow on this card, past every grant.
+  const full = items.flatMap(({ input }, index) =>
+    input.permission === 'full' ? [index + 1] : [],
+  );
+  const fullNote =
+    full.length === 0
+      ? ''
+      : full.length === items.length
+        ? ', all at full access'
+        : `, full access for ${full.join(', ')}`;
   const headAt = (detail: (typeof PLACE_DETAIL)[number]) => {
     const groups = batchPlaces(places, detail);
     const [only] = groups;
     if (groups.length === 1 && only) {
-      return `Start ${items.length} ${only.label} cloud sessions${only.rest}`;
+      return `Start ${items.length} ${only.label} cloud sessions${only.rest}${fullNote}`;
     }
     return `Start ${items.length} cloud sessions: ${groups
       .map(({ label, rest, numbers }) => `${label}${rest} (${numbers.join(', ')})`)
-      .join('; ')}`;
+      .join('; ')}${fullNote}`;
   };
   // Room after the places for at least "…: N more", so the count is never cut either.
   const roomForCount = `: ${items.length} more`.length;

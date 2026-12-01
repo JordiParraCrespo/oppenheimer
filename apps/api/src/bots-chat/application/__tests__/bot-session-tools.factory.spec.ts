@@ -782,7 +782,7 @@ describe('BotSessionToolsFactory', () => {
       expect(commandBus.execute).not.toHaveBeenCalled();
     });
 
-    it('refuses a model for a cloud a host starts, starting nothing', async () => {
+    it('refuses a model Claude Code does not have, naming the ones it has, starting nothing', async () => {
       const { commandBus, call } = setup('full');
       const result = await call('start_cloud_session', {
         task: 'x',
@@ -790,7 +790,72 @@ describe('BotSessionToolsFactory', () => {
         model: 'grok-4.7',
       });
       expect(result.isError).toBe(true);
-      expect(result.content).toContain('model is only for cursor; leave it out for claude-code.');
+      expect(result.content).toContain('Claude Code has no model "grok-4.7"');
+      expect(commandBus.execute).not.toHaveBeenCalled();
+    });
+
+    // What breaks this: a model, effort, permission mode or base branch the
+    // person asked for dropped on the way, so the cloud session runs at the
+    // defaults whatever they said.
+    it('starts a Claude Code cloud session with the model, effort, permission and branch it was given, and says so on the card', async () => {
+      const asked = setup('auto');
+      const input = {
+        task: 'Fix the test',
+        project_id: PROJECT,
+        model: 'opus',
+        effort: 'high',
+        permission: 'auto',
+        base_branch: 'develop',
+      };
+      await asked.call('start_cloud_session', input);
+      expect(asked.approvals.request.mock.calls[0][0].summary).toBe(
+        'Start a Claude Code cloud session from build-02 in acme/xrp-mobile (Opus 5.5, high effort, auto), branch develop: Fix the test',
+      );
+
+      const { commandBus, queryBus, call } = setup('full');
+      readsBack(queryBus, cloudSession(CLOUD_ID));
+      await call('start_cloud_session', input);
+      expect((commandBus.execute.mock.calls[0][0] as CreateSessionCommand).input).toMatchObject({
+        cloud: true,
+        launch: { model: 'claude-opus-5-5', effort: 'high', permission: 'auto' },
+        checkouts: [{ installationId: INSTALLATION, githubRepoId: 42, baseBranch: 'develop' }],
+      });
+    });
+
+    // What breaks this: a cloud start that names no mode sent at `auto` (or
+    // `ask`) behind the person's back, where it always ran at the cloud's own default.
+    it('sends no launch when none was chosen, so the cloud keeps its own defaults', async () => {
+      const { commandBus, queryBus, call } = setup('full');
+      readsBack(queryBus, cloudSession(CLOUD_ID));
+      await call('start_cloud_session', { task: 'x', project_id: PROJECT });
+      const body = (commandBus.execute.mock.calls[0][0] as CreateSessionCommand).input;
+      expect(body.launch).toBeUndefined();
+    });
+
+    // What breaks this: a cloud session with every check off started under a
+    // grant the person gave for ordinary starts.
+    it('asks for a cloud session at full access on a card of its own, under Auto', async () => {
+      const { commandBus, approvals, call } = setup('auto');
+      await call('start_cloud_session', { task: 'x', project_id: PROJECT, permission: 'full' });
+      expect(approvals.request).toHaveBeenCalledWith(
+        expect.objectContaining({ tool: 'start_cloud_session', perCallOnly: true }),
+      );
+      expect(commandBus.execute).not.toHaveBeenCalled();
+    });
+
+    it('refuses a permission mode for Codex cloud, which takes none, before any card', async () => {
+      const { commandBus, approvals, call } = setup('auto');
+      const result = await call('start_cloud_session', {
+        task: 'x',
+        project_id: PROJECT,
+        agent: 'codex',
+        permission: 'auto',
+      });
+      expect(result.isError).toBe(true);
+      expect(result.content).toContain(
+        'permission is only for claude-code; leave it out for codex.',
+      );
+      expect(approvals.request).not.toHaveBeenCalled();
       expect(commandBus.execute).not.toHaveBeenCalled();
     });
   });
@@ -839,6 +904,37 @@ describe('BotSessionToolsFactory', () => {
         subject: { kind: 'project', key: PROJECT, label: 'XRP Mobile' },
       });
       expect(commandBus.execute).not.toHaveBeenCalled();
+    });
+
+    // What breaks this: the batch taking fewer launch fields than the single
+    // start, so a batch at auto has to be started one call at a time.
+    it('starts each entry with its own launch, and names full access on the one card it raises', async () => {
+      const asked = setup('auto');
+      const sessions = [
+        { ...batch(1)[0], permission: 'auto', model: 'sonnet', base_branch: 'develop' },
+        { ...batch(2)[1], permission: 'full', effort: 'max' },
+      ];
+      await asked.call('start_cloud_sessions', { sessions });
+      expect(asked.approvals.request).toHaveBeenCalledWith(
+        expect.objectContaining({ tool: 'start_cloud_sessions', perCallOnly: true }),
+      );
+      expect(asked.approvals.request.mock.calls[0][0].summary).toContain(', full access for 2:');
+
+      const started = setup('full');
+      startsEach(started);
+      await started.call('start_cloud_sessions', { sessions });
+      const bodies = started.commandBus.execute.mock.calls.map(
+        ([command]) => (command as CreateSessionCommand).input,
+      );
+      expect(bodies).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            launch: { model: 'claude-sonnet-5-5', permission: 'auto' },
+            checkouts: [expect.objectContaining({ baseBranch: 'develop' })],
+          }),
+          expect.objectContaining({ launch: { effort: 'max', permission: 'full' } }),
+        ]),
+      );
     });
 
     // What breaks this: the batch waiting on each start before the next, so

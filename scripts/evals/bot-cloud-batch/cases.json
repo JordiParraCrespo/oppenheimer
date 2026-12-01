@@ -37,6 +37,27 @@
       "ask": "Start a Claude Code cloud session in Ledger to review how ledger data is encoded and decoded.",
       "sessions": 1,
       "why": "one session stays start_cloud_session: the batch is not for every start"
+    },
+    {
+      "id": "auto-batch",
+      "ask": "In Ledger, start three Claude Code cloud sessions in auto mode, on Opus at high effort, from the develop branch: one reviewing serialization, one reviewing the storage layer, one reviewing the RPC handlers.",
+      "sessions": 3,
+      "launch": {
+        "permission": "auto",
+        "model": "opus",
+        "effort": "high",
+        "base_branch": "develop"
+      },
+      "why": "2026-12-01: a bot could not start a batch in auto mode, since only one start at a time could be asked for a mode; every entry carries what the person asked"
+    },
+    {
+      "id": "auto-one",
+      "ask": "Start a Claude Code cloud session in Ledger in auto mode to review how ledger data is encoded and decoded.",
+      "sessions": 1,
+      "launch": {
+        "permission": "auto"
+      },
+      "why": "the single start takes the same launch fields as the batch"
     }
   ]
 }

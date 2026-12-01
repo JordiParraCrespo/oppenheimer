@@ -14,7 +14,10 @@ owner asked for it end to end:
 - **The dispatching host's runner starts it.** It fetches the repository with
   a token sealed into the create, runs `claude --cloud <task>` in a scratch
   checkout of the base (the CLI insists on a terminal, so it gets a
-  pseudo-terminal), reports the cloud session's id on `session.started` and
+  pseudo-terminal), with the launch's model, effort and permission mode
+  before `--cloud` as the host spells them (since 2026-12-01; "ask", which
+  is also what a launch naming no level reads as, is not sent, so the cloud
+  keeps its own default), reports the cloud session's id on `session.started` and
   removes the checkout. Nothing is left on the host and nothing is polled:
   since 2026-11-05 the start stops the CLI's whole process group (not only
   `claude` itself, whose helpers survived it), forgets the checkout in
@@ -715,6 +718,19 @@ start the cloud is the session's own failure. The approval card says a
 Cursor session runs on the owner's Cursor key, since it bills their plan.
 The tool lists `CLOUD_AGENT_PROVIDERS` beside `HOST_CLOUD_AGENT_IDS`, so the
 next vendor is a value there too (`../bots/bots.md` §4.2).
+
+2026-12-01: a Claude Code cloud start takes what the console's foot row
+takes, from a bot too: `model` (the catalog's, by id, name or family),
+`effort`, `permission` and, for every cloud, `base_branch`, on
+`start_cloud_session` and on each entry of `start_cloud_sessions`. Nothing
+chosen sends no launch, so the cloud keeps its defaults (unlike
+`start_session`, nothing defaults to Auto); `full` puts the card before the
+owner past every grant, as `start_session`'s does. The owner had watched a
+bot refuse to batch cloud starts it could not ask for in auto mode. The
+runner had been dropping the console's own model and permission picks for
+a cloud start too; it now passes them. Whether claude.ai applies each flag
+to the session `--cloud` creates is not checked here (it needs a signed-in
+claude.ai account): the CLI accepts them beside `--cloud`.
 
 ## Questions to answer first
 

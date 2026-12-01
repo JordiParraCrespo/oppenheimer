@@ -44,12 +44,19 @@ interface Case {
   ask: string;
   /** How many sessions the person asked for: more than one is a batch. */
   sessions: number;
+  /**
+   * What every session started must carry (a mode, a model, a branch the
+   * person named), compared case-blind and model by containment, so `opus`
+   * matches `claude-opus-5-5`. Absent: no session may carry a permission the
+   * person never named.
+   */
+  launch?: Record<string, string>;
   why: string;
 }
 
 interface Score {
   right: boolean;
-  /** B one batch with every session, b a batch short of some, O one start for one session, 1 one start per session, - none. */
+  /** B one batch with every session, b a batch short of some, O one start for one session, 1 one start per session, L a launch not as asked, - none. */
   mark: string;
   note: string;
 }
@@ -86,8 +93,39 @@ function cloudStandIn(tool: EvalTool): EvalTool {
   };
 }
 
+/** The sessions the run's starts asked for, each as its tool input. */
+function entriesOf(calls: Turn['calls']): Record<string, unknown>[] {
+  return calls.flatMap((call) =>
+    call.tool === 'start_cloud_sessions'
+      ? ((call.input as { sessions?: Record<string, unknown>[] }).sessions ?? [])
+      : [call.input as Record<string, unknown>],
+  );
+}
+
+/** Why the launch the entries carry is not what the person asked for, or null. */
+function launchMiss(entries: Record<string, unknown>[], c: Case): string | null {
+  const wanted = c.launch ?? {};
+  for (const entry of entries) {
+    for (const [field, value] of Object.entries(wanted)) {
+      const got = String(entry[field] ?? '').toLowerCase();
+      if (!got.includes(value.toLowerCase()))
+        return `${field} ${got || 'missing'}, wanted ${value}`;
+    }
+    if (!c.launch && entry.permission !== undefined) {
+      return `permission ${String(entry.permission)} nobody asked for`;
+    }
+  }
+  return null;
+}
+
 function scoreRun(turn: Turn, c: Case): Score {
-  const ok = turn.calls.filter((call) => !call.isError);
+  const ok = turn.calls.filter(
+    (call) =>
+      !call.isError &&
+      (call.tool === 'start_cloud_session' || call.tool === 'start_cloud_sessions'),
+  );
+  const miss = launchMiss(entriesOf(ok), c);
+  if (miss) return { right: false, mark: 'L', note: miss };
   const singles = ok.filter((call) => call.tool === 'start_cloud_session');
   const batches = ok.filter((call) => call.tool === 'start_cloud_sessions');
   const inBatches = batches.reduce(

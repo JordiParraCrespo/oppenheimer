@@ -18,7 +18,7 @@ func TestLiveStartWithTheRealCLI(t *testing.T) {
 		t.Skip("set OPPENHEIMER_CLOUD_LIVE_DIR to a checkout to start a real cloud session")
 	}
 	started, err := Starter{}.Start(context.Background(), dir,
-		"Oppenheimer runner live test: reply with the single word OK and change nothing.")
+		"Oppenheimer runner live test: reply with the single word OK and change nothing.", nil)
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}

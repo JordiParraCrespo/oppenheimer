@@ -35,7 +35,7 @@ func TestStartReadsTheSessionTheCLINamed(t *testing.T) {
 printf 'View: https://claude.ai/code/session_014a8EH8DJs95X1iK8ZH9Y82?from=cli&m=0\r\n'
 printf 'Resume with: claude --teleport session_014a8EH8DJs95X1iK8ZH9Y82\r\n'
 `)
-	started, err := Starter{Command: claude}.Start(context.Background(), t.TempDir(), "Fix the login")
+	started, err := Starter{Command: claude}.Start(context.Background(), t.TempDir(), "Fix the login", nil)
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
@@ -54,7 +54,7 @@ func TestStartRunsInTheCheckout(t *testing.T) {
 	claude := fakeClaude(t, `[ "$(pwd -P)" = "`+mustReal(t, dir)+`" ] || { echo "ran in $(pwd)"; exit 3; }
 echo 'View: https://claude.ai/code/session_01abcdefgh'
 `)
-	if _, err := (Starter{Command: claude}).Start(context.Background(), dir, "task"); err != nil {
+	if _, err := (Starter{Command: claude}).Start(context.Background(), dir, "task", nil); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 }
@@ -75,7 +75,7 @@ echo 'View: https://claude.ai/code/session_01abcdefgh'
 			return os.WriteFile(trusted, []byte(mustReal(t, dir)), 0o600)
 		},
 	}
-	if _, err := starter.Start(context.Background(), dir, "task"); err != nil {
+	if _, err := starter.Start(context.Background(), dir, "task", nil); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 }
@@ -92,7 +92,7 @@ echo 'View: https://claude.ai/code/session_01abcdefgh'
 		Timeout: 5 * time.Second,
 		Prepare: func() error { return os.WriteFile(answered, nil, 0o600) },
 	}
-	if _, err := starter.Start(context.Background(), t.TempDir(), "task"); err != nil {
+	if _, err := starter.Start(context.Background(), t.TempDir(), "task", nil); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 }
@@ -107,7 +107,7 @@ func TestStartFailsAtOnceWhenTheCheckoutCannotBeTrusted(t *testing.T) {
 		Command: claude,
 		Timeout: 30 * time.Second,
 		Trust:   func(string) error { return errors.New("claude config is read-only") },
-	}.Start(context.Background(), t.TempDir(), "task")
+	}.Start(context.Background(), t.TempDir(), "task", nil)
 	if !isCloudStart(err) || !strings.Contains(err.Error(), "read-only") {
 		t.Fatalf("err = %v, want ErrCloudStart naming the trust failure", err)
 	}
@@ -123,7 +123,7 @@ func TestStartReportsTheCLIsRefusal(t *testing.T) {
 	claude := fakeClaude(t, `echo 'Error: The Claude GitHub App has no access to acme/oppenheimer.'
 exit 1
 `)
-	_, err := Starter{Command: claude}.Start(context.Background(), t.TempDir(), "task")
+	_, err := Starter{Command: claude}.Start(context.Background(), t.TempDir(), "task", nil)
 	if !isCloudStart(err) {
 		t.Fatalf("err = %v, want ErrCloudStart", err)
 	}
@@ -144,7 +144,7 @@ printf 'Run\033[1C`+"`"+`claude\033[1Cauth\033[1Clogin`+"`"+`\033[1C(or\033[1Clo
 printf '\033(B\0337\0338\033(B\0337\0338\r\n'
 exit 1
 `)
-	_, err := Starter{Command: claude}.Start(context.Background(), t.TempDir(), "task")
+	_, err := Starter{Command: claude}.Start(context.Background(), t.TempDir(), "task", nil)
 	var prob *problem.Error
 	if !errors.As(err, &prob) || prob.Code != domain.ErrCloudSignIn.Code {
 		t.Fatalf("err = %v, want ErrCloudSignIn", err)
@@ -158,7 +158,7 @@ exit 1
 func TestStartGivesUpOnACLIThatNamesNothing(t *testing.T) {
 	claude := fakeClaude(t, "sleep 30\n")
 	start := time.Now()
-	_, err := Starter{Command: claude, Timeout: 500 * time.Millisecond}.Start(context.Background(), t.TempDir(), "task")
+	_, err := Starter{Command: claude, Timeout: 500 * time.Millisecond}.Start(context.Background(), t.TempDir(), "task", nil)
 	if !isCloudStart(err) {
 		t.Fatalf("err = %v, want ErrCloudStart", err)
 	}
@@ -174,7 +174,7 @@ func TestStartFailsAtOnceOnTheTrustQuestion(t *testing.T) {
 sleep 30
 `)
 	start := time.Now()
-	_, err := Starter{Command: claude}.Start(context.Background(), t.TempDir(), "task")
+	_, err := Starter{Command: claude}.Start(context.Background(), t.TempDir(), "task", nil)
 	if !isCloudStart(err) || !strings.Contains(err.Error(), "asks whether to trust") {
 		t.Fatalf("err = %v, want ErrCloudStart naming the question", err)
 	}
@@ -191,7 +191,7 @@ func TestStartFailsAtOnceOnTheSettingsQuestion(t *testing.T) {
 sleep 30
 `)
 	start := time.Now()
-	_, err := Starter{Command: claude}.Start(context.Background(), t.TempDir(), "task")
+	_, err := Starter{Command: claude}.Start(context.Background(), t.TempDir(), "task", nil)
 	if !isCloudStart(err) || !strings.Contains(err.Error(), "use this machine's settings") {
 		t.Fatalf("err = %v, want ErrCloudStart naming the question", err)
 	}
@@ -227,7 +227,7 @@ echo $! > '`+pidFile+`'
 echo 'View: https://claude.ai/code/session_01abcdefgh'
 sleep 300
 `)
-	if _, err := (Starter{Command: claude}).Start(context.Background(), t.TempDir(), "task"); err != nil {
+	if _, err := (Starter{Command: claude}).Start(context.Background(), t.TempDir(), "task", nil); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 	raw, err := os.ReadFile(pidFile)
@@ -263,7 +263,7 @@ sleep 300
 			t.Errorf("forgot before the CLI ran: %v", err)
 		}
 	}}
-	if _, err := starter.Start(context.Background(), dir, "task"); err != nil {
+	if _, err := starter.Start(context.Background(), dir, "task", nil); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 	if forgot != dir {
@@ -288,4 +288,24 @@ func running(pid int) bool {
 	// state is the field after the last ")".
 	fields := strings.Fields(string(stat[strings.LastIndexByte(string(stat), ')')+1:]))
 	return len(fields) == 0 || fields[0] != "Z"
+}
+
+// The launch's flags go before `--cloud`, so none is read as the session's
+// description, and the task is still the word after it.
+func TestStartPutsTheFlagsBeforeTheCloud(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "claude")
+	body := "#!/bin/sh\n" +
+		"[ \"$*\" = '--model opus --permission-mode auto --cloud Fix it' ] || { echo \"unexpected args: $*\"; exit 2; }\n" +
+		"printf 'View: https://claude.ai/code/session_01AB\\r\\n'\n"
+	if err := os.WriteFile(path, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	started, err := Starter{Command: path}.Start(context.Background(), t.TempDir(), "Fix it",
+		[]string{"--model", "opus", "--permission-mode", "auto"})
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if started.ID != "session_01AB" {
+		t.Fatalf("started = %+v", started)
+	}
 }
