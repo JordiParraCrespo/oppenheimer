@@ -3,7 +3,6 @@ import { PenLine } from '@oppenheimer/design-system-web/icons';
 import { useStoredText } from '@oppenheimer/frontend-web';
 import { FIELD_BOUNDS } from '@oppenheimer/shared';
 import { useTranslation } from 'react-i18next';
-import { useKeyboardFocus } from '../hooks/use-keyboard-focus';
 import { NEW_SESSION_NAME, newSessionTexts, setNewSessionName } from '../lib/new-session-task';
 
 /**
@@ -18,24 +17,20 @@ import { NEW_SESSION_NAME, newSessionTexts, setNewSessionName } from '../lib/new
  *
  * It reads its own text, so a keystroke re-renders this field and nothing else
  * (`new-session-form-render.spec.tsx`). While empty it sits beside the project
- * chip in muted text with no hover or focus box; once a name is typed it takes
- * the project chip's translucent tint and bright ink (`bg-hover-surface text-fg`)
- * and hugs its content width, showing a focus outline only on keyboard focus
- * (`useKeyboardFocus`).
+ * chip in muted text with no hover box or focus outline (deliberately omitted
+ * here); once a name is typed it takes the project chip's translucent tint and
+ * bright ink (`bg-hover-surface text-fg`) and hugs its content width.
  */
 export function NewSessionName() {
   const { t } = useTranslation();
   const name = useStoredText(newSessionTexts, NEW_SESSION_NAME);
-  const focus = useKeyboardFocus();
   const named = name.trim().length > 0;
 
   return (
     <label
-      onPointerDown={focus.onPointerDown}
       className={cn(
-        'inline-flex h-(--control-h-sm) min-w-0 items-center gap-1.5 rounded-sm px-2.5 text-[13px] text-fg-muted outline-primary transition-colors duration-fast ease-standard hover:text-fg focus-within:text-fg',
+        'inline-flex h-(--control-h-sm) min-w-0 items-center gap-1.5 rounded-sm px-2.5 text-[13px] text-fg-muted transition-colors duration-fast ease-standard hover:text-fg focus-within:text-fg',
         named && 'bg-hover-surface text-fg',
-        focus.focused && 'outline-2',
       )}
     >
       <PenLine className="size-3.5 shrink-0" aria-hidden />
@@ -43,8 +38,6 @@ export function NewSessionName() {
         name="name"
         value={name}
         onChange={(event) => setNewSessionName(event.target.value)}
-        onFocus={focus.onFocus}
-        onBlur={focus.onBlur}
         size={16}
         maxLength={FIELD_BOUNDS.displayName.max}
         autoComplete="off"
