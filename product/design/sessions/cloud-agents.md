@@ -14,10 +14,11 @@ owner asked for it end to end:
 - **The dispatching host's runner starts it.** It fetches the repository with
   a token sealed into the create, runs `claude --cloud <task>` in a scratch
   checkout of the base (the CLI insists on a terminal, so it gets a
-  pseudo-terminal), with the launch's model, effort and permission mode
-  before `--cloud` as the host spells them (since 2026-12-01; "ask", which
-  is also what a launch naming no level reads as, is not sent, so the cloud
-  keeps its own default), reports the cloud session's id on `session.started` and
+  pseudo-terminal), with the launch's model, effort and Auto before
+  `--cloud` as the host spells them (since 2026-12-01; "ask", which is also
+  what a launch naming no level reads as, is not sent, so the cloud keeps
+  its own default, and neither is Full access, which Claude Code refuses for
+  a cloud session), reports the cloud session's id on `session.started` and
   removes the checkout. Nothing is left on the host and nothing is polled:
   since 2026-11-05 the start stops the CLI's whole process group (not only
   `claude` itself, whose helpers survived it), forgets the checkout in
@@ -721,16 +722,20 @@ next vendor is a value there too (`../bots/bots.md` §4.2).
 
 2026-12-01: a Claude Code cloud start takes what the console's foot row
 takes, from a bot too: `model` (the catalog's, by id, name or family),
-`effort`, `permission` and, for every cloud, `base_branch`, on
-`start_cloud_session` and on each entry of `start_cloud_sessions`. Nothing
-chosen sends no launch, so the cloud keeps its defaults (unlike
-`start_session`, nothing defaults to Auto); `full` puts the card before the
-owner past every grant, as `start_session`'s does. The owner had watched a
-bot refuse to batch cloud starts it could not ask for in auto mode. The
-runner had been dropping the console's own model and permission picks for
-a cloud start too; it now passes them. Whether claude.ai applies each flag
-to the session `--cloud` creates is not checked here (it needs a signed-in
-claude.ai account): the CLI accepts them beside `--cloud`.
+`effort`, `permission` (`ask` or `auto`) and, for every cloud,
+`base_branch`, on `start_cloud_session` and on each entry of
+`start_cloud_sessions`. Nothing chosen sends no launch, so the cloud keeps
+its defaults (unlike `start_session`, nothing defaults to Auto). There is no
+`full`: Claude Code refuses to create a cloud session that bypasses
+permissions ("a cloud session cannot bypass permissions"), and its
+`--cloud` forwards only `acceptEdits`, `plan`, `default` and `auto`, so the
+tools refuse it before any card and the runner never sends it (a console
+draft remembered at Full access starts at the cloud's default, as before).
+The owner had watched a bot refuse to batch cloud starts it could not ask
+for in auto mode. The runner had been dropping the console's own model and
+permission picks for a cloud start too; it now passes the model, the effort
+and Auto, which the CLI's `--cloud` forwards to the session it creates (read
+off the CLI, 2.1.333; not run here against a signed-in claude.ai account).
 
 ## Questions to answer first
 

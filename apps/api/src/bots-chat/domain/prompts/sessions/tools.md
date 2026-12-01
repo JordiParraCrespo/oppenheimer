@@ -239,7 +239,7 @@ claude-code only: how hard the model thinks (low, medium, high, xhigh, max), a l
 
 <!-- fragment: start-cloud-session-permission -->
 
-claude-code only: the cloud session's permission mode. auto (it works without stopping, still checking each action), full (no checks at all, only when the person asks for it; the person always approves such a start on its own card), or ask (the cloud's own default, the same as omitting it: it asks at claude.ai). Omit it unless the person named a mode.
+claude-code only: the cloud session's permission mode. auto (it works without stopping, still checking each action) or ask (the cloud's own default, the same as omitting it: it asks at claude.ai). There is no full access in the cloud: Claude Code refuses a cloud session that bypasses permissions, so for that the person needs start_session on a host. Omit it unless the person named a mode.
 
 <!-- fragment: start-cloud-session-base-branch -->
 

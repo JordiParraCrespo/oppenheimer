@@ -43,6 +43,16 @@ import { launchPhrase, planBotSessionLaunch } from '../domain/bot-session-launch
 export const CLOUD_SESSION_AGENTS = [...HOST_CLOUD_AGENT_IDS, ...CLOUD_AGENT_PROVIDERS] as const;
 export type CloudSessionAgent = (typeof CLOUD_SESSION_AGENTS)[number];
 
+/**
+ * The permission levels a Claude Code cloud session can start at. Not
+ * `full`: Claude Code refuses to create a cloud session that bypasses
+ * permissions, so offering it would only raise a card for a start that fails.
+ */
+export const CLOUD_SESSION_PERMISSIONS = [
+  'ask',
+  'auto',
+] as const satisfies readonly SessionPermission[];
+
 /** The input fields only some clouds take. */
 const CLOUD_FIELDS = ['host_id', 'codex_environment', 'model', 'effort', 'permission'] as const;
 type CloudField = (typeof CLOUD_FIELDS)[number];
@@ -61,7 +71,7 @@ export interface StartCloudSessionInput {
   /** Claude Code's only: the effort level its model offers. */
   effort?: SessionEffort;
   /** Claude Code's only: the cloud session's permission mode; its own default when omitted. */
-  permission?: SessionPermission;
+  permission?: (typeof CLOUD_SESSION_PERMISSIONS)[number];
   /** The branch the cloud session starts from; the repository's default branch when omitted. */
   base_branch?: string;
   /** Start it hidden from the console's sidebar; shown when omitted. */
@@ -266,7 +276,7 @@ export function cloudSessionSummary(
 }
 
 /**
- * " (Opus 5.5, high effort, full access), branch main" for a host's cloud: what
+ * " (Opus 5.5, high effort, auto), branch main" for a host's cloud: what
  * the call chose beyond the defaults, so the card says what will differ. A
  * launched cloud's model is already in its key phrase.
  */
@@ -430,26 +440,15 @@ export function cloudSessionsSummary(items: readonly CloudSessionsItem[], max: n
   const places = items.map(({ input, project, hostName }) =>
     cloudSessionPlace(input, project, hostName),
   );
-  // Full access is named at every level of detail: it is what the owner is
-  // asked to allow on this card, past every grant.
-  const full = items.flatMap(({ input }, index) =>
-    input.permission === 'full' ? [index + 1] : [],
-  );
-  const fullNote =
-    full.length === 0
-      ? ''
-      : full.length === items.length
-        ? ', all at full access'
-        : `, full access for ${full.join(', ')}`;
   const headAt = (detail: (typeof PLACE_DETAIL)[number]) => {
     const groups = batchPlaces(places, detail);
     const [only] = groups;
     if (groups.length === 1 && only) {
-      return `Start ${items.length} ${only.label} cloud sessions${only.rest}${fullNote}`;
+      return `Start ${items.length} ${only.label} cloud sessions${only.rest}`;
     }
     return `Start ${items.length} cloud sessions: ${groups
       .map(({ label, rest, numbers }) => `${label}${rest} (${numbers.join(', ')})`)
-      .join('; ')}${fullNote}`;
+      .join('; ')}`;
   };
   // Room after the places for at least "…: N more", so the count is never cut either.
   const roomForCount = `: ${items.length} more`.length;

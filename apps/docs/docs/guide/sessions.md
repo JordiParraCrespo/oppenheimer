@@ -89,7 +89,7 @@ A host reboot leaves sessions stopped, waiting for Restart. A session marked **k
 
 Under **Cloud** in the where-it-runs chip:
 
-- **Claude Code**: a host starts it with `claude --cloud`, under the Claude account that host is signed in to; it runs on claude.ai/code. The model, effort and permission level you pick go with it; **Ask for approval** leaves the cloud's own default. Its state comes from the Oppenheimer Chrome extension while you are signed in to claude.ai. **Continue on a host** brings it back as a worktree session.
+- **Claude Code**: a host starts it with `claude --cloud`, under the Claude account that host is signed in to; it runs on claude.ai/code. Its state comes from the Oppenheimer Chrome extension while you are signed in to claude.ai. **Continue on a host** brings it back as a worktree session.
 - **Codex**: a host starts a Codex cloud task and reports its status while online. In the Codex environment chip, **Default** runs it in Codex's default environment with the repository; to use another, paste its id from ChatGPT Settings → Codex Cloud. The host's `codex` must be signed in with ChatGPT (`codex login`).
 - **Cursor**: runs in Cursor's cloud on your own key, no host. Connect the key in **Settings → Cloud agents**.
 

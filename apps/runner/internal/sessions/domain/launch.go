@@ -291,10 +291,13 @@ func (l Launch) Args(agent Agent) []string {
 // runs the agent (a status line, a briefing, a conversation) goes to a session
 // that runs elsewhere.
 //
-// "Ask" is not sent: a launch that names no level arrives as "ask" too, and a
-// cloud start that named none has always run at the cloud's own default, which
-// is where the person answers its questions anyway. A choice the catalog does
-// not spell is dropped, as on the host.
+// Only "auto" is sent. "Ask" is what a launch naming no level arrives as too,
+// and a cloud start that named none has always run at the cloud's own default,
+// where the person answers its questions anyway. "Full" is never sent: Claude
+// Code refuses to create a cloud session that bypasses permissions ("a cloud
+// session cannot bypass permissions"), so sending it would fail a start that
+// ran at the cloud's default before. A choice the catalog does not spell is
+// dropped, as on the host.
 func (l Launch) CloudArgs(agent Agent) []string {
 	m, ok := launchCatalog[agent.CatalogID()]
 	if !ok {
@@ -304,7 +307,7 @@ func (l Launch) CloudArgs(agent Agent) []string {
 	if l.Model != "" && m.model != nil {
 		args = append(args, substitute(m.model, "<model>", l.Model)...)
 	}
-	if l.Permission != "" && l.Permission != "ask" {
+	if l.Permission == "auto" {
 		args = append(args, m.permission[l.Permission].argv...)
 	}
 	return append(args, l.effortLevel(m).argv...)

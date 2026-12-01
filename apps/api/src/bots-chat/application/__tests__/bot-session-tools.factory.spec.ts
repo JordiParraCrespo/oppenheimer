@@ -832,14 +832,17 @@ describe('BotSessionToolsFactory', () => {
       expect(body.launch).toBeUndefined();
     });
 
-    // What breaks this: a cloud session with every check off started under a
-    // grant the person gave for ordinary starts.
-    it('asks for a cloud session at full access on a card of its own, under Auto', async () => {
+    // What breaks this: a card the owner approves for a start Claude Code then
+    // refuses ("a cloud session cannot bypass permissions").
+    it('refuses full access for a cloud session before any card, starting nothing', async () => {
       const { commandBus, approvals, call } = setup('auto');
-      await call('start_cloud_session', { task: 'x', project_id: PROJECT, permission: 'full' });
-      expect(approvals.request).toHaveBeenCalledWith(
-        expect.objectContaining({ tool: 'start_cloud_session', perCallOnly: true }),
-      );
+      const result = await call('start_cloud_session', {
+        task: 'x',
+        project_id: PROJECT,
+        permission: 'full',
+      });
+      expect(result.isError).toBe(true);
+      expect(approvals.request).not.toHaveBeenCalled();
       expect(commandBus.execute).not.toHaveBeenCalled();
     });
 
@@ -908,18 +911,11 @@ describe('BotSessionToolsFactory', () => {
 
     // What breaks this: the batch taking fewer launch fields than the single
     // start, so a batch at auto has to be started one call at a time.
-    it('starts each entry with its own launch, and names full access on the one card it raises', async () => {
-      const asked = setup('auto');
+    it('starts each entry with its own launch', async () => {
       const sessions = [
         { ...batch(1)[0], permission: 'auto', model: 'sonnet', base_branch: 'develop' },
-        { ...batch(2)[1], permission: 'full', effort: 'max' },
+        { ...batch(2)[1], effort: 'max' },
       ];
-      await asked.call('start_cloud_sessions', { sessions });
-      expect(asked.approvals.request).toHaveBeenCalledWith(
-        expect.objectContaining({ tool: 'start_cloud_sessions', perCallOnly: true }),
-      );
-      expect(asked.approvals.request.mock.calls[0][0].summary).toContain(', full access for 2:');
-
       const started = setup('full');
       startsEach(started);
       await started.call('start_cloud_sessions', { sessions });
@@ -932,7 +928,7 @@ describe('BotSessionToolsFactory', () => {
             launch: { model: 'claude-sonnet-5-5', permission: 'auto' },
             checkouts: [expect.objectContaining({ baseBranch: 'develop' })],
           }),
-          expect.objectContaining({ launch: { effort: 'max', permission: 'full' } }),
+          expect.objectContaining({ launch: { effort: 'max' } }),
         ]),
       );
     });

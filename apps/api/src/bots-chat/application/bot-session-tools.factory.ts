@@ -39,6 +39,7 @@ import { botSessionRefusal } from '../domain/bot-session-ownership.policy';
 import { idempotencyKeyOf } from '../domain/bot-tool-idempotency.policy';
 import {
   CLOUD_SESSION_AGENTS,
+  CLOUD_SESSION_PERMISSIONS,
   CLOUD_SESSIONS_MAX,
   CLOUD_SESSIONS_WAIT_MAX_SECONDS,
   type CloudSessionPlan,
@@ -147,7 +148,7 @@ function cloudSessionFields() {
       .optional()
       .describe(promptText('sessions/tools.start-cloud-session-effort')),
     permission: z
-      .enum(SESSION_PERMISSIONS)
+      .enum(CLOUD_SESSION_PERMISSIONS)
       .optional()
       .describe(promptText('sessions/tools.start-cloud-session-permission')),
     base_branch: z
@@ -353,9 +354,6 @@ export class BotSessionToolsFactory implements BotToolArea {
       name: 'start_cloud_session',
       scope: 'sessions:write',
       asks: true,
-      // A cloud session at full access runs with every check off: the owner
-      // says yes to that start alone, as for start_session.
-      escalates: (input) => input.permission === 'full',
       subject: async (input, context) => {
         const project = await this.project(context, input.project_id).catch(() => null);
         return {
@@ -421,8 +419,6 @@ export class BotSessionToolsFactory implements BotToolArea {
       name: 'start_cloud_sessions',
       scope: 'sessions:write',
       asks: true,
-      // One entry at full access puts the whole card before the owner.
-      escalates: (input) => input.sessions.some((each) => each.permission === 'full'),
       subject: async (input, context) => {
         const projects = new Set(input.sessions.map((each) => each.project_id));
         const [projectId] = projects;
