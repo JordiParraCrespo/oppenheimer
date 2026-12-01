@@ -34,11 +34,12 @@ import {
 import { BOT_APPROVAL_SUMMARY_MAX } from '../domain/bot-approval.entity';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { answerNeedsPerson, SESSION_UNBLOCK_RULE } from '../domain/bot-session-decision.policy';
-import { modelChoicesByAgent } from '../domain/bot-session-launch.policy';
+import { modelChoices, modelChoicesByAgent } from '../domain/bot-session-launch.policy';
 import { botSessionRefusal } from '../domain/bot-session-ownership.policy';
 import { idempotencyKeyOf } from '../domain/bot-tool-idempotency.policy';
 import {
   CLOUD_SESSION_AGENTS,
+  CLOUD_SESSION_PERMISSIONS,
   CLOUD_SESSIONS_MAX,
   CLOUD_SESSIONS_WAIT_MAX_SECONDS,
   type CloudSessionPlan,
@@ -137,7 +138,26 @@ function cloudSessionFields() {
       .min(1)
       .max(128)
       .optional()
-      .describe(promptText('sessions/tools.start-cloud-session-model')),
+      .describe(
+        promptText('sessions/tools.start-cloud-session-model', {
+          modelChoices: modelChoices('claude-code'),
+        }),
+      ),
+    effort: z
+      .enum(SESSION_EFFORTS)
+      .optional()
+      .describe(promptText('sessions/tools.start-cloud-session-effort')),
+    permission: z
+      .enum(CLOUD_SESSION_PERMISSIONS)
+      .optional()
+      .describe(promptText('sessions/tools.start-cloud-session-permission')),
+    base_branch: z
+      .string()
+      .trim()
+      .min(1)
+      .max(255)
+      .optional()
+      .describe(promptText('sessions/tools.start-cloud-session-base-branch')),
     name: z
       .string()
       .min(1)

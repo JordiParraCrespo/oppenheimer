@@ -588,3 +588,24 @@ func TestAgentsOfferedWithATaskAreTheOnesItReaches(t *testing.T) {
 		t.Errorf("AgentNames(false) has %d agents, the runner knows %d", len(all), len(agentCatalogIDs))
 	}
 }
+
+// A cloud start carries the foot row's choices and nothing of how the host
+// runs an agent; "ask", which is also what a launch naming no level reads as,
+// leaves the cloud at its own default, and so does "full", which Claude Code
+// refuses for a cloud session. Regression: the choices never reached
+// `claude --cloud`, so a cloud session ran at the defaults whatever was picked;
+// and a remembered Full access must not fail every cloud start.
+func TestCloudArgsCarryTheChoicesButNotAskOrFull(t *testing.T) {
+	got := Launch{Model: "claude-fable-5-1", Permission: "auto", Effort: "xhigh", EffortIsLevel: true,
+		Prompt: "fix it", Conversation: "c1", StatusLine: "x"}.CloudArgs(AgentClaude)
+	want := []string{"--model", "claude-fable-5-1", "--permission-mode", "auto", "--effort", "xhigh"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("cloud argv = %q, want %q", got, want)
+	}
+	if got := (Launch{Permission: "ask"}).CloudArgs(AgentClaude); len(got) != 0 {
+		t.Fatalf("ask sent %q, want nothing", got)
+	}
+	if got := (Launch{Permission: "full", Model: "claude-opus-5-5"}).CloudArgs(AgentClaude); !reflect.DeepEqual(got, []string{"--model", "claude-opus-5-5"}) {
+		t.Fatalf("full sent %q, want the model alone", got)
+	}
+}

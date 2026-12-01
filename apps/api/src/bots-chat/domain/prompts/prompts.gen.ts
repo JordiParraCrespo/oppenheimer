@@ -1131,6 +1131,9 @@ export type PromptId =
   | "sessions/tools.start-cloud-session-host-id"
   | "sessions/tools.start-cloud-session-codex-environment"
   | "sessions/tools.start-cloud-session-model"
+  | "sessions/tools.start-cloud-session-effort"
+  | "sessions/tools.start-cloud-session-permission"
+  | "sessions/tools.start-cloud-session-base-branch"
   | "sessions/tools.start-cloud-session-watch"
   | "sessions/tools.start-cloud-session-wait-seconds"
   | "sessions/tools.start-cloud-sessions"
@@ -1963,6 +1966,7 @@ export interface PromptSlots {
   "sessions/tools.start-session-channel-link": { link: string };
   "sessions/tools.start-cloud-session-task-message": { maxBytes: string };
   "sessions/tools.start-cloud-session-task": { maxBytes: string };
+  "sessions/tools.start-cloud-session-model": { modelChoices: string };
   "sessions/tools.start-cloud-sessions": { min: string; max: string };
   "sessions/tools.start-cloud-sessions-sessions": { min: string; max: string };
   "sessions/tools.start-cloud-sessions-refused": { number: string; label: string; refusal: string };
@@ -3278,10 +3282,13 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "sessions/tools.start-cloud-session-agent": "Which cloud: claude-code when omitted, codex, or cursor.",
   "sessions/tools.start-cloud-session-host-id": "claude-code and codex only: the host that starts it (from list_hosts); its CLI account runs the session.",
   "sessions/tools.start-cloud-session-codex-environment": "codex only: a Codex cloud environment id (from ChatGPT Settings → Codex Cloud); Codex's default environment with the repository when omitted.",
-  "sessions/tools.start-cloud-session-model": "cursor only: one of Cursor's models; Cursor's own pick when omitted.",
+  "sessions/tools.start-cloud-session-model": "claude-code or cursor. For claude-code, a model of Claude Code's catalog, by id, name or family ({{modelChoices}}); for cursor, one of Cursor's models. The cloud's own default when omitted.",
+  "sessions/tools.start-cloud-session-effort": "claude-code only: how hard the model thinks (low, medium, high, xhigh, max), a level its model offers; the cloud's own default when omitted.",
+  "sessions/tools.start-cloud-session-permission": "claude-code only: the cloud session's permission mode. auto (it works without stopping, still checking each action) or ask (the cloud's own default, the same as omitting it: it asks at claude.ai). There is no full access in the cloud: Claude Code refuses a cloud session that bypasses permissions, so for that the person needs start_session on a host. Omit it unless the person named a mode.",
+  "sessions/tools.start-cloud-session-base-branch": "The branch the cloud session starts from; the repository's default branch when omitted.",
   "sessions/tools.start-cloud-session-watch": "Be woken when its task needs input, ends or fails (default true).",
   "sessions/tools.start-cloud-session-wait-seconds": "How long to wait for the session's link at its vendor before answering without it.",
-  "sessions/tools.start-cloud-sessions": "Starts several cloud sessions at once, each with its own task, on one Needs input card: what start_cloud_session does, for {{min}} to {{max}} sessions. Use it whenever the person asks for more than one cloud session in one go (a batch, one session per module, the same brief on several repositories), rather than calling start_cloud_session once per session: the person answers one card, not one per session, and every start runs at the same time, so the whole batch takes about as long as one start. Each entry takes start_cloud_session's fields. Every entry is checked before the card is raised: one that cannot start refuses the whole call, naming it, and nothing starts. The answer has one line per session, in the order given, with its link at the vendor or why it has none; one that failed does not stop the others, and one created whose link was not read in time is said to be created, not failed. You are subscribed to each one unless watch is false.",
+  "sessions/tools.start-cloud-sessions": "Starts several cloud sessions at once, each with its own task, on one Needs input card: what start_cloud_session does, for {{min}} to {{max}} sessions. Use it whenever the person asks for more than one cloud session in one go (a batch, one session per module, the same brief on several repositories), rather than calling start_cloud_session once per session: the person answers one card, not one per session, and every start runs at the same time, so the whole batch takes about as long as one start. Each entry takes start_cloud_session's fields, model, effort, permission and base_branch included, so a batch launches exactly what single starts would. Every entry is checked before the card is raised: one that cannot start refuses the whole call, naming it, and nothing starts. The answer has one line per session, in the order given, with its link at the vendor or why it has none; one that failed does not stop the others, and one created whose link was not read in time is said to be created, not failed. You are subscribed to each one unless watch is false.",
   "sessions/tools.start-cloud-sessions-sessions": "The sessions to start, {{min}} to {{max}}, each as start_cloud_session takes it.",
   "sessions/tools.start-cloud-sessions-refused": "Entry {{number}} ({{label}}) cannot start: {{refusal}} Nothing was started; fix that entry and call again.",
   "sessions/tools.start-cloud-sessions-header": "{{count}} cloud session starts ran side by side. Each line says how one went, in the order you gave them: give the person each link, and say which did not start and why.",

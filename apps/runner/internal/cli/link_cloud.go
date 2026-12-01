@@ -30,7 +30,7 @@ const (
 // CloudStarter starts a task in Claude Code's cloud from a checkout
 // (sessions/adapters/cloud).
 type CloudStarter interface {
-	Start(ctx context.Context, dir, prompt string) (cloud.Started, error)
+	Start(ctx context.Context, dir, prompt string, flags []string) (cloud.Started, error)
 }
 
 // CodexCloud starts threads in Codex cloud and reads where they stand
@@ -181,7 +181,7 @@ func (h *linkHandler) createClaudeCloud(
 	}
 	var started cloud.Started
 	if err := stage(sessionsdomain.StageAgent, false, func() error {
-		started, err = starter.Start(ctx, scratch, m.Prompt)
+		started, err = starter.Start(ctx, scratch, m.Prompt, cloudFlags(m))
 		return err
 	}); err != nil {
 		fail(err)
@@ -244,4 +244,15 @@ func (h *linkHandler) reportCloudStarted(sessionID string, started cloud.Started
 		"title":          started.Title,
 		"checkouts":      []map[string]any{},
 	})
+}
+
+// cloudFlags is what the frame's launch asks of a Claude Code cloud session
+// (its model, permission mode and effort), spelled as the CLI takes them on
+// the host. An effort is sent as a level, as a create on the host reads it.
+func cloudFlags(m link.SessionCreate) []string {
+	launch := sessionsdomain.Launch{
+		Model: m.Launch.Model, Permission: m.Launch.Permission,
+		Effort: m.Launch.Effort, EffortIsLevel: true,
+	}
+	return launch.CloudArgs(sessionsdomain.AgentClaude)
 }
