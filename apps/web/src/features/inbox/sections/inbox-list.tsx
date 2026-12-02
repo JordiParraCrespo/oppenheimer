@@ -21,6 +21,7 @@ import {
   ErrorAlert,
   formatAge,
   SidebarSearchField,
+  SidebarToggle,
   useLocale,
   useMultiSelection,
 } from '@oppenheimer/frontend-web';
@@ -148,6 +149,8 @@ export function InboxList() {
         />
       ) : (
         <InboxListHead
+          // On a phone the menu's one way in, beside the title.
+          leading={<SidebarToggle className="-ml-1.5 md:hidden" />}
           title={t('inbox.title')}
           count={unread.length ? t('inbox.list.unread', { count: unread.length }) : undefined}
         >

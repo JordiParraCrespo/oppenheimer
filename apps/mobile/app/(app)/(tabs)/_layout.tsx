@@ -5,24 +5,18 @@ import { useTranslation } from 'react-i18next';
 import { Platform } from 'react-native';
 
 /**
- * The console rail's sections, in its order: Sessions, Plan, Employees,
- * Automations, Pull requests. The bar is the system's own (`UITabBar`,
- * Material's navigation bar on Android), so iOS 26 draws it in Liquid Glass,
- * shrinks it on scroll and keeps its haptics. Each icon is the SF Symbol, or
- * the Material symbol, nearest the rail's glyph. On iOS the selected one is
- * tinted the brand blue; on Android the bar is quiet, icons only in ink and
- * grey on the screen's background (`TAB_BAR`), coloured whole because the
- * system's follows the phone's light or dark and Material's stock purple.
- * Five is as many as the bar holds before it folds the rest into More, which
- * is why Account is the avatar at the top of every tab and not a sixth.
+ * Three tabs, in the console's phone order: Plan, Sessions, Employees (the
+ * console's fourth, the Inbox, has no screen here yet). Automations and Pull
+ * requests are the menu in Account, opened from the avatar at the top of
+ * every tab. The bar is the system's own (`UITabBar`, Material's navigation
+ * bar on Android), so iOS 26 draws it in Liquid Glass, shrinks it on scroll
+ * and keeps its haptics. Each icon is the SF Symbol, or the Material symbol,
+ * nearest the rail's glyph. On iOS the selected one is tinted the brand
+ * blue; on Android the bar is quiet, icons only in ink and grey on the
+ * screen's background (`TAB_BAR`), coloured whole because the system's
+ * follows the phone's light or dark and Material's stock purple.
  */
 const SECTIONS = [
-  {
-    name: 'index',
-    title: 'nav.sessions',
-    sf: { default: 'apple.terminal', selected: 'apple.terminal.fill' },
-    md: 'terminal',
-  },
   {
     name: 'plan',
     title: 'nav.plan',
@@ -30,22 +24,16 @@ const SECTIONS = [
     md: 'layers',
   },
   {
+    name: 'index',
+    title: 'nav.sessions',
+    sf: { default: 'apple.terminal', selected: 'apple.terminal.fill' },
+    md: 'terminal',
+  },
+  {
     name: 'employees',
     title: 'nav.employees',
     sf: { default: 'person.2', selected: 'person.2.fill' },
     md: 'smart_toy',
-  },
-  {
-    name: 'automations',
-    title: 'nav.automations',
-    sf: { default: 'bolt', selected: 'bolt.fill' },
-    md: 'bolt',
-  },
-  {
-    name: 'pull-requests',
-    title: 'nav.pullRequestsShort',
-    sf: { default: 'arrow.triangle.pull', selected: 'arrow.triangle.pull' },
-    md: 'merge',
   },
 ] as const;
 

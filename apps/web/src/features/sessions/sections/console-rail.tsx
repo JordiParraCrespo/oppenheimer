@@ -5,6 +5,7 @@ import {
   RailMark,
   SortableGroup,
   SortableRailItem,
+  useIsMobile,
   useNow,
 } from '@oppenheimer/design-system-web';
 import {
@@ -21,7 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { type ConsoleList, useConsoleList } from '@/lib/console';
 import { RAIL_GROUP, useRailOrder } from '../hooks/use-rail-order';
 import type { RailItemId } from '../lib/rail-landing';
-import { railEntry } from '../lib/rail-order';
+import { PHONE_TABS, railEntry } from '../lib/rail-order';
 
 /**
  * The console's rail, switching the sidebar between its lists. The current
@@ -35,6 +36,11 @@ import { railEntry } from '../lib/rail-order';
  * does; a press still opens the list, and the order is kept on this device
  * (`useRailOrder`). The rail is the console's only drag surface outside a
  * page, so it carries its own `DragProvider`.
+ *
+ * On a phone the rail is the floating tab bar, and it holds four, always in
+ * the same place: Inbox, Plan, Sessions, Employees (`PHONE_TABS`). Nothing
+ * drags there; the rest are the menu at the head of the sidebar sheet
+ * (`ConsoleMenu`).
  */
 export function ConsoleRail() {
   const { t } = useTranslation();
@@ -59,6 +65,31 @@ export function ConsoleRail() {
     inbox: Boolean(needsYou),
     bots: botsNeedYou,
   };
+  const phone = useIsMobile();
+
+  if (phone) {
+    return (
+      <Rail aria-label={t('nav.primaryNavigation')}>
+        {PHONE_TABS.map((entry) => {
+          if (entry.id === 'inbox' && !inboxOn) return null;
+          const lists: readonly ConsoleList[] = entry.lists;
+          return (
+            <RailItem
+              key={entry.id}
+              label={t(entry.labelKey)}
+              shortLabel={t(entry.shortLabelKey)}
+              count={counts[entry.id]}
+              attention={attentions[entry.id]}
+              active={lists.includes(list)}
+              render={<Link to={entry.to} />}
+            >
+              <entry.Icon />
+            </RailItem>
+          );
+        })}
+      </Rail>
+    );
+  }
 
   return (
     <Rail aria-label={t('nav.primaryNavigation')}>
