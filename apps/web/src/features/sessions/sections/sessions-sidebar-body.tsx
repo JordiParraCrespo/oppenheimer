@@ -197,6 +197,10 @@ export function SessionsSidebarBody() {
       ];
   const selection = useSessionSelectionStore(drawn.map((session) => session.id));
   const selecting = useSelecting(selection);
+  // The menu goes with the selection: a pick that clears it (Pin, Clear) can
+  // unmount the bar before the menu says it closed, and the point must not
+  // open it again when the next selection starts.
+  if (!selecting && selectionMenuAt !== null) setSelectionMenuAt(null);
 
   return (
     <SessionSelectionContext value={selection}>
