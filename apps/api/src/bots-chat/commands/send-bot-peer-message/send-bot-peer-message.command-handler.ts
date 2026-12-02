@@ -4,6 +4,7 @@ import { BOT_PROVIDER_CATALOG, botDefaultModel } from '@oppenheimer/shared';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP, MODEL_PROVIDER_CREDENTIAL_REPOSITORY } from '../../../bots/bots.di-tokens';
 import type { ModelProviderCredentialRepositoryPort } from '../../../bots/database/model-provider-credential.repository.port';
+import { BotPeerImagesResolver } from '../../application/bot-peer-images.resolver';
 import { BOT_STREAM, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import { checkBotChain } from '../../domain/bot-chain.policy';
@@ -43,6 +44,7 @@ export class SendBotPeerMessageCommandHandler
     private readonly credentials: ModelProviderCredentialRepositoryPort,
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
+    private readonly images: BotPeerImagesResolver,
   ) {}
 
   async execute(command: SendBotPeerMessageCommand): Promise<SendBotPeerMessageResult> {
@@ -60,7 +62,8 @@ export class SendBotPeerMessageCommandHandler
       return refused(PEER_REFUSALS.noKey(target.name, BOT_PROVIDER_CATALOG[target.provider].label));
     }
     if (!asking.requestedByUserId) return refused(PEER_REFUSALS.noAccount);
-
+    const images = await this.images.copy(asking, target.id, command.imageIds);
+    if ('refusal' in images) return refused(images.refusal);
     const turn = BotTurnEntity.queueFromBot(asking, {
       botId: target.id,
       provider: target.provider,
@@ -74,6 +77,7 @@ export class SendBotPeerMessageCommandHandler
       turnId: turn.id,
       role: 'event',
       content,
+      attachments: images.images,
       steps: [],
       position: 0,
       event: {

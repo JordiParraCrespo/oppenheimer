@@ -1832,6 +1832,17 @@ agents must not be left to agree among themselves is held here instead:
   the same way.
 - **No credential travels.** A message holding something shaped like a key,
   a token or a private key is refused, unsent, and the bot is told why.
+- **Images go as copies, from the sender's own chat** (2026-12-02).
+  `image_ids` names up to four images a message of the asking turn's
+  conversation carries (a WhatsApp photo, an upload, one the bot showed),
+  found as `view_image` finds them, so a contact's turn reaches only its own
+  chat's. Each is stored again as the receiving bot's own, by no person, and
+  the event message carries the copies: the asked turn is sent them as a
+  person's images are, and can look again or mail them later. An id that is
+  no image of that chat, or a file that cannot be read, refuses the message,
+  unsent. A copy whose message was never queued is swept with the day's
+  unsent uploads. Before this, a bot asked to pass a photo on could only
+  tell the person to attach it in the other bot's chat.
 - **No more reach than the asking turn.** The asked turn runs on the
   receiving bot's own engine and permission, with the asking turn's sender,
   time zone and credential scopes, so an API token reaches no further

@@ -35,7 +35,7 @@ import {
   ENDED_TURN_STATUSES,
 } from '../domain/bot-turn.entity';
 import { type TurnEndDelivery, turnEndDeliveries } from '../domain/bot-turn-end.policy';
-import { claimAttachmentsWithin } from './bot-attachment.repository';
+import { claimAttachmentsWithin, claimShownWithin } from './bot-attachment.repository';
 import type { BotConversationRepositoryPort } from './bot-conversation.repository.port';
 import {
   claimContinuationWithin,
@@ -821,6 +821,8 @@ export async function enqueueLocked(
   await ensureConsoleWithin(manager, turn);
   await manager.getRepository(BotTurnOrmEntity).insert(turns.toPersistence(turn));
   await insertMessageWithin(manager, messages, message);
+  // Another bot's images, copied as this bot's own (`BotPeerImagesResolver`).
+  if (message.role === 'event') await claimShownWithin(manager, message);
   await outbox.stageEvents(manager, turn.domainEvents);
   turn.clearEvents();
   if (active > 0) return 'waiting';

@@ -16,6 +16,8 @@ export class SendBotPeerMessageCommand extends CommandBase {
   readonly fromBotId: string;
   readonly toBotId: string;
   readonly content: string;
+  /** Images of the asking turn's chat to send with it, by id; the receiving bot gets copies. */
+  readonly imageIds: readonly string[];
   /** `ask_bot`: the receiving turn's answer is queued back on the sender. */
   readonly expectsReply: boolean;
 
@@ -27,6 +29,7 @@ export class SendBotPeerMessageCommand extends CommandBase {
     this.fromBotId = props.fromBotId;
     this.toBotId = props.toBotId;
     this.content = props.content;
+    this.imageIds = props.imageIds;
     this.expectsReply = props.expectsReply;
   }
 }

@@ -15,6 +15,8 @@ export type PromptId =
   | "bots/tools-peer-messages.refused-no-account"
   | "bots/tools-peer-messages.refused-chain-gone"
   | "bots/tools-peer-messages.refused-no-key"
+  | "bots/tools-peer-messages.refused-image-not-found"
+  | "bots/tools-peer-messages.refused-image-unreadable"
   | "bots/tools-peer-messages.refused-secret"
   | "bots/tools-peer-messages.answer-stopped"
   | "bots/tools-peer-messages.answer-empty"
@@ -54,6 +56,7 @@ export type PromptId =
   | "bots/tools.get-bot-bot-runs-provider"
   | "bots/tools.peer-message-bot-id"
   | "bots/tools.peer-message-message"
+  | "bots/tools.peer-message-image-ids"
   | "bots/tools.plan-bot-update-refusal-name-least-one"
   | "bots/tools.plan-bot-update-refusal-name-goes-one"
   | "bots/tools.update-looser-than-yours"
@@ -1507,6 +1510,8 @@ export interface PromptSlots {
   "bots/tools-peer-messages.chain-too-deep": { chainDepth: string; maxDepth: string };
   "bots/tools-peer-messages.chain-too-many": { asks: string; turnBudget: string };
   "bots/tools-peer-messages.refused-no-key": { name: string; provider: string };
+  "bots/tools-peer-messages.refused-image-not-found": { id: string };
+  "bots/tools-peer-messages.refused-image-unreadable": { name: string };
   "bots/tools-peer-messages.refused-secret": { kind: string };
   "bots/tools-peer-messages.no-key-for-provider": { label: string; usable: string };
   "bots/tools-peer-messages.resolve-model-refusal": { label: string; model: string; offered: string; engineLabel: string };
@@ -2167,6 +2172,8 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "bots/tools-peer-messages.refused-no-account": "The person this request came from no longer has an account.",
   "bots/tools-peer-messages.refused-chain-gone": "The request this belongs to was cleared from the chat it started in, so no more bots are messaged for it.",
   "bots/tools-peer-messages.refused-no-key": "{{name}} runs on {{provider}}, and the workspace has no {{provider}} key, so it could not answer. Tell the person; they can add the key in Settings → Model providers.",
+  "bots/tools-peer-messages.refused-image-not-found": "Not sent: no image {{id}} in this chat. Use an id from a note on a message of this chat.",
+  "bots/tools-peer-messages.refused-image-unreadable": "Not sent: the image \"{{name}}\" could not be read from storage, or is not an image another bot can take. Send the message without it and say so.",
   "bots/tools-peer-messages.refused-secret": "Not sent: the message contains what looks like {{kind}}. Credentials never travel between bots. Remove it and send again; if the other bot needs access, the person connects it in Settings.",
   "bots/tools-peer-messages.answer-stopped": "It was stopped before it answered.",
   "bots/tools-peer-messages.answer-empty": "It ended without writing an answer.",
@@ -2177,8 +2184,8 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "bots/tools-peer-messages.resolve-permission-refusal": "You run under {{ceiling}}, and a bot you create can have no looser permissions than yours. Leave permission out (it gets {{ceiling}}); the person can raise it in the new bot's settings.",
   "bots/tools-peer-messages.resolve-group-refusal": "The workspace has no bot group \"{{group}}\". {{names}} Leave group out to create it ungrouped; you cannot create groups.",
   "bots/tools-peer-messages.created-answer": "Created bot {{id}} \"{{name}}\"{{group}}.\n- runs on: {{engineLabel}} (provider {{provider}}, model {{model}})\n- permission: {{permission}} ({{permission2}})\nIt is the person's bot, marked as created by you. They can open it from the sidebar, under Employees.",
-  "bots/tools.message-bot": "Sends another of the person's bots a message without waiting for an answer: a heads-up, a hand-off, or something it should act on in its own job. It reads it as its next turn after the person's own messages, marked as from you; nothing it writes comes back to you. Use ask_bot instead when you need its answer, and list_bots for its id. It does not see this chat, so say everything it needs. At most {{peerMessagesPerTurn}} messages to other bots a turn, and never a token, key or password.",
-  "bots/tools.ask-bot": "Asks another of the person's bots a question, or gives it a task, and gets its answer back: when it has finished, its answer arrives in this chat as a new message from Oppenheimer and you carry on from there. You do not wait for it in this turn: after asking, tell the person in a sentence what you asked and of whom, and end your turn unless other work is left. It does not see this chat, so say everything it needs. Use list_bots for its id. At most {{peerMessagesPerTurn}} messages to other bots a turn, and never a token, key or password.",
+  "bots/tools.message-bot": "Sends another of the person's bots a message without waiting for an answer: a heads-up, a hand-off, or something it should act on in its own job. It reads it as its next turn after the person's own messages, marked as from you; nothing it writes comes back to you. Use ask_bot instead when you need its answer, and list_bots for its id. It does not see this chat, so say everything it needs, and send the images it needs with image_ids. At most {{peerMessagesPerTurn}} messages to other bots a turn, and never a token, key or password.",
+  "bots/tools.ask-bot": "Asks another of the person's bots a question, or gives it a task, and gets its answer back: when it has finished, its answer arrives in this chat as a new message from Oppenheimer and you carry on from there. You do not wait for it in this turn: after asking, tell the person in a sentence what you asked and of whom, and end your turn unless other work is left. It does not see this chat, so say everything it needs, and send the images it needs with image_ids. Use list_bots for its id. At most {{peerMessagesPerTurn}} messages to other bots a turn, and never a token, key or password.",
   "bots/tools.send-have-already-sent": "You have already sent {{peerMessagesPerTurn}} messages to other bots this turn, the most one turn may send. Finish with what you have.",
   "bots/tools.send-asked-answer-will": "Asked {{botName}} ({{botId}}). Its answer will arrive in this chat as a new message once it has finished; do not ask again or wait for it now.",
   "bots/tools.send-sent-will-read": "Sent to {{botName}} ({{botId}}). It will read it after the person's own messages to it; it will not reply to you.",
@@ -2206,6 +2213,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "bots/tools.get-bot-bot-runs-provider": "Bot {{id}} \"{{name}}\"{{id2}}\n- for: {{description}}\n- runs on: {{engineLabel}} (provider {{provider}}, model {{model}}, effort {{effort}})\n- permission: {{permission}} ({{permission2}})\n- group: {{groupLabel}}\n- home host: {{homeHostId}}\n- last message: {{formatToolTime}}",
   "bots/tools.peer-message-bot-id": "The other bot, from list_bots. Not yourself.",
   "bots/tools.peer-message-message": "What you are telling or asking it, complete on its own: it does not see this chat.",
+  "bots/tools.peer-message-image-ids": "Images from this chat to send with the message, by image id (from the note on a message of this chat, as for view_image): the other bot sees them on its turn. Use it whenever the person asks you to pass an image, photo or screenshot on; never tell them to send it to the other bot themselves.",
   "bots/tools.plan-bot-update-refusal-name-least-one": "Name at least one thing to change: name, description, avatar_color, provider, model, effort, permission, group or learn_automatically.",
   "bots/tools.plan-bot-update-refusal-name-goes-one": "A name goes to one bot at a time: call update_bot once per bot to rename.",
   "bots/tools.update-looser-than-yours": "You run under {{ceiling}}, and you cannot give a bot looser permissions than yours. Ask the person to raise it in that bot's settings.",
@@ -2565,7 +2573,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "core/turn-images.shown": "[Oppenheimer: here you showed the person {{namesCount}} with show_image: {{listed}}.]",
   "core/turn-images.came-with": "[Oppenheimer: this message came with {{what}}{{ids}}. Only a turn's own images are sent, so you do not have {{them}} in front of you now; to look at {{them}} again, call view_image with the image id, rather than asking the person to send {{them}} again.]",
   "core/turn-images.came-with-unviewable": "[Oppenheimer: this message came with {{what}}{{ids}}. Only a turn's own images are sent, so you cannot see {{them}} now; if you need to look at {{them}} again, ask the person to send {{them}} again.]",
-  "core/turn-images.attached": "[Oppenheimer: the images with this message{{ids}}; to attach one to mail, give its id as chat_image.]",
+  "core/turn-images.attached": "[Oppenheimer: the images with this message{{ids}}; to attach one to mail, give its id as chat_image; to pass one to another bot, give its id in image_ids of message_bot or ask_bot.]",
   "core/turn-images.slack-unread": "[Oppenheimer: the owner shared {{what}} in Slack with this message that you cannot see: {{why}}.]",
   "core/turn-slash-command.ran-a-skill": "The person ran your skill /{{name}}. Follow it for this request. {{input}}",
   "core/turn-slash-command.with-input": "What they wrote after the command is its input.",

@@ -54,6 +54,7 @@ import { BotNoticeToolsFactory } from './application/bot-notice-tools.factory';
 import { BotOpeningMediaResolver } from './application/bot-opening-media.resolver';
 import { BotOwnerPermissionsResolver } from './application/bot-owner-permissions.resolver';
 import { BotOwnerScopeResolver } from './application/bot-owner-scope.resolver';
+import { BotPeerImagesResolver } from './application/bot-peer-images.resolver';
 import { BotPermissionsResolver } from './application/bot-permissions.resolver';
 import { BotPlacesToolsFactory } from './application/bot-places-tools.factory';
 import { BotPlanToolsFactory } from './application/bot-plan-tools.factory';
@@ -624,6 +625,7 @@ const queryHandlers: Provider[] = [
     BotMailOrganizeToolsFactory,
     BotMailAccountsResolver,
     BotMailChatFilesResolver,
+    BotPeerImagesResolver,
     BotSubagentToolsFactory,
     BotSubagentRunnerFactory,
     { provide: WEB_PAGE, useClass: GuardedWebPageAdapter },
