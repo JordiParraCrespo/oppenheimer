@@ -1,4 +1,4 @@
-import { AccountButton, TabScreen } from '@oppenheimer/frontend-mobile';
+import { MenuButton, TabScreen } from '@oppenheimer/frontend-mobile';
 import { useTranslation } from 'react-i18next';
 import { SessionsList } from '../sections/sessions-list';
 
@@ -7,7 +7,7 @@ export function SessionsScreen() {
   const { t } = useTranslation();
 
   return (
-    <TabScreen title={t('nav.sessions')} trailing={<AccountButton href="/account" />}>
+    <TabScreen title={t('nav.sessions')} leading={<MenuButton />}>
       <SessionsList />
     </TabScreen>
   );

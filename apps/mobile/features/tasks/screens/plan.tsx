@@ -1,4 +1,4 @@
-import { AccountButton, TabScreen } from '@oppenheimer/frontend-mobile';
+import { MenuButton, TabScreen } from '@oppenheimer/frontend-mobile';
 import { useTranslation } from 'react-i18next';
 import { PlanBoard } from '../sections/plan-board';
 
@@ -7,7 +7,7 @@ export function PlanScreen() {
   const { t } = useTranslation();
 
   return (
-    <TabScreen title={t('nav.plan')} trailing={<AccountButton href="/account" />}>
+    <TabScreen title={t('nav.plan')} leading={<MenuButton />}>
       <PlanBoard />
     </TabScreen>
   );

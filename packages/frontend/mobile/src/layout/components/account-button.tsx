@@ -8,16 +8,16 @@ import { Pressable } from 'react-native';
 import { initials } from '../lib/initials';
 
 /**
- * The way to Account from any tab: the person's initials in a glass circle at
- * the end of the large title's line, as App Store and Music put theirs. It
- * opens Account as the system's sheet over the tab.
+ * The way to Account: the person's initials in a glass circle, at the foot of
+ * the menu drawer. It opens Account as the system's sheet; `onPress` runs
+ * first (the drawer closing).
  */
-export function AccountButton({ href }: { href: Href }) {
+export function AccountButton({ href, onPress }: { href: Href; onPress?: () => void }) {
   const { t } = useTranslation();
   const { data: user } = useProfile();
 
   return (
-    <Link href={href} asChild>
+    <Link href={href} onPress={onPress} asChild>
       <Pressable accessibilityRole="button" accessibilityLabel={t('nav.account')} hitSlop={8}>
         <Glass interactive className="size-9 items-center justify-center rounded-full">
           <Avatar alt={user?.fullName ?? ''} className="size-9">

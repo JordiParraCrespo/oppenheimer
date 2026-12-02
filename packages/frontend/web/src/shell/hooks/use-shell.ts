@@ -36,6 +36,12 @@ export interface ShellConfig {
    */
   menu?: ReactNode;
   /**
+   * The primary action at the foot of the phone's drawer, a floating pill
+   * beside the account's avatar (the console's New session). From 768px the
+   * foot is the account row alone.
+   */
+  menuAction?: ReactNode;
+  /**
    * What the sidebar's top row shows, replacing the workspace avatar and name.
    *
    * The console puts its wordmark there: version 1 has one workspace per

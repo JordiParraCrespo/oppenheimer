@@ -5,7 +5,7 @@ import { AutomationsList } from '../sections/automations-list';
 
 /**
  * Every automation of the workspace, each with the switch that pauses it.
- * Opened from the menu in Account (the tab bar holds Plan, Sessions and
+ * Opened from the menu drawer (the tab bar holds Plan, Sessions and
  * Employees), so it is pushed with the system's bar and its large title.
  */
 export function AutomationsScreen() {

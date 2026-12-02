@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 
 /**
- * Pull requests, opened from the menu in Account. The list comes in a later
+ * Pull requests, opened from the menu drawer. The list comes in a later
  * slice; for now it says so.
  */
 export function PullRequestsScreen() {

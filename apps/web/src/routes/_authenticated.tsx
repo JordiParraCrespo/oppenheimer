@@ -5,6 +5,7 @@ import { WorkspaceGate } from '@/features/organizations/sections/workspace-gate'
 import { NotFoundScreen } from '@/features/public/screens/not-found';
 import { ConsoleMenu } from '@/features/sessions/sections/console-menu';
 import { ConsoleRail } from '@/features/sessions/sections/console-rail';
+import { NewSessionPill } from '@/features/sessions/sections/new-session-pill';
 import { ConsoleDialogProvider, useConsoleList } from '@/lib/console';
 import { NAV, USER_MENU } from '@/lib/nav';
 import { ConsoleDialogs } from '@/providers/console-dialogs';
@@ -70,6 +71,7 @@ function AuthenticatedShell() {
           userMenuLinks={USER_MENU}
           rail={<ConsoleRail />}
           menu={<ConsoleMenu />}
+          menuAction={<NewSessionPill />}
           sidebar={<ConsoleSidebar list={list} />}
           // `chrome={false}` is the bar, the palette and the foot's hairline;
           // `AppShell` and `use-shell.ts` say why.

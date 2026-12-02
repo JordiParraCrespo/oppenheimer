@@ -7,8 +7,8 @@ import { Platform } from 'react-native';
 /**
  * Three tabs, in the console's phone order: Plan, Sessions, Employees (the
  * console's fourth, the Inbox, has no screen here yet). Automations and Pull
- * requests are the menu in Account, opened from the avatar at the top of
- * every tab. The bar is the system's own (`UITabBar`, Material's navigation
+ * requests are the menu drawer, opened from the button at the top of every
+ * tab. The bar is the system's own (`UITabBar`, Material's navigation
  * bar on Android), so iOS 26 draws it in Liquid Glass, shrinks it on scroll
  * and keeps its haptics. Each icon is the SF Symbol, or the Material symbol,
  * nearest the rail's glyph. On iOS the selected one is tinted the brand

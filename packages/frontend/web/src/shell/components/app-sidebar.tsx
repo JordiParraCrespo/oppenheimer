@@ -42,7 +42,7 @@ function workspaceInitial(name: string): string {
  */
 export function AppSidebar({ menuOnly = false }: { menuOnly?: boolean }) {
   const { t } = useTranslation();
-  const { workspace, sidebar, brand, rail, menu, chrome = true } = useShell();
+  const { workspace, sidebar, brand, rail, menu, menuAction, chrome = true } = useShell();
   const { isMobile } = useSidebar();
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
@@ -116,7 +116,16 @@ export function AppSidebar({ menuOnly = false }: { menuOnly?: boolean }) {
           the bar at the top: the console's list scrolls to the foot and the
           artboard draws no line there. */}
       <SidebarFooter className={chrome ? undefined : 'border-t-0'}>
-        <UserMenu />
+        {/* On a phone the drawer's foot is the account's avatar and the app's
+            primary action floating beside it; from 768px the account row. */}
+        {isMobile && menuAction ? (
+          <div className="flex items-center justify-between gap-3 px-1 pb-[env(safe-area-inset-bottom)]">
+            <UserMenu trigger="avatar" />
+            {menuAction}
+          </div>
+        ) : (
+          <UserMenu />
+        )}
       </SidebarFooter>
     </Sidebar>
   );
