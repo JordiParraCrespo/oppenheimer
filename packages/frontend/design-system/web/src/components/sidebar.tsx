@@ -180,13 +180,13 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          // A drawer rather than a sheet over a dimmed page: no scrim, no edge,
-          // and it slides in whole beside the page `SidebarProvider` pushes.
-          overlayClassName="bg-transparent supports-backdrop-filter:backdrop-blur-none"
-          className="w-(--sidebar-width) border-none bg-sidebar p-0 data-[side=left]:w-(--sidebar-width) data-[side=right]:w-(--sidebar-width) text-sidebar-foreground shadow-none duration-slow ease-out data-ending-style:opacity-100 data-starting-style:opacity-100 data-[side=left]:data-ending-style:-translate-x-full data-[side=left]:data-starting-style:-translate-x-full [&>button]:hidden"
+          // A drawer beside the page `SidebarProvider` pushes aside, not a sheet over a dimmed one.
+          variant="drawer"
+          className="bg-sidebar p-0 text-sidebar-foreground"
           style={
             {
               '--sidebar-width': SIDEBAR_WIDTH_MOBILE,
+              '--sheet-width': SIDEBAR_WIDTH_MOBILE,
             } as React.CSSProperties
           }
           side={side}

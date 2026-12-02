@@ -14,33 +14,21 @@ import { RAIL_ROUTES, type RailItemId } from './rail-landing';
  * What each rail item looks like and stands for: the console lists it
  * switches to (Plan is the tasks board and the calendar), its name, the one
  * the phone's tab bar prints under the glyph (shorter where the name does not
- * fit there), its glyph, and its place in the phone's tab bar (`tab`). The
- * bar holds four, in a fixed order whatever the reader dragged: Inbox, Plan,
- * Sessions, Employees. The rest (Pull requests, Automations, Artifacts) are
- * the phone's menu, at the head of the sidebar sheet (`ConsoleMenu`). The
- * ids, routes and order are `rail-landing.ts`'s.
+ * fit there), and its glyph. The ids, routes and order are `rail-landing.ts`'s.
  */
 const LOOK = {
-  inbox: {
-    lists: ['inbox'],
-    labelKey: 'nav.inbox',
-    shortLabelKey: 'nav.inbox',
-    Icon: Inbox,
-    tab: 1,
-  },
+  inbox: { lists: ['inbox'], labelKey: 'nav.inbox', shortLabelKey: 'nav.inbox', Icon: Inbox },
   bots: {
     lists: ['bots'],
     labelKey: 'nav.employees',
     shortLabelKey: 'nav.employeesShort',
     Icon: Bot,
-    tab: 4,
   },
   sessions: {
     lists: ['sessions'],
     labelKey: 'nav.sessions',
     shortLabelKey: 'nav.sessions',
     Icon: Terminal,
-    tab: 3,
   },
   pulls: {
     lists: ['pulls'],
@@ -59,7 +47,6 @@ const LOOK = {
     labelKey: 'nav.plan',
     shortLabelKey: 'nav.plan',
     Icon: Layers,
-    tab: 2,
   },
   artifacts: {
     lists: ['artifacts'],
@@ -69,13 +56,7 @@ const LOOK = {
   },
 } as const satisfies Record<
   RailItemId,
-  {
-    lists: readonly ConsoleList[];
-    labelKey: string;
-    shortLabelKey: string;
-    Icon: unknown;
-    tab?: 1 | 2 | 3 | 4;
-  }
+  { lists: readonly ConsoleList[]; labelKey: string; shortLabelKey: string; Icon: unknown }
 >;
 
 const RAIL = RAIL_ROUTES.map((item) => ({ ...item, ...LOOK[item.id] }));
@@ -88,15 +69,26 @@ export function railEntry(id: string): RailEntry | undefined {
   return BY_ID.get(id);
 }
 
-/** Where the item stands in the phone's tab bar, or `undefined` when the phone's menu holds it. */
-function phoneTab(entry: RailEntry): number | undefined {
-  return 'tab' in entry ? entry.tab : undefined;
-}
+/**
+ * The phone's tab bar, in its order whatever the reader dragged: Inbox, Plan,
+ * Sessions, Employees. The rest are the phone's menu, at the head of the
+ * sidebar drawer (`ConsoleMenu`).
+ */
+const PHONE_TAB_IDS: readonly RailItemId[] = ['inbox', 'plan', 'sessions', 'bots'];
 
-/** The phone's tab bar, in its fixed order. */
-export const PHONE_TABS: readonly RailEntry[] = RAIL.filter((entry) => phoneTab(entry)).sort(
-  (a, b) => (phoneTab(a) ?? 0) - (phoneTab(b) ?? 0),
-);
+export const PHONE_TABS: readonly RailEntry[] = PHONE_TAB_IDS.flatMap((id) => BY_ID.get(id) ?? []);
 
 /** What the phone's tab bar has no room for, in the rail's default order: the phone's menu. */
-export const PHONE_MENU: readonly RailEntry[] = RAIL.filter((entry) => !phoneTab(entry));
+export const PHONE_MENU: readonly RailEntry[] = RAIL.filter(
+  (entry) => !PHONE_TAB_IDS.includes(entry.id),
+);
+
+/** Whether an item shows at all: the Inbox and Artifacts each wait for their flag. */
+export function railItemShown(
+  id: RailItemId,
+  flags: { inboxOn: boolean; artifactsOn: boolean },
+): boolean {
+  if (id === 'inbox') return flags.inboxOn;
+  if (id === 'artifacts') return flags.artifactsOn;
+  return true;
+}

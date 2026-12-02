@@ -1,4 +1,4 @@
-import { MenuDrawer } from '@oppenheimer/frontend-mobile';
+import { MenuDrawer, PUSHED_SCREEN_OPTIONS } from '@oppenheimer/frontend-mobile';
 import { Stack, useSegments } from 'expo-router';
 import { useColorScheme } from 'nativewind';
 import { WorkspaceGate } from '../../features/organizations/sections/workspace-gate';
@@ -31,22 +31,8 @@ export default function AppLayout() {
             name="bots/[id]"
             options={{ headerShown: true, headerBackButtonDisplayMode: 'minimal', title: '' }}
           />
-          <Stack.Screen
-            name="automations/index"
-            options={{
-              headerShown: true,
-              headerBackButtonDisplayMode: 'minimal',
-              headerLargeTitle: true,
-            }}
-          />
-          <Stack.Screen
-            name="pull-requests"
-            options={{
-              headerShown: true,
-              headerBackButtonDisplayMode: 'minimal',
-              headerLargeTitle: true,
-            }}
-          />
+          <Stack.Screen name="automations/index" options={PUSHED_SCREEN_OPTIONS} />
+          <Stack.Screen name="pull-requests" options={PUSHED_SCREEN_OPTIONS} />
           <Stack.Screen
             name="automations/[id]"
             options={{ headerShown: true, headerBackButtonDisplayMode: 'minimal', title: '' }}

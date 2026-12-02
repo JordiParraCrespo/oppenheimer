@@ -21,7 +21,6 @@ import {
   ErrorAlert,
   formatAge,
   SidebarSearchField,
-  SidebarToggle,
   useLocale,
   useMultiSelection,
 } from '@oppenheimer/frontend-web';
@@ -29,6 +28,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { InboxFilterChips } from '@/features/inbox/components/inbox-filter-chips';
 import { InboxFilterMenu } from '@/features/inbox/components/inbox-filter-menu';
+import { InboxMenuToggle } from '@/features/inbox/components/inbox-menu-toggle';
 import { InboxSelectionBar } from '@/features/inbox/components/inbox-selection-bar';
 import { useAlertSwitch } from '@/features/inbox/hooks/use-alert-permission';
 import { useInboxSelectKeys } from '@/features/inbox/hooks/use-inbox-keys';
@@ -149,8 +149,7 @@ export function InboxList() {
         />
       ) : (
         <InboxListHead
-          // On a phone the menu's one way in, beside the title.
-          leading={<SidebarToggle className="-ml-1.5 md:hidden" />}
+          leading={<InboxMenuToggle />}
           title={t('inbox.title')}
           count={unread.length ? t('inbox.list.unread', { count: unread.length }) : undefined}
         >

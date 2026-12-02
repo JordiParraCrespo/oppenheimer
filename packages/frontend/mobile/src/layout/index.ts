@@ -4,6 +4,7 @@ export * from './components/error-fallback';
 export { ListGroup } from './components/list-group';
 export { MenuButton } from './components/menu-button';
 export { MenuDrawer } from './components/menu-drawer';
+export { PUSHED_SCREEN_OPTIONS, PushedScreen } from './components/pushed-screen';
 export { RecordState } from './components/record-state';
 export { TabPlaceholder } from './components/tab-placeholder';
 export { TabScreen } from './components/tab-screen';

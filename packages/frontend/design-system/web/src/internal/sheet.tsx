@@ -45,33 +45,45 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
  * under a different key, keeps both, and source order hands the win to the
  * default — silently.
  */
+const DRAWER_OVERLAY = 'bg-transparent supports-backdrop-filter:backdrop-blur-none';
+const DRAWER_POPUP =
+  'border-none shadow-none duration-slow ease-out data-ending-style:opacity-100 data-starting-style:opacity-100 data-[side=left]:w-(--sheet-width) data-[side=right]:w-(--sheet-width) data-[side=left]:sm:max-w-none data-[side=right]:sm:max-w-none data-[side=left]:data-ending-style:-translate-x-full data-[side=left]:data-starting-style:-translate-x-full data-[side=right]:data-ending-style:translate-x-full data-[side=right]:data-starting-style:translate-x-full';
+
 function SheetContent({
   className,
   children,
   side = 'right',
   showCloseButton = true,
-  overlayClassName,
+  variant = 'sheet',
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: 'top' | 'right' | 'bottom' | 'left';
   showCloseButton?: boolean;
-  /** The backdrop's look, for a sheet that leaves the page under it undimmed (the phone's sidebar drawer). */
-  overlayClassName?: string;
+  /**
+   * `sheet`: over a dimmed, blurred page, with an edge, a shadow and a close
+   * button, fading in from 2.5rem. `drawer`: beside a page its owner pushes
+   * aside (the phone's sidebar): no scrim (the backdrop stays, clear, so a
+   * tap on the page closes it), no edge, shadow or close button, sliding in
+   * whole, as wide as `--sheet-width`.
+   */
+  variant?: 'sheet' | 'drawer';
 }) {
+  const drawer = variant === 'drawer';
   return (
     <SheetPortal>
-      <SheetOverlay className={overlayClassName} />
+      <SheetOverlay className={drawer ? DRAWER_OVERLAY : undefined} />
       <SheetPrimitive.Popup
         data-slot="sheet-content"
         data-side={side}
         className={cn(
           'fixed z-50 flex flex-col bg-popover bg-clip-padding text-sm text-popover-foreground shadow-xl transition duration-200 ease-in-out data-ending-style:opacity-0 data-starting-style:opacity-0 data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=bottom]:data-ending-style:translate-y-[2.5rem] data-[side=bottom]:data-starting-style:translate-y-[2.5rem] data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-ending-style:translate-x-[-2.5rem] data-[side=left]:data-starting-style:translate-x-[-2.5rem] data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=right]:data-ending-style:translate-x-[2.5rem] data-[side=right]:data-starting-style:translate-x-[2.5rem] data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=top]:data-ending-style:translate-y-[-2.5rem] data-[side=top]:data-starting-style:translate-y-[-2.5rem] data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm',
+          drawer && DRAWER_POPUP,
           className,
         )}
         {...props}
       >
         {children}
-        {showCloseButton && (
+        {showCloseButton && !drawer && (
           <SheetPrimitive.Close
             data-slot="sheet-close"
             render={
