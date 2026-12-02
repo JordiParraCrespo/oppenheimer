@@ -112,3 +112,12 @@ export function useSessionSelectionActions() {
   const store = useStore();
   return { keep: store.keep, clear: store.clear };
 }
+
+/**
+ * Opens the picked rows' menu at a point: what a right-click on a row does
+ * while the list is selecting. The sidebar provides it and the selection bar
+ * draws the menu, since the bar holds what it acts with.
+ */
+export const SessionSelectionMenuContext = createContext<
+  ((at: { x: number; y: number }) => void) | null
+>(null);

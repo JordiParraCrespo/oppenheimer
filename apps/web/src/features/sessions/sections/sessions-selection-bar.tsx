@@ -15,6 +15,7 @@ import { useMoveSession } from '@oppenheimer/frontend-consumer/react';
 import { notifySuccess } from '@oppenheimer/frontend-web';
 import { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { type MenuPoint, SessionsSelectionMenu } from '../components/sessions-selection-menu';
 import { SessionPinsContext } from '../hooks/use-session-pins';
 import { useSelectedSessionIds, useSessionSelectionActions } from '../hooks/use-session-selection';
 import { currentProjectOf, moveProjectOptions } from '../lib/session-groups';
@@ -29,19 +30,26 @@ import { currentProjectOf, moveProjectOptions } from '../lib/session-groups';
  * Move searches every project, as a row's own menu does; when the picked rows
  * share one, it is ticked and not choosable. Pin and Move land at once, so the selection clears with them; a move that
  * fails for some rows keeps those picked and says so above the list. Delete
- * asks first, in its dialog, which the sidebar holds.
+ * asks first, in its dialog, which the sidebar holds. A right-click on a row
+ * while selecting opens the same actions as a menu at the pointer
+ * (`SessionsSelectionMenu`), which the bar draws since it holds them.
  */
 export function SessionsSelectionBar({
   sessions,
   projects,
   onDelete,
   onWrite,
+  menuAt,
+  onMenuClose,
 }: {
   /** The rows the sidebar draws, filtered and searched. */
   sessions: SessionEntity[];
   projects: ProjectEntity[];
   onDelete: (sessions: SessionEntity[]) => void;
   onWrite: (error: Error | null) => void;
+  /** Where a right-click on a picked row asked for this bar's actions as a menu. */
+  menuAt: MenuPoint | null;
+  onMenuClose: () => void;
 }) {
   const { t } = useTranslation();
   const ids = useSelectedSessionIds();
@@ -78,6 +86,12 @@ export function SessionsSelectionBar({
     }
   }
 
+  const moveOptions = moveProjectOptions(t, projects, current);
+  function moveToId(projectId: string) {
+    const project = projects.find((each) => each.id === projectId);
+    if (project) void moveTo(project);
+  }
+
   return (
     <SidebarListHead label={t('sessions.selection.count', { count: picked.length })}>
       <IconButton
@@ -110,12 +124,11 @@ export function SessionsSelectionBar({
           <SearchList
             className="-mx-1 -mb-1"
             aria-label={t('sessions.sidebar.moveTitle')}
-            options={moveProjectOptions(t, projects, current)}
+            options={moveOptions}
             value={current}
             onPick={(option) => {
-              const project = projects.find((each) => each.id === option.value);
               setMoveOpen(false);
-              if (project) void moveTo(project);
+              moveToId(option.value);
             }}
             searchPlaceholder={t('common.search.projects')}
             emptyText={(query) => t('common.search.noMatch', { query })}
@@ -139,6 +152,19 @@ export function SessionsSelectionBar({
       >
         <X />
       </IconButton>
+      <SessionsSelectionMenu
+        at={menuAt}
+        onClose={onMenuClose}
+        count={picked.length}
+        allPinned={allPinned}
+        onPinToggle={togglePins}
+        moveOptions={moveOptions}
+        currentProjectId={current}
+        onMove={moveToId}
+        moveDisabled={move.isPending}
+        onDelete={() => onDelete(picked)}
+        onClear={clear}
+      />
     </SidebarListHead>
   );
 }
