@@ -25,7 +25,7 @@ export function BotActivityFeed({ botId, onClose }: { botId: string; onClose: ()
   return (
     <section
       aria-label={t('bots.chat.panel.feed.title')}
-      className="flex min-h-0 w-96 shrink-0 flex-col border-border-subtle border-l bg-chat-ground max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-30 max-xl:shadow-popover"
+      className="flex min-h-0 w-80 shrink-0 flex-col border-border-subtle border-l bg-chat-ground max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-30 max-xl:shadow-popover"
     >
       <header className="flex h-12 shrink-0 items-center gap-2 border-border-subtle border-b px-4">
         <h2 className="m-0 flex-1 text-body font-medium text-fg">
