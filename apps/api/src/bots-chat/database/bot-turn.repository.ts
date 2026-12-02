@@ -35,7 +35,7 @@ import {
   ENDED_TURN_STATUSES,
 } from '../domain/bot-turn.entity';
 import { type TurnEndDelivery, turnEndDeliveries } from '../domain/bot-turn-end.policy';
-import { claimAttachmentsWithin } from './bot-attachment.repository';
+import { claimAttachmentsWithin, claimShownWithin } from './bot-attachment.repository';
 import type { BotConversationRepositoryPort } from './bot-conversation.repository.port';
 import {
   claimContinuationWithin,
@@ -390,6 +390,9 @@ export class BotTurnRepository
         message,
         correlationId,
       );
+      // The images the sending bot passed on, copied as this bot's own
+      // (`BotPeerImagesResolver`), carried by the message just inserted.
+      if (queued !== 'missing') await claimShownWithin(manager, message);
       return { outcome: queued };
     });
   }

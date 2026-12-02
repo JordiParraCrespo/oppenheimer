@@ -20,6 +20,7 @@ import { BotBrowserToolsFactory } from './application/bot-browser-tools.factory'
 import { BotChannelAsItGoesFactory } from './application/bot-channel-as-it-goes.factory';
 import { BotChannelReplyResolver } from './application/bot-channel-reply.resolver';
 import { BotChannelWakeResolver } from './application/bot-channel-wake.resolver';
+import { BotChatImageResolver } from './application/bot-chat-image.resolver';
 import { BotCheckBackToolsFactory } from './application/bot-check-back-tools.factory';
 import { BotCompletionResolver } from './application/bot-completion.resolver';
 import { BotComputerToolsFactory } from './application/bot-computer-tools.factory';
@@ -54,6 +55,7 @@ import { BotNoticeToolsFactory } from './application/bot-notice-tools.factory';
 import { BotOpeningMediaResolver } from './application/bot-opening-media.resolver';
 import { BotOwnerPermissionsResolver } from './application/bot-owner-permissions.resolver';
 import { BotOwnerScopeResolver } from './application/bot-owner-scope.resolver';
+import { BotPeerImagesResolver } from './application/bot-peer-images.resolver';
 import { BotPermissionsResolver } from './application/bot-permissions.resolver';
 import { BotPlacesToolsFactory } from './application/bot-places-tools.factory';
 import { BotPlanToolsFactory } from './application/bot-plan-tools.factory';
@@ -624,6 +626,8 @@ const queryHandlers: Provider[] = [
     BotMailOrganizeToolsFactory,
     BotMailAccountsResolver,
     BotMailChatFilesResolver,
+    BotPeerImagesResolver,
+    BotChatImageResolver,
     BotSubagentToolsFactory,
     BotSubagentRunnerFactory,
     { provide: WEB_PAGE, useClass: GuardedWebPageAdapter },

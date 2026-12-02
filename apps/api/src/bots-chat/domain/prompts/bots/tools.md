@@ -2,11 +2,11 @@
 
 <!-- fragment: message-bot -->
 
-Sends another of the person's bots a message without waiting for an answer: a heads-up, a hand-off, or something it should act on in its own job. It reads it as its next turn after the person's own messages, marked as from you; nothing it writes comes back to you. Use ask_bot instead when you need its answer, and list_bots for its id. It does not see this chat, so say everything it needs. At most {{peerMessagesPerTurn}} messages to other bots a turn, and never a token, key or password.
+Sends another of the person's bots a message without waiting for an answer: a heads-up, a hand-off, or something it should act on in its own job. It reads it as its next turn after the person's own messages, marked as from you; nothing it writes comes back to you. Use ask_bot instead when you need its answer, and list_bots for its id. It does not see this chat, so say everything it needs, and send the images it needs with image_ids. At most {{peerMessagesPerTurn}} messages to other bots a turn, and never a token, key or password.
 
 <!-- fragment: ask-bot -->
 
-Asks another of the person's bots a question, or gives it a task, and gets its answer back: when it has finished, its answer arrives in this chat as a new message from Oppenheimer and you carry on from there. You do not wait for it in this turn: after asking, tell the person in a sentence what you asked and of whom, and end your turn unless other work is left. It does not see this chat, so say everything it needs. Use list_bots for its id. At most {{peerMessagesPerTurn}} messages to other bots a turn, and never a token, key or password.
+Asks another of the person's bots a question, or gives it a task, and gets its answer back: when it has finished, its answer arrives in this chat as a new message from Oppenheimer and you carry on from there. You do not wait for it in this turn: after asking, tell the person in a sentence what you asked and of whom, and end your turn unless other work is left. It does not see this chat, so say everything it needs, and send the images it needs with image_ids. Use list_bots for its id. At most {{peerMessagesPerTurn}} messages to other bots a turn, and never a token, key or password.
 
 <!-- fragment: send-have-already-sent -->
 
@@ -121,6 +121,11 @@ The other bot, from list_bots. Not yourself.
 <!-- fragment: peer-message-message -->
 
 What you are telling or asking it, complete on its own: it does not see this chat.
+
+<!-- fragment: peer-message-image-ids -->
+<!-- The other bot gets its own copies, so it sees them on its turn and can view_image or mail them later. Added for a WhatsApp chat whose bot could only say "attach it in its chat" when asked to send a screenshot on (2026-12-02). -->
+
+Images from this chat to send with the message, by image id (from the note on a message of this chat, as for view_image): the other bot sees them on its turn. Use it whenever the person asks you to pass an image, photo or screenshot on; never tell them to send it to the other bot themselves.
 
 <!-- fragment: plan-bot-update-refusal-name-least-one -->
 
