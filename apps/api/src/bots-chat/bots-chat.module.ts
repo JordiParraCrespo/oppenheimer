@@ -20,6 +20,7 @@ import { BotBrowserToolsFactory } from './application/bot-browser-tools.factory'
 import { BotChannelAsItGoesFactory } from './application/bot-channel-as-it-goes.factory';
 import { BotChannelReplyResolver } from './application/bot-channel-reply.resolver';
 import { BotChannelWakeResolver } from './application/bot-channel-wake.resolver';
+import { BotChatImageResolver } from './application/bot-chat-image.resolver';
 import { BotCheckBackToolsFactory } from './application/bot-check-back-tools.factory';
 import { BotCompletionResolver } from './application/bot-completion.resolver';
 import { BotComputerToolsFactory } from './application/bot-computer-tools.factory';
@@ -626,6 +627,7 @@ const queryHandlers: Provider[] = [
     BotMailAccountsResolver,
     BotMailChatFilesResolver,
     BotPeerImagesResolver,
+    BotChatImageResolver,
     BotSubagentToolsFactory,
     BotSubagentRunnerFactory,
     { provide: WEB_PAGE, useClass: GuardedWebPageAdapter },

@@ -3,6 +3,7 @@ import { None, Some } from 'oxide.ts';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import { BotAttachmentEntity } from '../../domain/bot-attachment.entity';
 import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
+import { BotChatImageResolver } from '../bot-chat-image.resolver';
 import { BotPeerImagesResolver } from '../bot-peer-images.resolver';
 
 /**
@@ -52,9 +53,11 @@ function setup(known: BotAttachmentEntity[], bytes: Buffer | null = PNG) {
     store: vi.fn<BotAttachmentFilesPort['store']>(async () => undefined),
     remove: vi.fn<BotAttachmentFilesPort['remove']>(async () => undefined),
   };
+  const repository = attachments as unknown as BotAttachmentRepositoryPort;
   const resolver = new BotPeerImagesResolver(
-    attachments as unknown as BotAttachmentRepositoryPort,
+    repository,
     files,
+    new BotChatImageResolver(repository, files),
   );
   return { resolver, attachments, files };
 }

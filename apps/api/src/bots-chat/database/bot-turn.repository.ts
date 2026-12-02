@@ -390,6 +390,9 @@ export class BotTurnRepository
         message,
         correlationId,
       );
+      // The images the sending bot passed on, copied as this bot's own
+      // (`BotPeerImagesResolver`), carried by the message just inserted.
+      if (queued !== 'missing') await claimShownWithin(manager, message);
       return { outcome: queued };
     });
   }
@@ -821,8 +824,6 @@ export async function enqueueLocked(
   await ensureConsoleWithin(manager, turn);
   await manager.getRepository(BotTurnOrmEntity).insert(turns.toPersistence(turn));
   await insertMessageWithin(manager, messages, message);
-  // Another bot's images, copied as this bot's own (`BotPeerImagesResolver`).
-  if (message.role === 'event') await claimShownWithin(manager, message);
   await outbox.stageEvents(manager, turn.domainEvents);
   turn.clearEvents();
   if (active > 0) return 'waiting';

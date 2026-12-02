@@ -1,11 +1,9 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod/v4';
 import { BotAttachmentMapper } from '../bot-attachment.mapper';
-import { BOT_ATTACHMENT_FILES, BOT_ATTACHMENT_REPOSITORY } from '../bots-chat.di-tokens';
-import type { BotAttachmentRepositoryPort } from '../database/bot-attachment.repository.port';
-import { VIEWED_IMAGES_PER_TURN, viewableImage } from '../domain/bot-image-view.policy';
+import { VIEWED_IMAGES_PER_TURN } from '../domain/bot-image-view.policy';
 import { promptText } from '../domain/bot-prompt-text.policy';
-import type { BotAttachmentFilesPort } from '../infrastructure/bot-attachment-files.port';
+import { BotChatImageResolver } from './bot-chat-image.resolver';
 import {
   type BotToolArea,
   type BotToolDefinition,
@@ -29,8 +27,7 @@ export class BotImageToolsFactory implements BotToolArea {
   readonly group = 'self' as const;
 
   constructor(
-    @Inject(BOT_ATTACHMENT_REPOSITORY) private readonly images: BotAttachmentRepositoryPort,
-    @Inject(BOT_ATTACHMENT_FILES) private readonly files: BotAttachmentFilesPort,
+    private readonly chatImages: BotChatImageResolver,
     private readonly mapper: BotAttachmentMapper,
   ) {}
 
@@ -49,19 +46,14 @@ export class BotImageToolsFactory implements BotToolArea {
         run: async (input, context) => {
           if (!context.seesImages)
             throw new BotToolRefusal(promptText('core/tools-images.needs-eyes'));
-          const found = await this.images.findInConversation(
-            context.organizationId,
-            context.botId,
-            context.conversationId,
-            input.image_id,
-          );
-          if (found.isNone()) {
+          const found = await this.chatImages.find(context, input.image_id);
+          if (found.kind === 'missing') {
             throw new BotToolRefusal(
               promptText('core/tools-images.not-found', { id: input.image_id }),
             );
           }
-          const image = found.unwrap();
-          if (!viewableImage(image)) {
+          const { image } = found;
+          if (found.kind === 'unreadable') {
             throw new BotToolRefusal(
               promptText('core/tools-images.unreadable', { name: image.name }),
             );
@@ -74,14 +66,15 @@ export class BotImageToolsFactory implements BotToolArea {
               }),
             );
           }
-          const data = await this.files.read(image.storageKey).catch(() => null);
-          if (!data)
+          const read = await this.chatImages.read(image);
+          if (read.kind === 'gone')
             throw new BotToolRefusal(promptText('core/tools-images.gone', { name: image.name }));
-          if (!viewableImage({ mimeType: image.mimeType, sizeBytes: data.length })) {
+          if (read.kind === 'unreadable') {
             throw new BotToolRefusal(
               promptText('core/tools-images.unreadable', { name: image.name }),
             );
           }
+          const data = read.data;
           return {
             content: promptText('core/tools-images.viewed', { name: image.name }),
             modelImages: [this.mapper.toTurnImage(image, data)],

@@ -8,27 +8,29 @@ import {
 import { BOT_ATTACHMENT_FILES, BOT_ATTACHMENT_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotAttachmentRepositoryPort } from '../database/bot-attachment.repository.port';
 import { BotAttachmentEntity } from '../domain/bot-attachment.entity';
-import { viewableImage } from '../domain/bot-image-view.policy';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import type { BotAttachmentFilesPort } from '../infrastructure/bot-attachment-files.port';
+import { BotChatImageResolver } from './bot-chat-image.resolver';
 
 /** The images to send, or why the message is not sent, in words for the sending bot. */
 export type BotPeerImagesResult = { images: BotAttachment[] } | { refusal: string };
 
 /**
  * The images a bot sends another with `message_bot`/`ask_bot`: each one an
- * image a message of the sender's conversation carries (as `view_image`
- * finds it), so a contact's turn reaches only its own chat's images, copied
- * as the receiving bot's own, stored by no person, which the message claims
- * as it is queued. A bot whose provider reads no images (GLM) is sent
- * none: the message is refused, as your upload to it is. A copy whose message is never queued (the chain refused
- * it) is no message's, and the daily sweep deletes it with its file.
+ * image a message of the sender's conversation carries, found and read as
+ * `view_image` does (`BotChatImageResolver`), so a contact's turn reaches
+ * only its own chat's images; copied as the receiving bot's own, stored by
+ * no person, which the message claims as it is queued. A bot whose provider
+ * reads no images (GLM) is sent none: the message is refused, as your upload
+ * to it is. A copy whose message is never queued (the chain refused it) is
+ * no message's, and the daily sweep deletes it with its file.
  */
 @Injectable()
 export class BotPeerImagesResolver {
   constructor(
     @Inject(BOT_ATTACHMENT_REPOSITORY) private readonly attachments: BotAttachmentRepositoryPort,
     @Inject(BOT_ATTACHMENT_FILES) private readonly files: BotAttachmentFilesPort,
+    private readonly chatImages: BotChatImageResolver,
   ) {}
 
   async copy(
@@ -48,27 +50,19 @@ export class BotPeerImagesResolver {
     }
     const sources: { image: BotAttachmentEntity; data: Buffer }[] = [];
     for (const id of ids) {
-      const found = await this.attachments.findInConversation(
-        from.organizationId,
-        from.botId,
-        from.conversationId,
-        id,
-      );
-      if (found.isNone()) {
+      const found = await this.chatImages.find(from, id);
+      if (found.kind === 'missing') {
         return { refusal: promptText('bots/tools-peer-messages.refused-image-not-found', { id }) };
       }
-      const image = found.unwrap();
-      const data = viewableImage(image)
-        ? await this.files.read(image.storageKey).catch(() => null)
-        : null;
-      if (!data || !viewableImage({ mimeType: image.mimeType, sizeBytes: data.length })) {
+      const read = found.kind === 'found' ? await this.chatImages.read(found.image) : null;
+      if (read?.kind !== 'read') {
         return {
           refusal: promptText('bots/tools-peer-messages.refused-image-unreadable', {
-            name: image.name,
+            name: found.image.name,
           }),
         };
       }
-      sources.push({ image, data });
+      sources.push({ image: found.image, data: read.data });
     }
     const images: BotAttachment[] = [];
     for (const { image, data } of sources) {
