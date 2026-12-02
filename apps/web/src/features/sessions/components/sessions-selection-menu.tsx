@@ -7,14 +7,12 @@ import {
   DropdownMenuLabel,
   DropdownMenuPaneItem,
   DropdownMenuSeparator,
-  SearchList,
   type SearchListOption,
 } from '@oppenheimer/design-system-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-
-/** Where a right-click landed, in viewport pixels. */
-export type MenuPoint = { x: number; y: number };
+import type { MenuPoint } from '../hooks/use-session-selection';
+import { MoveProjectList } from './move-project-list';
 
 /**
  * The picked rows' right-click menu, opened at the pointer: the selection
@@ -95,19 +93,15 @@ export function SessionsSelectionMenu({
               {t('sessions.sidebar.moveTitle')}
             </DropdownMenuBack>
             <DropdownMenuSeparator />
-            <SearchList
+            <MoveProjectList
               size="sm"
-              className="-mx-1 -mb-1"
-              aria-label={t('sessions.sidebar.moveTitle')}
               options={moveOptions}
               value={currentProjectId}
-              onPick={(option) => {
+              onPick={(projectId) => {
                 onClose();
                 setPane('root');
-                onMove(option.value);
+                onMove(projectId);
               }}
-              searchPlaceholder={t('common.search.projects')}
-              emptyText={(query) => t('common.search.noMatch', { query })}
             />
           </>
         )}

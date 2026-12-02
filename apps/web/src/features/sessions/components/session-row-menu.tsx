@@ -7,12 +7,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   IconButton,
-  SearchList,
 } from '@oppenheimer/design-system-web';
 import { Ellipsis } from '@oppenheimer/design-system-web/icons';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { moveProjectOptions } from '../lib/session-groups';
+import { MoveProjectList } from './move-project-list';
 
 /** Which pane the menu shows: its first level, or one an item slid it to. */
 type Pane = 'root' | 'move' | 'notify';
@@ -131,19 +131,15 @@ export function SessionRowMenu({
           {projects.length === 0 ? (
             <DropdownMenuItem disabled>{t('sessions.sidebar.moveNone')}</DropdownMenuItem>
           ) : (
-            <SearchList
+            <MoveProjectList
               size="sm"
-              className="-mx-1 -mb-1"
-              aria-label={t('sessions.sidebar.moveTitle')}
               options={moveProjectOptions(t, projects, currentProjectId)}
               value={currentProjectId}
-              onPick={(option) => {
-                onMove(option.value);
+              onPick={(projectId) => {
+                onMove(projectId);
                 onOpenChange(false);
                 setPane('root');
               }}
-              searchPlaceholder={t('common.search.projects')}
-              emptyText={(query) => t('common.search.noMatch', { query })}
             />
           )}
         </>

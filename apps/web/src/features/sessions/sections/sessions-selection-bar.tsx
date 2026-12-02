@@ -6,7 +6,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   IconButton,
-  SearchList,
   SidebarListHead,
 } from '@oppenheimer/design-system-web';
 import { FolderInput, Pin, PinOff, Trash2, X } from '@oppenheimer/design-system-web/icons';
@@ -15,9 +14,14 @@ import { useMoveSession } from '@oppenheimer/frontend-consumer/react';
 import { notifySuccess } from '@oppenheimer/frontend-web';
 import { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type MenuPoint, SessionsSelectionMenu } from '../components/sessions-selection-menu';
+import { MoveProjectList } from '../components/move-project-list';
+import { SessionsSelectionMenu } from '../components/sessions-selection-menu';
 import { SessionPinsContext } from '../hooks/use-session-pins';
-import { useSelectedSessionIds, useSessionSelectionActions } from '../hooks/use-session-selection';
+import {
+  useSelectedSessionIds,
+  useSelectionMenuAt,
+  useSessionSelectionActions,
+} from '../hooks/use-session-selection';
 import { currentProjectOf, moveProjectOptions } from '../lib/session-groups';
 
 /**
@@ -39,21 +43,17 @@ export function SessionsSelectionBar({
   projects,
   onDelete,
   onWrite,
-  menuAt,
-  onMenuClose,
 }: {
   /** The rows the sidebar draws, filtered and searched. */
   sessions: SessionEntity[];
   projects: ProjectEntity[];
   onDelete: (sessions: SessionEntity[]) => void;
   onWrite: (error: Error | null) => void;
-  /** Where a right-click on a picked row asked for this bar's actions as a menu. */
-  menuAt: MenuPoint | null;
-  onMenuClose: () => void;
 }) {
   const { t } = useTranslation();
   const ids = useSelectedSessionIds();
-  const { keep, clear } = useSessionSelectionActions();
+  const { keep, clear, closeMenu } = useSessionSelectionActions();
+  const menuAt = useSelectionMenuAt();
   const pins = useContext(SessionPinsContext);
   const move = useMoveSession();
   const picked = sessions.filter((session) => ids.includes(session.id));
@@ -121,17 +121,13 @@ export function SessionsSelectionBar({
             <DropdownMenuLabel>{t('sessions.sidebar.moveTitle')}</DropdownMenuLabel>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
-          <SearchList
-            className="-mx-1 -mb-1"
-            aria-label={t('sessions.sidebar.moveTitle')}
+          <MoveProjectList
             options={moveOptions}
             value={current}
-            onPick={(option) => {
+            onPick={(projectId) => {
               setMoveOpen(false);
-              moveToId(option.value);
+              moveToId(projectId);
             }}
-            searchPlaceholder={t('common.search.projects')}
-            emptyText={(query) => t('common.search.noMatch', { query })}
           />
         </DropdownMenuContent>
       </DropdownMenu>
@@ -154,7 +150,7 @@ export function SessionsSelectionBar({
       </IconButton>
       <SessionsSelectionMenu
         at={menuAt}
-        onClose={onMenuClose}
+        onClose={closeMenu}
         count={picked.length}
         allPinned={allPinned}
         onPinToggle={togglePins}

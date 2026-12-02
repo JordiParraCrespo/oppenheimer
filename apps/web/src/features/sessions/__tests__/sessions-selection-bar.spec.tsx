@@ -48,6 +48,9 @@ function renderBar(picked: { id: string; projectId: string }[]) {
     setOrder: () => {},
     keep: () => {},
     clear: () => {},
+    menuAt: () => null,
+    openMenu: () => {},
+    closeMenu: () => {},
   };
   render(
     <SessionSelectionContext.Provider value={store}>
@@ -56,8 +59,6 @@ function renderBar(picked: { id: string; projectId: string }[]) {
         projects={projects}
         onDelete={() => {}}
         onWrite={() => {}}
-        menuAt={null}
-        onMenuClose={() => {}}
       />
     </SessionSelectionContext.Provider>,
   );
