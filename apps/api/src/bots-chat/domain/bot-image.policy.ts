@@ -5,7 +5,8 @@ import { promptText } from './bot-prompt-text.policy';
  * What a turn is told of an earlier message's images: a
  * turn is sent only its own message's images, so an earlier message of
  * yours that carried some says so in its text, with their ids, which
- * `view_image` loads again; one of the bot's says which it showed
+ * `view_image` loads again (another bot's message says so after its
+ * envelope, in `note`); one of the bot's says which it showed
  * (`show_image`). The history itself (`botHistory`) reads back whatever text
  * it is given.
  */
@@ -20,6 +21,11 @@ export function withEarlierImages(
     botReaction: message.botReaction ?? null,
   };
   if (attachments.length === 0) return { role, content, event, steps, ...reactions };
+  if (role === 'event') {
+    // Another bot's images: the note stays outside the words its envelope quotes.
+    const note = event?.kind === 'bot_message' ? imagesNote(attachments, canView) : undefined;
+    return { role, content, event, steps, ...reactions, ...(note && { note }) };
+  }
   const note =
     role === 'user'
       ? imagesNote(attachments, canView)

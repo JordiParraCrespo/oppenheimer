@@ -212,7 +212,7 @@ describe('SendBotPeerMessageCommandHandler', () => {
     const { asking, grace, turns, images, send } = setup({ images: { images: [shot] } });
     const result = await send('Here is the screenshot', { imageIds: ['src-1'] });
     expect(result).toMatchObject({ sent: true });
-    expect(images.copy).toHaveBeenCalledWith(asking, grace.id, ['src-1']);
+    expect(images.copy).toHaveBeenCalledWith(asking, grace, ['src-1']);
     const [, message] = turns.enqueueFromBot.mock.calls[0];
     expect(message.attachments).toEqual([shot]);
   });

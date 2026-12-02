@@ -16,6 +16,7 @@ export type PromptId =
   | "bots/tools-peer-messages.refused-chain-gone"
   | "bots/tools-peer-messages.refused-no-key"
   | "bots/tools-peer-messages.refused-image-not-found"
+  | "bots/tools-peer-messages.refused-images-unread"
   | "bots/tools-peer-messages.refused-image-unreadable"
   | "bots/tools-peer-messages.refused-secret"
   | "bots/tools-peer-messages.answer-stopped"
@@ -1511,6 +1512,7 @@ export interface PromptSlots {
   "bots/tools-peer-messages.chain-too-many": { asks: string; turnBudget: string };
   "bots/tools-peer-messages.refused-no-key": { name: string; provider: string };
   "bots/tools-peer-messages.refused-image-not-found": { id: string };
+  "bots/tools-peer-messages.refused-images-unread": { name: string; provider: string };
   "bots/tools-peer-messages.refused-image-unreadable": { name: string };
   "bots/tools-peer-messages.refused-secret": { kind: string };
   "bots/tools-peer-messages.no-key-for-provider": { label: string; usable: string };
@@ -2173,6 +2175,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "bots/tools-peer-messages.refused-chain-gone": "The request this belongs to was cleared from the chat it started in, so no more bots are messaged for it.",
   "bots/tools-peer-messages.refused-no-key": "{{name}} runs on {{provider}}, and the workspace has no {{provider}} key, so it could not answer. Tell the person; they can add the key in Settings → Model providers.",
   "bots/tools-peer-messages.refused-image-not-found": "Not sent: no image {{id}} in this chat. Use an id from a note on a message of this chat.",
+  "bots/tools-peer-messages.refused-images-unread": "Not sent: {{name}} runs on {{provider}}, whose models read no images. Send the message without image_ids, describing what the images show, and tell the person {{name}} could not be sent them.",
   "bots/tools-peer-messages.refused-image-unreadable": "Not sent: the image \"{{name}}\" could not be read from storage, or is not an image another bot can take. Send the message without it and say so.",
   "bots/tools-peer-messages.refused-secret": "Not sent: the message contains what looks like {{kind}}. Credentials never travel between bots. Remove it and send again; if the other bot needs access, the person connects it in Settings.",
   "bots/tools-peer-messages.answer-stopped": "It was stopped before it answered.",

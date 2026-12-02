@@ -1,5 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { BotAttachment } from '@oppenheimer/shared';
+import {
+  BOT_PROVIDER_CATALOG,
+  type BotAttachment,
+  type BotProvider,
+  botTakesImages,
+} from '@oppenheimer/shared';
 import { BOT_ATTACHMENT_FILES, BOT_ATTACHMENT_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotAttachmentRepositoryPort } from '../database/bot-attachment.repository.port';
 import { BotAttachmentEntity } from '../domain/bot-attachment.entity';
@@ -15,7 +20,8 @@ export type BotPeerImagesResult = { images: BotAttachment[] } | { refusal: strin
  * image a message of the sender's conversation carries (as `view_image`
  * finds it), so a contact's turn reaches only its own chat's images, copied
  * as the receiving bot's own, stored by no person, which the message claims
- * as it is queued. A copy whose message is never queued (the chain refused
+ * as it is queued. A bot whose provider reads no images (GLM) is sent
+ * none: the message is refused, as your upload to it is. A copy whose message is never queued (the chain refused
  * it) is no message's, and the daily sweep deletes it with its file.
  */
 @Injectable()
@@ -27,11 +33,19 @@ export class BotPeerImagesResolver {
 
   async copy(
     from: { organizationId: string; botId: string; conversationId: string },
-    toBotId: string,
+    to: { id: string; name: string; provider: BotProvider },
     imageIds: readonly string[],
   ): Promise<BotPeerImagesResult> {
     const ids = [...new Set(imageIds)];
     if (ids.length === 0) return { images: [] };
+    if (!botTakesImages(to.provider)) {
+      return {
+        refusal: promptText('bots/tools-peer-messages.refused-images-unread', {
+          name: to.name,
+          provider: BOT_PROVIDER_CATALOG[to.provider].label,
+        }),
+      };
+    }
     const sources: { image: BotAttachmentEntity; data: Buffer }[] = [];
     for (const id of ids) {
       const found = await this.attachments.findInConversation(
@@ -58,7 +72,7 @@ export class BotPeerImagesResolver {
     }
     const images: BotAttachment[] = [];
     for (const { image, data } of sources) {
-      images.push(await this.store(image, data, toBotId));
+      images.push(await this.store(image, data, to.id));
     }
     return { images };
   }

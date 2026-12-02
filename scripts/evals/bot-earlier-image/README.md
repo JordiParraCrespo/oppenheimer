@@ -45,7 +45,7 @@ pnpm eval:bot-earlier-image --case which-product --runs 1
 | 2026-11-28 | claude-sonnet-5-5 | before (no `view_image`, the old note) | 2/6: both follow-ups asked for the image again |
 | 2026-11-28 | claude-sonnet-5-5 | the old note, `view_image` offered | 5/6: one look it did not need |
 | 2026-11-28 | claude-sonnet-5-5 | after | 9/9 |
-| 2026-12-02 | claude-sonnet-5-5 | `image_ids` on `message_bot`/`ask_bot` | 11/12; `forward-to-bot` 3/3, one look `nothing-to-look-at` did not need |
+| 2026-12-02 | claude-sonnet-5-5 | `image_ids` on `message_bot`/`ask_bot` | 11/12, then 12/12 after the review fixes; `forward-to-bot` 3/3 both times |
 
 The report came from a bot on GPT-6.2 Sol, which this eval cannot run
 without an OpenAI transport.

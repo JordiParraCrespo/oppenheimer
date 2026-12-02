@@ -62,7 +62,7 @@ export class SendBotPeerMessageCommandHandler
       return refused(PEER_REFUSALS.noKey(target.name, BOT_PROVIDER_CATALOG[target.provider].label));
     }
     if (!asking.requestedByUserId) return refused(PEER_REFUSALS.noAccount);
-    const images = await this.images.copy(asking, target.id, command.imageIds);
+    const images = await this.images.copy(asking, target, command.imageIds);
     if ('refusal' in images) return refused(images.refusal);
     const turn = BotTurnEntity.queueFromBot(asking, {
       botId: target.id,

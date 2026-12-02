@@ -28,6 +28,32 @@ describe('withEarlierImages', () => {
     expect(imagesNote([{ name: 'b.png' }, { name: 'c.png' }], true)).toContain('2 images');
   });
 
+  it("keeps the ids of another bot's images after its envelope, never inside the words it quotes", () => {
+    const image = { id: '9d8c7b6a-5e4f-4a3b-9c2d-1e0f9a8b7c6d', name: 'screenshot.jpg' };
+    const [entry] = botHistory(
+      [
+        withEarlierImages(
+          {
+            role: 'event',
+            content: 'The feedback screenshot.',
+            event: {
+              kind: 'bot_message',
+              fromBotId: 'ada',
+              fromBotName: 'Ada',
+              expectsReply: false,
+            },
+            attachments: [image],
+          },
+          true,
+        ),
+      ],
+      null,
+    );
+    const note = imagesNote([image], true);
+    expect(entry.text.endsWith(`</bot_message>\n\n${note}`)).toBe(true);
+    expect(note).toContain(`(image id ${image.id})`);
+  });
+
   it('names the images the bot showed, an image-only message of its own included', () => {
     const shown = withEarlierImages(
       {
