@@ -219,6 +219,24 @@ export interface CodingAgentLaunch {
   readonly always?: readonly string[];
   readonly model?: readonly string[];
   /**
+   * The model and its effort level go in a settings file of the agent's own,
+   * which the runner edits before each launch, rather than on its command
+   * line: for a CLI with no `--model`. The value names the file and how it is
+   * edited, which is the runner's code (`sessions/adapters/agentmodel`).
+   *
+   * `zcode`: `defaultModelSelection` in `~/.zcode/v2/provider_config.json`,
+   * which every new ZCode starts from. The provider saved there is kept,
+   * since which plan serves a model is the person's sign-in and not the
+   * catalog's, and only the model and its `reasoningLevel` change. With none
+   * saved yet, or when ZCode's own catalog on the host does not list the
+   * model under that provider (the Start plan has no GLM-5.3), nothing is
+   * written and ZCode starts on the model it had.
+   *
+   * The file is the host's, so the choice outlives the session: the next
+   * `zcode` the person starts by hand opens on it too.
+   */
+  readonly modelFile?: 'zcode';
+  /**
    * How the agent's own conversation is named and reopened, with
    * `<conversation>` substituted whole.
    *

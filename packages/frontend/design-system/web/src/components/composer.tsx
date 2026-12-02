@@ -14,6 +14,7 @@ import {
 import { cn } from '../lib/utils';
 import type { DictationSlot } from './chat-composer-extras';
 import { IconButton } from './icon-button';
+import { ICON_ON_CAPS } from '../internal/icon-on-caps';
 
 type ComposerAttachment = { id: string; name: string };
 
@@ -475,7 +476,8 @@ function ComposerChoices({
 
 /**
  * ComposerToolButton — the 28px text trigger in the composer's foot row: an
- * optional 14px leading mark, the label, a 12px chevron when it opens a menu.
+ * optional 14px leading mark set on the label's capitals (`ICON_ON_CAPS`),
+ * the label, a 12px chevron when it opens a menu.
  * Transparent at rest, the hover wash on hover and while its menu is open.
  * `tone="muted"` for a setting (permission level, effort) so the model, which
  * is the engine, reads darkest; `tone="warning"` for the one setting that
@@ -511,12 +513,14 @@ function ComposerToolButton({
       )}
       {...props}
     >
-      {icon ? (
-        <span className="flex [&_svg:not([class*=size-])]:size-3.5 [&>[data-slot=agent-mark]]:text-inherit">
-          {icon}
-        </span>
-      ) : null}
-      <span className="truncate">{children}</span>
+      <span className="truncate">
+        {icon ? (
+          <span className={cn(ICON_ON_CAPS, 'mr-1.5 [&>[data-slot=agent-mark]]:text-inherit')}>
+            {icon}
+          </span>
+        ) : null}
+        {children}
+      </span>
       {chevron ? (
         <ChevronDownIcon className="size-3 opacity-60" strokeWidth={2.2} aria-hidden />
       ) : null}

@@ -172,12 +172,16 @@ function render() {
     const fields = [['command', JSON.stringify(agent.command)]];
     if (launch.always) fields.push(['always', goStrings(launch.always)]);
     if (launch.model) fields.push(['model', goStrings(launch.model)]);
+    if (launch.modelFile) fields.push(['modelFile', JSON.stringify(launch.modelFile)]);
     const defaultModel = agent.models.find((model) => model.default);
     if (defaultModel) fields.push(['defaultModel', JSON.stringify(defaultModel.id)]);
     if (launch.permission) fields.push(['permission', goLevels(launch.permission)]);
     if (launch.effort) {
       fields.push(['effort', `launchLevel${goLevel(launch.effort)}`]);
       if (launch.effort.unset) fields.push(['effortUnset', JSON.stringify(launch.effort.unset)]);
+      fields.push(['effortLevels', goEffortLevels(agent.models)]);
+    } else if (launch.modelFile && agent.models.some((model) => model.effort)) {
+      // The levels go in the settings file with the model, not on argv.
       fields.push(['effortLevels', goEffortLevels(agent.models)]);
     }
     if (launch.prompt) fields.push(['prompt', goStrings(launch.prompt)]);

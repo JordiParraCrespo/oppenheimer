@@ -26,8 +26,12 @@ to `SKILL.md`.
 - **Docs lie; the parser does not.** Guides and blog posts were wrong or stale
   more than once; every entry's values come from the argument parser and the
   TUI source at a named version.
-- **No `--model` means no models.** A strict parser exits on an unknown flag,
-  so a model the CLI cannot take must never reach argv (ZCode).
+- **No `--model` means no models on argv.** A strict parser exits on an
+  unknown flag, so a model the CLI cannot take must never reach argv (ZCode).
+  A CLI that starts from a model saved in its own settings can still be given
+  one there: `launch.modelFile`, written by the runner just before the launch,
+  keeping what only the person's sign-in knows (ZCode's plan provider). The
+  model ids came from the CLI's built-in catalog, not its docs.
 - **Send Ask even when the CLI defaults to permissive.** omp runs yolo by
   default; the console's Ask still means ask (`3b5d38192`). Pi has no
   approvals by design, so its entry has no `permission`.
