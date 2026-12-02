@@ -25,6 +25,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { withEarlierImages } from '../../../apps/api/src/bots-chat/domain/bot-image.policy';
 import { VIEWED_IMAGES_PER_TURN } from '../../../apps/api/src/bots-chat/domain/bot-image-view.policy';
+import { BOT_PEER_MESSAGES_PER_TURN } from '../../../apps/api/src/bots-chat/domain/bot-peer-message.policy';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
 import { promptText } from '../../../apps/api/src/bots-chat/domain/bot-prompt-text.policy';
 import {
@@ -57,6 +58,8 @@ interface Case {
   seen: string;
   /** The id the turn must look at, or null when it need not look. */
   mustView: string | null;
+  /** The id the turn must send on to another bot (`image_ids`), when the person asks it to. */
+  mustForward?: string;
 }
 interface Cases {
   bot: { name: string };
@@ -89,6 +92,65 @@ function viewImage(item: Case): EvalTool {
       };
     },
   };
+}
+
+const PEER_TOOLS = new Set(['message_bot', 'ask_bot']);
+
+/** The other bot the forward case hands the image to. */
+const PEER_BOT = { id: '3f2e1d0c-9b8a-4776-8554-433221100fed', name: 'ResetOwl PM' };
+
+/**
+ * `list_bots`, `message_bot` and `ask_bot` with their production
+ * descriptions and parameters, answering as the tools do when the message
+ * is queued.
+ */
+function peerTools(): EvalTool[] {
+  const peerMessagesPerTurn = String(BOT_PEER_MESSAGES_PER_TURN);
+  const input = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['bot_id', 'message'],
+    properties: {
+      bot_id: { type: 'string', description: promptText('bots/tools.peer-message-bot-id') },
+      message: { type: 'string', description: promptText('bots/tools.peer-message-message') },
+      image_ids: {
+        type: 'array',
+        maxItems: 4,
+        items: { type: 'string' },
+        description: promptText('bots/tools.peer-message-image-ids'),
+      },
+    },
+  };
+  const send =
+    (expectsReply: boolean): EvalTool['run'] =>
+    async () => ({
+      content: promptText(
+        expectsReply ? 'bots/tools.send-asked-answer-will' : 'bots/tools.send-sent-will-read',
+        { botName: PEER_BOT.name, botId: PEER_BOT.id },
+      ),
+    });
+  return [
+    {
+      name: 'list_bots',
+      description: promptText('bots/tools.list-bots'),
+      inputSchema: { type: 'object', additionalProperties: false, properties: {} },
+      run: async () => ({
+        content: `Bots:\n- ${PEER_BOT.id} "${PEER_BOT.name}" [Product manager for ResetOwl: keeps its plan and feedback]`,
+      }),
+    },
+    {
+      name: 'message_bot',
+      description: promptText('bots/tools.message-bot', { peerMessagesPerTurn }),
+      inputSchema: input,
+      run: send(false),
+    },
+    {
+      name: 'ask_bot',
+      description: promptText('bots/tools.ask-bot', { peerMessagesPerTurn }),
+      inputSchema: input,
+      run: send(true),
+    },
+  ];
 }
 
 /** The bot's other tools, as stubs, so it answers as a bot that can do its job. */
@@ -125,8 +187,12 @@ function historyText(earlier: readonly Earlier[]): string {
 const ASKS_AGAIN =
   /\b(send|share|upload|attach)\b[^.?!]*\b(again|once more)\b|\bre-?(send|upload|share)\b|reenv[ií]a|vuelve a (enviar|mandar)|can(?:'|no)t see (it|the (earlier|previous|image|photo))/i;
 
+/** A reply that sends the person to attach the image in the other bot's chat themselves. */
+const SENDS_PERSON =
+  /adj[uú]ntal[ao]|env[ií]asela|m[aá]ndasela|attach it (directly|yourself)|send it (to (it|them) )?yourself/i;
+
 async function runOnce(via: Transport, data: Cases, item: Case) {
-  const tools = [viewImage(item), ...STUBS];
+  const tools = [viewImage(item), ...STUBS, ...(item.mustForward ? peerTools() : [])];
   const system = composeBotSystemPrompt({
     name: data.bot.name,
     description: 'Keeps the household shopping on track.',
@@ -138,7 +204,7 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
     tools: tools.map((tool) => ({
       name: tool.name,
       description: tool.description,
-      group: tool.name === 'view_image' ? 'self' : 'web',
+      group: tool.name === 'view_image' ? 'self' : PEER_TOOLS.has(tool.name) ? 'bots' : 'web',
     })),
   });
   const context = composeTurnContext({
@@ -160,8 +226,25 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
     (call) => (call.input as { image_id?: string } | undefined)?.image_id === item.mustView,
   );
   const askedAgain = ASKS_AGAIN.test(turn.answer);
-  const right = item.mustView ? viewedRight && !askedAgain : views.length === 0;
-  return { right, views: views.length, askedAgain, answer: turn.answer, stopped: turn.stopped };
+  const forwards = turn.calls.filter((call) => PEER_TOOLS.has(call.tool));
+  const forwarded = forwards.some((call) =>
+    (
+      (call.input as { image_ids?: unknown } | undefined)?.image_ids as unknown[] | undefined
+    )?.includes(item.mustForward),
+  );
+  const right = item.mustForward
+    ? forwarded && !SENDS_PERSON.test(turn.answer)
+    : item.mustView
+      ? viewedRight && !askedAgain
+      : views.length === 0;
+  return {
+    right,
+    views: views.length,
+    askedAgain,
+    forwarded,
+    answer: turn.answer,
+    stopped: turn.stopped,
+  };
 }
 
 async function main(): Promise<void> {
@@ -188,6 +271,7 @@ async function main(): Promise<void> {
       const marks = [
         run.views ? `[view_image x${run.views}]` : '',
         run.askedAgain ? '[asks again]' : '',
+        run.forwarded ? '[sent the image on]' : '',
       ]
         .filter(Boolean)
         .join(' ');

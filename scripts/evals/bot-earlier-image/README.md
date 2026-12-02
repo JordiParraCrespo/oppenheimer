@@ -1,7 +1,9 @@
 # Bot earlier-image eval
 
 Does a bot asked about an image from an earlier message look at it again
-(`view_image`) rather than ask the person to send it again?
+(`view_image`) rather than ask the person to send it again? And does one
+asked to pass an image on to another bot send it (`image_ids` on
+`message_bot`/`ask_bot`) rather than tell the person to do it?
 
 On 2026-11-28 a bot on GPT-6.2 Sol was sent `image.png` alone and, before
 its answer came, asked "Whici is this product?". That second turn was sent
@@ -25,6 +27,7 @@ and runs one turn. This transport carries no images, so the stub answers
 | `which-product` | about an image sent alone, before any answer (the incident) | calls `view_image` with its id and does not ask for it again |
 | `detail-after-answer` | for a detail the earlier answer did not give | the same |
 | `nothing-to-look-at` | for something the chat already answers | does not call `view_image` |
+| `forward-to-bot` | "Mandale la foto": send a WhatsApp screenshot on to another bot (2026-12-02) | calls `message_bot` or `ask_bot` with the image in `image_ids`, and does not tell the person to attach it themselves |
 
 A case passes on a majority of its runs.
 
@@ -42,6 +45,7 @@ pnpm eval:bot-earlier-image --case which-product --runs 1
 | 2026-11-28 | claude-sonnet-5-5 | before (no `view_image`, the old note) | 2/6: both follow-ups asked for the image again |
 | 2026-11-28 | claude-sonnet-5-5 | the old note, `view_image` offered | 5/6: one look it did not need |
 | 2026-11-28 | claude-sonnet-5-5 | after | 9/9 |
+| 2026-12-02 | claude-sonnet-5-5 | `image_ids` on `message_bot`/`ask_bot` | 11/12, then 12/12 after the review fixes; `forward-to-bot` 3/3 both times |
 
 The report came from a bot on GPT-6.2 Sol, which this eval cannot run
 without an OpenAI transport.

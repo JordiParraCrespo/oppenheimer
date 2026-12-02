@@ -5,6 +5,7 @@ import {
   BOT_AVATAR_COLORS,
   BOT_DESCRIPTION_MAX,
   BOT_DOCUMENT_MAX,
+  BOT_MESSAGE_IMAGES_MAX,
   BOT_MESSAGE_MAX,
   BOT_NAME_MAX,
   BOT_PERMISSIONS,
@@ -136,6 +137,7 @@ export class BotPeerToolsFactory implements BotToolArea {
         fromBotId: context.botId,
         toBotId: input.bot_id,
         content: input.message,
+        imageIds: input.image_ids ?? [],
         expectsReply,
       }),
     );
@@ -469,6 +471,11 @@ const peerMessageInput = z.strictObject({
     .min(1)
     .max(BOT_MESSAGE_MAX)
     .describe(promptText('bots/tools.peer-message-message')),
+  image_ids: z
+    .array(z.uuid())
+    .max(BOT_MESSAGE_IMAGES_MAX)
+    .optional()
+    .describe(promptText('bots/tools.peer-message-image-ids')),
 });
 
 function summarizeBot(

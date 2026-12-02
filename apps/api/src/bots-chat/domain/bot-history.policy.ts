@@ -15,6 +15,11 @@ export interface HistoryMessage {
   reaction?: string | null;
   /** The bot's own reaction to a message of the person's; null or absent for none. */
   botReaction?: string | null;
+  /**
+   * Oppenheimer's note read after an event's envelope, outside the words it
+   * quotes: the images another bot's message carried (`withEarlierImages`).
+   */
+  note?: string;
 }
 
 /** What history keeps of one tool call: its name, input and how it ended. */
@@ -181,7 +186,10 @@ function reactionNotes(message: HistoryMessage): string[] {
  * inside its envelope, anything else as Oppenheimer's note.
  */
 function eventText(message: HistoryMessage): string {
-  if (message.event?.kind === 'bot_message') return peerMessageNote(message.event, message.content);
+  if (message.event?.kind === 'bot_message') {
+    const note = peerMessageNote(message.event, message.content);
+    return message.note ? `${note}\n\n${message.note}` : note;
+  }
   if (message.event?.kind === 'bot_reply') return peerReplyNote(message.event, message.content);
   return eventNote(message.content);
 }

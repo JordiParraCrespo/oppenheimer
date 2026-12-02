@@ -37,6 +37,10 @@ type Options struct {
 	// Trust marks a folder as one the agent may work in; nil leaves the
 	// agent to ask.
 	Trust Trust
+	// ModelSettings puts a launch's model in the settings file of an agent
+	// that takes none on its command line (ZCode); nil leaves the agent on
+	// the model it had.
+	ModelSettings ModelSettings
 	// Transcripts reads a session's first message off the agent's own
 	// transcript, for a session launched with no task, a teleported
 	// session's conversation and an agent's open question; nil reports
@@ -141,6 +145,7 @@ type Service struct {
 	env           func(domain.Session) map[string]string
 	gate          LaunchGate
 	trust         Trust
+	modelSettings ModelSettings
 	transcripts   Transcripts
 	statusLines   func(session string) string
 	remoteControl func() bool
@@ -174,7 +179,8 @@ func New(opts Options) (*Service, error) {
 		terminals: opts.Terminals, worktrees: opts.Worktrees,
 		store: opts.Store, publisher: publisher,
 		files: opts.Files, places: opts.Places, layout: opts.Layout, env: env, gate: opts.Gate, trust: opts.Trust,
-		transcripts: opts.Transcripts, statusLines: opts.StatusLine, remoteControl: opts.RemoteControl, tools: opts.Tools, own: opts.OwnInstructions, freePort: opts.FreePort, wrappers: opts.Wrappers, clients: opts.Clients, now: now,
+		modelSettings: opts.ModelSettings,
+		transcripts:   opts.Transcripts, statusLines: opts.StatusLine, remoteControl: opts.RemoteControl, tools: opts.Tools, own: opts.OwnInstructions, freePort: opts.FreePort, wrappers: opts.Wrappers, clients: opts.Clients, now: now,
 	}
 	if opts.Store != nil {
 		loaded, err := opts.Store.Load()
@@ -709,6 +715,7 @@ func (s *Service) decorate(launch *domain.Launch, agent domain.Agent, session do
 	}
 	s.brief(launch, agent, session)
 	s.trustFolder(agent, session.Cwd())
+	s.setModel(*launch, agent)
 }
 
 // remoteControlName is the name window 0's agent of session registers with
@@ -1320,6 +1327,17 @@ func (s *Service) holdLaunch(ctx context.Context, agent domain.Agent) (release f
 		return func() {}
 	}
 	return s.gate.Hold(ctx, command)
+}
+
+// setModel puts the launch's model in the agent's own settings file, for an
+// agent that takes none on its command line (domain.Launch.ModelSetting). A
+// failure leaves the agent on the model it had; the adapter logs it.
+func (s *Service) setModel(launch domain.Launch, agent domain.Agent) {
+	setting, ok := launch.ModelSetting(agent)
+	if !ok || s.modelSettings == nil {
+		return
+	}
+	_ = s.modelSettings.SetModel(agent, setting)
 }
 
 // trustFolder marks the folder a launch starts in as trusted, so the agent

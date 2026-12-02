@@ -16,7 +16,7 @@
 
 <!-- fragment: attached -->
 
-[Oppenheimer: the images with this message{{ids}}; to attach one to mail, give its id as chat_image.]
+[Oppenheimer: the images with this message{{ids}}; to attach one to mail, give its id as chat_image; to pass one to another bot, give its id in image_ids of message_bot or ask_bot.]
 
 <!-- fragment: slack-unread -->
 

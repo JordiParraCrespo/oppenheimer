@@ -5,6 +5,10 @@ import { None, Some } from 'oxide.ts';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
 import type { ModelProviderCredentialRepositoryPort } from '../../../../bots/database/model-provider-credential.repository.port';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
+import type {
+  BotPeerImagesResolver,
+  BotPeerImagesResult,
+} from '../../../application/bot-peer-images.resolver';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
 import type { BotChainState, BotChainVerdict } from '../../../domain/bot-chain.policy';
 import type { BotMessageEntity } from '../../../domain/bot-message.entity';
@@ -51,6 +55,8 @@ function setup(
     queued?: Awaited<ReturnType<BotTurnRepositoryPort['enqueueFromBot']>>;
     /** The chain's state, given the asking bot's and the target's ids. */
     chain?: (ids: { ada: string; grace: string }) => BotChainState;
+    /** What copying the images answers. */
+    images?: BotPeerImagesResult;
   } = {},
 ) {
   const ada = bot('Ada', 'glm');
@@ -90,13 +96,20 @@ function setup(
     enqueueFromBot,
   } satisfies Partial<BotTurnRepositoryPort>;
   const stream: BotStreamPort = { publish: vi.fn(async () => undefined), subscribe: vi.fn() };
+  const images = {
+    copy: vi.fn(async () => options.images ?? { images: [] }),
+  };
   const handler = new SendBotPeerMessageCommandHandler(
     lookup,
     credentials,
     turns as unknown as BotTurnRepositoryPort,
     stream,
+    images as unknown as BotPeerImagesResolver,
   );
-  const send = (content: string, overrides: Partial<{ fromBotId: string; toBotId: string }> = {}) =>
+  const send = (
+    content: string,
+    overrides: Partial<{ fromBotId: string; toBotId: string; imageIds: string[] }> = {},
+  ) =>
     handler.execute(
       new SendBotPeerMessageCommand({
         owner,
@@ -105,10 +118,11 @@ function setup(
         fromBotId: overrides.fromBotId ?? ada.id,
         toBotId: overrides.toBotId ?? grace.id,
         content,
+        imageIds: overrides.imageIds ?? [],
         expectsReply: true,
       }),
     );
-  return { ada, grace, asking, turns, stream, send, verdict: () => verdict };
+  return { ada, grace, asking, turns, stream, images, send, verdict: () => verdict };
 }
 
 describe('SendBotPeerMessageCommandHandler', () => {
@@ -191,5 +205,23 @@ describe('SendBotPeerMessageCommandHandler', () => {
     const deleted = setup({ queued: { outcome: 'missing' } });
     expect(await deleted.send('hi')).toEqual({ sent: false, refusal: 'Grace was deleted.' });
     expect(deleted.stream.publish).not.toHaveBeenCalled();
+  });
+
+  it("sends copies of the asking chat's images with the message, as the receiving bot's", async () => {
+    const shot = { id: randomUUID(), mimeType: 'image/png' as const, sizeBytes: 10, name: 'a.png' };
+    const { asking, grace, turns, images, send } = setup({ images: { images: [shot] } });
+    const result = await send('Here is the screenshot', { imageIds: ['src-1'] });
+    expect(result).toMatchObject({ sent: true });
+    expect(images.copy).toHaveBeenCalledWith(asking, grace, ['src-1']);
+    const [, message] = turns.enqueueFromBot.mock.calls[0];
+    expect(message.attachments).toEqual([shot]);
+  });
+
+  it('refuses a message whose image cannot be sent, and queues nothing', async () => {
+    const { turns, stream, send } = setup({ images: { refusal: 'Not sent: no image x' } });
+    const result = await send('see this', { imageIds: ['x'] });
+    expect(result).toEqual({ sent: false, refusal: 'Not sent: no image x' });
+    expect(turns.enqueueFromBot).not.toHaveBeenCalled();
+    expect(stream.publish).not.toHaveBeenCalled();
   });
 });

@@ -8,6 +8,7 @@ import { VIEWED_IMAGES_PER_TURN } from '../../domain/bot-image-view.policy';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
 import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
+import { BotChatImageResolver } from '../bot-chat-image.resolver';
 import { BotImageToolsFactory } from '../bot-image-tools.factory';
 import type { BotToolContext } from '../bot-tool.factory';
 
@@ -69,8 +70,10 @@ function setup(found: BotAttachmentEntity | null, bytes: Buffer | Error = PNG) {
     }),
   };
   const [tool] = new BotImageToolsFactory(
-    images as unknown as BotAttachmentRepositoryPort,
-    files as unknown as BotAttachmentFilesPort,
+    new BotChatImageResolver(
+      images as unknown as BotAttachmentRepositoryPort,
+      files as unknown as BotAttachmentFilesPort,
+    ),
     new BotAttachmentMapper(),
   ).definitions();
   if (!tool) throw new Error('no view_image');

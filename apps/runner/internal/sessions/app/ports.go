@@ -452,6 +452,14 @@ type Trust interface {
 	Trust(agent domain.Agent, dir string) error
 }
 
+// ModelSettings writes a launch's model, and its effort level, in the
+// settings file of an agent that takes neither on its command line, just
+// before the agent starts (domain.Launch.ModelSetting). Best-effort, as Trust
+// is: a file it cannot edit leaves the agent on the model it had.
+type ModelSettings interface {
+	SetModel(agent domain.Agent, setting domain.ModelSetting) error
+}
+
 // OwnInstructions reads what the person told an agent running in dir, in
 // its own config, that a launch would otherwise replace: Codex's
 // `developer_instructions`, which the runner's `-c` override of the same key

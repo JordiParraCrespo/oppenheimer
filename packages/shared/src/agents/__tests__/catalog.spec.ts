@@ -342,8 +342,9 @@ describe('launch mapping', () => {
         const { levels, default: fallback } = model.effort;
         expect(new Set(levels).size, `${id}/${model.id} repeats a level`).toBe(levels.length);
         expect(levels, `${id}/${model.id}`).toContain(fallback);
-        // A level is only as good as the agent's way of saying it.
-        expect(launch.effort, `${id} has levels but no spelling`).toBeDefined();
+        // A level is only as good as the agent's way of saying it: a flag, or
+        // the settings file the model goes in.
+        expect(launch.effort ?? launch.modelFile, `${id} has levels but no spelling`).toBeDefined();
       }
     }
   });
@@ -399,10 +400,13 @@ describe('launch mapping', () => {
   it('offers models the agent can be launched with, or none at all', () => {
     for (const id of CODING_AGENT_IDS) {
       const { models, launch } = CODING_AGENTS[id];
-      // A model list on an agent that takes no `--model` is a list nothing can
-      // be done with; the reverse — a `--model` with no list yet — is the
-      // discovery question still open, and is allowed.
-      if (models.length) expect(launch.model, `${id} lists models it cannot pass`).toBeDefined();
+      // A model list on an agent that takes no `--model` and has no settings
+      // file to put one in is a list nothing can be done with; the reverse — a
+      // `--model` with no list yet — is the discovery question still open, and
+      // is allowed.
+      if (models.length) {
+        expect(launch.model ?? launch.modelFile, `${id} lists models it cannot pass`).toBeDefined();
+      }
       // At most one default, or the picker has to choose between them.
       expect(models.filter((model) => model.default).length).toBeLessThanOrEqual(1);
       expect(new Set(models.map((model) => model.id)).size).toBe(models.length);

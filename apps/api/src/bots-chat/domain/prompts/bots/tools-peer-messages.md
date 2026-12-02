@@ -32,6 +32,18 @@ The request this belongs to was cleared from the chat it started in, so no more 
 
 {{name}} runs on {{provider}}, and the workspace has no {{provider}} key, so it could not answer. Tell the person; they can add the key in Settings → Model providers.
 
+<!-- fragment: refused-image-not-found -->
+
+Not sent: no image {{id}} in this chat. Use an id from a note on a message of this chat.
+
+<!-- fragment: refused-images-unread -->
+
+Not sent: {{name}} runs on {{provider}}, whose models read no images. Send the message without image_ids, describing what the images show, and tell the person {{name}} could not be sent them.
+
+<!-- fragment: refused-image-unreadable -->
+
+Not sent: the image "{{name}}" could not be read from storage, or is not an image another bot can take. Send the message without it and say so.
+
 <!-- fragment: refused-secret -->
 
 Not sent: the message contains what looks like {{kind}}. Credentials never travel between bots. Remove it and send again; if the other bot needs access, the person connects it in Settings.

@@ -67,7 +67,7 @@ func TestLaunchArgsMirrorTheCatalog(t *testing.T) {
 // `zcode` exits on an unknown command. Its permission is `--mode`, and a
 // restart sends no `--continue`, which exits when ZCode saved nothing yet.
 func TestZCodeTakesItsModeAndNeitherATaskNorAModel(t *testing.T) {
-	got := Launch{Model: "glm-5.3", Permission: "ask", Prompt: "fix the picker"}.Args(AgentZCode)
+	got := Launch{Model: "GLM-5.3", Effort: "high", EffortIsLevel: true, Permission: "ask", Prompt: "fix the picker"}.Args(AgentZCode)
 	want := []string{"--mode", "build"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("zcode argv = %q, want %q", got, want)
@@ -76,6 +76,29 @@ func TestZCodeTakesItsModeAndNeitherATaskNorAModel(t *testing.T) {
 	want = []string{"--mode", "yolo"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("reopened zcode argv = %q, want %q", got, want)
+	}
+}
+
+// ZCode's model goes in its settings file instead (ModelSetting): the
+// catalog's ids only, so a caller's string never reaches the file, with the
+// level kept only when the model offers it, and nothing for a launch that
+// named no model, whose host keeps the model it had.
+func TestZCodesModelIsASettingForItsListedModelsOnly(t *testing.T) {
+	got, ok := Launch{Model: "GLM-5.3", Effort: "low", EffortIsLevel: true}.ModelSetting(AgentZCode)
+	want := ModelSetting{File: "zcode", Model: "GLM-5.3", Level: "low", Levels: []string{"low", "high", "max"}}
+	if !ok || !reflect.DeepEqual(got, want) {
+		t.Fatalf("setting = %+v %v, want %+v", got, ok, want)
+	}
+	if got, _ := (Launch{Model: "GLM-5.2", Effort: "low", EffortIsLevel: true}).ModelSetting(AgentZCode); got.Level != "" {
+		t.Fatalf("GLM-5.2 offers no low, got level %q", got.Level)
+	}
+	for _, launch := range []Launch{{}, {Model: "GLM-9-made-up"}} {
+		if _, ok := launch.ModelSetting(AgentZCode); ok {
+			t.Fatalf("%+v wrote a setting", launch)
+		}
+	}
+	if _, ok := (Launch{Model: "claude-opus-5-5"}).ModelSetting(AgentClaude); ok {
+		t.Fatal("Claude Code takes its model on argv")
 	}
 }
 
