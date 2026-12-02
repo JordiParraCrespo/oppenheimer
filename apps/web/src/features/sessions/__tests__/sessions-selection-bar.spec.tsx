@@ -22,8 +22,12 @@ vi.mock('react-i18next', () => ({
 const mutateAsync = vi.fn(async () => {});
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useMoveSession: () => ({ mutateAsync, isPending: false }),
+  useMutedSessionAlerts: () => [new Set<string>(), () => {}],
 }));
-vi.mock('@oppenheimer/frontend-web', () => ({ notifySuccess: vi.fn() }));
+vi.mock('@oppenheimer/frontend-web', async (original) => ({
+  ...(await original<typeof import('@oppenheimer/frontend-web')>()),
+  notifySuccess: vi.fn(),
+}));
 
 afterEach(() => {
   cleanup();

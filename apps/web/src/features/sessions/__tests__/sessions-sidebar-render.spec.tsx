@@ -264,6 +264,29 @@ describe('SessionsSidebar', () => {
     window.localStorage.clear();
   });
 
+  /**
+   * Notifications & read marks every picked row at once, the right-clicked
+   * one included, rather than only the row under the pointer.
+   */
+  it('marks every picked row unread from the selection menu', () => {
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'bravo' }), { metaKey: true });
+    });
+    act(() => {
+      fireEvent.contextMenu(screen.getByRole('button', { name: 'delta' }));
+    });
+    act(() => {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'sessions.sidebar.notifyTitle' }));
+    });
+    act(() => {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'sessions.sidebar.markUnread' }));
+    });
+    expect(
+      JSON.parse(window.localStorage.getItem('oppenheimer.sidebar.unread') ?? '[]').sort(),
+    ).toEqual(['bravo', 'delta']);
+    window.localStorage.clear();
+  });
+
   /** The half-typed word is the search box's; only the settled one reaches the list. */
   it('renders no row while typing, and the matching row once when typing settles', () => {
     vi.useFakeTimers();
