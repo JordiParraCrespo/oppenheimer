@@ -9,6 +9,7 @@ import { deliverSteers, failed, guardTurn, messageParts, runTool, ToolCallData }
 import { CodexLimitsRecorder } from './codex-limits';
 import { TurnCompactor } from './openai-compaction';
 import { OpenAiEventTranslator, type OpenAiStreamEvent } from './openai-events';
+import { ThoughtSignatures } from './thought-signatures';
 
 /**
  * A non-strict tool's parameters as the SDK types them. The SDK sends the
@@ -97,6 +98,12 @@ export interface ResponsesEndpoint {
    * output as text only, so the SDK sends its words.
    */
   chatCompletions?: true;
+  /**
+   * The endpoint signs its tool calls (Gemini's thought signatures) and
+   * refuses a turn's next step without them: the turn's requests go through
+   * a `fetch` that carries each signature from the answer to the replay.
+   */
+  thoughtSignatures?: true;
 }
 
 /**
@@ -147,13 +154,16 @@ export class OpenAiBotEngine extends BotEngine {
     // An endpoint that reports the plan's windows is fetched through a
     // recorder that reads each answer's headers on the way past.
     const limits = endpoint.reportsPlanLimits ? new CodexLimitsRecorder() : null;
-    const modelProvider = limits
+    const through =
+      limits?.fetch ?? (endpoint.thoughtSignatures ? new ThoughtSignatures().fetch : null);
+    const modelProvider = through
       ? new sdk.OpenAIProvider({
           openAIClient: new (await import('openai')).default({
             apiKey: request.apiKey,
             ...(baseUrl ? { baseURL: baseUrl } : {}),
-            fetch: limits.fetch,
+            fetch: through,
           }),
+          ...(endpoint.chatCompletions ? { useResponses: false } : {}),
         })
       : new sdk.OpenAIProvider({
           apiKey: request.apiKey,

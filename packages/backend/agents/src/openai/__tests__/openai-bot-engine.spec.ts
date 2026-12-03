@@ -27,7 +27,12 @@ interface ToolOptions {
 
 /** What the adapter handed the SDK for one run. */
 interface Seen {
-  provider: { apiKey?: string; baseURL?: string; useResponses?: boolean };
+  provider: {
+    apiKey?: string;
+    baseURL?: string;
+    useResponses?: boolean;
+    openAIClient?: { apiKey: string; baseURL: string };
+  };
   runner: { tracingDisabled?: boolean };
   agent: {
     instructions: string;
@@ -586,8 +591,10 @@ describe('OpenAiBotEngine', () => {
     );
     expect(run.seen).toMatchObject({
       provider: {
-        apiKey: KEY,
-        baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+        openAIClient: {
+          apiKey: KEY,
+          baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+        },
         useResponses: false,
       },
       agent: { modelSettings: { reasoning: { effort: 'medium' } } },

@@ -5,7 +5,9 @@
  * the SDK in Chat Completions mode sends the turn to `/chat/completions`
  * with the key, the effort as `reasoning_effort` and no cache key, runs our
  * tool and sends its output back as a `tool` message, and that the stream
- * comes out as the engine's events, usage included.
+ * comes out as the engine's events, usage included; and that the thought
+ * signature Gemini puts on a tool call goes back on that call, which the
+ * SDK's stream alone drops.
  */
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -51,6 +53,7 @@ const callTool = stream(
           id: 'call_1',
           type: 'function',
           function: { name: 'get_time', arguments: '{"zone":"UTC"}' },
+          extra_content: { google: { thought_signature: 'signature-placeholder' } },
         },
       ],
     },
@@ -135,6 +138,16 @@ describe('GeminiBotEngine on the Agents SDK', () => {
         });
         expect(request.body).not.toHaveProperty('prompt_cache_key');
       }
+      // Gemini refuses the step after a tool call whose signature did not come back.
+      const replayed = (
+        requests[1].body.messages as { role: string; tool_calls?: unknown[] }[]
+      ).find((message) => message.role === 'assistant' && message.tool_calls);
+      expect(replayed?.tool_calls).toEqual([
+        expect.objectContaining({
+          id: 'call_1',
+          extra_content: { google: { thought_signature: 'signature-placeholder' } },
+        }),
+      ]);
       expect(requests[1].body.messages).toContainEqual({
         role: 'tool',
         tool_call_id: 'call_1',

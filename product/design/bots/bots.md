@@ -2899,7 +2899,9 @@ The decisions it produced:
   time and has not opened it to others yet. The engine is the
   OpenAI one in Chat Completions mode, since Google's OpenAI-compatible
   endpoint serves no Responses API: a turn sends no `prompt_cache_key`, and
-  a tool's images reach the model as their words only. It offers Gemini 4
+  a tool's images reach the model as their words only. The thought
+  signature Gemini puts on a tool call is carried back on that call in the
+  turn's next request, which Gemini refuses without it. It offers Gemini 4
   Argon (the default), Gemini 4 Hydrogen and Gemini 3.8 Flash, each low to
   high, medium by default; Neon and Carbon are a plan sign-in's models and
   are not offered. It comes after Grok and before GLM in the fallback

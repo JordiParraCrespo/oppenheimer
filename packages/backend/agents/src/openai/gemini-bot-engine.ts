@@ -18,6 +18,7 @@ export class GeminiBotEngine extends OpenAiBotEngine {
       baseUrl: request.baseUrl ?? GEMINI_OPENAI_URL,
       modelSettings: {},
       chatCompletions: true,
+      thoughtSignatures: true,
     };
   }
 }
