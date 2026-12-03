@@ -10,6 +10,8 @@ paths:
 
 Each rule below was written after finding the thing it forbids in this repo.
 The linter is the check; this file is the list.
+What a screen should show and say, before any markup, is
+[`interface-design.md`](./interface-design.md).
 
 ## Reach for the design system before writing markup
 
