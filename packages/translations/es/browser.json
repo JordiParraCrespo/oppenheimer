@@ -4006,7 +4006,6 @@
         "searchStatuses": "Buscar estados"
       },
       "reorder": "Reordenar {{title}}",
-      "withAgents": "Con agentes",
       "mark": {
         "waiting": "te espera",
         "failed": "falló",
