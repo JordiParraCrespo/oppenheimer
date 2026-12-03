@@ -7,6 +7,7 @@ import {
 import { SlidersVertical } from '@oppenheimer/design-system-web/icons';
 import { LoadingStatus, SidebarSearchField } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
+import { InboxMenuToggle } from './inbox-menu-toggle';
 
 /**
  * The list column while the Inbox loads: its head written with no count and
@@ -19,7 +20,7 @@ export function InboxListSkeleton() {
   return (
     <div aria-busy className="flex min-h-0 flex-1 flex-col">
       <LoadingStatus />
-      <InboxListHead title={t('inbox.title')}>
+      <InboxListHead leading={<InboxMenuToggle />} title={t('inbox.title')}>
         <IconButton size="sm" variant="quiet" aria-label={t('inbox.filter.label')} disabled>
           <SlidersVertical />
         </IconButton>

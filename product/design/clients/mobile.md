@@ -25,6 +25,14 @@ review from a phone.
   Account a sheet from the avatar on every tab. Account works (who is signed
   in, light or dark, language, sign out); the five sections say they are
   coming. Each fills in a slice of its own.
+- **Three tabs** (2026-12-02): the tab bar holds Plan, Sessions and
+  Employees, in the console's phone order (its fourth, the Inbox, has no
+  screen here yet). Automations and Pull requests are a menu drawer that
+  slides in from the left and pushes the tab aside, opened from the menu
+  button at the top of every tab or a swipe there; each place is pushed over
+  the tabs with the system's large title. The account's avatar moves from
+  the tabs to the drawer's foot and still opens Account. Replaces the five
+  tabs above.
 - **Push is its own slice**, after the shell: it needs device tokens on the
   API and Expo's push service.
 - **Native Liquid Glass, wherever the platform has it** (2026-11-15). The

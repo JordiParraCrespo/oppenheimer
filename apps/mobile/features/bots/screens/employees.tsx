@@ -1,4 +1,4 @@
-import { AccountButton, TabScreen } from '@oppenheimer/frontend-mobile';
+import { MenuButton, TabScreen } from '@oppenheimer/frontend-mobile';
 import { useTranslation } from 'react-i18next';
 import { EmployeesList } from '../sections/employees-list';
 
@@ -7,7 +7,7 @@ export function EmployeesScreen() {
   const { t } = useTranslation();
 
   return (
-    <TabScreen title={t('nav.employees')} trailing={<AccountButton href="/account" />}>
+    <TabScreen title={t('nav.employees')} leading={<MenuButton />}>
       <EmployeesList />
     </TabScreen>
   );

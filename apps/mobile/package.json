@@ -66,6 +66,7 @@
     "react-i18next": "^17.0.14",
     "react-native": "0.86.3",
     "react-native-css-interop": "^0.2.6",
+    "react-native-drawer-layout": "~4.2.13",
     "react-native-gesture-handler": "~2.32.0",
     "react-native-mmkv": "4.3.2",
     "react-native-nano-icons": "0.2.1",

@@ -47,7 +47,14 @@
   second sidebar (`../automations/automations.md`). Since 2026-10-25 the console opens (`/`, and every
   "go to the console" after sign-in, onboarding or Settings) on the rail's
   first item: Employees by default, or whichever item the reader dragged
-  to the top. A session is shown in the session pane under either
+  to the top. Since 2026-12-02, on a phone (under 768px) the rail's
+  floating tab bar holds four, always in this order whatever the reader
+  dragged: Inbox, Plan, Sessions, Employees. Pull requests, Automations and
+  Artifacts are the phone's menu, at the head of the sidebar, which on a
+  phone is a drawer that pushes the page aside (its edge stays in view, a
+  tap there closes it), with the account's avatar and New session at its
+  foot. Every screen opens it (the Inbox, which has no sidebar, from its
+  list's head). A session is shown in the session pane under either
   list: opened from a run, it keeps the automations list beside it, at
   `/automations/$automationId/sessions/$sessionId` (`../automations/automations.md`) — the head reads Projects with the
   count and the filter menu, a live search box

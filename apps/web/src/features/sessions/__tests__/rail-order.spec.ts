@@ -8,6 +8,7 @@ import {
   rememberRailOrder,
   storedRailOrder,
 } from '../lib/rail-landing';
+import { PHONE_MENU, PHONE_TABS } from '../lib/rail-order';
 
 /**
  * The rail's order a reader dragged comes back on the next visit; anything
@@ -109,5 +110,18 @@ describe('useRailOrder', () => {
     act(() => result.current.handlers.onDragStart({ id: 'plan', data: {} }));
     act(() => result.current.handlers.onDragCancel());
     expect(result.current.order).toEqual(DEFAULT);
+  });
+});
+
+describe("the phone's tab bar and menu", () => {
+  it('holds Inbox, Plan, Sessions and Employees in that order, whatever the rail order', () => {
+    // A fifth tab, or the order following a drag, crowds the bar again.
+    expect(PHONE_TABS.map((entry) => entry.id)).toEqual(['inbox', 'plan', 'sessions', 'bots']);
+  });
+
+  it('puts every other rail item in the menu, so none is unreachable on a phone', () => {
+    const shown = [...PHONE_TABS, ...PHONE_MENU].map((entry) => entry.id).sort();
+    expect(shown).toEqual(RAIL_ROUTES.map((item) => item.id).sort());
+    expect(PHONE_MENU.map((entry) => entry.id)).toEqual(['pulls', 'automations', 'artifacts']);
   });
 });
