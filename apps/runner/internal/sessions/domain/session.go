@@ -166,6 +166,10 @@ type Window struct {
 	Index int    `json:"index"`
 	Name  string `json:"name"`
 	Agent bool   `json:"agent"`
+	// Waiting marks a window whose agent was not on the host at launch: it
+	// shows how to install it and starts it once it is there
+	// (MissingAgentCommandLine), and takes no typed text meanwhile.
+	Waiting bool `json:"waiting,omitempty"`
 }
 
 // Session is the aggregate.

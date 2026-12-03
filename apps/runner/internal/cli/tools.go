@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"io"
-	"os/exec"
 	"text/tabwriter"
 
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
@@ -69,14 +68,14 @@ func installHintFor(platform hostdomain.Platform, name string) string {
 	return "install it with your package manager"
 }
 
-// agentOnHost says whether an agent's executable is on the runner's PATH,
-// which every session's pane inherits, and the command that would put it
-// there on this platform ("" for an agent the runner does not install here).
-// The command is spelled `oppenheimer-runner`, the name the install links
-// into ~/.local/bin: `runner` itself is on the runner's PATH alone, and a
-// person's shell profile may not keep it.
+// agentOnHost says whether an agent's executable is where a session's
+// window would find it (agentPath), and the command that would put it there
+// on this platform ("" for an agent the runner does not install here). The
+// command is spelled `oppenheimer-runner`, the name the install links into
+// ~/.local/bin: `runner` itself is on the runner's PATH alone, and a person's
+// shell profile may not keep it.
 func agentOnHost(ctx context.Context, platform func(context.Context) (hostdomain.Platform, string, error), command string) (installed bool, install string) {
-	if _, err := exec.LookPath(command); err == nil {
+	if agentPath(ctx, command) != "" {
 		return true, ""
 	}
 	kind, ok := hostdomain.InstallKindOf(command)

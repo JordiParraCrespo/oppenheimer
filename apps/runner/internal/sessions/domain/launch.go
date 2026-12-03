@@ -591,9 +591,14 @@ func (l Launch) CommandLine(agent Agent) string {
 // agent's executable, command, is not on this host. Launched as it is, the
 // pane would exit at once and take the whole session with it. Instead the
 // window says the agent is missing and how to install it (install, the
-// command to run, or "" when the runner installs nothing for it) in the
-// shell tab beside it, then waits: once command is there, line runs, with
-// everything the launch carried, the first task included.
+// command to run, or "" when the runner installs nothing for it) from the
+// terminal beside it, then waits: once ready, the runner's own answer, says
+// the agent is there and nothing is installing or updating it, line runs,
+// with everything the launch carried, the first task included. ready prints
+// where the agent is, which goes first on PATH: the person's shell may have
+// found it where the runner's PATH does not reach. With no ready, the window
+// asks sh, which cannot tell an install still being written from a finished
+// one.
 //
 // The window never runs a shell itself. Prompts, a bot's messages and a
 // child's report are typed into the agent's window; a shell there would run
@@ -611,7 +616,7 @@ func (l Launch) CommandLine(agent Agent) string {
 // down a pipe, which every shell spells the same way and which leaves no
 // quote for any of them to read. The pipe is sh's stdin, so the agent takes
 // its own from the terminal.
-func MissingAgentCommandLine(command, install, line string) string {
+func MissingAgentCommandLine(command, install string, ready []string, line string) string {
 	how := "Install it from the terminal beside this one, the way its own documentation says."
 	if install != "" {
 		how = "Install it from the terminal beside this one: " + install
@@ -627,15 +632,24 @@ func MissingAgentCommandLine(command, install, line string) string {
 	for i, text := range notice {
 		quoted[i] = shellQuote(text)
 	}
+	ask := "command -v " + shellQuote(command)
+	if len(ready) > 0 {
+		words := make([]string, len(ready))
+		for i, word := range ready {
+			words[i] = shellQuote(word)
+		}
+		ask = strings.Join(words, " ")
+	}
 	script := "trap true INT\n" +
 		"printf '%s\\n' " + strings.Join(quoted, " ") + "\n" +
 		"saved=$(stty -g </dev/tty 2>/dev/null)\n" +
 		"stty -echo -icanon min 1 </dev/tty 2>/dev/null\n" +
 		"cat </dev/tty >/dev/null &\n" +
 		"drop=$!\n" +
-		"until command -v " + shellQuote(command) + " >/dev/null 2>&1; do sleep 2; done\n" +
+		"until found=$(" + ask + " 2>/dev/null) && [ -n \"$found\" ]; do sleep 2; done\n" +
 		"kill \"$drop\" 2>/dev/null\n" +
 		`[ -n "$saved" ] && stty "$saved" </dev/tty 2>/dev/null` + "\n" +
+		`PATH="${found%/*}:$PATH"` + "\n" +
 		"exec " + line + " </dev/tty\n"
 	return "echo " + base64.StdEncoding.EncodeToString([]byte(script)) + " | base64 --decode | sh"
 }

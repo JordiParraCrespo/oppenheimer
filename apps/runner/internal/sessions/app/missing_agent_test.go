@@ -106,6 +106,12 @@ func TestAnAgentMissingFromTheHostWaitsBesideAShellTabToInstallItIn(t *testing.T
 	if line := terminals.Launches[session.Target(window.Index)].Command; missingAgentScript(line) != "" {
 		t.Fatalf("an installed codex runs %q, want codex itself", line)
 	}
+	// It launched, so it is running: a lookup that later misses it (the
+	// person's shell found it, the runner's PATH does not) refuses nothing.
+	installed["codex"] = false
+	if err := svc.Send(ctx, session.ID, window.Index, "fix it"); err != nil {
+		t.Fatalf("a codex that launched was refused a prompt: %v", err)
+	}
 	after, _ := svc.Get(session.ID)
 	shellTab("after opening codex", after.Windows, 1)
 

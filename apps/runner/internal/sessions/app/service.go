@@ -84,6 +84,11 @@ type Options struct {
 	// the runner installs nothing for it). A missing one is launched as
 	// domain.MissingAgentCommandLine. Nil takes every agent as there.
 	AgentOnHost func(command string) (installed bool, install string)
+	// AgentReady is the command a missing agent's window asks, every few
+	// seconds, whether to start it yet (domain.MissingAgentCommandLine): it
+	// prints where the agent is once it is there and nothing installs or
+	// updates it. Nil leaves the window to look for it on its own.
+	AgentReady func(command string) []string
 	// Rebooted says the host started after the session map was last
 	// saved: every session it holds as live was lost to that reboot, and a
 	// kept one is brought back (RecoverKept).
@@ -160,6 +165,7 @@ type Service struct {
 	wrappers      Wrappers
 	clients       TerminalClients
 	agentOnHost   func(command string) (installed bool, install string)
+	agentReady    func(command string) []string
 	now           func() time.Time
 }
 
@@ -186,7 +192,7 @@ func New(opts Options) (*Service, error) {
 		store: opts.Store, publisher: publisher,
 		files: opts.Files, places: opts.Places, layout: opts.Layout, env: env, gate: opts.Gate, trust: opts.Trust,
 		modelSettings: opts.ModelSettings,
-		transcripts:   opts.Transcripts, statusLines: opts.StatusLine, remoteControl: opts.RemoteControl, tools: opts.Tools, own: opts.OwnInstructions, freePort: opts.FreePort, wrappers: opts.Wrappers, clients: opts.Clients, agentOnHost: opts.AgentOnHost, now: now,
+		transcripts:   opts.Transcripts, statusLines: opts.StatusLine, remoteControl: opts.RemoteControl, tools: opts.Tools, own: opts.OwnInstructions, freePort: opts.FreePort, wrappers: opts.Wrappers, clients: opts.Clients, agentOnHost: opts.AgentOnHost, agentReady: opts.AgentReady, now: now,
 	}
 	if opts.Store != nil {
 		loaded, err := opts.Store.Load()
@@ -323,6 +329,7 @@ func (s *Service) OpenWindow(ctx context.Context, id string, in WindowInput) (do
 		}
 		window.Name = agent.CatalogID()
 	}
+	window.Waiting = missing
 	session.Windows = append(session.Windows, window)
 	if missing {
 		s.openInstallTab(ctx, &session)
@@ -818,7 +825,7 @@ func (s *Service) Restart(ctx context.Context, id string) (domain.Session, error
 	if err != nil {
 		return domain.Session{}, err
 	}
-	session.Windows = []domain.Window{{Index: 0, Name: string(session.Agent), Agent: true}}
+	session.Windows = []domain.Window{{Index: 0, Name: string(session.Agent), Agent: true, Waiting: missing}}
 	if missing {
 		s.openInstallTab(ctx, &session)
 	}
@@ -1343,7 +1350,8 @@ func (s *Service) commit(id string, apply func(cur domain.Session, known bool) (
 // commandLine is what a window runs to start agent: launch's own line, or,
 // when the agent is not on this host, one that says how to install it and
 // starts it once it is there (domain.MissingAgentCommandLine). missing says
-// which, so the caller opens the shell tab the notice points at.
+// which: the caller marks the window as waiting and opens the terminal the
+// notice points at.
 func (s *Service) commandLine(launch domain.Launch, agent domain.Agent) (line string, missing bool) {
 	line = launch.CommandLine(agent)
 	if line == "" || s.agentOnHost == nil {
@@ -1353,35 +1361,44 @@ func (s *Service) commandLine(launch domain.Launch, agent domain.Agent) (line st
 	if installed {
 		return line, false
 	}
-	return domain.MissingAgentCommandLine(agent.Command(), install, line), true
+	var ready []string
+	if s.agentReady != nil {
+		ready = s.agentReady(agent.Command())
+	}
+	return domain.MissingAgentCommandLine(agent.Command(), install, ready, line), true
 }
 
-// agentMissing refuses text for a window whose agent is not on this host.
-// That window waits for the agent and drops what is typed
-// (domain.MissingAgentCommandLine), so taking the text would report as sent
-// a message nothing reads. A shell tab, and a window whose agent is there,
-// take it as before.
+// agentMissing refuses text for a window still waiting for its agent. That
+// window drops what is typed (domain.MissingAgentCommandLine), so taking the
+// text would report as sent a message nothing reads. Once the agent is
+// there the window is marked as no longer waiting, and takes text as any
+// agent's window does; a shell, and a window that never waited, always do.
 func (s *Service) agentMissing(session domain.Session, window int) error {
-	if s.agentOnHost == nil {
+	open, ok := session.Window(window)
+	if !ok || !open.Waiting || s.agentOnHost == nil {
 		return nil
 	}
 	agent := session.Agent
 	if window != 0 {
-		open, ok := session.Window(window)
-		if !ok {
-			return nil
-		}
 		if agent, ok = domain.AgentFromCatalogID(open.Name); !ok {
 			return nil
 		}
 	}
 	command := agent.Command()
-	if command == "" {
-		return nil
-	}
 	installed, install := s.agentOnHost(command)
 	switch {
 	case installed:
+		s.commit(session.ID, func(cur domain.Session, known bool) (domain.Session, bool) {
+			if !known {
+				return cur, false
+			}
+			for i := range cur.Windows {
+				if cur.Windows[i].Index == window {
+					cur.Windows[i].Waiting = false
+				}
+			}
+			return cur, true
+		})
 		return nil
 	case install != "":
 		return domain.ErrNotReady.WithDetail("%s is not installed on this host; install it with %s", command, install)

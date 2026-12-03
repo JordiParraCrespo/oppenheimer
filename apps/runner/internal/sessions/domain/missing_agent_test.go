@@ -15,7 +15,7 @@ import (
 func TestAMissingAgentsLineHoldsNothingAShellCouldReadItsOwnWay(t *testing.T) {
 	task := `don't break "$HOME" \' \\ ; touch /tmp/x` + "\n`id`"
 	line := Launch{Prompt: task, Permission: "auto"}.CommandLine(AgentClaude)
-	got := MissingAgentCommandLine("claude", "oppenheimer-runner agents install claude", line)
+	got := MissingAgentCommandLine("claude", "oppenheimer-runner agents install claude", nil, line)
 	if !regexp.MustCompile(`^echo [A-Za-z0-9+/=]+ \| base64 --decode \| sh$`).MatchString(got) {
 		t.Fatalf("got %q, want only words, a pipe and base64", got)
 	}
@@ -24,7 +24,7 @@ func TestAMissingAgentsLineHoldsNothingAShellCouldReadItsOwnWay(t *testing.T) {
 // The agent's window never hands over a shell: prompts and a bot's messages
 // are typed there, and a shell would run them as commands.
 func TestAMissingAgentsWindowNeverRunsAShell(t *testing.T) {
-	script := missingAgentScript(t, MissingAgentCommandLine("claude", "oppenheimer-runner agents install claude", "claude"))
+	script := missingAgentScript(t, MissingAgentCommandLine("claude", "oppenheimer-runner agents install claude", nil, "claude"))
 	if strings.Contains(script, "SHELL") || strings.Contains(script, "/bin/sh") || strings.Contains(script, "bash") {
 		t.Fatalf("the window runs %q, want nothing that reads typed text as commands", script)
 	}
@@ -33,7 +33,7 @@ func TestAMissingAgentsWindowNeverRunsAShell(t *testing.T) {
 // An agent the runner does not install is not given a command to run that
 // would fail.
 func TestAMissingAgentWithNoInstallerSaysSoWithoutACommand(t *testing.T) {
-	script := missingAgentScript(t, MissingAgentCommandLine("hermes", "", "hermes"))
+	script := missingAgentScript(t, MissingAgentCommandLine("hermes", "", nil, "hermes"))
 	if strings.Contains(script, "agents install") || !strings.Contains(script, "its own documentation") {
 		t.Fatalf("got %q, want the documentation pointer and no install command", script)
 	}

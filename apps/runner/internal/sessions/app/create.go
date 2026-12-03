@@ -240,6 +240,7 @@ func (s *Service) create(ctx context.Context, in CreateInput, session domain.Ses
 			return err
 		}
 		if missing {
+			session.Windows[0].Waiting = true
 			s.openInstallTab(ctx, &session)
 		}
 		return nil

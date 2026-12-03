@@ -270,6 +270,13 @@ func New(version string) (*App, error) {
 		AgentOnHost: func(command string) (bool, string) {
 			return agentOnHost(context.Background(), system.New().Platform, command)
 		},
+		// The window that waits for it asks this runner when to start it.
+		AgentReady: func(command string) []string {
+			if executable := runnerExecutable(); executable != "" {
+				return []string{executable, "agents", "ready", command}
+			}
+			return nil
+		},
 		// A session nobody is asked to approve starts in a folder already
 		// trusted, rather than on a question in an empty terminal.
 		Trust: trust,
