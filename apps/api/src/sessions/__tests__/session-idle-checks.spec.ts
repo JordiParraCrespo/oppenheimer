@@ -184,6 +184,7 @@ describe('SessionIdleCheckScheduledDomainEventHandler', () => {
       organizationId: 'org-1',
       activitySeq: 4,
       quietSince: quietSince.toISOString(),
+      dueAt: quietSince.toISOString(),
       reason: 'quiet',
     });
     await handler.handle(event);
@@ -191,6 +192,25 @@ describe('SessionIdleCheckScheduledDomainEventHandler', () => {
       { sessionId: 's1', organizationId: 'org-1', activitySeq: 4 },
       new Date('2026-12-03T18:25:00.000Z'),
       event.metadata.correlationId,
+    );
+  });
+
+  // Regression: an outbox row staged before the deploy has only `dueAt`; reading it as
+  // `quietSince` gave NaN and dropped the check, so the reminder was never pushed.
+  it('still schedules an event staged before quietSince existed, at its dueAt', async () => {
+    const checks: SessionIdleChecksPort = { schedule: vi.fn().mockResolvedValue(undefined) };
+    const handler = new SessionIdleCheckScheduledDomainEventHandler(checks, 10);
+    await handler.handle({
+      aggregateId: 's1',
+      organizationId: 'org-1',
+      activitySeq: 4,
+      dueAt: '2026-12-03T18:30:00.000Z',
+      metadata: { correlationId: 'c1' } as SessionIdleCheckScheduledDomainEvent['metadata'],
+    });
+    expect(checks.schedule).toHaveBeenCalledWith(
+      { sessionId: 's1', organizationId: 'org-1', activitySeq: 4 },
+      new Date('2026-12-03T18:30:00.000Z'),
+      'c1',
     );
   });
 });

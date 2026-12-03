@@ -23,20 +23,35 @@ export class SessionIdleCheckScheduledDomainEventHandler {
   async handle(
     event: Pick<
       SessionIdleCheckScheduledDomainEvent,
-      'aggregateId' | 'organizationId' | 'activitySeq' | 'quietSince' | 'metadata'
-    >,
+      'aggregateId' | 'organizationId' | 'activitySeq' | 'metadata'
+    > &
+      Partial<Pick<SessionIdleCheckScheduledDomainEvent, 'quietSince' | 'dueAt'>>,
   ): Promise<void> {
-    const since = new Date(event.quietSince);
-    if (Number.isNaN(since.getTime())) return;
-    const due = idleCheckDueAt(since, this.unattendedAfterMinutes, event.activitySeq);
+    const at = this.dueAt(event);
+    if (at === null) return;
     await this.checks.schedule(
       {
         sessionId: event.aggregateId,
         organizationId: event.organizationId,
         activitySeq: event.activitySeq,
       },
-      due.at,
+      at,
       event.metadata.correlationId ?? null,
     );
+  }
+
+  /**
+   * From `quietSince` and the current setting; an event staged before
+   * `quietSince` existed carries only `dueAt`, its due time under the old
+   * threshold, which the check re-judges against the current one when it runs.
+   */
+  private dueAt(event: { activitySeq: number; quietSince?: string; dueAt?: string }): Date | null {
+    if (event.quietSince !== undefined) {
+      const since = new Date(event.quietSince);
+      if (Number.isNaN(since.getTime())) return null;
+      return idleCheckDueAt(since, this.unattendedAfterMinutes, event.activitySeq).at;
+    }
+    const legacy = new Date(event.dueAt ?? Number.NaN);
+    return Number.isNaN(legacy.getTime()) ? null : legacy;
   }
 }

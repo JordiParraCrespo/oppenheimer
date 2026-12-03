@@ -827,6 +827,11 @@ session" above, and nothing else:
   that runs before the current one is due is rescheduled for the current due
   time (a gap over a minute is no longer read as clock skew); one staged
   under a higher setting lists the session late, at its old time.
+- **Across the deploy.** The scheduling event carries `quietSince` and, for
+  one release, `dueAt` (set to `quietSince`): a row staged by the old code
+  is scheduled at its `dueAt`, and an old replica reading a new row stages a
+  check that runs at once and is rescheduled for the real due time, so
+  neither drops the push.
 - **Checks already queued at thirty minutes are harmless.** Each check
   recomputes from the policy when it runs: one whose activity epoch moved on
   (the session's next quiet period has its own check at ten minutes) is
