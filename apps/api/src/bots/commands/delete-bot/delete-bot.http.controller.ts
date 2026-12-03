@@ -42,8 +42,9 @@ export class DeleteBotHttpController {
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   @ApiProblemResponse({
     status: 409,
-    description: 'The bot answers on a Telegram bot, or is a WhatsApp number’s default',
-    code: ['BOTS_042', 'BOTS_043'],
+    description:
+      'The bot answers on a Telegram bot, is a WhatsApp number’s default, or is answering in a group chat',
+    code: ['BOTS_042', 'BOTS_043', 'BOTS_056'],
   })
   async delete(
     @CurrentAccessScope() scope: AccessScope,

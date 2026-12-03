@@ -5,8 +5,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * (`product/design/bots/group-chats.md`).
  *
  * - `bot_group_chat`: the room, a name and the person who made it, in the
- *   workspace. The sidebar lists a workspace's rooms, the latest line first
- *   (`IDX_bot_group_chat_recent`); `"lastLineAt"` starts as when it was
+ *   workspace. The sidebar lists the person's own rooms, the latest line
+ *   first (`IDX_bot_group_chat_recent`); `"lastLineAt"` starts as when it was
  *   made, so a room with no line yet sorts by that, and the index gives the
  *   order with no sort.
  * - `bot_group_chat_member`: who is in it, in the order they answer. One row
@@ -52,7 +52,7 @@ export class AddBotGroupChats1796307399798 implements MigrationInterface {
     );
     // The sidebar's list: a workspace's rooms, the latest line first.
     await queryRunner.query(
-      `CREATE INDEX "IDX_bot_group_chat_recent" ON bot_group_chat USING btree ("organizationId", "lastLineAt", id)`,
+      `CREATE INDEX "IDX_bot_group_chat_recent" ON bot_group_chat USING btree ("organizationId", "createdByUserId", "lastLineAt", id)`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_bot_group_chat_created_by" ON bot_group_chat USING btree ("createdByUserId")`,

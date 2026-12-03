@@ -134,12 +134,14 @@ export class BotGroupChatRoomResolver {
 
   /** The room's members that may answer in it, in its order: bots still there, made by its maker. */
   async botsOf(chat: BotGroupChatEntity): Promise<BotEntity[]> {
-    const bots: BotEntity[] = [];
-    for (const botId of chat.memberIds) {
-      const bot = await this.access.findBot(chat.organizationId, botId);
-      if (bot && bot.createdByUserId === chat.createdByUserId) bots.push(bot);
-    }
-    return bots;
+    // Read together: this runs under the room's lock, which every answer,
+    // edit and delete of the room waits on.
+    const found = await Promise.all(
+      chat.memberIds.map((botId) => this.access.findBot(chat.organizationId, botId)),
+    );
+    return found.filter(
+      (bot): bot is BotEntity => bot !== null && bot.createdByUserId === chat.createdByUserId,
+    );
   }
 
   /**

@@ -13,7 +13,7 @@ import {
 /** A group chat: the owner and several of their bots in one room (`1796307399798-AddBotGroupChats`). */
 @Entity('bot_group_chat')
 @Unique('UQ_bot_group_chat_organization_id', ['organizationId', 'id'])
-@Index('IDX_bot_group_chat_recent', ['organizationId', 'lastLineAt', 'id'])
+@Index('IDX_bot_group_chat_recent', ['organizationId', 'createdByUserId', 'lastLineAt', 'id'])
 @Index('IDX_bot_group_chat_created_by', ['createdByUserId'])
 @Check('CHK_bot_group_chat_name', `char_length(btrim(name)) > 0`)
 export class BotGroupChatOrmEntity {

@@ -14,7 +14,7 @@ export interface BotGroupChatTurns {
  * conversation in a room, where its turns there run.
  */
 export interface BotGroupChatRepositoryPort {
-  /** The workspace's rooms, the one with the latest line first; at most `limit`. */
+  /** The rooms the scope's person made, the one with the latest line first; at most `limit`. */
   findAll(scope: AccessScope, limit: number): Promise<BotGroupChatEntity[]>;
   findOne(scope: AccessScope, id: string): Promise<BotGroupChatEntity | null>;
   /** A worker's read, by the ids its job carries. */

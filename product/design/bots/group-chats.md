@@ -32,7 +32,7 @@ On 2026-12-03 the person asked for "groups with the bots" and chose:
   changing who is in it is one edit; a bot that leaves takes its part of
   the room with it (its conversation there and the turns in it) and the
   lines stay. A bot deleted leaves its rooms, and its lines stay with no
-  author; a room it leaves with fewer than two goes on with the rest.
+  author (not while it is answering in one: `BOTS_056`); a room it leaves with fewer than two goes on with the rest.
 - Deleting a room deletes its lines and every member's conversation in it.
   While a member is answering, the room is not deleted and that member is
   not taken out (`BOTS_056`): its answer would have nowhere to go.

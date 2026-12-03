@@ -182,6 +182,16 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
     // Documents, revisions and memory cascade with the bot (their composite
     // keys); a Telegram bot it answers on, a WhatsApp number it is the
     // default of, or a WhatsApp chat it answers in, holds it (`NO ACTION`).
+    // So does a turn of its in a group chat: deleted with it, it would leave
+    // the room waiting on an answer that never comes.
+    const [answering]: { busy: boolean }[] = await this.repository.query(
+      `SELECT EXISTS (
+          SELECT 1 FROM bot_turn
+           WHERE "organizationId" = $1 AND "botId" = $2 AND origin = 'group_chat'
+             AND status IN ('queued', 'running')) AS busy`,
+      [bot.organizationId, bot.id],
+    );
+    if (answering?.busy) return { boundTo: 'group_chat' };
     try {
       await this.repository.delete({ id: bot.id, organizationId: bot.organizationId });
       return 'deleted';

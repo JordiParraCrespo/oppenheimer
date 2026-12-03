@@ -631,6 +631,32 @@ describe('bots (integration)', () => {
     expect(await deleting(onWhatsapp)).toBe(onWhatsapp.id);
   });
 
+  // What breaks this: a bot deleted mid-answer in a group chat, its turn cascaded
+  // away, and the room left waiting on an answer that never comes.
+  it('refuses to delete a bot while it answers in a group chat with BOTS_056, and deletes it after', async () => {
+    const remove = new DeleteBotCommandHandler(new BotLookupResolver(bots), bots);
+    const bot = await create('Ada');
+    const [conversation]: { id: string }[] = await dataSource.query(
+      `INSERT INTO bot_conversation (id, "organizationId", "botId", kind)
+       VALUES ($2, $1, $2, 'console') RETURNING id`,
+      [organizationId, bot.id],
+    );
+    const [turn]: { id: string }[] = await dataSource.query(
+      `INSERT INTO bot_turn ("organizationId", "botId", provider, model, "conversationId", origin, status)
+       VALUES ($1, $2, 'glm', 'glm-4.6', $3, 'group_chat', 'running') RETURNING id`,
+      [organizationId, bot.id, conversation?.id],
+    );
+    await expect(
+      remove.execute(new DeleteBotCommand({ scope: scope(), botId: bot.id })),
+    ).rejects.toMatchObject({ code: 'BOTS_056' });
+    expect((await bots.findOneById(scope(), bot.id)).isSome()).toBe(true);
+
+    await dataSource.query(`UPDATE bot_turn SET status = 'completed' WHERE id = $1`, [turn?.id]);
+    expect(await remove.execute(new DeleteBotCommand({ scope: scope(), botId: bot.id }))).toBe(
+      bot.id,
+    );
+  });
+
   describe('skills', () => {
     const skill = (botId: string, name: string, organization = organizationId) =>
       BotSkillEntity.createNew({

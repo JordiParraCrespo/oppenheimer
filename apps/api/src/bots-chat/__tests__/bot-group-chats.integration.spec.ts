@@ -98,6 +98,29 @@ describe('bot group chats (integration)', () => {
     expect(await chats.findOne({ ...scope(), organizationId: randomUUID() }, chat.id)).toBeNull();
   });
 
+  // What breaks this: another person's rooms listed in the same workspace, or
+  // filling the page so the caller's own fall off it.
+  it("lists only the rooms the caller made, the latest first, not a workspace-mate's", async () => {
+    const mate = randomUUID();
+    await dataSource.query(
+      `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName") VALUES ($1, 'Bo', $2, 'Bo', 'Li')`,
+      [mate, `${mate}@example.com`],
+    );
+    const mine = await room();
+    const theirs = BotGroupChatEntity.createNew({
+      organizationId,
+      createdByUserId: mate,
+      name: 'Theirs',
+      memberIds: botIds.slice(1, 3),
+      now: new Date(),
+    });
+    await chats.insert(theirs);
+    expect((await chats.findAll(scope(), 1)).map((chat) => chat.id)).toEqual([mine.id]);
+    expect((await chats.findAll({ ...scope(), userId: mate }, 10)).map((chat) => chat.id)).toEqual([
+      theirs.id,
+    ]);
+  });
+
   // What breaks this: a page that repeats or skips a line, or names its members by name.
   it('pages lines newest first, by the line before', async () => {
     const chat = await room();

@@ -33,12 +33,12 @@ export class BotGroupChatMembersResolver {
   /** Each a bot of the workspace (`BOTS_001`) the caller made (`BOTS_055`). */
   async assertOwnBots(scope: AccessScope, botIds: readonly string[]): Promise<void> {
     requireTenant(scope);
-    for (const botId of botIds) {
-      const bot = await this.lookup.bot(scope, botId);
+    const bots = await Promise.all(botIds.map((botId) => this.lookup.bot(scope, botId)));
+    for (const bot of bots) {
       if (bot.createdByUserId !== scope.userId) {
         throw new AppError(BotErrors.GROUP_CHAT_MEMBER_INVALID, {
           detail: `${bot.name} is another person's bot`,
-          extensions: { botId },
+          extensions: { botId: bot.id },
         });
       }
     }

@@ -13197,7 +13197,7 @@ export type DeleteBotErrors = {
      */
     404: ProblemDetailsDto;
     /**
-     * BOTS_042 / BOTS_043 — The bot answers on a Telegram bot, or is a WhatsApp number’s default
+     * BOTS_042 / BOTS_043 / BOTS_056 — The bot answers on a Telegram bot, is a WhatsApp number’s default, or is answering in a group chat
      */
     409: ProblemDetailsDto;
 };

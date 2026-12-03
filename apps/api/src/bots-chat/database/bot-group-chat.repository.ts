@@ -33,7 +33,10 @@ export class BotGroupChatRepository
 
   async findAll(scope: AccessScope, limit: number): Promise<BotGroupChatEntity[]> {
     // IDX_bot_group_chat_recent, read backwards.
+    // A room is its maker's alone (BOTS_054 for anyone else's), so the
+    // workspace's other rooms are neither shown nor counted in the limit.
     const chats = await this.scopedQuery(scope)
+      .andWhere('groupChat.createdByUserId = :userId', { userId: scope.userId })
       .orderBy('groupChat.lastLineAt', 'DESC')
       .addOrderBy('groupChat.id', 'DESC')
       .limit(limit)
@@ -74,17 +77,7 @@ export class BotGroupChatRepository
   async save(chat: BotGroupChatEntity): Promise<'saved' | 'missing' | 'busy'> {
     return this.dataSource.transaction(async (manager) => {
       await lockRoom(manager, chat);
-      // A turn's delete under it would strand its bot's queue
-      // (BotTurnRepository.finish stages the next only when it updates its row).
-      const [leaving]: { busy: boolean }[] = await manager.query(
-        `SELECT EXISTS (
-            SELECT 1 FROM bot_conversation c
-              JOIN bot_turn t ON t."organizationId" = c."organizationId" AND t."conversationId" = c.id
-             WHERE c."organizationId" = $1 AND c."groupChatId" = $2 AND NOT (c."botId" = ANY($3::uuid[]))
-               AND t.status IN ('queued', 'running')) AS busy`,
-        [chat.organizationId, chat.id, [...chat.memberIds]],
-      );
-      if (leaving?.busy) return 'busy';
+      if (await isAnswering(manager, chat, chat.memberIds)) return 'busy';
       const result = await manager
         .createQueryBuilder()
         .update(BotGroupChatOrmEntity)
@@ -114,22 +107,15 @@ export class BotGroupChatRepository
   async delete(chat: BotGroupChatEntity): Promise<'deleted' | 'missing' | 'busy'> {
     // Its members, lines and conversations go with it (the FK_*_room and
     // FK_bot_conversation_group_chat cascades), unless a member is answering.
-    const affected = await this.dataSource.transaction(async (manager) => {
+    return this.dataSource.transaction(async (manager) => {
       await lockRoom(manager, chat);
-      const [, deleted]: [unknown, number] = await manager.query(
-        `DELETE FROM bot_group_chat
-          WHERE "organizationId" = $1 AND id = $2
-            AND NOT EXISTS (
-              SELECT 1 FROM bot_conversation c
-                JOIN bot_turn t ON t."organizationId" = c."organizationId" AND t."conversationId" = c.id
-               WHERE c."organizationId" = $1 AND c."groupChatId" = $2
-                 AND t.status IN ('queued', 'running'))`,
+      if (await isAnswering(manager, chat, [])) return 'busy';
+      const [, affected]: [unknown, number] = await manager.query(
+        `DELETE FROM bot_group_chat WHERE "organizationId" = $1 AND id = $2`,
         [chat.organizationId, chat.id],
       );
-      return deleted;
+      return affected === 1 ? 'deleted' : 'missing';
     });
-    if (affected === 1) return 'deleted';
-    return (await this.findForRun(chat.organizationId, chat.id)) ? 'busy' : 'missing';
   }
 
   async insertLine(line: BotGroupChatLine): Promise<boolean> {
@@ -304,4 +290,26 @@ async function lockRoom(manager: EntityManager, chat: BotGroupChatEntity): Promi
   await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
     roomLockKey(chat.organizationId, chat.id),
   ]);
+}
+
+/**
+ * Whether a member of the room, other than those `staying`, has a turn in it
+ * queued or running: deleted under it, the turn would strand its bot's queue
+ * (BotTurnRepository.finish stages the next only when it updates its row).
+ * Read under `lockRoom`, so no turn is queued after it.
+ */
+async function isAnswering(
+  manager: EntityManager,
+  chat: BotGroupChatEntity,
+  staying: readonly string[],
+): Promise<boolean> {
+  const [row]: { busy: boolean }[] = await manager.query(
+    `SELECT EXISTS (
+        SELECT 1 FROM bot_conversation c
+          JOIN bot_turn t ON t."organizationId" = c."organizationId" AND t."conversationId" = c.id
+         WHERE c."organizationId" = $1 AND c."groupChatId" = $2 AND NOT (c."botId" = ANY($3::uuid[]))
+           AND t.status IN ('queued', 'running')) AS busy`,
+    [chat.organizationId, chat.id, [...staying]],
+  );
+  return row?.busy ?? false;
 }
