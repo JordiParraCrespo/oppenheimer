@@ -123,6 +123,7 @@ export function NewSessionSend({
   // Files ride a host session's first task; a vendor's agent takes none, and
   // a file is never dropped without a word.
   const [filesRefused, setFilesRefused] = useState(false);
+  const [remoteFilesRefused, setRemoteFilesRefused] = useState(false);
 
   /**
    * Launches `input` at its vendor. It is kept as the last launch, so Try
@@ -178,7 +179,12 @@ export function NewSessionSend({
       return;
     }
     const draft = getValues();
-    if (hostKnown === false || !toCreateInput(draft, { prompt, attachmentIds: [] })) return;
+    const planned = toCreateInput(draft, { prompt, attachmentIds: [] });
+    if (hostKnown === false || !planned) return;
+    // Google's Remote Agents cannot read a file the host saves: refused, and
+    // the task and its files stay in the composer.
+    setRemoteFilesRefused(files.length > 0 && planned.launch?.remote === true);
+    if (files.length > 0 && planned.launch?.remote) return;
     create.reset();
     upload.reset();
     const attachmentIds = await attach(files);
@@ -222,6 +228,10 @@ export function NewSessionSend({
       <ErrorAlert
         message={atVendor && filesRefused ? t('sessions.new.cloudNoFiles') : null}
         onDismiss={() => setFilesRefused(false)}
+      />
+      <ErrorAlert
+        message={remoteFilesRefused ? t('sessions.new.remoteAgent.noFiles') : null}
+        onDismiss={() => setRemoteFilesRefused(false)}
       />
       {cloudFailure ? (
         <CloudLaunchAlert

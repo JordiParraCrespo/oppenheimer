@@ -201,6 +201,25 @@ describe('createSessionSchema', () => {
     );
   });
 
+  // A Remote Agents session runs in Google's environment, where a file the host
+  // saved is out of reach; one that cannot run there is refused, not dropped.
+  it('takes a remote Antigravity launch on a host, but no attached file, cloud or other agent', () => {
+    const remote = {
+      hostId: uuid,
+      agent: 'antigravity',
+      checkouts: [{ installationId: otherUuid, githubRepoId: 42 }],
+      prompt: 'Fix the wallet list',
+      launch: { remote: true },
+    };
+    expect(createSessionSchema.safeParse(remote).success).toBe(true);
+    expect(
+      createSessionSchema.safeParse({ ...remote, prompt: 'See [file: shot.png]', attachmentIds: [uuid] })
+        .success,
+    ).toBe(false);
+    expect(createSessionSchema.safeParse({ ...remote, agent: 'claude-code' }).success).toBe(false);
+    expect(createSessionSchema.safeParse({ ...remote, cloud: true }).success).toBe(false);
+  });
+
   it('takes a session that names no project: the API lists it in Unassigned', () => {
     expect(
       createSessionSchema.safeParse({

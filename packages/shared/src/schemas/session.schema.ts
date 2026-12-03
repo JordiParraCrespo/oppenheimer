@@ -280,10 +280,17 @@ export const createSessionSchema = createSessionFields
         !value.attachmentIds?.length),
     { path: ['teleport'] },
   )
+  /**
+   * A Remote Agents launch runs in the vendor's environment, so it takes no
+   * attached file: the host would save it where the remote agent cannot read it.
+   */
   .refine(
     (value) =>
       !value.launch?.remote ||
-      (runsRemotely(value.agent) && !value.cloud && value.teleport === undefined),
+      (runsRemotely(value.agent) &&
+        !value.cloud &&
+        value.teleport === undefined &&
+        !value.attachmentIds?.length),
     { path: ['launch', 'remote'] },
   );
 

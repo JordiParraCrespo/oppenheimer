@@ -774,6 +774,9 @@ is refused (`SESSIONS_065`), since it would run the agent on the host.
   session's. agy prints `agy --remote-agent --conversation=<id>` when it exits;
   reading that id, so a restart reopens the session's own conversation, is
   the next step.
+- **No attached files.** A file New session uploads is saved on the host,
+  which Google's environment cannot read, so a remote launch with one is
+  refused (the create's schema, and New session says so before uploading).
 - **No chat view.** The conversation is kept by Google, so the Chat tab reads
   nothing on the host. The worktree is still made, and stays unused.
 - **Not yet watched live.** Everything above is read off agy 1.5.23's `--help`,

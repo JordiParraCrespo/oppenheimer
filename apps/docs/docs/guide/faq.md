@@ -38,7 +38,7 @@ Claude Code, Codex, OpenCode, Grok, Pi, Oh My Pi, Antigravity, ZCode, fx, Hermes
 
 ## Can Antigravity run in Google's cloud?
 
-With Antigravity picked on a host, the **Google cloud** chip runs `agy --remote-agent`: the agent works in Google's cloud on your Google AI Pro or Ultra plan, in the remote project named after the session's project, and the session's terminal drives it. Unlike the cloud sessions above it is a host session: it needs no task, and follow-ups are typed into its terminal. It works on the repositories that remote project holds, not on the host's checkout, and its conversation is kept by Google, so the Chat tab may stay empty. The host's `agy` must be signed in with a personal Google account.
+With Antigravity picked on a host, the **Google cloud** chip runs `agy --remote-agent`: the agent works in Google's cloud on your Google AI Pro or Ultra plan, in the remote project named after the session's project, and the session's terminal drives it. Unlike the cloud sessions above it is a host session: it needs no task, and follow-ups are typed into its terminal. It works on the repositories that remote project holds, not on the host's checkout, and its conversation is kept by Google, so the Chat tab may stay empty. The host's `agy` must be signed in with a personal Google account. It takes no attached files, since Google's environment cannot read what the host saves.
 
 ## Which models can bots use?
 

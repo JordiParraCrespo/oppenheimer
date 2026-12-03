@@ -1179,7 +1179,8 @@
       },
       "remoteAgent": {
         "label": "Nube de Google",
-        "hint": "Ejecuta el agente en los Remote Agents de Antigravity con tu plan de Google AI, en el proyecto remoto que lleva el nombre del proyecto de esta sesión. Trabaja con los repositorios de ese proyecto remoto, no con la copia de este equipo."
+        "hint": "Ejecuta el agente en los Remote Agents de Antigravity con tu plan de Google AI, en el proyecto remoto que lleva el nombre del proyecto de esta sesión. Trabaja con los repositorios de ese proyecto remoto, no con la copia de este equipo.",
+        "noFiles": "Nube de Google no admite archivos: Remote Agents no puede leer lo que guarda este equipo. Quítalos o desactiva Nube de Google."
       }
     },
     "session": {

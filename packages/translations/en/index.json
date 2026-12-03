@@ -1168,7 +1168,8 @@
       },
       "remoteAgent": {
         "label": "Google cloud",
-        "hint": "Run the agent in Antigravity’s Remote Agents on your Google AI plan, in the remote project named after this session’s project. It works on the repositories that remote project holds, not on this host’s checkout."
+        "hint": "Run the agent in Antigravity’s Remote Agents on your Google AI plan, in the remote project named after this session’s project. It works on the repositories that remote project holds, not on this host’s checkout.",
+        "noFiles": "Google cloud takes no files: Remote Agents can't read what this host saves. Remove them, or turn Google cloud off."
       }
     },
     "session": {
