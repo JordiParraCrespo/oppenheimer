@@ -246,21 +246,6 @@ function unattendedItems(
 }
 
 /**
- * The items in `items` whose occurrence `seen` has not had yet, and `seen`
- * with all of them added: what to tell a person about since the last look.
- * A first look (`seen` null) tells nothing and only remembers, so opening the
- * console does not announce everything already waiting.
- */
-export function newSessionItems<T extends InboxItem>(
-  seen: ReadonlySet<string> | null,
-  items: readonly T[],
-): { fresh: T[]; seen: Set<string> } {
-  const keys = new Set(items.map((item) => item.key));
-  if (seen === null) return { fresh: [], seen: keys };
-  return { fresh: items.filter((item) => !seen.has(item.key)), seen: keys };
-}
-
-/**
  * Every item the sources say needs you, before any mark: one per occurrence,
  * each with its projects.
  */

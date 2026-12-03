@@ -37284,7 +37284,8 @@
               "glm",
               "openai",
               "chatgpt",
-              "xai"
+              "xai",
+              "gemini"
             ],
             "description": "Who answers it, and so which engine runs."
           },
@@ -37440,7 +37441,8 @@
               "glm",
               "openai",
               "chatgpt",
-              "xai"
+              "xai",
+              "gemini"
             ]
           },
           "sections": {
@@ -37546,7 +37548,8 @@
               "glm",
               "openai",
               "chatgpt",
-              "xai"
+              "xai",
+              "gemini"
             ]
           },
           "model": {
@@ -38120,6 +38123,7 @@
               "openai",
               "chatgpt",
               "xai",
+              "gemini",
               "groq",
               "elevenlabs",
               "google_places"
@@ -38171,6 +38175,7 @@
               "openai",
               "chatgpt",
               "xai",
+              "gemini",
               "off"
             ],
             "nullable": true
@@ -38189,7 +38194,8 @@
                 "glm",
                 "openai",
                 "chatgpt",
-                "xai"
+                "xai",
+                "gemini"
               ]
             }
           },
@@ -38216,6 +38222,7 @@
               "openai",
               "chatgpt",
               "xai",
+              "gemini",
               "off",
               null
             ],
@@ -45398,7 +45405,8 @@
               "glm",
               "openai",
               "chatgpt",
-              "xai"
+              "xai",
+              "gemini"
             ]
           },
           "steer": {
@@ -45932,7 +45940,8 @@
               "glm",
               "openai",
               "chatgpt",
-              "xai"
+              "xai",
+              "gemini"
             ]
           },
           "model": {
@@ -47250,7 +47259,8 @@
                 "glm",
                 "openai",
                 "chatgpt",
-                "xai"
+                "xai",
+                "gemini"
               ]
             }
           }
@@ -47304,6 +47314,7 @@
               "openai",
               "chatgpt",
               "xai",
+              "gemini",
               "off"
             ],
             "nullable": true
@@ -47379,6 +47390,7 @@
               "openai",
               "chatgpt",
               "xai",
+              "gemini",
               "off",
               null
             ],

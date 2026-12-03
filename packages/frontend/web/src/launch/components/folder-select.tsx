@@ -11,7 +11,8 @@ import { useTranslation } from 'react-i18next';
 
 /**
  * The folder chip of New session: the path it is given, in mono and capped so
- * the composer's four scope chips keep to one line, and a popup whose body the
+ * the composer's four scope chips keep to one line (the cap is the chip's, so
+ * the path stays an inline run on the line its icon sits on), and a popup whose body the
  * section above draws (`FolderBrowser`) — so the listing is read only while
  * the popup is open. Props in, open state out.
  */
@@ -45,10 +46,9 @@ export function FolderSelect({
             placeholder={t('common.launch.folder.placeholder')}
             aria-label={t('common.launch.folder.label')}
             title={title}
+            className="max-w-58"
           >
-            {label ? (
-              <span className="block max-w-48 truncate font-mono text-xs">{label}</span>
-            ) : null}
+            {label ? <span className="font-mono text-xs">{label}</span> : null}
           </ChipSelectTrigger>
         }
       />

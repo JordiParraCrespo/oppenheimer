@@ -19,7 +19,6 @@ import {
   composeInbox,
   type InboxSources,
   inboxSubject,
-  newSessionItems,
   sessionItemKey,
   sessionItems,
 } from '../inbox-item';
@@ -710,35 +709,7 @@ describe('composeInbox: a task an agent made', () => {
   });
 });
 
-/**
- * What a browser notification tells: each new wait or notice once, nothing
- * that was already waiting when the console opened, and a session that
- * blocks again after it moved on as new.
- */
-describe('the new session items since the last look', () => {
-  it('tells nothing on the first look, and remembers what was there', () => {
-    const { fresh, seen } = newSessionItems(null, sessionItems([session('a')]));
-    expect(fresh).toEqual([]);
-    expect(seen.has(sessionItemKey(session('a')))).toBe(true);
-  });
-
-  it('tells a session that comes to wait, once', () => {
-    const first = newSessionItems(null, sessionItems([session('a', { state: 'working' })]));
-    const second = newSessionItems(first.seen, sessionItems([session('a')]));
-    expect(second.fresh.map((item) => item.key)).toEqual([sessionItemKey(session('a'))]);
-    const third = newSessionItems(second.seen, sessionItems([session('a')]));
-    expect(third.fresh).toEqual([]);
-  });
-
-  it('tells a new wait on the same session as new', () => {
-    const before = newSessionItems(null, sessionItems([session('a', { observedSince: at(30) })]));
-    const after = newSessionItems(
-      before.seen,
-      sessionItems([session('a', { observedSince: at(1) })]),
-    );
-    expect(after.fresh).toHaveLength(1);
-  });
-
+describe('the session items', () => {
   it('leaves out a session that is not waiting', () => {
     expect(sessionItems([session('a', { state: 'working' })])).toEqual([]);
   });
