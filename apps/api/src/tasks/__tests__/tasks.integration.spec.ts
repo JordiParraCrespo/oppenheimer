@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  ArgumentInvalidException,
+  OutboxMessageSchema,
+  OutboxService,
+} from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { MilestoneOrmEntity } from '../database/milestone.orm-entity';
@@ -203,6 +207,7 @@ describe('tasks: the board (integration)', () => {
       organizationId,
       projectId,
       name: 'Ship 2.0',
+      startDate: null,
       targetDate: null,
       createdByUserId: userId,
       actor: userActor(userId),
@@ -487,6 +492,7 @@ describe('tasks: the board (integration)', () => {
       organizationId,
       projectId,
       name: 'Beta',
+      startDate: null,
       targetDate: null,
       createdByUserId: userId,
       actor: userActor(userId),
@@ -495,8 +501,15 @@ describe('tasks: the board (integration)', () => {
     const read = async () =>
       (await milestones.findOneById(scope(), milestone.id)).unwrap().actingAs(userActor(userId));
     const edited = await read();
-    edited.edit({ name: 'Public beta', targetDate: '2026-12-01', projectId: otherProjectId });
+    edited.edit({
+      name: 'Public beta',
+      startDate: '2026-11-02',
+      targetDate: '2026-12-01',
+      projectId: otherProjectId,
+    });
     expect(await milestones.save(edited)).toBe('saved');
+    const saved = await read();
+    expect([saved.startDate, saved.targetDate]).toEqual(['2026-11-02', '2026-12-01']);
     expect(await milestones.save((await read()).expectVersion(1))).toBe('version-conflict');
     expect(await milestones.delete((await read()).expectVersion(2))).toBe('saved');
     expect((await eventsOf(milestone.id)).map((e) => e.kind).sort()).toEqual([
@@ -506,6 +519,28 @@ describe('tasks: the board (integration)', () => {
       'milestone_renamed',
       'milestone_retargeted',
     ]);
+  });
+
+  it('refuses a milestone that ends before it starts, in the table as in the aggregate', async () => {
+    const milestone = MilestoneEntity.createNew({
+      organizationId,
+      projectId,
+      name: 'Backwards',
+      startDate: '2026-11-02',
+      targetDate: '2026-11-02',
+      createdByUserId: userId,
+      actor: userActor(userId),
+    });
+    await milestones.insert(milestone);
+    const read = (await milestones.findOneById(scope(), milestone.id)).unwrap();
+    expect(() => read.actingAs(userActor(userId)).edit({ targetDate: '2026-11-01' })).toThrow(
+      ArgumentInvalidException,
+    );
+    await expect(
+      dataSource.query(`UPDATE milestone SET "targetDate" = '2026-11-01' WHERE id = $1`, [
+        milestone.id,
+      ]),
+    ).rejects.toThrow(/CHK_milestone_dates/);
   });
 
   it('counts tasks created and completed per week in the viewer’s zone, past a deletion', async () => {

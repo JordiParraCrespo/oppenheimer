@@ -329,6 +329,7 @@
     "min": "Debe ser como mínimo {{min}}",
     "max": "Debe ser como máximo {{max}}",
     "multipleOf": "Debe ser múltiplo de {{step}}",
+    "endBeforeStart": "El fin es anterior al inicio",
     "tooLong": "Es demasiado largo"
   },
   "errors": {
@@ -3844,7 +3845,7 @@
       "label": "Hitos",
       "title": "Hitos",
       "new": "Nuevo hito",
-      "empty": "Los hitos dividen un proyecto en etapas con una fecha objetivo. El progreso es la parte de sus tareas que está hecha.",
+      "empty": "Los hitos dividen un proyecto en etapas que van de una fecha de inicio a una de fin. El progreso es la parte de sus tareas que está hecha.",
       "noTarget": "Sin fecha",
       "progress": "{{done}} / {{total}} tareas",
       "edit": "Editar {{name}}",
@@ -3863,7 +3864,8 @@
       "editTitle": "Editar hito",
       "name": "Hito",
       "namePlaceholder": "¿Qué quieres conseguir?",
-      "target": "Fecha",
+      "start": "Inicio",
+      "target": "Fin",
       "add": "Añadir hito",
       "delete": "Eliminar hito",
       "deleteTitle": "¿Eliminar «{{name}}»?",

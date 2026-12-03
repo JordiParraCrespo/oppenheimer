@@ -21,6 +21,7 @@ export class MilestoneMapper
     record.organizationId = entity.organizationId;
     record.projectId = entity.projectId;
     record.name = entity.name;
+    record.startDate = entity.startDate;
     record.targetDate = entity.targetDate;
     record.createdByUserId = entity.createdByUserId;
     record.version = entity.version;
@@ -37,6 +38,7 @@ export class MilestoneMapper
         organizationId: record.organizationId,
         projectId: record.projectId,
         name: record.name,
+        startDate: record.startDate ?? null,
         targetDate: record.targetDate ?? null,
         createdByUserId: record.createdByUserId ?? null,
         version: record.version,
@@ -53,6 +55,7 @@ export class MilestoneMapper
     dto.id = entity.id;
     dto.projectId = entity.projectId;
     dto.name = entity.name;
+    dto.startDate = entity.startDate;
     dto.targetDate = entity.targetDate;
     dto.doneCount = progress.done;
     dto.totalCount = progress.total;

@@ -1,29 +1,19 @@
-import {
-  Button,
-  DatePicker,
-  Field,
-  FieldError,
-  FieldLabel,
-  Input,
-} from '@oppenheimer/design-system-web';
-import {
-  ErrorAlert,
-  type ResolvedErrorMessage,
-  useDatePickerCopy,
-  useZodResolver,
-} from '@oppenheimer/frontend-web';
+import { Button, Field, FieldError, FieldLabel, Input } from '@oppenheimer/design-system-web';
+import { ErrorAlert, type ResolvedErrorMessage, useZodResolver } from '@oppenheimer/frontend-web';
 import { type CreateMilestoneDto, createMilestoneSchema } from '@oppenheimer/shared/schemas/task';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { input } from 'zod';
 import { ProjectSelectRow } from '../components/project-select-row';
 import { targetQuickDays } from '../lib/task-form';
+import { TaskDateRow } from './task-date-row';
 
 export type MilestoneFormValues = input<typeof createMilestoneSchema>;
 
 /**
  * New milestone and Edit milestone: the name, the project (a milestone always has
- * one), and a target day with End of month and In 3 months.
+ * one), and the days it runs: a start with Today, and an end with End of month
+ * and In 3 months. Either can be empty; an end before the start is refused.
  */
 export function MilestoneForm({
   values,
@@ -56,7 +46,6 @@ export function MilestoneForm({
     values,
   });
   const quick = targetQuickDays(today);
-  const copy = useDatePickerCopy();
 
   return (
     <form className="flex flex-col gap-5" onSubmit={handleSubmit(onSubmit)} noValidate>
@@ -83,25 +72,36 @@ export function MilestoneForm({
           />
         )}
       />
-      <div className="grid grid-cols-[96px_1fr] items-center gap-3">
-        <span className="text-sm text-fg-muted">{t('tasks.milestone.target')}</span>
-        <Controller
-          control={control}
-          name="targetDate"
-          render={({ field }) => (
-            <DatePicker
-              {...copy}
-              value={field.value ?? null}
-              onValueChange={field.onChange}
-              today={today}
-              quick={[
-                { label: t('tasks.dates.endOfMonth'), value: quick.endOfMonth },
-                { label: t('tasks.dates.inThreeMonths'), value: quick.inThreeMonths },
-              ]}
-            />
-          )}
-        />
-      </div>
+      <Controller
+        control={control}
+        name="startDate"
+        render={({ field }) => (
+          <TaskDateRow
+            label={t('tasks.milestone.start')}
+            value={field.value ?? null}
+            onValueChange={field.onChange}
+            today={today}
+            quick={[{ label: t('tasks.dates.today'), value: today }]}
+          />
+        )}
+      />
+      <Controller
+        control={control}
+        name="targetDate"
+        render={({ field }) => (
+          <TaskDateRow
+            label={t('tasks.milestone.target')}
+            value={field.value ?? null}
+            onValueChange={field.onChange}
+            today={today}
+            quick={[
+              { label: t('tasks.dates.endOfMonth'), value: quick.endOfMonth },
+              { label: t('tasks.dates.inThreeMonths'), value: quick.inThreeMonths },
+            ]}
+            error={formState.errors.targetDate}
+          />
+        )}
+      />
       <ErrorAlert message={error?.message} correlationId={error?.correlationId} />
       <div className="flex items-center gap-2">
         {onDelete ? (

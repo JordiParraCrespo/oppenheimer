@@ -96,6 +96,7 @@ export class MilestoneRepository
         .update(MilestoneOrmEntity)
         .set({
           name: milestone.name,
+          startDate: milestone.startDate,
           targetDate: milestone.targetDate,
           projectId: milestone.projectId,
           version: () => 'version + 1',

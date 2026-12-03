@@ -21,6 +21,9 @@ const AHEAD_DAYS = 42;
 type TimelineMilestone = {
   id: string;
   name: string;
+  /** The day it starts, when it has one: a band runs from here to `due`. */
+  start?: IsoDate;
+  /** The day it ends, where its diamond sits. */
   due: IsoDate;
   /** Tasks done and tasks in it; done when every task is. */
   done: number;
@@ -95,9 +98,10 @@ function layout(rows: TimelineRow[], today: IsoDate, locale: string) {
     .filter((r) => r.milestones.length > 0)
     .map((r) => {
       const dues = r.milestones.map((m) => +dateOf(m.due));
+      const starts = r.milestones.map((m) => +dateOf(m.start ?? m.due));
       return {
         row: r,
-        from: new Date(Math.min(Math.min(...dues), +now) - LEAD_DAYS * DAY),
+        from: new Date(Math.min(Math.min(...starts), +now) - LEAD_DAYS * DAY),
         to: new Date(Math.max(...dues)),
       };
     });
@@ -122,7 +126,8 @@ function layout(rows: TimelineRow[], today: IsoDate, locale: string) {
 }
 
 /**
- * One milestone on its track: the diamond at its due day (open on the card,
+ * One milestone on its track: with a start, a band from its start day to its
+ * due day (muted, in ink while lit); the diamond at its due day (open on the card,
  * done filled muted, lit in ink and grown under the pointer or focus), its
  * name under it, and while lit the card with its share, task count and due
  * day. The pointer and focus both light it, on either of its two buttons.
@@ -130,6 +135,7 @@ function layout(rows: TimelineRow[], today: IsoDate, locale: string) {
 function MilestoneMarker({
   milestone: m,
   x,
+  startX,
   lit,
   due,
   tasksLabel,
@@ -139,7 +145,10 @@ function MilestoneMarker({
 }: {
   milestone: TimelineMilestone;
   x: number;
+  /** Where its band starts; none without a start. */
+  startX?: number;
   lit: boolean;
+  /** Its dates as the card shows them: the due day, or start – due. */
   due: string;
   tasksLabel: (total: number) => string;
   /** The hover card's last line when a click opens the milestone. */
@@ -158,6 +167,17 @@ function MilestoneMarker({
   };
   return (
     <>
+      {startX !== undefined && startX < x ? (
+        <span
+          aria-hidden
+          data-slot="milestone-range"
+          className={cn(
+            'pointer-events-none absolute top-14.75 h-1.5 rounded-pill transition-colors duration-instant ease-standard',
+            lit ? 'bg-fg' : 'bg-fg-muted/35',
+          )}
+          style={{ left: startX, width: x - startX }}
+        />
+      ) : null}
       <button
         type="button"
         aria-label={m.name}
@@ -220,9 +240,10 @@ function MilestoneMarker({
  *   as an inverted mono pill with a line through every row.
  * - **Row** (112px): the project's name with its folder and its done share,
  *   over a 30px track on the card from three weeks before its first
- *   milestone (or today) to the day of its last, ending on that diamond.
+ *   milestone's start (or today) to the day of its last, ending on that diamond.
  * - **Milestone**: a 10px diamond on the track at its due day, its name under
- *   it. Open is the card with a muted stroke; done fills muted; under the
+ *   it; one with a start also draws a 6px band from its start day to the
+ *   diamond. Open is the card with a muted stroke; done fills muted; under the
  *   pointer or focus it fills in ink, grows to 1.2 and shows a card with the
  *   share done, the task count and the due day.
  *
@@ -353,8 +374,13 @@ function MilestoneTimeline({
                 key={m.id}
                 milestone={m}
                 x={xOf(dateOf(m.due))}
+                startX={m.start ? xOf(dateOf(m.start)) : undefined}
                 lit={hover === m.id}
-                due={dueFormat.format(dateOf(m.due))}
+                due={
+                  m.start
+                    ? dueFormat.formatRange(dateOf(m.start), dateOf(m.due))
+                    : dueFormat.format(dateOf(m.due))
+                }
                 tasksLabel={tasksLabel}
                 editLabel={onOpenMilestone ? (labels?.edit ?? 'Click to edit') : undefined}
                 onOpen={() => onOpenMilestone?.(m.id)}
