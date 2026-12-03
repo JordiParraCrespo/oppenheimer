@@ -30,7 +30,6 @@ import { InboxFilterChips } from '@/features/inbox/components/inbox-filter-chips
 import { InboxFilterMenu } from '@/features/inbox/components/inbox-filter-menu';
 import { InboxMenuToggle } from '@/features/inbox/components/inbox-menu-toggle';
 import { InboxSelectionBar } from '@/features/inbox/components/inbox-selection-bar';
-import { useAlertSwitch } from '@/features/inbox/hooks/use-alert-permission';
 import { useInboxSelectKeys } from '@/features/inbox/hooks/use-inbox-keys';
 import { useInboxListing } from '@/features/inbox/hooks/use-inbox-listing';
 import { useInboxMarks } from '@/features/inbox/hooks/use-inbox-marks';
@@ -59,7 +58,6 @@ export function InboxList() {
   const marks = useInboxMarks();
   const reload = useRefreshInbox();
   const [pullsShown, setPullsShown] = useInboxPullsShown();
-  const [alerts, setAlerts] = useAlertSwitch();
   const selection = useMultiSelection(open.map((item) => item.key));
   const picked = open.filter((item) => selection.has(item.key));
   const noneMatching = Boolean(search.dirty || search.query) && inbox.open.length > 0;
@@ -180,13 +178,11 @@ export function InboxList() {
             projects={projectOptions}
             showDone={search.showDone}
             pullsShown={pullsShown}
-            alerts={alerts}
             dirty={search.dirty}
             onTypeChange={search.setType}
             onProjectChange={search.setProject}
             onShowDoneChange={search.setShowDone}
             onPullsShownChange={setPullsShown}
-            onAlertsChange={setAlerts}
             onClear={search.clear}
           />
         </InboxListHead>
