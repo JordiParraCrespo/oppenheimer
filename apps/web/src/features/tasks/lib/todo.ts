@@ -297,22 +297,6 @@ export function todoPlaceOf(task: TaskEntity, sessions: readonly TaskSession[]):
 }
 
 /**
- * The tasks an agent is working on, which To do leaves out of its counts.
- * Whether a host is online only tells queued from running, which count
- * alike, so the hosts are not read.
- */
-function workingOf(
-  tasks: readonly TaskEntity[],
-  sessions: ReadonlyMap<string, SessionEntity>,
-): ReadonlySet<string> {
-  return new Set(
-    tasks
-      .filter((task) => todoPlaceOf(task, taskSessionsOf(task, sessions)).kind === 'working')
-      .map((task) => task.id),
-  );
-}
-
-/**
  * The header's count: how many on the day's list are left and how many are
  * done. What an agent is working on needs nothing from the person, so it is
  * not left, though its row stays on the list;
@@ -327,8 +311,10 @@ export function todoCounts(
 ): { left: number; done: number } | undefined {
   if (!sessions) return undefined;
   const entries = todoEntries(tasks, day, options);
-  const atWork = workingOf(tasks, sessions);
   const done = entries.filter((entry) => entry.task.isDone).length;
-  const working = entries.filter((entry) => atWork.has(entry.task.id)).length;
+  // Whether a host is online only tells queued from running, which count alike, so hosts are not read.
+  const working = entries.filter(
+    (entry) => todoPlaceOf(entry.task, taskSessionsOf(entry.task, sessions)).kind === 'working',
+  ).length;
   return { left: entries.length - done - working, done };
 }
