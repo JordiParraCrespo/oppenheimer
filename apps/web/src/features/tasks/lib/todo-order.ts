@@ -49,3 +49,16 @@ export function inStoredOrder(ids: readonly string[], stored: readonly string[])
   const placed = new Set(first);
   return [...first, ...ids.filter((id) => !placed.has(id))];
 }
+
+/**
+ * The stored order with `shown` (the rows drawn, in their order) pinned into
+ * it: the stored rows drawn now take their slots in `shown`'s order, those not
+ * drawn (a project filter hides them) keep theirs, and the rest of `shown`
+ * joins at the foot.
+ */
+export function pinnedOrder(stored: readonly string[], shown: readonly string[]): string[] {
+  const drawn = new Set(shown);
+  const queue = [...shown];
+  const out = stored.map((id) => (drawn.has(id) ? (queue.shift() ?? id) : id));
+  return [...out, ...queue];
+}

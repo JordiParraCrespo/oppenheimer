@@ -310,6 +310,22 @@ order for that day, kept on this device as Plan's sidebar order is (the
 frame keeps it in the browser too); a task the stored order does not
 name keeps its place after the ones it does.
 
+> Changed on 2026-12-03: **One list, and rows that stay put.** The owner
+> asked to drop the With agents section and for the rows to stop moving:
+> a task jumped between the list and the section each time a session
+> started or stopped, and a tick or a new rank on the board reshuffled
+> the day. A task an agent is working on now keeps its row on the list,
+> its session's state as its status chip (the table of 2026-11-12 stands,
+> with "list" for every row), and the counts still leave it out of what
+> is left, since it needs nothing from the person. The day's order is
+> pinned once drawn: the first time a day is shown its rows keep the
+> order above (timed first, carried, overdue), and from then on a row
+> moves only when the reader drags it; a task new to the day joins at
+> the foot, and a row a project filter hides keeps its place. The pinned
+> order is kept on this device per day, as the dragged order was. (The
+> foot for a newcomer, and the counts, are the agent's defaults, for the
+> owner to accept.)
+
 One departure from the frame, because the API has no field for it: a
 task gets no planned slot and length of its own (the frame keeps one
 per task in the browser) — its due time is its slot, and an hour its

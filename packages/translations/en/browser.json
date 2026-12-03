@@ -3919,7 +3919,6 @@
         "searchStatuses": "Search statuses"
       },
       "reorder": "Reorder {{title}}",
-      "withAgents": "With agents",
       "mark": {
         "waiting": "waiting on you",
         "failed": "failed",

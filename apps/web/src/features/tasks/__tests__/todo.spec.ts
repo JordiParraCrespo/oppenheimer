@@ -322,22 +322,21 @@ const SESSIONS = new Map(
 const HOSTS = new Map();
 
 /**
- * TODO's "With agents" strip: a task an agent is working on leaves the
- * list; one whose agents need the person stays on it with a mark, most
- * urgent first.
+ * TODO's agents: a task an agent is working on says so; one whose agents
+ * need the person gets a mark, most urgent first. Both keep their row.
  */
 describe("TODO's agents", () => {
   const placeOf = (row: TaskEntity) => {
     const place = todoPlaceOf(row, taskSessionsOf(row, SESSIONS, HOSTS));
-    return place.lane === 'agents' ? `agents:${place.session.state}` : place.mark;
+    return place.kind === 'working' ? `working:${place.session.state}` : place.mark;
   };
 
-  it('puts a task with a session running or queued in the strip, due today or not', () => {
+  it('says an agent is working on a task with a session running or queued, due today or not', () => {
     expect(placeOf(task('t', { status: 'doing', dueDate: DAY, sessionIds: ['running'] }))).toBe(
-      'agents:running',
+      'working:running',
     );
     expect(placeOf(task('t', { status: 'doing', sessionIds: ['starting', 'idle'] }))).toBe(
-      'agents:running',
+      'working:running',
     );
   });
 
@@ -364,7 +363,7 @@ describe("TODO's agents", () => {
     expect(placeOf(task('t', { status: 'doing', sessionIds: ['deleted'] }))).toBeNull();
   });
 
-  it('leaves what is with agents out of what is left, in the header and the sidebar', () => {
+  it('leaves what an agent is working on out of what is left, in the header and the sidebar', () => {
     const rows = [
       task('working', { status: 'doing', dueDate: DAY, sessionIds: ['running'] }),
       task('asking', { status: 'doing', dueDate: DAY, sessionIds: ['waiting'] }),
@@ -385,7 +384,7 @@ describe("a TODO row's status", () => {
       : [status.kind, status.state, status.label];
   };
 
-  it('names the session the strip or a mark stands for, which the chip opens', () => {
+  it('names the session at work or a mark stands for, which the chip opens', () => {
     expect(statusOf(task('t', { status: 'doing', sessionIds: ['running'] }))).toEqual([
       'session',
       'running',
