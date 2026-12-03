@@ -20,7 +20,8 @@ type Pane = 'root' | 'move' | 'notify';
 /**
  * A session row's ellipsis menu. Move slides the menu to a pane rather than a
  * submenu, like the account menu's Appearance, and so does Notifications &
- * read, which holds the reader's own marks on this device (unread, muted).
+ * read, which holds the reader's own marks (unread on this device, muted on
+ * every device).
  * The section computes which project the session is in, since it holds both
  * lists; that one stays listed, ticked and not choosable, so the pane says
  * where the session is. No key

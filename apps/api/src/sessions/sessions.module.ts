@@ -103,6 +103,8 @@ import { SendCloudReplyHttpController } from './commands/send-cloud-reply/send-c
 import { SendSessionPromptCommandHandler } from './commands/send-session-prompt/send-session-prompt.command-handler';
 import { SendSessionPromptHttpController } from './commands/send-session-prompt/send-session-prompt.http.controller';
 import { SetHostSettingsCommandHandler } from './commands/set-host-settings/set-host-settings.command-handler';
+import { SetSessionMuteCommandHandler } from './commands/set-session-mute/set-session-mute.command-handler';
+import { SetSessionMuteHttpController } from './commands/set-session-mute/set-session-mute.http.controller';
 import { SetSessionSharePeopleCommandHandler } from './commands/set-session-share-people/set-session-share-people.command-handler';
 import { SetSessionSharePeopleHttpController } from './commands/set-session-share-people/set-session-share-people.http.controller';
 import { SetSessionVisibilityCommandHandler } from './commands/set-session-visibility/set-session-visibility.command-handler';
@@ -127,6 +129,8 @@ import { SessionCloudChatRepository } from './database/session-cloud-chat.reposi
 import { SessionCloudLineOrmEntity } from './database/session-cloud-line.orm-entity';
 import { SessionCloudReplyOrmEntity } from './database/session-cloud-reply.orm-entity';
 import { SessionCloudRunOrmEntity } from './database/session-cloud-run.orm-entity';
+import { SessionMuteOrmEntity } from './database/session-mute.orm-entity';
+import { SessionMuteRepository } from './database/session-mute.repository';
 import { SessionShareOrmEntity } from './database/session-share.orm-entity';
 import { SessionShareRepository } from './database/session-share.repository';
 import { SessionTerminalWatchOrmEntity } from './database/session-terminal-watch.orm-entity';
@@ -183,6 +187,7 @@ import {
   SESSION_IDLE_CHECKS,
   SESSION_INTERACTION,
   SESSION_LOOKUP,
+  SESSION_MUTE_REPOSITORY,
   SESSION_RECONCILIATION,
   SESSION_SHARE_REPOSITORY,
   SESSION_TERMINAL_WATCH_REPOSITORY,
@@ -235,6 +240,7 @@ const httpControllers = [
   RemoveCheckoutHttpController,
   FindSessionHttpController,
   RenameSessionHttpController,
+  SetSessionMuteHttpController,
   SetSessionVisibilityHttpController,
   AcknowledgeSessionReportHttpController,
   MoveSessionHttpController,
@@ -257,6 +263,7 @@ const commandHandlers: Provider[] = [
   CreateSessionCommandHandler,
   StartCloudSessionCommandHandler,
   RenameSessionCommandHandler,
+  SetSessionMuteCommandHandler,
   SetSessionVisibilityCommandHandler,
   AcknowledgeSessionReportCommandHandler,
   MoveSessionCommandHandler,
@@ -344,6 +351,7 @@ const adapters: Provider[] = [
       SessionCloudRunOrmEntity,
       SessionCloudLineOrmEntity,
       SessionCloudReplyOrmEntity,
+      SessionMuteOrmEntity,
       SessionTerminalWatchOrmEntity,
     ]),
     AuthzKernelModule.forFeature([SessionResource]),
@@ -422,6 +430,7 @@ const adapters: Provider[] = [
     HostUnpairedClosesSessionsDomainEventHandler,
     { provide: WORK_SESSION_REPOSITORY, useClass: WorkSessionRepository },
     { provide: SESSION_SHARE_REPOSITORY, useClass: SessionShareRepository },
+    { provide: SESSION_MUTE_REPOSITORY, useClass: SessionMuteRepository },
     { provide: SESSION_TERMINAL_WATCH_REPOSITORY, useClass: SessionTerminalWatchRepository },
     { provide: SESSION_CLOUD_CHAT_REPOSITORY, useClass: SessionCloudChatRepository },
   ],

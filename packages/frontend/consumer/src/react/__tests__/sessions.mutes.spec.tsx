@@ -1,0 +1,92 @@
+import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { TOKENS } from '../../di/tokens';
+import { sessionEntity } from '../../testing';
+import { sessionsKeys } from '../sessions.keys';
+import { useAdoptDeviceMutes, useSessions, useSetSessionsMuted } from '../sessions.queries';
+import { fakeKernel } from './fake-kernel';
+
+function setup(service: { setMuted?: unknown; findAll?: unknown }) {
+  const app = fakeKernel({ [TOKENS.SessionsService]: service });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  function wrapper({ children }: { children: ReactNode }) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <OppenheimerProvider app={app}>{children}</OppenheimerProvider>
+      </QueryClientProvider>
+    );
+  }
+  return { wrapper, queryClient };
+}
+
+const refused = (status: number) => Object.assign(new Error(`refused ${status}`), { status });
+
+/**
+ * The mute lived in one browser's localStorage, so another browser, a phone,
+ * the extension and the CLI went on reminding about a session the person had
+ * muted. It is the API's now; what a browser kept before is handed over once.
+ */
+describe('a mute kept on this browser before the API held it', () => {
+  it('is handed to the API once, and only an id the API could not take for now stays', async () => {
+    localStorage.setItem('oppenheimer.sessions.muted', JSON.stringify(['s-1', 'gone', 'flaky']));
+    const setMuted = vi.fn(async (id: string, _muted: boolean) => {
+      if (id === 'gone') throw refused(404);
+      if (id === 'flaky') throw refused(503);
+      return sessionEntity({ id, muted: true });
+    });
+    const { wrapper } = setup({ setMuted, findAll: vi.fn().mockResolvedValue([]) });
+
+    renderHook(() => useAdoptDeviceMutes('org-1'), { wrapper });
+    await waitFor(() =>
+      expect(localStorage.getItem('oppenheimer.sessions.muted')).toBe(JSON.stringify(['flaky'])),
+    );
+    expect(setMuted.mock.calls.map(([id, muted]) => [id, muted]).sort()).toEqual([
+      ['flaky', true],
+      ['gone', true],
+      ['s-1', true],
+    ]);
+
+    // Once per page: a second mount (another screen, StrictMode) sends nothing again.
+    renderHook(() => useAdoptDeviceMutes('org-1'), { wrapper });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(setMuted).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('useSetSessionsMuted', () => {
+  it('takes a muted session out of the reminders at the click, before the API answers', async () => {
+    const quiet = sessionEntity({
+      id: 's-1',
+      state: 'idle',
+      unattended: { key: 'unattended:s-1:act:4', since: new Date(), afterMinutes: 10 },
+    });
+    let answer: (() => void) | undefined;
+    const setMuted = vi.fn(
+      (id: string, muted: boolean) =>
+        new Promise((resolve) => {
+          answer = () => resolve(sessionEntity({ id, muted, unattended: null }));
+        }),
+    );
+    const findAll = vi.fn().mockResolvedValue([quiet]);
+    const { wrapper, queryClient } = setup({ setMuted, findAll });
+    renderHook(() => useSessions(), { wrapper });
+    await waitFor(() => expect(findAll).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(queryClient.getQueriesData({ queryKey: sessionsKeys.lists() }).length).toBe(1),
+    );
+    const { result } = renderHook(() => useSetSessionsMuted(), { wrapper });
+
+    act(() => result.current.mutate({ ids: ['s-1'], muted: true }));
+    await waitFor(() => {
+      const [[, rows]] = queryClient.getQueriesData<(typeof quiet)[]>({
+        queryKey: sessionsKeys.lists(),
+      });
+      expect(rows?.[0]).toMatchObject({ muted: true, unattended: null });
+    });
+    answer?.();
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  });
+});

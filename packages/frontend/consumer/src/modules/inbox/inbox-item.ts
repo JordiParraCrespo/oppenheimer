@@ -85,8 +85,6 @@ export interface InboxSources {
 export interface InboxOptions {
   /** Whether sessions the backend marks unattended (quiet past its threshold) are listed. */
   unattended: boolean;
-  /** Sessions the reader muted from their row: never listed as unattended. */
-  muted?: ReadonlySet<string>;
 }
 
 export interface InboxSnoozed {
@@ -221,18 +219,19 @@ export function sessionItems(
 }
 
 /**
- * The live sessions the backend reports have sat quiet past the deployment's threshold.
- * Respects per-session mute on this device; the eligibility and occurrence key
- * come directly from the API (`session.unattended`).
+ * The open sessions the backend reports have sat quiet past the deployment's
+ * threshold. Eligibility, the reader's mute and the occurrence key all come
+ * from the API (`session.unattended`, null for a muted session); `muted` is
+ * read too, so a mute the reader just set hides the item before the API's
+ * answer lands.
  */
 function unattendedItems(
   sessions: readonly SessionEntity[],
   projectOf: (id: string | null | undefined) => string[],
-  muted: ReadonlySet<string>,
 ): InboxItem[] {
   const items: InboxItem[] = [];
   for (const session of sessions) {
-    if (muted.has(session.id) || !session.unattended) continue;
+    if (session.muted || !session.unattended) continue;
     items.push({
       kind: 'unattended',
       session,
@@ -271,7 +270,7 @@ function inboxItems(sources: InboxSources, options: InboxOptions): InboxItem[] {
 
   const items: InboxItem[] = sessionItems(sources.sessions, projectOf);
   if (options.unattended) {
-    items.push(...unattendedItems(sources.sessions, projectOf, options.muted ?? new Set()));
+    items.push(...unattendedItems(sources.sessions, projectOf));
   }
   for (const notice of sources.botNotices) {
     items.push({
@@ -359,7 +358,7 @@ function inboxItems(sources: InboxSources, options: InboxOptions): InboxItem[] {
  * never read. `answered` are occurrences answered here whose source has not
  * caught up yet: gone from every list, so each count agrees with them.
  * `options` are the reader's own: with `unattended` off, a session left
- * unread is never listed, and a session in `muted` never is either.
+ * unread is never listed. A session the reader muted never is either.
  */
 export function composeInbox(
   sources: InboxSources,

@@ -223,11 +223,12 @@ export class WorkSessionMapper
   /**
    * `hints` rides the session rather than a second envelope because the console
    * renders the row it just changed. `unattendedAfterMinutes` is the
-   * deployment's setting, handed in by `SessionResponseFactory`.
+   * deployment's setting, and `muted` the reader's own mute, both handed in by
+   * `SessionResponseFactory`: a muted session is never unattended for them.
    */
   toResponse(
     entity: WorkSessionEntity,
-    options: { unattendedAfterMinutes: number; now?: Date; hints?: string[] },
+    options: { unattendedAfterMinutes: number; muted: boolean; now?: Date; hints?: string[] },
   ): SessionResponseDto {
     const now = options.now ?? new Date();
     const dto = new SessionResponseDto();
@@ -274,7 +275,8 @@ export class WorkSessionMapper
     dto.unreadReport = entity.unreadReportHash;
     dto.lastReport = entity.lastReport;
     dto.lastActivityAt = entity.lastActivityAt;
-    dto.unattended = entity.unattended(options.unattendedAfterMinutes, now);
+    dto.muted = options.muted;
+    dto.unattended = options.muted ? null : entity.unattended(options.unattendedAfterMinutes, now);
     return dto;
   }
 

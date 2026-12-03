@@ -45,7 +45,7 @@ export class CheckSessionIdleCommandHandler
     const now = new Date();
     const unattended = session.unattended(this.unattendedAfterMinutes, now);
     if (!unattended) {
-      const due = sessionIdleCheckAt(session.fold, this.unattendedAfterMinutes, now);
+      const due = sessionIdleCheckAt(session.fold, this.unattendedAfterMinutes);
       if (due && due.activitySeq === command.activitySeq && due.at.getTime() > now.getTime()) {
         await this.idleChecks.schedule(
           {

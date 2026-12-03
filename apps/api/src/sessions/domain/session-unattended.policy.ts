@@ -1,9 +1,8 @@
 import { unattendedOccurrenceKey } from '@oppenheimer/shared/sessions';
-import { sessionGroup } from './session-group.policy';
 import type { SessionFold } from './session-state.policy';
 
 /**
- * A live session that has sat quiet past the deployment's unattended
+ * An open session that has sat quiet past the deployment's unattended
  * threshold (`SESSION_UNATTENDED_AFTER_MINUTES`): what the Inbox lists as
  * needing to be moved forward, with a stable occurrence key per quiet period
  * so Done and Snooze marks stay scoped to it.
@@ -28,21 +27,25 @@ export interface SessionIdleDue {
 }
 
 /**
- * Whether the session is open, live, not closing, and sitting quietly rather
- * than working or waiting on the person. Includes agents whose screen manifest
- * cannot tell `working` from `idle` (`unknown`), and cloud sessions without a
- * recorded turn end; excludes stopped, starting, failed, closing, resolved,
- * working, and blocked (confirmed or debouncing) sessions.
+ * Whether the session can be unattended: every session that is still open in
+ * the workspace, whatever it is doing (idle, done, unknown, blocked on the
+ * person, stopped, failed, a launch that never became ready), except one
+ * whose agent is working (it is moving), one being closed, and one already
+ * resolved. Every open session is either moving or should be closed; the
+ * person's mute, read per caller, is the one way to keep one quietly.
  */
-export function isSessionIdleEligible(fold: SessionFold, now: Date = new Date()): boolean {
-  if (fold.state !== 'open' || fold.stoppedAt !== null || fold.closeRequest !== null) {
-    return false;
-  }
-  if (fold.lastObservedState === 'working' || fold.lastObservedState === 'blocked') {
-    return false;
-  }
-  const group = sessionGroup(fold, now);
-  return group === 'idle' || group === 'ready-for-review';
+export function isSessionIdleEligible(fold: SessionFold): boolean {
+  if (fold.state === 'resolved' || fold.closeRequest !== null) return false;
+  return !isSessionMoving(fold);
+}
+
+/**
+ * An agent the screen last saw working, on a session still running it. A
+ * stopped or failed session keeps its last observation, which no longer says
+ * anything about a process that has ended.
+ */
+function isSessionMoving(fold: SessionFold): boolean {
+  return fold.state !== 'failed' && fold.stoppedAt === null && fold.lastObservedState === 'working';
 }
 
 /**
@@ -50,12 +53,9 @@ export function isSessionIdleEligible(fold: SessionFold, now: Date = new Date())
  * threshold, so the aggregate decides when a check is owed and the
  * application, which reads the setting, decides when it runs.
  */
-export function sessionQuietPeriod(
-  fold: SessionFold,
-  now: Date = new Date(),
-): SessionQuietPeriod | null {
+export function sessionQuietPeriod(fold: SessionFold): SessionQuietPeriod | null {
   if (
-    !isSessionIdleEligible(fold, now) ||
+    !isSessionIdleEligible(fold) ||
     fold.lastActivityAt === null ||
     fold.lastActivitySeq === null
   ) {
@@ -75,7 +75,7 @@ export function sessionUnattended(
   afterMinutes: number,
   now: Date = new Date(),
 ): SessionUnattended | null {
-  if (!isSessionIdleEligible(fold, now) || fold.lastActivityAt === null) return null;
+  if (!isSessionIdleEligible(fold) || fold.lastActivityAt === null) return null;
   if (now.getTime() - fold.lastActivityAt.getTime() < afterMinutes * 60_000) return null;
   return {
     key: unattendedOccurrenceKey(sessionId, fold.lastActivitySeq, fold.reportHash),
@@ -86,14 +86,10 @@ export function sessionUnattended(
 
 /**
  * When to check this session for crossing `afterMinutes` of quiet, or null
- * when it is not sitting in an idle-eligible state.
+ * when it is moving, closing or resolved.
  */
-export function sessionIdleCheckAt(
-  fold: SessionFold,
-  afterMinutes: number,
-  now: Date = new Date(),
-): SessionIdleDue | null {
-  const quiet = sessionQuietPeriod(fold, now);
+export function sessionIdleCheckAt(fold: SessionFold, afterMinutes: number): SessionIdleDue | null {
+  const quiet = sessionQuietPeriod(fold);
   if (quiet === null) return null;
   return idleCheckDueAt(quiet.since, afterMinutes, quiet.activitySeq);
 }

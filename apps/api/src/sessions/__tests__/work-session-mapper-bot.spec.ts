@@ -21,13 +21,19 @@ describe('a session’s response', () => {
 
   it('names the bot that started it', () => {
     expect(
-      new WorkSessionMapper().toResponse(request('bot-bohr'), { unattendedAfterMinutes: 10 }).botId,
+      new WorkSessionMapper().toResponse(request('bot-bohr'), {
+        unattendedAfterMinutes: 10,
+        muted: false,
+      }).botId,
     ).toBe('bot-bohr');
   });
 
   it('names no bot for a person’s session', () => {
     expect(
-      new WorkSessionMapper().toResponse(request(null), { unattendedAfterMinutes: 10 }).botId,
+      new WorkSessionMapper().toResponse(request(null), {
+        unattendedAfterMinutes: 10,
+        muted: false,
+      }).botId,
     ).toBeNull();
   });
 });

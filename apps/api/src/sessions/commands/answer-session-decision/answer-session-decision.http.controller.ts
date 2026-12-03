@@ -78,6 +78,6 @@ export class AnswerSessionDecisionHttpController {
     const session = await this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
       new FindSessionQuery({ scope, sessionId }),
     );
-    return this.responses.toResponse(session);
+    return this.responses.toResponse(scope, session);
   }
 }

@@ -862,6 +862,59 @@ ends is told" above, and the Chrome extension's notifications:
 - **Mute stays.** A row's Mute notifications still keeps that session out
   of the unattended items; its name is unchanged for now.
 
+## Every open session moves or is closed (2026-12-03)
+
+On 2026-12-03 only 3 of 13 open sessions on dev were reminded. A session
+blocked for 8 hours, whose "waiting on you" item had been marked Done, was
+told about nowhere; stopped sessions still open, quiet from 9 hours to 40
+days, were never reminded. The owner's words: "All the sessions. The idea is
+that all the sessions are moving or should be deleted. There is an
+exception: the time that I stop a session's notifications. In that case I
+want that that session stays there. This way I can work more." And: "This
+has to go into the backend." This replaces who is eligible in "The timer
+starts when the session goes idle" and "Owned by the backend, for every live
+session" above ("not waiting on you, not stopped", "not stopped, not
+closing, not working, not blocked"), and "Mute, per session, per browser":
+
+- **Every open session, whatever its state.** An `unattended` item is any
+  session still open in the workspace that has been quiet past the
+  threshold: idle, at its prompt with an unread turn, `unknown`, blocked on
+  the person, stopped, failed, a launch that never became ready. Only three
+  are left out: a session whose agent is working (it is moving), one being
+  closed, and one already closed. A stopped or failed session's last
+  observation of `working` no longer counts: its process has ended.
+- **When the quiet starts.** The fold starts the clock on the session's
+  request (so a launch that never became ready is timed from it), on a
+  retried start, on its first failure, on its first stop, and on entering
+  `blocked` (as it already did): a blocked session is timed from when it
+  became blocked, a stopped one from when it stopped. A stop or a failure
+  reported again moves nothing, so a Done mark holds. The rest is as before.
+  Each of these starts a quiet period, and so stages its idle check.
+- **The wait and the reminder are separate items.** Done on a session's
+  "waiting on you" item puts that item away and nothing else: once quiet
+  past the threshold, the session is also an `unattended` item, with its own
+  key. Done on the `unattended` item puts it away until the next activity,
+  as before. The keys are unchanged (`unattended:<id>:turn:<seq>` or
+  `unattended:<id>:act:<seq>`), so marks already set still match.
+- **Across the deploy.** A migration brings the stored clocks of open
+  sessions up to what the fold now folds (the latest request, retry, first
+  failure or first stop, when it is later than the activity recorded), and
+  stages a check for each newly eligible session not yet past ten minutes.
+  One already past it needs none: `unattended` is computed on every read.
+- **Mute is the API's, per person.** A row's Mute notifications (and the
+  selection bar's) writes `PUT /v1/sessions/{id}/mute` (`sessions:write`),
+  kept in `session_mute` per person and session; every session answers
+  `muted` for its reader. A muted session is never `unattended` for that
+  person (the API answers null), so every browser, the phone, the
+  extension, the CLI and the MCP server agree, and it stays in the sidebar
+  as it is, with its crossed-out bell. A change pushes `session.changed` so
+  open consoles follow it. There are no browser notifications left for it
+  to silence ("No browser notifications").
+- **No mute is lost.** The console, on its first load in a workspace,
+  hands the ids still in this browser's `oppenheimer.sessions.muted` to the
+  API once and removes the key; an id whose session is gone is dropped, one
+  the API could not take for now is kept for the next load.
+
 ## Its own page, and a deck (2026-11-24)
 
 The owner asked on 2026-11-24 for the Inbox to leave Plan and have a page of

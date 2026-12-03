@@ -49,6 +49,8 @@ export const SESSION_IDLE_CHECKS = Symbol('SESSION_IDLE_CHECKS');
  * `SESSION_UNATTENDED_AFTER_MINUTES`): a number, read from config once, here.
  */
 export const SESSION_UNATTENDED_AFTER_MINUTES = Symbol('SESSION_UNATTENDED_AFTER_MINUTES');
+/** People's mutes on sessions (`session_mute`, `SessionMuteRepositoryPort`). */
+export const SESSION_MUTE_REPOSITORY = Symbol('SESSION_MUTE_REPOSITORY');
 /** Records throttled human terminal input against a session's activity clock (`SessionInteractionPort`). */
 export const SESSION_INTERACTION = Symbol('SESSION_INTERACTION');
 /** A Claude Code cloud session's transcript lines and waiting replies (`session_cloud_line`, `session_cloud_reply`). */

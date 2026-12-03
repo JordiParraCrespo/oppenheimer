@@ -88,8 +88,6 @@ vi.mock('@oppenheimer/design-system-web', async (original) => ({
   useNow: () => useSyncExternalStore(world.subscribe, () => world.get().now),
 }));
 
-const NO_MUTES = [new Set<string>(), () => {}] as const;
-
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   // No project holds these rows, so they all sit under the one unfiled group.
   useSuspenseSessionsSidebar: () => {
@@ -102,7 +100,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useMoveSession: () => ({ mutate: vi.fn(), error: null }),
   useSetSessionHidden: () => ({ mutate: vi.fn(), error: null }),
   useSetSessionsHidden: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useMutedSessionAlerts: () => NO_MUTES,
+  useSetSessionsMuted: () => ({ mutate: vi.fn(), error: null }),
   useUnattendedSessionsShown: () => [true, vi.fn()],
 }));
 

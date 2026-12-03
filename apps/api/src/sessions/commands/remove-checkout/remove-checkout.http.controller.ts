@@ -65,6 +65,6 @@ export class RemoveCheckoutHttpController {
     const session = await this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
       new FindSessionQuery({ scope, sessionId }),
     );
-    return this.responses.toResponse(session, { hints });
+    return this.responses.toResponse(scope, session, { hints });
   }
 }
