@@ -94,6 +94,14 @@ describe('ModelProviderCredentialMapper.toResponseList', () => {
         keys: [],
       },
       {
+        provider: 'gemini',
+        configured: false,
+        keyHint: null,
+        updatedAt: null,
+        isDefault: false,
+        keys: [],
+      },
+      {
         provider: 'groq',
         configured: false,
         keyHint: null,

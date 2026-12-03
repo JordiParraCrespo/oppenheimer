@@ -43,6 +43,7 @@ export class TurnCredentialsResolver implements TurnCredentialsPort {
       openai: key('openai'),
       chatgpt: (organizationId, now) => chatgpt.turnCredential(organizationId, now),
       xai: key('xai'),
+      gemini: key('gemini'),
       groq: key('groq'),
       elevenlabs: key('elevenlabs'),
       google_places: key('google_places'),

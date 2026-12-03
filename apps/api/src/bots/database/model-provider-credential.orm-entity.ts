@@ -25,7 +25,7 @@ import {
 })
 @Check(
   'CHK_model_provider_credential_provider',
-  `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'groq', 'elevenlabs', 'google_places')`,
+  `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini', 'groq', 'elevenlabs', 'google_places')`,
 )
 export class ModelProviderCredentialOrmEntity {
   @PrimaryGeneratedColumn('uuid')

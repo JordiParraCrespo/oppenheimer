@@ -28,3 +28,11 @@ export const GROK_4_5_LEVELS = ['low', 'medium', 'high'] as const;
 export const GEMINI_4_LEVELS = ['low', 'medium', 'high', 'xhigh'] as const;
 /** Gemini 3.8 Flash's three, which agy 1.5.15 names `gemini-3.8-flash-low` to `-high`. */
 export const GEMINI_FLASH_LEVELS = ['low', 'medium', 'high'] as const;
+/**
+ * What the Gemini API's OpenAI-compatible endpoint takes as `reasoning_effort`
+ * for a Gemini 4 model, each mapped onto the model's own thinking level
+ * (Google's "OpenAI compatibility" page): low, medium and high for every one,
+ * and `xhigh` for Neon and Hydrogen only, the two whose model pages list it.
+ */
+export const GEMINI_API_LEVELS = ['low', 'medium', 'high'] as const;
+export const GEMINI_API_XHIGH_LEVELS = ['low', 'medium', 'high', 'xhigh'] as const;

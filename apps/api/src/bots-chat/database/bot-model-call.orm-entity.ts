@@ -15,7 +15,7 @@ import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn 
 )
 @Check(
   'CHK_bot_model_call_provider',
-  `provider IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai')`,
+  `provider IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini')`,
 )
 @Check(
   'CHK_bot_model_call_tokens',

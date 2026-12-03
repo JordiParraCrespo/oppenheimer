@@ -38,7 +38,7 @@ Claude Code, Codex, OpenCode, Grok, Pi, Oh My Pi, Antigravity, ZCode, fx, Hermes
 
 ## Which models can bots use?
 
-Claude through Anthropic, GPT through OpenAI or a ChatGPT subscription, Grok through xAI, and GLM through z.ai. Add keys in Settings → Model providers.
+Claude through Anthropic, GPT through OpenAI or a ChatGPT subscription, Grok through xAI, Gemini through the Gemini API, and GLM through z.ai. Add keys in Settings → Model providers.
 
 ## Does Oppenheimer store my GitHub token or my agents' logins?
 

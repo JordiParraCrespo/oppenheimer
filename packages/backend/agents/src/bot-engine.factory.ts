@@ -6,6 +6,7 @@ import {
 } from './bot-engine';
 import { ClaudeBotEngine } from './claude/claude-bot-engine';
 import { ChatgptBotEngine } from './openai/chatgpt-bot-engine';
+import { GeminiBotEngine } from './openai/gemini-bot-engine';
 import { OpenAiBotEngine } from './openai/openai-bot-engine';
 import { XaiBotEngine } from './openai/xai-bot-engine';
 import { failed, guardTurn } from './turn';
@@ -27,7 +28,7 @@ class ProviderBotEngine extends BotEngine {
   }
 }
 
-/** The engine for every provider: `anthropic` and `glm` on Claude, `openai`, `chatgpt` and `xai` on OpenAI. */
+/** The engine for every provider: `anthropic` and `glm` on Claude, `openai`, `chatgpt`, `xai` and `gemini` on OpenAI. */
 export function createBotEngine(): BotEngine {
   const claude = new ClaudeBotEngine();
   return new ProviderBotEngine({
@@ -36,17 +37,23 @@ export function createBotEngine(): BotEngine {
     openai: new OpenAiBotEngine(),
     chatgpt: new ChatgptBotEngine(),
     xai: new XaiBotEngine(),
+    gemini: new GeminiBotEngine(),
   });
 }
 
-/** The providers that run on the OpenAI engine (the Responses API). */
-const OPENAI_ENGINE_PROVIDERS: ReadonlySet<BotProvider> = new Set(['openai', 'chatgpt', 'xai']);
+/** The providers that run on the OpenAI engine (the Responses API, or Chat Completions for Gemini). */
+const OPENAI_ENGINE_PROVIDERS: ReadonlySet<BotProvider> = new Set([
+  'openai',
+  'chatgpt',
+  'xai',
+  'gemini',
+]);
 
 /**
  * What a provider's engine lets a bot do on its own, beside the tools the
  * request brings, in words for the prompt. The Claude engine keeps web
  * search (run on the provider's side) and a to-do list (`BUILT_IN_TOOLS`);
- * the OpenAI engine (`openai`, and `chatgpt` and `xai` on it) runs the
+ * the OpenAI engine (`openai`, and `chatgpt`, `xai` and `gemini` on it) runs the
  * request's tools and nothing else.
  */
 export function engineCapabilities(provider: BotProvider): readonly string[] {
