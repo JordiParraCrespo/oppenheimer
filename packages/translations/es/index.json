@@ -329,6 +329,7 @@
     "min": "Debe ser como mínimo {{min}}",
     "max": "Debe ser como máximo {{max}}",
     "multipleOf": "Debe ser múltiplo de {{step}}",
+    "endBeforeStart": "El fin es anterior al inicio",
     "tooLong": "Es demasiado largo"
   },
   "errors": {
@@ -3865,7 +3866,6 @@
       "namePlaceholder": "¿Qué quieres conseguir?",
       "start": "Inicio",
       "target": "Fin",
-      "endBeforeStart": "El fin es anterior al inicio.",
       "add": "Añadir hito",
       "delete": "Eliminar hito",
       "deleteTitle": "¿Eliminar «{{name}}»?",

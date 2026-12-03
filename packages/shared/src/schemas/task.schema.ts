@@ -217,7 +217,10 @@ export const createMilestoneSchema = z
     startDate: calendarDateSchema.nullable().optional(),
     targetDate: calendarDateSchema.nullable().optional(),
   })
-  .refine(milestoneDatesInOrder, { path: ['targetDate'] });
+  .refine(milestoneDatesInOrder, {
+    path: ['targetDate'],
+    params: { i18nKey: 'validation.endBeforeStart' },
+  });
 
 export type CreateMilestoneDto = z.infer<typeof createMilestoneSchema>;
 
@@ -230,7 +233,10 @@ export const updateMilestoneSchema = z
     targetDate: calendarDateSchema.nullable().optional(),
     expectedVersion: expectedVersionSchema.optional(),
   })
-  .refine(milestoneDatesInOrder, { path: ['targetDate'] });
+  .refine(milestoneDatesInOrder, {
+    path: ['targetDate'],
+    params: { i18nKey: 'validation.endBeforeStart' },
+  });
 
 export type UpdateMilestoneDto = z.infer<typeof updateMilestoneSchema>;
 

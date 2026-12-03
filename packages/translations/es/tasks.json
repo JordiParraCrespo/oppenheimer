@@ -88,7 +88,6 @@
     "namePlaceholder": "¿Qué quieres conseguir?",
     "start": "Inicio",
     "target": "Fin",
-    "endBeforeStart": "El fin es anterior al inicio.",
     "add": "Añadir hito",
     "delete": "Eliminar hito",
     "deleteTitle": "¿Eliminar «{{name}}»?",

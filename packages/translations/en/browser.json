@@ -326,6 +326,7 @@
     "min": "Must be at least {{min}}",
     "max": "Must be at most {{max}}",
     "multipleOf": "Must be a multiple of {{step}}",
+    "endBeforeStart": "The end is before the start",
     "tooLong": "This is too long"
   },
   "errors": {
@@ -3780,7 +3781,6 @@
       "namePlaceholder": "What are you aiming for?",
       "start": "Start",
       "target": "End",
-      "endBeforeStart": "The end is before the start.",
       "add": "Add milestone",
       "delete": "Delete milestone",
       "deleteTitle": "Delete “{{name}}”?",

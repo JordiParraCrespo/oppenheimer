@@ -86,7 +86,6 @@
     "namePlaceholder": "What are you aiming for?",
     "start": "Start",
     "target": "End",
-    "endBeforeStart": "The end is before the start.",
     "add": "Add milestone",
     "delete": "Delete milestone",
     "deleteTitle": "Delete “{{name}}”?",
