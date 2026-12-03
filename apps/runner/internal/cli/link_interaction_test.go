@@ -35,8 +35,21 @@ func TestNoteInteractionThrottlesAndSubmits(t *testing.T) {
 	}
 
 	h.noteInteraction("s1", nil)
+	for _, report := range [][]byte{
+		[]byte("\x1b[I"),
+		[]byte("\x1b[O"),
+		[]byte("\x1b[<0;12;5M"),
+		[]byte("\x1b[<64;10;20m"),
+		{0x1b, 0x5b, 0x4d, 0x20, 0x0d, 0x0a},
+		[]byte("\x1b[?62;22c"),
+		[]byte("\x1b[24;1R"),
+		[]byte("\x1b]11;rgb:0000/0000/0000\x07"),
+		[]byte("\x1bP1$r0m\x1b\\"),
+	} {
+		h.noteInteraction("s1", report)
+	}
 	if got := interactions(); got != 0 {
-		t.Fatalf("expected no events for empty frame, got %d", got)
+		t.Fatalf("expected no events for empty or terminal-report frames, got %d", got)
 	}
 
 	h.noteInteraction("s1", []byte("a"))

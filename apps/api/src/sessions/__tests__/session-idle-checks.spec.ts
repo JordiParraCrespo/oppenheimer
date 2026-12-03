@@ -2,8 +2,10 @@ import type { EventEmitter2 } from '@nestjs/event-emitter';
 import { SESSION_UNATTENDED_AFTER_MS } from '@oppenheimer/shared/sessions';
 import { None, Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SessionCloudActivityDomainEventHandler } from '../application/event-handlers/session-cloud-activity.domain-event-handler';
 import { SessionIdleCheckScheduledDomainEventHandler } from '../application/event-handlers/session-idle-check-scheduled.domain-event-handler';
 import type { SessionIdleChecksPort } from '../application/session-idle-checks.port';
+import type { SessionInteractionPort } from '../application/session-interaction.port';
 import {
   SessionInteractionResolver,
   TERMINAL_INTERACTION_WINDOW_MS,
@@ -12,6 +14,7 @@ import {
 import { CheckSessionIdleCommand } from '../commands/check-session-idle/check-session-idle.command';
 import { CheckSessionIdleCommandHandler } from '../commands/check-session-idle/check-session-idle.command-handler';
 import type { WorkSessionRepositoryPort } from '../database/work-session.repository.port';
+import { SessionCloudActivityDomainEvent } from '../domain/events/session-cloud-activity.domain-event';
 import { SessionIdleCheckScheduledDomainEvent } from '../domain/events/session-idle-check-scheduled.domain-event';
 import { SessionUnattendedDomainEvent } from '../domain/events/session-unattended.domain-event';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
@@ -47,14 +50,19 @@ afterEach(() => {
 });
 
 describe('CheckSessionIdleCommandHandler', () => {
+  const noChecks = (): SessionIdleChecksPort => ({
+    schedule: vi.fn().mockResolvedValue(undefined),
+  });
+
   it('emits SessionUnattendedDomainEvent when the session is still quiet at the scheduled epoch', async () => {
     const session = liveSession(31);
     const sessions = {
       findOneByIdForMachine: vi.fn().mockResolvedValue(Some(session)),
     } as unknown as WorkSessionRepositoryPort;
     const events = { emitAsync: vi.fn().mockResolvedValue([]) } as unknown as EventEmitter2;
+    const idleChecks = noChecks();
 
-    const handler = new CheckSessionIdleCommandHandler(sessions, events);
+    const handler = new CheckSessionIdleCommandHandler(sessions, idleChecks, events);
     const fired = await handler.execute(
       new CheckSessionIdleCommand({
         sessionId: session.id,
@@ -64,6 +72,7 @@ describe('CheckSessionIdleCommandHandler', () => {
     );
 
     expect(fired).toBe(true);
+    expect(idleChecks.schedule).not.toHaveBeenCalled();
     expect(events.emitAsync).toHaveBeenCalledTimes(1);
     const [eventName, payload] = vi.mocked(events.emitAsync).mock.calls[0];
     expect(eventName).toBe(SessionUnattendedDomainEvent.name);
@@ -83,8 +92,36 @@ describe('CheckSessionIdleCommandHandler', () => {
       findOneByIdForMachine: vi.fn().mockResolvedValue(Some(session)),
     } as unknown as WorkSessionRepositoryPort;
     const events = { emitAsync: vi.fn().mockResolvedValue([]) } as unknown as EventEmitter2;
+    const idleChecks = noChecks();
 
-    const handler = new CheckSessionIdleCommandHandler(sessions, events);
+    const handler = new CheckSessionIdleCommandHandler(sessions, idleChecks, events);
+    const fired = await handler.execute(
+      new CheckSessionIdleCommand({
+        sessionId: session.id,
+        organizationId: session.organizationId,
+        activitySeq: 2,
+      }),
+    );
+
+    expect(fired).toBe(false);
+    expect(idleChecks.schedule).not.toHaveBeenCalled();
+    expect(events.emitAsync).not.toHaveBeenCalled();
+  });
+
+  // Regression: when Postgres's clock leads the worker's clock by even a few ms,
+  // the outbox claims the job early; rescheduling past the skew prevents losing the alert.
+  it('reschedules past clock skew when the job runs before the worker clock reaches 30 minutes', async () => {
+    vi.useFakeTimers();
+    const now = new Date('2026-12-03T18:00:00.000Z');
+    vi.setSystemTime(now);
+    const session = liveSession(29.95); // 3 seconds before 30 minutes on worker clock
+    const sessions = {
+      findOneByIdForMachine: vi.fn().mockResolvedValue(Some(session)),
+    } as unknown as WorkSessionRepositoryPort;
+    const events = { emitAsync: vi.fn().mockResolvedValue([]) } as unknown as EventEmitter2;
+    const idleChecks = noChecks();
+
+    const handler = new CheckSessionIdleCommandHandler(sessions, idleChecks, events);
     const fired = await handler.execute(
       new CheckSessionIdleCommand({
         sessionId: session.id,
@@ -95,15 +132,27 @@ describe('CheckSessionIdleCommandHandler', () => {
 
     expect(fired).toBe(false);
     expect(events.emitAsync).not.toHaveBeenCalled();
+    expect(idleChecks.schedule).toHaveBeenCalledTimes(1);
+    const [check, retryAt] = vi.mocked(idleChecks.schedule).mock.calls[0];
+    expect(check).toEqual({
+      sessionId: session.id,
+      organizationId: session.organizationId,
+      activitySeq: 2,
+    });
+    expect(retryAt.getTime()).toBeGreaterThan(
+      (session.lastActivityAt?.getTime() ?? 0) + SESSION_UNATTENDED_AFTER_MS,
+    );
   });
 
-  it('drops checks when the session is missing, stopped, working, or under 30 minutes', async () => {
+  it('drops checks without rescheduling when the session is missing or stopped', async () => {
     const events = { emitAsync: vi.fn().mockResolvedValue([]) } as unknown as EventEmitter2;
+    const idleChecks = noChecks();
 
     const missing = new CheckSessionIdleCommandHandler(
       {
         findOneByIdForMachine: vi.fn().mockResolvedValue(None),
       } as unknown as WorkSessionRepositoryPort,
+      idleChecks,
       events,
     );
     expect(
@@ -117,6 +166,7 @@ describe('CheckSessionIdleCommandHandler', () => {
       {
         findOneByIdForMachine: vi.fn().mockResolvedValue(Some(stopped)),
       } as unknown as WorkSessionRepositoryPort,
+      idleChecks,
       events,
     );
     expect(
@@ -128,24 +178,28 @@ describe('CheckSessionIdleCommandHandler', () => {
         }),
       ),
     ).toBe(false);
-
-    const tooEarly = liveSession(20);
-    const earlyHandler = new CheckSessionIdleCommandHandler(
-      {
-        findOneByIdForMachine: vi.fn().mockResolvedValue(Some(tooEarly)),
-      } as unknown as WorkSessionRepositoryPort,
-      events,
-    );
-    expect(
-      await earlyHandler.execute(
-        new CheckSessionIdleCommand({
-          sessionId: tooEarly.id,
-          organizationId: tooEarly.organizationId,
-          activitySeq: 2,
-        }),
-      ),
-    ).toBe(false);
+    expect(idleChecks.schedule).not.toHaveBeenCalled();
     expect(events.emitAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('SessionCloudActivityDomainEventHandler', () => {
+  it('forwards outbox-staged cloud chat activity to SessionInteractionPort', async () => {
+    const interaction: SessionInteractionPort = {
+      recordTerminalInput: vi.fn(),
+      recordCloudActivity: vi.fn().mockResolvedValue(undefined),
+    };
+    const handler = new SessionCloudActivityDomainEventHandler(interaction);
+    await handler.handle(
+      new SessionCloudActivityDomainEvent({
+        aggregateId: 's1',
+        organizationId: 'org-1',
+        source: 'cloud-reply',
+        activityId: 'reply-1',
+        reason: 'queued cloud reply',
+      }),
+    );
+    expect(interaction.recordCloudActivity).toHaveBeenCalledWith('s1', 'cloud-reply', 'reply-1');
   });
 });
 

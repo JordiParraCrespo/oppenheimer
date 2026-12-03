@@ -4,15 +4,9 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * Folded conversation activity columns (`lastActivityAt`, `lastActivitySeq`) on
  * `work_session`, so the backend owns the 30-minute unattended reminder for
  * every live session regardless of agent manifest or turn-end detection.
- *
- * Backfill picks the latest activity entry per session from `work_session_event`:
- * a recorded turn end (`reportHash = 'turn:<seq>'`), or the latest of
- * `session.started`, `session.restarted`, `prompt.first`, `prompt.sent`,
- * `decision.answered`, `session.interacted`, `report.published`, falling back
- * to `work_session."createdAt"` (seq 0) when a row has none.
  */
-export class FoldSessionLastActivity1796100000000 implements MigrationInterface {
-  name = 'FoldSessionLastActivity1796100000000';
+export class FoldSessionLastActivity1796324832077 implements MigrationInterface {
+  name = 'FoldSessionLastActivity1796324832077';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
@@ -39,8 +33,8 @@ export class FoldSessionLastActivity1796100000000 implements MigrationInterface 
           'report.published'
         )
         OR (
-          s."reportHash" LIKE 'turn:%'
-          AND e."seq" = substring(s."reportHash" from 6)::integer
+          s."reportHash" ~ '^turn:[0-9]+$'
+          AND e."seq"::text = substring(s."reportHash" from 6)
         )
         ORDER BY e."sessionId", e."seq" DESC
       )

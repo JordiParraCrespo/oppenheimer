@@ -19,6 +19,7 @@ import { CloudTaskFactory } from './application/cloud-task.factory';
 import { GithubPullWakesDomainEventHandler } from './application/event-handlers/github-pull-wakes.domain-event-handler';
 import { HostUnpairedStopsSessionsDomainEventHandler } from './application/event-handlers/host-unpaired.domain-event-handler';
 import { HostUnpairedClosesSessionsDomainEventHandler } from './application/event-handlers/host-unpaired-wipe.domain-event-handler';
+import { SessionCloudActivityDomainEventHandler } from './application/event-handlers/session-cloud-activity.domain-event-handler';
 import { SessionIdleCheckScheduledDomainEventHandler } from './application/event-handlers/session-idle-check-scheduled.domain-event-handler';
 import { SessionTerminalMatchedDomainEventHandler } from './application/event-handlers/session-terminal-matched.domain-event-handler';
 import { SessionWakeRequestedDomainEventHandler } from './application/event-handlers/session-wake-requested.domain-event-handler';
@@ -401,6 +402,7 @@ const adapters: Provider[] = [
     SessionOwnerGithubResolver,
     SessionWakeRequestedDomainEventHandler,
     SessionIdleCheckScheduledDomainEventHandler,
+    SessionCloudActivityDomainEventHandler,
     SessionPromptTyperResolver,
     SessionWakesProcessor,
     SessionIdleChecksProcessor,

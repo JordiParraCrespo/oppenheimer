@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strings"
 	"time"
 
@@ -190,15 +191,37 @@ const (
 	submitThrottle      = 5 * time.Second
 )
 
-// noteInteraction reports throttled terminal keystrokes as `session.interacted`
-// so both direct WebRTC and relay attachments reset the backend 30-minute idle
-// clock without amplifying log writes.
+// terminalReportPattern matches automatic terminal reports (focus in/out, SGR
+// and X10 mouse, DA, DSR/CPR, OSC and DCS replies) so opening a session,
+// scrolling, or switching tabs never counts as human typing.
+var terminalReportPattern = regexp.MustCompile(
+	`\x1b(?:\[(?:[IO]|<\d+;\d+;\d+[Mm]|M[\s\S]{3}|[?>=][0-9;]*c|\??\d+(?:;\d+)*[Rn])|\][^\x07\x1b]*(?:\x07|\x1b\\)|P[^\x1b]*\x1b\\)`,
+)
+
+func classifyTerminalInput(frame []byte) (human, submitted bool) {
+	if len(frame) == 0 {
+		return false, false
+	}
+	stripped := terminalReportPattern.ReplaceAll(frame, nil)
+	if len(stripped) == 0 {
+		return false, false
+	}
+	return true, bytes.IndexAny(stripped, "\r\n") >= 0
+}
+
+// noteInteraction reports throttled human terminal keystrokes as
+// `session.interacted` so both direct WebRTC and relay attachments reset the
+// backend 30-minute idle clock without amplifying log writes.
 func (h *linkHandler) noteInteraction(sessionID string, frame []byte) {
-	if h.reporter == nil || len(frame) == 0 {
+	if h.reporter == nil {
+		return
+	}
+	human, submitted := classifyTerminalInput(frame)
+	if !human {
 		return
 	}
 	window := interactionThrottle
-	if bytes.IndexAny(frame, "\r\n") >= 0 {
+	if submitted {
 		window = submitThrottle
 	}
 	now := time.Now()

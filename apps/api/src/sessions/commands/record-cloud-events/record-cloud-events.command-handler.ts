@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Optional } from '@nestjs/common';
+import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
 import { throwIfRefused } from '../../application/session-create-refusal.policy';
-import type { SessionInteractionPort } from '../../application/session-interaction.port';
 import { SessionNamingResolver } from '../../application/session-naming.resolver';
 import { SessionPlanFactory } from '../../application/session-plan.factory';
 import type { SessionCloudChatRepositoryPort } from '../../database/session-cloud-chat.repository.port';
@@ -13,11 +12,7 @@ import { adoptedCloudEntries, adoptionKey } from '../../domain/session-log-entry
 import { mintSessionSlug } from '../../domain/session-slug.policy';
 import { SessionErrors } from '../../domain/sessions.errors';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
-import {
-  SESSION_CLOUD_CHAT_REPOSITORY,
-  SESSION_INTERACTION,
-  WORK_SESSION_REPOSITORY,
-} from '../../sessions.di-tokens';
+import { SESSION_CLOUD_CHAT_REPOSITORY, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { RecordCloudEventsCommand } from './record-cloud-events.command';
 
 export interface RecordCloudEventsResult {
@@ -50,9 +45,6 @@ export class RecordCloudEventsCommandHandler
     private readonly chat: SessionCloudChatRepositoryPort,
     private readonly plan: SessionPlanFactory,
     private readonly naming: SessionNamingResolver,
-    @Optional()
-    @Inject(SESSION_INTERACTION)
-    private readonly interaction?: SessionInteractionPort,
   ) {}
 
   async execute(command: RecordCloudEventsCommand): Promise<RecordCloudEventsResult> {
@@ -79,12 +71,7 @@ export class RecordCloudEventsCommandHandler
       command.from,
     );
     // Not awaited: the extension's sync must not wait on a model.
-    if (accepted > 0) {
-      if (known && this.interaction) {
-        await this.interaction.recordActivity(session, 'cloud-events');
-      }
-      void this.naming.renameFromConversation(session);
-    }
+    if (accepted > 0) void this.naming.renameFromConversation(session);
     return { sessionId: session.id, accepted };
   }
 

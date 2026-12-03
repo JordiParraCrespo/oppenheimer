@@ -1,5 +1,4 @@
 import type { SessionInteractionSource } from '../domain/session-log-entry.factory';
-import type { WorkSessionEntity } from '../domain/work-session.entity';
 
 /**
  * Records human or conversation activity against a session's 30-minute idle
@@ -15,10 +14,14 @@ export interface SessionInteractionPort {
    */
   recordTerminalInput(sessionId: string, submitted: boolean): Promise<void>;
 
-  /** Notes throttled conversation activity on an already-loaded live session. */
-  recordActivity(
-    session: WorkSessionEntity,
-    source: SessionInteractionSource,
-    windowMs?: number,
+  /**
+   * Notes cloud chat activity (from an outbox-staged `SessionCloudActivityDomainEvent`).
+   * When `activityId` is provided (a cloud reply), records unconditionally keyed
+   * on that id; otherwise throttles to once per minute.
+   */
+  recordCloudActivity(
+    sessionId: string,
+    source: Exclude<SessionInteractionSource, 'terminal'>,
+    activityId: string | null,
   ): Promise<void>;
 }

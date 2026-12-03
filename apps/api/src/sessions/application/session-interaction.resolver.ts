@@ -41,13 +41,26 @@ export class SessionInteractionResolver implements SessionInteractionPort {
     await this.appendIfStale(found.unwrap(), 'terminal', now, windowMs);
   }
 
-  async recordActivity(
-    session: WorkSessionEntity,
-    source: SessionInteractionSource,
-    windowMs: number = CLOUD_ACTIVITY_WINDOW_MS,
+  async recordCloudActivity(
+    sessionId: string,
+    source: Exclude<SessionInteractionSource, 'terminal'>,
+    activityId: string | null,
   ): Promise<void> {
     const now = Date.now();
-    if (windowMs > 0 && !this.shouldAttempt(`${source}:${session.id}`, now, windowMs)) return;
+    const windowMs = activityId ? 0 : CLOUD_ACTIVITY_WINDOW_MS;
+    if (windowMs > 0 && !this.shouldAttempt(`${source}:${sessionId}`, now, windowMs)) return;
+
+    const found = await this.sessions.findOneByIdForMachine(sessionId);
+    if (found.isNone()) return;
+    const session = found.unwrap();
+    if (activityId) {
+      await this.sessions.appendEventsIf(
+        session,
+        [interactedEntry(`session.interacted:${session.id}:${source}:${activityId}`, source)],
+        (fold) => fold.state === 'open' && fold.stoppedAt === null,
+      );
+      return;
+    }
     await this.appendIfStale(session, source, now, windowMs);
   }
 
@@ -57,7 +70,7 @@ export class SessionInteractionResolver implements SessionInteractionPort {
     now: number,
     windowMs: number,
   ): Promise<void> {
-    const bucket = windowMs > 0 ? Math.floor(now / windowMs) : now;
+    const bucket = Math.floor(now / windowMs);
     const key = `session.interacted:${session.id}:${source}:${bucket}`;
     await this.sessions.appendEventsIf(
       session,
@@ -65,9 +78,7 @@ export class SessionInteractionResolver implements SessionInteractionPort {
       (fold) =>
         fold.state === 'open' &&
         fold.stoppedAt === null &&
-        (windowMs <= 0 ||
-          fold.lastActivityAt === null ||
-          now - fold.lastActivityAt.getTime() >= windowMs),
+        (fold.lastActivityAt === null || now - fold.lastActivityAt.getTime() >= windowMs),
     );
   }
 

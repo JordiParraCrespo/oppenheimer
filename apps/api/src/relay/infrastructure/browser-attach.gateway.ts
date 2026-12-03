@@ -59,6 +59,7 @@ import {
 } from './coalescing-sender.util';
 import { DeviceAttachment } from './device-attachment.util';
 import { type DirectPathOffer, DirectPathSignalling } from './direct-path-signalling.util';
+import { classifyTerminalInput } from './terminal-interaction.util';
 import { type EarlyFrame, endSocket, TicketSocket, tellSocket } from './ticket-socket.util';
 
 /** The path the console opens, the one `POST /sessions/{id}/attach-ticket` names. */
@@ -212,8 +213,10 @@ export class BrowserAttachGateway {
       this.chatFor(claim),
       this.interaction
         ? (bytes) => {
+            const input = classifyTerminalInput(bytes);
+            if (!input.human) return;
             void this.interaction
-              ?.recordTerminalInput(claim.sessionId, hasSubmitByte(bytes))
+              ?.recordTerminalInput(claim.sessionId, input.submitted)
               .catch((error) =>
                 this.logger.debug({
                   message: 'Failed to record terminal interaction',
@@ -707,8 +710,4 @@ class BrowserAttachment implements AttachmentSink {
   private tell(message: AttachServerMessage): void {
     if (this.ws.readyState === this.ws.OPEN) this.ws.send(JSON.stringify(message));
   }
-}
-
-function hasSubmitByte(bytes: Buffer): boolean {
-  return bytes.includes(0x0d) || bytes.includes(0x0a);
 }
