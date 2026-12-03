@@ -243,6 +243,9 @@ describe('WorkSessionEntity idle check scheduling', () => {
       aggregateId: session.id,
       activitySeq: 2,
       quietSince: minutesAgo(39).toISOString(),
+      // Regression: the compatibility dueAt was quietSince, and a previous-release worker
+      // read the 30-minute gap as clock skew and pushed the reminder to about an hour.
+      dueAt: minutesAgo(9).toISOString(),
     });
 
     // Metadata writes must not schedule duplicate idle checks.

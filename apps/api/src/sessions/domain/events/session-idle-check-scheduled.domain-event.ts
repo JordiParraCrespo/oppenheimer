@@ -1,5 +1,8 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd';
 
+/** The threshold the previous release hard-coded, which its replicas still apply. */
+const PREVIOUS_RELEASE_UNATTENDED_AFTER_MS = 30 * 60_000;
+
 /**
  * Raised when a committed write puts a live session into a quiet period whose
  * unattended check has not been scheduled yet (or resets an existing quiet
@@ -13,8 +16,10 @@ export class SessionIdleCheckScheduledDomainEvent extends DomainEvent {
   readonly quietSince: string;
   /**
    * Kept for one release, for a replica still running the handler that reads
-   * only `dueAt`: always `quietSince`, so that handler stages a check that runs
-   * at once and is rescheduled for the real due time, instead of none.
+   * only `dueAt`. It is the due time that release computes (`quietSince` plus
+   * its fixed 30 minutes): its check handler treats any earlier run as clock
+   * skew and adds the whole gap again, so a check due sooner would land near
+   * an hour. A new worker that runs this check emits on the spot, late.
    */
   readonly dueAt: string;
 
@@ -23,6 +28,8 @@ export class SessionIdleCheckScheduledDomainEvent extends DomainEvent {
     this.organizationId = props.organizationId;
     this.activitySeq = props.activitySeq;
     this.quietSince = props.quietSince;
-    this.dueAt = props.quietSince;
+    this.dueAt = new Date(
+      Date.parse(props.quietSince) + PREVIOUS_RELEASE_UNATTENDED_AFTER_MS,
+    ).toISOString();
   }
 }
