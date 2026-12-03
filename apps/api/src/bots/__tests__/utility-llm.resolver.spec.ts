@@ -9,6 +9,7 @@
 import type { BotEngine } from '@oppenheimer/backend-agents';
 import type { LlmService } from '@oppenheimer/backend-llm';
 import type { UtilityModelSettings } from '@oppenheimer/shared';
+import { botDefaultModel } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { TurnCredentialsPort } from '../application/turn-credentials.port';
 import { UtilityLlmResolver } from '../application/utility-llm.resolver';
@@ -77,7 +78,9 @@ describe('UtilityLlmResolver', () => {
       choice: { provider: 'glm', model: 'retired-model' },
       held: true,
     });
-    await expect(resolver.for('org-1', NOW)).resolves.toMatchObject({ model: 'glm-5.3' });
+    await expect(resolver.for('org-1', NOW)).resolves.toMatchObject({
+      model: botDefaultModel('glm').id,
+    });
   });
 
   it('sends nothing when the chosen provider cannot be used, even with a server model', async () => {

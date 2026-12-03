@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { BotQuestionAnswer, Scope } from '@oppenheimer/shared';
+import { botDefaultModel } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BotEntity } from '../../../bots/domain/bot.entity';
@@ -119,7 +120,7 @@ describe('answering and dismissing a card of questions', () => {
     expect(continuation?.turn).toMatchObject({
       origin: 'question',
       status: 'queued',
-      model: 'glm-5.3',
+      model: botDefaultModel('glm').id,
     });
     expect(continuation?.opening.event).toEqual({
       kind: 'question',

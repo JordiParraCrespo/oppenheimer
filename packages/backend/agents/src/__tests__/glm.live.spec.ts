@@ -12,7 +12,7 @@ import type { BotEngineEvent, BotEngineTool } from '../bot-engine';
 import { createBotEngine } from '../bot-engine.factory';
 
 const apiKey = process.env.GLM_API_KEY;
-const model = process.env.GLM_MODEL ?? 'glm-5.3';
+const model = process.env.GLM_MODEL ?? 'glm-5.4';
 
 describe.skipIf(!apiKey)('Claude engine on GLM (live)', () => {
   it('calls a tool and answers with its result', { timeout: 180_000 }, async () => {

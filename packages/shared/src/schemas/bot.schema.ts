@@ -300,11 +300,12 @@ export const BOT_PROVIDER_CATALOG: Readonly<Record<BotProvider, BotProviderDefin
       label: 'GLM',
       models: Object.freeze([
         Object.freeze({
-          id: 'glm-5.3',
-          label: 'GLM-5.3',
+          id: 'glm-5.4',
+          label: 'GLM-5.4',
           default: true as const,
           effort: GLM_LEVELS,
         }),
+        Object.freeze({ id: 'glm-5.3', label: 'GLM-5.3', effort: GLM_LEVELS }),
       ]),
     }),
     openai: Object.freeze({
