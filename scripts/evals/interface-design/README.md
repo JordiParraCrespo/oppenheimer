@@ -51,5 +51,17 @@ to a couple of dollars each.
 
 ## Results
 
-| Date | Ref | Passed | Rubric | Tells | Cost |
-| --- | --- | --- | --- | --- | --- |
+Sonnet 5.5, two trials per case, the judge reading the repository:
+
+| Date | Ref | Passed | Rubric | Tells | Opened the guide | Cost |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-03 | `ad8c1f00`, before the rule | 5/12 | 54/64 | 0 | 0/12 | $2.60 |
+| 2026-12-03 | `54efa698`, the rule, the agent told to read it (`--read-rule`) | 7/12 | 57/64 | 1 | 12/12 | $2.71 |
+| 2026-12-03 | `1af38ad4`, the skill and the checklist in `apps/web/AGENTS.md`, no hint | 8/12 | 60/64 | 0 | 2/12 | $3.04 |
+
+The rule alone, unprompted, made no difference (one trial each, 24/32
+against 25/32): no agent opened it. Delivered through the app's `AGENTS.md`
+checklist and the skill, the same tasks gain six rubric lines with no hint.
+What still fails: a first-use explainer shown to someone who emptied a busy
+Inbox, an offline host's copy that never says to bring it back, and search
+results that do not highlight the match.
