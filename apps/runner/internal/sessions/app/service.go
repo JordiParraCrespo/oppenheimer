@@ -79,6 +79,11 @@ type Options struct {
 	// clients included, which keeps a session someone watches from stopping
 	// as idle; nil counts only the attaches this service made.
 	Clients TerminalClients
+	// AgentOnHost says whether an agent's executable, by its catalog
+	// command, is on this host, and the command that installs it ("" when
+	// the runner installs nothing for it). A missing one is launched as
+	// domain.MissingAgentCommandLine. Nil takes every agent as there.
+	AgentOnHost func(command string) (installed bool, install string)
 	// Rebooted says the host started after the session map was last
 	// saved: every session it holds as live was lost to that reboot, and a
 	// kept one is brought back (RecoverKept).
@@ -154,6 +159,7 @@ type Service struct {
 	freePort      func() (int, error)
 	wrappers      Wrappers
 	clients       TerminalClients
+	agentOnHost   func(command string) (installed bool, install string)
 	now           func() time.Time
 }
 
@@ -180,7 +186,7 @@ func New(opts Options) (*Service, error) {
 		store: opts.Store, publisher: publisher,
 		files: opts.Files, places: opts.Places, layout: opts.Layout, env: env, gate: opts.Gate, trust: opts.Trust,
 		modelSettings: opts.ModelSettings,
-		transcripts:   opts.Transcripts, statusLines: opts.StatusLine, remoteControl: opts.RemoteControl, tools: opts.Tools, own: opts.OwnInstructions, freePort: opts.FreePort, wrappers: opts.Wrappers, clients: opts.Clients, now: now,
+		transcripts:   opts.Transcripts, statusLines: opts.StatusLine, remoteControl: opts.RemoteControl, tools: opts.Tools, own: opts.OwnInstructions, freePort: opts.FreePort, wrappers: opts.Wrappers, clients: opts.Clients, agentOnHost: opts.AgentOnHost, now: now,
 	}
 	if opts.Store != nil {
 		loaded, err := opts.Store.Load()
@@ -330,7 +336,7 @@ func (s *Service) launchInWindow(ctx context.Context, session domain.Session, in
 	launch := windowLaunch(session, in)
 	s.decorate(&launch, agent, session, false)
 	defer s.holdLaunch(ctx, agent)()
-	return s.terminals.Launch(ctx, session.Target(index), session.Cwd(), launch.CommandLine(agent))
+	return s.terminals.Launch(ctx, session.Target(index), session.Cwd(), s.commandLine(launch, agent))
 }
 
 // windowLaunch is how a window's agent starts: each choice the open made,
@@ -795,7 +801,7 @@ func (s *Service) Restart(ctx context.Context, id string) (domain.Session, error
 	}
 	s.decorate(&launch, session.Agent, session, true)
 	release := s.holdLaunch(ctx, session.Agent)
-	err = s.terminals.Create(ctx, session.TmuxName(), session.Cwd(), launch.CommandLine(session.Agent), s.sessionEnv(session))
+	err = s.terminals.Create(ctx, session.TmuxName(), session.Cwd(), s.commandLine(launch, session.Agent), s.sessionEnv(session))
 	release()
 	if err != nil {
 		return domain.Session{}, err
@@ -1317,6 +1323,21 @@ func (s *Service) commit(id string, apply func(cur domain.Session, known bool) (
 		_ = s.store.Save(snapshot)
 	}
 	return next, true, publisher
+}
+
+// commandLine is what a window runs to start agent: launch's own line, or,
+// when the agent is not on this host, a shell that says how to install it
+// and starts it once it is there (domain.MissingAgentCommandLine).
+func (s *Service) commandLine(launch domain.Launch, agent domain.Agent) string {
+	line := launch.CommandLine(agent)
+	if line == "" || s.agentOnHost == nil {
+		return line
+	}
+	installed, install := s.agentOnHost(agent.Command())
+	if installed {
+		return line
+	}
+	return domain.MissingAgentCommandLine(agent.Command(), install, line)
 }
 
 // holdLaunch waits, through the gate, until nothing is replacing the agent's

@@ -587,6 +587,39 @@ func (l Launch) CommandLine(agent Agent) string {
 	return strings.Join(quoted, " ")
 }
 
+// MissingAgentCommandLine is what a window runs in place of line when the
+// agent's executable, command, is not on this host. Launched as it is, the
+// pane would exit at once and take the whole session with it. Instead the
+// window says the agent is missing and how to install it (install, the
+// command to run, or "" when the runner installs nothing for it), then opens
+// the person's own shell. When that shell exits and command is there, line
+// runs, with everything the launch carried, the first task included; while
+// it is still missing, the notice and the shell come back.
+//
+// The loop is sh's, whatever the person's shell is, because the line is handed
+// to their shell and not every shell spells a loop the POSIX way.
+func MissingAgentCommandLine(command, install, line string) string {
+	how := "Install it the way its own documentation says, then type `exit` to start it here."
+	if install != "" {
+		how = "Install it with `" + install + "`, then type `exit` to start it here."
+	}
+	notice := []string{
+		"",
+		"`" + command + "` is not installed on this host, so this window opened a shell instead.",
+		how,
+		"",
+	}
+	quoted := make([]string, len(notice))
+	for i, text := range notice {
+		quoted[i] = shellQuote(text)
+	}
+	script := "while ! command -v " + shellQuote(command) + " >/dev/null 2>&1; do " +
+		"printf '%s\\n' " + strings.Join(quoted, " ") + "; " +
+		`"${SHELL:-/bin/sh}" -l; ` +
+		"done; exec " + line
+	return "sh -c " + shellQuote(script)
+}
+
 // shellQuote single-quotes a word for sh. The only character a single-quoted
 // word cannot contain is the quote itself, so each one closes the quote,
 // adds an escaped quote and reopens it.

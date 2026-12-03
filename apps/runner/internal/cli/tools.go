@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"io"
+	"os/exec"
 	"text/tabwriter"
 
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
@@ -66,4 +67,18 @@ func installHintFor(platform hostdomain.Platform, name string) string {
 		return command
 	}
 	return "install it with your package manager"
+}
+
+// agentOnHost says whether an agent's executable is on the runner's PATH,
+// which every session's pane inherits, and the `runner agents install`
+// command that would put it there ("" for an agent the runner does not
+// install).
+func agentOnHost(command string) (installed bool, install string) {
+	if _, err := exec.LookPath(command); err == nil {
+		return true, ""
+	}
+	if kind, ok := hostdomain.InstallKindOf(command); ok && kind == hostdomain.InstallAgent {
+		return false, "runner agents install " + command
+	}
+	return false, ""
 }

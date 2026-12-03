@@ -36,6 +36,10 @@ No. Sessions live in tmux, apart from the runner. The runner waits for a quiet m
 
 Claude Code, Codex, OpenCode, Grok, Pi, Oh My Pi, Antigravity, ZCode, fx, Hermes, Muse (Meta's Muse Code) and Qwen Code, or a blank terminal. Each uses the host's own installation and sign-in; you sign in once per host in the terminal. Claude Code, Codex and Cursor can also run in their vendors' clouds.
 
+## What if the host does not have the agent I picked?
+
+The session still opens. Its terminal says the agent is not installed and how to install it (`runner agents install <name>` for the agents the runner installs), and gives you a shell in the session's folder. Install it there, type `exit`, and the agent starts with the session's settings and first task.
+
 ## Which models can bots use?
 
 Claude through Anthropic, GPT through OpenAI or a ChatGPT subscription, Grok through xAI, Gemini through the Gemini API, and GLM through z.ai. Add keys in Settings → Model providers.
