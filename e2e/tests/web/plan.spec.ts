@@ -113,7 +113,7 @@ test('a task from the dialog to deletion, across the board', async ({ page }) =>
   await edit.getByRole('button', { name: 'Save' }).click();
   await expect(edit).toBeHidden();
   await page.getByRole('button', { name: 'Milestone' }).click();
-  await page.getByRole('menuitemradio', { name: /Wallet 2\.0/ }).click();
+  await page.getByRole('option', { name: /Wallet 2\.0/ }).click();
   await expect(page).toHaveURL(/milestone=/);
   await expect(card(page, 'Write the release notes')).toHaveCount(0);
   await expect(card(page, 'Ship the wallet list')).toBeVisible();
