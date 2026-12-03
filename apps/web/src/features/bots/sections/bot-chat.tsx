@@ -70,34 +70,35 @@ export function BotChat({ botId, tabs }: { botId: string; tabs?: ReactNode }) {
             <ErrorAlert error={error} fallback={t('bots.chat.loadFailed')} className="mb-4" />
           </BotChatBody>
         </div>
-        {/* A full-height column at the chat's right where the window has
-            room; over the chat's right edge where it has not. */}
-        {/* Kept mounted while the feed shows in its place, so Close puts the
-            focus back on the row that opened the feed. */}
+        {/* One column owns the width and the narrow-window overlay, for the
+            panel and the feed that takes its place alike: a full-height
+            column at the chat's right where the window has room, over the
+            chat's right edge where it has not. */}
         {panel.shown ? (
-          <div
-            hidden={feedOpen}
-            className="flex shrink-0 bg-chat-ground max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-20 max-xl:shadow-popover"
-          >
-            <BotActivityPanel
-              botId={bot.id}
-              onOpenFeed={() => {
-                opener.current =
-                  document.activeElement instanceof HTMLElement ? document.activeElement : null;
-                setFeedOpen(true);
-              }}
-            />
+          <div className="flex w-80 shrink-0 bg-chat-ground max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-20 max-xl:shadow-popover">
+            {/* Kept mounted while the feed shows in its place, so Close puts
+                the focus back on the row that opened the feed. */}
+            <div hidden={feedOpen} className="flex min-w-0 flex-1">
+              <BotActivityPanel
+                botId={bot.id}
+                onOpenFeed={() => {
+                  opener.current =
+                    document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                  setFeedOpen(true);
+                }}
+              />
+            </div>
+            {feedOpen ? (
+              <BotActivityFeed
+                botId={bot.id}
+                onClose={() => {
+                  setFeedOpen(false);
+                  const back = opener.current;
+                  requestAnimationFrame(() => back?.focus());
+                }}
+              />
+            ) : null}
           </div>
-        ) : null}
-        {panel.shown && feedOpen ? (
-          <BotActivityFeed
-            botId={bot.id}
-            onClose={() => {
-              setFeedOpen(false);
-              const back = opener.current;
-              requestAnimationFrame(() => back?.focus());
-            }}
-          />
         ) : null}
       </div>
       {deleting ? <DeleteBotDialog bot={bot} onClose={() => setDeleting(false)} /> : null}
