@@ -5,8 +5,9 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
 import { sessionEntity } from '../../testing';
+import { useAdoptDeviceMutes, useSetSessionsMuted } from '../session-mutes.queries';
 import { sessionsKeys } from '../sessions.keys';
-import { useAdoptDeviceMutes, useSessions, useSetSessionsMuted } from '../sessions.queries';
+import { useSessions } from '../sessions.queries';
 import { fakeKernel } from './fake-kernel';
 
 function setup(service: { setMuted?: unknown; findAll?: unknown }) {

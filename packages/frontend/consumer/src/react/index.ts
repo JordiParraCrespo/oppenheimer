@@ -307,6 +307,11 @@ export {
 } from './pull-requests.queries';
 export { useRegister } from './register.queries';
 export {
+  type SetSessionsMutedVariables,
+  useAdoptDeviceMutes,
+  useSetSessionsMuted,
+} from './session-mutes.queries';
+export {
   type CloseSessionVariables,
   type CreateSessionVariables,
   type MoveSessionVariables,
@@ -317,10 +322,8 @@ export {
   type SetSessionHiddenVariables,
   type SetSessionSharePeopleVariables,
   type SetSessionsHiddenVariables,
-  type SetSessionsMutedVariables,
   type StopSessionShareVariables,
   useAcknowledgeSessionReport,
-  useAdoptDeviceMutes,
   useAnswerSessionDecision,
   useCloseSession,
   useCloseSessionWindow,
@@ -346,7 +349,6 @@ export {
   useSetSessionHidden,
   useSetSessionSharePeople,
   useSetSessionsHidden,
-  useSetSessionsMuted,
   useStartCloudSession,
   useStopSessionShare,
   useSuspenseSession,
