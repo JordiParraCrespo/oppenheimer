@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"encoding/base64"
 	"strings"
 	"testing"
 
@@ -41,9 +42,9 @@ func TestAnAgentMissingFromTheHostOpensAShellThatSaysHowToInstallIt(t *testing.T
 	// task included, once it is installed.
 	fallback := func(where, line string) {
 		t.Helper()
-		if !strings.HasPrefix(line, "sh -c ") || !strings.Contains(line, "runner agents install claude") ||
-			!strings.Contains(line, "fix the login") {
-			t.Fatalf("%s runs %q, want the install notice, a shell, then claude with its task", where, line)
+		script := missingAgentScript(line)
+		if !strings.Contains(script, "runner agents install claude") || !strings.Contains(script, "fix the login") {
+			t.Fatalf("%s runs %q, want the install notice, a shell, then claude with its task", where, script)
 		}
 	}
 	fallback("window 0", terminals.Launches[session.Target(0)].Command)
@@ -55,9 +56,8 @@ func TestAnAgentMissingFromTheHostOpensAShellThatSaysHowToInstallIt(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if line := terminals.CommandOf(restarted.TmuxName()); !strings.HasPrefix(line, "sh -c ") ||
-		!strings.Contains(line, "runner agents install claude") {
-		t.Fatalf("restarted window 0 runs %q, want the install notice and a shell", line)
+	if script := missingAgentScript(terminals.CommandOf(restarted.TmuxName())); !strings.Contains(script, "runner agents install claude") {
+		t.Fatalf("restarted window 0 runs %q, want the install notice and a shell", script)
 	}
 
 	// An agent that is there launches as it always did.
@@ -65,7 +65,25 @@ func TestAnAgentMissingFromTheHostOpensAShellThatSaysHowToInstallIt(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if line := terminals.Launches[session.Target(window.Index)].Command; strings.HasPrefix(line, "sh -c ") {
+	if line := terminals.Launches[session.Target(window.Index)].Command; missingAgentScript(line) != "" {
 		t.Fatalf("an installed codex runs %q, want codex itself", line)
 	}
+}
+
+// missingAgentScript is the script a missing agent's window runs, "" when
+// the line launches the agent itself.
+func missingAgentScript(line string) string {
+	encoded, ok := strings.CutPrefix(line, "echo ")
+	if !ok {
+		return ""
+	}
+	encoded, ok = strings.CutSuffix(encoded, " | base64 --decode | sh")
+	if !ok {
+		return ""
+	}
+	script, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		return ""
+	}
+	return string(script)
 }

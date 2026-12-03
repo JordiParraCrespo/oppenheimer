@@ -70,15 +70,25 @@ func installHintFor(platform hostdomain.Platform, name string) string {
 }
 
 // agentOnHost says whether an agent's executable is on the runner's PATH,
-// which every session's pane inherits, and the `runner agents install`
-// command that would put it there ("" for an agent the runner does not
-// install).
-func agentOnHost(command string) (installed bool, install string) {
+// which every session's pane inherits, and the command that would put it
+// there on this platform ("" for an agent the runner does not install here).
+// The command is spelled `oppenheimer-runner`, the name the install links
+// into ~/.local/bin: `runner` itself is on the runner's PATH alone, and a
+// person's shell profile may not keep it.
+func agentOnHost(ctx context.Context, platform func(context.Context) (hostdomain.Platform, string, error), command string) (installed bool, install string) {
 	if _, err := exec.LookPath(command); err == nil {
 		return true, ""
 	}
-	if kind, ok := hostdomain.InstallKindOf(command); ok && kind == hostdomain.InstallAgent {
-		return false, "runner agents install " + command
+	kind, ok := hostdomain.InstallKindOf(command)
+	if !ok || kind != hostdomain.InstallAgent {
+		return false, ""
 	}
-	return false, ""
+	host, _, err := platform(ctx)
+	if err != nil {
+		return false, ""
+	}
+	if _, err := hostdomain.InstallScript(command, host); err != nil {
+		return false, ""
+	}
+	return false, "oppenheimer-runner agents install " + command
 }

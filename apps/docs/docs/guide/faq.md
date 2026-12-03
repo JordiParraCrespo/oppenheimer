@@ -38,7 +38,7 @@ Claude Code, Codex, OpenCode, Grok, Pi, Oh My Pi, Antigravity, ZCode, fx, Hermes
 
 ## What if the host does not have the agent I picked?
 
-The session still opens. Its terminal says the agent is not installed and how to install it (`runner agents install <name>` for the agents the runner installs), and gives you a shell in the session's folder. Install it there, type `exit`, and the agent starts with the session's settings and first task.
+The session still opens. Its terminal says the agent is not installed and how to install it (`oppenheimer-runner agents install <name>` for the agents the runner installs), and gives you a shell in the session's folder. Install it there, type `exit`, and the agent starts with the session's settings and first task.
 
 ## Which models can bots use?
 

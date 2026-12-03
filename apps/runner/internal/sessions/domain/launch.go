@@ -594,10 +594,19 @@ func (l Launch) CommandLine(agent Agent) string {
 // command to run, or "" when the runner installs nothing for it), then opens
 // the person's own shell. When that shell exits and command is there, line
 // runs, with everything the launch carried, the first task included; while
-// it is still missing, the notice and the shell come back.
+// it is still missing, the notice and the shell come back, a second apart so
+// a shell that exits at once does not spin.
 //
-// The loop is sh's, whatever the person's shell is, because the line is handed
-// to their shell and not every shell spells a loop the POSIX way.
+// tmux hands the result to the person's own shell, which may not be POSIX:
+// fish reads `\'` inside single quotes as an escape, so line, already quoted
+// for sh, cannot be quoted a second time. The script is sh's, sent as base64
+// down a pipe, which every shell spells the same way and which leaves no
+// quote for any of them to read. The pipe is sh's stdin, so the shell and the
+// agent take theirs from the terminal.
+//
+// The shell is not a login shell: a profile that sets PATH afresh (Debian's
+// /etc/profile does) would hide the runner's own commands and an agent the
+// person has just installed where the runner looks for it.
 func MissingAgentCommandLine(command, install, line string) string {
 	how := "Install it the way its own documentation says, then type `exit` to start it here."
 	if install != "" {
@@ -613,11 +622,14 @@ func MissingAgentCommandLine(command, install, line string) string {
 	for i, text := range notice {
 		quoted[i] = shellQuote(text)
 	}
-	script := "while ! command -v " + shellQuote(command) + " >/dev/null 2>&1; do " +
-		"printf '%s\\n' " + strings.Join(quoted, " ") + "; " +
-		`"${SHELL:-/bin/sh}" -l; ` +
-		"done; exec " + line
-	return "sh -c " + shellQuote(script)
+	present := "command -v " + shellQuote(command) + " >/dev/null 2>&1"
+	script := "while ! " + present + "; do\n" +
+		"  printf '%s\\n' " + strings.Join(quoted, " ") + "\n" +
+		`  "${SHELL:-/bin/sh}" </dev/tty` + "\n" +
+		"  " + present + " || sleep 1\n" +
+		"done\n" +
+		"exec " + line + " </dev/tty\n"
+	return "echo " + base64.StdEncoding.EncodeToString([]byte(script)) + " | base64 --decode | sh"
 }
 
 // shellQuote single-quotes a word for sh. The only character a single-quoted

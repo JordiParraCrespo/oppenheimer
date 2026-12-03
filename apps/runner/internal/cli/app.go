@@ -267,7 +267,9 @@ func New(version string) (*App, error) {
 		Gate: agentGate{paths: paths},
 		// An agent missing from this host opens a shell that says how to
 		// install it, rather than a pane that exits and ends the session.
-		AgentOnHost: agentOnHost,
+		AgentOnHost: func(command string) (bool, string) {
+			return agentOnHost(context.Background(), system.New().Platform, command)
+		},
 		// A session nobody is asked to approve starts in a folder already
 		// trusted, rather than on a question in an empty terminal.
 		Trust: trust,
