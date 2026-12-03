@@ -172,9 +172,9 @@ function deviceSet(
 }
 
 /**
- * The sessions whose system notifications the reader turned off on this
- * device (a row's Mute notifications): none of their waits, notices or
- * finished turns is told, and the Inbox never lists them as left unattended. The Inbox and the sidebar still show them.
+ * The sessions the reader muted on this device (a row's Mute notifications):
+ * the Inbox never lists them as left unattended. The Inbox and the sidebar
+ * still show their waits and notices.
  */
 export const useMutedSessionAlerts = deviceSet('oppenheimer.sessions.muted');
 
@@ -192,15 +192,6 @@ export const useInboxPullsShown = deviceSwitch('oppenheimer.inbox.pulls');
  * reader turns it off, from the sessions sidebar's menu.
  */
 export const useUnattendedSessionsShown = deviceSwitch('oppenheimer.inbox.unattended', true);
-
-/**
- * Whether this browser tells the reader, with a system notification, when a
- * session comes to wait on them, sends a notice or ends a turn, kept on this
- * device. Off
- * until the reader turns it on, since turning it on is what asks the browser
- * for permission.
- */
-export const useInboxAlertsOn = deviceSwitch('oppenheimer.inbox.alerts');
 
 function useInboxMarksQuery() {
   const app = useConsumerApp();

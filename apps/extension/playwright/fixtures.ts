@@ -45,7 +45,7 @@ export const test = base.extend<{
     // The extension checks claude.ai as soon as it is installed, before the
     // test has said what claude.ai holds. That check finds claude.ai
     // unreachable, and the test starts only once it has settled, so the
-    // first list the extension sees is the test's (the baseline, not news),
+    // first list the extension sees is the test's,
     // and a page the test opens is what teaches it the endpoint.
     let installing = true;
     await context.route('https://claude.ai/**', (route) => {
@@ -81,18 +81,6 @@ export const test = base.extend<{
 
   worker: async ({ context }, use) => {
     const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
-    // Record notifications instead of showing them.
-    await worker.evaluate(() => {
-      const shown: Array<{ id: string; title: string; message: string }> = [];
-      Object.assign(globalThis, { shown });
-      chrome.notifications.create = ((
-        id: string,
-        options: chrome.notifications.NotificationOptions,
-      ) => {
-        shown.push({ id, title: options.title ?? '', message: options.message ?? '' });
-        return Promise.resolve(id);
-      }) as typeof chrome.notifications.create;
-    });
     await use(worker);
   },
 

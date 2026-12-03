@@ -27,9 +27,7 @@ const OPPENHEIMER_REFUSED_TOKEN = /(^|: )403 /;
  * cloud sessions are doing after every check, and the console draws the
  * ones its workspace launched. The token is a personal API token from the
  * console's settings, with `sessions:write`. The same connection reads the
- * sessions on the person's hosts that wait on them; the console's URL is
- * where a notification about one opens, worked out from the API's when left
- * empty.
+ * sessions on the person's hosts that wait on them, for the badge.
  */
 export function OppenheimerSection({
   connection,
@@ -48,11 +46,10 @@ export function OppenheimerSection({
   const { connect, disconnect, pending, problem } = useConnection();
   const [apiUrl, setApiUrl] = useState('http://localhost:3001');
   const [token, setToken] = useState('');
-  const [consoleUrl, setConsoleUrl] = useState('');
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    void connect({ apiUrl, token, consoleUrl });
+    void connect({ apiUrl, token });
   }
 
   const line = connection ? reportLine(t, report, new URL(connection.apiUrl).host) : null;
@@ -96,13 +93,6 @@ export function OppenheimerSection({
                   aria-label={t('oppenheimer.apiUrl')}
                   value={apiUrl}
                   onChange={(event) => setApiUrl(event.target.value)}
-                />
-                <Input
-                  size="sm"
-                  aria-label={t('oppenheimer.consoleUrl')}
-                  placeholder={t('oppenheimer.consoleUrl')}
-                  value={consoleUrl}
-                  onChange={(event) => setConsoleUrl(event.target.value)}
                 />
                 <Input
                   size="sm"
