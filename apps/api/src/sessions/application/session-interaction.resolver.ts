@@ -25,6 +25,7 @@ const PRUNE_THRESHOLD = 512;
 @Injectable()
 export class SessionInteractionResolver implements SessionInteractionPort {
   private readonly lastSeen = new Map<string, number>();
+  private readonly inFlight = new Set<string>();
 
   constructor(
     @Inject(WORK_SESSION_REPOSITORY)
@@ -34,11 +35,24 @@ export class SessionInteractionResolver implements SessionInteractionPort {
   async recordTerminalInput(sessionId: string, submitted: boolean): Promise<void> {
     const now = Date.now();
     const windowMs = submitted ? TERMINAL_SUBMIT_WINDOW_MS : TERMINAL_INTERACTION_WINDOW_MS;
-    if (!this.shouldAttempt(sessionId, now, windowMs)) return;
+    if (this.isThrottled(sessionId, now, windowMs)) return;
 
-    const found = await this.sessions.findOneByIdForMachine(sessionId);
-    if (found.isNone()) return;
-    await this.appendIfStale(found.unwrap(), 'terminal', now, windowMs);
+    const flightKey = `${sessionId}:${submitted ? 'submit' : 'key'}`;
+    if (this.inFlight.has(flightKey)) return;
+    this.inFlight.add(flightKey);
+    try {
+      const found = await this.sessions.findOneByIdForMachine(sessionId);
+      if (found.isNone()) return;
+      const session = found.unwrap();
+      const outcome = await this.appendIfStale(session, 'terminal', now, windowMs);
+      // Stamp after a committed read/write so a failed DB call never poisons
+      // retries, and a throttled no-op keeps the real `lastActivityAt` rather
+      // than masking a `submitted: true` Enter press 5 seconds later.
+      const seenAt = outcome ? now : (session.lastActivityAt?.getTime() ?? now);
+      this.recordSeen(sessionId, seenAt, now);
+    } finally {
+      this.inFlight.delete(flightKey);
+    }
   }
 
   async recordCloudActivity(
@@ -48,7 +62,8 @@ export class SessionInteractionResolver implements SessionInteractionPort {
   ): Promise<void> {
     const now = Date.now();
     const windowMs = activityId ? 0 : CLOUD_ACTIVITY_WINDOW_MS;
-    if (windowMs > 0 && !this.shouldAttempt(`${source}:${sessionId}`, now, windowMs)) return;
+    const throttleKey = `${source}:${sessionId}`;
+    if (windowMs > 0 && this.isThrottled(throttleKey, now, windowMs)) return;
 
     const found = await this.sessions.findOneByIdForMachine(sessionId);
     if (found.isNone()) return;
@@ -61,7 +76,9 @@ export class SessionInteractionResolver implements SessionInteractionPort {
       );
       return;
     }
-    await this.appendIfStale(session, source, now, windowMs);
+    const outcome = await this.appendIfStale(session, source, now, windowMs);
+    const seenAt = outcome ? now : (session.lastActivityAt?.getTime() ?? now);
+    this.recordSeen(throttleKey, seenAt, now);
   }
 
   private async appendIfStale(
@@ -69,10 +86,10 @@ export class SessionInteractionResolver implements SessionInteractionPort {
     source: SessionInteractionSource,
     now: number,
     windowMs: number,
-  ): Promise<void> {
+  ) {
     const bucket = Math.floor(now / windowMs);
     const key = `session.interacted:${session.id}:${source}:${bucket}`;
-    await this.sessions.appendEventsIf(
+    return this.sessions.appendEventsIf(
       session,
       [interactedEntry(key, source)],
       (fold) =>
@@ -82,10 +99,13 @@ export class SessionInteractionResolver implements SessionInteractionPort {
     );
   }
 
-  private shouldAttempt(key: string, now: number, windowMs: number): boolean {
+  private isThrottled(key: string, now: number, windowMs: number): boolean {
     const previous = this.lastSeen.get(key);
-    if (previous !== undefined && now - previous < windowMs) return false;
-    this.lastSeen.set(key, now);
+    return previous !== undefined && now - previous < windowMs;
+  }
+
+  private recordSeen(key: string, seenAt: number, now: number): void {
+    this.lastSeen.set(key, seenAt);
     if (this.lastSeen.size > PRUNE_THRESHOLD) {
       for (const [entryKey, timestamp] of this.lastSeen) {
         if (now - timestamp >= TERMINAL_INTERACTION_WINDOW_MS) {
@@ -93,6 +113,5 @@ export class SessionInteractionResolver implements SessionInteractionPort {
         }
       }
     }
-    return true;
   }
 }

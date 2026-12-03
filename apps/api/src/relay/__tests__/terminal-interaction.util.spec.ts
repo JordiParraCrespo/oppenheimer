@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { classifyTerminalInput } from '../infrastructure/terminal-interaction.util';
 
 describe('classifyTerminalInput', () => {
-  it('ignores automatic xterm focus, mouse, DA, DSR, OSC, and DCS reports', () => {
+  it('ignores automatic xterm focus, mouse, DA, DSR, DECRPM, XTWINOPS, Kitty, OSC, and DCS reports', () => {
     const reports = [
       '',
       '\x1b[I', // focus in
@@ -11,16 +11,23 @@ describe('classifyTerminalInput', () => {
       '\x1b[<0;12;5M', // SGR mouse press
       '\x1b[<64;10;20m', // SGR mouse wheel
       '\x1b[M !#', // X10 mouse
+      '\x1b[M \u00b6!', // wide-terminal UTF-8 X10 mouse (col 150, 2-byte UTF-8)
       '\x1b[?62;22c', // DA1 reply
       '\x1b[>0;276;0c', // DA2 reply
       '\x1b[24;1R', // cursor position report
       '\x1b[0n', // device status report
+      '\x1b[?2026;2$y', // DECRPM private mode report
+      '\x1b[2004;1$y', // DECRPM ANSI mode report
+      '\x1b[4;720;1280t', // XTWINOPS window pixel size report
+      '\x1b[6;18;9t', // XTWINOPS cell pixel size report
+      '\x1b[8;40;140t', // XTWINOPS character size report
+      '\x1b[?1u', // Kitty keyboard protocol query reply
       '\x1b]11;rgb:0000/0000/0000\x07', // OSC color reply (BEL)
       '\x1b]10;rgb:ffff/ffff/ffff\x1b\\', // OSC color reply (ST)
       '\x1bP1$r0m\x1b\\', // DCS reply
     ];
     for (const report of reports) {
-      expect(classifyTerminalInput(Buffer.from(report, 'latin1'))).toEqual({
+      expect(classifyTerminalInput(Buffer.from(report, 'utf8'))).toEqual({
         human: false,
         submitted: false,
       });

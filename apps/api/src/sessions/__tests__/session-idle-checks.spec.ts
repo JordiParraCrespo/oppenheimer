@@ -253,4 +253,55 @@ describe('SessionInteractionResolver', () => {
     await resolver.recordTerminalInput(session.id, false);
     expect(appendEventsIf).toHaveBeenCalledTimes(3);
   });
+
+  // Regression: a transient DB failure on an outbox-delivered cloud activity
+  // event must not poison the in-memory throttle and drop the 5-second retry.
+  it('does not suppress an outbox retry after a transient DB failure in recordCloudActivity', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-03T18:00:00.000Z'));
+
+    const session = liveSession(35);
+    const appendEventsIf = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('connection reset'))
+      .mockResolvedValueOnce({ accepted: [], rejected: [], appended: [] });
+    const sessions = {
+      findOneByIdForMachine: vi.fn().mockResolvedValue(Some(session)),
+      appendEventsIf,
+    } as unknown as WorkSessionRepositoryPort;
+
+    const resolver = new SessionInteractionResolver(sessions);
+    await expect(resolver.recordCloudActivity(session.id, 'cloud-events', null)).rejects.toThrow(
+      'connection reset',
+    );
+
+    vi.advanceTimersByTime(5_000);
+    await resolver.recordCloudActivity(session.id, 'cloud-events', null);
+    expect(appendEventsIf).toHaveBeenCalledTimes(2);
+  });
+
+  // Regression: when a plain keystroke hits a 60s DB no-op (lastActivityAt was
+  // 10s ago), stamping the real lastActivityAt rather than `now` ensures an
+  // Enter submission 1 second later is still recorded.
+  it('does not let a throttled plain keystroke mask a submitted Enter press', async () => {
+    vi.useFakeTimers();
+    const now = new Date('2026-12-03T18:00:00.000Z');
+    vi.setSystemTime(now);
+
+    const session = liveSession(0.2); // 12 seconds quiet (< 60s, >= 5s)
+    const appendEventsIf = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ accepted: [], rejected: [], appended: [] });
+    const sessions = {
+      findOneByIdForMachine: vi.fn().mockResolvedValue(Some(session)),
+      appendEventsIf,
+    } as unknown as WorkSessionRepositoryPort;
+
+    const resolver = new SessionInteractionResolver(sessions);
+    await resolver.recordTerminalInput(session.id, false);
+    vi.advanceTimersByTime(1_000);
+    await resolver.recordTerminalInput(session.id, true);
+    expect(appendEventsIf).toHaveBeenCalledTimes(2);
+  });
 });

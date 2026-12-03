@@ -192,10 +192,11 @@ const (
 )
 
 // terminalReportPattern matches automatic terminal reports (focus in/out, SGR
-// and X10 mouse, DA, DSR/CPR, OSC and DCS replies) so opening a session,
-// scrolling, or switching tabs never counts as human typing.
+// and X10/UTF-8 mouse, DA, DSR/CPR, DECRPM, XTWINOPS, Kitty query, OSC and DCS
+// replies) so opening a session, scrolling, or switching tabs never counts as
+// human typing.
 var terminalReportPattern = regexp.MustCompile(
-	`\x1b(?:\[(?:[IO]|<\d+;\d+;\d+[Mm]|M[\s\S]{3}|[?>=][0-9;]*c|\??\d+(?:;\d+)*[Rn])|\][^\x07\x1b]*(?:\x07|\x1b\\)|P[^\x1b]*\x1b\\)`,
+	`\x1b(?:\[(?:[IO]|<\d+;\d+;\d+[Mm]|M[\s\S]{3}|[?>=][0-9;]*c|\??\d+(?:;\d+)*[Rn]|\??\d+;\d+\$y|[468];\d+;\d+t|\?\d+u)|\][^\x07\x1b]*(?:\x07|\x1b\\)|P[^\x1b]*\x1b\\)`,
 )
 
 func classifyTerminalInput(frame []byte) (human, submitted bool) {

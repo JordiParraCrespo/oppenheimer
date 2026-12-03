@@ -16,13 +16,20 @@ export class FoldSessionLastActivity1796324832077 implements MigrationInterface 
       `ALTER TABLE work_session ADD COLUMN IF NOT EXISTS "lastActivitySeq" integer`,
     );
     await queryRunner.query(`
-      WITH latest_activity AS (
-        SELECT DISTINCT ON (e."sessionId")
+      WITH observed AS (
+        SELECT
           e."sessionId",
           e."occurredAt",
-          e."seq"
+          e."seq",
+          e."payload"->>'state' AS state,
+          LAG(e."payload"->>'state') OVER (PARTITION BY e."sessionId" ORDER BY e."seq") AS prev_state
         FROM work_session_event e
-        JOIN work_session s ON s."id" = e."sessionId"
+        WHERE e."kind" = 'agent.observed'
+          AND e."payload"->>'state' IN ('working', 'idle', 'blocked', 'done', 'unknown')
+      ),
+      activity_events AS (
+        SELECT e."sessionId", e."occurredAt", e."seq"
+        FROM work_session_event e
         WHERE e."kind" IN (
           'session.started',
           'session.restarted',
@@ -32,11 +39,22 @@ export class FoldSessionLastActivity1796324832077 implements MigrationInterface 
           'session.interacted',
           'report.published'
         )
-        OR (
-          s."reportHash" ~ '^turn:[0-9]+$'
-          AND e."seq"::text = substring(s."reportHash" from 6)
-        )
-        ORDER BY e."sessionId", e."seq" DESC
+        UNION ALL
+        SELECT o."sessionId", o."occurredAt", o."seq"
+        FROM observed o
+        WHERE (o.prev_state IS NULL OR o.state <> o.prev_state)
+          AND (
+            o.state IN ('working', 'blocked')
+            OR o.prev_state IN ('working', 'blocked')
+          )
+      ),
+      latest_activity AS (
+        SELECT DISTINCT ON ("sessionId")
+          "sessionId",
+          "occurredAt",
+          "seq"
+        FROM activity_events
+        ORDER BY "sessionId", "seq" DESC
       )
       UPDATE work_session s
          SET "lastActivityAt" = COALESCE(la."occurredAt", s."reportAt", s."createdAt"),
@@ -46,9 +64,51 @@ export class FoldSessionLastActivity1796324832077 implements MigrationInterface 
        WHERE s."id" = target."id"
          AND s."lastActivityAt" IS NULL
     `);
+    await queryRunner.query(`
+      INSERT INTO outbox_message (
+        channel,
+        topic,
+        "eventName",
+        "aggregateId",
+        payload,
+        reason,
+        status,
+        "availableAt"
+      )
+      SELECT
+        'queue',
+        'session-idle-checks',
+        'check-session-idle',
+        s."id",
+        jsonb_build_object(
+          'sessionId', s."id",
+          'organizationId', s."organizationId",
+          'activitySeq', s."lastActivitySeq"
+        ),
+        'backfill idle check for live session ' || s."id" || ' at activity #' || s."lastActivitySeq",
+        'pending',
+        s."lastActivityAt" + interval '30 minutes'
+      FROM work_session s
+      WHERE s."state" = 'open'
+        AND s."stoppedAt" IS NULL
+        AND s."closeRequestedAt" IS NULL
+        AND (s."lastObservedState" IS NULL OR s."lastObservedState" NOT IN ('working', 'blocked'))
+        AND s."lastActivityAt" IS NOT NULL
+        AND s."lastActivitySeq" IS NOT NULL
+        AND s."lastActivityAt" + interval '30 minutes' > now()
+        AND NOT EXISTS (
+          SELECT 1 FROM outbox_message m
+           WHERE m."topic" = 'session-idle-checks'
+             AND m."aggregateId" = s."id"
+             AND m."status" = 'pending'
+        )
+    `);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(
+      `DELETE FROM outbox_message WHERE topic = 'session-idle-checks' AND status = 'pending'`,
+    );
     await queryRunner.query(`ALTER TABLE work_session DROP COLUMN "lastActivitySeq"`);
     await queryRunner.query(`ALTER TABLE work_session DROP COLUMN "lastActivityAt"`);
   }
