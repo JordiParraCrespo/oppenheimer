@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"strings"
 	"testing"
 
@@ -10,22 +11,24 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/manifest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
 
-// A session whose agent is not on the host opens a shell that says how to
-// install it, on every path that launches one: create, restart and an agent
-// window. Launched as it was, the pane exited at once and took the session
-// with it, leaving the person nothing to type into.
-func TestAnAgentMissingFromTheHostOpensAShellThatSaysHowToInstallIt(t *testing.T) {
+// A session whose agent is not on the host says how to install it and opens
+// a shell tab beside it to do so, on every path that launches one: create,
+// restart and an agent window. Launched as it was, the pane exited at once
+// and took the session with it. The agent's own window never holds that
+// shell: prompts and a bot's messages are typed there.
+func TestAnAgentMissingFromTheHostWaitsBesideAShellTabToInstallItIn(t *testing.T) {
 	ctx := context.Background()
 	terminals := fake.NewTerminals()
-	installed := map[string]bool{"claude": false, "codex": true}
+	installed := map[string]bool{"claude": false, "codex": true, "opencode": false}
 	svc, err := app.New(app.Options{
 		Terminals: terminals, Worktrees: fake.NewWorktrees(), Classifier: manifest.New(manifest.Options{}),
 		Store: &memoryStore{}, Publisher: &recorder{}, Files: fake.NewFiles(), Places: fake.NewPlaces(),
 		Layout: domain.Layout{Root: "/home/jordi/oppenheimer"},
 		AgentOnHost: func(command string) (bool, string) {
-			return installed[command], "runner agents install " + command
+			return installed[command], "oppenheimer-runner agents install " + command
 		},
 	})
 	if err != nil {
@@ -38,16 +41,52 @@ func TestAnAgentMissingFromTheHostOpensAShellThatSaysHowToInstallIt(t *testing.T
 	if err != nil {
 		t.Fatalf("a session whose agent is missing was refused: %v", err)
 	}
-	// The shell, then the agent with the session's own launch, its first
-	// task included, once it is installed.
-	fallback := func(where, line string) {
+	waits := func(where, line string) {
 		t.Helper()
 		script := missingAgentScript(line)
-		if !strings.Contains(script, "runner agents install claude") || !strings.Contains(script, "fix the login") {
-			t.Fatalf("%s runs %q, want the install notice, a shell, then claude with its task", where, script)
+		if !strings.Contains(script, "oppenheimer-runner agents install claude") || !strings.Contains(script, "fix the login") {
+			t.Fatalf("%s runs %q, want the install notice, then claude with its task", where, script)
 		}
 	}
-	fallback("window 0", terminals.Launches[session.Target(0)].Command)
+	shellTab := func(where string, windows []domain.Window, want int) {
+		t.Helper()
+		shells := 0
+		for _, window := range windows {
+			if window.Name == "shell" && window.Index != 0 {
+				shells++
+			}
+		}
+		if shells != want {
+			t.Fatalf("%s has windows %+v, want %d shell tab(s) beside the agent", where, windows, want)
+		}
+	}
+	waits("window 0", terminals.Launches[session.Target(0)].Command)
+	shellTab("the new session", session.Windows, 1)
+
+	// The waiting window drops what is typed, so a prompt, a bot's message or
+	// a file for it is refused rather than reported as sent; the shell tab
+	// takes keys as any tab does.
+	notReady := func(what string, err error) {
+		t.Helper()
+		var prob *problem.Error
+		if !errors.As(err, &prob) || prob.Code != domain.ErrNotReady.Code ||
+			!strings.Contains(err.Error(), "oppenheimer-runner agents install claude") {
+			t.Fatalf("%s while claude is missing: %v, want SESS_012 naming the install command", what, err)
+		}
+	}
+	notReady("a prompt", svc.Send(ctx, session.ID, 0, "rm -rf build"))
+	_, err = svc.PasteFile(ctx, session.ID, 0, "cmd-1", "text/plain", []byte("notes"))
+	notReady("a file", err)
+	_, err = app.NewChildren(app.ChildrenOptions{Sessions: svc, Terminals: terminals}).Tell(ctx, session.ID, "fix it")
+	notReady("a message", err)
+	if err := svc.Send(ctx, session.ID, session.Windows[1].Index, "ls"); err != nil {
+		t.Fatalf("the shell tab refused keys: %v", err)
+	}
+	installed["claude"] = true
+	if err := svc.Send(ctx, session.ID, 0, "fix it"); err != nil {
+		t.Fatalf("once claude is installed its window refused a prompt: %v", err)
+	}
+	installed["claude"] = false
 
 	if _, err := svc.Stop(ctx, session.ID); err != nil {
 		t.Fatal(err)
@@ -56,11 +95,10 @@ func TestAnAgentMissingFromTheHostOpensAShellThatSaysHowToInstallIt(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if script := missingAgentScript(terminals.CommandOf(restarted.TmuxName())); !strings.Contains(script, "runner agents install claude") {
-		t.Fatalf("restarted window 0 runs %q, want the install notice and a shell", script)
-	}
+	waits("restarted window 0", terminals.CommandOf(restarted.TmuxName()))
+	shellTab("the restarted session", restarted.Windows, 1)
 
-	// An agent that is there launches as it always did.
+	// An agent that is there launches as it always did, with no tab.
 	window, err := svc.OpenWindow(ctx, session.ID, app.WindowInput{Agent: domain.AgentCodex})
 	if err != nil {
 		t.Fatal(err)
@@ -68,6 +106,15 @@ func TestAnAgentMissingFromTheHostOpensAShellThatSaysHowToInstallIt(t *testing.T
 	if line := terminals.Launches[session.Target(window.Index)].Command; missingAgentScript(line) != "" {
 		t.Fatalf("an installed codex runs %q, want codex itself", line)
 	}
+	after, _ := svc.Get(session.ID)
+	shellTab("after opening codex", after.Windows, 1)
+
+	// A missing one in a window of its own gets a tab too.
+	if _, err := svc.OpenWindow(ctx, session.ID, app.WindowInput{Agent: domain.AgentOpenCode}); err != nil {
+		t.Fatal(err)
+	}
+	after, _ = svc.Get(session.ID)
+	shellTab("after opening a missing opencode", after.Windows, 2)
 }
 
 // missingAgentScript is the script a missing agent's window runs, "" when

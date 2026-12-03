@@ -234,9 +234,13 @@ func (s *Service) create(ctx context.Context, in CreateInput, session domain.Ses
 		launch.Server = session.Launch.Server
 		s.decorate(&launch, session.Agent, session, true)
 		defer s.holdLaunch(ctx, session.Agent)()
-		if err := s.terminals.Launch(ctx, session.Target(0), session.Cwd(), s.commandLine(launch, session.Agent)); err != nil {
+		line, missing := s.commandLine(launch, session.Agent)
+		if err := s.terminals.Launch(ctx, session.Target(0), session.Cwd(), line); err != nil {
 			s.discardFiles(session.ID)
 			return err
+		}
+		if missing {
+			s.openInstallTab(ctx, &session)
 		}
 		return nil
 	}); err != nil {

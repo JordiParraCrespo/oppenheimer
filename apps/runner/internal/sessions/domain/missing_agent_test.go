@@ -21,6 +21,15 @@ func TestAMissingAgentsLineHoldsNothingAShellCouldReadItsOwnWay(t *testing.T) {
 	}
 }
 
+// The agent's window never hands over a shell: prompts and a bot's messages
+// are typed there, and a shell would run them as commands.
+func TestAMissingAgentsWindowNeverRunsAShell(t *testing.T) {
+	script := missingAgentScript(t, MissingAgentCommandLine("claude", "oppenheimer-runner agents install claude", "claude"))
+	if strings.Contains(script, "SHELL") || strings.Contains(script, "/bin/sh") || strings.Contains(script, "bash") {
+		t.Fatalf("the window runs %q, want nothing that reads typed text as commands", script)
+	}
+}
+
 // An agent the runner does not install is not given a command to run that
 // would fail.
 func TestAMissingAgentWithNoInstallerSaysSoWithoutACommand(t *testing.T) {

@@ -591,43 +591,51 @@ func (l Launch) CommandLine(agent Agent) string {
 // agent's executable, command, is not on this host. Launched as it is, the
 // pane would exit at once and take the whole session with it. Instead the
 // window says the agent is missing and how to install it (install, the
-// command to run, or "" when the runner installs nothing for it), then opens
-// the person's own shell. When that shell exits and command is there, line
-// runs, with everything the launch carried, the first task included; while
-// it is still missing, the notice and the shell come back, a second apart so
-// a shell that exits at once does not spin.
+// command to run, or "" when the runner installs nothing for it) in the
+// shell tab beside it, then waits: once command is there, line runs, with
+// everything the launch carried, the first task included.
+//
+// The window never runs a shell itself. Prompts, a bot's messages and a
+// child's report are typed into the agent's window; a shell there would run
+// them as commands, outside the agent's permission mode. While it waits, the
+// window reads and drops whatever is typed, unechoed and byte by byte, so
+// nothing sent meanwhile reaches the agent later as a stale task; the
+// terminal's settings are put back before the agent starts. Ctrl-C ends a
+// wait, not the window: the trap is a handler, not an ignore, so the agent
+// does not inherit it, and the reader runs in the background, where sh
+// ignores the interrupt.
 //
 // tmux hands the result to the person's own shell, which may not be POSIX:
 // fish reads `\'` inside single quotes as an escape, so line, already quoted
 // for sh, cannot be quoted a second time. The script is sh's, sent as base64
 // down a pipe, which every shell spells the same way and which leaves no
-// quote for any of them to read. The pipe is sh's stdin, so the shell and the
-// agent take theirs from the terminal.
-//
-// The shell is not a login shell: a profile that sets PATH afresh (Debian's
-// /etc/profile does) would hide the runner's own commands and an agent the
-// person has just installed where the runner looks for it.
+// quote for any of them to read. The pipe is sh's stdin, so the agent takes
+// its own from the terminal.
 func MissingAgentCommandLine(command, install, line string) string {
-	how := "Install it the way its own documentation says, then type `exit` to start it here."
+	how := "Install it from the terminal beside this one, the way its own documentation says."
 	if install != "" {
-		how = "Install it with `" + install + "`, then type `exit` to start it here."
+		how = "Install it from the terminal beside this one: " + install
 	}
 	notice := []string{
 		"",
-		"`" + command + "` is not installed on this host, so this window opened a shell instead.",
+		"`" + command + "` is not installed on this host.",
 		how,
+		"This window starts it as soon as it is installed.",
 		"",
 	}
 	quoted := make([]string, len(notice))
 	for i, text := range notice {
 		quoted[i] = shellQuote(text)
 	}
-	present := "command -v " + shellQuote(command) + " >/dev/null 2>&1"
-	script := "while ! " + present + "; do\n" +
-		"  printf '%s\\n' " + strings.Join(quoted, " ") + "\n" +
-		`  "${SHELL:-/bin/sh}" </dev/tty` + "\n" +
-		"  " + present + " || sleep 1\n" +
-		"done\n" +
+	script := "trap true INT\n" +
+		"printf '%s\\n' " + strings.Join(quoted, " ") + "\n" +
+		"saved=$(stty -g </dev/tty 2>/dev/null)\n" +
+		"stty -echo -icanon min 1 </dev/tty 2>/dev/null\n" +
+		"cat </dev/tty >/dev/null &\n" +
+		"drop=$!\n" +
+		"until command -v " + shellQuote(command) + " >/dev/null 2>&1; do sleep 2; done\n" +
+		"kill \"$drop\" 2>/dev/null\n" +
+		`[ -n "$saved" ] && stty "$saved" </dev/tty 2>/dev/null` + "\n" +
 		"exec " + line + " </dev/tty\n"
 	return "echo " + base64.StdEncoding.EncodeToString([]byte(script)) + " | base64 --decode | sh"
 }

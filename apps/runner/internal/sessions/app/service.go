@@ -315,14 +315,18 @@ func (s *Service) OpenWindow(ctx context.Context, id string, in WindowInput) (do
 		return domain.Window{}, err
 	}
 	window := domain.Window{Index: index, Name: "shell"}
+	missing := false
 	if agent != "" {
-		if err := s.launchInWindow(ctx, session, index, in); err != nil {
+		if missing, err = s.launchInWindow(ctx, session, index, in); err != nil {
 			_ = s.terminals.KillWindow(context.WithoutCancel(ctx), session.Target(index))
 			return domain.Window{}, err
 		}
 		window.Name = agent.CatalogID()
 	}
 	session.Windows = append(session.Windows, window)
+	if missing {
+		s.openInstallTab(ctx, &session)
+	}
 	session.Updated = s.now().UTC()
 	s.record(session)
 	return window, nil
@@ -331,12 +335,13 @@ func (s *Service) OpenWindow(ctx context.Context, id string, in WindowInput) (do
 // launchInWindow starts in.Agent in one of session's windows, the way a
 // create starts window 0's: its folder trusted, the agent's executable held
 // still while it starts.
-func (s *Service) launchInWindow(ctx context.Context, session domain.Session, index int, in WindowInput) error {
+func (s *Service) launchInWindow(ctx context.Context, session domain.Session, index int, in WindowInput) (missing bool, err error) {
 	agent := in.Agent
 	launch := windowLaunch(session, in)
 	s.decorate(&launch, agent, session, false)
 	defer s.holdLaunch(ctx, agent)()
-	return s.terminals.Launch(ctx, session.Target(index), session.Cwd(), s.commandLine(launch, agent))
+	line, missing := s.commandLine(launch, agent)
+	return missing, s.terminals.Launch(ctx, session.Target(index), session.Cwd(), line)
 }
 
 // windowLaunch is how a window's agent starts: each choice the open made,
@@ -500,6 +505,9 @@ func (s *Service) Send(ctx context.Context, id string, window int, keys string) 
 	if !session.State.Live() {
 		return domain.ErrNotRunning.WithDetail("session %s is %s", id, session.State)
 	}
+	if err := s.agentMissing(session, window); err != nil {
+		return err
+	}
 	s.presence.touch(id, s.now())
 	return s.terminals.SendKeys(ctx, session.Target(window), keys)
 }
@@ -520,6 +528,9 @@ func (s *Service) PasteFile(ctx context.Context, id string, window int, commandI
 	}
 	if _, ok := session.Window(window); !ok {
 		return "", domain.ErrNotFound.WithDetail("%v: %d", domain.ErrNoSuchWindow, window)
+	}
+	if err := s.agentMissing(session, window); err != nil {
+		return "", err
 	}
 	if s.files == nil {
 		return "", domain.ErrFile.WithDetail("this runner keeps no files")
@@ -801,12 +812,16 @@ func (s *Service) Restart(ctx context.Context, id string) (domain.Session, error
 	}
 	s.decorate(&launch, session.Agent, session, true)
 	release := s.holdLaunch(ctx, session.Agent)
-	err = s.terminals.Create(ctx, session.TmuxName(), session.Cwd(), s.commandLine(launch, session.Agent), s.sessionEnv(session))
+	line, missing := s.commandLine(launch, session.Agent)
+	err = s.terminals.Create(ctx, session.TmuxName(), session.Cwd(), line, s.sessionEnv(session))
 	release()
 	if err != nil {
 		return domain.Session{}, err
 	}
 	session.Windows = []domain.Window{{Index: 0, Name: string(session.Agent), Agent: true}}
+	if missing {
+		s.openInstallTab(ctx, &session)
+	}
 	return s.decide(session, domain.StateStarting, ""), nil
 }
 
@@ -1326,18 +1341,65 @@ func (s *Service) commit(id string, apply func(cur domain.Session, known bool) (
 }
 
 // commandLine is what a window runs to start agent: launch's own line, or,
-// when the agent is not on this host, a shell that says how to install it
-// and starts it once it is there (domain.MissingAgentCommandLine).
-func (s *Service) commandLine(launch domain.Launch, agent domain.Agent) string {
-	line := launch.CommandLine(agent)
+// when the agent is not on this host, one that says how to install it and
+// starts it once it is there (domain.MissingAgentCommandLine). missing says
+// which, so the caller opens the shell tab the notice points at.
+func (s *Service) commandLine(launch domain.Launch, agent domain.Agent) (line string, missing bool) {
+	line = launch.CommandLine(agent)
 	if line == "" || s.agentOnHost == nil {
-		return line
+		return line, false
 	}
 	installed, install := s.agentOnHost(agent.Command())
 	if installed {
-		return line
+		return line, false
 	}
-	return domain.MissingAgentCommandLine(agent.Command(), install, line)
+	return domain.MissingAgentCommandLine(agent.Command(), install, line), true
+}
+
+// agentMissing refuses text for a window whose agent is not on this host.
+// That window waits for the agent and drops what is typed
+// (domain.MissingAgentCommandLine), so taking the text would report as sent
+// a message nothing reads. A shell tab, and a window whose agent is there,
+// take it as before.
+func (s *Service) agentMissing(session domain.Session, window int) error {
+	if s.agentOnHost == nil {
+		return nil
+	}
+	agent := session.Agent
+	if window != 0 {
+		open, ok := session.Window(window)
+		if !ok {
+			return nil
+		}
+		if agent, ok = domain.AgentFromCatalogID(open.Name); !ok {
+			return nil
+		}
+	}
+	command := agent.Command()
+	if command == "" {
+		return nil
+	}
+	installed, install := s.agentOnHost(command)
+	switch {
+	case installed:
+		return nil
+	case install != "":
+		return domain.ErrNotReady.WithDetail("%s is not installed on this host; install it with %s", command, install)
+	default:
+		return domain.ErrNotReady.WithDetail("%s is not installed on this host", command)
+	}
+}
+
+// openInstallTab opens the shell tab a missing agent's notice points at, in
+// the session's folder, and adds it to session's windows. A tab that cannot
+// be opened leaves the notice and the waiting window as they are: the person
+// can still open one from the console.
+func (s *Service) openInstallTab(ctx context.Context, session *domain.Session) {
+	index, err := s.terminals.NewWindow(ctx, session.TmuxName(), session.Cwd(), "")
+	if err != nil {
+		return
+	}
+	session.Windows = append(session.Windows, domain.Window{Index: index, Name: "shell"})
 }
 
 // holdLaunch waits, through the gate, until nothing is replacing the agent's
