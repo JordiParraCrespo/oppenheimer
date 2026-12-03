@@ -17,6 +17,51 @@ const TAIL_PX = 12;
 const MARGIN_DAYS = 14;
 /** …and always shows six weeks ahead of today. */
 const AHEAD_DAYS = 42;
+/** A milestone's name: 12.5px, set 84px down its row (`top-21`)… */
+const LABEL_FONT_PX = 12.5;
+const LABEL_TOP_PX = 84;
+/** …a name that would touch the one before it drops a line of 18px… */
+const LABEL_LINE_PX = 18;
+/** …so two names on a line keep this much air between them. */
+const LABEL_GAP_PX = 12;
+/** A row is 112px (`h-28`) with its names on one line. */
+const ROW_PX = 112;
+
+let measure: CanvasRenderingContext2D | null = null;
+
+/**
+ * How wide a milestone's name draws, in the page's own sans at the label's
+ * size; where there is no canvas, a wide guess, so names stack early
+ * rather than collide.
+ */
+function labelWidth(text: string) {
+  if (!measure && typeof document !== 'undefined') {
+    measure = document.createElement('canvas').getContext('2d');
+    if (measure) {
+      const family = getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif';
+      measure.font = `${LABEL_FONT_PX}px ${family}`;
+    }
+  }
+  return measure ? measure.measureText(text).width : text.length * LABEL_FONT_PX * 0.62;
+}
+
+/**
+ * The line each milestone's name sits on, by id: left to right, each takes
+ * the first line where it clears the name before it, so names never draw
+ * over each other however close their days are.
+ */
+function labelLines(milestones: { id: string; name: string; x: number }[]) {
+  const ends: number[] = [];
+  const lines = new Map<string, number>();
+  for (const m of [...milestones].sort((a, b) => a.x - b.x)) {
+    const half = labelWidth(m.name) / 2;
+    let line = ends.findIndex((end) => end + LABEL_GAP_PX <= m.x - half);
+    if (line === -1) line = ends.length;
+    ends[line] = m.x + half;
+    lines.set(m.id, line);
+  }
+  return { lines, count: Math.max(1, ends.length) };
+}
 
 type TimelineMilestone = {
   id: string;
@@ -136,6 +181,7 @@ function MilestoneMarker({
   milestone: m,
   x,
   startX,
+  line,
   lit,
   due,
   tasksLabel,
@@ -147,6 +193,8 @@ function MilestoneMarker({
   x: number;
   /** Where its band starts; none without a start. */
   startX?: number;
+  /** Which line under the track its name sits on, from 0. */
+  line: number;
   lit: boolean;
   /** Its dates as the card shows them: the due day, or start – due. */
   due: string;
@@ -196,10 +244,10 @@ function MilestoneMarker({
         type="button"
         tabIndex={-1}
         className={cn(
-          'absolute top-21 -translate-x-1/2 text-[12.5px] whitespace-nowrap outline-none',
+          'absolute -translate-x-1/2 text-[12.5px] whitespace-nowrap outline-none',
           lit ? 'text-fg' : 'text-fg-muted',
         )}
-        style={{ left: x }}
+        style={{ left: x, top: LABEL_TOP_PX + line * LABEL_LINE_PX }}
         {...handlers}
       >
         {m.name}
@@ -242,8 +290,9 @@ function MilestoneMarker({
  *   over a 30px track on the card from three weeks before its first
  *   milestone's start (or today) to the day of its last, ending on that diamond.
  * - **Milestone**: a 10px diamond on the track at its due day, its name under
- *   it; one with a start also draws a 6px band from its start day to the
- *   diamond. Open is the card with a muted stroke; done fills muted; under the
+ *   it; a name that would touch the one before it drops a line, and the row
+ *   grows to hold it. One with a start also draws a 6px band from its start
+ *   day to the diamond. Open is the card with a muted stroke; done fills muted; under the
  *   pointer or focus it fills in ink, grows to 1.2 and shows a card with the
  *   share done, the task count and the due day.
  *
@@ -350,45 +399,50 @@ function MilestoneTimeline({
           className="pointer-events-none absolute top-14 bottom-0 z-1 w-px bg-fg opacity-35"
           style={{ left: todayX }}
         />
-        {spans.map(({ row, from, to }) => (
-          <div key={row.id} className="relative h-28">
-            {/* The name rides its track: it sticks to the left edge while the
-                track is scrolled past it, and leaves with the track's end. */}
-            <div className="absolute top-4.5" style={{ left: xOf(from), width: xOf(to) - xOf(from) + TAIL_PX }}>
-              <button
-                type="button"
-                onClick={() => onOpenRow?.(row.id)}
-                className="sticky left-4 flex w-max items-center gap-2 text-[15px] font-medium tracking-[-0.011em] whitespace-nowrap text-fg outline-none hover:text-link focus-visible:text-link"
-              >
-                <FolderIcon className="size-3.75 text-fg-muted" />
-                {row.name}
-                <span className="figures font-mono text-[12px] font-normal text-fg-subtle">{row.progress}%</span>
-              </button>
-            </div>
-            <div
-              className="absolute top-12 h-7.5 rounded-sm border border-border-subtle bg-card"
-              style={{ left: xOf(from), width: xOf(to) - xOf(from) + TAIL_PX }}
-            />
-            {row.milestones.map((m) => (
-              <MilestoneMarker
-                key={m.id}
-                milestone={m}
-                x={xOf(dateOf(m.due))}
-                startX={m.start ? xOf(dateOf(m.start)) : undefined}
-                lit={hover === m.id}
-                due={
-                  m.start
-                    ? dueFormat.formatRange(dateOf(m.start), dateOf(m.due))
-                    : dueFormat.format(dateOf(m.due))
-                }
-                tasksLabel={tasksLabel}
-                editLabel={onOpenMilestone ? (labels?.edit ?? 'Click to edit') : undefined}
-                onOpen={() => onOpenMilestone?.(m.id)}
-                onHover={(on) => setHover((h) => (on ? m.id : h === m.id ? null : h))}
+        {spans.map(({ row, from, to }) => {
+          const placed = row.milestones.map((m) => ({ id: m.id, name: m.name, x: xOf(dateOf(m.due)) }));
+          const { lines, count } = labelLines(placed);
+          return (
+            <div key={row.id} className="relative" style={{ height: ROW_PX + (count - 1) * LABEL_LINE_PX }}>
+              {/* The name rides its track: it sticks to the left edge while the
+                  track is scrolled past it, and leaves with the track's end. */}
+              <div className="absolute top-4.5" style={{ left: xOf(from), width: xOf(to) - xOf(from) + TAIL_PX }}>
+                <button
+                  type="button"
+                  onClick={() => onOpenRow?.(row.id)}
+                  className="sticky left-4 flex w-max items-center gap-2 text-[15px] font-medium tracking-[-0.011em] whitespace-nowrap text-fg outline-none hover:text-link focus-visible:text-link"
+                >
+                  <FolderIcon className="size-3.75 text-fg-muted" />
+                  {row.name}
+                  <span className="figures font-mono text-[12px] font-normal text-fg-subtle">{row.progress}%</span>
+                </button>
+              </div>
+              <div
+                className="absolute top-12 h-7.5 rounded-sm border border-border-subtle bg-card"
+                style={{ left: xOf(from), width: xOf(to) - xOf(from) + TAIL_PX }}
               />
-            ))}
-          </div>
-        ))}
+              {row.milestones.map((m) => (
+                <MilestoneMarker
+                  key={m.id}
+                  milestone={m}
+                  x={xOf(dateOf(m.due))}
+                  startX={m.start ? xOf(dateOf(m.start)) : undefined}
+                  line={lines.get(m.id) ?? 0}
+                  lit={hover === m.id}
+                  due={
+                    m.start
+                      ? dueFormat.formatRange(dateOf(m.start), dateOf(m.due))
+                      : dueFormat.format(dateOf(m.due))
+                  }
+                  tasksLabel={tasksLabel}
+                  editLabel={onOpenMilestone ? (labels?.edit ?? 'Click to edit') : undefined}
+                  onOpen={() => onOpenMilestone?.(m.id)}
+                  onHover={(on) => setHover((h) => (on ? m.id : h === m.id ? null : h))}
+                />
+              ))}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
