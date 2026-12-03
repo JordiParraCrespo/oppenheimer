@@ -16,7 +16,7 @@ import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColum
 )
 @Check(
   'CHK_voice_settings_polish_provider',
-  `"polishProvider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'off')`,
+  `"polishProvider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini', 'off')`,
 )
 export class VoiceSettingsOrmEntity {
   @PrimaryColumn({ type: 'uuid' })

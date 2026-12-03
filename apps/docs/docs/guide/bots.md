@@ -44,9 +44,10 @@ Keys live in **Settings → Model providers**, encrypted, never shown again; up 
 | ChatGPT | GPT | **Connect ChatGPT**: sign in with a one-time code; runs on your ChatGPT subscription, not API billing |
 | OpenAI | GPT | API key |
 | xAI | Grok | API key |
+| Gemini | Gemini, through the Gemini API | API key from Google AI Studio; a Google AI Pro or Ultra plan's monthly API credits pay for it |
 | GLM | GLM, through z.ai | API key |
 
-**Make default** picks the provider new bots start on. Without one, a bot uses the first provider that has a key, in the order Anthropic, ChatGPT, OpenAI, Grok, GLM. A bot whose provider has no key cannot answer until one is added.
+**Make default** picks the provider new bots start on. Without one, a bot uses the first provider that has a key, in the order Anthropic, ChatGPT, OpenAI, Grok, Gemini, GLM. A bot whose provider has no key cannot answer until one is added.
 
 Groq and ElevenLabs keys serve voice only ([Voice](./voice.md)).
 

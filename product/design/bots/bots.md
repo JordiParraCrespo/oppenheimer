@@ -74,12 +74,13 @@ worker runs it and streams what happens back to the chat.
   | OpenAI | OpenAI Agents SDK | OpenAI's API |
   | ChatGPT | OpenAI Agents SDK | ChatGPT's Codex backend, on a ChatGPT subscription |
   | Grok (`xai`) | OpenAI Agents SDK | xAI's Responses API (`api.x.ai/v1`), on an xAI API key |
+  | Gemini | OpenAI Agents SDK, in Chat Completions mode | the Gemini API's OpenAI-compatible endpoint (`generativelanguage.googleapis.com/v1beta/openai/`), on a Gemini API key |
 
   A bot made with no provider named, or left on one with no key, goes to
   the first provider the workspace has a key or sign-in for, in the order
-  Anthropic, ChatGPT, OpenAI, Grok, GLM (`BOT_PROVIDER_PREFERENCE`,
+  Anthropic, ChatGPT, OpenAI, Grok, Gemini, GLM (`BOT_PROVIDER_PREFERENCE`,
   2026-10-18; it was the catalog order before, which put GLM ahead of
-  ChatGPT; Grok joined it on 2026-10-26).
+  ChatGPT; Grok joined it on 2026-10-26, Gemini on 2026-12-03).
 
   Both engines get the same system prompt, the same history and the
   same tools, and both are translated into the
@@ -109,7 +110,7 @@ worker runs it and streams what happens back to the chat.
   each resets. Each turn keeps what its engine reported
   (`bot_turn."contextTokens"`, `"contextWindow"`, `"planLimits"`) and the
   meter reads the newest. The Claude engine reports the model's window;
-  the OpenAI engine reports none, so an OpenAI, ChatGPT or Grok bot shows
+  the OpenAI engine reports none, so an OpenAI, ChatGPT, Grok or Gemini bot shows
   its context in tokens alone, never against a guessed window (GLM runs on
   the Claude engine and has its window). The plan
   windows are what the ChatGPT backend answers each call with (the
@@ -261,7 +262,8 @@ worker runs it and streams what happens back to the chat.
   of its input from the cache. The key is the bot's id, since a bot has one
   conversation (`BotTurnRequest.cacheKey`). xAI reads it as it reads its
   `x-grok-conv-id` header. Claude Code marks what to cache itself and needs
-  none. A subagent is named by its turn and its place among the children
+  none. A Gemini turn sends no key: Google's Chat Completions documents
+  none and caches repeated prefixes on its own. A subagent is named by its turn and its place among the children
   (`<turn>:subagent:<n>`), so each child's steps reach its own prefix and
   the children that run at once are spread out; a call outside a turn (a
   summary, a goal or rule review) by its bot and purpose
@@ -494,7 +496,7 @@ over the text as soon as it is picked, and a message may be images alone.
   (`attachmentIds` on `POST /bots/:id/messages`); one image is sent by one
   message, claimed in the send's transaction, and only by the person who
   uploaded it: that claim is the one place the rule lives.
-- **Which models.** Anthropic, OpenAI, ChatGPT and Grok read images; GLM does
+- **Which models.** Anthropic, OpenAI, ChatGPT, Grok and Gemini read images; GLM does
   not (`BOT_PROVIDER_CATALOG[provider].images`). On a GLM bot the
   composer refuses a picked image and says to switch the model; with
   images already held, send stays off and says why. Nothing written is
@@ -2890,3 +2892,15 @@ The decisions it produced:
   owner's own chat there as well as the Inbox. From dots, which chooses
   where to reach its owner, and Linq's rule against lines used only for
   alerts (`../../research/lessons-from-linq-and-dots-texting.md`).
+- 2026-12-03: **Gemini is a sixth provider** (`gemini`), on a workspace's
+  Gemini API key, stored like OpenAI's (§2). A Google AI Pro or Ultra plan
+  pays for a paid key with its monthly API credits; the plan itself cannot
+  be signed in to here, since Google approves that sign-in one app at a
+  time and has not opened it to others yet. The engine is the
+  OpenAI one in Chat Completions mode, since Google's OpenAI-compatible
+  endpoint serves no Responses API: a turn sends no `prompt_cache_key`, and
+  a tool's images reach the model as their words only. It offers Gemini 4
+  Argon (the default), Gemini 4 Hydrogen and Gemini 3.8 Flash, each low to
+  high, medium by default; Neon and Carbon are a plan sign-in's models and
+  are not offered. It comes after Grok and before GLM in the fallback
+  order.

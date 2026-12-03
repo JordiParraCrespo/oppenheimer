@@ -8,7 +8,7 @@ import {
 
 /**
  * Settings → Model providers: every provider a workspace can store a key or a
- * sign-in for, and what each one serves. The bot providers are the first five
+ * sign-in for, and what each one serves. The bot providers are the first six
  * (`BOT_PROVIDERS`); after them the ones that only hear and speak: Groq
  * (Whisper transcription) and ElevenLabs (transcription and voices); last,
  * the ones a bot's tool calls with the workspace's own key: Google Places
@@ -60,6 +60,7 @@ export const MODEL_PROVIDER_CATALOG: Readonly<Record<ModelProvider, ModelProvide
     openai: bot('openai', ['bots', 'transcription', 'speech']),
     chatgpt: bot('chatgpt', ['bots', 'transcription']),
     xai: bot('xai', ['bots']),
+    gemini: bot('gemini', ['bots']),
     groq: Object.freeze({
       id: 'groq',
       label: 'Groq',

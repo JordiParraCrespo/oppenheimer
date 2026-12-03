@@ -89,6 +89,14 @@ export interface ResponsesEndpoint {
    * headers (ChatGPT's Codex backend), which the turn's `usage` then carries.
    */
   reportsPlanLimits?: boolean;
+  /**
+   * The endpoint serves Chat Completions and not the Responses API (the
+   * Gemini API's OpenAI-compatible one). A turn's requests then carry no
+   * `prompt_cache_key`, which such an endpoint does not document, and a
+   * tool's images do not reach the model: Chat Completions takes a tool's
+   * output as text only, so the SDK sends its words.
+   */
+  chatCompletions?: true;
 }
 
 /**
@@ -150,6 +158,7 @@ export class OpenAiBotEngine extends BotEngine {
       : new sdk.OpenAIProvider({
           apiKey: request.apiKey,
           ...(baseUrl ? { baseURL: baseUrl } : {}),
+          ...(endpoint.chatCompletions ? { useResponses: false } : {}),
         });
     // Tracing would export the turn to OpenAI's trace store under a key read
     // from the environment; a bot's turn is recorded by Oppenheimer.
@@ -195,7 +204,10 @@ export class OpenAiBotEngine extends BotEngine {
       ),
       modelSettings: {
         ...(request.effort ? { reasoning: { effort: request.effort } } : {}),
-        ...withCacheKey(endpoint.modelSettings, request.cacheKey),
+        ...withCacheKey(
+          endpoint.modelSettings,
+          endpoint.chatCompletions ? undefined : request.cacheKey,
+        ),
       },
     });
     const compactor =

@@ -7,6 +7,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import type { BotEngineEvent, BotEngineTool, BotTurnRequest } from '../../bot-engine';
+import { GeminiBotEngine } from '../gemini-bot-engine';
 import { OpenAiBotEngine } from '../openai-bot-engine';
 import type { OpenAiStreamEvent } from '../openai-events';
 import { XaiBotEngine } from '../xai-bot-engine';
@@ -26,7 +27,7 @@ interface ToolOptions {
 
 /** What the adapter handed the SDK for one run. */
 interface Seen {
-  provider: { apiKey?: string; baseURL?: string };
+  provider: { apiKey?: string; baseURL?: string; useResponses?: boolean };
   runner: { tracingDisabled?: boolean };
   agent: {
     instructions: string;
@@ -570,5 +571,30 @@ describe('OpenAiBotEngine', () => {
       new XaiBotEngine().run(request({ provider: 'xai', baseUrl: 'https://example.test/v1' })),
     );
     expect(run.seen?.provider.baseURL).toBe('https://example.test/v1');
+  });
+
+  // The Gemini API's OpenAI-compatible endpoint serves Chat Completions and
+  // no Responses API: a turn sent in Responses mode would answer 404, and a
+  // `prompt_cache_key` it does not document could be refused.
+  it('sends a Gemini turn to the Gemini API’s Chat Completions with its effort and no cache key', async () => {
+    const run = scripted(async function* () {});
+
+    await collect(
+      new GeminiBotEngine().run(
+        request({ provider: 'gemini', effort: 'medium', cacheKey: 'conversation-placeholder' }),
+      ),
+    );
+    expect(run.seen).toMatchObject({
+      provider: {
+        apiKey: KEY,
+        baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+        useResponses: false,
+      },
+      agent: { modelSettings: { reasoning: { effort: 'medium' } } },
+    });
+    expect(run.seen?.agent.modelSettings.providerData).toBeUndefined();
+
+    await collect(new OpenAiBotEngine().run(request()));
+    expect(run.seen?.provider.useResponses).toBeUndefined();
   });
 });
