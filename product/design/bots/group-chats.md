@@ -1,6 +1,6 @@
 # Group chats with several bots
 
-**Decided 2026-12-03; the API built (slice A), the console next (slice B).**
+**Decided 2026-12-03; the API (slice A) and the console's screens (slice B) built.**
 A group chat is a room in the console where the person talks to several of
 their own bots at once. It was in `bots.md` §7, "group chats with several
 bots", since the first bots note.
@@ -79,8 +79,11 @@ the bot's one-to-one history and clearing that chat leaves the room alone.
 
 ## 4. Not yet
 
-- The console's screens (slice B): the room list under Employees, New group
-  chat, the room with its @-picker and who is answering now.
+- The console's screens (slice B) are built: Group chats under Employees,
+  New group chat, and the room at `/bots/group-chats/<id>` with its
+  @-picker over its members, who is answering now, Rename, Edit members and
+  Delete. Not yet: a room working or unread in the sidebar, and an `@name`
+  inside a code block is still read as a mention.
 - Pictures in a room, a bot's tools that reach outside Oppenheimer asking on
   a card in the room (today they ask in the bot's own chat), and rooms on
   the phone.

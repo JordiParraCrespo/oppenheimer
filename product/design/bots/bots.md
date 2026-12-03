@@ -2159,7 +2159,7 @@ designed in [`bot-routines.md`](bot-routines.md).
 
 Group chats with several bots, a room where the person talks to two to
 eight of their bots at once, are [`group-chats.md`](group-chats.md)
-(2026-12-03): the API is built, the console's screens are next.
+(2026-12-03): the API and the console's screens are built.
 
 Bots shown beside a section's own list (Sessions, Automations, Plan, Pull
 requests) are [`bots-in-sections.md`](bots-in-sections.md).
