@@ -6,6 +6,9 @@ import {
   type SessionSelection,
 } from '../lib/session-selection';
 
+/** Where a right-click landed, in viewport pixels. */
+export type MenuPoint = { x: number; y: number };
+
 export type SessionSelectionStore = {
   subscribe: (listener: () => void) => () => void;
   ids: () => readonly string[];
@@ -19,16 +22,29 @@ export type SessionSelectionStore = {
    */
   keep: (ids: readonly string[]) => void;
   clear: () => void;
+  /**
+   * Where the picked rows' menu is open (a right-click on a row while
+   * selecting), or null. It goes with the selection: whatever empties the
+   * selection closes it.
+   */
+  menuAt: () => MenuPoint | null;
+  openMenu: (at: MenuPoint) => void;
+  closeMenu: () => void;
 };
 
 function createSelectionStore(): SessionSelectionStore {
   let selection: SessionSelection = NO_SELECTION;
   let order: readonly string[] = [];
+  let menu: MenuPoint | null = null;
   const listeners = new Set<() => void>();
+  const notify = () => {
+    for (const listener of listeners) listener();
+  };
   const set = (next: SessionSelection) => {
     if (next === selection) return;
     selection = next;
-    for (const listener of listeners) listener();
+    if (next.ids.length === 0) menu = null;
+    notify();
   };
   return {
     subscribe: (listener) => {
@@ -42,6 +58,17 @@ function createSelectionStore(): SessionSelectionStore {
     },
     keep: (ids) => set(ids.length === 0 ? NO_SELECTION : { ids: [...ids], anchor: null }),
     clear: () => set(NO_SELECTION),
+    menuAt: () => menu,
+    openMenu: (at) => {
+      if (selection.ids.length === 0) return;
+      menu = at;
+      notify();
+    },
+    closeMenu: () => {
+      if (menu === null) return;
+      menu = null;
+      notify();
+    },
   };
 }
 
@@ -104,11 +131,18 @@ export function useSessionSelected(id: string) {
     selecting,
     selected,
     pick: (how: SelectionPick) => store.pick(id, how),
+    openMenu: store.openMenu,
   };
 }
 
 /** The store's actions, for the bar and the dialogs: they never redraw on a pick. */
 export function useSessionSelectionActions() {
   const store = useStore();
-  return { keep: store.keep, clear: store.clear };
+  return { keep: store.keep, clear: store.clear, closeMenu: store.closeMenu };
+}
+
+/** Where the picked rows' menu is open, for the bar that draws it. */
+export function useSelectionMenuAt(): MenuPoint | null {
+  const store = useStore();
+  return useSyncExternalStore(store.subscribe, store.menuAt);
 }
