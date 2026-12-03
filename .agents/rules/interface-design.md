@@ -77,12 +77,23 @@ components that draw them are `frontend-ui.md`'s table:
 ## Every action answers at once
 
 - **Something changes under the pointer within 100 ms**: the button goes
-  pending, the row moves, the toggle flips. A request that takes longer
-  shows it is running; it never looks like nothing happened.
+  pending, the row moves, the toggle flips. Under a second that is all it
+  needs: a spinner that flashes makes the product feel slower. Past a
+  second, show progress beside what is loading; past ten, show it in
+  absolute terms ("3 of 50") with a way to cancel or carry on elsewhere.
+- **Optimistic only when undoing it is harmless.** A toggle, a rename, a
+  reorder may show its result before the server answers; a delete, a kill
+  or a revoke waits for it. A failed optimistic write goes back visibly,
+  with a retry, never silently.
 - **Reversible beats confirmed.** A step the person can undo happens at
-  once and offers the undo. A `ConfirmDialog` is for what cannot be undone,
-  and its button names the action ("Delete project"), never "OK" or
-  "Confirm".
+  once and offers the undo, somewhere other than a toast that times out. A
+  `ConfirmDialog` is for what cannot be undone: it names the thing and what
+  is lost ("Delete `feat-x` and its worktree? Uncommitted changes are
+  lost."), and its button names the action ("Delete session"), never "OK"
+  or "Confirm".
+- **A control that cannot be used says why**, in visible text beside it (no
+  permission, the host is offline), not only in a tooltip. A form's submit
+  stays enabled and explains what is missing when pressed.
 - **Keep what the person typed**: `client-state.md` owns how a draft
   survives a failed write.
 - **Success is quiet when its result is on screen**; it toasts through
@@ -94,13 +105,33 @@ components that draw them are `frontend-ui.md`'s table:
   Enter submits a form, Escape closes the surface that has focus, arrow keys
   move within a list or menu.
 - **Focus goes where the work is.** Opening a dialog focuses its first
-  field; closing it returns focus to what opened it. A new row the person
-  created is focused or scrolled into view.
+  field (the least destructive button, for an action that cannot be
+  undone); closing it returns focus to what opened it, or to the next row
+  when what opened it was deleted. A new row the person created is focused
+  or scrolled into view.
+- **A shortcut is shown where its action is** (the palette row, the menu
+  item, the tooltip, in `<kbd>`). A single-key shortcut never fires while a
+  text field has focus.
+- **A pointer target is at least 24 by 24 px**, or spaced so a 24 px circle
+  on it touches no other target; dense rows of icon buttons are where this
+  breaks.
 - **An icon-only button has an `aria-label`** that says the action, and a
   tooltip with the same words.
 - **State is never colour alone.** A failed run has a word or an icon as
   well as red.
 - **Motion respects `prefers-reduced-motion`.**
+
+## Search and filters show what they are doing
+
+- **The scope is visible apart from the query**: a chip or a label says
+  where the search runs.
+- **Chosen filters stay in sight** as removable chips with a way to clear
+  them all, not only as ticks inside a menu.
+- **A search that finds nothing** says so in the body, keeps the query in
+  the box, and offers the way out: clear the filters, widen the scope.
+- **Show why a row matched**: highlight the matched part of its text.
+- **Identifiers truncate in the middle** (branches, paths, ids keep both
+  ends), and the full value shows on focus as well as hover.
 
 ## Motion explains a change, or it is not there
 
