@@ -65,8 +65,8 @@ recording), and add a `pnpm eval:<name>` script.
 | Session titles: `session-name.policy.ts`, `prompts/system/title.md` | `pnpm eval:session-title` |
 | The voice polish | `node scripts/evals/voice/run.mjs` (needs recorded clips; its README) |
 
-The evals for the agents' own skills (`autoreview`, `frontend-audit`,
-`feature-flags`, `pr-screenshots`, `query-keys`) measure this repository's
+The evals for the agents' own skills and rules (`autoreview`, `frontend-audit`,
+`feature-flags`, `interface-design`, `pr-screenshots`, `query-keys`) measure this repository's
 instructions, not the product, and the guard does not ask for them.
 
 ## Running them
