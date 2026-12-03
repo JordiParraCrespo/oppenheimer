@@ -50,26 +50,26 @@ afterEach(() => {
 });
 
 describe('CheckSessionIdleCommandHandler', () => {
-  const noChecks = (): SessionIdleChecksPort => ({
-    schedule: vi.fn().mockResolvedValue(undefined),
-  });
-
-  it('emits SessionUnattendedDomainEvent when the session is still quiet at the scheduled epoch', async () => {
-    const session = liveSession(31);
+  async function runCheck(session: WorkSessionEntity | null, activitySeq = 2) {
     const sessions = {
-      findOneByIdForMachine: vi.fn().mockResolvedValue(Some(session)),
+      findOneByIdForMachine: vi.fn().mockResolvedValue(session ? Some(session) : None),
     } as unknown as WorkSessionRepositoryPort;
     const events = { emitAsync: vi.fn().mockResolvedValue([]) } as unknown as EventEmitter2;
-    const idleChecks = noChecks();
-
+    const idleChecks: SessionIdleChecksPort = { schedule: vi.fn().mockResolvedValue(undefined) };
     const handler = new CheckSessionIdleCommandHandler(sessions, idleChecks, events);
     const fired = await handler.execute(
       new CheckSessionIdleCommand({
-        sessionId: session.id,
-        organizationId: session.organizationId,
-        activitySeq: 2,
+        sessionId: session?.id ?? 'none',
+        organizationId: session?.organizationId ?? 'org-1',
+        activitySeq,
       }),
     );
+    return { fired, events, idleChecks };
+  }
+
+  it('emits SessionUnattendedDomainEvent when the session is still quiet at the scheduled epoch', async () => {
+    const session = liveSession(31);
+    const { fired, events, idleChecks } = await runCheck(session);
 
     expect(fired).toBe(true);
     expect(idleChecks.schedule).not.toHaveBeenCalled();
@@ -88,20 +88,7 @@ describe('CheckSessionIdleCommandHandler', () => {
     const session = liveSession(40, [
       [SESSION_EVENT_KINDS.INTERACTED, { source: 'terminal' }, new Date(Date.now() - 5 * 60_000)],
     ]);
-    const sessions = {
-      findOneByIdForMachine: vi.fn().mockResolvedValue(Some(session)),
-    } as unknown as WorkSessionRepositoryPort;
-    const events = { emitAsync: vi.fn().mockResolvedValue([]) } as unknown as EventEmitter2;
-    const idleChecks = noChecks();
-
-    const handler = new CheckSessionIdleCommandHandler(sessions, idleChecks, events);
-    const fired = await handler.execute(
-      new CheckSessionIdleCommand({
-        sessionId: session.id,
-        organizationId: session.organizationId,
-        activitySeq: 2,
-      }),
-    );
+    const { fired, events, idleChecks } = await runCheck(session);
 
     expect(fired).toBe(false);
     expect(idleChecks.schedule).not.toHaveBeenCalled();
@@ -112,23 +99,9 @@ describe('CheckSessionIdleCommandHandler', () => {
   // the outbox claims the job early; rescheduling past the skew prevents losing the alert.
   it('reschedules past clock skew when the job runs before the worker clock reaches 30 minutes', async () => {
     vi.useFakeTimers();
-    const now = new Date('2026-12-03T18:00:00.000Z');
-    vi.setSystemTime(now);
-    const session = liveSession(29.95); // 3 seconds before 30 minutes on worker clock
-    const sessions = {
-      findOneByIdForMachine: vi.fn().mockResolvedValue(Some(session)),
-    } as unknown as WorkSessionRepositoryPort;
-    const events = { emitAsync: vi.fn().mockResolvedValue([]) } as unknown as EventEmitter2;
-    const idleChecks = noChecks();
-
-    const handler = new CheckSessionIdleCommandHandler(sessions, idleChecks, events);
-    const fired = await handler.execute(
-      new CheckSessionIdleCommand({
-        sessionId: session.id,
-        organizationId: session.organizationId,
-        activitySeq: 2,
-      }),
-    );
+    vi.setSystemTime(new Date('2026-12-03T18:00:00.000Z'));
+    const session = liveSession(29.95);
+    const { fired, events, idleChecks } = await runCheck(session);
 
     expect(fired).toBe(false);
     expect(events.emitAsync).not.toHaveBeenCalled();
@@ -145,41 +118,15 @@ describe('CheckSessionIdleCommandHandler', () => {
   });
 
   it('drops checks without rescheduling when the session is missing or stopped', async () => {
-    const events = { emitAsync: vi.fn().mockResolvedValue([]) } as unknown as EventEmitter2;
-    const idleChecks = noChecks();
+    const missing = await runCheck(null);
+    expect(missing.fired).toBe(false);
+    expect(missing.idleChecks.schedule).not.toHaveBeenCalled();
+    expect(missing.events.emitAsync).not.toHaveBeenCalled();
 
-    const missing = new CheckSessionIdleCommandHandler(
-      {
-        findOneByIdForMachine: vi.fn().mockResolvedValue(None),
-      } as unknown as WorkSessionRepositoryPort,
-      idleChecks,
-      events,
-    );
-    expect(
-      await missing.execute(
-        new CheckSessionIdleCommand({ sessionId: 'none', organizationId: 'org-1', activitySeq: 2 }),
-      ),
-    ).toBe(false);
-
-    const stopped = liveSession(45, [[SESSION_EVENT_KINDS.STOPPED, {}, new Date()]]);
-    const stoppedHandler = new CheckSessionIdleCommandHandler(
-      {
-        findOneByIdForMachine: vi.fn().mockResolvedValue(Some(stopped)),
-      } as unknown as WorkSessionRepositoryPort,
-      idleChecks,
-      events,
-    );
-    expect(
-      await stoppedHandler.execute(
-        new CheckSessionIdleCommand({
-          sessionId: stopped.id,
-          organizationId: stopped.organizationId,
-          activitySeq: 2,
-        }),
-      ),
-    ).toBe(false);
-    expect(idleChecks.schedule).not.toHaveBeenCalled();
-    expect(events.emitAsync).not.toHaveBeenCalled();
+    const stopped = await runCheck(liveSession(45, [[SESSION_EVENT_KINDS.STOPPED, {}, new Date()]]));
+    expect(stopped.fired).toBe(false);
+    expect(stopped.idleChecks.schedule).not.toHaveBeenCalled();
+    expect(stopped.events.emitAsync).not.toHaveBeenCalled();
   });
 });
 
@@ -225,18 +172,25 @@ describe('SessionIdleCheckScheduledDomainEventHandler', () => {
 });
 
 describe('SessionInteractionResolver', () => {
-  it('throttles continuous typing to once per minute, and allows prompt submission after 5 seconds', async () => {
+  const APPENDED = { accepted: [], rejected: [], appended: [] };
+
+  function setupResolver(
+    minutesQuiet: number,
+    appendEventsIf = vi.fn().mockResolvedValue(APPENDED),
+  ) {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-03T18:00:00.000Z'));
-
-    const session = liveSession(35);
-    const appendEventsIf = vi.fn().mockResolvedValue({ accepted: [], rejected: [], appended: [] });
+    const session = liveSession(minutesQuiet);
     const sessions = {
       findOneByIdForMachine: vi.fn().mockResolvedValue(Some(session)),
       appendEventsIf,
     } as unknown as WorkSessionRepositoryPort;
+    return { session, appendEventsIf, resolver: new SessionInteractionResolver(sessions) };
+  }
 
-    const resolver = new SessionInteractionResolver(sessions);
+  it('throttles continuous typing to once per minute, and allows prompt submission after 5 seconds', async () => {
+    const { session, appendEventsIf, resolver } = setupResolver(35);
+
     await resolver.recordTerminalInput(session.id, false);
     await resolver.recordTerminalInput(session.id, false);
     expect(appendEventsIf).toHaveBeenCalledTimes(1);
@@ -257,48 +211,27 @@ describe('SessionInteractionResolver', () => {
   // Regression: a transient DB failure on an outbox-delivered cloud activity
   // event must not poison the in-memory throttle and drop the 5-second retry.
   it('does not suppress an outbox retry after a transient DB failure in recordCloudActivity', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-12-03T18:00:00.000Z'));
-
-    const session = liveSession(35);
     const appendEventsIf = vi
       .fn()
       .mockRejectedValueOnce(new Error('connection reset'))
-      .mockResolvedValueOnce({ accepted: [], rejected: [], appended: [] });
-    const sessions = {
-      findOneByIdForMachine: vi.fn().mockResolvedValue(Some(session)),
-      appendEventsIf,
-    } as unknown as WorkSessionRepositoryPort;
+      .mockResolvedValueOnce(APPENDED);
+    const { session, resolver } = setupResolver(35, appendEventsIf);
 
-    const resolver = new SessionInteractionResolver(sessions);
     await expect(resolver.recordCloudActivity(session.id, 'cloud-events', null)).rejects.toThrow(
       'connection reset',
     );
-
     vi.advanceTimersByTime(5_000);
     await resolver.recordCloudActivity(session.id, 'cloud-events', null);
     expect(appendEventsIf).toHaveBeenCalledTimes(2);
   });
 
   // Regression: when a plain keystroke hits a 60s DB no-op (lastActivityAt was
-  // 10s ago), stamping the real lastActivityAt rather than `now` ensures an
+  // 12s ago), stamping the real lastActivityAt rather than `now` ensures an
   // Enter submission 1 second later is still recorded.
   it('does not let a throttled plain keystroke mask a submitted Enter press', async () => {
-    vi.useFakeTimers();
-    const now = new Date('2026-12-03T18:00:00.000Z');
-    vi.setSystemTime(now);
+    const appendEventsIf = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(APPENDED);
+    const { session, resolver } = setupResolver(0.2, appendEventsIf);
 
-    const session = liveSession(0.2); // 12 seconds quiet (< 60s, >= 5s)
-    const appendEventsIf = vi
-      .fn()
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({ accepted: [], rejected: [], appended: [] });
-    const sessions = {
-      findOneByIdForMachine: vi.fn().mockResolvedValue(Some(session)),
-      appendEventsIf,
-    } as unknown as WorkSessionRepositoryPort;
-
-    const resolver = new SessionInteractionResolver(sessions);
     await resolver.recordTerminalInput(session.id, false);
     vi.advanceTimersByTime(1_000);
     await resolver.recordTerminalInput(session.id, true);
