@@ -82,6 +82,7 @@ function toMilestone(data: MilestoneResponseDto): MilestoneEntity {
     data.id,
     data.projectId,
     data.name,
+    data.startDate ?? null,
     data.targetDate ?? null,
     data.doneCount,
     data.totalCount,

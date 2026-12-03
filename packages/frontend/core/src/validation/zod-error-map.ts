@@ -20,6 +20,7 @@ const VALIDATION_MESSAGE_KEYS = [
   'validation.max',
   'validation.multipleOf',
   'validation.tooLong',
+  'validation.endBeforeStart',
 ] as const;
 
 export type ValidationMessageKey = (typeof VALIDATION_MESSAGE_KEYS)[number];

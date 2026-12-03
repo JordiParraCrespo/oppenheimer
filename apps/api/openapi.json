@@ -41304,11 +41304,19 @@
             "type": "string",
             "example": "Ship XRP Mobile 2.0 to TestFlight"
           },
+          "startDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "example": "2026-10-01",
+            "description": "The day it starts; on or before `targetDate` when both are set."
+          },
           "targetDate": {
             "type": "string",
             "nullable": true,
             "format": "date",
-            "example": "2026-11-01"
+            "example": "2026-11-01",
+            "description": "The day it ends."
           },
           "doneCount": {
             "type": "number",
@@ -41350,6 +41358,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "startDate": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "nullable": true
+          },
           "targetDate": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
@@ -41372,6 +41385,11 @@
           "projectId": {
             "type": "string",
             "format": "uuid"
+          },
+          "startDate": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "nullable": true
           },
           "targetDate": {
             "type": "string",

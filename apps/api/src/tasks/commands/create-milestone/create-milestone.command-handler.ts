@@ -31,6 +31,7 @@ export class CreateMilestoneCommandHandler
       organizationId: scope.organizationId,
       projectId: await this.filing.activeProject(scope, input.projectId),
       name: input.name,
+      startDate: input.startDate ?? null,
       targetDate: input.targetDate ?? null,
       createdByUserId: userId,
       actor,

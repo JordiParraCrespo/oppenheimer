@@ -24,6 +24,10 @@ import {
   where: '"idempotencyKey" IS NOT NULL',
 })
 @Check('CHK_milestone_version', `"version" >= 1`)
+@Check(
+  'CHK_milestone_dates',
+  `"startDate" IS NULL OR "targetDate" IS NULL OR "startDate" <= "targetDate"`,
+)
 export class MilestoneOrmEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -36,6 +40,9 @@ export class MilestoneOrmEntity {
 
   @Column({ type: 'varchar', length: 200 })
   name!: string;
+
+  @Column({ type: 'date', nullable: true })
+  startDate!: string | null;
 
   @Column({ type: 'date', nullable: true })
   targetDate!: string | null;
