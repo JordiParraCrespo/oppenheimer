@@ -12,7 +12,6 @@
  * - `cookies` — to read one cookie, `lastActiveOrg`: which organization's
  *   sessions to ask for. Never the session cookie.
  * - `alarms` — the check every minute.
- * - `notifications` — "Needs you", "Failed", "Finished".
  * - `storage` — the list, between the worker and the popup.
  * - Optional, asked for when the person connects Oppenheimer and only for
  *   the API they name: the host the statuses are reported to.
@@ -40,7 +39,7 @@ export function defineManifest({ version }: { version: string }): chrome.runtime
       default_icon: icons,
     },
     background: { service_worker: 'background.js', type: 'module' },
-    permissions: ['alarms', 'cookies', 'notifications', 'storage'],
+    permissions: ['alarms', 'cookies', 'storage'],
     host_permissions: ['https://claude.ai/*'],
     optional_host_permissions: ['https://*/*', 'http://localhost/*', 'http://127.0.0.1/*'],
     content_scripts: [

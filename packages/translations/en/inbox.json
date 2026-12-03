@@ -37,8 +37,6 @@
     "any": "Any",
     "showDone": "Show done",
     "showPulls": "Show pull requests",
-    "alerts": "Notify me in this browser",
-    "alertsBlocked": "Notifications blocked",
     "clear": "Clear filters",
     "remove": "Clear filter",
     "typeChip": "Type: {{value}}",
@@ -206,9 +204,5 @@
       "session": "Done hides this card only. The agent keeps waiting on your answer in its session.",
       "approval": "Done hides this card only. The bot keeps waiting on your decision in its chat."
     }
-  },
-  "alert": {
-    "doneTitle": "{{name}} finished its turn",
-    "doneBody": "Open the session to see what it did."
   }
 }

@@ -6,11 +6,13 @@ package cli
 // `session.detach`, by the PTY ending, or by the link going away.
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strings"
 	"time"
 
@@ -184,6 +186,66 @@ func attachmentChat(id uint32, batch sessionsapp.ChatBatch) link.AttachmentChat 
 	}
 }
 
+const (
+	interactionThrottle = 60 * time.Second
+	submitThrottle      = 5 * time.Second
+)
+
+// terminalReportPattern matches automatic terminal reports (focus in/out, SGR
+// and X10/UTF-8 mouse, DA, DSR/CPR, DECRPM, XTWINOPS, Kitty query, OSC and DCS
+// replies) so opening a session, scrolling, or switching tabs never counts as
+// human typing.
+var terminalReportPattern = regexp.MustCompile(
+	`\x1b(?:\[(?:[IO]|<\d+;\d+;\d+[Mm]|M[\s\S]{3}|[?>=][0-9;]*c|\??\d+(?:;\d+)*[Rn]|\??\d+;\d+\$y|[468];\d+;\d+t|\?\d+u)|\][^\x07\x1b]*(?:\x07|\x1b\\)|P[^\x1b]*\x1b\\)`,
+)
+
+func classifyTerminalInput(frame []byte) (human, submitted bool) {
+	if len(frame) == 0 {
+		return false, false
+	}
+	stripped := terminalReportPattern.ReplaceAll(frame, nil)
+	if len(stripped) == 0 {
+		return false, false
+	}
+	return true, bytes.ContainsAny(stripped, "\r\n")
+}
+
+// noteInteraction reports throttled human terminal keystrokes as
+// `session.interacted` so both direct WebRTC and relay attachments reset the
+// backend 30-minute idle clock without amplifying log writes.
+func (h *linkHandler) noteInteraction(sessionID string, frame []byte) {
+	if h.reporter == nil {
+		return
+	}
+	human, submitted := classifyTerminalInput(frame)
+	if !human {
+		return
+	}
+	window := interactionThrottle
+	if submitted {
+		window = submitThrottle
+	}
+	now := time.Now()
+	h.mu.Lock()
+	if h.interacted == nil {
+		h.interacted = map[string]time.Time{}
+	}
+	if prev, ok := h.interacted[sessionID]; ok && now.Sub(prev) < window {
+		h.mu.Unlock()
+		return
+	}
+	h.interacted[sessionID] = now
+	if len(h.interacted) > 512 {
+		for id, at := range h.interacted {
+			if now.Sub(at) >= interactionThrottle {
+				delete(h.interacted, id)
+			}
+		}
+	}
+	h.mu.Unlock()
+	h.reporter.Append(sessionID, "session.interacted", map[string]any{"source": "terminal"})
+}
+
 // inputPump is the one goroutine writing an attachment's keystrokes to its
 // PTY. Closing the PTY — detach, the link going, a stalled queue — unblocks
 // a write stuck on it, and the attachment's context ends the loop.
@@ -194,7 +256,9 @@ func (h *linkHandler) inputPump(ctx context.Context, att *attachment) {
 			return
 		case frame := <-att.input:
 			// A PTY that failed a write has ended; its read pump reports it.
-			_, _ = att.pty.Write(frame)
+			if n, err := att.pty.Write(frame); err == nil && n > 0 {
+				h.noteInteraction(att.sessionID, frame)
+			}
 		}
 	}
 }

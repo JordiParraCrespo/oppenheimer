@@ -38,8 +38,6 @@
     "any": "Cualquiera",
     "showDone": "Mostrar hechos",
     "showPulls": "Mostrar pull requests",
-    "alerts": "Avisarme en este navegador",
-    "alertsBlocked": "Notificaciones bloqueadas",
     "clear": "Quitar filtros",
     "remove": "Quitar filtro",
     "typeChip": "Tipo: {{value}}",
@@ -210,9 +208,5 @@
       "session": "Hecho solo oculta esta tarjeta. El agente sigue esperando tu respuesta en su sesión.",
       "approval": "Hecho solo oculta esta tarjeta. El bot sigue esperando tu decisión en su chat."
     }
-  },
-  "alert": {
-    "doneTitle": "{{name}} terminó su turno",
-    "doneBody": "Abre la sesión para ver qué hizo."
   }
 }

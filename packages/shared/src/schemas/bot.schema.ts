@@ -6,7 +6,13 @@ import {
   type SessionEffort,
   type SessionPermission,
 } from '../agents/catalog.js';
-import { GROK_4_5_LEVELS, GROK_LEVELS, levels } from '../agents/effort-levels.js';
+import {
+  GEMINI_API_LEVELS,
+  GEMINI_API_XHIGH_LEVELS,
+  GROK_4_5_LEVELS,
+  GROK_LEVELS,
+  levels,
+} from '../agents/effort-levels.js';
 import type { GithubEventType } from '../automations/catalog.js';
 import { isValidTimeZone } from '../automations/schedule.js';
 import { PLAN_TASK_EVENT_KINDS, type PlanTaskEventKind, type TaskStatus } from './task.schema.js';
@@ -193,23 +199,25 @@ export function botSoulFor(name: string): string {
 
 /**
  * Who answers a bot: the provider picks the engine, Anthropic and GLM the
- * Claude Agent SDK, OpenAI, ChatGPT and xAI the OpenAI Agents SDK. Each runs on
- * the workspace's own key for it; ChatGPT's is a sign-in to a ChatGPT
- * subscription rather than an API key.
+ * Claude Agent SDK, OpenAI, ChatGPT, xAI and Gemini the OpenAI Agents SDK.
+ * Each runs on the workspace's own key for it; ChatGPT's is a sign-in to a
+ * ChatGPT subscription rather than an API key.
  */
-export const BOT_PROVIDERS = ['anthropic', 'glm', 'openai', 'chatgpt', 'xai'] as const;
+export const BOT_PROVIDERS = ['anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini'] as const;
 export type BotProvider = (typeof BOT_PROVIDERS)[number];
 
 /**
  * The order a bot falls back through when its provider has no key, or a new
- * bot names none: Anthropic, then ChatGPT and OpenAI, then xAI, GLM last. It
- * is not the catalog order, which is how the model button lists them.
+ * bot names none: Anthropic, then ChatGPT and OpenAI, then xAI and Gemini,
+ * GLM last. It is not the catalog order, which is how the model button lists
+ * them.
  */
 export const BOT_PROVIDER_PREFERENCE: readonly BotProvider[] = Object.freeze([
   'anthropic',
   'chatgpt',
   'openai',
   'xai',
+  'gemini',
   'glm',
 ]);
 
@@ -261,10 +269,20 @@ const GROK_EFFORT = levels(GROK_LEVELS, 'high');
 const GROK_4_5_EFFORT = levels(GROK_4_5_LEVELS, 'high');
 
 /**
+ * Gemini's thinking levels through the Gemini API's OpenAI-compatible
+ * endpoint, defaulting to `medium` as Antigravity does for the same models.
+ */
+const GEMINI_EFFORT = levels(GEMINI_API_LEVELS, 'medium');
+const GEMINI_XHIGH_EFFORT = levels(GEMINI_API_XHIGH_LEVELS, 'medium');
+
+/**
  * The models each provider offers a bot. Anthropic's and OpenAI's are the rows
  * the coding agents already list (Claude Code's, Codex's), so a model offered to
  * a session and to a bot is one row; GLM's are z.ai's, reached through its
- * Anthropic-compatible endpoint; xAI's are Grok's, through its Responses API.
+ * Anthropic-compatible endpoint; xAI's are Grok's, through its Responses API;
+ * Gemini's are the text models a paid Gemini API key reaches, Neon first.
+ * Gemini 4 Argon is left out: Google retires it on 2026-12-15 and sends its
+ * requests to Carbon at Carbon's price.
  */
 export const BOT_PROVIDER_CATALOG: Readonly<Record<BotProvider, BotProviderDefinition>> =
   Object.freeze({
@@ -282,11 +300,12 @@ export const BOT_PROVIDER_CATALOG: Readonly<Record<BotProvider, BotProviderDefin
       label: 'GLM',
       models: Object.freeze([
         Object.freeze({
-          id: 'glm-5.3',
-          label: 'GLM-5.3',
+          id: 'glm-5.4',
+          label: 'GLM-5.4',
           default: true as const,
           effort: GLM_LEVELS,
         }),
+        Object.freeze({ id: 'glm-5.3', label: 'GLM-5.3', effort: GLM_LEVELS }),
       ]),
     }),
     openai: Object.freeze({
@@ -320,6 +339,27 @@ export const BOT_PROVIDER_CATALOG: Readonly<Record<BotProvider, BotProviderDefin
         Object.freeze({ id: 'grok-build-0.1', label: 'Grok Build 0.1' }),
       ]),
     }),
+    gemini: Object.freeze({
+      id: 'gemini',
+      images: true,
+      auth: 'api_key',
+      label: 'Gemini',
+      models: Object.freeze([
+        Object.freeze({
+          id: 'gemini-4-neon',
+          label: 'Gemini 4 Neon',
+          default: true as const,
+          effort: GEMINI_XHIGH_EFFORT,
+        }),
+        Object.freeze({ id: 'gemini-4-carbon', label: 'Gemini 4 Carbon', effort: GEMINI_EFFORT }),
+        Object.freeze({
+          id: 'gemini-4-hydrogen',
+          label: 'Gemini 4 Hydrogen',
+          effort: GEMINI_XHIGH_EFFORT,
+        }),
+        Object.freeze({ id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', effort: GEMINI_EFFORT }),
+      ]),
+    }),
   });
 
 /** Whether a bot on `provider` can be sent images. */
@@ -341,23 +381,29 @@ export function botModelOf(provider: BotProvider, model: string | null): BotMode
 
 /**
  * The context window, in tokens a request may send, of the bot models whose
- * engine cannot say it: the OpenAI engine reports none, and Claude Code does
- * not know GLM's. A model not listed compacts against the smallest window a
- * provider offers. Each is the provider's published figure (2026-12-03):
- * GPT-6.2 Sol's input cap on Google Cloud's model card, Grok 4.7's on
- * Oracle's, GLM-5.3's in z.ai's guide. Anthropic's models are Claude Code's
- * to know.
+ * engine cannot say it: the OpenAI engine (OpenAI, ChatGPT, Grok, Gemini)
+ * reports none, and Claude Code does not know GLM's. Keyed by provider, since
+ * one model id can have two windows: GPT-6.2 Sol takes 922,000 on OpenAI's
+ * API and 500,000 on a ChatGPT sign-in, Codex's default there. A model not
+ * listed compacts against the smallest window a provider offers. Each is the
+ * provider's published figure as of 2026-12-03 (Sol's on Google Cloud's model
+ * card and ChatGPT's models page, Grok 4.7's on Oracle's, GLM's in z.ai's
+ * guides, Gemini's on its model pages); Anthropic's are Claude Code's to know.
  */
-const BOT_MODEL_CONTEXT_WINDOWS: Readonly<Record<string, number>> = Object.freeze({
-  'gpt-6.2-sol': 922_000,
-  'grok-4.7': 500_000,
-  'glm-5.3': 1_000_000,
+const BOT_MODEL_CONTEXT_WINDOWS: Readonly<
+  Partial<Record<BotProvider, Readonly<Record<string, number>>>>
+> = Object.freeze({
+  openai: Object.freeze({ 'gpt-6.2-sol': 922_000 }),
+  chatgpt: Object.freeze({ 'gpt-6.2-sol': 500_000 }),
+  xai: Object.freeze({ 'grok-4.7': 500_000 }),
+  glm: Object.freeze({ 'glm-5.4': 1_000_000, 'glm-5.3': 1_000_000 }),
+  gemini: Object.freeze({ 'gemini-4-neon': 1_048_576, 'gemini-3.8-flash': 1_048_576 }),
 });
 
 /** The context window of `model` on `provider` when the catalog knows it; `null` is the provider's default. */
 export function botModelContextWindow(provider: BotProvider, model: string | null): number | null {
   const id = botModelOf(provider, model)?.id;
-  return (id && BOT_MODEL_CONTEXT_WINDOWS[id]) || null;
+  return (id && BOT_MODEL_CONTEXT_WINDOWS[provider]?.[id]) || null;
 }
 
 /**

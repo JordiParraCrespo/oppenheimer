@@ -96,6 +96,7 @@ var launchCatalog = map[string]launchMap{
 			"xai/grok-4.6":                      {"low", "medium", "high", "xhigh"},
 			"google/gemini-4-argon":             {"low", "medium", "high"},
 			"google/gemini-3.8-flash":           {"low", "medium", "high"},
+			"zai-coding-plan/glm-5.4":           {"low", "high", "max"},
 			"zai-coding-plan/glm-5.3":           {"low", "high", "max"},
 			"zai-coding-plan/glm-5.3-highspeed": {"low", "high", "max"},
 			"zai-coding-plan/glm-5.3-flash":     {"low", "high", "max"},

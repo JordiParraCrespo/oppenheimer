@@ -34847,6 +34847,25 @@
           "at"
         ]
       },
+      "SessionUnattendedResponseDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Occurrence key for this quiet period (`unattended:<id>:turn:<seq>` or `unattended:<id>:act:<seq>`), so Inbox marks stay scoped to it.",
+            "example": "unattended:00000000-0000-0000-0000-000000000000:act:4"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string",
+            "description": "When this quiet period began (last conversation activity)."
+          }
+        },
+        "required": [
+          "key",
+          "since"
+        ]
+      },
       "SessionCloseRequestResponseDto": {
         "type": "object",
         "properties": {
@@ -35126,11 +35145,27 @@
           },
           "lastReport": {
             "nullable": true,
-            "description": "The last finished turn, whether or not anybody read it: the Inbox reminds you of a session left at its prompt thirty minutes after this. Null before any turn has ended.",
+            "description": "The last finished turn, whether or not anybody read it. Null before any turn has ended.",
             "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/SessionLastReportResponseDto"
+              }
+            ]
+          },
+          "lastActivityAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When conversation activity last occurred on this session (start, restart, prompt, interaction, or turn end). Metadata writes never move it."
+          },
+          "unattended": {
+            "nullable": true,
+            "description": "Set once a live open session has sat quiet for 30 minutes without working or waiting on the person. Computed by the backend so every client agrees.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SessionUnattendedResponseDto"
               }
             ]
           },
@@ -35223,6 +35258,8 @@
           "botId",
           "unreadReport",
           "lastReport",
+          "lastActivityAt",
+          "unattended",
           "hints",
           "decision",
           "agentReport",
@@ -37247,7 +37284,8 @@
               "glm",
               "openai",
               "chatgpt",
-              "xai"
+              "xai",
+              "gemini"
             ],
             "description": "Who answers it, and so which engine runs."
           },
@@ -37403,7 +37441,8 @@
               "glm",
               "openai",
               "chatgpt",
-              "xai"
+              "xai",
+              "gemini"
             ]
           },
           "sections": {
@@ -37509,7 +37548,8 @@
               "glm",
               "openai",
               "chatgpt",
-              "xai"
+              "xai",
+              "gemini"
             ]
           },
           "model": {
@@ -38083,6 +38123,7 @@
               "openai",
               "chatgpt",
               "xai",
+              "gemini",
               "groq",
               "elevenlabs",
               "google_places"
@@ -38134,6 +38175,7 @@
               "openai",
               "chatgpt",
               "xai",
+              "gemini",
               "off"
             ],
             "nullable": true
@@ -38152,7 +38194,8 @@
                 "glm",
                 "openai",
                 "chatgpt",
-                "xai"
+                "xai",
+                "gemini"
               ]
             }
           },
@@ -38179,6 +38222,7 @@
               "openai",
               "chatgpt",
               "xai",
+              "gemini",
               "off",
               null
             ],
@@ -45361,7 +45405,8 @@
               "glm",
               "openai",
               "chatgpt",
-              "xai"
+              "xai",
+              "gemini"
             ]
           },
           "steer": {
@@ -45895,7 +45940,8 @@
               "glm",
               "openai",
               "chatgpt",
-              "xai"
+              "xai",
+              "gemini"
             ]
           },
           "model": {
@@ -47213,7 +47259,8 @@
                 "glm",
                 "openai",
                 "chatgpt",
-                "xai"
+                "xai",
+                "gemini"
               ]
             }
           }
@@ -47267,6 +47314,7 @@
               "openai",
               "chatgpt",
               "xai",
+              "gemini",
               "off"
             ],
             "nullable": true
@@ -47342,6 +47390,7 @@
               "openai",
               "chatgpt",
               "xai",
+              "gemini",
               "off",
               null
             ],

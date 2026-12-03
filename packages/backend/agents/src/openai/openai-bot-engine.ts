@@ -9,6 +9,7 @@ import { deliverSteers, failed, guardTurn, messageParts, runTool, ToolCallData }
 import { CodexLimitsRecorder } from './codex-limits';
 import { TurnCompactor } from './openai-compaction';
 import { OpenAiEventTranslator, type OpenAiStreamEvent } from './openai-events';
+import { ThoughtSignatures } from './thought-signatures';
 
 /**
  * A non-strict tool's parameters as the SDK types them. The SDK sends the
@@ -78,8 +79,9 @@ export interface ResponsesModelSettings {
 
 /**
  * Where a turn's requests go and what they carry besides its effort: the
- * endpoint, and the model settings that endpoint requires. A subclass that
- * reaches another Responses API endpoint says so here and nowhere else.
+ * endpoint, the model settings it requires, and how it differs from OpenAI's
+ * own Responses API. A subclass states its endpoint's differences here, and
+ * `stream` reads each field in one place.
  */
 export interface ResponsesEndpoint {
   baseUrl?: string;
@@ -89,6 +91,20 @@ export interface ResponsesEndpoint {
    * headers (ChatGPT's Codex backend), which the turn's `usage` then carries.
    */
   reportsPlanLimits?: boolean;
+  /**
+   * The endpoint serves Chat Completions and not the Responses API (the
+   * Gemini API's OpenAI-compatible one). A turn's requests then carry no
+   * `prompt_cache_key`, which such an endpoint does not document, and a
+   * tool's images do not reach the model: Chat Completions takes a tool's
+   * output as text only, so the SDK sends its words.
+   */
+  chatCompletions?: true;
+  /**
+   * The endpoint signs its tool calls (Gemini's thought signatures) and
+   * refuses a turn's next step without them: the turn's requests go through
+   * a `fetch` that carries each signature from the answer to the replay.
+   */
+  thoughtSignatures?: true;
 }
 
 /**
@@ -104,6 +120,26 @@ function withCacheKey(
 ): ResponsesModelSettings {
   if (!cacheKey) return settings;
   return { ...settings, providerData: { ...settings.providerData, prompt_cache_key: cacheKey } };
+}
+
+type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+
+/**
+ * What the SDK's provider is built with for an endpoint: the key and base
+ * URL, or a client that fetches through `through` when the turn reads or
+ * rewrites its requests; and Chat Completions in place of the Responses API
+ * when the endpoint serves only that.
+ */
+async function providerOptions(
+  apiKey: string,
+  endpoint: ResponsesEndpoint,
+  through: FetchLike | undefined,
+) {
+  const baseURL = endpoint.baseUrl ? { baseURL: endpoint.baseUrl } : {};
+  const mode = endpoint.chatCompletions ? { useResponses: false } : {};
+  if (!through) return { apiKey, ...baseURL, ...mode };
+  const { default: OpenAI } = await import('openai');
+  return { openAIClient: new OpenAI({ apiKey, ...baseURL, fetch: through }), ...mode };
 }
 
 /** Provider `openai`, on the OpenAI Agents SDK over the Responses API. */
@@ -129,7 +165,6 @@ export class OpenAiBotEngine extends BotEngine {
     request: BotTurnRequest,
     endpoint: ResponsesEndpoint,
   ): AsyncGenerator<BotEngineEvent> {
-    const { baseUrl } = endpoint;
     // Loaded on the first turn, so importing the package starts nothing.
     const sdk = await import('@openai/agents');
     const failedCalls = new Set<string>();
@@ -139,18 +174,11 @@ export class OpenAiBotEngine extends BotEngine {
     // An endpoint that reports the plan's windows is fetched through a
     // recorder that reads each answer's headers on the way past.
     const limits = endpoint.reportsPlanLimits ? new CodexLimitsRecorder() : null;
-    const modelProvider = limits
-      ? new sdk.OpenAIProvider({
-          openAIClient: new (await import('openai')).default({
-            apiKey: request.apiKey,
-            ...(baseUrl ? { baseURL: baseUrl } : {}),
-            fetch: limits.fetch,
-          }),
-        })
-      : new sdk.OpenAIProvider({
-          apiKey: request.apiKey,
-          ...(baseUrl ? { baseURL: baseUrl } : {}),
-        });
+    const through =
+      limits?.fetch ?? (endpoint.thoughtSignatures ? new ThoughtSignatures().fetch : undefined);
+    const modelProvider = new sdk.OpenAIProvider(
+      await providerOptions(request.apiKey, endpoint, through),
+    );
     // Tracing would export the turn to OpenAI's trace store under a key read
     // from the environment; a bot's turn is recorded by Oppenheimer.
     const runner = new sdk.Runner({ modelProvider, tracingDisabled: true });
@@ -179,7 +207,8 @@ export class OpenAiBotEngine extends BotEngine {
               { steering: request.steering, signal: request.signal, callId },
               made,
             );
-            if (!result.images?.length) return text;
+            // Chat Completions takes a tool's output as text alone.
+            if (!result.images?.length || endpoint.chatCompletions) return text;
             // Words first, then what the tool shows: the Responses API takes
             // a function's output as parts. A data URL, as the turn's own
             // images are sent, which is also what compaction counts as one.
@@ -195,7 +224,10 @@ export class OpenAiBotEngine extends BotEngine {
       ),
       modelSettings: {
         ...(request.effort ? { reasoning: { effort: request.effort } } : {}),
-        ...withCacheKey(endpoint.modelSettings, request.cacheKey),
+        ...withCacheKey(
+          endpoint.modelSettings,
+          endpoint.chatCompletions ? undefined : request.cacheKey,
+        ),
       },
     });
     const compactor =

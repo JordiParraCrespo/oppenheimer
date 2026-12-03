@@ -223,6 +223,26 @@ export function visibilityEntry(commandId: string, hidden: boolean): NewSessionE
   };
 }
 
+/** What kind of human or chat activity moved a session's quiet clock. */
+export type SessionInteractionSource =
+  | 'terminal'
+  | 'cloud-reply'
+  | 'cloud-events'
+  | 'cloud-transcript';
+
+/** Records conversation activity so the 30-minute idle timer resets. */
+export function interactedEntry(
+  idempotencyKey: string,
+  source: SessionInteractionSource,
+): NewSessionEvent {
+  return {
+    idempotencyKey,
+    source: 'api',
+    kind: SESSION_EVENT_KINDS.INTERACTED,
+    payload: { source },
+  };
+}
+
 /** The person read the report `hash` names: the session's blue dot clears. */
 export function reportAcknowledgedEntry(commandId: string, hash: string): NewSessionEvent {
   return {

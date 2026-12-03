@@ -64,7 +64,7 @@ test('a GLM bot answers a message, end to end', async () => {
   });
   expect(sent.status(), await sent.text()).toBe(202);
   const turn = (await sent.json()) as { id: string; status: string; model: string };
-  expect(turn).toMatchObject({ status: 'queued', model: 'glm-5.3' });
+  expect(turn).toMatchObject({ status: 'queued', model: 'glm-5.4' });
   // Clear history waits for the turn: the model takes seconds to answer.
   await expectProblemDocument(await api.delete(`/api/v1/bots/${bot.id}/conversation`), {
     status: 409,

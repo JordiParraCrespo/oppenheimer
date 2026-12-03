@@ -353,6 +353,7 @@ export type {
   SessionTranscriptEntryResponseDto,
   SessionTranscriptPageResponseDto,
   SessionTranscriptPartResponseDto,
+  SessionUnattendedResponseDto,
   SessionWindowsResponseDto,
   SetBotToolDecisionRequest,
   SetClaudeRemoteControlRequest,

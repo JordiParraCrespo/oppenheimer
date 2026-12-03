@@ -21,8 +21,8 @@ import type { InboxReportEntity } from './inbox-report.entity';
  * a `report` is a problem an unattended agent sent with its pictures, there
  * until it is answered; a `task` is one an agent made, there until its person
  * takes it up (a TODO day, a session, or Dismiss). An `unattended` session is
- * one whose turn ended {@link UNATTENDED_AFTER_MS} ago and that has sat at
- * its prompt since, read or not: it waits for someone to move it forward.
+ * a live session the backend reports has sat quiet for 30 minutes without
+ * conversation activity: it waits for someone to move it forward.
  */
 export type InboxItemKind =
   | 'session'
@@ -83,17 +83,11 @@ export interface InboxSources {
 
 /** What the Inbox lists beyond its sources, as the reader set it on this device. */
 export interface InboxOptions {
-  /** Whether a session left at its prompt for {@link UNATTENDED_AFTER_MS} is listed. */
+  /** Whether sessions the backend marks unattended (30 min quiet) are listed. */
   unattended: boolean;
   /** Sessions the reader muted from their row: never listed as unattended. */
   muted?: ReadonlySet<string>;
 }
-
-/**
- * How long a session sits at its prompt after a turn ends, read or not,
- * before the Inbox lists it as waiting to be moved forward.
- */
-const UNATTENDED_AFTER_MS = 30 * 60_000;
 
 export interface InboxSnoozed {
   item: InboxItem;
@@ -164,42 +158,6 @@ function pullItemKey(pull: Pick<PullRequestEntity, 'githubRepoId' | 'number' | '
   return `pull:${pull.githubRepoId}#${pull.number}@${pull.headSha}`;
 }
 
-/**
- * When a session's turn ended, as near as its row says: the host's
- * `observedSince` once a second report confirms the state, else the turn-end
- * event's own time (`lastEventAt`), since the first report of a state clears
- * `observedSince` and a turn that ends is reported once.
- */
-function turnEndedAt(session: SessionEntity): Date {
-  return session.observedSince ?? session.lastEventAt ?? session.createdAt;
-}
-
-/**
- * A session left at its prompt by the turn that left it there (`turn:<seq>`),
- * which no other event in its log moves, reading it included: a Done or a
- * snooze stays on that turn, and the next turn's end is a new occurrence. A
- * row from an API that does not say falls back to when the turn ended.
- */
-function unattendedItemKey(session: SessionEntity): string {
-  const turn =
-    session.lastReport?.hash ?? session.unreadReport ?? turnEndedAt(session).toISOString();
-  return `unattended:${session.id}:${turn}`;
-}
-
-/**
- * When the session came back to its prompt and has sat there since, or null
- * when it is not at its prompt after a turn: working, waiting on you,
- * stopped, closing, closed, or never given a turn. Reading the turn does not
- * move it. A row from an API that does not name its last turn counts only
- * while it is unread.
- */
-function idleSince(session: SessionEntity): Date | null {
-  if (!session.isLive || session.isClosing) return null;
-  if (session.state !== 'idle' && session.state !== 'ready-for-review') return null;
-  if (session.lastReport) return session.lastReport.at;
-  return session.state === 'ready-for-review' ? turnEndedAt(session) : null;
-}
-
 function runItemKey(run: { id: string }): string {
   return `run:${run.id}`;
 }
@@ -263,27 +221,23 @@ export function sessionItems(
 }
 
 /**
- * The sessions whose turn ended at least {@link UNATTENDED_AFTER_MS} before
- * `now` and that have sat at their prompt since, whether or not anybody read
- * the turn. One leaves when it goes back to work or is marked done. Dated
- * from when the turn ended, so the row's age says how long it has waited.
+ * The live sessions the backend reports have sat quiet for 30 minutes.
+ * Respects per-session mute on this device; the eligibility and occurrence key
+ * come directly from the API (`session.unattended`).
  */
 function unattendedItems(
   sessions: readonly SessionEntity[],
-  now: number,
   projectOf: (id: string | null | undefined) => string[],
   muted: ReadonlySet<string>,
 ): InboxItem[] {
   const items: InboxItem[] = [];
   for (const session of sessions) {
-    if (muted.has(session.id)) continue;
-    const since = idleSince(session);
-    if (!since || now - since.getTime() < UNATTENDED_AFTER_MS) continue;
+    if (muted.has(session.id) || !session.unattended) continue;
     items.push({
       kind: 'unattended',
       session,
-      key: unattendedItemKey(session),
-      since,
+      key: session.unattended.key,
+      since: session.unattended.since,
       projectIds: projectOf(session.projectId),
       low: false,
     });
@@ -292,25 +246,10 @@ function unattendedItems(
 }
 
 /**
- * The items in `items` whose occurrence `seen` has not had yet, and `seen`
- * with all of them added: what to tell a person about since the last look.
- * A first look (`seen` null) tells nothing and only remembers, so opening the
- * console does not announce everything already waiting.
- */
-export function newSessionItems<T extends InboxItem>(
-  seen: ReadonlySet<string> | null,
-  items: readonly T[],
-): { fresh: T[]; seen: Set<string> } {
-  const keys = new Set(items.map((item) => item.key));
-  if (seen === null) return { fresh: [], seen: keys };
-  return { fresh: items.filter((item) => !seen.has(item.key)), seen: keys };
-}
-
-/**
  * Every item the sources say needs you, before any mark: one per occurrence,
  * each with its projects.
  */
-function inboxItems(sources: InboxSources, now: number, options: InboxOptions): InboxItem[] {
+function inboxItems(sources: InboxSources, options: InboxOptions): InboxItem[] {
   const placed = new Set(
     sources.projects.filter((project) => !project.isUnassigned).map((project) => project.id),
   );
@@ -331,7 +270,7 @@ function inboxItems(sources: InboxSources, now: number, options: InboxOptions): 
 
   const items: InboxItem[] = sessionItems(sources.sessions, projectOf);
   if (options.unattended) {
-    items.push(...unattendedItems(sources.sessions, now, projectOf, options.muted ?? new Set()));
+    items.push(...unattendedItems(sources.sessions, projectOf, options.muted ?? new Set()));
   }
   for (const notice of sources.botNotices) {
     items.push({
@@ -432,7 +371,7 @@ export function composeInbox(
     marks.filter((mark) => mark.inForce(now)).map((mark) => [mark.itemKey, mark]),
   );
   const view: InboxView = { open: [], done: [], snoozed: [] };
-  for (const item of inboxItems(sources, now, options)) {
+  for (const item of inboxItems(sources, options)) {
     if (answered.has(item.key)) continue;
     const mark = byKey.get(item.key);
     switch (mark?.mark) {

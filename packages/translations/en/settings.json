@@ -175,6 +175,7 @@
       "openai": "GPT models, through OpenAI’s API.",
       "chatgpt": "GPT models, on your ChatGPT subscription instead of an API key.",
       "xai": "Grok models, through xAI’s API.",
+      "gemini": "Gemini models, through the Gemini API, on a key from Google AI Studio; a Google AI Pro or Ultra plan’s monthly API credits pay for it.",
       "groq": "Whisper transcription, fast, through Groq’s API.",
       "elevenlabs": "Transcription and lifelike voices, through ElevenLabs’ API.",
       "google_places": "Local businesses, their branches and opening hours, for bots, through Google’s Places API on your own Google Cloud project; Oppenheimer makes no more calls than Google gives free each month."

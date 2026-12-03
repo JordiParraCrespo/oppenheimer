@@ -96,6 +96,11 @@ export const QUEUE_NAMES = {
    */
   SESSION_WAKES: 'session-wakes',
   /**
+   * Checks a live session once it has sat quiet for 30 minutes and publishes a
+   * change event so every connected client sees it become unattended right on time.
+   */
+  SESSION_IDLE_CHECKS: 'session-idle-checks',
+  /**
    * A reply typed in a Claude Code cloud session's chat that its Stop hook did
    * not take in time, sent from a host signed in to the session's claude.ai
    * account so it wakes the session.

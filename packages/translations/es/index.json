@@ -4368,8 +4368,6 @@
       "any": "Cualquiera",
       "showDone": "Mostrar hechos",
       "showPulls": "Mostrar pull requests",
-      "alerts": "Avisarme en este navegador",
-      "alertsBlocked": "Notificaciones bloqueadas",
       "clear": "Quitar filtros",
       "remove": "Quitar filtro",
       "typeChip": "Tipo: {{value}}",
@@ -4540,10 +4538,6 @@
         "session": "Hecho solo oculta esta tarjeta. El agente sigue esperando tu respuesta en su sesión.",
         "approval": "Hecho solo oculta esta tarjeta. El bot sigue esperando tu decisión en su chat."
       }
-    },
-    "alert": {
-      "doneTitle": "{{name}} terminó su turno",
-      "doneBody": "Abre la sesión para ver qué hizo."
     }
   },
   "artifacts": {
@@ -4790,6 +4784,7 @@
         "openai": "Modelos GPT, a través de la API de OpenAI.",
         "chatgpt": "Modelos GPT, con tu suscripción de ChatGPT en lugar de una clave de API.",
         "xai": "Modelos Grok, a través de la API de xAI.",
+        "gemini": "Modelos Gemini, a través de la API de Gemini, con una clave de Google AI Studio; los créditos de API mensuales de un plan Google AI Pro o Ultra la pagan.",
         "groq": "Transcripción con Whisper, rápida, a través de la API de Groq.",
         "elevenlabs": "Transcripción y voces naturales, a través de la API de ElevenLabs.",
         "google_places": "Comercios locales, sus sucursales y horarios, para los bots, a través de la API de Places de Google en tu propio proyecto de Google Cloud; Oppenheimer no hace más llamadas de las que Google da gratis cada mes."
@@ -5643,8 +5638,7 @@
       "nothingRunning": "No hay nada en curso.",
       "stillRunning_one": "{{count}} sesión sigue en curso.",
       "stillRunning_other": "{{count}} sesiones siguen en curso.",
-      "stillRunning_many": "{{count}} sesiones siguen en curso.",
-      "notify": "Recibirás un aviso cuando alguna te necesite."
+      "stillRunning_many": "{{count}} sesiones siguen en curso."
     },
     "openClaude": "Abrir claude.ai/code",
     "sync": {
@@ -5674,13 +5668,9 @@
       "paused": "En pausa · responde para reanudar",
       "reconnecting": "Reconectando"
     },
-    "notification": {
-      "open": "Abrir la sesión"
-    },
     "oppenheimer": {
       "label": "Oppenheimer",
       "apiUrl": "URL de la API de Oppenheimer",
-      "consoleUrl": "URL de la consola (opcional)",
       "token": "Token de API",
       "connect": "Conectar",
       "disconnect": "Desconectar",
@@ -5695,12 +5685,6 @@
       "refused": "Oppenheimer lo rechazó: {{detail}}",
       "connectTitle": "Conectar con Oppenheimer",
       "connectHint": "Envía el estado de estas sesiones a tu consola y entérate de las sesiones en tus equipos."
-    },
-    "runner": {
-      "waiting": "{{name}} te está esperando",
-      "failed": "{{name}} ha fallado",
-      "notice": "{{name}} tiene novedades para ti",
-      "open": "Ábrela en Oppenheimer"
     }
   }
 }

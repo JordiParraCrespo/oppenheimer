@@ -222,6 +222,14 @@ export class WorkSessionOrmEntity {
   @Column({ type: 'varchar', nullable: true })
   ackedReportHash!: string | null;
 
+  /** When conversation activity last occurred on this session: what the 30-minute idle timer counts from. */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
+  lastActivityAt!: Date | null;
+
+  /** The `work_session_event.seq` of the event that set `lastActivityAt`. */
+  @Column({ type: 'int', nullable: true })
+  lastActivitySeq!: number | null;
+
   /**
    * Since when a close is owed to the host: a `session.close_requested` with no
    * `session.closed`, refusal or restart request after it. The hello
