@@ -71,7 +71,7 @@ describe('sessions: searching names and logs (integration)', () => {
     repository = new WorkSessionRepository(
       dataSource.getRepository(WorkSessionOrmEntity),
       dataSource,
-      new WorkSessionMapper(10),
+      new WorkSessionMapper(),
       outbox(),
     );
   }, 180000);

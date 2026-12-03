@@ -84,7 +84,7 @@ describe('sessions: sharing a session (integration)', () => {
     sessions = new WorkSessionRepository(
       dataSource.getRepository(WorkSessionOrmEntity),
       dataSource,
-      new WorkSessionMapper(10),
+      new WorkSessionMapper(),
       outbox(),
     );
     shares = new SessionShareRepository(

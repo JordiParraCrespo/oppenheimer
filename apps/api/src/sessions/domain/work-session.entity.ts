@@ -673,7 +673,6 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
           organizationId: this.props.organizationId,
           activitySeq: afterQuiet.activitySeq,
           quietSince: afterQuiet.since.toISOString(),
-          dueAt: afterQuiet.since.toISOString(),
         }),
       );
     }

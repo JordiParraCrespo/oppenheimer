@@ -98,6 +98,28 @@ export function sessionIdleCheckAt(
   return idleCheckDueAt(quiet.since, afterMinutes, quiet.activitySeq);
 }
 
+/** Extra buffer when rescheduling after DB-ahead-of-worker clock skew. */
+const CLOCK_SKEW_BUFFER_MS = 1_000;
+/**
+ * The most a gap before `due` can be and still be read as clock skew. A wider
+ * one is a check staged under a lower threshold, which is rescheduled for the
+ * current one's due time, not past it.
+ */
+const MAX_CLOCK_SKEW_MS = 60_000;
+
+/**
+ * When to run again a check that ran before `due`. A gap within the skew
+ * window means Postgres's clock leads the worker's, so the gap is added on top
+ * of `due` and the outbox does not claim the row before this worker's clock
+ * also passes it; a wider gap is a threshold raised since the check was
+ * staged, rescheduled just past the current due time.
+ */
+export function idleCheckRetryAt(due: Date, now: Date): Date {
+  const remainingMs = due.getTime() - now.getTime();
+  const skewMs = remainingMs <= MAX_CLOCK_SKEW_MS ? remainingMs : 0;
+  return new Date(due.getTime() + Math.max(skewMs, CLOCK_SKEW_BUFFER_MS) + CLOCK_SKEW_BUFFER_MS);
+}
+
 /** The moment a quiet period that began at `since` crosses `afterMinutes`. */
 export function idleCheckDueAt(
   since: Date,

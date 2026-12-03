@@ -7,7 +7,7 @@ import type {
 } from '../bots/bot-conversation.entity';
 import type { ProjectEntity } from '../projects/project.entity';
 import type { PullRequestEntity } from '../pull-requests/pull-request.entity';
-import type { SessionEntity, SessionNotice } from '../sessions/session.entity';
+import type { SessionEntity, SessionNotice, SessionUnattended } from '../sessions/session.entity';
 import type { TaskEntity } from '../tasks/task.entity';
 import type { InboxMarkEntity } from './inbox-mark.entity';
 import type { InboxReportEntity } from './inbox-report.entity';
@@ -51,7 +51,7 @@ interface InboxItemBase {
 
 export type InboxItem =
   | (InboxItemBase & { kind: 'session'; session: SessionEntity })
-  | (InboxItemBase & { kind: 'unattended'; session: SessionEntity })
+  | (InboxItemBase & { kind: 'unattended'; session: SessionEntity; unattended: SessionUnattended })
   | (InboxItemBase & { kind: 'notice'; session: SessionEntity; notice: SessionNotice })
   | (InboxItemBase & { kind: 'botNotice'; notice: WorkspaceBotNoticeEntity })
   | (InboxItemBase & { kind: 'approval'; approval: WorkspaceBotApprovalEntity })
@@ -236,6 +236,7 @@ function unattendedItems(
     items.push({
       kind: 'unattended',
       session,
+      unattended: session.unattended,
       key: session.unattended.key,
       since: session.unattended.since,
       projectIds: projectOf(session.projectId),

@@ -41,6 +41,7 @@ import { SessionPlanFactory } from './application/session-plan.factory';
 import { SessionProjectUsage } from './application/session-project-usage.resolver';
 import { SessionPromptTyperResolver } from './application/session-prompt-typer.resolver';
 import { SessionReconciliationResolver } from './application/session-reconciliation.resolver';
+import { SessionResponseFactory } from './application/session-response.factory';
 import { SessionShareAccessResolver } from './application/session-share-access.resolver';
 import { AcknowledgeSessionReportCommandHandler } from './commands/acknowledge-session-report/acknowledge-session-report.command-handler';
 import { AcknowledgeSessionReportHttpController } from './commands/acknowledge-session-report/acknowledge-session-report.http.controller';
@@ -375,6 +376,7 @@ const adapters: Provider[] = [
     ...queryHandlers,
     ...adapters,
     WorkSessionMapper,
+    SessionResponseFactory,
     SessionShareMapper,
     SessionTerminalWatchMapper,
     AttachTicketFactory,

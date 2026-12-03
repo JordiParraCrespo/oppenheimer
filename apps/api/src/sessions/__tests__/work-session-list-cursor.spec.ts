@@ -6,7 +6,7 @@ import {
 } from '../domain/session-list-cursor.policy';
 import { WorkSessionMapper } from '../work-session.mapper';
 
-const mapper = new WorkSessionMapper(10);
+const mapper = new WorkSessionMapper();
 const ID = 'c9b5d3e1-2f30-4b4c-9d5e-6f708192a3b4';
 
 describe('the session list cursor', () => {

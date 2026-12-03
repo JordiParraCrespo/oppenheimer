@@ -80,7 +80,7 @@ describe('sessions: terminal watches (integration)', () => {
     sessions = new WorkSessionRepository(
       dataSource.getRepository(WorkSessionOrmEntity),
       dataSource,
-      new WorkSessionMapper(10),
+      new WorkSessionMapper(),
       outbox(),
     );
     watches = new SessionTerminalWatchRepository(

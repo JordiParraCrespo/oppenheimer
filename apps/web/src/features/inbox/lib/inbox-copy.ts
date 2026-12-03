@@ -82,7 +82,7 @@ export function inboxCopy(item: InboxItem, t: TFunction): InboxCopy {
       return sessionCopy(item, t);
     case 'unattended': {
       const name = item.session.name;
-      const count = item.session.unattended?.afterMinutes ?? 0;
+      const count = item.unattended.afterMinutes;
       return {
         sender: name,
         short: t('inbox.unattended.short', { name }),

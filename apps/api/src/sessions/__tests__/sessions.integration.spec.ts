@@ -135,7 +135,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
     repository = new WorkSessionRepository(
       dataSource.getRepository(WorkSessionOrmEntity),
       dataSource,
-      new WorkSessionMapper(10),
+      new WorkSessionMapper(),
       outbox(),
     );
   }, 180000);

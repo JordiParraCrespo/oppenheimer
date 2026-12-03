@@ -184,7 +184,6 @@ describe('SessionIdleCheckScheduledDomainEventHandler', () => {
       organizationId: 'org-1',
       activitySeq: 4,
       quietSince: quietSince.toISOString(),
-      dueAt: quietSince.toISOString(),
       reason: 'quiet',
     });
     await handler.handle(event);

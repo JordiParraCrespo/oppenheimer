@@ -13,16 +13,16 @@ export class SessionIdleCheckScheduledDomainEvent extends DomainEvent {
   readonly quietSince: string;
   /**
    * Kept for one release, for a replica still running the handler that reads
-   * only `dueAt`: set to `quietSince`, so that handler stages a check that runs
+   * only `dueAt`: always `quietSince`, so that handler stages a check that runs
    * at once and is rescheduled for the real due time, instead of none.
    */
   readonly dueAt: string;
 
-  constructor(props: DomainEventProps<SessionIdleCheckScheduledDomainEvent>) {
+  constructor(props: Omit<DomainEventProps<SessionIdleCheckScheduledDomainEvent>, 'dueAt'>) {
     super(props);
     this.organizationId = props.organizationId;
     this.activitySeq = props.activitySeq;
     this.quietSince = props.quietSince;
-    this.dueAt = props.dueAt;
+    this.dueAt = props.quietSince;
   }
 }

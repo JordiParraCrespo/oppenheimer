@@ -20,10 +20,14 @@ describe('a session’s response', () => {
     });
 
   it('names the bot that started it', () => {
-    expect(new WorkSessionMapper(10).toResponse(request('bot-bohr')).botId).toBe('bot-bohr');
+    expect(
+      new WorkSessionMapper().toResponse(request('bot-bohr'), { unattendedAfterMinutes: 10 }).botId,
+    ).toBe('bot-bohr');
   });
 
   it('names no bot for a person’s session', () => {
-    expect(new WorkSessionMapper(10).toResponse(request(null)).botId).toBeNull();
+    expect(
+      new WorkSessionMapper().toResponse(request(null), { unattendedAfterMinutes: 10 }).botId,
+    ).toBeNull();
   });
 });

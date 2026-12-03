@@ -57,7 +57,7 @@ describe('sessions: cloud chat replies (integration)', () => {
     sessions = new WorkSessionRepository(
       dataSource.getRepository(WorkSessionOrmEntity),
       dataSource,
-      new WorkSessionMapper(10),
+      new WorkSessionMapper(),
       outbox,
     );
     chat = new SessionCloudChatRepository(
