@@ -27,22 +27,34 @@ const LABEL_GAP_PX = 12;
 /** A row is 112px (`h-28`) with its names on one line. */
 const ROW_PX = 112;
 
-let measure: CanvasRenderingContext2D | null = null;
+/**
+ * A name's width before the page can be measured (a server render): wide,
+ * so names stack early rather than collide.
+ */
+const estimateWidth = (text: string) => text.length * LABEL_FONT_PX * 0.62;
 
 /**
- * How wide a milestone's name draws, in the page's own sans at the label's
- * size; where there is no canvas, a wide guess, so names stack early
- * rather than collide.
+ * How wide a name draws: measured on a canvas in the timeline's own font once
+ * it is in the document, and measured again whenever a font finishes loading;
+ * the estimate until then.
  */
-function labelWidth(text: string) {
-  if (!measure && typeof document !== 'undefined') {
-    measure = document.createElement('canvas').getContext('2d');
-    if (measure) {
-      const family = getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif';
-      measure.font = `${LABEL_FONT_PX}px ${family}`;
-    }
-  }
-  return measure ? measure.measureText(text).width : text.length * LABEL_FONT_PX * 0.62;
+function useLabelWidth(element: React.RefObject<HTMLElement | null>) {
+  const [widthOf, setWidthOf] = React.useState(() => estimateWidth);
+  // Synchronises with the DOM's computed font and the document's font loading.
+  React.useLayoutEffect(() => {
+    const el = element.current;
+    if (!el) return;
+    const measure = () => {
+      const context = document.createElement('canvas').getContext('2d');
+      if (!context) return;
+      context.font = `${LABEL_FONT_PX}px ${getComputedStyle(el).fontFamily}`;
+      setWidthOf(() => (text: string) => context.measureText(text).width);
+    };
+    measure();
+    document.fonts?.addEventListener('loadingdone', measure);
+    return () => document.fonts?.removeEventListener('loadingdone', measure);
+  }, [element]);
+  return widthOf;
 }
 
 /**
@@ -50,11 +62,11 @@ function labelWidth(text: string) {
  * the first line where it clears the name before it, so names never draw
  * over each other however close their days are.
  */
-function labelLines(milestones: { id: string; name: string; x: number }[]) {
+function labelLines(milestones: { id: string; name: string; x: number }[], widthOf: (text: string) => number) {
   const ends: number[] = [];
   const lines = new Map<string, number>();
   for (const m of [...milestones].sort((a, b) => a.x - b.x)) {
-    const half = labelWidth(m.name) / 2;
+    const half = widthOf(m.name) / 2;
     let line = ends.findIndex((end) => end + LABEL_GAP_PX <= m.x - half);
     if (line === -1) line = ends.length;
     ends[line] = m.x + half;
@@ -337,6 +349,7 @@ function MilestoneTimeline({
   // Today comes back to it.
   const opened = React.useRef(false);
   const element = React.useRef<HTMLDivElement | null>(null);
+  const labelWidth = useLabelWidth(element);
   const trackStarts = spans.filter((s) => +s.to >= +now).map((s) => xOf(s.from));
   const onToday = (el: HTMLDivElement) => openingScrollLeft(todayX, el.clientWidth, trackStarts);
   const scroller = (el: HTMLDivElement | null) => {
@@ -401,7 +414,7 @@ function MilestoneTimeline({
         />
         {spans.map(({ row, from, to }) => {
           const placed = row.milestones.map((m) => ({ id: m.id, name: m.name, x: xOf(dateOf(m.due)) }));
-          const { lines, count } = labelLines(placed);
+          const { lines, count } = labelLines(placed, labelWidth);
           return (
             <div key={row.id} className="relative" style={{ height: ROW_PX + (count - 1) * LABEL_LINE_PX }}>
               {/* The name rides its track: it sticks to the left edge while the
