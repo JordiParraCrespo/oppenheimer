@@ -79,13 +79,13 @@ export class FoldSessionLastActivity1796324832077 implements MigrationInterface 
         'queue',
         'session-idle-checks',
         'check-session-idle',
-        s."id",
+        s."id"::text,
         jsonb_build_object(
           'sessionId', s."id",
           'organizationId', s."organizationId",
           'activitySeq', s."lastActivitySeq"
         ),
-        'backfill idle check for live session ' || s."id" || ' at activity #' || s."lastActivitySeq",
+        'backfill idle check for live session ' || s."id"::text || ' at activity #' || s."lastActivitySeq",
         'pending',
         s."lastActivityAt" + interval '30 minutes'
       FROM work_session s
@@ -99,7 +99,7 @@ export class FoldSessionLastActivity1796324832077 implements MigrationInterface 
         AND NOT EXISTS (
           SELECT 1 FROM outbox_message m
            WHERE m."topic" = 'session-idle-checks'
-             AND m."aggregateId" = s."id"
+             AND m."aggregateId" = s."id"::text
              AND m."status" = 'pending'
         )
     `);
