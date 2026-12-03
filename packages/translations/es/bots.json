@@ -431,6 +431,11 @@
         "schedule": "Guarda una rutina programada. /schedule solo abre las rutinas."
       }
     },
+    "mention": {
+      "label": "Bots",
+      "menu": "Bots que puedes mencionar",
+      "pick": "Mencionar a {{name}}"
+    },
     "usage": {
       "title": "Uso",
       "copy": "Copiar uso",

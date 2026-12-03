@@ -1811,6 +1811,14 @@ person can, past the installation that is the workspace's access control
 | `create_bot` | A new bot: name, description, soul, instructions, provider, model, group | ask |
 | `update_bot` | Change one or more bots' settings: provider, model, effort, permission, group, name, description, colour, learning | ask |
 
+**Tagging a bot in the composer** (2026-12-03). An `@` typed at the start
+of the draft or after a space opens a menu over the box of the workspace's
+other bots (never the one being written to), narrowed as the name is typed:
+a name that starts with it first, then one with a word that does, then any
+that holds it. Arrows move, Tab, Enter or a click picks, Escape closes it,
+as the `/` menu does. A pick writes `@<name> ` into the message; the bot
+reads it as which bot to message or ask, and finds its id with `list_bots`.
+
 `message_bot` and `ask_bot` (built 2026-10-18) queue a turn on the other
 bot, opened by an *event* message holding the words, in its `bots` lane
 (`BotQueueLanes`). Neither holds a turn open: a bot that asks ends its turn,

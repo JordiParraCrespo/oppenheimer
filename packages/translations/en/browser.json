@@ -2311,6 +2311,11 @@
           "schedule": "Save a routine that runs on a schedule. /schedule alone opens the routines."
         }
       },
+      "mention": {
+        "label": "Bots",
+        "menu": "Bots you can mention",
+        "pick": "Mention {{name}}"
+      },
       "usage": {
         "title": "Usage",
         "copy": "Copy usage",
