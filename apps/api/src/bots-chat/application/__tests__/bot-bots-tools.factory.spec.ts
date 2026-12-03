@@ -96,7 +96,7 @@ describe('BotPeerToolsFactory', () => {
     expect(query).toBeInstanceOf(FindBotsQuery);
     expect(query.scope).toBe(owner);
     expect(result.content).toContain(
-      `${SELF_ID} "Ada" (you) [Release notes; group ungrouped; GLM GLM-5.3`,
+      `${SELF_ID} "Ada" (you) [Release notes; group ungrouped; GLM GLM-5.4`,
     );
     // A bot asked to change "the web team" picks the bots by this group.
     expect(result.content).toContain(
@@ -332,7 +332,7 @@ describe('create_bot', () => {
     const { commandBus, call } = creating('full');
     const result = await call({ name: 'Scout', model: 'gpt-9' });
     expect(result.isError).toBe(true);
-    expect(result.content).toContain('GLM has no model "gpt-9". Its models: glm-5.3.');
+    expect(result.content).toContain('GLM has no model "gpt-9". Its models: glm-5.4, glm-5.3.');
     expect(commandBus.execute).not.toHaveBeenCalled();
   });
 

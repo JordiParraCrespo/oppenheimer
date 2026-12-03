@@ -1639,6 +1639,17 @@ export type SessionLastReportResponseDto = {
     at: string;
 };
 
+export type SessionUnattendedResponseDto = {
+    /**
+     * Occurrence key for this quiet period (`unattended:<id>:turn:<seq>` or `unattended:<id>:act:<seq>`), so Inbox marks stay scoped to it.
+     */
+    key: string;
+    /**
+     * When this quiet period began (last conversation activity).
+     */
+    since: string;
+};
+
 export type SessionCloseRequestResponseDto = {
     /**
      * When the close was asked for.
@@ -1779,9 +1790,17 @@ export type SessionResponseDto = {
      */
     unreadReport: string | null;
     /**
-     * The last finished turn, whether or not anybody read it: the Inbox reminds you of a session left at its prompt thirty minutes after this. Null before any turn has ended.
+     * The last finished turn, whether or not anybody read it. Null before any turn has ended.
      */
     lastReport: SessionLastReportResponseDto | null;
+    /**
+     * When conversation activity last occurred on this session (start, restart, prompt, interaction, or turn end). Metadata writes never move it.
+     */
+    lastActivityAt: string | null;
+    /**
+     * Set once a live open session has sat quiet for 30 minutes without working or waiting on the person. Computed by the backend so every client agrees.
+     */
+    unattended: SessionUnattendedResponseDto | null;
     /**
      * What the control plane could not do for this request. Empty on a read; `host_offline` means the command was recorded but no link to the host exists, so the work is owed.
      */

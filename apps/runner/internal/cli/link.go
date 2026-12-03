@@ -127,6 +127,10 @@ type linkHandler struct {
 	// reported a second time. A stop the host sees on its own — tmux gone
 	// after a reboot — is still its to report.
 	decided map[string]bool
+	// interacted tracks the last time a terminal keystroke was reported for
+	// each session, throttling `session.interacted` events across relay and
+	// direct WebRTC attachments.
+	interacted map[string]time.Time
 }
 
 type attachment struct {

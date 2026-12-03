@@ -790,14 +790,7 @@ export class WorkSessionRepository
     const accepted = candidates.map((event) => event.idempotencyKey);
 
     const appended = fresh.length > 0 ? await this.log.insertBatch(manager, session.id, fresh) : [];
-    for (const entity of appended) {
-      session.recordEvent({
-        seq: entity.seq,
-        kind: entity.kind,
-        payload: entity.payload,
-        occurredAt: entity.occurredAt,
-      });
-    }
+    session.recordEvents(appended);
 
     if (appended.length > 0) {
       // **Every column the fold projects**, and nothing else: each field of
@@ -819,7 +812,8 @@ export class WorkSessionRepository
                 "agentReport" = $24::jsonb, "notice" = $25::jsonb,
                 "watchedPulls" = $26::jsonb, "sharedFiles" = $27::jsonb,
                 "launchTeleport" = $28, "hidden" = $29, "reportAt" = $30,
-                "launchRemoteProject" = $31,
+                "lastActivityAt" = $31, "lastActivitySeq" = $32,
+                "launchRemoteProject" = $33,
                 "updatedAt" = now()
           WHERE "id" = $1`,
         [
@@ -853,6 +847,8 @@ export class WorkSessionRepository
           record.launchTeleport,
           record.hidden,
           record.reportAt,
+          record.lastActivityAt,
+          record.lastActivitySeq,
           record.launchRemoteProject,
         ],
       );

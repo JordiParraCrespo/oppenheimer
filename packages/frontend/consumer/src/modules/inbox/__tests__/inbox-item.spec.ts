@@ -10,9 +10,9 @@ import { ProjectEntity } from '../../projects/project.entity';
 import { PullRequestEntity } from '../../pull-requests/pull-request.entity';
 import {
   SessionEntity,
-  type SessionEntityProps,
   type SessionGroup,
   type SessionState,
+  type SessionUnattended,
 } from '../../sessions/session.entity';
 import { TaskEntity } from '../../tasks/task.entity';
 import {
@@ -43,6 +43,7 @@ function session(
     stateSeq = 1,
     projectId = 'p-app',
     decision = null,
+    unattended = null,
   }: {
     decision?: SessionDecision | null;
     state?: SessionGroup;
@@ -50,6 +51,7 @@ function session(
     observedSince?: Date | null;
     stateSeq?: number;
     projectId?: string;
+    unattended?: SessionUnattended | null;
   } = {},
 ): SessionEntity {
   return new SessionEntity({
@@ -76,6 +78,7 @@ function session(
     lastEventAt: at(5),
     stateSeq,
     decision,
+    unattended,
   });
 }
 
@@ -481,27 +484,44 @@ describe('composeInbox: what an agent told you', () => {
   });
 });
 
-describe('composeInbox: a session nobody has moved forward', () => {
-  const blue = (id: string, minutesAgo: number) =>
-    session(id, { state: 'ready-for-review', observedSince: at(minutesAgo) });
+describe('composeInbox: sessions the backend marks unattended', () => {
+  const quiet = (id: string, key: string, minutesAgo: number) =>
+    session(id, {
+      state: 'idle',
+      unattended: { key, since: at(minutesAgo) },
+    });
 
-  it('lists a session whose finished turn has sat unread for thirty minutes, dated from the turn', () => {
-    const view = composeInbox(sources({ sessions: [blue('s1', 31), blue('s2', 29)] }), [], NOW);
+  it('lists every session the backend reports unattended, using its key and since timestamp', () => {
+    const view = composeInbox(
+      sources({
+        sessions: [
+          quiet('s1', 'unattended:s1:act:4', 35),
+          session('s2', { state: 'idle', unattended: null }),
+        ],
+      }),
+      [],
+      NOW,
+    );
     expect(view.open).toHaveLength(1);
     expect(view.open[0]).toMatchObject({
       kind: 'unattended',
-      key: `unattended:s1:${at(31).toISOString()}`,
-      since: at(31),
+      key: 'unattended:s1:act:4',
+      since: at(35),
       projectIds: ['p-app'],
     });
+    expect(inboxSubject('unattended:s1:act:4')).toBe('unattended:s1');
   });
 
   // The regression: the reader turned the reminders off in the sidebar and the
   // Inbox (and the rail's count) still listed them.
   it('lists none when the reader turned them off', () => {
-    const view = composeInbox(sources({ sessions: [blue('s1', 45)] }), [], NOW, new Set(), {
-      unattended: false,
-    });
+    const view = composeInbox(
+      sources({ sessions: [quiet('s1', 'unattended:s1:act:4', 45)] }),
+      [],
+      NOW,
+      new Set(),
+      { unattended: false },
+    );
     expect(view.open).toEqual([]);
   });
 
@@ -509,134 +529,30 @@ describe('composeInbox: a session nobody has moved forward', () => {
   // while every other session still does.
   it('lists none for a session the reader muted, and still the others', () => {
     const view = composeInbox(
-      sources({ sessions: [blue('s1', 45), blue('s2', 45)] }),
+      sources({
+        sessions: [quiet('s1', 'unattended:s1:act:4', 45), quiet('s2', 'unattended:s2:turn:7', 45)],
+      }),
       [],
       NOW,
       new Set(),
       { unattended: true, muted: new Set(['s1']) },
     );
-    expect(view.open.map((item) => item.key)).toEqual([`unattended:s2:${at(45).toISOString()}`]);
+    expect(view.open.map((item) => item.key)).toEqual(['unattended:s2:turn:7']);
   });
 
-  it('leaves out a session never given a turn, still working, or waiting on you, which the Inbox already lists', () => {
-    const view = composeInbox(
-      sources({
-        sessions: [
-          session('s-idle', { state: 'idle', observedSince: at(60) }),
-          session('s-work', { state: 'working', observedSince: at(60) }),
-          session('s-amber', { state: 'waiting-on-you', observedSince: at(60) }),
-        ],
-      }),
-      [],
-      NOW,
-    );
-    expect(view.open.map((item) => item.kind)).toEqual(['session']);
-  });
-
-  it('brings the next turn left unread back after the last one was marked done', () => {
-    const done = [mark(`unattended:s1:${at(40).toISOString()}`, 'done')];
-    expect(composeInbox(sources({ sessions: [blue('s1', 40)] }), done, NOW).open).toEqual([]);
-    expect(
-      composeInbox(sources({ sessions: [blue('s1', 35)] }), done, NOW).open.map(
-        (item) => item.kind,
-      ),
-    ).toEqual(['unattended']);
-    expect(inboxSubject(`unattended:s1:${at(35).toISOString()}`)).toBe('unattended:s1');
-  });
-
-  // The regression: a turn that ends is reported once, so a blue session has
-  // no `observedSince`; keyed by `stateSeq`, which no turn moves, a Done on
-  // one turn hid every later turn of the session.
-  it('names a turn by its last event when the host confirmed no state, so the next turn comes back', () => {
-    const unread = (lastEventMinutesAgo: number) =>
-      new SessionEntity({
-        ...session('s1', { state: 'ready-for-review', observedSince: null }),
-        lastEventAt: at(lastEventMinutesAgo),
-      });
-    const first = composeInbox(sources({ sessions: [unread(40)] }), [], NOW).open;
-    expect(first).toMatchObject([{ kind: 'unattended', since: at(40) }]);
-    const done = [mark(first[0].key, 'done')];
-    expect(composeInbox(sources({ sessions: [unread(40)] }), done, NOW).open).toEqual([]);
-    expect(
-      composeInbox(sources({ sessions: [unread(35)] }), done, NOW).open.map((item) => item.kind),
-    ).toEqual(['unattended']);
-  });
-});
-
-describe('composeInbox: an unattended turn named by the API', () => {
-  const unread = (report: string, lastEventMinutesAgo: number) =>
-    new SessionEntity({
-      ...session('s1', { state: 'ready-for-review', observedSince: null }),
-      lastEventAt: at(lastEventMinutesAgo),
-      unreadReport: report,
-    });
-
-  // The regression: keyed by the last log entry, a rename (or a move, or a
-  // hide) of a session whose turn was marked Done gave it a new key, and the
-  // same turn came back thirty minutes later.
-  it('keeps a Done on the turn when something else moves its log, and asks again for the next turn', () => {
-    const first = composeInbox(sources({ sessions: [unread('turn:7', 40)] }), [], NOW).open;
-    expect(first.map((item) => item.key)).toEqual(['unattended:s1:turn:7']);
+  it('keeps a Done mark on one quiet period and surfaces the next period under its new key', () => {
     const done = [mark('unattended:s1:turn:7', 'done')];
-    const renamedLater = unread('turn:7', 31);
-    expect(composeInbox(sources({ sessions: [renamedLater] }), done, NOW).open).toEqual([]);
     expect(
-      composeInbox(sources({ sessions: [unread('turn:9', 31)] }), done, NOW).open.map(
-        (item) => item.key,
-      ),
-    ).toEqual(['unattended:s1:turn:9']);
-  });
-});
-
-describe('composeInbox: a session left at its prompt, read or not', () => {
-  const atPrompt = (id: string, turnMinutesAgo: number, props: Partial<SessionEntityProps> = {}) =>
-    new SessionEntity({
-      ...session(id, { state: 'idle', observedSince: null }),
-      lastEventAt: at(1),
-      lastReport: { hash: 'turn:7', at: at(turnMinutesAgo) },
-      ...props,
-    });
-
-  // The regression: the timer stopped as soon as the turn was read, so a
-  // session you glanced at and never answered never came back to you.
-  it('lists a session whose turn ended thirty minutes ago though it was read, dated from the turn', () => {
-    const view = composeInbox(
-      sources({ sessions: [atPrompt('s1', 31), atPrompt('s2', 29)] }),
-      [],
-      NOW,
-    );
-    expect(view.open).toHaveLength(1);
-    expect(view.open[0]).toMatchObject({
-      kind: 'unattended',
-      key: 'unattended:s1:turn:7',
-      since: at(31),
-    });
-  });
-
-  it('keeps the same occurrence when the turn is read, so a Done on it holds', () => {
-    const done = [mark('unattended:s1:turn:7', 'done')];
-    const unread = atPrompt('s1', 40, { state: 'ready-for-review', unreadReport: 'turn:7' });
-    expect(composeInbox(sources({ sessions: [unread] }), done, NOW).open).toEqual([]);
-    expect(composeInbox(sources({ sessions: [atPrompt('s1', 40)] }), done, NOW).open).toEqual([]);
-  });
-
-  // The regression: a stopped session has no agent to answer, and was listed
-  // until marked Done, every stopped session at once after the backfill.
-  it('leaves out a session that went back to work, was stopped, or is being deleted', () => {
-    const view = composeInbox(
-      sources({
-        sessions: [
-          atPrompt('s-work', 60, { state: 'working' }),
-          atPrompt('s-stopped', 60, { stoppedAt: at(50) }),
-          atPrompt('s-close', 60, {
-            closeRequest: { requestedAt: at(1), acceptUnpushedWork: false },
-          }),
-        ],
-      }),
-      [],
-      NOW,
-    );
-    expect(view.open).toEqual([]);
+      composeInbox(sources({ sessions: [quiet('s1', 'unattended:s1:turn:7', 40)] }), done, NOW)
+        .open,
+    ).toEqual([]);
+    expect(
+      composeInbox(
+        sources({ sessions: [quiet('s1', 'unattended:s1:act:9', 31)] }),
+        done,
+        NOW,
+      ).open.map((item) => item.key),
+    ).toEqual(['unattended:s1:act:9']);
   });
 });
 

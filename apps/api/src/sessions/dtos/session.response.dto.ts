@@ -147,6 +147,19 @@ export class SessionLastReportResponseDto {
   at!: Date;
 }
 
+/** A live session that has sat quiet for 30 minutes and should appear in the Inbox. */
+export class SessionUnattendedResponseDto {
+  @ApiProperty({
+    description:
+      'Occurrence key for this quiet period (`unattended:<id>:turn:<seq>` or `unattended:<id>:act:<seq>`), so Inbox marks stay scoped to it.',
+    example: 'unattended:00000000-0000-0000-0000-000000000000:act:4',
+  })
+  key!: string;
+
+  @ApiProperty({ description: 'When this quiet period began (last conversation activity).' })
+  since!: Date;
+}
+
 /** The host's refusal of the last close, until it is asked again or the session restarts. */
 export class SessionCloseRefusalResponseDto {
   @ApiProperty({
@@ -361,9 +374,25 @@ export class SessionResponseDto {
     type: SessionLastReportResponseDto,
     nullable: true,
     description:
-      'The last finished turn, whether or not anybody read it: the Inbox reminds you of a session left at its prompt thirty minutes after this. Null before any turn has ended.',
+      'The last finished turn, whether or not anybody read it. Null before any turn has ended.',
   })
   lastReport!: SessionLastReportResponseDto | null;
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description:
+      'When conversation activity last occurred on this session (start, restart, prompt, interaction, or turn end). Metadata writes never move it.',
+  })
+  lastActivityAt!: Date | null;
+
+  @ApiProperty({
+    type: SessionUnattendedResponseDto,
+    nullable: true,
+    description:
+      'Set once a live open session has sat quiet for 30 minutes without working or waiting on the person. Computed by the backend so every client agrees.',
+  })
+  unattended!: SessionUnattendedResponseDto | null;
 
   @ApiProperty({
     isArray: true,

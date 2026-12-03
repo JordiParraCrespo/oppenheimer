@@ -775,6 +775,36 @@ for a sublevel: Mark as unread and Mute notifications moved into a
 is. The first level keeps Pin, Rename, Move to project, Share, Select, Hide
 and Delete.
 
+### Owned by the backend, for every live session (2026-12-03)
+
+Sessions whose agent manifest could not classify both `working` and `idle`
+(eight of the thirteen agents, including Antigravity and Blank terminal),
+adopted Claude Code cloud sessions, and turns that flickered through
+`unknown` never recorded a `reportAt` and therefore never reached the Inbox.
+Moved the entire 30-minute idle reminder to the backend:
+
+- **Folded activity columns (`lastActivityAt`, `lastActivitySeq`)** on
+  `work_session` (backfilled from `work_session_event`), updated on start,
+  restart, prompts, decision answers, entering or leaving active work
+  (including `working -> unknown`), and a new throttled `session.interacted`
+  event from terminal typing (relay and direct WebRTC) and cloud chat
+  activity. Reading (`report.acknowledged`), renaming, moving, hiding and
+  idle-to-`unknown` flickers never move it.
+- **One backend policy (`sessionUnattended`)** served directly on every
+  session as `unattended { key, since } | null` alongside `lastActivityAt`.
+  Every open live session (not stopped, not closing, not working, not
+  blocked) quiet for 30 minutes is included, and existing `turn:<seq>` keys
+  are preserved when the last activity was a finished turn.
+- **Durable 30-minute checks (`session-idle-checks` queue)** staged on the
+  outbox whenever a live session enters or advances a quiet period; when the
+  job fires and confirms the epoch still matches, it raises
+  `SessionUnattendedDomainEvent` so `workspace-events` pushes `session.changed`
+  immediately to connected consoles (and gives future notification channels
+  one backend hook).
+- **Thin client.** `composeInbox` reads `session.unattended` directly with
+  no client-side timer heuristics; the device switch (`Idle reminder`) and
+  per-session Mute stay as before.
+
 ## No browser notifications (2026-12-03)
 
 The owner asked on 2026-12-03 to remove the browser notifications

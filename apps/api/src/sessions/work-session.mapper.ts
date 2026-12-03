@@ -71,6 +71,8 @@ export class WorkSessionMapper
     record.reportHash = fold.reportHash;
     record.reportAt = fold.reportAt;
     record.ackedReportHash = fold.ackedReportHash;
+    record.lastActivityAt = fold.lastActivityAt;
+    record.lastActivitySeq = fold.lastActivitySeq;
     record.launchModel = fold.launch.model;
     record.launchPermission = fold.launch.permission;
     record.launchEffort = fold.launch.effort;
@@ -179,6 +181,8 @@ export class WorkSessionMapper
       reportHash: record.reportHash,
       reportAt: record.reportAt,
       ackedReportHash: record.ackedReportHash,
+      lastActivityAt: record.lastActivityAt,
+      lastActivitySeq: record.lastActivitySeq,
       launch: {
         model: record.launchModel,
         permission: launchPermissionFor(record.agent, record.launchPermission),
@@ -269,33 +273,22 @@ export class WorkSessionMapper
     dto.botId = entity.botId;
     dto.unreadReport = entity.unreadReportHash;
     dto.lastReport = entity.lastReport;
+    dto.lastActivityAt = entity.lastActivityAt;
+    dto.unattended = entity.unattended(now);
     return dto;
   }
 
-  /** The pending decision as the response states it, every nullable spelled out. */
   decisionToResponse(decision: SessionDecision | null): SessionDecisionResponseDto | null {
     if (!decision) return null;
-    if (decision.kind === 'question') {
-      return {
-        kind: 'question',
-        id: decision.id,
-        questions: decision.questions.map((question) => ({
-          header: question.header,
-          question: question.question,
-          multiSelect: question.multiSelect,
-          options: question.options.map((option) => ({
-            label: option.label,
-            description: option.description,
-          })),
-        })),
-      };
+    if (decision.kind === 'permission') {
+      return { ...decision, options: decision.options.map(({ label }) => ({ label })) };
     }
     return {
-      kind: 'permission',
-      id: decision.id,
-      title: decision.title,
-      detail: decision.detail,
-      options: decision.options.map((option) => ({ label: option.label })),
+      ...decision,
+      questions: decision.questions.map((q) => ({
+        ...q,
+        options: q.options.map(({ label, description }) => ({ label, description })),
+      })),
     };
   }
 }

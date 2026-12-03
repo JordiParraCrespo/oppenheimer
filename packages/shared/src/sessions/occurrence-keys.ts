@@ -39,3 +39,23 @@ export function sessionOccurrenceKey(session: SessionOccurrence): string {
 export function noticeOccurrenceKey(sessionId: string, noticeId: string): string {
   return `notice:${sessionId}:${noticeId}`;
 }
+
+/** How long a live session sits quiet after conversation activity before it becomes unattended. */
+export const SESSION_UNATTENDED_AFTER_MS = 30 * 60_000;
+
+/**
+ * One quiet period of a live session, keyed by the event that began it so a
+ * Done or Snooze mark hides only this period and the next interaction or turn
+ * opens a new one. Preserves the `turn:<seq>` key when the activity was a
+ * finished turn so existing marks stay valid.
+ */
+export function unattendedOccurrenceKey(
+  sessionId: string,
+  activitySeq: number | null,
+  reportHash: string | null,
+): string {
+  if (activitySeq !== null && reportHash === `turn:${activitySeq}`) {
+    return `unattended:${sessionId}:${reportHash}`;
+  }
+  return `unattended:${sessionId}:act:${activitySeq ?? 0}`;
+}

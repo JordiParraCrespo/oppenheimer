@@ -19,7 +19,10 @@ routine's run could not write, not that the code is clean: open the run's
 session from claude.ai → Routines and read why. Create a routine from
 claude.ai → Routines with this repository attached: one created through a
 session's API call carries neither the repository nor the GitHub tools, and
-fires into a session that can do nothing.
+fires into a session that can do nothing. A routine reaches GitHub with
+whichever tool its session has, the GitHub MCP tools or `gh api`, so the
+prompts name what to read or do on GitHub, never a tool, and a run stops for
+want of GitHub only when neither works.
 
 Each audit has evals. The hexagon audit's are under `evals/<routine>/`; the
 frontend audit's are `scripts/evals/frontend-audit/`, whose `--validate` proves

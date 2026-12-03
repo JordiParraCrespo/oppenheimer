@@ -19,6 +19,8 @@ import { CloudTaskFactory } from './application/cloud-task.factory';
 import { GithubPullWakesDomainEventHandler } from './application/event-handlers/github-pull-wakes.domain-event-handler';
 import { HostUnpairedStopsSessionsDomainEventHandler } from './application/event-handlers/host-unpaired.domain-event-handler';
 import { HostUnpairedClosesSessionsDomainEventHandler } from './application/event-handlers/host-unpaired-wipe.domain-event-handler';
+import { SessionCloudActivityDomainEventHandler } from './application/event-handlers/session-cloud-activity.domain-event-handler';
+import { SessionIdleCheckScheduledDomainEventHandler } from './application/event-handlers/session-idle-check-scheduled.domain-event-handler';
 import { SessionTerminalMatchedDomainEventHandler } from './application/event-handlers/session-terminal-matched.domain-event-handler';
 import { SessionWakeRequestedDomainEventHandler } from './application/event-handlers/session-wake-requested.domain-event-handler';
 import { RecordSessionEventsResolver } from './application/record-session-events.resolver';
@@ -27,6 +29,7 @@ import { SessionAccountErasure } from './application/session-account-erasure.res
 import { SessionAttachmentsResolver } from './application/session-attachments.resolver';
 import { SessionConversationResolver } from './application/session-conversation.resolver';
 import { SessionHostUsage } from './application/session-host-usage.resolver';
+import { SessionInteractionResolver } from './application/session-interaction.resolver';
 import { SessionLaunchSpecFactory } from './application/session-launch.factory';
 import { SessionLaunchCredentials } from './application/session-launch-credentials.resolver';
 import { SessionLoaderResolver } from './application/session-loader.resolver';
@@ -46,6 +49,7 @@ import { AnswerSessionDecisionCommandHandler } from './commands/answer-session-d
 import { AnswerSessionDecisionHttpController } from './commands/answer-session-decision/answer-session-decision.http.controller';
 import { AppendCloudTranscriptCommandHandler } from './commands/append-cloud-transcript/append-cloud-transcript.command-handler';
 import { AppendCloudTranscriptHttpController } from './commands/append-cloud-transcript/append-cloud-transcript.http.controller';
+import { CheckSessionIdleCommandHandler } from './commands/check-session-idle/check-session-idle.command-handler';
 import { ClaimCloudRepliesCommandHandler } from './commands/claim-cloud-replies/claim-cloud-replies.command-handler';
 import { ClaimCloudRepliesHttpController } from './commands/claim-cloud-replies/claim-cloud-replies.http.controller';
 import { CloseSessionCommandHandler } from './commands/close-session/close-session.command-handler';
@@ -131,7 +135,9 @@ import { WorkSessionOrmEntity } from './database/work-session.orm-entity';
 import { WorkSessionRepository } from './database/work-session.repository';
 import { WorkSessionEventOrmEntity } from './database/work-session-event.orm-entity';
 import { CloudReplyWakesProcessor } from './infrastructure/cloud-reply-wakes.processor';
+import { OutboxSessionIdleChecksAdapter } from './infrastructure/outbox-session-idle-checks.adapter';
 import { OutboxSessionWakesAdapter } from './infrastructure/outbox-session-wakes.adapter';
+import { SessionIdleChecksProcessor } from './infrastructure/session-idle-checks.processor';
 import { SessionWakesProcessor } from './infrastructure/session-wakes.processor';
 import { StorageCloudFilesAdapter } from './infrastructure/storage-cloud-files.adapter';
 import { FindBranchSessionBotsQueryHandler } from './queries/find-branch-session-bots/find-branch-session-bots.query-handler';
@@ -172,6 +178,8 @@ import {
   CLOUD_FILES,
   RECORD_SESSION_EVENTS,
   SESSION_CLOUD_CHAT_REPOSITORY,
+  SESSION_IDLE_CHECKS,
+  SESSION_INTERACTION,
   SESSION_LOOKUP,
   SESSION_RECONCILIATION,
   SESSION_SHARE_REPOSITORY,
@@ -278,6 +286,7 @@ const commandHandlers: Provider[] = [
   AnswerSessionDecisionCommandHandler,
   SendSessionPromptCommandHandler,
   DeliverSessionWakeCommandHandler,
+  CheckSessionIdleCommandHandler,
   WakeCloudSessionCommandHandler,
   RunHostCommandCommandHandler,
   SetHostSettingsCommandHandler,
@@ -313,6 +322,7 @@ const queryHandlers: Provider[] = [
 const adapters: Provider[] = [
   { provide: RECORD_SESSION_EVENTS, useClass: RecordSessionEventsResolver },
   { provide: SESSION_LOOKUP, useClass: SessionLookupResolver },
+  { provide: SESSION_INTERACTION, useClass: SessionInteractionResolver },
   { provide: SESSION_RECONCILIATION, useClass: SessionReconciliationResolver },
   { provide: SESSION_USAGE_READER, useClass: SessionUsageRepository },
   { provide: CLOUD_FILES, useClass: StorageCloudFilesAdapter },
@@ -391,10 +401,14 @@ const adapters: Provider[] = [
     GithubPullWakesDomainEventHandler,
     SessionOwnerGithubResolver,
     SessionWakeRequestedDomainEventHandler,
+    SessionIdleCheckScheduledDomainEventHandler,
+    SessionCloudActivityDomainEventHandler,
     SessionPromptTyperResolver,
     SessionWakesProcessor,
+    SessionIdleChecksProcessor,
     CloudReplyWakesProcessor,
     { provide: SESSION_WAKES, useClass: OutboxSessionWakesAdapter },
+    { provide: SESSION_IDLE_CHECKS, useClass: OutboxSessionIdleChecksAdapter },
     HostUnpairedClosesSessionsDomainEventHandler,
     { provide: WORK_SESSION_REPOSITORY, useClass: WorkSessionRepository },
     { provide: SESSION_SHARE_REPOSITORY, useClass: SessionShareRepository },
@@ -405,6 +419,12 @@ const adapters: Provider[] = [
   // repository is this module's persistence adapter: publishing it would let the
   // next slice read and append past `RECORD_SESSION_EVENTS`, which is the door
   // that checks the host. The usage reader only aggregates, so it can be handed out.
-  exports: [RECORD_SESSION_EVENTS, SESSION_LOOKUP, SESSION_RECONCILIATION, SESSION_USAGE_READER],
+  exports: [
+    RECORD_SESSION_EVENTS,
+    SESSION_LOOKUP,
+    SESSION_INTERACTION,
+    SESSION_RECONCILIATION,
+    SESSION_USAGE_READER,
+  ],
 })
 export class SessionsModule {}
