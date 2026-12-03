@@ -8,6 +8,7 @@ import {
 } from '../agents/catalog.js';
 import {
   GEMINI_API_LEVELS,
+  GEMINI_API_XHIGH_LEVELS,
   GROK_4_5_LEVELS,
   GROK_LEVELS,
   levels,
@@ -272,15 +273,16 @@ const GROK_4_5_EFFORT = levels(GROK_4_5_LEVELS, 'high');
  * endpoint, defaulting to `medium` as Antigravity does for the same models.
  */
 const GEMINI_EFFORT = levels(GEMINI_API_LEVELS, 'medium');
+const GEMINI_XHIGH_EFFORT = levels(GEMINI_API_XHIGH_LEVELS, 'medium');
 
 /**
  * The models each provider offers a bot. Anthropic's and OpenAI's are the rows
  * the coding agents already list (Claude Code's, Codex's), so a model offered to
  * a session and to a bot is one row; GLM's are z.ai's, reached through its
  * Anthropic-compatible endpoint; xAI's are Grok's, through its Responses API;
- * Gemini's are the text models a Gemini API key reaches, Argon first; Gemini
- * 4 Neon and Carbon are served on a Google AI plan's sign-in, which this
- * provider is not.
+ * Gemini's are the text models a paid Gemini API key reaches, Neon first.
+ * Gemini 4 Argon is left out: Google retires it on 2026-12-15 and sends its
+ * requests to Carbon at Carbon's price.
  */
 export const BOT_PROVIDER_CATALOG: Readonly<Record<BotProvider, BotProviderDefinition>> =
   Object.freeze({
@@ -343,15 +345,16 @@ export const BOT_PROVIDER_CATALOG: Readonly<Record<BotProvider, BotProviderDefin
       label: 'Gemini',
       models: Object.freeze([
         Object.freeze({
-          id: 'gemini-4-argon',
-          label: 'Gemini 4 Argon',
+          id: 'gemini-4-neon',
+          label: 'Gemini 4 Neon',
           default: true as const,
-          effort: GEMINI_EFFORT,
+          effort: GEMINI_XHIGH_EFFORT,
         }),
+        Object.freeze({ id: 'gemini-4-carbon', label: 'Gemini 4 Carbon', effort: GEMINI_EFFORT }),
         Object.freeze({
           id: 'gemini-4-hydrogen',
           label: 'Gemini 4 Hydrogen',
-          effort: GEMINI_EFFORT,
+          effort: GEMINI_XHIGH_EFFORT,
         }),
         Object.freeze({ id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', effort: GEMINI_EFFORT }),
       ]),

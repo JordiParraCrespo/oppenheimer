@@ -2902,7 +2902,9 @@ The decisions it produced:
   a tool's images reach the model as their words only. The thought
   signature Gemini puts on a tool call is carried back on that call in the
   turn's next request, which Gemini refuses without it. It offers Gemini 4
-  Argon (the default), Gemini 4 Hydrogen and Gemini 3.8 Flash, each low to
-  high, medium by default; Neon and Carbon are a plan sign-in's models and
-  are not offered. It comes after Grok and before GLM in the fallback
+  Neon (the default), Gemini 4 Carbon, Gemini 4 Hydrogen and Gemini 3.8
+  Flash, all on a paid key, medium by default: Neon and Hydrogen low to
+  extra high, Carbon and Flash low to high, as Google's
+  `reasoning_effort` table allows. Gemini 4 Argon is not offered: Google
+  retires it on 2026-12-15 and sends its requests to Carbon. It comes after Grok and before GLM in the fallback
   order.

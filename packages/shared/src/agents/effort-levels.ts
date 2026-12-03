@@ -30,8 +30,9 @@ export const GEMINI_4_LEVELS = ['low', 'medium', 'high', 'xhigh'] as const;
 export const GEMINI_FLASH_LEVELS = ['low', 'medium', 'high'] as const;
 /**
  * What the Gemini API's OpenAI-compatible endpoint takes as `reasoning_effort`
- * (Google's "OpenAI compatibility" page): low, medium and high, each mapped
- * onto the model's own thinking level. Antigravity's Extra has no spelling
- * there, so a bot on a Gemini key is offered the three.
+ * for a Gemini 4 model, each mapped onto the model's own thinking level
+ * (Google's "OpenAI compatibility" page): low, medium and high for every one,
+ * and `xhigh` for Neon and Hydrogen only, the two whose model pages list it.
  */
 export const GEMINI_API_LEVELS = ['low', 'medium', 'high'] as const;
+export const GEMINI_API_XHIGH_LEVELS = ['low', 'medium', 'high', 'xhigh'] as const;

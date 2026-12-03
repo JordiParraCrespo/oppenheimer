@@ -10,8 +10,9 @@
 Gemini as a bot model provider, on a Gemini API key (`product/design/bots/bots.md` §2).
 
 - `@oppenheimer/shared`: `gemini` in `BOT_PROVIDERS`, after Grok and before
-  GLM in `BOT_PROVIDER_PREFERENCE`, with Gemini 4 Argon (the default), Gemini
-  4 Hydrogen and Gemini 3.8 Flash, effort low to high.
+  GLM in `BOT_PROVIDER_PREFERENCE`, with Gemini 4 Neon (the default), Gemini
+  4 Carbon, Gemini 4 Hydrogen and Gemini 3.8 Flash; Neon and Hydrogen take
+  effort up to `xhigh` (`GEMINI_API_XHIGH_LEVELS`).
 - `@oppenheimer/backend-agents`: `GeminiBotEngine`, the OpenAI engine in Chat
   Completions mode pointed at the Gemini API's OpenAI-compatible endpoint;
   `ResponsesEndpoint.chatCompletions` for an endpoint with no Responses API.
