@@ -11,7 +11,8 @@ import { BotComposer } from '../sections/bot-composer';
  * instead of picking the bot it names; the pick dropping what was written
  * before the `@`; the bots read before an `@` asks for them; a bot that
  * shares its name with another picked as the name alone, or a `$` in a
- * name read as a replacement pattern.
+ * name read as a replacement pattern; Enter on a control in the box other
+ * than the field (the recorder's Stop) taken by the menu.
  */
 
 vi.mock('react-i18next', () => ({
@@ -170,5 +171,15 @@ describe('BotComposer’s @ menu', () => {
     type(field, 'pay @cash');
     fireEvent.keyDown(field, { key: 'Enter' });
     expect(botDraft('b1')).toBe('pay @Cash $& $$ ');
+  });
+
+  it('leaves keys on the box’s other controls to them while the menu is open', () => {
+    const field = composer();
+    type(field, 'ask @');
+    fireEvent.keyDown(screen.getByRole('button', { name: 'bots.chat.images.attach' }), {
+      key: 'Enter',
+    });
+    expect(botDraft('b1')).toBe('ask @');
+    expect(screen.getByRole('listbox')).toBeTruthy();
   });
 });

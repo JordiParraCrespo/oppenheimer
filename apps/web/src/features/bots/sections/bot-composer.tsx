@@ -234,10 +234,12 @@ export function BotComposer({
 
   // A long paste's label is taken out whole first, then Tab takes the
   // suggestion; the rest of the keys belong to the `/` or `@` menu while one
-  // is open, else to the walk through what you sent.
+  // is open, else to the walk through what you sent. Only keys typed in the
+  // field drive a menu: Enter on the recorder's Stop stays the recorder's.
   function onKeyDownCapture(event: KeyboardEvent<HTMLDivElement>) {
     if (pastes.onKeyDownCapture(event)) return;
     if (suggested.onKeyDownCapture(event)) return;
+    if (!(event.target instanceof HTMLTextAreaElement)) return;
     if (slash.open) slash.onKeyDownCapture(event);
     else if (mention.open) mention.onKeyDownCapture(event);
     else recall.onKeyDownCapture(event);
