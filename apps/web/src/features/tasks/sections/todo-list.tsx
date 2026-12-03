@@ -33,29 +33,18 @@ const todo = getRouteApi('/_authenticated/plan/todo');
 const REMOVE_FROM_TODO = { focusDate: null, offTodo: true } as const;
 
 /**
- * The day's tasks (the 2026-11-08 `Tasks` frame), each a `TodoRow`: its
- * milestone, since when it has been carried and when it is due under the
- * title, its status (the board's dot and column), the time it is due at
- * when that is the day shown, its project. Ticking one moves it to Done (or back to To do) as the board's
- * tick does, in its place on the list; its title opens it here, in the task dialog; its play button opens Start
- * session for it on this screen (`?start=`), on any task not done; its grip
- * drags it into the reader's own order for the day, kept on this device
- * (`useTodoOrder`). Its Move button puts it on another TODO day, Tomorrow
- * or one picked on a month, unless its deadline holds it on the day shown
- * (`heldByDeadline`), where moving its TODO day would change nothing on screen.
- * Its Remove button takes it off To do altogether: off every day, its due
- * date included, until Add tasks puts it on a day again or its due date
- * changes (`offTodo`).
+ * The day's tasks, one list of `TodoRow`s. A tick moves a task to Done (or
+ * back) in its place; the title opens the task dialog; play opens Start
+ * session (`?start=`); the grip drags it into the reader's order for the day.
+ * Move puts it on another TODO day unless its deadline holds it on this one
+ * (`heldByDeadline`); Remove takes it off To do until Add tasks or a new due
+ * date puts it back (`offTodo`).
  *
- * Every task on the day keeps its row in one list, whatever its agents do:
- * one an agent is working on (a session running or queued, none waiting on
- * the person) shows its session's state in place of its column; one whose
- * agents need the person, failed or stopped, or that sits In review, shows
- * a mark saying so (`todoPlaceOf`). A row stays where it was drawn
- * (`useTodoOrder`): a session starting or ending, a tick or a new rank on
- * the board never moves it, and a task new to the day joins at the foot.
- * It reads under Suspense, in the screen's `QueryState`; a refetch that
- * fails keeps the list and says so above it.
+ * A task an agent is working on keeps its row and shows its session's state
+ * in place of its column; one that needs the person shows a mark
+ * (`todoPlaceOf`). A row stays where it was drawn (`useTodoOrder`). It reads
+ * under Suspense, in the screen's `QueryState`; a refetch that fails keeps
+ * the list and says so above it.
  */
 export function TodoList() {
   const { t } = useTranslation();

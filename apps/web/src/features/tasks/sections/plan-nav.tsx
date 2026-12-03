@@ -54,8 +54,8 @@ const VIEWS = {
 >;
 
 /**
- * The head of Plan's sidebar (the `Tasks` frame): Tasks with the open count, TODO with
- * what is left on today's list (what is with agents is not), Milestones
+ * The head of Plan's sidebar: Tasks with the open count, TODO with
+ * what is left on today's list (an agent's tasks are not), Milestones
  * with how many there are, Calendar with today's events, and Projects with
  * how many the workspace holds. The calendar puts its layers and accounts
  * under it.

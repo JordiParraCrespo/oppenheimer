@@ -6,13 +6,12 @@ import { inStoredOrder, pinnedOrder, rememberTodoOrder, storedTodoOrder } from '
 export const TODO_GROUP = 'todo';
 
 /**
- * A day's To do in the reader's order, pinned: a row stays where it was first
- * drawn. A tick, a session starting or ending, or a new rank on the board
- * never moves it; a task new to the day joins at the foot; only a drag
- * moves a row. The drag layer hands back the new order on the drop (and the
- * old one on a cancel). The order is kept on this device, per day, the rows
- * a project filter hides keeping their places (`pinnedOrder`). Spread
- * `handlers` on the list's `DragProvider`.
+ * A day's To do in the reader's order, pinned where each row was first
+ * drawn: a tick, a session starting or ending, or a new rank on the board
+ * never moves a row; only a drag does, and a task new to the day joins at
+ * the foot. The order is kept on this device per day, and rows a project
+ * filter hides keep their places (`pinnedOrder`). Spread `handlers` on the
+ * list's `DragProvider`.
  */
 export function useTodoOrder(day: string, today: string, ids: readonly string[]) {
   const [pinned, setPinned] = useState(() => ({ day, ids: storedTodoOrder(day) }));

@@ -13,7 +13,7 @@ import { calendarDateSchema } from '@oppenheimer/shared/schemas/task';
 import { z } from 'zod';
 
 /**
- * To do's address (the 2026-11-08 `Tasks` frame): the projects it is
+ * To do's address: the projects it is
  * narrowed to (as on the board), the day it lists (`YYYY-MM-DD`, today when
  * absent) and `overdue=off` to leave out what is overdue, which it includes
  * by default. `task` opens that task's dialog and `start` Start session for
@@ -298,10 +298,9 @@ export function todoPlaceOf(task: TaskEntity, sessions: readonly TaskSession[]):
 
 /**
  * The header's count: how many on the day's list are left and how many are
- * done. What an agent is working on needs nothing from the person, so it is
- * not left, though its row stays on the list;
- * until the sessions are read there is no count, so one never lands and then
- * drops.
+ * done. A task an agent is working on needs nothing from the person, so it
+ * is not left, though its row stays on the list. Undefined until the
+ * sessions are read, so a count never lands and then drops.
  */
 export function todoCounts(
   tasks: readonly TaskEntity[],
