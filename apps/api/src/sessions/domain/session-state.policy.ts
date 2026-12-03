@@ -194,6 +194,12 @@ export const SESSION_EVENT_KINDS = {
    */
   FILE_SHARED: FILE_SHARED_EVENT_KIND,
   /**
+   * The person interacted with the session (typed into its terminal, sent a
+   * cloud reply, or new cloud chat messages arrived). Payload `{ source }`.
+   * Resets the 30-minute idle clock without moving lifecycle or report state.
+   */
+  INTERACTED: 'session.interacted',
+  /**
    * The agent left a report. Payload `{ hash }` — never the report itself. A
    * turn that ends publishes one of its own off `agent.observed` (`turn:<seq>`).
    */
@@ -324,6 +330,14 @@ export interface SessionFold {
   /** When that report was left: the turn's end. Kept once read, so the Inbox can time it. */
   reportAt: Date | null;
   ackedReportHash: string | null;
+  /**
+   * When conversation activity last occurred on this session (started/restarted,
+   * prompt sent, terminal or cloud interaction, or agent leaving work). Unlike
+   * `lastEventAt`, metadata changes (rename, move, read) never move it.
+   */
+  lastActivityAt: Date | null;
+  /** The log `seq` of the event that set `lastActivityAt`: the idle period's identity. */
+  lastActivitySeq: number | null;
   launch: SessionLaunchFold;
   /**
    * The project the session is listed under, once a move has said so. Null in a
@@ -389,6 +403,8 @@ export const INITIAL_SESSION_FOLD: SessionFold = {
   reportHash: null,
   reportAt: null,
   ackedReportHash: null,
+  lastActivityAt: null,
+  lastActivitySeq: null,
   launch: { model: null, permission: 'ask', effort: null, environment: null, teleport: null },
   projectId: null,
   closeRequest: null,
@@ -672,6 +688,13 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
       if (checkoutId && next.cwdCheckoutId === checkoutId) next.cwdCheckoutId = null;
       return next;
     }
+    case SESSION_EVENT_KINDS.PROMPT_FIRST:
+    case SESSION_EVENT_KINDS.PROMPT_SENT:
+      if (next.state === 'resolved' || next.stoppedAt !== null) return next;
+      return markActivity(next, event);
+    case SESSION_EVENT_KINDS.INTERACTED:
+      if (next.state === 'resolved' || next.stoppedAt !== null) return next;
+      return markActivity(next, event);
     case SESSION_EVENT_KINDS.AGENT_OBSERVED: {
       const state = observedStateOf(event.payload);
       if (!state) return next;
@@ -684,10 +707,16 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
         next.observedSince = next.observedSince ?? event.occurredAt;
         return next;
       }
-      const ended = turnEndReport(next.lastObservedState, state, event.seq);
+      const previous = next.lastObservedState;
+      const ended = turnEndReport(previous, state, event.seq);
       if (ended) {
         next.reportHash = ended;
         next.reportAt = event.occurredAt;
+      }
+      const enteringActive = state === 'working' || state === 'blocked';
+      const leavingActive = previous === 'working' || previous === 'blocked';
+      if (enteringActive || leavingActive || next.lastActivityAt === null) {
+        markActivity(next, event);
       }
       // The first report of a state records the transition but claims no duration
       // yet — one report cannot be evidence of having been stuck.
@@ -707,6 +736,9 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
       // is still pending.
       if (next.pendingDecision?.id === stringField(event.payload, 'id')) {
         next.pendingDecision = null;
+      }
+      if (next.state !== 'resolved' && next.stoppedAt === null) {
+        markActivity(next, event);
       }
       return next;
     case SESSION_EVENT_KINDS.AGENT_NOTIFIED: {
@@ -748,6 +780,7 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
       if (hash) {
         next.reportHash = hash;
         next.reportAt = event.occurredAt;
+        markActivity(next, event);
       }
       return next;
     }
@@ -798,6 +831,13 @@ function withoutAgentFacts(fold: SessionFold): SessionFold {
   return fold;
 }
 
+/** Stamps conversation activity onto the fold: when the 30-minute quiet clock begins. */
+function markActivity(fold: SessionFold, event: SessionLogEntry): SessionFold {
+  fold.lastActivityAt = event.occurredAt;
+  fold.lastActivitySeq = event.seq;
+  return fold;
+}
+
 /** A session that is running again: open, not stopped, and carrying the agent's id. */
 function opened(fold: SessionFold, event: SessionLogEntry): SessionFold {
   const next = transition(fold, 'open');
@@ -805,7 +845,7 @@ function opened(fold: SessionFold, event: SessionLogEntry): SessionFold {
   // A fresh agent waits on nothing the last one asked, and has said nothing yet.
   withoutAgentFacts(next);
   next.agentSessionId = stringField(event.payload, 'agentSessionId') ?? next.agentSessionId;
-  return next;
+  return markActivity(next, event);
 }
 
 /**

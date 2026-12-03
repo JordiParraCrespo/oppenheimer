@@ -123,6 +123,8 @@ describe('OutboxService', () => {
       expect(query).toHaveBeenCalledTimes(2);
       expect(query.mock.calls[0][0]).toContain(`"status" = 'failed'`);
       expect(query.mock.calls[0][0]).toContain(`"status" = 'pending'`);
+      expect(query.mock.calls[0][0]).toContain(`min("availableAt")`);
+      expect(query.mock.calls[0][0]).toContain(`"availableAt" <= now()`);
     });
   });
 

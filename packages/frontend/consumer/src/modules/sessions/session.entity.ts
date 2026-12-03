@@ -138,6 +138,12 @@ export interface SessionLastReport {
   at: Date;
 }
 
+/** A live session that has sat quiet for 30 minutes, computed by the backend. */
+export interface SessionUnattended {
+  key: string;
+  since: Date;
+}
+
 /** One port a session's processes listen on, which its Browser tab can open. */
 export interface SessionPort {
   port: number;
@@ -266,6 +272,8 @@ export type SessionEntityProps = Pick<
       | 'botId'
       | 'unreadReport'
       | 'lastReport'
+      | 'lastActivityAt'
+      | 'unattended'
     >
   >;
 
@@ -349,12 +357,12 @@ export class SessionEntity {
    * stays unread whatever else the log records; null once read or with none.
    */
   readonly unreadReport: string | null = null;
-  /**
-   * The last finished turn, read or not (`hash` as `unreadReport` names it,
-   * `at` when it ended); null before any turn ended. The Inbox's reminder
-   * times from it.
-   */
+  /** The last finished turn, read or not; null before any turn ended. */
   readonly lastReport: SessionLastReport | null = null;
+  /** When conversation activity last occurred on this session. */
+  readonly lastActivityAt: Date | null = null;
+  /** Non-null once this live session has sat quiet for 30 minutes (backend truth). */
+  readonly unattended: SessionUnattended | null = null;
 
   constructor(props: SessionEntityProps) {
     assignProps(this, props);
