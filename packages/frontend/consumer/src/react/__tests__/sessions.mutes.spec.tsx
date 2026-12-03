@@ -89,4 +89,18 @@ describe('useSetSessionsMuted', () => {
     answer?.();
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
   });
+
+  // Regression: a mute re-read everything under `sessions`, so the Browser
+  // tab's preview minted a new ticket and its page reloaded under the person.
+  it('re-reads the lists and the muted rows, never a session preview', async () => {
+    const setMuted = vi.fn(async (id: string, muted: boolean) => sessionEntity({ id, muted }));
+    const { wrapper, queryClient } = setup({ setMuted, findAll: vi.fn().mockResolvedValue([]) });
+    const preview = sessionsKeys.preview('s-1', 3000, 1);
+    queryClient.setQueryData(preview, { url: 'https://preview/1' });
+    const { result } = renderHook(() => useSetSessionsMuted(), { wrapper });
+
+    act(() => result.current.mutate({ ids: ['s-1'], muted: true }));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(queryClient.getQueryState(preview)?.isInvalidated).toBe(false);
+  });
 });

@@ -64,7 +64,7 @@ export class SessionRunner extends FakeRunner {
       )
       .toBe(true);
     expect(ack?.rejected ?? [], 'no event refused').toEqual([]);
-    expect((ack?.accepted as string[]).length).toBe(events.length);
+    expect((ack?.accepted as string[] | undefined)?.length).toBe(events.length);
   }
 
   protected afterHello(): void {}

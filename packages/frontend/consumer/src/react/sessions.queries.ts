@@ -610,13 +610,13 @@ export function useSetSessionsMuted(
       });
       return { changed, failed, reason };
     },
-    ...withCacheOnSuccess(options, (result) => {
+    ...withCacheOnSuccess(options, (result, variables) => {
       for (const session of result.changed) {
         queryClient.setQueryData(sessionsKeys.detail(session.id), session);
       }
       // A refused write puts back what the API holds; the rest are re-read
       // for what muting changed beside the flag (the session's `unattended`).
-      return queryClient.invalidateQueries({ queryKey: sessionsKeys.all });
+      return rereadMuted(queryClient, variables.ids);
     }),
     onMutate: async (variables, context) => {
       // A read already in flight answers from before the mute, and would put
@@ -629,10 +629,22 @@ export function useSetSessionsMuted(
       return options?.onMutate?.(variables, context);
     },
     onError: (error, variables, context, mutation) => {
-      void queryClient.invalidateQueries({ queryKey: sessionsKeys.all });
+      void rereadMuted(queryClient, variables.ids);
       return options?.onError?.(error, variables, context, mutation);
     },
   });
+}
+
+/**
+ * Re-read what a mute changes: the lists and the muted sessions' rows. Never
+ * everything under `sessionsKeys.all`, whose previews mint a new ticket on a
+ * refetch and so reload the Browser tab the person is using.
+ */
+function rereadMuted(queryClient: QueryClient, ids: readonly string[]): Promise<unknown> {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: sessionsKeys.lists() }),
+    ...ids.map((id) => queryClient.invalidateQueries({ queryKey: sessionsKeys.detail(id) })),
+  ]);
 }
 
 /** Where this browser kept the reader's mutes before the API held them. */
@@ -671,7 +683,7 @@ export function useAdoptDeviceMutes(organizationId: string | undefined): void {
       }
     }).then(() => {
       writeDeviceMutes(kept);
-      return queryClient.invalidateQueries({ queryKey: sessionsKeys.all });
+      return rereadMuted(queryClient, ids);
     });
   }, [app, queryClient, organizationId]);
 }

@@ -9,8 +9,7 @@
 Every open session that has been quiet past the threshold is unattended,
 whatever its state: idle, done, blocked, stopped, failed or never ready. Only
 a working agent, a close under way, a closed session and a muted one are left
-out, and the mute is the API's, per person, so every browser and client
-follows it.
+out, and the mute is the API's, per person, so every browser follows it.
 
 - `@oppenheimer/api`: the quiet clock starts on a session's request, a retried
   start, its first failure and its first stop; a migration backfills it and

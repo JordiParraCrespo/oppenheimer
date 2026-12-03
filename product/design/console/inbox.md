@@ -905,8 +905,9 @@ closing, not working, not blocked"), and "Mute, per session, per browser":
   selection bar's) writes `PUT /v1/sessions/{id}/mute` (`sessions:write`),
   kept in `session_mute` per person and session; every session answers
   `muted` for its reader. A muted session is never `unattended` for that
-  person (the API answers null), so every browser, the phone, the
-  extension, the CLI and the MCP server agree, and it stays in the sidebar
+  person (the API answers null), so every browser the person signs in
+  with agrees, and any other client that reads sessions gets the same
+  answer (none draws the reminder yet), and it stays in the sidebar
   as it is, with its crossed-out bell. A change pushes `session.changed` so
   open consoles follow it. There are no browser notifications left for it
   to silence ("No browser notifications").
