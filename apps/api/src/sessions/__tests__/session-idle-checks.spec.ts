@@ -123,7 +123,9 @@ describe('CheckSessionIdleCommandHandler', () => {
     expect(missing.idleChecks.schedule).not.toHaveBeenCalled();
     expect(missing.events.emitAsync).not.toHaveBeenCalled();
 
-    const stopped = await runCheck(liveSession(45, [[SESSION_EVENT_KINDS.STOPPED, {}, new Date()]]));
+    const stopped = await runCheck(
+      liveSession(45, [[SESSION_EVENT_KINDS.STOPPED, {}, new Date()]]),
+    );
     expect(stopped.fired).toBe(false);
     expect(stopped.idleChecks.schedule).not.toHaveBeenCalled();
     expect(stopped.events.emitAsync).not.toHaveBeenCalled();
