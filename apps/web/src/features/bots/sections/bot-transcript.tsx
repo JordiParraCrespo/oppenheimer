@@ -7,6 +7,7 @@ import {
 import { Cpu, LoaderCircle } from '@oppenheimer/design-system-web/icons';
 import {
   useBotLive,
+  useLoadOlderBotMessages,
   useReactToBotMessage,
   useSendBotMessage,
   useSuspenseBotConversation,
@@ -94,7 +95,11 @@ export function BotTranscript({
     top,
     loading,
     error: olderError,
-  } = useOlderOnScrollUp(botId, conversation.hasOlder, conversation.messages[0]?.id);
+  } = useOlderOnScrollUp(
+    useLoadOlderBotMessages(botId),
+    conversation.hasOlder,
+    conversation.messages[0]?.id,
+  );
   const day = dateFormatter(locale, { dateStyle: 'medium' });
 
   return (

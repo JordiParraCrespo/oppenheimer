@@ -18,6 +18,7 @@ import { useHiddenBots } from '@/features/bots/hooks/use-hidden-bots';
 import { useUngroupedPlace } from '@/features/bots/hooks/use-ungrouped-place';
 import { groupOrder, sectionKey } from '@/features/bots/lib/bot-groups';
 import { BotGroup } from './bot-group';
+import { BotGroupChats } from './bot-group-chats';
 import { BotsEmptyCard } from './bots-empty-card';
 import { NewGroup } from './new-group';
 import { PinnedBots } from './pinned-bots';
@@ -25,7 +26,7 @@ import { PinnedBots } from './pinned-bots';
 /**
  * The Employees sidebar under its brand row: Search bots and its filter menu,
  * then the groups in their order with Ungrouped among them (last until the
- * reader drags it), then New group. It reads the bots and the groups under
+ * reader drags it), then New group, then the group chats (`BotGroupChats`). It reads the bots and the groups under
  * Suspense, side by side, and holds what the sections share: the settled
  * search, which are folded, and the bots the reader hid (`useHiddenBots`, from
  * a row's menu or the filter menu's Show bots). The half-typed search lives in
@@ -134,6 +135,7 @@ export function BotsSidebarList() {
           </SortableGroup>
         </DragProvider>
         <NewGroup />
+        <BotGroupChats />
       </div>
     </BotPinsContext>
   );

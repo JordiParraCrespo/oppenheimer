@@ -68,6 +68,7 @@ import { Route as AuthenticatedSettingsRepositoriesRouteImport } from './routes/
 import { Route as AuthenticatedSettingsTelegramRouteImport } from './routes/_authenticated/settings/telegram'
 import { Route as AuthenticatedSettingsWhatsappRouteImport } from './routes/_authenticated/settings/whatsapp'
 import { Route as AuthenticatedAutomationsBotsBotIdRouteImport } from './routes/_authenticated/automations_.bots.$botId'
+import { Route as AuthenticatedBotsGroupChatsGroupChatIdRouteImport } from './routes/_authenticated/bots/group-chats.$groupChatId'
 import { Route as AuthenticatedBotsBotIdSettingsRouteImport } from './routes/_authenticated/bots_.$botId.settings'
 import { Route as AuthenticatedPlanCalendarGoogleRouteImport } from './routes/_authenticated/plan/calendar_.google'
 import { Route as AuthenticatedPlanProjectsProjectIdRouteImport } from './routes/_authenticated/plan/projects_.$projectId'
@@ -411,6 +412,12 @@ const AuthenticatedAutomationsBotsBotIdRoute =
     path: '/automations/bots/$botId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedBotsGroupChatsGroupChatIdRoute =
+  AuthenticatedBotsGroupChatsGroupChatIdRouteImport.update({
+    id: '/bots/group-chats/$groupChatId',
+    path: '/bots/group-chats/$groupChatId',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedBotsBotIdSettingsRoute =
   AuthenticatedBotsBotIdSettingsRouteImport.update({
     id: '/bots_/$botId/settings',
@@ -607,6 +614,7 @@ export interface FileRoutesByFullPath {
   '/sessions/': typeof AuthenticatedSessionsIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/automations/bots/$botId': typeof AuthenticatedAutomationsBotsBotIdRoute
+  '/bots/group-chats/$groupChatId': typeof AuthenticatedBotsGroupChatsGroupChatIdRoute
   '/bots/$botId/settings': typeof AuthenticatedBotsBotIdSettingsRouteWithChildren
   '/plan/calendar/google': typeof AuthenticatedPlanCalendarGoogleRoute
   '/plan/projects/$projectId': typeof AuthenticatedPlanProjectsProjectIdRoute
@@ -683,6 +691,7 @@ export interface FileRoutesByTo {
   '/sessions': typeof AuthenticatedSessionsIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/automations/bots/$botId': typeof AuthenticatedAutomationsBotsBotIdRoute
+  '/bots/group-chats/$groupChatId': typeof AuthenticatedBotsGroupChatsGroupChatIdRoute
   '/plan/calendar/google': typeof AuthenticatedPlanCalendarGoogleRoute
   '/plan/projects/$projectId': typeof AuthenticatedPlanProjectsProjectIdRoute
   '/plan/bots/$botId': typeof AuthenticatedPlanBotsBotIdRoute
@@ -767,6 +776,7 @@ export interface FileRoutesById {
   '/_authenticated/sessions/': typeof AuthenticatedSessionsIndexRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/automations_/bots/$botId': typeof AuthenticatedAutomationsBotsBotIdRoute
+  '/_authenticated/bots/group-chats/$groupChatId': typeof AuthenticatedBotsGroupChatsGroupChatIdRoute
   '/_authenticated/bots_/$botId/settings': typeof AuthenticatedBotsBotIdSettingsRouteWithChildren
   '/_authenticated/plan/calendar_/google': typeof AuthenticatedPlanCalendarGoogleRoute
   '/_authenticated/plan/projects_/$projectId': typeof AuthenticatedPlanProjectsProjectIdRoute
@@ -850,6 +860,7 @@ export interface FileRouteTypes {
     | '/sessions/'
     | '/settings/'
     | '/automations/bots/$botId'
+    | '/bots/group-chats/$groupChatId'
     | '/bots/$botId/settings'
     | '/plan/calendar/google'
     | '/plan/projects/$projectId'
@@ -926,6 +937,7 @@ export interface FileRouteTypes {
     | '/sessions'
     | '/settings'
     | '/automations/bots/$botId'
+    | '/bots/group-chats/$groupChatId'
     | '/plan/calendar/google'
     | '/plan/projects/$projectId'
     | '/plan/bots/$botId'
@@ -1009,6 +1021,7 @@ export interface FileRouteTypes {
     | '/_authenticated/sessions/'
     | '/_authenticated/settings/'
     | '/_authenticated/automations_/bots/$botId'
+    | '/_authenticated/bots/group-chats/$groupChatId'
     | '/_authenticated/bots_/$botId/settings'
     | '/_authenticated/plan/calendar_/google'
     | '/_authenticated/plan/projects_/$projectId'
@@ -1461,6 +1474,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAutomationsBotsBotIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/bots/group-chats/$groupChatId': {
+      id: '/_authenticated/bots/group-chats/$groupChatId'
+      path: '/bots/group-chats/$groupChatId'
+      fullPath: '/bots/group-chats/$groupChatId'
+      preLoaderRoute: typeof AuthenticatedBotsGroupChatsGroupChatIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/bots_/$botId/settings': {
       id: '/_authenticated/bots_/$botId/settings'
       path: '/bots/$botId/settings'
@@ -1844,6 +1864,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedBotsIndexRoute: typeof AuthenticatedBotsIndexRoute
   AuthenticatedSessionsIndexRoute: typeof AuthenticatedSessionsIndexRoute
   AuthenticatedAutomationsBotsBotIdRoute: typeof AuthenticatedAutomationsBotsBotIdRoute
+  AuthenticatedBotsGroupChatsGroupChatIdRoute: typeof AuthenticatedBotsGroupChatsGroupChatIdRoute
   AuthenticatedBotsBotIdSettingsRoute: typeof AuthenticatedBotsBotIdSettingsRouteWithChildren
   AuthenticatedPlanBotsBotIdRoute: typeof AuthenticatedPlanBotsBotIdRoute
   AuthenticatedPullsBotsBotIdRoute: typeof AuthenticatedPullsBotsBotIdRoute
@@ -1868,6 +1889,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedSessionsIndexRoute: AuthenticatedSessionsIndexRoute,
   AuthenticatedAutomationsBotsBotIdRoute:
     AuthenticatedAutomationsBotsBotIdRoute,
+  AuthenticatedBotsGroupChatsGroupChatIdRoute:
+    AuthenticatedBotsGroupChatsGroupChatIdRoute,
   AuthenticatedBotsBotIdSettingsRoute:
     AuthenticatedBotsBotIdSettingsRouteWithChildren,
   AuthenticatedPlanBotsBotIdRoute: AuthenticatedPlanBotsBotIdRoute,

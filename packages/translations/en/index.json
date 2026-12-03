@@ -2954,6 +2954,86 @@
       "decideFailed": "The decision didn't reach the bot. Try again.",
       "answerFailed": "The answer didn't reach the bot. Try again.",
       "botLoadFailed": "This employee could not be loaded."
+    },
+    "groupChat": {
+      "sidebar": {
+        "title": "Group chats",
+        "new": "New group chat",
+        "empty": "No group chats yet.",
+        "loadFailed": "Could not load the group chats.",
+        "members": "With {{names}}",
+        "actions": "Group chat actions"
+      },
+      "form": {
+        "name": "Name",
+        "namePlaceholder": "Launch planning",
+        "members": "Bots",
+        "membersHint": "Two to eight of your bots. When nobody is named, they answer in this order.",
+        "add": "Add a bot",
+        "search": "Search bots",
+        "noMatch": "No bots match.",
+        "loading": "Loading your bots…",
+        "loadFailed": "Could not load your bots.",
+        "remove": "Remove {{name}}",
+        "full": "A group chat holds up to eight bots.",
+        "none": "No bots yet: make one first."
+      },
+      "new": {
+        "title": "New group chat",
+        "description": "Talk to several of your bots at once. Each reads the room and decides whether to answer; name one with @ to make it answer.",
+        "create": "Create group chat",
+        "creating": "Creating…",
+        "failed": "Could not create the group chat."
+      },
+      "rename": {
+        "title": "Rename group chat",
+        "save": "Save",
+        "saving": "Saving…",
+        "failed": "Could not rename the group chat."
+      },
+      "members": {
+        "title": "Edit members",
+        "description": "A bot you take out leaves with its part of the room; the lines stay.",
+        "save": "Save",
+        "saving": "Saving…",
+        "failed": "Could not change who is in the group chat."
+      },
+      "delete": {
+        "title": "Delete “{{name}}”?",
+        "description": "Its lines and every bot's conversation in it are deleted for good. The bots stay.",
+        "confirm": "Delete group chat",
+        "pending": "Deleting…",
+        "failed": "Could not delete the group chat."
+      },
+      "room": {
+        "actions": "Group chat actions",
+        "rename": "Rename",
+        "editMembers": "Edit members",
+        "delete": "Delete group chat",
+        "loadFailed": "Could not load the group chat.",
+        "linesFailed": "Could not load the lines.",
+        "membersCount_one": "{{count}} bot",
+        "membersCount_other": "{{count}} bots",
+        "you": "You",
+        "removedBot": "Removed bot",
+        "failed": "{{name}} could not answer",
+        "answering": {
+          "one": "{{name}} is answering…",
+          "two": "{{first}} and {{second}} are answering…",
+          "many_one": "{{first}} and {{count}} other are answering…",
+          "many_other": "{{first}} and {{count}} others are answering…"
+        },
+        "helloTitle": "Everyone reads the room",
+        "hello": "Each bot here reads what is said and decides whether it is theirs to answer. Name one with @ to make it answer.",
+        "loadingOlder": "Loading earlier lines…",
+        "olderFailed": "Could not load earlier lines.",
+        "down": "Live updates are paused while the connection comes back. Answers will show when it does.",
+        "field": "Message {{name}}",
+        "placeholder": "Message the group, or @ a bot",
+        "send": "Send",
+        "sendFailed": "Could not send the message.",
+        "tooLong": "This message is {{length}} characters long; a group chat takes up to {{max}}."
+      }
     }
   },
   "automations": {
@@ -5419,7 +5499,8 @@
     "botDeleted": "“{{name}}” deleted.",
     "inboxStillWaiting": "Marked done. The agent is still waiting on your answer.",
     "inboxStillWaitingSome": "Marked done. {{count}} agents are still waiting on your answer.",
-    "artifactDeleted": "“{{name}}” deleted."
+    "artifactDeleted": "“{{name}}” deleted.",
+    "groupChatDeleted": "“{{name}}” deleted."
   },
   "emails": {
     "common": {

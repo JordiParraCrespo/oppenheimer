@@ -3033,6 +3033,88 @@
       "decideFailed": "La decisión no llegó al bot. Vuelve a intentarlo.",
       "answerFailed": "La respuesta no llegó al bot. Vuelve a intentarlo.",
       "botLoadFailed": "No se pudo cargar este empleado."
+    },
+    "groupChat": {
+      "sidebar": {
+        "title": "Chats de grupo",
+        "new": "Nuevo chat de grupo",
+        "empty": "Aún no hay chats de grupo.",
+        "loadFailed": "No se pudieron cargar los chats de grupo.",
+        "members": "Con {{names}}",
+        "actions": "Acciones del chat de grupo"
+      },
+      "form": {
+        "name": "Nombre",
+        "namePlaceholder": "Plan de lanzamiento",
+        "members": "Bots",
+        "membersHint": "De dos a ocho de tus bots. Cuando no se nombra a ninguno, responden en este orden.",
+        "add": "Añadir un bot",
+        "search": "Buscar bots",
+        "noMatch": "Ningún bot coincide.",
+        "loading": "Cargando tus bots…",
+        "loadFailed": "No se pudieron cargar tus bots.",
+        "remove": "Quitar a {{name}}",
+        "full": "Un chat de grupo admite hasta ocho bots.",
+        "none": "Aún no tienes bots: crea uno primero."
+      },
+      "new": {
+        "title": "Nuevo chat de grupo",
+        "description": "Habla con varios de tus bots a la vez. Cada uno lee la conversación y decide si responder; nombra a uno con @ para que responda.",
+        "create": "Crear chat de grupo",
+        "creating": "Creando…",
+        "failed": "No se pudo crear el chat de grupo."
+      },
+      "rename": {
+        "title": "Renombrar chat de grupo",
+        "save": "Guardar",
+        "saving": "Guardando…",
+        "failed": "No se pudo renombrar el chat de grupo."
+      },
+      "members": {
+        "title": "Editar miembros",
+        "description": "Un bot que quitas se va con su parte de la conversación; las líneas se quedan.",
+        "save": "Guardar",
+        "saving": "Guardando…",
+        "failed": "No se pudo cambiar quién está en el chat de grupo."
+      },
+      "delete": {
+        "title": "¿Eliminar «{{name}}»?",
+        "description": "Sus líneas y la conversación de cada bot en él se eliminan para siempre. Los bots se quedan.",
+        "confirm": "Eliminar chat de grupo",
+        "pending": "Eliminando…",
+        "failed": "No se pudo eliminar el chat de grupo."
+      },
+      "room": {
+        "actions": "Acciones del chat de grupo",
+        "rename": "Renombrar",
+        "editMembers": "Editar miembros",
+        "delete": "Eliminar chat de grupo",
+        "loadFailed": "No se pudo cargar el chat de grupo.",
+        "linesFailed": "No se pudieron cargar las líneas.",
+        "membersCount_one": "{{count}} bot",
+        "membersCount_other": "{{count}} bots",
+        "you": "Tú",
+        "removedBot": "Bot eliminado",
+        "failed": "{{name}} no pudo responder",
+        "answering": {
+          "one": "{{name}} está respondiendo…",
+          "two": "{{first}} y {{second}} están respondiendo…",
+          "many_one": "{{first}} y {{count}} más están respondiendo…",
+          "many_other": "{{first}} y {{count}} más están respondiendo…",
+          "many_many": "{{first}} y {{count}} más están respondiendo…"
+        },
+        "helloTitle": "Todos leen la conversación",
+        "hello": "Cada bot lee lo que se dice y decide si le toca responder. Nombra a uno con @ para que responda.",
+        "loadingOlder": "Cargando líneas anteriores…",
+        "olderFailed": "No se pudieron cargar las líneas anteriores.",
+        "down": "Las actualizaciones en vivo están en pausa mientras vuelve la conexión. Las respuestas aparecerán cuando vuelva.",
+        "field": "Mensaje a {{name}}",
+        "placeholder": "Escribe al grupo, o @ a un bot",
+        "send": "Enviar",
+        "sendFailed": "No se pudo enviar el mensaje.",
+        "tooLong": "Este mensaje tiene {{length}} caracteres; un chat de grupo admite hasta {{max}}.",
+        "membersCount_many": "{{count}} bots"
+      }
     }
   },
   "automations": {
@@ -5525,7 +5607,8 @@
     "botDeleted": "Se ha eliminado «{{name}}».",
     "inboxStillWaiting": "Marcado como hecho. El agente sigue esperando tu respuesta.",
     "inboxStillWaitingSome": "Marcado como hecho. {{count}} agentes siguen esperando tu respuesta.",
-    "artifactDeleted": "Se ha eliminado «{{name}}»."
+    "artifactDeleted": "Se ha eliminado «{{name}}».",
+    "groupChatDeleted": "Se ha eliminado «{{name}}»."
   },
   "emails": {
     "common": {

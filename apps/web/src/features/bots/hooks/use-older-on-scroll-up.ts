@@ -1,4 +1,3 @@
-import { useLoadOlderBotMessages } from '@oppenheimer/frontend-consumer/react';
 import { useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { ChatScroll } from '@/features/bots/hooks/use-sent-glide';
 
@@ -48,8 +47,16 @@ function keepLine(box: HTMLElement, reading: ReadingLine): void {
   box.scrollTop += offsetIn(box, reading.line) - reading.offset;
 }
 
+/** How a transcript reads the page older than what it holds: a bot's chat's, a group chat's. */
+export interface OlderPages {
+  /** Stable across renders: the watch on the top is set up again when it changes. */
+  loadOlder: () => void;
+  isPending: boolean;
+  error: Error | null;
+}
+
 /**
- * A bot's history as the reader scrolls up into it: when the `top` of the
+ * A chat's history as the reader scrolls up into it (a bot's, a group chat's): when the `top` of the
  * transcript (an element just before it) comes within `AHEAD_PX` of the
  * pane's view, the page older than it is read and laid above. A page that
  * leaves the top still in view (a run of routine lines the chat hides)
@@ -63,9 +70,13 @@ function keepLine(box: HTMLElement, reading: ReadingLine): void {
  * anchoring moved them first, and whatever streams in below. `firstId` is
  * the oldest message the chat holds.
  */
-export function useOlderOnScrollUp(botId: string, hasOlder: boolean, firstId: string | undefined) {
+export function useOlderOnScrollUp(
+  older: OlderPages,
+  hasOlder: boolean,
+  firstId: string | undefined,
+) {
   const pane = useContext(ChatScroll);
-  const { loadOlder, isPending, error } = useLoadOlderBotMessages(botId);
+  const { loadOlder, isPending, error } = older;
   const top = useRef<HTMLDivElement>(null);
   const reading = useRef<ReadingLine | null>(null);
   // The last read failed: the next waits until the top leaves the view and comes back.
