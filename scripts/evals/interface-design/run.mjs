@@ -24,7 +24,7 @@
 //   options: --model <id> (default claude-sonnet-5-5), --judge <id> (default
 //   the same), --timeout <minutes>, --keep
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
