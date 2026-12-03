@@ -240,7 +240,7 @@ function runAgent(dir, prompt, { model, timeout }) {
 
 /** The agent's whole change: its commits and anything it left uncommitted. */
 function changeOf(dir, base) {
-  git(dir, 'add', '-A', '--', '.', ':!node_modules');
+  git(dir, 'add', '-A');
   const diff = git(
     dir,
     'diff',
