@@ -44,6 +44,13 @@ func TestLaunchArgsMirrorTheCatalog(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("antigravity argv = %q, want %q", got, want)
 	}
+	// Auto is agy's own `auto` mode, never `accept-edits`, which asks before
+	// every command and is what an Auto session came up in.
+	got = Launch{Model: "gemini-4-neon", Permission: "auto"}.Args(AgentAntigravity)
+	want = []string{"--model", "gemini-4-neon", "--mode", "auto"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("antigravity auto argv = %q, want %q", got, want)
+	}
 	// fx's own default is `auto`, and a mode saved in its settings would
 	// otherwise win, so every level is sent; Full access is `full-access`.
 	got = Launch{Model: "spacexai/grok-4.7", Permission: "full", Effort: "xhigh", EffortIsLevel: true, Prompt: "fix the picker"}.Args(AgentFx)
