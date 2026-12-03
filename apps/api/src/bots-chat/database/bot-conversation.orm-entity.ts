@@ -10,15 +10,16 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
-/** What a conversation is: the console chat, or a channel's chat with the bot. */
-export type BotConversationKind = 'console' | 'telegram' | 'whatsapp' | 'slack';
+/** What a conversation is: the console chat, a channel's chat with the bot, or its part in a group chat. */
+export type BotConversationKind = 'console' | 'telegram' | 'whatsapp' | 'slack' | 'group';
 
 /**
  * One of a bot's conversations (`1794241820830-AnswerOnTelegram`,
  * `1794256897181-AnswerOnWhatsapp`, `1795193700000-AddSlack`): its console
  * chat, whose id is the bot's own, or a channel's chat with the bot
  * (Telegram, WhatsApp) from one start to the next, or a Slack thread. A channel chat's account is null once it was disconnected;
- * its history stays the bot's.
+ * its history stays the bot's. A group chat's (`1796307399798-AddBotGroupChats`)
+ * is one per member, deleted with the room; its `"chatId"` is the room's id.
  */
 @Entity('bot_conversation')
 @Unique('UQ_bot_conversation_organization_id', ['organizationId', 'id'])
@@ -47,7 +48,12 @@ export type BotConversationKind = 'console' | 'telegram' | 'whatsapp' | 'slack';
 @Index('IDX_bot_conversation_slack_account', ['organizationId', 'slackAccountId'], {
   where: '"slackAccountId" IS NOT NULL',
 })
-@Check('CHK_bot_conversation_kind', `kind IN ('console', 'telegram', 'whatsapp', 'slack')`)
+@Index('UQ_bot_conversation_group_chat', ['organizationId', 'groupChatId', 'botId'], {
+  unique: true,
+  where: '"groupChatId" IS NOT NULL',
+})
+@Check('CHK_bot_conversation_kind', `kind IN ('console', 'telegram', 'whatsapp', 'slack', 'group')`)
+@Check('CHK_bot_conversation_group', `(kind = 'group') = ("groupChatId" IS NOT NULL)`)
 @Check('CHK_bot_conversation_console', `(kind = 'console') = (id = "botId")`)
 @Check(
   'CHK_bot_conversation_channel',
@@ -78,6 +84,10 @@ export class BotConversationOrmEntity {
 
   @Column({ type: 'uuid', nullable: true })
   slackAccountId!: string | null;
+
+  /** The group chat this conversation is the bot's part of; null on any other. */
+  @Column({ type: 'uuid', nullable: true })
+  groupChatId!: string | null;
 
   /** The chat's id on its channel: Telegram's number, WhatsApp's JID, or a Slack `<channel>:<thread ts>`. */
   @Column({ type: 'varchar', length: 128, nullable: true })

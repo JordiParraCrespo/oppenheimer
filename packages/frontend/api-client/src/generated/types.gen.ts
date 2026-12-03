@@ -4888,6 +4888,74 @@ export type ReviewSessionStartedResponseDto = {
     hints: Array<string>;
 };
 
+export type CreateBotGroupChatRequest = {
+    name: string;
+    botIds: Array<string>;
+};
+
+export type BotGroupChatResponseDto = {
+    id: string;
+    name: string;
+    /**
+     * The member bots, in the order the room answers in.
+     */
+    botIds: Array<string>;
+    /**
+     * When its newest line was written; when it was made, before the first.
+     */
+    lastLineAt: string;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type BotGroupChatListResponseDto = {
+    data: Array<BotGroupChatResponseDto>;
+};
+
+export type UpdateBotGroupChatRequest = {
+    name?: string;
+    botIds?: Array<string>;
+};
+
+export type BotGroupChatLineResponseDto = {
+    id: string;
+    author: 'owner' | 'bot';
+    /**
+     * `failure`: the bot could not answer, and `content` says why.
+     */
+    kind: 'message' | 'failure';
+    /**
+     * The bot that wrote it; null on the person's, and once that bot is deleted.
+     */
+    botId: string | null;
+    content: string;
+    /**
+     * The members it named.
+     */
+    mentions: Array<string>;
+    createdAt: string;
+};
+
+export type BotGroupChatLinesResponseDto = {
+    /**
+     * Oldest first.
+     */
+    data: Array<BotGroupChatLineResponseDto>;
+    /**
+     * Whether older lines are left to read (`before` the first).
+     */
+    hasMore: boolean;
+    /**
+     * The members answering now, or waiting their turn to.
+     */
+    workingBotIds: Array<string>;
+};
+
+export type PostBotGroupChatLineRequest = {
+    content: string;
+    mentions?: Array<string>;
+};
+
 export type BotApprovalEventResponseDto = {
     kind: 'approval';
     outcome: 'approved' | 'denied' | 'stopped' | 'failed';
@@ -18211,6 +18279,238 @@ export type StartReviewSessionResponses = {
 };
 
 export type StartReviewSessionResponse = StartReviewSessionResponses[keyof StartReviewSessionResponses];
+
+export type FindBotGroupChatsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/bot-group-chats';
+};
+
+export type FindBotGroupChatsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindBotGroupChatsError = FindBotGroupChatsErrors[keyof FindBotGroupChatsErrors];
+
+export type FindBotGroupChatsResponses = {
+    200: BotGroupChatListResponseDto;
+};
+
+export type FindBotGroupChatsResponse = FindBotGroupChatsResponses[keyof FindBotGroupChatsResponses];
+
+export type CreateBotGroupChatData = {
+    body: CreateBotGroupChatRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/bot-group-chats';
+};
+
+export type CreateBotGroupChatErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_055 — A bot that is not one of yours
+     */
+    422: ProblemDetailsDto;
+};
+
+export type CreateBotGroupChatError = CreateBotGroupChatErrors[keyof CreateBotGroupChatErrors];
+
+export type CreateBotGroupChatResponses = {
+    201: BotGroupChatResponseDto;
+};
+
+export type CreateBotGroupChatResponse = CreateBotGroupChatResponses[keyof CreateBotGroupChatResponses];
+
+export type DeleteBotGroupChatData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bot-group-chats/{id}';
+};
+
+export type DeleteBotGroupChatErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_054 — Group chat not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type DeleteBotGroupChatError = DeleteBotGroupChatErrors[keyof DeleteBotGroupChatErrors];
+
+export type DeleteBotGroupChatResponses = {
+    204: void;
+};
+
+export type DeleteBotGroupChatResponse = DeleteBotGroupChatResponses[keyof DeleteBotGroupChatResponses];
+
+export type FindBotGroupChatData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bot-group-chats/{id}';
+};
+
+export type FindBotGroupChatErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_054 — Group chat not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindBotGroupChatError = FindBotGroupChatErrors[keyof FindBotGroupChatErrors];
+
+export type FindBotGroupChatResponses = {
+    200: BotGroupChatResponseDto;
+};
+
+export type FindBotGroupChatResponse = FindBotGroupChatResponses[keyof FindBotGroupChatResponses];
+
+export type UpdateBotGroupChatData = {
+    body: UpdateBotGroupChatRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bot-group-chats/{id}';
+};
+
+export type UpdateBotGroupChatErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_054 — Group chat not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_055 — A bot that is not one of yours
+     */
+    422: ProblemDetailsDto;
+};
+
+export type UpdateBotGroupChatError = UpdateBotGroupChatErrors[keyof UpdateBotGroupChatErrors];
+
+export type UpdateBotGroupChatResponses = {
+    200: BotGroupChatResponseDto;
+};
+
+export type UpdateBotGroupChatResponse = UpdateBotGroupChatResponses[keyof UpdateBotGroupChatResponses];
+
+export type FindBotGroupChatLinesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bot-group-chats/{id}/lines';
+};
+
+export type FindBotGroupChatLinesErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_054 — Group chat not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindBotGroupChatLinesError = FindBotGroupChatLinesErrors[keyof FindBotGroupChatLinesErrors];
+
+export type FindBotGroupChatLinesResponses = {
+    200: BotGroupChatLinesResponseDto;
+};
+
+export type FindBotGroupChatLinesResponse = FindBotGroupChatLinesResponses[keyof FindBotGroupChatLinesResponses];
+
+export type PostBotGroupChatLineData = {
+    body: PostBotGroupChatLineRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bot-group-chats/{id}/lines';
+};
+
+export type PostBotGroupChatLineErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_054 — Group chat not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_055 — A mention of a bot not in the room
+     */
+    422: ProblemDetailsDto;
+};
+
+export type PostBotGroupChatLineError = PostBotGroupChatLineErrors[keyof PostBotGroupChatLineErrors];
+
+export type PostBotGroupChatLineResponses = {
+    201: BotGroupChatLinesResponseDto;
+};
+
+export type PostBotGroupChatLineResponse = PostBotGroupChatLineResponses[keyof PostBotGroupChatLineResponses];
 
 export type ExportBotConversationData = {
     body?: never;

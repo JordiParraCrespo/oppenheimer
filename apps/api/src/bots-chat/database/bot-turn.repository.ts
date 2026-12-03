@@ -66,6 +66,8 @@ export const RUN_BOT_TURN_JOB = 'run-bot-turn';
 export const DELIVER_BOT_ANSWER_JOB = 'deliver-bot-answer';
 /** Sends a channel turn's answer (Telegram, WhatsApp) to the chat its message came from. */
 export const DELIVER_CHANNEL_REPLY_JOB = 'deliver-channel-reply';
+/** Posts a group chat member's answer to the room, and has the room's next member answer. */
+export const DELIVER_GROUP_CHAT_REPLY_JOB = 'deliver-group-chat-reply';
 /** Posts the answer of a turn an ask on GitHub opened, on the issue or pull request it was asked on. */
 export const DELIVER_GITHUB_ANSWER_JOB = 'deliver-github-answer';
 /**
@@ -82,6 +84,10 @@ const TURN_END_JOBS: Readonly<
     reason: (turn) => `answers a message on ${turn.origin}`,
   },
   github_answer: { name: DELIVER_GITHUB_ANSWER_JOB, reason: () => 'answers an ask on GitHub' },
+  group_chat_reply: {
+    name: DELIVER_GROUP_CHAT_REPLY_JOB,
+    reason: () => 'answers in a group chat',
+  },
   bot_answer: {
     name: DELIVER_BOT_ANSWER_JOB,
     reason: (turn) => `answers turn ${turn.askedByTurnId}`,

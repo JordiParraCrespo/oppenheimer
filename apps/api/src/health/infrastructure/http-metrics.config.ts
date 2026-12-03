@@ -36,6 +36,7 @@ export const apiHttpMetricsOptions: HttpMetricsOptions = {
     { templatePrefix: '/v1/automation-settings', group: 'automations' },
     { templatePrefix: '/v1/bots', group: 'bots' },
     { templatePrefix: '/v1/bot-groups', group: 'bots' },
+    { templatePrefix: '/v1/bot-group-chats', group: 'bots' },
     { templatePrefix: '/v1/bot-approvals', group: 'bots' },
     { templatePrefix: '/v1/bot-notices', group: 'bots' },
     { templatePrefix: '/v1/bot-activity', group: 'bots' },

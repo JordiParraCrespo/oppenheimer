@@ -317,4 +317,16 @@ export const BotErrors = {
     message: 'The weather service is busy; try again shortly',
     httpStatus: 429,
   },
+  /** A group chat, by id, that the workspace does not have. */
+  GROUP_CHAT_NOT_FOUND: {
+    code: 'BOTS_054',
+    message: 'Group chat not found',
+    httpStatus: 404,
+  },
+  /** A group chat's member, or a line's mention, that is not one of the caller's own bots in it. */
+  GROUP_CHAT_MEMBER_INVALID: {
+    code: 'BOTS_055',
+    message: 'That bot cannot be in this group chat',
+    httpStatus: 422,
+  },
 } as const satisfies Record<string, ErrorDefinition>;

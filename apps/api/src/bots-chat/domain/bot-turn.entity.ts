@@ -284,6 +284,42 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
   }
 
   /**
+   * A member's turn in a group chat, in its conversation in the room, keyed by
+   * the line it answers. The person's line, or the room's own order, queues it
+   * in the owner lane as the person who made the room. A line another member
+   * wrote naming it queues it as that member's call would: in the `bots`
+   * lane, one bot deeper in the writing turn's chain, with no more reach than
+   * that turn had.
+   */
+  static queueInGroupChat(
+    props: {
+      organizationId: string;
+      botId: string;
+      conversationId: string;
+      requestedByUserId: string;
+      provider: BotProvider;
+      model: string;
+      effort: SessionEffort | null;
+      sourceKey: string;
+    },
+    namedBy: BotTurnEntity | null,
+  ): BotTurnEntity {
+    const where = { ...props, origin: 'group_chat' as const };
+    if (!namedBy) return BotTurnEntity.queue({ ...where, lane: 'owner' });
+    return BotTurnEntity.queue({
+      ...where,
+      requestedByUserId: namedBy.requireRequester(),
+      timeZone: namedBy.timeZone,
+      credentialScopes: namedBy.credentialScopes,
+      lane: 'bots',
+      chainId: namedBy.chainRoot,
+      chainDepth: namedBy.chainDepth + 1,
+      askedByBotId: namedBy.botId,
+      askedByTurnId: namedBy.id,
+    });
+  }
+
+  /**
    * The answer to an `ask_bot` call, queued on the bot that asked once the
    * asked turn ended: in the `bots` lane, at the asker's depth in the chain,
    * marked as from the bot that answered and as answering its turn.

@@ -34,6 +34,8 @@ import { BotGithubToolsFactory } from './application/bot-github-tools.factory';
 import { BotGoalResolver } from './application/bot-goal.resolver';
 import { BotGoalReviewResolver } from './application/bot-goal-review.resolver';
 import { BotGoalToolsFactory } from './application/bot-goal-tools.factory';
+import { BotGroupChatMembersResolver } from './application/bot-group-chat-members.resolver';
+import { BotGroupChatRoomResolver } from './application/bot-group-chat-room.resolver';
 import { BotGuideToolsFactory } from './application/bot-guide-tools.factory';
 import { BotHeldReplyResolver } from './application/bot-held-reply.resolver';
 import { BotHostCommandToolsFactory } from './application/bot-host-command-tools.factory';
@@ -126,6 +128,7 @@ import { BotConversationSummaryMapper } from './bot-conversation-summary.mapper'
 import { BotFollowUpMapper } from './bot-follow-up.mapper';
 import { BotFormMapper } from './bot-form.mapper';
 import { BotGoalMapper } from './bot-goal.mapper';
+import { BotGroupChatMapper } from './bot-group-chat.mapper';
 import { BotLoopMapper } from './bot-loop.mapper';
 import { BotMemoryDreamMapper } from './bot-memory-dream.mapper';
 import { BotMessageMapper } from './bot-message.mapper';
@@ -146,6 +149,7 @@ import {
   BOT_FOLLOW_UP_REPOSITORY,
   BOT_FORM_REPOSITORY,
   BOT_GOAL_REPOSITORY,
+  BOT_GROUP_CHAT_REPOSITORY,
   BOT_LOOP_REPOSITORY,
   BOT_MEMORY_DREAM_REPOSITORY,
   BOT_MESSAGE_REPOSITORY,
@@ -181,10 +185,14 @@ import { ClearBotGoalHttpController } from './commands/clear-bot-goal/clear-bot-
 import { ClearBotLoopCommandHandler } from './commands/clear-bot-loop/clear-bot-loop.command-handler';
 import { ClearBotLoopHttpController } from './commands/clear-bot-loop/clear-bot-loop.http.controller';
 import { ContinueBotGoalCommandHandler } from './commands/continue-bot-goal/continue-bot-goal.command-handler';
+import { CreateBotGroupChatCommandHandler } from './commands/create-bot-group-chat/create-bot-group-chat.command-handler';
+import { CreateBotGroupChatHttpController } from './commands/create-bot-group-chat/create-bot-group-chat.http.controller';
 import { CreateBotPermissionRuleCommandHandler } from './commands/create-bot-permission-rule/create-bot-permission-rule.command-handler';
 import { CreateBotPermissionRuleHttpController } from './commands/create-bot-permission-rule/create-bot-permission-rule.http.controller';
 import { DecideBotApprovalCommandHandler } from './commands/decide-bot-approval/decide-bot-approval.command-handler';
 import { DecideBotApprovalHttpController } from './commands/decide-bot-approval/decide-bot-approval.http.controller';
+import { DeleteBotGroupChatCommandHandler } from './commands/delete-bot-group-chat/delete-bot-group-chat.command-handler';
+import { DeleteBotGroupChatHttpController } from './commands/delete-bot-group-chat/delete-bot-group-chat.http.controller';
 import { DeleteBotPermissionRuleCommandHandler } from './commands/delete-bot-permission-rule/delete-bot-permission-rule.command-handler';
 import { DeleteBotPermissionRuleHttpController } from './commands/delete-bot-permission-rule/delete-bot-permission-rule.http.controller';
 import { DeleteBotToolGrantCommandHandler } from './commands/delete-bot-tool-grant/delete-bot-tool-grant.command-handler';
@@ -192,12 +200,15 @@ import { DeleteBotToolGrantHttpController } from './commands/delete-bot-tool-gra
 import { DeliverBotAnswerCommandHandler } from './commands/deliver-bot-answer/deliver-bot-answer.command-handler';
 import { DeliverChannelReplyCommandHandler } from './commands/deliver-channel-reply/deliver-channel-reply.command-handler';
 import { DeliverGithubAnswerCommandHandler } from './commands/deliver-github-answer/deliver-github-answer.command-handler';
+import { DeliverGroupChatReplyCommandHandler } from './commands/deliver-group-chat-reply/deliver-group-chat-reply.command-handler';
 import { DismissBotFormCommandHandler } from './commands/dismiss-bot-form/dismiss-bot-form.command-handler';
 import { DismissBotFormHttpController } from './commands/dismiss-bot-form/dismiss-bot-form.http.controller';
 import { DismissBotQuestionCommandHandler } from './commands/dismiss-bot-question/dismiss-bot-question.command-handler';
 import { DismissBotQuestionHttpController } from './commands/dismiss-bot-question/dismiss-bot-question.http.controller';
 import { DreamBotMemoryCommandHandler } from './commands/dream-bot-memory/dream-bot-memory.command-handler';
 import { FinishBotLoopRunCommandHandler } from './commands/finish-bot-loop-run/finish-bot-loop-run.command-handler';
+import { PostBotGroupChatLineCommandHandler } from './commands/post-bot-group-chat-line/post-bot-group-chat-line.command-handler';
+import { PostBotGroupChatLineHttpController } from './commands/post-bot-group-chat-line/post-bot-group-chat-line.http.controller';
 import { ReactAsBotCommandHandler } from './commands/react-as-bot/react-as-bot.command-handler';
 import { ReactToBotMessageCommandHandler } from './commands/react-to-bot-message/react-to-bot-message.command-handler';
 import { ReactToBotMessageHttpController } from './commands/react-to-bot-message/react-to-bot-message.http.controller';
@@ -218,6 +229,8 @@ import { SubmitBotFormHttpController } from './commands/submit-bot-form/submit-b
 import { SummarizeBotConversationCommandHandler } from './commands/summarize-bot-conversation/summarize-bot-conversation.command-handler';
 import { UndoBotMemoryDreamCommandHandler } from './commands/undo-bot-memory-dream/undo-bot-memory-dream.command-handler';
 import { UndoBotMemoryDreamHttpController } from './commands/undo-bot-memory-dream/undo-bot-memory-dream.http.controller';
+import { UpdateBotGroupChatCommandHandler } from './commands/update-bot-group-chat/update-bot-group-chat.command-handler';
+import { UpdateBotGroupChatHttpController } from './commands/update-bot-group-chat/update-bot-group-chat.http.controller';
 import { UploadBotAttachmentCommandHandler } from './commands/upload-bot-attachment/upload-bot-attachment.command-handler';
 import { UploadBotAttachmentHttpController } from './commands/upload-bot-attachment/upload-bot-attachment.http.controller';
 import { WakeOnAgentNoticeCommandHandler } from './commands/wake-on-agent-notice/wake-on-agent-notice.command-handler';
@@ -246,6 +259,10 @@ import { BotFormOrmEntity } from './database/bot-form.orm-entity';
 import { BotFormRepository } from './database/bot-form.repository';
 import { BotGoalOrmEntity } from './database/bot-goal.orm-entity';
 import { BotGoalRepository } from './database/bot-goal.repository';
+import { BotGroupChatOrmEntity } from './database/bot-group-chat.orm-entity';
+import { BotGroupChatRepository } from './database/bot-group-chat.repository';
+import { BotGroupChatLineOrmEntity } from './database/bot-group-chat-line.orm-entity';
+import { BotGroupChatMemberOrmEntity } from './database/bot-group-chat-member.orm-entity';
 import { BotLoopOrmEntity } from './database/bot-loop.orm-entity';
 import { BotLoopRepository } from './database/bot-loop.repository';
 import { BotMemoryDreamOrmEntity } from './database/bot-memory-dream.orm-entity';
@@ -306,6 +323,12 @@ import { FindBotFollowUpsQueryHandler } from './queries/find-bot-follow-ups/find
 import { FindBotFormQueryHandler } from './queries/find-bot-form/find-bot-form.query-handler';
 import { FindBotGoalHttpController } from './queries/find-bot-goal/find-bot-goal.http.controller';
 import { FindBotGoalQueryHandler } from './queries/find-bot-goal/find-bot-goal.query-handler';
+import { FindBotGroupChatHttpController } from './queries/find-bot-group-chat/find-bot-group-chat.http.controller';
+import { FindBotGroupChatQueryHandler } from './queries/find-bot-group-chat/find-bot-group-chat.query-handler';
+import { FindBotGroupChatLinesHttpController } from './queries/find-bot-group-chat-lines/find-bot-group-chat-lines.http.controller';
+import { FindBotGroupChatLinesQueryHandler } from './queries/find-bot-group-chat-lines/find-bot-group-chat-lines.query-handler';
+import { FindBotGroupChatsHttpController } from './queries/find-bot-group-chats/find-bot-group-chats.http.controller';
+import { FindBotGroupChatsQueryHandler } from './queries/find-bot-group-chats/find-bot-group-chats.query-handler';
 import { FindBotLoopHttpController } from './queries/find-bot-loop/find-bot-loop.http.controller';
 import { FindBotLoopQueryHandler } from './queries/find-bot-loop/find-bot-loop.query-handler';
 import { FindBotMemoryDreamHttpController } from './queries/find-bot-memory-dream/find-bot-memory-dream.http.controller';
@@ -335,6 +358,13 @@ import { StreamBotHttpController } from './queries/stream-bot/stream-bot.http.co
 import { StreamBotQueryHandler } from './queries/stream-bot/stream-bot.query-handler';
 
 const httpControllers = [
+  CreateBotGroupChatHttpController,
+  FindBotGroupChatsHttpController,
+  FindBotGroupChatHttpController,
+  UpdateBotGroupChatHttpController,
+  DeleteBotGroupChatHttpController,
+  FindBotGroupChatLinesHttpController,
+  PostBotGroupChatLineHttpController,
   ExportBotConversationHttpController,
   FindBotConversationHttpController,
   ClearBotConversationHttpController,
@@ -382,6 +412,11 @@ const commandHandlers: Provider[] = [
   DeliverBotAnswerCommandHandler,
   DeliverChannelReplyCommandHandler,
   DeliverGithubAnswerCommandHandler,
+  DeliverGroupChatReplyCommandHandler,
+  CreateBotGroupChatCommandHandler,
+  UpdateBotGroupChatCommandHandler,
+  DeleteBotGroupChatCommandHandler,
+  PostBotGroupChatLineCommandHandler,
   CancelBotTurnCommandHandler,
   ClearBotConversationCommandHandler,
   RunBotTurnCommandHandler,
@@ -430,6 +465,9 @@ const commandHandlers: Provider[] = [
 ];
 
 const queryHandlers: Provider[] = [
+  FindBotGroupChatsQueryHandler,
+  FindBotGroupChatQueryHandler,
+  FindBotGroupChatLinesQueryHandler,
   FindBotMemoryDreamQueryHandler,
   FindBotTurnQueryHandler,
   SearchBotConversationQueryHandler,
@@ -486,6 +524,9 @@ const queryHandlers: Provider[] = [
       PlacesUsageOrmEntity,
       BotToolPermissionOrmEntity,
       BotPermissionRuleOrmEntity,
+      BotGroupChatOrmEntity,
+      BotGroupChatMemberOrmEntity,
+      BotGroupChatLineOrmEntity,
     ]),
     // The `bot-turns` and `bot-background-turns` queues the outbox stages each due turn on.
     QueueModule,
@@ -506,6 +547,9 @@ const queryHandlers: Provider[] = [
     ...queryHandlers,
     BotTurnMapper,
     BotMessageMapper,
+    BotGroupChatMapper,
+    BotGroupChatMembersResolver,
+    BotGroupChatRoomResolver,
     BotApprovalMapper,
     BotQuestionMapper,
     BotFormMapper,
@@ -659,6 +703,7 @@ const queryHandlers: Provider[] = [
     BotCheckBacksProcessor,
     BotAttachmentRetentionProcessor,
     { provide: BOT_TURN_REPOSITORY, useClass: BotTurnRepository },
+    { provide: BOT_GROUP_CHAT_REPOSITORY, useClass: BotGroupChatRepository },
     { provide: BOT_MESSAGE_REPOSITORY, useClass: BotMessageRepository },
     { provide: BOT_APPROVAL_REPOSITORY, useClass: BotApprovalRepository },
     { provide: BOT_QUESTION_REPOSITORY, useClass: BotQuestionRepository },

@@ -146,12 +146,12 @@ function senderOf(name: string, id: string | null): string {
  * survives, so a name (which another bot may have chosen) can neither end
  * the quote nor start a line that looks like Oppenheimer's.
  */
-function attribute(name: string): string {
+export function attribute(name: string): string {
   return name.replace(/["<>[\]\r\n]/g, '');
 }
 
 /** The words, with every closing tag of the envelope defused, so the content stays inside it. */
-function enclose(content: string, tag: string): string {
+export function enclose(content: string, tag: string): string {
   return content.replace(new RegExp(`</(${tag})`, 'gi'), '<\\/$1');
 }
 

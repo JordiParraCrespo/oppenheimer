@@ -890,6 +890,8 @@ See `product/design/bots/bots.md`.
 | `BOTS_051` <a id="bots_051" />       | Follow-up not found | 404  |
 | `BOTS_052` <a id="bots_052" />       | Google Places is busy; try again shortly | 429  |
 | `BOTS_053` <a id="bots_053" />       | The weather service is busy; try again shortly | 429  |
+| `BOTS_054` <a id="bots_054" />       | Group chat not found | 404  |
+| `BOTS_055` <a id="bots_055" />       | That bot cannot be in this group chat | 422  |
 
 `BOTS_001`, `BOTS_003` and `BOTS_008` are also returned for a bot, group or fact in
 another workspace.
@@ -1019,6 +1021,10 @@ its chat).
 refused for rate or quota, or that found too many lookups already waiting.
 No route answers it: the bot reads it as a wait, with the time it may look
 again, and carries on with what it has.
+
+`BOTS_054` is also returned for a group chat in another workspace. `BOTS_055`
+is a group chat's member that is not one of your own bots (one another person
+made, or none at all), or a line naming a bot that is not in the room.
 
 `BOTS_053` is a weather provider (AEMET, Open-Meteo's place lookup or MET
 Norway) refusing a bot's `weather_forecast` reads for rate (or too many of

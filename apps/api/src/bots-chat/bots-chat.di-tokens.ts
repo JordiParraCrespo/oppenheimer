@@ -42,3 +42,5 @@ export const BOT_PERMISSION_RULE_REPOSITORY = Symbol('BOT_PERMISSION_RULE_REPOSI
 export const BOT_MEMORY_DREAM_REPOSITORY = Symbol('BOT_MEMORY_DREAM_REPOSITORY');
 /** The readers of a turn's pending opening media, one per kind (`BotOpeningMediaReaderPort`). */
 export const BOT_OPENING_MEDIA_READERS = Symbol('BOT_OPENING_MEDIA_READERS');
+/** Group chats: the rooms, their members and lines, and each member's conversation in a room. */
+export const BOT_GROUP_CHAT_REPOSITORY = Symbol('BOT_GROUP_CHAT_REPOSITORY');

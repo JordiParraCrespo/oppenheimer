@@ -718,7 +718,9 @@
       "BOTS_050": "Esa clave ya no está. Actualiza para ver las claves del proveedor.",
       "BOTS_051": "Ese seguimiento ya no está. Actualiza para ver los seguimientos del bot.",
       "BOTS_052": "Google Places está ocupado. Vuelve a intentarlo en un momento.",
-      "BOTS_053": "El servicio del tiempo está ocupado. Inténtalo de nuevo en un momento."
+      "BOTS_053": "El servicio del tiempo está ocupado. Inténtalo de nuevo en un momento.",
+      "BOTS_054": "Ese chat de grupo ya no existe.",
+      "BOTS_055": "Ese bot no puede estar en este chat de grupo."
     },
     "notFound": {
       "title": "Esta página no existe",

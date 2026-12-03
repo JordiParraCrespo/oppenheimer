@@ -78,7 +78,7 @@ export class BotConversationRepository implements BotConversationRepositoryPort 
     const [row]: BotConversationChatRecord[] = await this.dataSource.query(
       `SELECT "organizationId", "botId", kind, "telegramAccountId", "whatsappAccountId", "slackAccountId", "chatId"
          FROM bot_conversation
-        WHERE "organizationId" = $1 AND id = $2 AND kind <> 'console'`,
+        WHERE "organizationId" = $1 AND id = $2 AND kind IN ('telegram', 'whatsapp', 'slack')`,
       [organizationId, conversationId],
     );
     return row ? this.mapper.toChannelChat(row) : null;

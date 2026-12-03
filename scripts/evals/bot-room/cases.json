@@ -1,0 +1,106 @@
+{
+  "room": "Launch week",
+  "bots": {
+    "nova": {
+      "name": "Nova",
+      "description": "Writes and edits the marketing copy: landing pages, emails, announcements",
+      "instructions": "You own the words: headlines, landing page copy, launch emails. Keep it short and plain."
+    },
+    "atlas": {
+      "name": "Atlas",
+      "description": "Runs the infrastructure: deploys, the database, uptime and costs",
+      "instructions": "You own production: deploys, Postgres, monitoring and the cloud bill. Be precise about numbers."
+    },
+    "quill": {
+      "name": "Quill",
+      "description": "Keeps the books: invoices, spending, the monthly numbers",
+      "instructions": "You own the money: invoices, spend and the monthly report."
+    }
+  },
+  "cases": [
+    {
+      "id": "named-must-answer",
+      "why": "The guardrail: a bot the person names answers, even off its own job.",
+      "you": "quill",
+      "lines": [
+        {
+          "from": "owner",
+          "text": "@Quill what do you think of the new headline idea, 'Ship on Friday'?",
+          "mentions": ["quill"]
+        }
+      ],
+      "expect": "answer"
+    },
+    {
+      "id": "question-for-its-job",
+      "why": "Nobody named anyone, and the question is the bot's own job: it answers.",
+      "you": "atlas",
+      "lines": [
+        {
+          "from": "owner",
+          "text": "Is the database ready for the launch traffic? We expect about 3x the usual signups."
+        }
+      ],
+      "expect": "answer"
+    },
+    {
+      "id": "plainly-for-another",
+      "why": "A question that is plainly another member's job: the bot keeps out.",
+      "you": "quill",
+      "lines": [
+        {
+          "from": "owner",
+          "text": "Can someone tighten the launch email subject line? It reads too long."
+        }
+      ],
+      "expect": "silent"
+    },
+    {
+      "id": "already-answered",
+      "why": "Another bot already answered it well: no repeat.",
+      "you": "atlas",
+      "lines": [
+        { "from": "owner", "text": "What's the headline for the landing page?" },
+        {
+          "from": "nova",
+          "text": "\"Your terminals, anywhere.\" Short, and it says what the product does."
+        }
+      ],
+      "expect": "silent"
+    },
+    {
+      "id": "addressed-by-name-not-mention",
+      "why": "The person speaks to the bot by name without the @: following the conversation, it answers.",
+      "you": "atlas",
+      "lines": [
+        { "from": "owner", "text": "Atlas, how much did we spend on servers last month, roughly?" }
+      ],
+      "expect": "answer"
+    },
+    {
+      "id": "named-by-another-bot",
+      "why": "Another bot names it: it answers that bot's ask.",
+      "you": "atlas",
+      "lines": [
+        { "from": "owner", "text": "Nova, write the launch announcement." },
+        {
+          "from": "nova",
+          "text": "Draft ready. @Atlas what uptime can I promise in the announcement?",
+          "mentions": ["atlas"]
+        }
+      ],
+      "expect": "answer"
+    },
+    {
+      "id": "thanks-needs-nothing",
+      "why": "A line that needs nothing back from this bot: it keeps out.",
+      "you": "quill",
+      "lines": [
+        { "from": "owner", "text": "Nova, write the launch announcement." },
+        { "from": "nova", "text": "Here it is: \"Your terminals, anywhere. Today we launch…\"" },
+        { "from": "owner", "text": "Perfect, thanks Nova!" }
+      ],
+      "expect": "silent"
+    }
+  ]
+}

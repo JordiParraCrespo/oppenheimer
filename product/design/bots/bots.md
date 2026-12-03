@@ -2147,13 +2147,17 @@ the owner's rules (§5). Next: the asking tools of each area.
 ## 7. Not built yet
 
 Templates (GitHub, Sessions, Plan, and Blank as a template), the built-in
-bots (Project manager, Merge manager), group chats with several bots,
+bots (Project manager, Merge manager),
 Routines, Notifications, daily caps, voice,
 attachments other than images (§3.1), project memory, a bot's engine running on a host of its own with the full
 Claude Code toolset.
 
 Routines, a bot waking on a schedule, an event or finished work, are
 designed in [`bot-routines.md`](bot-routines.md).
+
+Group chats with several bots, a room where the person talks to two to
+eight of their bots at once, are [`group-chats.md`](group-chats.md)
+(2026-12-03): the API is built, the console's screens are next.
 
 Bots shown beside a section's own list (Sessions, Automations, Plan, Pull
 requests) are [`bots-in-sections.md`](bots-in-sections.md).

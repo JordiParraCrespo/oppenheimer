@@ -150,6 +150,7 @@ describe('BotNoticeToolsFactory', () => {
       'telegram',
       'whatsapp',
       'slack',
+      'group_chat',
     ]);
   });
 });

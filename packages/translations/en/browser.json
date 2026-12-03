@@ -715,7 +715,9 @@
       "BOTS_050": "That key is gone. Refresh to see the provider's keys.",
       "BOTS_051": "That follow-up is gone. Refresh to see the bot's follow-ups.",
       "BOTS_052": "Google Places is busy. Try again in a moment.",
-      "BOTS_053": "The weather service is busy. Try again in a moment."
+      "BOTS_053": "The weather service is busy. Try again in a moment.",
+      "BOTS_054": "That group chat no longer exists.",
+      "BOTS_055": "That bot can't be in this group chat."
     },
     "notFound": {
       "title": "That page does not exist",

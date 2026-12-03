@@ -1150,8 +1150,8 @@ export interface BotGoal {
  * session the bot is subscribed to, a goal it set itself, a loop's run, a
  * message of yours to the bot on a channel (your Telegram bot, or your spare
  * WhatsApp number), or your ask of it on GitHub: a mention in a comment, or a
- * `bot:<name>` label; or a look the bot asked for with `check_back`, at work
- * it delegated or waits on.
+ * `bot:<name>` label; a look the bot asked for with `check_back`, at work
+ * it delegated or waits on; or a line in a group chat it is a member of.
  */
 export const BOT_TURN_ORIGINS = [
   'message',
@@ -1166,12 +1166,13 @@ export const BOT_TURN_ORIGINS = [
   'slack',
   'github',
   'check_back',
+  'group_chat',
 ] as const;
 export type BotTurnOrigin = (typeof BOT_TURN_ORIGINS)[number];
 
 /**
  * The turns a person is waiting on: one they started by writing (in the
- * console, on Telegram, WhatsApp or Slack), or by deciding a card. A routine's
+ * console, in a group chat, on Telegram, WhatsApp or Slack), or by deciding a card. A routine's
  * run, a wake and a goal's continuation run with nobody there, so a tool
  * that needs someone to answer is not offered on them.
  */
@@ -1182,6 +1183,7 @@ export const BOT_ATTENDED_ORIGINS = [
   'telegram',
   'whatsapp',
   'slack',
+  'group_chat',
 ] as const satisfies readonly BotTurnOrigin[];
 
 /**

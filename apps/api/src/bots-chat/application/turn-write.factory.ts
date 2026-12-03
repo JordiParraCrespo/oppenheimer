@@ -37,10 +37,11 @@ export class TurnWriteFactory {
 
   /**
    * The turn's status on the bot's stream (running, or how it ended). The
-   * stream is the console chat's, so a channel's turn is not announced there.
+   * stream is the console chat's, so a channel's turn is not announced there;
+   * a group chat's is, so the room the console shows knows who is answering.
    */
   async announce(turn: BotTurnEntity): Promise<void> {
-    if (!turn.inConsole) return;
+    if (!turn.inConsole && turn.origin !== 'group_chat') return;
     await this.stream.publish(turn.botId, { type: 'turn', turnId: turn.id, status: turn.status });
   }
 
