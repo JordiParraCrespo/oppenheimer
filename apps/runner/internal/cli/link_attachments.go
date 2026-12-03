@@ -207,7 +207,7 @@ func classifyTerminalInput(frame []byte) (human, submitted bool) {
 	if len(stripped) == 0 {
 		return false, false
 	}
-	return true, bytes.IndexAny(stripped, "\r\n") >= 0
+	return true, bytes.ContainsAny(stripped, "\r\n")
 }
 
 // noteInteraction reports throttled human terminal keystrokes as
