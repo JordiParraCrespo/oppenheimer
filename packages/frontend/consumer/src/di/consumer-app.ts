@@ -3,7 +3,7 @@ import type { ArtifactsRepository } from '../modules/artifacts';
 import { ArtifactsModule } from '../modules/artifacts';
 import type { AutomationsRepository } from '../modules/automations';
 import { AutomationsModule } from '../modules/automations';
-import type { BotsRepository } from '../modules/bots';
+import type { BotGroupChatsRepository, BotsRepository } from '../modules/bots';
 import { BotsModule } from '../modules/bots';
 import type { CalendarRepository } from '../modules/calendar';
 import { CalendarModule } from '../modules/calendar';
@@ -122,6 +122,11 @@ export class ConsumerApp {
   /** The Employees section: bots, their sidebar groups, their soul and instructions, their memory. */
   get bots(): BotsRepository {
     return this.kernel.container.get(TOKENS.BotsRepository);
+  }
+
+  /** The reader's group chats with several of their bots: the rooms and their lines. */
+  get botGroupChats(): BotGroupChatsRepository {
+    return this.kernel.container.get(TOKENS.BotGroupChatsRepository);
   }
 
   /** Pull requests on GitHub: the queue, a briefing, reviews and merges in the user's name, analytics. */

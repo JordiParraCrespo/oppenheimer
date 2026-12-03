@@ -89,6 +89,11 @@ describe('BotStream', () => {
     );
     source.emit('bot', JSON.stringify({ type: 'turn', turnId: 't1', status: 'completed' }));
     source.emit('bot', JSON.stringify({ type: 'message', turnId: 't1', messageId: 'm1' }));
+    // A group chat's room has no stream of its own: it hears its lines on its members'.
+    source.emit(
+      'bot',
+      JSON.stringify({ type: 'group_chat_line', groupChatId: 'g1', lineId: 'l1' }),
+    );
     source.emit('bot', '{not json');
     source.emit('bot', JSON.stringify({ type: 'turn', turnId: 't1', status: 'exploded' }));
     source.emit('bot', JSON.stringify({ type: 'text', turnId: 't1' }));
@@ -98,6 +103,7 @@ describe('BotStream', () => {
       'snapshot',
       'turn',
       'message',
+      'group_chat_line',
     ]);
   });
 

@@ -37,6 +37,15 @@ export {
   type WorkspaceBotApprovalEntity,
   type WorkspaceBotNoticeEntity,
 } from './bot-conversation.entity';
+export {
+  BotGroupChatEntity,
+  BotGroupChatLineEntity,
+  type BotGroupChatTranscript,
+} from './bot-group-chat.entity';
+export {
+  BotGroupChatsRepository,
+  type UpdateBotGroupChatInput,
+} from './bot-group-chats.repository';
 export { type BotGroupSection, botGroupSections, botMatchesQuery } from './bot-group-sections';
 export type {
   BotPermissionRule,

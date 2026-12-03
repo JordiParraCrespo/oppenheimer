@@ -70,6 +70,21 @@ export {
   useSubmitBotForm,
 } from './bot-forms.queries';
 export { useBotGoal, useClearBotGoal, useResumeBotGoal } from './bot-goal.queries';
+export {
+  type BotGroupChatLiveStatus,
+  type CreateBotGroupChatVariables,
+  type PostBotGroupChatLineVariables,
+  type UpdateBotGroupChatVariables,
+  useBotGroupChatLive,
+  useCreateBotGroupChat,
+  useDeleteBotGroupChat,
+  useLoadOlderBotGroupChatLines,
+  usePostBotGroupChatLine,
+  useSuspenseBotGroupChat,
+  useSuspenseBotGroupChatLines,
+  useSuspenseBotGroupChats,
+  useUpdateBotGroupChat,
+} from './bot-group-chats.queries';
 export { useBotLoop, useClearBotLoop } from './bot-loop.queries';
 export {
   type AddBotPermissionRuleVariables,

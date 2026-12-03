@@ -7,6 +7,7 @@ export const TOKENS = {
   ArtifactsRepository: Symbol.for('ArtifactsRepository'),
   AutomationsRepository: Symbol.for('AutomationsRepository'),
   BotsRepository: Symbol.for('BotsRepository'),
+  BotGroupChatsRepository: Symbol.for('BotGroupChatsRepository'),
   HostsRepository: Symbol.for('HostsRepository'),
   HostsService: Symbol.for('HostsService'),
   InboxRepository: Symbol.for('InboxRepository'),

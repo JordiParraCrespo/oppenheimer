@@ -59,6 +59,13 @@ export const botsKeys = {
   // Which bots are working and which wait on you (the sidebar's shimmer and
   // amber dot), announced by `botTurn.changed` and `botApproval.changed`.
   activity: () => [...botsKeys.all, 'activity'] as const,
+  // The reader's group chats (rooms with several bots): apart from the
+  // sidebar's groups, which are folders of bots.
+  groupChats: () => [...botsKeys.all, 'group-chat'] as const,
+  groupChatList: () => [...botsKeys.groupChats(), 'list'] as const,
+  groupChatDetails: () => [...botsKeys.groupChats(), 'detail'] as const,
+  groupChat: (id: string) => [...botsKeys.groupChatDetails(), id] as const,
+  groupChatLines: (id: string) => [...botsKeys.groupChat(id), 'lines'] as const,
   groups: () => [...botsKeys.all, 'group'] as const,
   groupLists: () => [...botsKeys.groups(), 'list'] as const,
   groupList: () => [...botsKeys.groupLists()] as const,

@@ -99,4 +99,15 @@ export const BotsErrors = {
     message: 'Failed to save what titles and briefs run on',
   },
   FETCH_FOLLOW_UPS_FAILED: { code: 'BOTS_CLIENT_064', message: 'Failed to load the follow-ups' },
+  FETCH_GROUP_CHATS_FAILED: { code: 'BOTS_CLIENT_065', message: 'Failed to load the group chats' },
+  SAVE_GROUP_CHAT_FAILED: { code: 'BOTS_CLIENT_066', message: 'Failed to save the group chat' },
+  DELETE_GROUP_CHAT_FAILED: {
+    code: 'BOTS_CLIENT_067',
+    message: 'Failed to delete the group chat',
+  },
+  FETCH_GROUP_CHAT_LINES_FAILED: {
+    code: 'BOTS_CLIENT_068',
+    message: 'Failed to load the group chat',
+  },
+  POST_GROUP_CHAT_LINE_FAILED: { code: 'BOTS_CLIENT_069', message: 'Failed to send the message' },
 } as const satisfies Record<string, ErrorDefinition>;
