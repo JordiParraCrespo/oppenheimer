@@ -1,8 +1,7 @@
 import { addDays } from '@oppenheimer/frontend-web';
 
 /**
- * A day's To do order, kept on this device as Plan's sidebar order is: a
- * list of task ids per day. A day's rows are pinned where they are first
+ * A day's To do order, kept on this device: a list of task ids per day. A day's rows are pinned where they are first
  * drawn (`useTodoOrder`), and a drag reorders them; a task the stored order
  * does not name yet (added or due since) is drawn after the ones it does.
  */

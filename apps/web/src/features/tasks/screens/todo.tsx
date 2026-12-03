@@ -15,7 +15,7 @@ import { TodoSchedule } from '../sections/todo-schedule';
 const todo = getRouteApi('/_authenticated/plan/todo');
 
 /**
- * Plan's To do (the 2026-11-08 `Tasks` frame): the day's header, the Project
+ * Plan's To do: the day's header, the Project
  * filter with Add tasks and Include overdue at the end of its row, the row
  * that adds a task to the day, then the day's tasks, each a card. A row
  * opens its task here (`?task=<task>`), so saving it leaves you on the day,
