@@ -327,7 +327,7 @@
   CLI. Effort is the model's own levels, under its CLI's names; a model
   that has no notion of effort hides the control. **Chips remember the
   last choice, the permission level included**: New session opens on
-  `auto` ("Auto", named "Approve for me" until 2026-11-27; Claude Code's accept-edits mode) the first
+  `auto` ("Auto", named "Approve for me" until 2026-11-27; each agent's own auto mode where it has one, Claude Code's and Antigravity's included) the first
   time and on the last level picked after that (changed 2026-10-14; it
   opened on `full` and never remembered the level). The console always sends the level; a request that
   names none (an API token, an automation) is launched on `ask`, the
