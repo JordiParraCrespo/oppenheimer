@@ -1,3 +1,4 @@
+import type { BotEntity } from '@oppenheimer/frontend-consumer';
 import { useBots } from '@oppenheimer/frontend-consumer/react';
 import { useCommandMenu } from '@oppenheimer/frontend-web';
 import { mentionedDraft, mentionQuery, mentionRows } from '@/features/bots/lib/mention-menu';
@@ -11,7 +12,7 @@ import { mentionedDraft, mentionQuery, mentionRows } from '@/features/bots/lib/m
 export function useMentionMenu(botId: string, draft: string, setDraft: (next: string) => void) {
   const query = mentionQuery(draft);
   const { data: bots } = useBots({ enabled: query !== null });
-  return useCommandMenu({
+  return useCommandMenu<BotEntity, { bots: BotEntity[] }>({
     draft,
     query,
     rowsFor: (typed) => ({ bots: mentionRows(bots ?? [], botId, typed) }),
