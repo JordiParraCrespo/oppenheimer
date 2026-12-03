@@ -9,26 +9,12 @@
  * signature Gemini puts on a tool call goes back on that call, which the
  * SDK's stream alone drops.
  */
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { BotEngineEvent } from '../../bot-engine';
 import { GeminiBotEngine } from '../gemini-bot-engine';
+import { TURN_MS, useLocalModelServer } from './local-model-server.spec-support';
 
 const KEY = 'gemini-key-placeholder-0123456789';
-
-/**
- * The SDK's cold import, paid once in `beforeAll`: under a parallel run it can
- * take longer than a turn's own abort signal.
- */
-const SDK_IMPORT_MS = 120_000;
-const TURN_MS = 30_000;
-
-beforeAll(async () => {
-  await Promise.all([import('@openai/agents'), import('openai')]);
-}, SDK_IMPORT_MS);
-
-type ChatRequest = { url?: string; authorization?: string; body: Record<string, unknown> };
 
 /** Chunks as the SSE body Chat Completions streams them in, ending in usage and `[DONE]`. */
 function stream(id: string, deltas: Record<string, unknown>[], finish: string): string {
@@ -66,36 +52,7 @@ const answer = stream(
   'stop',
 );
 
-let server: Server;
-let baseUrl: string;
-let requests: ChatRequest[];
-let replies: string[];
-
-beforeEach(async () => {
-  requests = [];
-  replies = [callTool, answer];
-  server = createServer((req, res) => {
-    let body = '';
-    req.on('data', (chunk) => {
-      body += chunk;
-    });
-    req.on('end', () => {
-      requests.push({
-        url: req.url,
-        authorization: req.headers.authorization,
-        body: JSON.parse(body),
-      });
-      res.writeHead(200, { 'content-type': 'text/event-stream' });
-      res.end(replies.shift());
-    });
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1beta/openai/`;
-});
-
-afterEach(async () => {
-  await new Promise((resolve) => server.close(resolve));
-});
+const local = useLocalModelServer('/v1beta/openai/', () => [callTool, answer]);
 
 describe('GeminiBotEngine on the Agents SDK', () => {
   // What breaks this: the engine left in Responses mode, which the Gemini
@@ -107,7 +64,7 @@ describe('GeminiBotEngine on the Agents SDK', () => {
       for await (const event of new GeminiBotEngine().run({
         provider: 'gemini',
         apiKey: KEY,
-        baseUrl,
+        baseUrl: local.baseUrl,
         model: 'model-placeholder',
         effort: 'medium',
         cacheKey: 'conversation-placeholder',
@@ -128,8 +85,8 @@ describe('GeminiBotEngine on the Agents SDK', () => {
         events.push(event);
       }
 
-      expect(requests).toHaveLength(2);
-      for (const request of requests) {
+      expect(local.requests).toHaveLength(2);
+      for (const request of local.requests) {
         expect(request.url).toBe('/v1beta/openai/chat/completions');
         expect(request.authorization).toBe(`Bearer ${KEY}`);
         expect(request.body).toMatchObject({
@@ -140,7 +97,7 @@ describe('GeminiBotEngine on the Agents SDK', () => {
       }
       // Gemini refuses the step after a tool call whose signature did not come back.
       const replayed = (
-        requests[1].body.messages as { role: string; tool_calls?: unknown[] }[]
+        local.requests[1].body.messages as { role: string; tool_calls?: unknown[] }[]
       ).find((message) => message.role === 'assistant' && message.tool_calls);
       expect(replayed?.tool_calls).toEqual([
         expect.objectContaining({
@@ -148,7 +105,7 @@ describe('GeminiBotEngine on the Agents SDK', () => {
           extra_content: { google: { thought_signature: 'signature-placeholder' } },
         }),
       ]);
-      expect(requests[1].body.messages).toContainEqual({
+      expect(local.requests[1].body.messages).toContainEqual({
         role: 'tool',
         tool_call_id: 'call_1',
         content: '13:37 UTC',
