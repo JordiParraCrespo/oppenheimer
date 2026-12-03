@@ -14,6 +14,21 @@
 - Config from the **root `.env`** via `import.meta.env` (`envDir` in
   `vite.config.ts` points at the repo root; a `.env` here is not read)
 
+## Before you change what a person sees
+
+Use the `interface-design` skill: list the screen's states and its words
+before the markup, and check the diff against its list before you commit.
+What it catches most:
+
+- every state drawn, not only the one asked about: first use, emptied,
+  filtered to nothing, loading, failed, not allowed;
+- a disabled or refused control says why and what to do, in visible text;
+- an empty search shows the query and a way out; results show what matched;
+- buttons name their result; no "Please", "Oops", "Click", "Learn more";
+- no decoration nothing drives (eyebrows, emoji, badges, gradients, arrows).
+
+The standard is [`.agents/rules/interface-design.md`](../../.agents/rules/interface-design.md).
+
 ## Where code goes
 
 - A screen → `src/features/<module>/screens/`, mounted by a route under 120 lines.

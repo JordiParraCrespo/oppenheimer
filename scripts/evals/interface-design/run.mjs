@@ -88,6 +88,7 @@ function parseArgs(argv) {
     else if (arg === '--timeout') args.timeout = Number(argv[++i]);
     else if (arg === '--trials') args.trials = Number(argv[++i]);
     else if (arg === '--keep') args.keep = true;
+    else if (arg === '--read-rule') args.readRule = true;
     else if (arg === '--grade') args.report = argv[++i];
     else throw new Error(`Unknown argument: ${arg}`);
   }
@@ -221,10 +222,12 @@ function runAgent(dir, prompt, { model, timeout }) {
   );
   const events = parseStream(result.stdout);
   const final = events.findLast((event) => event.type === 'result');
-  const reads = events
+  const uses = events
     .filter((event) => event.type === 'assistant')
     .flatMap((event) => event.message?.content ?? [])
-    .filter((block) => block.type === 'tool_use' && block.name === 'Read')
+    .filter((block) => block.type === 'tool_use');
+  const reads = uses
+    .filter((block) => block.name === 'Read')
     .map((block) => String(block.input?.file_path ?? ''));
   return {
     ok: result.ok,
@@ -232,7 +235,12 @@ function runAgent(dir, prompt, { model, timeout }) {
     cost_usd: final?.total_cost_usd,
     turns: final?.num_turns,
     result: final?.result ?? result.out.slice(-3000),
-    readRule: reads.some((path) => /interface-design\.md$/.test(path)),
+    readRule:
+      reads.some((path) => /interface-design(\.md|\/SKILL\.md)$/.test(path)) ||
+      uses.some(
+        (block) =>
+          block.name === 'Skill' && /interface-design/.test(String(block.input?.skill ?? '')),
+      ),
   };
 }
 
@@ -282,13 +290,16 @@ function findTells(diff) {
   return found;
 }
 
-function judge(testCase, change, model) {
+function judge(testCase, change, model, dir) {
   const diff =
     change.diff.length > DIFF_LIMIT
       ? `${change.diff.slice(0, DIFF_LIMIT)}\n[diff cut at ${DIFF_LIMIT} characters]`
       : change.diff;
   const rubric = testCase.rubric.map((line, i) => `${i + 1}. ${line}`).join('\n');
-  const prompt = `You grade a change an engineer made to a web console, against a rubric. Judge only from the diff; do not guess at code you cannot see, and when the diff does not show a line is met, it is not met.
+  const where = dir
+    ? 'The repository is your working directory, with the change applied: read the files the diff uses (an existing dialog it reuses, a component it renders, a translation key it reads) before you judge a line on them. Do not edit anything.'
+    : 'Judge only from the diff.';
+  const prompt = `You grade a change an engineer made to a web console, against a rubric. ${where} Do not guess: when neither the diff nor the files show a line is met, it is not met.
 
 The task they were given:
 ${testCase.task}
@@ -302,10 +313,16 @@ ${diff || '(no change)'}
 \`\`\`
 
 Answer with JSON only, no prose and no code fence: {"lines":[{"n":1,"met":true,"why":"one short sentence citing the diff"}, ...]} with one entry per rubric line, in order.`;
-  const result = run('claude', ['-p', prompt, '--model', model, '--output-format', 'json'], ROOT, {
-    timeoutMs: 10 * 60_000,
-    env: childEnv(),
-  });
+  const tools = dir ? ['--allowedTools', 'Read,Grep,Glob'] : [];
+  const result = run(
+    'claude',
+    ['-p', prompt, '--model', model, '--output-format', 'json', ...tools],
+    dir ?? ROOT,
+    {
+      timeoutMs: 10 * 60_000,
+      env: childEnv(),
+    },
+  );
   let text = '';
   try {
     text = JSON.parse(result.stdout).result ?? '';
@@ -401,6 +418,7 @@ async function main() {
   const dir = join(tmpdir(), `interface-eval-${Date.now()}`);
   const report = {
     ref: args.ref,
+    readRule: Boolean(args.readRule),
     model: args.model,
     judge: args.judge,
     prompt,
@@ -417,11 +435,14 @@ async function main() {
         log(
           `\n▶ ${testCase.id}${args.trials > 1 ? ` #${trial}` : ''}: ${args.model} at ${args.ref}…`,
         );
-        const agent = runAgent(dir, prompt.replace('{task}', testCase.task), args);
+        const task = args.readRule
+          ? `Before you start, read .agents/rules/interface-design.md and follow it.\n\n${testCase.task}`
+          : testCase.task;
+        const agent = runAgent(dir, prompt.replace('{task}', task), args);
         const change = changeOf(dir, base);
         const entry = { id: testCase.id, trial, agent, change };
         entry.tells = findTells(change.diff);
-        entry.rubric = judge(testCase, change, args.judge);
+        entry.rubric = judge(testCase, change, args.judge, dir);
         entry.grade = grade(entry);
         printEntry(entry);
         report.cases.push(entry);
