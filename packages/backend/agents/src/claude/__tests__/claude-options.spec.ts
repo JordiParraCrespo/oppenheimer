@@ -57,6 +57,7 @@ describe('claudeEnv', () => {
   // What breaks this: a Claude turn compacting only near the model's whole
   // window (a million tokens on some), while the other engines fold at
   // compactionThreshold, now that a turn has no step limit to keep it small.
+  // Claude Code takes the smaller of the window it is told and the model's.
   it('has Claude Code compact at the same point as the other engines', () => {
     const env = claudeEnv(
       { provider: 'anthropic', apiKey: 'sk-placeholder', model: 'm', contextWindow: 1_000_000 },
@@ -65,7 +66,23 @@ describe('claudeEnv', () => {
     );
     const window = Number(env.CLAUDE_CODE_AUTO_COMPACT_WINDOW);
     const percent = Number(env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE);
-    expect((window * percent) / 100).toBe(compactionThreshold(1_000_000));
+    for (const model of [1_000_000, 200_000]) {
+      expect(Math.floor((Math.min(window, model) * percent) / 100)).toBe(
+        compactionThreshold(model),
+      );
+    }
+    expect(env.CLAUDE_CODE_MAX_CONTEXT_TOKENS).toBeUndefined();
+  });
+
+  // What breaks this: a GLM turn folding within the window Claude Code
+  // assumes for a model it does not recognize, far below GLM's own.
+  it('tells Claude Code the window of a GLM model, which it does not know', () => {
+    const env = claudeEnv(
+      { provider: 'glm', apiKey: 'sk-placeholder', model: 'm', contextWindow: 1_000_000 },
+      scratchDirs('/scratch'),
+      {},
+    );
+    expect(env.CLAUDE_CODE_MAX_CONTEXT_TOKENS).toBe('1000000');
   });
 });
 

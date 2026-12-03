@@ -340,6 +340,27 @@ export function botModelOf(provider: BotProvider, model: string | null): BotMode
 }
 
 /**
+ * The context window, in tokens a request may send, of the bot models whose
+ * engine cannot say it: the OpenAI engine reports none, and Claude Code does
+ * not know GLM's. A model not listed compacts against the smallest window a
+ * provider offers. Each is the provider's published figure (2026-12-03):
+ * GPT-6.2 Sol's input cap on Google Cloud's model card, Grok 4.7's on
+ * Oracle's, GLM-5.3's in z.ai's guide. Anthropic's models are Claude Code's
+ * to know.
+ */
+const BOT_MODEL_CONTEXT_WINDOWS: Readonly<Record<string, number>> = Object.freeze({
+  'gpt-6.2-sol': 922_000,
+  'grok-4.7': 500_000,
+  'glm-5.3': 1_000_000,
+});
+
+/** The context window of `model` on `provider` when the catalog knows it; `null` is the provider's default. */
+export function botModelContextWindow(provider: BotProvider, model: string | null): number | null {
+  const id = botModelOf(provider, model)?.id;
+  return (id && BOT_MODEL_CONTEXT_WINDOWS[id]) || null;
+}
+
+/**
  * The effort a bot on `provider` and `model` records for `requested`: the level
  * when that model offers it, else none (Auto, which `botTurnEffort` resolves).
  */

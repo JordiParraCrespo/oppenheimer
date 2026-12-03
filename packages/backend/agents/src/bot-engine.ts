@@ -137,8 +137,9 @@ export interface BotTurnRequest {
   maxSteps?: number;
   /**
    * The model's context window in tokens, when the caller knows it. Mid-turn
-   * compaction reads it against `BOT_COMPACTION_WINDOW`, whichever is
-   * smaller (`compactionThreshold`).
+   * compaction takes its share of it, up to `BOT_COMPACTION_MAX_TOKENS`
+   * (`compactionThreshold`). Claude Code knows an Anthropic model's own and
+   * is told this one only for GLM, which it does not recognize.
    */
   contextWindow?: number | null;
   /**
@@ -397,12 +398,19 @@ export abstract class BotEngine {
 }
 
 /**
- * The window a turn compacts against, whatever the model's own: a bot's turn
- * stays small enough to be quick and cheap on every call, and the summary
- * between turns keeps what matters (since 2026-11-09; from Codex, Grok Bot and
- * OpenClaw, which compact at 90%, 70% and 75% of the model's window).
+ * The most a turn holds before it compacts, whatever the model's window: on
+ * a 1M model a turn folds here, where Claude Code's own default does (since
+ * 2026-12-03; it was 70% of 128,000, about 90,000, from 2026-11-09). Past
+ * it every call of a long turn gets slower and dearer, and the model uses
+ * what is far back less well.
  */
-export const BOT_COMPACTION_WINDOW = 128_000;
+export const BOT_COMPACTION_MAX_TOKENS = 400_000;
+
+/**
+ * The window a turn assumes when nobody knows its model's: the smallest a
+ * provider here offers, so a turn never runs past one it cannot see.
+ */
+export const BOT_FALLBACK_WINDOW = 200_000;
 
 /** The share of the window, in percent, past which a turn compacts. */
 export const BOT_COMPACTION_PERCENT = 70;
@@ -412,9 +420,6 @@ export const BOT_COMPACTION_KEEP_TOKENS = 20_000;
 
 /** The tokens past which a turn on a model of `window` compacts. */
 export function compactionThreshold(window: number | null | undefined): number {
-  const capped = Math.min(
-    window && window > 0 ? window : BOT_COMPACTION_WINDOW,
-    BOT_COMPACTION_WINDOW,
-  );
-  return Math.floor((capped * BOT_COMPACTION_PERCENT) / 100);
+  const known = window && window > 0 ? window : BOT_FALLBACK_WINDOW;
+  return Math.min(Math.floor((known * BOT_COMPACTION_PERCENT) / 100), BOT_COMPACTION_MAX_TOKENS);
 }
