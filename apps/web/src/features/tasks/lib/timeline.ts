@@ -3,9 +3,9 @@ import type { MilestoneEntity, TaskEntity } from '@oppenheimer/frontend-consumer
 
 /**
  * The Milestones view's timeline: a row per project that has a milestone with
- * a target date, its share of tasks done, and those milestones in date order.
- * A milestone with no date has no place on a line of days; the cards under
- * the timeline still show it.
+ * an end date, its share of tasks done, and those milestones in date order,
+ * each from its start when it has one. A milestone with no end has no place
+ * on a line of days; the cards under the timeline still show it.
  */
 export function timelineRows(
   projects: readonly { id: string; name: string }[],
@@ -28,6 +28,7 @@ export function timelineRows(
           .map((milestone) => ({
             id: milestone.id,
             name: milestone.name,
+            start: milestone.startDate ?? undefined,
             due: milestone.targetDate as string,
             done: milestone.doneCount,
             total: milestone.totalCount,

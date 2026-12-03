@@ -23,7 +23,8 @@ export type MilestoneFormValues = input<typeof createMilestoneSchema>;
 
 /**
  * New milestone and Edit milestone: the name, the project (a milestone always has
- * one), and a target day with End of month and In 3 months.
+ * one), and the days it runs: a start with Today, and an end with End of month
+ * and In 3 months. Either can be empty; an end before the start is refused.
  */
 export function MilestoneForm({
   values,
@@ -84,6 +85,20 @@ export function MilestoneForm({
         )}
       />
       <div className="grid grid-cols-[96px_1fr] items-center gap-3">
+        <span className="text-sm text-fg-muted">{t('tasks.milestone.start')}</span>
+        <Controller
+          control={control}
+          name="startDate"
+          render={({ field }) => (
+            <DatePicker
+              {...copy}
+              value={field.value ?? null}
+              onValueChange={field.onChange}
+              today={today}
+              quick={[{ label: t('tasks.dates.today'), value: today }]}
+            />
+          )}
+        />
         <span className="text-sm text-fg-muted">{t('tasks.milestone.target')}</span>
         <Controller
           control={control}
@@ -101,6 +116,9 @@ export function MilestoneForm({
             />
           )}
         />
+        {formState.errors.targetDate ? (
+          <FieldError className="col-start-2">{t('tasks.milestone.endBeforeStart')}</FieldError>
+        ) : null}
       </div>
       <ErrorAlert message={error?.message} correlationId={error?.correlationId} />
       <div className="flex items-center gap-2">

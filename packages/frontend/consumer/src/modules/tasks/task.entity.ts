@@ -102,6 +102,9 @@ export class MilestoneEntity {
     public readonly id: string,
     public readonly projectId: string,
     public readonly name: string,
+    /** The day it starts; on or before `targetDate` when both are set. */
+    public readonly startDate: string | null,
+    /** The day it ends. */
     public readonly targetDate: string | null,
     public readonly doneCount: number,
     public readonly totalCount: number,
@@ -146,6 +149,7 @@ export interface TaskMove {
 export interface MilestoneInput {
   name: string;
   projectId: string;
+  startDate?: string | null;
   targetDate?: string | null;
 }
 

@@ -3734,6 +3734,13 @@ export type MilestoneResponseDto = {
     id: string;
     projectId: string;
     name: string;
+    /**
+     * The day it starts; on or before `targetDate` when both are set.
+     */
+    startDate?: string | null;
+    /**
+     * The day it ends.
+     */
     targetDate?: string | null;
     /**
      * Its tasks that are Done.
@@ -3753,12 +3760,14 @@ export type MilestoneResponseDto = {
 export type CreateMilestoneRequest = {
     name: string;
     projectId: string;
+    startDate?: string | null;
     targetDate?: string | null;
 };
 
 export type UpdateMilestoneRequest = {
     name?: string;
     projectId?: string;
+    startDate?: string | null;
     targetDate?: string | null;
     expectedVersion?: number;
 };

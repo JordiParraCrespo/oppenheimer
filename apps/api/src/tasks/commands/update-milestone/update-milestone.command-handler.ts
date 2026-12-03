@@ -37,7 +37,12 @@ export class UpdateMilestoneCommandHandler
         ? await this.filing.activeProject(scope, changes.projectId)
         : undefined;
     milestone.actingAs(actor).expectVersion(changes.expectedVersion);
-    milestone.edit({ name: changes.name, targetDate: changes.targetDate, projectId });
+    milestone.edit({
+      name: changes.name,
+      startDate: changes.startDate,
+      targetDate: changes.targetDate,
+      projectId,
+    });
     const outcome = await this.milestones.save(milestone);
     if (outcome === 'version-conflict') {
       throw new AppError(TaskErrors.VERSION_CONFLICT, {
