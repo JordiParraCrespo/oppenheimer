@@ -9,7 +9,9 @@ import { BotComposer } from '../sections/bot-composer';
  * shut while an `@` is typed, or opening inside an email address; the bot
  * being written to offered as one to tag; Enter sending a half-typed `@xr`
  * instead of picking the bot it names; the pick dropping what was written
- * before the `@`; the bots read before an `@` asks for them.
+ * before the `@`; the bots read before an `@` asks for them; a bot that
+ * shares its name with another picked as the name alone, or a `$` in a
+ * name read as a replacement pattern.
  */
 
 vi.mock('react-i18next', () => ({
@@ -154,5 +156,19 @@ describe('BotComposer’s @ menu', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
     fireEvent.keyDown(field, { key: 'Enter' });
     expect(state.send).toHaveBeenCalledOnce();
+  });
+
+  it('writes the picked bot’s id when another bot shares its name, and a $ in a name as itself', () => {
+    state.bots = [...state.bots, bot('b5', 'Evm Auditor'), bot('b6', 'Cash $& $$')];
+    const field = composer();
+    type(field, 'ask @');
+    const [, second] = screen.getAllByRole('option', {
+      name: 'bots.chat.mention.pick:Evm Auditor',
+    });
+    if (second) fireEvent.click(second);
+    expect(botDraft('b1')).toBe('ask @Evm Auditor (bot b5) ');
+    type(field, 'pay @cash');
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(botDraft('b1')).toBe('pay @Cash $& $$ ');
   });
 });

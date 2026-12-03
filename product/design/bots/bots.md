@@ -1818,6 +1818,8 @@ a name that starts with it first, then one with a word that does, then any
 that holds it. Arrows move, Tab, Enter or a click picks, Escape closes it,
 as the `/` menu does. A pick writes `@<name> ` into the message; the bot
 reads it as which bot to message or ask, and finds its id with `list_bots`.
+Names are not unique, so when another bot shares the picked one's name the
+pick writes its id too, `@<name> (bot <id>) `, the id the person chose.
 
 `message_bot` and `ask_bot` (built 2026-10-18) queue a turn on the other
 bot, opened by an *event* message holding the words, in its `bots` lane

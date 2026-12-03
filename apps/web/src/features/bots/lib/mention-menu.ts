@@ -44,7 +44,19 @@ export function mentionRows<Bot extends MentionableBot>(
     .map((row) => row.bot);
 }
 
-/** The draft once a bot is picked: the `@` being typed becomes `@<name> `. */
-export function mentionedDraft(draft: string, bot: Pick<MentionableBot, 'name'>): string {
-  return draft.replace(/@[^\s@]*$/u, `@${bot.name} `);
+/**
+ * The draft once a bot is picked: the `@` being typed becomes `@<name> `.
+ * Names are not unique, so when another bot shares the picked one's, its id
+ * follows the name (`@Foo (bot <id>) `): the id the person chose, not a
+ * name the bot would have to guess between.
+ */
+export function mentionedDraft(
+  draft: string,
+  bot: Pick<MentionableBot, 'id' | 'name'>,
+  bots: readonly Pick<MentionableBot, 'id' | 'name'>[],
+): string {
+  const shared = bots.some((other) => other.id !== bot.id && other.name === bot.name);
+  const mention = shared ? `@${bot.name} (bot ${bot.id}) ` : `@${bot.name} `;
+  // A function, so a `$&` or `$$` in a name is written as itself.
+  return draft.replace(/@[^\s@]*$/u, () => mention);
 }
