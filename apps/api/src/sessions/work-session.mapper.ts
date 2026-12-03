@@ -76,6 +76,7 @@ export class WorkSessionMapper
     record.launchEffort = fold.launch.effort;
     record.launchEnvironment = fold.launch.environment;
     record.launchTeleport = fold.launch.teleport;
+    record.launchRemoteProject = fold.launch.remoteProject;
     record.closeRequestedAt = fold.closeRequest?.requestedAt ?? null;
     record.closeAcceptsUnpushedWork = fold.closeRequest?.acceptUnpushedWork ?? false;
     record.closeRefusalCode = fold.closeRefusal?.code ?? null;
@@ -184,6 +185,7 @@ export class WorkSessionMapper
         effort: record.launchEffort,
         environment: record.launchEnvironment,
         teleport: record.launchTeleport,
+        remoteProject: record.launchRemoteProject,
       },
       projectId: record.projectId,
       closeRequest: record.closeRequestedAt
@@ -238,6 +240,7 @@ export class WorkSessionMapper
       model: entity.launch.model,
       permission: entity.launch.permission,
       effort: entity.launch.effort,
+      remoteProject: entity.launch.remoteProject,
     };
     dto.state = entity.group(now);
     dto.lifecycle = entity.state;

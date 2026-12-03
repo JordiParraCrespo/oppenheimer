@@ -317,12 +317,17 @@ function launchFrame(
   session: WorkSessionEntity,
   agent: CodingAgentId,
 ): SessionCreateMessage['launch'] {
-  const { model, permission, effort, teleport } = session.launch;
+  const { model, permission, effort, teleport, remoteProject } = session.launch;
+  // An agent run in its vendor's cloud keeps its conversation there, so the
+  // session's id is not sent as one: the runner would look for a transcript
+  // on the host that is never written.
   const conversation = teleport
     ? { teleport }
-    : CODING_AGENTS[agent]?.launch.conversation?.create
-      ? { conversation: session.id }
-      : {};
+    : remoteProject && CODING_AGENTS[agent]?.launch.remote
+      ? { remote: { project: remoteProject } }
+      : CODING_AGENTS[agent]?.launch.conversation?.create
+        ? { conversation: session.id }
+        : {};
   return {
     ...(model ? { model } : {}),
     ...(permission ? { permission } : {}),

@@ -26,6 +26,7 @@ import {
   HOST_CLOUD_AGENT_IDS,
   type HostCloudAgentId,
   isHostCloudAgent,
+  runsRemotely,
   type SessionPermission,
 } from '@oppenheimer/shared/agents';
 import {
@@ -400,6 +401,7 @@ export function toLaunchInput(draft: {
   model: string | null;
   permission: SessionPermission;
   efforts: EffortPicks;
+  remoteAgent?: boolean;
 }): CreateSessionInput['launch'] {
   const controls = launchControlsFor(draft.agent);
   const effort = effortChoiceFor(draft.agent, draft.model, draft.efforts[draft.agent]);
@@ -407,6 +409,7 @@ export function toLaunchInput(draft: {
     model: draft.model,
     ...(controls.permission ? { permission: draft.permission } : {}),
     ...(effort?.chosen ? { effort: effort.value } : {}),
+    ...(draft.remoteAgent && runsRemotely(draft.agent) ? { remote: true } : {}),
   };
 }
 
@@ -477,6 +480,7 @@ export function toCreateInput(
     | 'permission'
     | 'efforts'
     | 'codexEnvironment'
+    | 'remoteAgent'
   >,
   extras: { prompt: string; attachmentIds: readonly string[]; name?: string },
 ): CreateSessionInput | null {
@@ -503,6 +507,8 @@ export function toCreateInput(
     const environment = codexEnvironmentFor({ ...draft, agent });
     return {
       ...common,
+      // A host's cloud already runs at the vendor; nothing to run remotely.
+      launch: toLaunchInput({ ...draft, agent, remoteAgent: false }),
       agent,
       checkouts: [first],
       cloud: true,

@@ -88,6 +88,10 @@ func createInput(m link.SessionCreate, account string) (sessionsapp.CreateInput,
 			Teleport: m.Launch.Teleport,
 		},
 	}
+	// An agent run in its vendor's cloud, this terminal its client.
+	if m.Launch.Remote != nil {
+		in.Launch.RemoteProject = m.Launch.Remote.Project
+	}
 	if m.Folder != "" {
 		if len(m.Checkouts) > 0 || m.Branch != "" {
 			return sessionsapp.CreateInput{}, sessionsdomain.ErrInvalidInput.WithDetail(

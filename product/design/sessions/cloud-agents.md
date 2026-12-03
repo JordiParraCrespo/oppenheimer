@@ -737,6 +737,49 @@ permission picks for a cloud start too; it now passes the model, the effort
 and Auto, which the CLI's `--cloud` forwards to the session it creates (read
 off the CLI, 2.1.333; not run here against a signed-in claude.ai account).
 
+## Antigravity on Remote Agents (2026-12-03)
+
+The owner asked for Antigravity's cloud on their Google AI subscription.
+Google offers two things, and only one of them takes the subscription:
+
+- **Remote Agents** run an `agy` conversation in a Google-managed
+  environment, for Google AI Pro and Ultra subscribers signed in with a
+  personal Google account (not the free plan, AI Plus, Workspace or Cloud
+  accounts). There is no API: the app, antigravity.google.com and the CLI's
+  `agy --remote-agent` (1.4.12 and later) are the only ways in. Code comes
+  from the GitHub repositories, Drive files and uploads a **remote project**
+  holds, never the directory the CLI runs in; nothing is synced back, so the
+  work comes home as the branches and pull requests the agent pushes.
+- **The Gemini API's Antigravity agent** (`antigravity-preview-09-2026` on the
+  Interactions API) runs in a Google-hosted sandbox on a Gemini API key, paid
+  by usage. It does not take the subscription; left for later.
+
+**Built: a remote toggle on an Antigravity host session.** New session's
+foot row shows **Google cloud** beside the permission chip when the agent is
+Antigravity on a host (not a host's cloud, not a vendor's). On, the create
+carries `launch.remote`; the API names the remote project after the session's
+project at that moment and keeps it on the session (`launchRemoteProject`),
+so a restart and a later rename open the same one. The runner starts
+`agy --remote-agent --project=<name>` with the model, effort, permission
+and first task as usual, in the session's terminal, which is the remote
+conversation's client. A runner whose hello does not name `session.remote`
+is refused (`SESSIONS_065`), since it would run the agent on the host.
+
+- **A missing remote project is created**, as the owner decided: the project
+  picked in New session is the default one. Whether `--project=<name>`
+  creates a project agy does not have, or the runner has to, is not yet read
+  off a signed-in CLI; it is the first thing the live check settles.
+- **A restart opens the project, never `--continue`.** With no workspace,
+  `-c` reopens the account's newest remote conversation, which may be another
+  session's. agy prints `agy --remote-agent --conversation=<id>` when it exits;
+  reading that id, so a restart reopens the session's own conversation, is
+  the next step.
+- **No chat view.** The conversation is kept by Google, so the Chat tab reads
+  nothing on the host. The worktree is still made, and stays unused.
+- **Not yet watched live.** Everything above is read off agy 1.5.23's `--help`,
+  its binary and Google's docs; the owner signs in on a host and the toggle is
+  adjusted from what it does.
+
 ## Questions to answer first
 
 1. ~~Does the control plane holding a person's Cursor API key need F23

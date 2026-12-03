@@ -286,6 +286,19 @@ export interface CodingAgentLaunch {
     readonly resume: readonly string[];
   };
   /**
+   * How the agent runs its conversations in its vendor's cloud while the
+   * session's terminal stays the client (Antigravity's Remote Agents,
+   * `agy --remote-agent`), with `<project>` replaced inside its word by the
+   * name of the vendor's remote project the session's project maps to. It replaces
+   * the conversation flags: the cloud keeps the conversation, so the
+   * session's id is not sent and a restart opens the same remote project
+   * again without the first task, never "the last" conversation, which is
+   * the account's and may be another session's.
+   *
+   * Absent: this agent has no remote mode.
+   */
+  readonly remote?: readonly string[];
+  /**
    * Absent: this agent has no notion of approvals (a plain shell). The console
    * hides the permission chip and sends no level, and the session records none.
    */
@@ -920,6 +933,15 @@ export const HOST_CLOUD_AGENT_IDS = [
 ] as const satisfies readonly CodingAgentId[];
 
 export type HostCloudAgentId = (typeof HOST_CLOUD_AGENT_IDS)[number];
+
+/**
+ * Whether a session of `agent` can run its conversations in its vendor's
+ * cloud from the session's terminal (the catalog's `launch.remote`):
+ * Antigravity's Remote Agents.
+ */
+export function runsRemotely(agent: unknown): agent is CodingAgentId {
+  return isCodingAgentId(agent) && CODING_AGENTS[agent].launch.remote !== undefined;
+}
 
 export function isHostCloudAgent(value: unknown): value is HostCloudAgentId {
   return HOST_CLOUD_AGENT_IDS.some((agent) => agent === value);

@@ -819,6 +819,7 @@ export class WorkSessionRepository
                 "agentReport" = $24::jsonb, "notice" = $25::jsonb,
                 "watchedPulls" = $26::jsonb, "sharedFiles" = $27::jsonb,
                 "launchTeleport" = $28, "hidden" = $29, "reportAt" = $30,
+                "launchRemoteProject" = $31,
                 "updatedAt" = now()
           WHERE "id" = $1`,
         [
@@ -852,6 +853,7 @@ export class WorkSessionRepository
           record.launchTeleport,
           record.hidden,
           record.reportAt,
+          record.launchRemoteProject,
         ],
       );
       await this.turns.writeChanged(manager, session);

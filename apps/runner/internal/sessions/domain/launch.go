@@ -53,6 +53,13 @@ type Launch struct {
 	// transcript in the session's folder from then on and keeps its name in
 	// Conversation, which every transcript reader reads it by.
 	TeleportSince time.Time `json:"teleportSince,omitzero"`
+	// RemoteProject is the vendor's remote project the agent runs its
+	// conversations in, with this terminal as their client (Antigravity's
+	// Remote Agents, `agy --remote-agent --project <name>`); "" runs the
+	// agent here. The cloud keeps the conversation, so nothing here names or
+	// reopens one: a restart opens the same remote project again, without the
+	// first task. It is saved, so a restart takes the same form.
+	RemoteProject string `json:"remoteProject,omitempty"`
 	// Prompt is the first task, appended as the trailing positional so it is
 	// in the process's arguments before it starts. It is kept
 	// for restart only and never logged.
@@ -224,6 +231,9 @@ type launchMap struct {
 	// the conversation that left is reopened. Neither names a conversation.
 	teleportStart  []string
 	teleportResume []string
+	// remote runs the agent's conversations in its vendor's cloud, the
+	// terminal their client, `<project>` the remote project's name.
+	remote []string
 }
 
 // launchLevel is one permission or effort level: the argv appended to the
@@ -344,6 +354,12 @@ const (
 // next, down to a fresh conversation with the first task.
 func (l Launch) conversation(m launchMap) conversationArgs {
 	switch {
+	// Run in the vendor's cloud: the cloud keeps the conversation, so the
+	// session's id is never sent, and a restart opens the remote project
+	// again rather than "the last" conversation, which is the account's and
+	// may be another session's. The first task goes with the create only.
+	case l.RemoteProject != "" && m.remote != nil:
+		return conversationArgs{argv: substituteWithin(m.remote, "<project>", l.RemoteProject), prompt: !l.Resume}
 	// Continuing a cloud session: its conversation has a name of its own and
 	// already holds the task, so neither the session's id nor a prompt is
 	// sent; a restart reopens what the teleport left.

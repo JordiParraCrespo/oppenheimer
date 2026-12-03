@@ -11,7 +11,7 @@ function session(lifecycle: SessionEntity['lifecycle'], state: SessionEntity['st
     name: 'Fix the list',
     slug: 'bold-otter',
     agent: 'claude-code',
-    launch: { model: null, permission: null, effort: null },
+    launch: { model: null, permission: null, effort: null, remoteProject: null },
     state,
     lifecycle,
     cwdCheckoutId: null,

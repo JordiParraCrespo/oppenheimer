@@ -54,7 +54,7 @@ export type SessionWindowAgent = z.infer<typeof sessionWindowAgentSchema>;
  * permission level always, its model and effort only when `agent` is the
  * session's agent.
  */
-export const openSessionWindowBodySchema = sessionLaunchSchema.extend({
+export const openSessionWindowBodySchema = sessionLaunchSchema.omit({ remote: true }).extend({
   agent: sessionWindowAgentSchema.optional(),
   /**
    * The agent's first task, bounded as a new session's (trimmed, 2 KB of

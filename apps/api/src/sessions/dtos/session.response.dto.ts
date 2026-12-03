@@ -114,6 +114,15 @@ export class SessionLaunchResponseDto {
     description: 'How hard the agent may think. Null leaves the agent its own default.',
   })
   effort!: SessionEffortDto | null;
+
+  @ApiProperty({
+    description:
+      "The vendor's remote project the agent runs its conversations in, with the session's terminal as their client (Antigravity's Remote Agents, `agy --remote-agent`): the session's project's name when it was created. Null runs the agent on the host.",
+    nullable: true,
+    type: String,
+    example: 'Payments',
+  })
+  remoteProject!: string | null;
 }
 
 /**

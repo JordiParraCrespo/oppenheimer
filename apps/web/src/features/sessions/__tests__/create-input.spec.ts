@@ -21,6 +21,7 @@ const draft: NewSessionDraft = {
   permission: 'auto',
   efforts: {},
   codexEnvironment: null,
+  remoteAgent: false,
 };
 
 const extras = { prompt: 'Fix it', attachmentIds: [] };
@@ -219,5 +220,22 @@ describe('toStartCloudInput', () => {
       agent: 'claude-code',
       cloud: true,
     });
+  });
+});
+
+// Antigravity's Remote Agents is asked for on the launch only for an agent
+// that has a remote mode, and never for a host's cloud, which already runs at
+// the vendor: a stray `remote` would have the API refuse the create.
+const EXTRAS = { prompt: 'Fix the picker', attachmentIds: [] };
+
+describe('the remote agent', () => {
+  it('rides the launch of an agent that can run remotely, and no other', () => {
+    expect(
+      toCreateInput({ ...draft, agent: 'antigravity', remoteAgent: true }, EXTRAS)?.launch?.remote,
+    ).toBe(true);
+    expect(toCreateInput({ ...draft, remoteAgent: true }, EXTRAS)?.launch?.remote).toBeUndefined();
+    expect(
+      toCreateInput({ ...draft, agent: 'antigravity', remoteAgent: false }, EXTRAS)?.launch?.remote,
+    ).toBeUndefined();
   });
 });

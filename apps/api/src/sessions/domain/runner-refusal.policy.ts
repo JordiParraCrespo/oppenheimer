@@ -5,13 +5,16 @@ import { HOST_CLOUD_CAPABILITIES, type RunnerCapability } from '@oppenheimer/sha
 import { SessionErrors } from './sessions.errors';
 
 /**
- * What is about to be sent: the agent to start, where it runs, and the cloud
- * session it continues (`launch.teleport`), if any.
+ * What is about to be sent: the agent to start, where it runs, the cloud
+ * session it continues (`launch.teleport`), if any, and the vendor's remote
+ * project its agent runs in (`launch.remoteProject` on a stored session,
+ * `remote` on a create, whose project's name is read after this is asked).
  */
 export interface RunnerLaunch {
   agent: string;
   place: SessionPlace;
-  launch?: { teleport: string | null };
+  launch?: { teleport: string | null; remoteProject?: string | null };
+  remote?: boolean;
 }
 
 /**
@@ -58,7 +61,9 @@ interface RunnerNeed {
  * `HOST_CLOUD_CAPABILITIES` (it would open a terminal, or refuse the agent).
  * And a launch that continues a cloud session needs `session.teleport`: an
  * older runner drops the field and starts an empty conversation instead. A
- * new demand is one more entry here.
+ * launch whose agent runs in its vendor's cloud needs `session.remote`: an
+ * older runner would run the agent on the host instead. A new demand is one
+ * more entry here.
  */
 function launchNeeds(launch: RunnerLaunch): RunnerNeed[] {
   const needs: RunnerNeed[] = [];
@@ -78,6 +83,12 @@ function launchNeeds(launch: RunnerLaunch): RunnerNeed[] {
     needs.push({
       capability: 'session.teleport',
       refusal: SessionErrors.TELEPORT_UNSUPPORTED_BY_RUNNER,
+    });
+  }
+  if (launch.remote || launch.launch?.remoteProject) {
+    needs.push({
+      capability: 'session.remote',
+      refusal: SessionErrors.REMOTE_UNSUPPORTED_BY_RUNNER,
     });
   }
   return needs;
@@ -111,7 +122,7 @@ export function runnerTakesPlace(
  * `FOLDER_UNSUPPORTED_BY_RUNNER`; with no live link (`capabilities` null) it is
  * not refused here, and the dispatch answers `not_supported` by the same rule
  * (`runnerTakesPlace`) when the runner says hello. Every other demand of
- * `launchNeeds` is refused the same way (`CLOUD_…`, `TELEPORT_UNSUPPORTED_BY_RUNNER`).
+ * `launchNeeds` is refused the same way (`CLOUD_…`, `TELEPORT_…`, `REMOTE_UNSUPPORTED_BY_RUNNER`).
  * Whether the agent is installed is never asked.
  */
 export function runnerRefusal(

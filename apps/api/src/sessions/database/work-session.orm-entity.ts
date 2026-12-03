@@ -212,6 +212,14 @@ export class WorkSessionOrmEntity {
   @Column({ type: 'varchar', length: 80, nullable: true })
   launchTeleport!: string | null;
 
+  /**
+   * The vendor's remote project the agent runs its conversations in, with the
+   * session's terminal as their client (`agy --remote-agent --project`): the
+   * session's project's name when it was created. Null runs it on the host.
+   */
+  @Column({ type: 'varchar', length: 200, nullable: true })
+  launchRemoteProject!: string | null;
+
   @Column({ type: 'varchar', nullable: true })
   reportHash!: string | null;
 

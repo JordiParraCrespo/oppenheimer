@@ -375,6 +375,7 @@
     "SESSIONS_062": "El runner de este host es demasiado antiguo para recibir sus ajustes desde aquí. Actualiza el runner del host.",
     "SESSIONS_063": "El host no respondió a tiempo. Vuelve a intentarlo.",
     "SESSIONS_064": "El host rechazó los ajustes.",
+    "SESSIONS_065": "El runner de este equipo es demasiado antiguo para ejecutar un agente en la nube. Actualízalo o elige otro equipo.",
     "BOTS_044": "Ese mensaje ya no está en este chat.",
     "BOTS_045": "Solo tus mensajes y las palabras del bot admiten una reacción.",
     "BOTS_046": "Ese formulario ya no está.",

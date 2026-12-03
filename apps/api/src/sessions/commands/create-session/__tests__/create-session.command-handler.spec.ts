@@ -632,7 +632,22 @@ describe('CreateSessionCommandHandler', () => {
         effort: 'high',
         environment: null,
         teleport: null,
+        remoteProject: null,
       });
+    });
+
+    // Antigravity on Remote Agents runs in the remote project named after the
+    // session's project, kept on the launch so a restart and a renamed project
+    // still open the one it began in. Without it the agent would run on the host.
+    it('names the session project as the remote project of an agent run in its cloud', async () => {
+      links = linksWith(['session.remote']);
+      handler = rebuild();
+      await run({ agent: 'antigravity', launch: { remote: true } });
+      expect(requestPayload().launch?.remoteProject).toBe('xrp-mobile');
+
+      vi.mocked(sessions.createIfUnclaimed).mockClear();
+      await run({ agent: 'antigravity', launch: {} });
+      expect(requestPayload().launch?.remoteProject).toBeNull();
     });
 
     // The levels are the model's: the runner drops one the model lacks, so the
@@ -655,6 +670,7 @@ describe('CreateSessionCommandHandler', () => {
         effort: null,
         environment: null,
         teleport: null,
+        remoteProject: null,
       });
     });
 

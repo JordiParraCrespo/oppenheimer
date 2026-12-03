@@ -223,6 +223,12 @@ export const RUNNER_CAPABILITIES = [
    */
   'session.teleport',
   /**
+   * Takes a `session.create` whose launch carries `remote`: the agent runs its
+   * conversations in its vendor's cloud (`agy --remote-agent --project <name>`)
+   * with the session's terminal as their client.
+   */
+  'session.remote',
+  /**
    * Takes `session.watch` and `session.unwatch`: it scans a live session's
    * screen for a pattern on every pass it already makes, and reports a match
    * as a `terminal.matched` log entry carrying a count, never the text.

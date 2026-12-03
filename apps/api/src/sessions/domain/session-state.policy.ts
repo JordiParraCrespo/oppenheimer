@@ -227,6 +227,12 @@ export interface SessionLaunchFold {
    * null is a conversation of its own.
    */
   teleport: string | null;
+  /**
+   * The vendor's remote project the agent runs its conversations in, with the
+   * session's terminal their client (Antigravity's Remote Agents): the
+   * session's project's name when it was created. Null runs it on the host.
+   */
+  remoteProject: string | null;
 }
 
 export interface SessionLogEntry {
@@ -389,7 +395,14 @@ export const INITIAL_SESSION_FOLD: SessionFold = {
   reportHash: null,
   reportAt: null,
   ackedReportHash: null,
-  launch: { model: null, permission: 'ask', effort: null, environment: null, teleport: null },
+  launch: {
+    model: null,
+    permission: 'ask',
+    effort: null,
+    environment: null,
+    teleport: null,
+    remoteProject: null,
+  },
   projectId: null,
   closeRequest: null,
   closeRefusal: null,
@@ -459,6 +472,7 @@ function launchOf(payload: unknown): SessionLaunchFold | null {
     effort: effortLevelFor(agent, model, stringField(launch, 'effort')),
     environment: stringField(launch, 'environment'),
     teleport: stringField(launch, 'teleport'),
+    remoteProject: stringField(launch, 'remoteProject'),
   };
 }
 

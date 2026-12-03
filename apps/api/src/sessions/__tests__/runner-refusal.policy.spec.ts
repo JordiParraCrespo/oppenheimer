@@ -83,6 +83,25 @@ describe('runnerRefusal', () => {
     expect(runnerRefusal({ ...launch, launch: { teleport: null } }, online([]))).toBeNull();
   });
 
+  // An older runner drops `launch.remote` and runs the agent on the host,
+  // which is not where the person asked it to run, on their machine's quota.
+  it('refuses a remote agent on a live runner that did not name session.remote, created or stored', () => {
+    const created = { agent: 'antigravity', place: 'worktree' as const, remote: true };
+    const runner = (capabilities: Parameters<typeof runnerTakesPlace>[1]) => ({
+      probedTools: ['agy'],
+      capabilities,
+    });
+    expect(runnerRefusal(created, runner(['session.teleport']))?.code).toBe('SESSIONS_065');
+    expect(runnerRefusal(created, runner(['session.remote']))).toBeNull();
+    const stored = {
+      agent: 'antigravity',
+      place: 'worktree' as const,
+      launch: { teleport: null, remoteProject: 'xrp-mobile' },
+    };
+    expect(runnerTakesPlace(stored, ['session.folder'])).toBe(false);
+    expect(runnerTakesPlace(stored, ['session.remote'])).toBe(true);
+  });
+
   it('refuses a cloud session on a live runner that did not name session.cloud', () => {
     const launch = { agent: 'claude-code', place: 'cloud' as const };
     expect(runnerRefusal(launch, online(['session.folder']))?.code).toBe('SESSIONS_037');

@@ -375,6 +375,7 @@
     "SESSIONS_062": "This host's runner is too old to take its settings from here. Update the runner on the host.",
     "SESSIONS_063": "The host didn't answer in time. Try again.",
     "SESSIONS_064": "The host refused the settings.",
+    "SESSIONS_065": "This host’s runner is too old to run an agent in the cloud. Update the runner, or pick another host.",
     "BOTS_044": "That message is no longer in this chat.",
     "BOTS_045": "Only your messages and the bot's words take a reaction.",
     "BOTS_046": "That form is no longer here.",

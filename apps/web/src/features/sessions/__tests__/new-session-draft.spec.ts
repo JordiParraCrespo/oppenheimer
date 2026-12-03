@@ -35,6 +35,7 @@ describe('initialDraft', () => {
       permission: 'auto',
       efforts: {},
       codexEnvironment: null,
+      remoteAgent: false,
     });
   });
 
@@ -147,6 +148,7 @@ describe('rememberDraft', () => {
       permission: 'ask',
       efforts: { codex: 'low' },
       codexEnvironment: { hostId: 'h1', id: 'e_1', label: 'Web' },
+      remoteAgent: true,
       // A caller holding the whole draft passes it; the folder must not be
       // written: it is remembered per host, on its own.
       ...({ folder: '/tmp' } as object),
@@ -162,6 +164,7 @@ describe('rememberDraft', () => {
       'model',
       'permission',
       'projectId',
+      'remoteAgent',
       'scope',
       'where',
     ]);
@@ -172,6 +175,7 @@ describe('rememberDraft', () => {
       scope: [{ id: 'x', branch: 'y' }],
       agent: 'codex',
       permission: 'ask',
+      remoteAgent: true,
       efforts: { codex: 'low' },
       codexEnvironment: { hostId: 'h1', id: 'e_1', label: 'Web' },
     });
@@ -203,6 +207,7 @@ describe('rememberDraft', () => {
         permission: 'auto',
         efforts: {},
         codexEnvironment: null,
+        remoteAgent: false,
       }),
     ).not.toThrow();
   });

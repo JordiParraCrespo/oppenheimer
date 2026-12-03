@@ -616,6 +616,7 @@ are never reissued.
 | `SESSIONS_062` <a id="sessions_062" /> | This host's runner is too old to take its settings from here | 409 |
 | `SESSIONS_063` <a id="sessions_063" /> | The host did not answer in time | 504 |
 | `SESSIONS_064` <a id="sessions_064" /> | The host refused the settings | 422 |
+| `SESSIONS_065` <a id="sessions_065" /> | This host's runner cannot run an agent in its vendor's cloud | 409 |
 
 `SESSIONS_001` is also returned for a session that exists in another workspace: the
 scoped read cannot see it, and distinguishing the two would confirm the id.
@@ -703,6 +704,12 @@ runner older than `host.preferences`, which would drop the fields and answer as 
 saved, so it is not asked: update the runner. `SESSIONS_064` is the host refusing a value
 or failing to write its config, with the runner's code as `upstreamCode` (`RUNNER_001` a
 value its variable would not take; nothing changed).
+
+`SESSIONS_065` is a create with `launch.remote`, an agent run in its vendor's cloud with
+the session's terminal as its client (Antigravity's Remote Agents, `agy --remote-agent`),
+for a host whose live runner did not announce `session.remote`: it would run the agent on
+the host instead. Update the runner. As with `025`, a host with no link right now is not
+refused.
 
 `SESSIONS_005` is what closing makes final. A closed session cannot be renamed,
 stopped, restarted or given another checkout — the row is a tombstone for its

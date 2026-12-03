@@ -422,6 +422,27 @@ func TestATeleportContinuesTheCloudSessionAndARestartReopensIt(t *testing.T) {
 	}
 }
 
+// An Antigravity session run on Remote Agents opens the remote project on
+// every launch, the first task on the create only. A restart that fell to the
+// agent's `--continue` would open the account's newest remote conversation,
+// which may be another session's; a project name that starts with a dash
+// would be read as a flag if it were a word of its own.
+func TestARemoteAgentOpensItsRemoteProjectAndARestartNeverContinuesTheLast(t *testing.T) {
+	launch := Launch{Permission: "auto", RemoteProject: "-payments", Prompt: "fix the picker"}
+	want := []string{"--mode", "auto", "--remote-agent", "--project=-payments", "--prompt-interactive", "fix the picker"}
+	if got := launch.Args(AgentAntigravity); !reflect.DeepEqual(got, want) {
+		t.Fatalf("argv = %q, want %q", got, want)
+	}
+	launch.Resume = true
+	if want := []string{"--mode", "auto", "--remote-agent", "--project=-payments"}; !reflect.DeepEqual(launch.Args(AgentAntigravity), want) {
+		t.Fatalf("resumed argv = %q, want %q", launch.Args(AgentAntigravity), want)
+	}
+	// An agent with no remote mode runs here, as if none were asked.
+	if got := (Launch{RemoteProject: "payments", Prompt: "fix"}).Args(AgentCodex); slices.Contains(got, "--remote-agent") {
+		t.Fatalf("codex argv = %q, want no remote flag", got)
+	}
+}
+
 func TestResumeFallsBackForAnAgentThatCannotReopen(t *testing.T) {
 	const id = "17a57597-65a4-4517-84e3-b4010c7b8ed9"
 	resumed := Launch{Conversation: id, Prompt: "Do the thing.", Resume: true}.Args(AgentShell)

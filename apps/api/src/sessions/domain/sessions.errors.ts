@@ -352,6 +352,16 @@ export const SessionErrors = {
     httpStatus: 409,
   },
   /**
+   * A session whose agent runs in its vendor's cloud (`launch.remote`,
+   * Antigravity's Remote Agents) on a host whose live runner did not name
+   * `session.remote`: it would run the agent on the host instead.
+   */
+  REMOTE_UNSUPPORTED_BY_RUNNER: {
+    code: 'SESSIONS_065',
+    message: "This host's runner cannot run an agent in its vendor's cloud",
+    httpStatus: 409,
+  },
+  /**
    * A transcript cursor this API did not mint, or one mangled on the way:
    * read from the start (no cursor) instead.
    */

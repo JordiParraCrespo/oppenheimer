@@ -77,7 +77,7 @@ export function sessionEntity(overrides: Partial<SessionEntityProps> = {}): Sess
     name: id,
     slug: id,
     agent: 'claude-code',
-    launch: { model: null, permission: null, effort: null },
+    launch: { model: null, permission: null, effort: null, remoteProject: null },
     state: 'working',
     lifecycle: 'open',
     cwdCheckoutId: null,

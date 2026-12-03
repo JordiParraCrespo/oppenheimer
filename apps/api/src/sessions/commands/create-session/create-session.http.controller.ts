@@ -72,8 +72,9 @@ export class CreateSessionHttpController {
   })
   @ApiProblemResponse({
     status: 409,
-    description: "The host's runner predates the agent, folder sessions or cloud teleports",
-    code: ['SESSIONS_011', 'SESSIONS_025', 'SESSIONS_048'],
+    description:
+      "The host's runner predates the agent, folder sessions, cloud teleports or remote agents",
+    code: ['SESSIONS_011', 'SESSIONS_025', 'SESSIONS_048', 'SESSIONS_065'],
   })
   @ApiProblemResponse({ status: 503, description: 'The host is offline', code: 'SESSIONS_016' })
   @ApiProblemResponse({

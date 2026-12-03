@@ -97,7 +97,22 @@ export interface SessionLaunch {
   permission: SessionPermission | null;
   /** Null leaves the agent its own default. */
   effort: SessionEffort | null;
+  /**
+   * The vendor's remote project the agent runs its conversations in, with
+   * the session's terminal as their client (Antigravity's Remote Agents);
+   * null runs it on the host.
+   */
+  remoteProject: string | null;
 }
+
+/**
+ * The launch New session posts: the foot row's choices, and whether the agent
+ * runs in its vendor's cloud (the API names the remote project after the
+ * session's project).
+ */
+export type CreateSessionLaunch = Partial<Omit<SessionLaunch, 'remoteProject'>> & {
+  remote?: boolean;
+};
 
 /**
  * One repository checked out for one session, on its own branch.
@@ -538,7 +553,7 @@ export interface CreateFolderSession {
 interface CreateSessionCommon {
   hostId: string;
   agent: CodingAgentId;
-  launch?: Partial<SessionLaunch>;
+  launch?: CreateSessionLaunch;
   /** The composer's first task. It names the session and reaches the agent. */
   prompt?: string;
   /** Images uploaded with `uploadAttachment`, given to the agent with the task. */

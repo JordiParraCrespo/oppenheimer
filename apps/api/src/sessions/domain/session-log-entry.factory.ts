@@ -80,6 +80,8 @@ export function requestEntries(props: {
   images?: readonly SessionLaunchFile[];
   checkouts: number;
   cwdCheckoutId: string | null;
+  /** The session's project's name, the remote project of a `launch.remote` create. */
+  remoteProject?: string;
 }): NewSessionEvent[] {
   const { input } = props;
   const key = (kind: string) => WorkSessionEntity.apiIdempotencyKey(props.commandId, kind);
@@ -95,7 +97,13 @@ export function requestEntries(props: {
         place: placeOfCreate(input),
         ...(input.folder ? { folder: input.folder } : {}),
         requestedByUserId: props.userId,
-        launch: launchOf(input.agent, input.launch, input.codexEnvironment, input.teleport),
+        launch: launchOf(
+          input.agent,
+          input.launch,
+          input.codexEnvironment,
+          input.teleport,
+          props.remoteProject,
+        ),
       },
     },
   ];
@@ -263,6 +271,7 @@ export function launchOf(
   launch: CreateSessionDto['launch'],
   environment?: string,
   teleport?: string,
+  remoteProject?: string,
 ): SessionLaunchFold {
   return {
     model: launch?.model ?? null,
@@ -270,6 +279,7 @@ export function launchOf(
     effort: effortLevelFor(agent, launch?.model ?? null, launch?.effort),
     environment: environment ?? null,
     teleport: teleport ?? null,
+    remoteProject: launch?.remote && remoteProject ? remoteProject : null,
   };
 }
 

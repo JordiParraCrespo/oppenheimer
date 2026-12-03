@@ -347,7 +347,7 @@ func (s Session) TmuxName() string { return Prefix + s.ID }
 // choosing, which reads as a move.
 func (s Session) TakesSecond(agent Agent) bool {
 	return agent != s.Agent ||
-		(agent.NamesConversation() && !agent.MovesConversation() && s.Launch.Teleport == "")
+		(agent.NamesConversation() && !agent.MovesConversation() && s.Launch.Teleport == "" && s.Launch.RemoteProject == "")
 }
 
 // Target addresses one window for tmux.

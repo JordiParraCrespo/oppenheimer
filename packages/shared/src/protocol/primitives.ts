@@ -112,6 +112,15 @@ export const launchOptionsSchema = z.object({
    * one would drop it and start an empty conversation.
    */
   teleport: z.string().regex(CLOUD_SESSION_ID_PATTERN).optional(),
+  /**
+   * Run the agent's conversations in its vendor's cloud, the terminal their
+   * client (the catalog's `launch.remote`: `agy --remote-agent --project
+   * <project>`), in the vendor's remote project named `project`. Sent with no
+   * `conversation`, since the cloud keeps it. Sent only to a runner whose
+   * `hello` named `session.remote`; an older one would run the agent here.
+   * `project` is the session's project's name, bounded as a project's name is.
+   */
+  remote: z.object({ project: z.string().min(1).max(FIELD_BOUNDS.displayName.max) }).optional(),
 });
 
 export type LaunchOptions = z.infer<typeof launchOptionsSchema>;
