@@ -246,7 +246,7 @@ test('a model provider key from Settings, and a bot with no key moved onto it', 
   });
   const botId = ((await created.json()) as { id: string }).id;
   await page.goto(`/bots/${botId}`);
-  await expect(page.getByRole('button', { name: 'Model', exact: true })).toContainText('GLM-5.3');
+  await expect(page.getByRole('button', { name: 'Model', exact: true })).toContainText('GLM-5.4');
   await expect
     .poll(
       async () =>
