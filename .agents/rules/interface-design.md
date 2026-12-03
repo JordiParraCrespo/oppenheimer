@@ -18,15 +18,17 @@ long text, IMEs and copy that over-promises are
 
 The console is a tool someone keeps open all day beside a terminal. It is
 quiet, dense and fast; it is not a landing page. Every rule below follows
-from that.
+from that. The names below are the web console's; the phone app follows the
+same rules with its own kit (`useReducedMotion`, its `RecordState`).
 
 ## Start from the task, not the layout
 
 - **Name what the person came to do** on this screen, in one sentence,
   before drawing anything. What serves that sentence goes first and largest;
   what does not earns its place or goes.
-- **One primary action per view.** One `Button` in the default variant;
-  the rest are secondary, ghost or in the row's menu. Two primaries means the
+- **One primary action per view.** One `primary` `Button` (the variant a
+  `Button` gets when none is given); the rest are `secondary`, `ghost` or in
+  the row's menu. Two primaries means the
   screen has not decided.
 - **Put the action where the eye already is.** A row's actions sit on the
   row, a form's on its save row, a pane's in its header. Not a toolbar at
@@ -46,11 +48,15 @@ from that.
 - **Emphasis comes from weight**, a step up, not a bigger size or a new
   colour. The classes that allow it are `frontend-ui.md`, "Weight, motion
   and decoration".
-- **Colour means something.** Accent is for the primary action and the
-  selection, `--status-*` for state. A colour used to decorate stops meaning
+- **Colour means something.** `--primary` (the one blue) is for the primary
+  action and the selection; state takes the status colours (`--status-*`
+  through `Badge`, `StatusDot`'s states); `--accent-*` is the brand palette,
+  not a highlight to reach for. A colour used to decorate stops meaning
   anything when it is needed.
 - **Align to one edge.** Labels, icons and controls in a column start on the
-  same line; a toolbar's controls share one height.
+  same line; a toolbar's controls share one height, on the `--control-h-*`
+  ramp (the composer and the chips in `scripts/control-height-debt.mjs` keep
+  their own sizes).
 
 ## Design every state, not the screenshot
 
@@ -79,8 +85,8 @@ components that draw them are `frontend-ui.md`'s table:
   "Confirm".
 - **Keep what the person typed**: `client-state.md` owns how a draft
   survives a failed write.
-- **Success is quiet** (the toast rule in `frontend-ui.md`): the result on
-  screen is the confirmation.
+- **Success is quiet when its result is on screen**; it toasts through
+  `notifySuccess` only when the reader could miss it (`frontend-ui.md`).
 
 ## Keyboard and assistive technology are a way in, not an add-on
 
@@ -108,12 +114,14 @@ up to their value, no pulsing that is not live state. The classes are
 
 What a model adds to a screen by reflex, and a reader has learned to skip.
 Each item applies to every locale, and to every string in
-`packages/translations`, not only English.
+`packages/translations`, not only English. Strings that break this list
+today are debt, not precedent: fix one when you touch it.
 
 **Copy.**
 
-- **No eyebrow labels**: small uppercase text above a heading that restates
-  it ("SESSIONS" over "Your sessions"). The heading is enough.
+- **No eyebrow that restates its heading** ("SESSIONS" over "Your
+  sessions"). The `.eyebrow` style as a section's own heading, or over a
+  title it adds to (the host above "Starting your session"), stays.
 - **No decorative numbering** ("01", "§", "//" before a heading). Numbers
   are for steps a person does in order.
 - **No reflex subtitle.** A heading gets a line under it only when the line
@@ -124,9 +132,9 @@ Each item applies to every locale, and to every string in
   instructions needs redesigning; the affordance does the telling.
 - **No design notes in the copy** ("(updates in real time)", "powered by
   AI"). If it updates live, it updates live.
-- **One fact per status.** A row's meta line keeps the facts the person
-  acts on; "Active · Synced · 3 users · v2" chained for density is cut to
-  what changes a decision.
+- **A meta line keeps the facts a person acts on.** Two or three joined by
+  " · " are fine; "Active · Synced · 3 users · v2" chained for density is cut
+  to what changes a decision.
 - **One cue per field.** A visible label, and a placeholder or helper only
   when it adds something (a format, a limit); never all three saying the
   same thing.
@@ -137,10 +145,13 @@ Each item applies to every locale, and to every string in
   names where it goes.
 - **An error says what happened and what to do**, in that order, without
   apology or filler: "This link expired. Request a new one." Not "Oops!
-  Something went wrong." "Please" adds nothing to an instruction.
+  Something went wrong." "Please" adds nothing to an instruction. The one
+  exception is the fallback for a failure with no code, which cannot say
+  what happened: "Something went wrong. Try again."
 - **Plain words.** Sentence case everywhere, active voice, no "seamless",
   "effortless", "powerful", "leverage", "unlock", "supercharge", no
-  "not just X but Y". A colon or a new sentence instead of an em dash.
+  "not just X but Y". In a sentence, a colon or a new sentence instead of an
+  em dash; a lone "—" for "no value" stays.
 
 **Decoration.**
 
@@ -154,8 +165,8 @@ Each item applies to every locale, and to every string in
 - **No coloured stripe on a card's edge** unless the colour is the row's
   state.
 - **No arrow on a button or link** ("Learn more →"). An arrow in a path the
-  person follows ("Settings → Mail") or between two values ("12 → 4 facts")
-  is a fact, and stays.
+  person follows ("Settings → Mail"), between two values ("12 → 4 facts"),
+  as a key (`<Kbd>→</Kbd>`) or as a status mark is a fact, and stays.
 - **No hue-to-hue gradient, gradient text or glow.** The tokens are the
   palette.
 
@@ -172,6 +183,3 @@ Look at the screen the way a person will, on the local stack (`/local-stack`):
 3. With the keyboard only, from the address bar to the primary action.
 4. Reading only the words: does each string earn its place under the
    section above?
-
-The copy and decoration list is adapted from unslop-ui by Felipe Basurto
-(MIT), itself drawing on Lauren Tan's unslop (MIT).
