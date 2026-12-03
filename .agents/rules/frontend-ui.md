@@ -197,6 +197,25 @@ Primitives in `packages/frontend/design-system/web` are the exception on `dark:`
 variant that is not a colour swap (`avatar.tsx` switches blend modes)
 belongs there and nowhere else.
 
+## Weight, motion and decoration
+
+The classes behind [`interface-design.md`](./interface-design.md)'s
+hierarchy, motion and decoration rules:
+
+- **Weight** is `font-medium` or `font-semibold` for emphasis; never
+  `font-bold`, `font-extrabold` or `font-black` in the console. Sizes are the
+  theme's type scale (`text-h2`, `text-operate`, `text-micro`…), never an
+  arbitrary one.
+- **A transition names its property** (`transition-colors`,
+  `transition-opacity`, `transition-transform`) with the theme's timing
+  (`duration-fast ease-standard`); never `transition-all` in new code. No
+  `hover:scale-*` on a card or row (a small target such as an emoji in the
+  picker may grow). Anything that moves or pulses runs under `motion-safe`.
+- **No edge stripe** (`border-l-4` and the like in an accent or status
+  colour, a coloured `::before` strip) unless the colour is the row's state.
+- **No gradient** between two hues, no gradient text (`bg-clip-text`), no
+  glow shadow.
+
 ## The design-system linter enforces the two rules above
 
 `pnpm lint:design` runs `@shadcn/lint` through oxlint; `apps/web` and

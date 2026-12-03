@@ -43,14 +43,14 @@ from that.
   belongs.
 - **No card inside a card.** A nested surface is a section with a heading or
   a divider, not a second border and shadow.
-- **Weight 500 or 600 for emphasis**, never `font-extrabold` or
-  `font-black`. The type scale (`text-h2`, `text-operate`, `text-micro`…)
-  is the only set of sizes.
+- **Emphasis comes from weight**, a step up, not a bigger size or a new
+  colour. The classes that allow it are `frontend-ui.md`, "Weight, motion
+  and decoration".
 - **Colour means something.** Accent is for the primary action and the
   selection, `--status-*` for state. A colour used to decorate stops meaning
   anything when it is needed.
 - **Align to one edge.** Labels, icons and controls in a column start on the
-  same line; a toolbar's controls share one height (the 28 / 34 / 42 ramp).
+  same line; a toolbar's controls share one height.
 
 ## Design every state, not the screenshot
 
@@ -65,7 +65,8 @@ components that draw them are `frontend-ui.md`'s table:
 - **One, a few, a lot**: one item, the usual count, and ten times the usual
   count. **Long**: the longest name, title and branch a person can type.
 - **Refused**: a person without the permission sees why, not a dead button.
-- **Narrow**: the phone widths in `client-state.md`.
+- **Narrow**: the widths in `client-state.md`, "Layout holds at every
+  width".
 
 ## Every action answers at once
 
@@ -76,8 +77,8 @@ components that draw them are `frontend-ui.md`'s table:
   once and offers the undo. A `ConfirmDialog` is for what cannot be undone,
   and its button names the action ("Delete project"), never "OK" or
   "Confirm".
-- **Keep what the person typed.** A failed send, a closed dialog, a
-  navigation away: the draft survives, or the screen asks before dropping it.
+- **Keep what the person typed**: `client-state.md` owns how a draft
+  survives a failed write.
 - **Success is quiet** (the toast rule in `frontend-ui.md`): the result on
   screen is the confirmation.
 
@@ -93,16 +94,15 @@ components that draw them are `frontend-ui.md`'s table:
   tooltip with the same words.
 - **State is never colour alone.** A failed run has a word or an icon as
   well as red.
-- **Motion respects `prefers-reduced-motion`**: anything that moves runs
-  under `motion-safe`.
+- **Motion respects `prefers-reduced-motion`.**
 
 ## Motion explains a change, or it is not there
 
-- Transition the property that changes (`transition-colors`,
-  `transition-opacity`, `transition-transform`) for 150 to 200 ms; never
-  `transition-all`.
-- No `hover:scale` on cards, no fade-up as things scroll in, no numbers that
-  count up to their value, no pulsing that is not live state.
+Something moves to show where a thing went or what changed: a row that
+reorders, a panel that opens. Nothing moves to look alive: no cards that
+grow under the pointer, no fade-up as things scroll in, no numbers that count
+up to their value, no pulsing that is not live state. The classes are
+`frontend-ui.md`, "Weight, motion and decoration".
 
 ## Copy and decoration that read as generated
 
@@ -151,8 +151,8 @@ Each item applies to every locale, and to every string in
 - **No decorative emoji or icon**, and no icon in a tinted square beside
   every item of a list. An icon earns its place by being faster to read than
   the word (a status, a file type, an agent's mark).
-- **No coloured stripe on a card's edge** (`border-l-4 border-accent`) unless
-  the colour is the row's state.
+- **No coloured stripe on a card's edge** unless the colour is the row's
+  state.
 - **No arrow on a button or link** ("Learn more →"). An arrow in a path the
   person follows ("Settings → Mail") or between two values ("12 → 4 facts")
   is a fact, and stays.
@@ -168,7 +168,7 @@ are few; no frame, heavy gridlines, 3D or shadow; say each number once.
 Look at the screen the way a person will, on the local stack (`/local-stack`):
 
 1. With real data, and with the longest and the emptiest data you can make.
-2. Light and dark, at desktop width and at 390 px.
+2. Light and dark, at every width `client-state.md` lists.
 3. With the keyboard only, from the address bar to the primary action.
 4. Reading only the words: does each string earn its place under the
    section above?
