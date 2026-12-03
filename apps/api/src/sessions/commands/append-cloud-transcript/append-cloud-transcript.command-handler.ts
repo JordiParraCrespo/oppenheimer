@@ -1,12 +1,17 @@
-import { Inject } from '@nestjs/common';
+import { Inject, Optional } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
+import type { SessionInteractionPort } from '../../application/session-interaction.port';
 import { SessionNamingResolver } from '../../application/session-naming.resolver';
 import type { SessionCloudChatRepositoryPort } from '../../database/session-cloud-chat.repository.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import { hasCloudChat } from '../../domain/cloud-chat.policy';
 import { SessionErrors } from '../../domain/sessions.errors';
-import { SESSION_CLOUD_CHAT_REPOSITORY, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
+import {
+  SESSION_CLOUD_CHAT_REPOSITORY,
+  SESSION_INTERACTION,
+  WORK_SESSION_REPOSITORY,
+} from '../../sessions.di-tokens';
 import { AppendCloudTranscriptCommand } from './append-cloud-transcript.command';
 
 /**
@@ -27,6 +32,9 @@ export class AppendCloudTranscriptCommandHandler
     @Inject(SESSION_CLOUD_CHAT_REPOSITORY)
     private readonly chat: SessionCloudChatRepositoryPort,
     private readonly naming: SessionNamingResolver,
+    @Optional()
+    @Inject(SESSION_INTERACTION)
+    private readonly interaction?: SessionInteractionPort,
   ) {}
 
   async execute(command: AppendCloudTranscriptCommand): Promise<number> {
@@ -45,7 +53,12 @@ export class AppendCloudTranscriptCommandHandler
       command.lines,
     );
     // Not awaited, as a runner's batch is not: the hook must not wait on a model.
-    if (accepted > 0) void this.naming.renameFromConversation(session);
+    if (accepted > 0) {
+      if (this.interaction) {
+        await this.interaction.recordActivity(session, 'cloud-transcript');
+      }
+      void this.naming.renameFromConversation(session);
+    }
     return accepted;
   }
 }

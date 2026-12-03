@@ -4,9 +4,13 @@ import { AppError } from '@oppenheimer/backend-core';
 import { CLOUD_REPLY_WAKE_AFTER_SECONDS } from '@oppenheimer/shared';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { SessionCloudChatRepositoryPort } from '../../database/session-cloud-chat.repository.port';
+import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import { hasCloudChat } from '../../domain/cloud-chat.policy';
+import { interactedEntry } from '../../domain/session-log-entry.factory';
+import { SESSION_EVENT_KINDS } from '../../domain/session-state.policy';
 import { SessionErrors } from '../../domain/sessions.errors';
-import { SESSION_CLOUD_CHAT_REPOSITORY } from '../../sessions.di-tokens';
+import { WorkSessionEntity } from '../../domain/work-session.entity';
+import { SESSION_CLOUD_CHAT_REPOSITORY, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { SendCloudReplyCommand } from './send-cloud-reply.command';
 
 /**
@@ -25,6 +29,8 @@ export class SendCloudReplyCommandHandler
     private readonly loader: SessionLoaderResolver,
     @Inject(SESSION_CLOUD_CHAT_REPOSITORY)
     private readonly chat: SessionCloudChatRepositoryPort,
+    @Inject(WORK_SESSION_REPOSITORY)
+    private readonly sessions: WorkSessionRepositoryPort,
   ) {}
 
   async execute(command: SendCloudReplyCommand): Promise<string> {
@@ -41,6 +47,12 @@ export class SendCloudReplyCommandHandler
       command.text,
       new Date(Date.now() + CLOUD_REPLY_WAKE_AFTER_SECONDS * 1000),
     );
+    await this.sessions.appendEvents(session, [
+      interactedEntry(
+        WorkSessionEntity.apiIdempotencyKey(command.id, SESSION_EVENT_KINDS.INTERACTED),
+        'cloud-reply',
+      ),
+    ]);
     return reply.id;
   }
 }

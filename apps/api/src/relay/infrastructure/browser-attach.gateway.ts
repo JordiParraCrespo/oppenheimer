@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { canAccessRow, SCOPE_RESOLVER, type ScopeResolverPort } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
@@ -44,12 +44,13 @@ import type {
 import { LINK_REGISTRY } from '../../links/links.di-tokens';
 import type { WorkspaceLookupPort } from '../../organizations/application/workspace-lookup.port';
 import { WORKSPACE_LOOKUP } from '../../organizations/organizations.di-tokens';
+import type { SessionInteractionPort } from '../../sessions/application/session-interaction.port';
 import {
   ATTACH_TICKET_PREFIX,
   type AttachTicket,
   type SessionLookupPort,
 } from '../../sessions/application/session-lookup.port';
-import { SESSION_LOOKUP } from '../../sessions/sessions.di-tokens';
+import { SESSION_INTERACTION, SESSION_LOOKUP } from '../../sessions/sessions.di-tokens';
 import {
   attachmentCreditSender,
   CoalescingSender,
@@ -162,6 +163,9 @@ export class BrowserAttachGateway {
     private readonly abilities: AbilityPort,
     @Inject(FLAG_EVALUATOR)
     private readonly flags: FlagEvaluatorPort,
+    @Optional()
+    @Inject(SESSION_INTERACTION)
+    private readonly interaction?: SessionInteractionPort,
   ) {}
 
   handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
@@ -206,6 +210,19 @@ export class BrowserAttachGateway {
       },
       this.directPathFor(claim, link),
       this.chatFor(claim),
+      this.interaction
+        ? (bytes) => {
+            void this.interaction
+              ?.recordTerminalInput(claim.sessionId, hasSubmitByte(bytes))
+              .catch((error) =>
+                this.logger.debug({
+                  message: 'Failed to record terminal interaction',
+                  sessionId: claim.sessionId,
+                  error: String(error),
+                }),
+              );
+          }
+        : undefined,
     ).start([...early]);
   }
 
@@ -406,6 +423,8 @@ class BrowserAttachment implements AttachmentSink {
     direct: DirectPathOffer | null = null,
     /** Whether the runner's transcript entries reach this browser (`chatFor`). */
     private readonly chatView = false,
+    /** Called after keystrokes are forwarded to the runner, to refresh the idle clock. */
+    private readonly onInput?: (bytes: Buffer) => void,
   ) {
     this.readOnly = claim.share?.readOnly ?? false;
     this.directPath = new DirectPathSignalling(direct, link, (message) => this.tell(message));
@@ -631,6 +650,7 @@ class BrowserAttachment implements AttachmentSink {
     // never sees a keystroke from it.
     if (this.readOnly) return;
     this.link.sendBinary(this.attachmentId, bytes);
+    this.onInput?.(bytes);
   }
 
   private attach(viewport: { cols: number; rows: number; chatTail?: boolean }): void {
@@ -687,4 +707,8 @@ class BrowserAttachment implements AttachmentSink {
   private tell(message: AttachServerMessage): void {
     if (this.ws.readyState === this.ws.OPEN) this.ws.send(JSON.stringify(message));
   }
+}
+
+function hasSubmitByte(bytes: Buffer): boolean {
+  return bytes.includes(0x0d) || bytes.includes(0x0a);
 }

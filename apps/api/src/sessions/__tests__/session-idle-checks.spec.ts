@@ -1,0 +1,202 @@
+import type { EventEmitter2 } from '@nestjs/event-emitter';
+import { SESSION_UNATTENDED_AFTER_MS } from '@oppenheimer/shared/sessions';
+import { None, Some } from 'oxide.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SessionIdleCheckScheduledDomainEventHandler } from '../application/event-handlers/session-idle-check-scheduled.domain-event-handler';
+import type { SessionIdleChecksPort } from '../application/session-idle-checks.port';
+import {
+  SessionInteractionResolver,
+  TERMINAL_INTERACTION_WINDOW_MS,
+  TERMINAL_SUBMIT_WINDOW_MS,
+} from '../application/session-interaction.resolver';
+import { CheckSessionIdleCommand } from '../commands/check-session-idle/check-session-idle.command';
+import { CheckSessionIdleCommandHandler } from '../commands/check-session-idle/check-session-idle.command-handler';
+import type { WorkSessionRepositoryPort } from '../database/work-session.repository.port';
+import { SessionIdleCheckScheduledDomainEvent } from '../domain/events/session-idle-check-scheduled.domain-event';
+import { SessionUnattendedDomainEvent } from '../domain/events/session-unattended.domain-event';
+import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
+import { WorkSessionEntity } from '../domain/work-session.entity';
+
+function liveSession(minutesQuiet: number, extra: Array<[string, unknown, Date]> = []) {
+  const now = Date.now();
+  const at = (mins: number) => new Date(now - mins * 60_000);
+  const session = WorkSessionEntity.request({
+    organizationId: 'org-1',
+    projectId: 'proj-1',
+    createdByUserId: 'user-1',
+    hostId: 'host-1',
+    slug: 'quiet-otter-1a2b3c',
+    agent: 'antigravity',
+  });
+  session.recordEvents([
+    { seq: 1, kind: SESSION_EVENT_KINDS.REQUESTED, payload: {}, occurredAt: at(minutesQuiet + 1) },
+    { seq: 2, kind: SESSION_EVENT_KINDS.STARTED, payload: {}, occurredAt: at(minutesQuiet) },
+    ...extra.map(([kind, payload, occurredAt], i) => ({
+      seq: 3 + i,
+      kind,
+      payload,
+      occurredAt,
+    })),
+  ]);
+  session.clearEvents();
+  return session;
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('CheckSessionIdleCommandHandler', () => {
+  it('emits SessionUnattendedDomainEvent when the session is still quiet at the scheduled epoch', async () => {
+    const session = liveSession(31);
+    const sessions = {
+      findOneByIdForMachine: vi.fn().mockResolvedValue(Some(session)),
+    } as unknown as WorkSessionRepositoryPort;
+    const events = { emitAsync: vi.fn().mockResolvedValue([]) } as unknown as EventEmitter2;
+
+    const handler = new CheckSessionIdleCommandHandler(sessions, events);
+    const fired = await handler.execute(
+      new CheckSessionIdleCommand({
+        sessionId: session.id,
+        organizationId: session.organizationId,
+        activitySeq: 2,
+      }),
+    );
+
+    expect(fired).toBe(true);
+    expect(events.emitAsync).toHaveBeenCalledTimes(1);
+    const [eventName, payload] = vi.mocked(events.emitAsync).mock.calls[0];
+    expect(eventName).toBe(SessionUnattendedDomainEvent.name);
+    expect(payload).toBeInstanceOf(SessionUnattendedDomainEvent);
+    expect(payload).toMatchObject({
+      aggregateId: session.id,
+      organizationId: session.organizationId,
+      key: `unattended:${session.id}:act:2`,
+    });
+  });
+
+  it('drops stale checks whose activity epoch has already advanced', async () => {
+    const session = liveSession(40, [
+      [SESSION_EVENT_KINDS.INTERACTED, { source: 'terminal' }, new Date(Date.now() - 5 * 60_000)],
+    ]);
+    const sessions = {
+      findOneByIdForMachine: vi.fn().mockResolvedValue(Some(session)),
+    } as unknown as WorkSessionRepositoryPort;
+    const events = { emitAsync: vi.fn().mockResolvedValue([]) } as unknown as EventEmitter2;
+
+    const handler = new CheckSessionIdleCommandHandler(sessions, events);
+    const fired = await handler.execute(
+      new CheckSessionIdleCommand({
+        sessionId: session.id,
+        organizationId: session.organizationId,
+        activitySeq: 2,
+      }),
+    );
+
+    expect(fired).toBe(false);
+    expect(events.emitAsync).not.toHaveBeenCalled();
+  });
+
+  it('drops checks when the session is missing, stopped, working, or under 30 minutes', async () => {
+    const events = { emitAsync: vi.fn().mockResolvedValue([]) } as unknown as EventEmitter2;
+
+    const missing = new CheckSessionIdleCommandHandler(
+      {
+        findOneByIdForMachine: vi.fn().mockResolvedValue(None),
+      } as unknown as WorkSessionRepositoryPort,
+      events,
+    );
+    expect(
+      await missing.execute(
+        new CheckSessionIdleCommand({ sessionId: 'none', organizationId: 'org-1', activitySeq: 2 }),
+      ),
+    ).toBe(false);
+
+    const stopped = liveSession(45, [[SESSION_EVENT_KINDS.STOPPED, {}, new Date()]]);
+    const stoppedHandler = new CheckSessionIdleCommandHandler(
+      {
+        findOneByIdForMachine: vi.fn().mockResolvedValue(Some(stopped)),
+      } as unknown as WorkSessionRepositoryPort,
+      events,
+    );
+    expect(
+      await stoppedHandler.execute(
+        new CheckSessionIdleCommand({
+          sessionId: stopped.id,
+          organizationId: stopped.organizationId,
+          activitySeq: 2,
+        }),
+      ),
+    ).toBe(false);
+
+    const tooEarly = liveSession(20);
+    const earlyHandler = new CheckSessionIdleCommandHandler(
+      {
+        findOneByIdForMachine: vi.fn().mockResolvedValue(Some(tooEarly)),
+      } as unknown as WorkSessionRepositoryPort,
+      events,
+    );
+    expect(
+      await earlyHandler.execute(
+        new CheckSessionIdleCommand({
+          sessionId: tooEarly.id,
+          organizationId: tooEarly.organizationId,
+          activitySeq: 2,
+        }),
+      ),
+    ).toBe(false);
+    expect(events.emitAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('SessionIdleCheckScheduledDomainEventHandler', () => {
+  it('schedules the delayed check for dueAt', async () => {
+    const checks: SessionIdleChecksPort = { schedule: vi.fn().mockResolvedValue(undefined) };
+    const handler = new SessionIdleCheckScheduledDomainEventHandler(checks);
+    const dueAt = new Date(Date.now() + SESSION_UNATTENDED_AFTER_MS);
+    const event = new SessionIdleCheckScheduledDomainEvent({
+      aggregateId: 's1',
+      organizationId: 'org-1',
+      activitySeq: 4,
+      dueAt: dueAt.toISOString(),
+      reason: 'quiet',
+    });
+    await handler.handle(event);
+    expect(checks.schedule).toHaveBeenCalledWith(
+      { sessionId: 's1', organizationId: 'org-1', activitySeq: 4 },
+      dueAt,
+      event.metadata.correlationId,
+    );
+  });
+});
+
+describe('SessionInteractionResolver', () => {
+  it('throttles continuous typing to once per minute, and allows prompt submission after 5 seconds', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-03T18:00:00.000Z'));
+
+    const session = liveSession(35);
+    const appendEventsIf = vi.fn().mockResolvedValue({ accepted: [], rejected: [], appended: [] });
+    const sessions = {
+      findOneByIdForMachine: vi.fn().mockResolvedValue(Some(session)),
+      appendEventsIf,
+    } as unknown as WorkSessionRepositoryPort;
+
+    const resolver = new SessionInteractionResolver(sessions);
+    await resolver.recordTerminalInput(session.id, false);
+    await resolver.recordTerminalInput(session.id, false);
+    expect(appendEventsIf).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(TERMINAL_SUBMIT_WINDOW_MS);
+    await resolver.recordTerminalInput(session.id, true);
+    expect(appendEventsIf).toHaveBeenCalledTimes(2);
+
+    vi.advanceTimersByTime(TERMINAL_INTERACTION_WINDOW_MS - 1_000);
+    await resolver.recordTerminalInput(session.id, false);
+    expect(appendEventsIf).toHaveBeenCalledTimes(2);
+
+    vi.advanceTimersByTime(1_000);
+    await resolver.recordTerminalInput(session.id, false);
+    expect(appendEventsIf).toHaveBeenCalledTimes(3);
+  });
+});

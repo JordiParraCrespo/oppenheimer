@@ -82,6 +82,12 @@ const QUEUE_REGISTRATIONS: readonly QueueRegistration[] = [
     defaultJobOptions: DURABLE_JOB_OPTIONS,
     stagedOnOutbox: true,
   },
+  // Checks whether a live session is still quiet at its 30-minute mark; generation-checked by activitySeq.
+  {
+    name: QUEUE_NAMES.SESSION_IDLE_CHECKS,
+    defaultJobOptions: DURABLE_JOB_OPTIONS,
+    stagedOnOutbox: true,
+  },
   // A reply is claimed before it is sent, so a retry sends it once.
   {
     name: QUEUE_NAMES.CLOUD_REPLY_WAKES,
