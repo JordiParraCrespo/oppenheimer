@@ -301,6 +301,8 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
       model: string;
       effort: SessionEffort | null;
       sourceKey: string;
+      /** What the credential that wrote the person's line may do; null for a browser session. */
+      credentialScopes: readonly Scope[] | null;
     },
     namedBy: BotTurnEntity | null,
   ): BotTurnEntity {

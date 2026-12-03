@@ -74,7 +74,8 @@ export class BotGroupChatMapper {
     record.content = storableText(line.content);
     record.mentions = [...line.mentions];
     record.turnId = line.turnId;
-    record.createdAt = line.createdAt;
+    record.credentialScopes = line.credentialScopes ? [...line.credentialScopes] : null;
+    // When it was written is Postgres's clock, the one a turn's time is on.
     return record;
   }
 
@@ -90,6 +91,7 @@ export class BotGroupChatMapper {
       content: record.content,
       mentions: Array.isArray(record.mentions) ? record.mentions.map(String) : [],
       turnId: record.turnId,
+      credentialScopes: record.credentialScopes,
       createdAt: record.createdAt,
     };
   }

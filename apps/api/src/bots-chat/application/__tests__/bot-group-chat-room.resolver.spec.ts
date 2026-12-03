@@ -68,6 +68,7 @@ function setup(options: {
     findRecentLines: vi.fn(async () => options.lines),
     conversationFor: vi.fn(async (_org: string, _chat: string, botId: string) => `conv-${botId}`),
     insertLine: vi.fn(async (_line: BotGroupChatLine) => true),
+    withRoomLock: vi.fn(<T>(_org: string, _chat: string, work: () => Promise<T>) => work()),
   } satisfies Partial<BotGroupChatRepositoryPort>;
   const queued: BotTurnEntity[] = [];
   const turns = {
@@ -111,6 +112,7 @@ function said(content: string, mentions: string[] = []): BotGroupChatLine {
     userId: OWNER,
     content,
     mentions,
+    credentialScopes: null,
     now: new Date(Date.UTC(2026, 11, 3, 12)),
   });
 }
@@ -128,6 +130,23 @@ describe('BotGroupChatRoomResolver', () => {
       turnId: queued[0]?.id,
       status: 'queued',
     });
+  });
+
+  // What breaks this: a token for "edit my bots" running the room's bots with the owner's whole reach.
+  it("runs a line's turns within the scopes of the credential that wrote it", async () => {
+    const line = ownerLine({
+      organizationId: ORG,
+      groupChatId: chat.id,
+      userId: OWNER,
+      content: 'Morning all',
+      mentions: [],
+      credentialScopes: ['bots:write'],
+      now: new Date(),
+    });
+    const { resolver, queued, chats } = setup({ lines: [line] });
+    await resolver.advance(ORG, chat.id, null);
+    expect(queued[0]?.credentialScopes).toEqual(['bots:write']);
+    expect(chats.withRoomLock).toHaveBeenCalledWith(ORG, chat.id, expect.any(Function));
   });
 
   // What breaks this: a second member queued while the first is still answering.
@@ -183,7 +202,7 @@ describe('BotGroupChatRoomResolver', () => {
 
   // What breaks this: an answer lost, or a naming stored as a name rather than an id.
   it("posts an ended turn's answer with the members it names, then goes on", async () => {
-    const { resolver, chats } = setup({ lines: [] });
+    const { resolver, chats, stream } = setup({ lines: [] });
     const turn = BotTurnEntity.queueInGroupChat(
       {
         organizationId: ORG,
@@ -194,6 +213,7 @@ describe('BotGroupChatRoomResolver', () => {
         model: 'glm-4.6',
         effort: null,
         sourceKey: 'group-chat:line-1',
+        credentialScopes: null,
       },
       null,
     );
@@ -209,5 +229,13 @@ describe('BotGroupChatRoomResolver', () => {
       mentions: [bea.id],
     });
     expect(chats.findForRun).toHaveBeenCalled();
+    const posted = chats.insertLine.mock.calls[0]?.[0];
+    for (const member of [ada.id, bea.id]) {
+      expect(stream.publish).toHaveBeenCalledWith(member, {
+        type: 'group_chat_line',
+        groupChatId: chat.id,
+        lineId: posted?.id,
+      });
+    }
   });
 });

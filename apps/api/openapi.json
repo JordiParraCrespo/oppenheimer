@@ -25452,6 +25452,16 @@
               }
             }
           },
+          "409": {
+            "description": "BOTS_056 — A bot leaving the room is answering there",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "422": {
             "description": "BOTS_055 — A bot that is not one of yours",
             "content": {
@@ -25512,6 +25522,16 @@
           },
           "404": {
             "description": "BOTS_054 — Group chat not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BOTS_056 — A bot is answering in the room",
             "content": {
               "application/problem+json": {
                 "schema": {

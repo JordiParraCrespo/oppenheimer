@@ -11,6 +11,7 @@ import { UpdateBotGroupChatCommand } from './update-bot-group-chat.command';
 /**
  * Renames a group chat, or replaces its members (still the caller's own bots).
  * A bot that leaves takes its part of the room with it; the room's lines stay.
+ * Taking out a bot that is answering there is refused (`BOTS_056`).
  */
 @CommandHandler(UpdateBotGroupChatCommand)
 export class UpdateBotGroupChatCommandHandler
@@ -28,9 +29,9 @@ export class UpdateBotGroupChatCommandHandler
       await this.members.assertOwnBots(scope, input.botIds);
       chat.seat(input.botIds);
     }
-    if ((await this.chats.save(chat)) === 'missing') {
-      throw new AppError(BotErrors.GROUP_CHAT_NOT_FOUND);
-    }
+    const saved = await this.chats.save(chat);
+    if (saved === 'missing') throw new AppError(BotErrors.GROUP_CHAT_NOT_FOUND);
+    if (saved === 'busy') throw new AppError(BotErrors.GROUP_CHAT_BUSY);
     return chat.id;
   }
 }

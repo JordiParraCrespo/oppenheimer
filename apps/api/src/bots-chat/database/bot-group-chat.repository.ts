@@ -71,8 +71,19 @@ export class BotGroupChatRepository
     });
   }
 
-  async save(chat: BotGroupChatEntity): Promise<'saved' | 'missing'> {
+  async save(chat: BotGroupChatEntity): Promise<'saved' | 'missing' | 'busy'> {
     return this.dataSource.transaction(async (manager) => {
+      // A turn's delete under it would strand its bot's queue
+      // (BotTurnRepository.finish stages the next only when it updates its row).
+      const [leaving]: { busy: boolean }[] = await manager.query(
+        `SELECT EXISTS (
+            SELECT 1 FROM bot_conversation c
+              JOIN bot_turn t ON t."organizationId" = c."organizationId" AND t."conversationId" = c.id
+             WHERE c."organizationId" = $1 AND c."groupChatId" = $2 AND NOT (c."botId" = ANY($3::uuid[]))
+               AND t.status IN ('queued', 'running')) AS busy`,
+        [chat.organizationId, chat.id, [...chat.memberIds]],
+      );
+      if (leaving?.busy) return 'busy';
       const result = await manager
         .createQueryBuilder()
         .update(BotGroupChatOrmEntity)
@@ -99,13 +110,21 @@ export class BotGroupChatRepository
     });
   }
 
-  async delete(chat: BotGroupChatEntity): Promise<void> {
+  async delete(chat: BotGroupChatEntity): Promise<'deleted' | 'missing' | 'busy'> {
     // Its members, lines and conversations go with it (the FK_*_room and
-    // FK_bot_conversation_group_chat cascades).
-    await this.dataSource.query(
-      `DELETE FROM bot_group_chat WHERE "organizationId" = $1 AND id = $2`,
+    // FK_bot_conversation_group_chat cascades), unless a member is answering.
+    const [, affected]: [unknown, number] = await this.dataSource.query(
+      `DELETE FROM bot_group_chat
+        WHERE "organizationId" = $1 AND id = $2
+          AND NOT EXISTS (
+            SELECT 1 FROM bot_conversation c
+              JOIN bot_turn t ON t."organizationId" = c."organizationId" AND t."conversationId" = c.id
+             WHERE c."organizationId" = $1 AND c."groupChatId" = $2
+               AND t.status IN ('queued', 'running'))`,
       [chat.organizationId, chat.id],
     );
+    if (affected === 1) return 'deleted';
+    return (await this.findForRun(chat.organizationId, chat.id)) ? 'busy' : 'missing';
   }
 
   async insertLine(line: BotGroupChatLine): Promise<boolean> {
@@ -113,7 +132,7 @@ export class BotGroupChatRepository
       const result = await manager
         .createQueryBuilder()
         .update(BotGroupChatOrmEntity)
-        .set({ lastLineAt: line.createdAt })
+        .set({ lastLineAt: () => 'now()' })
         .where('id = :id AND "organizationId" = :organizationId', {
           id: line.groupChatId,
           organizationId: line.organizationId,
@@ -175,6 +194,7 @@ export class BotGroupChatRepository
            FROM bot_conversation c
            JOIN bot_turn t ON t."organizationId" = c."organizationId" AND t."conversationId" = c.id
           WHERE c."organizationId" = $1 AND c."groupChatId" = $2
+            AND t.origin = 'group_chat'
           GROUP BY t."botId"`,
         [organizationId, groupChatId],
       );
@@ -183,6 +203,29 @@ export class BotGroupChatRepository
       lastTurnAt: new Date(row.lastTurnAt),
       working: row.working === true,
     }));
+  }
+
+  async withRoomLock<T>(
+    organizationId: string,
+    groupChatId: string,
+    work: () => Promise<T>,
+  ): Promise<T> {
+    // A session lock on a connection of its own: the work's own statements run
+    // on others, in their own transactions (an enqueue's), so a transaction
+    // lock could not span them.
+    const runner = this.dataSource.createQueryRunner();
+    await runner.connect();
+    const key = `bot_group_chat:${organizationId}:${groupChatId}`;
+    try {
+      await runner.query('SELECT pg_advisory_lock(hashtext($1))', [key]);
+      try {
+        return await work();
+      } finally {
+        await runner.query('SELECT pg_advisory_unlock(hashtext($1))', [key]);
+      }
+    } finally {
+      await runner.release();
+    }
   }
 
   async conversationFor(

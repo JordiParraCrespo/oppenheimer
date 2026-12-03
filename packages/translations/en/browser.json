@@ -717,7 +717,8 @@
       "BOTS_052": "Google Places is busy. Try again in a moment.",
       "BOTS_053": "The weather service is busy. Try again in a moment.",
       "BOTS_054": "That group chat no longer exists.",
-      "BOTS_055": "That bot can't be in this group chat."
+      "BOTS_055": "That bot can't be in this group chat.",
+      "BOTS_056": "A bot is answering in this group chat. Try again when it's done."
     },
     "notFound": {
       "title": "That page does not exist",

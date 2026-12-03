@@ -84,6 +84,15 @@ function setup(answer: (query: unknown) => unknown) {
 }
 
 describe('BotPeerToolsFactory', () => {
+  // What breaks this: an ask from a group chat answered in the room's
+  // conversation, which posts nothing, and holds the room meanwhile.
+  it('offers ask_bot nowhere in a group chat, where @ names a member', () => {
+    const factory = new BotPeerToolsFactory({} as QueryBus, {} as CommandBus);
+    const of = (name: string) => factory.definitions().find((each) => each.name === name);
+    expect(of('ask_bot')?.notOn).toContain('group_chat');
+    expect(of('message_bot')?.notOn).not.toContain('group_chat');
+  });
+
   it('lists the workspace’s bots in the owner’s scope, with what each is for and itself marked', async () => {
     const web = BotGroupEntity.createNew({ organizationId: 'org-1', name: 'Web' });
     const grace = bot(PEER_ID, 'Grace', 'Reviews pull requests');

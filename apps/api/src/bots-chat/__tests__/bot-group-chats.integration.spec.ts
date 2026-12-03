@@ -108,6 +108,7 @@ describe('bot group chats (integration)', () => {
         userId,
         content: `line ${minute}`,
         mentions: minute === 4 ? [botIds[0] ?? ''] : [],
+        credentialScopes: null,
         now: new Date(Date.UTC(2026, 11, 3, 12, minute)),
       }),
     );
@@ -120,7 +121,8 @@ describe('bot group chats (integration)', () => {
     expect(second.map((line) => line.content)).toEqual(['line 2', 'line 1']);
     const recent = await chats.findRecentLines(organizationId, chat.id, 3);
     expect(recent.map((line) => line.content)).toEqual(['line 2', 'line 3', 'line 4']);
-    expect((await chats.findOne(scope(), chat.id))?.lastLineAt).toEqual(lines[4]?.createdAt);
+    // The room's last line time is the database's, as the line's own is.
+    expect((await chats.findOne(scope(), chat.id))?.lastLineAt).toEqual(first[0]?.createdAt);
   });
 
   // What breaks this: an answer written into a room the person deleted meanwhile.
@@ -133,6 +135,7 @@ describe('bot group chats (integration)', () => {
       userId,
       content: 'late',
       mentions: [],
+      credentialScopes: null,
       now: new Date(),
     });
     expect(await chats.insertLine(line)).toBe(false);

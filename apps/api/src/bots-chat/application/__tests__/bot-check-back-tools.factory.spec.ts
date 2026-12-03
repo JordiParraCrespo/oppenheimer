@@ -124,11 +124,13 @@ describe('BotCheckBackToolsFactory', () => {
   });
 
   // What breaks this: a check is a turn of its own origin, so a GitHub ask's
-  // check would be offered what its ask was denied, and a goal's set_goal.
-  it('keeps check_back and report_check off a GitHub ask and a goal continuation', () => {
+  // check would be offered what its ask was denied, and a goal's set_goal; a
+  // group chat's check would run in the room's conversation and post nothing.
+  it('keeps check_back and report_check off a GitHub ask, a goal continuation and a group chat', () => {
     const { tools } = setup();
-    expect(tools.get('check_back')?.notOn).toEqual(expect.arrayContaining(['github', 'goal']));
-    expect(tools.get('report_check')?.notOn).toEqual(expect.arrayContaining(['github', 'goal']));
+    const off = ['github', 'goal', 'group_chat'];
+    expect(tools.get('check_back')?.notOn).toEqual(expect.arrayContaining(off));
+    expect(tools.get('report_check')?.notOn).toEqual(expect.arrayContaining(off));
   });
 
   describe('check_back', () => {

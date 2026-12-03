@@ -40,6 +40,11 @@ export class DeleteBotGroupChatHttpController {
   })
   @ApiResponse({ status: 204 })
   @ApiProblemResponse({ status: 404, description: 'Group chat not found', code: 'BOTS_054' })
+  @ApiProblemResponse({
+    status: 409,
+    description: 'A bot is answering in the room',
+    code: 'BOTS_056',
+  })
   async delete(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) groupChatId: string,

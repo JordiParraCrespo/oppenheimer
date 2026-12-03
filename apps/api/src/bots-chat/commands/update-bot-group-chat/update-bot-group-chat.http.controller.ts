@@ -50,6 +50,11 @@ export class UpdateBotGroupChatHttpController {
   @ApiResponse({ status: 200, type: BotGroupChatResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Group chat not found', code: 'BOTS_054' })
   @ApiProblemResponse({
+    status: 409,
+    description: 'A bot leaving the room is answering there',
+    code: 'BOTS_056',
+  })
+  @ApiProblemResponse({
     status: 422,
     description: 'A bot that is not one of yours',
     code: 'BOTS_055',

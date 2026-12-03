@@ -18,8 +18,11 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  *   when the bot is deleted (`"authorBotId"` set null) and names the turn
  *   that wrote it (no foreign key: a correlation id, the turn may be cleared
  *   with the bot's history). `"mentions"` holds the bot ids a line named, read
- *   whole. Read newest first by room (`IDX_bot_group_chat_line_room`), and
- *   since a time for a bot's next turn. It grows with the room and goes with
+ *   whole. `"credentialScopes"` is what the credential that wrote a line of
+ *   the person's may do (null for a browser session): the turns the line
+ *   owes run within it, as a message's turn does. Read newest first by
+ *   room (`IDX_bot_group_chat_line_room`), and since a time for a bot's next
+ *   turn. It grows with the room and goes with
  *   it; a retention plan is the room's delete for now.
  * - `bot_conversation` gains the `group` kind: each member's conversation in
  *   the room, one per bot and room (`UQ_bot_conversation_group_chat`), its
@@ -85,6 +88,7 @@ export class AddBotGroupChats1796307399798 implements MigrationInterface {
         content text NOT NULL,
         mentions jsonb NOT NULL DEFAULT '[]',
         "turnId" uuid,
+        "credentialScopes" jsonb,
         "createdAt" timestamptz NOT NULL DEFAULT now(),
         CONSTRAINT "PK_bot_group_chat_line" PRIMARY KEY (id),
         CONSTRAINT "CHK_bot_group_chat_line_author" CHECK (author IN ('owner', 'bot')),

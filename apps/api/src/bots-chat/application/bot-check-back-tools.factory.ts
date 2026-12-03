@@ -96,7 +96,9 @@ export class BotCheckBackToolsFactory implements BotToolArea {
       // A check is its own origin and lane, so a turn denied tools by why it
       // exists would hand its check what it was denied: a GitHub ask's check
       // could comment again in the owner's name, and a goal's renew the goal.
-      notOn: ['github', 'goal'],
+      // A check runs in the asking turn's conversation, which in a group chat
+      // posts nothing to the room.
+      notOn: ['github', 'goal', 'group_chat'],
       description: promptText('core/tools-check-back.check-back', {
         backoff: checkBackBackoffText(),
         maxGapMinutes: String(BOT_CHECK_BACK_MAX_GAP_MINUTES),
@@ -219,7 +221,7 @@ export class BotCheckBackToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'report_check',
       scope: 'bots:write',
-      notOn: ['github', 'goal'],
+      notOn: ['github', 'goal', 'group_chat'],
       description: promptText('core/tools-check-back.report-check'),
       input: z.object({
         outcome: z

@@ -1,5 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { BotGroupChatAuthor, BotGroupChatLineKind } from '@oppenheimer/shared';
+import type { BotGroupChatAuthor, BotGroupChatLineKind, Scope } from '@oppenheimer/shared';
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 /** One line of a group chat, the owner's words or a bot's answer; append-only. */
@@ -52,6 +52,10 @@ export class BotGroupChatLineOrmEntity {
   /** The bot's turn that wrote it; no foreign key, a correlation id. */
   @Column({ type: 'uuid', nullable: true })
   turnId!: string | null;
+
+  /** What the credential that wrote the person's line may do; null for a browser session. */
+  @Column({ type: 'jsonb', nullable: true })
+  credentialScopes!: Scope[] | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

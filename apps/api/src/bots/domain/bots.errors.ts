@@ -329,4 +329,10 @@ export const BotErrors = {
     message: 'That bot cannot be in this group chat',
     httpStatus: 422,
   },
+  /** A group chat deleted, or a member taken out of it, while a member is answering there. */
+  GROUP_CHAT_BUSY: {
+    code: 'BOTS_056',
+    message: 'A bot is answering in this group chat',
+    httpStatus: 409,
+  },
 } as const satisfies Record<string, ErrorDefinition>;

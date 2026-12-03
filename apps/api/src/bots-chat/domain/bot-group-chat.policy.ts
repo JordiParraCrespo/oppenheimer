@@ -3,6 +3,7 @@ import {
   BOT_GROUP_CHAT_LINE_MAX,
   type BotGroupChatAuthor,
   type BotGroupChatLineKind,
+  type Scope,
 } from '@oppenheimer/shared';
 import { attribute, enclose } from './bot-peer-message.policy';
 import { promptText } from './bot-prompt-text.policy';
@@ -37,6 +38,11 @@ export interface BotGroupChatLine {
   mentions: string[];
   /** The bot's turn that wrote it. */
   turnId: string | null;
+  /**
+   * What the credential that wrote the person's line may do, which the turns
+   * it owes run within; null for a browser session, and on a bot's line.
+   */
+  credentialScopes: readonly Scope[] | null;
   createdAt: Date;
 }
 
@@ -65,6 +71,7 @@ export function ownerLine(props: {
   userId: string;
   content: string;
   mentions: readonly string[];
+  credentialScopes: readonly Scope[] | null;
   now: Date;
 }): BotGroupChatLine {
   return {
@@ -78,6 +85,7 @@ export function ownerLine(props: {
     content: props.content,
     mentions: [...props.mentions],
     turnId: null,
+    credentialScopes: props.credentialScopes ? [...props.credentialScopes] : null,
     createdAt: props.now,
   };
 }
@@ -104,6 +112,7 @@ export function botLine(props: {
     content: props.content,
     mentions: props.kind === 'message' ? [...props.mentions] : [],
     turnId: props.turnId,
+    credentialScopes: null,
     createdAt: props.now,
   };
 }

@@ -34,6 +34,8 @@ On 2026-12-03 the person asked for "groups with the bots" and chose:
   lines stay. A bot deleted leaves its rooms, and its lines stay with no
   author; a room it leaves with fewer than two goes on with the rest.
 - Deleting a room deletes its lines and every member's conversation in it.
+  While a member is answering, the room is not deleted and that member is
+  not taken out (`BOTS_056`): its answer would have nowhere to go.
 
 ## 3. How the room answers
 
@@ -51,7 +53,15 @@ a queue kept on the side (`owedAnswers` in `bot-group-chat.policy.ts`):
 
 Any turn of a member, however it ended, catches it up on everything before
 it, so the room always comes to rest. While a member's turn is queued or
-running, the room waits for it.
+running, the room waits for it. Deciding who is next holds a lock on the
+room, so two answers ending together queue one member, and a line's time is
+the database's, so the order holds across replicas.
+
+A line written with an API token or an OAuth grant keeps that credential's
+scopes, and the turns it owes run within them, as a turn the token started
+in a bot's own chat does. A member's turns in a room offer no `ask_bot` and
+no `check_back`: their answers would land in the room's conversation, where
+nobody reads them; a member asks another by naming it.
 
 What a member reads when the room wakes it is the room, who is in it, the
 lines written since it last spoke (its own left out, the newest 30 within

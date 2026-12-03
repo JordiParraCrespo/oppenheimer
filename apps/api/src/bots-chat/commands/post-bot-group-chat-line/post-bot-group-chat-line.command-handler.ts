@@ -1,12 +1,9 @@
-import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { BotErrors } from '../../../bots/domain/bots.errors';
 import { BotGroupChatMembersResolver } from '../../application/bot-group-chat-members.resolver';
 import { BotGroupChatRoomResolver } from '../../application/bot-group-chat-room.resolver';
-import { BOT_GROUP_CHAT_REPOSITORY } from '../../bots-chat.di-tokens';
-import type { BotGroupChatRepositoryPort } from '../../database/bot-group-chat.repository.port';
 import { ownerLine } from '../../domain/bot-group-chat.policy';
 import { PostBotGroupChatLineCommand } from './post-bot-group-chat-line.command';
 
@@ -20,7 +17,6 @@ export class PostBotGroupChatLineCommandHandler
   implements ICommandHandler<PostBotGroupChatLineCommand, AggregateID>
 {
   constructor(
-    @Inject(BOT_GROUP_CHAT_REPOSITORY) private readonly chats: BotGroupChatRepositoryPort,
     private readonly members: BotGroupChatMembersResolver,
     private readonly room: BotGroupChatRoomResolver,
   ) {}
@@ -39,9 +35,10 @@ export class PostBotGroupChatLineCommandHandler
       userId: scope.userId,
       content: input.content,
       mentions: input.mentions,
+      credentialScopes: command.credentialScopes,
       now: new Date(),
     });
-    if (!(await this.chats.insertLine(line))) throw new AppError(BotErrors.GROUP_CHAT_NOT_FOUND);
+    if (!(await this.room.post(chat, line))) throw new AppError(BotErrors.GROUP_CHAT_NOT_FOUND);
     await this.room.advance(chat.organizationId, chat.id, command.metadata.correlationId ?? null);
     return line.id;
   }

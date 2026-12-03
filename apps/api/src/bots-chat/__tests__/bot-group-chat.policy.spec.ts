@@ -34,6 +34,7 @@ function fromOwner(minute: number, content: string, mentions: string[] = []): Bo
     userId: 'user-1',
     content,
     mentions,
+    credentialScopes: null,
     now: at(minute),
   });
 }

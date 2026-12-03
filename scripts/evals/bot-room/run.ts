@@ -111,7 +111,12 @@ async function main(): Promise<void> {
       const now = new Date(Date.UTC(2026, 11, 3, 12, at));
       const common = { organizationId: ORG, groupChatId: ROOM, mentions: line.mentions ?? [], now };
       if (line.from === 'owner') {
-        return ownerLine({ ...common, userId: 'owner', content: line.text });
+        return ownerLine({
+          ...common,
+          userId: 'owner',
+          content: line.text,
+          credentialScopes: null,
+        });
       }
       if (!file.bots[line.from]) throw new Error(`No bot "${line.from}".`);
       return botLine({

@@ -14,6 +14,7 @@ import { checkBotChain } from '../domain/bot-chain.policy';
 import { unsentTexts } from '../domain/bot-channel-turn.policy';
 import type { BotGroupChatEntity } from '../domain/bot-group-chat.entity';
 import {
+  type BotGroupChatLine,
   botLine,
   type GroupChatMember,
   type GroupChatNext,
@@ -52,8 +53,34 @@ export class BotGroupChatRoomResolver {
     private readonly access: BotModelAccessResolver,
   ) {}
 
+  /**
+   * A line into the room, then every member's stream told, so a room the
+   * console shows reads it. False, and nothing told, when the room is gone.
+   */
+  async post(chat: BotGroupChatEntity, line: BotGroupChatLine): Promise<boolean> {
+    if (!(await this.chats.insertLine(line))) return false;
+    for (const botId of chat.memberIds) {
+      await this.stream.publish(botId, {
+        type: 'group_chat_line',
+        groupChatId: chat.id,
+        lineId: line.id,
+      });
+    }
+    return true;
+  }
+
   /** Queue the next member that owes the room an answer, unless one is answering now. */
   async advance(
+    organizationId: string,
+    groupChatId: string,
+    correlationId: string | null,
+  ): Promise<void> {
+    await this.chats.withRoomLock(organizationId, groupChatId, () =>
+      this.advanceLocked(organizationId, groupChatId, correlationId),
+    );
+  }
+
+  private async advanceLocked(
     organizationId: string,
     groupChatId: string,
     correlationId: string | null,
@@ -87,7 +114,8 @@ export class BotGroupChatRoomResolver {
       const reply = groupChatReplyOf(turn, unsentTexts(lines, false));
       if (!reply) return;
       const members = membersOf(await this.botsOf(chat));
-      await this.chats.insertLine(
+      await this.post(
+        chat,
         botLine({
           organizationId: chat.organizationId,
           groupChatId: chat.id,
@@ -142,6 +170,7 @@ export class BotGroupChatRoomResolver {
         model: bot.model ?? botDefaultModel(bot.provider).id,
         effort: bot.effort,
         sourceKey: groupChatSourceKey(owed.line.id),
+        credentialScopes: owed.line.credentialScopes,
       },
       namedBy,
     );
@@ -165,7 +194,8 @@ export class BotGroupChatRoomResolver {
           checkBotChain(namedBy, bot.id, state),
         )
       : await this.turns.enqueueOnce(turn, opening, correlationId, null);
-    if (queued.outcome === 'existing') return true;
+    // `existing`: the member had its turn for this line, which has ended (a
+    // working one would have held the room), so the next member is asked.
     if (queued.outcome !== 'staged' && queued.outcome !== 'waiting') return false;
     await this.stream.publish(bot.id, { type: 'turn', turnId: turn.id, status: 'queued' });
     return true;

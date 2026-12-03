@@ -386,7 +386,8 @@
     "BOTS_052": "Google Places está ocupado. Vuelve a intentarlo en un momento.",
     "BOTS_053": "El servicio del tiempo está ocupado. Inténtalo de nuevo en un momento.",
     "BOTS_054": "Ese chat de grupo ya no existe.",
-    "BOTS_055": "Ese bot no puede estar en este chat de grupo."
+    "BOTS_055": "Ese bot no puede estar en este chat de grupo.",
+    "BOTS_056": "Un bot está respondiendo en este chat de grupo. Inténtalo de nuevo cuando termine."
   },
   "notFound": {
     "title": "Esta página no existe",

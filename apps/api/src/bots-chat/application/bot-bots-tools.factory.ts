@@ -104,7 +104,10 @@ export class BotPeerToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'ask_bot',
       scope: 'bots:write',
-      notOn: NOT_ON_A_GITHUB_ASK,
+      // An answer opens a turn in the asking turn's conversation, which in a
+      // group chat posts nothing to the room: there, naming a member with @
+      // is how a bot asks another.
+      notOn: [...NOT_ON_A_GITHUB_ASK, 'group_chat'],
       description: promptText('bots/tools.ask-bot', {
         peerMessagesPerTurn: String(BOT_PEER_MESSAGES_PER_TURN),
       }),

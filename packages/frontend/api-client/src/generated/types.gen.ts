@@ -18366,6 +18366,10 @@ export type DeleteBotGroupChatErrors = {
      * BOTS_054 — Group chat not found
      */
     404: ProblemDetailsDto;
+    /**
+     * BOTS_056 — A bot is answering in the room
+     */
+    409: ProblemDetailsDto;
 };
 
 export type DeleteBotGroupChatError = DeleteBotGroupChatErrors[keyof DeleteBotGroupChatErrors];
@@ -18430,6 +18434,10 @@ export type UpdateBotGroupChatErrors = {
      * BOTS_054 — Group chat not found
      */
     404: ProblemDetailsDto;
+    /**
+     * BOTS_056 — A bot leaving the room is answering there
+     */
+    409: ProblemDetailsDto;
     /**
      * BOTS_055 — A bot that is not one of yours
      */

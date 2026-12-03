@@ -1974,6 +1974,16 @@ export const botStreamEventSchema = z.discriminatedUnion('type', [
     questionId: z.string(),
     status: z.enum(BOT_QUESTION_STATUSES),
   }),
+  /**
+   * A line was posted to a group chat the bot is in, the person's or a
+   * member's: a room that shows it reads its lines again. Sent on every
+   * member's stream.
+   */
+  z.object({
+    type: z.literal('group_chat_line'),
+    groupChatId: z.string(),
+    lineId: z.string(),
+  }),
   /** A form (`ask_form`) was raised, submitted, dismissed or retired. */
   z.object({
     type: z.literal('form'),

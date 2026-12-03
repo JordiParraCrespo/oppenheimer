@@ -106,9 +106,11 @@ export class BotConversationRepository implements BotConversationRepositoryPort 
     );
     // A channel chat's conversations with no turn at work, their turns and
     // messages with them (FK_bot_turn_conversation, FK_bot_message_conversation).
+    // A group chat's are the room's, and stay with it.
     await manager.query(
       `DELETE FROM bot_conversation c
-        WHERE c."organizationId" = $1 AND c."botId" = $2 AND c.kind <> 'console'
+        WHERE c."organizationId" = $1 AND c."botId" = $2
+          AND c.kind IN ('telegram', 'whatsapp', 'slack')
           AND NOT EXISTS (
             SELECT 1 FROM bot_turn t
              WHERE t."organizationId" = c."organizationId" AND t."conversationId" = c.id

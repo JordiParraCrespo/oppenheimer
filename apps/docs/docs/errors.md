@@ -892,6 +892,7 @@ See `product/design/bots/bots.md`.
 | `BOTS_053` <a id="bots_053" />       | The weather service is busy; try again shortly | 429  |
 | `BOTS_054` <a id="bots_054" />       | Group chat not found | 404  |
 | `BOTS_055` <a id="bots_055" />       | That bot cannot be in this group chat | 422  |
+| `BOTS_056` <a id="bots_056" />       | A bot is answering in this group chat | 409  |
 
 `BOTS_001`, `BOTS_003` and `BOTS_008` are also returned for a bot, group or fact in
 another workspace.
@@ -1025,6 +1026,8 @@ again, and carries on with what it has.
 `BOTS_054` is also returned for a group chat in another workspace. `BOTS_055`
 is a group chat's member that is not one of your own bots (one another person
 made, or none at all), or a line naming a bot that is not in the room.
+`BOTS_056` is deleting a group chat, or taking a bot out of one, while a bot
+in it is answering there: try again once it is done.
 
 `BOTS_053` is a weather provider (AEMET, Open-Meteo's place lookup or MET
 Norway) refusing a bot's `weather_forecast` reads for rate (or too many of
