@@ -1635,6 +1635,17 @@ export type SessionLastReportResponseDto = {
     at: string;
 };
 
+export type SessionUnattendedResponseDto = {
+    /**
+     * Occurrence key for this quiet period (`unattended:<id>:turn:<seq>` or `unattended:<id>:act:<seq>`), so Inbox marks stay scoped to it.
+     */
+    key: string;
+    /**
+     * When this quiet period began (last conversation activity).
+     */
+    since: string;
+};
+
 export type SessionCloseRequestResponseDto = {
     /**
      * When the close was asked for.
@@ -1775,9 +1786,17 @@ export type SessionResponseDto = {
      */
     unreadReport: string | null;
     /**
-     * The last finished turn, whether or not anybody read it: the Inbox reminds you of a session left at its prompt thirty minutes after this. Null before any turn has ended.
+     * The last finished turn, whether or not anybody read it. Null before any turn has ended.
      */
     lastReport: SessionLastReportResponseDto | null;
+    /**
+     * When conversation activity last occurred on this session (start, restart, prompt, interaction, or turn end). Metadata writes never move it.
+     */
+    lastActivityAt: string | null;
+    /**
+     * Set once a live open session has sat quiet for 30 minutes without working or waiting on the person. Computed by the backend so every client agrees.
+     */
+    unattended: SessionUnattendedResponseDto | null;
     /**
      * What the control plane could not do for this request. Empty on a read; `host_offline` means the command was recorded but no link to the host exists, so the work is owed.
      */
@@ -2577,7 +2596,7 @@ export type BotResponseDto = {
     /**
      * Who answers it, and so which engine runs.
      */
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini';
     /**
      * A model id the provider offers; null runs the provider's default.
      */
@@ -2628,7 +2647,7 @@ export type CreateBotRequest = {
     avatarColor?: 'mint' | 'tangerine' | 'snow' | 'sky' | 'lilac' | 'lemon' | 'coral' | 'moss';
     groupId?: string | null;
     homeHostId?: string | null;
-    provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai';
+    provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini';
     sections?: Array<'sessions' | 'automations' | 'plan' | 'pulls'>;
 };
 
@@ -2644,7 +2663,7 @@ export type UpdateBotRequest = {
     groupId?: string | null;
     position?: number;
     homeHostId?: string | null;
-    provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai';
+    provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini';
     model?: string | null;
     effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | null;
     permission?: 'ask' | 'auto' | 'full';
@@ -2836,7 +2855,7 @@ export type ModelProviderKeyResponseDto = {
 };
 
 export type ModelProviderCredentialResponseDto = {
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'groq' | 'elevenlabs' | 'google_places';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'groq' | 'elevenlabs' | 'google_places';
     /**
      * Whether the workspace has a key for this provider.
      */
@@ -2857,12 +2876,12 @@ export type ModelProviderCredentialResponseDto = {
 };
 
 export type UtilityModelResponseDto = {
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'off';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'off';
     model: string | null;
     /**
      * The bot providers the workspace holds a credential for.
      */
-    available: Array<'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai'>;
+    available: Array<'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini'>;
     /**
      * Whether the server has a model of its own: what automatic runs on.
      */
@@ -2870,7 +2889,7 @@ export type UtilityModelResponseDto = {
 };
 
 export type UpdateUtilityModelRequest = {
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'off' | null;
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'off' | null;
     model: string | null;
 };
 
@@ -5460,7 +5479,7 @@ export type BotTurnPlanLimitsDto = {
 export type BotTurnResponseDto = {
     id: string;
     status: 'queued' | 'running' | 'completed' | 'cancelled' | 'failed';
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini';
     /**
      * Sent as a steer: while it waits, the running turn takes its message at its next tool call. One the running turn never reached runs as its own turn.
      */
@@ -5687,7 +5706,7 @@ export type BotUsageModelResponseDto = {
      * How much of the input was written to the prompt cache.
      */
     cacheWriteTokens: number;
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini';
     model: string;
     /**
      * The turns that ran on this model.
@@ -6225,7 +6244,7 @@ export type VoiceStatusResponseDto = {
 export type VoiceSettingsAvailableDto = {
     transcription: Array<'chatgpt' | 'openai' | 'groq' | 'elevenlabs' | 'speech_key'>;
     synthesis: Array<'openai' | 'elevenlabs' | 'speech_key'>;
-    polish: Array<'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai'>;
+    polish: Array<'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini'>;
 };
 
 export type VoiceSettingsResponseDto = {
@@ -6234,7 +6253,7 @@ export type VoiceSettingsResponseDto = {
     synthesisProvider: 'openai' | 'elevenlabs' | 'speech_key';
     synthesisModel: string | null;
     synthesisVoice: string | null;
-    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'off';
+    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'off';
     polishModel: string | null;
     available: VoiceSettingsAvailableDto;
 };
@@ -6245,7 +6264,7 @@ export type UpdateVoiceSettingsRequest = {
     synthesisProvider: 'openai' | 'elevenlabs' | 'speech_key' | null;
     synthesisModel: string | null;
     synthesisVoice: string | null;
-    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'off' | null;
+    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'off' | null;
     polishModel: string | null;
 };
 

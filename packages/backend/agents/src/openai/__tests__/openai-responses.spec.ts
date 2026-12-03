@@ -8,36 +8,14 @@
  * does, with the subscription's usage windows in its headers, which only a
  * ChatGPT turn reads.
  */
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { BotEngineEvent } from '../../bot-engine';
 import { steerNote } from '../../turn';
 import { ChatgptBotEngine } from '../chatgpt-bot-engine';
 import { OpenAiBotEngine } from '../openai-bot-engine';
+import { TURN_MS, useLocalModelServer } from './local-model-server.spec-support';
 
 const KEY = 'sk-local-0123456789';
-
-/**
- * The engine imports the Agents SDK on its first turn. Cold, under a parallel
- * `turbo test`, that import alone took 20-30s, which ran past each turn's
- * 20s abort signal and the test's own timeout: the turn came back as a bare
- * `done`. `beforeAll` pays for the import once, with its own budget, so a
- * turn's time is only the turn's.
- */
-const SDK_IMPORT_MS = 120_000;
-const TURN_MS = 30_000;
-
-beforeAll(async () => {
-  await Promise.all([import('@openai/agents'), import('openai')]);
-}, SDK_IMPORT_MS);
-
-type ResponsesRequest = {
-  url?: string;
-  authorization?: string;
-  headers: Record<string, string | string[] | undefined>;
-  body: Record<string, unknown>;
-};
 
 const usage = {
   input_tokens: 11,
@@ -130,46 +108,18 @@ const answer = streamOf(
   ['It is ', '13:37.'],
 );
 
-let server: Server;
-let baseUrl: string;
-let requests: ResponsesRequest[];
-let replies: string[];
-
-beforeEach(async () => {
-  requests = [];
-  replies = [callTool, answer];
-  server = createServer((req, res) => {
-    let body = '';
-    req.on('data', (chunk) => {
-      body += chunk;
-    });
-    req.on('end', () => {
-      requests.push({
-        url: req.url,
-        authorization: req.headers.authorization,
-        headers: req.headers,
-        body: JSON.parse(body),
-      });
-      // The windows move with each answer: the turn reports the last one's.
-      const used = 10 * requests.length;
-      res.writeHead(200, {
-        'content-type': 'text/event-stream',
-        'x-codex-primary-used-percent': String(used + 0.5),
-        'x-codex-primary-window-minutes': '300',
-        'x-codex-primary-reset-at': '1793040000',
-        'x-codex-secondary-used-percent': String(used),
-        'x-codex-secondary-window-minutes': '10080',
-      });
-      res.end(replies.shift());
-    });
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
-});
-
-afterEach(async () => {
-  await new Promise((resolve) => server.close(resolve));
-});
+// The windows move with each answer: the turn reports the last one's.
+const local = useLocalModelServer(
+  '/v1',
+  () => [callTool, answer],
+  (count) => ({
+    'x-codex-primary-used-percent': String(10 * count + 0.5),
+    'x-codex-primary-window-minutes': '300',
+    'x-codex-primary-reset-at': '1793040000',
+    'x-codex-secondary-used-percent': String(10 * count),
+    'x-codex-secondary-window-minutes': '10080',
+  }),
+);
 
 describe('OpenAiBotEngine on the Agents SDK', () => {
   // What breaks this: the compactor not wired as the SDK's input filter, so
@@ -185,13 +135,13 @@ describe('OpenAiBotEngine on the Agents SDK', () => {
         status: 'completed',
         content: [{ type: 'output_text', text: '## Goal\nTell the time.', annotations: [] }],
       });
-      replies = [summary, callTool, answer];
+      local.replies = [summary, callTool, answer];
       const earlier = 'An earlier answer about clocks. '.repeat(120);
       const events: BotEngineEvent[] = [];
       for await (const event of new OpenAiBotEngine().run({
         provider: 'openai',
         apiKey: KEY,
-        baseUrl,
+        baseUrl: local.baseUrl,
         model: 'model-placeholder',
         contextWindow: 1_000,
         systemPrompt: 'You are a bot.',
@@ -214,8 +164,8 @@ describe('OpenAiBotEngine on the Agents SDK', () => {
         events.push(event);
       }
 
-      expect(requests).toHaveLength(3);
-      const [summarize, firstCall, secondCall] = requests;
+      expect(local.requests).toHaveLength(3);
+      const [summarize, firstCall, secondCall] = local.requests;
       expect(JSON.stringify(summarize.body.input)).toContain('An earlier answer about clocks.');
       expect(summarize.body.tools ?? []).toEqual([]);
       for (const call of [firstCall, secondCall]) {
@@ -237,7 +187,7 @@ describe('OpenAiBotEngine on the Agents SDK', () => {
       for await (const event of new OpenAiBotEngine().run({
         provider: 'openai',
         apiKey: KEY,
-        baseUrl,
+        baseUrl: local.baseUrl,
         model: 'model-placeholder',
         effort: 'low',
         cacheKey: 'conversation-placeholder',
@@ -286,14 +236,14 @@ describe('OpenAiBotEngine on the Agents SDK', () => {
         { type: 'done', reason: 'completed' },
       ]);
 
-      expect(requests).toHaveLength(2);
-      const [first, second] = requests;
+      expect(local.requests).toHaveLength(2);
+      const [first, second] = local.requests;
       expect(first.authorization).toBe(`Bearer ${KEY}`);
       // OpenAI's API on a key carries none of what ChatGPT's backend requires.
       expect(first.headers['chatgpt-account-id']).toBeUndefined();
       expect(first.body).not.toHaveProperty('store');
       // Both steps of the turn name the conversation, so they reach the server that cached its prefix.
-      for (const sent of requests) {
+      for (const sent of local.requests) {
         expect(sent.body.prompt_cache_key).toBe('conversation-placeholder');
       }
       expect(first.body).toMatchObject({
@@ -330,7 +280,7 @@ describe('OpenAiBotEngine on the Agents SDK', () => {
       for await (const event of new OpenAiBotEngine().run({
         provider: 'openai',
         apiKey: KEY,
-        baseUrl,
+        baseUrl: local.baseUrl,
         model: 'model-placeholder',
         systemPrompt: 'You are a bot.',
         history: [],
@@ -360,7 +310,7 @@ describe('OpenAiBotEngine on the Agents SDK', () => {
         output: 'The screen.',
         isError: false,
       });
-      expect(requests[1]?.body.input).toContainEqual(
+      expect(local.requests[1]?.body.input).toContainEqual(
         expect.objectContaining({
           type: 'function_call_output',
           call_id: 'call_1',
@@ -386,7 +336,7 @@ describe('OpenAiBotEngine on the Agents SDK', () => {
       for await (const event of new OpenAiBotEngine().run({
         provider: 'openai',
         apiKey: KEY,
-        baseUrl,
+        baseUrl: local.baseUrl,
         model: 'model-placeholder',
         systemPrompt: 'You are a bot.',
         history: [],
@@ -426,7 +376,7 @@ describe('OpenAiBotEngine on the Agents SDK', () => {
       ]);
       expect(asks).toBe(1);
       // What the model read: the result, then the message, marked as the person's.
-      expect(requests[1]?.body.input).toContainEqual(
+      expect(local.requests[1]?.body.input).toContainEqual(
         expect.objectContaining({
           type: 'function_call_output',
           call_id: 'call_1',
@@ -446,7 +396,7 @@ describe('OpenAiBotEngine on the Agents SDK', () => {
         provider: 'chatgpt',
         apiKey: KEY,
         accountId: 'account-placeholder',
-        baseUrl,
+        baseUrl: local.baseUrl,
         model: 'model-placeholder',
         cacheKey: 'conversation-placeholder',
         systemPrompt: 'You are a bot.',
@@ -474,8 +424,8 @@ describe('OpenAiBotEngine on the Agents SDK', () => {
           sevenDay: { usedPercent: 20, resetsAt: null },
         },
       });
-      expect(requests).toHaveLength(2);
-      for (const sent of requests) {
+      expect(local.requests).toHaveLength(2);
+      for (const sent of local.requests) {
         expect(sent.url).toBe('/v1/responses');
         expect(sent.authorization).toBe(`Bearer ${KEY}`);
         expect(sent.headers['chatgpt-account-id']).toBe('account-placeholder');
@@ -511,7 +461,7 @@ describe('OpenAiBotEngine on the Agents SDK', () => {
           cache_write_tokens_details: { ephemeral_5m_input_tokens: 7 },
         },
       };
-      replies = [
+      local.replies = [
         streamOf(
           'resp_n',
           {
@@ -530,7 +480,7 @@ describe('OpenAiBotEngine on the Agents SDK', () => {
         provider: 'chatgpt',
         apiKey: KEY,
         accountId: 'account-placeholder',
-        baseUrl,
+        baseUrl: local.baseUrl,
         model: 'model-placeholder',
         systemPrompt: 'You are a bot.',
         history: [],
@@ -576,12 +526,12 @@ describe('OpenAiBotEngine on the Agents SDK', () => {
   ])(
     'reads a stream the provider failed with %s as the provider unavailable',
     async (_, end) => {
-      replies = [sse([started, end])];
+      local.replies = [sse([started, end])];
       const events: BotEngineEvent[] = [];
       for await (const event of new OpenAiBotEngine().run({
         provider: 'openai',
         apiKey: KEY,
-        baseUrl,
+        baseUrl: local.baseUrl,
         model: 'model-placeholder',
         systemPrompt: 'You are a bot.',
         history: [],
@@ -612,7 +562,7 @@ describe('OpenAiBotEngine on the Agents SDK', () => {
     'reads a chatgpt stream the backend failed as overloaded as the provider unavailable',
     async () => {
       const overloaded = 'The servers are overloaded right now (a placeholder of their words).';
-      replies = [
+      local.replies = [
         sse([
           started,
           {
@@ -629,7 +579,7 @@ describe('OpenAiBotEngine on the Agents SDK', () => {
         provider: 'chatgpt',
         apiKey: KEY,
         accountId: 'account-placeholder',
-        baseUrl,
+        baseUrl: local.baseUrl,
         model: 'model-placeholder',
         systemPrompt: 'You are a bot.',
         history: [],
@@ -656,7 +606,7 @@ describe('OpenAiBotEngine on the Agents SDK', () => {
     for await (const event of new ChatgptBotEngine().run({
       provider: 'chatgpt',
       apiKey: KEY,
-      baseUrl,
+      baseUrl: local.baseUrl,
       model: 'model-placeholder',
       systemPrompt: 'You are a bot.',
       history: [],
@@ -676,6 +626,6 @@ describe('OpenAiBotEngine on the Agents SDK', () => {
         failure: 'credential',
       },
     ]);
-    expect(requests).toHaveLength(0);
+    expect(local.requests).toHaveLength(0);
   });
 });

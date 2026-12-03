@@ -10,7 +10,7 @@ describe('manifest', () => {
   const manifest = defineManifest({ version: '1.2.3' });
 
   it('asks for exactly the permissions the extension uses', () => {
-    expect(manifest.permissions).toEqual(['alarms', 'cookies', 'notifications', 'storage']);
+    expect(manifest.permissions).toEqual(['alarms', 'cookies', 'storage']);
     expect(manifest.host_permissions).toEqual(['https://claude.ai/*']);
     // Asked for at connect time, for the one API the person names.
     expect(manifest.optional_host_permissions).toEqual([

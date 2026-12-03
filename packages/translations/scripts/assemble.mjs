@@ -34,7 +34,7 @@ const namespaces = JSON.parse(readFileSync(join(root, 'namespaces.json'), 'utf8'
  * no screen renders is weight every first visit pays.
  *
  * - `emails`: the API's email templates.
- * - `extension`: the Chrome extension's popup, notifications and listing,
+ * - `extension`: the Chrome extension's popup, badge and listing,
  *   which it imports from `{locale}/extension.json` directly.
  *
  * A screen that starts reading a namespace on this list takes it off.

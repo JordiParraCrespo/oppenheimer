@@ -4277,8 +4277,6 @@
       "any": "Any",
       "showDone": "Show done",
       "showPulls": "Show pull requests",
-      "alerts": "Notify me in this browser",
-      "alertsBlocked": "Notifications blocked",
       "clear": "Clear filters",
       "remove": "Clear filter",
       "typeChip": "Type: {{value}}",
@@ -4446,10 +4444,6 @@
         "session": "Done hides this card only. The agent keeps waiting on your answer in its session.",
         "approval": "Done hides this card only. The bot keeps waiting on your decision in its chat."
       }
-    },
-    "alert": {
-      "doneTitle": "{{name}} finished its turn",
-      "doneBody": "Open the session to see what it did."
     }
   },
   "artifacts": {
@@ -4693,6 +4687,7 @@
         "openai": "GPT models, through OpenAI’s API.",
         "chatgpt": "GPT models, on your ChatGPT subscription instead of an API key.",
         "xai": "Grok models, through xAI’s API.",
+        "gemini": "Gemini models, through the Gemini API, on a key from Google AI Studio; a Google AI Pro or Ultra plan’s monthly API credits pay for it.",
         "groq": "Whisper transcription, fast, through Groq’s API.",
         "elevenlabs": "Transcription and lifelike voices, through ElevenLabs’ API.",
         "google_places": "Local businesses, their branches and opening hours, for bots, through Google’s Places API on your own Google Cloud project; Oppenheimer makes no more calls than Google gives free each month."

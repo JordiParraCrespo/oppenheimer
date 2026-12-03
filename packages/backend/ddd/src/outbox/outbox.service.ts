@@ -327,11 +327,14 @@ export class OutboxService {
   /**
    * The outbox's backlog, read in one statement so its three numbers come
    * from one snapshot: how many rows are owed (`pending`), how many are
-   * parked for a person (`failed`), and when the oldest pending row was
-   * staged (`null` when none is). For a gauge or a health detail.
+   * parked for a person (`failed`), and when the oldest **due** pending row
+   * became available (`null` when none is due yet). Future-scheduled rows
+   * (`"availableAt" > now()`) are intentionally excluded from `oldestPendingAt`
+   * so delayed jobs (stall checks, idle checks, wakes, follow-ups) do not age
+   * into stalled-delivery alerts before their scheduled time.
    *
    * Each part reads a partial index and nothing else:
-   * `IDX_outbox_message_pending` for the pending count and its oldest row,
+   * `IDX_outbox_message_pending` for the pending count and its oldest due row,
    * `IDX_outbox_message_failed` for the parked count, so a sample costs what
    * the backlog holds, not what the table holds.
    */
@@ -341,7 +344,7 @@ export class OutboxService {
         `SELECT
            (SELECT count(*)::int FROM "${OUTBOX_TABLE}" WHERE "status" = 'pending') AS "pending",
            (SELECT count(*)::int FROM "${OUTBOX_TABLE}" WHERE "status" = 'failed') AS "failed",
-           (SELECT min("createdAt") FROM "${OUTBOX_TABLE}" WHERE "status" = 'pending') AS "oldestPendingAt"`,
+           (SELECT min("availableAt") FROM "${OUTBOX_TABLE}" WHERE "status" = 'pending' AND "availableAt" <= now()) AS "oldestPendingAt"`,
       );
     const row = rows[0];
     return {

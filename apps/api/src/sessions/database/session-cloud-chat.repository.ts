@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { type CloudChatSource, type CloudReplyDelivery, QUEUE_NAMES } from '@oppenheimer/shared';
 import type { EntityManager, Repository } from 'typeorm';
+import { SessionCloudActivityDomainEvent } from '../domain/events/session-cloud-activity.domain-event';
 import type {
   BrowserCloudReply,
   CloudChatEvent,
@@ -98,6 +99,16 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
          RETURNING "seq"`,
         [organizationId, sessionId, from, lines],
       );
+      if (inserted.length > 0) {
+        await this.outbox.stageEvents(manager, [
+          new SessionCloudActivityDomainEvent({
+            aggregateId: sessionId,
+            organizationId,
+            source: 'cloud-transcript',
+            activityId: null,
+          }),
+        ]);
+      }
       return inserted.length;
     });
   }
@@ -150,6 +161,16 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
           from,
         ],
       );
+      if (inserted.length > 0) {
+        await this.outbox.stageEvents(manager, [
+          new SessionCloudActivityDomainEvent({
+            aggregateId: sessionId,
+            organizationId,
+            source: 'cloud-events',
+            activityId: null,
+          }),
+        ]);
+      }
       return inserted.length;
     });
   }
@@ -224,6 +245,14 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
         correlationId: null,
         availableAt: wakeAt,
       });
+      await this.outbox.stageEvents(manager, [
+        new SessionCloudActivityDomainEvent({
+          aggregateId: sessionId,
+          organizationId,
+          source: 'cloud-reply',
+          activityId: row.id,
+        }),
+      ]);
       return asReply(row);
     });
   }

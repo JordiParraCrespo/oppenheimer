@@ -173,6 +173,10 @@ function toEntity(data: SessionResponseDto): SessionEntity {
     lastReport: data.lastReport
       ? { hash: data.lastReport.hash, at: new Date(data.lastReport.at) }
       : null,
+    lastActivityAt: data.lastActivityAt ? new Date(data.lastActivityAt) : null,
+    unattended: data.unattended
+      ? { key: data.unattended.key, since: new Date(data.unattended.since) }
+      : null,
   });
 }
 
