@@ -187,8 +187,8 @@ export const useMutedSessionAlerts = deviceSet('oppenheimer.sessions.muted');
 export const useInboxPullsShown = deviceSwitch('oppenheimer.inbox.pulls');
 
 /**
- * Whether the Inbox lists a session whose finished turn nobody has opened for
- * thirty minutes, kept on this device. On until the
+ * Whether the Inbox lists a session left quiet past the deployment's
+ * threshold, kept on this device. On until the
  * reader turns it off, from the sessions sidebar's menu.
  */
 export const useUnattendedSessionsShown = deviceSwitch('oppenheimer.inbox.unattended', true);

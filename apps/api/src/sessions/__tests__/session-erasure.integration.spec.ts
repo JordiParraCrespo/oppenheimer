@@ -67,7 +67,7 @@ describe('sessions: erasing a workspace (integration)', () => {
     repository = new WorkSessionRepository(
       dataSource.getRepository(WorkSessionOrmEntity),
       dataSource,
-      new WorkSessionMapper(),
+      new WorkSessionMapper(10),
       outbox(),
     );
   }, 180000);
@@ -190,7 +190,7 @@ describe('sessions: erasing a workspace (integration)', () => {
       await blockedBehind(pid);
       await runner.manager.insert(
         WorkSessionOrmEntity,
-        new WorkSessionMapper().toPersistence(work),
+        new WorkSessionMapper(10).toPersistence(work),
       );
       await insertEvent(runner, work.id);
       await runner.commitTransaction();

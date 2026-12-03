@@ -82,12 +82,13 @@ export function inboxCopy(item: InboxItem, t: TFunction): InboxCopy {
       return sessionCopy(item, t);
     case 'unattended': {
       const name = item.session.name;
+      const count = item.session.unattended?.afterMinutes ?? 0;
       return {
         sender: name,
         short: t('inbox.unattended.short', { name }),
         source: item.session.scopeLabel ?? t('inbox.from.session'),
-        title: t('inbox.unattended.title', { name }),
-        body: t('inbox.unattended.body'),
+        title: t('inbox.unattended.title', { name, count }),
+        body: t('inbox.unattended.body', { count }),
       };
     }
     case 'notice': {

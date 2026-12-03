@@ -138,10 +138,12 @@ export interface SessionLastReport {
   at: Date;
 }
 
-/** A live session that has sat quiet for 30 minutes, computed by the backend. */
+/** A live session that has sat quiet past the deployment's threshold, computed by the backend. */
 export interface SessionUnattended {
   key: string;
   since: Date;
+  /** The threshold it crossed, in minutes: the number the Inbox card says. */
+  afterMinutes: number;
 }
 
 /** One port a session's processes listen on, which its Browser tab can open. */
@@ -361,7 +363,7 @@ export class SessionEntity {
   readonly lastReport: SessionLastReport | null = null;
   /** When conversation activity last occurred on this session. */
   readonly lastActivityAt: Date | null = null;
-  /** Non-null once this live session has sat quiet for 30 minutes (backend truth). */
+  /** Non-null once this live session has sat quiet past the deployment's threshold (backend truth). */
   readonly unattended: SessionUnattended | null = null;
 
   constructor(props: SessionEntityProps) {

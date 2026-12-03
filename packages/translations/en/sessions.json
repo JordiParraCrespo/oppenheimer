@@ -352,7 +352,7 @@
     "pinnedOnly": "Pinned only",
     "showHidden": "Show hidden sessions",
     "unattended": "Idle reminder",
-    "unattendedAfter": "30 min",
+    "unattendedAfter": "{{count}} min",
     "newProject": "New project…",
     "allStatuses": "All statuses",
     "statuses": {

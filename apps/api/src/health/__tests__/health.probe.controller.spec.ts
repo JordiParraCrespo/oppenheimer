@@ -60,8 +60,15 @@ const RUNNER_RELEASES = {
   'hosts.signingKeyFingerprint': 'f'.repeat(64),
 };
 
-function controllerWith(values: Record<string, unknown>) {
-  const config = { get: (key: string) => values[key] } as ConfigService;
+function controllerWith(given: Record<string, unknown>) {
+  const values: Record<string, unknown> = { 'sessions.unattendedAfterMinutes': 10, ...given };
+  const config = {
+    get: (key: string) => values[key],
+    getOrThrow: (key: string) => {
+      if (values[key] === undefined) throw new Error(`${key} is not set`);
+      return values[key];
+    },
+  } as ConfigService;
   const capabilities = new CapabilitiesService(resolveCapabilities(config));
   return {
     controller: new HealthProbeController({} as ReadinessIndicator, capabilities, config),
@@ -85,6 +92,16 @@ describe('GET /health/capabilities', () => {
 
     expect(controller.deploymentCapabilities().hosts).toBe(false);
     expect(capabilities.describe()).toContain('hosts=off');
+  });
+
+  // Regression: the console said "10 min" whatever SESSION_UNATTENDED_AFTER_MINUTES was set to.
+  it('serves the configured unattended threshold, so the console says the number in use', () => {
+    const { controller } = controllerWith({
+      ...RUNNER_RELEASES,
+      'sessions.unattendedAfterMinutes': 25,
+    });
+
+    expect(controller.deploymentCapabilities().session_unattended_after_minutes).toBe(25);
   });
 
   it('still keeps server-internal capabilities off the wire', () => {

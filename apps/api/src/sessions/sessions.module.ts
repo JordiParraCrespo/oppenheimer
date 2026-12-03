@@ -1,4 +1,5 @@
 import { Module, type Provider } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
@@ -184,6 +185,7 @@ import {
   SESSION_RECONCILIATION,
   SESSION_SHARE_REPOSITORY,
   SESSION_TERMINAL_WATCH_REPOSITORY,
+  SESSION_UNATTENDED_AFTER_MINUTES,
   SESSION_USAGE_READER,
   SESSION_WAKES,
   WORK_SESSION_REPOSITORY,
@@ -409,6 +411,12 @@ const adapters: Provider[] = [
     CloudReplyWakesProcessor,
     { provide: SESSION_WAKES, useClass: OutboxSessionWakesAdapter },
     { provide: SESSION_IDLE_CHECKS, useClass: OutboxSessionIdleChecksAdapter },
+    {
+      provide: SESSION_UNATTENDED_AFTER_MINUTES,
+      useFactory: (config: ConfigService) =>
+        config.getOrThrow<number>('sessions.unattendedAfterMinutes'),
+      inject: [ConfigService],
+    },
     HostUnpairedClosesSessionsDomainEventHandler,
     { provide: WORK_SESSION_REPOSITORY, useClass: WorkSessionRepository },
     { provide: SESSION_SHARE_REPOSITORY, useClass: SessionShareRepository },

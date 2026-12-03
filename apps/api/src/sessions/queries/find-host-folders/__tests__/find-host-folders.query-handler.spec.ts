@@ -110,7 +110,7 @@ describe('FindHostFoldersQueryHandler', () => {
 
 describe('WorkSessionMapper.toFoldersResponse', () => {
   it('joins each entry onto the listed folder and spells out what the runner left unsaid', () => {
-    const dto = new WorkSessionMapper().toFoldersResponse(LISTING, RECENT);
+    const dto = new WorkSessionMapper(10).toFoldersResponse(LISTING, RECENT);
 
     expect(dto).toEqual({
       path: '/home/jordi/code',
@@ -127,7 +127,7 @@ describe('WorkSessionMapper.toFoldersResponse', () => {
   });
 
   it('joins at the root without doubling the separator', () => {
-    const dto = new WorkSessionMapper().toFoldersResponse(
+    const dto = new WorkSessionMapper(10).toFoldersResponse(
       { path: '/', parent: null, home: '/root', entries: [{ name: 'srv' }], truncated: true },
       [],
     );

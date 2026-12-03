@@ -1644,6 +1644,10 @@ export type SessionUnattendedResponseDto = {
      * When this quiet period began (last conversation activity).
      */
     since: string;
+    /**
+     * The deployment's unattended threshold in minutes (`SESSION_UNATTENDED_AFTER_MINUTES`, 10 by default), which this session has crossed.
+     */
+    afterMinutes: number;
 };
 
 export type SessionCloseRequestResponseDto = {
@@ -1794,7 +1798,7 @@ export type SessionResponseDto = {
      */
     lastActivityAt: string | null;
     /**
-     * Set once a live open session has sat quiet for 30 minutes without working or waiting on the person. Computed by the backend so every client agrees.
+     * Set once a live open session has sat quiet past the deployment's unattended threshold (10 minutes by default) without working or waiting on the person. Computed by the backend so every client agrees.
      */
     unattended: SessionUnattendedResponseDto | null;
     /**
@@ -6390,6 +6394,10 @@ export type CapabilitiesResponseDto = {
      * The page a visual's HTML runs in, on an origin of its own under the preview domain; the console frames it. `null` when no preview domain is configured.
      */
     visual_frame_url: string | null;
+    /**
+     * How many minutes a live session sits quiet before the Inbox lists it as unattended (`SESSION_UNATTENDED_AFTER_MINUTES`, 10 by default).
+     */
+    session_unattended_after_minutes: number;
 };
 
 export type DependencyStatusDto = {

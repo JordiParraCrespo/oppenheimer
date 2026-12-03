@@ -356,7 +356,7 @@
     "pinnedOnly": "Solo fijadas",
     "showHidden": "Mostrar sesiones ocultas",
     "unattended": "Aviso de inactividad",
-    "unattendedAfter": "30 min",
+    "unattendedAfter": "{{count}} min",
     "newProject": "Nuevo proyecto…",
     "allStatuses": "Todos los estados",
     "statuses": {

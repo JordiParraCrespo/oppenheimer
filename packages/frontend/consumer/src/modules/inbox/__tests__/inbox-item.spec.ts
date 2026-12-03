@@ -488,7 +488,7 @@ describe('composeInbox: sessions the backend marks unattended', () => {
   const quiet = (id: string, key: string, minutesAgo: number) =>
     session(id, {
       state: 'idle',
-      unattended: { key, since: at(minutesAgo) },
+      unattended: { key, since: at(minutesAgo), afterMinutes: 10 },
     });
 
   it('lists every session the backend reports unattended, using its key and since timestamp', () => {

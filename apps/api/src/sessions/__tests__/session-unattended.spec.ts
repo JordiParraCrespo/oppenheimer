@@ -1,4 +1,3 @@
-import { SESSION_UNATTENDED_AFTER_MS } from '@oppenheimer/shared/sessions';
 import { describe, expect, it } from 'vitest';
 import { SessionIdleCheckScheduledDomainEvent } from '../domain/events/session-idle-check-scheduled.domain-event';
 import {
@@ -11,6 +10,8 @@ import { sessionIdleCheckAt, sessionUnattended } from '../domain/session-unatten
 import { WorkSessionEntity } from '../domain/work-session.entity';
 
 const NOW = new Date('2026-12-03T18:00:00.000Z');
+/** The deployment default (`SESSION_UNATTENDED_AFTER_MINUTES`). */
+const AFTER = 10;
 const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000);
 
 function logOf(items: Array<[kind: string, payload: unknown, at: Date]>): SessionLogEntry[] {
@@ -32,30 +33,46 @@ function foldLive(...tail: Array<[kind: string, payload: unknown, at: Date]>): S
   );
 }
 
-describe('sessionUnattended: backend 30-minute idle policy', () => {
-  it('marks any live open session unattended after 30 minutes even with no recorded turn end (Antigravity, Shell, adopted cloud)', () => {
-    const startedAt = minutesAgo(31);
+describe('sessionUnattended: the backend idle policy, at the default 10 minutes', () => {
+  it('marks any live open session unattended after 10 minutes even with no recorded turn end (Antigravity, Shell, adopted cloud)', () => {
+    const startedAt = minutesAgo(11);
     const fold = foldSessionLog(
       logOf([
-        [SESSION_EVENT_KINDS.REQUESTED, {}, minutesAgo(32)],
+        [SESSION_EVENT_KINDS.REQUESTED, {}, minutesAgo(12)],
         [SESSION_EVENT_KINDS.STARTED, {}, startedAt],
-        [SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'unknown' }, minutesAgo(30)],
+        [SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'unknown' }, minutesAgo(10)],
       ]),
     );
-    expect(sessionUnattended('s1', fold, NOW)).toEqual({
+    expect(sessionUnattended('s1', fold, AFTER, NOW)).toEqual({
       key: 'unattended:s1:act:2',
       since: startedAt,
+      afterMinutes: AFTER,
     });
   });
 
-  it('stays quiet before 30 minutes have elapsed', () => {
+  // Regression: a threshold hardcoded in the policy ignores SESSION_UNATTENDED_AFTER_MINUTES.
+  it('times from the configured threshold, not a fixed one', () => {
     const fold = foldSessionLog(
       logOf([
-        [SESSION_EVENT_KINDS.REQUESTED, {}, minutesAgo(30)],
-        [SESSION_EVENT_KINDS.STARTED, {}, minutesAgo(29)],
+        [SESSION_EVENT_KINDS.REQUESTED, {}, minutesAgo(12)],
+        [SESSION_EVENT_KINDS.STARTED, {}, minutesAgo(11)],
       ]),
     );
-    expect(sessionUnattended('s1', fold, NOW)).toBeNull();
+    expect(sessionUnattended('s1', fold, 30, NOW)).toBeNull();
+    expect(sessionIdleCheckAt(fold, 30, NOW)?.at).toEqual(
+      new Date(minutesAgo(11).getTime() + 30 * 60_000),
+    );
+    expect(sessionUnattended('s1', fold, 5, NOW)?.afterMinutes).toBe(5);
+  });
+
+  it('stays quiet before 10 minutes have elapsed', () => {
+    const fold = foldSessionLog(
+      logOf([
+        [SESSION_EVENT_KINDS.REQUESTED, {}, minutesAgo(10)],
+        [SESSION_EVENT_KINDS.STARTED, {}, minutesAgo(9)],
+      ]),
+    );
+    expect(sessionUnattended('s1', fold, AFTER, NOW)).toBeNull();
   });
 
   it('preserves the turn:<seq> key when a turn end was the last activity, across done->idle and reading', () => {
@@ -66,9 +83,10 @@ describe('sessionUnattended: backend 30-minute idle policy', () => {
       [SESSION_EVENT_KINDS.REPORT_ACKNOWLEDGED, { hash: 'turn:4' }, minutesAgo(10)],
       [SESSION_EVENT_KINDS.NAMED, { name: 'Renamed', source: 'user' }, minutesAgo(5)],
     );
-    expect(sessionUnattended('s1', fold, NOW)).toEqual({
+    expect(sessionUnattended('s1', fold, AFTER, NOW)).toEqual({
       key: 'unattended:s1:turn:4',
       since: minutesAgo(35),
+      afterMinutes: AFTER,
     });
   });
 
@@ -80,13 +98,14 @@ describe('sessionUnattended: backend 30-minute idle policy', () => {
       [SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'unknown' }, minutesAgo(32)],
       [SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'idle' }, minutesAgo(31)],
     );
-    expect(sessionUnattended('s1', fold, NOW)).toEqual({
+    expect(sessionUnattended('s1', fold, AFTER, NOW)).toEqual({
       key: 'unattended:s1:act:4',
       since: minutesAgo(32),
+      afterMinutes: AFTER,
     });
   });
 
-  // Regression: an idle session flickering to unknown and back must not reset the 30-minute clock.
+  // Regression: an idle session flickering to unknown and back must not reset the idle clock.
   it('does not reset the clock when an already-idle session flickers through unknown', () => {
     const fold = foldLive(
       [SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'working' }, minutesAgo(45)],
@@ -94,39 +113,47 @@ describe('sessionUnattended: backend 30-minute idle policy', () => {
       [SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'unknown' }, minutesAgo(10)],
       [SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'idle' }, minutesAgo(9)],
     );
-    expect(sessionUnattended('s1', fold, NOW)).toEqual({
+    expect(sessionUnattended('s1', fold, AFTER, NOW)).toEqual({
       key: 'unattended:s1:turn:4',
       since: minutesAgo(35),
+      afterMinutes: AFTER,
     });
   });
 
-  it('resets the 30-minute clock and mints a new key when the person interacts with the session', () => {
+  it('resets the idle clock and mints a new key when the person interacts with the session', () => {
     const before = foldLive([
       SESSION_EVENT_KINDS.AGENT_OBSERVED,
       { state: 'unknown' },
       minutesAgo(90),
     ]);
-    expect(sessionUnattended('s1', before, NOW)).toEqual({
+    expect(sessionUnattended('s1', before, AFTER, NOW)).toEqual({
       key: 'unattended:s1:act:2',
       since: minutesAgo(119),
+      afterMinutes: AFTER,
     });
 
     const interacted = foldLive(
       [SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'unknown' }, minutesAgo(90)],
-      [SESSION_EVENT_KINDS.INTERACTED, { source: 'terminal' }, minutesAgo(10)],
+      [SESSION_EVENT_KINDS.INTERACTED, { source: 'terminal' }, minutesAgo(5)],
     );
-    expect(sessionUnattended('s1', interacted, NOW)).toBeNull();
+    expect(sessionUnattended('s1', interacted, AFTER, NOW)).toBeNull();
 
-    const later = new Date(NOW.getTime() + 25 * 60_000);
-    expect(sessionUnattended('s1', interacted, later)).toEqual({
+    const later = new Date(NOW.getTime() + 6 * 60_000);
+    expect(sessionUnattended('s1', interacted, AFTER, later)).toEqual({
       key: 'unattended:s1:act:4',
-      since: minutesAgo(10),
+      since: minutesAgo(5),
+      afterMinutes: AFTER,
     });
   });
 
   it('excludes stopped, closing, closed, starting, failed, working, and blocked sessions', () => {
     expect(
-      sessionUnattended('s1', foldLive([SESSION_EVENT_KINDS.STOPPED, {}, minutesAgo(60)]), NOW),
+      sessionUnattended(
+        's1',
+        foldLive([SESSION_EVENT_KINDS.STOPPED, {}, minutesAgo(60)]),
+        AFTER,
+        NOW,
+      ),
     ).toBeNull();
     expect(
       sessionUnattended(
@@ -136,19 +163,31 @@ describe('sessionUnattended: backend 30-minute idle policy', () => {
           { acceptUnpushedWork: false },
           minutesAgo(1),
         ]),
+        AFTER,
         NOW,
       ),
     ).toBeNull();
     expect(
-      sessionUnattended('s1', foldLive([SESSION_EVENT_KINDS.CLOSED, {}, minutesAgo(60)]), NOW),
+      sessionUnattended(
+        's1',
+        foldLive([SESSION_EVENT_KINDS.CLOSED, {}, minutesAgo(60)]),
+        AFTER,
+        NOW,
+      ),
     ).toBeNull();
     expect(
-      sessionUnattended('s1', foldLive([SESSION_EVENT_KINDS.FAILED, {}, minutesAgo(60)]), NOW),
+      sessionUnattended(
+        's1',
+        foldLive([SESSION_EVENT_KINDS.FAILED, {}, minutesAgo(60)]),
+        AFTER,
+        NOW,
+      ),
     ).toBeNull();
     expect(
       sessionUnattended(
         's1',
         foldLive([SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'working' }, minutesAgo(60)]),
+        AFTER,
         NOW,
       ),
     ).toBeNull();
@@ -156,6 +195,7 @@ describe('sessionUnattended: backend 30-minute idle policy', () => {
       sessionUnattended(
         's1',
         foldLive([SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'blocked' }, minutesAgo(60)]),
+        AFTER,
         NOW,
       ),
     ).toBeNull();
@@ -164,11 +204,11 @@ describe('sessionUnattended: backend 30-minute idle policy', () => {
   it('restarts the clock when a stopped session is restarted', () => {
     const fold = foldLive(
       [SESSION_EVENT_KINDS.STOPPED, {}, minutesAgo(90)],
-      [SESSION_EVENT_KINDS.RESTARTED, {}, minutesAgo(15)],
+      [SESSION_EVENT_KINDS.RESTARTED, {}, minutesAgo(5)],
     );
-    expect(sessionUnattended('s1', fold, NOW)).toBeNull();
-    expect(sessionIdleCheckAt(fold, NOW)).toEqual({
-      at: new Date(minutesAgo(15).getTime() + SESSION_UNATTENDED_AFTER_MS),
+    expect(sessionUnattended('s1', fold, AFTER, NOW)).toBeNull();
+    expect(sessionIdleCheckAt(fold, AFTER, NOW)).toEqual({
+      at: new Date(minutesAgo(5).getTime() + AFTER * 60_000),
       activitySeq: 4,
     });
   });
@@ -202,7 +242,7 @@ describe('WorkSessionEntity idle check scheduling', () => {
     expect(scheduled[0]).toMatchObject({
       aggregateId: session.id,
       activitySeq: 2,
-      dueAt: new Date(minutesAgo(39).getTime() + SESSION_UNATTENDED_AFTER_MS).toISOString(),
+      quietSince: minutesAgo(39).toISOString(),
     });
 
     // Metadata writes must not schedule duplicate idle checks.
@@ -235,7 +275,7 @@ describe('WorkSessionEntity idle check scheduling', () => {
     expect(rescheduled).toHaveLength(1);
     expect(rescheduled[0]).toMatchObject({
       activitySeq: 4,
-      dueAt: new Date(minutesAgo(5).getTime() + SESSION_UNATTENDED_AFTER_MS).toISOString(),
+      quietSince: minutesAgo(5).toISOString(),
     });
   });
 

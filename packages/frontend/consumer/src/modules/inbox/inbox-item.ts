@@ -21,7 +21,7 @@ import type { InboxReportEntity } from './inbox-report.entity';
  * a `report` is a problem an unattended agent sent with its pictures, there
  * until it is answered; a `task` is one an agent made, there until its person
  * takes it up (a TODO day, a session, or Dismiss). An `unattended` session is
- * a live session the backend reports has sat quiet for 30 minutes without
+ * a live session the backend reports has sat quiet past the deployment's threshold without
  * conversation activity: it waits for someone to move it forward.
  */
 export type InboxItemKind =
@@ -83,7 +83,7 @@ export interface InboxSources {
 
 /** What the Inbox lists beyond its sources, as the reader set it on this device. */
 export interface InboxOptions {
-  /** Whether sessions the backend marks unattended (30 min quiet) are listed. */
+  /** Whether sessions the backend marks unattended (quiet past its threshold) are listed. */
   unattended: boolean;
   /** Sessions the reader muted from their row: never listed as unattended. */
   muted?: ReadonlySet<string>;
@@ -221,7 +221,7 @@ export function sessionItems(
 }
 
 /**
- * The live sessions the backend reports have sat quiet for 30 minutes.
+ * The live sessions the backend reports have sat quiet past the deployment's threshold.
  * Respects per-session mute on this device; the eligibility and occurrence key
  * come directly from the API (`session.unattended`).
  */

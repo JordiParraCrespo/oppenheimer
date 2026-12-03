@@ -1,5 +1,5 @@
 import { posix } from 'node:path';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { toPageMeta } from '@oppenheimer/backend-core';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import type { SessionDecision } from '@oppenheimer/shared';
@@ -26,6 +26,7 @@ import { SessionPageMetaDto, SessionResponseDto } from './dtos/session.response.
 import type { SessionDecisionResponseDto } from './dtos/session-decision.response.dto';
 import { SessionCheckoutMapper } from './session-checkout.mapper';
 import { SessionCloudRunMapper } from './session-cloud-run.mapper';
+import { SESSION_UNATTENDED_AFTER_MINUTES } from './sessions.di-tokens';
 
 /**
  * The session's root row across the boundary, and the aggregate assembled from
@@ -43,6 +44,11 @@ import { SessionCloudRunMapper } from './session-cloud-run.mapper';
 export class WorkSessionMapper
   implements Mapper<WorkSessionEntity, WorkSessionOrmEntity, SessionResponseDto>
 {
+  constructor(
+    @Inject(SESSION_UNATTENDED_AFTER_MINUTES)
+    private readonly unattendedAfterMinutes: number,
+  ) {}
+
   toPersistence(entity: WorkSessionEntity): WorkSessionOrmEntity {
     const record = new WorkSessionOrmEntity();
     record.id = entity.id;
@@ -271,7 +277,7 @@ export class WorkSessionMapper
     dto.unreadReport = entity.unreadReportHash;
     dto.lastReport = entity.lastReport;
     dto.lastActivityAt = entity.lastActivityAt;
-    dto.unattended = entity.unattended(now);
+    dto.unattended = entity.unattended(this.unattendedAfterMinutes, now);
     return dto;
   }
 
