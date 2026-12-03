@@ -197,7 +197,7 @@ var launchCatalog = map[string]launchMap{
 		defaultModel: "gemini-4-neon",
 		permission: map[string]launchLevel{
 			"ask":  {argv: []string{"--mode", "default"}},
-			"auto": {argv: []string{"--mode", "accept-edits"}},
+			"auto": {argv: []string{"--mode", "auto"}},
 			"full": {argv: []string{"--dangerously-skip-permissions"}},
 		},
 		effort: launchLevel{argv: []string{"--effort", "<effort>"}},
