@@ -27,7 +27,8 @@ interface Lines {
   workingBotIds: string[];
 }
 
-test.describe.configure({ timeout: 180_000 });
+// Real models answer here, and a turn can take minutes.
+test.describe.configure({ timeout: 900_000 });
 
 test('a room answers a line one member at a time, then rests', async () => {
   const { api } = await signedUpContext('botroom');
@@ -87,7 +88,7 @@ test('a room answers a line one member at a time, then rests', async () => {
         const spoke = new Set(settled.data.map((line) => line.botId));
         return spoke.has(ada) && spoke.has(bea) && settled.workingBotIds.length === 0;
       },
-      { timeout: 120_000, intervals: [500, 1000, 2000] },
+      { timeout: 720_000, intervals: [1000, 2000, 5000] },
     )
     .toBe(true);
   // Oldest first: the person, then Bea, then Ada.
