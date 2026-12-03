@@ -6,7 +6,6 @@ const stored = (worker: Worker) =>
   worker.evaluate(async () => ({
     ...((await chrome.storage.local.get(null)) as Partial<StoredState>),
     badge: await chrome.action.getBadgeText({}),
-    shown: (globalThis as unknown as { shown: unknown[] }).shown,
   }));
 
 test('learns the sessions endpoint from claude.ai/code and counts what needs you', async ({
@@ -32,11 +31,9 @@ test('learns the sessions endpoint from claude.ai/code and counts what needs you
     });
   const state = await stored(worker);
   expect(state.badge).toBe('1');
-  // What was already waiting at install is not news.
-  expect(state.shown).toEqual([]);
 });
 
-test('polls on its own, and notifies a session that comes to need you', async ({
+test('polls on its own, and counts a session that comes to need you', async ({
   context,
   claude,
   worker,
@@ -45,11 +42,11 @@ test('polls on its own, and notifies a session that comes to need you', async ({
   claude.sessions = [running('s1', 'Port the extension'), running('s2', 'Fix login')];
   const page = await context.newPage();
   await page.goto('https://claude.ai/code');
-  // Learned from the page, not only seeded: the extension's own probe at
-  // install can seed first, and closing the page then can lose its request,
+  // Learned from the page, not only listed: the extension's own probe at
+  // install can list first, and closing the page then can lose its request,
   // whose headers the poll below must carry.
   await expect.poll(async () => (await stored(worker)).endpoint?.from).toBe('page');
-  await expect.poll(async () => (await stored(worker)).seeded).toBe(true);
+  await expect.poll(async () => (await stored(worker)).status?.ok).toBe(true);
   await page.close();
 
   claude.sessions = [blocked('s1', 'Port the extension'), failed('s2', 'Fix login')];
@@ -62,10 +59,6 @@ test('polls on its own, and notifies a session that comes to need you', async ({
   await expect(needsYou).toContainText('Fix login');
   const state = await stored(worker);
   expect(state.badge).toBe('2');
-  expect(state.shown).toEqual([
-    { id: 'session:s1', title: 'Needs you: Port the extension', message: 'Wants to use Bash' },
-    { id: 'session:s2', title: 'Failed: Fix login', message: 'tests are red' },
-  ]);
   // The poll asks with the headers claude.ai's own request carried.
   expect(claude.requests.at(-1)?.headers).toMatchObject({
     'anthropic-beta': 'ccr-byoc-2025-07-29',
@@ -82,7 +75,7 @@ test('the popup is clear when nothing needs you, and shows done behind the switc
   claude.sessions = [running('s1', 'Port the extension'), completed('s2', 'Write docs')];
   const page = await context.newPage();
   await page.goto('https://claude.ai/code');
-  await expect.poll(async () => (await stored(worker)).seeded).toBe(true);
+  await expect.poll(async () => (await stored(worker)).status?.ok).toBe(true);
 
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
@@ -103,7 +96,7 @@ test('a row copies the command that brings the session into a terminal', async (
   claude.sessions = [blocked('session_01abc', 'Fix login')];
   const page = await context.newPage();
   await page.goto('https://claude.ai/code');
-  await expect.poll(async () => (await stored(worker)).seeded).toBe(true);
+  await expect.poll(async () => (await stored(worker)).status?.ok).toBe(true);
 
   const popup = await context.newPage();
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -211,7 +204,7 @@ test.describe('in Spanish', () => {
     claude.sessions = [blocked('s1', 'Arreglar el login')];
     const page = await context.newPage();
     await page.goto('https://claude.ai/code');
-    await expect.poll(async () => (await stored(worker)).seeded).toBe(true);
+    await expect.poll(async () => (await stored(worker)).status?.ok).toBe(true);
 
     const popup = await context.newPage();
     await popup.goto(`chrome-extension://${extensionId}/popup.html`);
@@ -223,7 +216,7 @@ test.describe('in Spanish', () => {
   });
 });
 
-test('tells you when a session on your own hosts comes to wait on you', async ({
+test('counts a session on your own hosts that comes to wait on you', async ({
   context,
   claude,
   worker,
@@ -234,18 +227,13 @@ test('tells you when a session on your own hosts comes to wait on you', async ({
     'access-control-allow-headers': 'authorization, content-type',
     'access-control-allow-methods': 'GET, POST',
   };
-  const row = (state: string, observedSince: string | null) => ({
+  const row = (state: string) => ({
     id: 'run-1',
     name: 'Codex on my laptop',
     state,
-    lifecycle: 'open',
-    observedSince,
-    stateSeq: 4,
     cloudSessionId: null,
-    decision: null,
-    notice: null,
   });
-  let rows = [row('working', null)];
+  let rows = [row('working')];
   const reads: Array<string | undefined> = [];
   await context.route('http://localhost:3001/**', (route) => {
     const request = route.request();
@@ -266,29 +254,14 @@ test('tells you when a session on your own hosts comes to wait on you', async ({
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   await popup.getByRole('button', { name: 'Check now' }).click();
-  // The first look only remembers: nothing was waiting, and nothing is told.
-  await expect.poll(async () => (await stored(worker)).runnerSeen).toEqual([]);
+  // Nothing waits yet: the read is made with the token, and nothing is counted.
+  await expect.poll(async () => (await stored(worker)).runnerWaiting).toBe(0);
   expect(reads.at(-1)).toBe('Bearer oppenheimer_pat_test');
+  expect((await stored(worker)).badge).toBe('');
 
-  rows = [row('waiting-on-you', '2026-11-24T09:00:00.000Z')];
+  rows = [row('waiting-on-you')];
   await popup.getByRole('button', { name: 'Check now' }).click();
-  await expect
-    .poll(async () => (await stored(worker)).shown)
-    .toContainEqual({
-      id: 'runner:run-1|session:run-1:2026-11-24T09:00:00.000Z',
-      title: 'Codex on my laptop is waiting on you',
-      message: 'Open it in Oppenheimer',
-    });
-  expect((await stored(worker)).badge).toBe('1');
-
-  // Still waiting on the next check: told once, still counted.
-  await popup.getByRole('button', { name: 'Check now' }).click();
-  await expect.poll(() => reads.length).toBeGreaterThanOrEqual(3);
-  const state = await stored(worker);
-  expect(
-    state.shown?.filter((shown) => (shown as { id: string }).id.startsWith('runner:')),
-  ).toHaveLength(1);
-  expect(state.badge).toBe('1');
+  await expect.poll(async () => (await stored(worker)).badge).toBe('1');
 });
 
 test('a failed read of your hosts says so and leaves the badge, and disconnecting clears it', async ({
@@ -442,7 +415,7 @@ test('carries a session’s chat to Oppenheimer and posts a reply typed there on
   claude.sessions = [running(CSE, 'Fix login')];
   const page = await context.newPage();
   await page.goto('https://claude.ai/code');
-  await expect.poll(async () => (await stored(worker)).seeded).toBe(true);
+  await expect.poll(async () => (await stored(worker)).status?.ok).toBe(true);
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   await popup.getByRole('button', { name: 'Check now' }).click();

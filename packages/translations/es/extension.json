@@ -31,8 +31,7 @@
     "nothingRunning": "No hay nada en curso.",
     "stillRunning_one": "{{count}} sesión sigue en curso.",
     "stillRunning_other": "{{count}} sesiones siguen en curso.",
-    "stillRunning_many": "{{count}} sesiones siguen en curso.",
-    "notify": "Recibirás un aviso cuando alguna te necesite."
+    "stillRunning_many": "{{count}} sesiones siguen en curso."
   },
   "openClaude": "Abrir claude.ai/code",
   "sync": {
@@ -62,13 +61,9 @@
     "paused": "En pausa · responde para reanudar",
     "reconnecting": "Reconectando"
   },
-  "notification": {
-    "open": "Abrir la sesión"
-  },
   "oppenheimer": {
     "label": "Oppenheimer",
     "apiUrl": "URL de la API de Oppenheimer",
-    "consoleUrl": "URL de la consola (opcional)",
     "token": "Token de API",
     "connect": "Conectar",
     "disconnect": "Desconectar",
@@ -83,11 +78,5 @@
     "refused": "Oppenheimer lo rechazó: {{detail}}",
     "connectTitle": "Conectar con Oppenheimer",
     "connectHint": "Envía el estado de estas sesiones a tu consola y entérate de las sesiones en tus equipos."
-  },
-  "runner": {
-    "waiting": "{{name}} te está esperando",
-    "failed": "{{name}} ha fallado",
-    "notice": "{{name}} tiene novedades para ti",
-    "open": "Ábrela en Oppenheimer"
   }
 }

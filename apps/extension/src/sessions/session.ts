@@ -60,9 +60,6 @@ export interface TrackedSession {
 /** The states that make a session count in the badge. */
 export const NEEDS_YOU: ReadonlySet<SessionState> = new Set(['needs-input', 'failed']);
 
-/** The states worth a notification when a session moves into one. */
-export const NOTIFIES: ReadonlySet<SessionState> = new Set(['needs-input', 'failed', 'done']);
-
 /**
  * Why a session is in its state, as a code the surfaces word in the reader's
  * language (`extension.reason.*`), or the server's own words (`detail`) where

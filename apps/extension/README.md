@@ -8,7 +8,6 @@ Oppenheimer, it does the same for the sessions on your own hosts.
 | Surface | What it does |
 | --- | --- |
 | **Badge** | How many sessions need you: waiting on a permission or an answer, or failed; with Oppenheimer connected, the ones on your hosts too |
-| **Notification** | When a session comes to need you, fails or finishes; a click opens it. With Oppenheimer connected, also when a session on your hosts comes to wait on you or its agent sends a notice; a click opens it in the console |
 | **Popup** | Needs you, Running, and Done behind a switch. A row opens the session; its terminal button copies `claude --teleport <id>`. Its Oppenheimer section connects the console |
 
 The popup is the console's Inbox (the design export's `Brain.dc.html`)
@@ -42,10 +41,7 @@ is what this extension sees. To send it:
    limited to your workspace (a token not pinned to a workspace has none to
    act in, and the API answers `AUTH_002`).
 2. In the popup's **Oppenheimer** section, enter the API's URL and the
-   token, then **Connect**. Chrome asks for access to that one host. The
-   console's URL is optional: it is where a notification about a session on
-   your hosts opens, and left empty it is worked out from the API's
-   (`localhost:3001` → `localhost:3000`, `api.<domain>` → `app.<domain>`).
+   token, then **Connect**. Chrome asks for access to that one host.
 
 From then on, after every check, the worker posts every session it tracks
 to `POST /api/v1/sessions/cloud-status` with the token. The API records the
@@ -96,13 +92,12 @@ reads in the Claude apps, your messages included:
   keeps it alive, and the minute's alarm or **Check now** starts it again.
 
 After the report it reads `GET /api/v1/sessions?resolved=false` with the same
-token (`sessions:write` includes `sessions:read`) and tells you, once each,
-what the console's Inbox would list from it: a session waiting on you (its
-agent asks a question or a permission, or it failed) and a notice its agent
-sent, keyed as the Inbox keys them (`src/sessions/runner.ts`). The first read
-after connecting only remembers what is already waiting. A cloud run that
-Oppenheimer launched is left to the claude.ai tracking above, so it is told
-once. Nothing new leaves the machine: this is a read of your own API.
+token (`sessions:write` includes `sessions:read`) and counts on the badge
+each session waiting on you (its agent asks a question or a permission, or
+it failed; `src/sessions/runner.ts`). A cloud run that Oppenheimer launched
+is left to the claude.ai tracking above, so it is counted once. Nothing new
+leaves the machine: this is a read of your own API. The extension raises no
+notifications: the badge and the popup are how it tells you.
 
 ## How it reads your sessions
 
@@ -196,7 +191,7 @@ scripts/package.mjs    dist/ zipped for the Web Store
 scripts/publish.mjs    upload and submit a zip to the store item
 src/
 ├── sessions/          what a session is and its state, the tracker, storage, links
-├── background/        the service worker: poll, badge, notifications
+├── background/        the service worker: poll, badge
 ├── content/           tap.ts (in claude.ai's page) and bridge.ts (beside it)
 └── popup/             the popup, from the design system
 playwright/            the built extension against a fake claude.ai
