@@ -73,6 +73,7 @@ export class BotGroupChatRepository
 
   async save(chat: BotGroupChatEntity): Promise<'saved' | 'missing' | 'busy'> {
     return this.dataSource.transaction(async (manager) => {
+      await lockRoom(manager, chat);
       // A turn's delete under it would strand its bot's queue
       // (BotTurnRepository.finish stages the next only when it updates its row).
       const [leaving]: { busy: boolean }[] = await manager.query(
@@ -113,16 +114,20 @@ export class BotGroupChatRepository
   async delete(chat: BotGroupChatEntity): Promise<'deleted' | 'missing' | 'busy'> {
     // Its members, lines and conversations go with it (the FK_*_room and
     // FK_bot_conversation_group_chat cascades), unless a member is answering.
-    const [, affected]: [unknown, number] = await this.dataSource.query(
-      `DELETE FROM bot_group_chat
-        WHERE "organizationId" = $1 AND id = $2
-          AND NOT EXISTS (
-            SELECT 1 FROM bot_conversation c
-              JOIN bot_turn t ON t."organizationId" = c."organizationId" AND t."conversationId" = c.id
-             WHERE c."organizationId" = $1 AND c."groupChatId" = $2
-               AND t.status IN ('queued', 'running'))`,
-      [chat.organizationId, chat.id],
-    );
+    const affected = await this.dataSource.transaction(async (manager) => {
+      await lockRoom(manager, chat);
+      const [, deleted]: [unknown, number] = await manager.query(
+        `DELETE FROM bot_group_chat
+          WHERE "organizationId" = $1 AND id = $2
+            AND NOT EXISTS (
+              SELECT 1 FROM bot_conversation c
+                JOIN bot_turn t ON t."organizationId" = c."organizationId" AND t."conversationId" = c.id
+               WHERE c."organizationId" = $1 AND c."groupChatId" = $2
+                 AND t.status IN ('queued', 'running'))`,
+        [chat.organizationId, chat.id],
+      );
+      return deleted;
+    });
     if (affected === 1) return 'deleted';
     return (await this.findForRun(chat.organizationId, chat.id)) ? 'busy' : 'missing';
   }
@@ -215,7 +220,7 @@ export class BotGroupChatRepository
     // lock could not span them.
     const runner = this.dataSource.createQueryRunner();
     await runner.connect();
-    const key = `bot_group_chat:${organizationId}:${groupChatId}`;
+    const key = roomLockKey(organizationId, groupChatId);
     try {
       await runner.query('SELECT pg_advisory_lock(hashtext($1))', [key]);
       try {
@@ -283,4 +288,20 @@ async function seatWithin(manager: EntityManager, chat: BotGroupChatEntity): Pro
       position,
     })),
   );
+}
+
+function roomLockKey(organizationId: string, groupChatId: string): string {
+  return `bot_group_chat:${organizationId}:${groupChatId}`;
+}
+
+/**
+ * The lock `withRoomLock` takes, for the length of a transaction: an edit or a
+ * delete waits for the room to finish queuing its next member, and the room
+ * waits for it, so no turn is queued between the edit's "is anyone answering"
+ * and its delete.
+ */
+async function lockRoom(manager: EntityManager, chat: BotGroupChatEntity): Promise<void> {
+  await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+    roomLockKey(chat.organizationId, chat.id),
+  ]);
 }

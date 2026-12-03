@@ -196,6 +196,22 @@ describe('bot group chats (integration)', () => {
     expect((await chats.findOne(scope(), chat.id))?.memberIds).toEqual([botIds[1]]);
   });
 
+  // What breaks this: a member queued between a delete's "is anyone answering" and the delete.
+  it('waits to delete a room while the room is deciding who answers next', async () => {
+    const chat = await room();
+    let deleted: Promise<string> | undefined;
+    let settledInside = false;
+    await chats.withRoomLock(organizationId, chat.id, async () => {
+      deleted = chats.delete(chat);
+      void deleted.then(() => {
+        settledInside = true;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    expect(settledInside).toBe(false);
+    expect(await deleted).toBe('deleted');
+  });
+
   // What breaks this: a room's member in another workspace.
   it('refuses a member from another workspace', async () => {
     const stranger = randomUUID();
