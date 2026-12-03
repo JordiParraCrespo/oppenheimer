@@ -34,7 +34,11 @@ No. Sessions live in tmux, apart from the runner. The runner waits for a quiet m
 
 ## Which agents can a session run?
 
-Claude Code, Codex, OpenCode, Grok, Pi, Oh My Pi, Antigravity, ZCode, fx, Hermes, Muse (Meta's Muse Code) and Qwen Code, or a blank terminal. Each uses the host's own installation and sign-in; you sign in once per host in the terminal. Claude Code, Codex and Cursor can also run in their vendors' clouds.
+Claude Code, Codex, OpenCode, Grok, Pi, Oh My Pi, Antigravity, ZCode, fx, Hermes, Muse (Meta's Muse Code) and Qwen Code, or a blank terminal. Each uses the host's own installation and sign-in; you sign in once per host in the terminal. Claude Code, Codex and Cursor can also run in their vendors' clouds, and Antigravity on Google's Remote Agents.
+
+## Can Antigravity run in Google's cloud?
+
+With Antigravity picked on a host, the **Google cloud** chip runs `agy --remote-agent`: the agent works in Google's cloud on your Google AI Pro or Ultra plan, in the remote project named after the session's project, and the session's terminal drives it. Unlike the cloud sessions above it is a host session: it needs no task, and follow-ups are typed into its terminal. It works on the repositories that remote project holds, not on the host's checkout, and its conversation is kept by Google, so the Chat tab may stay empty. The host's `agy` must be signed in with a personal Google account.
 
 ## Which models can bots use?
 
