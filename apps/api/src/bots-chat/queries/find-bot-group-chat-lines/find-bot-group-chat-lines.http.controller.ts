@@ -9,9 +9,10 @@ import {
   Version,
 } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import { BOT_GROUP_CHAT_PAGE_MAX } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -46,6 +47,22 @@ export class FindBotGroupChatLinesHttpController {
     summary: "A group chat's lines",
     description:
       'The newest `limit` (50 by default, at most 100), or those before the line `before`, answered oldest first; with the bots answering now.',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    minimum: 1,
+    maximum: BOT_GROUP_CHAT_PAGE_MAX,
+    description: 'How many lines; 50 when absent.',
+  })
+  @ApiQuery({
+    name: 'before',
+    required: false,
+    type: String,
+    format: 'uuid',
+    description:
+      'A line of this room, the oldest the reader holds: the page is the lines just older than it.',
   })
   @ApiResponse({ status: 200, type: BotGroupChatLinesResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Group chat not found', code: 'BOTS_054' })

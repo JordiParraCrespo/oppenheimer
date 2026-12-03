@@ -18476,7 +18476,16 @@ export type FindBotGroupChatLinesData = {
     path: {
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * A line of this room, the oldest the reader holds: the page is the lines just older than it.
+         */
+        before?: string;
+        /**
+         * How many lines; 50 when absent.
+         */
+        limit?: number;
+    };
     url: '/api/v1/bot-group-chats/{id}/lines';
 };
 
