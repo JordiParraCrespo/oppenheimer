@@ -253,67 +253,53 @@ export function heldByDeadline(task: TaskEntity, day: string, options: TodoOptio
   return task.dueDate === day || (options.overdue && isOverdueOn(task, day, options.today));
 }
 
-/** Why a task on the main list carries a mark from its agents, or its column. */
+/** Why a task on the list carries a mark from its agents, or its column. */
 export type TodoMark = 'waiting' | 'failed' | 'review' | 'stopped';
 
 /**
- * Where a task on the day's list goes: the main list, with the mark that says
- * why it needs the person, or the "With agents" strip, with the session at
- * work. `session` is the one the mark or the strip names.
+ * Where a task on the day's list stands with its agents: one at work on it
+ * (`working`, the session running or queued), or a mark saying why it needs
+ * the person (`null` when nothing does). Either way the task keeps its row
+ * on the list; this only says what the row shows. `session` is the one the
+ * mark or the work names.
  */
 export type TodoPlace =
-  | { lane: 'list'; mark: TodoMark | null; session: TaskSession | null }
-  | { lane: 'agents'; session: TaskSession };
+  | { kind: 'marked'; mark: TodoMark | null; session: TaskSession | null }
+  | { kind: 'working'; session: TaskSession };
 
-const LIST_UNMARKED: TodoPlace = { lane: 'list', mark: null, session: null };
+const UNMARKED: TodoPlace = { kind: 'marked', mark: null, session: null };
 
 /**
- * Where a task goes on To do, from its sessions' states, most urgent first:
- * one waiting on the person keeps it on the list as "waiting on you";
- * otherwise one running or queued puts it in the strip, whatever its due
- * date; otherwise a failed one marks it "failed"; otherwise the board's In
- * review column marks it "ready to review"; otherwise sessions that stopped
- * (idle or finished) on a task still In progress mark it "agent stopped". A
+ * Where a task on To do stands, from its sessions' states, most urgent
+ * first: one waiting on the person marks it "waiting on you"; otherwise one
+ * running or queued says an agent is working on it, whatever its due date;
+ * otherwise a failed one marks it "failed"; otherwise the board's In review
+ * column marks it "ready to review"; otherwise sessions that stopped (idle
+ * or finished) on a task still In progress mark it "agent stopped". A
  * session ending never means the task is finished: ready to review comes
- * from the column alone. A done task, or one with no sessions, is on the
- * list unmarked.
+ * from the column alone. A done task, or one with no sessions, is unmarked.
  */
 export function todoPlaceOf(task: TaskEntity, sessions: readonly TaskSession[]): TodoPlace {
-  if (task.isDone) return LIST_UNMARKED;
+  if (task.isDone) return UNMARKED;
   const first = (...states: TaskSessionState[]) =>
     mostUrgent(sessions.filter((row) => states.includes(row.state)));
   const waiting = first('waiting');
-  if (waiting) return { lane: 'list', mark: 'waiting', session: waiting };
+  if (waiting) return { kind: 'marked', mark: 'waiting', session: waiting };
   const working = first('queued', 'running');
-  if (working) return { lane: 'agents', session: working };
+  if (working) return { kind: 'working', session: working };
   const failed = first('failed');
-  if (failed) return { lane: 'list', mark: 'failed', session: failed };
-  if (task.status === 'review') return { lane: 'list', mark: 'review', session: null };
+  if (failed) return { kind: 'marked', mark: 'failed', session: failed };
+  if (task.status === 'review') return { kind: 'marked', mark: 'review', session: null };
   const stopped = first('idle', 'completed');
   if (stopped && task.status === 'doing')
-    return { lane: 'list', mark: 'stopped', session: stopped };
-  return LIST_UNMARKED;
-}
-
-/**
- * The tasks an agent is working on, which To do draws in its strip and leaves
- * out of its counts. Whether a host is online only tells queued from running,
- * which go to the strip alike, so the hosts are not read.
- */
-function withAgentsOf(
-  tasks: readonly TaskEntity[],
-  sessions: ReadonlyMap<string, SessionEntity>,
-): ReadonlySet<string> {
-  return new Set(
-    tasks
-      .filter((task) => todoPlaceOf(task, taskSessionsOf(task, sessions)).lane === 'agents')
-      .map((task) => task.id),
-  );
+    return { kind: 'marked', mark: 'stopped', session: stopped };
+  return UNMARKED;
 }
 
 /**
  * The header's count: how many on the day's list are left and how many are
- * done. What is with agents needs nothing from the person, so it is not left;
+ * done. What an agent is working on needs nothing from the person, so it is
+ * not left, though its row stays on the list;
  * until the sessions are read there is no count, so one never lands and then
  * drops.
  */
@@ -325,8 +311,10 @@ export function todoCounts(
 ): { left: number; done: number } | undefined {
   if (!sessions) return undefined;
   const entries = todoEntries(tasks, day, options);
-  const withAgents = withAgentsOf(tasks, sessions);
   const done = entries.filter((entry) => entry.task.isDone).length;
-  const working = entries.filter((entry) => withAgents.has(entry.task.id)).length;
+  // Whether a host is online only tells queued from running, which count alike, so hosts are not read.
+  const working = entries.filter(
+    (entry) => todoPlaceOf(entry.task, taskSessionsOf(entry.task, sessions)).kind === 'working',
+  ).length;
   return { left: entries.length - done - working, done };
 }
