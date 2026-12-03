@@ -11222,7 +11222,7 @@ export type CreateSessionErrors = {
     /**
      * SESSIONS_017 — The host’s runner takes no images
      *
-     * SESSIONS_011 / SESSIONS_025 / SESSIONS_048 / SESSIONS_065 — The host's runner predates the agent, folder sessions, cloud teleports or remote agents
+     * SESSIONS_011 / SESSIONS_025 / SESSIONS_048 / SESSIONS_065 — The host's runner predates the agent or a launch option it asks for
      *
      * SESSIONS_006 — That project is archived
      */

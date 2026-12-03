@@ -10059,7 +10059,7 @@
             }
           },
           "409": {
-            "description": "SESSIONS_017 — The host’s runner takes no images\n\nSESSIONS_011 / SESSIONS_025 / SESSIONS_048 / SESSIONS_065 — The host's runner predates the agent, folder sessions, cloud teleports or remote agents\n\nSESSIONS_006 — That project is archived",
+            "description": "SESSIONS_017 — The host’s runner takes no images\n\nSESSIONS_011 / SESSIONS_025 / SESSIONS_048 / SESSIONS_065 — The host's runner predates the agent or a launch option it asks for\n\nSESSIONS_006 — That project is archived",
             "content": {
               "application/problem+json": {
                 "schema": {
