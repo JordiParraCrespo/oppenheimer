@@ -91,6 +91,35 @@ describe('useSetSessionsMuted', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
   });
 
+  // Regression: a refused mute stayed on screen until a re-read succeeded, so
+  // an outage that refused the write and the re-read left a mute the API never
+  // took, its reminder hidden.
+  it('puts a refused mute back at once, even when the re-read fails too', async () => {
+    const quiet = sessionEntity({
+      id: 's-1',
+      state: 'idle',
+      unattended: { key: 'unattended:s-1:act:4', since: new Date(), afterMinutes: 10 },
+    });
+    const findAll = vi.fn().mockResolvedValueOnce([quiet]).mockRejectedValue(refused(503));
+    const setMuted = vi.fn(async () => {
+      throw refused(503);
+    });
+    const { wrapper, queryClient } = setup({ setMuted, findAll });
+    renderHook(() => useSessions(), { wrapper });
+    await waitFor(() =>
+      expect(queryClient.getQueriesData({ queryKey: sessionsKeys.lists() })[0]?.[1]).toBeDefined(),
+    );
+    const { result } = renderHook(() => useSetSessionsMuted(), { wrapper });
+
+    act(() => result.current.mutate({ ids: ['s-1'], muted: true }));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.failed).toEqual(['s-1']);
+    const [[, rows]] = queryClient.getQueriesData<(typeof quiet)[]>({
+      queryKey: sessionsKeys.lists(),
+    });
+    expect(rows?.[0]).toMatchObject({ muted: false, unattended: { key: 'unattended:s-1:act:4' } });
+  });
+
   // Regression: a mute re-read everything under `sessions`, so the Browser
   // tab's preview minted a new ticket and its page reloaded under the person.
   it('re-reads the lists and the muted rows, never a session preview', async () => {

@@ -2,8 +2,10 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
 import { foldSessionLog, type SessionLogEntry } from '../../domain/session-state.policy';
 import { sessionIdleCheckAt } from '../../domain/session-unattended.policy';
 
-/** The default threshold; a deployment set higher is served by the check, which re-reads it and reschedules. */
+/** The default threshold, where a check is first due. */
 const UNATTENDED_AFTER_MINUTES = 10;
+/** The highest threshold a deployment can set (`sessions.config.ts`): a session quiet longer is past any. */
+const UNATTENDED_AFTER_MINUTES_MAX = 1_440;
 /** Open sessions read per round trip; each one's log is then read on its own. */
 const BATCH = 200;
 
@@ -20,12 +22,14 @@ const BATCH = 200;
  * which events start the clock to drift from it. Resolved sessions are
  * tombstones nothing reminds, and are left as they are.
  *
- * Then, for each session the replay finds eligible and not yet past the
- * threshold, it stages the idle check `sessionIdleCheckAt` names, unless one
- * for the same activity is already pending and due no later. A check staged
- * under the old 30-minute threshold is due later, so it gets the earlier one
- * beside it. A session already past the threshold needs no job: the reminder
- * is computed on every read.
+ * Then, for each session the replay finds eligible, it stages the idle check
+ * `sessionIdleCheckAt` names, at the default threshold or now if that has
+ * passed, unless one for the same activity is already pending and due no
+ * later. The check re-reads the deployment's threshold and reschedules, so a
+ * deployment set above ten minutes is served too; a check staged under the old
+ * 30-minute threshold is due later, so it gets the earlier one beside it. Only
+ * a session quiet longer than the highest threshold a deployment can set needs
+ * no job: it is past any, and the reminder is computed on every read.
  *
  * The replay reads the fold as it is when this runs. A fresh database has no
  * sessions, so a later change to the fold never makes this write anything new.
@@ -80,7 +84,11 @@ export class RemindEveryOpenSession1796338232798 implements MigrationInterface {
       [session.id, fold.lastActivityAt, fold.lastActivitySeq],
     );
     const due = sessionIdleCheckAt(fold, UNATTENDED_AFTER_MINUTES);
-    if (due === null || due.at <= now) return;
+    if (due === null) return;
+    const pastAny =
+      due.at.getTime() + (UNATTENDED_AFTER_MINUTES_MAX - UNATTENDED_AFTER_MINUTES) * 60_000;
+    if (pastAny <= now.getTime()) return;
+    const at = due.at > now ? due.at : now;
     await queryRunner.query(
       `INSERT INTO outbox_message
          (channel, topic, "eventName", "aggregateId", payload, reason, status, "availableAt")
@@ -96,7 +104,7 @@ export class RemindEveryOpenSession1796338232798 implements MigrationInterface {
              AND m."payload"->>'activitySeq' = $3::text
              AND m."availableAt" <= $4
         )`,
-      [session.id, session.organizationId, due.activitySeq, due.at],
+      [session.id, session.organizationId, due.activitySeq, at],
     );
   }
 }

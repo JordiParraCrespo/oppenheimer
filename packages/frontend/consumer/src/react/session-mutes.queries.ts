@@ -25,11 +25,17 @@ function withMute(row: SessionEntity, muted: boolean): SessionEntity {
   return row.with({ muted, unattended: muted ? null : row.unattended });
 }
 
+/** What a mute changes on a row, as it was before the click. */
+type MuteSnapshot = Pick<SessionEntity, 'muted' | 'unattended'>;
+
+/** Each mutation's rows before its click, so a refused write puts them back at once. */
+const beforeMute = new WeakMap<SetSessionsMutedVariables, Map<string, MuteSnapshot>>();
+
 /**
  * Mute sessions for the reader, or unmute them (a row's menu, the selection
  * bar). The mute is the API's, per person, so every browser, device and client
  * follows it. Every list and detail takes it at the click; a write that fails
- * reads the sessions again, which puts back what the API holds. The mutation
+ * puts its rows back as they were, then reads them again. The mutation
  * resolves either way; the result names what landed and what did not.
  */
 export function useSetSessionsMuted(
@@ -37,16 +43,42 @@ export function useSetSessionsMuted(
 ) {
   const app = useConsumerApp();
   const queryClient = useQueryClient();
-  const apply = (ids: readonly string[], muted: boolean) => {
+  const rewrite = (ids: readonly string[], change: (row: SessionEntity) => SessionEntity) => {
     const picked = new Set(ids);
     for (const id of picked) {
       queryClient.setQueryData<SessionEntity>(sessionsKeys.detail(id), (row) =>
-        row ? withMute(row, muted) : row,
+        row ? change(row) : row,
       );
     }
     queryClient.setQueriesData<SessionEntity[]>({ queryKey: sessionsKeys.lists() }, (rows) =>
-      rows?.map((row) => (picked.has(row.id) ? withMute(row, muted) : row)),
+      rows?.map((row) => (picked.has(row.id) ? change(row) : row)),
     );
+  };
+  const snapshot = (ids: readonly string[]) => {
+    const picked = new Set(ids);
+    const rows = new Map<string, MuteSnapshot>();
+    const keep = (row: SessionEntity | undefined) => {
+      if (row && picked.has(row.id) && !rows.has(row.id)) {
+        rows.set(row.id, { muted: row.muted, unattended: row.unattended });
+      }
+    };
+    for (const id of picked) keep(queryClient.getQueryData<SessionEntity>(sessionsKeys.detail(id)));
+    for (const [, list] of queryClient.getQueriesData<SessionEntity[]>({
+      queryKey: sessionsKeys.lists(),
+    })) {
+      for (const row of list ?? []) keep(row);
+    }
+    return rows;
+  };
+  // A refused write shows what the API still holds at once, whether or not
+  // the re-read after it gets through.
+  const restore = (variables: SetSessionsMutedVariables, ids: readonly string[]) => {
+    const rows = beforeMute.get(variables);
+    if (!rows) return;
+    rewrite(ids, (row) => {
+      const was = rows.get(row.id);
+      return was ? row.with(was) : row;
+    });
   };
 
   return useMutation({
@@ -58,6 +90,7 @@ export function useSetSessionsMuted(
       return { changed, failed, reason };
     },
     ...withCacheOnSuccess(options, (result, variables) => {
+      restore(variables, result.failed);
       for (const session of result.changed) {
         queryClient.setQueryData(sessionsKeys.detail(session.id), session);
       }
@@ -72,10 +105,12 @@ export function useSetSessionsMuted(
         queryKey: sessionsKeys.lists(),
         predicate: (query) => query.state.data !== undefined,
       });
-      apply(variables.ids, variables.muted);
+      beforeMute.set(variables, snapshot(variables.ids));
+      rewrite(variables.ids, (row) => withMute(row, variables.muted));
       return options?.onMutate?.(variables, context);
     },
     onError: (error, variables, context, mutation) => {
+      restore(variables, variables.ids);
       void rereadMuted(queryClient, variables.ids);
       return options?.onError?.(error, variables, context, mutation);
     },
