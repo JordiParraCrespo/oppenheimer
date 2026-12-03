@@ -213,8 +213,11 @@ describe('createSessionSchema', () => {
     };
     expect(createSessionSchema.safeParse(remote).success).toBe(true);
     expect(
-      createSessionSchema.safeParse({ ...remote, prompt: 'See [file: shot.png]', attachmentIds: [uuid] })
-        .success,
+      createSessionSchema.safeParse({
+        ...remote,
+        prompt: 'See [file: shot.png]',
+        attachmentIds: [uuid],
+      }).success,
     ).toBe(false);
     expect(createSessionSchema.safeParse({ ...remote, agent: 'claude-code' }).success).toBe(false);
     expect(createSessionSchema.safeParse({ ...remote, cloud: true }).success).toBe(false);
