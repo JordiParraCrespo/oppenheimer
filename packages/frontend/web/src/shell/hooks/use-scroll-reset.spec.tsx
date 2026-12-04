@@ -19,6 +19,8 @@ function Frame() {
   );
 }
 
+let release: () => void = () => {};
+
 function mount() {
   const root = createRootRoute({ component: Frame });
   const list = createRoute({
@@ -40,8 +42,17 @@ function mount() {
       return <p>item {item.useParams().id}</p>;
     },
   });
+  const slow = createRoute({
+    getParentRoute: () => root,
+    path: '/slow',
+    loader: () =>
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    component: () => <p>slow</p>,
+  });
   const router = createRouter({
-    routeTree: root.addChildren([list, other, item]),
+    routeTree: root.addChildren([list, other, item, slow]),
     history: createMemoryHistory({ initialEntries: ['/'] }),
   });
   render(<RouterProvider router={router} />);
@@ -124,5 +135,26 @@ describe('useScrollReset', () => {
 
     await go(() => router.history.back(), 'item a');
     expect(placed.at(-1)).toBe(300);
+  });
+
+  // Regression: while a route still loads, the location is the new entry but the page is the
+  // old one, so the old page's place was saved under the new entry, and the new page reopened
+  // there on Back.
+  it('opens a page that loads before it renders at the top', async () => {
+    scrollTo(640);
+    let navigation: Promise<void> = Promise.resolve();
+    await act(async () => {
+      navigation = router.navigate({ to: '/slow' });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    await go(async () => {
+      release();
+      await navigation;
+    }, 'slow');
+    expect(placed.at(-1)).toBe(0);
+
+    await go(() => router.navigate({ to: '/other' }), 'other');
+    await go(() => router.history.back(), 'slow');
+    expect(placed.at(-1)).toBe(0);
   });
 });

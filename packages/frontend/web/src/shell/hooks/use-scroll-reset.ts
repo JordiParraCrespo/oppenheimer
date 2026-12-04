@@ -1,4 +1,4 @@
-import { useLocation, useMatches } from '@tanstack/react-router';
+import { useLocation, useMatches, useRouterState } from '@tanstack/react-router';
 import { type RefObject, useEffect, useRef } from 'react';
 
 /** How far each history entry was scrolled, by the router's key for the entry. */
@@ -21,8 +21,11 @@ function remember(entry: string, top: number) {
  * A new page opens at the top. Going back (or forward) to a page opens it
  * where the person left it: each history entry remembers how far the scroller
  * was scrolled, including an entry a search param opened over the same page.
- * The position is read while rendering, before the old page's content leaves
- * and the browser clamps the scroller.
+ *
+ * It acts only once the router has settled. While a navigation is pending the
+ * location is already the next entry but the page on screen is still the
+ * last one, and the scroll events of a page being swapped (the browser
+ * clamping a shorter one) belong to neither, so nothing is recorded then.
  *
  * The scroller stays mounted. Remounting it to reset the scroll would take
  * the page's state, focus and transitions with it.
@@ -31,30 +34,41 @@ export function useScrollReset<T extends HTMLElement>(measure: string): RefObjec
   const scroller = useRef<T>(null);
   const page = useMatches({ select: (matches) => matches.at(-1)?.routeId });
   const entry = useLocation({ select: (location) => location.state.__TSR_key ?? location.href });
-  const saved = positions.get(entry);
-  const shown = useRef({ page, measure });
+  const settled = useRouterState({ select: (state) => state.status === 'idle' });
+  /** The entry the scroller is placed for; `null` while a navigation is pending. */
+  const placedFor = useRef<string | null>(null);
+  const shown = useRef({ entry, page, measure });
 
-  // Subscribes to the scroller, to keep the entry's position as the person scrolls.
+  // Subscribes to the scroller, to keep the shown entry's position as the person scrolls.
   useEffect(() => {
     const element = scroller.current;
     if (!element) return;
-    const onScroll = () => remember(entry, element.scrollTop);
+    const onScroll = () => {
+      if (placedFor.current) remember(placedFor.current, element.scrollTop);
+    };
     element.addEventListener('scroll', onScroll, { passive: true });
     return () => element.removeEventListener('scroll', onScroll);
-  }, [entry]);
+  }, []);
 
-  // Synchronises the DOM's scroll position with the history entry shown: an
-  // entry visited before goes back to its place, a new page to the top, and a
-  // new entry over the same page (a search param) keeps the place it opens at.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the saved position is read for the entry shown; a scroll that moves it is not a reason to place the scroller again.
+  // Synchronises the DOM's scroll position with the history entry shown, once
+  // the router has settled: an entry visited before goes back to its place, a
+  // new page to the top, and a new entry over the same page (a search param)
+  // keeps the place it opens at.
   useEffect(() => {
     const element = scroller.current;
     if (!element) return;
-    const samePage = shown.current.page === page && shown.current.measure === measure;
-    shown.current = { page, measure };
+    if (!settled) {
+      placedFor.current = null;
+      return;
+    }
+    const last = shown.current;
+    shown.current = { entry, page, measure };
+    placedFor.current = entry;
+    if (last.entry === entry && last.page === page && last.measure === measure) return;
+    const saved = positions.get(entry);
     if (saved !== undefined) element.scrollTo({ top: saved });
-    else if (samePage) remember(entry, element.scrollTop);
+    else if (last.page === page && last.measure === measure) remember(entry, element.scrollTop);
     else element.scrollTo({ top: 0 });
-  }, [entry, page, measure]);
+  }, [entry, page, measure, settled]);
   return scroller;
 }
