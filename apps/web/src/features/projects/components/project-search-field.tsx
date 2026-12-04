@@ -24,7 +24,7 @@ export function ProjectSearchField({
     <Input
       type="search"
       pill
-      className="w-64 max-w-full"
+      className="w-64 max-w-full min-w-0 shrink"
       inputClassName="[&::-webkit-search-cancel-button]:appearance-none"
       leading={<Search className="size-4" aria-hidden />}
       value={draft}

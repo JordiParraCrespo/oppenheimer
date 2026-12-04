@@ -15,8 +15,10 @@ import { Skeleton } from './skeleton';
  * muted line (its milestone and where it stands), then the time it is due
  * at in mono and its project as a quiet pill. Done strikes the title and
  * mutes the row. The toggle and the title are separate buttons, so ticking a
- * task never opens it. `status` sits before the time (Plan's task status,
- * a `StatusDot` on `TASK_STATUS_STATE`). `action` sits after the project, for what the screen
+ * task never opens it. Under 576px of card (a phone) the title takes its own
+ * line, two at most, and the status, time, project and actions wrap under
+ * it. `status` sits before the time (Plan's task status, a `StatusDot` on
+ * `TASK_STATUS_STATE`). `action` sits after the project, for what the screen
  * does from a row (TODO's Start session and Move). `children` go last on the row:
  * `SortableTodoRow` puts its grip there.
  *
@@ -67,7 +69,7 @@ function TodoRow({
       data-slot="todo-row"
       data-done={done || undefined}
       className={cn(
-        'relative flex min-h-18 items-center gap-4 rounded-lg border border-border-subtle bg-card py-3.5 pr-4 pl-5',
+        '@container/todo-row relative flex min-h-18 items-center gap-4 rounded-lg border border-border-subtle bg-card py-3.5 pr-4 pl-5 @max-xl/todo-row:gap-3 @max-xl/todo-row:pl-4',
         className,
       )}
       {...props}
@@ -77,29 +79,38 @@ function TodoRow({
         checked={done}
         onCheckedChange={() => onToggle?.()}
         aria-label={toggleLabel}
-        className="size-5.5 rounded-pill data-checked:border-success data-checked:bg-success"
+        className="size-5.5 rounded-pill data-checked:border-success data-checked:bg-success @max-xl/todo-row:mt-px @max-xl/todo-row:self-start"
       />
-      <button
-        type="button"
-        onClick={onOpen}
-        className={cn(
-          'flex min-w-0 flex-1 flex-col gap-0.5 rounded-xs text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-          done ? 'text-fg-muted' : 'text-fg',
-        )}
-      >
-        <span className={cn('truncate text-[16px] font-semibold tracking-[-0.011em]', done && 'line-through')}>
-          {title}
-        </span>
-        {detail ? <span className="truncate text-sm text-fg-muted">{detail}</span> : null}
-      </button>
-      {status}
-      {time ? <span className="figures shrink-0 text-sm font-medium text-fg-muted">{time}</span> : null}
-      {tag ? (
-        <span className="inline-flex h-7 max-w-40 shrink-0 items-center truncate rounded-pill bg-hover-surface px-3 text-sm font-medium text-fg-muted">
-          {tag}
-        </span>
-      ) : null}
-      {action}
+      <div className="flex min-w-0 flex-1 items-center gap-4 @max-xl/todo-row:flex-wrap @max-xl/todo-row:gap-x-3 @max-xl/todo-row:gap-y-2">
+        <button
+          type="button"
+          onClick={onOpen}
+          className={cn(
+            'flex min-w-0 flex-1 flex-col gap-0.5 rounded-xs text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring @max-xl/todo-row:basis-full',
+            done ? 'text-fg-muted' : 'text-fg',
+          )}
+        >
+          <span
+            className={cn(
+              'truncate text-[16px] font-semibold tracking-[-0.011em] @max-xl/todo-row:line-clamp-2 @max-xl/todo-row:whitespace-normal',
+              done && 'line-through',
+            )}
+          >
+            {title}
+          </span>
+          {detail ? <span className="truncate text-sm text-fg-muted">{detail}</span> : null}
+        </button>
+        {status}
+        {time ? <span className="figures shrink-0 text-sm font-medium text-fg-muted">{time}</span> : null}
+        {tag ? (
+          <span className="inline-flex h-7 max-w-40 min-w-0 shrink items-center truncate rounded-pill bg-hover-surface px-3 text-sm font-medium text-fg-muted">
+            {tag}
+          </span>
+        ) : null}
+        {action ? (
+          <span className="ml-auto flex shrink-0 items-center gap-4 @max-xl/todo-row:gap-1">{action}</span>
+        ) : null}
+      </div>
       {children}
     </div>
   );

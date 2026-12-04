@@ -87,7 +87,7 @@ function PageHeaderRow({
         </span>
       ) : null}
       {meta ? (
-        <div className="wrap-lead flex flex-col gap-2">
+        <div className={cn('flex flex-col gap-2', size === 'display' ? 'min-w-0 flex-[1_1_auto]' : 'wrap-lead')}>
           {heading}
           {meta}
         </div>
