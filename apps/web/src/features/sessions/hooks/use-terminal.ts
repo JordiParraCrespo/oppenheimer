@@ -11,6 +11,7 @@ import { useHostPresence } from '@oppenheimer/frontend-consumer/react';
 import { useFeatureFlag } from '@oppenheimer/frontend-core/react';
 import { useEffect, useRef, useState } from 'react';
 import { DIAL_GRACE_MS, RECONNECTED_FOR_MS } from '../lib/host-link-phase';
+import { onTerminalRequest, takeTerminalInput } from '../lib/terminal-requests';
 import { mountSessionTerminal } from '../lib/terminal-runtime';
 import { keepTerminalSnapshot, readTerminalSnapshot } from '../lib/terminal-snapshots';
 import type { WatcherHistoryState } from '../lib/watcher-history';
@@ -72,6 +73,8 @@ export function useTerminal(
     chatClear?: CodingAgentClear;
     /** How the agent's permission dialog reads, for the chat to answer it (`permissionPromptOf`). */
     chatPermission?: PermissionPromptSpec;
+    /** The session and window whose asked-for input (`requestTerminal`) this terminal runs once live. */
+    requests?: { sessionId: string; window: number };
   } = {},
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -80,6 +83,10 @@ export function useTerminal(
   // nothing on it is an agent still starting, and that is not the same picture
   // as a terminal — see `onFirstOutput`.
   const [hasOutput, setHasOutput] = useState(false);
+  // Whether this stream's host has written to it: the relay says `live` once
+  // it has asked the host to attach, and input sent before the host has
+  // opened the terminal is lost. A kept picture does not count.
+  const [hostWrote, setHostWrote] = useState(false);
   // Why the stream ended, if it has; cleared by a retry that opens a new one.
   const [ended, setEnded] = useState<StreamEnd | null>(null);
   // When the link went offline, held until it is live again; the ref is what
@@ -111,6 +118,23 @@ export function useTerminal(
   const chat = options.chat;
   const chatClear = options.chatClear;
   const chatPermission = options.chatPermission;
+  const requestSession = options.requests?.sessionId;
+  const requestWindow = options.requests?.window;
+
+  // Input asked of this terminal from outside it (`requestTerminal`), run
+  // once its host has written to it, and again whenever one is asked after.
+  useEffect(() => {
+    if (requestSession === undefined || requestWindow === undefined) return;
+    if (status !== 'live' || !hostWrote) return;
+    const run = () => {
+      const input = takeTerminalInput(requestSession, requestWindow);
+      if (input) streamRef.current?.send(input);
+    };
+    run();
+    return onTerminalRequest((asked) => {
+      if (asked === requestSession) run();
+    });
+  }, [requestSession, requestWindow, status, hostWrote]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: generation is the re-run key
   useEffect(() => {
@@ -126,6 +150,7 @@ export function useTerminal(
     // A kept picture is something on screen: the waiting state has nothing
     // to say over it. The pane may be a new session's, so this is set either way.
     setHasOutput(snapshot !== undefined);
+    setHostWrote(false);
     const unmount = mountSessionTerminal(container, stream, {
       agentWindow,
       readOnly,
@@ -137,7 +162,10 @@ export function useTerminal(
       typeahead: () => typeaheadRef.current,
       // A reconnect replays the scrollback, so a session that has already run
       // answers this on its first frame and the waiting state never shows.
-      onFirstOutput: () => setHasOutput(true),
+      onFirstOutput: () => {
+        setHasOutput(true);
+        setHostWrote(true);
+      },
       onHistory: setHistory,
       // The chat over the grid says what the agent's spinner says.
       onActivity: chat ? (activity) => chat.setActivity(activity) : undefined,

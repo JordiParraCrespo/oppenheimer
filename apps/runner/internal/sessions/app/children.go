@@ -172,6 +172,9 @@ func (c *Children) Tell(ctx context.Context, id, text string) (Told, error) {
 	if text == "" {
 		return Told{}, domain.ErrInvalidInput.WithDetail("nothing to send")
 	}
+	if err := c.sessions.agentMissing(session, 0); err != nil {
+		return Told{}, err
+	}
 	if err := c.awaitReady(ctx, id); err != nil {
 		return Told{}, err
 	}
