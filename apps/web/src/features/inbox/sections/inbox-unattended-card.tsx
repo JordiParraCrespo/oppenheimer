@@ -1,7 +1,5 @@
 import { Button, InboxMessage, InboxMessageBody } from '@oppenheimer/design-system-web';
 import type { InboxItem } from '@oppenheimer/frontend-consumer';
-import { useSetSessionsMuted } from '@oppenheimer/frontend-consumer/react';
-import { notifySuccess } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +7,7 @@ import { InboxKindIcon } from '@/features/inbox/components/inbox-kind-icon';
 import { useInboxHold } from '@/features/inbox/hooks/use-inbox-hold';
 import { useInboxSlot } from '@/features/inbox/hooks/use-inbox-slot';
 import type { InboxCopy } from '@/features/inbox/lib/inbox-copy';
+import { InboxMuteSession } from '@/features/inbox/sections/inbox-mute-session';
 import { InboxReplyHere } from '@/features/inbox/sections/inbox-reply-here';
 
 /**
@@ -20,11 +19,8 @@ import { InboxReplyHere } from '@/features/inbox/sections/inbox-reply-here';
  * (`inboxHeld`): the session going back to work takes it off the list, not
  * from under your hands; closing the reply, Done or moving on lets go. Open
  * session goes to its page, and the item stays until the session works
- * again. The dock's Done puts it away for that turn. Mute session stops the
- * session coming back here when it sits idle (and its system notifications,
- * on every device): the card leaves at the click, and the toast says where it
- * went with an Undo, since nothing on screen shows it any more. A mute the API
- * refuses puts the card back.
+ * again. The dock's Done puts it away for that turn. Mute session keeps the
+ * session from coming back here when it sits idle (`InboxMuteSession`).
  */
 export function InboxUnattendedCard({
   item,
@@ -42,21 +38,6 @@ export function InboxUnattendedCard({
   const [replying, setReplying] = useState(false);
   const sessionId = item.session.id;
   useInboxHold(item, replying);
-  // The toast is the hook's, not `mutate`'s: the card leaves the list at the
-  // click, so it has unmounted by the time the write settles.
-  const setMuted = useSetSessionsMuted({
-    onSuccess: ({ reason }, { muted }) => {
-      if (reason || !muted) return;
-      notifySuccess(
-        'sessionMuted',
-        { name: item.session.name },
-        {
-          label: 'undoMute',
-          onClick: () => setMuted.mutate({ ids: [sessionId], muted: false }),
-        },
-      );
-    },
-  });
   return (
     <InboxMessage
       icon={<InboxKindIcon kind="unattended" />}
@@ -84,13 +65,7 @@ export function InboxUnattendedCard({
             >
               {t('inbox.session.open')}
             </Button>
-            <Button
-              variant="secondary"
-              pending={setMuted.isPending}
-              onClick={() => setMuted.mutate({ ids: [sessionId], muted: true })}
-            >
-              {t('inbox.unattended.mute')}
-            </Button>
+            <InboxMuteSession session={item.session} />
           </>
         }
         className="overflow-hidden bg-term-bg"
