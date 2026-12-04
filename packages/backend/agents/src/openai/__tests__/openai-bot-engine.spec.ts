@@ -82,6 +82,19 @@ const sdk = vi.hoisted(() => {
   return { state, module: { OpenAIProvider, Agent, Runner, tool } };
 });
 vi.mock('@openai/agents', () => sdk.module);
+// The client a turn that rewrites its requests (Gemini's) hands the SDK. The
+// real package would load here cold, which the real SDK has done already in
+// production; under a loaded machine that import alone outran the timeout.
+vi.mock('openai', () => ({
+  default: class OpenAI {
+    readonly apiKey: string;
+    readonly baseURL: string;
+    constructor(options: { apiKey: string; baseURL: string }) {
+      this.apiKey = options.apiKey;
+      this.baseURL = options.baseURL;
+    }
+  },
+}));
 
 const KEY = 'sk-openai-secret-0123456789';
 
