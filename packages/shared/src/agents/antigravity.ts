@@ -105,12 +105,12 @@ export const ANTIGRAVITY_AGENT: CodingAgentDefinition = Object.freeze({
       env: Object.freeze({}),
     }),
     // Remote Agents (`--remote-agent`, agy 1.4.12 and later, a personal
-    // account on Google AI Pro or Ultra): the conversation runs in a
-    // Google-managed environment on the repositories its remote project
-    // holds, and this terminal is its client. `--project` takes a remote
-    // project's id or name (agy 1.5.23's `--help`). agy prints
-    // `agy --remote-agent --conversation=<id>` on exit, which nothing here
-    // reads yet, so a restart opens the project again rather than `-c`.
+    // account on Google AI Pro or Ultra), for an Antigravity cloud session:
+    // the conversation runs in a Google-managed environment on the
+    // repositories its remote project holds, and the host's CLI only starts
+    // it. `--project` takes a remote project's id or name (agy 1.5.23's
+    // `--help`). agy prints `agy --remote-agent --conversation=<id>` on exit,
+    // which is where the runner reads the conversation's id.
     // `--project=<project>` in one word, so a name that starts with `-` is
     // never read as a flag of its own.
     remote: Object.freeze(['--remote-agent', '--project=<project>']),
