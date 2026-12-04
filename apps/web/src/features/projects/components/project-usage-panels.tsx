@@ -6,11 +6,15 @@ import {
   PanelGrid,
 } from '@oppenheimer/design-system-web';
 import type { PlanStats } from '@oppenheimer/frontend-consumer';
-import { formatTokens } from '@oppenheimer/frontend-web';
+import {
+  formatTokens,
+  formatUsd,
+  niceTicks,
+  peakOf,
+  weeklyPoints,
+} from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { formatUsd } from '../lib/format-usd';
 import { modelSeriesOf } from '../lib/model-series';
-import { niceTicks, peakOf, weeklyPoints } from '../lib/stats-chart';
 
 const MODEL_TONES = ['chart-1', 'chart-2', 'chart-3', 'muted'] as const;
 

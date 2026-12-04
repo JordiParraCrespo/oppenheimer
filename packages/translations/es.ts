@@ -1,3 +1,4 @@
+import analytics from './es/analytics.json';
 import artifacts from './es/artifacts.json';
 import auth from './es/auth.json';
 import automations from './es/automations.json';
@@ -41,6 +42,7 @@ const es = {
   calendar,
   hosts,
   inbox,
+  analytics,
   artifacts,
   settings,
   theme,

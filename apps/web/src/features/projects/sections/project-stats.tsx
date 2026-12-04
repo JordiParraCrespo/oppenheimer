@@ -6,14 +6,21 @@ import {
   StatCard,
 } from '@oppenheimer/design-system-web';
 import { useSuspensePlanStats } from '@oppenheimer/frontend-consumer/react';
-import { ErrorAlert, formatCalendarDay, formatTokens, useLocale } from '@oppenheimer/frontend-web';
+import {
+  ErrorAlert,
+  formatCalendarDay,
+  formatTokens,
+  formatUsd,
+  niceTicks,
+  peakOf,
+  useLocale,
+  weeklyPoints,
+} from '@oppenheimer/frontend-web';
 import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProjectUsagePanels } from '../components/project-usage-panels';
 import { StatsChange } from '../components/stats-change';
 import { useStatsQuery } from '../hooks/use-stats-query';
-import { formatUsd } from '../lib/format-usd';
-import { niceTicks, peakOf, weeklyPoints } from '../lib/stats-chart';
 
 /**
  * A project's Stats: tasks completed and created, and tokens and agent cost

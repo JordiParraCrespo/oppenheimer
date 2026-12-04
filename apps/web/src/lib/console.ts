@@ -45,11 +45,13 @@ export type ConsoleList =
   | 'pulls'
   | 'tasks'
   | 'calendar'
-  | 'artifacts';
+  | 'artifacts'
+  | 'analytics';
 
 /**
  * Which of the console's lists the matched routes are under: `inbox` for the
- * Inbox's page; `artifacts` for the gallery and an artifact's page; `bots` for the
+ * Inbox's page; `artifacts` for the gallery and an artifact's page; `analytics`
+ * for Analytics; `bots` for the
  * Employees section under `/bots`, a bot's settings included; `automations`
  * for everything under `/automations`, the editor included; `pulls` for the
  * queue, a pull request and analytics under `/pulls`; Plan's two,
@@ -79,6 +81,7 @@ export function useConsoleList(): ConsoleList {
 const LIST_BY_PREFIX: readonly (readonly [string, ConsoleList])[] = [
   ['/_authenticated/inbox', 'inbox'],
   ['/_authenticated/artifacts', 'artifacts'],
+  ['/_authenticated/analytics', 'analytics'],
   ['/_authenticated/bots', 'bots'],
   ['/_authenticated/automations', 'automations'],
   ['/_authenticated/pulls', 'pulls'],

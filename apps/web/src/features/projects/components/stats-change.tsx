@@ -1,6 +1,6 @@
 import { StatDelta } from '@oppenheimer/design-system-web';
+import { changeOf } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { changeOf } from '../lib/stats-chart';
 
 /**
  * A stat card's line under its figure: the change against the period before,

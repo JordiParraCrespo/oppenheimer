@@ -1,0 +1,74 @@
+{
+  "title": "Analytics",
+  "rangeLabel": "Range",
+  "ranges": {
+    "today": "Today",
+    "d7": "7 days",
+    "d30": "30 days",
+    "d90": "90 days"
+  },
+  "period": "{{from}} to {{to}}, against the {{days}} days before",
+  "periodOneDay": "{{from}}, against the day before",
+  "loadFailed": "Could not load analytics. Reload the page to try again.",
+  "empty": {
+    "title": "Nothing measured in this range",
+    "description": "Time counts while a session's page is open in front of you. Tokens, models and tools appear once a host's runner reports them. Pick a longer range to see earlier work."
+  },
+  "cards": {
+    "attended": "Attended",
+    "attendedDetail": "{{share}}% of the time open",
+    "open": "Open",
+    "openDetail": "Time a session's page was in front",
+    "cost": "Cost at API prices",
+    "costNone": "No price",
+    "unpricedDetail": "{{tokens}} tokens of models with no price",
+    "fiveHour": "5-hour window",
+    "sevenDay": "Weekly limit",
+    "planUnit": "points",
+    "planUnknown": "Not reported",
+    "planUnknownDetail": "Only accounts whose agent reports its plan limits count here",
+    "tools": "Tool calls",
+    "vsPrevious": "against the range before",
+    "noPrevious": "Nothing to compare with"
+  },
+  "time": {
+    "title": "Time by day",
+    "attended": "Attended",
+    "open": "Open"
+  },
+  "tokens": {
+    "title": "Tokens by day",
+    "meta": "Input and output",
+    "otherModels": "Other models"
+  },
+  "models": {
+    "title": "Models",
+    "detail": "{{messages}} messages in {{sessions}} sessions · {{cost}}",
+    "noPrice": "no price",
+    "unpriced": "No price for {{models}}. Their tokens count; their cost is left out.",
+    "none": "No tokens reported in this range."
+  },
+  "tools": {
+    "title": "Tools",
+    "meta": "Calls, and the range before",
+    "server": "{{tool}} · {{server}} (MCP)",
+    "errors": "{{rate}}% failed",
+    "errorsUnknown": "Failures not reported",
+    "none": "No tool calls reported in this range."
+  },
+  "breakdown": {
+    "label": "Group by",
+    "projects": "Projects",
+    "tasks": "Tasks",
+    "sessions": "Sessions",
+    "detail": "{{tokens}} tokens · {{cost}} · {{plan}} · {{calls}} tool calls",
+    "planShare": "{{points}} weekly points",
+    "planUnknown": "weekly share not reported",
+    "sessionCount_one": "{{count}} session",
+    "sessionCount_other": "{{count}} sessions",
+    "unnamedProject": "Project not found",
+    "unnamedSession": "Unnamed session",
+    "noTasks": "No session in this range belongs to a task.",
+    "truncated": "Showing the {{count}} most attended sessions. The totals above count them all."
+  }
+}

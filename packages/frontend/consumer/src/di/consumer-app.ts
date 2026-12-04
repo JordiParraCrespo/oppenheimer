@@ -1,4 +1,6 @@
 import type { OppenheimerApp } from '@oppenheimer/frontend-core';
+import type { AnalyticsRepository } from '../modules/analytics';
+import { AnalyticsModule } from '../modules/analytics';
 import type { ArtifactsRepository } from '../modules/artifacts';
 import { ArtifactsModule } from '../modules/artifacts';
 import type { AutomationsRepository } from '../modules/automations';
@@ -53,6 +55,7 @@ export const consumerModules = [
   PullRequestsModule,
   TasksModule,
   CalendarModule,
+  AnalyticsModule,
   CloudAgentsModule,
   MailModule,
   WhatsappModule,
@@ -132,6 +135,11 @@ export class ConsumerApp {
   /** Plan's board: tasks, the milestones over them, and the sessions a task started or links. */
   get tasks(): TasksRepository {
     return this.kernel.container.get(TOKENS.TasksRepository);
+  }
+
+  /** Analytics: the reader's time on sessions, and the agents' tokens, cost, plan share, models and tools. */
+  get analytics(): AnalyticsRepository {
+    return this.kernel.container.get(TOKENS.AnalyticsRepository);
   }
 
   /** Plan's calendar: the workspace's events and the viewer's Google Calendar. */
