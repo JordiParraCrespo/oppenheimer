@@ -3,16 +3,20 @@ import {
   ChatTabSkeleton,
   ChatTabStrip,
   DragProvider,
+  Popover,
+  PopoverContent,
   SortableChatTab,
   SortableGroup,
   useSortableGroups,
 } from '@oppenheimer/design-system-web';
 import { PlusIcon } from '@oppenheimer/design-system-web/icons';
-import { useDragLabels } from '@oppenheimer/frontend-web';
+import type { SessionEntity } from '@oppenheimer/frontend-consumer';
+import { ErrorAlert, useDragLabels } from '@oppenheimer/frontend-web';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Fragment, type ReactNode, useState } from 'react';
+import { Fragment, lazy, type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SessionTabMenu, type TabMenuPoint } from '../components/session-tab-menu';
+import { useConsoleDialog } from '@/lib/console';
+import { SessionTabMenu } from '../components/session-tab-menu';
 import { useDrawnTabs } from '../hooks/use-drawn-tabs';
 import { useNewSessionTab } from '../hooks/use-new-session-tab';
 import {
@@ -23,8 +27,15 @@ import {
   tabAfterClosingMany,
   tabsToClose,
 } from '../lib/open-tabs';
+import { type TabMenuPoint, tabMenuAnchor } from '../lib/tab-menu-point';
 import { SessionOpenTab } from './session-open-tab';
+import { SessionTabSessionMenu } from './session-tab-session-menu';
 import { ShownSessionTab } from './shown-session-tab';
+
+/** Loads when first opened, as the sidebar's does: the strip is on every session page. */
+const DeleteSessionDialog = lazy(() =>
+  import('../dialogs/delete-session').then((module) => ({ default: module.DeleteSessionDialog })),
+);
 
 /** The `SortableGroup` the open tabs sit in. */
 const TABS_GROUP = 'tabs';
@@ -42,7 +53,10 @@ const TABS_GROUP = 'tabs';
  *
  * A right-click on a tab opens its menu, a browser's closes (`SessionTabMenu`):
  * when the page on screen closes with them, the tab the menu was opened on
- * is shown if it stays, else its neighbour, else New session.
+ * is shown if it stays, else its neighbour, else New session. A session's
+ * tab adds what its sidebar row's menu offers (`SessionTabSessionMenu`); its
+ * delete dialog is the strip's, since it outlives the menu, and a write that
+ * fails says so where the menu stood.
  *
  * New session keeps the strip, the tabs open as they were, and ends it with
  * a New session tab of its own, which stays open, unlit, when the reader
@@ -85,6 +99,10 @@ export function SessionTabs({
   // The point stays after the menu shuts, so it fades out where it stood.
   const [menu, setMenu] = useState<{ key: string; at: TabMenuPoint; open: boolean } | null>(null);
   const menuIndex = menu ? order.indexOf(menu.key) : -1;
+  const menuTab = menu ? openTabOf(menu.key) : null;
+  const dialogs = useConsoleDialog();
+  const [deleting, setDeleting] = useState<SessionEntity | null>(null);
+  const [failure, setFailure] = useState<Error | null>(null);
 
   const close = (key: string, which: CloseTabs = 'this') => {
     const closed = tabsToClose(order, key, which);
@@ -167,16 +185,56 @@ export function SessionTabs({
           ))}
         </SortableGroup>
       </DragProvider>
-      <SessionTabMenu
-        open={menu?.open === true && menuIndex >= 0}
-        at={menu?.at ?? null}
-        index={menuIndex}
-        count={order.length}
-        onClose={(which) => {
-          if (menu) close(menu.key, which);
+      {menuTab?.kind === 'session' ? (
+        <SessionTabSessionMenu
+          sessionId={menuTab.id}
+          open={menu?.open === true && menuIndex >= 0}
+          at={menu?.at ?? null}
+          index={menuIndex}
+          count={order.length}
+          onClose={(which) => {
+            if (menu) close(menu.key, which);
+          }}
+          onDismiss={() => setMenu((current) => current && { ...current, open: false })}
+          onShare={(target) => dialogs.open({ kind: 'share-session', sessionId: target.id })}
+          onDelete={setDeleting}
+          onWrite={setFailure}
+        />
+      ) : (
+        <SessionTabMenu
+          open={menu?.open === true && menuIndex >= 0}
+          at={menu?.at ?? null}
+          index={menuIndex}
+          count={order.length}
+          onClose={(which) => {
+            if (menu) close(menu.key, which);
+          }}
+          onDismiss={() => setMenu((current) => current && { ...current, open: false })}
+        />
+      )}
+      <Popover
+        open={failure !== null}
+        onOpenChange={(next) => {
+          if (!next) setFailure(null);
         }}
-        onDismiss={() => setMenu((current) => current && { ...current, open: false })}
-      />
+      >
+        <PopoverContent
+          anchor={tabMenuAnchor(menu?.at ?? null)}
+          sideOffset={2}
+          className="w-80 p-2"
+        >
+          <ErrorAlert
+            error={failure}
+            fallback={t('sessions.sidebar.writeFailed')}
+            onDismiss={() => setFailure(null)}
+          />
+        </PopoverContent>
+      </Popover>
+      <Suspense fallback={null}>
+        {deleting ? (
+          <DeleteSessionDialog session={deleting} onClose={() => setDeleting(null)} />
+        ) : null}
+      </Suspense>
       {newTab.open ? (
         <>
           <ChatTab
