@@ -80,21 +80,35 @@ describe('the pull request brief', () => {
     expect(content).not.toContain('What did you change?');
   });
 
-  it('reads a description built to make its patterns backtrack without stalling the process', () => {
-    const hostile = [
-      '![]('.repeat(16_000),
-      '<'.repeat(64_000),
-      '['.repeat(64_000),
-      `- ${' '.repeat(64_000)}a\rb`,
-      '<img'.repeat(16_000),
+  // The patterns are quadratic on text built to make them backtrack, so only
+  // the description's first 8,000 characters reach them. What this proves is
+  // that the cap holds: a 64,000-character description (GitHub's limit is
+  // 65,536) costs what an 8,000-character one does, where without the cap it
+  // costs about 64 times as much (seconds). Both are measured in this run as
+  // CPU time, which a busy machine does not inflate the way it does wall-clock
+  // time; the timeout is only room for a loaded machine to finish the work.
+  it('reads a description built to make its patterns backtrack without stalling the process', {
+    timeout: 30_000,
+  }, () => {
+    const hostile = (chars: number) => [
+      '![]('.repeat(chars / 4),
+      '<'.repeat(chars),
+      '['.repeat(chars),
+      `- ${' '.repeat(chars)}a\rb`,
+      '<img'.repeat(chars / 4),
     ];
-    const started = performance.now();
-    for (const body of hostile) {
-      imagesOf(body);
-      briefFromDescription('A title', body);
-      briefRequest({ title: 'A title', body, files: [] });
-    }
-    // Unbounded, these took seconds each; a slow machine still has a wide margin.
-    expect(performance.now() - started).toBeLessThan(1_500);
+    const cpuMsToRead = (bodies: string[]) => {
+      const start = process.cpuUsage();
+      for (const body of bodies) {
+        imagesOf(body);
+        briefFromDescription('A title', body);
+        briefRequest({ title: 'A title', body, files: [] });
+      }
+      const { user, system } = process.cpuUsage(start);
+      return (user + system) / 1_000;
+    };
+    const atCap = cpuMsToRead(hostile(8_000));
+    const atLimit = cpuMsToRead(hostile(64_000));
+    expect(atLimit).toBeLessThan(atCap * 4);
   });
 });
