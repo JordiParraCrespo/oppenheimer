@@ -58,10 +58,15 @@ Sonnet 5.5, two trials per case, the judge reading the repository:
 | 2026-12-03 | `ad8c1f00`, before the rule | 5/12 | 54/64 | 0 | 0/12 | $2.60 |
 | 2026-12-03 | `54efa698`, the rule, the agent told to read it (`--read-rule`) | 7/12 | 57/64 | 1 | 12/12 | $2.71 |
 | 2026-12-03 | `1af38ad4`, the skill and the checklist in `apps/web/AGENTS.md`, no hint | 8/12 | 60/64 | 0 | 2/12 | $3.04 |
+| 2026-12-04 | `d5589800`, the checklist tightened on the three misses, no hint | 9/12 | 60/64 | 0 | 1/12 | $3.52 |
 
 The rule alone, unprompted, made no difference (one trial each, 24/32
 against 25/32): no agent opened it. Delivered through the app's `AGENTS.md`
 checklist and the skill, the same tasks gain six rubric lines with no hint.
-What still fails: a first-use explainer shown to someone who emptied a busy
-Inbox, an offline host's copy that never says to bring it back, and search
-results that do not highlight the match.
+Tightening the checklist on what still failed (a newcomer's explanation
+shown to someone who emptied a busy Inbox, an offline host's copy with no
+next step, search results without the match highlighted) fixed the
+highlighting in both trials and the Inbox in one. Two of the three misses
+left are code, not guidance: a menu label outside its group, which throws
+when the menu opens, and translations edited without the assembled
+`en/browser.json` the console reads.
