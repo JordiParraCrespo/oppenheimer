@@ -9,7 +9,8 @@ import type { SessionUsageWeek } from '../database/session-usage.repository.port
  * `SessionUsageReader.weeklyUsage` against the schema the migrations build: the
  * range and the weeks are cut in the caller's zone (Europe/Madrid here, across
  * the 2026-10-25 change from CEST to CET), a turn's project is its session's,
- * turns that reported no model group under `null`, and nothing outside the
+ * turns that reported no model group under `null`, the tokens of turns that
+ * reported no cost are summed apart as well, and nothing outside the
  * range, still live, or in another workspace is counted. The bigint-to-number
  * reading of each row is `work-session-mapper-usage.spec.ts`.
  */
@@ -150,6 +151,8 @@ describe('sessions: weekly turn usage (integration)', () => {
         tokens: [5, 6, 7, 8],
         costUsd: 1.5,
       },
+      // No cost reported: its tokens are summed apart, for the caller to price.
+      { endedAt: '2026-10-22T10:00:00Z', model: 'claude-opus-4-1', tokens: [2, 3, 4, 5] },
     ]);
     await seedSession(otherOrganizationId, otherProjectId, [
       {
@@ -188,6 +191,7 @@ describe('sessions: weekly turn usage (integration)', () => {
         cacheWriteTokens: 0,
         costUsd: 0,
         turns: 1,
+        unreported: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
       }),
       week({
         weekStart: '2026-10-19',
@@ -199,17 +203,19 @@ describe('sessions: weekly turn usage (integration)', () => {
         cacheWriteTokens: 150,
         costUsd: 0.3,
         turns: 2,
+        unreported: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
       }),
       week({
         weekStart: '2026-10-19',
         projectId: secondProjectId,
         model: 'claude-opus-4-1',
-        inputTokens: 5,
-        outputTokens: 6,
-        cacheReadTokens: 7,
-        cacheWriteTokens: 8,
+        inputTokens: 7,
+        outputTokens: 9,
+        cacheReadTokens: 11,
+        cacheWriteTokens: 13,
         costUsd: 1.5,
-        turns: 1,
+        turns: 2,
+        unreported: { inputTokens: 2, outputTokens: 3, cacheReadTokens: 4, cacheWriteTokens: 5 },
       }),
       week({
         weekStart: '2026-10-26',
@@ -221,6 +227,7 @@ describe('sessions: weekly turn usage (integration)', () => {
         cacheWriteTokens: 14,
         costUsd: 0.06,
         turns: 2,
+        unreported: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
       }),
     ]);
   });
@@ -245,7 +252,7 @@ describe('sessions: weekly turn usage (integration)', () => {
       timeZone,
     });
     expect(rows.map(({ projectId, model, turns }) => ({ projectId, model, turns }))).toEqual([
-      { projectId: secondProjectId, model: 'claude-opus-4-1', turns: 1 },
+      { projectId: secondProjectId, model: 'claude-opus-4-1', turns: 2 },
     ]);
   });
 

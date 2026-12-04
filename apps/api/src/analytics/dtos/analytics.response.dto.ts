@@ -1,0 +1,235 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+/** The figures every row of Analytics carries. */
+export class AnalyticsTotalsDto {
+  @ApiProperty({
+    description: 'Seconds the tab was in front, focused, with input within your idle threshold.',
+  })
+  attendedSeconds!: number;
+
+  @ApiProperty({ description: 'Seconds a session’s tab was in front.' })
+  openSeconds!: number;
+
+  @ApiProperty({ description: 'Input plus output tokens the agents spent.' })
+  tokens!: number;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Number,
+    description:
+      'What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price.',
+  })
+  costUsd!: number | null;
+
+  @ApiProperty({
+    description: 'Input plus output tokens of models the price table has no row for.',
+  })
+  unpricedTokens!: number;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Number,
+    description:
+      'Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits.',
+  })
+  fiveHourPercent!: number | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Number,
+    description:
+      'Percentage points of the weekly plan window spent; null when no account behind the row reports its limits.',
+  })
+  sevenDayPercent!: number | null;
+
+  @ApiProperty({ description: 'Tool calls the agents made.' })
+  toolCalls!: number;
+}
+
+/** One session's figures. */
+export class AnalyticsSessionDto extends AnalyticsTotalsDto {
+  @ApiProperty({ format: 'uuid' })
+  sessionId!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  projectId!: string;
+
+  @ApiProperty({ example: 'claude-code' })
+  agent!: string;
+
+  @ApiProperty({ type: [String], description: 'The tasks that hold the session.' })
+  taskIds!: string[];
+}
+
+/** One project's figures: its sessions'. */
+export class AnalyticsProjectDto extends AnalyticsTotalsDto {
+  @ApiProperty({ format: 'uuid' })
+  projectId!: string;
+
+  @ApiProperty({ description: 'Sessions counted.' })
+  sessions!: number;
+}
+
+/** One task's figures: its sessions'. */
+export class AnalyticsTaskDto extends AnalyticsTotalsDto {
+  @ApiProperty({ format: 'uuid' })
+  taskId!: string;
+
+  @ApiProperty()
+  title!: string;
+
+  @ApiProperty({ description: 'Sessions counted.' })
+  sessions!: number;
+}
+
+/** One model's tokens. */
+export class AnalyticsModelDto {
+  @ApiProperty({ description: 'As the agent wrote it.', example: 'claude-opus-5-5' })
+  model!: string;
+
+  @ApiProperty({ description: 'Input not read from the cache.' })
+  inputTokens!: number;
+
+  @ApiProperty()
+  outputTokens!: number;
+
+  @ApiProperty()
+  cacheReadTokens!: number;
+
+  @ApiProperty()
+  cacheWriteTokens!: number;
+
+  @ApiProperty({ description: 'Input plus output.' })
+  tokens!: number;
+
+  @ApiProperty({
+    type: [Number],
+    description: 'Input plus output per day, in the order of `days`.',
+  })
+  tokensByDay!: number[];
+
+  @ApiProperty({ description: 'Messages the model wrote.' })
+  messages!: number;
+
+  @ApiProperty({ description: 'Sessions that used it.' })
+  sessions!: number;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Number,
+    description: 'At API list prices; null when the price table has no row for it.',
+  })
+  costUsd!: number | null;
+}
+
+/** One tool's calls. */
+export class AnalyticsToolDto {
+  @ApiProperty({
+    description: 'As the agent calls it; an MCP tool keeps `mcp__server__tool`.',
+    example: 'Bash',
+  })
+  tool!: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'The MCP server of an MCP tool.',
+  })
+  server!: string | null;
+
+  @ApiProperty()
+  calls!: number;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Number,
+    description: 'Calls whose result was an error; null when the agent did not say.',
+  })
+  errors!: number | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Number,
+    description: 'Calls in the range before; null without `compare=true`.',
+  })
+  previousCalls!: number | null;
+}
+
+/** A person's analytics over a range. */
+export class AnalyticsResponseDto {
+  @ApiProperty({ format: 'date' })
+  from!: string;
+
+  @ApiProperty({ format: 'date' })
+  to!: string;
+
+  @ApiProperty()
+  timeZone!: string;
+
+  @ApiPropertyOptional({ nullable: true, type: String, format: 'uuid' })
+  projectId!: string | null;
+
+  @ApiProperty({
+    type: [String],
+    description: 'Every day of the range, `YYYY-MM-DD`; every `…ByDay` follows it.',
+  })
+  days!: string[];
+
+  @ApiProperty({ type: AnalyticsTotalsDto })
+  totals!: AnalyticsTotalsDto;
+
+  @ApiProperty({ type: [Number] })
+  openByDay!: number[];
+
+  @ApiProperty({ type: [Number] })
+  attendedByDay!: number[];
+
+  @ApiProperty({ type: [Number] })
+  tokensByDay!: number[];
+
+  @ApiProperty({ type: [Number], description: 'Priced tokens only.' })
+  costByDay!: number[];
+
+  @ApiProperty({
+    type: [String],
+    description: 'Models whose tokens have no price, for the price table to learn.',
+  })
+  unpricedModels!: string[];
+
+  @ApiProperty({ type: [AnalyticsModelDto], description: 'Most tokens first.' })
+  models!: AnalyticsModelDto[];
+
+  @ApiProperty({ type: [AnalyticsToolDto], description: 'Most calls first.' })
+  tools!: AnalyticsToolDto[];
+
+  @ApiProperty({
+    type: [AnalyticsSessionDto],
+    description: 'Most attended first, then most expensive; at most 500.',
+  })
+  sessions!: AnalyticsSessionDto[];
+
+  @ApiProperty({ description: 'Whether more sessions counted than `sessions` lists.' })
+  sessionsTruncated!: boolean;
+
+  @ApiProperty({ type: [AnalyticsProjectDto], description: 'Most attended first.' })
+  projects!: AnalyticsProjectDto[];
+
+  @ApiProperty({ type: [AnalyticsTaskDto], description: 'Most attended first.' })
+  tasks!: AnalyticsTaskDto[];
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: AnalyticsTotalsDto,
+    description: 'The range before; null without `compare=true`.',
+  })
+  previous!: AnalyticsTotalsDto | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String, format: 'date' })
+  previousFrom!: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String, format: 'date' })
+  previousTo!: string | null;
+}

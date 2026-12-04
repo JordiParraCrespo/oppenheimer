@@ -18,6 +18,12 @@ export class SessionUsageMapper {
       cacheReadTokens: summed(record.cacheReadTokens),
       cacheWriteTokens: summed(record.cacheWriteTokens),
       costUsd: summed(record.costUsd),
+      unreported: {
+        inputTokens: summed(record.unreportedInputTokens),
+        outputTokens: summed(record.unreportedOutputTokens),
+        cacheReadTokens: summed(record.unreportedCacheReadTokens),
+        cacheWriteTokens: summed(record.unreportedCacheWriteTokens),
+      },
       turns: summed(record.turns),
     };
   }

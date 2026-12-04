@@ -38,6 +38,10 @@ export class SessionUsageRepository implements SessionUsageReader {
               sum(t."cacheReadTokens") AS "cacheReadTokens",
               sum(t."cacheWriteTokens") AS "cacheWriteTokens",
               sum(t."costUsd") AS "costUsd",
+              sum(t."inputTokens") FILTER (WHERE t."costUsd" IS NULL) AS "unreportedInputTokens",
+              sum(t."outputTokens") FILTER (WHERE t."costUsd" IS NULL) AS "unreportedOutputTokens",
+              sum(t."cacheReadTokens") FILTER (WHERE t."costUsd" IS NULL) AS "unreportedCacheReadTokens",
+              sum(t."cacheWriteTokens") FILTER (WHERE t."costUsd" IS NULL) AS "unreportedCacheWriteTokens",
               count(*)::integer AS "turns"
          FROM "session_turn" t
          JOIN "work_session" s

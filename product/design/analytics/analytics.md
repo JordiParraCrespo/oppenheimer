@@ -184,12 +184,20 @@ share is worked out, not read:
 
 1. For each account (the host and agent the samples came from, until
    accounts exist, `../sessions/multi-account.md`), take the weekly
-   window's samples in order. A rise between two samples is that much of
-   the week spent in that interval. A drop is a reset, never negative
-   spend.
+   window's samples in order. A rise above the highest sample of the
+   window so far is that much of the week spent in that interval. Every
+   session on the host writes samples, and an idle one can write the lower
+   figure it last heard, so a drop is a reset only when the window's reset
+   time moved on (for an agent that gives no reset time, any drop); a lower
+   figure of the same window moves nothing. Never negative spend.
 2. Split each rise among the sessions on that account that worked in the
    interval, by their API-equivalent cost in it (§5). A session that did
-   all the work gets all the rise.
+   all the work gets all the rise. Tokens are kept by the hour, so the
+   interval is the hour of the later sample: the rise goes to the sessions
+   that worked in that hour. When that hour saw no work (the status line
+   reports a rise just after its tokens' hour ends), it goes to the hour
+   before; when neither did, it is dropped rather than charged to anyone.
+   When nothing in the hour has a price, it is split by tokens instead.
 3. A session's share is the sum of its parts. The same for the 5-hour
    window.
 
@@ -217,7 +225,10 @@ plan would cost at API prices. No agent reports that, so this changes the
 decision: **the API-equivalent cost is computed from a price table in
 `packages/shared`** (`MODEL_PRICES`), per model id, input, output,
 cache read and cache write (5 minutes) per million tokens, each row with
-its source and the date it was read.
+its source and the date it was read. It lives at
+`@oppenheimer/shared/pricing`, keyed by the undated, lowercased id
+(`claude-sonnet-4-5-20250929` reads `claude-sonnet-4-5`); a model priced in
+tiers by context length takes its lower tier, as Haiku 5.5 does.
 
 - A model missing from the table has no price. Its tokens are counted,
   and its cost is shown as "no price" rather than guessed. The screen
@@ -228,7 +239,11 @@ its source and the date it was read.
   tokens, otherwise no price. Analytics and Plan's Stats both call it, so a
   turn is priced the same way on both screens (a turn that reports tokens
   but no cost gets the table's price on each), and a later screen or bot
-  that wants a cost calls it too.
+  that wants a cost calls it too. Plan's Stats keeps a turn's reported
+  cost and adds the table's price for the tokens of turns that reported
+  none.
+- A total over tokens none of which has a price is "no price"; a session
+  with no tokens costs 0 and does not turn that into $0.
 - It is an estimate, and the screen says "at API prices". It ignores
   batch and fast mode, long-context tiers, and the 1-hour cache write.
 
@@ -264,7 +279,15 @@ ZONE`). In a zone whose offset is not a whole hour (India's +5:30,
 Nepal's +5:45), an hour that straddles midnight is counted in the day it
 starts in, so a day's edge can be off by up to 45 minutes; finer buckets
 would fix it at four times the rows. Range capped at 366 days. Computed on read, no rollups, until a
-measured query is slow. The scope is `sessions:read`.
+measured query is slow. The scopes are `sessions:read` and `tasks:read`,
+since its rows name the tasks that hold each session.
+
+`compare` is off unless asked (`compare=true`), and reads the range of the
+same length just before. The answer lists at most 500 sessions, most
+attended first, and says when it cut the list; the totals, the projects
+and the tasks count every session. Time is the reader's own; tokens, tools
+and the plan are the workspace's, since an agent's work is nobody's
+attention.
 
 ## 8. The stack
 
