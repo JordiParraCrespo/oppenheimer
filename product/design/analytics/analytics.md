@@ -105,7 +105,8 @@ are read from the session when the screen asks, not copied onto each row:
 the project a session belongs to is the one the screen files it under.
 Indexes are `(organizationId, hourStart)` on the two usage tables, for
 the ranges the screen reads. A row is deleted with its session
-(`ON DELETE CASCADE`). Samples are kept 90 days, deleted a batch at a
+(`ON DELETE CASCADE`). Samples are kept 400 days, longer than the screen's longest range (§7), so
+a range never reaches past them; deleted a batch at a
 time by the write for the same host. A headless turn's usage
 stays on `session_turn` as today, and the analytics read adds both.
 
@@ -176,6 +177,16 @@ share is worked out, not read:
 3. A session's share is the sum of its parts. The same for the 5-hour
    window.
 
+The three steps are one pure function of the samples and the sessions'
+costs per interval, in the analytics module's domain, which every read
+calls. It is worked out on read, not stored when a sample arrives: a
+sample and the tokens spent before it come in separate reports, so a split
+made at the sample would often be made before its interval's tokens had
+arrived, and would have to be redone when they did. Samples are kept as
+long as the longest range the screen asks for, so a share is never cut
+short by retention; before an account's first sample it is blank, the same
+as for an account that reports none.
+
 So the screen can say: "this task used 3.2% of your week, 41% of a
 5-hour window". Where no samples exist (an API-key account, an agent that
 does not report limits) the share is blank, never zero. The screen says
@@ -195,8 +206,13 @@ its source and the date it was read.
 - A model missing from the table has no price. Its tokens are counted,
   and its cost is shown as "no price" rather than guessed. The screen
   lists the unpriced models so the table gets the row.
-- Headless turns keep their reported `costUsd`. Where both exist for a
-  turn, the reported one wins.
+- **One cost rule, for every read.** `costOf` in `packages/shared` is
+  the only way a dollar figure is made: a turn's reported `costUsd` when
+  the agent gave one (headless turns), otherwise the table's price for its
+  tokens, otherwise no price. Analytics and Plan's Stats both call it, so a
+  turn is priced the same way on both screens (a turn that reports tokens
+  but no cost gets the table's price on each), and a later screen or bot
+  that wants a cost calls it too.
 - It is an estimate, and the screen says "at API prices". It ignores
   batch and fast mode, long-context tiers, and the 1-hour cache write.
 
@@ -228,7 +244,10 @@ in a new `analytics` module that owns no tables. It reads the sessions
 module through a port (`SessionAnalyticsReader`) and the task links
 through the tasks module's. Buckets are the person's days in `timeZone`,
 grouped on read from the hourly rows (`date_trunc` on `hourStart AT TIME
-ZONE`). Range capped at 366 days. Computed on read, no rollups, until a
+ZONE`). In a zone whose offset is not a whole hour (India's +5:30,
+Nepal's +5:45), an hour that straddles midnight is counted in the day it
+starts in, so a day's edge can be off by up to 45 minutes; finer buckets
+would fix it at four times the rows. Range capped at 366 days. Computed on read, no rollups, until a
 measured query is slow. The scope is `sessions:read`.
 
 ## 8. The stack

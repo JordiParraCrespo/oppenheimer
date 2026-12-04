@@ -181,6 +181,11 @@ reports them, and an index `(organizationId, endedAt)`. Cost is the
 reported `costUsd`, never computed from a price list we would have to
 maintain. Interactive turns in tmux report nothing; the card says
 "Measured on headless turns" until 0.7's chat drive closes the gap.
+Since 2026-12-04 a cost is priced by one rule, `costOf`
+(`../analytics/analytics.md`, "The API price"): the reported
+`costUsd` when there is one, otherwise a price table we keep, otherwise
+no price. Stats uses it too, so a turn that reports tokens but no cost
+is priced as Analytics prices it.
 Project attribution is `work_session.projectId`. This touches the
 runner and the protocol (`../foundations/protocol.md`), so it is its own slice and its own
 sign-off.
