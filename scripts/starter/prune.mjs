@@ -70,9 +70,7 @@ const CHECK_SKIP = [
 ];
 const COMMENT_LINE_RE = /^\s*(?:#|\/\/|\/\*|\*|<!--|--|;)/;
 
-// ---------------------------------------------------------------------------
 // Manifest
-// ---------------------------------------------------------------------------
 
 function loadManifest() {
   const manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8'));
@@ -128,9 +126,7 @@ export function resolveRemoval(manifest, removed) {
   return { features: [...set], shared };
 }
 
-// ---------------------------------------------------------------------------
 // Files and markers
-// ---------------------------------------------------------------------------
 
 function trackedFiles({ untracked = true } = {}) {
   const out = execFileSync(
@@ -197,9 +193,7 @@ export function identifierRegex(identifier) {
   return new RegExp(`(?<![\\w@/-])${escaped}${tail}`);
 }
 
-// ---------------------------------------------------------------------------
 // --check
-// ---------------------------------------------------------------------------
 
 function check(manifest) {
   const problems = [];
@@ -315,9 +309,7 @@ function check(manifest) {
   return problems;
 }
 
-// ---------------------------------------------------------------------------
 // prune
-// ---------------------------------------------------------------------------
 
 /** Files rewritten by the current prune, formatted at the end. */
 const edited = [];
@@ -596,9 +588,7 @@ function collapseBlankRuns(text) {
   return text.replace(/\n{3,}/g, '\n\n');
 }
 
-// ---------------------------------------------------------------------------
 // CLI
-// ---------------------------------------------------------------------------
 
 function fail(message) {
   console.error(`error: ${message}`);

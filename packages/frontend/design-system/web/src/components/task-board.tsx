@@ -53,8 +53,8 @@ type TaskStatus = 'todo' | 'doing' | 'review' | 'done';
 
 /**
  * A task's status on the run-state vocabulary, so a task reads with the
- * same dot as everything else: Not started idle, In progress amber (`waiting`, as
- * the 2026-10-13 frame draws it: work under way, not yet settled), In review
+ * same dot as everything else: Not started idle, In progress amber (`waiting`:
+ * work under way, not yet settled), In review
  * pending (the work is in, waiting on someone to look), and Done completed
  * (the check, since a done task is finished).
  */

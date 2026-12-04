@@ -307,7 +307,7 @@ func (s *Service) Flush(ctx context.Context) {
 	}
 }
 
-/* ---------------------------------------------------------------- polling */
+// polling
 
 // startPoll runs a poller for the held token until stopPolling. fresh drops
 // a backlog older than domain.MaxAge on its first poll: a bot new to this host.

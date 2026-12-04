@@ -231,7 +231,7 @@ function jobExamples(tools: readonly BotPromptTool[]): string[] {
 }
 
 /**
- * The four sentences of a new bot's hello, one line each (2026-11-15): the
+ * The four sentences of a new bot's hello, one line each: the
  * time of day, a name of its own, what it can help with, the job. Kept as
  * data so the next greeting change is a line here, not an edit inside the
  * Getting started template.
@@ -259,7 +259,7 @@ function helpAreas(tools: readonly BotPromptTool[]): string {
 
 /**
  * A name or a job that names one of the person's projects says which project
- * the bot is for (2026-11-13): a bot named "Zengue Jewels", after the owner's
+ * the bot is for: a bot named "Zengue Jewels", after the owner's
  * project, offered only jobs on another project its general memory mentioned.
  */
 function projectHint(tools: readonly BotPromptTool[]): string[] {
@@ -269,7 +269,7 @@ function projectHint(tools: readonly BotPromptTool[]): string[] {
 
 /**
  * The offer to help connect what the job needs, made once a job is picked
- * rather than in the welcome, which it made twice as long (2026-11-13).
+ * rather than in the welcome, which it made twice as long.
  */
 function connectOffer(tools: readonly BotPromptTool[]): string {
   const connects = offeredAreas(tools).flatMap((area) =>

@@ -8,7 +8,7 @@ export class MintPairingTokenCommand extends CommandBase {
   readonly name: string;
   /** The caller's token this mint revokes in the same write: "New token". */
   readonly replaces?: string;
-  /** Where the request came from, recorded so a stranger's mint is visible (F5). */
+  /** Where the request came from, recorded so a stranger's mint is visible. */
   readonly createdFromIp: string | null;
 
   constructor(props: CommandProps<MintPairingTokenCommand>) {

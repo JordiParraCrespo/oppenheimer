@@ -75,7 +75,7 @@ test('a GLM bot refuses an image and keeps what was written', async ({ page }) =
   await pickImage(page);
 
   await expect(
-    page.getByText("GLM-5.3 can't read images. Switch the bot's model to send them."),
+    page.getByText("GLM-5.4 can't read images. Switch the bot's model to send them."),
   ).toBeVisible();
   await expect(page.locator('[data-slot="chat-image"]')).toHaveCount(0);
   await expect(box).toHaveValue('Describe this');

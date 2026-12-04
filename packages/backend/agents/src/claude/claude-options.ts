@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { BotTurnRequest } from '../bot-engine';
-import { BOT_COMPACTION_PERCENT, compactionThreshold } from '../bot-engine';
+import { BOT_COMPACTION_MAX_TOKENS, BOT_COMPACTION_PERCENT } from '../bot-engine';
 import { type MessagePart, messageParts } from '../turn';
 import { qualifiedToolName, TOOL_NAMES_NOTE, TOOL_SERVER_NAME } from './claude-tool-server';
 
@@ -170,10 +170,13 @@ export function pinAllModels(env: Record<string, string>, model: string): void {
   for (const name of MODEL_VARIABLES) env[name] = model;
 }
 
-/** The window Claude Code compacts against: the one `compactionThreshold` takes its share of. */
-function compactionWindow(window: number | null | undefined): number {
-  return Math.round((compactionThreshold(window) * 100) / BOT_COMPACTION_PERCENT);
-}
+/**
+ * The window Claude Code is told to compact against. It takes the smaller of
+ * this and the model's own window, then its share, so a turn folds at
+ * `compactionThreshold` of the window Claude Code knows: the model's, or the
+ * one `CLAUDE_CODE_MAX_CONTEXT_TOKENS` gives it.
+ */
+const COMPACTION_WINDOW = Math.ceil((BOT_COMPACTION_MAX_TOKENS * 100) / BOT_COMPACTION_PERCENT);
 
 /** The whole environment of the Claude Code subprocess, built from nothing. */
 export function claudeEnv(
@@ -198,13 +201,16 @@ export function claudeEnv(
     DISABLE_ERROR_REPORTING: '1',
     // Claude Code compacts on its own mid-turn; it does so at the same point
     // as the other engines (`compactionThreshold`): this share of this window.
-    CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(compactionWindow(request.contextWindow)),
+    CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(COMPACTION_WINDOW),
     CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: String(BOT_COMPACTION_PERCENT),
   });
   pinAllModels(env, request.model);
   if (request.provider === 'glm') {
     env.ANTHROPIC_BASE_URL = request.baseUrl ?? GLM_BASE_URL;
     env.ANTHROPIC_AUTH_TOKEN = request.apiKey;
+    // Claude Code does not know GLM, so it assumes a small window and
+    // compacts within it; the catalog's is the real one.
+    if (request.contextWindow) env.CLAUDE_CODE_MAX_CONTEXT_TOKENS = String(request.contextWindow);
   } else {
     env.ANTHROPIC_API_KEY = request.apiKey;
     if (request.baseUrl) env.ANTHROPIC_BASE_URL = request.baseUrl;
@@ -218,7 +224,7 @@ export function claudeEnv(
  * a stored session would make a turn depend on files kept from the last
  * one; a transcript keeps every turn stateless. It goes in the message, not
  * the system prompt: there it changed the system prompt on every turn, so
- * the provider's prompt cache missed on all of it (2026-11-08).
+ * the provider's prompt cache missed on all of it.
  */
 export function renderTranscript(history: BotTurnRequest['history']): string {
   if (history.length === 0) return '';
@@ -259,7 +265,7 @@ export function claudeMessageParts(
 export const DEFER_TOOLS_ABOVE_CHARS = 20_000;
 
 /**
- * Whether Claude Code defers our tools behind its tool search (2026-11-23):
+ * Whether Claude Code defers our tools behind its tool search:
  * only on Anthropic's own API, where `defer_loading` and the search are
  * served (z.ai's endpoint is not known to serve them), and only when the
  * tools that may wait are big enough to be worth a search

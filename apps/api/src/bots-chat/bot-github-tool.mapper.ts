@@ -8,6 +8,7 @@ import { cut, fenceUntrusted, formatToolTime } from './domain/bot-tool-text.poli
  * of each answer they take from the pull-requests and GitHub queries, and the
  * labelled lines the model reads, GitHub's own text fenced as data. Pure.
  */
+
 /** A repository as `ListInstallationRepositoriesQuery` answers it, the part a tool writes. */
 export interface RepositoryView {
   githubRepoId: number;

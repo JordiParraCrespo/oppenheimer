@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next';
 /**
  * A bot's empty chat, on its own page and beside a session: its face, its
  * name and one line on what it is there for, centred and quiet, leaving the
- * room to the box under it. Until 2026-11-16 the page asked for a job at
- * 34px over four tiles (`bots.md` §3); the owner found it loud.
+ * room to the box under it. It asks for no job: a big prompt over four
+ * tiles read as loud.
  */
 export function BotHello({
   name,

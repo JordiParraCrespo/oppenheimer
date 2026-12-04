@@ -207,7 +207,7 @@ import {
 } from '@oppenheimer/design-system-web/icons';
 import * as React from 'react';
 
-/* ── Dialog ──────────────────────────────────────────────────────────────── */
+// Dialog
 
 const INSTALL = 'curl -fsSL https://app.oppenheimer.dev/install.sh \\\n  | sh -s -- --token opk_7f3a9c';
 const PROMPT =
@@ -221,8 +221,7 @@ const SELECT_COPY = {
 };
 
 /**
- * Add a host, from the inventory, agent first (the 2026-10-13 export): one
- * sentence, the agent prompt in a card whose band is a Disclosure with Copy
+ * Add a host, from the inventory, agent first: one sentence, the agent prompt in a card whose band is a Disclosure with Copy
  * prompt beside it, the token line with the manual install folded across from
  * it, and the Connection rows resolving in place. The product draws the same
  * column from the kit's `PairingChrome`.
@@ -353,7 +352,7 @@ export function DestructiveDialogDemo() {
   );
 }
 
-/* ── Menus ───────────────────────────────────────────────────────────────── */
+// Menus
 
 export function FilterMenuDemo() {
   return (
@@ -483,7 +482,7 @@ export function AccountMenuDemo() {
 }
 
 
-/* ── Engine: agent + model, effort, permissions ───────────────────────── */
+// Engine: agent + model, effort, permissions
 
 /**
  * The engine button's rows, read off the product's own catalog rather than
@@ -564,7 +563,7 @@ export function PermissionDemo({ initial = 'auto' }: { initial?: PermissionLevel
   return <PermissionMenu options={PERMISSIONS} value={level} onValueChange={setLevel} />;
 }
 
-/* ── Tooltip ─────────────────────────────────────────────────────────────── */
+// Tooltip
 
 export function TooltipDemo() {
   return (
@@ -587,7 +586,7 @@ export function TooltipDemo() {
   );
 }
 
-/* ── ChipSelect ──────────────────────────────────────────────────────────── */
+// ChipSelect
 
 const HOSTS: ChipSelectOption[] = [
   { value: 'optimus', label: 'optimus', description: '32 vCPU · eu-west · idle' },
@@ -691,7 +690,7 @@ export function ScopeChips({ variant }: { variant?: 'chip' | 'tab' }) {
   );
 }
 
-/* ── SlugInput ───────────────────────────────────────────────────────────── */
+// SlugInput
 
 const TAKEN = ['acme', 'test', 'admin', 'oppenheimer', 'console', 'app'];
 
@@ -733,7 +732,7 @@ export function SlugFieldDemo() {
   );
 }
 
-/* ── SegmentedControl ────────────────────────────────────────────────────── */
+// SegmentedControl
 
 export function SegmentedDemo() {
   const [value, setValue] = React.useState('cmd');
@@ -745,7 +744,7 @@ export function SegmentedDemo() {
   );
 }
 
-/* ── Checkbox ────────────────────────────────────────────────────────────── */
+// Checkbox
 
 export function CheckboxDemo() {
   const [discard, setDiscard] = React.useState(false);
@@ -757,7 +756,7 @@ export function CheckboxDemo() {
   );
 }
 
-/* ── RadioGroup ──────────────────────────────────────────────────────────── */
+// RadioGroup
 
 export function RadioGroupDemo() {
   const [verdict, setVerdict] = React.useState('comment');
@@ -780,7 +779,7 @@ export function RadioGroupCardDemo() {
   );
 }
 
-/* ── Composer ────────────────────────────────────────────────────────────── */
+// Composer
 
 export function ComposerDemo({ full, blocked }: { full?: boolean; blocked?: string }) {
   const [value, setValue] = React.useState(blocked ? 'Fix the flaky retriever eval' : '');
@@ -868,7 +867,7 @@ export function ComposerPillDemo() {
   );
 }
 
-/* ── Sidebar ─────────────────────────────────────────────────────────────── */
+// Sidebar
 
 type DemoState = 'running' | 'needs-input' | 'failed' | 'idle' | 'pending';
 
@@ -1179,7 +1178,7 @@ export function SidebarDemo({ empty }: { empty?: boolean }) {
   );
 }
 
-/* ── Stepper ─────────────────────────────────────────────────────────────── */
+// Stepper
 
 const BOOT = [
   ['host', 'Reaching mac-studio', 'echo 38 ms'],
@@ -1251,7 +1250,7 @@ export function StepperDemo() {
   );
 }
 
-/* ── Terminal ────────────────────────────────────────────────────────────── */
+// Terminal
 
 /** The link item flips every few seconds so both states are on the page. */
 function LinkDemo() {
@@ -1313,7 +1312,7 @@ export function TerminalDemo() {
   );
 }
 
-/* ── Carousel ────────────────────────────────────────────────────────────── */
+// Carousel
 
 const SLIDES = [
   ['oppenheimer-portrait', 'J. Robert Oppenheimer', 'J. Robert Oppenheimer, 1946.', '50% 22%'],
@@ -1338,7 +1337,7 @@ export function CarouselDemo() {
   );
 }
 
-/* ── RepositoryAddField · RepositoryRowList ──────────────────────────────── */
+// RepositoryAddField · RepositoryRowList
 
 const PROJECT_REPOS = [
   { id: 'xrp-mobile', name: 'acme/xrp-mobile', description: 'TypeScript · pushed 3h ago', defaultBranch: 'main', branches: [{ value: 'main', description: 'default · updated 3h ago' }, { value: 'develop', description: 'updated 1d ago' }, { value: 'port/121-api-config-hardening', description: 'ahead 4 · updated 32m ago' }] },
@@ -1418,7 +1417,7 @@ export function RepositoryRowListDemo() {
   );
 }
 
-/* ── Disclosure ──────────────────────────────────────────────────────────── */
+// Disclosure
 
 export function DisclosureDemo() {
   const [tab, setTab] = React.useState('cmd');
@@ -1453,7 +1452,7 @@ export function DisclosureDemo() {
   );
 }
 
-/* ── Callout ─────────────────────────────────────────────────────────────── */
+// Callout
 
 export function CalloutDemo() {
   return (
@@ -1469,7 +1468,7 @@ export function CalloutDemo() {
   );
 }
 
-/* ── PillTabs ────────────────────────────────────────────────────────────── */
+// PillTabs
 
 export function PillTabsDemo() {
   const [view, setView] = React.useState('routines');
@@ -1500,7 +1499,7 @@ export function PillTabsDemo() {
   );
 }
 
-/* ── PageHeader ──────────────────────────────────────────────────────────── */
+// PageHeader
 
 export function EditorPageDemo() {
   return (
@@ -1628,7 +1627,7 @@ export function PageHeaderDemo() {
   );
 }
 
-/* ── RunHistory ──────────────────────────────────────────────────────────── */
+// RunHistory
 
 const HISTORY: RunHistoryDay[] = Array.from({ length: 30 }, (_, i) => {
   const ok = i < 5 ? [1, 2, 2, 3, 3][i] : i === 5 ? 0 : i < 12 ? [2, 3, 2, 3, 4, 0, 0][i - 6] : i < 18 ? [3, 3, 3, 3, 3, 0][i - 12] : i < 24 ? [0, 3, 4, 3, 3, 2][i - 18] : [0, 0, 3, 3, 0, 0][i - 24];
@@ -1645,7 +1644,7 @@ export function RunHistoryDemo() {
   );
 }
 
-/* ── RoutineTable ────────────────────────────────────────────────────────── */
+// RoutineTable
 
 export function RoutineTableDemo() {
   return (
@@ -1699,7 +1698,7 @@ export function RoutineTableDemo() {
   );
 }
 
-/* ── RunsList ────────────────────────────────────────────────────────────── */
+// RunsList
 
 export function RunsListDemo() {
   const [status, setStatus] = React.useState('all');
@@ -1734,7 +1733,7 @@ export function RunsListDemo() {
   );
 }
 
-/* ── TemplateGrid ────────────────────────────────────────────────────────── */
+// TemplateGrid
 
 export function TemplateGridDemo() {
   const [cat, setCat] = React.useState('all');
@@ -1815,7 +1814,7 @@ export function TemplateGridDemo() {
   );
 }
 
-/* ── RoutineSteps · FieldSelect · InlineToken · TimeGrid ────────────────── */
+// RoutineSteps · FieldSelect · InlineToken · TimeGrid
 
 const HOURS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].map((h) => `${String(h).padStart(2, '0')}:00`);
 
@@ -2032,7 +2031,7 @@ export function RoutineEditorDemo() {
   );
 }
 
-/* ── RoutineItem ─────────────────────────────────────────────────────────── */
+// RoutineItem
 
 export function RoutineItemsDemo() {
   const [active, setActive] = React.useState('review');
@@ -2076,7 +2075,7 @@ export function RoutineItemsDemo() {
   );
 }
 
-/* ── Settings ────────────────────────────────────────────────────────────── */
+// Settings
 
 export function SettingsShellDemo() {
   return (

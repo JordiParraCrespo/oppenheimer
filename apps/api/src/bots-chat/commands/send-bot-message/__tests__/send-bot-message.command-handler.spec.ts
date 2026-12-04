@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { botFormSpecSchema, type Scope } from '@oppenheimer/shared';
+import { botDefaultModel, botFormSpecSchema, type Scope } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import type { BotLookupResolver } from '../../../../bots/application/bot-lookup.resolver';
 import type { ModelProviderCredentialRepositoryPort } from '../../../../bots/database/model-provider-credential.repository.port';
@@ -214,7 +214,11 @@ describe('SendBotMessageCommandHandler', () => {
     const { handler, turns, bot } = setup();
     await send(handler, bot.id);
     const [turn, message] = vi.mocked(turns.enqueue).mock.calls[0];
-    expect(turn).toMatchObject({ status: 'queued', provider: 'glm', model: 'glm-5.3' });
+    expect(turn).toMatchObject({
+      status: 'queued',
+      provider: 'glm',
+      model: botDefaultModel('glm').id,
+    });
     expect(message).toMatchObject({
       role: 'user',
       content: 'Ship it',

@@ -43,11 +43,6 @@ import { pullRequestsKeys } from './pull-requests.keys';
 import { watchSessionStart } from './sessions.queries';
 
 /**
- * One scope's queue, longest wait first, with the counts the header and the
- * scope and lane controls show. The previous scope stays on screen while the
- * next loads.
- */
-/**
  * {@link usePullRequestQueue} under a Suspense `QueryState`, polling while
  * the answer is still filling. A new scope is a new key, which suspends: the
  * table reads its scope through `useDeferredValue`, so the rows on screen stay
@@ -74,6 +69,11 @@ export function usePullRequestQueueQuery(scope: PullRequestQueueName) {
   };
 }
 
+/**
+ * One scope's queue, longest wait first, with the counts the header and the
+ * scope and lane controls show. The previous scope stays on screen while the
+ * next loads.
+ */
 export function usePullRequestQueue<TData = PullRequestQueue>(
   scope: PullRequestQueueName,
   options?: Omit<UseQueryOptions<PullRequestQueue, Error, TData>, 'queryKey' | 'queryFn'>,

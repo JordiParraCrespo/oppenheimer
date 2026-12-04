@@ -13,8 +13,6 @@ import {
 import { GripVerticalIcon } from '@oppenheimer/design-system-web/icons';
 import * as React from 'react';
 
-/* ------------------------------------------------------------------ the drag layer on its own */
-
 const FRUIT = ['Draft the copy', 'Review the PR', 'Book the venue', 'Ship the beta'];
 
 /**

@@ -217,7 +217,6 @@ export interface CiFinding {
   updatedAt: Date;
 }
 
-/** The briefing: the row, and what the page around it reads. */
 /** What a {@link PullRequestDetailEntity} is made from: its row's props and its own fields. */
 export type PullRequestDetailEntityProps = PullRequestEntityProps &
   Pick<
@@ -235,6 +234,7 @@ export type PullRequestDetailEntityProps = PullRequestEntityProps &
   > &
   Partial<Pick<PullRequestDetailEntity, 'failingChecks' | 'ciFindings'>>;
 
+/** The briefing: the row, and what the page around it reads. */
 export class PullRequestDetailEntity extends PullRequestEntity {
   /** The description, as written (Markdown). */
   readonly body!: string;

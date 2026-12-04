@@ -300,11 +300,12 @@ export const BOT_PROVIDER_CATALOG: Readonly<Record<BotProvider, BotProviderDefin
       label: 'GLM',
       models: Object.freeze([
         Object.freeze({
-          id: 'glm-5.3',
-          label: 'GLM-5.3',
+          id: 'glm-5.4',
+          label: 'GLM-5.4',
           default: true as const,
           effort: GLM_LEVELS,
         }),
+        Object.freeze({ id: 'glm-5.3', label: 'GLM-5.3', effort: GLM_LEVELS }),
       ]),
     }),
     openai: Object.freeze({
@@ -376,6 +377,33 @@ export function botDefaultModel(provider: BotProvider): BotModel {
 export function botModelOf(provider: BotProvider, model: string | null): BotModel | undefined {
   if (model === null) return botDefaultModel(provider);
   return BOT_PROVIDER_CATALOG[provider].models.find((row) => row.id === model);
+}
+
+/**
+ * The context window, in tokens a request may send, of the bot models whose
+ * engine cannot say it: the OpenAI engine (OpenAI, ChatGPT, Grok, Gemini)
+ * reports none, and Claude Code does not know GLM's. Keyed by provider, since
+ * one model id can have two windows: GPT-6.2 Sol takes 922,000 on OpenAI's
+ * API and 500,000 on a ChatGPT sign-in, Codex's default there. A model not
+ * listed compacts against the smallest window a provider offers. Each is the
+ * provider's published figure as of 2026-12-03 (Sol's on Google Cloud's model
+ * card and ChatGPT's models page, Grok 4.7's on Oracle's, GLM's in z.ai's
+ * guides, Gemini's on its model pages); Anthropic's are Claude Code's to know.
+ */
+const BOT_MODEL_CONTEXT_WINDOWS: Readonly<
+  Partial<Record<BotProvider, Readonly<Record<string, number>>>>
+> = Object.freeze({
+  openai: Object.freeze({ 'gpt-6.2-sol': 922_000 }),
+  chatgpt: Object.freeze({ 'gpt-6.2-sol': 500_000 }),
+  xai: Object.freeze({ 'grok-4.7': 500_000 }),
+  glm: Object.freeze({ 'glm-5.4': 1_000_000, 'glm-5.3': 1_000_000 }),
+  gemini: Object.freeze({ 'gemini-4-neon': 1_048_576, 'gemini-3.8-flash': 1_048_576 }),
+});
+
+/** The context window of `model` on `provider` when the catalog knows it; `null` is the provider's default. */
+export function botModelContextWindow(provider: BotProvider, model: string | null): number | null {
+  const id = botModelOf(provider, model)?.id;
+  return (id && BOT_MODEL_CONTEXT_WINDOWS[provider]?.[id]) || null;
 }
 
 /**
@@ -593,6 +621,9 @@ export type UpdateBotMemoryFactDto = z.infer<typeof updateBotMemoryFactSchema>;
 export const BOT_TURN_STATUSES = ['queued', 'running', 'completed', 'cancelled', 'failed'] as const;
 export type BotTurnStatus = (typeof BOT_TURN_STATUSES)[number];
 
+/** How long a turn's model may send nothing, while none of its tools runs, before the turn fails `stalled`. */
+export const BOT_TURN_IDLE_LIMIT_MS = 5 * 60_000;
+
 /**
  * Why a failed turn failed, as a kind the chat can act on: whether sending it
  * again can help, and what to do instead when it cannot. From Grok Bot's
@@ -609,8 +640,8 @@ export type BotTurnStatus = (typeof BOT_TURN_STATUSES)[number];
  *   (a tool output or file too large for the window); the provider refused
  *   nothing, and the same request fills it the same way.
  * - `time_limit`, `step_limit`: the turn ran past its time or its model
- *   round trips. Turns have had neither bound since 2026-11-09; older turns
- *   still carry them.
+ *   round trips. Turns have neither bound now, so a task can run for hours;
+ *   older turns still carry them.
  * - `stalled`: the model sent nothing for `BOT_TURN_IDLE_LIMIT_MS` while no
  *   tool ran; it usually passes.
  * - `loop`: the turn kept making calls that changed nothing, past what its
@@ -620,9 +651,6 @@ export type BotTurnStatus = (typeof BOT_TURN_STATUSES)[number];
  *   refused); ours, not the provider's, and sending it again may pass.
  * - `other`: none of these, or not known.
  */
-/** How long a turn's model may send nothing, while none of its tools runs, before the turn fails `stalled`. */
-export const BOT_TURN_IDLE_LIMIT_MS = 5 * 60_000;
-
 export const BOT_TURN_FAILURES = [
   'rate_limit',
   'usage_limit',
@@ -1009,7 +1037,7 @@ export interface BotGoalEvent {
   objective: string;
   /** For `continued`, which continuation this is; otherwise how many ran. */
   step: number;
-  /** The goal's limit of continuations; null for a goal with none (every goal since 2026-11-09). */
+  /** The goal's limit of continuations; null for a goal with none (every new goal: it runs until the bot says it is done). */
   limit: number | null;
   /**
    * Why: for `continued`, `met` and `impossible` the reviewer's reason in its
@@ -1081,7 +1109,7 @@ export const BOT_FOLLOW_UP_EVIDENCE_MAX = 500;
 
 /**
  * A bot checking back on something it delegated or waits on, from its own
- * `check_back` call (`product/design/bots/bot-subscriptions.md` §7.3): one line opening the
+ * `check_back` call: one line opening the
  * turn of each look. A chain is the looks at one follow-up, step 0 first,
  * named by the follow-up's id; a look staged before follow-ups were
  * rows is named by the turn that set it.
@@ -1171,7 +1199,7 @@ export interface BotGoal {
   id: string;
   objective: string;
   continuations: number;
-  /** Its limit of continuations; null when it has none (every goal since 2026-11-09). */
+  /** Its limit of continuations; null when it has none (every new goal: it runs until the bot says it is done). */
   limit: number | null;
   /** The tokens its turns have spent, and its budget; null when it has none. */
   tokensUsed: number;

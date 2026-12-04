@@ -110,8 +110,9 @@ before the model reads it.
   the Agents SDK's `maxTurns`; reaching it ends with `max_steps`. Absent,
   a turn has no limit (`product/design/bots/bots.md` §2, 2026-11-09).
 - **Every turn compacts mid-turn** past `compactionThreshold(contextWindow)`,
-  70% of `min(contextWindow, BOT_COMPACTION_WINDOW)`: Claude Code by itself,
-  told that window and share; the OpenAI engines through `TurnCompactor`
+  70% of `contextWindow` (200,000 when unknown, `BOT_FALLBACK_WINDOW`), never
+  past `BOT_COMPACTION_MAX_TOKENS` (400,000): Claude Code by itself, told that
+  cap and share and, for GLM, the window (`CLAUDE_CODE_MAX_CONTEXT_TOKENS`); the OpenAI engines through `TurnCompactor`
   (`openai/openai-compaction.ts`) on the Agents SDK's `callModelInputFilter`,
   which folds the turn's earlier items into a summary its own model writes,
   keeps the newest `BOT_COMPACTION_KEEP_TOKENS` and the turn's message, and
@@ -190,7 +191,7 @@ pnpm test    # vitest; the live GLM spec runs only when GLM_API_KEY is set
 ```
 
 The live spec (`src/__tests__/glm.live.spec.ts`) runs one real turn on
-z.ai, model `GLM_MODEL` or `glm-5.3`. Put the key in the test command's
+z.ai, model `GLM_MODEL` or `glm-5.4`. Put the key in the test command's
 environment only, for example
 `node --env-file=<file with GLM_API_KEY> node_modules/vitest/vitest.mjs run`.
 

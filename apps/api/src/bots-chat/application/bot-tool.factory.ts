@@ -483,6 +483,12 @@ export function defineBotTool<Input extends z.ZodType>(
   };
 }
 
+/** Runs a call as the checks decided on it: normalized, unparsed again. */
+type DecidedRun<Input extends z.ZodType> = (
+  call: z.output<Input>,
+  options: Parameters<BotEngineTool['run']>[1],
+) => Promise<BotEngineToolResult>;
+
 /**
  * How an asking tool's call is decided, on the call itself, read once and
  * normalized once: `approvalPlan` says which checks it goes through and in
@@ -491,12 +497,6 @@ export function defineBotTool<Input extends z.ZodType>(
  * model is told to end its turn (or to wait when a card is already up). A
  * bad call is the tool's own error, unchanged.
  */
-/** Runs a call as the checks decided on it: normalized, unparsed again. */
-type DecidedRun<Input extends z.ZodType> = (
-  call: z.output<Input>,
-  options: Parameters<BotEngineTool['run']>[1],
-) => Promise<BotEngineToolResult>;
-
 function decidedFirst<Input extends z.ZodType>(
   tool: BotEngineTool,
   spec: BotToolSpec<Input>,
