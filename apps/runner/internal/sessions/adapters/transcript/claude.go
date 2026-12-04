@@ -270,6 +270,15 @@ func (c claudeReader) finder(session domain.Session) (func() string, bool) {
 	return func() string { return c.path(c.conversation(session)) }, true
 }
 
+// held implements heldSource: the file of the conversation the session
+// holds, which the finder leaves as soon as the agent reports another.
+func (c claudeReader) held(session domain.Session) string {
+	if !conversationPattern.MatchString(session.Launch.Conversation) {
+		return ""
+	}
+	return c.path(session.Launch.Conversation)
+}
+
 // conversation is the one rule for which conversation a Claude Code session
 // is in now, read by its chat, its status and the session itself
 // (Reader.CurrentConversation): the one its window-0 agent last reported

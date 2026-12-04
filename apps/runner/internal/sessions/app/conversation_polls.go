@@ -110,8 +110,9 @@ func (s *Service) FindReportedConversations() {
 		if moved == "" {
 			continue
 		}
-		// The meter reads the conversation being left once more while the
-		// session still names it, so it keeps reading it after the move.
+		// The meter reads the conversation being left while the session still
+		// names it, so it keeps reading it after the move, even when no pass
+		// had read it yet (a Claude Code `/clear` in its first minute).
 		if meter, ok := s.transcripts.(UsageReader); ok {
 			meter.Usage(session)
 		}
