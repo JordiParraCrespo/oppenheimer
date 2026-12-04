@@ -1,6 +1,6 @@
 import {
   AgentMark,
-  ChartRow,
+  cn,
   type DataTone,
   HourDial,
   Panel,
@@ -15,6 +15,12 @@ import { busiestHour, modelMarkOf } from '../lib/analytics-year';
 
 /** The ring's colours: the three busiest models, then the rest as one muted arc. */
 const RING_TONES: readonly DataTone[] = ['chart-1', 'chart-2', 'chart-3'];
+const TONE_CLASS: Partial<Record<DataTone, string>> = {
+  'chart-1': 'bg-chart-1',
+  'chart-2': 'bg-chart-2',
+  'chart-3': 'bg-chart-3',
+  muted: 'bg-fg-subtle',
+};
 
 /**
  * Which models did the work: the three busiest ranked with their agent's
@@ -73,6 +79,9 @@ export function AnalyticsModels({ data, locale }: { data: Analytics; locale: str
                     {[
                       t('analytics.models.messages', { count: row.messages }),
                       t('analytics.models.sessions', { count: row.sessions }),
+                      row.costUsd === null
+                        ? t('analytics.models.noPrice')
+                        : formatUsd(row.costUsd, locale),
                     ].join(' · ')}
                   </span>
                 </div>
@@ -91,32 +100,22 @@ export function AnalyticsModels({ data, locale }: { data: Analytics; locale: str
                 value={data.models.length}
                 label={t('analytics.models.ringLabel', { count: data.models.length })}
               />
-              <div className="flex min-w-[220px] flex-1 flex-col">
-                {data.models.slice(0, RING_TONES.length).map((row, i) => (
-                  <ChartRow
-                    key={row.model}
-                    tone={RING_TONES[i]}
-                    label={row.model}
-                    value={formatTokens(row.tokens, locale)}
-                    share={`${shareOf(row.tokens, total)}%`}
-                    delta={
-                      <span className="figures text-xs text-fg-muted">
-                        {row.costUsd === null
-                          ? t('analytics.models.noPrice')
-                          : formatUsd(row.costUsd, locale)}
-                      </span>
-                    }
-                  />
+              <ul className="m-0 flex min-w-[180px] flex-1 list-none flex-col gap-2.5 p-0">
+                {segments.map((segment) => (
+                  <li key={segment.key} className="flex min-w-0 items-center gap-2 text-sm">
+                    <span
+                      aria-hidden
+                      className={cn('size-2 shrink-0 rounded-pill', TONE_CLASS[segment.tone])}
+                    />
+                    <span className="truncate text-fg" title={segment.label}>
+                      {segment.label}
+                    </span>
+                    <span className="figures ml-auto pl-2 text-xs text-fg-muted">
+                      {shareOf(segment.value, total)}%
+                    </span>
+                  </li>
                 ))}
-                {rest.length ? (
-                  <ChartRow
-                    tone="muted"
-                    label={t('analytics.tokens.otherModels')}
-                    value={formatTokens(restTokens, locale)}
-                    share={`${shareOf(restTokens, total)}%`}
-                  />
-                ) : null}
-              </div>
+              </ul>
             </div>
           ) : (
             <p className="m-0 text-sm text-fg-muted">{t('analytics.models.none')}</p>

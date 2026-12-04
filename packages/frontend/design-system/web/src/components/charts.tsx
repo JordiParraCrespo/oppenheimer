@@ -788,16 +788,21 @@ function ActivityGrid({
         }}
       >
         <svg aria-hidden viewBox={`0 0 ${width} ${top + 7 * CELL}`} className="block w-full min-w-[640px]">
-          {months.map((month) => (
-            <text
-              key={`${month.column}-${month.label}`}
-              x={month.column * CELL + 1}
-              y={10}
-              className="fill-fg-muted text-[9px]"
-            >
-              {month.label}
-            </text>
-          ))}
+          {months.map((month) => {
+            // A month that starts in the last columns has no room to its right: it ends at the edge.
+            const atEdge = month.column >= weeks.length - 2;
+            return (
+              <text
+                key={`${month.column}-${month.label}`}
+                x={atEdge ? width : month.column * CELL + 1}
+                y={10}
+                textAnchor={atEdge ? 'end' : 'start'}
+                className="fill-fg-muted text-[9px]"
+              >
+                {month.label}
+              </text>
+            );
+          })}
           {weeks.map((week, column) =>
             week.map((day, row) =>
               day ? (
