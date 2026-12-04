@@ -131,7 +131,7 @@ function childEnv() {
   return env;
 }
 
-// ---- the clone ----------------------------------------------------------------
+// the clone
 
 /**
  * A clone with `scripts/evals` gone (the rubric is out of reach) and without
@@ -186,7 +186,7 @@ function resetClone(dir, base) {
   );
 }
 
-// ---- the agent ----------------------------------------------------------------
+// the agent
 
 function parseStream(stdout) {
   return stdout
@@ -244,7 +244,7 @@ function runAgent(dir, prompt, { model, timeout }) {
   };
 }
 
-// ---- grade ----------------------------------------------------------------------
+// grade
 
 /** The agent's whole change: its commits and anything it left uncommitted. */
 function changeOf(dir, base) {
