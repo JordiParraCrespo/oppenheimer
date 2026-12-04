@@ -21,9 +21,14 @@ before the markup, and check the diff against its list before you commit.
 What it catches most:
 
 - every state drawn, not only the one asked about: first use, emptied,
-  filtered to nothing, loading, failed, not allowed;
-- a disabled or refused control says why and what to do, in visible text;
-- an empty search shows the query and a way out; results show what matched;
+  filtered to nothing, loading, failed, not allowed. Changing one must not
+  worsen another: an explanation written for someone new is not shown to
+  someone who just finished their work there (they get a short line);
+- a disabled or refused control says why **and** gives the next step as an
+  instruction the person can follow ("Reconnect GitHub in Settings",
+  "Ask the owner for access"), in visible text; a reason alone is not enough;
+- an empty search shows the query and a way out; each result highlights the
+  characters that matched (wrap them in `<mark>`), so the person sees why;
 - buttons name their result; no "Please", "Oops", "Click", "Learn more";
 - no decoration nothing drives (eyebrows, emoji, badges, gradients, arrows).
 

@@ -29,18 +29,24 @@ part of it you are changing:
      **why, and what to do about it**, in visible text, not only a tooltip.
 4. **The words.** Every string you will add, in English, before you add it.
 
-When the person's request names one state ("make the empty Inbox explain
-itself"), still list the others it touches: the screen a returning person
-sees must not change for the worse.
+When the request names one state, still list the others it touches, and
+decide for each what it shows after your change. An explanation written for
+someone new must not reach someone who just finished their work there: tell
+the two apart (a flag, a count of past items, whether the list was ever
+filled) or keep the shared screen short and put the explanation where only a
+newcomer lands.
 
 ## 2. Build it
 
 Follow `.agents/rules/frontend-ui.md` for components and classes and
 `.agents/rules/interface-design.md` for the rest. The points agents miss most:
 
-- **A control that cannot be used says why and what to do**: "Checks are
-  still running: merge once they pass", not "Merge unavailable".
-- **A search shows why each result matched** (highlight the matched text)
+- **A control that cannot be used says why and gives the next step as an
+  instruction**: "Checks are still running: merge once they pass", "Ask the
+  workspace owner for access". A sentence that only explains the cause
+  ("needs checks to pass") leaves the person where they were.
+- **A search shows why each result matched**: wrap the matched characters of
+  each result's visible text in `<mark>` (case-insensitive, every occurrence)
   and **an empty result offers a way out** (a Clear button, wider scope),
   not only a sentence.
 - **A destructive action** goes through the existing confirm dialog, which
@@ -59,11 +65,12 @@ Follow `.agents/rules/frontend-ui.md` for components and classes and
 Read your own diff against this list and fix what fails. Say in your final
 message which lines you checked.
 
-- [ ] Each state from step 1 is drawn, and the returning person's screen is
-      no worse than before.
-- [ ] Anything disabled or refused says why and what to do, visibly.
+- [ ] Each state from step 1 is drawn, and a person who already uses the
+      screen does not get the newcomer's explanation.
+- [ ] Anything disabled or refused says why and then what to do, as an
+      instruction with a verb, visibly.
 - [ ] An empty search or filtered result shows the query and a way out.
-- [ ] Search results show what matched.
+- [ ] Each search result highlights the characters that matched.
 - [ ] Nothing is deleted or ended without a confirmation that names it.
 - [ ] Every button and link names its result.
 - [ ] No string uses "Please", "Oops", "Sorry", "Click", "Learn more",
