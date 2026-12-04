@@ -304,3 +304,13 @@ test('a dated observation in an eval is the record, not a stand-in for a reason'
     ['decision-date'],
   );
 });
+
+test("a vendor's announced date is a fact about the world, not a decision date", () => {
+  assert.deepEqual(
+    hitsIn(
+      '/** Google retires it on 2026-12-15 and sends its requests to Carbon. */\nexport const a = 1;\n',
+      'packages/shared/src/x.ts',
+    ).map((h) => h.kind),
+    [],
+  );
+});

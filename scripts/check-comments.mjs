@@ -13,7 +13,8 @@
  *  - note-section: a section sign pointing into our own notes, which move
  *    and renumber. An RFC's or a URL's section is a fixed address and passes.
  *  - decision-date: a bare date standing in for the reason something is so.
- *    A date that says when outside data was read passes.
+ *    A date that says when outside data was read, or when a vendor retires
+ *    or ends something, passes: it is a fact about the world, not a decision.
  *
  * It reads the git-tracked production code: TypeScript and `.mjs` under
  * `apps/`, `packages/` and `scripts/`, Go under `apps/runner` and
@@ -220,7 +221,7 @@ const EXTERNAL_SPEC =
 
 const DATE = /\d{4}-\d{2}-\d{2}(?![\dT:])/g;
 const DATA_READ =
-  /\b(read|re-read|fetched|refetched|retrieved|accessed|downloaded|pulled|scraped|crawled|measured|sampled|captured|checked|as of)\b[^.;]{0,40}$/i;
+  /\b(read|re-read|fetched|refetched|retrieved|accessed|downloaded|pulled|scraped|crawled|measured|sampled|captured|checked|as of|retires?|retired|deprecates?|deprecated|sunsets?|shuts? down|ends? support|expires?|expired)\b[^.;]{0,40}$/i;
 
 /** A rule read line by line: `find(line)` gives the message of each hit on it. */
 const byLine = (find) => (comment) =>
