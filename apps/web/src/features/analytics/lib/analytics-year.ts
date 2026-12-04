@@ -2,7 +2,7 @@ import type { AgentId } from '@oppenheimer/design-system-web';
 import { addDays, weekdayOf } from '@oppenheimer/frontend-web';
 
 /** How many week columns the activity grid draws, this week included. */
-export const ACTIVITY_WEEKS = 52;
+const ACTIVITY_WEEKS = 52;
 
 /**
  * The days the activity grid reads: from the Monday 51 weeks before this
