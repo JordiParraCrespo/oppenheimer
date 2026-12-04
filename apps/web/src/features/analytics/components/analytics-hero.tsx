@@ -10,16 +10,7 @@ import {
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { costDetailOf, shareOf } from '../lib/analytics-view';
-
-function Fact({ label, value, detail }: { label: string; value: ReactNode; detail: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <dt className="text-xs text-fg-muted">{label}</dt>
-      <dd className="figures m-0 text-lg leading-tight text-fg">{value}</dd>
-      <dd className="m-0 text-xs text-fg-muted">{detail}</dd>
-    </div>
-  );
-}
+import { AnalyticsFigure } from './analytics-figure';
 
 /**
  * The range's headline: your attended time, the agents' tokens, what they
@@ -121,7 +112,7 @@ export function AnalyticsHero({ data, locale }: { data: Analytics; locale: strin
         />
       </div>
       <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,150px),1fr))] gap-x-8 gap-y-5 border-t border-border-subtle pt-5">
-        <Fact
+        <AnalyticsFigure
           label={t('analytics.cards.open')}
           value={formatWorkTime(totals.openSeconds, locale)}
           detail={
@@ -133,7 +124,7 @@ export function AnalyticsHero({ data, locale }: { data: Analytics; locale: strin
             />
           }
         />
-        <Fact
+        <AnalyticsFigure
           label={t('analytics.cards.fiveHour')}
           value={
             totals.fiveHourPercent === null
@@ -153,7 +144,7 @@ export function AnalyticsHero({ data, locale }: { data: Analytics; locale: strin
             )
           }
         />
-        <Fact
+        <AnalyticsFigure
           label={t('analytics.cards.tools')}
           value={formatPoints(totals.toolCalls, locale, 0)}
           detail={
@@ -165,7 +156,7 @@ export function AnalyticsHero({ data, locale }: { data: Analytics; locale: strin
             />
           }
         />
-        <Fact
+        <AnalyticsFigure
           label={t('analytics.cards.messages')}
           value={formatPoints(messages, locale, 0)}
           detail={t('analytics.models.sessions', { count: sessions })}

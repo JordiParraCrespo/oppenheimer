@@ -28,6 +28,7 @@ export function AnalyticsOverview() {
   const locale = useLocale();
   const query = useDeferredValue(useAnalyticsQuery());
   const { data, error } = useSuspenseAnalytics(query);
+  const measured = measuredAnything(data);
   const from = formatCalendarDay(data.from, locale);
   const meta =
     data.days.length === 1
@@ -42,15 +43,8 @@ export function AnalyticsOverview() {
     <>
       <AnalyticsHeader meta={<span className="figures">{meta}</span>} />
       <ErrorAlert error={error} fallback={t('analytics.loadFailed')} />
-      {measuredAnything(data) ? (
-        <>
-          <AnalyticsHero data={data} locale={locale} />
-          <AnalyticsActivity locale={locale} />
-          <AnalyticsModels data={data} locale={locale} />
-          <AnalyticsCharts data={data} locale={locale} />
-          <AnalyticsTools data={data} />
-          <AnalyticsBreakdown data={data} locale={locale} />
-        </>
+      {measured ? (
+        <AnalyticsHero data={data} locale={locale} />
       ) : (
         <EmptyState>
           <EmptyState.Header>
@@ -62,6 +56,16 @@ export function AnalyticsOverview() {
           </EmptyState.Header>
         </EmptyState>
       )}
+      {/* The year has its own read: an empty range does not hide the streaks. */}
+      <AnalyticsActivity locale={locale} />
+      {measured ? (
+        <>
+          <AnalyticsModels data={data} locale={locale} />
+          <AnalyticsCharts data={data} locale={locale} />
+          <AnalyticsTools data={data} />
+          <AnalyticsBreakdown data={data} locale={locale} />
+        </>
+      ) : null}
     </>
   );
 }
