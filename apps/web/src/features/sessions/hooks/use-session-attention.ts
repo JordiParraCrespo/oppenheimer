@@ -6,10 +6,20 @@ import { useEffect, useRef } from 'react';
 
 /** How often the clock counts while nothing changes. */
 const TICK_MS = 5_000;
+/**
+ * An interval between ticks past this counts nothing: the timer stopped, so
+ * the machine slept or the page was frozen.
+ */
+const MAX_GAP_MS = 60_000;
 /** How often a clock that moved sends its totals. */
 const SEND_MS = 30_000;
 /** The input that says the person is at the session. */
 const INPUT_EVENTS = ['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchstart'] as const;
+/**
+ * Input is heard on the way down: the terminal stops its keys from bubbling,
+ * so a listener in the bubble phase never hears typing.
+ */
+const INPUT_LISTENER = { capture: true, passive: true } as const;
 
 /**
  * Counts the person's time on a session while its pane is drawn: open while
@@ -18,8 +28,8 @@ const INPUT_EVENTS = ['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchst
  * (Settings, Profile). Each drawing is a span with its own id; its totals per
  * hour go to the API every 30 seconds while they grow, when the pane goes, and
  * as the tab is hidden or closed, with `keepalive` so that last send outlives
- * the page. A failed send is not retried on its own: the next one carries the
- * same totals, grown. With `enabled` false (the session drawn on an Inbox
+ * the page. A failed send is not retried on its own: its hours go out with
+ * the next one. With `enabled` false (the session drawn on an Inbox
  * card) nothing is counted.
  */
 export function useSessionAttention(sessionId: string, enabled = true): void {
@@ -42,17 +52,15 @@ export function useSessionAttention(sessionId: string, enabled = true): void {
       lastInputAt,
       idleMs: idle.current,
     });
-    const clock = new AttentionClock(Date.now(), state());
+    const clock = new AttentionClock(Date.now(), state(), MAX_GAP_MS);
     const tick = () => clock.tick(Date.now(), state());
     const send = (keepalive = false) => {
       tick();
       if (!clock.moved) return;
       const buckets = clock.buckets();
       if (buckets.length === 0) return;
-      clock.markSent();
-      record(sessionId, spanId, buckets, keepalive).catch(() => {
-        // Sent again, grown, by the next send.
-      });
+      clock.markSent(buckets);
+      record(sessionId, spanId, buckets, keepalive).catch(() => clock.markUnsent(buckets));
     };
     const onInput = () => {
       tick();
@@ -64,7 +72,7 @@ export function useSessionAttention(sessionId: string, enabled = true): void {
     };
     const onPageHide = () => send(true);
 
-    for (const name of INPUT_EVENTS) window.addEventListener(name, onInput, { passive: true });
+    for (const name of INPUT_EVENTS) window.addEventListener(name, onInput, INPUT_LISTENER);
     window.addEventListener('focus', tick);
     window.addEventListener('blur', tick);
     window.addEventListener('pagehide', onPageHide);
@@ -74,7 +82,7 @@ export function useSessionAttention(sessionId: string, enabled = true): void {
     return () => {
       window.clearInterval(ticking);
       window.clearInterval(sending);
-      for (const name of INPUT_EVENTS) window.removeEventListener(name, onInput);
+      for (const name of INPUT_EVENTS) window.removeEventListener(name, onInput, INPUT_LISTENER);
       window.removeEventListener('focus', tick);
       window.removeEventListener('blur', tick);
       window.removeEventListener('pagehide', onPageHide);

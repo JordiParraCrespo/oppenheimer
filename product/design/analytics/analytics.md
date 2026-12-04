@@ -125,7 +125,11 @@ set in a Time tracking section of Settings → Profile
 (`PUT /v1/profile/attention-idle`, its own route beside the preferences'
 replace), so every browser the person signs in with uses the same one. Attended time stops at the last input plus the
 threshold, not at the moment the check notices, so a person who walked
-away is not credited for the minute it took to find out.
+away is not credited for the minute it took to find out. Input is heard
+in the capture phase, because the terminal stops its keys from bubbling. An
+interval of more than a minute between two of the clock's ticks counts
+nothing: its timer did not run, so the machine slept or the page was
+frozen, even with the tab still in front.
 
 Input inside the session's Browser tab (an iframe from another origin)
 does not reach the console's document. While that frame has focus the
@@ -138,7 +142,8 @@ it, not work in it. The full pane and the side pane count.
 **Sent as spans, cumulative.** Each drawing of a pane is a span with an
 id the browser makes. Every 30 seconds while a clock moved, when the
 pane goes, and when the tab is hidden or closed (`visibilitychange`,
-`pagehide`), the console sends the span's totals per hour so far, the
+`pagehide`), the console sends the span's totals for each hour that grew since it was
+last sent, the
 last of these as a `fetch` with `keepalive` so it outlives the page
 (`navigator.sendBeacon` can only `POST`): `PUT /v1/sessions/{id}/attention/{spanId}` with
 `{ buckets: [{ hourStart, openSeconds, attendedSeconds }] }`. The API
@@ -146,8 +151,10 @@ keeps the greater of what it had and what it got, so a retry or a last
 send that races a regular one never counts twice. A span's buckets are
 capped at the hours it could have lasted: an hour's seconds at most
 3,600, attended at most open, 48 hours a send, each hour on the hour,
-once, and no later than the server's current hour. A failed send is not
-retried on its own: the next one carries the same totals, grown.
+once, and no later than the server's current hour. A span with more hours
+waiting than that (a pane open for days, or offline) sends the oldest 48 and
+the rest with the next send. A failed send is not retried on its own: its
+hours go out with the next one.
 
 Two tabs on the same session in two windows, both visible, both count
 their open time. Attended time cannot overlap that way, because only one
