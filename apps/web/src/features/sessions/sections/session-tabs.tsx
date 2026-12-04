@@ -189,6 +189,8 @@ export function SessionTabs({
               id={one.key}
               onContextMenu={(event) => {
                 event.preventDefault();
+                // Every menu opens on its first pane, whichever way the last one shut.
+                setMenuPane('root');
                 setMenu({ key: one.key, at: { x: event.clientX, y: event.clientY }, open: true });
               }}
             >
