@@ -53,13 +53,6 @@ type Launch struct {
 	// transcript in the session's folder from then on and keeps its name in
 	// Conversation, which every transcript reader reads it by.
 	TeleportSince time.Time `json:"teleportSince,omitzero"`
-	// RemoteProject is the vendor's remote project the agent runs its
-	// conversations in, with this terminal as their client (Antigravity's
-	// Remote Agents, `agy --remote-agent --project <name>`); "" runs the
-	// agent here. The cloud keeps the conversation, so nothing here names or
-	// reopens one: a restart opens the same remote project again, without the
-	// first task. It is saved, so a restart takes the same form.
-	RemoteProject string `json:"remoteProject,omitempty"`
 	// Prompt is the first task, appended as the trailing positional so it is
 	// in the process's arguments before it starts. It is kept
 	// for restart only and never logged.
@@ -231,8 +224,8 @@ type launchMap struct {
 	// the conversation that left is reopened. Neither names a conversation.
 	teleportStart  []string
 	teleportResume []string
-	// remote runs the agent's conversations in its vendor's cloud, the
-	// terminal their client, `<project>` the remote project's name.
+	// remote starts the agent's conversation in its vendor's cloud for a
+	// cloud session (RemoteStartArgs), `<project>` the remote project's name.
 	remote []string
 }
 
@@ -326,6 +319,24 @@ func (l Launch) CloudArgs(agent Agent) []string {
 	return append(args, l.effortLevel(m).argv...)
 }
 
+// RemoteStartArgs is the argv that starts a cloud session's conversation in
+// the agent's vendor cloud from this host (Antigravity's Remote Agents:
+// `agy --remote-agent --project=<project>`): what CloudArgs carries, the
+// catalog's remote form with project inside its word, so a name that starts
+// with a dash is never read as a flag, and the first task as the catalog's
+// prompt form. Nil when the catalog has no remote form for agent.
+func (l Launch) RemoteStartArgs(agent Agent, project string) []string {
+	m, ok := launchCatalog[agent.CatalogID()]
+	if !ok || m.remote == nil || project == "" {
+		return nil
+	}
+	args := append(l.CloudArgs(agent), substituteWithin(m.remote, "<project>", project)...)
+	if l.Prompt != "" && m.prompt != nil {
+		args = append(args, substituteWithin(m.prompt, "<prompt>", l.Prompt)...)
+	}
+	return args
+}
+
 // conversationArgs is how a launch opens the agent's conversation: the
 // vector that follows the flags every launch carries (or leads them, for a
 // subcommand), and whether the first task rides after it.
@@ -354,12 +365,6 @@ const (
 // next, down to a fresh conversation with the first task.
 func (l Launch) conversation(m launchMap) conversationArgs {
 	switch {
-	// Run in the vendor's cloud: the cloud keeps the conversation, so the
-	// session's id is never sent, and a restart opens the remote project
-	// again rather than "the last" conversation, which is the account's and
-	// may be another session's. The first task goes with the create only.
-	case l.RemoteProject != "" && m.remote != nil:
-		return conversationArgs{argv: substituteWithin(m.remote, "<project>", l.RemoteProject), prompt: !l.Resume}
 	// Continuing a cloud session: its conversation has a name of its own and
 	// already holds the task, so neither the session's id nor a prompt is
 	// sent; a restart reopens what the teleport left.

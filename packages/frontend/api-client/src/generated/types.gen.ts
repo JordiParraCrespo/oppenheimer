@@ -884,6 +884,10 @@ export type HostResponseDto = {
      */
     startsCodexCloudSessions?: boolean | null;
     /**
+     * Whether the host can open an Antigravity conversation in Google’s Remote Agents now: online, its runner takes `session.cloud.antigravity`, and `agy` is installed. Null when online but not known on the replica that answered.
+     */
+    startsAntigravityCloudSessions?: boolean | null;
+    /**
      * The claude.ai account (email) the host’s `claude` is signed in as: the account a Claude Code cloud session started there runs on. Null when it is not signed in, or its runner does not report it.
      */
     claudeAccount?: string | null;
@@ -1879,7 +1883,6 @@ export type CreateSessionRequest = {
         model?: string;
         permission?: 'ask' | 'auto' | 'full';
         effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra';
-        remote?: boolean;
     };
     prompt?: string;
     attachmentIds?: Array<string>;
@@ -3717,7 +3720,6 @@ export type StartTaskSessionRequest = {
             model?: string;
             permission?: 'ask' | 'auto' | 'full';
             effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra';
-            remote?: boolean;
         };
         prompt?: string;
         attachmentIds?: Array<string>;
@@ -11222,7 +11224,7 @@ export type CreateSessionErrors = {
     /**
      * SESSIONS_017 — The host’s runner takes no images
      *
-     * SESSIONS_011 / SESSIONS_025 / SESSIONS_048 / SESSIONS_065 — The host's runner predates the agent or a launch option it asks for
+     * SESSIONS_011 / SESSIONS_025 / SESSIONS_048 — The host's runner predates the agent or a launch option it asks for
      *
      * SESSIONS_006 — That project is archived
      */

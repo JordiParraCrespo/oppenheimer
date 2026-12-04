@@ -10,7 +10,6 @@ import { NewSessionName } from './new-session-name';
 import { NewSessionPermission } from './new-session-permission';
 import { NewSessionPrepare } from './new-session-prepare';
 import { NewSessionProject } from './new-session-project';
-import { NewSessionRemote } from './new-session-remote';
 import { NewSessionScope } from './new-session-scope';
 import { NewSessionSend } from './new-session-send';
 
@@ -27,8 +26,7 @@ import { NewSessionSend } from './new-session-send';
  * The layout: the heading, the project over the box (it fills the rest in,
  * so it is picked first), the box, and under it one row of choices — where
  * it runs and what it may touch on the left (`NewSessionScope`, then the
- * permission level and, for an agent that can, whether it runs in its
- * vendor's cloud), the agent and effort on the right. The address can
+ * permission level), the agent and effort on the right. The address can
  * seed the draft (`new-session-search.ts`): it is read once, for the
  * store's first values.
  */
@@ -55,12 +53,7 @@ export function NewSessionForm({ heading }: { heading?: ReactNode }) {
           // chip's own foot action, and `disabled` is only for a chip this
           // screen forbids — which none of these are.
           scope={<NewSessionScope />}
-          tools={
-            <>
-              <NewSessionPermission />
-              <NewSessionRemote />
-            </>
-          }
+          tools={<NewSessionPermission />}
           engine={<NewSessionAgent />}
         />
       </NewSessionLandingContext.Provider>

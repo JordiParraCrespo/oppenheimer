@@ -422,27 +422,6 @@ func TestATeleportContinuesTheCloudSessionAndARestartReopensIt(t *testing.T) {
 	}
 }
 
-// An Antigravity session run on Remote Agents opens the remote project on
-// every launch, the first task on the create only. A restart that fell to the
-// agent's `--continue` would open the account's newest remote conversation,
-// which may be another session's; a project name that starts with a dash
-// would be read as a flag if it were a word of its own.
-func TestARemoteAgentOpensItsRemoteProjectAndARestartNeverContinuesTheLast(t *testing.T) {
-	launch := Launch{Permission: "auto", RemoteProject: "-payments", Prompt: "fix the picker"}
-	want := []string{"--mode", "auto", "--remote-agent", "--project=-payments", "--prompt-interactive", "fix the picker"}
-	if got := launch.Args(AgentAntigravity); !reflect.DeepEqual(got, want) {
-		t.Fatalf("argv = %q, want %q", got, want)
-	}
-	launch.Resume = true
-	if want := []string{"--mode", "auto", "--remote-agent", "--project=-payments"}; !reflect.DeepEqual(launch.Args(AgentAntigravity), want) {
-		t.Fatalf("resumed argv = %q, want %q", launch.Args(AgentAntigravity), want)
-	}
-	// An agent with no remote mode runs here, as if none were asked.
-	if got := (Launch{RemoteProject: "payments", Prompt: "fix"}).Args(AgentCodex); slices.Contains(got, "--remote-agent") {
-		t.Fatalf("codex argv = %q, want no remote flag", got)
-	}
-}
-
 func TestResumeFallsBackForAnAgentThatCannotReopen(t *testing.T) {
 	const id = "17a57597-65a4-4517-84e3-b4010c7b8ed9"
 	resumed := Launch{Conversation: id, Prompt: "Do the thing.", Resume: true}.Args(AgentShell)
@@ -658,5 +637,23 @@ func TestCloudArgsCarryTheChoicesButNotAskOrFull(t *testing.T) {
 	}
 	if got := (Launch{Permission: "full", Model: "claude-opus-5-5"}).CloudArgs(AgentClaude); !reflect.DeepEqual(got, []string{"--model", "claude-opus-5-5"}) {
 		t.Fatalf("full sent %q, want the model alone", got)
+	}
+}
+
+// A cloud Antigravity session starts its conversation in Google's Remote
+// Agents: the remote project inside its own word, so a name that starts with a
+// dash is never read as a flag, and the task as the interactive prompt the
+// conversation opens on. An agent with no remote form starts nothing this way.
+func TestARemoteStartNamesItsProjectInOneWordAndCarriesTheTask(t *testing.T) {
+	launch := Launch{Permission: "auto", Prompt: "fix the picker"}
+	want := []string{"--mode", "auto", "--remote-agent", "--project=-payments", "--prompt-interactive", "fix the picker"}
+	if got := launch.RemoteStartArgs(AgentAntigravity, "-payments"); !reflect.DeepEqual(got, want) {
+		t.Fatalf("argv = %q, want %q", got, want)
+	}
+	if got := launch.RemoteStartArgs(AgentCodex, "payments"); got != nil {
+		t.Fatalf("codex argv = %q, want none", got)
+	}
+	if got := launch.RemoteStartArgs(AgentAntigravity, ""); got != nil {
+		t.Fatalf("no project argv = %q, want none", got)
 	}
 }

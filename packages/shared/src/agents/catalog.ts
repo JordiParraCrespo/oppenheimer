@@ -286,16 +286,14 @@ export interface CodingAgentLaunch {
     readonly resume: readonly string[];
   };
   /**
-   * How the agent runs its conversations in its vendor's cloud while the
-   * session's terminal stays the client (Antigravity's Remote Agents,
-   * `agy --remote-agent`), with `<project>` replaced inside its word by the
-   * name of the vendor's remote project the session's project maps to. It replaces
-   * the conversation flags: the cloud keeps the conversation, so the
-   * session's id is not sent and a restart opens the same remote project
-   * again without the first task, never "the last" conversation, which is
-   * the account's and may be another session's.
+   * How a host starts the agent's conversation in its vendor's cloud, for a
+   * cloud session (`HOST_CLOUD_AGENT_IDS`): Antigravity's Remote Agents,
+   * `agy --remote-agent`, with `<project>` replaced inside its word by the
+   * name of the vendor's remote project the session's project maps to. The
+   * first task follows as the catalog's `prompt` form; the cloud keeps the
+   * conversation, and the host's CLI only starts it.
    *
-   * Absent: this agent has no remote mode.
+   * Absent: the agent's cloud is not started from this form.
    */
   readonly remote?: readonly string[];
   /**
@@ -930,18 +928,10 @@ export function clearOf(agent: string): CodingAgentClear | undefined {
 export const HOST_CLOUD_AGENT_IDS = [
   'claude-code',
   'codex',
+  'antigravity',
 ] as const satisfies readonly CodingAgentId[];
 
 export type HostCloudAgentId = (typeof HOST_CLOUD_AGENT_IDS)[number];
-
-/**
- * Whether a session of `agent` can run its conversations in its vendor's
- * cloud from the session's terminal (the catalog's `launch.remote`):
- * Antigravity's Remote Agents.
- */
-export function runsRemotely(agent: unknown): agent is CodingAgentId {
-  return isCodingAgentId(agent) && CODING_AGENTS[agent].launch.remote !== undefined;
-}
 
 export function isHostCloudAgent(value: unknown): value is HostCloudAgentId {
   return HOST_CLOUD_AGENT_IDS.some((agent) => agent === value);

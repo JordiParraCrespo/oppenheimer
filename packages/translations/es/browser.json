@@ -709,7 +709,6 @@
       "SESSIONS_062": "El runner de este host es demasiado antiguo para recibir sus ajustes desde aquí. Actualiza el runner del host.",
       "SESSIONS_063": "El host no respondió a tiempo. Vuelve a intentarlo.",
       "SESSIONS_064": "El host rechazó los ajustes.",
-      "SESSIONS_065": "El runner de este equipo es demasiado antiguo para ejecutar un agente en la nube. Actualízalo o elige otro equipo.",
       "BOTS_044": "Ese mensaje ya no está en este chat.",
       "BOTS_045": "Solo tus mensajes y las palabras del bot admiten una reacción.",
       "BOTS_046": "Ese formulario ya no está.",
@@ -1079,7 +1078,7 @@
         },
         "cloud": {
           "label": "Nube",
-          "description": "Inicia la tarea en la nube de Claude Code o de Codex desde este host · el motor dice cuál"
+          "description": "Inicia la tarea en la nube de Claude Code, de Codex o de Antigravity desde este host · el motor dice cuál"
         },
         "claudeCloud": {
           "label": "Claude Code",
@@ -1092,6 +1091,14 @@
         "codexCloud": {
           "label": "Codex",
           "place": "Nube de Codex",
+          "from": "Desde {{host}}",
+          "noHost": "Necesita un host",
+          "startFrom": "Empezar desde",
+          "cannot": "Este runner no puede iniciarla"
+        },
+        "antigravityCloud": {
+          "label": "Antigravity",
+          "place": "Nube de Antigravity",
           "from": "Desde {{host}}",
           "noHost": "Necesita un host",
           "startFrom": "Empezar desde",
@@ -1176,11 +1183,6 @@
       "name": {
         "label": "Nombre de la sesión",
         "placeholder": "Nombre (opcional)"
-      },
-      "remoteAgent": {
-        "label": "Nube de Google",
-        "hint": "Ejecuta el agente en los Remote Agents de Antigravity con tu plan de Google AI, en el proyecto remoto que lleva el nombre del proyecto de esta sesión. Trabaja con los repositorios de ese proyecto remoto, no con la copia de este equipo.",
-        "noFiles": "Nube de Google no admite archivos: Remote Agents no puede leer lo que guarda este equipo. Quítalos o desactiva Nube de Google."
       }
     },
     "session": {
@@ -1868,6 +1870,12 @@
         "statusSource": "Este estado llega del host que la inició, que pregunta a Codex por sus tareas cada minuto mientras está en línea.",
         "open": "Abrir en ChatGPT",
         "teleport": "Para traer sus cambios a una terminal, ejecuta esto en una copia del repositorio:"
+      },
+      "antigravity": {
+        "eyebrow": "Nube de Antigravity",
+        "statusSource": "Antigravity la ejecuta en los Remote Agents de Google, en el proyecto remoto que lleva el nombre del proyecto de esta sesión. Síguela allí; este estado solo dice si empezó.",
+        "open": "Abrir Antigravity",
+        "teleport": "Para seguirla en una terminal, ejecuta esto en el host que la inició:"
       }
     },
     "cloudChat": {

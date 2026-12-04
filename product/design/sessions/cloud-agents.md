@@ -754,34 +754,43 @@ Google offers two things, and only one of them takes the subscription:
   Interactions API) runs in a Google-hosted sandbox on a Gemini API key, paid
   by usage. It does not take the subscription; left for later.
 
-**Built: a remote toggle on an Antigravity host session.** New session's
-foot row shows **Google cloud** beside the permission chip when the agent is
-Antigravity on a host (not a host's cloud, not a vendor's). On, the create
-carries `launch.remote`; the API names the remote project after the session's
-project at that moment and keeps it on the session (`launchRemoteProject`),
-so a restart and a later rename open the same one. The runner starts
-`agy --remote-agent --project=<name>` with the model, effort, permission
-and first task as usual, in the session's terminal, which is the remote
-conversation's client. A runner whose hello does not name `session.remote`
-is refused (`SESSIONS_065`), since it would run the agent on the host.
+**Built: Antigravity as a third cloud a host starts** (2026-12-04), beside
+Claude Code's and Codex's, the same pattern: New session's place chip lists
+**Antigravity** under **Cloud**, a create with `cloud: true` and a task goes
+to a host whose runner names `session.cloud.antigravity`, the session is in
+place `cloud`, and its pane is the cloud summary (no terminal, no chat). A
+first draft, a **Google cloud** chip that ran `agy --remote-agent` inside a
+host session's terminal, was dropped at the owner's word before it merged:
+a cloud session is a place, not a mode of a host session.
 
-- **A missing remote project is created**, as the owner decided: the project
-  picked in New session is the default one. Whether `--project=<name>`
-  creates a project agy does not have, or the runner has to, is not yet read
-  off a signed-in CLI; it is the first thing the live check settles.
-- **A restart opens the project, never `--continue`.** With no workspace,
-  `-c` reopens the account's newest remote conversation, which may be another
-  session's. agy prints `agy --remote-agent --conversation=<id>` when it exits;
-  reading that id, so a restart reopens the session's own conversation, is
-  the next step.
-- **No attached files.** A file New session uploads is saved on the host,
-  which Google's environment cannot read, so a remote launch with one is
-  refused (the create's schema, and New session says so before uploading).
-- **No chat view.** The conversation is kept by Google, so the Chat tab reads
-  nothing on the host. The worktree is still made, and stays unused.
-- **Not yet watched live.** Everything above is read off agy 1.5.23's `--help`,
-  its binary and Google's docs; the owner signs in on a host and the toggle is
-  adjusted from what it does.
+- **The start.** The runner runs `agy --model … --mode … --remote-agent
+  --project=<name> --prompt-interactive <task>` in a scratch directory under
+  a terminal (Remote Agents has no print mode), waits for the client to name
+  the conversation or go quiet, sends it end of input, and reads the
+  conversation id off the resume line it prints on its way out
+  (`agy --remote-agent --conversation=<id>`). That id is the session's
+  `agentSessionId`; the conversation keeps running at Google once the client
+  has gone. No repository is fetched: Remote Agents work on what the remote
+  project holds.
+- **The remote project is named after the session's project**, fixed at the
+  create (`launchRemoteProject`) and sent as `launch.remote.project`. A missing
+  one is to be created, as the owner decided; whether `--project=<name>` does
+  that on its own is the first thing the live check settles.
+- **Where it is followed.** Antigravity names no web page per conversation,
+  so the session links to antigravity.google.com, and its command is
+  `agy --remote-agent --conversation=<id>`, run on the host that started it.
+  Its state is only whether it started: nothing reads where a conversation
+  stands yet.
+- **Failures.** A host whose `agy` holds no Google sign-in with a Pro or Ultra
+  plan fails as `SESS_025`; any other refusal is `SESS_024`, in the CLI's words.
+- **Files** go as links in the task, as for every host cloud; whether a remote
+  agent can fetch them is part of the live check.
+- **Not for the bots yet.** `start_cloud_session` keeps Claude Code's and
+  Codex's clouds; Antigravity's joins once it has been watched live and an
+  eval covers it.
+- **Not yet watched live.** Everything above is read off agy 1.5.23's
+  `--help`, its binary and Google's docs; the owner signs in on a host and
+  the start is adjusted from what it does.
 
 ## Questions to answer first
 

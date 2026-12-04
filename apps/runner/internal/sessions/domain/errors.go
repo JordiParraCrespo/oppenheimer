@@ -65,6 +65,16 @@ var (
 	// Codex cloud takes: none, an API key, one past its expiry, or one ChatGPT
 	// refused. Fixed on the host, with `codex login`.
 	ErrCodexCloudSignIn = problem.New("SESS_022", http.StatusBadGateway, "Codex on this host is not signed in to ChatGPT")
+	// ErrRemoteStart is `agy --remote-agent` ending, or being left, without
+	// naming the conversation it started in Google's Remote Agents: the CLI's
+	// own refusal, a question it asked that nobody can answer, or a release
+	// too old to know the flag (not signed in is ErrRemoteSignIn). Its detail
+	// is the CLI's last words.
+	ErrRemoteStart = problem.New("SESS_024", http.StatusBadGateway, "Antigravity could not start the conversation in Google's cloud")
+	// ErrRemoteSignIn is the host's `agy` holding no Google sign-in Remote
+	// Agents takes. Fixed on the host, by signing in to `agy` with a personal
+	// Google account on a Google AI Pro or Ultra plan.
+	ErrRemoteSignIn = problem.New("SESS_025", http.StatusBadGateway, "Antigravity on this host is not signed in to Google")
 	// ErrNotReady refuses a message for an agent that is not up yet: no
 	// status report and no screen the classifier can read, which is what a
 	// trust or login dialog the person must answer looks like.

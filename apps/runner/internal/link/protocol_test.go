@@ -401,7 +401,7 @@ func TestConstantsMatchTheSchema(t *testing.T) {
 		link.CapabilityPortForward,
 		link.CapabilityDesktopStream,
 		link.CapabilitySessionCloud, link.CapabilitySessionCloudCodexThreads, link.CapabilitySessionCloudCodex,
-		link.CapabilitySessionCloudReply, link.CapabilitySessionTeleport, link.CapabilitySessionRemote,
+		link.CapabilitySessionCloudReply, link.CapabilitySessionTeleport, link.CapabilitySessionCloudAntigravity,
 		link.CapabilitySessionWatch,
 		link.CapabilityWhatsapp, link.CapabilityWhatsappVoice, link.CapabilityWhatsappVoiceSend, link.CapabilityWhatsappReact,
 		link.CapabilityWhatsappImage,

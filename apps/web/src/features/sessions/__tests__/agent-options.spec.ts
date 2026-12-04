@@ -36,15 +36,16 @@ describe('agent options', () => {
     expect(engineForPlace({ where: 'worktree', cloudProvider: null }, grok)).toBe(grok);
   });
 
-  it('offers Claude Code and Codex alone in a host’s cloud, and every agent elsewhere', () => {
+  it('offers Claude Code, Codex and Antigravity alone in a host’s cloud, and every agent elsewhere', () => {
     const cursor = { id: 'cursor', label: 'Cursor', models: [] } as Parameters<
       typeof toEngineAgents
     >[1];
 
-    expect(toEngineAgents(true, cursor).map((option) => option.id)).toEqual([
-      'claude-code',
-      'codex',
-    ]);
+    expect(
+      toEngineAgents(true, cursor)
+        .map((option) => option.id)
+        .sort(),
+    ).toEqual(['antigravity', 'claude-code', 'codex']);
     const elsewhere = toEngineAgents(false, cursor).map((option) => option.id);
     expect(elsewhere).toContain('codex');
     expect(elsewhere.at(-1)).toBe('cursor');

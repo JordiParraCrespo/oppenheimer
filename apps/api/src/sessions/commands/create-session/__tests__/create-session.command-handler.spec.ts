@@ -636,17 +636,22 @@ describe('CreateSessionCommandHandler', () => {
       });
     });
 
-    // Antigravity on Remote Agents runs in the remote project named after the
-    // session's project, kept on the launch so a restart and a renamed project
-    // still open the one it began in. Without it the agent would run on the host.
-    it('names the session project as the remote project of an agent run in its cloud', async () => {
-      links = linksWith(['session.remote']);
+    // An Antigravity cloud session opens in the Remote Agents project named
+    // after the session's project, kept on the launch so a restart and a
+    // renamed project still open the one it began in. A host session, and
+    // another agent's cloud, name none.
+    it('names the session project as the Remote Agents project of an Antigravity cloud session', async () => {
+      links = linksWith(['session.cloud.antigravity', 'session.cloud']);
       handler = rebuild();
-      await run({ agent: 'antigravity', launch: { remote: true } });
+      await run({ agent: 'antigravity', cloud: true, prompt: 'fix the list' });
       expect(requestPayload().launch?.remoteProject).toBe('xrp-mobile');
 
       vi.mocked(sessions.createIfUnclaimed).mockClear();
-      await run({ agent: 'antigravity', launch: {} });
+      await run({ agent: 'antigravity' });
+      expect(requestPayload().launch?.remoteProject).toBeNull();
+
+      vi.mocked(sessions.createIfUnclaimed).mockClear();
+      await run({ agent: 'claude-code', cloud: true, prompt: 'fix the list' });
       expect(requestPayload().launch?.remoteProject).toBeNull();
     });
 

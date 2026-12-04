@@ -117,7 +117,7 @@ export class SessionLaunchResponseDto {
 
   @ApiProperty({
     description:
-      "The vendor's remote project the agent runs its conversations in, with the session's terminal as their client (Antigravity's Remote Agents, `agy --remote-agent`): the session's project's name when it was created. Null runs the agent on the host.",
+      "The Remote Agents project an Antigravity cloud session opened its conversation in (`agy --remote-agent --project`): the session's project's name when it was created. Null for every other session.",
     nullable: true,
     type: String,
     example: 'Payments',

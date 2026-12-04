@@ -318,9 +318,9 @@ function launchFrame(
   agent: CodingAgentId,
 ): SessionCreateMessage['launch'] {
   const { model, permission, effort, teleport, remoteProject } = session.launch;
-  // An agent run in its vendor's cloud keeps its conversation there, so the
-  // session's id is not sent as one: the runner would look for a transcript
-  // on the host that is never written.
+  // An Antigravity cloud session opens its conversation in the Remote Agents
+  // project of the session's project's name, and keeps it at Google: the
+  // session's id is not sent as a conversation the runner would look for.
   const conversation = teleport
     ? { teleport }
     : remoteProject && CODING_AGENTS[agent]?.launch.remote

@@ -3,7 +3,6 @@ import {
   CODING_AGENT_IDS,
   canTeleport,
   isHostCloudAgent,
-  runsRemotely,
   SESSION_EFFORTS,
   SESSION_PERMISSIONS,
 } from '../agents/catalog.js';
@@ -73,12 +72,6 @@ export const sessionLaunchSchema = z.object({
    * the union is recorded as none and never sent. Absent is the CLI's own default.
    */
   effort: sessionEffortSchema.optional(),
-  /**
-   * Run the agent in its vendor's cloud, the session's terminal its client
-   * (`runsRemotely`: Antigravity's Remote Agents), in the vendor's remote
-   * project named after the session's project. Absent is on the host.
-   */
-  remote: z.boolean().optional(),
 });
 
 export type SessionLaunchDto = z.infer<typeof sessionLaunchSchema>;
@@ -255,8 +248,8 @@ export const createSessionSchema = createSessionFields
     path: ['attachmentIds'],
   })
   /**
-   * A cloud session is Claude Code or Codex, started from one repository with
-   * a task. Its files never reach the host: the API keeps them and the task
+   * A cloud session is Claude Code, Codex or Antigravity, started from one
+   * repository with a task. Its files never reach the host: the API keeps them and the task
    * carries a link to each, which the cloud's agent downloads.
    */
   .refine(
@@ -279,19 +272,6 @@ export const createSessionSchema = createSessionFields
         value.prompt === undefined &&
         !value.attachmentIds?.length),
     { path: ['teleport'] },
-  )
-  /**
-   * A Remote Agents launch runs in the vendor's environment, so it takes no
-   * attached file: the host would save it where the remote agent cannot read it.
-   */
-  .refine(
-    (value) =>
-      !value.launch?.remote ||
-      (runsRemotely(value.agent) &&
-        !value.cloud &&
-        value.teleport === undefined &&
-        !value.attachmentIds?.length),
-    { path: ['launch', 'remote'] },
   );
 
 export type CreateSessionDto = z.infer<typeof createSessionSchema>;

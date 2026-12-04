@@ -62,7 +62,7 @@ function session(
     name: `Session ${id}`,
     slug: id,
     agent: 'claude-code',
-    launch: { model: null, permission: 'ask', effort: null, remoteProject: null },
+    launch: { model: null, permission: 'ask', effort: null },
     state,
     lifecycle,
     cwdCheckoutId: null,

@@ -78,13 +78,6 @@ export interface NewSessionDraft {
    * environment, with the repository.
    */
   codexEnvironment: CodexEnvironmentPick | null;
-  /**
-   * Whether an agent that can run in its vendor's cloud with the session's
-   * terminal as its client (`runsRemotely`: Antigravity's Remote Agents) does,
-   * in the vendor's remote project named after the session's project. Kept
-   * for every agent and sent only for one that can (`toLaunchInput`).
-   */
-  remoteAgent: boolean;
 }
 
 /** An environment picked on one host: its id, and its name for the chip. */
@@ -108,7 +101,6 @@ const FALLBACK: NewSessionDraft = {
   permission: DEFAULT_SESSION_PERMISSION,
   efforts: {},
   codexEnvironment: null,
-  remoteAgent: false,
 };
 
 /**
@@ -128,7 +120,6 @@ type RememberedChoices = Pick<
   | 'permission'
   | 'efforts'
   | 'codexEnvironment'
-  | 'remoteAgent'
 >;
 
 /** The fields `rememberDraft` writes out, for the form's subscription to name. */
@@ -144,7 +135,6 @@ export const REMEMBERED_FIELDS = [
   'permission',
   'efforts',
   'codexEnvironment',
-  'remoteAgent',
 ] as const satisfies readonly (keyof RememberedChoices)[];
 
 /**
@@ -201,7 +191,6 @@ export function openDraft(seed: DraftSeed = {}): {
     permission: stored.permission ?? FALLBACK.permission,
     efforts: stored.efforts ?? FALLBACK.efforts,
     codexEnvironment: stored.codexEnvironment ?? FALLBACK.codexEnvironment,
-    remoteAgent: stored.remoteAgent ?? FALLBACK.remoteAgent,
   };
   return { draft: fitHostCloud(draft, seed), fillable: landingFillable(stored) };
 }
@@ -237,7 +226,6 @@ export function rememberDraft({
   permission,
   efforts,
   codexEnvironment,
-  remoteAgent,
 }: RememberedChoices) {
   try {
     window.localStorage.setItem(
@@ -254,7 +242,6 @@ export function rememberDraft({
         permission,
         efforts,
         codexEnvironment,
-        remoteAgent,
       }),
     );
   } catch {
@@ -292,7 +279,6 @@ function rememberedChoices(): Partial<RememberedChoices> {
       permission: SESSION_PERMISSIONS.find((level) => level === stored.permission),
       efforts: effortPicks(stored.efforts),
       codexEnvironment: codexEnvironmentPick(stored.codexEnvironment),
-      remoteAgent: typeof stored.remoteAgent === 'boolean' ? stored.remoteAgent : undefined,
     };
   } catch {
     // Storage can be unavailable or hold something from an older shape. A draft

@@ -706,7 +706,6 @@
       "SESSIONS_062": "This host's runner is too old to take its settings from here. Update the runner on the host.",
       "SESSIONS_063": "The host didn't answer in time. Try again.",
       "SESSIONS_064": "The host refused the settings.",
-      "SESSIONS_065": "This host’s runner is too old to run an agent in the cloud. Update the runner, or pick another host.",
       "BOTS_044": "That message is no longer in this chat.",
       "BOTS_045": "Only your messages and the bot's words take a reaction.",
       "BOTS_046": "That form is no longer here.",
@@ -1068,7 +1067,7 @@
         },
         "cloud": {
           "label": "Cloud",
-          "description": "Start the task in Claude Code’s or Codex’s cloud from this host · the engine says whose"
+          "description": "Start the task in Claude Code’s, Codex’s or Antigravity’s cloud from this host · the engine says whose"
         },
         "claudeCloud": {
           "label": "Claude Code",
@@ -1081,6 +1080,14 @@
         "codexCloud": {
           "label": "Codex",
           "place": "Codex cloud",
+          "from": "From {{host}}",
+          "noHost": "Needs a host",
+          "startFrom": "Start from",
+          "cannot": "This runner can’t start it"
+        },
+        "antigravityCloud": {
+          "label": "Antigravity",
+          "place": "Antigravity cloud",
           "from": "From {{host}}",
           "noHost": "Needs a host",
           "startFrom": "Start from",
@@ -1165,11 +1172,6 @@
       "name": {
         "label": "Session name",
         "placeholder": "Name (optional)"
-      },
-      "remoteAgent": {
-        "label": "Google cloud",
-        "hint": "Run the agent in Antigravity’s Remote Agents on your Google AI plan, in the remote project named after this session’s project. It works on the repositories that remote project holds, not on this host’s checkout.",
-        "noFiles": "Google cloud takes no files: Remote Agents can't read what this host saves. Remove them, or turn Google cloud off."
       }
     },
     "session": {
@@ -1834,6 +1836,12 @@
         "statusSource": "This status comes from the host that started it, which asks Codex about its tasks once a minute while it’s online.",
         "open": "Open in ChatGPT",
         "teleport": "To bring its changes into a terminal, run this in a checkout of the repository:"
+      },
+      "antigravity": {
+        "eyebrow": "Antigravity cloud",
+        "statusSource": "Antigravity runs it in Google’s Remote Agents, in the remote project named after this session’s project. Follow it there; this status is only whether it started.",
+        "open": "Open Antigravity",
+        "teleport": "To follow it in a terminal, run this on the host that started it:"
       }
     },
     "cloudChat": {

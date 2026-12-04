@@ -120,7 +120,6 @@ function toEntity(data: SessionResponseDto): SessionEntity {
       model: data.launch.model ?? null,
       permission: data.launch.permission ?? null,
       effort: data.launch.effort ?? null,
-      remoteProject: data.launch.remoteProject ?? null,
     },
     state: data.state,
     lifecycle: data.lifecycle,
@@ -228,7 +227,6 @@ export function toCreateSessionRequest(input: CreateSessionInput): CreateSession
         ...(input.launch.model ? { model: input.launch.model } : {}),
         ...(input.launch.permission ? { permission: input.launch.permission } : {}),
         ...(input.launch.effort ? { effort: input.launch.effort } : {}),
-        ...(input.launch.remote ? { remote: true } : {}),
       }
     : undefined;
 

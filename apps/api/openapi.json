@@ -10059,7 +10059,7 @@
             }
           },
           "409": {
-            "description": "SESSIONS_017 — The host’s runner takes no images\n\nSESSIONS_011 / SESSIONS_025 / SESSIONS_048 / SESSIONS_065 — The host's runner predates the agent or a launch option it asks for\n\nSESSIONS_006 — That project is archived",
+            "description": "SESSIONS_017 — The host’s runner takes no images\n\nSESSIONS_011 / SESSIONS_025 / SESSIONS_048 — The host's runner predates the agent or a launch option it asks for\n\nSESSIONS_006 — That project is archived",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -32565,6 +32565,11 @@
             "nullable": true,
             "description": "Whether the host can start a Codex cloud task now: online, its runner takes `session.cloud.codex`, and `codex` is installed. Null when online but not known on the replica that answered."
           },
+          "startsAntigravityCloudSessions": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Whether the host can open an Antigravity conversation in Google’s Remote Agents now: online, its runner takes `session.cloud.antigravity`, and `agy` is installed. Null when online but not known on the replica that answered."
+          },
           "claudeAccount": {
             "type": "string",
             "nullable": true,
@@ -35442,9 +35447,6 @@
                   "max",
                   "ultra"
                 ]
-              },
-              "remote": {
-                "type": "boolean"
               }
             }
           },
@@ -41187,9 +41189,6 @@
                       "max",
                       "ultra"
                     ]
-                  },
-                  "remote": {
-                    "type": "boolean"
                   }
                 }
               },

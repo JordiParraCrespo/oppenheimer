@@ -83,23 +83,18 @@ describe('runnerRefusal', () => {
     expect(runnerRefusal({ ...launch, launch: { teleport: null } }, online([]))).toBeNull();
   });
 
-  // An older runner drops `launch.remote` and runs the agent on the host,
-  // which is not where the person asked it to run, on their machine's quota.
-  it('refuses a remote agent on a live runner that did not name session.remote, created or stored', () => {
-    const created = { agent: 'antigravity', place: 'worktree' as const, remote: true };
+  // An older runner does not know Antigravity's cloud: it would refuse the
+  // create, or open a terminal on the host instead.
+  it('refuses an Antigravity cloud session on a runner that did not name session.cloud.antigravity', () => {
+    const launch = { agent: 'antigravity', place: 'cloud' as const };
     const runner = (capabilities: Parameters<typeof runnerTakesPlace>[1]) => ({
       probedTools: ['agy'],
       capabilities,
     });
-    expect(runnerRefusal(created, runner(['session.teleport']))?.code).toBe('SESSIONS_065');
-    expect(runnerRefusal(created, runner(['session.remote']))).toBeNull();
-    const stored = {
-      agent: 'antigravity',
-      place: 'worktree' as const,
-      launch: { teleport: null, remoteProject: 'xrp-mobile' },
-    };
-    expect(runnerTakesPlace(stored, ['session.folder'])).toBe(false);
-    expect(runnerTakesPlace(stored, ['session.remote'])).toBe(true);
+    expect(runnerRefusal(launch, runner(['session.cloud', 'session.cloud.codex']))?.code).toBe(
+      'SESSIONS_037',
+    );
+    expect(runnerRefusal(launch, runner(['session.cloud.antigravity']))).toBeNull();
   });
 
   it('refuses a cloud session on a live runner that did not name session.cloud', () => {

@@ -14,8 +14,6 @@ const REFUSAL_DETAIL: Record<string, (hostId: string) => string> = {
     `The runner on host ${hostId} predates cloud sessions; update it to start one in the cloud`,
   [SessionErrors.TELEPORT_UNSUPPORTED_BY_RUNNER.code]: (hostId) =>
     `The runner on host ${hostId} predates continuing a cloud session; update it to bring one here`,
-  [SessionErrors.REMOTE_UNSUPPORTED_BY_RUNNER.code]: (hostId) =>
-    `The runner on host ${hostId} predates remote agents; update it to run one in the cloud`,
 };
 
 /**
@@ -41,7 +39,6 @@ export async function requireLaunchableHost(
       agent,
       place: placeOfCreate(input),
       launch: { teleport: input.teleport ?? null },
-      remote: input.launch?.remote === true,
     },
     { probedTools: host.probedTools, capabilities: links.find(hostId)?.capabilities ?? null },
   );

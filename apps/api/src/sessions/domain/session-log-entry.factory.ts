@@ -80,7 +80,7 @@ export function requestEntries(props: {
   images?: readonly SessionLaunchFile[];
   checkouts: number;
   cwdCheckoutId: string | null;
-  /** The session's project's name, the remote project of a `launch.remote` create. */
+  /** The session's project's name: the Remote Agents project an Antigravity cloud create opens in. */
   remoteProject?: string;
 }): NewSessionEvent[] {
   const { input } = props;
@@ -102,7 +102,7 @@ export function requestEntries(props: {
           input.launch,
           input.codexEnvironment,
           input.teleport,
-          props.remoteProject,
+          input.cloud ? props.remoteProject : undefined,
         ),
       },
     },
@@ -299,7 +299,7 @@ export function launchOf(
     effort: effortLevelFor(agent, launch?.model ?? null, launch?.effort),
     environment: environment ?? null,
     teleport: teleport ?? null,
-    remoteProject: launch?.remote && remoteProject ? remoteProject : null,
+    remoteProject: agent === 'antigravity' && remoteProject ? remoteProject : null,
   };
 }
 

@@ -373,8 +373,8 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
   /**
    * The cloud session's id at its vendor, once the host has started it:
    * Claude Code's (`session_…`, what claude.ai/code and `claude --teleport`
-   * name it by) or Codex's cloud thread (an older session's is a task,
-   * `task_…`). Null otherwise.
+   * name it by), Codex's cloud thread (an older session's is a task,
+   * `task_…`) or Antigravity's Remote Agents conversation. Null otherwise.
    */
   get cloudSessionId(): string | null {
     return this.place === 'cloud' ? this.props.agentSessionId : null;
@@ -383,7 +383,8 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
   /**
    * Where a cloud session is read and followed at its vendor: Claude Code's
    * on claude.ai/code; Codex's on chatgpt.com/codex (an older session's task
-   * at its own page, a thread's web address not being known); or the page a
+   * at its own page, a thread's web address not being known); Antigravity's
+   * in its app on the web, which names no page for a conversation; or the page a
    * launching vendor gave (Cursor's). Null for a host session, and for a
    * cloud session that has none yet.
    */
@@ -391,6 +392,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     const id = this.cloudSessionId;
     if (id) {
       const encoded = encodeURIComponent(id);
+      if (this.agent === 'antigravity') return 'https://antigravity.google.com';
       if (this.agent !== 'codex') return `https://claude.ai/code/${encoded}`;
       return id.startsWith('task_')
         ? `https://chatgpt.com/codex/tasks/${encoded}`

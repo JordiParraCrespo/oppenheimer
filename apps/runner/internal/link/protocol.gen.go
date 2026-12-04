@@ -124,7 +124,7 @@ const (
 	CapabilitySessionCloudCodex        = "session.cloud.codex"
 	CapabilitySessionCloudReply        = "session.cloud.reply"
 	CapabilitySessionTeleport          = "session.teleport"
-	CapabilitySessionRemote            = "session.remote"
+	CapabilitySessionCloudAntigravity  = "session.cloud.antigravity"
 	CapabilitySessionWatch             = "session.watch"
 	CapabilityWhatsapp                 = "whatsapp"
 	CapabilityWhatsappVoice            = "whatsapp.voice"

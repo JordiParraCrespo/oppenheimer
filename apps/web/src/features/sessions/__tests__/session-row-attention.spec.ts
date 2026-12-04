@@ -22,7 +22,7 @@ function session(
     name: 'Fix the list',
     slug: 'bold-otter',
     agent: 'claude-code',
-    launch: { model: null, permission: null, effort: null, remoteProject: null },
+    launch: { model: null, permission: null, effort: null },
     state,
     lifecycle: 'open',
     cwdCheckoutId: null,

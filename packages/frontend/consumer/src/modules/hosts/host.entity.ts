@@ -49,7 +49,7 @@ const NO_DETAILS: HostDetails = {
   city: null,
   asnOrg: null,
   roundTripMillis: null,
-  startsCloud: { 'claude-code': false, codex: false },
+  startsCloud: { 'claude-code': false, codex: false, antigravity: false },
   claudeAccount: null,
 };
 

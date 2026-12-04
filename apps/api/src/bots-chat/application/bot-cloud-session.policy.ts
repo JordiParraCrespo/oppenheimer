@@ -37,10 +37,14 @@ import { launchPhrase, planBotSessionLaunch } from '../domain/bot-session-launch
  * The clouds a bot can start a session in: Claude Code's and Codex's, which a
  * host starts with its signed-in CLI (`HOST_CLOUD_AGENT_IDS`), and each vendor
  * the control plane launches on the owner's own key with no host
- * (`CLOUD_AGENT_PROVIDERS`). The same places New session, a task and an
- * automation offer.
+ * (`CLOUD_AGENT_PROVIDERS`). Not Antigravity's yet: New session offers it,
+ * the bots' tool and its evals do not.
  */
-export const CLOUD_SESSION_AGENTS = [...HOST_CLOUD_AGENT_IDS, ...CLOUD_AGENT_PROVIDERS] as const;
+type BotHostCloudAgent = Exclude<HostCloudAgentId, 'antigravity'>;
+const BOT_HOST_CLOUD_AGENTS = HOST_CLOUD_AGENT_IDS.filter(
+  (agent): agent is BotHostCloudAgent => agent !== 'antigravity',
+);
+export const CLOUD_SESSION_AGENTS = [...BOT_HOST_CLOUD_AGENTS, ...CLOUD_AGENT_PROVIDERS] as const;
 export type CloudSessionAgent = (typeof CLOUD_SESSION_AGENTS)[number];
 
 /**
@@ -119,7 +123,7 @@ const CLOUD_RULES: Readonly<Record<CloudSessionAgent, CloudRule>> = {
  * key (`StartCloudSessionCommand`, as `POST /sessions/cloud`).
  */
 export type CloudSessionPlan =
-  | { kind: 'host'; agent: HostCloudAgentId; hostId: string; body: CreateSessionDto }
+  | { kind: 'host'; agent: BotHostCloudAgent; hostId: string; body: CreateSessionDto }
   | { kind: 'launched'; agent: CloudAgentProviderId; body: StartCloudSessionDto };
 
 /** The cloud a call names: Claude Code's when it names none. */
@@ -212,7 +216,7 @@ export function planCloudSession(
  * `start_session` checks them.
  */
 function cloudLaunchOf(
-  agent: HostCloudAgentId,
+  agent: BotHostCloudAgent,
   input: StartCloudSessionInput,
 ): { launch: CreateSessionDto['launch'] } | { refusal: string } {
   const { model, effort, permission } = input;
@@ -638,7 +642,7 @@ export function describeCloudSession(session: WorkSessionEntity): string | null 
   return `- cloud session: ${cloudLinkOf(session) ?? 'no link yet'}${status}`;
 }
 
-function cliOf(agent: HostCloudAgentId): string {
+function cliOf(agent: BotHostCloudAgent): string {
   const rule = CLOUD_RULES[agent];
   return rule.start === 'host' ? rule.cli : agent;
 }
