@@ -11,7 +11,6 @@ import type { BotDocumentEntity } from '../domain/bot-document.entity';
  */
 export type BotWriteOutcome = 'saved' | 'missing' | 'group-missing' | 'taken' | 'creator-changed';
 
-/** The channel setting that keeps a bot from being deleted: the bot answers there. */
 /** What holds a bot from being deleted: a channel it answers on, or a group chat it is answering in. */
 export type BotDeleteBinding = 'telegram' | 'whatsapp' | 'group_chat';
 
