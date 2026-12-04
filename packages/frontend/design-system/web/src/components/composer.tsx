@@ -403,7 +403,9 @@ function ComposerPill({
                   <PlusIcon className="size-4.25" />
                 </IconButton>
               ) : null}
-              {emoji}
+              {/* A phone's keyboard has its own emojis: there the line keeps
+                  the room for the placeholder. */}
+              {emoji ? <span className="contents max-sm:hidden">{emoji}</span> : null}
             </span>
           ) : null}
           <textarea
@@ -416,7 +418,10 @@ function ComposerPill({
             disabled={disabled}
             rows={1}
             className={cn(
-              'field-sizing-content max-h-52 min-w-0 flex-1 resize-none bg-transparent text-fg outline-none placeholder:text-field-placeholder',
+              // The placeholder keeps to one line, cut with an ellipsis, as in
+              // `ChatComposer`: a browser without `field-sizing` (iOS Safari)
+              // holds the field at one line and would clip a wrapped one.
+              'field-sizing-content max-h-52 min-w-0 flex-1 resize-none bg-transparent text-fg outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-field-placeholder',
               ONE_LINE_FIELD,
               onAttach || emoji ? 'pl-1' : 'pl-4.5',
             )}
@@ -447,11 +452,14 @@ function ComposerPill({
  * quiet 28px choices that read left to right as where it runs and what it may
  * touch (`children`: the place, the repositories and branch, the permission
  * level), then, pushed to the right, who drives it (`engine`: the agent and
- * model, the effort). It is always one line: when it runs out of room the
- * choices on the left give way, each truncating its label, and the engine
- * keeps its full width at the right edge. On a row 672px or wider each
- * choice keeps 72px, so a short label is not cut first; narrower, they
- * shrink to their icons. The row's own width decides, not the viewport's,
+ * model, the effort). From 576px it is one line: when it runs out of room
+ * the choices on the left give way, each truncating its label, and the
+ * engine keeps its full width at the right edge. On a row 672px or wider
+ * each choice keeps 72px, so a short label is not cut first. Narrower than
+ * 576px (a phone, a pane beside the sidebar), a label cut to its icon says
+ * nothing, so the row wraps instead: each choice keeps its label, and the
+ * engine takes a line of its own, still at the right, when the choices
+ * leave it no room. The row's own width decides, not the viewport's,
  * because the pane beside an open sidebar is narrower than the window.
  */
 function ComposerChoices({
@@ -461,15 +469,17 @@ function ComposerChoices({
   ...props
 }: React.ComponentProps<'div'> & { engine?: React.ReactNode }) {
   return (
-    <div
-      data-slot="composer-choices"
-      className={cn('@container flex min-h-8.5 items-center gap-0.5 px-0.5', className)}
-      {...props}
-    >
-      <span className="flex min-w-0 flex-1 items-center gap-0.5 [&_button]:min-w-0 [&_button]:shrink @2xl:[&_button]:min-w-18">
-        {children}
-      </span>
-      {engine ? <span className="flex shrink-0 items-center gap-0.5">{engine}</span> : null}
+    <div data-slot="composer-choices" className={cn('@container px-0.5', className)} {...props}>
+      <div className="flex min-h-8.5 flex-wrap items-center gap-x-0.5 gap-y-1 @xl:flex-nowrap">
+        <span className="contents [&_button]:max-w-full @xl:flex @xl:min-w-0 @xl:flex-1 @xl:items-center @xl:gap-0.5 @xl:[&_button]:min-w-0 @xl:[&_button]:shrink @2xl:[&_button]:min-w-18">
+          {children}
+        </span>
+        {engine ? (
+          <span className="ml-auto flex max-w-full shrink-0 items-center gap-0.5 [&_button]:max-w-full">
+            {engine}
+          </span>
+        ) : null}
+      </div>
     </div>
   );
 }
