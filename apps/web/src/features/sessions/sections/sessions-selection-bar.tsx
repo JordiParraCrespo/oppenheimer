@@ -10,7 +10,7 @@ import {
 } from '@oppenheimer/design-system-web';
 import { FolderInput, Pin, PinOff, Trash2, X } from '@oppenheimer/design-system-web/icons';
 import { type ProjectEntity, type SessionEntity, settleEach } from '@oppenheimer/frontend-consumer';
-import { useMoveSession, useMutedSessionAlerts } from '@oppenheimer/frontend-consumer/react';
+import { useMoveSession, useSetSessionsMuted } from '@oppenheimer/frontend-consumer/react';
 import { notifySuccess } from '@oppenheimer/frontend-web';
 import { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -64,8 +64,11 @@ export function SessionsSelectionBar({
   const allPinned = picked.length > 0 && picked.every((session) => pins.pins.includes(session.id));
   const current = currentProjectOf(picked);
   const allUnread = useAllUnread(picked.map((session) => session.id));
-  const [mutedSessions, setSessionMuted] = useMutedSessionAlerts();
-  const allMuted = picked.length > 0 && picked.every((session) => mutedSessions.has(session.id));
+  const setMuted = useSetSessionsMuted({
+    onSuccess: ({ reason }) => onWrite(reason),
+    onError: onWrite,
+  });
+  const allMuted = picked.length > 0 && picked.every((session) => session.muted);
   const [moveOpen, setMoveOpen] = useState(false);
 
   function togglePins() {
@@ -83,7 +86,7 @@ export function SessionsSelectionBar({
   }
 
   function mute(muted: boolean) {
-    for (const session of picked) setSessionMuted(session.id, muted);
+    setMuted.mutate({ ids: picked.map((session) => session.id), muted });
     clear();
   }
 

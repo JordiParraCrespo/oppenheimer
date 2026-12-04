@@ -337,8 +337,9 @@ export interface SessionFold {
   reportAt: Date | null;
   ackedReportHash: string | null;
   /**
-   * When conversation activity last occurred on this session (started/restarted,
-   * prompt sent, terminal or cloud interaction, or agent leaving work). Unlike
+   * When conversation activity last occurred on this session (requested,
+   * started/restarted, prompt sent, terminal or cloud interaction, the agent
+   * entering or leaving work, or the session first stopping or failing). Unlike
    * `lastEventAt`, metadata changes (rename, move, read) never move it.
    */
   lastActivityAt: Date | null;
@@ -596,7 +597,9 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
       // takes it. A payload without one folds to `ask` with no model, which is
       // what every session created before this field existed was launched with.
       next.launch = launchOf(event.payload) ?? next.launch;
-      return transition(next, 'starting');
+      // The quiet clock starts at the request, so a launch that never becomes
+      // ready is reminded like any other open session.
+      return markActivity(transition(next, 'starting'), event);
     case SESSION_EVENT_KINDS.STARTED: {
       // A start after a failure is a late event, not a recovery: the runner that
       // sends it has not heard about the failure. Only an explicit restart reopens
@@ -608,13 +611,22 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
       if (next.state === 'resolved') return next;
       return opened(next, event);
     }
-    case SESSION_EVENT_KINDS.FAILED:
-      return transition(withoutAgentFacts(next), 'failed');
+    case SESSION_EVENT_KINDS.FAILED: {
+      // A failure starts the quiet clock once: a repeated report of the same
+      // failure is not news, and would reopen a reminder the person put away.
+      const failed = transition(withoutAgentFacts(next), 'failed');
+      return failed.state === 'failed' && fold.state !== 'failed'
+        ? markActivity(failed, event)
+        : failed;
+    }
     case SESSION_EVENT_KINDS.STOPPED:
       if (next.state === 'resolved') return next;
       // Stopping ends the processes and leaves the worktrees, so the work is
       // exactly as unfinished as it was: the lifecycle does not move, and
       // `stoppedAt` is the whole of what changed. Nothing waits on an answer.
+      // The stop starts the quiet clock, once: a stopped session still open is
+      // reminded from then, and a stop reported again moves nothing.
+      if (next.stoppedAt === null) markActivity(next, event);
       next.stoppedAt = event.occurredAt;
       return withoutAgentFacts(next);
     case SESSION_EVENT_KINDS.CLOSE_REQUESTED:
@@ -631,7 +643,7 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
       // Only a failed start is tried again; on any other state the entry is a
       // replay that already moved it.
       if (next.state !== 'failed') return next;
-      return transition(next, 'starting');
+      return markActivity(transition(next, 'starting'), event);
     case SESSION_EVENT_KINDS.RESTART_REQUESTED:
       // Restarting is keeping the session: the person changed their mind, so a
       // close still owed is no longer wanted and a refusal no longer matters.

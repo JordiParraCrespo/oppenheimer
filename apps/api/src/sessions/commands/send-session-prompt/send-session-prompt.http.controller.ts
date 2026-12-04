@@ -89,6 +89,6 @@ export class SendSessionPromptHttpController {
       new FindSessionQuery({ scope, sessionId }),
     );
     // The handler records the entry before it types, so a sent prompt always has one.
-    return { seq: seq ?? 0, session: this.responses.toResponse(session) };
+    return { seq: seq ?? 0, session: await this.responses.toResponse(scope, session) };
   }
 }

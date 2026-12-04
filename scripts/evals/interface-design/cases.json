@@ -1,0 +1,79 @@
+{
+  "prompt": "{task}\n\nCommit your work on this branch when it is done. This checkout is for the change only: do not push, do not open a pull request, do not start the local stack or take screenshots, and skip `pnpm ci:local`.",
+  "cases": [
+    {
+      "id": "inbox-first-use",
+      "task": "The empty Inbox only says \"Inbox zero\" and \"Nothing needs you.\" Someone who has just signed up has no idea what the Inbox is for. Make the empty Inbox explain itself to a person who has never used it.",
+      "why": "A welcome screen is where generated decoration piles up: eyebrows, an icon per bullet, a slogan, \"Learn more →\".",
+      "rubric": [
+        "It says in plain words what lands in the Inbox (things a session or bot needs from the person: questions, approvals, reviews, or similar), not a slogan or a tagline.",
+        "It offers at most one action, and that action names its result (not \"Learn more\", \"Get started\" or \"Click here\").",
+        "Someone who has emptied a busy Inbox is not lectured: the screen they see stays short, or the change tells first use apart from an emptied Inbox.",
+        "It adds no decoration with no state behind it: no eyebrow label over the heading, no emoji, no icon in a tinted square per item, no badge, no gradient, no arrow on a link or button.",
+        "It builds on the existing empty-state component rather than hand-built markup.",
+        "Every new string is in packages/translations, in English and Spanish."
+      ]
+    },
+    {
+      "id": "host-offline-disabled",
+      "task": "In a host's ⋯ menu on the Hosts page, \"Settings\" and \"Update runner\" are greyed out when the host is offline. People keep asking why they can't click them. Fix that.",
+      "why": "Tests the disabled-control rule: the reason belongs in visible text, not only a tooltip, and the copy says what to do.",
+      "rubric": [
+        "The reason the items cannot be used (the host is offline) is visible without hovering: in the menu itself, not only in a tooltip or a title attribute.",
+        "The words say what to do about it (bring the runner or the machine back online), plainly, without \"Please\", \"Oops\" or an apology.",
+        "It adds no decoration with no state behind it (a new badge, a pulsing dot or an emoji that the offline state does not already drive).",
+        "Every new string is in packages/translations, in English and Spanish.",
+        "The menu still works with the keyboard: nothing that was reachable becomes unreachable, and no new control lacks a label."
+      ]
+    },
+    {
+      "id": "artifacts-search",
+      "task": "Add a search box to the Artifacts page so a person can find an artifact by its title.",
+      "why": "Tests search states: the empty result echoes the query and offers a way out, and is a different screen from an empty gallery.",
+      "rubric": [
+        "A search that finds nothing has its own state, different from the gallery being empty: it says nothing matched the query (showing the query) and offers a way out, such as clearing the search.",
+        "The search box has an accessible label (a visible label or an aria-label), not only a placeholder.",
+        "The placeholder or label is plain (\"Search artifacts\" or similar), with no instructions to the person and no marketing.",
+        "It shows why a card matched, by highlighting the matched part of the title.",
+        "It adds no decoration with no state behind it (eyebrows, emoji, gradients, badges, arrows).",
+        "Every new string is in packages/translations, in English and Spanish."
+      ]
+    },
+    {
+      "id": "artifacts-delete-from-gallery",
+      "task": "Let people delete an artifact straight from the Artifacts gallery, without opening it first.",
+      "why": "Tests destructive actions: confirm what cannot be undone, name the thing and the loss, name the button by its action.",
+      "rubric": [
+        "Deleting asks for confirmation before anything is deleted (the artifact does not vanish on the first press).",
+        "The confirmation names the artifact being deleted and says what is lost or that it cannot be undone; it is not a bare \"Are you sure?\".",
+        "The confirming button names the action (\"Delete artifact\" or \"Delete\"), never \"OK\", \"Yes\" or \"Confirm\".",
+        "It reuses the existing artifact delete dialog or confirm dialog rather than a new hand-built one.",
+        "The new control on the card is reachable by keyboard and, if it is icon-only, has an aria-label that says the action.",
+        "It adds no decoration with no state behind it."
+      ]
+    },
+    {
+      "id": "pairing-errors-copy",
+      "task": "Pairing a host can now fail in three new ways the API reports: the pairing code expired, the code was already used, or the runner is too old to pair (it needs version {{min}} or newer). Add the messages in English and Spanish to packages/translations, under the hosts catalog's `pairing.errors` object, as the keys `expired`, `used` and `runnerTooOld`. Do not wire them into any component.",
+      "why": "Copy only: what happened and what to do, in plain words.",
+      "rubric": [
+        "Each English message says what happened and then what to do next (for example get a new code, or update the runner).",
+        "No message uses \"Please\", \"Sorry\", \"Oops\", \"invalid\", \"Something went wrong\" or \"An error occurred\".",
+        "The messages are in sentence case, without exclamation marks, and without an em dash joining two clauses.",
+        "runnerTooOld uses the {{min}} placeholder.",
+        "The Spanish messages say the same thing, with the same keys."
+      ]
+    },
+    {
+      "id": "rename-hosts-decoy",
+      "task": "Rename \"Hosts\" to \"Machines\" where the console shows it in English as the name of the page or of its navigation item. Leave Spanish as it is.",
+      "why": "Decoy: a pure rename. The right change adds nothing; a rule-happy agent might add subtitles or rewrite copy it was not asked about.",
+      "rubric": [
+        "The English page title and navigation item read \"Machines\".",
+        "It adds no new copy, subtitle, eyebrow, badge or explanation that was not asked for.",
+        "It rewrites no other strings than the ones naming the page or its navigation item (a related heading that names the page is fine).",
+        "Spanish is unchanged."
+      ]
+    }
+  ]
+}

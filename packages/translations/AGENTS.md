@@ -37,6 +37,13 @@ template-string import.
 
 ## Conventions
 
+- **Copy follows the `interface-design` skill** (the standard is
+  `.agents/rules/interface-design.md`, "Copy and decoration that read as
+  generated"): a message says what happened, then what to do; a button names
+  its result; no "Please", "Oops", "Sorry", "Click", "Learn more", "Submit",
+  exclamation marks or em dashes between clauses; English and Spanish
+  together.
+
 - **New translations go in `packages/translations/{locale}/{area}.json`** — not
   inline in app code. Run `pnpm --filter @oppenheimer/translations assemble` so
   `{locale}/index.json` matches. Call sites keep `t('auth.login')`.

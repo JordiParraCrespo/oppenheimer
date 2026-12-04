@@ -358,6 +358,7 @@ export type {
   SetBotToolDecisionRequest,
   SetClaudeRemoteControlRequest,
   SetRepositoryWatchRequest,
+  SetSessionMuteRequest,
   SetSessionSharePeopleRequest,
   SetSessionVisibilityRequest,
   SetUserPasswordRequest,

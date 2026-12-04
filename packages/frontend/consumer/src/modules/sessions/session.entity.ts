@@ -275,6 +275,7 @@ export type SessionEntityProps = Pick<
       | 'unreadReport'
       | 'lastReport'
       | 'lastActivityAt'
+      | 'muted'
       | 'unattended'
     >
   >;
@@ -363,7 +364,15 @@ export class SessionEntity {
   readonly lastReport: SessionLastReport | null = null;
   /** When conversation activity last occurred on this session. */
   readonly lastActivityAt: Date | null = null;
-  /** Non-null once this live session has sat quiet past the deployment's threshold (backend truth). */
+  /**
+   * Whether the reader muted it from its row: never unattended for them. Kept
+   * by the API per person, so every browser, device and client agrees.
+   */
+  readonly muted: boolean = false;
+  /**
+   * Non-null once this open session has sat quiet past the deployment's
+   * threshold, unless it is moving, closing or muted (backend truth).
+   */
   readonly unattended: SessionUnattended | null = null;
 
   constructor(props: SessionEntityProps) {
