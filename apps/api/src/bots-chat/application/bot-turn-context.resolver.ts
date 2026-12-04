@@ -9,6 +9,7 @@ import { AppError } from '@oppenheimer/backend-core';
 import {
   BOT_MEMORY_LOG_IN_PROMPT_CHARS,
   BOT_MEMORY_PROFILE_IN_PROMPT_CHARS,
+  botModelContextWindow,
   botTakesImages,
   isChannelOrigin,
 } from '@oppenheimer/shared';
@@ -273,8 +274,10 @@ export class BotTurnContextResolver {
       tools,
       ...(!reach.tools && { engineTools: false }),
       // No step limit: the turn runs until the model answers, compacting
-      // against the window its last turn reported.
-      contextWindow: lastContext?.window ?? null,
+      // against the catalog's window for its model, else the one its last
+      // turn reported.
+      contextWindow:
+        botModelContextWindow(turn.provider, turn.model) ?? lastContext?.window ?? null,
     };
     const shape = await this.approvalStarted.shape(message, request);
     return shape && { ...shape, credential };

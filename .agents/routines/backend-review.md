@@ -32,7 +32,7 @@ pull requests linked from it.
 Write each number down; the report quotes it next to the previous week's.
 
 - **Where pull requests wait.** Take the pull requests merged in the last 7
-  days (GitHub MCP `list_pull_requests`). Record:
+  days. Record:
   - median and worst time from open to merge;
   - the `## Local CI` table of three of them, with its per-job times;
   - the commits whose only job was to repair a clash with `main` (a migration

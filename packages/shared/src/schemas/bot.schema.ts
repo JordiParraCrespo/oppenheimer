@@ -300,11 +300,12 @@ export const BOT_PROVIDER_CATALOG: Readonly<Record<BotProvider, BotProviderDefin
       label: 'GLM',
       models: Object.freeze([
         Object.freeze({
-          id: 'glm-5.3',
-          label: 'GLM-5.3',
+          id: 'glm-5.4',
+          label: 'GLM-5.4',
           default: true as const,
           effort: GLM_LEVELS,
         }),
+        Object.freeze({ id: 'glm-5.3', label: 'GLM-5.3', effort: GLM_LEVELS }),
       ]),
     }),
     openai: Object.freeze({
@@ -376,6 +377,33 @@ export function botDefaultModel(provider: BotProvider): BotModel {
 export function botModelOf(provider: BotProvider, model: string | null): BotModel | undefined {
   if (model === null) return botDefaultModel(provider);
   return BOT_PROVIDER_CATALOG[provider].models.find((row) => row.id === model);
+}
+
+/**
+ * The context window, in tokens a request may send, of the bot models whose
+ * engine cannot say it: the OpenAI engine (OpenAI, ChatGPT, Grok, Gemini)
+ * reports none, and Claude Code does not know GLM's. Keyed by provider, since
+ * one model id can have two windows: GPT-6.2 Sol takes 922,000 on OpenAI's
+ * API and 500,000 on a ChatGPT sign-in, Codex's default there. A model not
+ * listed compacts against the smallest window a provider offers. Each is the
+ * provider's published figure as of 2026-12-03 (Sol's on Google Cloud's model
+ * card and ChatGPT's models page, Grok 4.7's on Oracle's, GLM's in z.ai's
+ * guides, Gemini's on its model pages); Anthropic's are Claude Code's to know.
+ */
+const BOT_MODEL_CONTEXT_WINDOWS: Readonly<
+  Partial<Record<BotProvider, Readonly<Record<string, number>>>>
+> = Object.freeze({
+  openai: Object.freeze({ 'gpt-6.2-sol': 922_000 }),
+  chatgpt: Object.freeze({ 'gpt-6.2-sol': 500_000 }),
+  xai: Object.freeze({ 'grok-4.7': 500_000 }),
+  glm: Object.freeze({ 'glm-5.4': 1_000_000, 'glm-5.3': 1_000_000 }),
+  gemini: Object.freeze({ 'gemini-4-neon': 1_048_576, 'gemini-3.8-flash': 1_048_576 }),
+});
+
+/** The context window of `model` on `provider` when the catalog knows it; `null` is the provider's default. */
+export function botModelContextWindow(provider: BotProvider, model: string | null): number | null {
+  const id = botModelOf(provider, model)?.id;
+  return (id && BOT_MODEL_CONTEXT_WINDOWS[provider]?.[id]) || null;
 }
 
 /**
