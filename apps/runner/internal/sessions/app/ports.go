@@ -242,6 +242,25 @@ type PullWatcher interface {
 	PullWatched(sessionID string, watch domain.PullWatch)
 }
 
+// UsageReporter is the part of a Publisher that carries a session's usage
+// to the control plane, as `usage.reported`: tokens per model, calls per
+// tool and the plan's limits, as running totals. reported is called once
+// the control plane has the payload. Optional, like Notifier.
+type UsageReporter interface {
+	UsageReported(sessionID string, payload domain.UsageReportedPayload, reported func())
+}
+
+// UsageReader is the part of Transcripts that measures what a session's
+// agent did, off its own files: counts, model ids, tool names and the
+// plan's limits, never what was said. Optional: a reader that measures
+// nothing reports nothing.
+type UsageReader interface {
+	// Usage is the session's running totals so far.
+	Usage(session domain.Session) domain.UsageTotals
+	// PruneUsage forgets every session keep does not name.
+	PruneUsage(keep map[string]bool)
+}
+
 // Listener hears each session the service saw move, after the change is
 // written: a new state, or the end of it (a state that is not live). It runs
 // on the caller's goroutine, so it must hand anything slow to one of its own.

@@ -155,6 +155,8 @@ type Service struct {
 	wrappers      Wrappers
 	clients       TerminalClients
 	now           func() time.Time
+	// usage is what ReportUsage last sent of each session (usage.go).
+	usage usageReports
 }
 
 // New builds the service and loads the session map from disk.

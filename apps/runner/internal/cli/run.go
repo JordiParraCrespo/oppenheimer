@@ -335,6 +335,9 @@ func (a *App) sessionLoop(ctx context.Context, logger *slog.Logger) {
 		// A session started with no task is named from the first message
 		// typed into its agent, read off the agent's own transcript.
 		a.Sessions.ReportFirstPrompts()
+		// What each session's agent spent, read off its own transcript,
+		// once a minute, whether or not anyone is attached.
+		a.Sessions.ReportUsage()
 	}
 }
 

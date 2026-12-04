@@ -1,0 +1,125 @@
+package app_test
+
+import (
+	"context"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/fake"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/manifest"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/state"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+)
+
+// meteredTranscripts measures whatever the test says each session used.
+type meteredTranscripts struct {
+	typedTranscripts
+	totals map[string]domain.UsageTotals
+}
+
+func (m *meteredTranscripts) Usage(session domain.Session) domain.UsageTotals {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.totals[session.ID]
+}
+
+func (m *meteredTranscripts) PruneUsage(map[string]bool) {}
+
+func (m *meteredTranscripts) set(id string, totals domain.UsageTotals) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.totals[id] = totals
+}
+
+// usageRecorder is the link: it keeps each usage report, and the control
+// plane acknowledges them only when the test says so.
+type usageRecorder struct {
+	promptRecorder
+	usageMu sync.Mutex
+	reports []domain.UsageReportedPayload
+	pending []func()
+}
+
+func (r *usageRecorder) UsageReported(_ string, payload domain.UsageReportedPayload, reported func()) {
+	r.usageMu.Lock()
+	defer r.usageMu.Unlock()
+	r.reports = append(r.reports, payload)
+	r.pending = append(r.pending, reported)
+}
+
+func (r *usageRecorder) ackUsage() {
+	r.usageMu.Lock()
+	pending := r.pending
+	r.pending = nil
+	r.usageMu.Unlock()
+	for _, reported := range pending {
+		reported()
+	}
+}
+
+func (r *usageRecorder) taken() []domain.UsageReportedPayload {
+	r.usageMu.Lock()
+	defer r.usageMu.Unlock()
+	reports := r.reports
+	r.reports = nil
+	return reports
+}
+
+// A session's usage is reported once a minute at most, only the buckets
+// that moved since the control plane last acknowledged them, and again on
+// the next pass when no acknowledgement came. Regression: every bucket of a
+// long session sent every minute, or a report lost with the link never
+// sent again.
+func TestUsageIsReportedOnlyWhenItMovedOrWasNotAcknowledged(t *testing.T) {
+	now := time.Date(2026, 12, 4, 10, 30, 0, 0, time.UTC)
+	transcripts := &meteredTranscripts{typedTranscripts: typedTranscripts{typed: map[string]string{}}, totals: map[string]domain.UsageTotals{}}
+	link := &usageRecorder{}
+	svc, err := app.New(app.Options{
+		Terminals: fake.NewTerminals(), Worktrees: fake.NewWorktrees(), Classifier: manifest.New(manifest.Options{}),
+		Store: state.New(t.TempDir()), Publisher: link, Transcripts: transcripts,
+		Places: fake.NewPlaces(), Layout: domain.Layout{Root: "/home/jordi/oppenheimer"},
+		Now: func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := svc.Create(context.Background(), app.CreateInput{
+		Repo: "jordi/oppenheimer", BaseBranch: "main", Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hour := now.Truncate(time.Hour).Unix()
+	opus := domain.UsageTokens{Source: conversation, Hour: hour, Model: "claude-opus-5-5", Messages: 1, OutputTokens: 80}
+	bash := domain.UsageTool{Source: conversation, Hour: hour, Tool: "Bash", Calls: 1}
+	transcripts.set(session.ID, domain.UsageTotals{Tokens: []domain.UsageTokens{opus}, Tools: []domain.UsageTool{bash}})
+
+	svc.ReportUsage()
+	if got := link.taken(); len(got) != 1 || len(got[0].Tokens) != 1 || len(got[0].Tools) != 1 {
+		t.Fatalf("first pass reported %+v", got)
+	}
+
+	now = now.Add(30 * time.Second)
+	svc.ReportUsage()
+	if got := link.taken(); len(got) != 0 {
+		t.Fatalf("a pass within the minute reported %+v", got)
+	}
+
+	now = now.Add(time.Minute)
+	svc.ReportUsage()
+	if got := link.taken(); len(got) != 1 {
+		t.Fatalf("an unacknowledged report was not offered again: %+v", got)
+	}
+
+	link.ackUsage()
+	opus.Messages, opus.OutputTokens = 2, 200
+	transcripts.set(session.ID, domain.UsageTotals{Tokens: []domain.UsageTokens{opus}, Tools: []domain.UsageTool{bash}})
+	now = now.Add(time.Minute)
+	svc.ReportUsage()
+	got := link.taken()
+	if len(got) != 1 || len(got[0].Tools) != 0 || len(got[0].Tokens) != 1 || got[0].Tokens[0] != opus {
+		t.Fatalf("after an ack and a new message, reported %+v, want only the moved token bucket", got)
+	}
+}

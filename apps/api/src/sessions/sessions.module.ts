@@ -124,17 +124,21 @@ import { UseHostBrowserCommandHandler } from './commands/use-host-browser/use-ho
 import { UseHostComputerCommandHandler } from './commands/use-host-computer/use-host-computer.command-handler';
 import { WakeCloudSessionCommandHandler } from './commands/wake-cloud-session/wake-cloud-session.command-handler';
 import { WatchSessionTerminalCommandHandler } from './commands/watch-session-terminal/watch-session-terminal.command-handler';
+import { PlanLimitSampleOrmEntity } from './database/plan-limit-sample.orm-entity';
 import { SessionCheckoutOrmEntity } from './database/session-checkout.orm-entity';
 import { SessionCloudChatRepository } from './database/session-cloud-chat.repository';
 import { SessionCloudLineOrmEntity } from './database/session-cloud-line.orm-entity';
 import { SessionCloudReplyOrmEntity } from './database/session-cloud-reply.orm-entity';
 import { SessionCloudRunOrmEntity } from './database/session-cloud-run.orm-entity';
+import { SessionMeterRepository } from './database/session-meter.repository';
 import { SessionMuteOrmEntity } from './database/session-mute.orm-entity';
 import { SessionMuteRepository } from './database/session-mute.repository';
 import { SessionShareOrmEntity } from './database/session-share.orm-entity';
 import { SessionShareRepository } from './database/session-share.repository';
 import { SessionTerminalWatchOrmEntity } from './database/session-terminal-watch.orm-entity';
 import { SessionTerminalWatchRepository } from './database/session-terminal-watch.repository';
+import { SessionTokenUsageOrmEntity } from './database/session-token-usage.orm-entity';
+import { SessionToolUsageOrmEntity } from './database/session-tool-usage.orm-entity';
 import { SessionTurnOrmEntity } from './database/session-turn.orm-entity';
 import { SessionUsageRepository } from './database/session-usage.repository';
 import { WorkSessionOrmEntity } from './database/work-session.orm-entity';
@@ -187,6 +191,7 @@ import {
   SESSION_IDLE_CHECKS,
   SESSION_INTERACTION,
   SESSION_LOOKUP,
+  SESSION_METER_REPOSITORY,
   SESSION_MUTE_REPOSITORY,
   SESSION_RECONCILIATION,
   SESSION_SHARE_REPOSITORY,
@@ -352,6 +357,9 @@ const adapters: Provider[] = [
       SessionCloudLineOrmEntity,
       SessionCloudReplyOrmEntity,
       SessionMuteOrmEntity,
+      SessionTokenUsageOrmEntity,
+      SessionToolUsageOrmEntity,
+      PlanLimitSampleOrmEntity,
       SessionTerminalWatchOrmEntity,
     ]),
     AuthzKernelModule.forFeature([SessionResource]),
@@ -431,6 +439,7 @@ const adapters: Provider[] = [
     { provide: WORK_SESSION_REPOSITORY, useClass: WorkSessionRepository },
     { provide: SESSION_SHARE_REPOSITORY, useClass: SessionShareRepository },
     { provide: SESSION_MUTE_REPOSITORY, useClass: SessionMuteRepository },
+    { provide: SESSION_METER_REPOSITORY, useClass: SessionMeterRepository },
     { provide: SESSION_TERMINAL_WATCH_REPOSITORY, useClass: SessionTerminalWatchRepository },
     { provide: SESSION_CLOUD_CHAT_REPOSITORY, useClass: SessionCloudChatRepository },
   ],

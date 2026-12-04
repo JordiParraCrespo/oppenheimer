@@ -55,6 +55,9 @@ type Reader struct {
 	// (OpenQuestion), asked from the poll loop.
 	mu        sync.Mutex
 	questions map[string]*questionWatch
+	// meters is each session's usage so far (Usage), asked from the poll
+	// loop; mu guards the map, the loop alone reads a meter.
+	meters map[string]*usageMeter
 
 	// openCode is which OpenCode works in which conversation, for the chat.
 	openCode *openCodeOwners
