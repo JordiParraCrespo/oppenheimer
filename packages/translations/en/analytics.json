@@ -18,7 +18,6 @@
     "attended": "Attended",
     "attendedDetail": "{{share}}% of the time open",
     "open": "Open",
-    "openDetail": "Time a session's page was in front",
     "cost": "Cost at API prices",
     "costNone": "No price",
     "unpricedDetail": "{{tokens}} tokens of models with no price",
@@ -45,7 +44,6 @@
     "otherModels": "Other models"
   },
   "models": {
-    "title": "Models",
     "messages_one": "{{count}} message",
     "messages_other": "{{count}} messages",
     "sessions_one": "{{count}} session",

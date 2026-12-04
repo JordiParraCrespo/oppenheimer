@@ -18,7 +18,6 @@
     "attended": "Atendido",
     "attendedDetail": "{{share}} % del tiempo abierto",
     "open": "Abierto",
-    "openDetail": "Tiempo con la página de una sesión delante",
     "cost": "Coste a precios de la API",
     "costNone": "Sin precio",
     "unpricedDetail": "{{tokens}} tokens de modelos sin precio",
@@ -45,7 +44,6 @@
     "otherModels": "Otros modelos"
   },
   "models": {
-    "title": "Modelos",
     "messages_one": "{{count}} mensaje",
     "messages_many": "{{count}} mensajes",
     "messages_other": "{{count}} mensajes",
