@@ -27,8 +27,12 @@ function remember(entry: string, top: number) {
  * last one, and the scroll events of a page being swapped (the browser
  * clamping a shorter one) belong to neither, so nothing is recorded then.
  *
- * The scroller stays mounted. Remounting it to reset the scroll would take
- * the page's state, focus and transitions with it.
+ * A frame that mounts (back from a page that is the whole pane, such as an
+ * artifact) places itself once on its first settled run: an entry it
+ * remembers goes back to its place, anything else opens at the top.
+ *
+ * The scroller stays mounted across pages it frames. Remounting it to reset
+ * the scroll would take the page's state, focus and transitions with it.
  */
 export function useScrollReset<T extends HTMLElement>(measure: string): RefObject<T | null> {
   const scroller = useRef<T>(null);
@@ -37,7 +41,8 @@ export function useScrollReset<T extends HTMLElement>(measure: string): RefObjec
   const settled = useRouterState({ select: (state) => state.status === 'idle' });
   /** The entry the scroller is placed for; `null` while a navigation is pending. */
   const placedFor = useRef<string | null>(null);
-  const shown = useRef({ entry, page, measure });
+  /** What the scroller was last placed for; `null` until a frame that just mounted has been placed. */
+  const shown = useRef<{ entry: string; page: typeof page; measure: string } | null>(null);
 
   // Subscribes to the scroller, to keep the shown entry's position as the person scrolls.
   useEffect(() => {
@@ -64,8 +69,12 @@ export function useScrollReset<T extends HTMLElement>(measure: string): RefObjec
     const last = shown.current;
     shown.current = { entry, page, measure };
     placedFor.current = entry;
-    if (last.entry === entry && last.page === page && last.measure === measure) return;
     const saved = positions.get(entry);
+    if (!last) {
+      if (saved !== undefined) element.scrollTo({ top: saved });
+      return;
+    }
+    if (last.entry === entry && last.page === page && last.measure === measure) return;
     if (saved !== undefined) element.scrollTo({ top: saved });
     else if (last.page === page && last.measure === measure) remember(entry, element.scrollTop);
     else element.scrollTo({ top: 0 });

@@ -5,6 +5,7 @@ import {
   createRouter,
   Outlet,
   RouterProvider,
+  useMatches,
 } from '@tanstack/react-router';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,10 +20,16 @@ function Frame() {
   );
 }
 
+/** The shell: a page that is the pane (`full`) renders without the frame, as `AppShell` does. */
+function Shell() {
+  const full = useMatches({ select: (matches) => matches.at(-1)?.routeId === '/full' });
+  return full ? <Outlet /> : <Frame />;
+}
+
 let release: () => void = () => {};
 
 function mount() {
-  const root = createRootRoute({ component: Frame });
+  const root = createRootRoute({ component: Shell });
   const list = createRoute({
     getParentRoute: () => root,
     path: '/',
@@ -51,8 +58,13 @@ function mount() {
       }),
     component: () => <p>slow</p>,
   });
+  const full = createRoute({
+    getParentRoute: () => root,
+    path: '/full',
+    component: () => <p>full</p>,
+  });
   const router = createRouter({
-    routeTree: root.addChildren([list, other, item, slow]),
+    routeTree: root.addChildren([list, other, item, slow, full]),
     history: createMemoryHistory({ initialEntries: ['/'] }),
   });
   render(<RouterProvider router={router} />);
@@ -156,5 +168,15 @@ describe('useScrollReset', () => {
     await go(() => router.navigate({ to: '/other' }), 'other');
     await go(() => router.history.back(), 'slow');
     expect(placed.at(-1)).toBe(0);
+  });
+
+  // Regression: opening a full-pane page (an artifact) unmounts the frame, and the frame
+  // mounted again on Back took the entry as already placed and opened the list at the top.
+  it('restores the place when the frame mounts again on Back', async () => {
+    scrollTo(640);
+    await go(() => router.navigate({ to: '/full' }), 'full');
+    await go(() => router.history.back(), 'list');
+
+    expect(placed.at(-1)).toBe(640);
   });
 });
