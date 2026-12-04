@@ -32,6 +32,46 @@ type MuteSnapshot = Pick<SessionEntity, 'muted' | 'unattended'>;
 const beforeMute = new WeakMap<SetSessionsMutedVariables, Map<string, MuteSnapshot>>();
 
 /**
+ * The last mute or unmute the reader chose for each session, by the mutation
+ * that carries it: an earlier one's answer, arriving later, leaves the rows
+ * to the choice made since.
+ */
+const latestMute = new Map<string, SetSessionsMutedVariables>();
+
+/** Each session's mute write in flight, so the next waits for it. */
+const muteWrites = new Map<string, Promise<unknown>>();
+
+/**
+ * Run one session's mute write after the one before it has settled, across
+ * every hook on the page: a mute then an unmute reach the API in the order the
+ * reader chose them, so the last choice is the one it keeps.
+ */
+function inTurn<T>(sessionId: string, write: () => Promise<T>): Promise<T> {
+  const turn = (muteWrites.get(sessionId) ?? Promise.resolve()).then(write, write);
+  const settled = turn.catch(() => undefined);
+  muteWrites.set(sessionId, settled);
+  void settled.then(() => {
+    if (muteWrites.get(sessionId) === settled) muteWrites.delete(sessionId);
+  });
+  return turn;
+}
+
+/** The ids this mutation is still the reader's last choice for. */
+function stillLatest(variables: SetSessionsMutedVariables, ids: readonly string[]): string[] {
+  return ids.filter((id) => latestMute.get(id) === variables);
+}
+
+/** The `ids` among `current`. */
+function among(current: readonly string[], ids: readonly string[]): string[] {
+  return ids.filter((id) => current.includes(id));
+}
+
+/** Forget the choices this mutation made once it has settled, unless a later one replaced them. */
+function settle(variables: SetSessionsMutedVariables): void {
+  for (const id of stillLatest(variables, variables.ids)) latestMute.delete(id);
+}
+
+/**
  * Mute sessions for the reader, or unmute them (a row's menu, the selection
  * bar). The mute is the API's, per person, so every browser, device and client
  * follows it. Every list and detail takes it at the click; a write that fails
@@ -85,18 +125,24 @@ export function useSetSessionsMuted(
     mutationFn: async ({ ids, muted }: SetSessionsMutedVariables) => {
       const changed: SessionEntity[] = [];
       const { failed, reason } = await settleEach(ids, async (id) => {
-        changed.push(await app.sessions.setMuted(id, muted));
+        changed.push(await inTurn(id, () => app.sessions.setMuted(id, muted)));
       });
       return { changed, failed, reason };
     },
     ...withCacheOnSuccess(options, (result, variables) => {
-      restore(variables, result.failed);
+      // Only rows this is still the last choice for: a later mute or unmute
+      // has drawn the others already, and answers for them itself.
+      const current = stillLatest(variables, variables.ids);
+      settle(variables);
+      restore(variables, among(current, result.failed));
       for (const session of result.changed) {
-        queryClient.setQueryData(sessionsKeys.detail(session.id), session);
+        if (current.includes(session.id)) {
+          queryClient.setQueryData(sessionsKeys.detail(session.id), session);
+        }
       }
       // A refused write puts back what the API holds; the rest are re-read
       // for what muting changed beside the flag (the session's `unattended`).
-      return rereadMuted(queryClient, variables.ids);
+      return current.length > 0 ? rereadMuted(queryClient, current) : undefined;
     }),
     onMutate: async (variables, context) => {
       // A read already in flight answers from before the mute, and would put
@@ -106,12 +152,15 @@ export function useSetSessionsMuted(
         predicate: (query) => query.state.data !== undefined,
       });
       beforeMute.set(variables, snapshot(variables.ids));
+      for (const id of variables.ids) latestMute.set(id, variables);
       rewrite(variables.ids, (row) => withMute(row, variables.muted));
       return options?.onMutate?.(variables, context);
     },
     onError: (error, variables, context, mutation) => {
-      restore(variables, variables.ids);
-      void rereadMuted(queryClient, variables.ids);
+      const current = stillLatest(variables, variables.ids);
+      settle(variables);
+      restore(variables, current);
+      if (current.length > 0) void rereadMuted(queryClient, current);
       return options?.onError?.(error, variables, context, mutation);
     },
   });
@@ -159,7 +208,7 @@ export function useAdoptDeviceMutes(organizationId: string | undefined): void {
     const kept: string[] = [];
     void settleEach(ids, async (id) => {
       try {
-        await app.sessions.setMuted(id, true);
+        await inTurn(id, () => app.sessions.setMuted(id, true));
       } catch (error) {
         if ((error as { status?: number }).status !== 404) kept.push(id);
       }

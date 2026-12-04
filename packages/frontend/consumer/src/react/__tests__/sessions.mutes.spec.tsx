@@ -120,6 +120,52 @@ describe('useSetSessionsMuted', () => {
     expect(rows?.[0]).toMatchObject({ muted: false, unattended: { key: 'unattended:s-1:act:4' } });
   });
 
+  // Regression: a mute then an unmute went out at once, so a slow mute could
+  // reach the API after the unmute and leave the session muted against the
+  // reader's last choice, on every device.
+  it('sends a mute and an unmute in the order chosen, and keeps the last choice', async () => {
+    const quiet = sessionEntity({ id: 's-1', state: 'idle' });
+    const calls: string[] = [];
+    let answerMute: (() => void) | undefined;
+    const setMuted = vi.fn((id: string, muted: boolean) => {
+      calls.push(`start ${muted}`);
+      if (muted) {
+        return new Promise((resolve) => {
+          answerMute = () => {
+            calls.push('end true');
+            resolve(sessionEntity({ id, muted: true }));
+          };
+        });
+      }
+      calls.push('end false');
+      return Promise.resolve(sessionEntity({ id, muted: false }));
+    });
+    const { wrapper, queryClient } = setup({
+      setMuted,
+      findAll: vi.fn().mockResolvedValue([quiet]),
+    });
+    renderHook(() => useSessions(), { wrapper });
+    await waitFor(() =>
+      expect(queryClient.getQueriesData({ queryKey: sessionsKeys.lists() })[0]?.[1]).toBeDefined(),
+    );
+    const mute = renderHook(() => useSetSessionsMuted(), { wrapper }).result;
+    const unmute = renderHook(() => useSetSessionsMuted(), { wrapper }).result;
+
+    act(() => mute.current.mutate({ ids: ['s-1'], muted: true }));
+    await waitFor(() => expect(calls).toEqual(['start true']));
+    act(() => unmute.current.mutate({ ids: ['s-1'], muted: false }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(calls).toEqual(['start true']);
+
+    act(() => answerMute?.());
+    await waitFor(() => expect(unmute.current.isSuccess).toBe(true));
+    expect(calls).toEqual(['start true', 'end true', 'start false', 'end false']);
+    const [[, rows]] = queryClient.getQueriesData<(typeof quiet)[]>({
+      queryKey: sessionsKeys.lists(),
+    });
+    expect(rows?.[0]?.muted).toBe(false);
+  });
+
   // Regression: a mute re-read everything under `sessions`, so the Browser
   // tab's preview minted a new ticket and its page reloaded under the person.
   it('re-reads the lists and the muted rows, never a session preview', async () => {
