@@ -545,7 +545,7 @@ export class SentSessionPromptResponseDto {
 
 export class SessionWindowAgentMissingDto {
   @ApiPropertyOptional({
-    example: 'oppenheimer-runner agents install claude',
+    example: 'npm install -g some-agent-cli',
     description:
       'The command that installs the agent from a terminal on the host; absent when the runner installs none.',
   })

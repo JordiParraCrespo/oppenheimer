@@ -772,7 +772,7 @@ describe('useSessionAgentMissing', () => {
         index: 0,
         name: 'bash',
         agent: true,
-        agentMissing: { install: 'oppenheimer-runner agents install pi' },
+        agentMissing: { install: 'install-pi --now' },
       },
       shell,
     ],
@@ -793,7 +793,7 @@ describe('useSessionAgentMissing', () => {
 
     await waitFor(() =>
       expect(result.current.data).toEqual({
-        install: 'oppenheimer-runner agents install pi',
+        install: 'install-pi --now',
         windows: waiting.windows,
       }),
     );
