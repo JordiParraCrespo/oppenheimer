@@ -120,6 +120,76 @@ describe('useSetSessionsMuted', () => {
     expect(rows?.[0]).toMatchObject({ muted: false, unattended: { key: 'unattended:s-1:act:4' } });
   });
 
+  // Regression: an unmute chosen while a mute was still pending snapshotted the
+  // mute's guess, so when both were refused (and the re-read too) the row was
+  // put back muted, its reminder hidden, though the API took neither.
+  it('puts back what the API confirmed when a mute and the unmute after it are both refused', async () => {
+    const quiet = sessionEntity({
+      id: 's-1',
+      state: 'idle',
+      unattended: { key: 'unattended:s-1:act:4', since: new Date(), afterMinutes: 10 },
+    });
+    const findAll = vi.fn().mockResolvedValueOnce([quiet]).mockRejectedValue(refused(503));
+    let refuseMute: (() => void) | undefined;
+    const setMuted = vi.fn((_id: string, muted: boolean) =>
+      muted
+        ? new Promise((_resolve, reject) => {
+            refuseMute = () => reject(refused(503));
+          })
+        : Promise.reject(refused(503)),
+    );
+    const { wrapper, queryClient } = setup({ setMuted, findAll });
+    renderHook(() => useSessions(), { wrapper });
+    await waitFor(() =>
+      expect(queryClient.getQueriesData({ queryKey: sessionsKeys.lists() })[0]?.[1]).toBeDefined(),
+    );
+    const mute = renderHook(() => useSetSessionsMuted(), { wrapper }).result;
+    const unmute = renderHook(() => useSetSessionsMuted(), { wrapper }).result;
+
+    act(() => mute.current.mutate({ ids: ['s-1'], muted: true }));
+    await waitFor(() => expect(refuseMute).toBeDefined());
+    act(() => unmute.current.mutate({ ids: ['s-1'], muted: false }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    act(() => refuseMute?.());
+    await waitFor(() => expect(unmute.current.isSuccess).toBe(true));
+    expect(unmute.current.data?.failed).toEqual(['s-1']);
+    const [[, rows]] = queryClient.getQueriesData<(typeof quiet)[]>({
+      queryKey: sessionsKeys.lists(),
+    });
+    expect(rows?.[0]).toMatchObject({ muted: false, unattended: { key: 'unattended:s-1:act:4' } });
+  });
+
+  it('keeps a mute that landed when the unmute after it is refused', async () => {
+    const quiet = sessionEntity({ id: 's-1', state: 'idle' });
+    const findAll = vi.fn().mockResolvedValueOnce([quiet]).mockRejectedValue(refused(503));
+    let landMute: (() => void) | undefined;
+    const setMuted = vi.fn((id: string, muted: boolean) =>
+      muted
+        ? new Promise((resolve) => {
+            landMute = () => resolve(sessionEntity({ id, muted: true, unattended: null }));
+          })
+        : Promise.reject(refused(503)),
+    );
+    const { wrapper, queryClient } = setup({ setMuted, findAll });
+    renderHook(() => useSessions(), { wrapper });
+    await waitFor(() =>
+      expect(queryClient.getQueriesData({ queryKey: sessionsKeys.lists() })[0]?.[1]).toBeDefined(),
+    );
+    const mute = renderHook(() => useSetSessionsMuted(), { wrapper }).result;
+    const unmute = renderHook(() => useSetSessionsMuted(), { wrapper }).result;
+
+    act(() => mute.current.mutate({ ids: ['s-1'], muted: true }));
+    await waitFor(() => expect(landMute).toBeDefined());
+    act(() => unmute.current.mutate({ ids: ['s-1'], muted: false }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    act(() => landMute?.());
+    await waitFor(() => expect(unmute.current.isSuccess).toBe(true));
+    const [[, rows]] = queryClient.getQueriesData<(typeof quiet)[]>({
+      queryKey: sessionsKeys.lists(),
+    });
+    expect(rows?.[0]?.muted).toBe(true);
+  });
+
   // Regression: a mute then an unmute went out at once, so a slow mute could
   // reach the API after the unmute and leave the session muted against the
   // reader's last choice, on every device.

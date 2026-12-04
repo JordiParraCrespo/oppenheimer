@@ -167,6 +167,15 @@ export function useSetSessionsMuted(
       // Only rows this is still the last choice for: a later mute or unmute
       // has drawn the others already, and answers for them itself.
       const current = stillLatest(variables, variables.ids);
+      // What landed is now what a later choice for the same row falls back to.
+      for (const session of result.changed) {
+        const later = latestMute.get(session.id);
+        if (later && later !== variables) {
+          beforeMute
+            .get(later)
+            ?.set(session.id, { muted: session.muted, unattended: session.unattended });
+        }
+      }
       settle(variables);
       restore(variables, among(current, result.failed));
       for (const session of result.changed) {
@@ -187,7 +196,15 @@ export function useSetSessionsMuted(
         queryKey: sessionsKeys.lists(),
         predicate: (query) => query.state.data !== undefined,
       });
-      beforeMute.set(variables, snapshot(variables.ids));
+      // A row another mute still holds shows that mute's guess, not what the
+      // API has confirmed: keep the snapshot that mute took instead.
+      const rows = snapshot(variables.ids);
+      for (const id of variables.ids) {
+        const was = latestMute.get(id);
+        const confirmed = was && beforeMute.get(was)?.get(id);
+        if (confirmed) rows.set(id, confirmed);
+      }
+      beforeMute.set(variables, rows);
       for (const id of variables.ids) latestMute.set(id, variables);
       rewrite(variables.ids, (row) => withMute(row, variables.muted));
       return options?.onMutate?.(variables, context);
