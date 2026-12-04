@@ -131,9 +131,9 @@ export interface BotTurnRequest {
   engineTools?: boolean;
   /**
    * Model round trips before the turn ends with `max_steps`. Absent: no
-   * limit, and the turn runs until the model answers without a tool call
-   * (since 2026-11-09). A run with a narrow job (a completion,
-   * a subagent) passes one.
+   * limit, and the turn runs until the model answers without a tool call,
+   * so a task can run for hours. A run with a narrow job (a completion, a
+   * subagent) passes one.
    */
   maxSteps?: number;
   /**
@@ -400,10 +400,9 @@ export abstract class BotEngine {
 
 /**
  * The most a turn holds before it compacts, whatever the model's window: on
- * a 1M model a turn folds here, where Claude Code's own default does (since
- * 2026-12-03; it was 70% of 128,000, about 90,000, from 2026-11-09). Past
- * it every call of a long turn gets slower and dearer, and the model uses
- * what is far back less well.
+ * a 1M model a turn folds here, where Claude Code's own default does. Past it
+ * every call of a long turn gets slower and dearer, and the model uses what is
+ * far back less well.
  */
 export const BOT_COMPACTION_MAX_TOKENS = 400_000;
 

@@ -1345,7 +1345,7 @@
       "pinnedOnly": "Pinned only",
       "showHidden": "Show hidden sessions",
       "unattended": "Idle reminder",
-      "unattendedAfter": "30 min",
+      "unattendedAfter": "{{count}} min",
       "newProject": "New project…",
       "allStatuses": "All statuses",
       "statuses": {
@@ -4471,8 +4471,10 @@
     },
     "unattended": {
       "short": "{{name}} is waiting to move forward",
-      "title": "{{name}} has sat idle for over 30 minutes",
-      "body": "Its turn ended over 30 minutes ago and it has waited at its prompt since. Reply here to see what it did and give it the next step, or open the session.",
+      "title_one": "{{name}} has sat idle for over {{count}} minute",
+      "title_other": "{{name}} has sat idle for over {{count}} minutes",
+      "body_one": "Its turn ended over {{count}} minute ago and it has waited at its prompt since. Reply here to see what it did and give it the next step, or open the session.",
+      "body_other": "Its turn ended over {{count}} minutes ago and it has waited at its prompt since. Reply here to see what it did and give it the next step, or open the session.",
       "reply": "Reply here",
       "hideReply": "Hide reply",
       "chat": "{{name}}, live"

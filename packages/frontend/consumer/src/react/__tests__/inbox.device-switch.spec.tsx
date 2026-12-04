@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { useMutedSessionAlerts, useUnattendedSessionsShown } from '../inbox.queries';
+import { useUnattendedSessionsShown } from '../inbox.queries';
 
 /**
  * A per-device switch (the Idle reminder) is one switch for the whole browser:
@@ -47,24 +47,5 @@ describe('the per-device switches', () => {
       );
     });
     expect(result.current[0]).toBe(false);
-  });
-});
-
-/**
- * A session muted from its row stays muted in every open tab, and a reload
- * keeps it: before, a mute made in one tab let another go on reminding.
- */
-describe('the muted sessions', () => {
-  it('keep a mute and follow another tab taking it off', () => {
-    const { result } = renderHook(() => useMutedSessionAlerts());
-    act(() => result.current[1]('s1', true));
-    expect(result.current[0].has('s1')).toBe(true);
-    expect(JSON.parse(localStorage.getItem('oppenheimer.sessions.muted') ?? '[]')).toEqual(['s1']);
-
-    act(() => {
-      localStorage.setItem('oppenheimer.sessions.muted', '[]');
-      window.dispatchEvent(new StorageEvent('storage', { key: 'oppenheimer.sessions.muted' }));
-    });
-    expect(result.current[0].has('s1')).toBe(false);
   });
 });

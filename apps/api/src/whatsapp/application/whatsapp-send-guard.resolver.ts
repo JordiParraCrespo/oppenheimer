@@ -12,8 +12,8 @@ import { WHATSAPP_CHAT_GRANT_REPOSITORY, WHATSAPP_MESSAGE_REPOSITORY } from '../
  * the owner's own chat while their number is held (`WHATSAPP_021`);
  * outside it, never to a person who asked the number to stop
  * (`WHATSAPP_020`), nor into a chat whose last
- * `CHANNEL_UNANSWERED_AFTER` messages are the number's own (`WHATSAPP_019`,
- * §7.2). Throws the refusal the bot reads.
+ * `CHANNEL_UNANSWERED_AFTER` messages are the number's own (`WHATSAPP_019`).
+ * Throws the refusal the bot reads.
  */
 @Injectable()
 export class WhatsappSendGuardResolver {

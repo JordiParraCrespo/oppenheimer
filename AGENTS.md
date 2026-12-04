@@ -175,6 +175,7 @@ frontmatter; this is the index.
 | adding a coding agent a session can run, or changing how one launches, is typed into or reads in the chat | `/add-coding-agent` |
 | placing frontend code | `frontend-architecture.md`, `packages/frontend/ARCHITECTURE.md`, `apps/web/ARCHITECTURE.md`; a new screen is `/scaffold-feature`, a review is `/frontend-audit` |
 | writing markup or styles | `frontend-ui.md` and the design system's `AGENTS.md` |
+| deciding what a screen shows, says and how it answers (hierarchy, states, feedback, keyboard, copy that reads as generated) | the `/interface-design` skill; the standard is `interface-design.md` |
 | building a form | `forms.md` |
 | adding or changing a route in `apps/web` | `/tanstack-routing` |
 | checking a change end to end | `/local-stack`; the e2e suites are `e2e/README.md` |

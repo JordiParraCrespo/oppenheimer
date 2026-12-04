@@ -12,16 +12,16 @@ import {
 } from 'typeorm';
 import { BOT_TURN_ERROR_MAX } from '../domain/bot-turn.entity';
 
-/**
- * One message of yours and the bot's answer (`1791001800000-AddBotTurns`), or
- * one another bot sent it (`1791002600000-AddBotPeerMessages`).
- */
 /** `"planLimits"` as stored: each window's share used and its reset, ISO 8601. */
 export interface BotTurnPlanLimitsRecord {
   fiveHour: { usedPercent: number; resetsAt: string | null } | null;
   sevenDay: { usedPercent: number; resetsAt: string | null } | null;
 }
 
+/**
+ * One message of yours and the bot's answer (`1791001800000-AddBotTurns`), or
+ * one another bot sent it (`1791002600000-AddBotPeerMessages`).
+ */
 @Entity('bot_turn')
 @Unique('UQ_bot_turn_organization_id', ['organizationId', 'id'])
 @Index('IDX_bot_turn_bot', ['organizationId', 'botId', 'createdAt', 'id'])

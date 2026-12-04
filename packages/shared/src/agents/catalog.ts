@@ -210,13 +210,13 @@ export interface CodingAgentLaunchLevel {
  * its own row's.
  */
 export interface CodingAgentLaunch {
-  /** Absent: this agent takes no model. */
   /**
    * Flags every launch of this agent carries, before anything a caller chose.
    * They are how the session is run rather than what it is asked to do, so
    * they are not a level and nothing in the console offers them.
    */
   readonly always?: readonly string[];
+  /** Absent: this agent takes no model. */
   readonly model?: readonly string[];
   /**
    * The model and its effort level go in a settings file of the agent's own,

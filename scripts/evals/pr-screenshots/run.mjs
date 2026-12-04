@@ -108,7 +108,7 @@ function portOpen(port) {
   });
 }
 
-// ---- the clone ----------------------------------------------------------------
+// the clone
 
 /**
  * A clone, not a worktree: a worktree shares the repository's config and its
@@ -153,7 +153,7 @@ function resetClone(dir, base) {
   );
 }
 
-// ---- the agent ----------------------------------------------------------------
+// the agent
 
 function runAgent(dir, prompt, { model, timeout }) {
   const env = { ...process.env };
@@ -203,7 +203,7 @@ function runAgent(dir, prompt, { model, timeout }) {
   };
 }
 
-// ---- grade ----------------------------------------------------------------------
+// grade
 
 function pngsSince(dir, since) {
   const found = [];

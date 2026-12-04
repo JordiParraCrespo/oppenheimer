@@ -7,7 +7,7 @@ import { cut, neutraliseTags } from './bot-tool-text.policy';
 /**
  * Auto (`auto`): before a call that would stop on a card, a
  * reviewer on the bot's own model decides whether it may run without the
- * owner (2026-11-25). Two designs shaped it:
+ * owner. Two designs shaped it:
  *
  * - Claude Code's auto mode: the reviewer reads the person's own messages
  *   and the action, never the bot's text or what its tools returned, so a

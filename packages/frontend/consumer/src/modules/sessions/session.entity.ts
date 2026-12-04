@@ -127,21 +127,18 @@ export class SessionCheckoutEntity {
   }
 }
 
-/**
- * A single-use pass to one window of a session's terminal, as
- * `POST /sessions/{id}/attach-ticket` mints it. It travels in
- * `Sec-WebSocket-Protocol` and is redeemed by opening `url` on the API's origin.
- */
 /** A session's last finished turn: which one, and when it ended. */
 export interface SessionLastReport {
   hash: string;
   at: Date;
 }
 
-/** A live session that has sat quiet for 30 minutes, computed by the backend. */
+/** A live session that has sat quiet past the deployment's threshold, computed by the backend. */
 export interface SessionUnattended {
   key: string;
   since: Date;
+  /** The threshold it crossed, in minutes: the number the Inbox card says. */
+  afterMinutes: number;
 }
 
 /** One port a session's processes listen on, which its Browser tab can open. */
@@ -198,6 +195,11 @@ export interface SessionPreview {
   expiresAt: Date;
 }
 
+/**
+ * A single-use pass to one window of a session's terminal, as
+ * `POST /sessions/{id}/attach-ticket` mints it. It travels in
+ * `Sec-WebSocket-Protocol` and is redeemed by opening `url` on the API's origin.
+ */
 export interface AttachTicket {
   ticket: string;
   /** A path on the API's own origin, e.g. `/api/v1/relay/attach`. */
@@ -273,6 +275,7 @@ export type SessionEntityProps = Pick<
       | 'unreadReport'
       | 'lastReport'
       | 'lastActivityAt'
+      | 'muted'
       | 'unattended'
     >
   >;
@@ -361,7 +364,15 @@ export class SessionEntity {
   readonly lastReport: SessionLastReport | null = null;
   /** When conversation activity last occurred on this session. */
   readonly lastActivityAt: Date | null = null;
-  /** Non-null once this live session has sat quiet for 30 minutes (backend truth). */
+  /**
+   * Whether the reader muted it from its row: never unattended for them. Kept
+   * by the API per person, so every browser, device and client agrees.
+   */
+  readonly muted: boolean = false;
+  /**
+   * Non-null once this open session has sat quiet past the deployment's
+   * threshold, unless it is moving, closing or muted (backend truth).
+   */
   readonly unattended: SessionUnattended | null = null;
 
   constructor(props: SessionEntityProps) {

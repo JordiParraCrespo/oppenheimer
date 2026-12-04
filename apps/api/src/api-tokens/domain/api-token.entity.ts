@@ -68,10 +68,10 @@ export interface IssueApiTokenProps {
   now?: Date;
 }
 
-/** Why a credential was refused; see `rejectionReason`. */
 /** The `kind` an API token's credential context carries. */
 export const API_TOKEN_CREDENTIAL_KIND = 'api-token';
 
+/** Why a credential was refused; see `rejectionReason`. */
 export type ApiTokenRejection = 'revoked' | 'expired' | 'ip-not-allowed';
 
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;

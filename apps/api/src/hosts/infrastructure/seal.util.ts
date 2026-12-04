@@ -9,7 +9,7 @@ import {
 } from 'node:crypto';
 
 /**
- * Sealing to a host's Ed25519 key (F7): the installation token on
+ * Sealing to a host's Ed25519 key: the installation token on
  * `credentials.grant` is readable by the runner holding the private half and by
  * nothing on the way. The other half is
  * `apps/runner/internal/pairing/adapters/token/seal.go`:

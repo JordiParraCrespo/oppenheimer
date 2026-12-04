@@ -77,6 +77,9 @@ export class HealthProbeController {
       visual_frame_url: flags.session_previews
         ? `${visualFrameOrigin(previewBase as string)}/`
         : null,
+      session_unattended_after_minutes: this.configService.getOrThrow<number>(
+        'sessions.unattendedAfterMinutes',
+      ),
     };
   }
 

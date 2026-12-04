@@ -28,7 +28,7 @@ import * as React from 'react';
 
 import { COLUMNS, TODAY } from './plan-fixtures';
 
-/* ------------------------------------------------------------------ the dialogs */
+// the dialogs
 
 const PROJECTS: ChipSelectOption[] = [
   { value: 'xrp-mobile', label: 'XRP Mobile' },
@@ -204,7 +204,7 @@ export function PlanDialogsDemo() {
   );
 }
 
-/* ------------------------------------------------------------------ the session pane */
+// the session pane
 
 /**
  * The bar over a session's terminal: opened from the console, then from a

@@ -138,7 +138,7 @@ export class SessionLastReportResponseDto {
   at!: Date;
 }
 
-/** A live session that has sat quiet for 30 minutes and should appear in the Inbox. */
+/** A live session that has sat quiet past the deployment's threshold and should appear in the Inbox. */
 export class SessionUnattendedResponseDto {
   @ApiProperty({
     description:
@@ -149,6 +149,13 @@ export class SessionUnattendedResponseDto {
 
   @ApiProperty({ description: 'When this quiet period began (last conversation activity).' })
   since!: Date;
+
+  @ApiProperty({
+    description:
+      "The deployment's unattended threshold in minutes (`SESSION_UNATTENDED_AFTER_MINUTES`, 10 by default), which this session has crossed.",
+    example: 10,
+  })
+  afterMinutes!: number;
 }
 
 /** The host's refusal of the last close, until it is asked again or the session restarts. */
@@ -378,10 +385,16 @@ export class SessionResponseDto {
   lastActivityAt!: Date | null;
 
   @ApiProperty({
+    description:
+      'Whether the caller muted this session (`PUT /sessions/{id}/mute`). A muted session is never unattended for them and raises none of their notifications. Per person, kept on the server.',
+  })
+  muted!: boolean;
+
+  @ApiProperty({
     type: SessionUnattendedResponseDto,
     nullable: true,
     description:
-      'Set once a live open session has sat quiet for 30 minutes without working or waiting on the person. Computed by the backend so every client agrees.',
+      "Set once an open session has sat quiet past the deployment's unattended threshold (10 minutes by default), whatever its state (idle, blocked, stopped, failed, a launch never ready), unless its agent is working, it is being closed or the caller muted it. Computed by the backend so every client agrees.",
   })
   unattended!: SessionUnattendedResponseDto | null;
 

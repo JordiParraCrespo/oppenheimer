@@ -71,7 +71,7 @@ function matches(option: ChipSelectOption, term: string) {
   return hay.includes(term);
 }
 
-/* ── Parts ───────────────────────────────────────────────────────────────── */
+// Parts
 
 
 
@@ -794,7 +794,7 @@ function PlusGlyph() {
   );
 }
 
-/* ── The single-value picker ─────────────────────────────────────────────── */
+// The single-value picker
 
 /**
  * ChipSelect — a scope decision stated as a chip: "Run X in **XRP Mobile**

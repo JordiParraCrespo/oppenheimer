@@ -26,11 +26,6 @@ export interface TurnContextInput {
    */
   lastContext: { tokens: number; window: number | null } | null;
   /**
-   * The bot's newest `log` facts, oldest first, and how many older facts it
-   * keeps only for `recall` (`memoryInMind`). Here rather than in the system
-   * prompt: a bot saves as it goes, and each save would change the prompt.
-   */
-  /**
    * Where the person is writing from when it is not the console (Telegram,
    * WhatsApp): the turn's last words are sent to their chat there.
    */
@@ -60,6 +55,11 @@ export interface TurnContextInput {
    * absent everywhere else, where replies are text.
    */
   voiceReplyMaxChars?: number | null;
+  /**
+   * The bot's newest `log` facts, oldest first, and how many older facts it
+   * keeps only for `recall` (`memoryInMind`). Here rather than in the system
+   * prompt: a bot saves as it goes, and each save would change the prompt.
+   */
   memory?: {
     log: readonly { content: string; createdAt: Date; scope: BotMemoryScope }[];
     toRecall: number;

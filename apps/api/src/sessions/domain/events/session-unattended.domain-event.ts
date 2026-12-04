@@ -1,7 +1,7 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd';
 
 /**
- * Raised when a live session's 30-minute idle check confirms it is still quiet
+ * Raised when a live session's unattended check confirms it is still quiet
  * at the scheduled activity epoch. `workspace-events` turns it into
  * `session.changed` so connected consoles refresh right on time, and future
  * push/channel consumers can subscribe to the same event.

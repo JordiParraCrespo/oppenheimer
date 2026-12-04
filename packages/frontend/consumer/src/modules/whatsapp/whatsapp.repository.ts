@@ -143,12 +143,8 @@ export class WhatsappRepository {
   }
 
   /**
-   * Who answers up to 200 of a number's chats from now on: no one, the
-   * number's default, or one of the reader's bots. Answers every chat as it
-   * is now.
-   */
-  /**
-   * Who answers `chatIds` from now on. The API takes `WHATSAPP_ROUTE_CHATS_MAX`
+   * Who answers `chatIds` from now on: no one, the number's default, or one
+   * of the reader's bots. The API takes `WHATSAPP_ROUTE_CHATS_MAX`
    * chats a call, so a longer selection goes in turns of that many, and the
    * last answer, every chat of the number, is the one returned.
    */

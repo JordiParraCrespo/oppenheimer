@@ -55,7 +55,7 @@ export const apiHttpMetricsOptions: HttpMetricsOptions = {
     { templatePrefix: '/v1/mail', group: 'mail' },
     // The messengers the bots work (WhatsApp, Telegram, a bot's Slack app): one area, the same
     // handful of account routes each, in the budget's last free group. This
-    // renamed WhatsApp's own `whatsapp` group (2026-11-08), safe only because
+    // renamed WhatsApp's own `whatsapp` group, safe only because
     // no dashboard or alert in deploy/ or docker/ named it. Debt: a third
     // messenger joins this group too, and anything needing a group of its own
     // means raising the budget or merging two other groups first.

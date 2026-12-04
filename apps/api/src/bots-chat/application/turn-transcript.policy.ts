@@ -371,8 +371,8 @@ export interface TurnEnding {
  * How a turn ends, from what stopped it outside (Stop, a silent model, the
  * loop guard) and how its engine said it ended. Stop cancels it; a stall or
  * a loop fails it with its words, and what it wrote is kept. A turn has no
- * step limit since 2026-11-09; an engine that still ends `max_steps` (a run
- * that asked for one) fails as `step_limit`. Otherwise it ends as the engine
+ * step limit, so it can run for hours; an engine that still ends `max_steps`
+ * (a run that asked for one) fails as `step_limit`. Otherwise it ends as the engine
  * said. A new way to stop a turn is a member of `TurnInterruption` with its
  * words above, not a branch here.
  */

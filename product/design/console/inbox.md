@@ -805,6 +805,45 @@ Moved the entire 30-minute idle reminder to the backend:
   no client-side timer heuristics; the device switch (`Idle reminder`) and
   per-session Mute stay as before.
 
+### Ten minutes by default, set by the deployment (2026-12-03)
+
+The owner asked on 2026-12-03 for the unattended reminder to come after ten
+minutes of quiet instead of thirty, and then for the number to be a setting.
+This changes every "30 minutes" in "Owned by the backend, for every live
+session" above, and nothing else:
+
+- **A setting, ten by default.** `SESSION_UNATTENDED_AFTER_MINUTES` (whole
+  minutes, 1 to 1440; `sessions.unattendedAfterMinutes`) replaces the shared
+  constant. It is read once, into the sessions module's
+  `SESSION_UNATTENDED_AFTER_MINUTES` value, and handed to the backend policy,
+  which decides `unattended` and when each `session-idle-checks` job is due.
+  The aggregate no longer computes the due time: it raises the quiet period's
+  start (`quietSince`), and the handler that stages the job adds the setting.
+- **The console says the number in use.** `GET /health/capabilities` serves
+  `session_unattended_after_minutes` for the sessions sidebar's switch
+  ("Idle reminder · 10 min"), and each session's `unattended` carries the
+  `afterMinutes` it crossed for its card ("over 10 minutes").
+- **Changing it is safe both ways.** A check staged under a lower setting
+  that runs before the current one is due is rescheduled for the current due
+  time (a gap over a minute is no longer read as clock skew); one staged
+  under a higher setting lists the session late, at its old time.
+- **Across the deploy.** The scheduling event carries `quietSince` and, for
+  one release, `dueAt` (`quietSince` plus the old thirty minutes): a row
+  staged by the old code is scheduled at its `dueAt`, and an old replica
+  reading a new row stages its check at thirty minutes, the time its own
+  handler expects, so neither drops the push (at worst it comes late, never
+  later than before).
+- **Checks already queued at thirty minutes are harmless.** Each check
+  recomputes from the policy when it runs: one whose activity epoch moved on
+  (the session's next quiet period has its own check at ten minutes) is
+  dropped, and one still quiet raises `SessionUnattendedDomainEvent`, late.
+- **A session already quiet ten minutes when this deploys** is unattended on
+  the next read of the sessions list, so the Inbox lists it then; nothing
+  pushes for it at the ten-minute mark, since its only check was queued for
+  thirty, and that check pushes `session.changed` when it runs.
+- The 2026-12-03 backfill migration that staged the first checks keeps its
+  `'30 minutes'`: it has run, and is not edited.
+
 ## No browser notifications (2026-12-03)
 
 The owner asked on 2026-12-03 to remove the browser notifications
@@ -823,6 +862,60 @@ ends is told" above, and the Chrome extension's notifications:
   so it is gone too.
 - **Mute stays.** A row's Mute notifications still keeps that session out
   of the unattended items; its name is unchanged for now.
+
+## Every open session moves or is closed (2026-12-03)
+
+On 2026-12-03 only 3 of 13 open sessions on dev were reminded. A session
+blocked for 8 hours, whose "waiting on you" item had been marked Done, was
+told about nowhere; stopped sessions still open, quiet from 9 hours to 40
+days, were never reminded. The owner's words: "All the sessions. The idea is
+that all the sessions are moving or should be deleted. There is an
+exception: the time that I stop a session's notifications. In that case I
+want that that session stays there. This way I can work more." And: "This
+has to go into the backend." This replaces who is eligible in "The timer
+starts when the session goes idle" and "Owned by the backend, for every live
+session" above ("not waiting on you, not stopped", "not stopped, not
+closing, not working, not blocked"), and "Mute, per session, per browser":
+
+- **Every open session, whatever its state.** An `unattended` item is any
+  session still open in the workspace that has been quiet past the
+  threshold: idle, at its prompt with an unread turn, `unknown`, blocked on
+  the person, stopped, failed, a launch that never became ready. Only three
+  are left out: a session whose agent is working (it is moving), one being
+  closed, and one already closed. A stopped or failed session's last
+  observation of `working` no longer counts: its process has ended.
+- **When the quiet starts.** The fold starts the clock on the session's
+  request (so a launch that never became ready is timed from it), on a
+  retried start, on its first failure, on its first stop, and on entering
+  `blocked` (as it already did): a blocked session is timed from when it
+  became blocked, a stopped one from when it stopped. A stop or a failure
+  reported again moves nothing, so a Done mark holds. The rest is as before.
+  Each of these starts a quiet period, and so stages its idle check.
+- **The wait and the reminder are separate items.** Done on a session's
+  "waiting on you" item puts that item away and nothing else: once quiet
+  past the threshold, the session is also an `unattended` item, with its own
+  key. Done on the `unattended` item puts it away until the next activity,
+  as before. The keys are unchanged (`unattended:<id>:turn:<seq>` or
+  `unattended:<id>:act:<seq>`), so marks already set still match.
+- **Across the deploy.** A migration brings the stored clocks of open
+  sessions up to what the fold now folds (the latest request, retry, first
+  failure or first stop, when it is later than the activity recorded), and
+  stages a check for each newly eligible session not yet past ten minutes.
+  One already past it needs none: `unattended` is computed on every read.
+- **Mute is the API's, per person.** A row's Mute notifications (and the
+  selection bar's) writes `PUT /v1/sessions/{id}/mute` (`sessions:write`),
+  kept in `session_mute` per person and session; every session answers
+  `muted` for its reader. A muted session is never `unattended` for that
+  person (the API answers null), so every browser the person signs in
+  with agrees, and any other client that reads sessions gets the same
+  answer (none draws the reminder yet), and it stays in the sidebar
+  as it is, with its crossed-out bell. A change pushes `session.changed` so
+  open consoles follow it. There are no browser notifications left for it
+  to silence ("No browser notifications").
+- **No mute is lost.** The console, on its first load in a workspace,
+  hands the ids still in this browser's `oppenheimer.sessions.muted` to the
+  API once and removes the key; an id whose session is gone is dropped, one
+  the API could not take for now is kept for the next load.
 
 ## Its own page, and a deck (2026-11-24)
 

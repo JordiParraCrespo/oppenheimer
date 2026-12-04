@@ -404,12 +404,12 @@ export class PullRequestMapper {
   }
 }
 
-/** Top-level directories, most-touched first; a file at the root counts as `/`. */
 /** The queue's one order: the deepest reading first, and within a lane the longest wait. */
 function queueOrder(a: PullRequestRowDto, b: PullRequestRowDto): number {
   return LANES.indexOf(a.lane) - LANES.indexOf(b.lane) || b.waitingSeconds - a.waitingSeconds;
 }
 
+/** Top-level directories, most-touched first; a file at the root counts as `/`. */
 function foldersOf(paths: readonly string[]): string[] {
   const counts = new Map<string, number>();
   for (const path of paths) {

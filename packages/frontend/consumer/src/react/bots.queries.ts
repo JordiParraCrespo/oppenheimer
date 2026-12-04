@@ -280,8 +280,10 @@ function isSharedFact(queryClient: QueryClient, id: string, factId: string): boo
   return person?.facts.some((row) => row.id === factId) ?? false;
 }
 
-/** A blank bot (a physicist's name such as "Feynman"), ungrouped. Open its chat with the answer. */
-/** A blank bot; the variables are the sections it shows in, none when left out. */
+/**
+ * A blank bot (a physicist's name such as "Feynman"); the variables are the
+ * sections it shows in, none when left out. Open its chat with the answer.
+ */
 export const useCreateBot = mutation<BotEntity, BotSection[] | undefined>({
   run: (app, sections) => app.bots.create(sections),
   update: (queryClient, added) => settleBot(queryClient, added, true),

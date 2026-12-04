@@ -29,7 +29,10 @@ export interface BotGoalProps {
   originTurnId: string;
   /** What the bot keeps working toward, in its words. */
   objective: string;
-  /** The continuations it may queue; null for none (every goal since 2026-11-09). */
+  /**
+   * The continuations it may queue; null for no limit, which is every new
+   * goal: it ends when the bot says it is done and the reviewer agrees.
+   */
   limit: number | null;
   /** The continuations queued so far. */
   continuations: number;

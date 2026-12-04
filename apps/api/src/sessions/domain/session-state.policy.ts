@@ -196,7 +196,7 @@ export const SESSION_EVENT_KINDS = {
   /**
    * The person interacted with the session (typed into its terminal, sent a
    * cloud reply, or new cloud chat messages arrived). Payload `{ source }`.
-   * Resets the 30-minute idle clock without moving lifecycle or report state.
+   * Resets the idle clock without moving lifecycle or report state.
    */
   INTERACTED: 'session.interacted',
   /**
@@ -331,8 +331,9 @@ export interface SessionFold {
   reportAt: Date | null;
   ackedReportHash: string | null;
   /**
-   * When conversation activity last occurred on this session (started/restarted,
-   * prompt sent, terminal or cloud interaction, or agent leaving work). Unlike
+   * When conversation activity last occurred on this session (requested,
+   * started/restarted, prompt sent, terminal or cloud interaction, the agent
+   * entering or leaving work, or the session first stopping or failing). Unlike
    * `lastEventAt`, metadata changes (rename, move, read) never move it.
    */
   lastActivityAt: Date | null;
@@ -555,11 +556,6 @@ function observedStateOf(payload: unknown): AgentObservedState | null {
 }
 
 /**
- * Apply one event. Pure, total, and order-dependent only through the columns it
- * moves — an event the fold does not recognise still moves `lastEventAt`, because
- * "when did anything last happen here" is true of every entry.
- */
-/**
  * Whether a session's start can be tried again (`session.retry_requested`):
  * the one rule, which the retry asks before it writes and again under the
  * row's lock. Only a start that failed; and not a cloud task its vendor took
@@ -573,6 +569,11 @@ export function startCanBeRetried(
   return fold.state === 'failed' && !(place === 'cloud' && fold.agentSessionId);
 }
 
+/**
+ * Apply one event. Pure, total, and order-dependent only through the columns it
+ * moves — an event the fold does not recognise still moves `lastEventAt`, because
+ * "when did anything last happen here" is true of every entry.
+ */
 export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): SessionFold {
   const next: SessionFold = { ...fold, lastEventAt: event.occurredAt };
 
@@ -582,7 +583,9 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
       // takes it. A payload without one folds to `ask` with no model, which is
       // what every session created before this field existed was launched with.
       next.launch = launchOf(event.payload) ?? next.launch;
-      return transition(next, 'starting');
+      // The quiet clock starts at the request, so a launch that never becomes
+      // ready is reminded like any other open session.
+      return markActivity(transition(next, 'starting'), event);
     case SESSION_EVENT_KINDS.STARTED: {
       // A start after a failure is a late event, not a recovery: the runner that
       // sends it has not heard about the failure. Only an explicit restart reopens
@@ -594,13 +597,22 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
       if (next.state === 'resolved') return next;
       return opened(next, event);
     }
-    case SESSION_EVENT_KINDS.FAILED:
-      return transition(withoutAgentFacts(next), 'failed');
+    case SESSION_EVENT_KINDS.FAILED: {
+      // A failure starts the quiet clock once: a repeated report of the same
+      // failure is not news, and would reopen a reminder the person put away.
+      const failed = transition(withoutAgentFacts(next), 'failed');
+      return failed.state === 'failed' && fold.state !== 'failed'
+        ? markActivity(failed, event)
+        : failed;
+    }
     case SESSION_EVENT_KINDS.STOPPED:
       if (next.state === 'resolved') return next;
       // Stopping ends the processes and leaves the worktrees, so the work is
       // exactly as unfinished as it was: the lifecycle does not move, and
       // `stoppedAt` is the whole of what changed. Nothing waits on an answer.
+      // The stop starts the quiet clock, once: a stopped session still open is
+      // reminded from then, and a stop reported again moves nothing.
+      if (next.stoppedAt === null) markActivity(next, event);
       next.stoppedAt = event.occurredAt;
       return withoutAgentFacts(next);
     case SESSION_EVENT_KINDS.CLOSE_REQUESTED:
@@ -617,7 +629,7 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
       // Only a failed start is tried again; on any other state the entry is a
       // replay that already moved it.
       if (next.state !== 'failed') return next;
-      return transition(next, 'starting');
+      return markActivity(transition(next, 'starting'), event);
     case SESSION_EVENT_KINDS.RESTART_REQUESTED:
       // Restarting is keeping the session: the person changed their mind, so a
       // close still owed is no longer wanted and a refusal no longer matters.
@@ -831,7 +843,7 @@ function withoutAgentFacts(fold: SessionFold): SessionFold {
   return fold;
 }
 
-/** Stamps conversation activity onto the fold: when the 30-minute quiet clock begins. */
+/** Stamps conversation activity onto the fold: when the quiet clock begins. */
 function markActivity(fold: SessionFold, event: SessionLogEntry): SessionFold {
   fold.lastActivityAt = event.occurredAt;
   fold.lastActivitySeq = event.seq;

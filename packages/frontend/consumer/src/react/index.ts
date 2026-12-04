@@ -221,7 +221,6 @@ export {
   useInboxCount,
   useInboxPullsShown,
   useInboxReportImages,
-  useMutedSessionAlerts,
   usePutInboxMark,
   usePutInboxMarks,
   useRefreshInbox,
@@ -322,6 +321,11 @@ export {
   useWatchedRepositories,
 } from './pull-requests.queries';
 export { useRegister } from './register.queries';
+export {
+  type SetSessionsMutedVariables,
+  useAdoptDeviceMutes,
+  useSetSessionsMuted,
+} from './session-mutes.queries';
 export {
   type CloseSessionVariables,
   type CreateSessionVariables,

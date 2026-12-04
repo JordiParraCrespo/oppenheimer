@@ -1644,6 +1644,10 @@ export type SessionUnattendedResponseDto = {
      * When this quiet period began (last conversation activity).
      */
     since: string;
+    /**
+     * The deployment's unattended threshold in minutes (`SESSION_UNATTENDED_AFTER_MINUTES`, 10 by default), which this session has crossed.
+     */
+    afterMinutes: number;
 };
 
 export type SessionCloseRequestResponseDto = {
@@ -1794,7 +1798,11 @@ export type SessionResponseDto = {
      */
     lastActivityAt: string | null;
     /**
-     * Set once a live open session has sat quiet for 30 minutes without working or waiting on the person. Computed by the backend so every client agrees.
+     * Whether the caller muted this session (`PUT /sessions/{id}/mute`). A muted session is never unattended for them and raises none of their notifications. Per person, kept on the server.
+     */
+    muted: boolean;
+    /**
+     * Set once an open session has sat quiet past the deployment's unattended threshold (10 minutes by default), whatever its state (idle, blocked, stopped, failed, a launch never ready), unless its agent is working, it is being closed or the caller muted it. Computed by the backend so every client agrees.
      */
     unattended: SessionUnattendedResponseDto | null;
     /**
@@ -2292,6 +2300,10 @@ export type AddCheckoutRequest = {
 
 export type RenameSessionRequest = {
     name: string;
+};
+
+export type SetSessionMuteRequest = {
+    muted: boolean;
 };
 
 export type SetSessionVisibilityRequest = {
@@ -6458,6 +6470,10 @@ export type CapabilitiesResponseDto = {
      * The page a visual's HTML runs in, on an origin of its own under the preview domain; the console frames it. `null` when no preview domain is configured.
      */
     visual_frame_url: string | null;
+    /**
+     * How many minutes a live session sits quiet before the Inbox lists it as unattended (`SESSION_UNATTENDED_AFTER_MINUTES`, 10 by default).
+     */
+    session_unattended_after_minutes: number;
 };
 
 export type DependencyStatusDto = {
@@ -12562,6 +12578,38 @@ export type RenameSessionResponses = {
 };
 
 export type RenameSessionResponse = RenameSessionResponses[keyof RenameSessionResponses];
+
+export type SetSessionMuteData = {
+    body: SetSessionMuteRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/sessions/{id}/mute';
+};
+
+export type SetSessionMuteErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * SESSIONS_001 — Session not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type SetSessionMuteError = SetSessionMuteErrors[keyof SetSessionMuteErrors];
+
+export type SetSessionMuteResponses = {
+    200: SessionResponseDto;
+};
+
+export type SetSessionMuteResponse = SetSessionMuteResponses[keyof SetSessionMuteResponses];
 
 export type SetSessionVisibilityData = {
     body: SetSessionVisibilityRequest;

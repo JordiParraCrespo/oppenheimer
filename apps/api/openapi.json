@@ -12848,6 +12848,83 @@
         ]
       }
     },
+    "/api/v1/sessions/{id}/mute": {
+      "put": {
+        "description": "A muted session is never unattended for the caller (`unattended` is null) and raises none of their notifications; `muted` on the session says which. Kept per person on the server, so every browser, device, the extension and the CLI agree. Nothing on the host hears of it. Idempotent: asking for what already holds changes nothing.",
+        "operationId": "setSessionMute",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSessionMuteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SESSIONS_001 — Session not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mute a session for the caller, or unmute it",
+        "tags": [
+          "Sessions"
+        ]
+      }
+    },
     "/api/v1/sessions/{id}/visibility": {
       "put": {
         "description": "Display only: a hidden session runs, wakes and answers like any other, and the list endpoint still returns it with `hidden` set. The console leaves it out of the sidebar until the person shows hidden sessions. Idempotent: asking for what the session already is changes nothing.",
@@ -35396,11 +35473,17 @@
             "format": "date-time",
             "type": "string",
             "description": "When this quiet period began (last conversation activity)."
+          },
+          "afterMinutes": {
+            "type": "number",
+            "description": "The deployment's unattended threshold in minutes (`SESSION_UNATTENDED_AFTER_MINUTES`, 10 by default), which this session has crossed.",
+            "example": 10
           }
         },
         "required": [
           "key",
-          "since"
+          "since",
+          "afterMinutes"
         ]
       },
       "SessionCloseRequestResponseDto": {
@@ -35696,9 +35779,13 @@
             "nullable": true,
             "description": "When conversation activity last occurred on this session (start, restart, prompt, interaction, or turn end). Metadata writes never move it."
           },
+          "muted": {
+            "type": "boolean",
+            "description": "Whether the caller muted this session (`PUT /sessions/{id}/mute`). A muted session is never unattended for them and raises none of their notifications. Per person, kept on the server."
+          },
           "unattended": {
             "nullable": true,
-            "description": "Set once a live open session has sat quiet for 30 minutes without working or waiting on the person. Computed by the backend so every client agrees.",
+            "description": "Set once an open session has sat quiet past the deployment's unattended threshold (10 minutes by default), whatever its state (idle, blocked, stopped, failed, a launch never ready), unless its agent is working, it is being closed or the caller muted it. Computed by the backend so every client agrees.",
             "type": "object",
             "allOf": [
               {
@@ -35796,6 +35883,7 @@
           "unreadReport",
           "lastReport",
           "lastActivityAt",
+          "muted",
           "unattended",
           "hints",
           "decision",
@@ -37104,6 +37192,17 @@
         },
         "required": [
           "name"
+        ]
+      },
+      "SetSessionMuteRequest": {
+        "type": "object",
+        "properties": {
+          "muted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "muted"
         ]
       },
       "SetSessionVisibilityRequest": {
@@ -48584,6 +48683,11 @@
             "nullable": true,
             "example": "https://visuals.previews.example.com/",
             "description": "The page a visual's HTML runs in, on an origin of its own under the preview domain; the console frames it. `null` when no preview domain is configured."
+          },
+          "session_unattended_after_minutes": {
+            "type": "number",
+            "example": 10,
+            "description": "How many minutes a live session sits quiet before the Inbox lists it as unattended (`SESSION_UNATTENDED_AFTER_MINUTES`, 10 by default)."
           }
         },
         "required": [
@@ -48596,7 +48700,8 @@
           "bot_providers",
           "session_previews",
           "github_app_install_url",
-          "visual_frame_url"
+          "visual_frame_url",
+          "session_unattended_after_minutes"
         ]
       },
       "DependencyStatusDto": {
