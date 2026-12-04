@@ -12,6 +12,12 @@ import (
 // control plane keeps.
 const usageEvery = time.Minute
 
+// usageResendAfter is how long a session's reports may wait for the
+// control plane before they are offered again. Until then the reporter
+// holds them and resends them itself on a new link; past it, they may have
+// been dropped at the reporter's cap, which settles nothing.
+const usageResendAfter = 30 * time.Minute
+
 // usageReports is what ReportUsage keeps between passes.
 type usageReports struct {
 	mu   sync.Mutex
@@ -23,15 +29,26 @@ type usageReports struct {
 	// the pass holds mu.
 	ackMu sync.Mutex
 	acked []func()
+	// waiting is each session's reports the control plane has not settled
+	// yet. A session with some is not reported again until they settle or
+	// usageResendAfter passes, so an outage queues one copy, not one a pass.
+	waiting map[string]*usageWaiting
+}
+
+// usageWaiting is one pass's reports for a session, still unsettled.
+type usageWaiting struct {
+	reports int
+	since   time.Time
 }
 
 // ReportUsage is the poll loop's usage pass, at most once every usageEvery:
 // for each session that is not closed, the buckets of its agent's usage that
 // moved since what the control plane last acknowledged, as `usage.reported`
 // events that each fit an event's payload. A report the control plane never
-// acknowledges (lost with the link, dropped past the reporter's cap) is
-// offered again on the next pass; one sent twice counts once, because each
-// bucket is a running total the control plane keeps the greater of.
+// settles is held by the reporter, which resends it on a new link, and is
+// offered again only after usageResendAfter (it may have been dropped past
+// the reporter's cap); one sent twice counts once, because each bucket is a
+// running total the control plane keeps the greater of.
 func (s *Service) ReportUsage() {
 	meter, ok := s.transcripts.(UsageReader)
 	if !ok {
@@ -68,14 +85,23 @@ func (s *Service) ReportUsage() {
 	}
 	if s.usage.sent == nil {
 		s.usage.sent = map[string]*domain.UsageSent{}
+		s.usage.waiting = map[string]*usageWaiting{}
 	}
 	for id := range s.usage.sent {
 		if !keep[id] {
 			delete(s.usage.sent, id)
 		}
 	}
+	for id, waiting := range s.usage.waiting {
+		if !keep[id] || waiting.reports <= 0 {
+			delete(s.usage.waiting, id)
+		}
+	}
 	meter.PruneUsage(keep)
 	for _, session := range live {
+		if waiting := s.usage.waiting[session.ID]; waiting != nil && now.Sub(waiting.since) < usageResendAfter {
+			continue
+		}
 		sent := s.usage.sent[session.ID]
 		if sent == nil {
 			sent = domain.NewUsageSent()
@@ -85,11 +111,17 @@ func (s *Service) ReportUsage() {
 		if changed.Empty() {
 			continue
 		}
-		for _, payload := range domain.UsageReports(changed) {
+		payloads := domain.UsageReports(changed)
+		waiting := &usageWaiting{reports: len(payloads), since: now}
+		s.usage.waiting[session.ID] = waiting
+		for _, payload := range payloads {
 			reporter.UsageReported(session.ID, payload, func() {
 				s.usage.ackMu.Lock()
 				defer s.usage.ackMu.Unlock()
-				s.usage.acked = append(s.usage.acked, func() { sent.Sent(payload) })
+				s.usage.acked = append(s.usage.acked, func() {
+					sent.Sent(payload)
+					waiting.reports--
+				})
 			})
 		}
 	}

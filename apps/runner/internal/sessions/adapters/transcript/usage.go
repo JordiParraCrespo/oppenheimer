@@ -1,7 +1,6 @@
 package transcript
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"io"
@@ -177,10 +176,14 @@ func (m *usageMeter) read(path string, newLines func() lineMeter) {
 		return
 	}
 	file.partial = keepPartial(data[last+1:])
-	scanner := bufio.NewScanner(bytes.NewReader(data[:last+1]))
-	scanner.Buffer(make([]byte, 0, 64<<10), usageLineMax)
-	for scanner.Scan() {
-		if line := bytes.TrimSpace(scanner.Bytes()); len(line) > 0 {
+	for rest := data[:last+1]; len(rest) > 0; {
+		end := bytes.IndexByte(rest, '\n')
+		line := rest[:end]
+		rest = rest[end+1:]
+		if len(line) > usageLineMax {
+			continue
+		}
+		if line = bytes.TrimSpace(line); len(line) > 0 {
 			file.lines.line(line, m, file.source)
 		}
 	}

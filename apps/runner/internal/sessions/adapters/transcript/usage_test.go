@@ -99,6 +99,28 @@ func TestTheMeterCountsEachClaudeMessageOnceAndEachFailedCall(t *testing.T) {
 	}
 }
 
+// A line longer than the meter reads (pasted images, a huge tool result) is
+// skipped alone: the lines after it in the same read still count.
+// Regression: the rest of the read lost for good, a restart losing it again.
+func TestTheMeterSkipsAnOverlongLineAndReadsOn(t *testing.T) {
+	projects := t.TempDir()
+	dir := filepath.Join(projects, "-w")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	huge := claudeLine("user", "2026-12-04T10:05:00Z", map[string]any{"role": "user", "content": strings.Repeat("x", 9<<20)})
+	addLines(t, filepath.Join(dir, conversation+".jsonl"), huge,
+		claudeLine("assistant", "2026-12-04T10:05:02Z", map[string]any{
+			"id": "msg_1", "model": "claude-opus-5-5", "usage": usage(10, 3, 0, 0),
+			"content": []any{map[string]any{"type": "text", "text": "Done."}},
+		}))
+	reader := transcript.New(transcript.Options{ClaudeProjects: projects})
+	got := reader.Usage(domain.Session{ID: "s1", Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}})
+	if len(got.Tokens) != 1 || got.Tokens[0].Messages != 1 || got.Tokens[0].OutputTokens != 3 {
+		t.Fatalf("tokens = %+v, want the message after the long line", got.Tokens)
+	}
+}
+
 // The plan's windows come from the status line's file, read when it
 // changes, stamped with when it was written. Regression: no limits for a
 // session nobody had open in a browser.

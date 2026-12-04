@@ -68,10 +68,12 @@ func (r *usageRecorder) taken() []domain.UsageReportedPayload {
 }
 
 // A session's usage is reported once a minute at most, only the buckets
-// that moved since the control plane last acknowledged them, and again on
-// the next pass when no acknowledgement came. Regression: every bucket of a
-// long session sent every minute, or a report lost with the link never
-// sent again.
+// that moved since the control plane last acknowledged them. A report still
+// waiting for its acknowledgement is not queued again on each pass, only
+// once it has waited past the resend delay. Regression: every bucket of a
+// long session sent every minute; a copy queued a minute while the link was
+// down, pushing real events out of the reporter at its cap; or a report
+// dropped there never sent again.
 func TestUsageIsReportedOnlyWhenItMovedOrWasNotAcknowledged(t *testing.T) {
 	now := time.Date(2026, 12, 4, 10, 30, 0, 0, time.UTC)
 	transcripts := &meteredTranscripts{typedTranscripts: typedTranscripts{typed: map[string]string{}}, totals: map[string]domain.UsageTotals{}}
@@ -109,8 +111,14 @@ func TestUsageIsReportedOnlyWhenItMovedOrWasNotAcknowledged(t *testing.T) {
 
 	now = now.Add(time.Minute)
 	svc.ReportUsage()
+	if got := link.taken(); len(got) != 0 {
+		t.Fatalf("a report still waiting for its ack was queued again: %+v", got)
+	}
+
+	now = now.Add(30 * time.Minute)
+	svc.ReportUsage()
 	if got := link.taken(); len(got) != 1 {
-		t.Fatalf("an unacknowledged report was not offered again: %+v", got)
+		t.Fatalf("a report never acknowledged was not offered again after the resend delay: %+v", got)
 	}
 
 	link.ackUsage()
