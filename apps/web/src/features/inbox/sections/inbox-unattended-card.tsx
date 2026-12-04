@@ -65,7 +65,7 @@ export function InboxUnattendedCard({
             >
               {t('inbox.session.open')}
             </Button>
-            <InboxMuteSession session={item.session} />
+            <InboxMuteSession itemKey={item.key} session={item.session} />
           </>
         }
         className="overflow-hidden bg-term-bg"

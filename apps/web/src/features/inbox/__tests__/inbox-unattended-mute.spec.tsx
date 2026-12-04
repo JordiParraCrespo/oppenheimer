@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InboxSlotsContext } from '../hooks/use-inbox-slot';
+import { inboxHeld } from '../lib/inbox-held';
+import { inboxMuteFailure } from '../lib/inbox-mute-failure';
 import { InboxUnattendedCard } from '../sections/inbox-unattended-card';
 
 /**
@@ -10,11 +12,16 @@ import { InboxUnattendedCard } from '../sections/inbox-unattended-card';
  * by its id, and once the mute lands the toast offers an Undo that unmutes
  * it, since the card has left the list. What breaks this: a mute sent for
  * another session, a toast on a refused mute (the card is back, and the toast
- * would say it is gone), or a toast after the Undo itself.
+ * would say it is gone), a toast after the Undo itself, a refused mute or Undo
+ * dropped with the card that asked (nothing would say the session is still
+ * muted), or an open reply's hold keeping the muted card on the deck.
  */
 
 const mutate = vi.fn();
-let options: { onSuccess: (result: { reason: Error | null }, vars: { muted: boolean }) => void };
+let options: {
+  onSuccess: (result: { reason: Error | null }, vars: { muted: boolean }) => void;
+  onError: (error: Error, vars: { muted: boolean }) => void;
+};
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useSetSessionsMuted: (given: typeof options) => {
     options = given;
@@ -35,6 +42,8 @@ vi.mock('@tanstack/react-router', () => ({
 
 afterEach(() => {
   cleanup();
+  inboxHeld.release(item.key);
+  inboxMuteFailure.clear();
   vi.clearAllMocks();
 });
 
@@ -75,10 +84,33 @@ describe('muting an idle session from its card', () => {
     expect(mutate).toHaveBeenLastCalledWith({ ids: ['s-1'], muted: false });
   });
 
-  it('says nothing when the mute is refused, or after the Undo lands', () => {
+  it('toasts nothing after the Undo lands', () => {
     renderCard();
-    options.onSuccess({ reason: new Error('refused') }, { muted: true });
     options.onSuccess({ reason: null }, { muted: false });
     expect(notifySuccess).not.toHaveBeenCalled();
+    expect(inboxMuteFailure.get()).toBeNull();
+  });
+
+  it('keeps a refused mute or Undo for the pane, and toasts nothing for it', () => {
+    renderCard();
+    const refused = new Error('refused');
+    options.onSuccess({ reason: refused }, { muted: true });
+    expect(notifySuccess).not.toHaveBeenCalled();
+    expect(inboxMuteFailure.get()).toEqual({ error: refused, name: 'Review this', muted: true });
+
+    const offline = new Error('offline');
+    options.onError(offline, { muted: false });
+    expect(inboxMuteFailure.get()).toEqual({ error: offline, name: 'Review this', muted: false });
+
+    // Trying again clears the old failure.
+    fireEvent.click(screen.getByRole('button', { name: 'inbox.unattended.mute' }));
+    expect(inboxMuteFailure.get()).toBeNull();
+  });
+
+  it('lets go of the deck when muted with its reply open', () => {
+    inboxHeld.hold(item);
+    renderCard();
+    fireEvent.click(screen.getByRole('button', { name: 'inbox.unattended.mute' }));
+    expect(inboxHeld.get()).toBeNull();
   });
 });

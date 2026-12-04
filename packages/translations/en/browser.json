@@ -4410,6 +4410,8 @@
       "reply": "Reply here",
       "hideReply": "Hide reply",
       "mute": "Mute session",
+      "muteFailed": "“{{name}}” was not muted. Mute it again from its card or its menu in the sidebar.",
+      "unmuteFailed": "“{{name}}” is still muted. Unmute it from its menu in the sidebar.",
       "chat": "{{name}}, live"
     },
     "notice": {

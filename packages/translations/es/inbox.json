@@ -164,6 +164,8 @@
     "reply": "Responder aquí",
     "hideReply": "Ocultar respuesta",
     "mute": "Silenciar sesión",
+    "muteFailed": "“{{name}}” no se ha silenciado. Vuelve a silenciarla desde su tarjeta o su menú en la barra lateral.",
+    "unmuteFailed": "“{{name}}” sigue silenciada. Quita el silencio desde su menú en la barra lateral.",
     "chat": "{{name}}, en directo"
   },
   "notice": {
