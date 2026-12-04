@@ -46,7 +46,7 @@ export function FolderSelect({
             placeholder={t('common.launch.folder.placeholder')}
             aria-label={t('common.launch.folder.label')}
             title={title}
-            className="max-w-58"
+            className="max-w-40"
           >
             {label ? <span className="font-mono text-xs">{label}</span> : null}
           </ChipSelectTrigger>
