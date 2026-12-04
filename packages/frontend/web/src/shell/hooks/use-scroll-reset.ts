@@ -1,11 +1,27 @@
-import { useMatches } from '@tanstack/react-router';
+import { useLocation, useMatches } from '@tanstack/react-router';
 import { type RefObject, useEffect, useRef } from 'react';
+
+/** How far each history entry was scrolled, by the router's key for the entry. */
+const positions = new Map<string, number>();
+/** Entries kept: enough for a long back-and-forth, without growing for ever. */
+const KEPT = 200;
+
+function remember(entry: string, top: number) {
+  positions.delete(entry);
+  positions.set(entry, top);
+  if (positions.size > KEPT) positions.delete(positions.keys().next().value as string);
+}
 
 /**
  * A ref for a scroller that one frame keeps across pages, and the effect that
- * brings it back to the top when the page changes: the leaf route (a search
- * param over the same page, `?task=` over the board, keeps its place) or the
- * measure it is drawn at (a pull request's briefing and its description).
+ * places it when the page changes: the leaf route (a search param over the
+ * same page, `?task=` over the board, keeps its place) or the measure it is
+ * drawn at (a pull request's briefing and its description).
+ *
+ * A new page opens at the top. Going back (or forward) to a page opens it
+ * where the person left it: each history entry remembers how far the scroller
+ * was scrolled. The position is read while rendering, before the old page's
+ * content leaves and the browser clamps the scroller.
  *
  * The scroller stays mounted. Remounting it to reset the scroll would take
  * the page's state, focus and transitions with it.
@@ -13,10 +29,22 @@ import { type RefObject, useEffect, useRef } from 'react';
 export function useScrollReset<T extends HTMLElement>(measure: string): RefObject<T | null> {
   const scroller = useRef<T>(null);
   const page = useMatches({ select: (matches) => matches.at(-1)?.routeId });
-  // Synchronises the DOM's scroll position with the page shown.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the page and the measure are what the reset answers to, not what it reads.
+  const entry = useLocation({ select: (location) => location.state.__TSR_key ?? location.href });
+  const saved = positions.get(entry) ?? 0;
+
+  // Subscribes to the scroller, to keep the entry's position as the person scrolls.
   useEffect(() => {
-    scroller.current?.scrollTo({ top: 0 });
+    const element = scroller.current;
+    if (!element) return;
+    const onScroll = () => remember(entry, element.scrollTop);
+    element.addEventListener('scroll', onScroll, { passive: true });
+    return () => element.removeEventListener('scroll', onScroll);
+  }, [entry]);
+
+  // Synchronises the DOM's scroll position with the page shown.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the page and the measure are what the placing answers to; the saved position is read for the entry being shown.
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: saved });
   }, [page, measure]);
   return scroller;
 }
