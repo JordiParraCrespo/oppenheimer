@@ -147,11 +147,17 @@ describe('useWorkspaceEvents', () => {
     await send({ type: 'botNotice.changed', id: 'n-1', botId: 'b-1' });
     expect(invalidated).toEqual([botsKeys.workspaceNotices()]);
 
-    // A turn queued or ended, by any channel: the sidebar's working bots.
+    // A turn queued or ended, by any channel: the sidebar's working bots and
+    // its group chats, which a member's answer moves up.
     quiet();
     invalidated.length = 0;
     await send({ type: 'botTurn.changed', id: 't-1', botId: 'b-1' });
-    expect(invalidated).toEqual([botsKeys.activity(), botsKeys.lists(), botsKeys.providerList()]);
+    expect(invalidated).toEqual([
+      botsKeys.activity(),
+      botsKeys.lists(),
+      botsKeys.providerList(),
+      botsKeys.groupChatList(),
+    ]);
 
     quiet();
     invalidated.length = 0;
