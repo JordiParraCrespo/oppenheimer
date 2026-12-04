@@ -21,14 +21,27 @@ function Frame() {
 
 function mount() {
   const root = createRootRoute({ component: Frame });
-  const list = createRoute({ getParentRoute: () => root, path: '/', component: () => <p>list</p> });
-  const detail = createRoute({
+  const list = createRoute({
     getParentRoute: () => root,
-    path: '/item',
-    component: () => <p>item</p>,
+    path: '/',
+    validateSearch: (search: Record<string, unknown>): { task?: string } =>
+      typeof search.task === 'string' ? { task: search.task } : {},
+    component: () => <p>list</p>,
+  });
+  const other = createRoute({
+    getParentRoute: () => root,
+    path: '/other',
+    component: () => <p>other</p>,
+  });
+  const item = createRoute({
+    getParentRoute: () => root,
+    path: '/items/$id',
+    component: function Item() {
+      return <p>item {item.useParams().id}</p>;
+    },
   });
   const router = createRouter({
-    routeTree: root.addChildren([list, detail]),
+    routeTree: root.addChildren([list, other, item]),
     history: createMemoryHistory({ initialEntries: ['/'] }),
   });
   render(<RouterProvider router={router} />);
@@ -38,8 +51,19 @@ function mount() {
 describe('useScrollReset', () => {
   const placed: number[] = [];
   const original = Element.prototype.scrollTo;
+  let scroller: HTMLElement;
+  let router: ReturnType<typeof mount>;
 
-  beforeEach(() => {
+  function scrollTo(top: number) {
+    scroller.scrollTop = top;
+    fireEvent.scroll(scroller);
+  }
+  async function go(navigation: () => Promise<void> | void, shows: string) {
+    await act(async () => navigation());
+    await screen.findByText(shows);
+  }
+
+  beforeEach(async () => {
     placed.length = 0;
     Element.prototype.scrollTo = vi.fn(function (
       this: Element,
@@ -49,6 +73,9 @@ describe('useScrollReset', () => {
       placed.push(top);
       this.scrollTop = top;
     }) as typeof Element.prototype.scrollTo;
+    router = mount();
+    scroller = await screen.findByTestId('scroller');
+    await screen.findByText('list');
   });
   afterEach(() => {
     cleanup();
@@ -57,35 +84,45 @@ describe('useScrollReset', () => {
 
   // Regression: going back to a long list opened it at the top, losing the person's place.
   it('opens a new page at the top and a page gone back to where the person left it', async () => {
-    const router = mount();
-    const scroller = await screen.findByTestId('scroller');
-    await screen.findByText('list');
-
-    scroller.scrollTop = 640;
-    fireEvent.scroll(scroller);
-
-    await act(() => router.navigate({ to: '/item' }));
-    await screen.findByText('item');
+    scrollTo(640);
+    await go(() => router.navigate({ to: '/other' }), 'other');
     expect(placed.at(-1)).toBe(0);
 
-    await act(async () => router.history.back());
-    await screen.findByText('list');
+    await go(() => router.history.back(), 'list');
     expect(placed.at(-1)).toBe(640);
   });
 
-  // Regression: the item opened again by a link (a new history entry) must not inherit the old place.
+  // Regression: the page opened again by a link (a new history entry) must not inherit the old place.
   it('opens the same page at the top when it is a new visit, not a step back', async () => {
-    const router = mount();
-    const scroller = await screen.findByTestId('scroller');
-    await screen.findByText('list');
-
-    scroller.scrollTop = 640;
-    fireEvent.scroll(scroller);
-    await act(() => router.navigate({ to: '/item' }));
-    await screen.findByText('item');
-    await act(() => router.navigate({ to: '/' }));
-    await screen.findByText('list');
+    scrollTo(640);
+    await go(() => router.navigate({ to: '/other' }), 'other');
+    await go(() => router.navigate({ to: '/' }), 'list');
 
     expect(placed.at(-1)).toBe(0);
+  });
+
+  // Regression: a search param pushed over the board (`?task=`) left its entry with no
+  // position, so Back from another page opened the board at the top.
+  it('keeps the place across a search param, and restores it on Back after leaving', async () => {
+    scrollTo(500);
+    const before = placed.length;
+    await go(() => router.navigate({ to: '/', search: { task: 't1' } }), 'list');
+    expect(placed.length).toBe(before);
+    expect(scroller.scrollTop).toBe(500);
+
+    await go(() => router.navigate({ to: '/other' }), 'other');
+    await go(() => router.history.back(), 'list');
+    expect(placed.at(-1)).toBe(500);
+  });
+
+  // Regression: Back between two entries of one route (one item, then another) never placed the scroller.
+  it('restores the place when going back between two entries of the same route', async () => {
+    await go(() => router.navigate({ to: '/items/$id', params: { id: 'a' } }), 'item a');
+    scrollTo(300);
+    await go(() => router.navigate({ to: '/items/$id', params: { id: 'b' } }), 'item b');
+    scrollTo(80);
+
+    await go(() => router.history.back(), 'item a');
+    expect(placed.at(-1)).toBe(300);
   });
 });

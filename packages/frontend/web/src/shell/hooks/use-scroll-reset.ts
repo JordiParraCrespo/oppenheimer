@@ -20,8 +20,9 @@ function remember(entry: string, top: number) {
  *
  * A new page opens at the top. Going back (or forward) to a page opens it
  * where the person left it: each history entry remembers how far the scroller
- * was scrolled. The position is read while rendering, before the old page's
- * content leaves and the browser clamps the scroller.
+ * was scrolled, including an entry a search param opened over the same page.
+ * The position is read while rendering, before the old page's content leaves
+ * and the browser clamps the scroller.
  *
  * The scroller stays mounted. Remounting it to reset the scroll would take
  * the page's state, focus and transitions with it.
@@ -30,7 +31,8 @@ export function useScrollReset<T extends HTMLElement>(measure: string): RefObjec
   const scroller = useRef<T>(null);
   const page = useMatches({ select: (matches) => matches.at(-1)?.routeId });
   const entry = useLocation({ select: (location) => location.state.__TSR_key ?? location.href });
-  const saved = positions.get(entry) ?? 0;
+  const saved = positions.get(entry);
+  const shown = useRef({ page, measure });
 
   // Subscribes to the scroller, to keep the entry's position as the person scrolls.
   useEffect(() => {
@@ -41,10 +43,18 @@ export function useScrollReset<T extends HTMLElement>(measure: string): RefObjec
     return () => element.removeEventListener('scroll', onScroll);
   }, [entry]);
 
-  // Synchronises the DOM's scroll position with the page shown.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the page and the measure are what the placing answers to; the saved position is read for the entry being shown.
+  // Synchronises the DOM's scroll position with the history entry shown: an
+  // entry visited before goes back to its place, a new page to the top, and a
+  // new entry over the same page (a search param) keeps the place it opens at.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the saved position is read for the entry shown; a scroll that moves it is not a reason to place the scroller again.
   useEffect(() => {
-    scroller.current?.scrollTo({ top: saved });
-  }, [page, measure]);
+    const element = scroller.current;
+    if (!element) return;
+    const samePage = shown.current.page === page && shown.current.measure === measure;
+    shown.current = { page, measure };
+    if (saved !== undefined) element.scrollTo({ top: saved });
+    else if (samePage) remember(entry, element.scrollTop);
+    else element.scrollTo({ top: 0 });
+  }, [entry, page, measure]);
   return scroller;
 }
