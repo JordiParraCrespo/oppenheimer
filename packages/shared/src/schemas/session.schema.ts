@@ -380,6 +380,17 @@ export const setSessionVisibilitySchema = z.object({
 export type SetSessionVisibilityDto = z.infer<typeof setSessionVisibilitySchema>;
 
 /**
+ * `PUT /sessions/{id}/mute`: the caller mutes a session, or unmutes it. A
+ * muted session is never unattended for them and raises none of their
+ * notifications; it is kept per person, on the server, so every client agrees.
+ */
+export const setSessionMuteSchema = z.object({
+  muted: z.boolean(),
+});
+
+export type SetSessionMuteDto = z.infer<typeof setSessionMuteSchema>;
+
+/**
  * `POST /sessions/{id}/prompt`: a follow-up typed into a running session's
  * agent by a person who is not at its terminal: a script, the `opp` CLI or an
  * agent over MCP, acting on their credential. Held to the first prompt's bound.

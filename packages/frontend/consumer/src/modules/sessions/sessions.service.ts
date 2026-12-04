@@ -76,6 +76,10 @@ export class SessionsService {
     return this.repository.setHidden(id, hidden);
   }
 
+  setMuted(id: string, muted: boolean): Promise<SessionEntity> {
+    return this.repository.setMuted(id, muted);
+  }
+
   acknowledgeReport(id: string): Promise<SessionEntity> {
     return this.repository.acknowledgeReport(id);
   }

@@ -89,7 +89,7 @@ export class FindSessionsHttpController {
     );
     const now = new Date();
     return {
-      data: result.data.map((session) => this.responses.toResponse(session, { now })),
+      data: await this.responses.toResponses(scope, result.data, { now }),
       meta: this.responses.toPageMeta(result),
     };
   }

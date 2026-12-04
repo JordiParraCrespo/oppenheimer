@@ -526,18 +526,41 @@ describe('composeInbox: sessions the backend marks unattended', () => {
   });
 
   // The reader muted this one session from its row: it must not remind them,
-  // while every other session still does.
+  // while every other session still does. The API answers a muted session
+  // with no `unattended`; one muted a moment ago may still carry the last
+  // answer's, and the flag alone keeps it out.
   it('lists none for a session the reader muted, and still the others', () => {
     const view = composeInbox(
       sources({
-        sessions: [quiet('s1', 'unattended:s1:act:4', 45), quiet('s2', 'unattended:s2:turn:7', 45)],
+        sessions: [
+          quiet('s1', 'unattended:s1:act:4', 45).with({ muted: true }),
+          quiet('s2', 'unattended:s2:turn:7', 45),
+        ],
       }),
       [],
       NOW,
-      new Set(),
-      { unattended: true, muted: new Set(['s1']) },
     );
     expect(view.open.map((item) => item.key)).toEqual(['unattended:s2:turn:7']);
+  });
+
+  // Regression: a blocked session whose "waiting on you" item was marked Done
+  // was told about nowhere. Done on the wait leaves the reminder standing.
+  it('still reminds a blocked session whose wait was marked done', () => {
+    const blocked = quiet('s1', 'unattended:s1:act:4', 480).with({
+      state: 'waiting-on-you',
+      lifecycle: 'open',
+      observedSince: at(479),
+    });
+    const waitKey = composeInbox(sources({ sessions: [blocked] }), [], NOW).open.find(
+      (item) => item.kind !== 'unattended',
+    )?.key;
+    expect(waitKey).toBeDefined();
+    const view = composeInbox(
+      sources({ sessions: [blocked] }),
+      [mark(waitKey as string, 'done')],
+      NOW,
+    );
+    expect(view.open.map((item) => item.key)).toEqual(['unattended:s1:act:4']);
   });
 
   it('keeps a Done mark on one quiet period and surfaces the next period under its new key', () => {

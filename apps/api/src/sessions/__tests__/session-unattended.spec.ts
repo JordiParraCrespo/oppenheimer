@@ -8,6 +8,7 @@ import {
 } from '../domain/session-state.policy';
 import { sessionIdleCheckAt, sessionUnattended } from '../domain/session-unattended.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
+import { WorkSessionMapper } from '../work-session.mapper';
 
 const NOW = new Date('2026-12-03T18:00:00.000Z');
 /** The deployment default (`SESSION_UNATTENDED_AFTER_MINUTES`). */
@@ -59,7 +60,7 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
       ]),
     );
     expect(sessionUnattended('s1', fold, 30, NOW)).toBeNull();
-    expect(sessionIdleCheckAt(fold, 30, NOW)?.at).toEqual(
+    expect(sessionIdleCheckAt(fold, 30)?.at).toEqual(
       new Date(minutesAgo(11).getTime() + 30 * 60_000),
     );
     expect(sessionUnattended('s1', fold, 5, NOW)?.afterMinutes).toBe(5);
@@ -146,59 +147,89 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
     });
   });
 
-  it('excludes stopped, closing, closed, starting, failed, working, and blocked sessions', () => {
-    expect(
-      sessionUnattended(
-        's1',
-        foldLive([SESSION_EVENT_KINDS.STOPPED, {}, minutesAgo(60)]),
-        AFTER,
-        NOW,
-      ),
-    ).toBeNull();
-    expect(
-      sessionUnattended(
-        's1',
-        foldLive([
-          SESSION_EVENT_KINDS.CLOSE_REQUESTED,
-          { acceptUnpushedWork: false },
-          minutesAgo(1),
-        ]),
-        AFTER,
-        NOW,
-      ),
-    ).toBeNull();
-    expect(
-      sessionUnattended(
-        's1',
-        foldLive([SESSION_EVENT_KINDS.CLOSED, {}, minutesAgo(60)]),
-        AFTER,
-        NOW,
-      ),
-    ).toBeNull();
-    expect(
-      sessionUnattended(
-        's1',
-        foldLive([SESSION_EVENT_KINDS.FAILED, {}, minutesAgo(60)]),
-        AFTER,
-        NOW,
-      ),
-    ).toBeNull();
-    expect(
-      sessionUnattended(
-        's1',
-        foldLive([SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'working' }, minutesAgo(60)]),
-        AFTER,
-        NOW,
-      ),
-    ).toBeNull();
-    expect(
-      sessionUnattended(
-        's1',
-        foldLive([SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'blocked' }, minutesAgo(60)]),
-        AFTER,
-        NOW,
-      ),
-    ).toBeNull();
+  // The owner's rule (2026-12-03): every open session is moving or should be
+  // closed, so only a working agent, a close under way and a closed session
+  // are left out. Regression: blocked and stopped sessions were skipped, and
+  // one blocked for 8 h whose "waiting on you" item was marked Done was told
+  // about nowhere.
+  it('leaves out only a working agent, a session being closed and a closed one', () => {
+    const excluded = [
+      foldLive([SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'working' }, minutesAgo(60)]),
+      foldLive([
+        SESSION_EVENT_KINDS.CLOSE_REQUESTED,
+        { acceptUnpushedWork: false },
+        minutesAgo(60),
+      ]),
+      foldLive([SESSION_EVENT_KINDS.CLOSED, {}, minutesAgo(60)]),
+    ];
+    for (const fold of excluded) {
+      expect(sessionUnattended('s1', fold, AFTER, NOW)).toBeNull();
+      expect(sessionIdleCheckAt(fold, AFTER)).toBeNull();
+    }
+  });
+
+  it('reminds a blocked session from when it became blocked, however long it has waited', () => {
+    const fold = foldLive(
+      [SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'working' }, minutesAgo(100)],
+      [SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'blocked' }, minutesAgo(90)],
+      // The runner's second report confirms the block: the clock does not move.
+      [SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'blocked' }, minutesAgo(89)],
+    );
+    expect(sessionUnattended('s1', fold, AFTER, NOW)).toEqual({
+      key: 'unattended:s1:act:4',
+      since: minutesAgo(90),
+      afterMinutes: AFTER,
+    });
+  });
+
+  it('reminds a stopped session from when it stopped, and a repeated stop does not reset it', () => {
+    const fold = foldLive(
+      [SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'working' }, minutesAgo(100)],
+      [SESSION_EVENT_KINDS.STOPPED, {}, minutesAgo(60)],
+      [SESSION_EVENT_KINDS.STOPPED, {}, minutesAgo(30)],
+    );
+    // The stale `working` from before the stop says nothing about a process that ended.
+    expect(sessionUnattended('s1', fold, AFTER, NOW)).toEqual({
+      key: 'unattended:s1:act:4',
+      since: minutesAgo(60),
+      afterMinutes: AFTER,
+    });
+    const justStopped = foldLive([SESSION_EVENT_KINDS.STOPPED, {}, minutesAgo(3)]);
+    expect(sessionUnattended('s1', justStopped, AFTER, NOW)).toBeNull();
+    expect(sessionIdleCheckAt(justStopped, AFTER)).toEqual({
+      at: new Date(minutesAgo(3).getTime() + AFTER * 60_000),
+      activitySeq: 3,
+    });
+  });
+
+  it('reminds a failed session from its failure', () => {
+    const fold = foldLive([SESSION_EVENT_KINDS.FAILED, {}, minutesAgo(60)]);
+    expect(sessionUnattended('s1', fold, AFTER, NOW)).toEqual({
+      key: 'unattended:s1:act:3',
+      since: minutesAgo(60),
+      afterMinutes: AFTER,
+    });
+  });
+
+  it('reminds a launch that never became ready, from its request', () => {
+    const fold = foldSessionLog(logOf([[SESSION_EVENT_KINDS.REQUESTED, {}, minutesAgo(30)]]));
+    expect(sessionUnattended('s1', fold, AFTER, NOW)).toEqual({
+      key: 'unattended:s1:act:1',
+      since: minutesAgo(30),
+      afterMinutes: AFTER,
+    });
+  });
+
+  it('reminds a session refused a close again, at the quiet period it was in', () => {
+    const fold = foldLive(
+      [SESSION_EVENT_KINDS.CLOSE_REQUESTED, { acceptUnpushedWork: false }, minutesAgo(60)],
+      [
+        SESSION_EVENT_KINDS.COMMAND_FAILED,
+        { command: 'session.close', code: 'UNPUSHED_WORK' },
+        minutesAgo(59),
+      ],
+    );
+    expect(sessionUnattended('s1', fold, AFTER, NOW)?.key).toBe('unattended:s1:act:2');
   });
 
   it('restarts the clock when a stopped session is restarted', () => {
@@ -207,7 +238,7 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
       [SESSION_EVENT_KINDS.RESTARTED, {}, minutesAgo(5)],
     );
     expect(sessionUnattended('s1', fold, AFTER, NOW)).toBeNull();
-    expect(sessionIdleCheckAt(fold, AFTER, NOW)).toEqual({
+    expect(sessionIdleCheckAt(fold, AFTER)).toEqual({
       at: new Date(minutesAgo(5).getTime() + AFTER * 60_000),
       activitySeq: 4,
     });
@@ -295,5 +326,45 @@ describe('WorkSessionEntity idle check scheduling', () => {
     expect(
       session.domainEvents.some((event) => event instanceof SessionIdleCheckScheduledDomainEvent),
     ).toBe(false);
+  });
+});
+
+// Regression: the mute lived in one browser's localStorage, so another device,
+// the extension and the CLI still listed a session the person had muted.
+describe('a muted session in its reader’s response', () => {
+  const quietBlocked = () => {
+    const session = WorkSessionEntity.request({
+      organizationId: 'org-1',
+      projectId: 'proj-1',
+      createdByUserId: 'user-1',
+      hostId: 'host-1',
+      slug: 'calm-otter-1a2b3c',
+      agent: 'claude-code',
+    });
+    session.recordEvents(
+      logOf([
+        [SESSION_EVENT_KINDS.REQUESTED, {}, minutesAgo(500)],
+        [SESSION_EVENT_KINDS.STARTED, {}, minutesAgo(499)],
+        [SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'blocked' }, minutesAgo(480)],
+      ]),
+    );
+    return session;
+  };
+
+  it('is never unattended for the person who muted it, and says it is muted', () => {
+    const mapper = new WorkSessionMapper();
+    const muted = mapper.toResponse(quietBlocked(), {
+      unattendedAfterMinutes: AFTER,
+      muted: true,
+      now: NOW,
+    });
+    expect(muted).toMatchObject({ muted: true, unattended: null });
+    const theirs = mapper.toResponse(quietBlocked(), {
+      unattendedAfterMinutes: AFTER,
+      muted: false,
+      now: NOW,
+    });
+    expect(theirs.muted).toBe(false);
+    expect(theirs.unattended?.key).toBe('unattended:' + theirs.id + ':act:3');
   });
 });

@@ -1,4 +1,8 @@
-import { useOrganizations, useWorkspaceEvents } from '@oppenheimer/frontend-consumer/react';
+import {
+  useAdoptDeviceMutes,
+  useOrganizations,
+  useWorkspaceEvents,
+} from '@oppenheimer/frontend-consumer/react';
 import { Navigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
@@ -11,7 +15,8 @@ import type { ReactNode } from 'react';
  * would bounce every reader out of the app or back to onboarding.
  *
  * Past the gate the console is in a workspace, so this is also where that
- * workspace's change feed is held open, once, for every screen inside.
+ * workspace's change feed is held open, once, for every screen inside, and
+ * where the mutes this browser kept before the API held them are handed over.
  */
 export function WorkspaceGate({ children }: { children: ReactNode }) {
   const organizations = useOrganizations();
@@ -19,6 +24,7 @@ export function WorkspaceGate({ children }: { children: ReactNode }) {
     organizations.isSuccess && !organizations.isFetching && organizations.data.length === 0;
   // None until there is a workspace to follow, so the onboarding redirect holds no stream.
   useWorkspaceEvents(organizations.data?.[0]?.id);
+  useAdoptDeviceMutes(organizations.data?.[0]?.id);
 
   if (settledEmpty) return <Navigate to="/onboarding" replace />;
   return children;

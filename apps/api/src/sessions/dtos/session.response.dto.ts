@@ -385,10 +385,16 @@ export class SessionResponseDto {
   lastActivityAt!: Date | null;
 
   @ApiProperty({
+    description:
+      'Whether the caller muted this session (`PUT /sessions/{id}/mute`). A muted session is never unattended for them and raises none of their notifications. Per person, kept on the server.',
+  })
+  muted!: boolean;
+
+  @ApiProperty({
     type: SessionUnattendedResponseDto,
     nullable: true,
     description:
-      "Set once a live open session has sat quiet past the deployment's unattended threshold (10 minutes by default) without working or waiting on the person. Computed by the backend so every client agrees.",
+      "Set once an open session has sat quiet past the deployment's unattended threshold (10 minutes by default), whatever its state (idle, blocked, stopped, failed, a launch never ready), unless its agent is working, it is being closed or the caller muted it. Computed by the backend so every client agrees.",
   })
   unattended!: SessionUnattendedResponseDto | null;
 

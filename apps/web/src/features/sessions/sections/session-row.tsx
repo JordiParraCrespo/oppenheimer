@@ -10,10 +10,10 @@ import { cloudProviderLabel, type SessionEntity } from '@oppenheimer/frontend-co
 import {
   useAcknowledgeSessionReport,
   useMoveSession,
-  useMutedSessionAlerts,
   useProjectsSnapshot,
   useRenameSession,
   useSetSessionHidden,
+  useSetSessionsMuted,
 } from '@oppenheimer/frontend-consumer/react';
 import { compactAge, notifySuccess } from '@oppenheimer/frontend-web';
 import { Link, useRouterState } from '@tanstack/react-router';
@@ -110,8 +110,11 @@ export function SessionRow({
   });
   const pin = useSessionPin(session.id);
   const unread = useSessionUnread(session.id);
-  const [mutedSessions, setSessionMuted] = useMutedSessionAlerts();
-  const muted = mutedSessions.has(session.id);
+  const muted = session.muted;
+  const mute = useSetSessionsMuted({
+    onSuccess: ({ reason }) => onWrite(reason),
+    onError: onWrite,
+  });
   const selection = useSessionSelected(session.id);
   const [draft, setDraft] = useState<string | null>(null);
   // The projects are read, not subscribed to: the move pane is the one thing
@@ -245,7 +248,7 @@ export function SessionRow({
             unread={unread.unread}
             onUnreadChange={unread.setUnread}
             muted={muted}
-            onMutedChange={(next) => setSessionMuted(session.id, next)}
+            onMutedChange={(next) => mute.mutate({ ids: [session.id], muted: next })}
             hidden={session.hidden}
             onHiddenChange={(hidden) => visibility.mutate({ id: session.id, hidden })}
             onSelect={() => selection.pick('toggle')}
