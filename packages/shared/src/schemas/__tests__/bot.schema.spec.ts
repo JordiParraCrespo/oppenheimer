@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BOT_PROVIDER_PREFERENCE,
   BOT_PROVIDERS,
+  botModelContextWindow,
   decideBotApprovalSchema,
   namedBotApprovalDecision,
   preferredKeyedProvider,
@@ -32,5 +33,26 @@ describe('a decision on a Needs input card', () => {
   it('keeps a named decision whatever reach rides with it', () => {
     expect(named({ decision: 'stop', reach: 'tool' })).toBe('stop');
     expect(named({ decision: 'approve_always' })).toBe('approve_always');
+  });
+});
+
+describe('botModelContextWindow', () => {
+  // What breaks this: a ChatGPT sign-in turn given the API's larger window
+  // for the same model id, so it runs past what the ChatGPT backend takes.
+  it('reads the window of the provider the model runs on, not the model id alone', () => {
+    expect(botModelContextWindow('openai', 'gpt-6.2-sol')).toBe(922_000);
+    expect(botModelContextWindow('chatgpt', 'gpt-6.2-sol')).toBe(500_000);
+  });
+
+  // What breaks this: a bot left on its provider's default model folding
+  // within the fallback window because the default is looked up by no id.
+  it("reads the provider's default model when the bot names none", () => {
+    expect(botModelContextWindow('glm', null)).toBe(1_000_000);
+    expect(botModelContextWindow('gemini', null)).toBe(1_048_576);
+  });
+
+  it('knows no window for a model the catalog does not list', () => {
+    expect(botModelContextWindow('openai', 'gpt-6-luna')).toBeNull();
+    expect(botModelContextWindow('anthropic', null)).toBeNull();
   });
 });
