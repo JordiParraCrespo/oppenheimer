@@ -20,8 +20,9 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * session's (every session on the account moves it). The analytics read
  * splits a window's rise among the sessions that worked. A reading is a fact
  * with no later state, so the table is append-only (no `updatedAt`), and a
- * reading sent twice lands once on its key. Retention: 90 days, deleted by
- * the write path for the host it writes (`SessionMeterRepository`).
+ * reading sent twice lands once on its key. Retention: 400 days, past the
+ * longest range a read asks for, deleted by the write path for the host it
+ * writes (`SessionMeterRepository`).
  *
  * Access patterns and the index that serves each:
  *   Q1 upsert one bucket (session, source, hour, model|tool) → PK_session_token_usage / PK_session_tool_usage

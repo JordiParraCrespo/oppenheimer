@@ -4,7 +4,7 @@ import { DataSource, type EntityManager } from 'typeorm';
 import type { SessionMeterRepositoryPort } from './session-meter.repository.port';
 
 /** How long a plan window's readings are kept (the migration's header). */
-const PLAN_LIMIT_RETENTION = '90 days';
+const PLAN_LIMIT_RETENTION = '400 days';
 /** The most readings one write's retention pass deletes. */
 const PLAN_LIMIT_RETENTION_BATCH = 500;
 
