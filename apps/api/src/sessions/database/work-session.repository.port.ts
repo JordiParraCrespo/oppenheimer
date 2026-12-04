@@ -11,8 +11,11 @@ import type { SessionTurnFold } from '../domain/session-turn.policy';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
 import type { NewSessionEvent, WorkSessionEventEntity } from '../domain/work-session-event.entity';
 
-/** Built in the domain (`session-log-entry.factory.ts`); named here for the port's callers. */
-/** The list's keyset position and its wire format live in `session-list-cursor.policy.ts`. */
+/**
+ * Named here for the port's callers: `NewSessionEvent` is built in the domain
+ * (`session-log-entry.factory.ts`), and the list's keyset position and its wire
+ * format live in `session-list-cursor.policy.ts`.
+ */
 export type { NewSessionEvent, SessionListCursor };
 
 /**

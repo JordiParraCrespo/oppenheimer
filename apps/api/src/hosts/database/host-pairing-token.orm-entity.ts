@@ -38,8 +38,8 @@ export class HostPairingTokenOrmEntity {
   tokenHash!: string;
 
   /**
-   * F5's "source IP shown" is two columns, not one: where the token was minted
-   * and where it was spent are different facts, and a mismatch is the
+   * The source IP the owner is shown is two columns, not one: where the token
+   * was minted and where it was spent are different facts, and a mismatch is the
    * interesting one. `inet` rather than text so Postgres validates them.
    */
   @Column({ type: 'inet', nullable: true })

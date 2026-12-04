@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 /**
- * A turn has no step limit (since 2026-11-09), so what stops a
+ * A turn has no step limit, so what stops a
  * model that goes round in circles is this guard, on every turn, from
  * OpenClaw's tool-loop detection and its stop on repeated failures:
  *

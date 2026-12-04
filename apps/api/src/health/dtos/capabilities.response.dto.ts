@@ -53,4 +53,11 @@ export class CapabilitiesResponseDto implements ClientDeployment {
       "The page a visual's HTML runs in, on an origin of its own under the preview domain; the console frames it. `null` when no preview domain is configured.",
   })
   visual_frame_url!: string | null;
+
+  @ApiProperty({
+    example: 10,
+    description:
+      'How many minutes a live session sits quiet before the Inbox lists it as unattended (`SESSION_UNATTENDED_AFTER_MINUTES`, 10 by default).',
+  })
+  session_unattended_after_minutes!: number;
 }

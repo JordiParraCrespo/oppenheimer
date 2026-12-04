@@ -313,7 +313,6 @@ function count(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
 }
 
-/** A stored attachment, narrowed once; one the mapper did not write is dropped. */
 /**
  * The images a `show_image` call stored, narrowed once from the JSON its
  * data carried (a tool's data is strings only). Anything else reads as none,
@@ -333,6 +332,7 @@ export function toShownImages(raw: string | undefined): BotAttachment[] {
   );
 }
 
+/** A stored attachment, narrowed once; one the mapper did not write is dropped. */
 function toAttachment(raw: Record<string, unknown>): BotAttachment[] {
   const mimeType = BOT_IMAGE_MIME_TYPES.find((known) => known === raw.mimeType);
   if (!mimeType || typeof raw.id !== 'string') return [];

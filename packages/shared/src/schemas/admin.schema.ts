@@ -34,7 +34,7 @@ export const impersonateUserSchema = z.object({
   userId: z.string().uuid(),
 });
 
-// --- Body-only variants for the REST module (user id comes from the path) ---
+// Body-only variants for the REST module (user id comes from the path)
 
 export const adminCreateUserSchema = z.object({
   email: z.string().email(),

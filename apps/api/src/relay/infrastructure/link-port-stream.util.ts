@@ -150,7 +150,7 @@ export class LinkPortStream extends Duplex {
     return this.ready;
   }
 
-  // ---- what the runner says about this attachment
+  // what the runner says about this attachment
 
   private onOpened(): void {
     this.open = true;
@@ -181,7 +181,7 @@ export class LinkPortStream extends Duplex {
     this.destroy(new PortRefusedError(code, detail));
   }
 
-  // ---- Duplex
+  // Duplex
 
   override _read(): void {
     this.flushCredit();
@@ -207,7 +207,7 @@ export class LinkPortStream extends Duplex {
     done(error);
   }
 
-  // ---- what an http.Agent calls on a socket
+  // what an http.Agent calls on a socket
 
   setKeepAlive(): this {
     return this;

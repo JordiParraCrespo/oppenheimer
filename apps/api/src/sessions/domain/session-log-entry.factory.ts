@@ -238,7 +238,7 @@ export type SessionInteractionSource =
   | 'cloud-events'
   | 'cloud-transcript';
 
-/** Records conversation activity so the 30-minute idle timer resets. */
+/** Records conversation activity so the idle timer resets. */
 export function interactedEntry(
   idempotencyKey: string,
   source: SessionInteractionSource,

@@ -82,7 +82,7 @@ const QUEUE_REGISTRATIONS: readonly QueueRegistration[] = [
     defaultJobOptions: DURABLE_JOB_OPTIONS,
     stagedOnOutbox: true,
   },
-  // Checks whether a live session is still quiet at its 30-minute mark; generation-checked by activitySeq.
+  // Checks whether a live session is still quiet at its unattended threshold; generation-checked by activitySeq.
   {
     name: QUEUE_NAMES.SESSION_IDLE_CHECKS,
     defaultJobOptions: DURABLE_JOB_OPTIONS,

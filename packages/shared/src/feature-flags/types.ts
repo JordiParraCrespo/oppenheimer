@@ -86,9 +86,7 @@ export interface VariantFlagDefinition extends FlagDefinitionBase {
 
 export type FlagDefinition = BooleanFlagDefinition | VariantFlagDefinition;
 
-/* -------------------------------------------------------------------------- */
-/*                                  Targeting                                 */
-/* -------------------------------------------------------------------------- */
+// Targeting
 
 /**
  * What a condition can test. `segment` tests membership of a named segment
@@ -177,9 +175,7 @@ export interface FlagSegment {
   conditions: FlagCondition[];
 }
 
-/* -------------------------------------------------------------------------- */
-/*                                 Evaluation                                 */
-/* -------------------------------------------------------------------------- */
+// Evaluation
 
 export const FLAG_PLATFORMS = ['web', 'ios', 'android', 'server'] as const;
 export type FlagPlatform = (typeof FLAG_PLATFORMS)[number];

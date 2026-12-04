@@ -89,7 +89,7 @@ type PhaseRow = {
 };
 
 /**
- * The contract both forms draw from, as the 2026-10-03 frames have it. The
+ * The contract both forms draw from. The
  * notice form has no Reconnected card: once caught up its card goes and the
  * status bar says Reconnected; the banner says it in its own place.
  */

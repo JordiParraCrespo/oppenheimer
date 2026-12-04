@@ -196,7 +196,7 @@ export const SESSION_EVENT_KINDS = {
   /**
    * The person interacted with the session (typed into its terminal, sent a
    * cloud reply, or new cloud chat messages arrived). Payload `{ source }`.
-   * Resets the 30-minute idle clock without moving lifecycle or report state.
+   * Resets the idle clock without moving lifecycle or report state.
    */
   INTERACTED: 'session.interacted',
   /**
@@ -569,11 +569,6 @@ function observedStateOf(payload: unknown): AgentObservedState | null {
 }
 
 /**
- * Apply one event. Pure, total, and order-dependent only through the columns it
- * moves — an event the fold does not recognise still moves `lastEventAt`, because
- * "when did anything last happen here" is true of every entry.
- */
-/**
  * Whether a session's start can be tried again (`session.retry_requested`):
  * the one rule, which the retry asks before it writes and again under the
  * row's lock. Only a start that failed; and not a cloud task its vendor took
@@ -587,6 +582,11 @@ export function startCanBeRetried(
   return fold.state === 'failed' && !(place === 'cloud' && fold.agentSessionId);
 }
 
+/**
+ * Apply one event. Pure, total, and order-dependent only through the columns it
+ * moves — an event the fold does not recognise still moves `lastEventAt`, because
+ * "when did anything last happen here" is true of every entry.
+ */
 export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): SessionFold {
   const next: SessionFold = { ...fold, lastEventAt: event.occurredAt };
 
@@ -845,7 +845,7 @@ function withoutAgentFacts(fold: SessionFold): SessionFold {
   return fold;
 }
 
-/** Stamps conversation activity onto the fold: when the 30-minute quiet clock begins. */
+/** Stamps conversation activity onto the fold: when the quiet clock begins. */
 function markActivity(fold: SessionFold, event: SessionLogEntry): SessionFold {
   fold.lastActivityAt = event.occurredAt;
   fold.lastActivitySeq = event.seq;

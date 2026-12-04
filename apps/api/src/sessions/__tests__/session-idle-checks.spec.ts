@@ -1,5 +1,4 @@
 import type { EventEmitter2 } from '@nestjs/event-emitter';
-import { SESSION_UNATTENDED_AFTER_MS } from '@oppenheimer/shared/sessions';
 import { None, Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SessionCloudActivityDomainEventHandler } from '../application/event-handlers/session-cloud-activity.domain-event-handler';
@@ -45,18 +44,25 @@ function liveSession(minutesQuiet: number, extra: Array<[string, unknown, Date]>
   return session;
 }
 
+/** The deployment default (`SESSION_UNATTENDED_AFTER_MINUTES`). */
+const AFTER = 10;
+
 afterEach(() => {
   vi.useRealTimers();
 });
 
 describe('CheckSessionIdleCommandHandler', () => {
-  async function runCheck(session: WorkSessionEntity | null, activitySeq = 2) {
+  async function runCheck(
+    session: WorkSessionEntity | null,
+    activitySeq = 2,
+    afterMinutes = AFTER,
+  ) {
     const sessions = {
       findOneByIdForMachine: vi.fn().mockResolvedValue(session ? Some(session) : None),
     } as unknown as WorkSessionRepositoryPort;
     const events = { emitAsync: vi.fn().mockResolvedValue([]) } as unknown as EventEmitter2;
     const idleChecks: SessionIdleChecksPort = { schedule: vi.fn().mockResolvedValue(undefined) };
-    const handler = new CheckSessionIdleCommandHandler(sessions, idleChecks, events);
+    const handler = new CheckSessionIdleCommandHandler(sessions, idleChecks, events, afterMinutes);
     const fired = await handler.execute(
       new CheckSessionIdleCommand({
         sessionId: session?.id ?? 'none',
@@ -68,7 +74,7 @@ describe('CheckSessionIdleCommandHandler', () => {
   }
 
   it('emits SessionUnattendedDomainEvent when the session is still quiet at the scheduled epoch', async () => {
-    const session = liveSession(31);
+    const session = liveSession(11);
     const { fired, events, idleChecks } = await runCheck(session);
 
     expect(fired).toBe(true);
@@ -97,10 +103,10 @@ describe('CheckSessionIdleCommandHandler', () => {
 
   // Regression: when Postgres's clock leads the worker's clock by even a few ms,
   // the outbox claims the job early; rescheduling past the skew prevents losing the alert.
-  it('reschedules past clock skew when the job runs before the worker clock reaches 30 minutes', async () => {
+  it('reschedules past clock skew when the job runs before the worker clock reaches 10 minutes', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-03T18:00:00.000Z'));
-    const session = liveSession(29.95);
+    const session = liveSession(9.95);
     const { fired, events, idleChecks } = await runCheck(session);
 
     expect(fired).toBe(false);
@@ -113,8 +119,24 @@ describe('CheckSessionIdleCommandHandler', () => {
       activitySeq: 2,
     });
     expect(retryAt.getTime()).toBeGreaterThan(
-      (session.lastActivityAt?.getTime() ?? 0) + SESSION_UNATTENDED_AFTER_MS,
+      (session.lastActivityAt?.getTime() ?? 0) + AFTER * 60_000,
     );
+  });
+
+  // Regression: a check staged under a lower threshold was treated as clock skew,
+  // and the gap added again pushed the reminder far past the new threshold.
+  it('reschedules a check staged under a lower threshold for the current due time, not past it', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-03T18:00:00.000Z'));
+    const session = liveSession(11);
+    const { fired, events, idleChecks } = await runCheck(session, 2, 30);
+
+    expect(fired).toBe(false);
+    expect(events.emitAsync).not.toHaveBeenCalled();
+    const [, retryAt] = vi.mocked(idleChecks.schedule).mock.calls[0];
+    const dueAt = (session.lastActivityAt?.getTime() ?? 0) + 30 * 60_000;
+    expect(retryAt.getTime()).toBeGreaterThan(dueAt);
+    expect(retryAt.getTime()).toBeLessThanOrEqual(dueAt + 2_000);
   });
 
   it('drops checks without rescheduling when the session is missing or stopped', async () => {
@@ -153,22 +175,41 @@ describe('SessionCloudActivityDomainEventHandler', () => {
 });
 
 describe('SessionIdleCheckScheduledDomainEventHandler', () => {
-  it('schedules the delayed check for dueAt', async () => {
+  it('schedules the check for the start of the quiet period plus the configured threshold', async () => {
     const checks: SessionIdleChecksPort = { schedule: vi.fn().mockResolvedValue(undefined) };
-    const handler = new SessionIdleCheckScheduledDomainEventHandler(checks);
-    const dueAt = new Date(Date.now() + SESSION_UNATTENDED_AFTER_MS);
+    const handler = new SessionIdleCheckScheduledDomainEventHandler(checks, 25);
+    const quietSince = new Date('2026-12-03T18:00:00.000Z');
     const event = new SessionIdleCheckScheduledDomainEvent({
       aggregateId: 's1',
       organizationId: 'org-1',
       activitySeq: 4,
-      dueAt: dueAt.toISOString(),
+      quietSince: quietSince.toISOString(),
       reason: 'quiet',
     });
     await handler.handle(event);
     expect(checks.schedule).toHaveBeenCalledWith(
       { sessionId: 's1', organizationId: 'org-1', activitySeq: 4 },
-      dueAt,
+      new Date('2026-12-03T18:25:00.000Z'),
       event.metadata.correlationId,
+    );
+  });
+
+  // Regression: an outbox row staged before the deploy has only `dueAt`; reading it as
+  // `quietSince` gave NaN and dropped the check, so the reminder was never pushed.
+  it('still schedules an event staged before quietSince existed, at its dueAt', async () => {
+    const checks: SessionIdleChecksPort = { schedule: vi.fn().mockResolvedValue(undefined) };
+    const handler = new SessionIdleCheckScheduledDomainEventHandler(checks, 10);
+    await handler.handle({
+      aggregateId: 's1',
+      organizationId: 'org-1',
+      activitySeq: 4,
+      dueAt: '2026-12-03T18:30:00.000Z',
+      metadata: { correlationId: 'c1' } as SessionIdleCheckScheduledDomainEvent['metadata'],
+    });
+    expect(checks.schedule).toHaveBeenCalledWith(
+      { sessionId: 's1', organizationId: 'org-1', activitySeq: 4 },
+      new Date('2026-12-03T18:30:00.000Z'),
+      'c1',
     );
   });
 });

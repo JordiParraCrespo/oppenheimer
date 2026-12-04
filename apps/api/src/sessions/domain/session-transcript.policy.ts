@@ -13,13 +13,11 @@ import type {
 /** What a secret is replaced with. */
 export const REDACTED = '[redacted]';
 
-/**
- * Redaction is three tables and the scanners built from them, so the next
- * credential is a row, not another hand-ordered regex: shapes a secret
- * announces itself by, headers whose value is a credential, and words that
- * make a name's value secret. Shapes run first, so a known token inside a
- * header or an assignment is counted once.
- */
+// Redaction is three tables and the scanners built from them, so the next
+// credential is a row, not another hand-ordered regex: shapes a secret
+// announces itself by, headers whose value is a credential, and words that
+// make a name's value secret. Shapes run first, so a known token inside a
+// header or an assignment is counted once.
 
 /** Matches what a scanner already replaced, so a later one leaves it be. */
 const NOT_REDACTED = '(?!\\[redacted\\])';

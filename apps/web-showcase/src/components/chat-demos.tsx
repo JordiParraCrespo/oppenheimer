@@ -178,7 +178,7 @@ const icon = (Icon: React.ComponentType<{ className?: string }>, label: string) 
   </IconButton>
 );
 
-/* ── Transcript ──────────────────────────────────────────────────────────── */
+// Transcript
 
 function ChatTranscriptBody() {
   const [open, setOpen] = React.useState(true);
@@ -256,7 +256,7 @@ function ChatTranscriptBody() {
   );
 }
 
-/* ── Work and tools ──────────────────────────────────────────────────────── */
+// Work and tools
 
 function ChatWorkBody() {
   return (
@@ -342,7 +342,7 @@ function ChatWorkBody() {
   );
 }
 
-/* ── AI elements ─────────────────────────────────────────────────────────── */
+// AI elements
 
 /** A screenshot's stand-in: a gradient, so the tile shows a picture without an asset. */
 const SAMPLE_IMAGE = `data:image/svg+xml;utf8,${encodeURIComponent(
@@ -481,7 +481,7 @@ function ChatElementsBody() {
   );
 }
 
-/* ── Cards ───────────────────────────────────────────────────────────────── */
+// Cards
 
 function ChatCardsBody() {
   return (
@@ -665,7 +665,7 @@ function ProposedInstructions() {
   );
 }
 
-/* ── Dividers and status ─────────────────────────────────────────────────── */
+// Dividers and status
 
 function ChatStatusBody() {
   return (
@@ -749,7 +749,7 @@ function ChatStatusBody() {
   );
 }
 
-/* ── Above the composer ──────────────────────────────────────────────────── */
+// Above the composer
 
 function FakeField({ placeholder, stop }: { placeholder: string; stop?: boolean }) {
   return (
@@ -850,7 +850,7 @@ function ChatStackBody() {
   );
 }
 
-/* ── Decisions ───────────────────────────────────────────────────────────── */
+// Decisions
 
 const APPROVAL_CHOICES = [
   { label: 'Yes', description: 'Run it once', tone: 'primary' as const },
@@ -971,7 +971,7 @@ function ComposerApprovalDemo() {
   );
 }
 
-/* ── Composer extras ─────────────────────────────────────────────────────── */
+// Composer extras
 
 const LEVELS = [0.2, 0.35, 0.5, 0.3, 0.7, 0.9, 0.6, 0.4, 0.75, 0.55, 0.3, 0.45, 0.8, 0.65, 0.35, 0.5, 0.9, 0.7, 0.4, 0.25, 0.6, 0.85, 0.5, 0.3];
 
@@ -1071,7 +1071,7 @@ function ChatComposerExtrasBody() {
   );
 }
 
-/* ── Header, find and empty state ────────────────────────────────────────── */
+// Header, find and empty state
 
 const DEMO_TABS = {
   cancel: { agent: 'claude-code', attention: 'needs-you', working: false, name: 'Wire run cancel through the agent gateway' },

@@ -105,7 +105,7 @@ import {
  * JSON wrapping and no base64 — and nothing in this file describes them.
  */
 
-/* ------------------------------------------------------------------ runner → control plane, and the ack */
+// runner → control plane, and the ack
 
 /**
  * The most capabilities one `hello` may name. Far above what any runner names
@@ -296,14 +296,13 @@ export const RUNNER_CAPABILITIES = [
   /**
    * Answers `computer.act` with `computer.screen`: a bot looks at this host's
    * screen and uses its mouse and keyboard, when the person on the host turned
-   * that on with `runner computer on` (`product/design/bots/bots.md` §4.2,
-   * "Using a computer").
+   * that on with `runner computer on`.
    */
   'computer.use',
   /**
    * Answers `browser.act` with `browser.page`: a bot drives a browser of its
    * own on this host, when the person on the host turned that on with `runner
-   * browser on` (`product/design/bots/bots.md` §4.2, "Using a browser").
+   * browser on`.
    */
   'browser.use',
   /**
@@ -311,8 +310,7 @@ export const RUNNER_CAPABILITIES = [
    * answers with the snapshot its refs belong to and which controls submit
    * something consequential, a ref from another snapshot or one whose control
    * changed is refused, a plain click on a consequential control is refused,
-   * and a submit clicks only once the page still shows what was approved
-   * (`product/design/bots/bots.md` §4.2, "Signing in and submitting").
+   * and a submit clicks only once the page still shows what was approved.
    */
   'browser.verified',
   /**
@@ -339,8 +337,7 @@ export const RUNNER_CAPABILITIES = [
   'session.window.agent',
   /**
    * Answers `host.settings.set` with `host.settings`: a bot turns this host's
-   * browser, screen or exec policy on or off when the person asked it to
-   * (`product/design/bots/bots.md` §4.2, "The host's switches").
+   * browser, screen or exec policy on or off when the person asked it to.
    */
   'host.settings',
   /**
@@ -404,9 +401,9 @@ export const helloSchema = z.object({
    * version does. The control plane sends one of these only to a runner that
    * named it, so an older runner is refused up front instead of logging a
    * frame it does not know while the console waits for a paste that never
-   * comes. Absent is none.
+   * comes. Absent is none. Open-ended on purpose; read through
+   * `knownCapabilities`.
    */
-  /** Open-ended on purpose; read through `knownCapabilities`. */
   capabilities: z.array(z.string().min(1).max(64)).max(HELLO_CAPABILITIES_MAX).default([]),
 });
 
@@ -528,7 +525,7 @@ export const eventsAckSchema = z.object({
 
 export type EventsAckMessage = z.infer<typeof eventsAckSchema>;
 
-/* ------------------------------------------------------------------ control plane → runner */
+// control plane → runner
 
 /**
  * Launch a session: the directories to make, the repositories to check out, and
@@ -1145,8 +1142,8 @@ export const HOST_EXEC_ALLOW_MAX = 32;
 const hostExecAllowEntrySchema = z.string().min(1).max(1_024).regex(/^\S+$/);
 
 /**
- * Change what this host lets bots do, when the person asked a bot to
- * (`product/design/bots/bots.md` §4.2, "The host's switches"): the same
+ * Change what this host lets bots do, when the person asked a bot to:
+ * the same
  * files `runner browser`, `runner computer` and `runner exec` write. Each
  * field is optional and only a field that is given changes: `browser` and
  * `computer` turn those `on` or `off`, `execMode` sets the exec mode, and
@@ -1368,8 +1365,8 @@ const computerCoordinate = () => z.number().int().min(0).max(COMPUTER_SCREEN_MAX
 const computerScroll = () => z.number().int().min(-COMPUTER_SCROLL_MAX).max(COMPUTER_SCROLL_MAX);
 
 /**
- * Use this host's screen, mouse and keyboard, for a bot
- * (`product/design/bots/bots.md` §4.2, "Using a computer"). The runner
+ * Use this host's screen, mouse and keyboard, for a bot.
+ * The runner
  * does `action`, lets the screen settle, and answers with what the screen
  * shows:
  *
@@ -1488,8 +1485,8 @@ export const BROWSER_SUBMIT_OUTCOMES = ['confirmed', 'unconfirmed'] as const;
 export type BrowserSubmitOutcome = (typeof BROWSER_SUBMIT_OUTCOMES)[number];
 
 /**
- * Drive a browser of the bot's own on this host
- * (`product/design/bots/bots.md` §4.2, "Using a browser"). `browser`
+ * Drive a browser of the bot's own on this host.
+ * `browser`
  * names it: one per bot, started on its first `open` with a profile of its
  * own under the runner home, never the person's. The runner does `action`
  * and answers with the page:
@@ -1718,7 +1715,7 @@ export const credentialsRevokeSchema = z.object({
 
 export type CredentialsRevokeMessage = z.infer<typeof credentialsRevokeSchema>;
 
-/* ------------------------------------------------------------------ handshake and outcomes */
+// handshake and outcomes
 
 /**
  * The control plane's answer to `hello`, and the first thing the runner reads
@@ -1788,7 +1785,7 @@ export const attachmentClosedSchema = z.object({
 
 export type AttachmentClosedMessage = z.infer<typeof attachmentClosedSchema>;
 
-/* ------------------------------------------------------------------ the direct path (`product/design/runner/direct-terminal-path.md`) */
+// the direct path
 
 /**
  * An SDP blob, offer or answer, with every ICE candidate in it (no trickle).
@@ -1852,7 +1849,7 @@ export const attachmentPathSchema = z.object({
 
 export type AttachmentPathMessage = z.infer<typeof attachmentPathSchema>;
 
-/* ------------------------------------------------------------------ the chat view (0.7) */
+// the chat view (0.7)
 
 /**
  * A slash command the session's agent takes, for the chat composer's `/`
@@ -1967,7 +1964,7 @@ export const attachmentHistoryPageSchema = z.object({
 
 export type AttachmentHistoryPageMessage = z.infer<typeof attachmentHistoryPageSchema>;
 
-/* ------------------------------------------------------------------ the union */
+// the union
 
 /**
  * Every control message on the link, discriminated by `type`.

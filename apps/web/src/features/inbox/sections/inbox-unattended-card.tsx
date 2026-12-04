@@ -10,8 +10,8 @@ import type { InboxCopy } from '@/features/inbox/lib/inbox-copy';
 import { InboxReplyHere } from '@/features/inbox/sections/inbox-reply-here';
 
 /**
- * A session whose turn ended thirty minutes ago and that has sat at its
- * prompt since, read or not, with two ways to move it forward. Reply here
+ * A session left quiet past the deployment's threshold since its last activity
+ * (a turn ending, a prompt), read or not, with two ways to move it forward. Reply here
  * opens the session on the card, streamed as its own page draws it (its chat
  * and its terminal), so you see what it did and answer it without leaving
  * the Inbox. While it is open the card holds the deck

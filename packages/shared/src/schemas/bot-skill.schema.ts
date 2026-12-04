@@ -83,12 +83,6 @@ export const BOT_BUILT_IN_COMMANDS = ['goal', 'usage', 'loop', 'schedule'] as co
 export type BotBuiltInCommand = (typeof BOT_BUILT_IN_COMMANDS)[number];
 
 /**
- * `skill` is the generic entry point and each built-in, command or skill, is
- * the product's, so no skill may take one as its own name. A skill saved under one before it
- * was reserved keeps its row and stays the bot's to use, but its `/<name>`
- * runs the built-in.
- */
-/**
  * The skills Oppenheimer gives every bot (the API's `BOT_BUILT_IN_SKILLS`):
  * `oppenheimer` reads Oppenheimer's own guide before the bot answers a
  * question about Oppenheimer, which the bot uses unasked and the person does
@@ -201,6 +195,12 @@ export function builtInSkillsBeside<BuiltIn extends { name: string }>(
   return builtIns.filter((skill) => !own.some((mine) => mine.name === skill.name));
 }
 
+/**
+ * `skill` is the generic entry point and each built-in, command or skill, is
+ * the product's, so no skill may take one as its own name. A skill saved under one before it
+ * was reserved keeps its row and stays the bot's to use, but its `/<name>`
+ * runs the built-in.
+ */
 export const BOT_SKILL_RESERVED_NAMES = [
   'skill',
   ...BOT_BUILT_IN_COMMANDS,

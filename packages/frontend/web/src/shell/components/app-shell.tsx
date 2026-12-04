@@ -24,17 +24,6 @@ import { PageFrame } from './page-frame';
 import { TopBar } from './top-bar';
 
 /**
- * The authenticated chrome: sidebar, an optional 56px bar, ⌘K, and a content
- * column the route decides the shape of (`lib/pane.ts`): the page frame at
- * the measure it names, or the bare pane for a screen that owns it. An app's `_authenticated` route
- * decides who gets in and what the shell shows (its nav or its own sidebar
- * body, its brand row, its account-menu links), then mounts this around its
- * `Outlet`.
- *
- * The bar and the palette are the full chrome, and an app says whether it
- * wears them with `chrome` (`use-shell.ts` says why the console does not).
- */
-/**
  * While a screen lays an image under the pane (`data-pane-backdrop`), the page
  * bar's toggle and each control marked `data-pane-chrome` stand on a chip like
  * New session's project chip: the pane's ground, translucent and frosted, on
@@ -45,6 +34,17 @@ const PANE_BAR_CHIP =
 const PANE_CHROME_CHIP =
   '[&:has([data-pane-backdrop])_[data-pane-chrome]]:rounded-sm [&:has([data-pane-backdrop])_[data-pane-chrome]]:bg-canvas-recessed/60 [&:has([data-pane-backdrop])_[data-pane-chrome]]:text-fg [&:has([data-pane-backdrop])_[data-pane-chrome]]:backdrop-blur-md';
 
+/**
+ * The authenticated chrome: sidebar, an optional 56px bar, ⌘K, and a content
+ * column the route decides the shape of (`lib/pane.ts`): the page frame at
+ * the measure it names, or the bare pane for a screen that owns it. An app's `_authenticated` route
+ * decides who gets in and what the shell shows (its nav or its own sidebar
+ * body, its brand row, its account-menu links), then mounts this around its
+ * `Outlet`.
+ *
+ * The bar and the palette are the full chrome, and an app says whether it
+ * wears them with `chrome` (`use-shell.ts` says why the console does not).
+ */
 export function AppShell({ children, ...config }: ShellConfig & { children: ReactNode }) {
   const chrome = config.chrome ?? true;
   const [commandOpen, setCommandOpen] = useState(false);

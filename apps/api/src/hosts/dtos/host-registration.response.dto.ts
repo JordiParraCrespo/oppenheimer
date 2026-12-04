@@ -6,7 +6,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
  *
  * `fingerprint` is the **control plane's** key, not the host's: the runner pins
  * it at registration and refuses to speak to anything that cannot present it
- * afterwards (F6). The host's own fingerprint is something it computes locally
+ * afterwards, so a server answering at the same address cannot pose as the
+ * control plane. The host's own fingerprint is something it computes locally
  * and never needs told.
  */
 export class HostRegistrationResponseDto {

@@ -621,6 +621,9 @@ export type UpdateBotMemoryFactDto = z.infer<typeof updateBotMemoryFactSchema>;
 export const BOT_TURN_STATUSES = ['queued', 'running', 'completed', 'cancelled', 'failed'] as const;
 export type BotTurnStatus = (typeof BOT_TURN_STATUSES)[number];
 
+/** How long a turn's model may send nothing, while none of its tools runs, before the turn fails `stalled`. */
+export const BOT_TURN_IDLE_LIMIT_MS = 5 * 60_000;
+
 /**
  * Why a failed turn failed, as a kind the chat can act on: whether sending it
  * again can help, and what to do instead when it cannot. From Grok Bot's
@@ -637,8 +640,8 @@ export type BotTurnStatus = (typeof BOT_TURN_STATUSES)[number];
  *   (a tool output or file too large for the window); the provider refused
  *   nothing, and the same request fills it the same way.
  * - `time_limit`, `step_limit`: the turn ran past its time or its model
- *   round trips. Turns have had neither bound since 2026-11-09; older turns
- *   still carry them.
+ *   round trips. Turns have neither bound now, so a task can run for hours;
+ *   older turns still carry them.
  * - `stalled`: the model sent nothing for `BOT_TURN_IDLE_LIMIT_MS` while no
  *   tool ran; it usually passes.
  * - `loop`: the turn kept making calls that changed nothing, past what its
@@ -648,9 +651,6 @@ export type BotTurnStatus = (typeof BOT_TURN_STATUSES)[number];
  *   refused); ours, not the provider's, and sending it again may pass.
  * - `other`: none of these, or not known.
  */
-/** How long a turn's model may send nothing, while none of its tools runs, before the turn fails `stalled`. */
-export const BOT_TURN_IDLE_LIMIT_MS = 5 * 60_000;
-
 export const BOT_TURN_FAILURES = [
   'rate_limit',
   'usage_limit',
@@ -1037,7 +1037,7 @@ export interface BotGoalEvent {
   objective: string;
   /** For `continued`, which continuation this is; otherwise how many ran. */
   step: number;
-  /** The goal's limit of continuations; null for a goal with none (every goal since 2026-11-09). */
+  /** The goal's limit of continuations; null for a goal with none (every new goal: it runs until the bot says it is done). */
   limit: number | null;
   /**
    * Why: for `continued`, `met` and `impossible` the reviewer's reason in its
@@ -1109,7 +1109,7 @@ export const BOT_FOLLOW_UP_EVIDENCE_MAX = 500;
 
 /**
  * A bot checking back on something it delegated or waits on, from its own
- * `check_back` call (`product/design/bots/bot-subscriptions.md` §7.3): one line opening the
+ * `check_back` call: one line opening the
  * turn of each look. A chain is the looks at one follow-up, step 0 first,
  * named by the follow-up's id; a look staged before follow-ups were
  * rows is named by the turn that set it.
@@ -1199,7 +1199,7 @@ export interface BotGoal {
   id: string;
   objective: string;
   continuations: number;
-  /** Its limit of continuations; null when it has none (every goal since 2026-11-09). */
+  /** Its limit of continuations; null when it has none (every new goal: it runs until the bot says it is done). */
   limit: number | null;
   /** The tokens its turns have spent, and its budget; null when it has none. */
   tokensUsed: number;

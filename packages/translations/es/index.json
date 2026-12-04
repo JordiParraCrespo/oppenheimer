@@ -1365,7 +1365,7 @@
       "pinnedOnly": "Solo fijadas",
       "showHidden": "Mostrar sesiones ocultas",
       "unattended": "Aviso de inactividad",
-      "unattendedAfter": "30 min",
+      "unattendedAfter": "{{count}} min",
       "newProject": "Nuevo proyecto…",
       "allStatuses": "Todos los estados",
       "statuses": {
@@ -4499,8 +4499,12 @@
     },
     "unattended": {
       "short": "{{name}} espera para seguir adelante",
-      "title": "{{name}} lleva más de 30 minutos inactiva",
-      "body": "Su turno terminó hace más de 30 minutos y espera desde entonces. Responde aquí para ver lo que hizo y darle el siguiente paso, o abre la sesión.",
+      "title_one": "{{name}} lleva más de {{count}} minuto inactiva",
+      "title_other": "{{name}} lleva más de {{count}} minutos inactiva",
+      "title_many": "{{name}} lleva más de {{count}} minutos inactiva",
+      "body_one": "Su turno terminó hace más de {{count}} minuto y espera desde entonces. Responde aquí para ver lo que hizo y darle el siguiente paso, o abre la sesión.",
+      "body_other": "Su turno terminó hace más de {{count}} minutos y espera desde entonces. Responde aquí para ver lo que hizo y darle el siguiente paso, o abre la sesión.",
+      "body_many": "Su turno terminó hace más de {{count}} minutos y espera desde entonces. Responde aquí para ver lo que hizo y darle el siguiente paso, o abre la sesión.",
       "reply": "Responder aquí",
       "hideReply": "Ocultar respuesta",
       "chat": "{{name}}, en directo"

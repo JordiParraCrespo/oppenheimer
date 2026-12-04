@@ -6,7 +6,7 @@ import { WORKSPACE_EVENT_BUS } from '../../workspace-events.di-tokens';
 import type { WorkspaceEventBusPort } from '../workspace-event-bus.port';
 
 /**
- * A session's row moved, or crossed its 30-minute unattended threshold: tell
+ * A session's row moved, or crossed its unattended threshold: tell
  * its workspace's console so open tabs refresh right on time.
  */
 @Injectable()

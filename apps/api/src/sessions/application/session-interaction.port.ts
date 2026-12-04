@@ -1,7 +1,7 @@
 import type { SessionInteractionSource } from '../domain/session-log-entry.factory';
 
 /**
- * Records human or conversation activity against a session's 30-minute idle
+ * Records human or conversation activity against a session's idle
  * clock, throttled so terminal keystrokes and streaming cloud chat updates
  * never amplify writes.
  */

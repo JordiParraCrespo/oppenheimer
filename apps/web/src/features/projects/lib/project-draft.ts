@@ -28,7 +28,7 @@ export type ProjectBlock = 'name' | 'default';
 
 /**
  * When a project can be saved: a name, and a default among its repositories
- * whenever it holds any. A project may hold none (2026-10-14): it is a place
+ * whenever it holds any. A project may hold none: it is a place
  * for tasks, memory and sessions, and a folder or terminal session needs no
  * repository.
  */

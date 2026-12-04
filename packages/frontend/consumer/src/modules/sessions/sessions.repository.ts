@@ -175,7 +175,11 @@ function toEntity(data: SessionResponseDto): SessionEntity {
       : null,
     lastActivityAt: data.lastActivityAt ? new Date(data.lastActivityAt) : null,
     unattended: data.unattended
-      ? { key: data.unattended.key, since: new Date(data.unattended.since) }
+      ? {
+          key: data.unattended.key,
+          since: new Date(data.unattended.since),
+          afterMinutes: data.unattended.afterMinutes,
+        }
       : null,
   });
 }
