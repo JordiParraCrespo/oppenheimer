@@ -34,3 +34,12 @@ func (h agentHandoffs) Started(session string, window int) bool {
 	_, err := os.Stat(h.path(session, window))
 	return err == nil
 }
+
+// Forget removes the files of every window of a session that has ended, so
+// none outlives it.
+func (h agentHandoffs) Forget(session string) {
+	paths, _ := filepath.Glob(filepath.Join(h.dir, filepath.Base(session)+".*"))
+	for _, path := range paths {
+		_ = os.Remove(path)
+	}
+}

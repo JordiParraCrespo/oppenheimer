@@ -1320,6 +1320,9 @@ func (s *Service) discardFiles(id string) {
 	if s.files != nil {
 		_ = s.files.Discard(id)
 	}
+	if s.agentStarted != nil {
+		s.agentStarted.Forget(id)
+	}
 }
 
 // record stores what a command built (a new session, a changed list of

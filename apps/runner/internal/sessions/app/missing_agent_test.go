@@ -170,6 +170,14 @@ func (h handoffs) Started(session string, window int) bool {
 	return h[h.key(session, window)]
 }
 
+func (h handoffs) Forget(session string) {
+	for key := range h {
+		if strings.HasPrefix(key, session+".") {
+			delete(h, key)
+		}
+	}
+}
+
 // The agent landing on PATH is not the window starting it: the window may
 // still wait on the install's lock, or for its next look, and drops what is
 // typed until then. The regression: the console's card gave way, and a

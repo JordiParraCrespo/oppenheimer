@@ -32,3 +32,24 @@ func TestAHandoffStaysReadableUntilTheWindowsNextLaunch(t *testing.T) {
 		t.Fatal("a relaunched window still reads as started from its last launch")
 	}
 }
+
+// A session's handoffs go with it. The regression: every missing-agent
+// window ever started left its file in the run directory for good.
+func TestASessionsHandoffsGoWhenItEnds(t *testing.T) {
+	h := agentHandoffs{dir: t.TempDir()}
+	for _, at := range []struct {
+		session string
+		window  int
+	}{{"s-1", 0}, {"s-1", 2}, {"s-10", 0}} {
+		if err := os.WriteFile(h.Marker(at.session, at.window), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.Forget("s-1")
+	if h.Started("s-1", 0) || h.Started("s-1", 2) {
+		t.Fatal("an ended session's handoffs are still there")
+	}
+	if !h.Started("s-10", 0) {
+		t.Fatal("ending s-1 took another session's handoff with it")
+	}
+}

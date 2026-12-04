@@ -480,4 +480,6 @@ type AgentHandoffs interface {
 	// launch. It keeps saying so until the next launch: a read never takes
 	// the answer away.
 	Started(session string, window int) bool
+	// Forget drops every handoff of a session that has ended.
+	Forget(session string)
 }
