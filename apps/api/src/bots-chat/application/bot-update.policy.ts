@@ -188,7 +188,6 @@ function describeChanges(input: UpdateBotsInput, plan: BotUpdatePlan): string[] 
   return changes;
 }
 
-/** What the tool answers once every bot is changed: each bot as it now stands. */
 /** A bot whose write failed after the plan passed, and why. */
 export interface BotUpdateFailure {
   bot: BotEntity;

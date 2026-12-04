@@ -41,11 +41,9 @@ import type { NewSessionDraft } from './new-session-draft';
 // package; re-exported so the chips beside this file read one vocabulary.
 export { parseRepositoryKey, repositoryKey } from '@oppenheimer/frontend-consumer';
 
-/**
- * Entities in, option shapes out. Nothing here renders, and nothing here
- * fetches: this is the one place that knows both the console's vocabulary and
- * the design system's, so a picker cannot drift from what the API answered.
- */
+// Entities in, option shapes out. Nothing here renders, and nothing here
+// fetches: this is the one place that knows both the console's vocabulary and
+// the design system's, so a picker cannot drift from what the API answered.
 
 /**
  * The rows a picker's search leaves: the label, the second line and the hidden

@@ -1,5 +1,5 @@
 /**
- * The host's public key, for sealing something to it (F7): an installation
+ * The host's public key, for sealing something to it: an installation
  * token on `credentials.grant` is encrypted so only the runner holding the
  * private half can read it, and the relay never sees it in the clear after
  * minting.

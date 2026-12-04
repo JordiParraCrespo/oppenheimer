@@ -125,7 +125,7 @@ export function loadCases() {
   };
 }
 
-// ---- validate: each fixture is a real test of the brief ---------------------
+// validate: each fixture is a real test of the brief
 
 /** What is wrong with the cases, without an agent or a worktree. */
 export function validateCases(cases, { exists = (path) => existsSync(join(ROOT, path)) } = {}) {
@@ -192,7 +192,7 @@ export function validateCases(cases, { exists = (path) => existsSync(join(ROOT, 
   return problems;
 }
 
-// ---- grade -------------------------------------------------------------------
+// grade
 
 /** The reviewer's JSON block: the last fenced `json` block, or the whole answer. */
 export function parseReview(text) {
@@ -253,7 +253,7 @@ export function summarise(entries) {
   };
 }
 
-// ---- agent -------------------------------------------------------------------
+// agent
 
 /** A worktree at `ref` with the cases' base committed, then the cases as one commit. */
 function prepare(dir, ref, members, commit) {

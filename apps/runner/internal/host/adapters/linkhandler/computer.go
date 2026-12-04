@@ -1,7 +1,7 @@
 package linkhandler
 
-// `computer.act`: a bot using this host's screen, mouse and keyboard (25
-// §4.2, "Using a computer"), through the host service, which reads this
+// `computer.act`: a bot using this host's screen, mouse and keyboard,
+// through the host service, which reads this
 // host's own setting first. Answered with `computer.screen`, or
 // `command.failed` with a COMPUTER_* code.
 

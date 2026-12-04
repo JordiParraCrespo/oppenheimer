@@ -41,7 +41,7 @@ import {
 const snapshotField = z.string().regex(BROWSER_SNAPSHOT_PATTERN);
 
 /**
- * Using a browser (`product/design/bots/bots.md` §4.2, "Using a browser"): a bot drives a
+ * Using a browser: a bot drives a
  * browser of its own on one of the owner's hosts. It reads a page as a list
  * of what can be acted on, each with a ref, acts on a ref, and gets a picture
  * of the page when its model reads images. It reaches outside Oppenheimer,
@@ -161,8 +161,7 @@ export class BotBrowserToolsFactory implements BotToolArea {
    * submit there: every call is a card of its own, under every preset, Full
    * access included, and no "always" makes the next one run. The card shows
    * the control and the details it commits to, and the host presses it only
-   * while the page still shows them, on the page state the bot read
-   * (`product/design/bots/bots.md` §4.2, "Signing in and submitting").
+   * while the page still shows them, on the page state the bot read.
    */
   private submitInBrowser(): BotToolDefinition {
     const text = z.string().trim().min(1).max(BROWSER_SUBMIT_TEXT_MAX);

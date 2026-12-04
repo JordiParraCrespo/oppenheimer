@@ -67,6 +67,9 @@ const ENGINE_EFFORTS: readonly string[] = ['low', 'medium', 'high', 'xhigh', 'ma
 /** What a turn is run with, but the abort signal, the scratch directory and the steering its runner owns. */
 export type BotTurnContext = Omit<BotTurnRequest, 'signal' | 'scratchDir' | 'steering'>;
 
+/** A turn ready to run, and the credential it runs on, which a refusal for credit reports (`TurnCredentialsPort.spent`). */
+export type ResolvedBotTurn = BotTurnShape<BotTurnContext> & { credential: TurnCredential };
+
 /**
  * Everything a turn needs, read when it starts: the bot as it is now (its
  * soul, instructions and memory become the system prompt, the same from turn
@@ -83,9 +86,6 @@ export type BotTurnContext = Omit<BotTurnRequest, 'signal' | 'scratchDir' | 'ste
  * provider refusing the account reads nothing and ends at once
  * (`bot-provider-hold.policy.ts`).
  */
-/** A turn ready to run, and the credential it runs on, which a refusal for credit reports (`TurnCredentialsPort.spent`). */
-export type ResolvedBotTurn = BotTurnShape<BotTurnContext> & { credential: TurnCredential };
-
 @Injectable()
 export class BotTurnContextResolver {
   constructor(
@@ -284,12 +284,6 @@ export class BotTurnContextResolver {
   }
 
   /**
-   * The owner's hosts, or null when the hosts module refuses to say: the
-   * turn still runs, and the turn context says the hosts are unknown rather than
-   * that there are none. Anything else the read throws is a fault, and
-   * fails the turn like any other.
-   */
-  /**
    * What the bot's owner wrote about themselves in Settings → Memory, or
    * nothing: a bot with no owner has nobody to read about.
    */
@@ -298,6 +292,12 @@ export class BotTurnContextResolver {
     return (await this.people.find(organizationId, ownerId)).about;
   }
 
+  /**
+   * The owner's hosts, or null when the hosts module refuses to say: the
+   * turn still runs, and the turn context says the hosts are unknown rather than
+   * that there are none. Anything else the read throws is a fault, and
+   * fails the turn like any other.
+   */
   private async hostsOf(owner: AccessScope | null, turnId: string): Promise<OwnerHost[] | null> {
     if (!owner) return null;
     try {

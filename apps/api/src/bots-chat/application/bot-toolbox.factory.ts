@@ -347,7 +347,7 @@ function nudging(tools: readonly BotEngineTool[], nudge: BotSkillNudge): BotEngi
 }
 
 /**
- * The tools never left waiting behind the tool search (2026-11-23): the
+ * The tools never left waiting behind the tool search: the
  * bot's own (memory, skills, questions, notices), which it reaches for
  * unprompted, and every tool a built-in skill's steps call. An eval found a
  * bot that read `watch-inbox` and skipped its first step, the check with

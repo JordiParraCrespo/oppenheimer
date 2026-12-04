@@ -81,8 +81,8 @@ export const SessionErrors = {
    * makes a worktree (and keeps a clone) per checkout, at create only: a create
    * takes up to `MAX_SESSION_CHECKOUTS`, capped by its schema, and the wire has
    * no frame that adds one to a running session, so a later add is refused
-   * before a row is written rather than recorded and never made. The code dates
-   * from the one-repository MVP; the create bound was raised on 2026-10-26.
+   * before a row is written rather than recorded and never made. The name
+   * dates from when a session had one repository and a second was too many.
    */
   TOO_MANY_REPOSITORIES: {
     code: 'SESSIONS_010',

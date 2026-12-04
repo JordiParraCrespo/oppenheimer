@@ -37,6 +37,26 @@ const GLYPHS: Record<Exclude<SessionGlyph, 'vendor'>, ReactNode> = {
 };
 
 /**
+ * What the row says in its age's place, first match wins: a delete the host
+ * refused, a delete under way, the eye of a hidden session, then the bell of
+ * one whose notifications the reader muted. A deleted row back in the list is
+ * never back as it was (`useCloseSession`).
+ */
+function rowStatus(session: SessionEntity, muted: boolean, t: TFunction): ReactNode {
+  if (session.closeRefusal) return t('sessions.sidebar.notDeleted');
+  if (session.isClosing) return t('sessions.sidebar.deleting');
+  if (session.hidden) {
+    return <EyeOff role="img" aria-label={t('sessions.sidebar.hidden')} className="size-3.5" />;
+  }
+  if (muted) {
+    return (
+      <BellOff role="img" aria-label={t('sessions.sidebar.mutedLabel')} className="size-3.5" />
+    );
+  }
+  return undefined;
+}
+
+/**
  * The age is derived on render: `compactAge` returns unit and count, the words
  * are ours to translate, and `null` ("less than a minute") stays blank as in
  * the artboard.
@@ -67,26 +87,6 @@ const GLYPHS: Record<Exclude<SessionGlyph, 'vendor'>, ReactNode> = {
  * first if it was not. Otherwise a right-click opens the row's menu at its
  * ellipsis.
  */
-/**
- * What the row says in its age's place, first match wins: a delete the host
- * refused, a delete under way, the eye of a hidden session, then the bell of
- * one whose notifications the reader muted. A deleted row back in the list is
- * never back as it was (`useCloseSession`).
- */
-function rowStatus(session: SessionEntity, muted: boolean, t: TFunction): ReactNode {
-  if (session.closeRefusal) return t('sessions.sidebar.notDeleted');
-  if (session.isClosing) return t('sessions.sidebar.deleting');
-  if (session.hidden) {
-    return <EyeOff role="img" aria-label={t('sessions.sidebar.hidden')} className="size-3.5" />;
-  }
-  if (muted) {
-    return (
-      <BellOff role="img" aria-label={t('sessions.sidebar.mutedLabel')} className="size-3.5" />
-    );
-  }
-  return undefined;
-}
-
 export function SessionRow({
   session,
   now,

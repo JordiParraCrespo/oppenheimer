@@ -57,10 +57,6 @@ declare module '@tanstack/react-router' {
   }
 }
 
-/**
- * The innermost match that declares a pane wins, so a layout route can set one
- * for its whole subtree and a single screen can still override it.
- */
 /** Whether a route in the chain goes without the sidebar, so the shell draws none. */
 export function screenHasNoSidebar(
   matches: readonly { staticData: { sidebar?: 'none' } }[],
@@ -80,6 +76,10 @@ export function screenOwnsBar(matches: readonly { staticData: { bar?: 'own' } }[
   return matches.some((match) => match.staticData.bar === 'own');
 }
 
+/**
+ * The innermost match that declares a pane wins, so a layout route can set one
+ * for its whole subtree and a single screen can still override it.
+ */
 export function resolveContentPane(
   matches: readonly { staticData: { pane?: PaneDeclaration }; search?: unknown }[],
 ): ContentPane {

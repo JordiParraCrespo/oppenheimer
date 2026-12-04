@@ -426,11 +426,6 @@ export class BotSelfToolsFactory implements BotToolArea {
   }
 
   /**
-   * This chat's past messages, searched: a turn reads a token budget of history
-   * and a summary of the rest, so what fell out of both is found here, in the
-   * person's and the bot's own words.
-   */
-  /**
    * A reaction to the person's message, as a person leaves one: shown on
    * their bubble in the console chat, and on Slack and WhatsApp on the
    * message there (`ReactAsBotCommandHandler`). Where it cannot land, the
@@ -471,6 +466,11 @@ export class BotSelfToolsFactory implements BotToolArea {
     });
   }
 
+  /**
+   * This chat's past messages, searched: a turn reads a token budget of history
+   * and a summary of the rest, so what fell out of both is found here, in the
+   * person's and the bot's own words.
+   */
   private searchChat(): BotToolDefinition {
     return defineBotTool({
       name: 'search_chat',

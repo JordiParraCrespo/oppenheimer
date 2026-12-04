@@ -1,7 +1,7 @@
 package linkhandler
 
 // `host.settings.set`: a bot changes this host's browser, screen or exec
-// switch because the person asked it to (product/design/bots/bots.md §4.2, "The host's switches"),
+// switch because the person asked it to,
 // writing the same files `runner browser`, `runner computer` and `runner
 // exec` do; and the control plane sends the account's "Show sessions in the
 // Claude app" as remoteControl, at each hello and when it changes. Answered

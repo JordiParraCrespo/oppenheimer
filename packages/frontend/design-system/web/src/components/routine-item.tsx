@@ -25,9 +25,8 @@ import { useSortableControl } from './drag';
  * hover, focus or while open (`menuOpen`), hiding the meta while it shows.
  *
  * `RoutineRun` rows list a routine's last runs under it: a state dot, the
- * run's title, and its age. The 2026-10-03 frames stop expanding them in the
- * sidebar (the dot and the menu took their place); they stay while the
- * console still draws them.
+ * run's title, and its age. The sidebar no longer expands them (the dot and
+ * the menu took their place); they stay while the console still draws them.
  */
 function RoutineItem({
   name,

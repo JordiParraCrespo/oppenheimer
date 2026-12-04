@@ -49,7 +49,6 @@ export { BotFacePicker } from './components/bot-face-picker';
 export { BotFaceItem, BotFaces } from './components/bot-faces';
 export { BotItem, BotItemSkeleton, BotList, SortableBotItem } from './components/bot-item';
 export type { BrandGlyphName } from './components/brand-glyph';
-/* ── MVP design system ──────────────────────────────────────────────────── */
 export { BrandGlyph } from './components/brand-glyph';
 export { BrandMark } from './components/brand-mark';
 export type { ButtonProps } from './components/button';

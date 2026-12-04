@@ -93,6 +93,8 @@ export function plan(
   add('lint', 'API structure', 'pnpm', ['check:api-structure']);
   // What a model is told is prose in a module's prompt files, never a sentence in its code.
   add('lint', 'Prompt strings', 'pnpm', ['check:prompt-strings']);
+  // The comment standard (`.claude/skills/deslop/SKILL.md`): its five mechanical shapes.
+  add('lint', 'Comment standard', 'pnpm', ['check:comments']);
   add('lint', 'Feature flags', 'pnpm', ['check:flags']);
   // The agent git guard (`.agents/hooks/git-guard.mjs`): its policy, case by case.
   add('lint', 'Agent git guard', 'pnpm', ['check:hooks']);

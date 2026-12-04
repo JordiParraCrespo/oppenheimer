@@ -225,9 +225,7 @@ function bothNarrow({ dayOfMonth, dayOfWeek }: CronSpec): boolean {
   );
 }
 
-// ---------------------------------------------------------------------------
 // Words
-// ---------------------------------------------------------------------------
 
 export interface CronClock {
   readonly hour: number;
@@ -356,9 +354,7 @@ export function describeCron(expression: string): CronWords | null {
   };
 }
 
-// ---------------------------------------------------------------------------
 // English, for the API's bot tools and approval cards
-// ---------------------------------------------------------------------------
 
 const WEEKDAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS_EN = [

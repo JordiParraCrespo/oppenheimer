@@ -274,11 +274,6 @@ export function documentConflictRevision(error: unknown): number | null {
   return typeof revision === 'number' ? revision : null;
 }
 
-/**
- * One model provider as the workspace has it: whether a key is stored and its
- * last four characters, and whether a new bot starts on it. The key itself
- * never reaches the console.
- */
 /** One of a provider's stored keys: its last characters, and since when it is out of credit, if it is. */
 export class ModelProviderKeyEntity {
   constructor(
@@ -289,6 +284,11 @@ export class ModelProviderKeyEntity {
   ) {}
 }
 
+/**
+ * One model provider as the workspace has it: whether a key is stored and its
+ * last four characters, and whether a new bot starts on it. The key itself
+ * never reaches the console.
+ */
 export class ModelProviderEntity {
   constructor(
     public readonly provider: ModelProvider,

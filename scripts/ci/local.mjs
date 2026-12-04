@@ -89,7 +89,7 @@ function git(...gitArgs) {
   return execFileSync('git', gitArgs, { cwd: ROOT, encoding: 'utf8' }).trim();
 }
 
-// ------------------------------------------------------------------ selection
+// selection
 
 /** `affected.mjs`'s outputs, exactly as the workflow reads them. */
 function selection() {
@@ -129,7 +129,7 @@ function selection() {
   };
 }
 
-// ----------------------------------------------------------------------- run
+// run
 
 // The report names a commit, and the selection diffs commits: uncommitted
 // changes would be run but not selected for, or selected for but not in the
@@ -169,7 +169,7 @@ try {
 }
 const wall = Math.round((Date.now() - started) / 1000);
 
-// -------------------------------------------------------------------- report
+// report
 
 for (const job of skip)
   rows.push({ job, name: 'skipped with --skip', status: 'skipped', seconds: 0 });

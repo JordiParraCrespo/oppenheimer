@@ -3,7 +3,7 @@ import type { BotTurnEntity } from './bot-turn.entity';
 
 /**
  * A turn nobody asked for does not run into a provider that just refused the
- * bot's account (2026-11-15). Web PM's chat filled with "The Anthropic
+ * bot's account. Web PM's chat filled with "The Anthropic
  * account is out of quota or credit", one card per routine run and wake,
  * each a second long: a goal pauses and a loop stops on that failure, but a
  * routine or a subscription's wake queued the next turn regardless. Once a
