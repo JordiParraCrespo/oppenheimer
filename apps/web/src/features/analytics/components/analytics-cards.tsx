@@ -34,7 +34,7 @@ export function AnalyticsCards({ data, locale }: { data: Analytics; locale: stri
     );
 
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-3">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3">
       <StatCard
         label={t('analytics.cards.attended')}
         value={formatWorkTime(totals.attendedSeconds, locale)}

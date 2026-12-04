@@ -4636,7 +4636,7 @@
     },
     "period": "Del {{from}} al {{to}}, frente a los {{days}} días anteriores",
     "periodOneDay": "{{from}}, frente al día anterior",
-    "loadFailed": "No se han podido cargar las analíticas. Recarga la página para volver a intentarlo.",
+    "loadFailed": "No se han podido cargar las analíticas.",
     "empty": {
       "title": "Nada medido en este periodo",
       "description": "El tiempo cuenta mientras la página de una sesión está abierta delante de ti. Los tokens, modelos y herramientas aparecen cuando el runner de un host los envía. Elige un periodo más largo para ver trabajo anterior."

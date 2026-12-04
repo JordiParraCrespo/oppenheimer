@@ -54,8 +54,8 @@ export function AnalyticsCharts({ data, locale }: { data: Analytics; locale: str
           aria-label={t('analytics.time.title')}
         />
       </Panel>
-      <Panel title={t('analytics.tokens.title')} meta={<ChartLegend series={modelSeries} />}>
-        <span className="text-xs text-fg-muted">{t('analytics.tokens.meta')}</span>
+      <Panel title={t('analytics.tokens.title')} meta={t('analytics.tokens.meta')}>
+        <ChartLegend series={modelSeries} />
         <AreaChart
           series={modelSeries}
           points={weeklyPoints(labels, tokens)}

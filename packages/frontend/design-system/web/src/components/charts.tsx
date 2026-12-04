@@ -565,7 +565,7 @@ function AreaChart({
       }}
       xAxis={(hover, x) => (
         <div aria-hidden className="relative ml-10.5 h-4">
-          {points.map((p, i) => (
+          {points.map((p, i) => labelledPoint(i, points.length, hover) ? (
             <span
               key={p.label}
               className={cn(
@@ -577,13 +577,32 @@ function AreaChart({
             >
               {p.label}
             </span>
-          ))}
+          ) : null)}
         </div>
       )}
       className={className}
       aria-label={ariaLabel}
     />
   );
+}
+
+/**
+ * How many x labels a line or area chart draws at most. Its plot is often half
+ * a page wide, so a month of daily points labelled one by one overlaps into a
+ * smear; past this many the axis keeps an evenly spaced subset that always
+ * ends on the last point, and while the pointer is on the plot it shows only
+ * the hovered point's label.
+ */
+const MAX_LINE_LABELS = 8;
+
+function labelledPoint(index: number, count: number, hover: number | null): boolean {
+  if (count <= MAX_LINE_LABELS) return true;
+  if (hover !== null) return hover === index;
+  const stride = Math.ceil((count - 1) / (MAX_LINE_LABELS - 1));
+  const fromEnd = count - 1 - index;
+  // Counted back from the last point, so today is always labelled; the first
+  // point drops out when it would sit closer than a stride to its neighbour.
+  return fromEnd % stride === 0;
 }
 
 function RingChart({

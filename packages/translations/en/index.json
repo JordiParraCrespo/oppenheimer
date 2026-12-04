@@ -4537,7 +4537,7 @@
     },
     "period": "{{from}} to {{to}}, against the {{days}} days before",
     "periodOneDay": "{{from}}, against the day before",
-    "loadFailed": "Could not load analytics. Reload the page to try again.",
+    "loadFailed": "Could not load analytics.",
     "empty": {
       "title": "Nothing measured in this range",
       "description": "Time counts while a session's page is open in front of you. Tokens, models and tools appear once a host's runner reports them. Pick a longer range to see earlier work."

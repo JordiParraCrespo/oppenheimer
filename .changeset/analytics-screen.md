@@ -3,6 +3,7 @@
 "@oppenheimer/frontend-consumer": minor
 "@oppenheimer/frontend-web": minor
 "@oppenheimer/translations": minor
+"@oppenheimer/design-system-web": patch
 ---
 
 Analytics is a rail item: over today, 7, 30 or 90 days, your attended and
@@ -12,3 +13,5 @@ tokens by day, the models and tools they used, and where it went by
 project, task or session, each against the range before. `formatUsd` and
 the stats chart helpers move to the platform kit, with a new
 `formatWorkTime`.
+A line or area chart with more than eight points labels an evenly spaced
+subset of them, ending on the last.

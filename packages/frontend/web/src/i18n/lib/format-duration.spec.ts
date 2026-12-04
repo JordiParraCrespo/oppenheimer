@@ -101,5 +101,7 @@ describe('formatWorkTime', () => {
     expect(formatWorkTime(37 * 3600 + 5 * 60, 'en')).toBe('37h 05m');
     expect(formatWorkTime(12 * 60 + 59, 'en')).toBe('12m');
     expect(formatWorkTime(0, 'en')).toBe('0m');
+    // A whole hour is the axis's tick, which a 34px column cannot fit as "4h 00m".
+    expect(formatWorkTime(4 * 3600, 'en')).toBe('4h');
   });
 });

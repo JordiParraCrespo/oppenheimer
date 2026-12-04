@@ -32,7 +32,7 @@ export function AnalyticsSkeleton() {
   return (
     <div aria-busy className="contents">
       <LoadingStatus />
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3">
         {CARDS.map((key) => (
           <StatCard
             key={key}

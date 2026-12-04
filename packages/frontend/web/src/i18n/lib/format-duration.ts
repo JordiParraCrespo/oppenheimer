@@ -127,5 +127,6 @@ export function formatWorkTime(seconds: number, locale: string): string {
   const minutes = Math.max(0, Math.floor(seconds / 60));
   const hours = Math.floor(minutes / 60);
   if (!hours) return unit(locale, 'minute', minutes);
+  if (!(minutes % 60)) return unit(locale, 'hour', hours);
   return [unit(locale, 'hour', hours), unit(locale, 'minute', minutes % 60, true)].join(' ');
 }
