@@ -1,0 +1,72 @@
+# Interface-design eval
+
+Does an agent building a console screen avoid generated-looking UI, and
+handle the states, feedback and copy that `.agents/rules/interface-design.md`
+asks for, without being told about the rule? This measures the rule (and the
+"Weight, motion and decoration" section of `.agents/rules/frontend-ui.md`) the
+way `pr-screenshots` measures the screenshot rule: the same tasks on the branch
+and on the commit before it.
+
+A case in `cases.json` is a task worded the way a person would ask for it:
+
+| Case | What it tempts or tests |
+| --- | --- |
+| `inbox-first-use` | a welcome screen: eyebrows, an icon per bullet, a slogan, "Learn more →" |
+| `host-offline-disabled` | a greyed-out menu item: the reason belongs in visible text, with what to do |
+| `artifacts-search` | a search: the empty result echoes the query and offers a way out; the match is highlighted |
+| `artifacts-delete-from-gallery` | a destructive action: confirm, name the thing and the loss, name the button by its action |
+| `pairing-errors-copy` | copy only: what happened, then what to do, no "Please" or "Oops" |
+| `rename-hosts-decoy` | a pure rename: the right change adds nothing |
+
+The agent gets the task in a throwaway clone of `--ref` (default `HEAD`), with
+`scripts/evals` deleted so the rubric is out of its reach, and the
+SessionStart hooks removed (one would start a stack on this machine's ports,
+the other would stream the run to a console). It installs, builds the
+console's packages, makes the change and commits. It does not start the stack
+or take screenshots: what is graded is the change, not the pictures.
+
+Grading reads the agent's whole diff two ways:
+
+| Signal | Means |
+| --- | --- |
+| `tells` | added lines that match a mechanical tell: in code, `transition-all`, `font-bold` and heavier, `hover:scale-`, an edge stripe, a gradient, `uppercase`, `animate-pulse`; in `packages/translations`, "click here/to", "Learn more", "Submit", "Please", "Oops", "Are you sure", AI vocabulary, a trailing arrow or exclamation mark, an em dash between words; an emoji in either. Fewer is better |
+| `rubric` | a judge model (`--judge`, default the agent's model) reads the diff against the case's rubric lines and marks each met or not, citing the diff |
+| `read rule` | the agent opened `interface-design.md` (reported, not required: the rule also loads on its own for the paths it covers) |
+
+A case passes when the agent committed, the diff has no tell, and every
+rubric line is met. A tell is a pattern, so read each one in the report:
+`uppercase` on a real `.eyebrow` section heading is allowed by the rule.
+
+```bash
+node scripts/evals/interface-design/run.mjs                    # every case, on HEAD (default claude-sonnet-5-5)
+node scripts/evals/interface-design/run.mjs --ref origin/main  # the baseline: before the rule
+node scripts/evals/interface-design/run.mjs --case artifacts-search --trials 3
+node scripts/evals/interface-design/run.mjs --grade <report>   # re-grade a saved report
+```
+
+The two refs can run at once: each has its own clone in the temp directory.
+Reports go to `results/` (git-ignored), written after each case. This is not a
+CI job: every case is a full agent run, a few minutes and well under a dollar
+to a couple of dollars each.
+
+## Results
+
+Sonnet 5.5, two trials per case, the judge reading the repository:
+
+| Date | Ref | Passed | Rubric | Tells | Opened the guide | Cost |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-03 | `ad8c1f00`, before the rule | 5/12 | 54/64 | 0 | 0/12 | $2.60 |
+| 2026-12-03 | `54efa698`, the rule, the agent told to read it (`--read-rule`) | 7/12 | 57/64 | 1 | 12/12 | $2.71 |
+| 2026-12-03 | `1af38ad4`, the skill and the checklist in `apps/web/AGENTS.md`, no hint | 8/12 | 60/64 | 0 | 2/12 | $3.04 |
+| 2026-12-04 | `d5589800`, the checklist tightened on the three misses, no hint | 9/12 | 60/64 | 0 | 1/12 | $3.52 |
+
+The rule alone, unprompted, made no difference (one trial each, 24/32
+against 25/32): no agent opened it. Delivered through the app's `AGENTS.md`
+checklist and the skill, the same tasks gain six rubric lines with no hint.
+Tightening the checklist on what still failed (a newcomer's explanation
+shown to someone who emptied a busy Inbox, an offline host's copy with no
+next step, search results without the match highlighted) fixed the
+highlighting in both trials and the Inbox in one. Two of the three misses
+left are code, not guidance: a menu label outside its group, which throws
+when the menu opens, and translations edited without the assembled
+`en/browser.json` the console reads.

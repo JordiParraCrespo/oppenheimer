@@ -10,10 +10,10 @@ import { cloudProviderLabel, type SessionEntity } from '@oppenheimer/frontend-co
 import {
   useAcknowledgeSessionReport,
   useMoveSession,
-  useMutedSessionAlerts,
   useProjectsSnapshot,
   useRenameSession,
   useSetSessionHidden,
+  useSetSessionsMuted,
 } from '@oppenheimer/frontend-consumer/react';
 import { compactAge, notifySuccess } from '@oppenheimer/frontend-web';
 import { Link, useRouterState } from '@tanstack/react-router';
@@ -35,6 +35,26 @@ const GLYPHS: Record<Exclude<SessionGlyph, 'vendor'>, ReactNode> = {
   cloud: <Cloud />,
   branch: undefined,
 };
+
+/**
+ * What the row says in its age's place, first match wins: a delete the host
+ * refused, a delete under way, the eye of a hidden session, then the bell of
+ * one whose notifications the reader muted. A deleted row back in the list is
+ * never back as it was (`useCloseSession`).
+ */
+function rowStatus(session: SessionEntity, muted: boolean, t: TFunction): ReactNode {
+  if (session.closeRefusal) return t('sessions.sidebar.notDeleted');
+  if (session.isClosing) return t('sessions.sidebar.deleting');
+  if (session.hidden) {
+    return <EyeOff role="img" aria-label={t('sessions.sidebar.hidden')} className="size-3.5" />;
+  }
+  if (muted) {
+    return (
+      <BellOff role="img" aria-label={t('sessions.sidebar.mutedLabel')} className="size-3.5" />
+    );
+  }
+  return undefined;
+}
 
 /**
  * The age is derived on render: `compactAge` returns unit and count, the words
@@ -67,26 +87,6 @@ const GLYPHS: Record<Exclude<SessionGlyph, 'vendor'>, ReactNode> = {
  * first if it was not. Otherwise a right-click opens the row's menu at its
  * ellipsis.
  */
-/**
- * What the row says in its age's place, first match wins: a delete the host
- * refused, a delete under way, the eye of a hidden session, then the bell of
- * one whose notifications the reader muted. A deleted row back in the list is
- * never back as it was (`useCloseSession`).
- */
-function rowStatus(session: SessionEntity, muted: boolean, t: TFunction): ReactNode {
-  if (session.closeRefusal) return t('sessions.sidebar.notDeleted');
-  if (session.isClosing) return t('sessions.sidebar.deleting');
-  if (session.hidden) {
-    return <EyeOff role="img" aria-label={t('sessions.sidebar.hidden')} className="size-3.5" />;
-  }
-  if (muted) {
-    return (
-      <BellOff role="img" aria-label={t('sessions.sidebar.mutedLabel')} className="size-3.5" />
-    );
-  }
-  return undefined;
-}
-
 export function SessionRow({
   session,
   now,
@@ -110,8 +110,11 @@ export function SessionRow({
   });
   const pin = useSessionPin(session.id);
   const unread = useSessionUnread(session.id);
-  const [mutedSessions, setSessionMuted] = useMutedSessionAlerts();
-  const muted = mutedSessions.has(session.id);
+  const muted = session.muted;
+  const mute = useSetSessionsMuted({
+    onSuccess: ({ reason }) => onWrite(reason),
+    onError: onWrite,
+  });
   const selection = useSessionSelected(session.id);
   const [draft, setDraft] = useState<string | null>(null);
   // The projects are read, not subscribed to: the move pane is the one thing
@@ -245,7 +248,7 @@ export function SessionRow({
             unread={unread.unread}
             onUnreadChange={unread.setUnread}
             muted={muted}
-            onMutedChange={(next) => setSessionMuted(session.id, next)}
+            onMutedChange={(next) => mute.mutate({ ids: [session.id], muted: next })}
             hidden={session.hidden}
             onHiddenChange={(hidden) => visibility.mutate({ id: session.id, hidden })}
             onSelect={() => selection.pick('toggle')}

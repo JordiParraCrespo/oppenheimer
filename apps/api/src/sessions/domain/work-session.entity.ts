@@ -51,7 +51,7 @@ import {
 } from './session-turn.policy';
 import {
   type SessionUnattended,
-  sessionIdleCheckAt,
+  sessionQuietPeriod,
   sessionUnattended,
 } from './session-unattended.policy';
 import { SessionErrors } from './sessions.errors';
@@ -373,8 +373,8 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
   /**
    * The cloud session's id at its vendor, once the host has started it:
    * Claude Code's (`session_…`, what claude.ai/code and `claude --teleport`
-   * name it by) or Codex's cloud thread (an older session's is a task,
-   * `task_…`). Null otherwise.
+   * name it by), Codex's cloud thread (an older session's is a task,
+   * `task_…`) or Antigravity's Remote Agents conversation. Null otherwise.
    */
   get cloudSessionId(): string | null {
     return this.place === 'cloud' ? this.props.agentSessionId : null;
@@ -383,7 +383,8 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
   /**
    * Where a cloud session is read and followed at its vendor: Claude Code's
    * on claude.ai/code; Codex's on chatgpt.com/codex (an older session's task
-   * at its own page, a thread's web address not being known); or the page a
+   * at its own page, a thread's web address not being known); Antigravity's
+   * in its app on the web, which names no page for a conversation; or the page a
    * launching vendor gave (Cursor's). Null for a host session, and for a
    * cloud session that has none yet.
    */
@@ -391,6 +392,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     const id = this.cloudSessionId;
     if (id) {
       const encoded = encodeURIComponent(id);
+      if (this.agent === 'antigravity') return 'https://antigravity.google.com';
       if (this.agent !== 'codex') return `https://claude.ai/code/${encoded}`;
       return id.startsWith('task_')
         ? `https://chatgpt.com/codex/tasks/${encoded}`
@@ -502,7 +504,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     return reportHash && reportAt ? { hash: reportHash, at: reportAt } : null;
   }
 
-  /** When conversation activity last occurred on this session: what the 30-minute idle timer counts from. */
+  /** When conversation activity last occurred on this session: what the idle timer counts from. */
   get lastActivityAt(): Date | null {
     return this.props.lastActivityAt;
   }
@@ -518,11 +520,6 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
   }
 
   /**
-   * Why this session cannot take input right now — typed keys, a pasted
-   * image — or `null` when it can. Closed is final and stopped has no window
-   * to type into; both are facts about the session, whatever the input is.
-   */
-  /**
    * Whether closing it is the control plane's alone to record. A cloud session
    * keeps nothing on its host — no worktree, no branch of ours, no terminal —
    * so there is nothing for the host to push or remove, and nothing to wait for
@@ -532,6 +529,11 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     return this.place === 'cloud';
   }
 
+  /**
+   * Why this session cannot take input right now — typed keys, a pasted
+   * image — or `null` when it can. Closed is final and stopped has no window
+   * to type into; both are facts about the session, whatever the input is.
+   */
   get inputRefusal(): ErrorDefinition | null {
     if (this.isResolved) return SessionErrors.ALREADY_RESOLVED;
     // A session no host started has no terminal anywhere of ours.
@@ -562,9 +564,9 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     return sessionGroup(this.fold, now);
   }
 
-  /** Whether this live session has sat quiet for 30 minutes and should appear in the Inbox. */
-  unattended(now: Date = new Date()): SessionUnattended | null {
-    return sessionUnattended(this.id, this.fold, now);
+  /** Whether this live session has sat quiet for `afterMinutes` and should appear in the Inbox. */
+  unattended(afterMinutes: number, now: Date = new Date()): SessionUnattended | null {
+    return sessionUnattended(this.id, this.fold, afterMinutes, now);
   }
 
   /** The fold as a value, for a policy or a mapper that wants it without the aggregate. */
@@ -644,13 +646,13 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
   }
 
   /**
-   * Apply a batch of committed log entries in order. Schedules at most one
-   * 30-minute idle check per batch when the final folded state enters or
-   * advances a live quiet period.
+   * Apply a batch of committed log entries in order. Asks for at most one
+   * unattended check per batch when the final folded state enters or advances
+   * a live quiet period; the handler times it from the deployment's setting.
    */
   recordEvents(entries: readonly (SessionLogEntry | WorkSessionEventEntity)[]): void {
     if (entries.length === 0) return;
-    const beforeIdle = sessionIdleCheckAt(this.fold);
+    const beforeQuiet = sessionQuietPeriod(this.fold);
     for (const entry of entries) {
       this.applyEvent({
         seq: entry.seq,
@@ -659,20 +661,20 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
         occurredAt: entry.occurredAt,
       });
     }
-    const afterIdle = sessionIdleCheckAt(this.fold);
+    const afterQuiet = sessionQuietPeriod(this.fold);
     if (
-      afterIdle !== null &&
-      (beforeIdle === null ||
-        beforeIdle.activitySeq !== afterIdle.activitySeq ||
-        beforeIdle.at.getTime() !== afterIdle.at.getTime())
+      afterQuiet !== null &&
+      (beforeQuiet === null ||
+        beforeQuiet.activitySeq !== afterQuiet.activitySeq ||
+        beforeQuiet.since.getTime() !== afterQuiet.since.getTime())
     ) {
       this.addEvent(
         new SessionIdleCheckScheduledDomainEvent({
           aggregateId: this.id,
-          reason: `session quiet since activity #${afterIdle.activitySeq}; check at ${afterIdle.at.toISOString()}`,
+          reason: `session quiet since activity #${afterQuiet.activitySeq} at ${afterQuiet.since.toISOString()}`,
           organizationId: this.props.organizationId,
-          activitySeq: afterIdle.activitySeq,
-          dueAt: afterIdle.at.toISOString(),
+          activitySeq: afterQuiet.activitySeq,
+          quietSince: afterQuiet.since.toISOString(),
         }),
       );
     }

@@ -27,7 +27,7 @@ export function firstRefusal(...verdicts: (() => GuardVerdict)[]): GuardVerdict 
   return ALLOW;
 }
 
-// -- At firing ---------------------------------------------------------------
+// At firing
 
 /**
  * Whether a routine watches a Slack channel its app (`accountId`) no longer
@@ -121,7 +121,7 @@ export function missedSlotGuard(
     : ALLOW;
 }
 
-// -- At dispatch -------------------------------------------------------------
+// At dispatch
 
 /** How long a deferred run waits before the dispatcher looks again. */
 export const DEFER_DELAY_MS = 60_000;

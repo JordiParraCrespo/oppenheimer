@@ -298,8 +298,8 @@ export function SessionPane({
   }
 
   return (
-    /* The terminal runs from the bar to the pane's foot with no frame around
-       it (the 2026-10-25 export dropped the 14px of canvas). Its grid stands
+    /* The terminal runs from the bar to the pane's foot with no frame or
+       canvas around it, so it reads as the pane itself. Its grid stands
        in the session's 760px `TerminalColumn` so mono output keeps a readable
        measure on a wide display; the ground either side is the terminal's
        colour, so column and pane read as one surface. Read as a chat it is

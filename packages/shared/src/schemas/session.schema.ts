@@ -125,7 +125,6 @@ export { hostPathSchema };
  * checkout, each beside a clone of its repository on the host, so every one costs
  * disk and a fetch before the agent starts; and the composer's repository picker
  * has to stay readable. Five covers a service and its neighbours without either.
- * It was one from 2026-09-23 (#56) until runners made several (2026-10-26).
  */
 export const MAX_SESSION_CHECKOUTS = 5;
 
@@ -248,8 +247,8 @@ export const createSessionSchema = createSessionFields
     path: ['attachmentIds'],
   })
   /**
-   * A cloud session is Claude Code or Codex, started from one repository with
-   * a task. Its files never reach the host: the API keeps them and the task
+   * A cloud session is Claude Code, Codex or Antigravity, started from one
+   * repository with a task. Its files never reach the host: the API keeps them and the task
    * carries a link to each, which the cloud's agent downloads.
    */
   .refine(
@@ -379,6 +378,17 @@ export const setSessionVisibilitySchema = z.object({
 });
 
 export type SetSessionVisibilityDto = z.infer<typeof setSessionVisibilitySchema>;
+
+/**
+ * `PUT /sessions/{id}/mute`: the caller mutes a session, or unmutes it. A
+ * muted session is never unattended for them and raises none of their
+ * notifications; it is kept per person, on the server, so every client agrees.
+ */
+export const setSessionMuteSchema = z.object({
+  muted: z.boolean(),
+});
+
+export type SetSessionMuteDto = z.infer<typeof setSessionMuteSchema>;
 
 /**
  * `POST /sessions/{id}/prompt`: a follow-up typed into a running session's

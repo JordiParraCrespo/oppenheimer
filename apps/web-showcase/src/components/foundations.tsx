@@ -2,7 +2,7 @@ import { icons as LUCIDE } from '@oppenheimer/design-system-web/icons';
 import { DURATIONS } from '@/lib/toc';
 import { ThemePair } from '@/components/page-shell';
 
-/* ── Colours ─────────────────────────────────────────────────────────────── */
+// Colours
 
 type Tone = { name: string; token: string; note?: string; ring?: boolean };
 
@@ -171,7 +171,7 @@ export function SemanticColors() {
   );
 }
 
-/* ── Typography ──────────────────────────────────────────────────────────── */
+// Typography
 
 const TYPE_LADDER: [string, string, string, string][] = [
   ['text-display', '76 · 1.04 · -0.028em', 'font-display font-semibold', 'Every agent, one control plane.'],
@@ -240,7 +240,7 @@ export function Weights() {
   );
 }
 
-/* ── Space ───────────────────────────────────────────────────────────────── */
+// Space
 
 const SPACE = [2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 60, 80];
 
@@ -291,7 +291,7 @@ export function ControlRamp() {
   );
 }
 
-/* ── Radii ───────────────────────────────────────────────────────────────── */
+// Radii
 
 const RADII: [string, string, string][] = [
   ['6px', 'rounded-xs', 'swatches, inline code, kbd'],
@@ -318,7 +318,7 @@ export function Radii() {
   );
 }
 
-/* ── Elevation ───────────────────────────────────────────────────────────── */
+// Elevation
 
 export function Elevation() {
   return (
@@ -348,7 +348,7 @@ export function Elevation() {
   );
 }
 
-/* ── Motion ──────────────────────────────────────────────────────────────── */
+// Motion
 
 /** Each duration's own class, spelled out so Tailwind generates it. */
 const DURATION_CLASS: Record<(typeof DURATIONS)[number][0], string> = {
@@ -383,7 +383,7 @@ export function Motion() {
   );
 }
 
-/* ── Icons ───────────────────────────────────────────────────────────────── */
+// Icons
 
 /** The glyphs the MVP screens use, from Lucide, 2px stroke, currentColor. */
 export const ICON_NAMES = [

@@ -639,3 +639,24 @@ func TestCloudArgsCarryTheChoicesButNotAskOrFull(t *testing.T) {
 		t.Fatalf("full sent %q, want the model alone", got)
 	}
 }
+
+// A cloud Antigravity session starts its conversation in Google's Remote
+// Agents: the remote project inside its own word, so a name that starts with a
+// dash is never read as a flag, and the task as the interactive prompt the
+// conversation opens on. An agent with no remote form starts nothing this way.
+// A remote conversation asks as the account's remote settings say, whatever
+// mode the CLI is given: the launch's permission is not sent, so nothing
+// claims a safeguard Remote Agents do not apply.
+func TestARemoteStartNamesItsProjectInOneWordAndCarriesTheTask(t *testing.T) {
+	launch := Launch{Model: "gemini-4-neon", Permission: "auto", Prompt: "fix the picker"}
+	want := []string{"--model", "gemini-4-neon", "--remote-agent", "--project=-payments", "--prompt-interactive", "fix the picker"}
+	if got := launch.RemoteStartArgs(AgentAntigravity, "-payments"); !reflect.DeepEqual(got, want) {
+		t.Fatalf("argv = %q, want %q", got, want)
+	}
+	if got := launch.RemoteStartArgs(AgentCodex, "payments"); got != nil {
+		t.Fatalf("codex argv = %q, want none", got)
+	}
+	if got := launch.RemoteStartArgs(AgentAntigravity, ""); got != nil {
+		t.Fatalf("no project argv = %q, want none", got)
+	}
+}

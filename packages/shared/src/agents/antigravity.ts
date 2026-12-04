@@ -104,6 +104,16 @@ export const ANTIGRAVITY_AGENT: CodingAgentDefinition = Object.freeze({
       argv: Object.freeze(['--effort', '<effort>']),
       env: Object.freeze({}),
     }),
+    // Remote Agents (`--remote-agent`, agy 1.4.12 and later, a personal
+    // account on Google AI Pro or Ultra), for an Antigravity cloud session:
+    // the conversation runs in a Google-managed environment on the
+    // repositories its remote project holds, and the host's CLI only starts
+    // it. `--project` takes a remote project's id or name (agy 1.5.23's
+    // `--help`). agy prints `agy --remote-agent --conversation=<id>` on exit,
+    // which is where the runner reads the conversation's id.
+    // `--project=<project>` in one word, so a name that starts with `-` is
+    // never read as a flag of its own.
+    remote: Object.freeze(['--remote-agent', '--project=<project>']),
     // `-i`/`--prompt-interactive`: run the prompt, then stay in the session.
     // agy takes no positional prompt ("Prompts are read only from -p/--print,
     // -i/--prompt-interactive, or stdin"), and `-p` answers and exits.

@@ -55,7 +55,10 @@ export class BotGoalOrmEntity {
   @Column({ type: 'varchar', length: 2000 })
   objective!: string;
 
-  /** Null for a goal with no limit of continuations (every goal since 2026-11-09). */
+  /**
+   * Null for a goal with no limit of continuations, which is every new goal:
+   * it ends when the bot says it is done and the reviewer agrees.
+   */
   @Column({ type: 'integer', nullable: true })
   limit!: number | null;
 

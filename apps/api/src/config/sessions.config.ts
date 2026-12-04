@@ -22,6 +22,12 @@ const schema = z.object({
    * short: a title is not worth a slow button.
    */
   namerTimeoutMs: z.coerce.number().int().positive().default(2_000),
+  /**
+   * How long a live session sits quiet after its last conversation activity
+   * before the Inbox lists it as unattended. Required in effect, with a
+   * default: the reminder always runs, this only says when.
+   */
+  unattendedAfterMinutes: z.coerce.number().int().min(1).max(1_440).default(10),
 });
 
 /**
@@ -39,5 +45,6 @@ export const sessionsConfig = registerAs('sessions', () =>
   parseEnv('sessions', schema, {
     namerModel: 'SESSION_NAMER_MODEL',
     namerTimeoutMs: 'SESSION_NAMER_TIMEOUT_MS',
+    unattendedAfterMinutes: 'SESSION_UNATTENDED_AFTER_MINUTES',
   }),
 );

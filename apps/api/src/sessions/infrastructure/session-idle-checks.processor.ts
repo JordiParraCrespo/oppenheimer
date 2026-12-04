@@ -8,7 +8,7 @@ import { CheckSessionIdleCommand } from '../commands/check-session-idle/check-se
 import { CHECK_SESSION_IDLE_JOB } from './outbox-session-idle-checks.adapter';
 
 /**
- * Runs 30-minute unattended checks staged on the outbox. Stale epochs are
+ * Runs unattended checks staged on the outbox. Stale epochs are
  * no-ops inside `CheckSessionIdleCommandHandler`; a failed SSE publish throws
  * so BullMQ retries it.
  */

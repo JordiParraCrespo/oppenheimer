@@ -6,12 +6,12 @@ import type {
   SessionIdleChecksPort,
 } from '../application/session-idle-checks.port';
 
-/** The job that checks whether a live session crossed 30 minutes quiet. */
+/** The job that checks whether a live session crossed the unattended threshold. */
 export const CHECK_SESSION_IDLE_JOB = 'check-session-idle';
 
 /**
  * Stages a `session-idle-checks` job on the outbox held until `at` so it
- * survives API restarts without losing the 30-minute reminder.
+ * survives API restarts without losing the unattended reminder.
  */
 @Injectable()
 export class OutboxSessionIdleChecksAdapter implements SessionIdleChecksPort {

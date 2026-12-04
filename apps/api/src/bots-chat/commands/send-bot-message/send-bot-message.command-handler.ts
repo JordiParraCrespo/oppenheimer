@@ -22,6 +22,12 @@ import { BotTurnEntity } from '../../domain/bot-turn.entity';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { SendBotMessageCommand } from './send-bot-message.command';
 
+/** The turn a send queued, and the message that opens it, which a steer's lookup follows. */
+export interface SentBotMessage {
+  turnId: string;
+  messageId: string;
+}
+
 /**
  * A message to a bot: a queued turn on the bot's provider,
  * model and effort as they are now, with your message (its words, its images
@@ -34,12 +40,6 @@ import { SendBotMessageCommand } from './send-bot-message.command';
  * `/goal <condition>` and `/loop …` set the bot's goal or loop with the turn
  * (`BotSentTurnResolver`).
  */
-/** The turn a send queued, and the message that opens it, which a steer's lookup follows. */
-export interface SentBotMessage {
-  turnId: string;
-  messageId: string;
-}
-
 @CommandHandler(SendBotMessageCommand)
 export class SendBotMessageCommandHandler
   implements ICommandHandler<SendBotMessageCommand, SentBotMessage>

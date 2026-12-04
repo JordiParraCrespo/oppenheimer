@@ -120,10 +120,21 @@ worker runs it and streams what happens back to the chat.
   Code compacted at its own default and the OpenAI engines never did, so the
   20-step limit was all that kept an OpenAI, ChatGPT or Grok turn inside its
   window). A turn folds what it has read once the next model call would pass
-  70% of `min(the model's window, 128,000)` tokens, about 90,000: a bot is a
-  chat, so it folds sooner than a coding agent and every call stays quick
-  and cheap. Claude Code does it itself, told that window and share
-  (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`, `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`);
+  70% of the model's window, and never later than 400,000 tokens, where
+  Claude Code's own default folds on a 1M model: past it every call of a
+  long turn is slower and dearer and the model uses what is far back less
+  well (2026-12-03; it was 70% of `min(window, 128,000)`, about 90,000,
+  which folded a 1M model's turn at 9% of its window). The window is the
+  catalog's for models whose engine cannot say it (`botModelContextWindow`,
+  by provider and model: GPT-6.2 Sol 922,000 on OpenAI's API and 500,000 on
+  a ChatGPT sign-in, Grok 4.7, GLM-5.4 and 5.3, Gemini 4 Neon and 3.8
+  Flash, from each provider's published figure),
+  else the one the last turn reported; with neither, the smallest a
+  provider here offers, 200,000. Claude Code does it itself, told that cap
+  and share (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`,
+  `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`), against the window it knows for an
+  Anthropic model and the catalog's for GLM, which it does not recognize
+  (`CLAUDE_CODE_MAX_CONTEXT_TOKENS`);
   for the OpenAI engines it is ours, before each model call
   (`TurnCompactor`, through the Agents SDK's `callModelInputFilter`): the
   turn's own model, at low effort, writes the summary under OpenClaw's
@@ -2908,3 +2919,14 @@ The decisions it produced:
   `reasoning_effort` table allows. Gemini 4 Argon is not offered: Google
   retires it on 2026-12-15 and sends its requests to Carbon. It comes after Grok and before GLM in the fallback
   order.
+- 2026-12-03: **a turn folds at 70% of its model's window, up to 400,000
+  tokens** (§2). The owner runs bots on 1M models, where 70% of
+  `min(window, 128,000)` folded a turn at about 90,000, 9% of the window,
+  so long turns lost detail at every fold. The cap is now where Claude
+  Code's own default folds on a 1M model; a model of unknown window folds
+  within the smallest a provider offers (200,000), and the catalog carries
+  the published window of the models whose engine cannot report one, by
+  provider (GPT-6.2 Sol 922,000 on the API and 500,000 on a ChatGPT
+  sign-in, Grok 4.7 500,000, GLM-5.4 and 5.3 1M, Gemini 4 Neon and 3.8
+  Flash 1,048,576). Replaces
+  2026-11-09's 128,000 cap.

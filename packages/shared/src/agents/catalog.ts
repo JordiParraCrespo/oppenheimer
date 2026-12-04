@@ -210,13 +210,13 @@ export interface CodingAgentLaunchLevel {
  * its own row's.
  */
 export interface CodingAgentLaunch {
-  /** Absent: this agent takes no model. */
   /**
    * Flags every launch of this agent carries, before anything a caller chose.
    * They are how the session is run rather than what it is asked to do, so
    * they are not a level and nothing in the console offers them.
    */
   readonly always?: readonly string[];
+  /** Absent: this agent takes no model. */
   readonly model?: readonly string[];
   /**
    * The model and its effort level go in a settings file of the agent's own,
@@ -285,6 +285,17 @@ export interface CodingAgentLaunch {
     readonly start: readonly string[];
     readonly resume: readonly string[];
   };
+  /**
+   * How a host starts the agent's conversation in its vendor's cloud, for a
+   * cloud session (`HOST_CLOUD_AGENT_IDS`): Antigravity's Remote Agents,
+   * `agy --remote-agent`, with `<project>` replaced inside its word by the
+   * name of the vendor's remote project the session's project maps to. The
+   * first task follows as the catalog's `prompt` form; the cloud keeps the
+   * conversation, and the host's CLI only starts it.
+   *
+   * Absent: the agent's cloud is not started from this form.
+   */
+  readonly remote?: readonly string[];
   /**
    * Absent: this agent has no notion of approvals (a plain shell). The console
    * hides the permission chip and sends no level, and the session records none.
@@ -917,6 +928,7 @@ export function clearOf(agent: string): CodingAgentClear | undefined {
 export const HOST_CLOUD_AGENT_IDS = [
   'claude-code',
   'codex',
+  'antigravity',
 ] as const satisfies readonly CodingAgentId[];
 
 export type HostCloudAgentId = (typeof HOST_CLOUD_AGENT_IDS)[number];

@@ -18,7 +18,10 @@ export class RegisterHostCommand extends CommandBase {
    * link's `hello` and `heartbeat` also carry, and stored as they arrived.
    */
   readonly facts: HostFactsDto | undefined;
-  /** Where the redemption came from, recorded beside where it was minted (F5). */
+  /**
+   * Where the redemption came from, recorded beside where it was minted, so
+   * the owner can see a token spent from somewhere else.
+   */
   readonly redeemedFromIp: string | null;
 
   constructor(props: CommandProps<RegisterHostCommand>) {

@@ -425,6 +425,19 @@
             "teleport": {
               "type": "string",
               "pattern": "^session_[A-Za-z0-9]{8,64}$"
+            },
+            "remote": {
+              "type": "object",
+              "properties": {
+                "project": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "project"
+              ]
             }
           }
         },
@@ -4271,6 +4284,7 @@
       "session.cloud.codex",
       "session.cloud.reply",
       "session.teleport",
+      "session.cloud.antigravity",
       "session.watch",
       "whatsapp",
       "whatsapp.voice",

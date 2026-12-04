@@ -18,7 +18,7 @@ export interface HostPairingTokenProps {
   prefix: string;
   /** SHA-256 of the secret, hex. The secret itself is never stored. */
   tokenHash: string;
-  /** Where it was minted from, and where it was spent (F5). */
+  /** Where it was minted from, and where it was spent, both shown to the owner. */
   createdFromIp: string | null;
   redeemedFromIp: string | null;
   expiresAt: Date;
@@ -52,7 +52,8 @@ export interface MintHostPairingTokenProps {
  *
  * A row, not a column, as `verification` is a table in Better Auth: a token minted
  * before its subject cannot hang off it, and most never become a host. Persisting is
- * also what lets F5's "revocable, expiring, with the source IP shown" be true.
+ * also what lets a token be revoked, expire, and show the source IPs it was minted
+ * and spent from.
  *
  * Whether it may be spent is one atomic statement in the repository, since check then
  * write is a race two machines can both win (`HostRepositoryPort.redeemAndRegister`).

@@ -160,7 +160,7 @@ function render() {
     '// levels its models offer: the argument vectors a structured launch becomes.',
     '// `<model>`, `<prompt>`, `<conversation>` and `<teleport>` are substituted',
     '// whole; an effort spelling has `<effort>` and `<model>` replaced inside',
-    '// each word.',
+    "// each word, and `<project>` inside the remote form's word.",
     'var launchCatalog = map[string]launchMap{',
   ];
   for (const id of CODING_AGENT_IDS) {
@@ -200,6 +200,7 @@ function render() {
       fields.push(['teleportStart', goStrings(launch.teleport.start)]);
       fields.push(['teleportResume', goStrings(launch.teleport.resume)]);
     }
+    if (launch.remote) fields.push(['remote', goStrings(launch.remote)]);
     lines.push(...fieldLines(fields, '\t\t'));
     lines.push('\t},');
   }

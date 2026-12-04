@@ -10,9 +10,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { SessionResponseFactory } from '../../application/session-response.factory';
 import type { SessionListPage } from '../../database/work-session.repository.port';
 import { PaginatedSessionsResponseDto } from '../../dtos/session.response.dto';
-import { WorkSessionMapper } from '../../work-session.mapper';
 import { FindSessionsQuery } from './find-sessions.query';
 import { FindSessionsRequest } from './find-sessions.request.dto';
 
@@ -25,7 +25,7 @@ import { FindSessionsRequest } from './find-sessions.request.dto';
 export class FindSessionsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: WorkSessionMapper,
+    private readonly responses: SessionResponseFactory,
   ) {}
 
   @Get()
@@ -89,8 +89,8 @@ export class FindSessionsHttpController {
     );
     const now = new Date();
     return {
-      data: result.data.map((session) => this.mapper.toResponse(session, { now })),
-      meta: this.mapper.toPageMeta(result),
+      data: await this.responses.toResponses(scope, result.data, { now }),
+      meta: this.responses.toPageMeta(result),
     };
   }
 }

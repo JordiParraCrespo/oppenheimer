@@ -15,6 +15,9 @@ and you should read them first:
 - `.agents/rules/frontend-ui.md`: design system first, the colour vocabulary,
   dates, translations, e2e.
 
+What the screen shows and says, its states and its copy, is the
+`interface-design` skill: run its steps 1 and 3 inside this one.
+
 This skill is the process that gets you there. The rules are applied because
 of the reads and writes the feature makes, not recited from memory.
 

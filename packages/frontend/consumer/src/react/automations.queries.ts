@@ -131,11 +131,6 @@ function useAutomationPoll(id: string) {
 }
 
 /**
- * A page of runs under the filters: the Runs tab, and an automation's page.
- * The previous page stays on screen while the next loads, so paging and a
- * status pill never flash the list empty.
- */
-/**
  * A page of runs under a Suspense `QueryState`, polling while one is live.
  * A new filter is a new key, which suspends: the list reads its filter
  * through `useDeferredValue`, so the page on screen stays until the next one

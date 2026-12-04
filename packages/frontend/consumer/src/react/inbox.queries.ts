@@ -117,68 +117,6 @@ function deviceSwitch(
 }
 
 /**
- * A set of ids kept on this device, empty until the reader adds one. Like
- * {@link deviceSwitch}: one value for the page, and every other open tab of
- * this browser follows through the `storage` event; a browser that refuses
- * storage keeps it in memory for the visit.
- */
-function deviceSet(
-  key: string,
-): () => [ids: ReadonlySet<string>, setListed: (id: string, listed: boolean) => void] {
-  const EMPTY: ReadonlySet<string> = new Set();
-  let value: ReadonlySet<string> | undefined;
-  const listeners = new Set<() => void>();
-  const read = (): ReadonlySet<string> => {
-    if (value === undefined) {
-      try {
-        const stored: unknown = JSON.parse(globalThis.localStorage?.getItem(key) ?? '[]');
-        value = new Set(
-          Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : [],
-        );
-      } catch {
-        value = EMPTY;
-      }
-    }
-    return value;
-  };
-  const setListed = (id: string, listed: boolean): void => {
-    const current = read();
-    if (current.has(id) === listed) return;
-    const next = new Set(current);
-    if (listed) next.add(id);
-    else next.delete(id);
-    value = next;
-    try {
-      globalThis.localStorage?.setItem(key, JSON.stringify([...next]));
-    } catch {
-      // Kept in memory above; storage refused it.
-    }
-    for (const listener of listeners) listener();
-  };
-  const fromAnotherTab = (event: StorageEvent) => {
-    if (event.key !== key && event.key !== null) return;
-    value = undefined;
-    for (const listener of listeners) listener();
-  };
-  const subscribe = (listener: () => void) => {
-    if (listeners.size === 0) globalThis.addEventListener?.('storage', fromAnotherTab);
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-      if (listeners.size === 0) globalThis.removeEventListener?.('storage', fromAnotherTab);
-    };
-  };
-  return () => [useSyncExternalStore(subscribe, read, () => EMPTY), setListed];
-}
-
-/**
- * The sessions the reader muted on this device (a row's Mute notifications):
- * the Inbox never lists them as left unattended. The Inbox and the sidebar
- * still show their waits and notices.
- */
-export const useMutedSessionAlerts = deviceSet('oppenheimer.sessions.muted');
-
-/**
  * Whether the Inbox lists pull requests (a review asked of you, yours ready to
  * merge), kept on this device. Off unless the reader turns it on: the agents
  * open pull requests under the reader's account, so every one of them would
@@ -187,8 +125,8 @@ export const useMutedSessionAlerts = deviceSet('oppenheimer.sessions.muted');
 export const useInboxPullsShown = deviceSwitch('oppenheimer.inbox.pulls');
 
 /**
- * Whether the Inbox lists a session whose finished turn nobody has opened for
- * thirty minutes, kept on this device. On until the
+ * Whether the Inbox lists a session left quiet past the deployment's
+ * threshold, kept on this device. On until the
  * reader turns it off, from the sessions sidebar's menu.
  */
 export const useUnattendedSessionsShown = deviceSwitch('oppenheimer.inbox.unattended', true);
@@ -320,7 +258,6 @@ export function useSuspenseInbox(
   const [requested, mine] = pullResults.map((result) => result.data);
   const answered = useAnsweredKeys();
   const [unattended] = useUnattendedSessionsShown();
-  const [muted] = useMutedSessionAlerts();
   const view = useMemo(
     () =>
       composeInbox(
@@ -337,7 +274,7 @@ export function useSuspenseInbox(
         marks.data,
         now,
         answered,
-        { unattended, muted },
+        { unattended },
       ),
     [
       sessions.data,
@@ -353,7 +290,6 @@ export function useSuspenseInbox(
       now,
       answered,
       unattended,
-      muted,
     ],
   );
   const error =
@@ -379,7 +315,6 @@ export function useInboxCount(now: number): number | undefined {
   const pullResults = useQueries({ queries: usePullQueries(pullsShown) });
   const answered = useAnsweredKeys();
   const [unattended] = useUnattendedSessionsShown();
-  const [muted] = useMutedSessionAlerts();
   const [sessions, approvals, runs, botNotices, reports, projects, marks, tasks] = results;
   if (
     !sessions?.data ||
@@ -408,7 +343,7 @@ export function useInboxCount(now: number): number | undefined {
     marks.data as InboxMarkEntity[],
     now,
     answered,
-    { unattended, muted },
+    { unattended },
   ).open.length;
 }
 

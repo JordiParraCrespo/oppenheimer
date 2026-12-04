@@ -306,6 +306,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
               effort: 'high',
               environment: 'e_6845a1b2c3d4',
               teleport: 'session_01KpKLr7hb6j4zoBFARRi2ZM',
+              remoteProject: 'Payments',
             },
           },
         },
@@ -341,6 +342,8 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       expect(row.launchEnvironment).toBe('e_6845a1b2c3d4');
       // The cloud session a worktree session continues, which a create sent again reads.
       expect(row.launchTeleport).toBe('session_01KpKLr7hb6j4zoBFARRi2ZM');
+      // The remote project an Antigravity Remote Agents session opens, which a restart reads.
+      expect(row.launchRemoteProject).toBe('Payments');
       // The observation columns the derived group is computed from.
       expect(row.lastObservedState).toBe('blocked');
       expect(row.reportHash).toBe('abc123');
@@ -356,6 +359,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         effort: 'high',
         environment: 'e_6845a1b2c3d4',
         teleport: 'session_01KpKLr7hb6j4zoBFARRi2ZM',
+        remoteProject: 'Payments',
       });
     });
 

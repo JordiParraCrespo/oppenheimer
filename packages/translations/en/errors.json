@@ -401,7 +401,9 @@
       "SESS_002": "This host makes sessions with one repository.",
       "SESS_010": "The Codex environment picked isn’t on this ChatGPT account.",
       "SESS_019": "Not signed in to claude.ai. Run claude auth login on the host.",
-      "SESS_022": "Not signed in to ChatGPT. Run codex login on the host."
+      "SESS_022": "Not signed in to ChatGPT. Run codex login on the host.",
+      "SESS_024": "Antigravity couldn’t start the conversation in Google’s cloud.",
+      "SESS_025": "Antigravity isn’t signed in to Google. Run agy on the host and sign in with a Google AI Pro or Ultra account."
     },
     "help": {
       "SESS_010": {

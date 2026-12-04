@@ -317,12 +317,17 @@ function launchFrame(
   session: WorkSessionEntity,
   agent: CodingAgentId,
 ): SessionCreateMessage['launch'] {
-  const { model, permission, effort, teleport } = session.launch;
+  const { model, permission, effort, teleport, remoteProject } = session.launch;
+  // An Antigravity cloud session opens its conversation in the Remote Agents
+  // project of the session's project's name, and keeps it at Google: the
+  // session's id is not sent as a conversation the runner would look for.
   const conversation = teleport
     ? { teleport }
-    : CODING_AGENTS[agent]?.launch.conversation?.create
-      ? { conversation: session.id }
-      : {};
+    : remoteProject && CODING_AGENTS[agent]?.launch.remote
+      ? { remote: { project: remoteProject } }
+      : CODING_AGENTS[agent]?.launch.conversation?.create
+        ? { conversation: session.id }
+        : {};
   return {
     ...(model ? { model } : {}),
     ...(permission ? { permission } : {}),

@@ -174,8 +174,13 @@ function toEntity(data: SessionResponseDto): SessionEntity {
       ? { hash: data.lastReport.hash, at: new Date(data.lastReport.at) }
       : null,
     lastActivityAt: data.lastActivityAt ? new Date(data.lastActivityAt) : null,
+    muted: data.muted ?? false,
     unattended: data.unattended
-      ? { key: data.unattended.key, since: new Date(data.unattended.since) }
+      ? {
+          key: data.unattended.key,
+          since: new Date(data.unattended.since),
+          afterMinutes: data.unattended.afterMinutes,
+        }
       : null,
   });
 }
@@ -392,6 +397,14 @@ export class SessionsRepository {
       const data = await api.body(
         heyApiSdk.setSessionVisibility({ path: { id }, body: { hidden } }),
       );
+      return toEntity(data);
+    });
+  }
+
+  /** The reader mutes the session, or unmutes it: never unattended for them while muted. */
+  setMuted(id: string, muted: boolean): Promise<SessionEntity> {
+    return callApi(SessionsErrors.MUTE_FAILED, async (api) => {
+      const data = await api.body(heyApiSdk.setSessionMute({ path: { id }, body: { muted } }));
       return toEntity(data);
     });
   }

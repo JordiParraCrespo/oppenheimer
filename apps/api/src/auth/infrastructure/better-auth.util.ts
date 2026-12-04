@@ -30,7 +30,6 @@ export function asArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
-/** Unwrap a single-object envelope (e.g. `{ member: {...} }`); otherwise return the value itself. */
 /**
  * A timestamp Better Auth hands back (a `Date` from its adapter, or the ISO
  * string it serialised) as an ISO string to the millisecond. `String(date)`
@@ -42,6 +41,7 @@ export function isoTimeOf(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
+/** Unwrap a single-object envelope (e.g. `{ member: {...} }`); otherwise return the value itself. */
 export function unwrap(value: unknown, key: string): unknown {
   const record = asRecord(value);
   return key in record ? record[key] : value;

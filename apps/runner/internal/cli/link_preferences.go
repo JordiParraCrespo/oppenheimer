@@ -2,8 +2,7 @@ package cli
 
 // The host's preferences on the link: the console's choices for idle stop,
 // agent updates, the bots' channels, the device screen width and the release
-// channel, which ride `host.settings.set` (product/design/runner/runner.md
-// §13). They are kept in the pairing identity's config.json and read once,
+// channel, which ride `host.settings.set`. They are kept in the pairing identity's config.json and read once,
 // when `run` starts, so a change restarts the service to apply it.
 
 import (

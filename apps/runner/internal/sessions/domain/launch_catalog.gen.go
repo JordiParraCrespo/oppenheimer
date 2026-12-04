@@ -7,7 +7,7 @@ package domain
 // levels its models offer: the argument vectors a structured launch becomes.
 // `<model>`, `<prompt>`, `<conversation>` and `<teleport>` are substituted
 // whole; an effort spelling has `<effort>` and `<model>` replaced inside
-// each word.
+// each word, and `<project>` inside the remote form's word.
 var launchCatalog = map[string]launchMap{
 	"claude-code": {
 		command:      "claude",
@@ -96,6 +96,7 @@ var launchCatalog = map[string]launchMap{
 			"xai/grok-4.6":                      {"low", "medium", "high", "xhigh"},
 			"google/gemini-4-argon":             {"low", "medium", "high"},
 			"google/gemini-3.8-flash":           {"low", "medium", "high"},
+			"zai-coding-plan/glm-5.4":           {"low", "high", "max"},
 			"zai-coding-plan/glm-5.3":           {"low", "high", "max"},
 			"zai-coding-plan/glm-5.3-highspeed": {"low", "high", "max"},
 			"zai-coding-plan/glm-5.3-flash":     {"low", "high", "max"},
@@ -210,6 +211,7 @@ var launchCatalog = map[string]launchMap{
 		},
 		prompt:             []string{"--prompt-interactive", "<prompt>"},
 		conversationResume: []string{"--continue"},
+		remote:             []string{"--remote-agent", "--project=<project>"},
 	},
 	"zcode": {
 		command:      "zcode",
