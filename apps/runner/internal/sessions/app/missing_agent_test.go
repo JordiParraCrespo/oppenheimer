@@ -152,3 +152,68 @@ func missingAgentScript(line string) string {
 	}
 	return string(script)
 }
+
+// handoffs is an in-memory app.AgentHandoffs: the windows that have written
+// their file.
+type handoffs map[string]bool
+
+func (h handoffs) key(session string, window int) string {
+	return session + "." + strings.Repeat("|", window)
+}
+
+func (h handoffs) Marker(session string, window int) string {
+	delete(h, h.key(session, window))
+	return "/run/handoffs/" + h.key(session, window)
+}
+
+func (h handoffs) Started(session string, window int) bool {
+	started := h[h.key(session, window)]
+	delete(h, h.key(session, window))
+	return started
+}
+
+// The agent landing on PATH is not the window starting it: the window may
+// still wait on the install's lock, or for its next look, and drops what is
+// typed until then. The regression: the console's card gave way, and a
+// prompt was reported as sent, into a window that threw it away.
+func TestAWaitingWindowTakesTextOnlyOnceItHasStartedItsAgent(t *testing.T) {
+	ctx := context.Background()
+	installed := false
+	started := handoffs{}
+	svc, err := app.New(app.Options{
+		Terminals: fake.NewTerminals(), Worktrees: fake.NewWorktrees(), Classifier: manifest.New(manifest.Options{}),
+		Store: &memoryStore{}, Publisher: &recorder{}, Files: fake.NewFiles(), Places: fake.NewPlaces(),
+		Layout: domain.Layout{Root: "/home/jordi/oppenheimer"},
+		AgentOnHost: func(string) (bool, string) {
+			return installed, "oppenheimer-runner agents install claude"
+		},
+		AgentStarted: started,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := svc.Create(ctx, app.CreateInput{
+		Repo: "jordi/oppenheimer", Remote: "https://github.test/jordi/oppenheimer.git",
+		BaseBranch: "main", Agent: domain.AgentClaude, Launch: domain.Launch{Prompt: "fix the login"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	installed = true
+	if listed, _ := svc.Windows(ctx, session.ID); !listed[0].Waiting || listed[0].Install != "" {
+		t.Fatalf("installed but not started, window 0 lists as %+v, want waiting with nothing to install", listed[0])
+	}
+	var prob *problem.Error
+	if err := svc.Send(ctx, session.ID, 0, "fix it"); !errors.As(err, &prob) || prob.Code != domain.ErrNotReady.Code {
+		t.Fatalf("a prompt before the window started claude: %v, want SESS_012", err)
+	}
+
+	started[started.key(session.ID, 0)] = true
+	if listed, _ := svc.Windows(ctx, session.ID); listed[0].Waiting {
+		t.Fatalf("once the window started claude it lists as %+v, want it no longer waiting", listed[0])
+	}
+	if err := svc.Send(ctx, session.ID, 0, "fix it"); err != nil {
+		t.Fatalf("once the window started claude a prompt was refused: %v", err)
+	}
+}

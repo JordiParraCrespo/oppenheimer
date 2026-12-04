@@ -281,6 +281,9 @@ func New(version string) (*App, error) {
 			}
 			return nil
 		},
+		// It says when it has started the agent, and takes typed text only
+		// from then on.
+		AgentStarted: agentHandoffs{dir: filepath.Join(paths.Run(), "handoffs")},
 		// A session nobody is asked to approve starts in a folder already
 		// trusted, rather than on a question in an empty terminal.
 		Trust: trust,

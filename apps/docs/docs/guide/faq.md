@@ -42,7 +42,7 @@ Yes: in New session, pick **Cloud** on the place chip and then **Antigravity**. 
 
 ## What if the host does not have the agent I picked?
 
-The session still opens. In place of the agent, the session shows that it is not installed on that host, with **Install** (for the agents the runner installs) and **Open terminal**. Install runs `oppenheimer-runner agents install <name>` in a terminal of the session's side pane, where you see it run and answer anything it asks; you can also copy the command and run it in any terminal on the host. Once the agent is installed it starts on its own, with the session's settings and first task. Until then, prompts sent to the session are refused rather than lost.
+The session still opens. In place of the agent, the session shows that it is not installed on that host, with **Install** (for the agents the runner installs) and **Open terminal**. Install runs `oppenheimer-runner agents install <name>` in a new terminal in the session's side pane, where you see it run and answer anything it asks; you can also copy the command and run it in any terminal on the host. Once the agent is installed it starts on its own, with the session's settings and first task. Until then, prompts sent to the session are refused rather than lost.
 
 ## Which models can bots use?
 

@@ -52,9 +52,10 @@ func TestAMissingAgentsWindowStartsItOnTheRunnersWordAndRunsNothingTyped(t *test
 	s := server(t)
 	ctx := context.Background()
 
+	handoff := filepath.Join(dir, "handoff")
 	task := `don't break "$HOME" \' \\`
 	line := "fake-agent --permission-mode auto 'don'\\''t break \"$HOME\" \\'\\'' \\\\'"
-	command := domain.MissingAgentCommandLine("fake-agent", "oppenheimer-runner agents install fake-agent", []string{ready}, line)
+	command := domain.MissingAgentCommandLine("fake-agent", "oppenheimer-runner agents install fake-agent", []string{ready}, line, handoff)
 	if err := s.Create(ctx, "opp-missing", dir, command, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -92,6 +93,9 @@ func TestAMissingAgentsWindowStartsItOnTheRunnersWordAndRunsNothingTyped(t *test
 	if _, err := os.Stat(argsFile); err == nil {
 		t.Fatal("the agent started while its install was still running")
 	}
+	if _, err := os.Stat(handoff); err == nil {
+		t.Fatal("the window said it had started the agent while its install was still running")
+	}
 	if err := os.Remove(installing); err != nil {
 		t.Fatal(err)
 	}
@@ -101,6 +105,9 @@ func TestAMissingAgentsWindowStartsItOnTheRunnersWordAndRunsNothingTyped(t *test
 	}, "\n")
 	if want := "--permission-mode\nauto\n" + task + "\n"; got != want {
 		t.Fatalf("the agent started with %q, want %q", got, want)
+	}
+	if _, err := os.Stat(handoff); err != nil {
+		t.Fatalf("the window started the agent and wrote no handoff: %v", err)
 	}
 	time.Sleep(time.Second)
 	if _, err := os.Stat(pwned); err == nil {

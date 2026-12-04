@@ -15,9 +15,10 @@ import { requestTerminal } from '../lib/terminal-requests';
  * Over the agent's terminal while its agent is not installed on the host:
  * the runner's window there says the same in plain text and waits, and this
  * says it the way the console does, with Install. Install runs the runner's
- * install command in a terminal of the session's side pane (the shell the
- * runner opened beside the agent, or a new one), where the person sees it
- * run and answers anything it asks. Nothing is drawn while the agent is there,
+ * install command in a new terminal of the session's side pane, where the
+ * person sees it run and answers anything it asks: a terminal already open
+ * may be running something else (an editor, ssh), which would take the
+ * command as its own input. Open terminal shows one already open. Nothing is drawn while the agent is there,
  * or while the host has not answered: the terminal under it says what the
  * host's window says.
  *
@@ -45,8 +46,8 @@ export function SessionAgentMissing({
   const [installing, setInstalling] = useState(false);
   if (!missing) return null;
 
-  // The shell to install in: the runner opens one beside the agent, and the
-  // person may have opened more. A second agent's window is no shell.
+  // The shell to show: the runner opens one beside the agent, and the person
+  // may have opened more. A second agent's window is no shell.
   const shell = missing.windows.find(
     (window) => window.index !== 0 && !window.agentMissing && windowAgent(window.name) === null,
   );
@@ -57,7 +58,7 @@ export function SessionAgentMissing({
       onShowSide();
       if (command) setInstalling(true);
     };
-    if (shell) {
+    if (shell && !command) {
       show(shell.index);
       return;
     }

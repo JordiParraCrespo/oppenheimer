@@ -627,6 +627,11 @@ func (l Launch) CommandLine(agent Agent) string {
 // asks sh, which cannot tell an install still being written from a finished
 // one.
 //
+// started, when given, is a file the window writes the moment it stops
+// dropping what is typed, just before line runs: the runner reads it as the
+// handoff, since the agent on PATH alone does not mean the window has
+// started it (it may still wait on an install's lock, or on its next look).
+//
 // The window never runs a shell itself. Prompts, a bot's messages and a
 // child's report are typed into the agent's window; a shell there would run
 // them as commands, outside the agent's permission mode. While it waits, the
@@ -643,7 +648,7 @@ func (l Launch) CommandLine(agent Agent) string {
 // down a pipe, which every shell spells the same way and which leaves no
 // quote for any of them to read. The pipe is sh's stdin, so the agent takes
 // its own from the terminal.
-func MissingAgentCommandLine(command, install string, ready []string, line string) string {
+func MissingAgentCommandLine(command, install string, ready []string, line, started string) string {
 	how := "Install it from the terminal beside this one, the way its own documentation says."
 	if install != "" {
 		how = "Install it from the terminal beside this one: " + install
@@ -667,6 +672,10 @@ func MissingAgentCommandLine(command, install string, ready []string, line strin
 		}
 		ask = strings.Join(words, " ")
 	}
+	handoff := ""
+	if started != "" {
+		handoff = ": >" + shellQuote(started) + " 2>/dev/null\n"
+	}
 	script := "trap true INT\n" +
 		"printf '%s\\n' " + strings.Join(quoted, " ") + "\n" +
 		"saved=$(stty -g </dev/tty 2>/dev/null)\n" +
@@ -677,6 +686,7 @@ func MissingAgentCommandLine(command, install string, ready []string, line strin
 		"kill \"$drop\" 2>/dev/null\n" +
 		`[ -n "$saved" ] && stty "$saved" </dev/tty 2>/dev/null` + "\n" +
 		`PATH="${found%/*}:$PATH"` + "\n" +
+		handoff +
 		"exec " + line + " </dev/tty\n"
 	return "echo " + base64.StdEncoding.EncodeToString([]byte(script)) + " | base64 --decode | sh"
 }

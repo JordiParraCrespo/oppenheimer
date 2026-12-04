@@ -234,7 +234,7 @@ func (s *Service) create(ctx context.Context, in CreateInput, session domain.Ses
 		launch.Server = session.Launch.Server
 		s.decorate(&launch, session.Agent, session, true)
 		defer s.holdLaunch(ctx, session.Agent)()
-		line, missing := s.commandLine(launch, session.Agent)
+		line, missing := s.commandLine(launch, session.Agent, session.ID, 0)
 		if err := s.terminals.Launch(ctx, session.Target(0), session.Cwd(), line); err != nil {
 			s.discardFiles(session.ID)
 			return err
