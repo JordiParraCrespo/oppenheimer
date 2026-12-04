@@ -224,6 +224,9 @@ type launchMap struct {
 	// the conversation that left is reopened. Neither names a conversation.
 	teleportStart  []string
 	teleportResume []string
+	// remote starts the agent's conversation in its vendor's cloud for a
+	// cloud session (RemoteStartArgs), `<project>` the remote project's name.
+	remote []string
 }
 
 // launchLevel is one permission or effort level: the argv appended to the
@@ -314,6 +317,30 @@ func (l Launch) CloudArgs(agent Agent) []string {
 		args = append(args, m.permission[l.Permission].argv...)
 	}
 	return append(args, l.effortLevel(m).argv...)
+}
+
+// RemoteStartArgs is the argv that starts a cloud session's conversation in
+// the agent's vendor cloud from this host (Antigravity's Remote Agents:
+// `agy --remote-agent --project=<project>`): what CloudArgs carries but the
+// permission, the catalog's remote form with project inside its word, so a
+// name that starts with a dash is never read as a flag, and the first task as
+// the catalog's prompt form. Nil when the catalog has no remote form for agent.
+//
+// No permission mode: a remote conversation always runs in the CLI's default
+// mode and asks as the account's remote agent settings say, which no flag
+// sets, so a mode sent would claim a safeguard that is not there.
+func (l Launch) RemoteStartArgs(agent Agent, project string) []string {
+	m, ok := launchCatalog[agent.CatalogID()]
+	if !ok || m.remote == nil || project == "" {
+		return nil
+	}
+	local := l
+	local.Permission = ""
+	args := append(local.CloudArgs(agent), substituteWithin(m.remote, "<project>", project)...)
+	if l.Prompt != "" && m.prompt != nil {
+		args = append(args, substituteWithin(m.prompt, "<prompt>", l.Prompt)...)
+	}
+	return args
 }
 
 // conversationArgs is how a launch opens the agent's conversation: the

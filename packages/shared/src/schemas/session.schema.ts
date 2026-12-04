@@ -247,8 +247,8 @@ export const createSessionSchema = createSessionFields
     path: ['attachmentIds'],
   })
   /**
-   * A cloud session is Claude Code or Codex, started from one repository with
-   * a task. Its files never reach the host: the API keeps them and the task
+   * A cloud session is Claude Code, Codex or Antigravity, started from one
+   * repository with a task. Its files never reach the host: the API keeps them and the task
    * carries a link to each, which the cloud's agent downloads.
    */
   .refine(

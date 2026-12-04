@@ -732,7 +732,9 @@
         "SESS_002": "This host makes sessions with one repository.",
         "SESS_010": "The Codex environment picked isn’t on this ChatGPT account.",
         "SESS_019": "Not signed in to claude.ai. Run claude auth login on the host.",
-        "SESS_022": "Not signed in to ChatGPT. Run codex login on the host."
+        "SESS_022": "Not signed in to ChatGPT. Run codex login on the host.",
+        "SESS_024": "Antigravity couldn’t start the conversation in Google’s cloud.",
+        "SESS_025": "Antigravity isn’t signed in to Google. Run agy on the host and sign in with a Google AI Pro or Ultra account."
       },
       "help": {
         "SESS_010": {
@@ -1067,7 +1069,7 @@
         },
         "cloud": {
           "label": "Cloud",
-          "description": "Start the task in Claude Code’s or Codex’s cloud from this host · the engine says whose"
+          "description": "Start the task in Claude Code’s, Codex’s or Antigravity’s cloud from this host · the engine says whose"
         },
         "claudeCloud": {
           "label": "Claude Code",
@@ -1080,6 +1082,14 @@
         "codexCloud": {
           "label": "Codex",
           "place": "Codex cloud",
+          "from": "From {{host}}",
+          "noHost": "Needs a host",
+          "startFrom": "Start from",
+          "cannot": "This runner can’t start it"
+        },
+        "antigravityCloud": {
+          "label": "Antigravity",
+          "place": "Antigravity cloud",
           "from": "From {{host}}",
           "noHost": "Needs a host",
           "startFrom": "Start from",
@@ -1828,6 +1838,12 @@
         "statusSource": "This status comes from the host that started it, which asks Codex about its tasks once a minute while it’s online.",
         "open": "Open in ChatGPT",
         "teleport": "To bring its changes into a terminal, run this in a checkout of the repository:"
+      },
+      "antigravity": {
+        "eyebrow": "Antigravity cloud",
+        "statusSource": "Antigravity runs it in Google’s Remote Agents, in the remote project named after this session’s project. Follow it there; this status is only whether it started.",
+        "open": "Open Antigravity",
+        "teleport": "To follow it in a terminal, run this on the host that started it:"
       }
     },
     "cloudChat": {

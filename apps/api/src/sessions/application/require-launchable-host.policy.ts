@@ -30,12 +30,16 @@ export async function requireLaunchableHost(
   hosts: HostAccessPort,
   links: LinkRegistryPort,
   scope: AccessScope,
-  input: Pick<CreateSessionDto, 'hostId' | 'agent' | 'folder' | 'cloud' | 'teleport'>,
+  input: Pick<CreateSessionDto, 'hostId' | 'agent' | 'folder' | 'cloud' | 'teleport' | 'launch'>,
 ): Promise<void> {
   const { hostId, agent } = input;
   const host = await hosts.assertUsable(scope, hostId);
   const refusal = runnerRefusal(
-    { agent, place: placeOfCreate(input), launch: { teleport: input.teleport ?? null } },
+    {
+      agent,
+      place: placeOfCreate(input),
+      launch: { teleport: input.teleport ?? null },
+    },
     { probedTools: host.probedTools, capabilities: links.find(hostId)?.capabilities ?? null },
   );
   if (!refusal) return;

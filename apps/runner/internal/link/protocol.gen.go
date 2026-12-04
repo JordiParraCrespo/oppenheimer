@@ -124,6 +124,7 @@ const (
 	CapabilitySessionCloudCodex        = "session.cloud.codex"
 	CapabilitySessionCloudReply        = "session.cloud.reply"
 	CapabilitySessionTeleport          = "session.teleport"
+	CapabilitySessionCloudAntigravity  = "session.cloud.antigravity"
 	CapabilitySessionWatch             = "session.watch"
 	CapabilityWhatsapp                 = "whatsapp"
 	CapabilityWhatsappVoice            = "whatsapp.voice"
@@ -667,12 +668,18 @@ type SessionCreate struct {
 
 // LaunchOptions is SessionCreate.Launch.
 type LaunchOptions struct {
-	Model        string `json:"model,omitempty"`
-	Permission   string `json:"permission,omitempty"`
-	Effort       string `json:"effort,omitempty"`
-	Conversation string `json:"conversation,omitempty"`
-	Resume       bool   `json:"resume,omitempty"`
-	Teleport     string `json:"teleport,omitempty"`
+	Model        string               `json:"model,omitempty"`
+	Permission   string               `json:"permission,omitempty"`
+	Effort       string               `json:"effort,omitempty"`
+	Conversation string               `json:"conversation,omitempty"`
+	Resume       bool                 `json:"resume,omitempty"`
+	Teleport     string               `json:"teleport,omitempty"`
+	Remote       *LaunchOptionsRemote `json:"remote,omitempty"`
+}
+
+// LaunchOptionsRemote is LaunchOptions.Remote.
+type LaunchOptionsRemote struct {
+	Project string `json:"project"`
 }
 
 // SessionCreateImages is SessionCreate.Images.

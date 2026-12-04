@@ -297,6 +297,7 @@ export class HostMapper implements Mapper<HostEntity, HostOrmEntity, HostRespons
     };
     dto.startsCloudSessions = hostStartsCloud(reach, 'claude-code');
     dto.startsCodexCloudSessions = hostStartsCloud(reach, 'codex');
+    dto.startsAntigravityCloudSessions = hostStartsCloud(reach, 'antigravity');
     dto.claudeAccount = this.toClaudeAccount(entity.capabilities);
     dto.lastSeenAt = entity.lastSeenAt;
     dto.machine = view.inventory ? this.toMachineResponse(view.inventory) : null;

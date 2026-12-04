@@ -7,7 +7,7 @@ package domain
 // levels its models offer: the argument vectors a structured launch becomes.
 // `<model>`, `<prompt>`, `<conversation>` and `<teleport>` are substituted
 // whole; an effort spelling has `<effort>` and `<model>` replaced inside
-// each word.
+// each word, and `<project>` inside the remote form's word.
 var launchCatalog = map[string]launchMap{
 	"claude-code": {
 		command:      "claude",
@@ -211,6 +211,7 @@ var launchCatalog = map[string]launchMap{
 		},
 		prompt:             []string{"--prompt-interactive", "<prompt>"},
 		conversationResume: []string{"--continue"},
+		remote:             []string{"--remote-agent", "--project=<project>"},
 	},
 	"zcode": {
 		command:      "zcode",

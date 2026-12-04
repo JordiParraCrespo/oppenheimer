@@ -103,6 +103,10 @@ type App struct {
 	// sign-in and reads their status (link_cloud_codex.go); nil is Codex
 	// cloud itself.
 	CodexCloud CodexCloud
+	// AntigravityCloud opens conversations in Google's Remote Agents with the
+	// host's own `agy --remote-agent` (link_cloud_antigravity.go); nil is the
+	// real CLI.
+	AntigravityCloud AntigravityCloud
 	// WorkFolder is the work folder's own bookkeeping: its layout file and
 	// the markers of the folders the runner makes there.
 	WorkFolder *workfolder.Folder

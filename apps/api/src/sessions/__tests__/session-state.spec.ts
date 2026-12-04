@@ -342,6 +342,7 @@ describe('the launch the fold projects', () => {
       effort: 'high',
       environment: null,
       teleport: null,
+      remoteProject: null,
     });
     // The request is also what starts the session, and stating a launch must not
     // have cost it that.
@@ -357,6 +358,7 @@ describe('the launch the fold projects', () => {
       effort: null,
       environment: null,
       teleport: null,
+      remoteProject: null,
     });
   });
 
@@ -432,6 +434,7 @@ describe('the launch the fold projects', () => {
       effort: 'max',
       environment: null,
       teleport: null,
+      remoteProject: null,
     });
   });
 });

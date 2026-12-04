@@ -233,6 +233,12 @@ export interface SessionLaunchFold {
    * null is a conversation of its own.
    */
   teleport: string | null;
+  /**
+   * The vendor's remote project the agent runs its conversations in, with the
+   * session's terminal their client (Antigravity's Remote Agents): the
+   * session's project's name when it was created. Null runs it on the host.
+   */
+  remoteProject: string | null;
 }
 
 export interface SessionLogEntry {
@@ -406,7 +412,14 @@ export const INITIAL_SESSION_FOLD: SessionFold = {
   ackedReportHash: null,
   lastActivityAt: null,
   lastActivitySeq: null,
-  launch: { model: null, permission: 'ask', effort: null, environment: null, teleport: null },
+  launch: {
+    model: null,
+    permission: 'ask',
+    effort: null,
+    environment: null,
+    teleport: null,
+    remoteProject: null,
+  },
   projectId: null,
   closeRequest: null,
   closeRefusal: null,
@@ -427,12 +440,19 @@ export const INITIAL_SESSION_FOLD: SessionFold = {
  * null, whatever was asked, so a level cannot ride along from the last agent
  * the composer had picked. An agent this build does not know is treated as one
  * with approvals: `ask` is the safe reading of a session it cannot explain.
+ *
+ * An Antigravity conversation in Google's cloud (one with a remote project)
+ * records none either: it runs in the CLI's default mode and asks as the
+ * account's remote agent settings say, which no flag sets, so a level shown
+ * for it would claim a safeguard that is not there.
  */
 export function launchPermissionFor(
   agent: string | null,
   requested: string | null | undefined,
+  remoteProject?: string | null,
 ): SessionPermissionDto | null {
   if (agent && isCodingAgentId(agent) && !CODING_AGENTS[agent].launch.permission) return null;
+  if (agent === 'antigravity' && remoteProject) return null;
   // A vendor's agent runs under the vendor's rules: there is no level to record.
   if ((CLOUD_AGENT_IDS as readonly (string | null)[]).includes(agent)) return null;
   return SESSION_PERMISSIONS.includes(requested as SessionPermissionDto)
@@ -470,12 +490,17 @@ function launchOf(payload: unknown): SessionLaunchFold | null {
   const model = stringField(launch, 'model');
   return {
     model,
-    permission: launchPermissionFor(agent, stringField(launch, 'permission')),
+    permission: launchPermissionFor(
+      agent,
+      stringField(launch, 'permission'),
+      stringField(launch, 'remoteProject'),
+    ),
     // The same rule the create applied (`effortLevelFor`), so a replay of the
     // log records exactly what the create did.
     effort: effortLevelFor(agent, model, stringField(launch, 'effort')),
     environment: stringField(launch, 'environment'),
     teleport: stringField(launch, 'teleport'),
+    remoteProject: stringField(launch, 'remoteProject'),
   };
 }
 

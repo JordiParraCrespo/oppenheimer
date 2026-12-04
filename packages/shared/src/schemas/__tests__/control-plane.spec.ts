@@ -174,6 +174,8 @@ describe('createSessionSchema', () => {
     expect(createSessionSchema.safeParse(cloud).success).toBe(true);
     expect(createSessionSchema.safeParse({ ...cloud, prompt: undefined }).success).toBe(false);
     expect(createSessionSchema.safeParse({ ...cloud, agent: 'codex' }).success).toBe(true);
+    // Google's Remote Agents, started by the host's `agy --remote-agent`.
+    expect(createSessionSchema.safeParse({ ...cloud, agent: 'antigravity' }).success).toBe(true);
     expect(createSessionSchema.safeParse({ ...cloud, agent: 'opencode' }).success).toBe(false);
     expect(
       createSessionSchema.safeParse({ ...cloud, checkouts: [], folder: '/home/jordi' }).success,

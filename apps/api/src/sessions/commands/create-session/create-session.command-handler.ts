@@ -95,6 +95,7 @@ export class CreateSessionCommandHandler
         images,
         checkouts: session.checkouts.length,
         cwdCheckoutId: this.plan.cwdCheckoutIdFor(session, input.cwdGithubRepoId),
+        remoteProject: project.name,
       }),
     );
     throwIfRefused(created, { projectSlug: project.slug, hostId: input.hostId });

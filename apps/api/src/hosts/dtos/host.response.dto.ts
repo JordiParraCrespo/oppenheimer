@@ -84,6 +84,14 @@ export class HostResponseDto {
 
   @ApiPropertyOptional({
     nullable: true,
+    type: Boolean,
+    description:
+      'Whether the host can open an Antigravity conversation in Google’s Remote Agents now: online, its runner takes `session.cloud.antigravity`, and `agy` is installed. Null when online but not known on the replica that answered.',
+  })
+  startsAntigravityCloudSessions!: boolean | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
     type: String,
     description:
       'The claude.ai account (email) the host’s `claude` is signed in as: the account a Claude Code cloud session started there runs on. Null when it is not signed in, or its runner does not report it.',

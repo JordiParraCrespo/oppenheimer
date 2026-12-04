@@ -330,7 +330,7 @@ func (h *linkHandler) capabilities() []string {
 		link.CapabilityRepositoryPrepare, link.CapabilitySessionFolder, link.CapabilityFsList, link.CapabilityFsFind,
 		link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory,
 		link.CapabilitySessionCloud, link.CapabilitySessionCloudCodexThreads, link.CapabilitySessionCloudReply,
-		link.CapabilitySessionWatch, link.CapabilitySessionTeleport,
+		link.CapabilitySessionWatch, link.CapabilitySessionTeleport, link.CapabilitySessionCloudAntigravity,
 		link.CapabilitySharedPreview, link.CapabilityTranscriptRead, link.CapabilityHostExec, link.CapabilityTerminalDrive,
 		link.CapabilityComputerUse, link.CapabilityBrowserUse, link.CapabilityBrowserVerified, link.CapabilityHostSettings, link.CapabilityHostRemoteControl, link.CapabilityHostPreferences,
 		link.CapabilitySessionWindowsList, link.CapabilitySessionWindowAgent, link.CapabilitySessionChangesRead,

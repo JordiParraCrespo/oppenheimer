@@ -112,6 +112,14 @@ export const launchOptionsSchema = z.object({
    * one would drop it and start an empty conversation.
    */
   teleport: z.string().regex(CLOUD_SESSION_ID_PATTERN).optional(),
+  /**
+   * The vendor's remote project a cloud session's conversation starts in (the
+   * catalog's `launch.remote`: `agy --remote-agent --project <project>`), sent
+   * with `cloud` for Antigravity, to a runner whose `hello` named
+   * `session.cloud.antigravity`. `project` is the session's project's name at
+   * the create, bounded as a project's name is.
+   */
+  remote: z.object({ project: z.string().min(1).max(FIELD_BOUNDS.displayName.max) }).optional(),
 });
 
 export type LaunchOptions = z.infer<typeof launchOptionsSchema>;

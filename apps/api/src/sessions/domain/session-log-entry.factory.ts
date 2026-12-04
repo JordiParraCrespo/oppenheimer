@@ -80,6 +80,8 @@ export function requestEntries(props: {
   images?: readonly SessionLaunchFile[];
   checkouts: number;
   cwdCheckoutId: string | null;
+  /** The session's project's name: the Remote Agents project an Antigravity cloud create opens in. */
+  remoteProject?: string;
 }): NewSessionEvent[] {
   const { input } = props;
   const key = (kind: string) => WorkSessionEntity.apiIdempotencyKey(props.commandId, kind);
@@ -95,7 +97,13 @@ export function requestEntries(props: {
         place: placeOfCreate(input),
         ...(input.folder ? { folder: input.folder } : {}),
         requestedByUserId: props.userId,
-        launch: launchOf(input.agent, input.launch, input.codexEnvironment, input.teleport),
+        launch: launchOf(
+          input.agent,
+          input.launch,
+          input.codexEnvironment,
+          input.teleport,
+          input.cloud ? props.remoteProject : undefined,
+        ),
       },
     },
   ];
@@ -283,13 +291,16 @@ export function launchOf(
   launch: CreateSessionDto['launch'],
   environment?: string,
   teleport?: string,
+  remoteProject?: string,
 ): SessionLaunchFold {
+  const project = agent === 'antigravity' && remoteProject ? remoteProject : null;
   return {
     model: launch?.model ?? null,
-    permission: launchPermissionFor(agent, launch?.permission),
+    permission: launchPermissionFor(agent, launch?.permission, project),
     effort: effortLevelFor(agent, launch?.model ?? null, launch?.effort),
     environment: environment ?? null,
     teleport: teleport ?? null,
+    remoteProject: project,
   };
 }
 

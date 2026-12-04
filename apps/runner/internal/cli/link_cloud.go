@@ -6,7 +6,8 @@ package cli
 // disk, and nothing the sessions service tracks, so no poll of tmux ever
 // reports it stopped. Claude Code's lives on claude.ai/code from here;
 // Codex's on chatgpt.com/codex, and the host reads where it stands
-// (link_cloud_codex.go).
+// (link_cloud_codex.go); Antigravity's in Google's Remote Agents
+// (link_cloud_antigravity.go).
 
 import (
 	"context"
@@ -54,6 +55,8 @@ type cloudStartFunc func(h *linkHandler, ctx context.Context, m link.SessionCrea
 var cloudStarters = map[string]cloudStartFunc{
 	claudeCloudAgent: (*linkHandler).createClaudeCloud,
 	codexCloudAgent:  (*linkHandler).createCodexCloud,
+	// link_cloud_antigravity.go
+	antigravityCloudAgent: (*linkHandler).createAntigravityCloud,
 }
 
 // createCloud starts the session in its agent's cloud: what every agent
@@ -96,7 +99,7 @@ func (h *linkHandler) createCloud(ctx context.Context, m link.SessionCreate) {
 	start, known := cloudStarters[m.Agent]
 	if len(m.Checkouts) != 1 || m.Prompt == "" || !known {
 		fail(sessionsdomain.ErrInvalidInput.WithDetail(
-			"a cloud session is Claude Code or Codex with one checkout and a task"))
+			"a cloud session is Claude Code, Codex or Antigravity with one checkout and a task"))
 		return
 	}
 	start(h, ctx, m, ledger, stage, fail)

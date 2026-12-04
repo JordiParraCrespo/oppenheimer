@@ -402,10 +402,12 @@ export class SessionEntity {
 
   /**
    * The cloud session's page at its vendor, once it has one: claude.ai/code
-   * for Claude Code's; for Codex, its legacy task page or current cloud thread.
+   * for Claude Code's; for Codex, its legacy task page or current cloud thread;
+   * for Antigravity, its app on the web, which names no page per conversation.
    */
   get cloudUrl(): string | null {
     if (!this.cloudSessionId) return null;
+    if (this.agent === 'antigravity') return 'https://antigravity.google.com';
     const id = encodeURIComponent(this.cloudSessionId);
     if (this.agent !== 'codex') return `https://claude.ai/code/${id}`;
     return this.cloudSessionId.startsWith('task_')
@@ -416,11 +418,15 @@ export class SessionEntity {
   /**
    * The command that brings the cloud session's work into a terminal: Claude
    * Code's branch and conversation (`claude --teleport`), or a legacy Codex
-   * task's diff, applied to the checkout it runs in (`codex apply`). Null for
-   * a thread on Codex's current cloud, which no command brings here.
+   * task's diff, applied to the checkout it runs in (`codex apply`), or
+   * Antigravity's conversation, opened in a terminal with `agy`. Null for a
+   * thread on Codex's current cloud, which no command brings here.
    */
   get teleportCommand(): string | null {
     if (!this.cloudSessionId) return null;
+    if (this.agent === 'antigravity') {
+      return `agy --remote-agent --conversation=${this.cloudSessionId}`;
+    }
     if (this.agent !== 'codex') return `claude --teleport ${this.cloudSessionId}`;
     // `codex apply` takes a legacy task (`task_…`); a thread on Codex's
     // current cloud has no command that brings it to a checkout.

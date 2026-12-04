@@ -163,7 +163,7 @@ export function toHostOptions(
 const DEFAULT_HOST_CLOUD_AGENT = HOST_CLOUD_AGENT_IDS[0];
 
 /** A host cloud's words in New session, under `sessions.new.where.<key>`. */
-function whereCopy<K extends 'claudeCloud' | 'codexCloud'>(key: K) {
+function whereCopy<K extends 'claudeCloud' | 'codexCloud' | 'antigravityCloud'>(key: K) {
   return {
     /** Its row under Cloud, and its Start from pane's way back. */
     label: `sessions.new.where.${key}.label`,
@@ -201,6 +201,15 @@ const HOST_CLOUDS = {
       statusSource: 'sessions.cloud.codex.statusSource',
       open: 'sessions.cloud.codex.open',
       teleport: 'sessions.cloud.codex.teleport',
+    },
+  },
+  antigravity: {
+    where: whereCopy('antigravityCloud'),
+    pane: {
+      eyebrow: 'sessions.cloud.antigravity.eyebrow',
+      statusSource: 'sessions.cloud.antigravity.statusSource',
+      open: 'sessions.cloud.antigravity.open',
+      teleport: 'sessions.cloud.antigravity.teleport',
     },
   },
 } as const satisfies Record<
@@ -388,22 +397,40 @@ export function launchControlsFor(agent: CodingAgentId): LaunchControls {
 export type EffortPicks = Partial<Record<CodingAgentId, string>>;
 
 /**
+ * Whether the draft's session is launched at a permission level the person
+ * picks. The blank terminal takes none, nor does a vendor's cloud agent, which
+ * runs under the vendor's rules, nor Antigravity in Google's cloud: a remote
+ * conversation asks as the account's Remote Agents settings say, and no flag
+ * sets them.
+ */
+export function takesPermission(draft: {
+  where?: SessionPlace;
+  cloudProvider?: CloudAgentProviderId | null;
+  agent: CodingAgentId;
+}): boolean {
+  if (draft.cloudProvider) return false;
+  if (draft.where === 'cloud' && draft.agent === 'antigravity') return false;
+  return launchControlsFor(draft.agent).permission;
+}
+
+/**
  * The foot row as `POST /sessions` takes it: only the controls this agent and
  * model have. A level the composer still holds from the last agent is dropped
  * rather than sent, so a blank terminal records no permission at all, and an
  * effort nobody picked is left to the CLI.
  */
 export function toLaunchInput(draft: {
+  where?: SessionPlace;
+  cloudProvider?: CloudAgentProviderId | null;
   agent: CodingAgentId;
   model: string | null;
   permission: SessionPermission;
   efforts: EffortPicks;
 }): CreateSessionInput['launch'] {
-  const controls = launchControlsFor(draft.agent);
   const effort = effortChoiceFor(draft.agent, draft.model, draft.efforts[draft.agent]);
   return {
     model: draft.model,
-    ...(controls.permission ? { permission: draft.permission } : {}),
+    ...(takesPermission(draft) ? { permission: draft.permission } : {}),
     ...(effort?.chosen ? { effort: effort.value } : {}),
   };
 }
@@ -502,6 +529,7 @@ export function toCreateInput(
     return {
       ...common,
       agent,
+      launch: toLaunchInput({ ...draft, agent }),
       checkouts: [first],
       cloud: true,
       ...(environment ? { codexEnvironment: environment } : {}),

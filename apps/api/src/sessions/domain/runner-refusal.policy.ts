@@ -111,7 +111,7 @@ export function runnerTakesPlace(
  * `FOLDER_UNSUPPORTED_BY_RUNNER`; with no live link (`capabilities` null) it is
  * not refused here, and the dispatch answers `not_supported` by the same rule
  * (`runnerTakesPlace`) when the runner says hello. Every other demand of
- * `launchNeeds` is refused the same way (`CLOUD_…`, `TELEPORT_UNSUPPORTED_BY_RUNNER`).
+ * `launchNeeds` is refused the same way (`CLOUD_…`, `TELEPORT_…`).
  * Whether the agent is installed is never asked.
  */
 export function runnerRefusal(

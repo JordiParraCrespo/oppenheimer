@@ -42,6 +42,7 @@ function toEntity(data: HostDto): HostEntity {
       startsCloud: {
         'claude-code': data.startsCloudSessions ?? null,
         codex: data.startsCodexCloudSessions ?? null,
+        antigravity: data.startsAntigravityCloudSessions ?? null,
       },
       claudeAccount: data.claudeAccount ?? null,
     },

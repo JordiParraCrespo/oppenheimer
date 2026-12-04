@@ -735,7 +735,9 @@
         "SESS_002": "Este host crea sesiones con un solo repositorio.",
         "SESS_010": "El entorno de Codex elegido no está en esta cuenta de ChatGPT.",
         "SESS_019": "Sin sesión en claude.ai. Ejecuta claude auth login en el host.",
-        "SESS_022": "Sin sesión en ChatGPT. Ejecuta codex login en el host."
+        "SESS_022": "Sin sesión en ChatGPT. Ejecuta codex login en el host.",
+        "SESS_024": "Antigravity no pudo iniciar la conversación en la nube de Google.",
+        "SESS_025": "Antigravity no tiene sesión en Google. Ejecuta agy en el host e inicia sesión con una cuenta de Google AI Pro o Ultra."
       },
       "help": {
         "SESS_010": {
@@ -1078,7 +1080,7 @@
         },
         "cloud": {
           "label": "Nube",
-          "description": "Inicia la tarea en la nube de Claude Code o de Codex desde este host · el motor dice cuál"
+          "description": "Inicia la tarea en la nube de Claude Code, de Codex o de Antigravity desde este host · el motor dice cuál"
         },
         "claudeCloud": {
           "label": "Claude Code",
@@ -1091,6 +1093,14 @@
         "codexCloud": {
           "label": "Codex",
           "place": "Nube de Codex",
+          "from": "Desde {{host}}",
+          "noHost": "Necesita un host",
+          "startFrom": "Empezar desde",
+          "cannot": "Este runner no puede iniciarla"
+        },
+        "antigravityCloud": {
+          "label": "Antigravity",
+          "place": "Nube de Antigravity",
           "from": "Desde {{host}}",
           "noHost": "Necesita un host",
           "startFrom": "Empezar desde",
@@ -1862,6 +1872,12 @@
         "statusSource": "Este estado llega del host que la inició, que pregunta a Codex por sus tareas cada minuto mientras está en línea.",
         "open": "Abrir en ChatGPT",
         "teleport": "Para traer sus cambios a una terminal, ejecuta esto en una copia del repositorio:"
+      },
+      "antigravity": {
+        "eyebrow": "Nube de Antigravity",
+        "statusSource": "Antigravity la ejecuta en los Remote Agents de Google, en el proyecto remoto que lleva el nombre del proyecto de esta sesión. Síguela allí; este estado solo dice si empezó.",
+        "open": "Abrir Antigravity",
+        "teleport": "Para seguirla en una terminal, ejecuta esto en el host que la inició:"
       }
     },
     "cloudChat": {

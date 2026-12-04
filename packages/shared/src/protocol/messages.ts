@@ -223,6 +223,13 @@ export const RUNNER_CAPABILITIES = [
    */
   'session.teleport',
   /**
+   * Takes a `session.create` with `cloud` for Antigravity: the runner starts a
+   * conversation in Google's Remote Agents with the host's own `agy`
+   * (`agy --remote-agent --project <launch.remote.project>`), reports its id
+   * and leaves it running there.
+   */
+  'session.cloud.antigravity',
+  /**
    * Takes `session.watch` and `session.unwatch`: it scans a live session's
    * screen for a pattern on every pass it already makes, and reports a match
    * as a `terminal.matched` log entry carrying a count, never the text.
@@ -359,6 +366,7 @@ export type RunnerCapability = (typeof RUNNER_CAPABILITIES)[number];
 export const HOST_CLOUD_CAPABILITIES = {
   'claude-code': 'session.cloud',
   codex: 'session.cloud.codex.threads',
+  antigravity: 'session.cloud.antigravity',
 } as const satisfies Record<HostCloudAgentId, RunnerCapability>;
 
 /**
