@@ -3,7 +3,7 @@
  * focus/blur, mouse movement/scroll, or terminal queries — never human typing.
  * Stripping these before classifying an input frame ensures opening a session,
  * clicking Reply here, scrolling, or switching browser tabs never resets the
- * 30-minute idle clock.
+ * idle clock.
  */
 const TERMINAL_REPORT_SEQUENCE =
   // biome-ignore lint/suspicious/noControlCharactersInRegex: matches ANSI/VT terminal report sequences intentionally

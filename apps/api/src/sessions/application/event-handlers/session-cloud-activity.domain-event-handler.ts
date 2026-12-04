@@ -6,7 +6,7 @@ import type { SessionInteractionPort } from '../session-interaction.port';
 
 /**
  * Turns an outbox-staged cloud chat write into a `session.interacted` entry on
- * the session log so its 30-minute idle timer resets reliably on retry without
+ * the session log so its idle timer resets reliably on retry without
  * risking duplicate replies.
  */
 @Injectable()

@@ -212,7 +212,7 @@ func classifyTerminalInput(frame []byte) (human, submitted bool) {
 
 // noteInteraction reports throttled human terminal keystrokes as
 // `session.interacted` so both direct WebRTC and relay attachments reset the
-// backend 30-minute idle clock without amplifying log writes.
+// backend idle clock without amplifying log writes.
 func (h *linkHandler) noteInteraction(sessionID string, frame []byte) {
 	if h.reporter == nil {
 		return

@@ -196,7 +196,7 @@ export const SESSION_EVENT_KINDS = {
   /**
    * The person interacted with the session (typed into its terminal, sent a
    * cloud reply, or new cloud chat messages arrived). Payload `{ source }`.
-   * Resets the 30-minute idle clock without moving lifecycle or report state.
+   * Resets the idle clock without moving lifecycle or report state.
    */
   INTERACTED: 'session.interacted',
   /**
@@ -831,7 +831,7 @@ function withoutAgentFacts(fold: SessionFold): SessionFold {
   return fold;
 }
 
-/** Stamps conversation activity onto the fold: when the 30-minute quiet clock begins. */
+/** Stamps conversation activity onto the fold: when the quiet clock begins. */
 function markActivity(fold: SessionFold, event: SessionLogEntry): SessionFold {
   fold.lastActivityAt = event.occurredAt;
   fold.lastActivitySeq = event.seq;

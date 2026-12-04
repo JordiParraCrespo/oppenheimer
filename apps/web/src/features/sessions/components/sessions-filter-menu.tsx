@@ -51,12 +51,14 @@ export interface ProjectVisibility {
 }
 
 /**
- * Whether the Inbox lists a session whose finished turn nobody has opened for
- * thirty minutes, kept on this device.
+ * Whether the Inbox lists a session left quiet past the deployment's
+ * threshold, kept on this device.
  */
 export interface UnattendedReminders {
   on: boolean;
   onChange: (on: boolean) => void;
+  /** The threshold in minutes, once the deployment has said; null until then. */
+  afterMinutes: number | null;
 }
 
 /**
@@ -270,7 +272,11 @@ export function SessionsFilterMenu({
           onCheckedChange={(checked) => reminders.onChange(checked)}
         >
           {t('sessions.filters.unattended')}
-          <DropdownMenuValue>{t('sessions.filters.unattendedAfter')}</DropdownMenuValue>
+          {reminders.afterMinutes !== null ? (
+            <DropdownMenuValue>
+              {t('sessions.filters.unattendedAfter', { count: reminders.afterMinutes })}
+            </DropdownMenuValue>
+          ) : null}
         </DropdownMenuCheckboxItem>
 
         <DropdownMenuSeparator />

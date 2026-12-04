@@ -4,17 +4,19 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { SessionIdleChecksPort } from '../../application/session-idle-checks.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import { SessionUnattendedDomainEvent } from '../../domain/events/session-unattended.domain-event';
-import { sessionIdleCheckAt } from '../../domain/session-unattended.policy';
-import { SESSION_IDLE_CHECKS, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
+import { idleCheckRetryAt, sessionIdleCheckAt } from '../../domain/session-unattended.policy';
+import {
+  SESSION_IDLE_CHECKS,
+  SESSION_UNATTENDED_AFTER_MINUTES,
+  WORK_SESSION_REPOSITORY,
+} from '../../sessions.di-tokens';
 import { CheckSessionIdleCommand } from './check-session-idle.command';
-
-/** Extra buffer when rescheduling after DB-ahead-of-worker clock skew. */
-const CLOCK_SKEW_BUFFER_MS = 1_000;
 
 /**
  * Checks whether a live session is still quiet at the exact activity epoch
- * that scheduled this check, and if it has crossed the 30-minute unattended
- * threshold, raises `SessionUnattendedDomainEvent` so connected consoles (and
+ * that scheduled this check, and if it has crossed the deployment's unattended
+ * threshold (read when the check runs, so a check staged under another setting
+ * is judged by the current one), raises `SessionUnattendedDomainEvent` so connected consoles (and
  * any future notification channels) hear immediately. If Postgres's clock
  * claimed the outbox row slightly ahead of this worker's clock, reschedules
  * past the skew rather than silently dropping the notification.
@@ -29,6 +31,8 @@ export class CheckSessionIdleCommandHandler
     @Inject(SESSION_IDLE_CHECKS)
     private readonly idleChecks: SessionIdleChecksPort,
     private readonly events: EventEmitter2,
+    @Inject(SESSION_UNATTENDED_AFTER_MINUTES)
+    private readonly unattendedAfterMinutes: number,
   ) {}
 
   async execute(command: CheckSessionIdleCommand): Promise<boolean> {
@@ -39,22 +43,17 @@ export class CheckSessionIdleCommandHandler
     if (session.lastActivitySeq !== command.activitySeq) return false;
 
     const now = new Date();
-    const unattended = session.unattended(now);
+    const unattended = session.unattended(this.unattendedAfterMinutes, now);
     if (!unattended) {
-      const due = sessionIdleCheckAt(session.fold, now);
+      const due = sessionIdleCheckAt(session.fold, this.unattendedAfterMinutes, now);
       if (due && due.activitySeq === command.activitySeq && due.at.getTime() > now.getTime()) {
-        const remainingMs = due.at.getTime() - now.getTime();
-        // Add remainingMs on top of due.at so Postgres won't re-claim before this worker's clock also passes due.at.
-        const retryAt = new Date(
-          due.at.getTime() + Math.max(remainingMs, CLOCK_SKEW_BUFFER_MS) + CLOCK_SKEW_BUFFER_MS,
-        );
         await this.idleChecks.schedule(
           {
             sessionId: session.id,
             organizationId: session.organizationId,
             activitySeq: command.activitySeq,
           },
-          retryAt,
+          idleCheckRetryAt(due.at, now),
           command.metadata.correlationId,
         );
       }

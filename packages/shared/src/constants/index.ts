@@ -96,7 +96,7 @@ export const QUEUE_NAMES = {
    */
   SESSION_WAKES: 'session-wakes',
   /**
-   * Checks a live session once it has sat quiet for 30 minutes and publishes a
+   * Checks a live session once it has sat quiet past the unattended threshold and publishes a
    * change event so every connected client sees it become unattended right on time.
    */
   SESSION_IDLE_CHECKS: 'session-idle-checks',

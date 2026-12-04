@@ -109,6 +109,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
 vi.mock('@oppenheimer/frontend-core/react', async (original) => ({
   ...(await original<typeof import('@oppenheimer/frontend-core/react')>()),
   useErrorMessage: () => (_error: unknown, fallback: string) => ({ message: fallback }),
+  useDeploymentCapabilities: () => ({ data: null }),
 }));
 
 vi.mock('@tanstack/react-router', () => ({

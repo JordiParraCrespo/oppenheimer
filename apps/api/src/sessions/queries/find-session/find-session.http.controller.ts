@@ -17,9 +17,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { SessionResponseFactory } from '../../application/session-response.factory';
 import type { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SessionResponseDto } from '../../dtos/session.response.dto';
-import { WorkSessionMapper } from '../../work-session.mapper';
 import { FindSessionQuery } from './find-session.query';
 
 @ApiTags('Sessions')
@@ -31,7 +31,7 @@ import { FindSessionQuery } from './find-session.query';
 export class FindSessionHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: WorkSessionMapper,
+    private readonly responses: SessionResponseFactory,
   ) {}
 
   @Get(':id')
@@ -51,6 +51,6 @@ export class FindSessionHttpController {
     const session = await this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
       new FindSessionQuery({ scope, sessionId: id }),
     );
-    return this.mapper.toResponse(session);
+    return this.responses.toResponse(session);
   }
 }

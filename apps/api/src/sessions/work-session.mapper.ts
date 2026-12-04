@@ -41,7 +41,9 @@ import { SessionCloudRunMapper } from './session-cloud-run.mapper';
  */
 @Injectable()
 export class WorkSessionMapper
-  implements Mapper<WorkSessionEntity, WorkSessionOrmEntity, SessionResponseDto>
+  // `toResponse` needs the deployment's unattended threshold beside the entity, so it
+  // cannot take the interface's one-argument shape; `SessionResponseFactory` supplies it.
+  implements Omit<Mapper<WorkSessionEntity, WorkSessionOrmEntity>, 'toResponse'>
 {
   toPersistence(entity: WorkSessionEntity): WorkSessionOrmEntity {
     const record = new WorkSessionOrmEntity();
@@ -220,11 +222,12 @@ export class WorkSessionMapper
 
   /**
    * `hints` rides the session rather than a second envelope because the console
-   * renders the row it just changed.
+   * renders the row it just changed. `unattendedAfterMinutes` is the
+   * deployment's setting, handed in by `SessionResponseFactory`.
    */
   toResponse(
     entity: WorkSessionEntity,
-    options: { now?: Date; hints?: string[] } = {},
+    options: { unattendedAfterMinutes: number; now?: Date; hints?: string[] },
   ): SessionResponseDto {
     const now = options.now ?? new Date();
     const dto = new SessionResponseDto();
@@ -271,7 +274,7 @@ export class WorkSessionMapper
     dto.unreadReport = entity.unreadReportHash;
     dto.lastReport = entity.lastReport;
     dto.lastActivityAt = entity.lastActivityAt;
-    dto.unattended = entity.unattended(now);
+    dto.unattended = entity.unattended(options.unattendedAfterMinutes, now);
     return dto;
   }
 

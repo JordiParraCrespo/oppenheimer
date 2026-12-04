@@ -805,6 +805,45 @@ Moved the entire 30-minute idle reminder to the backend:
   no client-side timer heuristics; the device switch (`Idle reminder`) and
   per-session Mute stay as before.
 
+### Ten minutes by default, set by the deployment (2026-12-03)
+
+The owner asked on 2026-12-03 for the unattended reminder to come after ten
+minutes of quiet instead of thirty, and then for the number to be a setting.
+This changes every "30 minutes" in "Owned by the backend, for every live
+session" above, and nothing else:
+
+- **A setting, ten by default.** `SESSION_UNATTENDED_AFTER_MINUTES` (whole
+  minutes, 1 to 1440; `sessions.unattendedAfterMinutes`) replaces the shared
+  constant. It is read once, into the sessions module's
+  `SESSION_UNATTENDED_AFTER_MINUTES` value, and handed to the backend policy,
+  which decides `unattended` and when each `session-idle-checks` job is due.
+  The aggregate no longer computes the due time: it raises the quiet period's
+  start (`quietSince`), and the handler that stages the job adds the setting.
+- **The console says the number in use.** `GET /health/capabilities` serves
+  `session_unattended_after_minutes` for the sessions sidebar's switch
+  ("Idle reminder · 10 min"), and each session's `unattended` carries the
+  `afterMinutes` it crossed for its card ("over 10 minutes").
+- **Changing it is safe both ways.** A check staged under a lower setting
+  that runs before the current one is due is rescheduled for the current due
+  time (a gap over a minute is no longer read as clock skew); one staged
+  under a higher setting lists the session late, at its old time.
+- **Across the deploy.** The scheduling event carries `quietSince` and, for
+  one release, `dueAt` (`quietSince` plus the old thirty minutes): a row
+  staged by the old code is scheduled at its `dueAt`, and an old replica
+  reading a new row stages its check at thirty minutes, the time its own
+  handler expects, so neither drops the push (at worst it comes late, never
+  later than before).
+- **Checks already queued at thirty minutes are harmless.** Each check
+  recomputes from the policy when it runs: one whose activity epoch moved on
+  (the session's next quiet period has its own check at ten minutes) is
+  dropped, and one still quiet raises `SessionUnattendedDomainEvent`, late.
+- **A session already quiet ten minutes when this deploys** is unattended on
+  the next read of the sessions list, so the Inbox lists it then; nothing
+  pushes for it at the ten-minute mark, since its only check was queued for
+  thirty, and that check pushes `session.changed` when it runs.
+- The 2026-12-03 backfill migration that staged the first checks keeps its
+  `'30 minutes'`: it has run, and is not edited.
+
 ## No browser notifications (2026-12-03)
 
 The owner asked on 2026-12-03 to remove the browser notifications

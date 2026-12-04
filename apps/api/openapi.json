@@ -34859,11 +34859,17 @@
             "format": "date-time",
             "type": "string",
             "description": "When this quiet period began (last conversation activity)."
+          },
+          "afterMinutes": {
+            "type": "number",
+            "description": "The deployment's unattended threshold in minutes (`SESSION_UNATTENDED_AFTER_MINUTES`, 10 by default), which this session has crossed.",
+            "example": 10
           }
         },
         "required": [
           "key",
-          "since"
+          "since",
+          "afterMinutes"
         ]
       },
       "SessionCloseRequestResponseDto": {
@@ -35161,7 +35167,7 @@
           },
           "unattended": {
             "nullable": true,
-            "description": "Set once a live open session has sat quiet for 30 minutes without working or waiting on the person. Computed by the backend so every client agrees.",
+            "description": "Set once a live open session has sat quiet past the deployment's unattended threshold (10 minutes by default) without working or waiting on the person. Computed by the backend so every client agrees.",
             "type": "object",
             "allOf": [
               {
@@ -47844,6 +47850,11 @@
             "nullable": true,
             "example": "https://visuals.previews.example.com/",
             "description": "The page a visual's HTML runs in, on an origin of its own under the preview domain; the console frames it. `null` when no preview domain is configured."
+          },
+          "session_unattended_after_minutes": {
+            "type": "number",
+            "example": 10,
+            "description": "How many minutes a live session sits quiet before the Inbox lists it as unattended (`SESSION_UNATTENDED_AFTER_MINUTES`, 10 by default)."
           }
         },
         "required": [
@@ -47856,7 +47867,8 @@
           "bot_providers",
           "session_previews",
           "github_app_install_url",
-          "visual_frame_url"
+          "visual_frame_url",
+          "session_unattended_after_minutes"
         ]
       },
       "DependencyStatusDto": {
