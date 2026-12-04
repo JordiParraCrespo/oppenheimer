@@ -62,9 +62,11 @@ export function useSessionAttention(sessionId: string, enabled = true): void {
       clock.markSent(buckets);
       record(sessionId, spanId, buckets, keepalive).catch(() => clock.markUnsent(buckets));
     };
+    // The interval up to this input counts under the state held before it,
+    // so the input is noted first and the tick holds it from now on.
     const onInput = () => {
-      tick();
       lastInputAt = Date.now();
+      tick();
     };
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') send(true);

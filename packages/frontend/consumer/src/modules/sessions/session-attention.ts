@@ -84,19 +84,23 @@ export class AttentionClock {
    * first, in whole seconds, at most {@link ATTENTION_SPAN_MAX_HOURS} of them.
    */
   buckets(): AttentionBucket[] {
-    return [...this.pending]
-      .sort((a, b) => a - b)
-      .slice(0, ATTENTION_SPAN_MAX_HOURS)
-      .map((hour) => {
-        const tally = this.hours.get(hour) ?? { open: 0, attended: 0 };
-        const openSeconds = Math.min(3600, Math.floor(tally.open / 1000));
-        return {
-          hourStart: new Date(hour).toISOString(),
-          openSeconds,
-          attendedSeconds: Math.min(openSeconds, Math.floor(tally.attended / 1000)),
-        };
-      })
-      .filter((bucket) => bucket.openSeconds > 0);
+    const buckets: AttentionBucket[] = [];
+    for (const hour of [...this.pending].sort((a, b) => a - b)) {
+      if (buckets.length === ATTENTION_SPAN_MAX_HOURS) break;
+      const tally = this.hours.get(hour) ?? { open: 0, attended: 0 };
+      const openSeconds = Math.min(3600, Math.floor(tally.open / 1000));
+      // Under a second is nothing to send; the hour comes back if it grows.
+      if (openSeconds === 0) {
+        this.pending.delete(hour);
+        continue;
+      }
+      buckets.push({
+        hourStart: new Date(hour).toISOString(),
+        openSeconds,
+        attendedSeconds: Math.min(openSeconds, Math.floor(tally.attended / 1000)),
+      });
+    }
+    return buckets;
   }
 
   /** These buckets are on their way: their hours are not sent again unless they grow. */

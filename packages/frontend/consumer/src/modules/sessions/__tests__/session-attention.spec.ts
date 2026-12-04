@@ -111,4 +111,14 @@ describe('AttentionClock', () => {
     clock.markUnsent(failed);
     expect(clock.buckets()).toEqual(failed);
   });
+
+  // An hour that held less than a second is nothing to send, and must not
+  // hold one of a request's 48 places for ever. Regression: such an hour
+  // stayed waiting and the clock said it moved after every send.
+  it('lets go of an hour that held less than a second', () => {
+    const clock = clockAt('2026-12-04T10:59:59.600Z');
+    clock.tick(at('2026-12-04T11:00:00Z'), state({ visible: false }));
+    expect(clock.buckets()).toEqual([]);
+    expect(clock.moved).toBe(false);
+  });
 });
