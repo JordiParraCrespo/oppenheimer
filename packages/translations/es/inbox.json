@@ -163,6 +163,7 @@
     "body_many": "Su turno terminó hace más de {{count}} minutos y espera desde entonces. Responde aquí para ver lo que hizo y darle el siguiente paso, o abre la sesión.",
     "reply": "Responder aquí",
     "hideReply": "Ocultar respuesta",
+    "mute": "Silenciar sesión",
     "chat": "{{name}}, en directo"
   },
   "notice": {

@@ -1275,7 +1275,6 @@
       "mute": "Silenciar notificaciones",
       "unmute": "Activar notificaciones",
       "mutedLabel": "Notificaciones silenciadas",
-      "notifyTitle": "Notificaciones y lectura",
       "hide": "Ocultar",
       "show": "Mostrar",
       "hidden": "Oculta",
@@ -4509,6 +4508,7 @@
       "body_many": "Su turno terminó hace más de {{count}} minutos y espera desde entonces. Responde aquí para ver lo que hizo y darle el siguiente paso, o abre la sesión.",
       "reply": "Responder aquí",
       "hideReply": "Ocultar respuesta",
+      "mute": "Silenciar sesión",
       "chat": "{{name}}, en directo"
     },
     "notice": {
@@ -5510,6 +5510,8 @@
     "sessionsHidden": "{{n}} sesiones ocultas. Muestra las sesiones ocultas desde el menú de filtros.",
     "sessionsShown": "{{n}} sesiones mostradas.",
     "sessionsMoved": "{{n}} sesiones se han movido a {{project}}.",
+    "sessionMuted": "“{{name}}” silenciada. La bandeja de entrada ya no la muestra cuando está inactiva.",
+    "undoMute": "Deshacer",
     "projectCreated": "Se ha creado «{{name}}».",
     "projectSaved": "Se ha guardado «{{name}}».",
     "projectDeleted": "Se ha eliminado «{{name}}».",

@@ -157,6 +157,7 @@
     "body_other": "Its turn ended over {{count}} minutes ago and it has waited at its prompt since. Reply here to see what it did and give it the next step, or open the session.",
     "reply": "Reply here",
     "hideReply": "Hide reply",
+    "mute": "Mute session",
     "chat": "{{name}}, live"
   },
   "notice": {

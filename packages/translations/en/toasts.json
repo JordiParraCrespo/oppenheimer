@@ -15,6 +15,8 @@
   "sessionsHidden": "{{n}} sessions hidden. Show hidden sessions from the filter menu.",
   "sessionsShown": "{{n}} sessions shown.",
   "sessionsMoved": "{{n}} sessions moved to {{project}}.",
+  "sessionMuted": "“{{name}}” muted. The Inbox no longer lists it when it sits idle.",
+  "undoMute": "Undo",
   "projectCreated": "“{{name}}” created.",
   "projectSaved": "“{{name}}” saved.",
   "projectDeleted": "“{{name}}” deleted.",
