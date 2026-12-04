@@ -159,6 +159,30 @@ describe('useSetSessionsMuted', () => {
     expect(rows?.[0]).toMatchObject({ muted: false, unattended: { key: 'unattended:s-1:act:4' } });
   });
 
+  // Regression: an unmute's answer went to the detail only, so when the list's
+  // re-read failed the sidebar and the Inbox kept the guess, its reminder gone.
+  it("draws an unmute's answer on the lists too, even when the re-read fails", async () => {
+    const muted = sessionEntity({ id: 's-1', state: 'idle', muted: true, unattended: null });
+    const reminder = { key: 'unattended:s-1:act:4', since: new Date(), afterMinutes: 10 };
+    const findAll = vi.fn().mockResolvedValueOnce([muted]).mockRejectedValue(refused(503));
+    const setMuted = vi.fn(async (id: string) =>
+      sessionEntity({ id, state: 'idle', muted: false, unattended: reminder }),
+    );
+    const { wrapper, queryClient } = setup({ setMuted, findAll });
+    renderHook(() => useSessions(), { wrapper });
+    await waitFor(() =>
+      expect(queryClient.getQueriesData({ queryKey: sessionsKeys.lists() })[0]?.[1]).toBeDefined(),
+    );
+    const { result } = renderHook(() => useSetSessionsMuted(), { wrapper });
+
+    act(() => result.current.mutate({ ids: ['s-1'], muted: false }));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    const [[, rows]] = queryClient.getQueriesData<(typeof muted)[]>({
+      queryKey: sessionsKeys.lists(),
+    });
+    expect(rows?.[0]).toMatchObject({ muted: false, unattended: { key: 'unattended:s-1:act:4' } });
+  });
+
   it('keeps a mute that landed when the unmute after it is refused', async () => {
     const quiet = sessionEntity({ id: 's-1', state: 'idle' });
     const findAll = vi.fn().mockResolvedValueOnce([quiet]).mockRejectedValue(refused(503));

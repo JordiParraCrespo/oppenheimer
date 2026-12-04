@@ -187,10 +187,17 @@ export function useSetSessionsMuted(
       const current = stillLatest(variables, variables.ids);
       settle(variables);
       restore(variables, among(current, result.failed));
-      for (const session of result.changed) {
-        if (current.includes(session.id)) {
-          queryClient.setQueryData(sessionsKeys.detail(session.id), session);
-        }
+      // What the API answered goes on every row it is still the choice for,
+      // lists included, so a re-read that fails leaves the answer, not the guess.
+      const landed = new Map(
+        result.changed.filter((session) => current.includes(session.id)).map((s) => [s.id, s]),
+      );
+      rewrite([...landed.keys()], (row) => {
+        const session = landed.get(row.id);
+        return session ? row.with({ muted: session.muted, unattended: session.unattended }) : row;
+      });
+      for (const session of landed.values()) {
+        queryClient.setQueryData(sessionsKeys.detail(session.id), session);
       }
       // A refused write puts back what the API holds; the rest are re-read
       // for what muting changed beside the flag (the session's `unattended`).
