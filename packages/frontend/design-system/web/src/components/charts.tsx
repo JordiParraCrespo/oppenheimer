@@ -914,7 +914,8 @@ function HourDial({
 /**
  * One rounded bar per week, oldest first, each filled from the bottom to its
  * share of the busiest week over the data track; a week with any value shows
- * at least a sliver.
+ * at least a sliver. Like `ActivityGrid`, it keeps its width on a narrow
+ * screen and scrolls, opening on the newest weeks.
  */
 function WeekBars({
   weeks,
@@ -928,9 +929,13 @@ function WeekBars({
     <div
       data-slot="week-bars"
       role="img"
-      className={cn('flex h-24 items-stretch gap-[3px]', className)}
+      className={cn('overflow-x-auto', className)}
+      ref={(element) => {
+        if (element) element.scrollLeft = element.scrollWidth;
+      }}
       {...props}
     >
+      <div className="flex h-24 min-w-[640px] items-stretch gap-[3px]">
       {weeks.map((week) => (
         <span
           key={week.key}
@@ -946,6 +951,7 @@ function WeekBars({
           ) : null}
         </span>
       ))}
+      </div>
     </div>
   );
 }
