@@ -93,6 +93,8 @@ function setup(
     channelChat?: { chatId: string; kind?: 'whatsapp'; whatsappAccountId?: string };
     /** What the owner set for the bot's tools; nothing by default. */
     permissions?: BotPermissions;
+    /** The GLM model the turn runs on; one the catalog does not list by default. */
+    model?: string;
   } = {},
 ) {
   const opening = conversation.opening ?? 'Hi';
@@ -203,7 +205,7 @@ function setup(
       botId: 'bot-1',
       requestedByUserId: 'owner-1',
       provider: 'glm',
-      model: 'model-1',
+      model: conversation.model ?? 'model-1',
       effort: null,
       timeZone,
     });
@@ -446,6 +448,16 @@ describe('BotTurnContextResolver', () => {
     const { message, systemPrompt } = await resolve(new Date('2026-10-15T09:00:00Z'), null);
     expect(message).toContain('Your context was 60% full at the end of your last turn');
     expect(systemPrompt).not.toContain('Your context was');
+  });
+
+  // What breaks this: a GLM bot compacting within the small window Claude
+  // Code assumes for a model it does not know, while the model holds 1M.
+  it('compacts against the catalog window of its model over the one its last turn reported', async () => {
+    const lastContext = { tokens: 120_000, window: 200_000 };
+    const known = await setup(async () => [], { lastContext, model: 'glm-5.3' }).resolve();
+    expect(known.contextWindow).toBe(1_000_000);
+    const unlisted = await setup(async () => [], { lastContext }).resolve();
+    expect(unlisted.contextWindow).toBe(200_000);
   });
 
   // What breaks this: a prompt or a cache key that moves between turns, so
