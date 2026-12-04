@@ -238,3 +238,41 @@ func TestTheMeterKeepsReadingAConversationTheAgentLeft(t *testing.T) {
 		t.Fatalf("the new conversation = %+v", bySource[next])
 	}
 }
+
+// A conversation the agent leaves before any pass read it is still measured:
+// the runner reads it once more while the session still names it, though
+// the agent already reports the new one. Regression: that read followed the
+// reported conversation, so the old file was never read.
+func TestTheMeterReadsAConversationLeftBeforeAnyPass(t *testing.T) {
+	const session, next = "6d0e4a1b-2c3d-4e5f-8a9b-0c1d2e3f4a5b", "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+	projects, statusDir := t.TempDir(), t.TempDir()
+	dir := filepath.Join(projects, "-w-sessions-bold-otter-3f9a7k-oppenheimer")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	message := func(id string) string {
+		return claudeLine("assistant", "2026-12-04T10:05:02Z", map[string]any{
+			"id": id, "model": "claude-opus-5-5", "usage": usage(1, 10, 0, 0),
+			"content": []any{map[string]any{"type": "text", "text": "ok"}},
+		})
+	}
+	addLines(t, filepath.Join(dir, conversation+".jsonl"), message("msg_1"))
+	addLines(t, filepath.Join(dir, next+".jsonl"), message("msg_2"))
+	if _, err := transcript.SaveStatus(statusDir, []byte(strings.Replace(payload(10), conversation, next, 1)), session); err != nil {
+		t.Fatal(err)
+	}
+	reader := transcript.New(transcript.Options{ClaudeProjects: projects, StatusDir: statusDir})
+	held := domain.Session{ID: session, Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}}
+
+	reader.Usage(held)
+	moved := held
+	moved.Launch.Conversation = next
+	got := reader.Usage(moved)
+	bySource := map[string]int64{}
+	for _, tokens := range got.Tokens {
+		bySource[tokens.Source] += tokens.Messages
+	}
+	if bySource[conversation] != 1 || bySource[next] != 1 {
+		t.Fatalf("messages by conversation = %v, want the one left and the new one", bySource)
+	}
+}

@@ -73,6 +73,14 @@ type meteredFile struct {
 	lines   lineMeter
 }
 
+// heldSource is an agent whose finder follows the conversation the agent
+// reports before the session holds it: its held file is the one the session
+// still names, read too so a conversation left before any pass read it is
+// measured.
+type heldSource interface {
+	held(session domain.Session) string
+}
+
 // lineMeter reads one agent's lines into a meter.
 type lineMeter interface {
 	line(line []byte, into *usageMeter, source string)
@@ -119,6 +127,11 @@ func (r *Reader) Usage(session domain.Session) domain.UsageTotals {
 	}
 	if main := find(); main != "" {
 		meter.mains[main] = true
+	}
+	if held, ok := source.(heldSource); ok {
+		if main := held.held(session); main != "" {
+			meter.mains[main] = true
+		}
 	}
 	for main := range meter.mains {
 		meter.read(main, newLines)
