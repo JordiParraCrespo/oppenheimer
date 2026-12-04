@@ -167,9 +167,7 @@ func (h handoffs) Marker(session string, window int) string {
 }
 
 func (h handoffs) Started(session string, window int) bool {
-	started := h[h.key(session, window)]
-	delete(h, h.key(session, window))
-	return started
+	return h[h.key(session, window)]
 }
 
 // The agent landing on PATH is not the window starting it: the window may

@@ -26,7 +26,11 @@ func (h agentHandoffs) Marker(session string, window int) string {
 	return path
 }
 
-// Started reads the window's file once: a window is handed off for good.
+// Started says whether the window has written its file. The file stays until
+// the window's next launch clears it (Marker): a read that took it away
+// would lose the handoff to any write of an older snapshot of the session
+// that still marks the window as waiting.
 func (h agentHandoffs) Started(session string, window int) bool {
-	return os.Remove(h.path(session, window)) == nil
+	_, err := os.Stat(h.path(session, window))
+	return err == nil
 }

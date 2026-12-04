@@ -476,7 +476,8 @@ type AgentHandoffs interface {
 	// Marker is the file window `window` of session writes as it hands off,
 	// cleared of any earlier launch's.
 	Marker(session string, window int) string
-	// Started says whether that window has handed off, and forgets it once it
-	// has.
+	// Started says whether that window has handed off since its last
+	// launch. It keeps saying so until the next launch: a read never takes
+	// the answer away.
 	Started(session string, window int) bool
 }
