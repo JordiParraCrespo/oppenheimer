@@ -22,6 +22,7 @@
     "cost": "Coste a precios de la API",
     "costNone": "Sin precio",
     "unpricedDetail": "{{tokens}} tokens de modelos sin precio",
+    "previousUnpriced": "El periodo anterior tiene tokens sin precio",
     "fiveHour": "Ventana de 5 horas",
     "sevenDay": "Límite semanal",
     "planUnit": "puntos",

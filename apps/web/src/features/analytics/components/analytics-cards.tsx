@@ -2,7 +2,7 @@ import { StatCard } from '@oppenheimer/design-system-web';
 import type { Analytics } from '@oppenheimer/frontend-consumer';
 import { formatTokens, formatUsd, formatWorkTime } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { shareOf } from '../lib/analytics-view';
+import { costDetailOf, shareOf } from '../lib/analytics-view';
 import { AnalyticsChange } from './analytics-change';
 
 const points = (value: number, locale: string) =>
@@ -17,6 +17,7 @@ const points = (value: number, locale: string) =>
 export function AnalyticsCards({ data, locale }: { data: Analytics; locale: string }) {
   const { t } = useTranslation();
   const { totals, previous } = data;
+  const costDetail = costDetailOf(totals, previous);
   const plan = (value: number | null, before: number | null | undefined, label: string) =>
     value === null ? (
       <StatCard
@@ -61,10 +62,12 @@ export function AnalyticsCards({ data, locale }: { data: Analytics; locale: stri
             : formatUsd(totals.costUsd, locale)
         }
         detail={
-          totals.unpricedTokens > 0 ? (
+          costDetail === 'unpriced' ? (
             t('analytics.cards.unpricedDetail', {
               tokens: formatTokens(totals.unpricedTokens, locale),
             })
+          ) : costDetail === 'previousUnpriced' ? (
+            t('analytics.cards.previousUnpriced')
           ) : (
             <AnalyticsChange
               now={totals.costUsd}

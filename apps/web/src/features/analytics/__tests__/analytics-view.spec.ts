@@ -1,7 +1,7 @@
-import type { AnalyticsModel } from '@oppenheimer/frontend-consumer';
+import type { AnalyticsModel, AnalyticsTotals } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
 import { daysOf } from '../lib/analytics-search';
-import { modelSeriesOf, shareOf } from '../lib/analytics-view';
+import { costDetailOf, modelSeriesOf, shareOf } from '../lib/analytics-view';
 
 const model = (name: string, byDay: number[]): AnalyticsModel => ({
   model: name,
@@ -48,5 +48,25 @@ describe('daysOf', () => {
   it('ends on today, both ends included', () => {
     expect(daysOf('d7', '2026-12-04')).toEqual({ from: '2026-11-28', to: '2026-12-04' });
     expect(daysOf('today', '2026-12-04')).toEqual({ from: '2026-12-04', to: '2026-12-04' });
+  });
+});
+
+// Regression: a fully priced range set against one that left tokens out
+// compared $100 with a $5 priced subtotal and read "+1900%".
+describe('costDetailOf', () => {
+  const totals = (unpricedTokens: number) =>
+    ({ costUsd: unpricedTokens ? 5 : 100, unpricedTokens }) as AnalyticsTotals;
+
+  it('draws a change only when neither range left tokens unpriced', () => {
+    expect(costDetailOf(totals(0), totals(0))).toBe('change');
+    expect(costDetailOf(totals(0), null)).toBe('change');
+  });
+
+  it('says the range before is incomplete rather than comparing with it', () => {
+    expect(costDetailOf(totals(0), totals(900))).toBe('previousUnpriced');
+  });
+
+  it("names this range's unpriced tokens first", () => {
+    expect(costDetailOf(totals(550), totals(900))).toBe('unpriced');
   });
 });

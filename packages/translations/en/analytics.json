@@ -22,6 +22,7 @@
     "cost": "Cost at API prices",
     "costNone": "No price",
     "unpricedDetail": "{{tokens}} tokens of models with no price",
+    "previousUnpriced": "The range before has tokens with no price",
     "fiveHour": "5-hour window",
     "sevenDay": "Weekly limit",
     "planUnit": "points",
