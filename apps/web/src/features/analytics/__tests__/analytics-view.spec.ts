@@ -1,40 +1,7 @@
-import type { AnalyticsModel, AnalyticsTotals } from '@oppenheimer/frontend-consumer';
+import type { AnalyticsTotals } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
 import { daysOf } from '../lib/analytics-search';
-import { costDetailOf, modelSeriesOf, shareOf } from '../lib/analytics-view';
-
-const model = (name: string, byDay: number[]): AnalyticsModel => ({
-  model: name,
-  inputTokens: 0,
-  outputTokens: 0,
-  cacheReadTokens: 0,
-  cacheWriteTokens: 0,
-  tokens: byDay.reduce((a, b) => a + b, 0),
-  tokensByDay: byDay,
-  messages: 0,
-  sessions: 0,
-  costUsd: null,
-});
-
-// Ten models drew ten colours the palette does not have: past the first few,
-// the rest are one line, and no day of theirs is lost.
-describe('modelSeriesOf', () => {
-  it('keeps the first models and sums the rest day by day', () => {
-    const lines = modelSeriesOf(
-      [model('a', [5, 5]), model('b', [3, 0]), model('c', [1, 2]), model('d', [0, 4])],
-      2,
-    );
-    expect(lines.map((line) => [line.model, line.byDay])).toEqual([
-      ['a', [5, 5]],
-      ['b', [3, 0]],
-      [null, [1, 6]],
-    ]);
-  });
-
-  it('adds no line for the rest when nothing is left over', () => {
-    expect(modelSeriesOf([model('a', [1])], 3)).toHaveLength(1);
-  });
-});
+import { costDetailOf, shareOf, toolNameOf } from '../lib/analytics-view';
 
 describe('shareOf', () => {
   it('is 0 of nothing rather than NaN', () => {
@@ -68,5 +35,19 @@ describe('costDetailOf', () => {
 
   it("names this range's unpriced tokens first", () => {
     expect(costDetailOf(totals(550), totals(900))).toBe('unpriced');
+  });
+});
+
+// The Tools list shows an MCP tool by its own name beside its server; a tool
+// whose own name has `__` in it kept only its first part.
+describe('toolNameOf', () => {
+  it('strips the MCP prefix and server, and keeps the rest whole', () => {
+    expect(toolNameOf('mcp__github__get_pull_request')).toBe('get_pull_request');
+    expect(toolNameOf('mcp__db__run__query')).toBe('run__query');
+  });
+
+  it('leaves a built-in tool as it is', () => {
+    expect(toolNameOf('Bash')).toBe('Bash');
+    expect(toolNameOf('my__tool')).toBe('my__tool');
   });
 });

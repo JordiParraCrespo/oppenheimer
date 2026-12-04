@@ -9,14 +9,12 @@ import type { PlanStats } from '@oppenheimer/frontend-consumer';
 import {
   formatTokens,
   formatUsd,
+  modelSeriesOf,
   niceTicks,
   peakOf,
   weeklyPoints,
 } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { modelSeriesOf } from '../lib/model-series';
-
-const MODEL_TONES = ['chart-1', 'chart-2', 'chart-3', 'muted'] as const;
 
 /**
  * A project's Stats for tokens and cost, once a session has reported usage:
@@ -34,16 +32,17 @@ export function ProjectUsagePanels({
 }) {
   const { t } = useTranslation();
 
-  const models = modelSeriesOf(current.tokensByModel ?? [], MODEL_TONES.length - 1);
-  const modelSeries: ChartSeries[] = models.map((row, index) => ({
-    key: String(index),
-    label:
-      row.model === 'other'
-        ? t('projects.stats.otherModels')
-        : (row.model ?? t('projects.stats.unknownModel')),
-    tone: MODEL_TONES[index] ?? 'muted',
+  const models = modelSeriesOf(
+    (current.tokensByModel ?? []).map((row) => ({ model: row.model, values: row.byWeek })),
+  );
+  const modelSeries: ChartSeries[] = models.map((line) => ({
+    key: line.key,
+    label: line.rest
+      ? t('projects.stats.otherModels')
+      : (line.model ?? t('projects.stats.unknownModel')),
+    tone: line.tone,
   }));
-  const tokens = Object.fromEntries(models.map((row, index) => [String(index), row.byWeek]));
+  const tokens = Object.fromEntries(models.map((line) => [line.key, line.values]));
   const cost = { cost: current.costByWeek ?? [] };
 
   return (

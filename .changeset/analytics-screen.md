@@ -12,7 +12,8 @@ moved the plan's weekly and 5-hour windows, their tool calls, time and
 tokens by day, the models and tools they used, and where it went by
 project, task or session, each against the range before. `formatUsd` and
 the stats chart helpers move to the platform kit, with a new
-`formatWorkTime`.
+`formatWorkTime`, and the stat card's change line (`StatChange`), the token chart's model lines
+(`modelSeriesOf`) and `formatPoints` are shared by both screens.
 A line or area chart with more than eight points labels an evenly spaced
 subset of them, ending on the last.
 A chart of a single point keeps its dots on, so a one-day range shows its values.

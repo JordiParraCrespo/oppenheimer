@@ -1,12 +1,14 @@
 import { StatCard } from '@oppenheimer/design-system-web';
 import type { Analytics } from '@oppenheimer/frontend-consumer';
-import { formatTokens, formatUsd, formatWorkTime } from '@oppenheimer/frontend-web';
+import {
+  formatPoints,
+  formatTokens,
+  formatUsd,
+  formatWorkTime,
+  StatChange,
+} from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { costDetailOf, shareOf } from '../lib/analytics-view';
-import { AnalyticsChange } from './analytics-change';
-
-const points = (value: number, locale: string) =>
-  new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value);
 
 /**
  * The range's headline: your attended and open time, what the agents' tokens
@@ -17,6 +19,10 @@ const points = (value: number, locale: string) =>
 export function AnalyticsCards({ data, locale }: { data: Analytics; locale: string }) {
   const { t } = useTranslation();
   const { totals, previous } = data;
+  const compare = {
+    vsPrevious: t('analytics.cards.vsPrevious'),
+    noPrevious: t('analytics.cards.noPrevious'),
+  };
   const costDetail = costDetailOf(totals, previous);
   const plan = (value: number | null, before: number | null | undefined, label: string) =>
     value === null ? (
@@ -28,9 +34,9 @@ export function AnalyticsCards({ data, locale }: { data: Analytics; locale: stri
     ) : (
       <StatCard
         label={label}
-        value={points(value, locale)}
+        value={formatPoints(value, locale)}
         unit={t('analytics.cards.planUnit')}
-        detail={<AnalyticsChange now={value} before={before} higherIsBetter={false} />}
+        detail={<StatChange now={value} before={before} higherIsBetter={false} {...compare} />}
       />
     );
 
@@ -47,7 +53,8 @@ export function AnalyticsCards({ data, locale }: { data: Analytics; locale: stri
         label={t('analytics.cards.open')}
         value={formatWorkTime(totals.openSeconds, locale)}
         detail={
-          <AnalyticsChange
+          <StatChange
+            {...compare}
             now={totals.openSeconds}
             before={previous?.openSeconds}
             higherIsBetter={null}
@@ -69,7 +76,8 @@ export function AnalyticsCards({ data, locale }: { data: Analytics; locale: stri
           ) : costDetail === 'previousUnpriced' ? (
             t('analytics.cards.previousUnpriced')
           ) : (
-            <AnalyticsChange
+            <StatChange
+              {...compare}
               now={totals.costUsd}
               before={previous?.costUsd}
               higherIsBetter={false}
@@ -83,7 +91,8 @@ export function AnalyticsCards({ data, locale }: { data: Analytics; locale: stri
         label={t('analytics.cards.tools')}
         value={totals.toolCalls}
         detail={
-          <AnalyticsChange
+          <StatChange
+            {...compare}
             now={totals.toolCalls}
             before={previous?.toolCalls}
             higherIsBetter={null}

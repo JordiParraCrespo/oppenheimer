@@ -10,14 +10,13 @@ import {
   formatCalendarDay,
   formatTokens,
   formatWorkTime,
+  modelSeriesOf,
   niceTicks,
   peakOf,
   weeklyPoints,
 } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { modelSeriesOf } from '../lib/analytics-view';
 
-const MODEL_TONES = ['chart-1', 'chart-2', 'chart-3', 'muted'] as const;
 const HOUR = 3600;
 
 /** Hours on the time chart's axis, so its ticks fall on whole hours. */
@@ -35,13 +34,15 @@ export function AnalyticsCharts({ data, locale }: { data: Analytics; locale: str
     { key: 'open', label: t('analytics.time.open'), tone: 'chart-2' },
   ];
   const time = { attended: toHours(data.attendedByDay), open: toHours(data.openByDay) };
-  const lines = modelSeriesOf(data.models, MODEL_TONES.length - 1);
-  const modelSeries: ChartSeries[] = lines.map((line, index) => ({
+  const lines = modelSeriesOf(
+    data.models.map((row) => ({ model: row.model, values: row.tokensByDay })),
+  );
+  const modelSeries: ChartSeries[] = lines.map((line) => ({
     key: line.key,
     label: line.model ?? t('analytics.tokens.otherModels'),
-    tone: MODEL_TONES[index] ?? 'muted',
+    tone: line.tone,
   }));
-  const tokens = Object.fromEntries(lines.map((line) => [line.key, line.byDay]));
+  const tokens = Object.fromEntries(lines.map((line) => [line.key, line.values]));
 
   return (
     <PanelGrid>

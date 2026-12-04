@@ -2,7 +2,7 @@ import { BarList, Panel, PanelGrid } from '@oppenheimer/design-system-web';
 import type { Analytics } from '@oppenheimer/frontend-consumer';
 import { formatTokens, formatUsd } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { shareOf } from '../lib/analytics-view';
+import { shareOf, toolNameOf } from '../lib/analytics-view';
 
 /** How many rows each list shows: the rest are the long tail of a range. */
 const ROWS = 8;
@@ -55,7 +55,7 @@ export function AnalyticsLists({ data, locale }: { data: Analytics; locale: stri
                 <span title={row.tool}>
                   {row.server
                     ? t('analytics.tools.server', {
-                        tool: row.tool.split('__').slice(2).join('__'),
+                        tool: toolNameOf(row.tool),
                         server: row.server,
                       })
                     : row.tool}

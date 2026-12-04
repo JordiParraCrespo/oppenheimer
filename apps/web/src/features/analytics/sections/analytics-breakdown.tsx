@@ -6,7 +6,7 @@ import {
 } from '@oppenheimer/design-system-web';
 import type { Analytics, AnalyticsTotals } from '@oppenheimer/frontend-consumer';
 import { useSuspenseProjects } from '@oppenheimer/frontend-consumer/react';
-import { formatTokens, formatUsd, formatWorkTime } from '@oppenheimer/frontend-web';
+import { formatPoints, formatTokens, formatUsd, formatWorkTime } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -51,9 +51,7 @@ export function AnalyticsBreakdown({ data, locale }: { data: Analytics; locale: 
         row.sevenDayPercent === null
           ? t('analytics.breakdown.planUnknown')
           : t('analytics.breakdown.planShare', {
-              points: new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
-                row.sevenDayPercent,
-              ),
+              points: formatPoints(row.sevenDayPercent, locale, 2),
             }),
       calls: row.toolCalls,
     });
