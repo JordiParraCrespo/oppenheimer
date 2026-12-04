@@ -4670,7 +4670,12 @@
     },
     "models": {
       "title": "Modelos",
-      "detail": "{{messages}} mensajes en {{sessions}} sesiones · {{cost}}",
+      "messages_one": "{{count}} mensaje",
+      "messages_many": "{{count}} mensajes",
+      "messages_other": "{{count}} mensajes",
+      "sessions_one": "{{count}} sesión",
+      "sessions_many": "{{count}} sesiones",
+      "sessions_other": "{{count}} sesiones",
       "noPrice": "sin precio",
       "unpriced": "Sin precio para {{models}}. Sus tokens cuentan; su coste queda fuera.",
       "none": "No se han enviado tokens en este periodo."

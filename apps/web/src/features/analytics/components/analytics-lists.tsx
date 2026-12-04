@@ -28,14 +28,13 @@ export function AnalyticsLists({ data, locale }: { data: Analytics; locale: stri
               value: formatTokens(row.tokens, locale),
               share: shareOf(row.tokens, tokensTotal),
               previous: `${shareOf(row.tokens, tokensTotal)}%`,
-              detail: t('analytics.models.detail', {
-                messages: row.messages,
-                sessions: row.sessions,
-                cost:
-                  row.costUsd === null
-                    ? t('analytics.models.noPrice')
-                    : formatUsd(row.costUsd, locale),
-              }),
+              detail: [
+                t('analytics.models.messages', { count: row.messages }),
+                t('analytics.models.sessions', { count: row.sessions }),
+                row.costUsd === null
+                  ? t('analytics.models.noPrice')
+                  : formatUsd(row.costUsd, locale),
+              ].join(' · '),
             }))}
           />
         ) : (
@@ -65,10 +64,13 @@ export function AnalyticsLists({ data, locale }: { data: Analytics; locale: stri
               value: row.calls,
               share: shareOf(row.calls, peakCalls),
               previous: row.previousCalls ?? undefined,
+              // A tool with no failures says nothing; one the agent never reported on says so.
               detail:
                 row.errors === null
                   ? t('analytics.tools.errorsUnknown')
-                  : t('analytics.tools.errors', { rate: shareOf(row.errors, row.calls) }),
+                  : row.errors > 0
+                    ? t('analytics.tools.errors', { rate: shareOf(row.errors, row.calls) })
+                    : undefined,
             }))}
           />
         ) : (

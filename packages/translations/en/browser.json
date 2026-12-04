@@ -4571,7 +4571,10 @@
     },
     "models": {
       "title": "Models",
-      "detail": "{{messages}} messages in {{sessions}} sessions · {{cost}}",
+      "messages_one": "{{count}} message",
+      "messages_other": "{{count}} messages",
+      "sessions_one": "{{count}} session",
+      "sessions_other": "{{count}} sessions",
       "noPrice": "no price",
       "unpriced": "No price for {{models}}. Their tokens count; their cost is left out.",
       "none": "No tokens reported in this range."
