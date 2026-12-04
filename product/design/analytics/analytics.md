@@ -76,7 +76,11 @@ reads the transcripts again from the start and sends the same totals.
 **On the link, as session events.** The report rides `events.append`
 (acked, resent until acked, 8 KB a payload), as a new kind,
 `usage.reported`. A control plane that does not know the kind keeps it as
-an event and moves on, so a runner can ship it before the API reads it. A
+an event and moves on, so a runner can ship it before the API reads it.
+One that does takes the reports out of the batch before the session's
+log sees it: a report a minute would grow the log by a row a minute and
+move the session's last event each time. It checks each against the host
+that sent it, as the log does, and refuses one that does not parse. A
 report that would pass 8 KB is split across events by bucket. The payload
 is defined once in `packages/shared/src/protocol/`, and the Go side is
 generated from it, as `turn.ended` is.
@@ -89,13 +93,20 @@ tool input or tool output.
 
 | Table | Key | Columns |
 |-------|-----|---------|
-| `session_usage` | `(sessionId, hourStart, model)` | `organizationId`, `projectId` (the session's at the time), `agent`, `messages`, `inputTokens`, `outputTokens`, `cacheReadTokens`, `cacheWriteTokens` (`bigint`), `updatedAt` |
-| `session_tool_usage` | `(sessionId, hourStart, tool)` | `organizationId`, `projectId`, `agent`, `calls`, `errors`, `updatedAt` |
+| `session_token_usage` | `(organizationId, sessionId, source, hourStart, model)` | `messages`, `inputTokens`, `outputTokens`, `cacheReadTokens`, `cacheWriteTokens` (`bigint`), `updatedAt` |
+| `session_tool_usage` | `(organizationId, sessionId, source, hourStart, tool)` | `calls`, `errors` (null where the agent does not say), `updatedAt` |
 | `plan_limit_sample` | `(hostId, agent, window, observedAt)` | `organizationId`, `usedPercent` (`numeric(5,2)`), `resetsAt` |
 
+`source` is the transcript file (the conversation, or a subagent's own
+file), because each file's totals grow on their own: two files summed into
+one row would let one file's resend lower the other's share. Each column
+keeps the greatest value it has been sent. A session's project and agent
+are read from the session when the screen asks, not copied onto each row:
+the project a session belongs to is the one the screen files it under.
 Indexes are `(organizationId, hourStart)` on the two usage tables, for
 the ranges the screen reads. A row is deleted with its session
-(`ON DELETE CASCADE`). Samples are kept 90 days. A headless turn's usage
+(`ON DELETE CASCADE`). Samples are kept 90 days, deleted a batch at a
+time by the write for the same host. A headless turn's usage
 stays on `session_turn` as today, and the analytics read adds both.
 
 ## 3. Time: open and attended, measured in the console
