@@ -15,3 +15,4 @@ the stats chart helpers move to the platform kit, with a new
 `formatWorkTime`.
 A line or area chart with more than eight points labels an evenly spaced
 subset of them, ending on the last.
+A chart of a single point keeps its dots on, so a one-day range shows its values.

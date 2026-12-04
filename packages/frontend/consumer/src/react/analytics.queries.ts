@@ -4,16 +4,20 @@ import { useSuspenseQuery } from '@oppenheimer/frontend-core/react';
 import type { Analytics, AnalyticsQuery } from '../modules/analytics/analytics';
 import { analyticsKeys } from './analytics.keys';
 import { useConsumerApp } from './context';
+import { usePollWhile } from './live-poll';
 
 /**
  * Analytics for a range under a Suspense `QueryState`: one project's when the
  * query names one. Each range is its own read, so a range picked twice is
- * answered from the cache.
+ * answered from the cache. Read again every minute while it is on screen,
+ * since every range ends today and keeps filling in.
  */
 export function useSuspenseAnalytics(query: AnalyticsQuery) {
   const app = useConsumerApp();
+  const queryKey = analyticsKeys.readOf(query);
   return useSuspenseQuery<Analytics>({
-    queryKey: analyticsKeys.readOf(query),
+    queryKey,
     queryFn: () => app.analytics.find(query),
+    ...usePollWhile('analytics', queryKey, true),
   });
 }

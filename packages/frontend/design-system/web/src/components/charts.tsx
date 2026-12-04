@@ -359,6 +359,10 @@ function TimeSeries({
   const x = (i: number) => (points.length < 2 ? 50 : (i / (points.length - 1)) * 100);
   const y = (v: number) => 100 - (Math.min(v, top) / top) * 100;
   const hovered = hover === null ? null : points[hover];
+  // One point draws no line, so its dots stay on: a range of one day still
+  // shows its values without a pointer over it.
+  const marked = hover ?? (points.length === 1 ? 0 : null);
+  const markedPoint = marked === null ? null : points[marked];
   const tickColumn = (
     <div aria-hidden className="relative" style={{ height }}>
       {ticks.map((t) => (
@@ -408,24 +412,24 @@ function TimeSeries({
             ))}
           </svg>
           {hovered && hover !== null ? (
-            <>
-              <span
-                aria-hidden
-                className="pointer-events-none absolute inset-y-0 w-px bg-border"
-                // biome-ignore lint/style/noInlineStyles: the crosshair follows the pointer.
-                style={{ left: `${x(hover)}%` }}
-              />
-              {series.map((s) => (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 w-px bg-border"
+              // biome-ignore lint/style/noInlineStyles: the crosshair follows the pointer.
+              style={{ left: `${x(hover)}%` }}
+            />
+          ) : null}
+          {markedPoint && marked !== null
+            ? series.map((s) => (
                 <span
                   key={s.key}
                   aria-hidden
                   className={cn('pointer-events-none absolute -mb-[4.5px] -ml-[4.5px] size-[9px] rounded-pill shadow-[0_0_0_2px_var(--card)]', TONE_BG[s.tone])}
                   // biome-ignore lint/style/noInlineStyles: the dot sits on the value.
-                  style={{ left: `${x(hover)}%`, bottom: `${100 - y(hovered.values[s.key] ?? 0)}%` }}
+                  style={{ left: `${x(marked)}%`, bottom: `${100 - y(markedPoint.values[s.key] ?? 0)}%` }}
                 />
-              ))}
-            </>
-          ) : null}
+              ))
+            : null}
           <div className="absolute inset-0 flex">
             {points.map((p, i) => (
               <span key={p.label} aria-hidden className="h-full flex-1" onMouseEnter={() => setHover(i)} />

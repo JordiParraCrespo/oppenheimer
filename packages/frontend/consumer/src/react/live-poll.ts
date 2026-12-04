@@ -130,6 +130,14 @@ export const LIVE_POLL = {
    * carries no mail health, so it never stands this poll down.
    */
   gmailWatch: { interval: 60_000, inBackground: false },
+  /**
+   * Analytics while it is open: a runner reports tokens and tool calls as an
+   * agent works, and another tab records attended time, so the range on
+   * screen, which always ends today, keeps filling in. A minute, the pace the
+   * time is recorded at. Not in the background, and the workspace stream
+   * announces none of those measurements.
+   */
+  analytics: { interval: 60_000, inBackground: false },
 } as const;
 
 export type LivePollKind = keyof typeof LIVE_POLL;
