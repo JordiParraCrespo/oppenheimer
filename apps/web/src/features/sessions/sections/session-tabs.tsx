@@ -3,6 +3,7 @@ import {
   ChatTabSkeleton,
   ChatTabStrip,
   DragProvider,
+  DropdownMenu,
   Popover,
   PopoverContent,
   SortableChatTab,
@@ -16,6 +17,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { Fragment, lazy, type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleDialog } from '@/lib/console';
+import type { SessionMenuPane } from '../components/session-menu-content';
 import { SessionTabMenu } from '../components/session-tab-menu';
 import { useDrawnTabs } from '../hooks/use-drawn-tabs';
 import { useNewSessionTab } from '../hooks/use-new-session-tab';
@@ -103,6 +105,16 @@ export function SessionTabs({
   const dialogs = useConsoleDialog();
   const [deleting, setDeleting] = useState<SessionEntity | null>(null);
   const [failure, setFailure] = useState<Error | null>(null);
+  const [menuPane, setMenuPane] = useState<SessionMenuPane>('root');
+  // One menu for the strip, mounted throughout: swapping the root as a menu
+  // opens shuts it at once.
+  const dismissMenu = () => {
+    setMenu((current) => current && { ...current, open: false });
+    setMenuPane('root');
+  };
+  const closeFromMenu = (which: CloseTabs) => {
+    if (menu) close(menu.key, which);
+  };
 
   const close = (key: string, which: CloseTabs = 'this') => {
     const closed = tabsToClose(order, key, which);
@@ -185,33 +197,36 @@ export function SessionTabs({
           ))}
         </SortableGroup>
       </DragProvider>
-      {menuTab?.kind === 'session' ? (
-        <SessionTabSessionMenu
-          sessionId={menuTab.id}
-          open={menu?.open === true && menuIndex >= 0}
-          at={menu?.at ?? null}
-          index={menuIndex}
-          count={order.length}
-          onClose={(which) => {
-            if (menu) close(menu.key, which);
-          }}
-          onDismiss={() => setMenu((current) => current && { ...current, open: false })}
-          onShare={(target) => dialogs.open({ kind: 'share-session', sessionId: target.id })}
-          onDelete={setDeleting}
-          onWrite={setFailure}
-        />
-      ) : (
-        <SessionTabMenu
-          open={menu?.open === true && menuIndex >= 0}
-          at={menu?.at ?? null}
-          index={menuIndex}
-          count={order.length}
-          onClose={(which) => {
-            if (menu) close(menu.key, which);
-          }}
-          onDismiss={() => setMenu((current) => current && { ...current, open: false })}
-        />
-      )}
+      <DropdownMenu
+        open={menu?.open === true && menuIndex >= 0}
+        onOpenChange={(next) => {
+          if (!next) dismissMenu();
+        }}
+      >
+        {menuTab?.kind === 'session' ? (
+          <SessionTabSessionMenu
+            sessionId={menuTab.id}
+            open={menu?.open === true}
+            pane={menuPane}
+            onPaneChange={setMenuPane}
+            at={menu?.at ?? null}
+            index={menuIndex}
+            count={order.length}
+            onClose={closeFromMenu}
+            onDismiss={dismissMenu}
+            onShare={(target) => dialogs.open({ kind: 'share-session', sessionId: target.id })}
+            onDelete={setDeleting}
+            onWrite={setFailure}
+          />
+        ) : (
+          <SessionTabMenu
+            at={menu?.at ?? null}
+            index={menuIndex}
+            count={order.length}
+            onClose={closeFromMenu}
+          />
+        )}
+      </DropdownMenu>
       <Popover
         open={failure !== null}
         onOpenChange={(next) => {
