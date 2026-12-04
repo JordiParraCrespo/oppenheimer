@@ -306,6 +306,7 @@ export {
   useWatchedRepositories,
 } from './pull-requests.queries';
 export { useRegister } from './register.queries';
+export { useRecordSessionAttention } from './session-attention.queries';
 export {
   type SetSessionsMutedVariables,
   useAdoptDeviceMutes,

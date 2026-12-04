@@ -60,7 +60,7 @@ describe('UserSettingsEntity', () => {
       id: 'user-uuid',
       createdAt: new Date('2020-01-01'),
       updatedAt: new Date('2020-01-01'),
-      props: { ...DEFAULT_USER_SETTINGS },
+      props: { ...DEFAULT_USER_SETTINGS, claudeRemoteControl: false, attentionIdleSeconds: 60 },
     });
 
     settings.update(SAVED);
@@ -85,10 +85,26 @@ describe('UserSettingsEntity', () => {
         props: {
           ...SAVED,
           claudeRemoteControl: false,
+          attentionIdleSeconds: 60,
           theme: 'neon',
         } as unknown as UserSettingsProps,
       }),
     ).toThrow(ArgumentInvalidException);
+  });
+
+  // The idle threshold is a person's own: a minute until they set it, kept
+  // through a replace of the preferences, and refused outside 15 to 600
+  // seconds, so a hand-edited row cannot make every minute attended.
+  it('keeps the idle threshold through a replace and refuses one out of range', () => {
+    const settings = UserSettingsEntity.createDefault('user-uuid');
+    expect(settings.attentionIdleSeconds).toBe(60);
+
+    settings.setAttentionIdleSeconds(300);
+    settings.update(SAVED);
+    expect(settings.attentionIdleSeconds).toBe(300);
+
+    expect(() => settings.setAttentionIdleSeconds(14)).toThrow(ArgumentInvalidException);
+    expect(() => settings.setAttentionIdleSeconds(601)).toThrow(ArgumentInvalidException);
   });
 
   // "Show sessions in the Claude app" is off for every account until it is

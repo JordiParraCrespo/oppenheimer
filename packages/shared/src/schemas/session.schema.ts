@@ -390,6 +390,38 @@ export const setSessionMuteSchema = z.object({
 
 export type SetSessionMuteDto = z.infer<typeof setSessionMuteSchema>;
 
+/** The seconds in an hour: no bucket of time on a session holds more. */
+export const SECONDS_PER_HOUR = 3600;
+/** The most hours one drawing of a pane reports at once: two days of an open tab. */
+export const ATTENTION_SPAN_MAX_HOURS = 48;
+
+/**
+ * One hour of a pane's time: seconds the tab was visible (`openSeconds`) and,
+ * of those, seconds the person was at it (`attendedSeconds`).
+ */
+export const attentionBucketSchema = z
+  .object({
+    hourStart: z.string().datetime(),
+    openSeconds: z.number().int().min(0).max(SECONDS_PER_HOUR),
+    attendedSeconds: z.number().int().min(0).max(SECONDS_PER_HOUR),
+  })
+  .refine((bucket) => bucket.attendedSeconds <= bucket.openSeconds, {
+    message: 'attendedSeconds cannot exceed openSeconds',
+    path: ['attendedSeconds'],
+  });
+
+/**
+ * `PUT /sessions/{id}/attention/{spanId}`: one drawing of a session's pane,
+ * its totals per hour so far. Sent again as they grow; each total is kept at
+ * the greatest value sent, so a retry never counts twice.
+ */
+export const recordSessionAttentionSchema = z.object({
+  buckets: z.array(attentionBucketSchema).min(1).max(ATTENTION_SPAN_MAX_HOURS),
+});
+
+export type AttentionBucketDto = z.infer<typeof attentionBucketSchema>;
+export type RecordSessionAttentionDto = z.infer<typeof recordSessionAttentionSchema>;
+
 /**
  * `POST /sessions/{id}/prompt`: a follow-up typed into a running session's
  * agent by a person who is not at its terminal: a script, the `opp` CLI or an

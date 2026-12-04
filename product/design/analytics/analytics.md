@@ -121,8 +121,9 @@ stays on `session_turn` as today, and the analytics read adds both.
 
 The idle threshold defaults to 60 seconds and goes from 15 seconds to
 10 minutes. It lives in `user_settings` (`attentionIdleSeconds`) and is
-set in a Time tracking section of Settings → Profile, so every browser
-the person signs in with uses the same one. Attended time stops at the last input plus the
+set in a Time tracking section of Settings → Profile
+(`PUT /v1/profile/attention-idle`, its own route beside the preferences'
+replace), so every browser the person signs in with uses the same one. Attended time stops at the last input plus the
 threshold, not at the moment the check notices, so a person who walked
 away is not credited for the minute it took to find out.
 
@@ -131,16 +132,22 @@ does not reach the console's document. While that frame has focus the
 window still has focus, so the clock keeps running until the threshold
 runs out. That is accepted for now.
 
+A session drawn on an Inbox card counts nothing: the card is a glance at
+it, not work in it. The full pane and the side pane count.
+
 **Sent as spans, cumulative.** Each drawing of a pane is a span with an
 id the browser makes. Every 30 seconds while a clock moved, when the
-pane goes, and when the tab is hidden (`pagehide`, through
-`navigator.sendBeacon`), the console sends the span's totals per hour so
-far: `PUT /v1/sessions/{id}/attention/{spanId}` with
+pane goes, and when the tab is hidden or closed (`visibilitychange`,
+`pagehide`), the console sends the span's totals per hour so far, the
+last of these as a `fetch` with `keepalive` so it outlives the page
+(`navigator.sendBeacon` can only `POST`): `PUT /v1/sessions/{id}/attention/{spanId}` with
 `{ buckets: [{ hourStart, openSeconds, attendedSeconds }] }`. The API
-keeps the greater of what it had and what it got, so a retry or a beacon
-that races a fetch never counts twice. A span's buckets are capped at
-the hours it could have lasted: an hour's seconds at most 3,600, and a
-bucket no later than the server's clock.
+keeps the greater of what it had and what it got, so a retry or a last
+send that races a regular one never counts twice. A span's buckets are
+capped at the hours it could have lasted: an hour's seconds at most
+3,600, attended at most open, 48 hours a send, each hour on the hour,
+once, and no later than the server's current hour. A failed send is not
+retried on its own: the next one carries the same totals, grown.
 
 Two tabs on the same session in two windows, both visible, both count
 their open time. Attended time cannot overlap that way, because only one
@@ -150,11 +157,13 @@ window has focus.
 
 | Table | Key | Columns |
 |-------|-----|---------|
-| `session_attention` | `(spanId, hourStart)` | `organizationId`, `userId`, `sessionId` (cascade), `projectId`, `openSeconds`, `attendedSeconds` (`integer`, `CHECK` 0–3600), `updatedAt` |
+| `session_attention` | `(spanId, hourStart)` | `organizationId`, `userId` (cascade with the account), `sessionId` (cascade, through `(organizationId, sessionId)`), `openSeconds`, `attendedSeconds` (`integer`, `CHECK` 0–3600 and attended at most open), `createdAt`, `updatedAt` |
 
-Index `(organizationId, hourStart)`. A span is the person's own: the
-`PUT` refuses a span id another person wrote, so a span cannot be
-overwritten by someone else.
+Index `(organizationId, hourStart)`, plus one for each foreign key. A
+session's project is read through the session, not copied onto each row,
+so a session moved to another project takes its time with it. A span is
+the person's own: the `PUT` answers a span id another person, or another
+session, wrote as not found and writes nothing.
 
 **Per task and per project.** A session's time is its task's time. A
 session serving two tasks counts in both, and the task table says so. A

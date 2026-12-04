@@ -4,6 +4,7 @@ import {
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd';
 import {
+  ATTENTION_IDLE_SECONDS,
   DEFAULT_USER_SETTINGS,
   LOCALES,
   type Locale,
@@ -25,10 +26,15 @@ export interface UserSettingsProps {
    * with Remote Control. Off until the person turns it on.
    */
   claudeRemoteControl: boolean;
+  /** Seconds without input after which the console stops counting attended time. */
+  attentionIdleSeconds: number;
 }
 
-/** The preferences the settings pane replaces wholesale; the switch above has its own route. */
-export type ReplaceableUserSettings = Omit<UserSettingsProps, 'claudeRemoteControl'>;
+/** The preferences the settings pane replaces wholesale; the two above have their own routes. */
+export type ReplaceableUserSettings = Omit<
+  UserSettingsProps,
+  'claudeRemoteControl' | 'attentionIdleSeconds'
+>;
 
 /**
  * A user's workspace preferences. The aggregate is keyed by the user's own id
@@ -53,7 +59,11 @@ export class UserSettingsEntity extends AggregateRoot<UserSettingsProps> {
   static createDefault(userId: string): UserSettingsEntity {
     return new UserSettingsEntity({
       id: userId,
-      props: { ...DEFAULT_USER_SETTINGS, claudeRemoteControl: false },
+      props: {
+        ...DEFAULT_USER_SETTINGS,
+        claudeRemoteControl: false,
+        attentionIdleSeconds: ATTENTION_IDLE_SECONDS.default,
+      },
     });
   }
 
@@ -83,6 +93,10 @@ export class UserSettingsEntity extends AggregateRoot<UserSettingsProps> {
 
   get claudeRemoteControl(): boolean {
     return this.props.claudeRemoteControl;
+  }
+
+  get attentionIdleSeconds(): number {
+    return this.props.attentionIdleSeconds;
   }
 
   /** Leaves "Show sessions in the Claude app" as it is: that switch has its own route. */
@@ -115,6 +129,14 @@ export class UserSettingsEntity extends AggregateRoot<UserSettingsProps> {
     );
   }
 
+  /** Sets the attended-time idle threshold, in seconds. */
+  setAttentionIdleSeconds(seconds: number): void {
+    if (this.props.attentionIdleSeconds === seconds) return;
+    this.props.attentionIdleSeconds = seconds;
+    this.setUpdatedAt(new Date());
+    this.validate();
+  }
+
   public validate(): void {
     if (!THEMES.includes(this.props.theme)) {
       throw new ArgumentInvalidException(`Unknown theme: ${this.props.theme}`);
@@ -124,6 +146,14 @@ export class UserSettingsEntity extends AggregateRoot<UserSettingsProps> {
     }
     if (!TABLE_DENSITIES.includes(this.props.density)) {
       throw new ArgumentInvalidException(`Unknown table density: ${this.props.density}`);
+    }
+    const idle = this.props.attentionIdleSeconds;
+    if (
+      !Number.isInteger(idle) ||
+      idle < ATTENTION_IDLE_SECONDS.min ||
+      idle > ATTENTION_IDLE_SECONDS.max
+    ) {
+      throw new ArgumentInvalidException(`Idle threshold out of range: ${idle}`);
     }
   }
 }

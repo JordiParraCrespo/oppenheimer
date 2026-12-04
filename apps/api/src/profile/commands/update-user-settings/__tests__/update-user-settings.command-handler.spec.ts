@@ -60,6 +60,8 @@ describe('UpdateUserSettingsCommandHandler', () => {
         density: 'compact',
         weeklyDigest: true,
         productUpdates: true,
+        claudeRemoteControl: false,
+        attentionIdleSeconds: 60,
       },
     });
     repo.findOneById = vi.fn().mockResolvedValue(Some(existing));

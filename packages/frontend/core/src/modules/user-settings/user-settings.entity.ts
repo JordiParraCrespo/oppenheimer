@@ -16,6 +16,8 @@ export class UserSettingsEntity {
     public readonly productUpdates: boolean,
     /** "Show sessions in the Claude app": the account's hosts start Claude Code with Remote Control. */
     public readonly claudeRemoteControl: boolean,
+    /** Seconds without input after which time on a session stops counting as attended. */
+    public readonly attentionIdleSeconds: number,
     public readonly createdAt: Date,
     public readonly updatedAt: Date,
   ) {}
