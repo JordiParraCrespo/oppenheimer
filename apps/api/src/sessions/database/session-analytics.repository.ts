@@ -91,8 +91,11 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
 
   async planReadings(range: SessionAnalyticsRange): Promise<PlanLimitReading[]> {
     if (range.from > range.to) return [];
-    // The readings in the range, and the last of each series in the week
-    // before it (a week bounds the scan, and is the longest window).
+    // The readings in the range; and from the week before it (a week bounds
+    // the scan, and is the longest window), each series' last reading and the
+    // highest of its newest window, so a stale figure an idle session wrote
+    // last does not set where the first rise starts. Reset times within five
+    // minutes are one window, as the policy reads them.
     const rows: unknown[] = await this.tokens.query(
       `(SELECT "hostId", "agent", "window", "observedAt", "usedPercent", "resetsAt"
           FROM "plan_limit_sample"
@@ -103,6 +106,14 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
          WHERE "organizationId" = $1
            AND "observedAt" < ${FROM} AND "observedAt" >= ${FROM} - interval '7 days'
          ORDER BY "hostId", "agent", "window", "observedAt" DESC)
+       UNION ALL
+       (SELECT DISTINCT ON ("hostId", "agent", "window") "hostId", "agent", "window", "observedAt", "usedPercent", "resetsAt"
+          FROM (SELECT *, max("resetsAt") OVER (PARTITION BY "hostId", "agent", "window") AS "newestReset"
+                  FROM "plan_limit_sample"
+                 WHERE "organizationId" = $1
+                   AND "observedAt" < ${FROM} AND "observedAt" >= ${FROM} - interval '7 days') before
+         WHERE "resetsAt" >= "newestReset" - interval '5 minutes'
+         ORDER BY "hostId", "agent", "window", "usedPercent" DESC, "observedAt" DESC)
        ORDER BY 4`,
       [range.organizationId, range.timeZone, range.from, range.to],
     );

@@ -121,18 +121,52 @@ describe('sessions: analytics reads (integration)', () => {
     await tool('Bash', 'agent-1.jsonl', 2, null);
     await tool('Read', 'main.jsonl', 3, null);
 
-    const sample = (org: string, window: string, at: string, used: number, resetsAt?: string) =>
+    const sample = (
+      org: string,
+      window: string,
+      at: string,
+      used: number,
+      resetsAt?: string,
+      agent = 'claude-code',
+    ) =>
       dataSource.query(
         `INSERT INTO "plan_limit_sample"
            ("hostId", "agent", "window", "observedAt", "organizationId", "usedPercent", "resetsAt")
-         VALUES ($1, 'claude-code', $2, $3, $4, $5, $6)`,
-        [hostId, window, at, org, used, resetsAt ?? null],
+         VALUES ($1, $7, $2, $3, $4, $5, $6)`,
+        [hostId, window, at, org, used, resetsAt ?? null, agent],
       );
     // Before the range: only the last of each window's readings in the week before counts.
     await sample(organizationId, 'seven_day', '2026-11-20T10:00:00Z', 1);
     await sample(organizationId, 'seven_day', '2026-12-02T10:00:00Z', 5);
     await sample(organizationId, 'seven_day', '2026-12-03T12:00:00Z', 6);
     await sample(organizationId, 'five_hour', '2026-12-03T17:00:00Z', 40);
+    // A window that gives its reset time: the last reading is an idle session's
+    // stale 55, so the window's highest, 60, comes too; the 80 is a window
+    // that already reset, and is left out.
+    await sample(
+      organizationId,
+      'seven_day',
+      '2026-11-29T10:00:00Z',
+      80,
+      '2026-12-01T00:00:00Z',
+      'codex',
+    );
+    await sample(
+      organizationId,
+      'seven_day',
+      '2026-12-02T09:00:00Z',
+      60,
+      '2026-12-08T00:00:00Z',
+      'codex',
+    );
+    await sample(
+      organizationId,
+      'seven_day',
+      '2026-12-03T11:00:00Z',
+      55,
+      '2026-12-08T00:00:00Z',
+      'codex',
+    );
     // In it, and after it.
     await sample(organizationId, 'seven_day', '2026-12-04T10:00:00Z', 9.5, '2026-12-08T00:00:00Z');
     await sample(organizationId, 'seven_day', '2026-12-04T19:00:00Z', 12);
@@ -189,19 +223,43 @@ describe('sessions: analytics reads (integration)', () => {
 
   // Regression: the first rise of the range was lost without the reading
   // just before it, and a scan without the week's bound read every sample.
-  it("reads the range's plan readings after the last of each window in the week before", async () => {
+  // Regression: with only the last reading before the range, an idle
+  // session's stale figure there set the level, and the next reading charged
+  // the whole gap back up to the window's real high (60, 55 | 61 read as 6).
+  it("reads the range's plan readings after the last of each window in the week before, and its highest", async () => {
     const rows = await reader.planReadings(range);
     expect(
-      rows.map(({ window, observedAt, usedPercent, resetsAt }) => [
+      rows.map(({ agent, window, observedAt, usedPercent, resetsAt }) => [
+        agent,
         window,
         observedAt,
         usedPercent,
         resetsAt,
       ]),
     ).toEqual([
-      ['seven_day', Date.parse('2026-12-03T12:00:00Z'), 6, null],
-      ['five_hour', Date.parse('2026-12-03T17:00:00Z'), 40, null],
-      ['seven_day', Date.parse('2026-12-04T10:00:00Z'), 9.5, Date.parse('2026-12-08T00:00:00Z')],
+      [
+        'codex',
+        'seven_day',
+        Date.parse('2026-12-02T09:00:00Z'),
+        60,
+        Date.parse('2026-12-08T00:00:00Z'),
+      ],
+      [
+        'codex',
+        'seven_day',
+        Date.parse('2026-12-03T11:00:00Z'),
+        55,
+        Date.parse('2026-12-08T00:00:00Z'),
+      ],
+      ['claude-code', 'seven_day', Date.parse('2026-12-03T12:00:00Z'), 6, null],
+      ['claude-code', 'five_hour', Date.parse('2026-12-03T17:00:00Z'), 40, null],
+      [
+        'claude-code',
+        'seven_day',
+        Date.parse('2026-12-04T10:00:00Z'),
+        9.5,
+        Date.parse('2026-12-08T00:00:00Z'),
+      ],
     ]);
   });
 

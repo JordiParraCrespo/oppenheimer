@@ -66,7 +66,9 @@ export function planShares(
   const workByHour = new Map<string, HourlyWork[]>();
   for (const row of work) {
     const key = hourKey(row.hostId, row.agent, row.hourStart);
-    workByHour.set(key, [...(workByHour.get(key) ?? []), row]);
+    const rows = workByHour.get(key);
+    if (rows) rows.push(row);
+    else workByHour.set(key, [row]);
   }
 
   for (const series of groupSeries(samples)) {
@@ -135,7 +137,9 @@ function groupSeries(samples: readonly PlanSample[]): PlanSample[][] {
   const series = new Map<string, PlanSample[]>();
   for (const sample of samples) {
     const key = `${sample.hostId}\u0000${sample.agent}\u0000${sample.window}`;
-    series.set(key, [...(series.get(key) ?? []), sample]);
+    const list = series.get(key);
+    if (list) list.push(sample);
+    else series.set(key, [sample]);
   }
   return [...series.values()].map((list) => list.sort((a, b) => a.observedAt - b.observedAt));
 }
