@@ -18,6 +18,10 @@ const usageEvery = time.Minute
 // been dropped at the reporter's cap, which settles nothing.
 const usageResendAfter = 30 * time.Minute
 
+// usageAfterClose is how long a closed session is still measured: its
+// agent's last lines may land after the last pass before it closed.
+const usageAfterClose = 10 * time.Minute
+
 // usageReports is what ReportUsage keeps between passes.
 type usageReports struct {
 	mu   sync.Mutex
@@ -42,9 +46,9 @@ type usageWaiting struct {
 }
 
 // ReportUsage is the poll loop's usage pass, at most once every usageEvery:
-// for each session that is not closed, the buckets of its agent's usage that
-// moved since what the control plane last acknowledged, as `usage.reported`
-// events that each fit an event's payload. A report the control plane never
+// for each open session, and each closed within usageAfterClose, the
+// buckets of its agent's usage that moved since what the control plane last
+// acknowledged, as `usage.reported` events that each fit an event's payload. A report the control plane never
 // settles is held by the reporter, which resends it on a new link, and is
 // offered again only after usageResendAfter (it may have been dropped past
 // the reporter's cap); one sent twice counts once, because each bucket is a
@@ -54,12 +58,13 @@ func (s *Service) ReportUsage() {
 	if !ok {
 		return
 	}
+	now := s.now()
 	s.mu.Lock()
 	reporter, reports := s.publisher.(UsageReporter)
 	var live []domain.Session
 	keep := map[string]bool{}
 	for id, session := range s.sessions {
-		if session.State != domain.StateClosed {
+		if session.State != domain.StateClosed || now.Sub(session.Updated) < usageAfterClose {
 			live = append(live, session.Clone())
 			keep[id] = true
 		}
@@ -71,7 +76,6 @@ func (s *Service) ReportUsage() {
 
 	s.usage.mu.Lock()
 	defer s.usage.mu.Unlock()
-	now := s.now()
 	if now.Sub(s.usage.last) < usageEvery {
 		return
 	}

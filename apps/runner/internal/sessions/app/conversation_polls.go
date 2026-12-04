@@ -110,6 +110,11 @@ func (s *Service) FindReportedConversations() {
 		if moved == "" {
 			continue
 		}
+		// The meter reads the conversation being left once more while the
+		// session still names it, so it keeps reading it after the move.
+		if meter, ok := s.transcripts.(UsageReader); ok {
+			meter.Usage(session)
+		}
 		s.commit(session.ID, func(cur domain.Session, known bool) (domain.Session, bool) {
 			if !known || cur.Launch.Conversation == "" || cur.Launch.Conversation == moved {
 				return cur, false

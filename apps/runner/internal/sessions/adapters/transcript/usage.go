@@ -32,6 +32,10 @@ const (
 // usageMeter is one session's running totals, read off its agent's own
 // files: its conversation and its subagents', each a source of its own.
 type usageMeter struct {
+	// mains is every conversation file the session's agent has been in,
+	// read on each pass: after `/clear`, `/resume` or `/new` the one left
+	// behind may still hold lines the meter has not read.
+	mains  map[string]bool
 	files  map[string]*meteredFile
 	tokens map[tokenKey]*domain.UsageTokens
 	tools  map[toolKey]*toolTally
@@ -76,6 +80,7 @@ type lineMeter interface {
 
 func newUsageMeter() *usageMeter {
 	return &usageMeter{
+		mains:  map[string]bool{},
 		files:  map[string]*meteredFile{},
 		tokens: map[tokenKey]*domain.UsageTokens{},
 		tools:  map[toolKey]*toolTally{},
@@ -113,6 +118,9 @@ func (r *Reader) Usage(session domain.Session) domain.UsageTotals {
 		}
 	}
 	if main := find(); main != "" {
+		meter.mains[main] = true
+	}
+	for main := range meter.mains {
 		meter.read(main, newLines)
 		if subs, ok := source.(subagentSource); ok {
 			for _, sub := range subs.subagents(main) {

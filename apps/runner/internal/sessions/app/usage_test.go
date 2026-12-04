@@ -131,3 +131,56 @@ func TestUsageIsReportedOnlyWhenItMovedOrWasNotAcknowledged(t *testing.T) {
 		t.Fatalf("after an ack and a new message, reported %+v, want only the moved token bucket", got)
 	}
 }
+
+// A session closed between two passes still has its last minute reported:
+// its agent's final lines land after the pass before the close. Once the
+// close is older than the grace window, it is measured no more.
+// Regression: a closed session was dropped at once, its final usage lost.
+func TestAClosedSessionsLastUsageIsStillReported(t *testing.T) {
+	now := time.Date(2026, 12, 4, 10, 30, 0, 0, time.UTC)
+	transcripts := &meteredTranscripts{typedTranscripts: typedTranscripts{typed: map[string]string{}}, totals: map[string]domain.UsageTotals{}}
+	link := &usageRecorder{}
+	svc, err := app.New(app.Options{
+		Terminals: fake.NewTerminals(), Worktrees: fake.NewWorktrees(), Classifier: manifest.New(manifest.Options{}),
+		Store: state.New(t.TempDir()), Publisher: link, Transcripts: transcripts,
+		Places: fake.NewPlaces(), Layout: domain.Layout{Root: "/home/jordi/oppenheimer"},
+		Now: func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := svc.Create(context.Background(), app.CreateInput{
+		Repo: "jordi/oppenheimer", BaseBranch: "main", Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hour := now.Truncate(time.Hour).Unix()
+	opus := domain.UsageTokens{Source: conversation, Hour: hour, Model: "claude-opus-5-5", Messages: 1, OutputTokens: 80}
+	transcripts.set(session.ID, domain.UsageTotals{Tokens: []domain.UsageTokens{opus}})
+	svc.ReportUsage()
+	link.taken()
+	link.ackUsage()
+
+	opus.Messages, opus.OutputTokens = 2, 300
+	transcripts.set(session.ID, domain.UsageTotals{Tokens: []domain.UsageTokens{opus}})
+	now = now.Add(20 * time.Second)
+	if _, err := svc.Close(context.Background(), session.ID, app.CloseInput{Force: true}); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(time.Minute)
+	svc.ReportUsage()
+	got := link.taken()
+	if len(got) != 1 || len(got[0].Tokens) != 1 || got[0].Tokens[0] != opus {
+		t.Fatalf("after the close, reported %+v, want the final token bucket", got)
+	}
+	link.ackUsage()
+
+	opus.Messages = 3
+	transcripts.set(session.ID, domain.UsageTotals{Tokens: []domain.UsageTokens{opus}})
+	now = now.Add(15 * time.Minute)
+	svc.ReportUsage()
+	if got := link.taken(); len(got) != 0 {
+		t.Fatalf("a session closed long ago was still measured: %+v", got)
+	}
+}

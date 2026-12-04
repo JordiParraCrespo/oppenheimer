@@ -197,3 +197,44 @@ func TestTheMeterMeasuresNothingForAnAgentItCannotRead(t *testing.T) {
 		t.Fatalf("usage = %+v", got)
 	}
 }
+
+// After the agent moves to another conversation (`/clear`, `/resume`), the
+// one it left is still read: lines written there after the last pass count.
+// Regression: the meter read only the session's current conversation, so
+// the old one's tail was lost at the switch.
+func TestTheMeterKeepsReadingAConversationTheAgentLeft(t *testing.T) {
+	projects := t.TempDir()
+	dir := filepath.Join(projects, "-w-sessions-bold-otter-3f9a7k-oppenheimer")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	const next = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+	old := filepath.Join(dir, conversation+".jsonl")
+	message := func(id string, output int) string {
+		return claudeLine("assistant", "2026-12-04T10:05:02Z", map[string]any{
+			"id": id, "model": "claude-opus-5-5", "usage": usage(1, output, 0, 0),
+			"content": []any{map[string]any{"type": "text", "text": "ok"}},
+		})
+	}
+	addLines(t, old, message("msg_1", 10))
+	reader := transcript.New(transcript.Options{ClaudeProjects: projects})
+	session := domain.Session{ID: "s1", Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}}
+	if got := reader.Usage(session); len(got.Tokens) != 1 || got.Tokens[0].Messages != 1 {
+		t.Fatalf("first read = %+v", got.Tokens)
+	}
+
+	addLines(t, old, message("msg_2", 20))
+	addLines(t, filepath.Join(dir, next+".jsonl"), message("msg_3", 30))
+	session.Launch.Conversation = next
+	got := reader.Usage(session)
+	bySource := map[string]domain.UsageTokens{}
+	for _, tokens := range got.Tokens {
+		bySource[tokens.Source] = tokens
+	}
+	if bySource[conversation].Messages != 2 || bySource[conversation].OutputTokens != 30 {
+		t.Fatalf("the conversation left behind = %+v, want its tail counted", bySource[conversation])
+	}
+	if bySource[next].Messages != 1 {
+		t.Fatalf("the new conversation = %+v", bySource[next])
+	}
+}
