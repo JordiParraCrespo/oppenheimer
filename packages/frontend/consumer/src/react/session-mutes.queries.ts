@@ -38,22 +38,52 @@ const beforeMute = new WeakMap<SetSessionsMutedVariables, Map<string, MuteSnapsh
  */
 const latestMute = new Map<string, SetSessionsMutedVariables>();
 
-/** Each session's mute write in flight, so the next waits for it. */
-const muteWrites = new Map<string, Promise<unknown>>();
+/** Each session's last reserved mute write, settled when it is done; the next waits for it. */
+const muteWrites = new Map<string, Promise<void>>();
+
+/** A session's place in line for its mute writes: run one write in it, then release it. */
+interface MuteTurn {
+  run<T>(write: () => Promise<T>): Promise<T>;
+  release(): void;
+}
 
 /**
- * Run one session's mute write after the one before it has settled, across
- * every hook on the page: a mute then an unmute reach the API in the order the
- * reader chose them, so the last choice is the one it keeps.
+ * Take a session's next place in line, at once, across every hook on the page:
+ * a mute then an unmute reach the API in the order the reader chose them, so
+ * the last choice is the one it keeps. Taken when the reader chooses, not when
+ * a throttled bulk write reaches the row, or the fifth row of a bulk mute
+ * would let a later unmute go first.
  */
-function inTurn<T>(sessionId: string, write: () => Promise<T>): Promise<T> {
-  const turn = (muteWrites.get(sessionId) ?? Promise.resolve()).then(write, write);
-  const settled = turn.catch(() => undefined);
-  muteWrites.set(sessionId, settled);
-  void settled.then(() => {
-    if (muteWrites.get(sessionId) === settled) muteWrites.delete(sessionId);
+function reserveTurn(sessionId: string): MuteTurn {
+  const before = muteWrites.get(sessionId) ?? Promise.resolve();
+  let release: () => void = () => {};
+  const done = new Promise<void>((resolve) => {
+    release = resolve;
   });
-  return turn;
+  muteWrites.set(sessionId, done);
+  void done.then(() => {
+    if (muteWrites.get(sessionId) === done) muteWrites.delete(sessionId);
+  });
+  return {
+    async run(write) {
+      await before;
+      try {
+        return await write();
+      } finally {
+        release();
+      }
+    },
+    release,
+  };
+}
+
+/** Each mutation's reserved turns, one per session, taken at the click. */
+const reservedTurns = new WeakMap<SetSessionsMutedVariables, Map<string, MuteTurn>>();
+
+/** Release whatever turns a mutation reserved and did not use, so nothing waits behind them. */
+function releaseTurns(variables: SetSessionsMutedVariables): void {
+  for (const turn of reservedTurns.get(variables)?.values() ?? []) turn.release();
+  reservedTurns.delete(variables);
 }
 
 /** The ids this mutation is still the reader's last choice for. */
@@ -122,10 +152,14 @@ export function useSetSessionsMuted(
   };
 
   return useMutation({
-    mutationFn: async ({ ids, muted }: SetSessionsMutedVariables) => {
+    mutationFn: async (variables: SetSessionsMutedVariables) => {
+      const { ids, muted } = variables;
+      const turns = reservedTurns.get(variables);
       const changed: SessionEntity[] = [];
       const { failed, reason } = await settleEach(ids, async (id) => {
-        changed.push(await inTurn(id, () => app.sessions.setMuted(id, muted)));
+        const write = () => app.sessions.setMuted(id, muted);
+        const turn = turns?.get(id);
+        changed.push(await (turn ? turn.run(write) : write()));
       });
       return { changed, failed, reason };
     },
@@ -145,6 +179,8 @@ export function useSetSessionsMuted(
       return current.length > 0 ? rereadMuted(queryClient, current) : undefined;
     }),
     onMutate: async (variables, context) => {
+      // Before anything waits: the place in line is the order of the clicks.
+      reservedTurns.set(variables, new Map(variables.ids.map((id) => [id, reserveTurn(id)])));
       // A read already in flight answers from before the mute, and would put
       // it back.
       await queryClient.cancelQueries({
@@ -155,6 +191,10 @@ export function useSetSessionsMuted(
       for (const id of variables.ids) latestMute.set(id, variables);
       rewrite(variables.ids, (row) => withMute(row, variables.muted));
       return options?.onMutate?.(variables, context);
+    },
+    onSettled: (data, error, variables, context, mutation) => {
+      releaseTurns(variables);
+      return options?.onSettled?.(data, error, variables, context, mutation);
     },
     onError: (error, variables, context, mutation) => {
       const current = stillLatest(variables, variables.ids);
@@ -206,9 +246,10 @@ export function useAdoptDeviceMutes(organizationId: string | undefined): void {
       return;
     }
     const kept: string[] = [];
+    const turns = new Map(ids.map((id) => [id, reserveTurn(id)]));
     void settleEach(ids, async (id) => {
       try {
-        await inTurn(id, () => app.sessions.setMuted(id, true));
+        await turns.get(id)?.run(() => app.sessions.setMuted(id, true));
       } catch (error) {
         if ((error as { status?: number }).status !== 404) kept.push(id);
       }
