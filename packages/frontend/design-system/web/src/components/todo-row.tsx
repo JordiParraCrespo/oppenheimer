@@ -174,21 +174,24 @@ function TodoRowAdd({ className, ...props }: Omit<React.ComponentProps<'input'>,
   );
 }
 
-/** A row while the day loads: the card, the ring and two lines, on the row's own frame. */
+/** A row while the day loads: the card, the ring and two lines, on the row's own frame; on a phone, the band of status and project under them. */
 function TodoRowSkeleton({ className }: { className?: string }) {
   return (
     <div
       data-slot="todo-row"
       aria-hidden
       className={cn(
-        'flex min-h-18 items-center gap-4 rounded-lg border border-border-subtle bg-card py-3.5 pr-4 pl-5',
+        '@container/todo-row flex min-h-18 items-center gap-4 rounded-lg border border-border-subtle bg-card py-3.5 pr-4 pl-5',
         className,
       )}
     >
-      <span className="size-5.5 shrink-0 rounded-pill border-[1.5px] border-border-subtle" />
-      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <Skeleton shape="sm" className="h-4 w-56 max-w-full" />
-        <Skeleton shape="sm" className="h-3 w-36 max-w-full" />
+      <span className="size-5.5 shrink-0 rounded-pill border-[1.5px] border-border-subtle @max-xl/todo-row:mt-px @max-xl/todo-row:self-start" />
+      <span className="flex min-w-0 flex-1 flex-col gap-2">
+        <span className="flex flex-col gap-1.5">
+          <Skeleton shape="sm" className="h-4 w-56 max-w-full" />
+          <Skeleton shape="sm" className="h-3 w-36 max-w-full" />
+        </span>
+        <Skeleton shape="pill" className="hidden h-7 w-40 max-w-full @max-xl/todo-row:block" />
       </span>
     </div>
   );

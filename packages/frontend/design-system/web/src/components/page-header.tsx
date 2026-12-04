@@ -50,7 +50,7 @@ function PageHeaderRow({
       <h1
         className={cn(
           'm-0 truncate font-semibold text-fg',
-          meta ? 'min-w-0' : 'wrap-lead',
+          meta ? 'min-w-0' : size === 'display' ? 'min-w-0 flex-auto' : 'wrap-lead',
           size === 'display'
             ? 'text-[34px] leading-[1.1] tracking-[-0.022em]'
             : size === 'lg'
