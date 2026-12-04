@@ -86,6 +86,24 @@ function releaseTurns(variables: SetSessionsMutedVariables): void {
   reservedTurns.delete(variables);
 }
 
+/**
+ * What the API took for a session is what the reader's choice for it falls
+ * back to if refused: the snapshot of whichever mute holds the row now, which
+ * a later choice inherits. Recorded as the write lands, before its turn is
+ * released, so a choice that runs and fails right after it never rolls back
+ * past it. The mute that landed restores only the rows it failed, so moving
+ * its own snapshot changes nothing for it.
+ */
+function confirmed(session: SessionEntity): SessionEntity {
+  const holder = latestMute.get(session.id);
+  if (holder) {
+    beforeMute
+      .get(holder)
+      ?.set(session.id, { muted: session.muted, unattended: session.unattended });
+  }
+  return session;
+}
+
 /** The ids this mutation is still the reader's last choice for. */
 function stillLatest(variables: SetSessionsMutedVariables, ids: readonly string[]): string[] {
   return ids.filter((id) => latestMute.get(id) === variables);
@@ -157,7 +175,7 @@ export function useSetSessionsMuted(
       const turns = reservedTurns.get(variables);
       const changed: SessionEntity[] = [];
       const { failed, reason } = await settleEach(ids, async (id) => {
-        const write = () => app.sessions.setMuted(id, muted);
+        const write = async () => confirmed(await app.sessions.setMuted(id, muted));
         const turn = turns?.get(id);
         changed.push(await (turn ? turn.run(write) : write()));
       });
@@ -167,15 +185,6 @@ export function useSetSessionsMuted(
       // Only rows this is still the last choice for: a later mute or unmute
       // has drawn the others already, and answers for them itself.
       const current = stillLatest(variables, variables.ids);
-      // What landed is now what a later choice for the same row falls back to.
-      for (const session of result.changed) {
-        const later = latestMute.get(session.id);
-        if (later && later !== variables) {
-          beforeMute
-            .get(later)
-            ?.set(session.id, { muted: session.muted, unattended: session.unattended });
-        }
-      }
       settle(variables);
       restore(variables, among(current, result.failed));
       for (const session of result.changed) {
@@ -266,7 +275,7 @@ export function useAdoptDeviceMutes(organizationId: string | undefined): void {
     const turns = new Map(ids.map((id) => [id, reserveTurn(id)]));
     void settleEach(ids, async (id) => {
       try {
-        await turns.get(id)?.run(() => app.sessions.setMuted(id, true));
+        await turns.get(id)?.run(async () => confirmed(await app.sessions.setMuted(id, true)));
       } catch (error) {
         if ((error as { status?: number }).status !== 404) kept.push(id);
       }

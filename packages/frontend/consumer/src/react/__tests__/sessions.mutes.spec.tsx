@@ -190,6 +190,44 @@ describe('useSetSessionsMuted', () => {
     expect(rows?.[0]?.muted).toBe(true);
   });
 
+  // Regression: a bulk mute recorded what landed only once every row had
+  // answered, so an unmute of a row that had landed, refused while another row
+  // was pending, put that row back unmuted though the API had muted it.
+  it('keeps a row a bulk mute landed when its unmute is refused while the bulk still runs', async () => {
+    const findAll = vi
+      .fn()
+      .mockResolvedValueOnce(['s-1', 's-2'].map((id) => sessionEntity({ id, state: 'idle' })))
+      .mockRejectedValue(refused(503));
+    let landSecond: (() => void) | undefined;
+    const setMuted = vi.fn((id: string, muted: boolean) => {
+      if (!muted) return Promise.reject(refused(503));
+      if (id === 's-1')
+        return Promise.resolve(sessionEntity({ id, muted: true, unattended: null }));
+      return new Promise((resolve) => {
+        landSecond = () => resolve(sessionEntity({ id, muted: true, unattended: null }));
+      });
+    });
+    const { wrapper, queryClient } = setup({ setMuted, findAll });
+    renderHook(() => useSessions(), { wrapper });
+    await waitFor(() =>
+      expect(queryClient.getQueriesData({ queryKey: sessionsKeys.lists() })[0]?.[1]).toBeDefined(),
+    );
+    const bulk = renderHook(() => useSetSessionsMuted(), { wrapper }).result;
+    const one = renderHook(() => useSetSessionsMuted(), { wrapper }).result;
+
+    act(() => bulk.current.mutate({ ids: ['s-1', 's-2'], muted: true }));
+    await waitFor(() => expect(landSecond).toBeDefined());
+    act(() => one.current.mutate({ ids: ['s-1'], muted: false }));
+    await waitFor(() => expect(one.current.isSuccess).toBe(true));
+    expect(one.current.data?.failed).toEqual(['s-1']);
+    const [[, rows]] = queryClient.getQueriesData<{ id: string; muted: boolean }[]>({
+      queryKey: sessionsKeys.lists(),
+    });
+    expect(rows?.find((row) => row.id === 's-1')?.muted).toBe(true);
+    act(() => landSecond?.());
+    await waitFor(() => expect(bulk.current.isSuccess).toBe(true));
+  });
+
   // Regression: a mute then an unmute went out at once, so a slow mute could
   // reach the API after the unmute and leave the session muted against the
   // reader's last choice, on every device.
