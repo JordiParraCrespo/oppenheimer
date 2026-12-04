@@ -15,7 +15,7 @@ import { Skeleton } from './skeleton';
  * muted line (its milestone and where it stands), then the time it is due
  * at in mono and its project as a quiet pill. Done strikes the title and
  * mutes the row. The toggle and the title are separate buttons, so ticking a
- * task never opens it. Under 576px of card (a phone) the title takes its own
+ * task never opens it. On a card narrower than about 600px (a phone) the title takes its own
  * line, two at most, and the status, time, project and actions wrap under
  * it. `status` sits before the time (Plan's task status, a `StatusDot` on
  * `TASK_STATUS_STATE`). `action` sits after the project, for what the screen
@@ -69,7 +69,7 @@ function TodoRow({
       data-slot="todo-row"
       data-done={done || undefined}
       className={cn(
-        '@container/todo-row relative flex min-h-18 items-center gap-4 rounded-lg border border-border-subtle bg-card py-3.5 pr-4 pl-5 @max-xl/todo-row:gap-3 @max-xl/todo-row:pl-4',
+        '@container/todo-row relative flex min-h-18 items-center gap-4 rounded-lg border border-border-subtle bg-card py-3.5 pr-4 pl-5',
         className,
       )}
       {...props}
