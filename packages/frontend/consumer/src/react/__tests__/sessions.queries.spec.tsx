@@ -15,6 +15,7 @@ import {
   useOpenSessionWindow,
   useRenameSession,
   useRestartSession,
+  useSessionAgentMissing,
   useSessionOpening,
   useSessionStartProgress,
   useSessions,
@@ -760,4 +761,44 @@ describe('useSessionsById', () => {
     await waitFor(() => expect(result.current.sessions.get('s-1')).toBe(found));
     expect(result.current.error).toBeNull();
   });
+});
+
+describe('useSessionAgentMissing', () => {
+  const shell = { index: 1, name: 'bash', agent: false };
+  const waiting = {
+    state: 'listed' as const,
+    windows: [
+      {
+        index: 0,
+        name: 'bash',
+        agent: true,
+        agentMissing: { install: 'oppenheimer-runner agents install pi' },
+      },
+      shell,
+    ],
+  };
+  const started = {
+    state: 'listed' as const,
+    windows: [{ index: 0, name: 'pi', agent: true }, shell],
+  };
+
+  // The pane that says how to install the agent gives way to it soon after
+  // the install: it reads the host again while the agent is missing, and
+  // stops once the agent is there, so a session that never missed one is
+  // read once.
+  it('reads the host again while the agent is missing, and stops once it is there', async () => {
+    const listWindows = vi.fn().mockResolvedValueOnce(waiting).mockResolvedValue(started);
+    const { wrapper } = setup({ listWindows });
+    const { result } = renderHook(() => useSessionAgentMissing('s-1'), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current.data).toEqual({
+        install: 'oppenheimer-runner agents install pi',
+        windows: waiting.windows,
+      }),
+    );
+    await waitFor(() => expect(result.current.data).toBeNull(), { timeout: 5_000 });
+    await pause(3_500);
+    expect(listWindows).toHaveBeenCalledTimes(2);
+  }, 15_000);
 });

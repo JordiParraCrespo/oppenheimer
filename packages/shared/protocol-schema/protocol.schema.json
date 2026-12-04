@@ -4151,6 +4151,15 @@
         "name": {
           "type": "string",
           "maxLength": 200
+        },
+        "agentMissing": {
+          "type": "object",
+          "properties": {
+            "install": {
+              "type": "string",
+              "maxLength": 256
+            }
+          }
         }
       },
       "required": [

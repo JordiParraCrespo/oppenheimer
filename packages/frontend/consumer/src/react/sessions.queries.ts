@@ -926,6 +926,44 @@ export function useSessionWindows(sessionId: string | undefined) {
 }
 
 /**
+ * A session's agent that is not installed on its host: window 0's
+ * `agentMissing`, with every window beside it, so the pane can point at the
+ * shell to install in. null while the agent is there, or before the host has
+ * answered. One read on mount, then a poll only while the agent is missing
+ * (`agentInstall` in `LIVE_POLL`), so the pane gives way to the agent soon
+ * after it is installed. It shares {@link useSessionWindows}'s query, so the
+ * side pane's Terminal tabs and this agree.
+ */
+export function useSessionAgentMissing(sessionId: string) {
+  const app = useConsumerApp();
+  const queryKey = sessionsKeys.windows(sessionId);
+  const poll = usePollWhile<SessionWindows>('agentInstall', queryKey, (data) =>
+    Boolean(agentMissingOf(data)),
+  );
+  return useQuery<SessionWindows, Error, SessionAgentMissing | null>({
+    queryKey,
+    queryFn: () => app.sessions.listWindows(sessionId),
+    select: agentMissingOf,
+    retry: false,
+    refetchOnWindowFocus: false,
+    ...poll,
+  });
+}
+
+/** What {@link useSessionAgentMissing} reads off a session's windows. */
+export interface SessionAgentMissing {
+  /** The command that installs the agent on the host; absent when the runner installs none. */
+  install?: string;
+  windows: SessionWindows['windows'];
+}
+
+function agentMissingOf(data: SessionWindows | undefined): SessionAgentMissing | null {
+  const missing = data?.windows.find((window) => window.index === 0)?.agentMissing;
+  if (!data || !missing) return null;
+  return { ...(missing.install ? { install: missing.install } : {}), windows: data.windows };
+}
+
+/**
  * Opens a window in a session: no `agent` (or `shell`) for a plain shell, or
  * a coding agent beside the session's own in window 0, started with the
  * `model`, `effort` and `permission` picked for it, each left out the

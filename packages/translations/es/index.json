@@ -1929,6 +1929,19 @@
         "closeRight": "Cerrar pestañas a la derecha",
         "closeAll": "Cerrar todas las pestañas"
       }
+    },
+    "agentMissing": {
+      "title": "{{agent}} no está instalado en {{host}}",
+      "description": "Tu sesión está lista y esperando. Instala {{agent}} en el host y se iniciará aquí solo, con tus ajustes y tu primera tarea.",
+      "descriptionManual": "Tu sesión está lista y esperando. Instala {{agent}} en el host como indica su propia documentación, y se iniciará aquí solo, con tus ajustes y tu primera tarea.",
+      "install": "Instalar {{agent}}",
+      "openTerminal": "Abrir terminal",
+      "lead": "O ejecuta esto en cualquier terminal del host:",
+      "copy": "Copiar comando",
+      "copied": "Copiado",
+      "waiting": "Esperando a {{agent}}. Se iniciará aquí en cuanto esté instalado.",
+      "installing": "Instalando en la terminal de al lado. {{agent}} se iniciará aquí cuando termine.",
+      "openFailed": "No se abrió la terminal para instalar"
     }
   },
   "bots": {

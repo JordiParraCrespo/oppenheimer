@@ -227,7 +227,7 @@ func New(version string) (*App, error) {
 	app.Devices = devices
 	app.Ports = ports.New()
 	app.Desktop = desktop.New(paths.Desktop())
-	programStatus := statuspty.New(statuspty.Options{Executable: runnerExecutable(), Dir: programStatusDir(paths)})
+	programStatus := statuspty.New(statuspty.Options{Executable: stableRunner(paths), Dir: programStatusDir(paths)})
 	trust := agenttrust.New(agenttrust.Options{
 		ClaudeConfig: claudeConfigPath(paths), ClaudeProjects: claudeProjectsPath(paths),
 		CodexConfig: agentHomeFile(paths, "CODEX_HOME", ".codex", "config.toml"),
@@ -272,7 +272,7 @@ func New(version string) (*App, error) {
 		},
 		// The window that waits for it asks this runner when to start it.
 		AgentReady: func(command string) []string {
-			if executable := runnerExecutable(); executable != "" {
+			if executable := stableRunner(paths); executable != "" {
 				return []string{executable, "agents", "ready", command}
 			}
 			return nil

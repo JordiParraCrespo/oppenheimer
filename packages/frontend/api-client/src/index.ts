@@ -354,6 +354,7 @@ export type {
   SessionTranscriptPageResponseDto,
   SessionTranscriptPartResponseDto,
   SessionUnattendedResponseDto,
+  SessionWindowAgentMissingDto,
   SessionWindowsResponseDto,
   SetBotToolDecisionRequest,
   SetClaudeRemoteControlRequest,

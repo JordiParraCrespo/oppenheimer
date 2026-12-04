@@ -11,6 +11,7 @@ import { useHostPresence } from '@oppenheimer/frontend-consumer/react';
 import { useFeatureFlag } from '@oppenheimer/frontend-core/react';
 import { useEffect, useRef, useState } from 'react';
 import { DIAL_GRACE_MS, RECONNECTED_FOR_MS } from '../lib/host-link-phase';
+import { onTerminalRequest, takeTerminalInput } from '../lib/terminal-requests';
 import { mountSessionTerminal } from '../lib/terminal-runtime';
 import { keepTerminalSnapshot, readTerminalSnapshot } from '../lib/terminal-snapshots';
 import type { WatcherHistoryState } from '../lib/watcher-history';
@@ -72,6 +73,8 @@ export function useTerminal(
     chatClear?: CodingAgentClear;
     /** How the agent's permission dialog reads, for the chat to answer it (`permissionPromptOf`). */
     chatPermission?: PermissionPromptSpec;
+    /** The session and window whose asked-for input (`requestTerminal`) this terminal runs once live. */
+    requests?: { sessionId: string; window: number };
   } = {},
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -111,6 +114,22 @@ export function useTerminal(
   const chat = options.chat;
   const chatClear = options.chatClear;
   const chatPermission = options.chatPermission;
+  const requestSession = options.requests?.sessionId;
+  const requestWindow = options.requests?.window;
+
+  // Input asked of this terminal from outside it (`requestTerminal`), run
+  // once its link is live, and again whenever one is asked while it is.
+  useEffect(() => {
+    if (requestSession === undefined || requestWindow === undefined || status !== 'live') return;
+    const run = () => {
+      const input = takeTerminalInput(requestSession, requestWindow);
+      if (input) streamRef.current?.send(input);
+    };
+    run();
+    return onTerminalRequest((asked) => {
+      if (asked === requestSession) run();
+    });
+  }, [requestSession, requestWindow, status]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: generation is the re-run key
   useEffect(() => {

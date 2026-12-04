@@ -241,6 +241,9 @@ export type ObservedAgentState = (typeof OBSERVED_AGENT_STATES)[number];
 
 export const observedAgentStateSchema = z.enum(OBSERVED_AGENT_STATES);
 
+/** The longest install command a missing agent's window names. */
+const AGENT_INSTALL_MAX = 256;
+
 /**
  * One tmux window of a session: window 0 is the agent, 1 and up are the
  * plain shells its Terminal tab opens. The snapshot lists them, and so does
@@ -249,6 +252,13 @@ export const observedAgentStateSchema = z.enum(OBSERVED_AGENT_STATES);
 export const sessionWindowSchema = z.object({
   index: windowIndexSchema,
   name: z.string().max(FIELD_BOUNDS.displayName.max).optional(),
+  /**
+   * Present when the window's agent is not on the host: the window says so
+   * and starts the agent once it is installed, and takes no typed text
+   * meanwhile. `install` is the command the runner installs it with, absent
+   * when the runner installs none. Only `session.windows` carries it.
+   */
+  agentMissing: z.object({ install: z.string().max(AGENT_INSTALL_MAX).optional() }).optional(),
 });
 
 export type SessionWindow = z.infer<typeof sessionWindowSchema>;

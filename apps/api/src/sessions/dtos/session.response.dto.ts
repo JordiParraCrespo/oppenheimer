@@ -543,6 +543,15 @@ export class SentSessionPromptResponseDto {
   session!: SessionResponseDto;
 }
 
+export class SessionWindowAgentMissingDto {
+  @ApiPropertyOptional({
+    example: 'oppenheimer-runner agents install claude',
+    description:
+      'The command that installs the agent from a terminal on the host; absent when the runner installs none.',
+  })
+  install?: string;
+}
+
 export class SessionTerminalWindowDto {
   @ApiProperty({
     example: 1,
@@ -562,6 +571,13 @@ export class SessionTerminalWindowDto {
       'Window 0, the session’s agent, whose state the session shows; the rest are plain shells or a second agent.',
   })
   agent!: boolean;
+
+  @ApiPropertyOptional({
+    type: () => SessionWindowAgentMissingDto,
+    description:
+      'Present when the window’s agent is not installed on the host: the window starts it once it is, and takes no prompt meanwhile.',
+  })
+  agentMissing?: SessionWindowAgentMissingDto;
 }
 
 export class SessionWindowsResponseDto {

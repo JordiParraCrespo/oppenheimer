@@ -74,6 +74,15 @@ func TestAnAgentMissingFromTheHostWaitsBesideAShellTabToInstallItIn(t *testing.T
 			t.Fatalf("%s while claude is missing: %v, want SESS_012 naming the install command", what, err)
 		}
 	}
+	// Listing the windows, as the console does every few seconds, keeps the
+	// mark tmux knows nothing of, and says how to install what is missing.
+	listed, err := svc.Windows(ctx, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !listed[0].Waiting || listed[0].Install != "oppenheimer-runner agents install claude" {
+		t.Fatalf("window 0 listed as %+v, want it waiting, with claude's install command", listed[0])
+	}
 	notReady("a prompt", svc.Send(ctx, session.ID, 0, "rm -rf build"))
 	_, err = svc.PasteFile(ctx, session.ID, 0, "cmd-1", "text/plain", []byte("notes"))
 	notReady("a file", err)
@@ -83,6 +92,9 @@ func TestAnAgentMissingFromTheHostWaitsBesideAShellTabToInstallItIn(t *testing.T
 		t.Fatalf("the shell tab refused keys: %v", err)
 	}
 	installed["claude"] = true
+	if listed, _ := svc.Windows(ctx, session.ID); listed[0].Waiting || listed[0].Install != "" {
+		t.Fatalf("once claude is installed window 0 lists as %+v, want it no longer waiting", listed[0])
+	}
 	if err := svc.Send(ctx, session.ID, 0, "fix it"); err != nil {
 		t.Fatalf("once claude is installed its window refused a prompt: %v", err)
 	}

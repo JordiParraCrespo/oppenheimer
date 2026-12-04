@@ -902,5 +902,18 @@
       "closeRight": "Close tabs to the right",
       "closeAll": "Close all tabs"
     }
+  },
+  "agentMissing": {
+    "title": "{{agent}} isn't installed on {{host}}",
+    "description": "Your session is ready and waiting. Install {{agent}} on the host and it starts here on its own, with your settings and first task.",
+    "descriptionManual": "Your session is ready and waiting. Install {{agent}} on the host the way its own docs say, and it starts here on its own, with your settings and first task.",
+    "install": "Install {{agent}}",
+    "openTerminal": "Open terminal",
+    "lead": "Or run this in any terminal on the host:",
+    "copy": "Copy command",
+    "copied": "Copied",
+    "waiting": "Waiting for {{agent}}. It starts here once it's installed.",
+    "installing": "Installing in the terminal beside this one. {{agent}} starts here when it's done.",
+    "openFailed": "The terminal to install in didn't open"
   }
 }

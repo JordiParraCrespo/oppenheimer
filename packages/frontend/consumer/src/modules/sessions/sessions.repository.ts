@@ -678,5 +678,17 @@ export class SessionsRepository {
 
 /** A window off the wire, copied so the generated DTO type stays at this boundary. */
 function toWindow(window: SessionTerminalWindowDto): SessionWindow {
-  return { index: window.index, name: window.name, agent: window.agent };
+  return {
+    index: window.index,
+    name: window.name,
+    agent: window.agent,
+    ...(window.agentMissing
+      ? {
+          agentMissing:
+            window.agentMissing.install !== undefined
+              ? { install: window.agentMissing.install }
+              : {},
+        }
+      : {}),
+  };
 }

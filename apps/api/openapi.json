@@ -36896,6 +36896,16 @@
           "ports"
         ]
       },
+      "SessionWindowAgentMissingDto": {
+        "type": "object",
+        "properties": {
+          "install": {
+            "type": "string",
+            "example": "oppenheimer-runner agents install claude",
+            "description": "The command that installs the agent from a terminal on the host; absent when the runner installs none."
+          }
+        }
+      },
       "SessionTerminalWindowDto": {
         "type": "object",
         "properties": {
@@ -36912,6 +36922,14 @@
           "agent": {
             "type": "boolean",
             "description": "Window 0, the session’s agent, whose state the session shows; the rest are plain shells or a second agent."
+          },
+          "agentMissing": {
+            "description": "Present when the window’s agent is not installed on the host: the window starts it once it is, and takes no prompt meanwhile.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SessionWindowAgentMissingDto"
+              }
+            ]
           }
         },
         "required": [

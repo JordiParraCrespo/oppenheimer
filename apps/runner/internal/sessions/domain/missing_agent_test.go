@@ -48,3 +48,24 @@ func missingAgentScript(t *testing.T, line string) string {
 	}
 	return string(decoded)
 }
+
+// A waiting window keeps its mark through a read of tmux, which knows nothing
+// of it, as the runner lists or adopts windows: losing it let prompts into
+// a window that drops them, reported as sent. Window 0 keeps it whatever
+// tmux renames it to; a shell that takes a closed agent window's index does
+// not take its mark.
+func TestAWaitingWindowStaysWaitingThroughATmuxRead(t *testing.T) {
+	recorded := []Window{
+		{Index: 0, Name: "claude", Agent: true, Waiting: true},
+		{Index: 1, Name: "shell"},
+		{Index: 2, Name: "opencode", Waiting: true},
+	}
+	live := []Window{{Index: 0, Name: "sh", Agent: true}, {Index: 1, Name: "bash"}, {Index: 2, Name: "zsh"}}
+	got := KeepWaiting(recorded, live)
+	if !got[0].Waiting || got[1].Waiting || got[2].Waiting {
+		t.Fatalf("kept %+v, want only window 0 waiting", got)
+	}
+	if live[0].Waiting {
+		t.Fatal("KeepWaiting changed the windows it was given")
+	}
+}

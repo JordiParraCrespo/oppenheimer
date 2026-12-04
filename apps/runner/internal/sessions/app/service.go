@@ -392,14 +392,34 @@ func (s *Service) Windows(ctx context.Context, id string) ([]domain.Window, erro
 	if !session.State.Live() {
 		return nil, domain.ErrNotRunning.WithDetail("session %s is %s", id, session.State)
 	}
-	windows, err := s.terminals.Windows(ctx, session.TmuxName())
+	live, err := s.terminals.Windows(ctx, session.TmuxName())
 	if err != nil {
 		return nil, err
+	}
+	windows := domain.KeepWaiting(session.Windows, live)
+	installs := map[int]string{}
+	for i, w := range windows {
+		if !w.Waiting {
+			continue
+		}
+		command, ok := s.agentOf(session, w)
+		if !ok {
+			continue
+		}
+		installed, install := s.agentOnHost(command)
+		if installed {
+			windows[i].Waiting = false
+			continue
+		}
+		installs[w.Index] = install
 	}
 	if !slices.Equal(windows, session.Windows) {
 		session.Windows = slices.Clone(windows)
 		session.Updated = s.now().UTC()
 		s.record(session)
+	}
+	for i, w := range windows {
+		windows[i].Install = installs[w.Index]
 	}
 	return windows, nil
 }
@@ -430,7 +450,7 @@ func (s *Service) CloseWindow(ctx context.Context, id string, index int) error {
 			return err
 		}
 	}
-	session.Windows = slices.DeleteFunc(live, func(w domain.Window) bool { return w.Index == index })
+	session.Windows = slices.DeleteFunc(domain.KeepWaiting(session.Windows, live), func(w domain.Window) bool { return w.Index == index })
 	session.Updated = s.now().UTC()
 	s.record(session)
 	return nil
@@ -938,7 +958,7 @@ func (s *Service) Adopt(ctx context.Context) ([]domain.Session, error) {
 			continue
 		}
 		if windows, err := s.terminals.Windows(ctx, session.TmuxName()); err == nil && len(windows) > 0 {
-			session.Windows = windows
+			session.Windows = domain.KeepWaiting(session.Windows, windows)
 		}
 		adopted = append(adopted, s.decide(session, domain.StateUnknown, session.LoginURL))
 	}
@@ -1375,16 +1395,13 @@ func (s *Service) commandLine(launch domain.Launch, agent domain.Agent) (line st
 // agent's window does; a shell, and a window that never waited, always do.
 func (s *Service) agentMissing(session domain.Session, window int) error {
 	open, ok := session.Window(window)
-	if !ok || !open.Waiting || s.agentOnHost == nil {
+	if !ok || !open.Waiting {
 		return nil
 	}
-	agent := session.Agent
-	if window != 0 {
-		if agent, ok = domain.AgentFromCatalogID(open.Name); !ok {
-			return nil
-		}
+	command, ok := s.agentOf(session, open)
+	if !ok {
+		return nil
 	}
-	command := agent.Command()
 	installed, install := s.agentOnHost(command)
 	switch {
 	case installed:
@@ -1405,6 +1422,23 @@ func (s *Service) agentMissing(session domain.Session, window int) error {
 	default:
 		return domain.ErrNotReady.WithDetail("%s is not installed on this host", command)
 	}
+}
+
+// agentOf is the command of the agent a window runs, for a lookup on the
+// host: the session's own in window 0, the one a window is named after in
+// any other. ok is false when there is nothing to look up with, or no agent
+// to look up.
+func (s *Service) agentOf(session domain.Session, window domain.Window) (command string, ok bool) {
+	if s.agentOnHost == nil {
+		return "", false
+	}
+	agent := session.Agent
+	if window.Index != 0 {
+		if agent, ok = domain.AgentFromCatalogID(window.Name); !ok {
+			return "", false
+		}
+	}
+	return agent.Command(), agent.Command() != ""
 }
 
 // openInstallTab opens the shell tab a missing agent's notice points at, in
