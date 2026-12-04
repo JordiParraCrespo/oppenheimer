@@ -89,8 +89,9 @@ export interface SessionAnalyticsReader {
   toolTotals(range: SessionAnalyticsRange): Promise<SessionToolTotal[]>;
   /**
    * The workspace's plan readings over the range, and for each host, agent
-   * and window the last one in the week before it, where the first rise
-   * starts. Oldest first.
+   * and window the last one in the week before it and the highest of its
+   * newest window there, which together set where the first rise starts.
+   * Oldest first.
    */
   planReadings(range: SessionAnalyticsRange): Promise<PlanLimitReading[]>;
   /** The range's first instant and the one after its last, in epoch milliseconds. */
