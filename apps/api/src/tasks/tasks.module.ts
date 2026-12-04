@@ -35,6 +35,7 @@ import { PlanEventRepository } from './database/plan-event.repository';
 import { TaskOrmEntity } from './database/task.orm-entity';
 import { TaskRepository } from './database/task.repository';
 import { TaskSessionOrmEntity } from './database/task-session.orm-entity';
+import { TaskSessionRepository } from './database/task-session.repository';
 import { MilestoneMapper } from './milestone.mapper';
 import { PlanEventMapper } from './plan-event.mapper';
 import { PlanStatsMapper } from './plan-stats.mapper';
@@ -49,7 +50,12 @@ import { FindTaskQueryHandler } from './queries/find-task/find-task.query-handle
 import { FindTasksHttpController } from './queries/find-tasks/find-tasks.http.controller';
 import { FindTasksQueryHandler } from './queries/find-tasks/find-tasks.query-handler';
 import { TaskMapper } from './task.mapper';
-import { MILESTONE_REPOSITORY, PLAN_EVENT_REPOSITORY, TASK_REPOSITORY } from './tasks.di-tokens';
+import {
+  MILESTONE_REPOSITORY,
+  PLAN_EVENT_REPOSITORY,
+  TASK_REPOSITORY,
+  TASK_SESSION_READER,
+} from './tasks.di-tokens';
 import { TaskResource } from './tasks.resource';
 
 const httpControllers = [
@@ -126,6 +132,9 @@ const queryHandlers: Provider[] = [
     { provide: TASK_REPOSITORY, useClass: TaskRepository },
     { provide: MILESTONE_REPOSITORY, useClass: MilestoneRepository },
     { provide: PLAN_EVENT_REPOSITORY, useClass: PlanEventRepository },
+    { provide: TASK_SESSION_READER, useClass: TaskSessionRepository },
   ],
+  // The task-session read only aggregates links, so Analytics can be handed it.
+  exports: [TASK_SESSION_READER],
 })
 export class TasksModule {}

@@ -18,7 +18,9 @@ export interface WeeklySessionUsageInput {
  * its project is its session's `work_session.projectId`. Every ended turn is
  * counted in `turns`, measured or not: an interactive turn reports no usage,
  * so it lands under `model: null` with nothing added to the sums. Tokens and
- * cost are the agent's own figures, summed; nothing is priced here.
+ * cost are the agent's own figures, summed; nothing is priced here, and the
+ * tokens of turns that reported no cost are also summed apart, for a reader to
+ * price.
  */
 export interface SessionUsageWeek {
   /** The Monday that starts the week, `YYYY-MM-DD`, in the input's zone. */
@@ -30,7 +32,15 @@ export interface SessionUsageWeek {
   outputTokens: number;
   cacheReadTokens: number;
   cacheWriteTokens: number;
+  /** What the turns that reported a cost said it was. */
   costUsd: number;
+  /** The tokens of the turns that reported no cost, which a reader prices from the table. */
+  unreported: {
+    inputTokens: number;
+    outputTokens: number;
+    cacheReadTokens: number;
+    cacheWriteTokens: number;
+  };
   turns: number;
 }
 

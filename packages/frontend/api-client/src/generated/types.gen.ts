@@ -3850,7 +3850,7 @@ export type PlanStatsPeriodDto = {
      */
     tokens?: number | null;
     /**
-     * What the agents reported the turns cost, in US dollars; null when none did.
+     * What the turns cost, in US dollars: the agent’s own figure where it reported one, else the price table’s at API list prices; null when no turn reported usage.
      */
     costUsd?: number | null;
     /**
@@ -3871,7 +3871,7 @@ export type PlanStatsTotalsDto = {
      */
     tokens?: number | null;
     /**
-     * What the agents reported the turns cost, in US dollars; null when none did.
+     * What the turns cost, in US dollars: the agent’s own figure where it reported one, else the price table’s at API list prices; null when no turn reported usage.
      */
     costUsd?: number | null;
     /**
@@ -3911,6 +3911,272 @@ export type PlanStatsResponseDto = {
      * `headless`: tokens and cost count the turns that report usage (headless ones); interactive turns in a terminal report none yet.
      */
     tokensMeasured: 'headless' | 'none';
+};
+
+export type AnalyticsTotalsDto = {
+    /**
+     * Seconds the tab was in front, focused, with input within your idle threshold.
+     */
+    attendedSeconds: number;
+    /**
+     * Seconds a session’s tab was in front.
+     */
+    openSeconds: number;
+    /**
+     * Input plus output tokens the agents spent.
+     */
+    tokens: number;
+    /**
+     * What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price.
+     */
+    costUsd?: number | null;
+    /**
+     * Input plus output tokens of models the price table has no row for.
+     */
+    unpricedTokens: number;
+    /**
+     * Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits.
+     */
+    fiveHourPercent?: number | null;
+    /**
+     * Percentage points of the weekly plan window spent; null when no account behind the row reports its limits.
+     */
+    sevenDayPercent?: number | null;
+    /**
+     * Tool calls the agents made.
+     */
+    toolCalls: number;
+};
+
+export type AnalyticsModelDto = {
+    /**
+     * As the agent wrote it.
+     */
+    model: string;
+    /**
+     * Input not read from the cache.
+     */
+    inputTokens: number;
+    outputTokens: number;
+    cacheReadTokens: number;
+    cacheWriteTokens: number;
+    /**
+     * Input plus output.
+     */
+    tokens: number;
+    /**
+     * Input plus output per day, in the order of `days`.
+     */
+    tokensByDay: Array<number>;
+    /**
+     * Messages the model wrote.
+     */
+    messages: number;
+    /**
+     * Sessions that used it.
+     */
+    sessions: number;
+    /**
+     * At API list prices; null when the price table has no row for it.
+     */
+    costUsd?: number | null;
+};
+
+export type AnalyticsToolDto = {
+    /**
+     * As the agent calls it; an MCP tool keeps `mcp__server__tool`.
+     */
+    tool: string;
+    /**
+     * The MCP server of an MCP tool.
+     */
+    server?: string | null;
+    calls: number;
+    /**
+     * Calls whose result was an error; null when the agent did not say.
+     */
+    errors?: number | null;
+    /**
+     * Calls in the range before; null without `compare=true`.
+     */
+    previousCalls?: number | null;
+};
+
+export type AnalyticsSessionDto = {
+    /**
+     * Seconds the tab was in front, focused, with input within your idle threshold.
+     */
+    attendedSeconds: number;
+    /**
+     * Seconds a session’s tab was in front.
+     */
+    openSeconds: number;
+    /**
+     * Input plus output tokens the agents spent.
+     */
+    tokens: number;
+    /**
+     * What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price.
+     */
+    costUsd?: number | null;
+    /**
+     * Input plus output tokens of models the price table has no row for.
+     */
+    unpricedTokens: number;
+    /**
+     * Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits.
+     */
+    fiveHourPercent?: number | null;
+    /**
+     * Percentage points of the weekly plan window spent; null when no account behind the row reports its limits.
+     */
+    sevenDayPercent?: number | null;
+    /**
+     * Tool calls the agents made.
+     */
+    toolCalls: number;
+    sessionId: string;
+    name: string;
+    projectId: string;
+    agent: string;
+    /**
+     * The tasks that hold the session.
+     */
+    taskIds: Array<string>;
+};
+
+export type AnalyticsProjectDto = {
+    /**
+     * Seconds the tab was in front, focused, with input within your idle threshold.
+     */
+    attendedSeconds: number;
+    /**
+     * Seconds a session’s tab was in front.
+     */
+    openSeconds: number;
+    /**
+     * Input plus output tokens the agents spent.
+     */
+    tokens: number;
+    /**
+     * What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price.
+     */
+    costUsd?: number | null;
+    /**
+     * Input plus output tokens of models the price table has no row for.
+     */
+    unpricedTokens: number;
+    /**
+     * Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits.
+     */
+    fiveHourPercent?: number | null;
+    /**
+     * Percentage points of the weekly plan window spent; null when no account behind the row reports its limits.
+     */
+    sevenDayPercent?: number | null;
+    /**
+     * Tool calls the agents made.
+     */
+    toolCalls: number;
+    projectId: string;
+    /**
+     * Sessions counted.
+     */
+    sessions: number;
+};
+
+export type AnalyticsTaskDto = {
+    /**
+     * Seconds the tab was in front, focused, with input within your idle threshold.
+     */
+    attendedSeconds: number;
+    /**
+     * Seconds a session’s tab was in front.
+     */
+    openSeconds: number;
+    /**
+     * Input plus output tokens the agents spent.
+     */
+    tokens: number;
+    /**
+     * What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price.
+     */
+    costUsd?: number | null;
+    /**
+     * Input plus output tokens of models the price table has no row for.
+     */
+    unpricedTokens: number;
+    /**
+     * Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits.
+     */
+    fiveHourPercent?: number | null;
+    /**
+     * Percentage points of the weekly plan window spent; null when no account behind the row reports its limits.
+     */
+    sevenDayPercent?: number | null;
+    /**
+     * Tool calls the agents made.
+     */
+    toolCalls: number;
+    taskId: string;
+    title: string;
+    /**
+     * Sessions counted.
+     */
+    sessions: number;
+};
+
+export type AnalyticsResponseDto = {
+    from: string;
+    to: string;
+    timeZone: string;
+    projectId?: string | null;
+    /**
+     * Every day of the range, `YYYY-MM-DD`; every `…ByDay` follows it.
+     */
+    days: Array<string>;
+    totals: AnalyticsTotalsDto;
+    openByDay: Array<number>;
+    attendedByDay: Array<number>;
+    tokensByDay: Array<number>;
+    /**
+     * Priced tokens only.
+     */
+    costByDay: Array<number>;
+    /**
+     * Models whose tokens have no price, for the price table to learn.
+     */
+    unpricedModels: Array<string>;
+    /**
+     * Most tokens first.
+     */
+    models: Array<AnalyticsModelDto>;
+    /**
+     * Most calls first.
+     */
+    tools: Array<AnalyticsToolDto>;
+    /**
+     * Most attended first, then most expensive; at most 500.
+     */
+    sessions: Array<AnalyticsSessionDto>;
+    /**
+     * Whether more sessions counted than `sessions` lists.
+     */
+    sessionsTruncated: boolean;
+    /**
+     * Most attended first.
+     */
+    projects: Array<AnalyticsProjectDto>;
+    /**
+     * Most attended first.
+     */
+    tasks: Array<AnalyticsTaskDto>;
+    /**
+     * The range before; null without `compare=true`.
+     */
+    previous?: AnalyticsTotalsDto | null;
+    previousFrom?: string | null;
+    previousTo?: string | null;
 };
 
 export type CalendarEventResponseDto = {
@@ -16122,6 +16388,42 @@ export type FindPlanStatsResponses = {
 };
 
 export type FindPlanStatsResponse = FindPlanStatsResponses[keyof FindPlanStatsResponses];
+
+export type FindAnalyticsData = {
+    body?: never;
+    path?: never;
+    query: {
+        compare?: 'true' | 'false';
+        projectId?: string;
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/analytics';
+};
+
+export type FindAnalyticsErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindAnalyticsError = FindAnalyticsErrors[keyof FindAnalyticsErrors];
+
+export type FindAnalyticsResponses = {
+    200: AnalyticsResponseDto;
+};
+
+export type FindAnalyticsResponse = FindAnalyticsResponses[keyof FindAnalyticsResponses];
 
 export type FindCalendarEventsData = {
     body?: never;

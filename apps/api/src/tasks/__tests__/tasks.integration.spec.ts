@@ -14,6 +14,7 @@ import { PlanEventRepository } from '../database/plan-event.repository';
 import { TaskOrmEntity } from '../database/task.orm-entity';
 import { TaskRepository } from '../database/task.repository';
 import { TaskSessionOrmEntity } from '../database/task-session.orm-entity';
+import { TaskSessionRepository } from '../database/task-session.repository';
 import { MilestoneEntity } from '../domain/milestone.entity';
 import { type PlanActor, userActor } from '../domain/plan-change.types';
 import { TaskEntity } from '../domain/task.entity';
@@ -31,6 +32,7 @@ describe('tasks: the board (integration)', () => {
   let tasks: TaskRepository;
   let milestones: MilestoneRepository;
   let planEvents: PlanEventRepository;
+  let taskSessions: TaskSessionRepository;
   let organizationId: string;
   let userId: string;
   let projectId: string;
@@ -75,6 +77,7 @@ describe('tasks: the board (integration)', () => {
       outbox,
     );
     planEvents = new PlanEventRepository(dataSource.getRepository(PlanEventOrmEntity));
+    taskSessions = new TaskSessionRepository(dataSource.getRepository(TaskSessionOrmEntity));
   }, 180000);
 
   afterAll(async () => {
@@ -598,5 +601,32 @@ describe('tasks: the board (integration)', () => {
     );
     expect(rows.map((row) => row.payload.change)).toEqual(['created', 'updated', 'deleted']);
     expect(rows.every((row) => row.payload.organizationId === organizationId)).toBe(true);
+  });
+
+  // Analytics rolls a session's figures up into every task that holds it, and
+  // a workspace reads only its own links.
+  it('names the tasks that hold each session, and none for another workspace', async () => {
+    const first = await add('first');
+    const second = await add('second');
+    const shared = await insertSession();
+    const alone = await insertSession();
+    const link = (sessionId: string) => ({
+      sessionId,
+      origin: 'started' as const,
+      linkedByUserId: userId,
+      linkedAt: new Date(),
+    });
+    await tasks.attach(first, link(shared), 'todo');
+    await tasks.attach(second, link(shared), 'todo');
+
+    const held = await taskSessions.tasksOfSessions(organizationId, [shared, alone]);
+    expect(held.map(({ taskId, title, sessionId }) => ({ taskId, title, sessionId }))).toEqual(
+      expect.arrayContaining([
+        { taskId: first.id, title: 'first', sessionId: shared },
+        { taskId: second.id, title: 'second', sessionId: shared },
+      ]),
+    );
+    expect(held).toHaveLength(2);
+    await expect(taskSessions.tasksOfSessions(randomUUID(), [shared])).resolves.toEqual([]);
   });
 });

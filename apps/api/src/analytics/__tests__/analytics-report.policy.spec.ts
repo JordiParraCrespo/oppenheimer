@@ -1,0 +1,212 @@
+import { describe, expect, it } from 'vitest';
+import {
+  type AnalyticsSessionRow,
+  type AnalyticsSources,
+  type AttentionDay,
+  analyticsPeriod,
+  type PlanReading,
+  rollUp,
+  sumTotals,
+  type TokenHour,
+  type ToolTotal,
+} from '../domain/analytics-report.policy';
+
+const at = (iso: string) => Date.parse(iso);
+const DAYS = ['2026-12-04'];
+
+// s1 and s2 share one account (a host's Claude Code) in different projects;
+// s3 is a cloud session in s1's project, on no host and no plan reading.
+const S1 = { sessionId: 's1', projectId: 'web', hostId: 'host-a', agent: 'claude-code' };
+const S2 = { sessionId: 's2', projectId: 'mobile', hostId: 'host-a', agent: 'claude-code' };
+const S3 = { sessionId: 's3', projectId: 'web', hostId: null, agent: 'claude-code' };
+
+const tokens = (
+  session: typeof S1 | typeof S3,
+  model: string,
+  inputTokens: number,
+  over: Partial<TokenHour> = {},
+): TokenHour => ({
+  ...session,
+  hourStart: at('2026-12-04T10:00:00Z'),
+  day: '2026-12-04',
+  model,
+  messages: 1,
+  inputTokens,
+  outputTokens: 0,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+  ...over,
+});
+
+const attention = (
+  session: typeof S1 | typeof S3,
+  day: string,
+  openSeconds: number,
+  attendedSeconds: number,
+): AttentionDay => ({ ...session, day, openSeconds, attendedSeconds });
+
+const tool = (
+  session: typeof S1 | typeof S3,
+  name: string,
+  calls: number,
+  errors: number | null,
+): ToolTotal => ({ ...session, tool: name, calls, errors });
+
+const reading = (iso: string, usedPercent: number): PlanReading => ({
+  hostId: 'host-a',
+  agent: 'claude-code',
+  window: 'seven_day',
+  observedAt: at(iso),
+  usedPercent,
+});
+
+function sources(over: Partial<AnalyticsSources> = {}): AnalyticsSources {
+  return {
+    attention: [],
+    tokens: [],
+    tools: [],
+    readings: [],
+    start: at('2026-12-04T00:00:00Z'),
+    end: at('2026-12-05T00:00:00Z'),
+    ...over,
+  };
+}
+
+describe('analyticsPeriod', () => {
+  // The week is the account's, so one project's share is its part of the
+  // rise, split with sessions of other projects on the same account.
+  // Regression: filtering by project before the split handed the project the
+  // whole 4 points.
+  it("gives a project its sessions' part of the account's plan, not the whole rise", () => {
+    const period = analyticsPeriod(
+      sources({
+        // claude-opus-4-5 input is $5 per million: s1 spends $3, s2 $1.
+        tokens: [tokens(S1, 'claude-opus-4-5', 600_000), tokens(S2, 'claude-opus-4-5', 200_000)],
+        readings: [reading('2026-12-04T09:50:00Z', 10), reading('2026-12-04T10:20:00Z', 14)],
+      }),
+      DAYS,
+      'web',
+    );
+    expect(period.sessions.map((row) => row.sessionId)).toEqual(['s1']);
+    expect(period.totals.sevenDayPercent).toBeCloseTo(3);
+    expect(period.totals.costUsd).toBeCloseTo(3);
+  });
+
+  // A cloud session runs on no account whose limits we read: its share is
+  // unknown, never 0%, while a session on a reporting account that spent
+  // nothing of the plan reads 0.
+  it('leaves the plan share unknown for a session on an account that reports no limits', () => {
+    const period = analyticsPeriod(
+      sources({
+        attention: [attention(S1, '2026-12-04', 10, 10), attention(S3, '2026-12-04', 5, 5)],
+        readings: [reading('2026-12-04T09:50:00Z', 10)],
+      }),
+      DAYS,
+      null,
+    );
+    const share = new Map(period.sessions.map((row) => [row.sessionId, row.sevenDayPercent]));
+    expect(share.get('s1')).toBe(0);
+    expect(share.get('s3')).toBeNull();
+  });
+
+  // A model the price table lacks is "no price", never $0: its tokens count,
+  // its session's cost is null, and the model is named for the table to learn.
+  it('counts unpriced tokens apart and keeps a priced total beside them', () => {
+    const period = analyticsPeriod(
+      sources({
+        tokens: [tokens(S1, 'claude-opus-4-5', 600_000), tokens(S3, 'some-new-model', 500)],
+      }),
+      DAYS,
+      null,
+    );
+    const byId = new Map(period.sessions.map((row) => [row.sessionId, row]));
+    expect(byId.get('s3')).toMatchObject({ costUsd: null, unpricedTokens: 500, tokens: 500 });
+    expect(period.unpricedModels).toEqual(['some-new-model']);
+    expect(period.totals).toMatchObject({ tokens: 600_500, unpricedTokens: 500 });
+    expect(period.totals.costUsd).toBeCloseTo(3);
+    expect(period.models.find((m) => m.model === 'some-new-model')?.costUsd).toBeNull();
+  });
+
+  // In a zone off the hour, the first or last hour of the range starts on a
+  // day outside it: its figures are real and count in the totals, but no day
+  // column holds them.
+  it('counts a row on a day outside the range in the totals and in no day', () => {
+    const period = analyticsPeriod(
+      sources({
+        attention: [attention(S1, '2026-12-04', 100, 60), attention(S1, '2026-12-03', 50, 20)],
+        tokens: [tokens(S1, 'claude-opus-4-5', 1000, { day: '2026-12-03' })],
+      }),
+      DAYS,
+      null,
+    );
+    expect(period.totals).toMatchObject({ openSeconds: 150, attendedSeconds: 80, tokens: 1000 });
+    expect(period.openByDay).toEqual([100]);
+    expect(period.attendedByDay).toEqual([60]);
+    expect(period.tokensByDay).toEqual([0]);
+  });
+
+  // An agent that does not say which calls failed leaves errors unknown; one
+  // that does is summed, and an MCP tool names its server.
+  it('sums tool calls and the errors that were reported, naming an MCP tool’s server', () => {
+    const period = analyticsPeriod(
+      sources({
+        tools: [
+          tool(S1, 'Bash', 5, 2),
+          tool(S3, 'Bash', 3, null),
+          tool(S1, 'mcp__github__create_issue', 1, null),
+        ],
+      }),
+      DAYS,
+      null,
+    );
+    expect(period.tools).toEqual([
+      { tool: 'Bash', server: null, calls: 8, errors: 2 },
+      { tool: 'mcp__github__create_issue', server: 'github', calls: 1, errors: null },
+    ]);
+    expect(period.totals.toolCalls).toBe(9);
+  });
+});
+
+describe('sumTotals', () => {
+  // A session that only had its tab open spent no tokens and costs 0; beside
+  // one whose tokens have no price, the total is unknown, not $0.
+  it('reads a total as unpriced when no row with tokens had a price', () => {
+    const totals = sumTotals([
+      { ...row('a'), tokens: 500, unpricedTokens: 500, costUsd: null },
+      { ...row('b'), attendedSeconds: 30 },
+    ]);
+    expect(totals.costUsd).toBeNull();
+    expect(sumTotals([]).costUsd).toBe(0);
+  });
+});
+
+describe('rollUp', () => {
+  // A session can sit in two tasks: each task counts it, so tasks are never
+  // summed into a total.
+  it('counts a session in every group that holds it', () => {
+    const groups = rollUp(
+      [
+        { ...row('s1'), attendedSeconds: 60 },
+        { ...row('s2'), attendedSeconds: 30 },
+      ],
+      (session) => (session.sessionId === 's1' ? ['t1', 't2', 't1'] : ['t1']),
+    );
+    expect(groups.get('t1')).toMatchObject({ sessions: 2, attendedSeconds: 90 });
+    expect(groups.get('t2')).toMatchObject({ sessions: 1, attendedSeconds: 60 });
+  });
+});
+
+function row(sessionId: string): AnalyticsSessionRow {
+  return {
+    sessionId,
+    projectId: 'web',
+    attendedSeconds: 0,
+    openSeconds: 0,
+    tokens: 0,
+    costUsd: 0,
+    unpricedTokens: 0,
+    fiveHourPercent: null,
+    sevenDayPercent: null,
+    toolCalls: 0,
+  };
+}
