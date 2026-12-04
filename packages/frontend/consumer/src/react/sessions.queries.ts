@@ -18,6 +18,7 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useRef } from 'react';
 import type {
   CreateSessionInput,
   OpenedSessionWindow,
@@ -931,15 +932,22 @@ export function useSessionWindows(sessionId: string | undefined) {
  * shell to install in. null while the agent is there, or before the host has
  * answered. One read on mount, then a poll only while the agent is missing
  * (`agentInstall` in `LIVE_POLL`), so the pane gives way to the agent soon
- * after it is installed. It shares {@link useSessionWindows}'s query, so the
+ * after it is installed, and through a host that drops off for a moment. It shares {@link useSessionWindows}'s query, so the
  * side pane's Terminal tabs and this agree.
  */
 export function useSessionAgentMissing(sessionId: string) {
   const app = useConsumerApp();
   const queryKey = sessionsKeys.windows(sessionId);
-  const poll = usePollWhile<SessionWindows>('agentInstall', queryKey, (data) =>
-    Boolean(agentMissingOf(data)),
-  );
+  // A host that drops off for a moment answers `host_offline` (or
+  // `not_supported` while its runner restarts), which says nothing of the
+  // agent: the poll keeps going through it if the last listing said missing,
+  // or the card would not come back with the host.
+  const missingWhenListed = useRef(false);
+  const poll = usePollWhile<SessionWindows>('agentInstall', queryKey, (data) => {
+    if (data && data.state !== 'listed') return missingWhenListed.current;
+    missingWhenListed.current = Boolean(agentMissingOf(data));
+    return missingWhenListed.current;
+  });
   return useQuery<SessionWindows, Error, SessionAgentMissing | null>({
     queryKey,
     queryFn: () => app.sessions.listWindows(sessionId),

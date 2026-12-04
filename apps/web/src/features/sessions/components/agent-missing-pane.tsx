@@ -70,6 +70,7 @@ export function AgentMissingPane({
               onClick={onInstall}
               pending={opening}
               pendingLabel={t('sessions.side.terminal.opening')}
+              disabled={installing}
             >
               <Download />
               {t('sessions.agentMissing.install', { agent: label })}

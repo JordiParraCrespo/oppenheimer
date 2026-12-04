@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useSidePane } from '../hooks/use-side-pane';
 import { requestTerminal, takeTerminalInput } from '../lib/terminal-requests';
 
@@ -9,18 +9,28 @@ import { requestTerminal, takeTerminalInput } from '../lib/terminal-requests';
  * running a second time when the pane is reopened or the link reconnects (a
  * second install over the first); a side pane already open staying on the tab
  * it showed, so Install seemed to do nothing; and an ask for one session
- * moving another session's pane.
+ * moving another session's pane; a half-typed line in the shell running
+ * into the command; and an ask no terminal took landing minutes later in a
+ * new terminal that reused the index.
  */
 describe('terminal requests', () => {
   afterEach(() => {
+    vi.useRealTimers();
     window.localStorage.clear();
     takeTerminalInput('s1', 1);
   });
 
-  it('hands the command to its terminal once, with Enter', () => {
+  it('hands the command to its terminal once, on a cleared line, with Enter', () => {
     requestTerminal('s1', 1, 'oppenheimer-runner agents install pi');
     expect(takeTerminalInput('s1', 2)).toBeUndefined();
-    expect(takeTerminalInput('s1', 1)).toBe('oppenheimer-runner agents install pi\r');
+    expect(takeTerminalInput('s1', 1)).toBe('\x15oppenheimer-runner agents install pi\r');
+    expect(takeTerminalInput('s1', 1)).toBeUndefined();
+  });
+
+  it('drops an ask no terminal took in time', () => {
+    vi.useFakeTimers();
+    requestTerminal('s1', 1, 'install-pi');
+    vi.advanceTimersByTime(31_000);
     expect(takeTerminalInput('s1', 1)).toBeUndefined();
   });
 

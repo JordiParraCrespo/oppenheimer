@@ -7,19 +7,32 @@ import { rememberSidePane, storedSidePane } from './side-pane';
  * pane rather than inside it. The ask is kept until it is taken, so a side
  * pane that has not loaded yet opens on it, and a terminal still dialling
  * runs it when it connects. It is taken once: reopening the pane, or a
- * reconnect, does not run the command again.
+ * reconnect, does not run the command again. An ask no terminal takes within
+ * {@link REQUEST_TTL_MS} (the pane was closed, the window had gone) is
+ * dropped, so it never lands later in whatever terminal reuses that index.
  */
-const typing = new Map<string, string>();
+const typing = new Map<string, { input: string; at: number }>();
+
+/** How long an ask waits for its terminal to go live. */
+const REQUEST_TTL_MS = 30_000;
+
+/** ^U: the shell drops a half-typed line before the command is typed after it. */
+const CLEAR_LINE = '\x15';
 const listeners = new Set<(sessionId: string) => void>();
 
 const terminalKey = (sessionId: string, window: number) => `${sessionId}:${window}`;
 
 /**
  * Show terminal `window` in `sessionId`'s side pane, and with `command` run it
- * there: typed, then Enter.
+ * there: on a cleared line, typed, then Enter.
  */
 export function requestTerminal(sessionId: string, window: number, command?: string) {
-  if (command) typing.set(terminalKey(sessionId, window), `${command}\r`);
+  if (command) {
+    typing.set(terminalKey(sessionId, window), {
+      input: `${CLEAR_LINE}${command}\r`,
+      at: Date.now(),
+    });
+  }
   rememberSidePane(sessionId, { ...storedSidePane(sessionId), active: `terminal:${window}` });
   for (const listener of listeners) listener(sessionId);
 }
@@ -27,9 +40,10 @@ export function requestTerminal(sessionId: string, window: number, command?: str
 /** The input asked of terminal `window`, once: a second take finds nothing. */
 export function takeTerminalInput(sessionId: string, window: number): string | undefined {
   const key = terminalKey(sessionId, window);
-  const input = typing.get(key);
+  const asked = typing.get(key);
   typing.delete(key);
-  return input;
+  if (!asked || Date.now() - asked.at > REQUEST_TTL_MS) return undefined;
+  return asked.input;
 }
 
 /** Called with the session each time a terminal is asked for; returns the unsubscribe. */

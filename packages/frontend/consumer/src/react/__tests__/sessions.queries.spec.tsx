@@ -801,4 +801,24 @@ describe('useSessionAgentMissing', () => {
     await pause(3_500);
     expect(listWindows).toHaveBeenCalledTimes(2);
   }, 15_000);
+
+  // A runner restart or a network blip answers `host_offline` for a moment.
+  // The regression: that answer stopped the poll, so the pane never came back
+  // with the host and never gave way to the agent once it was installed.
+  it('keeps reading through a host that drops off while the agent is missing', async () => {
+    const offline = { state: 'host_offline' as const, windows: [] };
+    const listWindows = vi
+      .fn()
+      .mockResolvedValueOnce(waiting)
+      .mockResolvedValueOnce(offline)
+      .mockResolvedValue(waiting);
+    const { wrapper } = setup({ listWindows });
+    const { result } = renderHook(() => useSessionAgentMissing('s-1'), { wrapper });
+
+    await waitFor(() => expect(listWindows).toHaveBeenCalledTimes(2), { timeout: 5_000 });
+    expect(result.current.data).toBeNull();
+    await waitFor(() => expect(result.current.data?.install).toBe('install-pi --now'), {
+      timeout: 5_000,
+    });
+  }, 15_000);
 });
