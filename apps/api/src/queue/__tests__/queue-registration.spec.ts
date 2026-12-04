@@ -111,6 +111,7 @@ describe('queue registration', () => {
           QUEUE_NAMES.BOT_STALL_CHECKS,
           QUEUE_NAMES.BOT_CHECK_BACKS,
           QUEUE_NAMES.SESSION_WAKES,
+          QUEUE_NAMES.SESSION_IDLE_CHECKS,
           QUEUE_NAMES.CLOUD_REPLY_WAKES,
         ].sort(),
       );
@@ -137,6 +138,7 @@ describe('queue registration', () => {
       [QUEUE_NAMES.BOT_STALL_CHECKS, DURABLE_JOB_OPTIONS],
       [QUEUE_NAMES.BOT_CHECK_BACKS, DURABLE_JOB_OPTIONS],
       [QUEUE_NAMES.SESSION_WAKES, DURABLE_JOB_OPTIONS],
+      [QUEUE_NAMES.SESSION_IDLE_CHECKS, DURABLE_JOB_OPTIONS],
       [QUEUE_NAMES.CLOUD_REPLY_WAKES, DURABLE_JOB_OPTIONS],
       // Scheduler-driven queues keep the root removal policy.
       [QUEUE_NAMES.HOST_RETENTION, DEFAULT_JOB_OPTIONS],

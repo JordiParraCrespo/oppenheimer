@@ -96,6 +96,7 @@ var launchCatalog = map[string]launchMap{
 			"xai/grok-4.6":                      {"low", "medium", "high", "xhigh"},
 			"google/gemini-4-argon":             {"low", "medium", "high"},
 			"google/gemini-3.8-flash":           {"low", "medium", "high"},
+			"zai-coding-plan/glm-5.4":           {"low", "high", "max"},
 			"zai-coding-plan/glm-5.3":           {"low", "high", "max"},
 			"zai-coding-plan/glm-5.3-highspeed": {"low", "high", "max"},
 			"zai-coding-plan/glm-5.3-flash":     {"low", "high", "max"},
@@ -197,7 +198,7 @@ var launchCatalog = map[string]launchMap{
 		defaultModel: "gemini-4-neon",
 		permission: map[string]launchLevel{
 			"ask":  {argv: []string{"--mode", "default"}},
-			"auto": {argv: []string{"--mode", "accept-edits"}},
+			"auto": {argv: []string{"--mode", "auto"}},
 			"full": {argv: []string{"--dangerously-skip-permissions"}},
 		},
 		effort: launchLevel{argv: []string{"--effort", "<effort>"}},
@@ -212,11 +213,19 @@ var launchCatalog = map[string]launchMap{
 		conversationResume: []string{"--continue"},
 	},
 	"zcode": {
-		command: "zcode",
+		command:      "zcode",
+		modelFile:    "zcode",
+		defaultModel: "GLM-5.4",
 		permission: map[string]launchLevel{
 			"ask":  {argv: []string{"--mode", "build"}},
 			"auto": {argv: []string{"--mode", "edit"}},
 			"full": {argv: []string{"--mode", "yolo"}},
+		},
+		effortLevels: map[string][]string{
+			"GLM-5.4":       {"low", "high", "max"},
+			"GLM-5.3":       {"low", "high", "max"},
+			"GLM-5.3-Flash": {"low", "high", "max"},
+			"GLM-5.2":       {"high", "max"},
 		},
 	},
 	"fx": {

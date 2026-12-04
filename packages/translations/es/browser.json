@@ -329,6 +329,7 @@
     "min": "Debe ser como mínimo {{min}}",
     "max": "Debe ser como máximo {{max}}",
     "multipleOf": "Debe ser múltiplo de {{step}}",
+    "endBeforeStart": "El fin es anterior al inicio",
     "tooLong": "Es demasiado largo"
   },
   "errors": {
@@ -2363,6 +2364,11 @@
           "schedule": "Guarda una rutina programada. /schedule solo abre las rutinas."
         }
       },
+      "mention": {
+        "label": "Bots",
+        "menu": "Bots que puedes mencionar",
+        "pick": "Mencionar a {{name}}"
+      },
       "usage": {
         "title": "Uso",
         "copy": "Copiar uso",
@@ -3844,7 +3850,7 @@
       "label": "Hitos",
       "title": "Hitos",
       "new": "Nuevo hito",
-      "empty": "Los hitos dividen un proyecto en etapas con una fecha objetivo. El progreso es la parte de sus tareas que está hecha.",
+      "empty": "Los hitos dividen un proyecto en etapas que van de una fecha de inicio a una de fin. El progreso es la parte de sus tareas que está hecha.",
       "noTarget": "Sin fecha",
       "progress": "{{done}} / {{total}} tareas",
       "edit": "Editar {{name}}",
@@ -3863,7 +3869,8 @@
       "editTitle": "Editar hito",
       "name": "Hito",
       "namePlaceholder": "¿Qué quieres conseguir?",
-      "target": "Fecha",
+      "start": "Inicio",
+      "target": "Fin",
       "add": "Añadir hito",
       "delete": "Eliminar hito",
       "deleteTitle": "¿Eliminar «{{name}}»?",
@@ -4004,7 +4011,6 @@
         "searchStatuses": "Buscar estados"
       },
       "reorder": "Reordenar {{title}}",
-      "withAgents": "Con agentes",
       "mark": {
         "waiting": "te espera",
         "failed": "falló",
@@ -4362,8 +4368,6 @@
       "any": "Cualquiera",
       "showDone": "Mostrar hechos",
       "showPulls": "Mostrar pull requests",
-      "alerts": "Avisarme en este navegador",
-      "alertsBlocked": "Notificaciones bloqueadas",
       "clear": "Quitar filtros",
       "remove": "Quitar filtro",
       "typeChip": "Tipo: {{value}}",
@@ -4534,10 +4538,6 @@
         "session": "Hecho solo oculta esta tarjeta. El agente sigue esperando tu respuesta en su sesión.",
         "approval": "Hecho solo oculta esta tarjeta. El bot sigue esperando tu decisión en su chat."
       }
-    },
-    "alert": {
-      "doneTitle": "{{name}} terminó su turno",
-      "doneBody": "Abre la sesión para ver qué hizo."
     }
   },
   "artifacts": {
@@ -4784,6 +4784,7 @@
         "openai": "Modelos GPT, a través de la API de OpenAI.",
         "chatgpt": "Modelos GPT, con tu suscripción de ChatGPT en lugar de una clave de API.",
         "xai": "Modelos Grok, a través de la API de xAI.",
+        "gemini": "Modelos Gemini, a través de la API de Gemini, con una clave de Google AI Studio; los créditos de API mensuales de un plan Google AI Pro o Ultra la pagan.",
         "groq": "Transcripción con Whisper, rápida, a través de la API de Groq.",
         "elevenlabs": "Transcripción y voces naturales, a través de la API de ElevenLabs.",
         "google_places": "Comercios locales, sus sucursales y horarios, para los bots, a través de la API de Places de Google en tu propio proyecto de Google Cloud; Oppenheimer no hace más llamadas de las que Google da gratis cada mes."

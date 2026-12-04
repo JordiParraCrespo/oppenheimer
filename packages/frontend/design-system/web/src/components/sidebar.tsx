@@ -20,7 +20,7 @@ const SIDEBAR_COOKIE_NAME = 'sidebar_state';
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
 const SIDEBAR_WIDTH = '16.5rem'; // 264px — the system's rail width
 
-const SIDEBAR_WIDTH_MOBILE = '18rem';
+const SIDEBAR_WIDTH_MOBILE = 'min(20rem, 82vw)';
 const SIDEBAR_WIDTH_ICON = '3.75rem'; // 60px collapsed
 const SIDEBAR_KEYBOARD_SHORTCUT = 'b';
 
@@ -115,11 +115,17 @@ function SidebarProvider({
           {
             '--sidebar-width': SIDEBAR_WIDTH,
             '--sidebar-width-icon': SIDEBAR_WIDTH_ICON,
+            '--sidebar-width-mobile': SIDEBAR_WIDTH_MOBILE,
             ...style,
           } as React.CSSProperties
         }
+        // On a phone the open sidebar is a drawer that pushes the page aside:
+        // the page slides right by the drawer's width with a rounded edge and
+        // a shadow, its sliver still in view, and a tap on it closes the drawer.
+        data-drawer={isMobile && openMobile ? 'open' : undefined}
         className={cn(
           'group/sidebar-wrapper flex min-h-svh w-full has-data-[variant=inset]:bg-sidebar',
+          'max-md:transition-[translate,border-radius,box-shadow] max-md:duration-slow max-md:ease-out max-md:data-[drawer=open]:translate-x-(--sidebar-width-mobile) max-md:data-[drawer=open]:overflow-hidden max-md:data-[drawer=open]:rounded-l-[2rem] max-md:data-[drawer=open]:shadow-popover',
           className,
         )}
         {...props}
@@ -174,10 +180,13 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+          // A drawer beside the page `SidebarProvider` pushes aside, not a sheet over a dimmed one.
+          variant="drawer"
+          className="bg-sidebar p-0 text-sidebar-foreground"
           style={
             {
               '--sidebar-width': SIDEBAR_WIDTH_MOBILE,
+              '--sheet-width': SIDEBAR_WIDTH_MOBILE,
             } as React.CSSProperties
           }
           side={side}

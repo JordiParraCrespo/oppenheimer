@@ -18,3 +18,11 @@ export function useClearUnreadOnOpen(sessionId: string, enabled = true): void {
     if (enabled) sessionUnread.set(sessionId, false);
   }, [sessionId, enabled]);
 }
+
+/** Whether every one of `ids` carries the unread mark: what the selection's Mark as read/unread reads. */
+export function useAllUnread(ids: readonly string[]): boolean {
+  return useSyncExternalStore(
+    sessionUnread.subscribe,
+    () => ids.length > 0 && ids.every((id) => sessionUnread.has(id)),
+  );
+}

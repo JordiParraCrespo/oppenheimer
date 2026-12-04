@@ -68,3 +68,27 @@ const BY_ID = new Map<string, RailEntry>(RAIL.map((entry) => [entry.id, entry]))
 export function railEntry(id: string): RailEntry | undefined {
   return BY_ID.get(id);
 }
+
+/**
+ * The phone's tab bar, in its order whatever the reader dragged: Inbox, Plan,
+ * Sessions, Employees. The rest are the phone's menu, at the head of the
+ * sidebar drawer (`ConsoleMenu`).
+ */
+const PHONE_TAB_IDS: readonly RailItemId[] = ['inbox', 'plan', 'sessions', 'bots'];
+
+export const PHONE_TABS: readonly RailEntry[] = PHONE_TAB_IDS.flatMap((id) => BY_ID.get(id) ?? []);
+
+/** What the phone's tab bar has no room for, in the rail's default order: the phone's menu. */
+export const PHONE_MENU: readonly RailEntry[] = RAIL.filter(
+  (entry) => !PHONE_TAB_IDS.includes(entry.id),
+);
+
+/** Whether an item shows at all: the Inbox and Artifacts each wait for their flag. */
+export function railItemShown(
+  id: RailItemId,
+  flags: { inboxOn: boolean; artifactsOn: boolean },
+): boolean {
+  if (id === 'inbox') return flags.inboxOn;
+  if (id === 'artifacts') return flags.artifactsOn;
+  return true;
+}

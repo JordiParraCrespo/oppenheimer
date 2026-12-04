@@ -59,12 +59,14 @@ vi.mock('@oppenheimer/design-system-web', async (original) => ({
     active,
     selected,
     onClick,
+    onContextMenu,
   }: {
     name: string;
     age?: string;
     active?: boolean;
     selected?: boolean;
     onClick?: (event: React.MouseEvent) => void;
+    onContextMenu?: (event: React.MouseEvent) => void;
   }) => {
     renders.set(name, (renders.get(name) ?? 0) + 1);
     return (
@@ -76,6 +78,7 @@ vi.mock('@oppenheimer/design-system-web', async (original) => ({
         data-active={active ? '' : undefined}
         aria-pressed={selected}
         onClick={onClick}
+        onContextMenu={onContextMenu}
         onKeyDown={() => {}}
       >
         {name} {age}
@@ -235,6 +238,52 @@ describe('SessionsSidebar', () => {
       'delta',
     ]);
     expect(screen.getByText('sessions.sidebar.pinned')).toBeTruthy();
+    window.localStorage.clear();
+  });
+
+  /**
+   * A right-click on a row while selecting opens the bar's actions at the
+   * pointer, and the row it landed on joins the picked ones rather than the
+   * menu acting on rows the reader did not point at, or on none.
+   */
+  it('acts on the picked rows and the right-clicked one from the selection menu', () => {
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'bravo' }), { metaKey: true });
+    });
+    act(() => {
+      fireEvent.contextMenu(screen.getByRole('button', { name: 'delta' }));
+    });
+    expect(screen.getByRole('button', { name: 'delta' }).getAttribute('aria-pressed')).toBe('true');
+    act(() => {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'sessions.selection.pin' }));
+    });
+    expect(JSON.parse(window.localStorage.getItem(SESSION_PINS_KEY) ?? '[]')).toEqual([
+      'bravo',
+      'delta',
+    ]);
+    window.localStorage.clear();
+  });
+
+  /**
+   * Notifications & read marks every picked row at once, the right-clicked
+   * one included, rather than only the row under the pointer.
+   */
+  it('marks every picked row unread from the selection menu', () => {
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'bravo' }), { metaKey: true });
+    });
+    act(() => {
+      fireEvent.contextMenu(screen.getByRole('button', { name: 'delta' }));
+    });
+    act(() => {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'sessions.sidebar.notifyTitle' }));
+    });
+    act(() => {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'sessions.sidebar.markUnread' }));
+    });
+    expect(
+      JSON.parse(window.localStorage.getItem('oppenheimer.sidebar.unread') ?? '[]').sort(),
+    ).toEqual(['bravo', 'delta']);
     window.localStorage.clear();
   });
 

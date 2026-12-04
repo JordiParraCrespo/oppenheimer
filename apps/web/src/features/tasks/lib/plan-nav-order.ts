@@ -1,8 +1,6 @@
 /**
  * Plan's sidebar views by id, in the order a reader who never dragged one
- * sees them (the 2026-11-08 `Tasks` frame, then Projects, which moved here
- * from the Sessions sidebar), and the reader's own order as
- * this device keeps it. The Inbox was the first until it became a page of
+ * sees them, and the reader's own order as this device keeps it. The Inbox was the first until it became a page of
  * its own: an order stored then still names it, and reads without it.
  */
 export const PLAN_NAV_IDS = ['tasks', 'todo', 'milestones', 'calendar', 'projects'] as const;

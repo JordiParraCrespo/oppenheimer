@@ -82,8 +82,10 @@ function rowStatus(session: SessionEntity, muted: boolean, t: TFunction): ReactN
  * Its pick is the sidebar's selection (`SessionSelectionContext`): a click with
  * ⌘, Ctrl or Shift picks the row instead of opening it, and so does any click
  * while something is picked. While the list is selecting, the row draws its
- * box, does not drag and hides its menu, since what it acts on is the bar's.
- * Otherwise a right-click opens the row's menu at its ellipsis.
+ * box, does not drag and hides its menu, since what it acts on is the bar's;
+ * a right-click then opens the bar's actions at the pointer, picking this row
+ * first if it was not. Otherwise a right-click opens the row's menu at its
+ * ellipsis.
  */
 export function SessionRow({
   session,
@@ -218,8 +220,17 @@ export function SessionRow({
         if (attention === 'done') acknowledge.mutate(session.id);
         if (unread.unread) unread.setUnread(false);
       }}
-      // A right-click opens the row's own menu, not the browser's.
-      onContextMenu={menu.onContextMenu}
+      // A right-click opens the row's own menu, not the browser's; while the
+      // list is selecting, the picked rows' menu, this row picked with them.
+      onContextMenu={
+        selection.selecting
+          ? (event) => {
+              event.preventDefault();
+              if (!selection.selected) selection.pick('toggle');
+              selection.openMenu({ x: event.clientX, y: event.clientY });
+            }
+          : menu.onContextMenu
+      }
       selected={selection.selecting ? selection.selected : undefined}
       selectedLabel={t('sessions.sidebar.selected')}
       menuOpen={menu.open}

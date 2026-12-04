@@ -127,7 +127,11 @@ func blockedOn(raw string) (blockingPrompt, bool) {
 // Start creates the cloud session for prompt from the repository checked out
 // in dir. It answers once the CLI has named the session, and gives the CLI a
 // few seconds to exit on its own before it is stopped.
-func (s Starter) Start(ctx context.Context, dir, prompt string) (Started, error) {
+//
+// flags are the launch's own choices for the cloud session (a model, a
+// permission mode, an effort; domain.Launch.CloudArgs), put before `--cloud`
+// so none of them is read as its description.
+func (s Starter) Start(ctx context.Context, dir, prompt string, flags []string) (Started, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.timeout())
 	defer cancel()
 
@@ -147,7 +151,8 @@ func (s Starter) Start(ctx context.Context, dir, prompt string) (Started, error)
 		}
 	}
 
-	cmd := exec.CommandContext(ctx, s.command(), "--cloud", prompt) //nolint:gosec // the CLI by name, and the task one argument: no shell reads it
+	args := append(append([]string(nil), flags...), "--cloud", prompt)
+	cmd := exec.CommandContext(ctx, s.command(), args...) //nolint:gosec // the CLI by name, and every value one argument: no shell reads them
 	cmd.Dir = dir
 	cmd.Env = os.Environ()
 	proc, term, err := startProcess(cmd)

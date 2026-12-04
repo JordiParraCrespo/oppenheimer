@@ -58,6 +58,15 @@ computed, as progress is. The timeline needs nothing new from the
 server: milestones with their counts (`GET /milestones`) and the
 project's % done, which the console already holds in `GET /tasks`.
 
+Since 2026-12-03 a milestone also has an optional **start date**
+(`milestone."startDate"`), so it runs over days: the target date is its
+end, and when both are set the start is on or before it (the schemas, the
+aggregate and `CHK_milestone_dates` refuse otherwise). Edit milestone
+asks for Start and End; on the timeline a milestone with a start draws a
+band from its start day to its diamond, and its track begins three weeks
+before the earliest start. A start change writes no plan event: the log
+keeps `milestone_retargeted` for the end alone, until a reader needs more.
+
 ## 3. Needs input, and one owner for the project summary
 
 The overview's tiles and the project manager's answers are the same

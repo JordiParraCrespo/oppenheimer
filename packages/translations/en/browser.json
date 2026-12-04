@@ -326,6 +326,7 @@
     "min": "Must be at least {{min}}",
     "max": "Must be at most {{max}}",
     "multipleOf": "Must be a multiple of {{step}}",
+    "endBeforeStart": "The end is before the start",
     "tooLong": "This is too long"
   },
   "errors": {
@@ -2310,6 +2311,11 @@
           "schedule": "Save a routine that runs on a schedule. /schedule alone opens the routines."
         }
       },
+      "mention": {
+        "label": "Bots",
+        "menu": "Bots you can mention",
+        "pick": "Mention {{name}}"
+      },
       "usage": {
         "title": "Usage",
         "copy": "Copy usage",
@@ -3760,7 +3766,7 @@
       "label": "Milestones",
       "title": "Milestones",
       "new": "New milestone",
-      "empty": "Milestones split a project into stages with a target date. Progress is the share of their tasks that are done.",
+      "empty": "Milestones split a project into stages that run from a start to an end date. Progress is the share of their tasks that are done.",
       "noTarget": "No target",
       "progress": "{{done}} / {{total}} tasks",
       "edit": "Edit {{name}}",
@@ -3778,7 +3784,8 @@
       "editTitle": "Edit milestone",
       "name": "Milestone",
       "namePlaceholder": "What are you aiming for?",
-      "target": "Target",
+      "start": "Start",
+      "target": "End",
       "add": "Add milestone",
       "delete": "Delete milestone",
       "deleteTitle": "Delete “{{name}}”?",
@@ -3919,7 +3926,6 @@
         "searchStatuses": "Search statuses"
       },
       "reorder": "Reorder {{title}}",
-      "withAgents": "With agents",
       "mark": {
         "waiting": "waiting on you",
         "failed": "failed",
@@ -4268,8 +4274,6 @@
       "any": "Any",
       "showDone": "Show done",
       "showPulls": "Show pull requests",
-      "alerts": "Notify me in this browser",
-      "alertsBlocked": "Notifications blocked",
       "clear": "Clear filters",
       "remove": "Clear filter",
       "typeChip": "Type: {{value}}",
@@ -4437,10 +4441,6 @@
         "session": "Done hides this card only. The agent keeps waiting on your answer in its session.",
         "approval": "Done hides this card only. The bot keeps waiting on your decision in its chat."
       }
-    },
-    "alert": {
-      "doneTitle": "{{name}} finished its turn",
-      "doneBody": "Open the session to see what it did."
     }
   },
   "artifacts": {
@@ -4684,6 +4684,7 @@
         "openai": "GPT models, through OpenAI’s API.",
         "chatgpt": "GPT models, on your ChatGPT subscription instead of an API key.",
         "xai": "Grok models, through xAI’s API.",
+        "gemini": "Gemini models, through the Gemini API, on a key from Google AI Studio; a Google AI Pro or Ultra plan’s monthly API credits pay for it.",
         "groq": "Whisper transcription, fast, through Groq’s API.",
         "elevenlabs": "Transcription and lifelike voices, through ElevenLabs’ API.",
         "google_places": "Local businesses, their branches and opening hours, for bots, through Google’s Places API on your own Google Cloud project; Oppenheimer makes no more calls than Google gives free each month."

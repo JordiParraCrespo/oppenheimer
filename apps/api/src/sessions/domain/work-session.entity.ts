@@ -19,6 +19,7 @@ import type {
 import { agentNotifiedPayloadSchema, wakeRequestedPayloadSchema } from '@oppenheimer/shared';
 import { SessionAgentNotifiedDomainEvent } from './events/session-agent-notified.domain-event';
 import { SessionCreatedDomainEvent } from './events/session-created.domain-event';
+import { SessionIdleCheckScheduledDomainEvent } from './events/session-idle-check-scheduled.domain-event';
 import { SessionStateChangedDomainEvent } from './events/session-state-changed.domain-event';
 import { SessionTerminalMatchedDomainEvent } from './events/session-terminal-matched.domain-event';
 import { SessionTurnChangedDomainEvent } from './events/session-turn-changed.domain-event';
@@ -48,6 +49,11 @@ import {
   type SessionTurnFold,
   sameTurn,
 } from './session-turn.policy';
+import {
+  type SessionUnattended,
+  sessionIdleCheckAt,
+  sessionUnattended,
+} from './session-unattended.policy';
 import { SessionErrors } from './sessions.errors';
 import type { WorkSessionEventEntity } from './work-session-event.entity';
 
@@ -490,10 +496,20 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     return reportHash && reportHash !== ackedReportHash ? reportHash : null;
   }
 
-  /** The last turn's end, read or not: what the Inbox's reminder times from. */
+  /** The last turn's end, read or not. */
   get lastReport(): { hash: string; at: Date } | null {
     const { reportHash, reportAt } = this.props;
     return reportHash && reportAt ? { hash: reportHash, at: reportAt } : null;
+  }
+
+  /** When conversation activity last occurred on this session: what the 30-minute idle timer counts from. */
+  get lastActivityAt(): Date | null {
+    return this.props.lastActivityAt;
+  }
+
+  /** The log seq of the event that set `lastActivityAt`. */
+  get lastActivitySeq(): number | null {
+    return this.props.lastActivitySeq;
   }
 
   /** Left out of the console's sidebar until the person shows hidden sessions. */
@@ -546,6 +562,11 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     return sessionGroup(this.fold, now);
   }
 
+  /** Whether this live session has sat quiet for 30 minutes and should appear in the Inbox. */
+  unattended(now: Date = new Date()): SessionUnattended | null {
+    return sessionUnattended(this.id, this.fold, now);
+  }
+
   /** The fold as a value, for a policy or a mapper that wants it without the aggregate. */
   get fold(): SessionFold {
     return {
@@ -562,6 +583,8 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
       reportHash: this.props.reportHash,
       reportAt: this.props.reportAt,
       ackedReportHash: this.props.ackedReportHash,
+      lastActivityAt: this.props.lastActivityAt,
+      lastActivitySeq: this.props.lastActivitySeq,
       launch: this.props.launch,
       projectId: this.props.projectId,
       closeRequest: this.props.closeRequest,
@@ -598,6 +621,8 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     this.props.reportHash = fold.reportHash;
     this.props.reportAt = fold.reportAt;
     this.props.ackedReportHash = fold.ackedReportHash;
+    this.props.lastActivityAt = fold.lastActivityAt;
+    this.props.lastActivitySeq = fold.lastActivitySeq;
     this.props.launch = fold.launch;
     this.props.projectId = fold.projectId ?? this.props.projectId;
     this.props.closeRequest = fold.closeRequest;
@@ -611,13 +636,49 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
   }
 
   /**
-   * Apply one log entry: the aggregate's only mutator of the fold.
-   *
-   * It runs the pure fold, advances the projection, raises `SessionUpdated`
-   * once per write, and `SessionStateChanged` only on a real transition — a
-   * heartbeat that moves nothing but `lastEventAt` owes nobody that one.
+   * Apply one log entry: delegates to {@link recordEvents} so single-entry and
+   * batch appends share the exact same domain event emission rules.
    */
   recordEvent(entry: SessionLogEntry): void {
+    this.recordEvents([entry]);
+  }
+
+  /**
+   * Apply a batch of committed log entries in order. Schedules at most one
+   * 30-minute idle check per batch when the final folded state enters or
+   * advances a live quiet period.
+   */
+  recordEvents(entries: readonly (SessionLogEntry | WorkSessionEventEntity)[]): void {
+    if (entries.length === 0) return;
+    const beforeIdle = sessionIdleCheckAt(this.fold);
+    for (const entry of entries) {
+      this.applyEvent({
+        seq: entry.seq,
+        kind: entry.kind,
+        payload: entry.payload,
+        occurredAt: entry.occurredAt,
+      });
+    }
+    const afterIdle = sessionIdleCheckAt(this.fold);
+    if (
+      afterIdle !== null &&
+      (beforeIdle === null ||
+        beforeIdle.activitySeq !== afterIdle.activitySeq ||
+        beforeIdle.at.getTime() !== afterIdle.at.getTime())
+    ) {
+      this.addEvent(
+        new SessionIdleCheckScheduledDomainEvent({
+          aggregateId: this.id,
+          reason: `session quiet since activity #${afterIdle.activitySeq}; check at ${afterIdle.at.toISOString()}`,
+          organizationId: this.props.organizationId,
+          activitySeq: afterIdle.activitySeq,
+          dueAt: afterIdle.at.toISOString(),
+        }),
+      );
+    }
+  }
+
+  private applyEvent(entry: SessionLogEntry): void {
     const before = this.props.state;
     this.reseatFold(foldSessionEvent(this.fold, entry));
     if (entry.kind === SESSION_EVENT_KINDS.CHECKOUT_REMOVED) {
@@ -701,17 +762,6 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
           stateSeq: folded.stateSeq,
         }),
       );
-    }
-  }
-
-  recordEvents(entries: readonly (SessionLogEntry | WorkSessionEventEntity)[]): void {
-    for (const entry of entries) {
-      this.recordEvent({
-        seq: entry.seq,
-        kind: entry.kind,
-        payload: entry.payload,
-        occurredAt: entry.occurredAt,
-      });
     }
   }
 

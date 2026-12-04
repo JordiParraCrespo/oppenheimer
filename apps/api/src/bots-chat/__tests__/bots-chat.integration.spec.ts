@@ -2836,7 +2836,13 @@ describe('bots chat (integration)', () => {
   });
 
   /** A turn `asking` queues on `target` through `message_bot` or `ask_bot`. */
-  function fromBot(asking: BotTurnEntity, target: BotEntity, sender: BotEntity, ask = true) {
+  function fromBot(
+    asking: BotTurnEntity,
+    target: BotEntity,
+    sender: BotEntity,
+    ask = true,
+    attachments: BotAttachmentEntity[] = [],
+  ) {
     const turn = BotTurnEntity.queueFromBot(asking, {
       botId: target.id,
       provider: 'glm',
@@ -2852,6 +2858,7 @@ describe('bots chat (integration)', () => {
       content: 'Which task is PR 412?',
       steps: [],
       position: 0,
+      attachments: attachments.map((image) => image.toMessageAttachment()),
       event: {
         kind: 'bot_message',
         fromBotId: sender.id,
@@ -3041,6 +3048,30 @@ describe('bots chat (integration)', () => {
       [asked.id],
     );
     expect(count).toBe(1);
+  });
+
+  it('claims the images another bot sent with its message, copied as the receiving bot’s own, and never a person’s upload', async () => {
+    const ada = await create('Ada');
+    const grace = await create('Grace');
+    const asking = await runningTurn(ada);
+    const copy = BotAttachmentEntity.upload(
+      {
+        organizationId: grace.organizationId,
+        botId: grace.id,
+        uploadedByUserId: null,
+        mimeType: 'image/png',
+        sizeBytes: 2048,
+        name: 'screenshot.png',
+      },
+      'png',
+    );
+    await attachments.insert(copy);
+    const persons = await uploaded(grace);
+    const ask = fromBot(asking, grace, ada, true, [copy, persons]);
+    expect((await turns.enqueueFromBot(ask.turn, ask.message, null, allow)).outcome).toBe('staged');
+
+    const claimed = await attachments.findForMessage(organizationId, ask.message.id);
+    expect(claimed.map((image) => image.id)).toEqual([copy.id]);
   });
 
   it('keeps a turn another bot asked for when that bot is deleted, losing only the link', async () => {

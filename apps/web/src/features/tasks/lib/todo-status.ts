@@ -24,7 +24,7 @@ export type TodoStatusLabel =
 
 /**
  * What a row shows for where its task stands: the session its place names
- * (the strip's, or a mark's, which opens it) with its words, or a dot with
+ * (the one at work, or a mark's, which opens it) with its words, or a dot with
  * the mark's or the column's.
  */
 export type TodoStatus =
@@ -32,7 +32,7 @@ export type TodoStatus =
   | { kind: 'dot'; state: StatusState; label: TodoStatusLabel };
 
 export function todoStatusOf(task: TaskEntity, place: TodoPlace): TodoStatus {
-  if (place.lane === 'agents') {
+  if (place.kind === 'working') {
     return {
       kind: 'session',
       session: place.session,

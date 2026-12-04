@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { noticeOccurrenceKey, sessionOccurrenceKey } from '../occurrence-keys.js';
+import {
+  noticeOccurrenceKey,
+  sessionOccurrenceKey,
+  unattendedOccurrenceKey,
+} from '../occurrence-keys.js';
 
 /**
  * The console's Inbox and the Chrome extension name a wait by this one key:
@@ -31,5 +35,12 @@ describe('the occurrence keys', () => {
 
   it('names a notice by its own id', () => {
     expect(noticeOccurrenceKey('s1', 'n1')).toBe('notice:s1:n1');
+  });
+
+  it('names an unattended period by its turn when a turn ended it, else by its activity seq', () => {
+    expect(unattendedOccurrenceKey('s1', 7, 'turn:7')).toBe('unattended:s1:turn:7');
+    expect(unattendedOccurrenceKey('s1', 12, 'turn:7')).toBe('unattended:s1:act:12');
+    expect(unattendedOccurrenceKey('s1', 4, null)).toBe('unattended:s1:act:4');
+    expect(unattendedOccurrenceKey('s1', null, null)).toBe('unattended:s1:act:0');
   });
 });

@@ -21,9 +21,16 @@ export const ANTIGRAVITY_AGENT: CodingAgentDefinition = Object.freeze({
   // with no browser, prints; but a new host widens the link's `loginUrl`
   // pattern, which the released protocol counts as a break. Until a
   // protocol release carries it, the person signs in in the terminal.
-  // No `transcriptLocation`: Google documents none, so the session is a
-  // terminal with no chat view. No `configDirEnv`
-  // either: the login is in the OS keyring, not a directory a variable moves.
+  // `~/.gemini/antigravity-cli/brain/<conversation-id>/.system_generated/logs/
+  // transcript_full.jsonl`, mapped from each workspace directory in
+  // `~/.gemini/antigravity-cli/cache/last_conversations.json` (and
+  // `conversation_summaries.db` as fallback). Read off agy 1.5.20's real
+  // sessions; no `configDirEnv` moves it (the login is in the OS keyring and
+  // the data stays under `$HOME/.gemini/antigravity-cli`).
+  transcriptLocation: Object.freeze({
+    directory: '~/.gemini/antigravity-cli/brain/',
+    keyedBy: 'working-directory',
+  }),
   //
   // The models `agy --model` takes, by the ids agy 1.5.15 carries. Gemini 4
   // Neon is the default "for new conversations if you haven't chosen a
@@ -69,18 +76,23 @@ export const ANTIGRAVITY_AGENT: CodingAgentDefinition = Object.freeze({
     // "the most recent conversation" in the working directory, which is the
     // session's own worktree.
     conversation: Object.freeze({ resume: Object.freeze(['--continue']) }),
-    // `--mode`: `default` asks before edits and commands, `accept-edits`
-    // "auto-approve[s] file edits, prompt[s] for commands", as Claude Code's
-    // `acceptEdits` does. Ask is sent rather than left out because agy 1.5.7
-    // and later start in `auto` where the account has it. Full access is
-    // `--dangerously-skip-permissions`, which approves every tool.
+    // `--mode`: `default` asks before edits and commands. Auto is agy's own
+    // `auto` mode, as Claude Code's Auto is its auto mode: workspace edits
+    // approved, commands run in agy's terminal sandbox, and a command that
+    // leaves it evaluated first, "irreversible or high-risk ones still
+    // prompt". Not `accept-edits`, which asks before every command. Where
+    // `auto` is not available (no sandbox, a business account) agy runs in
+    // `default`, which asks more, never less. Ask is sent rather than left
+    // out because agy 1.5.7 and later start in `auto` where the account has
+    // it. Full access is `--dangerously-skip-permissions`, which approves
+    // every tool.
     permission: Object.freeze({
       ask: Object.freeze({
         argv: Object.freeze(['--mode', 'default']),
         env: Object.freeze({}),
       }),
       auto: Object.freeze({
-        argv: Object.freeze(['--mode', 'accept-edits']),
+        argv: Object.freeze(['--mode', 'auto']),
         env: Object.freeze({}),
       }),
       full: Object.freeze({

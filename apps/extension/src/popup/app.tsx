@@ -97,8 +97,7 @@ export function App() {
               <EmptyState.Description>
                 {running.length === 0
                   ? t('clear.nothingRunning')
-                  : t('clear.stillRunning', { count: running.length })}{' '}
-                {t('clear.notify')}
+                  : t('clear.stillRunning', { count: running.length })}
               </EmptyState.Description>
             </EmptyState.Header>
           </EmptyState>

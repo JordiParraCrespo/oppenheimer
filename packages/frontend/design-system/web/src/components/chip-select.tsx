@@ -9,6 +9,7 @@ import { selectedFirst } from '../internal/selected-first';
 import { cn } from '../lib/utils';
 import { Link } from './link';
 import { Popover, PopoverContent, PopoverTrigger } from './popover';
+import { ICON_ON_CAPS } from '../internal/icon-on-caps';
 
 type ChipSelectOption = {
   value: string;
@@ -189,20 +190,15 @@ function ChipSelectTrigger({
       className={cn(tab ? TAB_TRIGGER_CLASSES : TRIGGER_CLASSES, className)}
       {...props}
     >
-      {icon ? (
-        <span
-          className={cn(
-            'flex [&_svg:not([class*=size-])]:size-3.5',
-            tab ? 'text-inherit' : 'text-fg-subtle',
-          )}
-        >
-          {icon}
-        </span>
-      ) : null}
       <span
         data-slot="chip-select-value"
         className={cn('truncate', empty && 'text-field-placeholder')}
       >
+        {icon ? (
+          <span className={cn(ICON_ON_CAPS, tab ? 'mr-1.5 text-inherit' : 'mr-[7px] text-fg-subtle')}>
+            {icon}
+          </span>
+        ) : null}
         {empty ? placeholder : children}
       </span>
       {tab ? null : (

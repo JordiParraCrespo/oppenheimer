@@ -189,6 +189,9 @@ type launchMap struct {
 	// how the session is run rather than what it is asked to do.
 	always []string
 	model  []string
+	// modelFile names the settings file of the agent's own the model goes
+	// in, for an agent with no flag for one: `zcode`. ModelSetting reads it.
+	modelFile string
 	// defaultModel is the model a launch that names none runs, which is the
 	// one whose effort levels apply.
 	defaultModel string
@@ -285,6 +288,34 @@ func (l Launch) Args(agent Agent) []string {
 	return args
 }
 
+// CloudArgs is the part of the launch a start in the agent's cloud carries
+// (`claude --cloud`): the model, the permission level and the effort level, as
+// the catalog spells each for a launch on the host. Nothing of how the host
+// runs the agent (a status line, a briefing, a conversation) goes to a session
+// that runs elsewhere.
+//
+// Only "auto" is sent. "Ask" is what a launch naming no level arrives as too,
+// and a cloud start that named none has always run at the cloud's own default,
+// where the person answers its questions anyway. "Full" is never sent: Claude
+// Code refuses to create a cloud session that bypasses permissions ("a cloud
+// session cannot bypass permissions"), so sending it would fail a start that
+// ran at the cloud's default before. A choice the catalog does not spell is
+// dropped, as on the host.
+func (l Launch) CloudArgs(agent Agent) []string {
+	m, ok := launchCatalog[agent.CatalogID()]
+	if !ok {
+		return nil
+	}
+	var args []string
+	if l.Model != "" && m.model != nil {
+		args = append(args, substitute(m.model, "<model>", l.Model)...)
+	}
+	if l.Permission == "auto" {
+		args = append(args, m.permission[l.Permission].argv...)
+	}
+	return append(args, l.effortLevel(m).argv...)
+}
+
 // conversationArgs is how a launch opens the agent's conversation: the
 // vector that follows the flags every launch carries (or leads them, for a
 // subcommand), and whether the first task rides after it.
@@ -367,6 +398,41 @@ func (l Launch) conversation(m launchMap) conversationArgs {
 	default:
 		return conversationArgs{prompt: true}
 	}
+}
+
+// ModelSetting is a launch's model as it goes in the agent's own settings
+// file, for an agent that takes no model on its command line
+// (launchMap.modelFile).
+type ModelSetting struct {
+	// File names the file and how it is edited: `zcode`.
+	File  string
+	Model string
+	// Level is the effort level chosen, "" when none was or the model does
+	// not offer it; Levels are the ones the model offers, in the catalog's
+	// order from faster to smarter.
+	Level  string
+	Levels []string
+}
+
+// ModelSetting is what the launch writes in agent's settings file before
+// it starts, and false when there is nothing to write: an agent that takes
+// its model on argv, a launch that names no model (the host's saved choice
+// stands), or a model the catalog does not list, since its id is then a
+// caller's and not catalog data.
+func (l Launch) ModelSetting(agent Agent) (ModelSetting, bool) {
+	m, ok := launchCatalog[agent.CatalogID()]
+	if !ok || m.modelFile == "" || l.Model == "" {
+		return ModelSetting{}, false
+	}
+	levels, listed := m.effortLevels[l.Model]
+	if !listed && l.Model != m.defaultModel {
+		return ModelSetting{}, false
+	}
+	setting := ModelSetting{File: m.modelFile, Model: l.Model, Levels: slices.Clone(levels)}
+	if l.EffortIsLevel && slices.Contains(levels, l.Effort) {
+		setting.Level = l.Effort
+	}
+	return setting, true
 }
 
 // effortLevel is the chosen effort level, spelled for the model this launch

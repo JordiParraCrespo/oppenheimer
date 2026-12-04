@@ -74,12 +74,13 @@ worker runs it and streams what happens back to the chat.
   | OpenAI | OpenAI Agents SDK | OpenAI's API |
   | ChatGPT | OpenAI Agents SDK | ChatGPT's Codex backend, on a ChatGPT subscription |
   | Grok (`xai`) | OpenAI Agents SDK | xAI's Responses API (`api.x.ai/v1`), on an xAI API key |
+  | Gemini | OpenAI Agents SDK, in Chat Completions mode | the Gemini API's OpenAI-compatible endpoint (`generativelanguage.googleapis.com/v1beta/openai/`), on a Gemini API key |
 
   A bot made with no provider named, or left on one with no key, goes to
   the first provider the workspace has a key or sign-in for, in the order
-  Anthropic, ChatGPT, OpenAI, Grok, GLM (`BOT_PROVIDER_PREFERENCE`,
+  Anthropic, ChatGPT, OpenAI, Grok, Gemini, GLM (`BOT_PROVIDER_PREFERENCE`,
   2026-10-18; it was the catalog order before, which put GLM ahead of
-  ChatGPT; Grok joined it on 2026-10-26).
+  ChatGPT; Grok joined it on 2026-10-26, Gemini on 2026-12-03).
 
   Both engines get the same system prompt, the same history and the
   same tools, and both are translated into the
@@ -109,7 +110,7 @@ worker runs it and streams what happens back to the chat.
   each resets. Each turn keeps what its engine reported
   (`bot_turn."contextTokens"`, `"contextWindow"`, `"planLimits"`) and the
   meter reads the newest. The Claude engine reports the model's window;
-  the OpenAI engine reports none, so an OpenAI, ChatGPT or Grok bot shows
+  the OpenAI engine reports none, so an OpenAI, ChatGPT, Grok or Gemini bot shows
   its context in tokens alone, never against a guessed window (GLM runs on
   the Claude engine and has its window). The plan
   windows are what the ChatGPT backend answers each call with (the
@@ -119,10 +120,21 @@ worker runs it and streams what happens back to the chat.
   Code compacted at its own default and the OpenAI engines never did, so the
   20-step limit was all that kept an OpenAI, ChatGPT or Grok turn inside its
   window). A turn folds what it has read once the next model call would pass
-  70% of `min(the model's window, 128,000)` tokens, about 90,000: a bot is a
-  chat, so it folds sooner than a coding agent and every call stays quick
-  and cheap. Claude Code does it itself, told that window and share
-  (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`, `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`);
+  70% of the model's window, and never later than 400,000 tokens, where
+  Claude Code's own default folds on a 1M model: past it every call of a
+  long turn is slower and dearer and the model uses what is far back less
+  well (2026-12-03; it was 70% of `min(window, 128,000)`, about 90,000,
+  which folded a 1M model's turn at 9% of its window). The window is the
+  catalog's for models whose engine cannot say it (`botModelContextWindow`,
+  by provider and model: GPT-6.2 Sol 922,000 on OpenAI's API and 500,000 on
+  a ChatGPT sign-in, Grok 4.7, GLM-5.4 and 5.3, Gemini 4 Neon and 3.8
+  Flash, from each provider's published figure),
+  else the one the last turn reported; with neither, the smallest a
+  provider here offers, 200,000. Claude Code does it itself, told that cap
+  and share (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`,
+  `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`), against the window it knows for an
+  Anthropic model and the catalog's for GLM, which it does not recognize
+  (`CLAUDE_CODE_MAX_CONTEXT_TOKENS`);
   for the OpenAI engines it is ours, before each model call
   (`TurnCompactor`, through the Agents SDK's `callModelInputFilter`): the
   turn's own model, at low effort, writes the summary under OpenClaw's
@@ -261,7 +273,8 @@ worker runs it and streams what happens back to the chat.
   of its input from the cache. The key is the bot's id, since a bot has one
   conversation (`BotTurnRequest.cacheKey`). xAI reads it as it reads its
   `x-grok-conv-id` header. Claude Code marks what to cache itself and needs
-  none. A subagent is named by its turn and its place among the children
+  none. A Gemini turn sends no key: Google's Chat Completions documents
+  none and caches repeated prefixes on its own. A subagent is named by its turn and its place among the children
   (`<turn>:subagent:<n>`), so each child's steps reach its own prefix and
   the children that run at once are spread out; a call outside a turn (a
   summary, a goal or rule review) by its bot and purpose
@@ -494,7 +507,7 @@ over the text as soon as it is picked, and a message may be images alone.
   (`attachmentIds` on `POST /bots/:id/messages`); one image is sent by one
   message, claimed in the send's transaction, and only by the person who
   uploaded it: that claim is the one place the rule lives.
-- **Which models.** Anthropic, OpenAI, ChatGPT and Grok read images; GLM does
+- **Which models.** Anthropic, OpenAI, ChatGPT, Grok and Gemini read images; GLM does
   not (`BOT_PROVIDER_CATALOG[provider].images`). On a GLM bot the
   composer refuses a picked image and says to switch the model; with
   images already held, send stays off and says why. Nothing written is
@@ -1320,8 +1333,8 @@ agent's, in a session, where Claude Code ships them.
 | `list_sessions` / `get_session` | Sessions and their state, each with its project and the group the console's dot shows; filtered by project, host, state or group; `get_session` also shows a pending question or permission dialog with its id and options (built 2026-10-27, issue #493) | auto |
 | `show_session` | Gives the person the console's Open session button for a session the bot names, on the call's line in the chat: the same button a session `start_session` started carries, drawn from the call's session and never from the reply's words, so a bot can point the person at a session it only found (one waiting on a dialog only its terminal shows). The button adds to the answer and is never it: the description and the call's result say so, and that the person reads the reply, never the bot's thinking (2026-11-10; before, a bot often answered only "The button above opens the session", its finding left in its thinking). Scope `sessions:read` (added 2026-11-09) | auto |
 | `start_session` | Start an agent on a host, in a new worktree or a folder, with a task; the session's origin is `bot`. It launched at `auto` on the host's default model until 2026-11-10 (decided 2026-10-18: nobody sits at a bot's terminal, so `ask` would wait forever); since then it takes the composer's foot row and branch (`model`, `effort`, `permission`, `base_branch`), read by `bots-chat/domain/bot-session-launch.policy.ts`, which is the contract: what each field accepts, what is refused, and that a call at `full` always asks on a card of its own for that call alone. The eval is `scripts/evals/bot-session-launch/` | ask |
-| `start_cloud_session` | Start a session in a vendor's cloud on a project's repository; `agent` picks the cloud. `claude-code` (default, claude.ai/code) and `codex` (chatgpt.com/codex, with an optional `codex_environment`) go through the sessions' own create with `cloud`, so a host's runner runs `claude --cloud` or `codex cloud exec` in a scratch checkout, exactly as the console's cloud place and a `claude-cloud` automation do; host chosen as `start_session`'s. It waits (at most 120 s, the runner's own limit) for the host to report the session's id and answers with its URL. `cursor` goes through `StartCloudSessionCommand` (`POST /sessions/cloud`'s), on the owner's own Cursor key with no host and an optional `model`; the card says it runs on that key, and a missing key is the call's error (`CLOUD_AGENTS_004`). Scope `sessions:write`, origin `bot`; `get_session` shows the URL after. Watched as `start_session`'s unless `watch` is false (2026-11-07; it was not watched, as followed at its vendor, until a start that failed went unreported); an answer with no link is not a start (added 2026-10-30; Codex and Cursor 2026-11-02); a wait cut short (the call's time limit, a stop) says the session was created, never that it failed, so the bot does not start it again (2026-11-29, one start shared with `start_cloud_sessions`) | ask |
-| `start_cloud_sessions` | Start 2 to 10 cloud sessions on one card, each entry what `start_cloud_session` takes (2026-11-29). Every entry is planned before the card is raised: one that cannot start refuses the call, naming it, and nothing starts. On a yes every start runs at once, each waited on (one wait for the batch, at most 45 s so it ends inside an approved call's minute) and watched as the single start's; one that fails is its own line in the answer, said by its catalog code, and never stops the others; one created whose link was not read before the call ended is said to be created, never not started, and a call stopped mid-batch starts nothing more. The answer is one short line per session (its link and id, or where it stands) with the watch said once, so ten fit the 2,000 characters an approved call's result is stored in. Each entry is keyed by its place in the batch, so a retried approval starts each once and two identical entries start two. The card's line fits its 500 characters: the places first (once when shared, else each with its entries' numbers, named more coarsely when they would not fit: each host with a count of repositories, then each cloud and key with counts of hosts, repositories and models, so the cloud and a vendor key are never cut off), then as many names as fit and a count of the rest; the whole call is folded under it. The prompt sends any batch here rather than one `start_cloud_session` per session. Scope `sessions:write`, origin `bot` | ask |
+| `start_cloud_session` | Start a session in a vendor's cloud on a project's repository; `agent` picks the cloud. `claude-code` (default, claude.ai/code) and `codex` (chatgpt.com/codex, with an optional `codex_environment`) go through the sessions' own create with `cloud`, so a host's runner runs `claude --cloud` or `codex cloud exec` in a scratch checkout, exactly as the console's cloud place and a `claude-cloud` automation do; host chosen as `start_session`'s. It waits (at most 120 s, the runner's own limit) for the host to report the session's id and answers with its URL. `cursor` goes through `StartCloudSessionCommand` (`POST /sessions/cloud`'s), on the owner's own Cursor key with no host and an optional `model`; the card says it runs on that key, and a missing key is the call's error (`CLOUD_AGENTS_004`). Scope `sessions:write`, origin `bot`; `get_session` shows the URL after. Watched as `start_session`'s unless `watch` is false (2026-11-07; it was not watched, as followed at its vendor, until a start that failed went unreported); an answer with no link is not a start (added 2026-10-30; Codex and Cursor 2026-11-02); a wait cut short (the call's time limit, a stop) says the session was created, never that it failed, so the bot does not start it again (2026-11-29, one start shared with `start_cloud_sessions`). `claude-code` also takes `model` (the catalog's), `effort` and `permission` (`ask` or `auto`: Claude Code refuses a cloud session at full access), and every cloud `base_branch`; only what is chosen is sent, and the card names the choices (2026-12-01, `../sessions/cloud-agents.md`, Bots) | ask |
+| `start_cloud_sessions` | Start 2 to 10 cloud sessions on one card, each entry what `start_cloud_session` takes (2026-11-29), its `model`, `effort`, `permission` and `base_branch` included (2026-12-01). Every entry is planned before the card is raised: one that cannot start refuses the call, naming it, and nothing starts. On a yes every start runs at once, each waited on (one wait for the batch, at most 45 s so it ends inside an approved call's minute) and watched as the single start's; one that fails is its own line in the answer, said by its catalog code, and never stops the others; one created whose link was not read before the call ended is said to be created, never not started, and a call stopped mid-batch starts nothing more. The answer is one short line per session (its link and id, or where it stands) with the watch said once, so ten fit the 2,000 characters an approved call's result is stored in. Each entry is keyed by its place in the batch, so a retried approval starts each once and two identical entries start two. The card's line fits its 500 characters: the places first (once when shared, else each with its entries' numbers, named more coarsely when they would not fit: each host with a count of repositories, then each cloud and key with counts of hosts, repositories and models, so the cloud and a vendor key are never cut off), then as many names as fit and a count of the rest; the whole call is folded under it. The prompt sends any batch here rather than one `start_cloud_session` per session. Scope `sessions:write`, origin `bot` | ask |
 | `watch_session` / `unwatch_session` / `list_watches` | Follow a session, so its task needing input or ending wakes the bot (`start_session` follows its own session); built 2026-10-22, `bot-subscriptions.md`. A `pattern` wakes it when the terminal prints a matching line, matched on the host (2026-10-29). A running task it follows gets the hand-off's looks every few minutes, and `check_in_minutes` one more at a time it names (2026-11-10, `bot-subscriptions.md` §4.2) | auto |
 | `check_back` | Wake the bot later with a turn of its own to look at anything it delegated or waits on (a session, a pull request, a deploy, a person, a cloud run, a host update): `about` (what to look at, in its words, up to 300 characters) and `minutes` (1 to 240) when the task suggests a time, else a backoff of 5, 10, 20, 40, 80 minutes then every 120. One a turn; a call in a look's own turn goes on with its chain, any other starts one, and a chain stops 24 hours after its first look was set. Scope `bots:write`, under Self; built 2026-11-23, `bot-subscriptions.md` §7.3 | auto |
 | `watch_pull_request` / `unwatch_pull_request` | Follow an open pull request of a repository the owner can read, so a check failing or passing, a review, a comment or the merge wakes the bot with the event's metadata, never anyone's words; a merge ends it; built 2026-11-03, `bot-subscriptions.md` §7.1. `list_watches` lists them too | auto |
@@ -1811,6 +1824,16 @@ person can, past the installation that is the workspace's access control
 | `create_bot` | A new bot: name, description, soul, instructions, provider, model, group | ask |
 | `update_bot` | Change one or more bots' settings: provider, model, effort, permission, group, name, description, colour, learning | ask |
 
+**Tagging a bot in the composer** (2026-12-03). An `@` typed at the start
+of the draft or after a space opens a menu over the box of the workspace's
+other bots (never the one being written to), narrowed as the name is typed:
+a name that starts with it first, then one with a word that does, then any
+that holds it. Arrows move, Tab, Enter or a click picks, Escape closes it,
+as the `/` menu does. A pick writes `@<name> ` into the message; the bot
+reads it as which bot to message or ask, and finds its id with `list_bots`.
+Names are not unique, so when another bot shares the picked one's name the
+pick writes its id too, `@<name> (bot <id>) `, the id the person chose.
+
 `message_bot` and `ask_bot` (built 2026-10-18) queue a turn on the other
 bot, opened by an *event* message holding the words, in its `bots` lane
 (`BotQueueLanes`). Neither holds a turn open: a bot that asks ends its turn,
@@ -1832,6 +1855,18 @@ agents must not be left to agree among themselves is held here instead:
   the same way.
 - **No credential travels.** A message holding something shaped like a key,
   a token or a private key is refused, unsent, and the bot is told why.
+- **Images go as copies, from the sender's own chat** (2026-12-02).
+  `image_ids` names up to four images a message of the asking turn's
+  conversation carries (a WhatsApp photo, an upload, one the bot showed),
+  found as `view_image` finds them, so a contact's turn reaches only its own
+  chat's. Each is stored again as the receiving bot's own, by no person, and
+  the event message carries the copies: the asked turn is sent them as a
+  person's images are, and later turns read their ids in a note after the
+  envelope, so it can look again or mail them. An id that is no image of
+  that chat, a file that cannot be read, or a receiving bot whose provider
+  reads no images (GLM) refuses the message, unsent. A copy whose message was never queued is swept with the day's
+  unsent uploads. Before this, a bot asked to pass a photo on could only
+  tell the person to attach it in the other bot's chat.
 - **No more reach than the asking turn.** The asked turn runs on the
   receiving bot's own engine and permission, with the asking turn's sender,
   time zone and credential scopes, so an API token reaches no further
@@ -2868,3 +2903,30 @@ The decisions it produced:
   owner's own chat there as well as the Inbox. From dots, which chooses
   where to reach its owner, and Linq's rule against lines used only for
   alerts (`../../research/lessons-from-linq-and-dots-texting.md`).
+- 2026-12-03: **Gemini is a sixth provider** (`gemini`), on a workspace's
+  Gemini API key, stored like OpenAI's (§2). A Google AI Pro or Ultra plan
+  pays for a paid key with its monthly API credits; the plan itself cannot
+  be signed in to here, since Google approves that sign-in one app at a
+  time and has not opened it to others yet. The engine is the
+  OpenAI one in Chat Completions mode, since Google's OpenAI-compatible
+  endpoint serves no Responses API: a turn sends no `prompt_cache_key`, and
+  a tool's images reach the model as their words only. The thought
+  signature Gemini puts on a tool call is carried back on that call in the
+  turn's next request, which Gemini refuses without it. It offers Gemini 4
+  Neon (the default), Gemini 4 Carbon, Gemini 4 Hydrogen and Gemini 3.8
+  Flash, all on a paid key, medium by default: Neon and Hydrogen low to
+  extra high, Carbon and Flash low to high, as Google's
+  `reasoning_effort` table allows. Gemini 4 Argon is not offered: Google
+  retires it on 2026-12-15 and sends its requests to Carbon. It comes after Grok and before GLM in the fallback
+  order.
+- 2026-12-03: **a turn folds at 70% of its model's window, up to 400,000
+  tokens** (§2). The owner runs bots on 1M models, where 70% of
+  `min(window, 128,000)` folded a turn at about 90,000, 9% of the window,
+  so long turns lost detail at every fold. The cap is now where Claude
+  Code's own default folds on a 1M model; a model of unknown window folds
+  within the smallest a provider offers (200,000), and the catalog carries
+  the published window of the models whose engine cannot report one, by
+  provider (GPT-6.2 Sol 922,000 on the API and 500,000 on a ChatGPT
+  sign-in, Grok 4.7 500,000, GLM-5.4 and 5.3 1M, Gemini 4 Neon and 3.8
+  Flash 1,048,576). Replaces
+  2026-11-09's 128,000 cap.

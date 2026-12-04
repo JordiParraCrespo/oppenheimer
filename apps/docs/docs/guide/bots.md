@@ -41,12 +41,13 @@ Keys live in **Settings → Model providers**, encrypted, never shown again; up 
 | Provider | Models | How |
 | --- | --- | --- |
 | Anthropic | Claude | API key |
-| ChatGPT | GPT | **Connect ChatGPT**: sign in with a one-time code; runs on your ChatGPT subscription, not API billing |
+| ChatGPT | GPT | **Connect ChatGPT** with a one-time code; billed to your ChatGPT subscription, not the API |
 | OpenAI | GPT | API key |
 | xAI | Grok | API key |
-| GLM | GLM, through z.ai | API key |
+| Gemini | Gemini | API key (Google AI Studio) |
+| GLM | GLM (z.ai) | API key |
 
-**Make default** picks the provider new bots start on. Without one, a bot uses the first provider that has a key, in the order Anthropic, ChatGPT, OpenAI, Grok, GLM. A bot whose provider has no key cannot answer until one is added.
+**Make default** picks the provider new bots start on; without one, the first provider with a key, in the order Anthropic, ChatGPT, OpenAI, Grok, Gemini, GLM. A bot whose provider has no key cannot answer.
 
 Groq and ElevenLabs keys serve voice only ([Voice](./voice.md)).
 
@@ -85,6 +86,6 @@ When a tool asks, the turn ends on a **Needs input** card in the chat and in the
 
 ## Limits
 
-- A turn has no step or time limit: it runs until the bot answers. When it has read about 90,000 tokens it summarises what came before and carries on, and the chat shows a line where it did. It stops if the model sends nothing for 5 minutes while no tool runs, or if it keeps repeating calls that change nothing. Older history is summarised for the model; the chat keeps every message.
+- A turn has no step or time limit: it runs until the bot answers. When it has filled 70% of its model's context window (at most 400,000 tokens) it summarises what came before and carries on. It stops if the model sends nothing for 5 minutes while no tool runs, or if it keeps repeating calls that change nothing. Older history is summarised for the model; the chat keeps every message.
 - A bot cannot pair or remove hosts, connect GitHub, Google or Gmail, share sessions, manage API tokens, or delete bots.
 - Not available: calendar tools, files other than images, group chats, bot templates, and writing to a bot from mail.

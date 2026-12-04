@@ -95,8 +95,12 @@ test('a task from the dialog to deletion, across the board', async ({ page }) =>
   await page.getByRole('button', { name: 'New milestone', exact: true }).click();
   const milestone = page.getByRole('dialog', { name: 'New milestone' });
   await milestone.getByLabel('Milestone').fill('Wallet 2.0');
-  await milestone.locator('[data-slot="date-picker"]').click();
-  await page.getByRole('button', { name: 'End of month' }).click();
+  // It runs from a start to an end: Today, then End of month.
+  const picker = page.getByRole('dialog', { name: 'Choose a date' });
+  await milestone.locator('[data-slot="date-picker"]').first().click();
+  await picker.getByRole('button', { name: 'Today' }).click();
+  await milestone.locator('[data-slot="date-picker"]').last().click();
+  await picker.getByRole('button', { name: 'End of month' }).click();
   await milestone.getByRole('button', { name: 'Add milestone' }).click();
   await expect(milestone).toBeHidden();
   // On the timeline: the project's track with the milestone's diamond.
@@ -109,7 +113,7 @@ test('a task from the dialog to deletion, across the board', async ({ page }) =>
   await edit.getByRole('button', { name: 'Save' }).click();
   await expect(edit).toBeHidden();
   await page.getByRole('button', { name: 'Milestone' }).click();
-  await page.getByRole('menuitemradio', { name: /Wallet 2\.0/ }).click();
+  await page.getByRole('option', { name: /Wallet 2\.0/ }).click();
   await expect(page).toHaveURL(/milestone=/);
   await expect(card(page, 'Write the release notes')).toHaveCount(0);
   await expect(card(page, 'Ship the wallet list')).toBeVisible();

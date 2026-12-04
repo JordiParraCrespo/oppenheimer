@@ -42,7 +42,10 @@ import {
   'CHK_bot_urgent_notices_to',
   `"urgentNoticesTo" IS NULL OR "urgentNoticesTo" IN ('telegram', 'whatsapp', 'slack')`,
 )
-@Check('CHK_bot_provider', `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai')`)
+@Check(
+  'CHK_bot_provider',
+  `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini')`,
+)
 @Check(
   'CHK_bot_sections',
   `"sections" <@ ARRAY['sessions', 'automations', 'plan', 'pulls']::character varying(16)[]`,

@@ -7,7 +7,7 @@ import { CLAUDE_LEVELS, CODEX_LEVELS, GROK_LEVELS, levels } from './effort-level
 // levels, so OpenCode's OpenAI rows reuse CODEX_LEVELS, and MiniMax M3.1
 // Flash offers Claude's five, so it reuses CLAUDE_LEVELS.
 const OPENCODE_GOOGLE_LEVELS = ['low', 'medium', 'high'] as const;
-// The effort values models.dev lists for GLM 5.3, DeepSeek V4 and Kimi K3.1
+// The effort values models.dev lists for GLM 5.4 and 5.3, DeepSeek V4 and Kimi K3.1
 // alike, which OpenCode offers as its variants; Qwen 3.8 names its own three.
 const OPENCODE_LOW_HIGH_MAX_LEVELS = ['low', 'high', 'max'] as const;
 const OPENCODE_QWEN_LEVELS = ['low', 'medium', 'xhigh'] as const;
@@ -35,7 +35,7 @@ const OPENCODE_OPENAI_MODELS: readonly CodingAgentModel[] = CODEX_MODELS.map(
  * order: Anthropic (the family Claude Code offers), OpenAI (what Codex's
  * picker lists, in its order), xAI (what Grok's lists), Google (its
  * newest reasoning and flash models), then the open-weight coding models:
- * Z.AI (GLM 5.3 and its fast variants), DeepSeek (V4 Pro and the V4.1
+ * Z.AI (GLM 5.4, then 5.3 and its fast variants), DeepSeek (V4 Pro and the V4.1
  * Flash), Moonshot (Kimi K3.1 Pro and the K2.7 Code model), Alibaba
  * (Qwen 3.8 Max and Flash) and MiniMax (M3.1 Flash), each under the
  * provider that is the vendor's own international API. A row the host's
@@ -99,6 +99,11 @@ export const OPENCODE_MODELS: readonly CodingAgentModel[] = Object.freeze([
     id: 'google/gemini-3.8-flash',
     label: 'Gemini 3.8 Flash',
     effort: levels(OPENCODE_GOOGLE_LEVELS, 'high'),
+  }),
+  Object.freeze({
+    id: 'zai-coding-plan/glm-5.4',
+    label: 'GLM-5.4',
+    effort: levels(OPENCODE_LOW_HIGH_MAX_LEVELS, 'high'),
   }),
   Object.freeze({
     id: 'zai-coding-plan/glm-5.3',

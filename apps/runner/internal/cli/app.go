@@ -36,6 +36,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/adapters/systemd"
 	svcapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/app"
 	svcdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/domain"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agentmodel"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agenttrust"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
 	filestore "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/files"
@@ -231,15 +232,17 @@ func New(version string) (*App, error) {
 		ClaudeConfig: claudeConfigPath(paths), ClaudeProjects: claudeProjectsPath(paths),
 		CodexConfig: agentHomeFile(paths, "CODEX_HOME", ".codex", "config.toml"),
 	})
+	models := agentmodel.New(agentmodel.Options{ZCodeProviders: zcodeProvidersPath(paths)})
 	transcripts := transcript.New(transcript.Options{
-		ClaudeProjects: claudeProjectsPath(paths),
-		StatusDir:      StatusDir(paths),
-		FilesDir:       paths.Files(),
-		CodexSessions:  agentSessionsPath(paths, "CODEX_HOME", ".codex"),
-		GrokSessions:   agentSessionsPath(paths, "GROK_HOME", ".grok"),
-		QwenProjects:   agentHomeFile(paths, "QWEN_HOME", ".qwen", "projects"),
-		ZCodeDatabase:  zcodeDatabase(paths),
-		HermesState:    agentHomeFile(paths, "HERMES_HOME", ".hermes", "state.db"),
+		ClaudeProjects:  claudeProjectsPath(paths),
+		StatusDir:       StatusDir(paths),
+		FilesDir:        paths.Files(),
+		CodexSessions:   agentSessionsPath(paths, "CODEX_HOME", ".codex"),
+		GrokSessions:    agentSessionsPath(paths, "GROK_HOME", ".grok"),
+		QwenProjects:    agentHomeFile(paths, "QWEN_HOME", ".qwen", "projects"),
+		ZCodeDatabase:   zcodeDatabase(paths),
+		HermesState:     agentHomeFile(paths, "HERMES_HOME", ".hermes", "state.db"),
+		AntigravityHome: antigravityHome(paths),
 	})
 	sessions, err := sessionsapp.New(sessionsapp.Options{
 		Terminals:  terminals,
@@ -265,6 +268,9 @@ func New(version string) (*App, error) {
 		// A session nobody is asked to approve starts in a folder already
 		// trusted, rather than on a question in an empty terminal.
 		Trust: trust,
+		// ZCode takes no `--model`: the model a session picked goes in its
+		// own settings just before it starts.
+		ModelSettings: models,
 		// A session launched with no task is named from the first message
 		// typed into its agent, read off the agent's own transcript.
 		Transcripts: transcripts,
@@ -632,6 +638,15 @@ func zcodeDatabase(paths Paths) string {
 	return filepath.Join(paths.UserHome, ".zcode", "cli", "db", "db.sqlite")
 }
 
+// antigravityHome is where Antigravity (`agy`) keeps its conversations and
+// workspace map, under the person's home; "" when there is no home to look in.
+func antigravityHome(paths Paths) string {
+	if paths.UserHome == "" {
+		return ""
+	}
+	return filepath.Join(paths.UserHome, ".gemini", "antigravity-cli")
+}
+
 // agentHomeFile is name inside an agent CLI's home: `$<homeEnv>` when that is
 // set, `~/<folder>` otherwise; "" when there is no home to look in.
 func agentHomeFile(paths Paths, homeEnv, folder, name string) string {
@@ -642,6 +657,21 @@ func agentHomeFile(paths Paths, homeEnv, folder, name string) string {
 		return ""
 	}
 	return filepath.Join(paths.UserHome, folder, name)
+}
+
+// zcodeProvidersPath is ZCode's personal provider file, whose
+// `defaultModelSelection` a new ZCode starts from: under the folder
+// `ZCODE_DATA_BASE_DIR` names, else the home (`provider-runtime-env.ts`,
+// ZCode 4.0.0). "" when there is no home to find it in.
+func zcodeProvidersPath(paths Paths) string {
+	base := os.Getenv("ZCODE_DATA_BASE_DIR")
+	if base == "" {
+		base = paths.UserHome
+	}
+	if base == "" {
+		return ""
+	}
+	return filepath.Join(base, ".zcode", "v2", "provider_config.json")
 }
 
 // freeLoopbackPort is a port on 127.0.0.1 nothing listens on now, which the

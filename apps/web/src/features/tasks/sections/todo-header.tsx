@@ -21,9 +21,9 @@ const todo = getRouteApi('/_authenticated/plan/todo');
 const capitalized = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
 
 /**
- * To do's header (the 2026-11-08 `Tasks` frame): Today · Week 45 (or the
+ * To do's header: Today · Week 45 (or the
  * week alone on another day), the day as the title, how many of its tasks
- * are left (what is with agents is not) and done, then Today and the day
+ * are left (an agent's are not) and done, then Today and the day
  * before and after.
  */
 export function TodoHeader() {

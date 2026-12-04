@@ -9,7 +9,7 @@ import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColum
 @Entity('utility_model_settings')
 @Check(
   'CHK_utility_model_settings_provider',
-  `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'off')`,
+  `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini', 'off')`,
 )
 export class UtilityModelSettingsOrmEntity {
   @PrimaryColumn({ type: 'uuid' })

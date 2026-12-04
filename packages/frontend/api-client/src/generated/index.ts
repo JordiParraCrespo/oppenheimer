@@ -2187,6 +2187,7 @@ export type {
   SessionTranscriptEntryResponseDto,
   SessionTranscriptPageResponseDto,
   SessionTranscriptPartResponseDto,
+  SessionUnattendedResponseDto,
   SessionWindowsResponseDto,
   SetActiveOrganizationData,
   SetActiveOrganizationError,

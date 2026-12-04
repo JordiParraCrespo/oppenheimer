@@ -1,0 +1,33 @@
+import { Injectable } from '@nestjs/common';
+import { OutboxService } from '@oppenheimer/backend-ddd';
+import { QUEUE_NAMES } from '@oppenheimer/shared';
+import type {
+  SessionIdleCheck,
+  SessionIdleChecksPort,
+} from '../application/session-idle-checks.port';
+
+/** The job that checks whether a live session crossed 30 minutes quiet. */
+export const CHECK_SESSION_IDLE_JOB = 'check-session-idle';
+
+/**
+ * Stages a `session-idle-checks` job on the outbox held until `at` so it
+ * survives API restarts without losing the 30-minute reminder.
+ */
+@Injectable()
+export class OutboxSessionIdleChecksAdapter implements SessionIdleChecksPort {
+  constructor(private readonly outbox: OutboxService) {}
+
+  async schedule(check: SessionIdleCheck, at: Date, correlationId: string | null): Promise<void> {
+    await this.outbox.transaction((manager) =>
+      this.outbox.stageJob(manager, {
+        queue: QUEUE_NAMES.SESSION_IDLE_CHECKS,
+        jobName: CHECK_SESSION_IDLE_JOB,
+        payload: { ...check },
+        reason: `check idle session ${check.sessionId} at activity #${check.activitySeq}`,
+        aggregateId: check.sessionId,
+        correlationId,
+        availableAt: at,
+      }),
+    );
+  }
+}

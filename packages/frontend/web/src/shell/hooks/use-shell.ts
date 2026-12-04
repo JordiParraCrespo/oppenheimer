@@ -28,6 +28,20 @@ export interface ShellConfig {
    */
   rail?: ReactNode;
   /**
+   * Destinations the phone's tab bar has no room for, at the head of the
+   * sidebar sheet on a phone (under 768px) and nowhere from 768px, where the
+   * rail holds them all. With a menu, a screen without a sidebar
+   * (`staticData.sidebar: 'none'`) still gets the sheet on a phone, holding
+   * the menu alone, so every screen reaches it.
+   */
+  menu?: ReactNode;
+  /**
+   * The primary action at the foot of the phone's drawer, a floating pill
+   * beside the account's avatar (the console's New session). From 768px the
+   * foot is the account row alone.
+   */
+  menuAction?: ReactNode;
+  /**
    * What the sidebar's top row shows, replacing the workspace avatar and name.
    *
    * The console puts its wordmark there: version 1 has one workspace per

@@ -47,14 +47,16 @@ A task ticked done stays on the day it was done. The dashed row at the foot adds
 
 A row's calendar button moves its TODO day: **Tomorrow**, or any day picked on the month it opens. A task due on the day shown, or overdue while Include overdue is on, has no such button: its deadline keeps it on the list whatever its TODO day, so change its due date in its dialog instead.
 
-**With agents**: a task on the list that an agent is working on (one of its sessions running or queued) moves to the **With agents** section under the list, with its session's state; it stays there even when it is due or overdue. Other tasks with sessions stay on the list with a mark saying why they need you, the most urgent first:
+**Agents**: a task an agent is working on (one of its sessions running or queued) stays in its place on the list and shows its session's state. Other tasks with sessions show a mark saying why they need you, the most urgent first:
 
 - **waiting on you**: one of its sessions is waiting on your answer;
 - **failed**: one of its sessions failed;
 - **ready to review**: the task is in the board's In review column;
 - **agent stopped**: its sessions have stopped (idle or finished) and the task is still In progress.
 
-A session finishing does not finish the task or move it to In review; only you do that. The count in the header and beside TODO in the sidebar is what is left on today's list, not counting the tasks with agents.
+A session finishing does not finish the task or move it to In review; only you do that. The count in the header and beside TODO in the sidebar is what is left on today's list, not counting the tasks an agent is working on.
+
+The list keeps its order: a row stays where it was first drawn until you drag it by its grip. Ticking a task, an agent starting or stopping, or a change on the board never moves it, and a task new to the day joins at the foot. The order is kept on this device, per day.
 
 ## Tasks and sessions
 

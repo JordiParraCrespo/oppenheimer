@@ -66,7 +66,7 @@
     "label": "Milestones",
     "title": "Milestones",
     "new": "New milestone",
-    "empty": "Milestones split a project into stages with a target date. Progress is the share of their tasks that are done.",
+    "empty": "Milestones split a project into stages that run from a start to an end date. Progress is the share of their tasks that are done.",
     "noTarget": "No target",
     "progress": "{{done}} / {{total}} tasks",
     "edit": "Edit {{name}}",
@@ -84,7 +84,8 @@
     "editTitle": "Edit milestone",
     "name": "Milestone",
     "namePlaceholder": "What are you aiming for?",
-    "target": "Target",
+    "start": "Start",
+    "target": "End",
     "add": "Add milestone",
     "delete": "Delete milestone",
     "deleteTitle": "Delete “{{name}}”?",
@@ -225,7 +226,6 @@
       "searchStatuses": "Search statuses"
     },
     "reorder": "Reorder {{title}}",
-    "withAgents": "With agents",
     "mark": {
       "waiting": "waiting on you",
       "failed": "failed",
