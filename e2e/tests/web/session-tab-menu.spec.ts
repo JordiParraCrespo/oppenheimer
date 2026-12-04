@@ -35,6 +35,8 @@ test("a session tab's menu offers its sidebar row's actions, for that session", 
   // The page on screen is the first session; the menu is the second's.
   await page.goto(`/sessions/${ids[0]}`);
   await expect(tab).toBeVisible();
+  // The bar is drawn again once the session answers, which shuts a menu opened before it.
+  await page.waitForLoadState('networkidle');
 
   await tab.click({ button: 'right' });
   await expect(page.getByRole('menuitem', { name: 'Close tab', exact: true })).toBeVisible();
