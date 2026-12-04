@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -160,7 +161,7 @@ func (m *usageMeter) read(path string, newLines func() lineMeter) {
 	if err != nil {
 		return
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if _, err := f.Seek(file.offset, io.SeekStart); err != nil {
 		return
 	}
@@ -169,7 +170,7 @@ func (m *usageMeter) read(path string, newLines func() lineMeter) {
 		return
 	}
 	file.offset += int64(len(chunk))
-	data := append(file.partial, chunk...)
+	data := slices.Concat(file.partial, chunk)
 	last := bytes.LastIndexByte(data, '\n')
 	if last < 0 {
 		file.partial = keepPartial(data)
