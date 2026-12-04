@@ -70,16 +70,25 @@ export {
   CardHeader,
   CardTitle,
 } from './components/card';
-export type { BarDatum, ChartSeries, DataTone, LinePoint } from './components/charts';
+export type {
+  ActivityDay,
+  BarDatum,
+  ChartSeries,
+  DataTone,
+  LinePoint,
+} from './components/charts';
 export {
+  ActivityGrid,
   AreaChart,
   BarChart,
   BarList,
   ChartHero,
   ChartLegend,
   ChartRow,
+  HourDial,
   LineChart,
   RingChart,
+  WeekBars,
 } from './components/charts';
 export type { ProposedPlanLabels, SubagentState } from './components/chat-cards';
 export {

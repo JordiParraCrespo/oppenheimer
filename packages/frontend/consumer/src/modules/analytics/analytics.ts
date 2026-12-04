@@ -4,6 +4,8 @@ export interface AnalyticsQuery {
   to: string;
   timeZone: string;
   projectId?: string;
+  /** Whether to read the range before too, for the changes; on unless `false`. */
+  compare?: boolean;
 }
 
 /**
@@ -79,6 +81,8 @@ export interface Analytics {
   attendedByDay: number[];
   tokensByDay: number[];
   costByDay: number[];
+  /** The agents' messages by clock hour, 24 entries from midnight, in the reader's zone. */
+  messagesByHour: number[];
   unpricedModels: string[];
   models: AnalyticsModel[];
   tools: AnalyticsTool[];

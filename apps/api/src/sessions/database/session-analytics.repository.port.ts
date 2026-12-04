@@ -35,6 +35,8 @@ export interface SessionTokenHour extends SessionKey {
   hourStart: number;
   /** The day that hour starts in, `YYYY-MM-DD`, in the range's zone. */
   day: string;
+  /** The clock hour that hour starts in, 0 to 23, in the range's zone (15 for 15:30). */
+  hourOfDay: number;
   model: string;
   messages: number;
   inputTokens: number;

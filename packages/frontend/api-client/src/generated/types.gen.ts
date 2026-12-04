@@ -4144,6 +4144,10 @@ export type AnalyticsResponseDto = {
      */
     costByDay: Array<number>;
     /**
+     * The agents' messages by the clock hour they were written in: 24 entries, 0 to 23, in the range's timezone.
+     */
+    messagesByHour: Array<number>;
+    /**
      * Models whose tokens have no price, for the price table to learn.
      */
     unpricedModels: Array<string>;

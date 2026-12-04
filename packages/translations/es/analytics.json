@@ -30,7 +30,9 @@
     "planUnknownDetail": "Solo cuentan las cuentas cuyo agente informa de sus límites del plan",
     "tools": "Llamadas a herramientas",
     "vsPrevious": "frente al periodo anterior",
-    "noPrevious": "Nada con lo que comparar"
+    "noPrevious": "Nada con lo que comparar",
+    "tokens": "Tokens",
+    "messages": "Mensajes"
   },
   "time": {
     "title": "Tiempo por día",
@@ -52,7 +54,12 @@
     "sessions_other": "{{count}} sesiones",
     "noPrice": "sin precio",
     "unpriced": "Sin precio para {{models}}. Sus tokens cuentan; su coste queda fuera.",
-    "none": "No se han enviado tokens en este periodo."
+    "none": "No se han enviado tokens en este periodo.",
+    "share": "Reparto de tokens",
+    "ringLabel_one": "modelo",
+    "ringLabel_many": "modelos",
+    "ringLabel_other": "modelos",
+    "rankDetail": "{{share}} % · {{tokens}}"
   },
   "tools": {
     "title": "Herramientas",
@@ -77,5 +84,31 @@
     "unnamedSession": "Sesión sin nombre",
     "noTasks": "Ninguna sesión de este periodo pertenece a una tarea.",
     "truncated": "Se muestran las {{count}} sesiones más atendidas. Los totales de arriba las cuentan todas."
+  },
+  "activity": {
+    "title": "Actividad",
+    "meta": "{{tokens}} tokens en los últimos 12 meses",
+    "longest": "Racha más larga",
+    "current": "Racha actual",
+    "activeDays": "Días con actividad",
+    "days_one": "{{count}} día",
+    "days_many": "{{count}} días",
+    "days_other": "{{count}} días",
+    "less": "Menos",
+    "more": "Más",
+    "gridLabel": "Tokens por día en los últimos 12 meses, de lunes a domingo por semana",
+    "dayLabel": "{{date}}: {{tokens}} tokens, {{time}} de atención",
+    "weeks_one": "{{count}} semana con actividad",
+    "weeks_many": "{{count}} semanas con actividad",
+    "weeks_other": "{{count}} semanas con actividad",
+    "weeksLabel": "Tokens por semana en los últimos 12 meses",
+    "weekLabel": "Semana del {{date}}: {{tokens}} tokens",
+    "loadFailed": "No se han podido cargar los últimos 12 meses."
+  },
+  "hours": {
+    "title": "Mensajes por hora",
+    "busiest": "hora con más actividad",
+    "none": "No hay mensajes en este periodo.",
+    "label": "Mensajes por hora del día; la de más actividad es {{hour}}"
   }
 }

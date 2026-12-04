@@ -30,7 +30,9 @@
     "planUnknownDetail": "Only accounts whose agent reports its plan limits count here",
     "tools": "Tool calls",
     "vsPrevious": "against the range before",
-    "noPrevious": "Nothing to compare with"
+    "noPrevious": "Nothing to compare with",
+    "tokens": "Tokens",
+    "messages": "Messages"
   },
   "time": {
     "title": "Time by day",
@@ -50,7 +52,11 @@
     "sessions_other": "{{count}} sessions",
     "noPrice": "no price",
     "unpriced": "No price for {{models}}. Their tokens count; their cost is left out.",
-    "none": "No tokens reported in this range."
+    "none": "No tokens reported in this range.",
+    "share": "Share of tokens",
+    "ringLabel_one": "model",
+    "ringLabel_other": "models",
+    "rankDetail": "{{share}}% · {{tokens}}"
   },
   "tools": {
     "title": "Tools",
@@ -74,5 +80,29 @@
     "unnamedSession": "Unnamed session",
     "noTasks": "No session in this range belongs to a task.",
     "truncated": "Showing the {{count}} most attended sessions. The totals above count them all."
+  },
+  "activity": {
+    "title": "Activity",
+    "meta": "{{tokens}} tokens in the last 12 months",
+    "longest": "Longest streak",
+    "current": "Current streak",
+    "activeDays": "Active days",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "less": "Less",
+    "more": "More",
+    "gridLabel": "Tokens per day over the last 12 months, Monday to Sunday by week",
+    "dayLabel": "{{date}}: {{tokens}} tokens, {{time}} attended",
+    "weeks_one": "{{count}} active week",
+    "weeks_other": "{{count}} active weeks",
+    "weeksLabel": "Tokens per week over the last 12 months",
+    "weekLabel": "Week of {{date}}: {{tokens}} tokens",
+    "loadFailed": "Could not load the last 12 months."
+  },
+  "hours": {
+    "title": "Messages by hour",
+    "busiest": "busiest hour",
+    "none": "No messages in this range.",
+    "label": "Messages by hour of the day; the busiest is {{hour}}"
   }
 }

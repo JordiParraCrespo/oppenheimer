@@ -46,6 +46,7 @@ export class AnalyticsMapper {
     dto.attendedByDay = period.attendedByDay;
     dto.tokensByDay = period.tokensByDay;
     dto.costByDay = period.costByDay.map(round2);
+    dto.messagesByHour = period.messagesByHour;
     dto.unpricedModels = period.unpricedModels;
     dto.models = period.models.map((model) => ({
       ...model,

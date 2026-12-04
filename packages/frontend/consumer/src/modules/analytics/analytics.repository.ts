@@ -32,6 +32,7 @@ function toAnalytics(data: AnalyticsResponseDto): Analytics {
     attendedByDay: data.attendedByDay,
     tokensByDay: data.tokensByDay,
     costByDay: data.costByDay,
+    messagesByHour: data.messagesByHour,
     unpricedModels: data.unpricedModels,
     models: data.models.map((row) => ({ ...row, costUsd: row.costUsd ?? null })),
     tools: data.tools.map((row) => ({
@@ -64,13 +65,13 @@ function toAnalytics(data: AnalyticsResponseDto): Analytics {
   };
 }
 
-/** Analytics' one read: a range of the reader's days, against the range before it. */
+/** Analytics' one read: a range of the reader's days, against the range before it unless asked not to. */
 @injectable()
 export class AnalyticsRepository {
-  find(query: AnalyticsQuery): Promise<Analytics> {
+  find({ compare = true, ...range }: AnalyticsQuery): Promise<Analytics> {
     return callApi(AnalyticsErrors.FETCH_FAILED, async (api) => {
       const data = await api.body(
-        heyApiSdk.findAnalytics({ query: { ...query, compare: 'true' } }),
+        heyApiSdk.findAnalytics({ query: compare ? { ...range, compare: 'true' } : range }),
       );
       return toAnalytics(data);
     });

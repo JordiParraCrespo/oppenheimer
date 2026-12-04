@@ -20,6 +20,8 @@ export interface AttentionDay extends Measured {
 export interface TokenHour extends Measured {
   hourStart: number;
   day: string;
+  /** The clock hour it starts in, 0 to 23, in the range's zone. */
+  hourOfDay: number;
   model: string;
   messages: number;
   inputTokens: number;
@@ -103,6 +105,8 @@ export interface AnalyticsPeriod {
   attendedByDay: number[];
   tokensByDay: number[];
   costByDay: number[];
+  /** The agents' messages by the clock hour they were written in, 0 to 23, in the range's zone. */
+  messagesByHour: number[];
   models: AnalyticsModel[];
   tools: AnalyticsTool[];
   unpricedModels: string[];
@@ -177,6 +181,7 @@ export function analyticsPeriod(
 
   const tokensByDay = zeros();
   const costByDay = zeros();
+  const messagesByHour = Array.from({ length: 24 }, () => 0);
   const models = new Map<string, AnalyticsModel & { sessionIds: Set<string>; priced: boolean }>();
   const unpriced = new Set<string>();
   for (const { row, cost } of priced.filter(({ row }) => inProject(row))) {
@@ -218,6 +223,7 @@ export function analyticsPeriod(
     tokensByDay[i] = (tokensByDay[i] ?? 0) + tokens;
     model.tokensByDay[i] = (model.tokensByDay[i] ?? 0) + tokens;
     costByDay[i] = (costByDay[i] ?? 0) + (cost ?? 0);
+    messagesByHour[row.hourOfDay] = (messagesByHour[row.hourOfDay] ?? 0) + row.messages;
   }
 
   const tools = new Map<string, AnalyticsTool>();
@@ -258,6 +264,7 @@ export function analyticsPeriod(
     attendedByDay,
     tokensByDay,
     costByDay,
+    messagesByHour,
     models: [...models.values()]
       .map(({ sessionIds, priced: _priced, ...model }) => ({ ...model, sessions: sessionIds.size }))
       .sort((a, b) => b.tokens - a.tokens || a.model.localeCompare(b.model)),

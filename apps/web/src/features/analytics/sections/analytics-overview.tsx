@@ -4,17 +4,20 @@ import { useSuspenseAnalytics } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, formatCalendarDay, useLocale } from '@oppenheimer/frontend-web';
 import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AnalyticsCards } from '../components/analytics-cards';
 import { AnalyticsCharts } from '../components/analytics-charts';
-import { AnalyticsLists } from '../components/analytics-lists';
+import { AnalyticsHero } from '../components/analytics-hero';
+import { AnalyticsModels } from '../components/analytics-models';
+import { AnalyticsTools } from '../components/analytics-tools';
 import { useAnalyticsQuery } from '../hooks/use-analytics-query';
 import { measuredAnything } from '../lib/analytics-view';
+import { AnalyticsActivity } from './analytics-activity';
 import { AnalyticsBreakdown } from './analytics-breakdown';
 import { AnalyticsHeader } from './analytics-header';
 
 /**
- * Analytics for the range: the headline cards, time and tokens by day, the
- * models and tools, and where it went by project, task or session.
+ * Analytics for the range: the headline figures, the last year's activity,
+ * the models and the busiest hour, time and tokens by day, the tools, and
+ * where it went by project, task or session.
  *
  * Read under Suspense, in the screen's `QueryState`, with the range deferred:
  * a new range renders in the background and the one on screen stays until it
@@ -41,9 +44,11 @@ export function AnalyticsOverview() {
       <ErrorAlert error={error} fallback={t('analytics.loadFailed')} />
       {measuredAnything(data) ? (
         <>
-          <AnalyticsCards data={data} locale={locale} />
+          <AnalyticsHero data={data} locale={locale} />
+          <AnalyticsActivity locale={locale} />
+          <AnalyticsModels data={data} locale={locale} />
           <AnalyticsCharts data={data} locale={locale} />
-          <AnalyticsLists data={data} locale={locale} />
+          <AnalyticsTools data={data} />
           <AnalyticsBreakdown data={data} locale={locale} />
         </>
       ) : (
