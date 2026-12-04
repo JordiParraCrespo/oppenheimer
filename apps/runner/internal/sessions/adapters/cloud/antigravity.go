@@ -109,11 +109,14 @@ func (s AntigravityStarter) Start(ctx context.Context, args []string) (Started, 
 	}
 
 	run, err := s.attach(ctx, dir, args, nil)
-	if projectMissing.MatchString(strings.ReplaceAll(clean(run.raw), task, "")) {
+	if projectMissing.MatchString(beforeTask(clean(run.raw), task)) {
 		// Found a moment ago and gone now: the task ran in the default
-		// project, which is said rather than reported as started.
+		// project, which is said rather than reported as started, with the
+		// conversation it named so it can still be found.
+		started, _ := parseConversation(run.raw)
 		return Started{}, domain.ErrRemoteStart.WithDetail(
-			"agy did not find the remote project and ran the task in this machine's default remote project: %s", lastWords(run.raw))
+			"agy did not find the remote project and sent the task to this machine's default remote project (conversation %q): %s",
+			started.ID, lastWords(run.raw))
 	}
 	if started, ok := parseConversation(run.raw); ok {
 		return started, nil
@@ -221,6 +224,17 @@ func newProjectArgs(scratch, project string, args []string, at int) (string, []s
 func named(raw string) bool {
 	_, ok := parseConversation(raw)
 	return ok
+}
+
+// beforeTask is what the CLI wrote before it echoed the task: where it says
+// which project it opened. Past the echo is the agent's own output, which can
+// say anything, so with no echo nothing is read.
+func beforeTask(transcript, task string) string {
+	at := strings.Index(transcript, task)
+	if task == "" || at < 0 {
+		return ""
+	}
+	return transcript[:at]
 }
 
 // projectOf is the remote project among the CLI's arguments and where its

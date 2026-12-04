@@ -217,7 +217,7 @@ func TestARemoteStartRefusesToMakeAProjectWhoseNameIsAPath(t *testing.T) {
 // project, and the start says so rather than reporting it as started there.
 func TestARemoteStartThatFellBackToTheDefaultProjectFails(t *testing.T) {
 	agy := fakeAgy(t, `case "$*" in
-*--prompt-interactive*) printf 'Project Not Found\r\n' ;;
+*--prompt-interactive*) printf 'Project Not Found\r\n> %s\r\n' "$4" ;;
 esac
 cat >/dev/null
 printf 'agy --remote-agent --conversation=conv_default\r\n'
@@ -226,6 +226,23 @@ printf 'agy --remote-agent --conversation=conv_default\r\n'
 		Start(context.Background(), remoteArgs)
 	if !isProblem(err, domain.ErrRemoteStart) {
 		t.Fatalf("err = %v, want %s", err, domain.ErrRemoteStart.Code)
+	}
+}
+
+// The agent's own words come after the task's echo, and a task about a
+// missing project gets answers that say so: they are not the CLI's fallback,
+// and the conversation the CLI names is the start.
+func TestARemoteStartWhoseAgentTalksAboutAMissingProjectStillStarts(t *testing.T) {
+	agy := fakeAgy(t, `case "$*" in
+*--prompt-interactive*) printf '> %s\r\nThe build says: Project not found. Checking the config.\r\n' "$4" ;;
+esac
+cat >/dev/null
+printf 'agy --remote-agent --conversation=conv_ok\r\n'
+`)
+	started, err := AntigravityStarter{Command: agy, Settle: 300 * time.Millisecond, Timeout: 10 * time.Second}.
+		Start(context.Background(), remoteArgs)
+	if err != nil || started.ID != "conv_ok" {
+		t.Fatalf("started = %+v, err = %v; want conv_ok", started, err)
 	}
 }
 
