@@ -69,7 +69,7 @@ function putNewestLines(queryClient: QueryClient, id: string, page: BotGroupChat
 /**
  * A room's lines under a Suspense `QueryState`, oldest first: the newest page,
  * with the older pages the reader scrolled up into kept under it, and which
- * members are answering now. Read again on the members' streams
+ * members are answering now. Read again on a member's stream
  * ({@link useBotGroupChatLive}).
  */
 export function useSuspenseBotGroupChatLines(id: string) {
@@ -110,73 +110,60 @@ export function useLoadOlderBotGroupChatLines(id: string) {
   return { loadOlder: load.mutate, isPending: load.isPending, error: load.error };
 }
 
-/** `live` while every member's stream is up; `down` while any is redialling or refused. */
+/** `live` while the room's stream is up; `down` while it is redialling or refused. */
 export type BotGroupChatLiveStatus = 'live' | 'down';
 
 /**
  * The room, live, while it is on screen. There is no stream of the room's
- * own: each member's bot stream says when a line is posted in a room it is
- * in (`group_chat_line`) and when its turns move (`turn`), so the room holds
- * one stream per member, opened when the room opens or its members change
- * and closed when it leaves, and reads its lines again on either, and each
- * time a stream comes back up for what the gap missed. A line posted moves
- * the room up the list, so the list is read again with it.
+ * own: every member's bot stream says when a line is posted in a room it is
+ * in (`group_chat_line`), so the room listens on its first member's, opened
+ * when the room opens or that member changes and closed when it leaves, and
+ * reads its lines again on each line and each time the stream comes back up,
+ * for what the gap missed. A line posted moves the room up the list, so the
+ * list is read again with it.
  */
 export function useBotGroupChatLive(id: string, botIds: readonly string[]): BotGroupChatLiveStatus {
   const app = useConsumerApp();
   const queryClient = useQueryClient();
-  const members = botIds.join(',');
-  const [down, setDown] = useState<{ key: string; ids: readonly string[] }>({ key: '', ids: [] });
-  const key = `${id}:${members}`;
+  // One member's stream is enough: every line posted to the room is told on
+  // every member's stream. A stream per member would hold one connection each,
+  // and over HTTP/1.1 a browser keeps six per host, so a room of five would
+  // stall every other request. Who is working comes from the workspace
+  // stream's `botTurn.changed`, which rereads the room (`workspace-events.ts`).
+  const listener = botIds[0] ?? '';
+  const [down, setDown] = useState<string | null>(null);
+  const key = `${id}:${listener}`;
 
-  // Subscribes to each member's bot stream, an outside system, while the room is open.
+  // Subscribes to one member's bot stream, an outside system, while the room is open.
   useEffect(() => {
-    const ids = members ? members.split(',') : [];
+    if (!listener) return;
     const lines = () =>
       void queryClient.invalidateQueries({ queryKey: botsKeys.groupChatLines(id) });
-    const mark = (botId: string, isDown: boolean) =>
-      setDown((current) => {
-        const was = current.key === key ? current.ids : [];
-        if (was.includes(botId) === isDown && current.key === key) return current;
-        return {
-          key,
-          ids: isDown
-            ? [...was.filter((other) => other !== botId), botId]
-            : was.filter((other) => other !== botId),
-        };
-      });
-    const offs = ids.map((botId) => {
-      const stream = app.bots.openStream(botId);
-      let up = false;
-      const offStatus = stream.onStatus((status) => {
-        const now = status === 'live';
-        if (now && !up) lines();
-        // Not up yet is not down: only a stream that dropped, or was refused, is.
-        if (now) mark(botId, false);
-        else if (up || status === 'closed') mark(botId, true);
-        up = now;
-      });
-      const offEvent = stream.onEvent((event) => {
-        if (event.type === 'group_chat_line' && event.groupChatId === id) {
-          lines();
-          void queryClient.invalidateQueries({ queryKey: botsKeys.groupChatList() });
-        } else if (event.type === 'turn') {
-          lines();
-        }
-      });
-      stream.open();
-      return () => {
-        offStatus();
-        offEvent();
-        stream.dispose();
-      };
+    const stream = app.bots.openStream(listener);
+    let up = false;
+    const offStatus = stream.onStatus((status) => {
+      const now = status === 'live';
+      if (now && !up) lines();
+      // Not up yet is not down: only a stream that dropped, or was refused, is.
+      if (now) setDown(null);
+      else if (up || status === 'closed') setDown(key);
+      up = now;
     });
+    const offEvent = stream.onEvent((event) => {
+      if (event.type === 'group_chat_line' && event.groupChatId === id) {
+        lines();
+        void queryClient.invalidateQueries({ queryKey: botsKeys.groupChatList() });
+      }
+    });
+    stream.open();
     return () => {
-      for (const off of offs) off();
+      offStatus();
+      offEvent();
+      stream.dispose();
     };
-  }, [app, queryClient, id, members, key]);
+  }, [app, queryClient, id, listener, key]);
 
-  return down.key === key && down.ids.length > 0 ? 'down' : 'live';
+  return down === key ? 'down' : 'live';
 }
 
 export interface CreateBotGroupChatVariables {

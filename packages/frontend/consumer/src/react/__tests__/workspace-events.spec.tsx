@@ -156,7 +156,7 @@ describe('useWorkspaceEvents', () => {
       botsKeys.activity(),
       botsKeys.lists(),
       botsKeys.providerList(),
-      botsKeys.groupChatList(),
+      botsKeys.groupChats(),
     ]);
 
     quiet();

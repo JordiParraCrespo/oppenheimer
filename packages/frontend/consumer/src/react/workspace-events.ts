@@ -123,9 +123,9 @@ const REFRESHES: RefreshTable = {
     { prefix: botsKeys.lists(), announcesEvery: false },
     // A turn that ends has marked its key out of credit, or cleared the mark, before it says so.
     { prefix: botsKeys.providerList(), announcesEvery: false },
-    // A member's turn in a group chat ends by posting its answer there, which
-    // moves the room up the list; the open room hears it on its members' streams.
-    { prefix: botsKeys.groupChatList(), announcesEvery: false },
+    // A member's turn in a group chat: the open room's working members and its
+    // lines, and the list, which its answer moves up.
+    { prefix: botsKeys.groupChats(), announcesEvery: false },
   ],
   // Every put and delete of the caller's marks.
   'inboxMark.changed': [{ prefix: inboxKeys.marks(), announcesEvery: true }],

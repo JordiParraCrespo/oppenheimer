@@ -20,7 +20,7 @@ import { BotGroupChatTranscript } from './bot-group-chat-transcript';
  * members, Delete); the lines, which follow the newest while the reader is
  * there; and the composer. The room and the bots its lines are drawn with
  * are read here once, for the bar, the lines and the `@` menu alike. While
- * the room is open it listens on each member's stream
+ * the room is open it listens on a member's stream
  * (`useBotGroupChatLive`), and says so over the box when that is down, so
  * a quiet room is never taken for one where nobody answered.
  */
@@ -28,7 +28,10 @@ export function BotGroupChatRoom({ groupChatId }: { groupChatId: string }) {
   const { t } = useTranslation();
   const { room, bots, error } = useSuspenseBotGroupChat(groupChatId);
   const members = groupChatMembers(room.botIds, bots);
-  const live = useBotGroupChatLive(room.id, room.botIds);
+  const live = useBotGroupChatLive(
+    room.id,
+    members.map((bot) => bot.id),
+  );
   const [dialog, setDialog] = useState<'rename' | 'members' | 'delete' | null>(null);
   const close = () => setDialog(null);
 

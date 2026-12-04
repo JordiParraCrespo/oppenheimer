@@ -216,10 +216,12 @@ async function settleBot(queryClient: QueryClient, saved: BotEntity, reorders: b
 
 /**
  * A bot that is gone: its reads are dropped rather than left stale, so nothing
- * asks the API again for it, and its row leaves the list.
+ * asks the API again for it, and its row leaves the list. The group chats it
+ * was in are read again, so an open room drops it from its members.
  */
 function dropBot(queryClient: QueryClient, id: string) {
   queryClient.removeQueries({ queryKey: botsKeys.detail(id) });
+  void queryClient.invalidateQueries({ queryKey: botsKeys.groupChats() });
   queryClient.setQueryData<BotEntity[]>(
     botsKeys.list(),
     (rows) => rows && without<BotEntity>(id)(rows),
