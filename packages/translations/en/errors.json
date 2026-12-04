@@ -140,6 +140,7 @@
     "PROFILE_CLIENT_012": "We could not send the confirmation to that address.",
     "PROFILE_CLIENT_013": "We could not delete your account. Nothing was removed.",
     "PROFILE_CLIENT_014": "We could not change Show sessions in the Claude app. It is as it was.",
+    "PROFILE_CLIENT_015": "We could not change the idle threshold. It is as it was.",
     "FLAG_001": "That feature flag does not exist.",
     "FLAG_002": "Those targeting rules are not valid for this flag.",
     "FLAG_003": "This feature is not available right now.",

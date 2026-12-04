@@ -163,6 +163,64 @@
         ]
       }
     },
+    "/api/v1/profile/attention-idle": {
+      "put": {
+        "description": "How many seconds without a key press, click or scroll before the console stops counting time on a session as attended. 15 to 600; every browser the account signs in with uses it.",
+        "operationId": "setAttentionIdle",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAttentionIdleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSettingsResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set the idle threshold for attended time",
+        "tags": [
+          "Profile"
+        ]
+      }
+    },
     "/api/v1/profile/avatar": {
       "post": {
         "operationId": "uploadAvatar",
@@ -12920,6 +12978,84 @@
           }
         ],
         "summary": "Mute a session for the caller, or unmute it",
+        "tags": [
+          "Sessions"
+        ]
+      }
+    },
+    "/api/v1/sessions/{id}/attention/{spanId}": {
+      "put": {
+        "description": "One drawing of the session's pane in a console (`spanId`, made by the client), with its seconds per hour so far: visible (`openSeconds`) and attended (`attendedSeconds`, at most the visible ones). Totals, sent again as they grow: each is kept at the greatest value sent, so a retry never counts twice. An hour must start on the hour and not after the current one.",
+        "operationId": "recordSessionAttention",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "spanId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordSessionAttentionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Recorded"
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SESSIONS_001 — Session not found, or the span is another person’s",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record the caller's time on a session",
         "tags": [
           "Sessions"
         ]
@@ -29830,6 +29966,10 @@
             "type": "boolean",
             "description": "Show sessions in the Claude app: the account's hosts start Claude Code with Remote Control"
           },
+          "attentionIdleSeconds": {
+            "type": "number",
+            "description": "Seconds without input after which the console stops counting time on a session as attended (15 to 600)"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -29847,6 +29987,7 @@
           "weeklyDigest",
           "productUpdates",
           "claudeRemoteControl",
+          "attentionIdleSeconds",
           "createdAt",
           "updatedAt"
         ]
@@ -29900,6 +30041,21 @@
         },
         "required": [
           "enabled"
+        ]
+      },
+      "SetAttentionIdleRequest": {
+        "type": "object",
+        "properties": {
+          "seconds": {
+            "type": "integer",
+            "minimum": 15,
+            "exclusiveMinimum": false,
+            "maximum": 600,
+            "exclusiveMaximum": false
+          }
+        },
+        "required": [
+          "seconds"
         ]
       },
       "ProfileResponseDto": {
@@ -34788,7 +34944,7 @@
           },
           "remoteProject": {
             "type": "string",
-            "description": "The vendor's remote project the agent runs its conversations in, with the session's terminal as their client (Antigravity's Remote Agents, `agy --remote-agent`): the session's project's name when it was created. Null runs the agent on the host.",
+            "description": "The Remote Agents project an Antigravity cloud session opened its conversation in (`agy --remote-agent --project`): the session's project's name when it was created. Null for every other session.",
             "nullable": true,
             "example": "Payments"
           }
@@ -36678,6 +36834,47 @@
         },
         "required": [
           "muted"
+        ]
+      },
+      "RecordSessionAttentionRequest": {
+        "type": "object",
+        "properties": {
+          "buckets": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 48,
+            "items": {
+              "type": "object",
+              "properties": {
+                "hourStart": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "openSeconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "exclusiveMinimum": false,
+                  "maximum": 3600,
+                  "exclusiveMaximum": false
+                },
+                "attendedSeconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "exclusiveMinimum": false,
+                  "maximum": 3600,
+                  "exclusiveMaximum": false
+                }
+              },
+              "required": [
+                "hourStart",
+                "openSeconds",
+                "attendedSeconds"
+              ]
+            }
+          }
+        },
+        "required": [
+          "buckets"
         ]
       },
       "SetSessionVisibilityRequest": {

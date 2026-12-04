@@ -39,6 +39,7 @@ export class ProfileMapper
     record.weeklyDigest = entity.weeklyDigest;
     record.productUpdates = entity.productUpdates;
     record.claudeRemoteControl = entity.claudeRemoteControl;
+    record.attentionIdleSeconds = entity.attentionIdleSeconds;
     return record;
   }
 
@@ -54,6 +55,7 @@ export class ProfileMapper
         weeklyDigest: record.weeklyDigest,
         productUpdates: record.productUpdates,
         claudeRemoteControl: record.claudeRemoteControl,
+        attentionIdleSeconds: record.attentionIdleSeconds,
       },
     });
   }
@@ -67,6 +69,7 @@ export class ProfileMapper
     dto.weeklyDigest = entity.weeklyDigest;
     dto.productUpdates = entity.productUpdates;
     dto.claudeRemoteControl = entity.claudeRemoteControl;
+    dto.attentionIdleSeconds = entity.attentionIdleSeconds;
     dto.createdAt = entity.createdAt;
     dto.updatedAt = entity.updatedAt;
     return dto;

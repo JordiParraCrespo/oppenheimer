@@ -14,6 +14,7 @@ import { SessionClosed } from '../components/session-closed';
 import { usePreviewPane } from '../hooks/use-preview-pane';
 import { useReadOnOpen } from '../hooks/use-read-on-open';
 import { useRestartOnOpen } from '../hooks/use-restart-on-open';
+import { useSessionAttention } from '../hooks/use-session-attention';
 import { useChatReading, useSessionChat } from '../hooks/use-session-chat';
 import { useClearUnreadOnOpen } from '../hooks/use-session-unread';
 import { DEFAULT_SESSION_VIEW, type PaneReading, type SessionView } from '../lib/chat-blocks';
@@ -132,6 +133,8 @@ export function SessionPane({
   useReadOnOpen(session, readOnOpen);
   // Nor the reader's own Mark as unread, where the turn is kept unread.
   useClearUnreadOnOpen(sessionId, readOnOpen);
+  // The reader's time on it, open and attended, for Analytics.
+  useSessionAttention(sessionId, readOnOpen);
   const previewTabs: PreviewTab[] = [
     ...(browserOffered ? (['browser'] as const) : []),
     ...(simulatorOffered ? (['simulator'] as const) : []),

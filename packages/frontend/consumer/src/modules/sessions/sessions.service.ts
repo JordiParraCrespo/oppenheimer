@@ -21,6 +21,7 @@ import type {
   SharedSession,
   StartCloudSessionInput,
 } from './session.entity';
+import type { AttentionBucket } from './session-attention';
 import { deriveSessionStartProgress, type SessionStartProgress } from './session-steps';
 import type { SessionsRepository } from './sessions.repository';
 import type { DeviceStream } from './stream/device-stream';
@@ -78,6 +79,15 @@ export class SessionsService {
 
   setMuted(id: string, muted: boolean): Promise<SessionEntity> {
     return this.repository.setMuted(id, muted);
+  }
+
+  recordAttention(
+    id: string,
+    spanId: string,
+    buckets: AttentionBucket[],
+    keepalive?: boolean,
+  ): Promise<void> {
+    return this.repository.recordAttention(id, spanId, buckets, keepalive);
   }
 
   acknowledgeReport(id: string): Promise<SessionEntity> {

@@ -86,6 +86,8 @@ import { RecordCloudEventsCommandHandler } from './commands/record-cloud-events/
 import { RecordCloudEventsHttpController } from './commands/record-cloud-events/record-cloud-events.http.controller';
 import { RecordCloudStatusCommandHandler } from './commands/record-cloud-status/record-cloud-status.command-handler';
 import { RecordCloudStatusHttpController } from './commands/record-cloud-status/record-cloud-status.http.controller';
+import { RecordSessionAttentionCommandHandler } from './commands/record-session-attention/record-session-attention.command-handler';
+import { RecordSessionAttentionHttpController } from './commands/record-session-attention/record-session-attention.http.controller';
 import { RecordSessionEventsCommandHandler } from './commands/record-session-events/record-session-events.command-handler';
 import { ReleaseCloudReplyCommandHandler } from './commands/release-cloud-reply/release-cloud-reply.command-handler';
 import { ReleaseCloudReplyHttpController } from './commands/release-cloud-reply/release-cloud-reply.http.controller';
@@ -125,6 +127,8 @@ import { UseHostComputerCommandHandler } from './commands/use-host-computer/use-
 import { WakeCloudSessionCommandHandler } from './commands/wake-cloud-session/wake-cloud-session.command-handler';
 import { WatchSessionTerminalCommandHandler } from './commands/watch-session-terminal/watch-session-terminal.command-handler';
 import { PlanLimitSampleOrmEntity } from './database/plan-limit-sample.orm-entity';
+import { SessionAttentionOrmEntity } from './database/session-attention.orm-entity';
+import { SessionAttentionRepository } from './database/session-attention.repository';
 import { SessionCheckoutOrmEntity } from './database/session-checkout.orm-entity';
 import { SessionCloudChatRepository } from './database/session-cloud-chat.repository';
 import { SessionCloudLineOrmEntity } from './database/session-cloud-line.orm-entity';
@@ -187,6 +191,7 @@ import { SessionTerminalWatchMapper } from './session-terminal-watch.mapper';
 import {
   CLOUD_FILES,
   RECORD_SESSION_EVENTS,
+  SESSION_ATTENTION_REPOSITORY,
   SESSION_CLOUD_CHAT_REPOSITORY,
   SESSION_IDLE_CHECKS,
   SESSION_INTERACTION,
@@ -246,6 +251,7 @@ const httpControllers = [
   FindSessionHttpController,
   RenameSessionHttpController,
   SetSessionMuteHttpController,
+  RecordSessionAttentionHttpController,
   SetSessionVisibilityHttpController,
   AcknowledgeSessionReportHttpController,
   MoveSessionHttpController,
@@ -269,6 +275,7 @@ const commandHandlers: Provider[] = [
   StartCloudSessionCommandHandler,
   RenameSessionCommandHandler,
   SetSessionMuteCommandHandler,
+  RecordSessionAttentionCommandHandler,
   SetSessionVisibilityCommandHandler,
   AcknowledgeSessionReportCommandHandler,
   MoveSessionCommandHandler,
@@ -358,6 +365,7 @@ const adapters: Provider[] = [
       SessionCloudReplyOrmEntity,
       SessionMuteOrmEntity,
       SessionTokenUsageOrmEntity,
+      SessionAttentionOrmEntity,
       SessionToolUsageOrmEntity,
       PlanLimitSampleOrmEntity,
       SessionTerminalWatchOrmEntity,
@@ -440,6 +448,7 @@ const adapters: Provider[] = [
     { provide: SESSION_SHARE_REPOSITORY, useClass: SessionShareRepository },
     { provide: SESSION_MUTE_REPOSITORY, useClass: SessionMuteRepository },
     { provide: SESSION_METER_REPOSITORY, useClass: SessionMeterRepository },
+    { provide: SESSION_ATTENTION_REPOSITORY, useClass: SessionAttentionRepository },
     { provide: SESSION_TERMINAL_WATCH_REPOSITORY, useClass: SessionTerminalWatchRepository },
     { provide: SESSION_CLOUD_CHAT_REPOSITORY, useClass: SessionCloudChatRepository },
   ],

@@ -36,6 +36,7 @@ import {
   type SharedSession,
   type StartCloudSessionInput,
 } from './session.entity';
+import type { AttentionBucket } from './session-attention';
 import { type SessionStartEntry, settlesStart, toStartEntry } from './session-steps';
 import { SessionsErrors } from './sessions.errors';
 
@@ -406,6 +407,23 @@ export class SessionsRepository {
     return callApi(SessionsErrors.MUTE_FAILED, async (api) => {
       const data = await api.body(heyApiSdk.setSessionMute({ path: { id }, body: { muted } }));
       return toEntity(data);
+    });
+  }
+
+  /**
+   * One drawing of the session's pane, its time per hour so far. `keepalive`
+   * lets the request outlive the page, for the send as the tab goes away.
+   */
+  recordAttention(
+    id: string,
+    spanId: string,
+    buckets: AttentionBucket[],
+    keepalive = false,
+  ): Promise<void> {
+    return callApi(SessionsErrors.ATTENTION_FAILED, async (api) => {
+      await api.result(
+        heyApiSdk.recordSessionAttention({ path: { id, spanId }, body: { buckets }, keepalive }),
+      );
     });
   }
 

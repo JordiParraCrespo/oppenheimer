@@ -152,9 +152,22 @@ export const updateClaudeRemoteControlSchema = z.object({
   enabled: z.boolean(),
 });
 
+/**
+ * How long a person may sit still before the console stops counting their
+ * time on a session as attended, in seconds. One value for every browser the
+ * account signs in with.
+ */
+export const ATTENTION_IDLE_SECONDS = { min: 15, max: 600, default: 60 } as const;
+
+/** The attended-time idle threshold: its own route, outside the preferences' replace. */
+export const updateAttentionIdleSchema = z.object({
+  seconds: z.number().int().min(ATTENTION_IDLE_SECONDS.min).max(ATTENTION_IDLE_SECONDS.max),
+});
+
 export const userSettingsResponseSchema = updateUserSettingsSchema.extend({
   userId: z.string().uuid(),
   claudeRemoteControl: z.boolean(),
+  attentionIdleSeconds: z.number().int(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -164,6 +177,7 @@ export type UpdateUserSettingsDto = z.infer<typeof updateUserSettingsSchema>;
 export type UserSettingsDto = UpdateUserSettingsDto;
 export type UserSettingsResponse = z.infer<typeof userSettingsResponseSchema>;
 export type UpdateClaudeRemoteControlDto = z.infer<typeof updateClaudeRemoteControlSchema>;
+export type UpdateAttentionIdleDto = z.infer<typeof updateAttentionIdleSchema>;
 export type ChangeEmailDto = z.infer<typeof changeEmailSchema>;
 export type DeleteAccountDto = z.infer<typeof deleteAccountSchema>;
 export type ChangeOwnPasswordDto = z.infer<typeof changeOwnPasswordSchema>;
