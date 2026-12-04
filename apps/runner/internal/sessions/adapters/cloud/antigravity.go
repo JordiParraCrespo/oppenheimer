@@ -23,6 +23,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -44,6 +45,12 @@ var (
 	// Agents takes, in the wordings seen in 1.5.x: no plan on the account,
 	// or the browser sign-in it asks for in a terminal.
 	googleSignedOut = regexp.MustCompile(`(?i)no licenses found|paste the authorization code|not (signed|logged) in|sign in with google`)
+	// projectMissing is the CLI saying it found no remote project by the name
+	// or id it was given and fell back to the machine's default one, in the
+	// wordings Google's docs give ("Project Not Found"; "uses this machine's
+	// default remote project instead"). A rewording only loses the early
+	// stop: the task then runs where the CLI puts it.
+	projectMissing = regexp.MustCompile(`(?i)project not found|machine'?s default remote project`)
 )
 
 // AntigravityStarter runs `agy` for a Remote Agents conversation. The zero
@@ -65,22 +72,81 @@ type AntigravityStarter struct {
 // Start opens the conversation with args, the CLI's own arguments
 // (domain.Launch.RemoteStartArgs), from a scratch directory of its own, and
 // answers with the conversation's id once the CLI has named it.
+//
+// An unknown `--project` is not refused by the CLI: it warns and runs the
+// task in the machine's default remote project, on repositories the session
+// never named. So the project is looked up first, with the CLI opened on it
+// and no task: a project it does not find is made with `--new-project`, which
+// names it after the directory it runs in, and the task goes there.
 func (s AntigravityStarter) Start(ctx context.Context, args []string) (Started, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.timeout())
 	defer cancel()
 
-	dir, err := os.MkdirTemp("", "oppenheimer-antigravity-")
+	scratch, err := os.MkdirTemp("", "oppenheimer-antigravity-")
 	if err != nil {
 		return Started{}, domain.ErrRemoteStart.WithDetail("make a directory for agy: %v", err).WithCause(err)
 	}
-	defer func() { _ = os.RemoveAll(dir) }()
+	defer func() { _ = os.RemoveAll(scratch) }()
 
+	task := taskOf(args)
+	dir := scratch
+	if project, at := projectOf(args); at >= 0 {
+		probe, err := s.attach(ctx, scratch, withoutTask(args), projectMissing.MatchString)
+		switch {
+		case probe.stopped:
+			dir, args, err = newProjectArgs(scratch, project, args, at)
+			if err != nil {
+				return Started{}, err
+			}
+		case ctx.Err() != nil:
+			return Started{}, domain.ErrRemoteStart.WithDetail(
+				"agy --remote-agent did not open the remote project %q within %s: %s", project, s.timeout(), lastWords(probe.raw)).
+				WithCause(err)
+		case !named(probe.raw) && googleSignedOut.MatchString(clean(probe.raw)):
+			// Read as the run's is: only from a CLI that named nothing.
+			return Started{}, domain.ErrRemoteSignIn.WithDetail("%s", lastWords(probe.raw))
+		}
+	}
+
+	run, err := s.attach(ctx, dir, args, nil)
+	if projectMissing.MatchString(strings.ReplaceAll(clean(run.raw), task, "")) {
+		// Found a moment ago and gone now: the task ran in the default
+		// project, which is said rather than reported as started.
+		return Started{}, domain.ErrRemoteStart.WithDetail(
+			"agy did not find the remote project and ran the task in this machine's default remote project: %s", lastWords(run.raw))
+	}
+	if started, ok := parseConversation(run.raw); ok {
+		return started, nil
+	}
+	if ctx.Err() == nil {
+		return Started{}, remoteFailed(run.raw, task, err)
+	}
+	if failure := remoteFailed(run.raw, task, nil); isSignIn(failure) {
+		return Started{}, failure
+	}
+	return Started{}, domain.ErrRemoteStart.WithDetail(
+		"agy --remote-agent named no conversation within %s: %s", s.timeout(), lastWords(run.raw)).
+		WithCause(ctx.Err())
+}
+
+// attachment is what one run of the CLI wrote, and whether it was stopped
+// because stopOn saw what it waited for.
+type attachment struct {
+	raw     string
+	stopped bool
+}
+
+// attach runs the CLI with args in dir under a terminal and tells it to leave
+// once it names a conversation, goes quiet, or has been attached long enough;
+// stopOn, when given, ends it at once on what it is looking for. The error is
+// how the CLI exited, or the context's when it ran out first.
+func (s AntigravityStarter) attach(ctx context.Context, dir string, args []string, stopOn func(string) bool) (attachment, error) {
 	cmd := exec.CommandContext(ctx, s.command(), args...) //nolint:gosec // the CLI by name, and every value one argument: no shell reads them
 	cmd.Dir = dir
 	cmd.Env = os.Environ()
 	proc, term, err := startProcess(cmd)
 	if err != nil {
-		return Started{}, domain.ErrRemoteStart.WithDetail("run %s: %v", s.command(), err).WithCause(err)
+		return attachment{}, domain.ErrRemoteStart.WithDetail("run %s: %v", s.command(), err).WithCause(err)
 	}
 	defer proc.stop()
 	defer func() { _ = term.Close() }()
@@ -92,7 +158,6 @@ func (s AntigravityStarter) Start(ctx context.Context, args []string) (Started, 
 		close(copied)
 	}()
 
-	task := taskOf(args)
 	tick := time.NewTicker(100 * time.Millisecond)
 	defer tick.Stop()
 	began := time.Now()
@@ -105,15 +170,15 @@ func (s AntigravityStarter) Start(ctx context.Context, args []string) (Started, 
 			case <-copied:
 			case <-time.After(time.Second):
 			}
-			if started, ok := parseConversation(out.String()); ok {
-				return started, nil
-			}
-			return Started{}, remoteFailed(out.String(), task, proc.err)
+			return attachment{raw: out.String()}, proc.err
 		case <-tick.C:
 			// Whether the CLI is signed in is read only once it has ended
 			// without a conversation: while it runs, the transcript holds the
 			// task and the agent's words, which can say anything.
 			raw := out.String()
+			if stopOn != nil && stopOn(clean(raw)) {
+				return attachment{raw: raw, stopped: true}, nil
+			}
 			if len(raw) != lastLen {
 				lastLen, still = len(raw), time.Now()
 			}
@@ -131,17 +196,56 @@ func (s AntigravityStarter) Start(ctx context.Context, args []string) (Started, 
 				_, _ = term.Write([]byte{3, 3})
 			}
 		case <-ctx.Done():
-			if started, ok := parseConversation(out.String()); ok {
-				return started, nil
-			}
-			if failure := remoteFailed(out.String(), task, nil); isSignIn(failure) {
-				return Started{}, failure
-			}
-			return Started{}, domain.ErrRemoteStart.WithDetail(
-				"agy --remote-agent named no conversation within %s: %s", s.timeout(), lastWords(out.String())).
-				WithCause(ctx.Err())
+			return attachment{raw: out.String()}, ctx.Err()
 		}
 	}
+}
+
+// newProjectArgs is the start that makes the remote project the CLI did not
+// find: `--new-project` in place of `--project=<name>`, run from a directory
+// named project, since the CLI names a new project after its directory. A
+// name no directory can carry is refused, rather than made under another.
+func newProjectArgs(scratch, project string, args []string, at int) (string, []string, error) {
+	if project == "." || project == ".." || strings.ContainsAny(project, "/\\\x00") {
+		return "", nil, domain.ErrRemoteStart.WithDetail(
+			"there is no remote project named %q, and a directory cannot carry that name to make one: create it in Antigravity", project)
+	}
+	dir := filepath.Join(scratch, project)
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		return "", nil, domain.ErrRemoteStart.WithDetail("make a directory named %q for agy: %v", project, err).WithCause(err)
+	}
+	next := append(append(append([]string(nil), args[:at]...), "--new-project"), args[at+1:]...)
+	return dir, next, nil
+}
+
+func named(raw string) bool {
+	_, ok := parseConversation(raw)
+	return ok
+}
+
+// projectOf is the remote project among the CLI's arguments and where its
+// word is, or -1.
+func projectOf(args []string) (string, int) {
+	for i, arg := range args {
+		if name, ok := strings.CutPrefix(arg, "--project="); ok {
+			return name, i
+		}
+	}
+	return "", -1
+}
+
+// withoutTask is args with no `--prompt-interactive <task>`: the CLI opened
+// on the project, with nothing sent to it.
+func withoutTask(args []string) []string {
+	out := make([]string, 0, len(args))
+	for i := 0; i < len(args); i++ {
+		if args[i] == "--prompt-interactive" {
+			i++
+			continue
+		}
+		out = append(out, args[i])
+	}
+	return out
 }
 
 // parseConversation is the conversation the CLI named, the last one it wrote:

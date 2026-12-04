@@ -655,6 +655,26 @@ describe('CreateSessionCommandHandler', () => {
       expect(requestPayload().launch?.remoteProject).toBeNull();
     });
 
+    // A conversation in Google's cloud runs in the CLI's default mode and asks
+    // as the account's remote agent settings say, which no flag sets: a level
+    // recorded for it would show a safeguard that is not there. The same agent
+    // on a host keeps the level asked for.
+    it('records no permission level for an Antigravity cloud session', async () => {
+      links = linksWith(['session.cloud.antigravity', 'session.cloud']);
+      handler = rebuild();
+      await run({
+        agent: 'antigravity',
+        cloud: true,
+        prompt: 'fix the list',
+        launch: { permission: 'auto' },
+      });
+      expect(requestPayload().launch?.permission).toBeNull();
+
+      vi.mocked(sessions.createIfUnclaimed).mockClear();
+      await run({ agent: 'antigravity', launch: { permission: 'auto' } });
+      expect(requestPayload().launch?.permission).toBe('auto');
+    });
+
     // The levels are the model's: the runner drops one the model lacks, so the
     // record does not name a level nothing ran at.
     it('records no effort the model does not offer', async () => {

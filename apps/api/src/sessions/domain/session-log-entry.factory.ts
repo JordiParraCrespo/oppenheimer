@@ -293,13 +293,14 @@ export function launchOf(
   teleport?: string,
   remoteProject?: string,
 ): SessionLaunchFold {
+  const project = agent === 'antigravity' && remoteProject ? remoteProject : null;
   return {
     model: launch?.model ?? null,
-    permission: launchPermissionFor(agent, launch?.permission),
+    permission: launchPermissionFor(agent, launch?.permission, project),
     effort: effortLevelFor(agent, launch?.model ?? null, launch?.effort),
     environment: environment ?? null,
     teleport: teleport ?? null,
-    remoteProject: agent === 'antigravity' && remoteProject ? remoteProject : null,
+    remoteProject: project,
   };
 }
 

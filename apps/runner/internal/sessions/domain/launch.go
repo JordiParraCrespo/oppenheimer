@@ -321,16 +321,22 @@ func (l Launch) CloudArgs(agent Agent) []string {
 
 // RemoteStartArgs is the argv that starts a cloud session's conversation in
 // the agent's vendor cloud from this host (Antigravity's Remote Agents:
-// `agy --remote-agent --project=<project>`): what CloudArgs carries, the
-// catalog's remote form with project inside its word, so a name that starts
-// with a dash is never read as a flag, and the first task as the catalog's
-// prompt form. Nil when the catalog has no remote form for agent.
+// `agy --remote-agent --project=<project>`): what CloudArgs carries but the
+// permission, the catalog's remote form with project inside its word, so a
+// name that starts with a dash is never read as a flag, and the first task as
+// the catalog's prompt form. Nil when the catalog has no remote form for agent.
+//
+// No permission mode: a remote conversation always runs in the CLI's default
+// mode and asks as the account's remote agent settings say, which no flag
+// sets, so a mode sent would claim a safeguard that is not there.
 func (l Launch) RemoteStartArgs(agent Agent, project string) []string {
 	m, ok := launchCatalog[agent.CatalogID()]
 	if !ok || m.remote == nil || project == "" {
 		return nil
 	}
-	args := append(l.CloudArgs(agent), substituteWithin(m.remote, "<project>", project)...)
+	local := l
+	local.Permission = ""
+	args := append(local.CloudArgs(agent), substituteWithin(m.remote, "<project>", project)...)
 	if l.Prompt != "" && m.prompt != nil {
 		args = append(args, substituteWithin(m.prompt, "<prompt>", l.Prompt)...)
 	}

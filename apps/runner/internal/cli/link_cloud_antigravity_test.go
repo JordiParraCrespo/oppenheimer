@@ -56,7 +56,7 @@ func TestAnAntigravityCloudCreateOpensTheConversationInItsProject(t *testing.T) 
 	h, agy, sent := newAntigravityHarness(t)
 	h.createCloud(context.Background(), antigravityCreate("Payments"))
 
-	want := []string{"--model", "gemini-4-neon", "--mode", "auto", "--remote-agent", "--project=Payments", "--prompt-interactive", "Fix the wallet list"}
+	want := []string{"--model", "gemini-4-neon", "--remote-agent", "--project=Payments", "--prompt-interactive", "Fix the wallet list"}
 	if len(agy.starts) != 1 || !reflect.DeepEqual(agy.starts[0], want) {
 		t.Fatalf("starts = %q, want %q", agy.starts, want)
 	}

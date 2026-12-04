@@ -397,22 +397,40 @@ export function launchControlsFor(agent: CodingAgentId): LaunchControls {
 export type EffortPicks = Partial<Record<CodingAgentId, string>>;
 
 /**
+ * Whether the draft's session is launched at a permission level the person
+ * picks. The blank terminal takes none, nor does a vendor's cloud agent, which
+ * runs under the vendor's rules, nor Antigravity in Google's cloud: a remote
+ * conversation asks as the account's Remote Agents settings say, and no flag
+ * sets them.
+ */
+export function takesPermission(draft: {
+  where?: SessionPlace;
+  cloudProvider?: CloudAgentProviderId | null;
+  agent: CodingAgentId;
+}): boolean {
+  if (draft.cloudProvider) return false;
+  if (draft.where === 'cloud' && draft.agent === 'antigravity') return false;
+  return launchControlsFor(draft.agent).permission;
+}
+
+/**
  * The foot row as `POST /sessions` takes it: only the controls this agent and
  * model have. A level the composer still holds from the last agent is dropped
  * rather than sent, so a blank terminal records no permission at all, and an
  * effort nobody picked is left to the CLI.
  */
 export function toLaunchInput(draft: {
+  where?: SessionPlace;
+  cloudProvider?: CloudAgentProviderId | null;
   agent: CodingAgentId;
   model: string | null;
   permission: SessionPermission;
   efforts: EffortPicks;
 }): CreateSessionInput['launch'] {
-  const controls = launchControlsFor(draft.agent);
   const effort = effortChoiceFor(draft.agent, draft.model, draft.efforts[draft.agent]);
   return {
     model: draft.model,
-    ...(controls.permission ? { permission: draft.permission } : {}),
+    ...(takesPermission(draft) ? { permission: draft.permission } : {}),
     ...(effort?.chosen ? { effort: effort.value } : {}),
   };
 }
@@ -511,6 +529,7 @@ export function toCreateInput(
     return {
       ...common,
       agent,
+      launch: toLaunchInput({ ...draft, agent }),
       checkouts: [first],
       cloud: true,
       ...(environment ? { codexEnvironment: environment } : {}),

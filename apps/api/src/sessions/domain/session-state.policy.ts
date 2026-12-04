@@ -440,12 +440,19 @@ export const INITIAL_SESSION_FOLD: SessionFold = {
  * null, whatever was asked, so a level cannot ride along from the last agent
  * the composer had picked. An agent this build does not know is treated as one
  * with approvals: `ask` is the safe reading of a session it cannot explain.
+ *
+ * An Antigravity conversation in Google's cloud (one with a remote project)
+ * records none either: it runs in the CLI's default mode and asks as the
+ * account's remote agent settings say, which no flag sets, so a level shown
+ * for it would claim a safeguard that is not there.
  */
 export function launchPermissionFor(
   agent: string | null,
   requested: string | null | undefined,
+  remoteProject?: string | null,
 ): SessionPermissionDto | null {
   if (agent && isCodingAgentId(agent) && !CODING_AGENTS[agent].launch.permission) return null;
+  if (agent === 'antigravity' && remoteProject) return null;
   // A vendor's agent runs under the vendor's rules: there is no level to record.
   if ((CLOUD_AGENT_IDS as readonly (string | null)[]).includes(agent)) return null;
   return SESSION_PERMISSIONS.includes(requested as SessionPermissionDto)
@@ -483,7 +490,11 @@ function launchOf(payload: unknown): SessionLaunchFold | null {
   const model = stringField(launch, 'model');
   return {
     model,
-    permission: launchPermissionFor(agent, stringField(launch, 'permission')),
+    permission: launchPermissionFor(
+      agent,
+      stringField(launch, 'permission'),
+      stringField(launch, 'remoteProject'),
+    ),
     // The same rule the create applied (`effortLevelFor`), so a replay of the
     // log records exactly what the create did.
     effort: effortLevelFor(agent, model, stringField(launch, 'effort')),

@@ -131,6 +131,24 @@ describe('toCreateInput', () => {
     expect(input).not.toHaveProperty('folder');
   });
 
+  // Google's cloud asks as the account's Remote Agents settings say: a level
+  // sent for it would be recorded as a safeguard that is not there. The same
+  // agent on the host keeps the level picked.
+  it('sends an Antigravity cloud session with no permission, and a host one with it', () => {
+    const cloud = toCreateInput(
+      { ...draft, where: 'cloud', agent: 'antigravity', model: null, permission: 'auto' },
+      { prompt: 'Fix it', attachmentIds: [] },
+    );
+    expect(cloud).toMatchObject({ agent: 'antigravity', cloud: true });
+    expect(cloud?.launch).not.toHaveProperty('permission');
+
+    const host = toCreateInput(
+      { ...draft, agent: 'antigravity', model: null, permission: 'auto' },
+      { prompt: 'Fix it', attachmentIds: [] },
+    );
+    expect(host?.launch).toMatchObject({ permission: 'auto' });
+  });
+
   it('sends no cloud session without a task: the cloud starts from one', () => {
     expect(
       toCreateInput({ ...draft, where: 'cloud' }, { prompt: '', attachmentIds: [] }),

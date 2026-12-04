@@ -763,7 +763,7 @@ first draft, a **Google cloud** chip that ran `agy --remote-agent` inside a
 host session's terminal, was dropped at the owner's word before it merged:
 a cloud session is a place, not a mode of a host session.
 
-- **The start.** The runner runs `agy --model … --mode … --remote-agent
+- **The start.** The runner runs `agy --model … --remote-agent
   --project=<name> --prompt-interactive <task>` in a scratch directory under
   a terminal (Remote Agents has no print mode), waits for the client to name
   the conversation or go quiet, sends it end of input, and reads the
@@ -774,8 +774,22 @@ a cloud session is a place, not a mode of a host session.
   project holds.
 - **The remote project is named after the session's project**, fixed at the
   create (`launchRemoteProject`) and sent as `launch.remote.project`. A missing
-  one is to be created, as the owner decided; whether `--project=<name>` does
-  that on its own is the first thing the live check settles.
+  one is created, as the owner decided. `--project=<name>` does not do it: per
+  Google's docs an unknown name warns "Project Not Found" and runs in the
+  machine's default remote project, on repositories nobody named (Codex's
+  review, 2026-12-04). So the runner first opens `agy --remote-agent
+  --project=<name>` with no task; when it says the project is missing, the
+  task is not sent there, and the start runs `--new-project` from a directory
+  named after the project, which names the new one. A name no directory can
+  carry (one with a `/`) is refused with `SESS_024`, and a start whose own
+  run still warns is reported as `SESS_024`, never as started.
+- **No permission level** (2026-12-04, Codex's review). A remote conversation
+  always runs in the CLI's default mode and asks as the account's Remote
+  Agents settings say (Google's default preset proceeds on its own); no flag
+  sets it per conversation. So the runner sends no `--mode`, the API records
+  no level for the session, and New session hides the Ask/Auto menu, as it
+  does for a vendor's cloud; approvals are set in Antigravity's Remote Agents
+  settings.
 - **Where it is followed.** Antigravity names no web page per conversation,
   so the session links to antigravity.google.com, and its command is
   `agy --remote-agent --conversation=<id>`, run on the host that started it.

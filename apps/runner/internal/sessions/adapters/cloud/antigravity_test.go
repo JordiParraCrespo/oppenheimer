@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -77,14 +78,14 @@ sleep 60
 }
 
 func TestARemoteStartThatEndsWithoutAConversationFailsInTheCLIsWords(t *testing.T) {
-	agy := fakeAgy(t, `echo 'Error: project not found: Payments'; exit 1
+	agy := fakeAgy(t, `echo 'Error: quota exhausted for this account'; exit 1
 `)
 	_, err := AntigravityStarter{Command: agy, Timeout: 10 * time.Second}.Start(context.Background(), remoteArgs)
 	var p *problem.Error
 	if !errors.As(err, &p) || p.Code != domain.ErrRemoteStart.Code {
 		t.Fatalf("err = %v, want %s", err, domain.ErrRemoteStart.Code)
 	}
-	if p.Detail != "Error: project not found: Payments" {
+	if p.Detail != "Error: quota exhausted for this account" {
 		t.Fatalf("detail = %q", p.Detail)
 	}
 }
@@ -135,6 +136,96 @@ printf 'agy --remote-agent --conversation=conv_7\r\n'
 		Start(context.Background(), remoteArgs)
 	if err != nil || started.ID != "conv_7" {
 		t.Fatalf("started = %+v, err = %v; want conv_7", started, err)
+	}
+}
+
+// loggedAgy is a stand-in that writes each run's directory name and
+// arguments to a log, one line a run, then runs script.
+func loggedAgy(t *testing.T, script string) (string, string) {
+	t.Helper()
+	log := filepath.Join(t.TempDir(), "runs")
+	return fakeAgy(t, `printf '%s %s\n' "$(basename "$PWD")" "$*" >>`+log+"\n"+script), log
+}
+
+func runsOf(t *testing.T, log string) []string {
+	t.Helper()
+	b, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Split(strings.TrimSpace(string(b)), "\n")
+}
+
+// An unknown project is not refused by the CLI: it warns and runs the task
+// in the machine's default project, on repositories nobody named. The task
+// is never sent there; the project is made, named after its directory, and
+// the task goes to it.
+func TestARemoteStartMakesTheProjectTheCLIDoesNotFind(t *testing.T) {
+	agy, log := loggedAgy(t, `case "$*" in
+*--project=*) printf 'Warning: Project Not Found. Using this machine\047s default remote project instead.\r\n'; cat >/dev/null; exit 0 ;;
+esac
+cat >/dev/null
+printf 'agy --remote-agent --conversation=conv_new\r\n'
+`)
+	started, err := AntigravityStarter{Command: agy, Settle: 300 * time.Millisecond, Timeout: 10 * time.Second}.
+		Start(context.Background(), remoteArgs)
+	if err != nil || started.ID != "conv_new" {
+		t.Fatalf("started = %+v, err = %v; want conv_new", started, err)
+	}
+	runs := runsOf(t, log)
+	if len(runs) != 2 || strings.Contains(runs[0], "Fix the login") {
+		t.Fatalf("runs = %q, want a probe without the task, then the start", runs)
+	}
+	if runs[1] != "Payments --remote-agent --new-project --prompt-interactive Fix the login" {
+		t.Fatalf("start = %q, want the task sent to a new project named Payments", runs[1])
+	}
+}
+
+func TestARemoteStartSendsTheTaskToAProjectTheCLIFinds(t *testing.T) {
+	agy, log := loggedAgy(t, `cat >/dev/null
+printf 'agy --remote-agent --conversation=conv_9\r\n'
+`)
+	started, err := AntigravityStarter{Command: agy, Settle: 300 * time.Millisecond, Timeout: 10 * time.Second}.
+		Start(context.Background(), remoteArgs)
+	if err != nil || started.ID != "conv_9" {
+		t.Fatalf("started = %+v, err = %v; want conv_9", started, err)
+	}
+	runs := runsOf(t, log)
+	if len(runs) != 2 || !strings.HasSuffix(runs[1], "--remote-agent --project=Payments --prompt-interactive Fix the login") {
+		t.Fatalf("runs = %q, want the task sent to Payments", runs)
+	}
+}
+
+// A project name no directory can carry cannot be made with --new-project;
+// the start is refused rather than made under another name, or in the
+// default project.
+func TestARemoteStartRefusesToMakeAProjectWhoseNameIsAPath(t *testing.T) {
+	agy, log := loggedAgy(t, `printf 'Project Not Found\r\n'; cat >/dev/null
+`)
+	args := []string{"--remote-agent", "--project=team/payments", "--prompt-interactive", "Fix the login"}
+	_, err := AntigravityStarter{Command: agy, Settle: 300 * time.Millisecond, Timeout: 10 * time.Second}.
+		Start(context.Background(), args)
+	if !isProblem(err, domain.ErrRemoteStart) {
+		t.Fatalf("err = %v, want %s", err, domain.ErrRemoteStart.Code)
+	}
+	if runs := runsOf(t, log); len(runs) != 1 {
+		t.Fatalf("runs = %q, want only the probe", runs)
+	}
+}
+
+// Found by the probe and gone by the start: the task ran in the default
+// project, and the start says so rather than reporting it as started there.
+func TestARemoteStartThatFellBackToTheDefaultProjectFails(t *testing.T) {
+	agy := fakeAgy(t, `case "$*" in
+*--prompt-interactive*) printf 'Project Not Found\r\n' ;;
+esac
+cat >/dev/null
+printf 'agy --remote-agent --conversation=conv_default\r\n'
+`)
+	_, err := AntigravityStarter{Command: agy, Settle: 300 * time.Millisecond, Timeout: 10 * time.Second}.
+		Start(context.Background(), remoteArgs)
+	if !isProblem(err, domain.ErrRemoteStart) {
+		t.Fatalf("err = %v, want %s", err, domain.ErrRemoteStart.Code)
 	}
 }
 

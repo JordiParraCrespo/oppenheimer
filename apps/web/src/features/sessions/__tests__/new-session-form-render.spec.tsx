@@ -330,9 +330,11 @@ describe('NewSessionForm', () => {
   });
 
   /** An agent switch decides which foot controls exist, so those two redraw. */
-  it('renders the engine and the agent-dependent controls when the agent changes', () => {
+  // The permission chip watches only whether it draws its menu, which both
+  // agents do: it redraws when that answer changes, not on every agent pick.
+  it('renders the engine alone when the agent changes and the permission menu stays', () => {
     fireEvent.click(screen.getByRole('button', { name: 'agent' }));
-    expect(rendered()).toEqual(['agent', 'permission']);
+    expect(rendered()).toEqual(['agent']);
   });
 
   /** The project chip reads the hosts for its prefill at pick time, not by subscribing. */
