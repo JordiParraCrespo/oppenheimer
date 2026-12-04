@@ -121,12 +121,12 @@ describe('sessions: analytics reads (integration)', () => {
     await tool('Bash', 'agent-1.jsonl', 2, null);
     await tool('Read', 'main.jsonl', 3, null);
 
-    const sample = (org: string, window: string, at: string, used: number) =>
+    const sample = (org: string, window: string, at: string, used: number, resetsAt?: string) =>
       dataSource.query(
         `INSERT INTO "plan_limit_sample"
-           ("hostId", "agent", "window", "observedAt", "organizationId", "usedPercent")
-         VALUES ($1, 'claude-code', $2, $3, $4, $5)`,
-        [hostId, window, at, org, used],
+           ("hostId", "agent", "window", "observedAt", "organizationId", "usedPercent", "resetsAt")
+         VALUES ($1, 'claude-code', $2, $3, $4, $5, $6)`,
+        [hostId, window, at, org, used, resetsAt ?? null],
       );
     // Before the range: only the last of each window's readings in the week before counts.
     await sample(organizationId, 'seven_day', '2026-11-20T10:00:00Z', 1);
@@ -134,7 +134,7 @@ describe('sessions: analytics reads (integration)', () => {
     await sample(organizationId, 'seven_day', '2026-12-03T12:00:00Z', 6);
     await sample(organizationId, 'five_hour', '2026-12-03T17:00:00Z', 40);
     // In it, and after it.
-    await sample(organizationId, 'seven_day', '2026-12-04T10:00:00Z', 9.5);
+    await sample(organizationId, 'seven_day', '2026-12-04T10:00:00Z', 9.5, '2026-12-08T00:00:00Z');
     await sample(organizationId, 'seven_day', '2026-12-04T19:00:00Z', 12);
   }, 180000);
 
@@ -192,11 +192,16 @@ describe('sessions: analytics reads (integration)', () => {
   it("reads the range's plan readings after the last of each window in the week before", async () => {
     const rows = await reader.planReadings(range);
     expect(
-      rows.map(({ window, observedAt, usedPercent }) => [window, observedAt, usedPercent]),
+      rows.map(({ window, observedAt, usedPercent, resetsAt }) => [
+        window,
+        observedAt,
+        usedPercent,
+        resetsAt,
+      ]),
     ).toEqual([
-      ['seven_day', Date.parse('2026-12-03T12:00:00Z'), 6],
-      ['five_hour', Date.parse('2026-12-03T17:00:00Z'), 40],
-      ['seven_day', Date.parse('2026-12-04T10:00:00Z'), 9.5],
+      ['seven_day', Date.parse('2026-12-03T12:00:00Z'), 6, null],
+      ['five_hour', Date.parse('2026-12-03T17:00:00Z'), 40, null],
+      ['seven_day', Date.parse('2026-12-04T10:00:00Z'), 9.5, Date.parse('2026-12-08T00:00:00Z')],
     ]);
   });
 

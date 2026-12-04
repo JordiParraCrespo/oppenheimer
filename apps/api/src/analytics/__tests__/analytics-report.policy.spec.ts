@@ -58,6 +58,7 @@ const reading = (iso: string, usedPercent: number): PlanReading => ({
   window: 'seven_day',
   observedAt: at(iso),
   usedPercent,
+  resetsAt: null,
 });
 
 function sources(over: Partial<AnalyticsSources> = {}): AnalyticsSources {
@@ -104,9 +105,11 @@ describe('analyticsPeriod', () => {
       DAYS,
       null,
     );
-    const share = new Map(period.sessions.map((row) => [row.sessionId, row.sevenDayPercent]));
-    expect(share.get('s1')).toBe(0);
-    expect(share.get('s3')).toBeNull();
+    const byId = new Map(period.sessions.map((row) => [row.sessionId, row]));
+    expect(byId.get('s1')?.sevenDayPercent).toBe(0);
+    expect(byId.get('s3')?.sevenDayPercent).toBeNull();
+    // Only the weekly window was read: the 5-hour one is unknown, not 0.
+    expect(byId.get('s1')?.fiveHourPercent).toBeNull();
   });
 
   // A model the price table lacks is "no price", never $0: its tokens count,

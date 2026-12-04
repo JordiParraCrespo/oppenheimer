@@ -10,6 +10,7 @@ const sample = (iso: string, usedPercent: number, over: Partial<PlanSample> = {}
   window: 'seven_day',
   observedAt: at(iso),
   usedPercent,
+  resetsAt: null,
   ...over,
 });
 
@@ -29,6 +30,40 @@ const work = (
 });
 
 describe('planShares', () => {
+  // Every session on a host writes the account's readings, and an idle one
+  // can write the lower figure it last heard. Regression: 60, 60.5, a stale
+  // 55, 61 read the 55 as a reset and charged 61 points for a week that
+  // moved 1.
+  it('reads a lower figure of the same window as stale, not as a reset', () => {
+    const week = { resetsAt: at('2026-12-08T00:00:00Z') };
+    const shares = planShares(
+      [
+        sample('2026-12-04T10:05:00Z', 60, week),
+        sample('2026-12-04T10:15:00Z', 60.5, week),
+        sample('2026-12-04T10:25:00Z', 55, week),
+        sample('2026-12-04T10:35:00Z', 61, week),
+      ],
+      [work('a', '2026-12-04T10:00:00Z', 1), work('b', '2026-12-04T10:00:00Z', 1)],
+      ...RANGE,
+    );
+    expect(shares.get('a')?.sevenDay).toBeCloseTo(0.5);
+    expect(shares.get('b')?.sevenDay).toBeCloseTo(0.5);
+  });
+
+  // A reset is the window's reset time moving on: what the new window reads
+  // is all spent since.
+  it('reads a drop with a later reset time as a new window', () => {
+    const shares = planShares(
+      [
+        sample('2026-12-04T10:05:00Z', 90, { resetsAt: at('2026-12-04T10:30:00Z') }),
+        sample('2026-12-04T10:45:00Z', 3, { resetsAt: at('2026-12-11T10:30:00Z') }),
+      ],
+      [work('a', '2026-12-04T10:00:00Z', 1)],
+      ...RANGE,
+    );
+    expect(shares.get('a')?.sevenDay).toBeCloseTo(3);
+  });
+
   // The window is the account's: two sessions working in one hour split its
   // rise by what each spent. Regression: each session given the whole rise,
   // so two sessions claimed twice what the week moved.

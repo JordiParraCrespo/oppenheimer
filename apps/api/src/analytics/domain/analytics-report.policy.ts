@@ -40,6 +40,7 @@ export interface PlanReading {
   window: PlanLimitWindow;
   observedAt: number;
   usedPercent: number;
+  resetsAt: number | null;
 }
 
 /** What one range's reads answered. */
@@ -135,7 +136,12 @@ export function analyticsPeriod(
     cost: costOf({ model: row.model, tokens: row }),
   }));
   const shares = planShares(sources.readings, hourlyWork(priced), sources.start, sources.end);
-  const reporting = new Set(sources.readings.map((r) => accountKey(r.hostId, r.agent)));
+  const reporting = (window: PlanLimitWindow) =>
+    new Set(
+      sources.readings.filter((r) => r.window === window).map((r) => accountKey(r.hostId, r.agent)),
+    );
+  const reportsFiveHour = reporting('five_hour');
+  const reportsSevenDay = reporting('seven_day');
 
   const sessions = new Map<
     string,
@@ -230,12 +236,13 @@ export function analyticsPeriod(
 
   const rows = [...sessions.values()].map(({ accounts, priced: anyPriced, ...session }) => {
     const share = shares.get(session.sessionId);
-    const reports = [...accounts].some((account) => reporting.has(account));
+    const reports = (accountsReporting: Set<string>) =>
+      [...accounts].some((account) => accountsReporting.has(account));
     return {
       ...session,
       costUsd: anyPriced ? session.costUsd : session.tokens > 0 ? null : 0,
-      fiveHourPercent: reports ? (share?.fiveHour ?? 0) : null,
-      sevenDayPercent: reports ? (share?.sevenDay ?? 0) : null,
+      fiveHourPercent: reports(reportsFiveHour) ? (share?.fiveHour ?? 0) : null,
+      sevenDayPercent: reports(reportsSevenDay) ? (share?.sevenDay ?? 0) : null,
     };
   });
   rows.sort(

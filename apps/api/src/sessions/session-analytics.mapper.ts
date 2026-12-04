@@ -56,6 +56,7 @@ export class SessionAnalyticsMapper {
       window: String(r.window) as PlanLimitWindow,
       observedAt: instant(r.observedAt),
       usedPercent: count(r.usedPercent),
+      resetsAt: r.resetsAt === null || r.resetsAt === undefined ? null : instant(r.resetsAt),
     };
   }
 

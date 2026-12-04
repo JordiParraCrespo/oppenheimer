@@ -24,8 +24,9 @@ export class FindAnalyticsHttpController {
 
   @Get()
   @Version('1')
-  @CheckPolicies({ action: 'read', subject: 'Session' })
-  @RequireScopes('sessions:read')
+  // Its rows name the tasks that hold each session, which `tasks:read` grants.
+  @CheckPolicies({ action: 'read', subject: 'Session' }, { action: 'read', subject: 'Task' })
+  @RequireScopes('sessions:read', 'tasks:read')
   @ApiOperation({
     summary: 'Analytics for a range',
     description:

@@ -8,6 +8,8 @@ export interface PlanSample {
   /** Epoch milliseconds. */
   observedAt: number;
   usedPercent: number;
+  /** When the window the reading is of resets, epoch milliseconds; null when the agent did not say. */
+  resetsAt: number | null;
 }
 
 /** What one session spent on one host and agent in one hour, the weight its share is split by. */
@@ -29,6 +31,8 @@ export interface PlanShare {
 }
 
 const HOUR_MS = 3_600_000;
+/** How far two readings of one window may disagree on its reset time and still be one window. */
+const RESET_SLACK_MS = 5 * 60_000;
 const WINDOW_KEY: Record<PlanLimitWindow, keyof PlanShare> = {
   five_hour: 'fiveHour',
   seven_day: 'sevenDay',
@@ -39,8 +43,11 @@ const WINDOW_KEY: Record<PlanLimitWindow, keyof PlanShare> = {
  *
  * A window is the account's, not a session's, and an account is a host and an
  * agent until accounts exist. For each, the readings of a window are taken in
- * order: a rise between two readings is that much of the window spent, and a
- * drop is a reset, after which the later reading is all spent since. A rise
+ * order: a rise above the highest reading of the window so far is that much of
+ * the window spent. Every session on the account writes readings, and an idle
+ * one can write a lower, stale figure, so a drop is a reset only when the
+ * window's reset time moved on (or, for an agent that gives none, any drop);
+ * after a reset the later reading is all spent since. A rise
  * belongs to the hour its later reading was taken in, and is split among the
  * sessions on that account that worked in that hour, by their cost at API
  * prices (by tokens when nothing in the hour has a price). The status line can
@@ -63,14 +70,13 @@ export function planShares(
   }
 
   for (const series of groupSeries(samples)) {
-    for (let i = 1; i < series.length; i++) {
-      const before = series[i - 1] as PlanSample;
-      const after = series[i] as PlanSample;
-      if (after.observedAt < from || after.observedAt >= to) continue;
-      const rise =
-        after.usedPercent < before.usedPercent
-          ? after.usedPercent
-          : after.usedPercent - before.usedPercent;
+    let level: PlanSample | undefined;
+    for (const after of series) {
+      const step = stepOf(level, after);
+      if (step.kind === 'stale') continue;
+      level = after;
+      if (!step.counted || after.observedAt < from || after.observedAt >= to) continue;
+      const rise = step.rise;
       if (rise <= 0) continue;
       const hour = Math.floor(after.observedAt / HOUR_MS) * HOUR_MS;
       const rows =
@@ -81,6 +87,29 @@ export function planShares(
     }
   }
   return shares;
+}
+
+type Step = { kind: 'stale' } | { kind: 'level'; counted: boolean; rise: number };
+
+/**
+ * What a reading says against the highest of its window so far: a new window
+ * (a reset), a rise within it, or a stale figure from a session that last read
+ * the window earlier, which moves nothing.
+ */
+function stepOf(level: PlanSample | undefined, after: PlanSample): Step {
+  if (!level) return { kind: 'level', counted: false, rise: 0 };
+  if (level.resetsAt !== null && after.resetsAt !== null) {
+    if (after.resetsAt > level.resetsAt + RESET_SLACK_MS) {
+      return { kind: 'level', counted: true, rise: after.usedPercent };
+    }
+    if (after.resetsAt < level.resetsAt - RESET_SLACK_MS) return { kind: 'stale' };
+    return after.usedPercent > level.usedPercent
+      ? { kind: 'level', counted: true, rise: after.usedPercent - level.usedPercent }
+      : { kind: 'stale' };
+  }
+  return after.usedPercent < level.usedPercent
+    ? { kind: 'level', counted: true, rise: after.usedPercent }
+    : { kind: 'level', counted: true, rise: after.usedPercent - level.usedPercent };
 }
 
 function split(

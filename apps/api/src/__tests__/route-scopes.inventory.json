@@ -57,7 +57,7 @@
   "GET /v1/admin/users": ["admin:read"],
   "GET /v1/admin/users/:id": ["admin:read"],
   "GET /v1/admin/users/:id/sessions": ["admin:read"],
-  "GET /v1/analytics": ["sessions:read"],
+  "GET /v1/analytics": ["sessions:read", "tasks:read"],
   "GET /v1/artifacts": ["artifacts:read"],
   "GET /v1/artifacts/:id": ["artifacts:read"],
   "GET /v1/authz/catalog": ["roles:read"],

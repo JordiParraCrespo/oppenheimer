@@ -94,11 +94,11 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
     // The readings in the range, and the last of each series in the week
     // before it (a week bounds the scan, and is the longest window).
     const rows: unknown[] = await this.tokens.query(
-      `(SELECT "hostId", "agent", "window", "observedAt", "usedPercent"
+      `(SELECT "hostId", "agent", "window", "observedAt", "usedPercent", "resetsAt"
           FROM "plan_limit_sample"
          WHERE "organizationId" = $1 AND "observedAt" >= ${FROM} AND "observedAt" < ${TO})
        UNION ALL
-       (SELECT DISTINCT ON ("hostId", "agent", "window") "hostId", "agent", "window", "observedAt", "usedPercent"
+       (SELECT DISTINCT ON ("hostId", "agent", "window") "hostId", "agent", "window", "observedAt", "usedPercent", "resetsAt"
           FROM "plan_limit_sample"
          WHERE "organizationId" = $1
            AND "observedAt" < ${FROM} AND "observedAt" >= ${FROM} - interval '7 days'

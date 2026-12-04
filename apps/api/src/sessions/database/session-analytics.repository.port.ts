@@ -59,6 +59,8 @@ export interface PlanLimitReading {
   /** Epoch milliseconds. */
   observedAt: number;
   usedPercent: number;
+  /** When the window resets, epoch milliseconds; null when the agent did not say. */
+  resetsAt: number | null;
 }
 
 /** A session as an analytics row names it. */
