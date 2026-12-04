@@ -272,6 +272,20 @@ reported", never 0.
 As built (2026-12-04): the range is the four presets, not a month or a
 custom range, and the session pane's Usage line below is not built yet.
 
+As redesigned (2026-12-04), at the owner's word that the first screen was
+not striking enough: it opens on four large figures (attended time,
+tokens, cost at API prices, weekly points) over a quieter row (open time,
+the 5-hour window, tool calls, messages). Then comes **Activity**, the last
+52 weeks whatever the range: tokens day by day as a grid of dots, the
+longest and current runs of active days (a day with tokens or attended
+time; the current run survives a today with nothing yet), the active days
+and a bar per week. It is a read of its own, without the comparison, so
+the range draws first. Then the three busiest models ranked with their
+agent's mark, every model's share of tokens as a ring, and the hour of the
+day the agents write the most messages in, which the read answers as
+`messagesByHour` in the reader's zone. Then time and tokens by day, the
+tools, and the table.
+
 On a session's own pane, the bar's menu gets a small **Usage** line:
 attended time, tokens, cost at API prices, plan share. That way a
 session's numbers are a click away without leaving it.
