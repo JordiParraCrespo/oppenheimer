@@ -19,13 +19,16 @@ package cloud
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
 
 // AntigravityHome is where a person follows a conversation in Remote Agents:
@@ -53,6 +56,10 @@ type AntigravityStarter struct {
 	// Settle is how long the output stays still, once the task is sent,
 	// before the client is told to leave; zero is eight seconds.
 	Settle time.Duration
+	// Attached is the longest the client is left attached before it is told
+	// to leave, however much it is still writing (a spinner, the agent's
+	// steps); zero is thirty seconds.
+	Attached time.Duration
 }
 
 // Start opens the conversation with args, the CLI's own arguments
@@ -85,10 +92,12 @@ func (s AntigravityStarter) Start(ctx context.Context, args []string) (Started, 
 		close(copied)
 	}()
 
+	task := taskOf(args)
 	tick := time.NewTicker(100 * time.Millisecond)
 	defer tick.Stop()
-	lastLen, still := 0, time.Now()
-	leaving := false
+	began := time.Now()
+	lastLen, still := 0, began
+	var leftAt time.Time
 	for {
 		select {
 		case <-proc.exited:
@@ -99,27 +108,34 @@ func (s AntigravityStarter) Start(ctx context.Context, args []string) (Started, 
 			if started, ok := parseConversation(out.String()); ok {
 				return started, nil
 			}
-			return Started{}, remoteFailed(out.String(), proc.err)
+			return Started{}, remoteFailed(out.String(), task, proc.err)
 		case <-tick.C:
+			// Whether the CLI is signed in is read only once it has ended
+			// without a conversation: while it runs, the transcript holds the
+			// task and the agent's words, which can say anything.
 			raw := out.String()
-			if googleSignedOut.MatchString(clean(raw)) {
-				return Started{}, domain.ErrRemoteSignIn.WithDetail("%s", lastWords(raw))
-			}
 			if len(raw) != lastLen {
 				lastLen, still = len(raw), time.Now()
-				continue
 			}
 			_, named := parseConversation(raw)
-			if !leaving && (named || time.Since(still) >= s.settle()) {
+			switch {
+			case leftAt.IsZero() && (named || time.Since(still) >= s.settle() || time.Since(began) >= s.attached()):
 				// End of input, twice: the first clears a line being typed,
 				// the second leaves, and the resume line follows.
-				leaving = true
-				_, _ = term.Write([]byte{4})
-				_, _ = term.Write([]byte{4})
+				leftAt = time.Now()
+				_, _ = term.Write([]byte{4, 4})
+			case !leftAt.IsZero() && time.Since(leftAt) >= s.settle():
+				// Still attached a settle later: interrupt it, which leaves
+				// the same way.
+				leftAt = time.Now()
+				_, _ = term.Write([]byte{3, 3})
 			}
 		case <-ctx.Done():
 			if started, ok := parseConversation(out.String()); ok {
 				return started, nil
+			}
+			if failure := remoteFailed(out.String(), task, nil); isSignIn(failure) {
+				return Started{}, failure
 			}
 			return Started{}, domain.ErrRemoteStart.WithDetail(
 				"agy --remote-agent named no conversation within %s: %s", s.timeout(), lastWords(out.String())).
@@ -143,15 +159,45 @@ func parseConversation(raw string) (Started, bool) {
 	return Started{ID: id, URL: AntigravityHome}, true
 }
 
-func remoteFailed(raw string, waitErr error) error {
+// remoteFailed is a start that ended without a conversation, signed out when
+// the CLI said so outside the task it was given: the task is echoed back, and
+// one about sign-in must not read as the host's.
+func remoteFailed(raw, task string, waitErr error) error {
 	detail := lastWords(raw)
 	if detail == "" && waitErr != nil {
 		detail = waitErr.Error()
 	}
-	if googleSignedOut.MatchString(clean(raw)) {
+	said := clean(raw)
+	if task != "" {
+		said = strings.ReplaceAll(said, task, "")
+	}
+	if googleSignedOut.MatchString(said) {
 		return domain.ErrRemoteSignIn.WithDetail("%s", detail)
 	}
 	return domain.ErrRemoteStart.WithDetail("%s", detail)
+}
+
+func isSignIn(err error) bool {
+	var p *problem.Error
+	return errors.As(err, &p) && p.Code == domain.ErrRemoteSignIn.Code
+}
+
+// taskOf is the task among the CLI's arguments: the word after
+// `--prompt-interactive`, or none.
+func taskOf(args []string) string {
+	for i, arg := range args {
+		if arg == "--prompt-interactive" && i+1 < len(args) {
+			return args[i+1]
+		}
+	}
+	return ""
+}
+
+func (s AntigravityStarter) attached() time.Duration {
+	if s.Attached <= 0 {
+		return 30 * time.Second
+	}
+	return s.Attached
 }
 
 func (s AntigravityStarter) command() string {

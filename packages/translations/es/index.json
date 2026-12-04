@@ -735,7 +735,9 @@
         "SESS_002": "Este host crea sesiones con un solo repositorio.",
         "SESS_010": "El entorno de Codex elegido no está en esta cuenta de ChatGPT.",
         "SESS_019": "Sin sesión en claude.ai. Ejecuta claude auth login en el host.",
-        "SESS_022": "Sin sesión en ChatGPT. Ejecuta codex login en el host."
+        "SESS_022": "Sin sesión en ChatGPT. Ejecuta codex login en el host.",
+        "SESS_024": "Antigravity no pudo iniciar la conversación en la nube de Google.",
+        "SESS_025": "Antigravity no tiene sesión en Google. Ejecuta agy en el host e inicia sesión con una cuenta de Google AI Pro o Ultra."
       },
       "help": {
         "SESS_010": {

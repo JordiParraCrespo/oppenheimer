@@ -69,7 +69,8 @@ func TestARemoteStartOnASignedOutHostFailsAsSignIn(t *testing.T) {
 	agy := fakeAgy(t, `printf 'Open this link, then paste the authorization code:\r\n'
 sleep 60
 `)
-	_, err := AntigravityStarter{Command: agy, Timeout: 10 * time.Second}.Start(context.Background(), remoteArgs)
+	_, err := AntigravityStarter{Command: agy, Settle: 300 * time.Millisecond, Timeout: 10 * time.Second}.
+		Start(context.Background(), remoteArgs)
 	if !isProblem(err, domain.ErrRemoteSignIn) {
 		t.Fatalf("err = %v, want %s", err, domain.ErrRemoteSignIn.Code)
 	}
@@ -85,6 +86,55 @@ func TestARemoteStartThatEndsWithoutAConversationFailsInTheCLIsWords(t *testing.
 	}
 	if p.Detail != "Error: project not found: Payments" {
 		t.Fatalf("detail = %q", p.Detail)
+	}
+}
+
+// The client echoes the task back, and a task about signing in is an
+// ordinary one: it must not read as the host being signed out, which would
+// fail a start whose conversation is already running at Google.
+func TestARemoteStartWhoseTaskTalksAboutSignInStillStarts(t *testing.T) {
+	agy := fakeAgy(t, `printf '> %s\r\n' "$4"
+printf 'Started <conversation://conv_42>\r\n'
+cat >/dev/null
+printf 'agy --remote-agent --conversation=conv_42\r\n'
+`)
+	args := []string{"--remote-agent", "--project=Web", "--prompt-interactive", "Show a banner to users who are not signed in"}
+	started, err := AntigravityStarter{Command: agy, Settle: 300 * time.Millisecond, Timeout: 10 * time.Second}.
+		Start(context.Background(), args)
+	if err != nil || started.ID != "conv_42" {
+		t.Fatalf("started = %+v, err = %v; want conv_42", started, err)
+	}
+}
+
+// A client that never stops writing (a spinner, the agent's steps) never
+// settles: it is told to leave once it has been attached long enough, rather
+// than killed at the timeout with its conversation running unrecorded.
+func TestARemoteStartLeavesAClientThatKeepsWriting(t *testing.T) {
+	agy := fakeAgy(t, `( while :; do printf '.'; sleep 0.05; done ) &
+writer=$!
+cat >/dev/null
+kill $writer
+printf '\r\nagy --remote-agent --conversation=conv_busy\r\n'
+`)
+	started, err := AntigravityStarter{
+		Command: agy, Settle: time.Minute, Attached: 500 * time.Millisecond, Timeout: 10 * time.Second,
+	}.Start(context.Background(), remoteArgs)
+	if err != nil || started.ID != "conv_busy" {
+		t.Fatalf("started = %+v, err = %v; want conv_busy", started, err)
+	}
+}
+
+// Until the CLI ends, a sign-in word in the agent's own output is not the
+// host's sign-in: the start goes on to the conversation the CLI names.
+func TestARemoteStartIgnoresSignInWordsWhileTheClientRuns(t *testing.T) {
+	agy := fakeAgy(t, `printf 'Checking which users are not logged in...\r\n'
+cat >/dev/null
+printf 'agy --remote-agent --conversation=conv_7\r\n'
+`)
+	started, err := AntigravityStarter{Command: agy, Settle: 300 * time.Millisecond, Timeout: 10 * time.Second}.
+		Start(context.Background(), remoteArgs)
+	if err != nil || started.ID != "conv_7" {
+		t.Fatalf("started = %+v, err = %v; want conv_7", started, err)
 	}
 }
 
