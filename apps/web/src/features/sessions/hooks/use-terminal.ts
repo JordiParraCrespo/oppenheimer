@@ -83,6 +83,10 @@ export function useTerminal(
   // nothing on it is an agent still starting, and that is not the same picture
   // as a terminal — see `onFirstOutput`.
   const [hasOutput, setHasOutput] = useState(false);
+  // Whether this stream's host has written to it: the relay says `live` once
+  // it has asked the host to attach, and input sent before the host has
+  // opened the terminal is lost. A kept picture does not count.
+  const [hostWrote, setHostWrote] = useState(false);
   // Why the stream ended, if it has; cleared by a retry that opens a new one.
   const [ended, setEnded] = useState<StreamEnd | null>(null);
   // When the link went offline, held until it is live again; the ref is what
@@ -118,9 +122,10 @@ export function useTerminal(
   const requestWindow = options.requests?.window;
 
   // Input asked of this terminal from outside it (`requestTerminal`), run
-  // once its link is live, and again whenever one is asked while it is.
+  // once its host has written to it, and again whenever one is asked after.
   useEffect(() => {
-    if (requestSession === undefined || requestWindow === undefined || status !== 'live') return;
+    if (requestSession === undefined || requestWindow === undefined) return;
+    if (status !== 'live' || !hostWrote) return;
     const run = () => {
       const input = takeTerminalInput(requestSession, requestWindow);
       if (input) streamRef.current?.send(input);
@@ -129,7 +134,7 @@ export function useTerminal(
     return onTerminalRequest((asked) => {
       if (asked === requestSession) run();
     });
-  }, [requestSession, requestWindow, status]);
+  }, [requestSession, requestWindow, status, hostWrote]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: generation is the re-run key
   useEffect(() => {
@@ -145,6 +150,7 @@ export function useTerminal(
     // A kept picture is something on screen: the waiting state has nothing
     // to say over it. The pane may be a new session's, so this is set either way.
     setHasOutput(snapshot !== undefined);
+    setHostWrote(false);
     const unmount = mountSessionTerminal(container, stream, {
       agentWindow,
       readOnly,
@@ -156,7 +162,10 @@ export function useTerminal(
       typeahead: () => typeaheadRef.current,
       // A reconnect replays the scrollback, so a session that has already run
       // answers this on its first frame and the waiting state never shows.
-      onFirstOutput: () => setHasOutput(true),
+      onFirstOutput: () => {
+        setHasOutput(true);
+        setHostWrote(true);
+      },
       onHistory: setHistory,
       // The chat over the grid says what the agent's spinner says.
       onActivity: chat ? (activity) => chat.setActivity(activity) : undefined,
