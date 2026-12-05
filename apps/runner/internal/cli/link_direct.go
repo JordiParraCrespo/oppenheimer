@@ -2,7 +2,7 @@ package cli
 
 // The direct path's handler side: the link
 // forwards a browser's offer, this file answers it and tells the attachment's
-// path (attachment_path.go) what happened. Which bytes go where is the
+// path (direct.Path) what happened. Which bytes go where is the
 // path's; this file only translates between the link, the channel and it.
 //
 // A channel that closes sends the attachment back to the link, and tmux
@@ -38,7 +38,7 @@ const attachWait = 50 * time.Millisecond
 // channel that closes under the send is the path falling back, never the PTY
 // ending: the read goes to the link instead, and the pump carries on there.
 func (h *linkHandler) sendOutput(ctx context.Context, att *attachment, bytes []byte) error {
-	if channel := att.path.output(bytes); channel != nil {
+	if channel := att.path.Output(bytes); channel != nil {
 		err := channel.Send(ctx, bytes)
 		if err == nil || ctx.Err() != nil {
 			return err
@@ -85,7 +85,7 @@ func (h *linkHandler) directOffer(m link.AttachmentDirectOffer, epoch uint64) {
 		refuse("no such attachment on this host")
 		return
 	}
-	if !att.path.offer() {
+	if !att.path.Offer() {
 		refuse("this attachment already has a direct path")
 		return
 	}
@@ -100,11 +100,11 @@ func (h *linkHandler) directOffer(m link.AttachmentDirectOffer, epoch uint64) {
 			reason = err.Error()
 		}
 		h.logger.Info("direct path refused", slog.String("attachment", att.String()), slog.Any("error", err))
-		att.path.closed()
+		att.path.Closed()
 		refuse(reason)
 		return
 	}
-	if !att.path.negotiated(peer) || h.attachmentByID(att.id) != att {
+	if !att.path.Negotiated(peer) || h.attachmentByID(att.id) != att {
 		// Detached while the answer was being gathered.
 		peer.Close()
 		return
@@ -115,7 +115,7 @@ func (h *linkHandler) directOffer(m link.AttachmentDirectOffer, epoch uint64) {
 // directOpened moves the attachment's output to ch and tells the browser
 // after which byte.
 func (h *linkHandler) directOpened(att *attachment, ch *direct.Channel) {
-	offset, ok := att.path.opened(ch)
+	offset, ok := att.path.Opened(ch)
 	if !ok || h.attachmentByID(att.id) != att {
 		ch.Close()
 		return
@@ -129,7 +129,7 @@ func (h *linkHandler) directOpened(att *attachment, ch *direct.Channel) {
 // arrived: the client is asked to repaint, and the bytes that were in flight,
 // which will never be credited, are forgotten.
 func (h *linkHandler) directClosed(att *attachment) {
-	if !att.path.closed() || h.attachmentByID(att.id) != att {
+	if !att.path.Closed() || h.attachmentByID(att.id) != att {
 		return
 	}
 	h.logger.Info("direct path closed; attachment back on the link", slog.String("attachment", att.String()))
@@ -148,7 +148,7 @@ func (h *linkHandler) directInput(att *attachment, bytes []byte) {
 		return
 	}
 	frame := append([]byte(nil), bytes...)
-	if !att.path.channelInput(frame, directHeld, h.inputQueue(att)) && h.release(att) {
+	if !att.path.ChannelInput(frame, directHeld, h.inputQueue(att)) && h.release(att) {
 		go h.closeAttachment(att, "direct input outran the relay")
 	}
 }
@@ -156,11 +156,11 @@ func (h *linkHandler) directInput(att *attachment, bytes []byte) {
 // directInputOffset records where the browser's input moved to the channel.
 func (h *linkHandler) directInputOffset(m link.AttachmentPath) {
 	if att := h.attachmentByID(m.AttachmentID); att != nil {
-		att.path.inputMoved(m.Offset, h.inputQueue(att))
+		att.path.InputMoved(m.Offset, h.inputQueue(att))
 	}
 }
 
 // inputQueue is queueInput for one attachment, as the path calls it.
-func (h *linkHandler) inputQueue(att *attachment) pathInput {
+func (h *linkHandler) inputQueue(att *attachment) direct.InputQueue {
 	return func(frame []byte) bool { return h.queueInput(att, frame) }
 }

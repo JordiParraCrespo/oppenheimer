@@ -84,6 +84,9 @@ The attachments the relay opens (terminals, port tunnels, device screens)
 live in one `link.Streams` table, with the link's epoch, the dials still
 running and what arrived before an open, all under one lock; each byte
 stream is paced by a `link.FlowWindow` against the protocol's credit window.
+Whether a terminal's bytes go over the link or its direct channel, and in
+what order its two inputs reach the PTY, is a `direct.Path`: the handler
+only hands it bytes and the channel's events.
 A TCP connection carried over the link (a session's port, the host's
 desktop) is a `link.Tunnel`; a context opens one through its route and the
 table hands it the relay's frames and credit.

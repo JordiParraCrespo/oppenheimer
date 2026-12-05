@@ -109,6 +109,15 @@ func TestDirectInputThatOutrunsTheRelayClosesTheAttachment(t *testing.T) {
 	})
 }
 
+// fakeChannel is a direct channel that is open as far as the path knows.
+type fakeChannel struct {
+	// err is what every Send returns: a channel that has closed.
+	err error
+}
+
+func (c *fakeChannel) Send(context.Context, []byte) error { return c.err }
+func (c *fakeChannel) Close()                             {}
+
 // testAnswerer is an Answerer that proves itself with a key of its own.
 func testAnswerer(t *testing.T) *direct.Answerer {
 	t.Helper()
@@ -258,9 +267,9 @@ func TestAChannelThatClosesUnderASendFallsBackToTheLink(t *testing.T) {
 	waitForAttachment(t, h)
 	att := h.attachmentByID(attachmentUnderTest)
 	closing := &fakeChannel{err: direct.ErrClosed}
-	att.path.offer()
-	att.path.negotiated(closing)
-	att.path.opened(closing)
+	att.path.Offer()
+	att.path.Negotiated(closing)
+	att.path.Opened(closing)
 
 	if err := h.sendOutput(context.Background(), att, []byte("caught")); err != nil {
 		t.Fatalf("a closed channel ended the pump: %v", err)
@@ -435,9 +444,9 @@ func TestAFallbackWithChannelInputHeldKeepsTheRelaysOrder(t *testing.T) {
 	waitForAttachment(t, h)
 	att := h.attachmentByID(attachmentUnderTest)
 	ch := &fakeChannel{}
-	att.path.offer()
-	att.path.negotiated(ch)
-	att.path.opened(ch)
+	att.path.Offer()
+	att.path.Negotiated(ch)
+	att.path.Opened(ch)
 
 	h.Message(context.Background(), pathMessage(t, 2))
 	h.Frame(context.Background(), attachmentUnderTest, []byte("a"))
@@ -476,9 +485,9 @@ func TestAFallbackGivesBackTheWindowTheChannelSpent(t *testing.T) {
 	waitFramedBytes(t, sent, link.CreditWindow)
 
 	ch := &countingChannel{}
-	att.path.offer()
-	att.path.negotiated(ch)
-	att.path.opened(ch)
+	att.path.Offer()
+	att.path.Negotiated(ch)
+	att.path.Opened(ch)
 	h.Message(context.Background(), message(t, "attachment.credit", map[string]any{
 		"attachmentId": attachmentUnderTest, "bytes": link.CreditWindow,
 	}))

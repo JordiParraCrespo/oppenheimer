@@ -148,9 +148,8 @@ type attachment struct {
 	// readOnly is a watcher's attachment: its keystrokes are dropped here,
 	// whatever reached the link, as well as by tmux and by the relay.
 	readOnly bool
-	// path is where its bytes go: the link, or a direct channel
-	// (attachment_path.go).
-	path attachmentPath
+	// path is where its bytes go: the link, or a direct channel.
+	path direct.Path
 	// chatOlder is the offset the console asked for the chat's older turns
 	// before, for the attachment's chat follower; one at a time, a second
 	// dropped while one waits. Nil unless the attach said chatTail: the
@@ -174,7 +173,7 @@ func (att *attachment) stop() {
 	att.flow.Close()
 	att.cancel()
 	_ = att.pty.Close()
-	att.path.close()
+	att.path.Close()
 }
 
 // newRunID mints the id every event key of this process starts with.
@@ -400,8 +399,8 @@ func (h *linkHandler) Disconnected(uint64) {
 // PTY, whose write blocks once the client behind it stops reading.
 func (h *linkHandler) Frame(_ context.Context, attachmentID uint32, bytes []byte) {
 	st := h.streams.Get(attachmentID)
-	if t, ok := st.(*link.Tunnel); ok {
-		t.Frame(bytes)
+	if sink, ok := st.(link.FrameSink); ok {
+		sink.Frame(bytes)
 		return
 	}
 	att, ok := st.(*attachment)
@@ -409,7 +408,7 @@ func (h *linkHandler) Frame(_ context.Context, attachmentID uint32, bytes []byte
 		return
 	}
 	// The frame may be a view into the read buffer, which is not ours to keep.
-	att.path.linkInput(append([]byte(nil), bytes...), h.inputQueue(att))
+	att.path.LinkInput(append([]byte(nil), bytes...), h.inputQueue(att))
 }
 
 // queueInput hands a keystroke frame to the attachment's inputPump, and

@@ -11,6 +11,14 @@ type Stream interface {
 	Stop()
 }
 
+// FrameSink is a stream that takes the relay's binary frames under its id
+// itself, as a Tunnel does, so the dispatcher needs no stream's concrete type.
+type FrameSink interface {
+	Frame(bytes []byte)
+}
+
+var _ FrameSink = (*Tunnel)(nil)
+
 // Streams is the host's open attachments, by id, and the link they belong
 // to. An attachment id belongs to the link that allocated it: one opened for
 // a link that dropped meanwhile is refused, and a drop takes every open one

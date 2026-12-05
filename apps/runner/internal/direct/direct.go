@@ -1,8 +1,8 @@
 // Package direct is the direct terminal path: a
 // WebRTC data channel between a browser and this host for one attachment, so
 // its bytes stop crossing the relay. The control plane signals it over the
-// link; this package only answers an offer and carries bytes. Which bytes go
-// where, and when, is the link handler's (internal/cli).
+// link; this package answers an offer, carries bytes, and decides which bytes
+// go where, and when (Path); the link handler (internal/cli) feeds it.
 //
 // It is a transport, like internal/link, not a bounded context: it knows
 // nothing of sessions, tmux or the link.
