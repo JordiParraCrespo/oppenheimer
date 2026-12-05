@@ -266,7 +266,6 @@ describe('the tabs over Sessions', () => {
 
     // A tab that is not on screen: the menu acts on its session, not the page's.
     fireEvent.contextMenu(screen.getByRole('link', { name: 'New website' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'sessions.sidebar.notifyTitle' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'sessions.sidebar.mute' }));
     expect(writes.mute).toHaveBeenCalledWith({ ids: ['b'], muted: true });
     await shut();

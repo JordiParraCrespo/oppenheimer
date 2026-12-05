@@ -11,14 +11,14 @@ import { moveProjectOptions } from '../lib/session-groups';
 import { MoveProjectList } from './move-project-list';
 
 /** Which pane the menu shows: its first level, or one an item slid it to. */
-export type SessionMenuPane = 'root' | 'move' | 'notify';
+export type SessionMenuPane = 'root' | 'move';
 
 /**
  * What a session's menu does, wherever it opens: its sidebar row's ellipsis
  * or a right-click on its tab. Move slides the menu to a pane rather than a
- * submenu, like the account menu's Appearance, and so does Notifications &
- * read, which holds the reader's own marks (unread on this device, muted on
- * every device). The project the session is in stays listed, ticked and not
+ * submenu, like the account menu's Appearance. The reader's own marks (unread
+ * on this device, muted on every device) sit on the first level, one click
+ * each. The project the session is in stays listed, ticked and not
  * choosable, so the pane says where the session is.
  *
  * Rename and Select are the sidebar's: rename types into the row, and Select
@@ -106,9 +106,12 @@ export function SessionMenuContent({
           {onShare ? (
             <DropdownMenuItem onClick={onShare}>{t('sessions.sidebar.share')}</DropdownMenuItem>
           ) : null}
-          <DropdownMenuPaneItem onClick={() => onPaneChange('notify')}>
-            {t('sessions.sidebar.notifyTitle')}
-          </DropdownMenuPaneItem>
+          <DropdownMenuItem onClick={() => onUnreadChange(!unread)}>
+            {unread ? t('sessions.sidebar.markRead') : t('sessions.sidebar.markUnread')}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onMutedChange(!muted)}>
+            {muted ? t('sessions.sidebar.unmute') : t('sessions.sidebar.mute')}
+          </DropdownMenuItem>
           {onSelect ? (
             <DropdownMenuItem onClick={onSelect}>{t('sessions.sidebar.select')}</DropdownMenuItem>
           ) : null}
@@ -118,20 +121,6 @@ export function SessionMenuContent({
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onClick={onDelete}>
             {t('sessions.sidebar.delete')}
-          </DropdownMenuItem>
-        </>
-      ),
-    },
-    notify: {
-      width: 'min-w-47.5',
-      render: () => (
-        <>
-          {back(t('sessions.sidebar.notifyTitle'))}
-          <DropdownMenuItem onClick={() => onUnreadChange(!unread)}>
-            {unread ? t('sessions.sidebar.markRead') : t('sessions.sidebar.markUnread')}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onMutedChange(!muted)}>
-            {muted ? t('sessions.sidebar.unmute') : t('sessions.sidebar.mute')}
           </DropdownMenuItem>
         </>
       ),

@@ -1264,7 +1264,6 @@
       "mute": "Mute notifications",
       "unmute": "Unmute notifications",
       "mutedLabel": "Notifications muted",
-      "notifyTitle": "Notifications & read",
       "hide": "Hide",
       "show": "Show",
       "hidden": "Hidden",
@@ -4423,6 +4422,9 @@
       "body_other": "Its turn ended over {{count}} minutes ago and it has waited at its prompt since. Reply here to see what it did and give it the next step, or open the session.",
       "reply": "Reply here",
       "hideReply": "Hide reply",
+      "mute": "Mute session",
+      "muteFailed": "“{{name}}” was not muted. Mute it again from its card or its menu in the sidebar.",
+      "unmuteFailed": "“{{name}}” is still muted. Unmute it from its menu in the sidebar.",
       "chat": "{{name}}, live"
     },
     "notice": {
@@ -5415,6 +5417,8 @@
     "sessionsHidden": "{{n}} sessions hidden. Show hidden sessions from the filter menu.",
     "sessionsShown": "{{n}} sessions shown.",
     "sessionsMoved": "{{n}} sessions moved to {{project}}.",
+    "sessionMuted": "“{{name}}” muted. The Inbox no longer lists it when it sits idle.",
+    "undoMute": "Undo",
     "projectCreated": "“{{name}}” created.",
     "projectSaved": "“{{name}}” saved.",
     "projectDeleted": "“{{name}}” deleted.",
