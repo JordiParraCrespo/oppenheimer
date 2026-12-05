@@ -4485,7 +4485,8 @@
       "deletedBot": "A deleted bot",
       "html": "Page",
       "markdown": "Document",
-      "shared": "Shared"
+      "shared": "Shared",
+      "deleteOne": "Delete “{{title}}”"
     },
     "page": {
       "back": "Artifacts",
@@ -4536,6 +4537,40 @@
       "failed": "Could not make the link. Try again.",
       "stopFailed": "Could not stop sharing. Try again.",
       "youMark": "(you)"
+    },
+    "filters": {
+      "search": "Search artifacts",
+      "bot": "Bot",
+      "allBots": "All bots",
+      "kind": "Kind",
+      "allKinds": "All kinds",
+      "pages": "Pages",
+      "documents": "Documents",
+      "sharing": "Sharing",
+      "anySharing": "Shared or not",
+      "shared": "Shared",
+      "private": "Only you",
+      "clear": "Clear filters",
+      "noMatchTitle": "No artifacts match",
+      "noMatch": "Nothing here fits these filters. Clear them to see every artifact."
+    },
+    "selection": {
+      "label": "Selected artifacts",
+      "count_one": "{{count}} selected",
+      "count_other": "{{count}} selected",
+      "selectOne": "Select “{{title}}”",
+      "selectAll": "Select all",
+      "selectNone": "Select none",
+      "delete": "Delete selected",
+      "clear": "Clear selection"
+    },
+    "deleteMany": {
+      "title_one": "Delete {{count}} artifact?",
+      "title_other": "Delete {{count}} artifacts?",
+      "confirm_one": "Delete artifact",
+      "confirm_other": "Delete {{count}} artifacts",
+      "partial_one": "{{count}} artifact was not deleted",
+      "partial_other": "{{count}} artifacts were not deleted"
     }
   },
   "settings": {
@@ -5447,6 +5482,7 @@
     "botDeleted": "“{{name}}” deleted.",
     "inboxStillWaiting": "Marked done. The agent is still waiting on your answer.",
     "inboxStillWaitingSome": "Marked done. {{count}} agents are still waiting on your answer.",
-    "artifactDeleted": "“{{name}}” deleted."
+    "artifactDeleted": "“{{name}}” deleted.",
+    "artifactsDeleted": "{{n}} artifacts deleted."
   }
 }

@@ -9,7 +9,8 @@
     "deletedBot": "Un bot eliminado",
     "html": "Página",
     "markdown": "Documento",
-    "shared": "Compartida"
+    "shared": "Compartida",
+    "deleteOne": "Eliminar «{{title}}»"
   },
   "page": {
     "back": "Artefactos",
@@ -60,5 +61,43 @@
     "failed": "No se ha podido crear el enlace. Inténtalo de nuevo.",
     "stopFailed": "No se ha podido dejar de compartir. Inténtalo de nuevo.",
     "youMark": "(tú)"
+  },
+  "filters": {
+    "search": "Buscar artefactos",
+    "bot": "Bot",
+    "allBots": "Todos los bots",
+    "kind": "Tipo",
+    "allKinds": "Todos los tipos",
+    "pages": "Páginas",
+    "documents": "Documentos",
+    "sharing": "Compartir",
+    "anySharing": "Compartidos o no",
+    "shared": "Compartidos",
+    "private": "Solo tú",
+    "clear": "Quitar filtros",
+    "noMatchTitle": "Ningún artefacto coincide",
+    "noMatch": "Nada encaja con estos filtros. Quítalos para ver todos los artefactos."
+  },
+  "selection": {
+    "label": "Artefactos seleccionados",
+    "count_one": "{{count}} seleccionado",
+    "count_other": "{{count}} seleccionados",
+    "count_many": "{{count}} seleccionados",
+    "selectOne": "Seleccionar «{{title}}»",
+    "selectAll": "Seleccionar todos",
+    "selectNone": "No seleccionar ninguno",
+    "delete": "Eliminar seleccionados",
+    "clear": "Quitar selección"
+  },
+  "deleteMany": {
+    "title_one": "¿Eliminar {{count}} artefacto?",
+    "title_other": "¿Eliminar {{count}} artefactos?",
+    "title_many": "¿Eliminar {{count}} artefactos?",
+    "confirm_one": "Eliminar artefacto",
+    "confirm_other": "Eliminar {{count}} artefactos",
+    "confirm_many": "Eliminar {{count}} artefactos",
+    "partial_one": "{{count}} artefacto no se ha eliminado",
+    "partial_other": "{{count}} artefactos no se han eliminado",
+    "partial_many": "{{count}} artefactos no se han eliminado"
   }
 }

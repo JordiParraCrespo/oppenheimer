@@ -49,6 +49,12 @@ what we took and what we did not is §5.
   cards, last changed first, each with its kind, its title, its bot and
   when. A card opens the page at `/artifacts/<id>`, filling the pane under a
   bar with its title, its bot, when it changed and Delete (asked first).
+  Since 2026-12-05 the gallery narrows and deletes in place: a filter row
+  (a search over titles, then Bot, Kind and Sharing, each with its count,
+  and Clear), kept in the address (`?q=&bot=&kind=&shared=`); on hover or
+  focus each card shows a Delete (asked first) and a checkbox, and while
+  any is picked a click toggles a card and a bar at the foot deletes them
+  all, as Projects' does.
 - **One kill switch**, the `artifacts` flag (ops, on): off, the tool
   refuses, the routes answer as a flag that is off, and the rail item goes.
   Whether HTML runs at all is still `visual_html`'s, as for a visual.
