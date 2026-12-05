@@ -849,7 +849,7 @@
     },
     "antigravity": {
       "eyebrow": "Antigravity cloud",
-      "statusSource": "Antigravity runs it in Google’s Remote Agents, in the remote project named after this session’s project. Follow it there; this status is only whether it started.",
+      "statusSource": "Runs in Google’s Remote Agents. This status only shows whether it started.",
       "open": "Open Antigravity",
       "teleport": "To follow it in a terminal, run this on the host that started it:"
     }
