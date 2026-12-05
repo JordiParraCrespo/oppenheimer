@@ -307,7 +307,12 @@ func newProjectArgs(scratch, project string, args []string, at int) (string, []s
 			"there is no remote project named %q, and a directory cannot carry that name to make one: create it in Antigravity", project)
 	}
 	dir := filepath.Join(scratch, project)
-	if err := os.Mkdir(dir, 0o700); err != nil {
+	root, err := os.OpenRoot(scratch)
+	if err != nil {
+		return "", nil, domain.ErrRemoteStart.WithDetail("open scratch directory for agy: %v", err).WithCause(err)
+	}
+	defer func() { _ = root.Close() }()
+	if err := root.Mkdir(project, 0o700); err != nil {
 		return "", nil, domain.ErrRemoteStart.WithDetail("make a directory named %q for agy: %v", project, err).WithCause(err)
 	}
 	next := append(append(append([]string(nil), args[:at]...), "--new-project"), args[at+1:]...)
