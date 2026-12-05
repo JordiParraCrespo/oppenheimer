@@ -3,6 +3,7 @@ package terminal
 import (
 	"context"
 	"net"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -197,11 +198,18 @@ func TestOffersThatCannotBeAnsweredAreRefused(t *testing.T) {
 	waitSent(t, sent, func(r link.AttachmentDirectRefused) bool { return r.AttachmentID == 99 })
 }
 
-// The capability is offered exactly when the host can answer.
+// The capability is offered exactly when the host can answer; the chat and
+// the scrollback are offered either way, since every attachment carries them.
 func TestTheHelloNamesTheDirectPathWhenTheHostCanAnswer(t *testing.T) {
-	for _, named := range New(Options{}, nil).Capabilities() {
+	without := New(Options{}, nil).Capabilities()
+	for _, named := range without {
 		if named == link.CapabilityAttachmentDirect {
 			t.Fatal("a host with no answerer offered the direct path")
+		}
+	}
+	for _, want := range []string{link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory} {
+		if !slices.Contains(without, want) {
+			t.Fatalf("capabilities = %v, missing %s", without, want)
 		}
 	}
 	named := map[string]bool{}

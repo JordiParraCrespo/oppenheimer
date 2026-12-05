@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"slices"
 	"testing"
 
 	desktopapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/app"
@@ -33,6 +34,26 @@ func TestTheHelloWithEveryFeatureOnFitsTheControlPlanesCap(t *testing.T) {
 			t.Fatalf("the hello names %q twice", capability)
 		}
 		seen[capability] = true
+	}
+	// The whole list, in no order: a capability moved from the fixed list to
+	// the route that serves it (or dropped on the way) is still named. A
+	// regression is a feature the relay never asks this host for.
+	want := []string{
+		link.CapabilitySessionImage, link.CapabilitySessionCreateImages, link.CapabilitySessionFiles,
+		link.CapabilityRepositoryPrepare, link.CapabilitySessionFolder, link.CapabilityFsList, link.CapabilityFsFind,
+		link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory,
+		link.CapabilitySessionCloud, link.CapabilitySessionCloudCodexThreads, link.CapabilitySessionCloudReply,
+		link.CapabilitySessionWatch, link.CapabilitySessionTeleport, link.CapabilitySessionCloudAntigravity,
+		link.CapabilitySharedPreview, link.CapabilityTranscriptRead, link.CapabilityHostExec, link.CapabilityTerminalDrive,
+		link.CapabilityComputerUse, link.CapabilityBrowserUse, link.CapabilityBrowserVerified,
+		link.CapabilityHostSettings, link.CapabilityHostRemoteControl, link.CapabilityHostPreferences,
+		link.CapabilitySessionWindowsList, link.CapabilitySessionWindowAgent, link.CapabilitySessionChangesRead,
+		link.CapabilityAttachmentDirect, link.CapabilityAttachmentDirectProof,
+		link.CapabilityWhatsapp, link.CapabilityWhatsappVoice, link.CapabilityWhatsappVoiceSend,
+		link.CapabilityWhatsappImage, link.CapabilityWhatsappReact, link.CapabilityTelegram,
+	}
+	if got := slices.Sorted(slices.Values(named)); !slices.Equal(got, slices.Sorted(slices.Values(want))) {
+		t.Fatalf("the hello names\n%v\nwant\n%v", got, slices.Sorted(slices.Values(want)))
 	}
 }
 

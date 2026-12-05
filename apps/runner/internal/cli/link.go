@@ -44,10 +44,10 @@ type linkSender interface {
 }
 
 // linkHandler is what the link does to this host: the composition root's
-// mapping from 01's messages onto the session service. It owns the open
-// attachments — the PTYs behind the browser's terminals — because they are
-// the one thing that is neither a session (they outlive none) nor the link
-// (they outlive no epoch).
+// mapping from 01's messages onto the session service, and the routes it
+// builds for the contexts that take their own (link_routes.go). It holds the
+// link's one table of open streams, which those routes reach through their
+// link.Port.
 type linkHandler struct {
 	app      *App
 	identity pairdomain.Identity
@@ -264,7 +264,6 @@ func (h *linkHandler) capabilities() []string {
 	named := []string{
 		link.CapabilitySessionImage, link.CapabilitySessionCreateImages, link.CapabilitySessionFiles,
 		link.CapabilityRepositoryPrepare, link.CapabilitySessionFolder, link.CapabilityFsList, link.CapabilityFsFind,
-		link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory,
 		link.CapabilitySessionCloud, link.CapabilitySessionCloudCodexThreads, link.CapabilitySessionCloudReply,
 		link.CapabilitySessionWatch, link.CapabilitySessionTeleport, link.CapabilitySessionCloudAntigravity,
 		link.CapabilitySharedPreview, link.CapabilityTranscriptRead, link.CapabilityHostExec, link.CapabilityTerminalDrive,

@@ -77,16 +77,23 @@ message does belongs to the context it is about. A context takes its own
 messages through a `link.Route` in `<ctx>/adapters/linkhandler`, holding the
 link only as a `link.Port` (send, fail a command, run on a lane, the daemon's
 lifetime); `internal/cli` builds each route and dispatches to it by message
-type. `host`, the session reads (`sessions`), the sessions' terminals
-(`sessions/adapters/terminal`, the attachments and their direct path), `devices`, `ports`, `desktop`, `telegram` and `whatsapp` are there; the other `cli/link_<feature>.go`
-files move the same way, one context at a time.
+type. `host`, the session reads and a bot's `terminal.drive`
+(`sessions/adapters/linkhandler`, which takes the host's exec policy as an
+injected function, since `host` is another context), the sessions' terminals
+(`sessions/adapters/terminal`: the attachments, their direct path, and the
+capabilities they name in the hello), `devices`, `ports`, `desktop`,
+`telegram` and `whatsapp` are there; the other `cli/link_<feature>.go`
+files move the same way, one context at a time. The desktop app's local
+terminal (`cli/local_attach.go`) stays in `cli`: it is a WebSocket on the
+agent's own Unix socket that pipes one `Sessions.Attach` PTY, with no link,
+lane or credit, so it is wiring of that socket rather than a route.
 
 The attachments the relay opens (terminals, port tunnels, device screens)
 live in one `link.Streams` table, with the link's epoch, the dials still
 running and what arrived before an open, all under one lock; each byte
 stream is paced by a `link.FlowWindow` against the protocol's credit window.
 Whether a terminal's bytes go over the link or its direct channel, and in
-what order its two inputs reach the PTY, is a `direct.Path`: the handler
+what order its two inputs reach the PTY, is a `direct.Path`: the terminal route
 only hands it bytes and the channel's events.
 A TCP connection carried over the link (a session's port, the host's
 desktop) is a `link.Tunnel`; a context opens one through its route and the

@@ -75,14 +75,16 @@ func (h *Handler) Types() []string {
 	}
 }
 
-// Capabilities names the direct path, with its proof, when the host can
-// answer: the relay invites only a runner naming both, since the console
-// refuses an unproved channel.
+// Capabilities names what an attachment can carry beside its bytes (the
+// chat, its older turns, the scrollback), and the direct path, with its
+// proof, when the host can answer: the relay invites only a runner naming
+// both, since the console refuses an unproved channel.
 func (h *Handler) Capabilities() []string {
+	named := []string{link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory}
 	if h.opts.Answerer == nil {
-		return nil
+		return named
 	}
-	return []string{link.CapabilityAttachmentDirect, link.CapabilityAttachmentDirectProof}
+	return append(named, link.CapabilityAttachmentDirect, link.CapabilityAttachmentDirectProof)
 }
 
 func (h *Handler) LinkUp() {}
