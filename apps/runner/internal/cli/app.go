@@ -231,7 +231,7 @@ func New(version string) (*App, error) {
 	app.Devices = devices
 	app.Ports = ports.New()
 	app.Desktop = desktop.New(paths.Desktop())
-	programStatus := statuspty.New(statuspty.Options{Executable: runnerExecutable(), Dir: programStatusDir(paths)})
+	programStatus := statuspty.New(statuspty.Options{Executable: stableRunner(paths), Dir: programStatusDir(paths)})
 	trust := agenttrust.New(agenttrust.Options{
 		ClaudeConfig: claudeConfigPath(paths), ClaudeProjects: claudeProjectsPath(paths),
 		CodexConfig: agentHomeFile(paths, "CODEX_HOME", ".codex", "config.toml"),
@@ -269,6 +269,21 @@ func New(version string) (*App, error) {
 		},
 		// A session never starts an agent CLI its updater is replacing.
 		Gate: agentGate{paths: paths},
+		// An agent missing from this host opens a shell that says how to
+		// install it, rather than a pane that exits and ends the session.
+		AgentOnHost: func(command string) (bool, string) {
+			return agentOnHost(context.Background(), system.New().Platform, command)
+		},
+		// The window that waits for it asks this runner when to start it.
+		AgentReady: func(command string) []string {
+			if executable := stableRunner(paths); executable != "" {
+				return []string{executable, "agents", "ready", command}
+			}
+			return nil
+		},
+		// It says when it has started the agent, and takes typed text only
+		// from then on.
+		AgentStarted: agentHandoffs{dir: filepath.Join(paths.Run(), "handoffs")},
 		// A session nobody is asked to approve starts in a folder already
 		// trusted, rather than on a question in an empty terminal.
 		Trust: trust,

@@ -40,6 +40,10 @@ Claude Code, Codex, OpenCode, Grok, Pi, Oh My Pi, Antigravity, ZCode, fx, Hermes
 
 Yes: in New session, pick **Cloud** on the place chip and then **Antigravity**. A host whose `agy` is signed in with a personal Google account on a Google AI Pro or Ultra plan starts the task in Google's Remote Agents, in the remote project named after the session's project, and the agent works on the repositories that remote project holds, not on the host's checkout. Follow it at antigravity.google.com, or in a terminal on that host with the command the session shows.
 
+## What if the host does not have the agent I picked?
+
+The session still opens. In place of the agent, the session shows that it is not installed on that host, with **Install** (for the agents the runner installs) and **Open terminal**. Install runs `oppenheimer-runner agents install <name>` in a new terminal in the session's side pane, where you see it run and answer anything it asks; you can also copy the command and run it in any terminal on the host. Once the agent is installed it starts on its own, with the session's settings and first task. Until then, prompts sent to the session are refused rather than lost.
+
 ## Which models can bots use?
 
 Claude through Anthropic, GPT through OpenAI or a ChatGPT subscription, Grok through xAI, Gemini through the Gemini API, and GLM through z.ai. Add keys in Settings → Model providers.

@@ -79,6 +79,19 @@ type Options struct {
 	// clients included, which keeps a session someone watches from stopping
 	// as idle; nil counts only the attaches this service made.
 	Clients TerminalClients
+	// AgentOnHost says whether an agent's executable, by its catalog
+	// command, is on this host, and the command that installs it ("" when
+	// the runner installs nothing for it). A missing one is launched as
+	// domain.MissingAgentCommandLine. Nil takes every agent as there.
+	AgentOnHost func(command string) (installed bool, install string)
+	// AgentReady is the command a missing agent's window asks, every few
+	// seconds, whether to start it yet (domain.MissingAgentCommandLine): it
+	// prints where the agent is once it is there and nothing installs or
+	// updates it. Nil leaves the window to look for it on its own.
+	AgentReady func(command string) []string
+	// AgentStarted is where a missing agent's window says it has handed off
+	// to the agent. Nil takes the agent on the host as started.
+	AgentStarted AgentHandoffs
 	// Rebooted says the host started after the session map was last
 	// saved: every session it holds as live was lost to that reboot, and a
 	// kept one is brought back (RecoverKept).
@@ -154,6 +167,9 @@ type Service struct {
 	freePort      func() (int, error)
 	wrappers      Wrappers
 	clients       TerminalClients
+	agentOnHost   func(command string) (installed bool, install string)
+	agentReady    func(command string) []string
+	agentStarted  AgentHandoffs
 	now           func() time.Time
 }
 
@@ -180,7 +196,7 @@ func New(opts Options) (*Service, error) {
 		store: opts.Store, publisher: publisher,
 		files: opts.Files, places: opts.Places, layout: opts.Layout, env: env, gate: opts.Gate, trust: opts.Trust,
 		modelSettings: opts.ModelSettings,
-		transcripts:   opts.Transcripts, statusLines: opts.StatusLine, remoteControl: opts.RemoteControl, tools: opts.Tools, own: opts.OwnInstructions, freePort: opts.FreePort, wrappers: opts.Wrappers, clients: opts.Clients, now: now,
+		transcripts:   opts.Transcripts, statusLines: opts.StatusLine, remoteControl: opts.RemoteControl, tools: opts.Tools, own: opts.OwnInstructions, freePort: opts.FreePort, wrappers: opts.Wrappers, clients: opts.Clients, agentOnHost: opts.AgentOnHost, agentReady: opts.AgentReady, agentStarted: opts.AgentStarted, now: now,
 	}
 	if opts.Store != nil {
 		loaded, err := opts.Store.Load()
@@ -309,14 +325,19 @@ func (s *Service) OpenWindow(ctx context.Context, id string, in WindowInput) (do
 		return domain.Window{}, err
 	}
 	window := domain.Window{Index: index, Name: "shell"}
+	missing := false
 	if agent != "" {
-		if err := s.launchInWindow(ctx, session, index, in); err != nil {
+		if missing, err = s.launchInWindow(ctx, session, index, in); err != nil {
 			_ = s.terminals.KillWindow(context.WithoutCancel(ctx), session.Target(index))
 			return domain.Window{}, err
 		}
 		window.Name = agent.CatalogID()
 	}
+	window.Waiting = missing
 	session.Windows = append(session.Windows, window)
+	if missing {
+		s.openInstallTab(ctx, &session)
+	}
 	session.Updated = s.now().UTC()
 	s.record(session)
 	return window, nil
@@ -325,12 +346,13 @@ func (s *Service) OpenWindow(ctx context.Context, id string, in WindowInput) (do
 // launchInWindow starts in.Agent in one of session's windows, the way a
 // create starts window 0's: its folder trusted, the agent's executable held
 // still while it starts.
-func (s *Service) launchInWindow(ctx context.Context, session domain.Session, index int, in WindowInput) error {
+func (s *Service) launchInWindow(ctx context.Context, session domain.Session, index int, in WindowInput) (missing bool, err error) {
 	agent := in.Agent
 	launch := windowLaunch(session, in)
 	s.decorate(&launch, agent, session, false)
 	defer s.holdLaunch(ctx, agent)()
-	return s.terminals.Launch(ctx, session.Target(index), session.Cwd(), launch.CommandLine(agent))
+	line, missing := s.commandLine(launch, agent, session.ID, index)
+	return missing, s.terminals.Launch(ctx, session.Target(index), session.Cwd(), line)
 }
 
 // windowLaunch is how a window's agent starts: each choice the open made,
@@ -374,14 +396,34 @@ func (s *Service) Windows(ctx context.Context, id string) ([]domain.Window, erro
 	if !session.State.Live() {
 		return nil, domain.ErrNotRunning.WithDetail("session %s is %s", id, session.State)
 	}
-	windows, err := s.terminals.Windows(ctx, session.TmuxName())
+	live, err := s.terminals.Windows(ctx, session.TmuxName())
 	if err != nil {
 		return nil, err
+	}
+	windows := domain.KeepWaiting(session.Windows, live)
+	installs := map[int]string{}
+	for i, w := range windows {
+		if !w.Waiting {
+			continue
+		}
+		command, ok := s.agentOf(session, w)
+		if !ok {
+			continue
+		}
+		started, _, install := s.agentStartedIn(session, w, command)
+		if started {
+			windows[i].Waiting = false
+			continue
+		}
+		installs[w.Index] = install
 	}
 	if !slices.Equal(windows, session.Windows) {
 		session.Windows = slices.Clone(windows)
 		session.Updated = s.now().UTC()
 		s.record(session)
+	}
+	for i, w := range windows {
+		windows[i].Install = installs[w.Index]
 	}
 	return windows, nil
 }
@@ -412,7 +454,7 @@ func (s *Service) CloseWindow(ctx context.Context, id string, index int) error {
 			return err
 		}
 	}
-	session.Windows = slices.DeleteFunc(live, func(w domain.Window) bool { return w.Index == index })
+	session.Windows = slices.DeleteFunc(domain.KeepWaiting(session.Windows, live), func(w domain.Window) bool { return w.Index == index })
 	session.Updated = s.now().UTC()
 	s.record(session)
 	return nil
@@ -494,6 +536,9 @@ func (s *Service) Send(ctx context.Context, id string, window int, keys string) 
 	if !session.State.Live() {
 		return domain.ErrNotRunning.WithDetail("session %s is %s", id, session.State)
 	}
+	if err := s.agentMissing(session, window); err != nil {
+		return err
+	}
 	s.presence.touch(id, s.now())
 	return s.terminals.SendKeys(ctx, session.Target(window), keys)
 }
@@ -514,6 +559,9 @@ func (s *Service) PasteFile(ctx context.Context, id string, window int, commandI
 	}
 	if _, ok := session.Window(window); !ok {
 		return "", domain.ErrNotFound.WithDetail("%v: %d", domain.ErrNoSuchWindow, window)
+	}
+	if err := s.agentMissing(session, window); err != nil {
+		return "", err
 	}
 	if s.files == nil {
 		return "", domain.ErrFile.WithDetail("this runner keeps no files")
@@ -795,12 +843,16 @@ func (s *Service) Restart(ctx context.Context, id string) (domain.Session, error
 	}
 	s.decorate(&launch, session.Agent, session, true)
 	release := s.holdLaunch(ctx, session.Agent)
-	err = s.terminals.Create(ctx, session.TmuxName(), session.Cwd(), launch.CommandLine(session.Agent), s.sessionEnv(session))
+	line, missing := s.commandLine(launch, session.Agent, session.ID, 0)
+	err = s.terminals.Create(ctx, session.TmuxName(), session.Cwd(), line, s.sessionEnv(session))
 	release()
 	if err != nil {
 		return domain.Session{}, err
 	}
-	session.Windows = []domain.Window{{Index: 0, Name: string(session.Agent), Agent: true}}
+	session.Windows = []domain.Window{{Index: 0, Name: string(session.Agent), Agent: true, Waiting: missing}}
+	if missing {
+		s.openInstallTab(ctx, &session)
+	}
 	return s.decide(session, domain.StateStarting, ""), nil
 }
 
@@ -910,7 +962,7 @@ func (s *Service) Adopt(ctx context.Context) ([]domain.Session, error) {
 			continue
 		}
 		if windows, err := s.terminals.Windows(ctx, session.TmuxName()); err == nil && len(windows) > 0 {
-			session.Windows = windows
+			session.Windows = domain.KeepWaiting(session.Windows, windows)
 		}
 		adopted = append(adopted, s.decide(session, domain.StateUnknown, session.LoginURL))
 	}
@@ -1268,6 +1320,9 @@ func (s *Service) discardFiles(id string) {
 	if s.files != nil {
 		_ = s.files.Discard(id)
 	}
+	if s.agentStarted != nil {
+		s.agentStarted.Forget(id)
+	}
 }
 
 // record stores what a command built (a new session, a changed list of
@@ -1317,6 +1372,116 @@ func (s *Service) commit(id string, apply func(cur domain.Session, known bool) (
 		_ = s.store.Save(snapshot)
 	}
 	return next, true, publisher
+}
+
+// commandLine is what a window runs to start agent: launch's own line, or,
+// when the agent is not on this host, one that says how to install it and
+// starts it once it is there (domain.MissingAgentCommandLine). missing says
+// which: the caller marks the window as waiting and opens the terminal the
+// notice points at.
+func (s *Service) commandLine(launch domain.Launch, agent domain.Agent, session string, window int) (line string, missing bool) {
+	line = launch.CommandLine(agent)
+	if line == "" || s.agentOnHost == nil {
+		return line, false
+	}
+	installed, install := s.agentOnHost(agent.Command())
+	if installed {
+		return line, false
+	}
+	var ready []string
+	if s.agentReady != nil {
+		ready = s.agentReady(agent.Command())
+	}
+	var started string
+	if s.agentStarted != nil {
+		started = s.agentStarted.Marker(session, window)
+	}
+	return domain.MissingAgentCommandLine(agent.Command(), install, ready, line, started), true
+}
+
+// agentMissing refuses text for a window still waiting for its agent. That
+// window drops what is typed (domain.MissingAgentCommandLine), so taking the
+// text would report as sent a message nothing reads. Once the agent is
+// there the window is marked as no longer waiting, and takes text as any
+// agent's window does; a shell, and a window that never waited, always do.
+func (s *Service) agentMissing(session domain.Session, window int) error {
+	open, ok := session.Window(window)
+	if !ok || !open.Waiting {
+		return nil
+	}
+	command, ok := s.agentOf(session, open)
+	if !ok {
+		return nil
+	}
+	started, installed, install := s.agentStartedIn(session, open, command)
+	switch {
+	case started:
+		s.commit(session.ID, func(cur domain.Session, known bool) (domain.Session, bool) {
+			if !known {
+				return cur, false
+			}
+			for i := range cur.Windows {
+				if cur.Windows[i].Index == window {
+					cur.Windows[i].Waiting = false
+				}
+			}
+			return cur, true
+		})
+		return nil
+	case installed:
+		return domain.ErrNotReady.WithDetail("%s is starting", command)
+	case install != "":
+		return domain.ErrNotReady.WithDetail("%s is not installed on this host; install it with %s", command, install)
+	default:
+		return domain.ErrNotReady.WithDetail("%s is not installed on this host", command)
+	}
+}
+
+// agentStartedIn says whether a waiting window has handed off to its agent;
+// while it has not, whether the agent is on the host already (the window is
+// about to start it) and, when it is not, the command that installs it. With
+// no AgentStarted, the agent on the host counts as started.
+func (s *Service) agentStartedIn(session domain.Session, window domain.Window, command string) (started, installed bool, install string) {
+	installed, install = s.agentOnHost(command)
+	if s.agentStarted == nil {
+		return installed, false, install
+	}
+	if s.agentStarted.Started(session.ID, window.Index) {
+		return true, false, ""
+	}
+	if installed {
+		return false, true, ""
+	}
+	return false, false, install
+}
+
+// agentOf is the command of the agent a window runs, for a lookup on the
+// host: the session's own in window 0, the one a window is named after in
+// any other. ok is false when there is nothing to look up with, or no agent
+// to look up.
+func (s *Service) agentOf(session domain.Session, window domain.Window) (command string, ok bool) {
+	if s.agentOnHost == nil {
+		return "", false
+	}
+	agent := session.Agent
+	if window.Index != 0 {
+		if agent, ok = domain.AgentFromCatalogID(window.Name); !ok {
+			return "", false
+		}
+	}
+	return agent.Command(), agent.Command() != ""
+}
+
+// openInstallTab opens the shell tab a missing agent's notice points at, in
+// the session's folder, and adds it to session's windows. A tab that cannot
+// be opened leaves the notice and the waiting window as they are: the person
+// can still open one from the console.
+func (s *Service) openInstallTab(ctx context.Context, session *domain.Session) {
+	index, err := s.terminals.NewWindow(ctx, session.TmuxName(), session.Cwd(), "")
+	if err != nil {
+		return
+	}
+	session.Windows = append(session.Windows, domain.Window{Index: index, Name: "shell"})
 }
 
 // holdLaunch waits, through the gate, until nothing is replacing the agent's

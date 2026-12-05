@@ -1,68 +1,25 @@
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-} from '@oppenheimer/design-system-web';
-import { useTranslation } from 'react-i18next';
-import type { CloseTabs } from '../lib/open-tabs';
-
-/** Where a right-click opened the menu, as the point the menu is anchored at. */
-export type TabMenuPoint = { x: number; y: number };
+import { DropdownMenuContent } from '@oppenheimer/design-system-web';
+import type { ComponentProps } from 'react';
+import { type TabMenuPoint, tabMenuAnchor } from '../lib/tab-menu-point';
+import { SessionTabCloseItems } from './session-tab-close-items';
 
 /**
- * A tab's right-click menu over Sessions, the closes a browser's tab menu
- * offers: this tab, the others, those to its left or right, all of them. A
- * close with nothing to close (the first tab's left, a lone tab's others) is
- * offered disabled, so the menu keeps one shape.
+ * A tab's right-click menu over Sessions when it holds only the closes: a
+ * bot's tab, or a session's before the session has loaded. A session's tab
+ * draws `SessionTabSessionMenu` instead, the same closes over the session's
+ * own menu. Both are the content of the strip's one `DropdownMenu`, which
+ * stays mounted while the tab under it changes.
  */
 export function SessionTabMenu({
-  open,
   at,
-  index,
-  count,
-  onClose,
-  onDismiss,
-}: {
-  open: boolean;
+  ...closes
+}: ComponentProps<typeof SessionTabCloseItems> & {
   /** Where it opened; null before it first has. */
   at: TabMenuPoint | null;
-  /** The place, in the strip, of the tab it opened on. */
-  index: number;
-  /** How many tabs the strip draws. */
-  count: number;
-  onClose: (which: CloseTabs) => void;
-  onDismiss: () => void;
 }) {
-  const { t } = useTranslation();
-  const anchor = at
-    ? { getBoundingClientRect: () => DOMRect.fromRect({ x: at.x, y: at.y, width: 0, height: 0 }) }
-    : undefined;
   return (
-    <DropdownMenu
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) onDismiss();
-      }}
-    >
-      <DropdownMenuContent anchor={anchor} sideOffset={2}>
-        <DropdownMenuItem onClick={() => onClose('this')}>
-          {t('sessions.tabs.menu.close')}
-        </DropdownMenuItem>
-        <DropdownMenuItem disabled={count < 2} onClick={() => onClose('others')}>
-          {t('sessions.tabs.menu.closeOthers')}
-        </DropdownMenuItem>
-        <DropdownMenuItem disabled={index === 0} onClick={() => onClose('left')}>
-          {t('sessions.tabs.menu.closeLeft')}
-        </DropdownMenuItem>
-        <DropdownMenuItem disabled={index >= count - 1} onClick={() => onClose('right')}>
-          {t('sessions.tabs.menu.closeRight')}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => onClose('all')}>
-          {t('sessions.tabs.menu.closeAll')}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <DropdownMenuContent anchor={tabMenuAnchor(at)} sideOffset={2}>
+      <SessionTabCloseItems {...closes} />
+    </DropdownMenuContent>
   );
 }

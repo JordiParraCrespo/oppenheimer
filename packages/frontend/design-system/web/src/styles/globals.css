@@ -482,6 +482,9 @@
     --dur-fast: 140ms; /* menus, tooltips */
     --dur-base: 220ms; /* dialogs, sidebar collapse, theme change */
     --dur-slow: 400ms; /* progress and chart fills */
+    /* How long a loading placeholder waits before it shows: a read that lands
+       sooner never flashes one. Not motion, so reduced motion keeps it. */
+    --delay-placeholder: 300ms;
     /* A bot face's idle beats; `BotFace` starts each face part-way through them. */
     --bot-blink-beat: 5.2s;
     --bot-hat-beat: 7s;
@@ -1303,6 +1306,15 @@
     transform: rotate(360deg);
   }
 }
+/* `reveal-late`: hidden, then shown at once when the delay runs out. */
+@keyframes op-reveal {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
 @keyframes op-fade-in {
   from {
     opacity: 0;
@@ -1404,6 +1416,15 @@
   font-weight: var(--weight-medium);
   text-transform: uppercase;
   color: var(--fg-subtle);
+}
+
+/* A loading placeholder that waits `--delay-placeholder` before it shows,
+   keeping its space meanwhile so nothing moves when it appears
+   (`QueryState.Pending`). It draws no box of its own: the hidden state is
+   inherited by what it holds. */
+@utility reveal-late {
+  display: contents;
+  animation: op-reveal 0s linear var(--delay-placeholder) both;
 }
 
 /* Glass — the one translucent surface, for a control floating over media.

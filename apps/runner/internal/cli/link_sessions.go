@@ -274,7 +274,11 @@ func (h *linkHandler) windows(ctx context.Context, commandID, sessionID string, 
 		if len(listed) == sessionWindowsMax {
 			break
 		}
-		listed = append(listed, link.Window{Index: w.Index, Name: truncate(w.Name, windowNameMax)})
+		window := link.Window{Index: w.Index, Name: truncate(w.Name, windowNameMax)}
+		if w.Waiting {
+			window.AgentMissing = &link.WindowAgentMissing{Install: w.Install}
+		}
+		listed = append(listed, window)
 	}
 	_ = h.client.Send(link.SessionWindows{
 		Type: link.TypeSessionWindows, CommandID: commandID, SessionID: sessionID,
