@@ -348,7 +348,7 @@ func TestACreditReleasesTheAttachmentsOutput(t *testing.T) {
 		t.Fatalf("the pump read past a spent window: %d bytes sent", n)
 	}
 
-	hs.send(t, link.TypeAttachmentCredit, map[string]any{"attachmentId": attachmentUnderTest, "bytes": ReadBuffer})
+	hs.port.Streams().Credit(attachmentUnderTest, ReadBuffer)
 	waitFramedBytes(t, hs.sent, link.CreditWindow+ReadBuffer)
 }
 

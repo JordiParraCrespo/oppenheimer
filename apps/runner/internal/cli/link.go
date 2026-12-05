@@ -379,6 +379,13 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 		if m, ok := decodeLifecycle(msg); ok {
 			h.lanes.run(m.SessionID, func() { h.lifecycle(h.life, m) })
 		}
+	case link.TypeAttachmentCredit:
+		var m link.AttachmentCredit
+		if msg.Decode(&m) == nil {
+			// Credit belongs to no one context: a terminal, a port's tunnel
+			// and a device's screen are all paced by it, like Frame above.
+			h.streams.Credit(m.AttachmentID, m.Bytes)
+		}
 	case "credentials.grant":
 		var m link.CredentialsGrant
 		if msg.Decode(&m) == nil {

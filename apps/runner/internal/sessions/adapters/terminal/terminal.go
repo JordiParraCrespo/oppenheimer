@@ -71,7 +71,7 @@ func (h *Handler) Types() []string {
 	return []string{
 		link.TypeSessionAttach, link.TypeSessionInput, link.TypeSessionResize, link.TypeSessionDetach,
 		link.TypeAttachmentDirectOffer, link.TypeAttachmentPath, link.TypeAttachmentChatOlder,
-		link.TypeAttachmentHistory, link.TypeAttachmentCredit,
+		link.TypeAttachmentHistory,
 	}
 }
 
@@ -168,15 +168,6 @@ func (h *Handler) Handle(msg link.Message) {
 				case att.history <- m.Lines:
 				default:
 				}
-			}
-		}
-	case link.TypeAttachmentCredit:
-		var m link.AttachmentCredit
-		if msg.Decode(&m) == nil {
-			// Every stream in the table is paced by the same credit: a
-			// terminal, a port's tunnel, a device's screen.
-			if st := h.port.Streams().Get(m.AttachmentID); st != nil {
-				st.Credit(m.Bytes)
 			}
 		}
 	}

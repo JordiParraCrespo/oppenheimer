@@ -432,7 +432,7 @@ func TestAFallbackGivesBackTheWindowTheChannelSpent(t *testing.T) {
 	att.path.Offer()
 	att.path.Negotiated(ch)
 	att.path.Opened(ch)
-	hs.send(t, link.TypeAttachmentCredit, map[string]any{"attachmentId": attachmentUnderTest, "bytes": link.CreditWindow})
+	hs.port.Streams().Credit(attachmentUnderTest, link.CreditWindow)
 	deadline := time.Now().Add(5 * time.Second)
 	for ch.sent.Load() != link.CreditWindow {
 		if time.Now().After(deadline) {

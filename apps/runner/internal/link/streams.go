@@ -168,6 +168,14 @@ func (s *Streams) Get(id uint32) Stream {
 	return s.open[id]
 }
 
+// Credit hands the relay's credit to the stream open under id, whatever its
+// kind: every stream in the table is paced by the same message.
+func (s *Streams) Credit(id uint32, bytes int) {
+	if st := s.Get(id); st != nil {
+		st.Credit(bytes)
+	}
+}
+
 // Take takes the stream under id out of the table and answers it, when it is
 // of the kind owns accepts: a close for one kind of attachment never ends
 // another kind's under the same id.

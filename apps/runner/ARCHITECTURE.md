@@ -92,6 +92,9 @@ The attachments the relay opens (terminals, port tunnels, device screens)
 live in one `link.Streams` table, with the link's epoch, the dials still
 running and what arrived before an open, all under one lock; each byte
 stream is paced by a `link.FlowWindow` against the protocol's credit window.
+The relay's frames and credit belong to no one context: `cli`'s dispatcher
+hands them to whichever stream is open under the id (`link.FrameSink`,
+`Streams.Credit`), so no route claims `attachment.credit`.
 Whether a terminal's bytes go over the link or its direct channel, and in
 what order its two inputs reach the PTY, is a `direct.Path`: the terminal route
 only hands it bytes and the channel's events.
