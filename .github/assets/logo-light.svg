@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 72" width="440" height="72">
+  <title>Oppenheimer</title>
+  <rect x="4" y="4" width="64" height="64" rx="14" fill="#111216"/>
+  <g fill="#f5f5f5" transform="translate(10.4 8) scale(.8)">
+    <path d="M16 37 19.3 15.5C20 10.6 23.6 8.6 27.6 10.2L32 12l4.4-1.8c4-1.6 7.6.4 8.3 5.3L48 37Z"/>
+    <path d="M3 46.2c0-2.6 6.5-3.3 15-2.9h28c8.5-.4 15 .3 15 2.9C61 51.5 48 55.5 32 55.5S3 51.5 3 46.2Z"/>
+  </g>
+  <text x="88" y="50" fill="#111216" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="40" font-weight="650" letter-spacing="-1.2">Oppenheimer</text>
+</svg>
