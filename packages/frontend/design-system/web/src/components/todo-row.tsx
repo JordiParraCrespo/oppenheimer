@@ -174,7 +174,7 @@ function TodoRowAdd({ className, ...props }: Omit<React.ComponentProps<'input'>,
   );
 }
 
-/** A row while the day loads: the card, the ring and two lines, on the row's own frame; on a phone, the band of status and project under them. */
+/** A row while the day loads: the card, the ring and two lines, on the row's own frame; on a phone, the band of status and project under them and the line of actions. */
 function TodoRowSkeleton({ className }: { className?: string }) {
   return (
     <div
@@ -192,6 +192,11 @@ function TodoRowSkeleton({ className }: { className?: string }) {
           <Skeleton shape="sm" className="h-3 w-36 max-w-full" />
         </span>
         <Skeleton shape="pill" className="hidden h-7 w-40 max-w-full @max-xl/todo-row:block" />
+        <span className="hidden justify-end gap-2 @max-xl/todo-row:flex">
+          <Skeleton shape="sm" className="size-4.5" />
+          <Skeleton shape="sm" className="size-4.5" />
+          <Skeleton shape="sm" className="size-4.5" />
+        </span>
       </span>
     </div>
   );
