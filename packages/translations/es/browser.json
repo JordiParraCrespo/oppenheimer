@@ -736,7 +736,7 @@
         "SESS_010": "El entorno de Codex elegido no está en esta cuenta de ChatGPT.",
         "SESS_019": "Sin sesión en claude.ai. Ejecuta claude auth login en el host.",
         "SESS_022": "Sin sesión en ChatGPT. Ejecuta codex login en el host.",
-        "SESS_024": "Antigravity no pudo iniciar la conversación en la nube de Google.",
+        "SESS_024": "Antigravity no pudo iniciar la conversación en la nube de Google. Ejecuta agy en el host para ver por qué y vuelve a intentarlo.",
         "SESS_025": "Antigravity no tiene sesión en Google. Ejecuta agy en el host e inicia sesión con una cuenta de Google AI Pro o Ultra."
       },
       "help": {
@@ -1874,7 +1874,7 @@
       },
       "antigravity": {
         "eyebrow": "Nube de Antigravity",
-        "statusSource": "Antigravity la ejecuta en los Remote Agents de Google, en el proyecto remoto que lleva el nombre del proyecto de esta sesión. Síguela allí; este estado solo dice si empezó.",
+        "statusSource": "Se ejecuta en los Remote Agents de Google. Este estado solo muestra si empezó.",
         "open": "Abrir Antigravity",
         "teleport": "Para seguirla en una terminal, ejecuta esto en el host que la inició:"
       }
