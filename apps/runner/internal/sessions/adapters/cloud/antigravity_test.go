@@ -250,3 +250,72 @@ func isProblem(err error, want *problem.Error) bool {
 	var p *problem.Error
 	return errors.As(err, &p) && p.Code == want.Code
 }
+
+// agy 1.5.x always writes "You are currently not signed in." on its startup
+// splash before keyring sign-in finishes and the remote workspace opens. That
+// splash must not fail a signed-in host as ErrRemoteSignIn, neither on the
+// probe nor when a signed-in start fails for another reason.
+func TestARemoteStartIgnoresTheStartupSplashOnceTheWorkspaceOpens(t *testing.T) {
+	agy := fakeAgy(t, `printf 'Welcome to the Antigravity CLI. You are currently not signed in.\r\n\r\n ⣷  Signing in...'
+printf 'Antigravity CLI 1.5.25\r\nremote workspace\r\nremote · Payments · Gemini 4 Neon · high\r\n'
+cat >/dev/null
+case "$*" in
+*--prompt-interactive*) printf 'Resume with --remote-agent -c (or command below):\r\nagy --remote-agent --conversation=conv_splash\r\n' ;;
+esac
+`)
+	started, err := AntigravityStarter{Command: agy, Settle: 300 * time.Millisecond, Timeout: 10 * time.Second}.
+		Start(context.Background(), remoteArgs)
+	if err != nil || started.ID != "conv_splash" {
+		t.Fatalf("started = %+v, err = %v; want conv_splash", started, err)
+	}
+}
+
+// Each start runs in a fresh scratch directory that is not in the host's saved
+// trustedWorkspaces, so agy would block on "Do you trust the contents of this
+// project?" unless the start trusts that directory for the invocation via
+// --settings.
+func TestARemoteStartTrustsItsScratchDirectoryViaSettings(t *testing.T) {
+	agy := fakeAgy(t, `trusted=no
+prev=""
+for a in "$@"; do
+  if [ "$prev" = --settings ]; then
+    case "$a" in
+      *"$PWD"*) trusted=yes ;;
+    esac
+  fi
+  prev="$a"
+done
+if [ "$trusted" != yes ]; then
+  printf 'Do you trust the contents of this project?\r\n> Yes, I trust this folder\r\n'
+  sleep 60
+fi
+printf 'remote workspace\r\n'
+cat >/dev/null
+case "$*" in
+*--prompt-interactive*) printf 'agy --remote-agent --conversation=conv_trusted\r\n' ;;
+esac
+`)
+	started, err := AntigravityStarter{Command: agy, Settle: 300 * time.Millisecond, Timeout: 5 * time.Second}.
+		Start(context.Background(), remoteArgs)
+	if err != nil || started.ID != "conv_trusted" {
+		t.Fatalf("started = %+v, err = %v; want conv_trusted", started, err)
+	}
+}
+
+// A host where agy has never completed first-run setup blocks on "Choose your
+// color scheme:"; the start fails at once with an actionable error instead of
+// waiting for the timeout.
+func TestARemoteStartFailsFastOnFirstRunSetupPrompt(t *testing.T) {
+	agy := fakeAgy(t, `printf 'Welcome to Antigravity CLI!\r\nChoose your color scheme:\r\n  > terminal\r\n'
+sleep 60
+`)
+	_, err := AntigravityStarter{Command: agy, Settle: 300 * time.Millisecond, Timeout: 5 * time.Second}.
+		Start(context.Background(), remoteArgs)
+	var p *problem.Error
+	if !errors.As(err, &p) || p.Code != domain.ErrRemoteStart.Code {
+		t.Fatalf("err = %v, want %s", err, domain.ErrRemoteStart.Code)
+	}
+	if !strings.Contains(p.Detail, "first-run") {
+		t.Fatalf("detail = %q, want first-run guidance", p.Detail)
+	}
+}
