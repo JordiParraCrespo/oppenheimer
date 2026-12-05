@@ -157,6 +157,9 @@
     "body_other": "Its turn ended over {{count}} minutes ago and it has waited at its prompt since. Reply here to see what it did and give it the next step, or open the session.",
     "reply": "Reply here",
     "hideReply": "Hide reply",
+    "mute": "Mute session",
+    "muteFailed": "“{{name}}” was not muted. Mute it again from its card or its menu in the sidebar.",
+    "unmuteFailed": "“{{name}}” is still muted. Unmute it from its menu in the sidebar.",
     "chat": "{{name}}, live"
   },
   "notice": {
