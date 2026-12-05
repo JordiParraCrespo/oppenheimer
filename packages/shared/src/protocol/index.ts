@@ -25,5 +25,6 @@ export * from './shared-files.js';
 export * from './telegram.js';
 export * from './transcript.js';
 export * from './turn-event.js';
+export * from './usage-report.js';
 export * from './version.js';
 export * from './whatsapp.js';

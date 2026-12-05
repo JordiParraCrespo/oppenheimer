@@ -55,3 +55,6 @@ export const SESSION_MUTE_REPOSITORY = Symbol('SESSION_MUTE_REPOSITORY');
 export const SESSION_INTERACTION = Symbol('SESSION_INTERACTION');
 /** A Claude Code cloud session's transcript lines and waiting replies (`session_cloud_line`, `session_cloud_reply`). */
 export const SESSION_CLOUD_CHAT_REPOSITORY = Symbol('SESSION_CLOUD_CHAT_REPOSITORY');
+
+/** What runners meter of sessions (`SessionMeterRepositoryPort`). */
+export const SESSION_METER_REPOSITORY = Symbol('SESSION_METER_REPOSITORY');

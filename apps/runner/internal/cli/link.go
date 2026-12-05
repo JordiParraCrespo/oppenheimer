@@ -709,6 +709,17 @@ func (h *linkHandler) Notified(sessionID string, notice sessionsdomain.Notice) {
 	h.reporter.Append(sessionID, sessionsdomain.AgentNotifiedKind, notice)
 }
 
+// UsageReported is the session service's usage reporter: `usage.reported`
+// with running totals of the session's tokens, tool calls and plan limits.
+// The reporter keeps the event until the control plane acks it, and
+// reported is called on that ack.
+func (h *linkHandler) UsageReported(sessionID string, payload sessionsdomain.UsageReportedPayload, reported func()) {
+	if h.reporter == nil {
+		return
+	}
+	h.reporter.AppendSettled(sessionID, sessionsdomain.UsageReportedKind, payload, reported)
+}
+
 // PullWatched is the session service's pull watcher: `pull.watched` with the
 // pull request a session's agent wants to be woken by, or no longer does.
 func (h *linkHandler) PullWatched(sessionID string, watch sessionsdomain.PullWatch) {

@@ -171,6 +171,8 @@ type Service struct {
 	agentReady    func(command string) []string
 	agentStarted  AgentHandoffs
 	now           func() time.Time
+	// usage is what ReportUsage last sent of each session (usage.go).
+	usage usageReports
 }
 
 // New builds the service and loads the session map from disk.
