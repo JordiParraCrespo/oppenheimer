@@ -138,9 +138,7 @@ export function AnalyticsHero({ data, locale }: { data: Analytics; locale: strin
               : t('analytics.cards.sevenDayDetail')
           }
           chart={
-            totals.sevenDayPercent === null ? (
-              <Sparkline values={[]} />
-            ) : (
+            totals.sevenDayPercent === null ? null : (
               <div className="flex h-12 items-center px-5">
                 <StatBar
                   track

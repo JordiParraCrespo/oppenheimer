@@ -881,7 +881,8 @@ function HourDial({
       className={cn('relative mx-auto w-full max-w-[340px]', className)}
       {...props}
     >
-      <svg aria-hidden viewBox="0 0 200 128" className="block w-full">
+      {/* Tall enough for the arc's lowest dots at their largest: 96 + 84·sin 20° + 6.2. */}
+      <svg aria-hidden viewBox="0 0 200 134" className="block w-full">
         {values.map((hourValue, hour) => {
           const share = peak > 0 ? hourValue / peak : 0;
           const { x, y } = point(hour, 84);
@@ -961,7 +962,7 @@ function WeekBars({
  * monotone curve over a wash of its tone, no axis and no ticks, scaled to its
  * own peak. Decoration for a figure whose value is said in words beside it,
  * so it is hidden from assistive technology. Fewer than two points, or none
- * above zero, draw a flat rule at the foot, so a row of tiles keeps one height.
+ * above zero, draw nothing: a flat rule at a tile's foot reads as its border.
  */
 function Sparkline({
   values,
@@ -973,10 +974,8 @@ function Sparkline({
   className?: string;
 }) {
   const peak = Math.max(0, ...values);
-  const flat = values.length < 2 || peak === 0;
-  const at = flat
-    ? []
-    : values.map((v, i) => [(i / (values.length - 1)) * 100, 30 - (Math.max(0, v) / peak) * 26] as const);
+  if (values.length < 2 || peak === 0) return null;
+  const at = values.map((v, i) => [(i / (values.length - 1)) * 100, 30 - (Math.max(0, v) / peak) * 26] as const);
   const line = monotonePath(at);
   return (
     <svg
@@ -986,14 +985,8 @@ function Sparkline({
       preserveAspectRatio="none"
       className={cn('block h-12 w-full overflow-visible', className)}
     >
-      {flat ? (
-        <line x1={0} x2={100} y1={30} y2={30} stroke="var(--data-track)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-      ) : (
-        <>
-          <path d={`${line} L100 32 L0 32 Z`} fill={TONE_STROKE[tone]} opacity={0.14} />
-          <SeriesLine d={line} tone={tone} />
-        </>
-      )}
+      <path d={`${line} L100 32 L0 32 Z`} fill={TONE_STROKE[tone]} opacity={0.14} />
+      <SeriesLine d={line} tone={tone} />
     </svg>
   );
 }

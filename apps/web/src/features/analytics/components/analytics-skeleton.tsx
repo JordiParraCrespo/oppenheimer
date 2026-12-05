@@ -1,4 +1,4 @@
-import { Panel, PanelGrid, Skeleton, Sparkline } from '@oppenheimer/design-system-web';
+import { Panel, PanelGrid, Skeleton } from '@oppenheimer/design-system-web';
 import { LoadingStatus } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { AnalyticsKpi } from './analytics-kpi';
@@ -40,7 +40,7 @@ export function AnalyticsSkeleton() {
             changeLabel={t('analytics.cards.vsPrevious')}
             value={<Skeleton shape="sm" className="inline-block h-8 w-28" />}
             detail={<Skeleton shape="sm" className="mt-1 h-2.5 w-24" />}
-            chart={<Sparkline values={[]} />}
+            chart={<div className="h-12" />}
           />
         ))}
       </div>

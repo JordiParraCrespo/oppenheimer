@@ -176,7 +176,7 @@ export function PullRequestAnalyticsDemo() {
         <div className="grid grid-cols-3 gap-3">
           <Sparkline values={[2, 5, 3, 8, 6, 9, 7]} tone="chart-1" />
           <Sparkline values={[9, 7, 8, 4, 5, 2, 3]} tone="chart-2" />
-          <Sparkline values={[0, 0, 0]} />
+          <Sparkline values={[4, 6, 5, 7, 9, 8, 10]} tone="chart-3" />
         </div>
       </Panel>
       <PanelGrid>
