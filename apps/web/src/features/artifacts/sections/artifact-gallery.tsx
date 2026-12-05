@@ -5,13 +5,12 @@ import {
   Checkbox,
   EmptyState,
   IconButton,
-  TaskSelectionBar,
   useNow,
 } from '@oppenheimer/design-system-web';
-import { FileCode2, Link2, Trash2, X } from '@oppenheimer/design-system-web/icons';
+import { FileCode2, Link2, Trash2 } from '@oppenheimer/design-system-web/icons';
 import type { ArtifactSummary } from '@oppenheimer/frontend-consumer';
 import { useBots, useSuspenseArtifacts } from '@oppenheimer/frontend-consumer/react';
-import { ErrorAlert, formatAge, useMultiSelection } from '@oppenheimer/frontend-web';
+import { BulkDeleteBar, ErrorAlert, formatAge, useMultiSelection } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -126,11 +125,7 @@ export function ArtifactGallery({
                   <Checkbox
                     checked={picked}
                     onCheckedChange={(on, details) =>
-                      selection.toggle(
-                        artifact.id,
-                        on,
-                        details.event instanceof MouseEvent && details.event.shiftKey,
-                      )
+                      selection.check(artifact.id, on, details.event)
                     }
                     aria-label={t('artifacts.selection.selectOne', { title: artifact.title })}
                   />
@@ -147,49 +142,19 @@ export function ArtifactGallery({
                     <Trash2 />
                   </IconButton>
                 }
-                onClick={(event) => {
-                  if (!selection.any) return;
-                  event.preventDefault();
-                  selection.toggle(artifact.id, !picked, event.shiftKey);
-                }}
+                onClick={(event) => selection.clickCard(artifact.id, event)}
                 render={<Link to="/artifacts/$artifactId" params={{ artifactId: artifact.id }} />}
               />
             );
           })}
         </ArtifactCardGrid>
       )}
-      {selection.any ? (
-        <TaskSelectionBar
-          aria-label={t('artifacts.selection.label')}
-          count={t('artifacts.selection.count', { count: selection.keys.length })}
-        >
-          <Button size="sm" variant="ghost" onClick={selection.toggleAll}>
-            {selection.all
-              ? t('artifacts.selection.selectNone')
-              : t('artifacts.selection.selectAll')}
-          </Button>
-          <IconButton
-            size="sm"
-            variant="quiet"
-            aria-label={t('artifacts.selection.delete')}
-            title={t('artifacts.selection.delete')}
-            onClick={() =>
-              setDeletingMany(artifacts.filter((artifact) => selection.has(artifact.id)))
-            }
-          >
-            <Trash2 />
-          </IconButton>
-          <IconButton
-            size="sm"
-            variant="quiet"
-            aria-label={t('artifacts.selection.clear')}
-            title={t('artifacts.selection.clear')}
-            onClick={selection.clear}
-          >
-            <X />
-          </IconButton>
-        </TaskSelectionBar>
-      ) : null}
+      <BulkDeleteBar
+        selection={selection}
+        label={t('artifacts.selection.label')}
+        count={t('artifacts.selection.count', { count: selection.keys.length })}
+        onDelete={() => setDeletingMany(artifacts.filter((artifact) => selection.has(artifact.id)))}
+      />
       {deleting ? (
         <DeleteArtifactDialog artifact={deleting} onClose={() => setDeleting(null)} />
       ) : null}

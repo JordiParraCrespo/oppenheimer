@@ -83,11 +83,7 @@
     "count_one": "{{count}} seleccionado",
     "count_other": "{{count}} seleccionados",
     "count_many": "{{count}} seleccionados",
-    "selectOne": "Seleccionar «{{title}}»",
-    "selectAll": "Seleccionar todos",
-    "selectNone": "No seleccionar ninguno",
-    "delete": "Eliminar seleccionados",
-    "clear": "Quitar selección"
+    "selectOne": "Seleccionar «{{title}}»"
   },
   "deleteMany": {
     "title_one": "¿Eliminar {{count}} artefacto?",

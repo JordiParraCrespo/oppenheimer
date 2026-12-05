@@ -312,6 +312,12 @@
         "failed": "No se han podido listar las carpetas de este host.",
         "hostFallback": "el host"
       }
+    },
+    "selection": {
+      "selectAll": "Seleccionar todos",
+      "selectNone": "No seleccionar ninguno",
+      "delete": "Eliminar seleccionados",
+      "clear": "Quitar selección"
     }
   },
   "validation": {
@@ -982,11 +988,7 @@
       "count_one": "{{count}} seleccionado",
       "count_other": "{{count}} seleccionados",
       "count_many": "{{count}} seleccionados",
-      "selectOne": "Seleccionar {{name}}",
-      "selectAll": "Seleccionar todos",
-      "selectNone": "No seleccionar ninguno",
-      "delete": "Eliminar seleccionados",
-      "clear": "Quitar selección"
+      "selectOne": "Seleccionar {{name}}"
     },
     "deleteProjects": {
       "title_one": "¿Eliminar {{count}} proyecto?",
@@ -4658,11 +4660,7 @@
       "count_one": "{{count}} seleccionado",
       "count_other": "{{count}} seleccionados",
       "count_many": "{{count}} seleccionados",
-      "selectOne": "Seleccionar «{{title}}»",
-      "selectAll": "Seleccionar todos",
-      "selectNone": "No seleccionar ninguno",
-      "delete": "Eliminar seleccionados",
-      "clear": "Quitar selección"
+      "selectOne": "Seleccionar «{{title}}»"
     },
     "deleteMany": {
       "title_one": "¿Eliminar {{count}} artefacto?",

@@ -309,6 +309,12 @@
         "failed": "Could not list the folders on this host.",
         "hostFallback": "the host"
       }
+    },
+    "selection": {
+      "selectAll": "Select all",
+      "selectNone": "Select none",
+      "delete": "Delete selected",
+      "clear": "Clear selection"
     }
   },
   "validation": {
@@ -974,11 +980,7 @@
       "label": "Selected projects",
       "count_one": "{{count}} selected",
       "count_other": "{{count}} selected",
-      "selectOne": "Select {{name}}",
-      "selectAll": "Select all",
-      "selectNone": "Select none",
-      "delete": "Delete selected",
-      "clear": "Clear selection"
+      "selectOne": "Select {{name}}"
     },
     "deleteProjects": {
       "title_one": "Delete {{count}} project?",
@@ -4558,11 +4560,7 @@
       "label": "Selected artifacts",
       "count_one": "{{count}} selected",
       "count_other": "{{count}} selected",
-      "selectOne": "Select “{{title}}”",
-      "selectAll": "Select all",
-      "selectNone": "Select none",
-      "delete": "Delete selected",
-      "clear": "Clear selection"
+      "selectOne": "Select “{{title}}”"
     },
     "deleteMany": {
       "title_one": "Delete {{count}} artifact?",

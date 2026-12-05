@@ -82,11 +82,7 @@
     "label": "Selected artifacts",
     "count_one": "{{count}} selected",
     "count_other": "{{count}} selected",
-    "selectOne": "Select “{{title}}”",
-    "selectAll": "Select all",
-    "selectNone": "Select none",
-    "delete": "Delete selected",
-    "clear": "Clear selection"
+    "selectOne": "Select “{{title}}”"
   },
   "deleteMany": {
     "title_one": "Delete {{count}} artifact?",

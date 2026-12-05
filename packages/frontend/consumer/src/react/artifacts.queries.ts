@@ -81,14 +81,19 @@ export const useUnshareArtifact = mutation<void, string>({
   },
 });
 
-/** Deletes an artifact: it leaves the list at once, and its page is forgotten. */
+/** What a delete does to the cache: the artifact leaves the list, and its page is forgotten. */
+function removeArtifact(queryClient: QueryClient, id: string): void {
+  queryClient.setQueryData<ArtifactSummary[]>(artifactsKeys.list(), (list) =>
+    list?.filter((artifact) => artifact.id !== id),
+  );
+  queryClient.removeQueries({ queryKey: artifactsKeys.detail(id) });
+}
+
+/** Deletes an artifact: it leaves the list at once, then the list is read again. */
 export const useDeleteArtifact = mutation<void, string>({
   run: (app, id) => app.artifacts.delete(id),
   update: (queryClient, _result, id) => {
-    queryClient.setQueryData<ArtifactSummary[]>(artifactsKeys.list(), (list) =>
-      list?.filter((artifact) => artifact.id !== id),
-    );
-    queryClient.removeQueries({ queryKey: artifactsKeys.detail(id) });
+    removeArtifact(queryClient, id);
     return queryClient.invalidateQueries({ queryKey: artifactsKeys.list() });
   },
 });
@@ -102,10 +107,5 @@ export const useDeleteArtifact = mutation<void, string>({
  */
 export const useDeleteArtifactInBatch = mutation<void, string>({
   run: (app, id) => app.artifacts.delete(id),
-  update: (queryClient, _result, id) => {
-    queryClient.setQueryData<ArtifactSummary[]>(artifactsKeys.list(), (list) =>
-      list?.filter((artifact) => artifact.id !== id),
-    );
-    queryClient.removeQueries({ queryKey: artifactsKeys.detail(id) });
-  },
+  update: (queryClient, _result, id) => removeArtifact(queryClient, id),
 });
