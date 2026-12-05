@@ -1040,6 +1040,7 @@
         "agent": {
           "label": "Iniciar {{agent}}",
           "doing": "Lanzando en tmux…",
+          "doingCloud": "Iniciando en la nube…",
           "done": "Listo",
           "shell": "Iniciar shell"
         }

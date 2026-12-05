@@ -1029,6 +1029,7 @@
         "agent": {
           "label": "Start {{agent}}",
           "doing": "Launching in tmux…",
+          "doingCloud": "Starting in the cloud…",
           "done": "Ready",
           "shell": "Start shell"
         }

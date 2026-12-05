@@ -19,6 +19,13 @@ export interface ProvisioningContext {
   folder?: string | null;
   /** The blank terminal: its last step starts a shell, not an agent. */
   shell?: boolean;
+  /** A host-started cloud session: the agent starts in its vendor's cloud, not in tmux. */
+  cloud?: boolean;
+  /**
+   * A cloud session whose host clones nothing (Codex, Antigravity): only the
+   * host and agent steps run, so clone and worktree are omitted.
+   */
+  skipsCheckout?: boolean;
 }
 
 /** A start step as this pane draws it: the host's own, or a folder session's one `open`. */
@@ -42,7 +49,11 @@ export function provisioningSteps(
   context: ProvisioningContext,
   t: TFunction,
 ): Step[] {
-  const shown: readonly ShownStep[] = context.folder ? folderSteps(steps) : steps;
+  const shown: readonly ShownStep[] = context.folder
+    ? folderSteps(steps)
+    : context.skipsCheckout
+      ? cloudSteps(steps)
+      : steps;
   return shown.map((step) => {
     const key = `sessions.provisioning.steps.${step.id}` as const;
     const label =
@@ -56,6 +67,25 @@ export function provisioningSteps(
           });
     return { id: step.id, label, meta: meta(step, context, t), state: step.state };
   });
+}
+
+/**
+ * A cloud session whose host skips git checkout (Codex, Antigravity): only the
+ * host and the agent run. If the log failed between `host` and `agent` before
+ * the agent step started, `deriveSessionStartProgress` marks the first
+ * unfinished step (`clone`) failed, so that failure is carried onto `agent`.
+ */
+function cloudSteps(steps: readonly SessionStartStep[]): ShownStep[] {
+  const byId = new Map(steps.map((step) => [step.id, step]));
+  const host = byId.get('host');
+  const agent = byId.get('agent');
+  const skippedFailed =
+    byId.get('clone')?.state === 'failed' || byId.get('worktree')?.state === 'failed';
+  const resolvedAgent =
+    agent && skippedFailed && agent.state === 'pending'
+      ? { ...agent, state: 'failed' as const }
+      : agent;
+  return [host, resolvedAgent].filter((step) => step !== undefined);
 }
 
 /**
@@ -88,7 +118,11 @@ function meta(step: ShownStep, context: ProvisioningContext, t: TFunction) {
       return context.failure ?? t('sessions.provisioning.failed');
     case 'running':
       // A first download is not the quick fetch every later session makes.
-      return step.download ? t('sessions.provisioning.steps.clone.downloading') : t(`${key}.doing`);
+      if (step.download) return t('sessions.provisioning.steps.clone.downloading');
+      if (step.id === 'agent' && context.cloud) {
+        return t('sessions.provisioning.steps.agent.doingCloud');
+      }
+      return t(`${key}.doing`);
     case 'pending':
       // The one thing worth saying about a step nobody has reported: the
       // machine it waits on is away.
