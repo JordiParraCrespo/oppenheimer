@@ -49,10 +49,7 @@ type linkSender interface {
 // the one thing that is neither a session (they outlive none) nor the link
 // (they outlive no epoch).
 type linkHandler struct {
-	app *App
-	// drives answers a retried `terminal.drive` with the screen it already
-	// left, instead of typing its text a second time.
-	drives   link.Replays[link.TerminalScreen]
+	app      *App
 	identity pairdomain.Identity
 	logger   *slog.Logger
 	client   linkSender
@@ -405,13 +402,6 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 			// of the same one waits for the first rather than racing it, and
 			// other stores and every session go on meanwhile.
 			h.lanes.run(laneRepoPrepare+m.WorkspaceID+"/"+m.RepositoryFullName, func() { h.prepareRepository(h.life, m) })
-		}
-	case link.TypeTerminalDrive:
-		var m link.TerminalDrive
-		if msg.Decode(&m) == nil {
-			// One lane per session, so two drives of one terminal type in
-			// the order they were sent and never into each other.
-			h.lanes.run(laneTerminal+m.SessionID, func() { h.driveTerminal(h.life, m) })
 		}
 	case link.TypeSharedPreviewGet:
 		var m link.SharedPreviewGet

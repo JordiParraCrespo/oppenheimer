@@ -71,7 +71,8 @@ func (h *linkHandler) startHost() {
 }
 
 // startSessionReads routes the session commands that read or ask and answer
-// once (a conversation's page, a checkout's changes, a cloud reply).
+// once (a conversation's page, a checkout's changes, a cloud reply, a bot's
+// drive of a terminal, which the host's exec policy allows or refuses).
 func (h *linkHandler) startSessionReads() {
 	var replier sessionslink.CloudReplier = cloud.Replier{}
 	if h.app.CloudReplies != nil {
@@ -79,6 +80,7 @@ func (h *linkHandler) startSessionReads() {
 	}
 	h.route(sessionslink.New(sessionslink.Options{
 		Sessions: h.app.Sessions, Conversations: h.app.Conversations, Replier: replier,
+		Drivable: func() error { return h.app.Host.TerminalDrivable() },
 	}, linkPort{h}))
 }
 
