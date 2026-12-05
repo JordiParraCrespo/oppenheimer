@@ -5,7 +5,7 @@ export function AnalyticsKpi({ label, value }: { label: string; value: ReactNode
   return (
     <div className="flex min-w-0 flex-col gap-2 rounded-xl bg-card px-5 py-4">
       <span className="truncate text-sm text-fg-muted">{label}</span>
-      <span className="truncate text-2xl font-medium tracking-[-0.015em] text-fg tabular-nums">
+      <span className="truncate text-xl font-medium md:text-2xl tracking-[-0.015em] text-fg tabular-nums">
         {value}
       </span>
     </div>

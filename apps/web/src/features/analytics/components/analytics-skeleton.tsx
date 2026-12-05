@@ -35,7 +35,7 @@ export function AnalyticsSkeleton() {
   return (
     <div aria-busy className="contents">
       <LoadingStatus />
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-3">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {FIGURES.map((key) => (
           <AnalyticsKpi
             key={key}
