@@ -1611,6 +1611,12 @@ type SessionSnapshot struct {
 
 // Window is `#/$defs/window`.
 type Window struct {
-	Index int    `json:"index"`
-	Name  string `json:"name,omitempty"`
+	Index        int                 `json:"index"`
+	Name         string              `json:"name,omitempty"`
+	AgentMissing *WindowAgentMissing `json:"agentMissing,omitempty"`
+}
+
+// WindowAgentMissing is Window.AgentMissing.
+type WindowAgentMissing struct {
+	Install string `json:"install,omitempty"`
 }

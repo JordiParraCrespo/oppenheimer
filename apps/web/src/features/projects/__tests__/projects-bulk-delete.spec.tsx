@@ -78,7 +78,7 @@ describe('Projects bulk delete', () => {
     fireEvent.click(screen.getByText('Coverd'));
     expect(screen.getByText('projects.selection.count:2')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'projects.selection.delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common.selection.delete' }));
     fireEvent.click(screen.getByRole('button', { name: 'projects.deleteProjects.confirm:2' }));
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
@@ -91,8 +91,8 @@ describe('Projects bulk delete', () => {
     );
     render(<ProjectsList onNew={vi.fn()} />);
     fireEvent.click(screen.getByRole('checkbox', { name: 'projects.selection.selectOne:Atlas' }));
-    fireEvent.click(screen.getByRole('button', { name: 'projects.selection.selectAll' }));
-    fireEvent.click(screen.getByRole('button', { name: 'projects.selection.delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common.selection.selectAll' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common.selection.delete' }));
     fireEvent.click(screen.getByRole('button', { name: 'projects.deleteProjects.confirm:2' }));
 
     expect(await screen.findByText('projects.deleteProjects.partial:1')).toBeTruthy();

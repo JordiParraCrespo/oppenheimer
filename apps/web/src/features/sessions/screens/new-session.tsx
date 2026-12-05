@@ -65,7 +65,7 @@ export function NewSessionScreen({ tabs }: { tabs: ReactNode }) {
         ) : null}
         <NewSessionForm
           heading={
-            <h1 className="mb-3.5 ml-1 font-display text-h2 font-semibold text-fg">
+            <h1 className="mb-3.5 ml-1 font-display text-h3 font-semibold text-fg sm:text-h2">
               {t('sessions.new.heading')}
             </h1>
           }

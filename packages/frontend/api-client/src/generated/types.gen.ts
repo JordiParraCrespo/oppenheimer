@@ -2454,6 +2454,13 @@ export type SessionPortsResponseDto = {
     ports: Array<SessionPortDto>;
 };
 
+export type SessionWindowAgentMissingDto = {
+    /**
+     * The command that installs the agent from a terminal on the host; absent when the runner installs none.
+     */
+    install?: string;
+};
+
 export type SessionTerminalWindowDto = {
     /**
      * The tmux window index: what an attach ticket's `window` names.
@@ -2467,6 +2474,10 @@ export type SessionTerminalWindowDto = {
      * Window 0, the session’s agent, whose state the session shows; the rest are plain shells or a second agent.
      */
     agent: boolean;
+    /**
+     * Present when the window’s agent is not installed on the host: the window starts it once it is, and takes no prompt meanwhile.
+     */
+    agentMissing?: SessionWindowAgentMissingDto;
 };
 
 export type SessionWindowsResponseDto = {

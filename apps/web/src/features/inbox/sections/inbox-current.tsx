@@ -18,10 +18,12 @@ import { useInboxDeck } from '@/features/inbox/hooks/use-inbox-deck';
 import { useInboxKeys } from '@/features/inbox/hooks/use-inbox-keys';
 import { useInboxListing } from '@/features/inbox/hooks/use-inbox-listing';
 import { useInboxMarks } from '@/features/inbox/hooks/use-inbox-marks';
+import { useInboxMuteFailure } from '@/features/inbox/hooks/use-inbox-mute-failure';
 import { useMarkRead } from '@/features/inbox/hooks/use-inbox-read';
 import { useFollowNext } from '@/features/inbox/hooks/use-inbox-visit';
 import { inboxCardKey } from '@/features/inbox/lib/inbox-card-key';
 import { inboxCopy, inboxFrom } from '@/features/inbox/lib/inbox-copy';
+import { inboxMuteFailure } from '@/features/inbox/lib/inbox-mute-failure';
 import { waitsOnAnswer } from '@/features/inbox/lib/inbox-pending';
 import { InboxItemMessage } from '@/features/inbox/sections/inbox-item-message';
 
@@ -45,6 +47,7 @@ export function InboxCurrent() {
   const now = useNow(60_000);
   const { inbox, search, open, visit, current: item } = useInboxListing(now);
   const marks = useInboxMarks();
+  const muteFailure = useInboxMuteFailure();
   const { data: running } = useSessions({
     select: (rows) => rows.filter((session) => session.isLive).length,
   });
@@ -119,6 +122,17 @@ export function InboxCurrent() {
           error={marks.error}
           fallback={t('inbox.list.markFailed')}
           onDismiss={marks.dismiss}
+          className="mx-8 mt-6"
+        />
+      ) : null}
+      {muteFailure ? (
+        <ErrorAlert
+          error={muteFailure.error}
+          fallback={t(
+            muteFailure.muted ? 'inbox.unattended.muteFailed' : 'inbox.unattended.unmuteFailed',
+            { name: muteFailure.name },
+          )}
+          onDismiss={inboxMuteFailure.clear}
           className="mx-8 mt-6"
         />
       ) : null}

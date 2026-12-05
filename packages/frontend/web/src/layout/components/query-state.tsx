@@ -92,11 +92,16 @@ function QueryStateRoot({ children }: { children: ReactNode }) {
  * What holds the place until the first answer: skeletons, usually. While it
  * draws, it counts itself into the app's one "Loading…" (`LoadingAnnouncer`),
  * so a placeholder is heard whether or not it carries a `LoadingStatus`.
+ *
+ * It stays invisible for its first `--delay-placeholder` (300ms), holding
+ * its space: a read that answers sooner shows no placeholder at all, which
+ * reads as faster than one that flashes. The wrapper draws no box
+ * (`display: contents`), so the placeholder lays out as if it were not there.
  */
 function QueryStatePending({ children }: { children: ReactNode }) {
   const pending = useRung('Pending').rung === 'pending';
   useLoadingAnnouncement(pending);
-  return pending ? children : null;
+  return pending ? <div className="reveal-late">{children}</div> : null;
 }
 
 /**

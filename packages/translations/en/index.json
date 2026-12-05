@@ -309,6 +309,12 @@
         "failed": "Could not list the folders on this host.",
         "hostFallback": "the host"
       }
+    },
+    "selection": {
+      "selectAll": "Select all",
+      "selectNone": "Select none",
+      "delete": "Delete selected",
+      "clear": "Clear selection"
     }
   },
   "validation": {
@@ -733,7 +739,7 @@
         "SESS_010": "The Codex environment picked isn’t on this ChatGPT account.",
         "SESS_019": "Not signed in to claude.ai. Run claude auth login on the host.",
         "SESS_022": "Not signed in to ChatGPT. Run codex login on the host.",
-        "SESS_024": "Antigravity couldn’t start the conversation in Google’s cloud.",
+        "SESS_024": "Antigravity couldn’t start the conversation in Google’s cloud. Run agy on the host to see why, then try again.",
         "SESS_025": "Antigravity isn’t signed in to Google. Run agy on the host and sign in with a Google AI Pro or Ultra account."
       },
       "help": {
@@ -974,11 +980,7 @@
       "label": "Selected projects",
       "count_one": "{{count}} selected",
       "count_other": "{{count}} selected",
-      "selectOne": "Select {{name}}",
-      "selectAll": "Select all",
-      "selectNone": "Select none",
-      "delete": "Delete selected",
-      "clear": "Clear selection"
+      "selectOne": "Select {{name}}"
     },
     "deleteProjects": {
       "title_one": "Delete {{count}} project?",
@@ -1264,7 +1266,6 @@
       "mute": "Mute notifications",
       "unmute": "Unmute notifications",
       "mutedLabel": "Notifications muted",
-      "notifyTitle": "Notifications & read",
       "hide": "Hide",
       "show": "Show",
       "hidden": "Hidden",
@@ -1841,7 +1842,7 @@
       },
       "antigravity": {
         "eyebrow": "Antigravity cloud",
-        "statusSource": "Antigravity runs it in Google’s Remote Agents, in the remote project named after this session’s project. Follow it there; this status is only whether it started.",
+        "statusSource": "Runs in Google’s Remote Agents. This status only shows whether it started.",
         "open": "Open Antigravity",
         "teleport": "To follow it in a terminal, run this on the host that started it:"
       }
@@ -1908,6 +1909,19 @@
         "closeRight": "Close tabs to the right",
         "closeAll": "Close all tabs"
       }
+    },
+    "agentMissing": {
+      "title": "{{agent}} isn't installed on {{host}}",
+      "description": "Your session is ready and waiting. Install {{agent}} on the host and it starts here on its own, with your settings and first task.",
+      "descriptionManual": "Your session is ready and waiting. Install {{agent}} on the host the way its own docs say, and it starts here on its own, with your settings and first task.",
+      "install": "Install {{agent}}",
+      "openTerminal": "Open terminal",
+      "lead": "Or run this in any terminal on the host:",
+      "copy": "Copy command",
+      "copied": "Copied",
+      "waiting": "Waiting for {{agent}}. It starts here once it's installed.",
+      "installing": "Installing in the terminal beside this one. {{agent}} starts here when it's done.",
+      "openFailed": "The terminal to install in didn't open"
     }
   },
   "bots": {
@@ -4410,6 +4424,9 @@
       "body_other": "Its turn ended over {{count}} minutes ago and it has waited at its prompt since. Reply here to see what it did and give it the next step, or open the session.",
       "reply": "Reply here",
       "hideReply": "Hide reply",
+      "mute": "Mute session",
+      "muteFailed": "“{{name}}” was not muted. Mute it again from its card or its menu in the sidebar.",
+      "unmuteFailed": "“{{name}}” is still muted. Unmute it from its menu in the sidebar.",
       "chat": "{{name}}, live"
     },
     "notice": {
@@ -4472,7 +4489,8 @@
       "deletedBot": "A deleted bot",
       "html": "Page",
       "markdown": "Document",
-      "shared": "Shared"
+      "shared": "Shared",
+      "deleteOne": "Delete “{{title}}”"
     },
     "page": {
       "back": "Artifacts",
@@ -4523,6 +4541,38 @@
       "failed": "Could not make the link. Try again.",
       "stopFailed": "Could not stop sharing. Try again.",
       "youMark": "(you)"
+    },
+    "filters": {
+      "search": "Search artifacts",
+      "bot": "Bot",
+      "allBots": "All bots",
+      "kind": "Kind",
+      "allKinds": "All kinds",
+      "pages": "Pages",
+      "documents": "Documents",
+      "sharing": "Sharing",
+      "anySharing": "Shared or not",
+      "shared": "Shared",
+      "private": "Only you",
+      "clear": "Clear filters",
+      "noMatchTitle": "No artifacts match",
+      "noMatch": "Nothing here fits these filters. Clear them to see every artifact."
+    },
+    "selection": {
+      "label": "Selected artifacts",
+      "count_one": "{{count}} selected",
+      "count_other": "{{count}} selected",
+      "selectOne": "Select “{{title}}”"
+    },
+    "deleteMany": {
+      "title_one": "Delete {{count}} artifact?",
+      "title_other": "Delete {{count}} artifacts?",
+      "description_one": "The page is removed from Artifacts. It cannot be brought back; its bot can publish it again.",
+      "description_other": "The pages are removed from Artifacts. They cannot be brought back; their bots can publish them again.",
+      "confirm_one": "Delete artifact",
+      "confirm_other": "Delete {{count}} artifacts",
+      "partial_one": "{{count}} artifact was not deleted",
+      "partial_other": "{{count}} artifacts were not deleted"
     }
   },
   "settings": {
@@ -5402,6 +5452,8 @@
     "sessionsHidden": "{{n}} sessions hidden. Show hidden sessions from the filter menu.",
     "sessionsShown": "{{n}} sessions shown.",
     "sessionsMoved": "{{n}} sessions moved to {{project}}.",
+    "sessionMuted": "“{{name}}” muted. The Inbox no longer lists it when it sits idle.",
+    "undoMute": "Undo",
     "projectCreated": "“{{name}}” created.",
     "projectSaved": "“{{name}}” saved.",
     "projectDeleted": "“{{name}}” deleted.",
@@ -5434,7 +5486,8 @@
     "botDeleted": "“{{name}}” deleted.",
     "inboxStillWaiting": "Marked done. The agent is still waiting on your answer.",
     "inboxStillWaitingSome": "Marked done. {{count}} agents are still waiting on your answer.",
-    "artifactDeleted": "“{{name}}” deleted."
+    "artifactDeleted": "“{{name}}” deleted.",
+    "artifactsDeleted": "{{n}} artifacts deleted."
   },
   "emails": {
     "common": {
