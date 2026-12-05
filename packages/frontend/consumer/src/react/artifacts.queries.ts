@@ -1,7 +1,7 @@
 'use client';
 
 import { useSuspenseQuery } from '@oppenheimer/frontend-core/react';
-import type { QueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import type { ArtifactEntity, ArtifactSummary, SharedArtifact } from '../modules/artifacts';
 import { artifactsKeys } from './artifacts.keys';
 import { useConsumerApp } from './context';
@@ -100,12 +100,22 @@ export const useDeleteArtifact = mutation<void, string>({
 
 /**
  * Deletes one artifact of a bulk delete: it leaves the list at once, with no
- * read of the list after it. A gallery deleting up to the workspace's 200
+ * read of the list after each. A gallery deleting up to the workspace's 200
  * side by side would otherwise read the list once per page and run into the
- * API's rate limit; the workspace's event stream re-reads it once the
- * deletes settle.
+ * API's rate limit. A list read already in flight is cancelled first, so its
+ * older answer cannot bring the card back; once the batch settles,
+ * `useRefreshArtifacts` reads the list once.
  */
 export const useDeleteArtifactInBatch = mutation<void, string>({
   run: (app, id) => app.artifacts.delete(id),
-  update: (queryClient, _result, id) => removeArtifact(queryClient, id),
+  update: async (queryClient, _result, id) => {
+    await queryClient.cancelQueries({ queryKey: artifactsKeys.list() });
+    removeArtifact(queryClient, id);
+  },
 });
+
+/** Reads the artifacts list again: once, after a bulk delete settles. */
+export function useRefreshArtifacts(): () => Promise<void> {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: artifactsKeys.list() });
+}

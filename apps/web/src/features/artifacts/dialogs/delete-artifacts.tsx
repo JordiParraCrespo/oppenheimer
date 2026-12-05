@@ -1,12 +1,15 @@
 import type { ArtifactSummary } from '@oppenheimer/frontend-consumer';
-import { useDeleteArtifactInBatch } from '@oppenheimer/frontend-consumer/react';
+import {
+  useDeleteArtifactInBatch,
+  useRefreshArtifacts,
+} from '@oppenheimer/frontend-consumer/react';
 import { BulkConfirmDialog, notifySuccess } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 
 /**
  * Delete the artifacts picked in the gallery, one delete each, side by side;
- * each leaves the grid at once, and the list is read again once, by the
- * workspace's event stream, rather than after each. When some fail, the dialog
+ * each leaves the grid at once, and the list is read again once the batch
+ * settles rather than after each. When some fail, the dialog
  * stays with them and Delete tries them again (`BulkConfirmDialog`).
  */
 export function DeleteArtifactsDialog({
@@ -21,6 +24,7 @@ export function DeleteArtifactsDialog({
 }) {
   const { t } = useTranslation();
   const remove = useDeleteArtifactInBatch();
+  const refresh = useRefreshArtifacts();
 
   return (
     <BulkConfirmDialog
@@ -38,7 +42,10 @@ export function DeleteArtifactsDialog({
           ? notifySuccess('artifactDeleted', { name: only.title })
           : notifySuccess('artifactsDeleted', { n: String(rest.length + 1) })
       }
-      onLeft={onLeft}
+      onLeft={(left) => {
+        onLeft(left);
+        void refresh();
+      }}
       onClose={onClose}
     />
   );
