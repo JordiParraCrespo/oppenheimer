@@ -18,10 +18,13 @@ import (
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
-// heldPTY is an attachment's PTY: reads wait for it to close, a wedged one's
-// writes never return until it does, and resizes are recorded.
+// heldPTY is an attachment's PTY: reads wait for it to close, or answer what
+// output hands them, a wedged one's writes never return until it does, and
+// resizes are recorded.
 type heldPTY struct {
 	wedged bool
+	// output, when set, is what the PTY prints, one read per value.
+	output chan []byte
 
 	mu      sync.Mutex
 	sizes   []sessionsapp.Size
@@ -33,9 +36,29 @@ type heldPTY struct {
 
 func newHeldPTY(wedged bool) *heldPTY { return &heldPTY{wedged: wedged, closed: make(chan struct{})} }
 
-func (p *heldPTY) Read([]byte) (int, error) {
-	<-p.closed
-	return 0, io.EOF
+func (p *heldPTY) Read(buf []byte) (int, error) {
+	select {
+	case out := <-p.output:
+		return copy(buf, out), nil
+	case <-p.closed:
+		return 0, io.EOF
+	}
+}
+
+// flood has the PTY print chunk after chunk of bytes, as fast as it is read,
+// until it closes.
+func (p *heldPTY) flood(chunk int) {
+	p.output = make(chan []byte)
+	go func() {
+		bytes := make([]byte, chunk)
+		for {
+			select {
+			case p.output <- bytes:
+			case <-p.closed:
+				return
+			}
+		}
+	}()
 }
 
 func (p *heldPTY) Write(b []byte) (int, error) {
@@ -96,8 +119,9 @@ type heldAttach struct {
 	pty     *heldPTY
 	gate    chan struct{}
 	entered chan struct{}
-	// readOnly is what the last attach asked for.
+	// readOnly and size are what the last attach asked for.
 	readOnly bool
+	size     sessionsapp.Size
 	// scrollback and scrollError are what a scrollback read answers, and
 	// scrolled the target, line count and colours it was last asked for.
 	scrollback  string
@@ -112,8 +136,8 @@ func (t *heldAttach) CaptureHistory(_ context.Context, target string, lines int,
 	return t.scrollback, t.scrollError
 }
 
-func (t *heldAttach) Attach(_ context.Context, _ string, _ sessionsapp.Size, readOnly bool) (sessionsapp.Attachment, error) {
-	t.readOnly = readOnly
+func (t *heldAttach) Attach(_ context.Context, _ string, size sessionsapp.Size, readOnly bool) (sessionsapp.Attachment, error) {
+	t.readOnly, t.size = readOnly, size
 	t.entered <- struct{}{}
 	if t.gate != nil {
 		<-t.gate
@@ -378,5 +402,95 @@ func TestAPTYEndingOnItsOwnStopsItsInputPump(t *testing.T) {
 			t.Fatal("the input pump of an attachment whose PTY ended is still running")
 		}
 		time.Sleep(time.Millisecond)
+	}
+}
+
+// waitFramedBytes waits until the link has carried exactly n PTY bytes.
+func waitFramedBytes(t *testing.T, sent *capturedLink, n int) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for len(sent.framed()) != n {
+		if time.Now().After(deadline) {
+			t.Fatalf("the link carried %d PTY bytes, want %d", len(sent.framed()), n)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// The pump reads only while the browser's credit window has room, and the
+// browser's `attachment.credit` is what makes room again. A credit routed
+// anywhere but the attachment's window leaves the terminal frozen after its
+// first screenfuls, for good.
+func TestACreditReleasesTheAttachmentsOutput(t *testing.T) {
+	pty := newHeldPTY(false)
+	pty.flood(ptyRead)
+	h, sent, _ := newAttachHarness(t, pty, nil)
+	h.Message(context.Background(), attachMessage(t))
+	waitForAttachment(t, h)
+
+	waitFramedBytes(t, sent, link.CreditWindow)
+	time.Sleep(20 * time.Millisecond)
+	if n := len(sent.framed()); n != link.CreditWindow {
+		t.Fatalf("the pump read past a spent window: %d bytes sent", n)
+	}
+
+	h.Message(context.Background(), message(t, "attachment.credit", map[string]any{
+		"attachmentId": attachmentUnderTest, "bytes": ptyRead,
+	}))
+	waitFramedBytes(t, sent, link.CreditWindow+ptyRead)
+}
+
+// interactions counts the `session.interacted` events sent so far.
+func interactions(sent *capturedLink) int {
+	sent.mu.Lock()
+	defer sent.mu.Unlock()
+	n := 0
+	for _, m := range sent.sent {
+		if batch, ok := m.(link.EventsAppend); ok {
+			for _, ev := range batch.Events {
+				if ev.Kind == "session.interacted" {
+					n++
+				}
+			}
+		}
+	}
+	return n
+}
+
+// Two browsers on one session type into one idle clock: the throttle is the
+// session's, not the attachment's. Keyed by attachment, every extra tab
+// would write its own `session.interacted` into the session's log.
+func TestTwoAttachmentsOnASessionShareTheInteractionThrottle(t *testing.T) {
+	pty := newHeldPTY(false)
+	h, sent, _ := newAttachHarness(t, pty, nil)
+	h.Message(context.Background(), attachMessage(t))
+	waitForAttachment(t, h)
+	const second = attachmentUnderTest + 1
+	h.Message(context.Background(), message(t, "session.attach", map[string]any{
+		"commandId": "66666666-6666-4666-8666-666666666666", "sessionId": sessionUnderTest,
+		"attachmentId": second, "window": 0, "cols": 80, "rows": 24,
+	}))
+	deadline := time.Now().Add(2 * time.Second)
+	for h.attachmentByID(second) == nil {
+		if time.Now().After(deadline) {
+			t.Fatal("the second attachment never opened")
+		}
+		time.Sleep(time.Millisecond)
+	}
+
+	h.Frame(context.Background(), attachmentUnderTest, []byte("a"))
+	deadline = time.Now().Add(2 * time.Second)
+	for interactions(sent) != 1 {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d interactions after the first keystroke, want 1", interactions(sent))
+		}
+		time.Sleep(time.Millisecond)
+	}
+
+	h.Frame(context.Background(), second, []byte("b"))
+	waitWritten(t, pty, "ab")
+	time.Sleep(20 * time.Millisecond)
+	if n := interactions(sent); n != 1 {
+		t.Fatalf("%d interactions after a keystroke in a second tab, want the first only", n)
 	}
 }

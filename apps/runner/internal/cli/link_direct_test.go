@@ -2,6 +2,8 @@ package cli
 
 import (
 	"context"
+	"net"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -305,4 +307,189 @@ func TestAnOfferWaitsForAnAttachmentStillOpening(t *testing.T) {
 	if refused, ok := got.(link.AttachmentDirectRefused); ok {
 		t.Fatalf("the offer was refused while its attachment opened: %s", refused.Reason)
 	}
+}
+
+// streamsOpen is how many attachments the table holds.
+func streamsOpen(h *linkHandler) int {
+	open := 0
+	h.streams.Each(func(uint32, link.Stream) { open++ })
+	return open
+}
+
+// waitPeers waits until the answerer holds n peers.
+func waitPeers(t *testing.T, a *direct.Answerer, n int, what string) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for a.Peers() != n {
+		if time.Now().After(deadline) {
+			t.Fatalf("%s: %d direct peers, want %d", what, a.Peers(), n)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// openDirect moves the attachment under test onto a real channel.
+func openDirect(t *testing.T, h *linkHandler, sent *capturedLink) *directtest.Browser {
+	t.Helper()
+	browser, offer := directtest.NewBrowser(t, direct.ChannelLabel)
+	h.Message(context.Background(), message(t, "attachment.direct.offer", map[string]any{
+		"attachmentId": attachmentUnderTest, "sdp": offer, "iceServers": []string{},
+	}))
+	answer := sent.waitFor(t, "attachment.direct.answer", func(m any) bool {
+		_, ok := m.(link.AttachmentDirectAnswer)
+		return ok
+	}).(link.AttachmentDirectAnswer)
+	browser.Accept(t, answer.Sdp)
+	sent.waitFor(t, "attachment.path", func(m any) bool {
+		_, ok := m.(link.AttachmentPath)
+		return ok
+	})
+	return browser
+}
+
+// A dropped link ends every attachment it carried, and the direct channel
+// beside each one with it: the control plane freed those ids, so a channel
+// left open would keep streaming a pane to a browser no relay admits, and
+// hold one of the host's few peer slots.
+func TestADroppedLinkStopsItsAttachmentsAndTheirDirectPeers(t *testing.T) {
+	pty := newHeldPTY(false)
+	h, sent, _ := newAttachHarness(t, pty, nil)
+	h.direct = testAnswerer(t)
+	h.Message(context.Background(), attachMessage(t))
+	waitForAttachment(t, h)
+	openDirect(t, h, sent)
+
+	h.Disconnected(1)
+
+	if !pty.isClosed() {
+		t.Fatal("the PTY outlived its link")
+	}
+	if n := streamsOpen(h); n != 0 {
+		t.Fatalf("%d attachments in the table after the link went", n)
+	}
+	waitPeers(t, h.direct, 0, "after the link dropped")
+}
+
+// silentSTUN is a STUN server that never answers, so an answer's candidate
+// gathering runs until the answerer's own timeout.
+func silentSTUN(t *testing.T) string {
+	t.Helper()
+	conn, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	return "stun:" + conn.LocalAddr().String()
+}
+
+// A detach that lands while the host is still gathering its answer: the
+// answer finishes for an attachment that is gone, and its peer is closed
+// rather than kept, nor is the answer sent. Kept, it would hold a peer slot
+// and a channel to a browser the relay already let go.
+func TestADetachWhileAnOfferIsAnsweredLeavesNoPeerBehind(t *testing.T) {
+	pty := newHeldPTY(false)
+	h, sent, _ := newAttachHarness(t, pty, nil)
+	prove, _ := directtest.NewProver(t)
+	h.direct = direct.NewAnswerer(direct.Options{Prove: prove, GatherTimeout: time.Second})
+	h.Message(context.Background(), attachMessage(t))
+	waitForAttachment(t, h)
+
+	_, offer := directtest.NewBrowser(t, direct.ChannelLabel)
+	h.Message(context.Background(), message(t, "attachment.direct.offer", map[string]any{
+		"attachmentId": attachmentUnderTest, "sdp": offer, "iceServers": []string{silentSTUN(t)},
+	}))
+	waitPeers(t, h.direct, 1, "while the answer is gathered")
+	h.Message(context.Background(), message(t, "session.detach", map[string]any{
+		"commandId": "77777777-7777-4777-8777-777777777777", "sessionId": sessionUnderTest,
+		"attachmentId": attachmentUnderTest,
+	}))
+	deadline := time.Now().Add(2 * time.Second)
+	for !pty.isClosed() {
+		if time.Now().After(deadline) {
+			t.Fatal("the detach never closed the PTY")
+		}
+		time.Sleep(time.Millisecond)
+	}
+
+	waitPeers(t, h.direct, 0, "after the answer for a detached attachment")
+	if n := streamsOpen(h); n != 0 {
+		t.Fatalf("%d attachments in the table after the detach", n)
+	}
+	sent.mu.Lock()
+	defer sent.mu.Unlock()
+	for _, m := range sent.sent {
+		if _, ok := m.(link.AttachmentDirectAnswer); ok {
+			t.Fatal("an answer went out for an attachment that was detached")
+		}
+	}
+}
+
+// A channel that falls back while keystrokes it carried still wait for the
+// relay to reach the browser's offset drops them: the browser types on the
+// relay again, and releasing them once the relay reached the old offset would
+// put them after keystrokes the relay carries next, out of the order typed.
+func TestAFallbackWithChannelInputHeldKeepsTheRelaysOrder(t *testing.T) {
+	pty := newHeldPTY(false)
+	h, _, _ := newAttachHarness(t, pty, nil)
+	h.Message(context.Background(), attachMessage(t))
+	waitForAttachment(t, h)
+	att := h.attachmentByID(attachmentUnderTest)
+	ch := &fakeChannel{}
+	att.path.offer()
+	att.path.negotiated(ch)
+	att.path.opened(ch)
+
+	h.Message(context.Background(), pathMessage(t, 2))
+	h.Frame(context.Background(), attachmentUnderTest, []byte("a"))
+	h.directInput(att, []byte("c"))
+	waitWritten(t, pty, "a")
+
+	h.directClosed(att)
+	h.Frame(context.Background(), attachmentUnderTest, []byte("b"))
+	h.Frame(context.Background(), attachmentUnderTest, []byte("d"))
+	waitWritten(t, pty, "abd")
+	time.Sleep(20 * time.Millisecond)
+	if got := writtenTo(pty); got != "abd" {
+		t.Fatalf("the PTY got %q after the fallback, want the relay's keystrokes alone", got)
+	}
+}
+
+// countingChannel is an open channel that takes every send and counts it.
+type countingChannel struct{ sent atomic.Int64 }
+
+func (c *countingChannel) Send(_ context.Context, bytes []byte) error {
+	c.sent.Add(int64(len(bytes)))
+	return nil
+}
+func (c *countingChannel) Close() {}
+
+// The bytes a channel carried when it closed will never be credited, so the
+// fallback forgets them. Kept in flight, a channel that closed with a full
+// window would leave the terminal frozen on the relay it fell back to.
+func TestAFallbackGivesBackTheWindowTheChannelSpent(t *testing.T) {
+	pty := newHeldPTY(false)
+	pty.flood(ptyRead)
+	h, sent, _ := newAttachHarness(t, pty, nil)
+	h.Message(context.Background(), attachMessage(t))
+	waitForAttachment(t, h)
+	att := h.attachmentByID(attachmentUnderTest)
+	waitFramedBytes(t, sent, link.CreditWindow)
+
+	ch := &countingChannel{}
+	att.path.offer()
+	att.path.negotiated(ch)
+	att.path.opened(ch)
+	h.Message(context.Background(), message(t, "attachment.credit", map[string]any{
+		"attachmentId": attachmentUnderTest, "bytes": link.CreditWindow,
+	}))
+	deadline := time.Now().Add(5 * time.Second)
+	for ch.sent.Load() != link.CreditWindow {
+		if time.Now().After(deadline) {
+			t.Fatalf("the channel carried %d bytes, want a whole window", ch.sent.Load())
+		}
+		time.Sleep(time.Millisecond)
+	}
+
+	h.directClosed(att)
+	waitFramedBytes(t, sent, 2*link.CreditWindow)
 }
