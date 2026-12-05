@@ -36,3 +36,21 @@ export function toolNameOf(tool: string): string {
   const parts = tool.split('__');
   return parts[0] === 'mcp' && parts.length > 2 ? parts.slice(2).join('__') : tool;
 }
+
+/**
+ * The day with the most of a figure, for the line under it: none when the
+ * range is one day (it would only repeat the figure) or nothing was measured.
+ * A tie goes to the earlier day.
+ */
+export function peakDayOf(days: readonly string[], values: readonly number[]): string | null {
+  if (days.length < 2) return null;
+  let best = -1;
+  let peak = 0;
+  values.forEach((value, i) => {
+    if (value > peak) {
+      peak = value;
+      best = i;
+    }
+  });
+  return best < 0 ? null : (days[best] ?? null);
+}

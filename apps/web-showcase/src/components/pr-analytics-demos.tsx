@@ -10,6 +10,7 @@ import {
   ChartRow,
   type ChartSeries,
   HourDial,
+  Sparkline,
   LineChart,
   type LinePoint,
   RingChart,
@@ -172,6 +173,11 @@ export function PullRequestAnalyticsDemo() {
           aria-label="Tokens per day over 26 weeks"
         />
         <WeekBars weeks={ACTIVITY.map((week, i) => ({ key: String(i), value: week.reduce((sum, day) => sum + (day?.value ?? 0), 0), label: `Week ${i + 1}` }))} aria-label="Tokens per week" />
+        <div className="grid grid-cols-3 gap-3">
+          <Sparkline values={[2, 5, 3, 8, 6, 9, 7]} tone="chart-1" />
+          <Sparkline values={[9, 7, 8, 4, 5, 2, 3]} tone="chart-2" />
+          <Sparkline values={[0, 0, 0]} />
+        </div>
       </Panel>
       <PanelGrid>
         <Panel title="Messages by hour">

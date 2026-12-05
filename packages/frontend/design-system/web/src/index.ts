@@ -88,6 +88,7 @@ export {
   HourDial,
   LineChart,
   RingChart,
+  Sparkline,
   WeekBars,
 } from './components/charts';
 export type { ProposedPlanLabels, SubagentState } from './components/chat-cards';

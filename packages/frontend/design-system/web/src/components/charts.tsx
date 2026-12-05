@@ -956,6 +956,48 @@ function WeekBars({
   );
 }
 
+/**
+ * Sparkline — a figure's run over its range, day by day, under the figure: a
+ * monotone curve over a wash of its tone, no axis and no ticks, scaled to its
+ * own peak. Decoration for a figure whose value is said in words beside it,
+ * so it is hidden from assistive technology. Fewer than two points, or none
+ * above zero, draw a flat rule at the foot, so a row of tiles keeps one height.
+ */
+function Sparkline({
+  values,
+  tone = 'chart-1',
+  className,
+}: {
+  values: readonly number[];
+  tone?: DataTone;
+  className?: string;
+}) {
+  const peak = Math.max(0, ...values);
+  const flat = values.length < 2 || peak === 0;
+  const at = flat
+    ? []
+    : values.map((v, i) => [(i / (values.length - 1)) * 100, 30 - (Math.max(0, v) / peak) * 26] as const);
+  const line = monotonePath(at);
+  return (
+    <svg
+      data-slot="sparkline"
+      aria-hidden
+      viewBox="0 0 100 32"
+      preserveAspectRatio="none"
+      className={cn('block h-12 w-full overflow-visible', className)}
+    >
+      {flat ? (
+        <line x1={0} x2={100} y1={30} y2={30} stroke="var(--data-track)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+      ) : (
+        <>
+          <path d={`${line} L100 32 L0 32 Z`} fill={TONE_STROKE[tone]} opacity={0.14} />
+          <SeriesLine d={line} tone={tone} />
+        </>
+      )}
+    </svg>
+  );
+}
+
 export {
   ActivityGrid,
   AreaChart,
@@ -967,6 +1009,7 @@ export {
   HourDial,
   LineChart,
   RingChart,
+  Sparkline,
   WeekBars,
 };
 export type { ActivityDay, BarDatum, ChartSeries, LinePoint };

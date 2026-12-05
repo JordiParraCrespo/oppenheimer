@@ -31,7 +31,9 @@
     "vsPrevious": "against the range before",
     "noPrevious": "Nothing to compare with",
     "tokens": "Tokens",
-    "messages": "Messages"
+    "messages": "Messages",
+    "peakDay": "Most on {{day}}",
+    "sevenDayDetail": "Of the weekly limit, used in this range"
   },
   "time": {
     "title": "Time by day",

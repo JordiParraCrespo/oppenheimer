@@ -31,7 +31,9 @@
     "vsPrevious": "frente al periodo anterior",
     "noPrevious": "Nada con lo que comparar",
     "tokens": "Tokens",
-    "messages": "Mensajes"
+    "messages": "Mensajes",
+    "peakDay": "El día con más: {{day}}",
+    "sevenDayDetail": "Del límite semanal, usados en este periodo"
   },
   "time": {
     "title": "Tiempo por día",

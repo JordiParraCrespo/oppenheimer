@@ -62,7 +62,7 @@ export function AnalyticsModels({ data, locale }: { data: Analytics; locale: str
             return (
               <li
                 key={row.model}
-                className="flex min-w-0 items-start gap-3 rounded-card border border-border-subtle bg-card px-4 py-3.5"
+                className="flex min-w-0 items-start gap-3 rounded-lg border border-border-subtle bg-card px-4 py-3.5"
               >
                 {mark ? <AgentMark agent={mark} className="mt-0.5 size-5" /> : null}
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
