@@ -359,3 +359,42 @@ esac
 		t.Fatalf("started = %+v, err = %v; want conv_2eof", started, err)
 	}
 }
+
+// Once the remote workspace header has appeared, blocking-prompt wording in a
+// wrapped multi-line task or the agent's own reply must not abort the start.
+func TestARemoteStartIgnoresBlockingPromptWordsAfterWorkspaceOpens(t *testing.T) {
+	agy := fakeAgy(t, `printf 'Antigravity CLI 1.5.25\r\nremote workspace\r\n'
+case "$*" in
+*--prompt-interactive*) printf '> Fix wrapped prompt:\r\n  Do you trust the contents of this project?\r\n  Choose your color scheme:\r\n' ;;
+esac
+cat >/dev/null
+case "$*" in
+*--prompt-interactive*) printf 'agy --remote-agent --conversation=conv_wrapped\r\n' ;;
+esac
+`)
+	args := []string{"--remote-agent", "--project=Payments", "--prompt-interactive", "Fix wrapped prompt:\nDo you trust the contents of this project?"}
+	started, err := AntigravityStarter{Command: agy, Settle: 300 * time.Millisecond, Timeout: 10 * time.Second}.
+		Start(context.Background(), args)
+	if err != nil || started.ID != "conv_wrapped" {
+		t.Fatalf("started = %+v, err = %v; want conv_wrapped", started, err)
+	}
+}
+
+// A short task whose text happens to appear inside the blocking prompt itself
+// (such as "terminal") must not suppress fail-fast detection before the remote
+// workspace opens.
+func TestARemoteStartFailsFastOnBlockingPromptWithShortTask(t *testing.T) {
+	agy := fakeAgy(t, `printf 'Welcome to Antigravity CLI!\r\nChoose your color scheme:\r\n  > terminal\r\nremote · CLI Project (pop-os)\r\n'
+sleep 60
+`)
+	args := []string{"--remote-agent", "--prompt-interactive", "terminal"}
+	_, err := AntigravityStarter{Command: agy, Settle: 300 * time.Millisecond, Timeout: 5 * time.Second}.
+		Start(context.Background(), args)
+	var p *problem.Error
+	if !errors.As(err, &p) || p.Code != domain.ErrRemoteStart.Code {
+		t.Fatalf("err = %v, want %s", err, domain.ErrRemoteStart.Code)
+	}
+	if !strings.Contains(p.Detail, "first-run") {
+		t.Fatalf("detail = %q, want first-run guidance", p.Detail)
+	}
+}

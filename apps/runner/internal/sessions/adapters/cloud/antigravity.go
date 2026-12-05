@@ -52,6 +52,10 @@ var (
 	googleSignedOutSplash = regexp.MustCompile(`(?i)not (signed|logged) in`)
 	// remoteWorkspaceReady is the signed-in remote TUI header or status bar.
 	remoteWorkspaceReady = regexp.MustCompile(`(?i)remote workspace|remote\s+·\s+`)
+	// remoteWorkspaceHeader appears in the TUI header only after agy clears
+	// sign-in, onboarding, and workspace trust prompts (unlike the footer
+	// status bar, which can still render behind those prompts).
+	remoteWorkspaceHeader = regexp.MustCompile(`(?i)remote workspace`)
 	// projectMissing is the CLI saying it found no remote project by the name
 	// or id it was given and fell back to the machine's default one, in the
 	// wordings Google's docs give ("Project Not Found"; "uses this machine's
@@ -109,7 +113,7 @@ func (s AntigravityStarter) Start(ctx context.Context, args []string) (Started, 
 	task := taskOf(args)
 	dir := scratch
 	if project, at := projectOf(args); at >= 0 {
-		probe, err := s.attach(ctx, scratch, withoutTask(args), "", projectMissing.MatchString)
+		probe, err := s.attach(ctx, scratch, withoutTask(args), projectMissing.MatchString)
 		switch {
 		case probe.stopped:
 			dir, args, err = newProjectArgs(scratch, project, args, at)
@@ -130,7 +134,7 @@ func (s AntigravityStarter) Start(ctx context.Context, args []string) (Started, 
 		}
 	}
 
-	run, err := s.attach(ctx, dir, args, task, nil)
+	run, err := s.attach(ctx, dir, args, nil)
 	if run.blocked != "" {
 		return Started{}, domain.ErrRemoteStart.WithDetail("%s: %s", run.blocked, lastWords(run.raw))
 	}
@@ -170,7 +174,7 @@ type attachment struct {
 // once it names a conversation, goes quiet, or has been attached long enough;
 // stopOn, when given, ends it at once on what it is looking for. The error is
 // how the CLI exited, or the context's when it ran out first.
-func (s AntigravityStarter) attach(ctx context.Context, dir string, args []string, task string, stopOn func(string) bool) (attachment, error) {
+func (s AntigravityStarter) attach(ctx context.Context, dir string, args []string, stopOn func(string) bool) (attachment, error) {
 	argv := withTrustedWorkspace(dir, args)
 	cmd := exec.CommandContext(ctx, s.command(), argv...) //nolint:gosec // the CLI by name, and every value one argument: no shell reads them
 	cmd.Dir = dir
@@ -195,6 +199,7 @@ func (s AntigravityStarter) attach(ctx context.Context, dir string, args []strin
 	lastLen, still := 0, began
 	var leftAt time.Time
 	var secondEOF, interrupted bool
+	secondEOFDelay := min(400*time.Millisecond, s.settle()/2)
 	for {
 		select {
 		case <-proc.exited:
@@ -212,7 +217,7 @@ func (s AntigravityStarter) attach(ctx context.Context, dir string, args []strin
 			if stopOn != nil && stopOn(cleaned) {
 				return attachment{raw: raw, stopped: true}, nil
 			}
-			if prompt, ok := blockedRemoteOn(cleaned, task); ok {
+			if prompt, ok := blockedRemoteOn(cleaned); ok {
 				return attachment{raw: raw, blocked: prompt.detail(dir)}, nil
 			}
 			if len(raw) != lastLen {
@@ -226,12 +231,13 @@ func (s AntigravityStarter) attach(ctx context.Context, dir string, args []strin
 				// busy TUI from coalescing both into one keypress.
 				leftAt = time.Now()
 				_, _ = term.Write([]byte{4})
-			case !leftAt.IsZero() && !secondEOF && time.Since(leftAt) >= 400*time.Millisecond:
+			case !leftAt.IsZero() && !secondEOF && time.Since(leftAt) >= secondEOFDelay:
 				secondEOF = true
+				leftAt = time.Now()
 				_, _ = term.Write([]byte{4})
-			case !leftAt.IsZero() && time.Since(leftAt) >= s.settle():
-				// Still attached a settle later: interrupt it, which leaves
-				// the same way.
+			case !leftAt.IsZero() && secondEOF && time.Since(leftAt) >= s.settle():
+				// Still attached a settle after the second EOF: interrupt it,
+				// which leaves the same way.
 				leftAt = time.Now()
 				interrupted = true
 				_, _ = term.Write([]byte{3, 3})
@@ -272,8 +278,8 @@ func withTrustedWorkspace(dir string, args []string) []string {
 	return out
 }
 
-func blockedRemoteOn(cleaned, task string) (blockingPrompt, bool) {
-	if task != "" && strings.Contains(cleaned, task) {
+func blockedRemoteOn(cleaned string) (blockingPrompt, bool) {
+	if remoteWorkspaceHeader.MatchString(cleaned) {
 		return blockingPrompt{}, false
 	}
 	for _, prompt := range remoteBlockingPrompts {
