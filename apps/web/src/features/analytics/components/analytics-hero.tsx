@@ -20,7 +20,7 @@ export function AnalyticsHero({ data, locale }: { data: Analytics; locale: strin
       : `${formatPoints(value, locale)} ${t('analytics.cards.planUnit')}`;
 
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <AnalyticsKpi
         label={t('analytics.cards.attended')}
         value={formatWorkTime(totals.attendedSeconds, locale)}
