@@ -68,6 +68,14 @@ The screens around the sessions: the sidebar and session view, the Inbox, tabs, 
 | [Session tabs](console/session-tabs.md) | Open sessions and bots as tabs over Sessions, kept per device; what a tab shows and how closing one moves; the one-line bar; the side pane's launcher as large rows with Side chats; Review decided next; Files, Editor and Source control postponed |
 | [Voice](console/voice.md) | Wispr-Flow-style dictation in the console, and setting up a session by speaking it |
 
+## Analytics
+
+What the person and the agents spent: time, tokens, tools and models.
+
+| Document | Covers |
+|----------|--------|
+| [Analytics](analytics/analytics.md) | Proposed 2026-12-04: attended and open time per session, task and project, measured in the console (visible, focused, and input within the person's idle threshold, 60 s by default); the runner meters every session's transcript, attached or not, for tokens by model, tool calls and the plan's limits, sent as cumulative hourly buckets; the plan's share split by cost among the sessions that worked; API-equivalent cost from a price table we keep; an Analytics rail item; five stacked pull requests |
+
 ## Automations
 
 Runs fired by schedules and events, and errors that start work.
