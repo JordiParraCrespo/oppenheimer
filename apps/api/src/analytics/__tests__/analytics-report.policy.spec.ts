@@ -29,6 +29,7 @@ const tokens = (
   ...session,
   hourStart: at('2026-12-04T10:00:00Z'),
   day: '2026-12-04',
+  hourOfDay: 10,
   model,
   messages: 1,
   inputTokens,
@@ -146,6 +147,26 @@ describe('analyticsPeriod', () => {
     expect(period.openByDay).toEqual([100]);
     expect(period.attendedByDay).toEqual([60]);
     expect(period.tokensByDay).toEqual([0]);
+    expect(period.messagesByHour.every((messages) => messages === 0)).toBe(true);
+  });
+
+  // The busiest hour is read off this: messages of every day in the range
+  // land in their clock hour, summed across sessions and models.
+  it('sums the messages of the range by the clock hour they were written in', () => {
+    const period = analyticsPeriod(
+      sources({
+        tokens: [
+          tokens(S1, 'claude-opus-4-5', 10, { hourOfDay: 13, messages: 4 }),
+          tokens(S3, 'claude-sonnet-4-5', 10, { hourOfDay: 13, messages: 2 }),
+          tokens(S1, 'claude-opus-4-5', 10, { hourOfDay: 0, messages: 1 }),
+        ],
+      }),
+      DAYS,
+      null,
+    );
+    expect(period.messagesByHour).toHaveLength(24);
+    expect(period.messagesByHour[13]).toBe(6);
+    expect(period.messagesByHour[0]).toBe(1);
   });
 
   // An agent that does not say which calls failed leaves errors unknown; one

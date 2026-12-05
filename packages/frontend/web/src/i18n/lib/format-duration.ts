@@ -118,3 +118,15 @@ export function formatElapsed(ms: number): string {
 
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
 }
+
+/**
+ * Time spent on work, in hours and minutes and never days: "37h 05m", "12m",
+ * "0m". A week of attended time reads as the hours it is, not "1d 13h".
+ */
+export function formatWorkTime(seconds: number, locale: string): string {
+  const minutes = Math.max(0, Math.floor(seconds / 60));
+  const hours = Math.floor(minutes / 60);
+  if (!hours) return unit(locale, 'minute', minutes);
+  if (!(minutes % 60)) return unit(locale, 'hour', hours);
+  return [unit(locale, 'hour', hours), unit(locale, 'minute', minutes % 60, true)].join(' ');
+}

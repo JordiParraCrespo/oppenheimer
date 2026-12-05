@@ -6,14 +6,21 @@ import {
   StatCard,
 } from '@oppenheimer/design-system-web';
 import { useSuspensePlanStats } from '@oppenheimer/frontend-consumer/react';
-import { ErrorAlert, formatCalendarDay, formatTokens, useLocale } from '@oppenheimer/frontend-web';
+import {
+  ErrorAlert,
+  formatCalendarDay,
+  formatTokens,
+  formatUsd,
+  niceTicks,
+  peakOf,
+  StatChange,
+  useLocale,
+  weeklyPoints,
+} from '@oppenheimer/frontend-web';
 import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProjectUsagePanels } from '../components/project-usage-panels';
-import { StatsChange } from '../components/stats-change';
 import { useStatsQuery } from '../hooks/use-stats-query';
-import { formatUsd } from '../lib/format-usd';
-import { niceTicks, peakOf, weeklyPoints } from '../lib/stats-chart';
 
 /**
  * A project's Stats: tasks completed and created, and tokens and agent cost
@@ -34,6 +41,10 @@ export function ProjectStatsSection({ projectId }: { projectId: string }) {
   const weekLabels = data.weeks.map((week) => formatCalendarDay(week, locale));
   const measured = data.tokensMeasured !== 'none' && (current.tokensByModel?.length ?? 0) > 0;
   const headless = t('projects.stats.headlessOnly');
+  const compare = {
+    vsPrevious: t('projects.stats.vsPrevious'),
+    noPrevious: t('projects.stats.noPrevious'),
+  };
   const taskSeries: ChartSeries[] = [
     { key: 'completed', label: t('projects.stats.completed'), tone: 'chart-1' },
     { key: 'created', label: t('projects.stats.created'), tone: 'chart-2' },
@@ -48,7 +59,8 @@ export function ProjectStatsSection({ projectId }: { projectId: string }) {
           label={t('projects.stats.tasksCompleted')}
           value={current.tasksCompleted}
           detail={
-            <StatsChange
+            <StatChange
+              {...compare}
               now={current.tasksCompleted}
               before={previous?.tasksCompleted}
               higherIsBetter
@@ -59,7 +71,8 @@ export function ProjectStatsSection({ projectId }: { projectId: string }) {
           label={t('projects.stats.tasksCreated')}
           value={current.tasksCreated}
           detail={
-            <StatsChange
+            <StatChange
+              {...compare}
               now={current.tasksCreated}
               before={previous?.tasksCreated}
               higherIsBetter={null}
@@ -72,7 +85,12 @@ export function ProjectStatsSection({ projectId }: { projectId: string }) {
             value={formatTokens(current.tokens, locale)}
             unit={headless}
             detail={
-              <StatsChange now={current.tokens} before={previous?.tokens} higherIsBetter={null} />
+              <StatChange
+                {...compare}
+                now={current.tokens}
+                before={previous?.tokens}
+                higherIsBetter={null}
+              />
             }
           />
         ) : null}
@@ -82,7 +100,8 @@ export function ProjectStatsSection({ projectId }: { projectId: string }) {
             value={formatUsd(current.costUsd, locale)}
             unit={headless}
             detail={
-              <StatsChange
+              <StatChange
+                {...compare}
                 now={current.costUsd}
                 before={previous?.costUsd}
                 higherIsBetter={false}

@@ -22,5 +22,6 @@ export * from './markdown';
 export * from './pairing';
 export * from './platform';
 export * from './shell';
+export * from './stats';
 export * from './theme';
 export * from './visual';

@@ -12,6 +12,7 @@ export const RAIL_ROUTES = [
   { id: 'pulls', to: '/pulls' },
   { id: 'automations', to: '/automations' },
   { id: 'plan', to: '/plan/open' },
+  { id: 'analytics', to: '/analytics' },
   { id: 'artifacts', to: '/artifacts' },
 ] as const;
 

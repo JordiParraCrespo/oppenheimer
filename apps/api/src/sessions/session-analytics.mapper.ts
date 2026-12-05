@@ -29,6 +29,7 @@ export class SessionAnalyticsMapper {
       ...key(r),
       hourStart: instant(r.hourStart),
       day: String(r.day),
+      hourOfDay: count(r.hourOfDay),
       model: String(r.model),
       messages: count(r.messages),
       inputTokens: count(r.inputTokens),

@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  ActivityGrid,
   BarChart,
   type BarDatum,
   BarList,
@@ -8,9 +9,11 @@ import {
   ChartLegend,
   ChartRow,
   type ChartSeries,
+  HourDial,
   LineChart,
   type LinePoint,
   RingChart,
+  WeekBars,
 } from '@oppenheimer/design-system-web/charts';
 import { BotIcon, UserIcon } from '@oppenheimer/design-system-web/icons';
 import { PageHeader, PageHeaderMeta, PageHeaderRow } from '@oppenheimer/design-system-web/page-header';
@@ -153,6 +156,45 @@ export function PullRequestAnalyticsDemo() {
           />
         </Panel>
       </PanelGrid>
+      <Panel title="Activity" meta={<span className="figures">26 weeks</span>}>
+        <ActivityGrid
+          weeks={ACTIVITY}
+          months={[
+            { column: 0, label: 'Jun' },
+            { column: 5, label: 'Jul' },
+            { column: 9, label: 'Aug' },
+            { column: 13, label: 'Sep' },
+            { column: 18, label: 'Oct' },
+            { column: 22, label: 'Nov' },
+          ]}
+          less="Less"
+          more="More"
+          aria-label="Tokens per day over 26 weeks"
+        />
+        <WeekBars weeks={ACTIVITY.map((week, i) => ({ key: String(i), value: week.reduce((sum, day) => sum + (day?.value ?? 0), 0), label: `Week ${i + 1}` }))} aria-label="Tokens per week" />
+      </Panel>
+      <PanelGrid>
+        <Panel title="Messages by hour">
+          <HourDial
+            values={HOURS}
+            hourLabels={{ start: '12 AM', noon: '12 PM', end: '11 PM' }}
+            value="1 PM"
+            label="busiest hour"
+            aria-label="Messages by hour; the busiest is 1 PM"
+          />
+        </Panel>
+      </PanelGrid>
     </div>
   );
 }
+
+/** Half a year of days, quiet at first and busier towards the end. */
+const ACTIVITY = Array.from({ length: 26 }, (_, week) =>
+  Array.from({ length: 7 }, (_, day) => {
+    const value = week > 12 && (week * 7 + day) % 5 !== 0 ? ((week * 13 + day * 7) % 17) * week : 0;
+    return { date: `${week}-${day}`, value, label: `${value} tokens` };
+  }),
+);
+
+/** A working day's messages by hour, from midnight. */
+const HOURS = [0, 0, 0, 0, 0, 0, 1, 2, 4, 9, 14, 18, 16, 24, 21, 17, 15, 12, 9, 7, 5, 3, 2, 1];

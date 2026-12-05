@@ -6,6 +6,7 @@ import {
   formatElapsed,
   formatShortDuration,
   formatTimeAway,
+  formatWorkTime,
 } from './format-duration';
 
 const MINUTE = 60_000;
@@ -90,5 +91,17 @@ describe('formatAge', () => {
   it('says now under a minute, then the compact age', () => {
     expect(formatAge(ago(30_000), now, t)).toBe('now:undefined');
     expect(formatAge(ago(5 * HOUR), now, t)).toBe('hour:5');
+  });
+});
+
+// A week of attended time is read in hours: "1d 13h" hides how many hours of
+// work that was.
+describe('formatWorkTime', () => {
+  it('writes hours and padded minutes, never days', () => {
+    expect(formatWorkTime(37 * 3600 + 5 * 60, 'en')).toBe('37h 05m');
+    expect(formatWorkTime(12 * 60 + 59, 'en')).toBe('12m');
+    expect(formatWorkTime(0, 'en')).toBe('0m');
+    // A whole hour is the axis's tick, which a 34px column cannot fit as "4h 00m".
+    expect(formatWorkTime(4 * 3600, 'en')).toBe('4h');
   });
 });

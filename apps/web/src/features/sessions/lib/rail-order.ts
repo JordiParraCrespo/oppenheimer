@@ -1,6 +1,7 @@
 import {
   AlarmClock,
   Bot,
+  ChartColumn,
   FileStack,
   GitPullRequest,
   Inbox,
@@ -47,6 +48,12 @@ const LOOK = {
     labelKey: 'nav.plan',
     shortLabelKey: 'nav.plan',
     Icon: Layers,
+  },
+  analytics: {
+    lists: ['analytics'],
+    labelKey: 'nav.analytics',
+    shortLabelKey: 'nav.analytics',
+    Icon: ChartColumn,
   },
   artifacts: {
     lists: ['artifacts'],

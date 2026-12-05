@@ -1,3 +1,4 @@
+export * from './analytics';
 export * from './artifacts';
 export * from './automations';
 export * from './bots';

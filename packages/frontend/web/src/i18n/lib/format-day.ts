@@ -38,3 +38,15 @@ export function formatCalendarMonth(month: string, locale: string): string {
     utcMidnight(`${month}-01`),
   );
 }
+
+/** "Dec", the short name of the month a calendar day is in. */
+export function formatMonthName(iso: string, locale: string): string {
+  return dateFormatter(locale, { month: 'short', timeZone: 'UTC' }).format(utcMidnight(iso));
+}
+
+/** "1 PM" or "13", a clock hour (0 to 23) as the reader's locale writes one. */
+export function formatClockHour(hour: number, locale: string): string {
+  return dateFormatter(locale, { hour: 'numeric', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(2000, 0, 1, hour)),
+  );
+}

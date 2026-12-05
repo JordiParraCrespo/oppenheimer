@@ -1,3 +1,4 @@
+export { useSuspenseAnalytics } from './analytics.queries';
 export {
   useDeleteArtifact,
   useShareArtifact,
