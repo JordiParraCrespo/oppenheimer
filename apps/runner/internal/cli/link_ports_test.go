@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/netip"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -244,4 +245,27 @@ func TestPortCloseWhileDiallingClosesWhatTheDialOpens(t *testing.T) {
 func (h *linkHandler) tunnelByID(id uint32) *link.Tunnel {
 	t, _ := h.streams.Get(id).(*link.Tunnel)
 	return t
+}
+
+// creditedStream records the credit the relay gives it.
+type creditedStream struct{ credited atomic.Int64 }
+
+func (s *creditedStream) Credit(bytes int) { s.credited.Add(int64(bytes)) }
+func (s *creditedStream) Stop()            {}
+
+// The relay's credit paces every stream in the table, not only terminals:
+// a port's tunnel is credited on a host that never started the terminal
+// route. Handing attachment.credit to that route would leave this one stalled.
+func TestCreditReachesAStreamWithoutTheTerminalRoute(t *testing.T) {
+	h, _ := portsHandler(t, sessionListeners{})
+	st := &creditedStream{}
+	if _, _, ok := h.streams.Add(21, h.streams.Epoch(), st); !ok {
+		t.Fatal("the stream was refused")
+	}
+
+	h.Message(context.Background(), message(t, link.TypeAttachmentCredit, map[string]any{"attachmentId": 21, "bytes": 4096}))
+
+	if got := st.credited.Load(); got != 4096 {
+		t.Fatalf("the stream was credited %d bytes, want 4096", got)
+	}
 }

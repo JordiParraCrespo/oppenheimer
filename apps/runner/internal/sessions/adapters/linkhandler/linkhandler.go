@@ -1,7 +1,8 @@
 // Package linkhandler is the session commands on the link that read or ask
 // and answer once: a page of a session's conversation (`transcript.read`),
-// what its checkouts changed (`session.changes.read`), and a reply sent to a
-// Claude Code cloud session (`cloud.reply`).
+// what its checkouts changed (`session.changes.read`), a reply sent to a
+// Claude Code cloud session (`cloud.reply`), and a bot typing into a blank
+// terminal and reading its screen back (`terminal.drive`).
 package linkhandler
 
 import (
@@ -36,12 +37,19 @@ type Options struct {
 	Sessions      *app.Service
 	Conversations *app.Conversations
 	Replier       CloudReplier
+	// Drivable is the host's exec policy on `terminal.drive`: nil when it
+	// lets a bot drive a terminal, the refusal otherwise. A nil Drivable
+	// refuses every drive.
+	Drivable func() error
 }
 
 // Handler routes the session reads to the session service.
 type Handler struct {
 	opts Options
 	port link.Port
+	// drives answers a retried `terminal.drive` with the screen it already
+	// left, instead of typing its text a second time.
+	drives link.Replays[link.TerminalScreen]
 }
 
 var _ link.Route = (*Handler)(nil)
@@ -51,7 +59,7 @@ func New(opts Options, port link.Port) *Handler {
 }
 
 func (h *Handler) Types() []string {
-	return []string{link.TypeTranscriptRead, link.TypeSessionChangesRead, link.TypeCloudReply}
+	return []string{link.TypeTranscriptRead, link.TypeSessionChangesRead, link.TypeCloudReply, link.TypeTerminalDrive}
 }
 
 // Capabilities is empty: these are named in the hello's fixed list, which
@@ -81,6 +89,13 @@ func (h *Handler) Handle(msg link.Message) {
 			// A round trip to claude.ai, and its budget starts on arrival.
 			received := time.Now()
 			h.port.Run(laneCloudReply+m.CloudSessionID, func() { h.CloudReply(h.port.Life(), m, received) })
+		}
+	case link.TypeTerminalDrive:
+		var m link.TerminalDrive
+		if msg.Decode(&m) == nil {
+			// One lane per session, so two drives of one terminal type in
+			// the order they were sent and never into each other.
+			h.port.Run(laneTerminal+m.SessionID, func() { h.driveTerminal(h.port.Life(), m) })
 		}
 	}
 }

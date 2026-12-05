@@ -1,8 +1,10 @@
-package cli
+package direct_test
 
 import (
 	"context"
 	"testing"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/direct"
 )
 
 type fakeChannel struct {
@@ -33,25 +35,25 @@ func (q *queued) joined() string {
 // The transition table: one offer, output on the channel only once it opens,
 // the offset being every byte the link carried before it.
 func TestAPathMovesOutputAtTheOffsetItCounted(t *testing.T) {
-	var p attachmentPath
-	if p.output(make([]byte, 5)) != nil {
+	var p direct.Path
+	if p.Output(make([]byte, 5)) != nil {
 		t.Fatal("output went to a channel before any was offered")
 	}
-	if !p.offer() || p.offer() {
+	if !p.Offer() || p.Offer() {
 		t.Fatal("want exactly one offer per attachment")
 	}
 	ch := &fakeChannel{}
-	if !p.negotiated(ch) {
+	if !p.Negotiated(ch) {
 		t.Fatal("a negotiating path refused its peer")
 	}
-	if p.output(make([]byte, 3)) != nil {
+	if p.Output(make([]byte, 3)) != nil {
 		t.Fatal("output went to the channel before it opened")
 	}
-	offset, ok := p.opened(ch)
+	offset, ok := p.Opened(ch)
 	if !ok || offset != 8 {
 		t.Fatalf("opened at %d (%v), want after the 8 bytes the link carried", offset, ok)
 	}
-	if p.output(make([]byte, 4)) != ch {
+	if p.Output(make([]byte, 4)) != ch {
 		t.Fatal("output after the switch did not go to the channel")
 	}
 }
@@ -59,25 +61,25 @@ func TestAPathMovesOutputAtTheOffsetItCounted(t *testing.T) {
 // A fallback is final: output and input stay on the link, a later offer is
 // refused, held channel input is dropped and late channel input goes nowhere.
 func TestAFallbackIsFinal(t *testing.T) {
-	var p attachmentPath
+	var p direct.Path
 	var q queued
-	p.offer()
+	p.Offer()
 	ch := &fakeChannel{}
-	p.negotiated(ch)
-	p.opened(ch)
-	p.channelInput([]byte("held"), 1024, q.take)
-	if carried := p.closed(); !carried {
+	p.Negotiated(ch)
+	p.Opened(ch)
+	p.ChannelInput([]byte("held"), 1024, q.take)
+	if carried := p.Closed(); !carried {
 		t.Fatal("a channel that carried output was not reported as such")
 	}
-	if p.output(make([]byte, 1)) != nil {
+	if p.Output(make([]byte, 1)) != nil {
 		t.Fatal("output went to a closed channel")
 	}
-	if p.offer() {
+	if p.Offer() {
 		t.Fatal("a path that fell back took a second offer")
 	}
-	p.inputMoved(0, q.take)
-	p.channelInput([]byte("late"), 1024, q.take)
-	p.linkInput([]byte("typed"), q.take)
+	p.InputMoved(0, q.take)
+	p.ChannelInput([]byte("late"), 1024, q.take)
+	p.LinkInput([]byte("typed"), q.take)
 	if got := q.joined(); got != "typed" {
 		t.Fatalf("the PTY got %q after the fallback, want only the link's input", got)
 	}
@@ -85,30 +87,30 @@ func TestAFallbackIsFinal(t *testing.T) {
 
 // A closed channel that never carried output needs no repaint.
 func TestAChannelThatNeverOpenedCarriedNothing(t *testing.T) {
-	var p attachmentPath
-	p.offer()
-	if p.closed() {
+	var p direct.Path
+	p.Offer()
+	if p.Closed() {
 		t.Fatal("a channel that never opened was reported as having carried output")
 	}
 }
 
 // A peer that arrives after the path ended is not kept: the caller closes it.
 func TestAPeerAfterTheEndIsRefused(t *testing.T) {
-	var p attachmentPath
-	p.offer()
-	p.closed()
-	if p.negotiated(&fakeChannel{}) {
+	var p direct.Path
+	p.Offer()
+	p.Closed()
+	if p.Negotiated(&fakeChannel{}) {
 		t.Fatal("a path that ended took a peer")
 	}
 }
 
 // Closing the attachment closes the peer, open or still negotiating.
 func TestClosingThePathClosesItsPeer(t *testing.T) {
-	var p attachmentPath
-	p.offer()
+	var p direct.Path
+	p.Offer()
 	ch := &fakeChannel{}
-	p.negotiated(ch)
-	p.close()
+	p.Negotiated(ch)
+	p.Close()
 	if ch.closed != 1 {
 		t.Fatalf("the peer was closed %d times", ch.closed)
 	}
@@ -116,12 +118,12 @@ func TestClosingThePathClosesItsPeer(t *testing.T) {
 
 // Channel input past the hold limit is refused rather than buffered.
 func TestChannelInputPastTheLimitIsRefused(t *testing.T) {
-	var p attachmentPath
+	var p direct.Path
 	var q queued
-	if !p.channelInput([]byte("abc"), 4, q.take) {
+	if !p.ChannelInput([]byte("abc"), 4, q.take) {
 		t.Fatal("input within the limit was refused")
 	}
-	if p.channelInput([]byte("de"), 4, q.take) {
+	if p.ChannelInput([]byte("de"), 4, q.take) {
 		t.Fatal("input past the limit was held")
 	}
 }

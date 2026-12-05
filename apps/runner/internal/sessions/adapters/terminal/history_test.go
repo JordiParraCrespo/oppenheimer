@@ -1,7 +1,6 @@
-package cli
+package terminal
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -9,35 +8,29 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link/linktest"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/fake"
 )
 
-// watching is a handler with one read-only attachment open, as a guest's
+// watching is a harness with one read-only attachment open, as a guest's
 // view-only share opens it, and the tmux its scrollback is read from.
-func watching(t *testing.T) (*linkHandler, *capturedLink, *heldAttach) {
+func watching(t *testing.T) *harness {
 	t.Helper()
-	h, sent, terminals := newAttachHarness(t, newHeldPTY(false), nil)
-	h.Message(context.Background(), message(t, "session.attach", map[string]any{
-		"commandId": "55555555-5555-4555-8555-555555555555", "sessionId": sessionUnderTest,
-		"attachmentId": attachmentUnderTest, "window": 0, "cols": 80, "rows": 24, "readOnly": true,
-	}))
-	waitForAttachment(t, h)
-	return h, sent, terminals
+	hs := newHarness(t, fake.NewPTY(false), nil, nil)
+	hs.attached(t, true)
+	return hs
 }
 
 // askHistory is the console's `attachment.history` for the attachment under test.
-func askHistory(t *testing.T, h *linkHandler) {
+func askHistory(t *testing.T, hs *harness) {
 	t.Helper()
-	h.Message(context.Background(), message(t, "attachment.history", map[string]any{
-		"attachmentId": attachmentUnderTest, "lines": 5000,
-	}))
+	hs.send(t, link.TypeAttachmentHistory, map[string]any{"attachmentId": attachmentUnderTest, "lines": 5000})
 }
 
 // historyPages is every `attachment.history.page` sent so far.
-func historyPages(sent *capturedLink) []link.AttachmentHistoryPage {
-	sent.mu.Lock()
-	defer sent.mu.Unlock()
+func historyPages(sent *linktest.Port) []link.AttachmentHistoryPage {
 	var pages []link.AttachmentHistoryPage
-	for _, m := range sent.sent {
+	for _, m := range sent.Sent() {
 		if page, ok := m.(link.AttachmentHistoryPage); ok {
 			pages = append(pages, page)
 		}
@@ -45,42 +38,28 @@ func historyPages(sent *capturedLink) []link.AttachmentHistoryPage {
 	return pages
 }
 
-// firstHistoryPage waits for the first page sent.
-func firstHistoryPage(t *testing.T, sent *capturedLink) link.AttachmentHistoryPage {
-	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		if pages := historyPages(sent); len(pages) > 0 {
-			return pages[0]
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("no attachment.history.page was sent")
-		}
-		time.Sleep(time.Millisecond)
-	}
-}
-
 // A watcher on a read-only share scrolls back: its wheel never reaches tmux,
 // so the console asks for the pane's scrollback instead, and gets one page,
 // read with its colours. The regression is a watcher's terminal that does
 // not scroll at all.
 func TestAReadOnlyAttachmentIsAnsweredWithItsScrollback(t *testing.T) {
-	h, sent, terminals := watching(t)
-	terminals.scrollback = "\x1b[32mline 1\x1b[0m\nline 2\n"
-	terminals.scrolled = make(chan string, 1)
+	hs := watching(t)
+	terminals := hs.terminals
+	terminals.Scrollback = "\x1b[32mline 1\x1b[0m\nline 2\n"
+	terminals.Scrolled = make(chan string, 1)
 
-	askHistory(t, h)
+	askHistory(t, hs)
 
 	select {
-	case asked := <-terminals.scrolled:
+	case asked := <-terminals.Scrolled:
 		if !strings.HasSuffix(asked, ":0 5000 true") {
 			t.Fatalf("tmux was asked for %q, want window 0's 5000 lines with colours", asked)
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("tmux was never asked for the scrollback")
 	}
-	page := firstHistoryPage(t, sent)
-	if page.AttachmentID != attachmentUnderTest || page.Text != terminals.scrollback || page.Truncated || page.Failed {
+	page := waitSent[link.AttachmentHistoryPage](t, hs.sent, nil)
+	if page.AttachmentID != attachmentUnderTest || page.Text != terminals.Scrollback || page.Truncated || page.Failed {
 		t.Fatalf("page = %+v", page)
 	}
 }
@@ -88,12 +67,13 @@ func TestAReadOnlyAttachmentIsAnsweredWithItsScrollback(t *testing.T) {
 // A read tmux refuses is answered as failed, so the console says so instead
 // of showing a guest nothing to scroll back through.
 func TestAScrollbackReadThatFailsIsSaidToHaveFailed(t *testing.T) {
-	h, sent, terminals := watching(t)
-	terminals.scrollError = errors.New("no server running")
+	hs := watching(t)
+	terminals := hs.terminals
+	terminals.ScrollError = errors.New("no server running")
 
-	askHistory(t, h)
+	askHistory(t, hs)
 
-	if page := firstHistoryPage(t, sent); !page.Failed || page.Text != "" {
+	if page := waitSent[link.AttachmentHistoryPage](t, hs.sent, nil); !page.Failed || page.Text != "" {
 		t.Fatalf("page = %+v, want failed and empty", page)
 	}
 }
@@ -101,14 +81,15 @@ func TestAScrollbackReadThatFailsIsSaidToHaveFailed(t *testing.T) {
 // A guest asking in a loop gets at most one page a pace: each page rides the
 // link ahead of every PTY frame, and the owner's terminals share that link.
 func TestScrollbackAsksArePaced(t *testing.T) {
-	h, sent, terminals := watching(t)
-	terminals.scrollback = "line\n"
+	hs := watching(t)
+	terminals := hs.terminals
+	terminals.Scrollback = "line\n"
 	for range 20 {
-		askHistory(t, h)
+		askHistory(t, hs)
 		time.Sleep(10 * time.Millisecond)
 	}
 	time.Sleep(100 * time.Millisecond)
-	if pages := historyPages(sent); len(pages) != 1 {
+	if pages := historyPages(hs.sent); len(pages) != 1 {
 		t.Fatalf("%d pages sent for 20 asks in 300ms, want 1", len(pages))
 	}
 }
