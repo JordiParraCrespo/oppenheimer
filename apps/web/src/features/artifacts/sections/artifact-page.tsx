@@ -16,6 +16,7 @@ import {
   RelativeTime,
   VisualPage,
 } from '@oppenheimer/frontend-web';
+import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArtifactPageMenu } from '../components/artifact-page-menu';
@@ -37,6 +38,7 @@ export function ArtifactPage({ artifactId }: { artifactId: string }) {
   const { data: botName } = useBots({
     select: (bots) => bots.find((bot) => bot.id === artifact.botId)?.name,
   });
+  const navigate = useNavigate();
   const [deleting, setDeleting] = useState(false);
 
   return (
@@ -99,7 +101,11 @@ export function ArtifactPage({ artifactId }: { artifactId: string }) {
         </PageFrame>
       )}
       {deleting ? (
-        <DeleteArtifactDialog artifact={artifact} onClose={() => setDeleting(false)} />
+        <DeleteArtifactDialog
+          artifact={artifact}
+          onDeleted={() => void navigate({ to: '/artifacts' })}
+          onClose={() => setDeleting(false)}
+        />
       ) : null}
     </div>
   );
