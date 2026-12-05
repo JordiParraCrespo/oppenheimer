@@ -19,19 +19,9 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
 	portsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/app"
-	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
-
-// ptyRead is the PTY read buffer, 32 KB: one read is one frame.
-const ptyRead = 32 * 1024
-
-// attachmentInput bounds the keystroke frames one attachment can have waiting
-// for its PTY. A PTY that has not taken 64 frames has a wedged client behind
-// it, and the attachment is closed rather than let it stall the read loop —
-// the same policy as a slow WebSocket consumer (packages/go/ws).
-const attachmentInput = 64
 
 // eventRetry is how often event batches the link refused while it stayed up —
 // a full control queue — are offered to it again.
@@ -69,9 +59,6 @@ type linkHandler struct {
 	reporter *link.Reporter
 
 	credentials *credentialBroker
-	// direct answers browsers' offers for a direct path (link_direct.go);
-	// nil is a host that offers none, and its hello does not name the capability.
-	direct *direct.Answerer
 	// httpClient pulls parked files; nil is a default client (link_files.go).
 	httpClient *http.Client
 	// bootToken mints the assertion a file pull carries.
@@ -127,53 +114,6 @@ type linkHandler struct {
 	// reported a second time. A stop the host sees on its own — tmux gone
 	// after a reboot — is still its to report.
 	decided map[string]bool
-	// interacted tracks the last time a terminal keystroke was reported for
-	// each session, throttling `session.interacted` events across relay and
-	// direct WebRTC attachments.
-	interacted map[string]time.Time
-}
-
-type attachment struct {
-	id        uint32
-	sessionID string
-	window    int
-	pty       sessionsapp.Attachment
-	cancel    context.CancelFunc
-	flow      *link.FlowWindow
-	// epoch is the link that allocated the id, for the log.
-	epoch uint64
-	// input is the keystrokes waiting for the PTY. inputPump writes them, so
-	// a PTY that stops taking them never blocks the read loop.
-	input chan []byte
-	// readOnly is a watcher's attachment: its keystrokes are dropped here,
-	// whatever reached the link, as well as by tmux and by the relay.
-	readOnly bool
-	// path is where its bytes go: the link, or a direct channel.
-	path direct.Path
-	// chatOlder is the offset the console asked for the chat's older turns
-	// before, for the attachment's chat follower; one at a time, a second
-	// dropped while one waits. Nil unless the attach said chatTail: the
-	// chat is then sent whole, and an ask has nowhere to go.
-	chatOlder chan int64
-	// history is how many lines of scrollback the console asked for, for
-	// the attachment's history reader (`attachment.history`); one at a
-	// time, a second dropped while one is read.
-	history chan int
-}
-
-// stop ends an attachment's PTY, its reads and its direct path. The caller
-// has already taken it out of the table (or is replacing the table).
-// Credit is the browser's acknowledgement of bytes it consumed.
-func (att *attachment) Credit(bytes int) { att.flow.Credit(bytes) }
-
-// Stop ends the attachment; the relay already knows.
-func (att *attachment) Stop() { att.stop() }
-
-func (att *attachment) stop() {
-	att.flow.Close()
-	att.cancel()
-	_ = att.pty.Close()
-	att.path.Close()
 }
 
 // newRunID mints the id every event key of this process starts with.
@@ -198,9 +138,6 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 		app: a, identity: identity, logger: logger,
 		decided:   map[string]bool{},
 		bootToken: a.Pairing.BootToken, life: life, endLife: endLife, lanes: newLanes(),
-		direct: direct.NewAnswerer(direct.Options{Logger: logger, Prove: func(transcript []byte) ([]byte, []byte, error) {
-			return a.Pairing.ProveDirect(transcript)
-		}}),
 		devices: a.Devices,
 		ports:   a.Ports,
 		desktop: a.Desktop,
@@ -232,6 +169,9 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 	a.Credentials = handler.credentials
 	a.Sessions.SetPublisher(handler)
 	a.Link = client
+	handler.startTerminal(direct.NewAnswerer(direct.Options{Logger: logger, Prove: func(transcript []byte) ([]byte, []byte, error) {
+		return a.Pairing.ProveDirect(transcript)
+	}}))
 	handler.startHost()
 	handler.startSessionReads()
 	handler.startDevices()
@@ -334,9 +274,6 @@ func (h *linkHandler) capabilities() []string {
 		link.CapabilityComputerUse, link.CapabilityBrowserUse, link.CapabilityBrowserVerified, link.CapabilityHostSettings, link.CapabilityHostRemoteControl, link.CapabilityHostPreferences,
 		link.CapabilitySessionWindowsList, link.CapabilitySessionWindowAgent, link.CapabilitySessionChangesRead,
 	}
-	if h.direct != nil {
-		named = append(named, link.CapabilityAttachmentDirect, link.CapabilityAttachmentDirectProof)
-	}
 	for _, r := range h.routes {
 		named = append(named, r.Capabilities()...)
 	}
@@ -361,20 +298,6 @@ func (h *linkHandler) heartbeatFrom(facts hostdomain.Facts) link.Heartbeat {
 	}
 }
 
-// currentEpoch is the epoch of the link that is up, or of the last one.
-func (h *linkHandler) currentEpoch() uint64 {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.streams.Epoch()
-}
-
-// liveEpoch reports whether epoch's link is the one up.
-func (h *linkHandler) liveEpoch(epoch uint64) bool {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.streams.Live(epoch)
-}
-
 func (h *linkHandler) Connected(_ context.Context, epoch uint64) {
 	h.streams.Connected(epoch)
 	// Whatever was not acked before the drop is sent again; the keys make the
@@ -394,40 +317,11 @@ func (h *linkHandler) Disconnected(uint64) {
 	}
 }
 
-// Frame is a browser's keystrokes for an attachment. It runs on the read
-// loop, so it only queues them: the attachment's inputPump writes them to the
-// PTY, whose write blocks once the client behind it stops reading.
+// Frame is a browser's bytes for an attachment, which the stream open under
+// its id takes: a terminal's keystrokes, a tunnel's connection.
 func (h *linkHandler) Frame(_ context.Context, attachmentID uint32, bytes []byte) {
-	st := h.streams.Get(attachmentID)
-	if sink, ok := st.(link.FrameSink); ok {
+	if sink, ok := h.streams.Get(attachmentID).(link.FrameSink); ok {
 		sink.Frame(bytes)
-		return
-	}
-	att, ok := st.(*attachment)
-	if !ok || att.readOnly {
-		return
-	}
-	// The frame may be a view into the read buffer, which is not ours to keep.
-	att.path.LinkInput(append([]byte(nil), bytes...), h.inputQueue(att))
-}
-
-// queueInput hands a keystroke frame to the attachment's inputPump, and
-// reports whether it took it. It never blocks: the read loop and the direct
-// channel both call it.
-func (h *linkHandler) queueInput(att *attachment, frame []byte) bool {
-	select {
-	case att.input <- frame:
-		return true
-	default:
-		// The PTY has not drained a full queue: the client behind it is
-		// wedged. Close this attachment rather than stall every other one on
-		// the link; the browser reattaches.
-		if h.release(att) {
-			h.logger.Warn("attachment input stalled; closing it",
-				slog.String("attachment", att.String()), slog.Uint64("epoch", att.epoch))
-			go h.closeAttachment(att, "input stalled")
-		}
-		return false
 	}
 }
 
@@ -461,49 +355,10 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 		if msg.Decode(&m) == nil {
 			h.lanes.run(m.SessionID, func() { h.create(h.life, m) })
 		}
-	case "session.attach":
-		var m link.SessionAttach
-		if msg.Decode(&m) == nil {
-			// An attachment id belongs to the link that allocated it; one
-			// queued past that link's end is dropped, and the browser
-			// reattaches through the next. attach checks again once its PTY
-			// is open, since the link can drop while tmux attaches.
-			// Off the lane: an attach waits on the session's pane, not on the
-			// create that is making it. Queued, it would sit behind the clone
-			// and the agent launch for work it does not need — which is the
-			// whole of what building the terminal first was meant to avoid.
-			epoch := h.currentEpoch()
-			go func() {
-				if h.liveEpoch(epoch) {
-					h.attach(h.life, m, epoch)
-				}
-			}()
-		}
-	case "session.input":
-		var m link.SessionInput
-		if msg.Decode(&m) == nil {
-			h.lanes.run(m.SessionID, func() { h.input(h.life, m) })
-		}
 	case "session.image":
 		var m link.SessionImage
 		if msg.Decode(&m) == nil {
 			h.lanes.run(m.SessionID, func() { h.file(h.life, m) })
-		}
-	case "session.resize":
-		var m link.SessionResize
-		if msg.Decode(&m) == nil {
-			// An ioctl on an open PTY, done here like a credit, so a resize
-			// never waits behind a file paste in the session's lane. One
-			// for an attachment still being opened is kept for it: the attach
-			// runs off the lane now, so there is no queue to hold its place.
-			if !h.resize(m) {
-				h.holdResize(m)
-			}
-		}
-	case "session.detach":
-		var m link.SessionDetach
-		if msg.Decode(&m) == nil {
-			h.lanes.run(m.SessionID, func() { h.detach(m.AttachmentID) })
 		}
 	case link.TypeSessionWatch:
 		var m link.SessionWatch
@@ -527,50 +382,6 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 	case "session.stop", "session.restart", "session.close", "session.window.open", "session.window.close":
 		if m, ok := decodeLifecycle(msg); ok {
 			h.lanes.run(m.SessionID, func() { h.lifecycle(h.life, m) })
-		}
-	case link.TypeAttachmentDirectOffer:
-		var m link.AttachmentDirectOffer
-		if msg.Decode(&m) == nil {
-			// Gathering candidates takes up to seconds, and the attachment
-			// may still be opening: never on the read loop.
-			epoch := h.currentEpoch()
-			go h.directOffer(m, epoch)
-		}
-	case link.TypeAttachmentPath:
-		var m link.AttachmentPath
-		if msg.Decode(&m) == nil {
-			h.directInputOffset(m)
-		}
-	case link.TypeAttachmentChatOlder:
-		var m link.AttachmentChatOlder
-		if msg.Decode(&m) == nil {
-			// The reader scrolled to the top of the chat: its follower reads
-			// the page, never the read loop.
-			if att := h.attachmentByID(m.AttachmentID); att != nil && att.chatOlder != nil {
-				select {
-				case att.chatOlder <- m.Before:
-				default:
-				}
-			}
-		}
-	case link.TypeAttachmentHistory:
-		var m link.AttachmentHistory
-		if msg.Decode(&m) == nil {
-			// A watcher scrolled back: its history reader asks tmux, never
-			// the read loop.
-			if att := h.attachmentByID(m.AttachmentID); att != nil {
-				select {
-				case att.history <- m.Lines:
-				default:
-				}
-			}
-		}
-	case "attachment.credit":
-		var m link.AttachmentCredit
-		if msg.Decode(&m) == nil {
-			if st := h.streams.Get(m.AttachmentID); st != nil {
-				st.Credit(m.Bytes)
-			}
 		}
 	case "credentials.grant":
 		var m link.CredentialsGrant
@@ -844,16 +655,6 @@ func observedOf(state sessionsdomain.State) string {
 	default:
 		return "unknown"
 	}
-}
-
-func clampSize(v int) uint16 {
-	switch {
-	case v < 1:
-		return 1
-	case v > 10_000:
-		return 10_000
-	}
-	return uint16(v)
 }
 
 func truncate(s string, n int) string {

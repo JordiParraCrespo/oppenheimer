@@ -1,4 +1,4 @@
-package cli
+package terminal
 
 import (
 	"context"
@@ -10,27 +10,20 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/direct"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/direct/directtest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/fake"
 )
 
-func writtenTo(p *heldPTY) string {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return string(p.written)
-}
-
-func waitWritten(t *testing.T, p *heldPTY, want string) {
+// movePath is the browser's `attachment.path`: its input moved to the
+// channel after offset bytes on the relay.
+func (hs *harness) movePath(t *testing.T, offset int) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for writtenTo(p) != want {
-		if time.Now().After(deadline) {
-			t.Fatalf("the PTY got %q, want %q", writtenTo(p), want)
-		}
-		time.Sleep(time.Millisecond)
-	}
+	hs.send(t, link.TypeAttachmentPath, map[string]any{"attachmentId": attachmentUnderTest, "offset": offset})
 }
 
-func pathMessage(t *testing.T, offset int) link.Message {
-	return message(t, "attachment.path", map[string]any{"attachmentId": attachmentUnderTest, "offset": offset})
+// offer is the browser's `attachment.direct.offer` for id.
+func (hs *harness) offer(t *testing.T, id int, sdp string, iceServers []string) {
+	t.Helper()
+	hs.send(t, link.TypeAttachmentDirectOffer, map[string]any{"attachmentId": id, "sdp": sdp, "iceServers": iceServers})
 }
 
 // Keystrokes sent on the channel before the browser says where it switched
@@ -38,22 +31,21 @@ func pathMessage(t *testing.T, offset int) link.Message {
 // it: the PTY sees them in the order they were typed, whichever path was
 // faster.
 func TestDirectInputWaitsForTheRelayToCatchUp(t *testing.T) {
-	pty := newHeldPTY(false)
-	h, _, _ := newAttachHarness(t, pty, nil)
-	h.Message(context.Background(), attachMessage(t))
-	waitForAttachment(t, h)
-	att := h.attachmentByID(attachmentUnderTest)
+	pty := fake.NewPTY(false)
+	hs := newHarness(t, pty, nil, nil)
+	h := hs.h
+	att := hs.attached(t, false)
 
 	// The channel overtakes: "c" arrives before the offset and before the
 	// relay's "ab".
 	h.directInput(att, []byte("c"))
-	h.Message(context.Background(), pathMessage(t, 2))
-	h.Frame(context.Background(), attachmentUnderTest, []byte("a"))
+	hs.movePath(t, 2)
+	hs.frame(attachmentUnderTest, []byte("a"))
 	time.Sleep(10 * time.Millisecond)
-	if got := writtenTo(pty); got != "a" {
+	if got := pty.Written(); got != "a" {
 		t.Fatalf("the PTY got %q before the relay delivered the offset's bytes", got)
 	}
-	h.Frame(context.Background(), attachmentUnderTest, []byte("b"))
+	hs.frame(attachmentUnderTest, []byte("b"))
 	h.directInput(att, []byte("d"))
 	waitWritten(t, pty, "abcd")
 }
@@ -61,31 +53,26 @@ func TestDirectInputWaitsForTheRelayToCatchUp(t *testing.T) {
 // The same when the relay was ahead: the offset is already reached, so
 // channel input goes straight to the PTY.
 func TestDirectInputFlowsOnceTheOffsetIsReached(t *testing.T) {
-	pty := newHeldPTY(false)
-	h, _, _ := newAttachHarness(t, pty, nil)
-	h.Message(context.Background(), attachMessage(t))
-	waitForAttachment(t, h)
-	att := h.attachmentByID(attachmentUnderTest)
+	pty := fake.NewPTY(false)
+	hs := newHarness(t, pty, nil, nil)
+	h := hs.h
+	att := hs.attached(t, false)
 
-	h.Frame(context.Background(), attachmentUnderTest, []byte("ls"))
-	h.Message(context.Background(), pathMessage(t, 2))
+	hs.frame(attachmentUnderTest, []byte("ls"))
+	hs.movePath(t, 2)
 	h.directInput(att, []byte("\r"))
 	waitWritten(t, pty, "ls\r")
 }
 
 // A watcher's keystrokes are dropped on the channel as they are on the link.
 func TestDirectInputOfAReadOnlyAttachmentIsDropped(t *testing.T) {
-	pty := newHeldPTY(false)
-	h, _, _ := newAttachHarness(t, pty, nil)
-	h.Message(context.Background(), message(t, "session.attach", map[string]any{
-		"commandId": "55555555-5555-4555-8555-555555555555", "sessionId": sessionUnderTest,
-		"attachmentId": attachmentUnderTest, "window": 0, "cols": 80, "rows": 24, "readOnly": true,
-	}))
-	waitForAttachment(t, h)
-	h.Message(context.Background(), pathMessage(t, 0))
-	h.directInput(h.attachmentByID(attachmentUnderTest), []byte("rm -rf ~\r"))
+	pty := fake.NewPTY(false)
+	hs := newHarness(t, pty, nil, nil)
+	att := hs.attached(t, true)
+	hs.movePath(t, 0)
+	hs.h.directInput(att, []byte("rm -rf ~\r"))
 	time.Sleep(20 * time.Millisecond)
-	if got := writtenTo(pty); got != "" {
+	if got := pty.Written(); got != "" {
 		t.Fatalf("a read-only attachment's PTY got %q", got)
 	}
 }
@@ -94,19 +81,15 @@ func TestDirectInputOfAReadOnlyAttachmentIsDropped(t *testing.T) {
 // browser not worth waiting for: the attachment closes, and its browser
 // reattaches on the relay.
 func TestDirectInputThatOutrunsTheRelayClosesTheAttachment(t *testing.T) {
-	pty := newHeldPTY(false)
-	h, sent, _ := newAttachHarness(t, pty, nil)
-	h.Message(context.Background(), attachMessage(t))
-	waitForAttachment(t, h)
-	att := h.attachmentByID(attachmentUnderTest)
+	pty := fake.NewPTY(false)
+	hs := newHarness(t, pty, nil, nil)
+	h, sent := hs.h, hs.sent
+	att := hs.attached(t, false)
 	chunk := make([]byte, 16<<10)
 	for i := 0; i < 5; i++ {
 		h.directInput(att, chunk)
 	}
-	sent.waitFor(t, "attachment.closed", func(m any) bool {
-		c, ok := m.(link.AttachmentClosed)
-		return ok && c.Reason == "direct input outran the relay"
-	})
+	waitSent(t, sent, func(c link.AttachmentClosed) bool { return c.Reason == "direct input outran the relay" })
 }
 
 // fakeChannel is a direct channel that is open as far as the path knows.
@@ -131,12 +114,10 @@ func testAnswerer(t *testing.T) *direct.Answerer {
 // channel closes the attachment stays open, back on the link, and the client
 // is asked to repaint what the channel may have lost.
 func TestAnOfferMovesTheOutputToTheChannel(t *testing.T) {
-	pty := newHeldPTY(false)
-	h, sent, _ := newAttachHarness(t, pty, nil)
-	h.direct = testAnswerer(t)
-	h.Message(context.Background(), attachMessage(t))
-	waitForAttachment(t, h)
-	att := h.attachmentByID(attachmentUnderTest)
+	pty := fake.NewPTY(false)
+	hs := newHarness(t, pty, nil, testAnswerer(t))
+	h, sent := hs.h, hs.sent
+	att := hs.attached(t, false)
 
 	// Output before the switch went to the link and counts into the offset.
 	if err := h.sendOutput(context.Background(), att, []byte("before")); err != nil {
@@ -144,19 +125,11 @@ func TestAnOfferMovesTheOutputToTheChannel(t *testing.T) {
 	}
 
 	browser, offer := directtest.NewBrowser(t, direct.ChannelLabel)
-	h.Message(context.Background(), message(t, "attachment.direct.offer", map[string]any{
-		"attachmentId": attachmentUnderTest, "sdp": offer, "iceServers": []string{},
-	}))
-	answer := sent.waitFor(t, "attachment.direct.answer", func(m any) bool {
-		_, ok := m.(link.AttachmentDirectAnswer)
-		return ok
-	}).(link.AttachmentDirectAnswer)
+	hs.offer(t, attachmentUnderTest, offer, []string{})
+	answer := waitSent[link.AttachmentDirectAnswer](t, sent, nil)
 	browser.Accept(t, answer.Sdp)
 
-	path := sent.waitFor(t, "attachment.path", func(m any) bool {
-		_, ok := m.(link.AttachmentPath)
-		return ok
-	}).(link.AttachmentPath)
+	path := waitSent[link.AttachmentPath](t, sent, nil)
 	if path.Offset != uint64(len("before")) {
 		t.Fatalf("output moved after byte %d, want %d", path.Offset, len("before"))
 	}
@@ -172,13 +145,13 @@ func TestAnOfferMovesTheOutputToTheChannel(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 
-	if got := sent.framed(); got != "before" {
+	if got := sent.Framed(); got != "before" {
 		t.Fatalf("the link carried %q, want only what preceded the switch", got)
 	}
 
 	_ = browser.PC.Close()
 	deadline = time.Now().Add(10 * time.Second)
-	for pty.redrawn() == 0 {
+	for pty.Redrawn() == 0 {
 		if time.Now().After(deadline) {
 			t.Fatal("the client was never asked to repaint after the channel closed")
 		}
@@ -190,17 +163,17 @@ func TestAnOfferMovesTheOutputToTheChannel(t *testing.T) {
 	if err := h.sendOutput(context.Background(), att, []byte(" back")); err != nil {
 		t.Fatal(err)
 	}
-	if got := sent.framed(); got != "before back" {
+	if got := sent.Framed(); got != "before back" {
 		t.Fatalf("after the fallback the link carried %q", got)
 	}
-	if h.direct.Peers() != 0 {
-		t.Fatalf("the closed channel kept its slot: %d", h.direct.Peers())
+	if peers := h.opts.Answerer.Peers(); peers != 0 {
+		t.Fatalf("the closed channel kept its slot: %d", peers)
 	}
 	// Late channel input after the fallback goes nowhere.
-	h.Message(context.Background(), pathMessage(t, 0))
+	hs.movePath(t, 0)
 	h.directInput(att, []byte("late"))
 	time.Sleep(10 * time.Millisecond)
-	if got := writtenTo(pty); got != "" {
+	if got := pty.Written(); got != "" {
 		t.Fatalf("channel input after the fallback reached the PTY: %q", got)
 	}
 }
@@ -209,44 +182,30 @@ func TestAnOfferMovesTheOutputToTheChannel(t *testing.T) {
 // than raced, and so is an offer for an attachment that can no longer come:
 // the link that would have opened it is gone.
 func TestOffersThatCannotBeAnsweredAreRefused(t *testing.T) {
-	pty := newHeldPTY(false)
-	h, sent, _ := newAttachHarness(t, pty, nil)
-	h.direct = testAnswerer(t)
-
-	h.Message(context.Background(), attachMessage(t))
-	waitForAttachment(t, h)
+	pty := fake.NewPTY(false)
+	hs := newHarness(t, pty, nil, testAnswerer(t))
+	sent := hs.sent
+	hs.attached(t, false)
 	_, offer := directtest.NewBrowser(t, direct.ChannelLabel)
 	for i := 0; i < 2; i++ {
-		h.Message(context.Background(), message(t, "attachment.direct.offer", map[string]any{
-			"attachmentId": attachmentUnderTest, "sdp": offer, "iceServers": []string{},
-		}))
+		hs.offer(t, attachmentUnderTest, offer, []string{})
 	}
-	sent.waitFor(t, "a refusal of the second offer", func(m any) bool {
-		r, ok := m.(link.AttachmentDirectRefused)
-		return ok && r.AttachmentID == attachmentUnderTest
-	})
+	waitSent(t, sent, func(r link.AttachmentDirectRefused) bool { return r.AttachmentID == attachmentUnderTest })
 
-	h.Disconnected(1)
-	h.Message(context.Background(), message(t, "attachment.direct.offer", map[string]any{
-		"attachmentId": 99, "sdp": "v=0", "iceServers": []string{},
-	}))
-	sent.waitFor(t, "a refusal for an attachment no link will open", func(m any) bool {
-		r, ok := m.(link.AttachmentDirectRefused)
-		return ok && r.AttachmentID == 99
-	})
+	hs.dropLink()
+	hs.offer(t, 99, "v=0", []string{})
+	waitSent(t, sent, func(r link.AttachmentDirectRefused) bool { return r.AttachmentID == 99 })
 }
 
 // The capability is offered exactly when the host can answer.
 func TestTheHelloNamesTheDirectPathWhenTheHostCanAnswer(t *testing.T) {
-	h := &linkHandler{}
-	for _, named := range h.capabilities() {
+	for _, named := range New(Options{}, nil).Capabilities() {
 		if named == link.CapabilityAttachmentDirect {
 			t.Fatal("a host with no answerer offered the direct path")
 		}
 	}
-	h.direct = testAnswerer(t)
 	named := map[string]bool{}
-	for _, capability := range h.capabilities() {
+	for _, capability := range New(Options{Answerer: testAnswerer(t)}, nil).Capabilities() {
 		named[capability] = true
 	}
 	// The proof is named beside the path: the relay invites only a runner
@@ -261,11 +220,10 @@ func TestTheHelloNamesTheDirectPathWhenTheHostCanAnswer(t *testing.T) {
 // repainted, and the attachment stays open. Ending it would reach the
 // browser as the session gone.
 func TestAChannelThatClosesUnderASendFallsBackToTheLink(t *testing.T) {
-	pty := newHeldPTY(false)
-	h, sent, _ := newAttachHarness(t, pty, nil)
-	h.Message(context.Background(), attachMessage(t))
-	waitForAttachment(t, h)
-	att := h.attachmentByID(attachmentUnderTest)
+	pty := fake.NewPTY(false)
+	hs := newHarness(t, pty, nil, nil)
+	h, sent := hs.h, hs.sent
+	att := hs.attached(t, false)
 	closing := &fakeChannel{err: direct.ErrClosed}
 	att.path.Offer()
 	att.path.Negotiated(closing)
@@ -274,17 +232,17 @@ func TestAChannelThatClosesUnderASendFallsBackToTheLink(t *testing.T) {
 	if err := h.sendOutput(context.Background(), att, []byte("caught")); err != nil {
 		t.Fatalf("a closed channel ended the pump: %v", err)
 	}
-	if got := sent.framed(); got != "caught" {
+	if got := sent.Framed(); got != "caught" {
 		t.Fatalf("the link carried %q, want the read the channel could not", got)
 	}
-	if pty.redrawn() != 1 {
-		t.Fatalf("the client was repainted %d times, want once", pty.redrawn())
+	if pty.Redrawn() != 1 {
+		t.Fatalf("the client was repainted %d times, want once", pty.Redrawn())
 	}
 	if h.attachmentByID(attachmentUnderTest) != att {
 		t.Fatal("the attachment did not survive its channel")
 	}
-	if err := h.sendOutput(context.Background(), att, []byte(" next")); err != nil || sent.framed() != "caught next" {
-		t.Fatalf("the next read did not stay on the link: %v, %q", err, sent.framed())
+	if err := h.sendOutput(context.Background(), att, []byte(" next")); err != nil || sent.Framed() != "caught next" {
+		t.Fatalf("the next read did not stay on the link: %v, %q", err, sent.Framed())
 	}
 }
 
@@ -292,37 +250,31 @@ func TestAChannelThatClosesUnderASendFallsBackToTheLink(t *testing.T) {
 // browser's offer can arrive while tmux is still opening the PTY. It waits
 // for the attachment rather than refusing it for good.
 func TestAnOfferWaitsForAnAttachmentStillOpening(t *testing.T) {
-	pty := newHeldPTY(false)
+	pty := fake.NewPTY(false)
 	gate := make(chan struct{})
-	h, sent, terminals := newAttachHarness(t, pty, gate)
-	h.direct = testAnswerer(t)
-	h.Message(context.Background(), attachMessage(t))
-	<-terminals.entered
+	hs := newHarness(t, pty, gate, testAnswerer(t))
+	hs.attachAs(t, attachmentUnderTest, false)
+	<-hs.terminals.Entered
 
 	_, offer := directtest.NewBrowser(t, direct.ChannelLabel)
-	h.Message(context.Background(), message(t, "attachment.direct.offer", map[string]any{
-		"attachmentId": attachmentUnderTest, "sdp": offer, "iceServers": []string{},
-	}))
+	hs.offer(t, attachmentUnderTest, offer, []string{})
 	time.Sleep(100 * time.Millisecond)
 	close(gate)
 
-	got := sent.waitFor(t, "an answer or a refusal", func(m any) bool {
-		switch m.(type) {
-		case link.AttachmentDirectAnswer, link.AttachmentDirectRefused:
-			return true
+	var got any
+	waitUntil(t, "the offer was answered or refused", func() bool {
+		for _, m := range hs.sent.Sent() {
+			switch m.(type) {
+			case link.AttachmentDirectAnswer, link.AttachmentDirectRefused:
+				got = m
+				return true
+			}
 		}
 		return false
 	})
 	if refused, ok := got.(link.AttachmentDirectRefused); ok {
 		t.Fatalf("the offer was refused while its attachment opened: %s", refused.Reason)
 	}
-}
-
-// streamsOpen is how many attachments the table holds.
-func streamsOpen(h *linkHandler) int {
-	open := 0
-	h.streams.Each(func(uint32, link.Stream) { open++ })
-	return open
 }
 
 // waitPeers waits until the answerer holds n peers.
@@ -338,21 +290,14 @@ func waitPeers(t *testing.T, a *direct.Answerer, n int, what string) {
 }
 
 // openDirect moves the attachment under test onto a real channel.
-func openDirect(t *testing.T, h *linkHandler, sent *capturedLink) *directtest.Browser {
+func (hs *harness) openDirect(t *testing.T) *directtest.Browser {
 	t.Helper()
+	sent := hs.sent
 	browser, offer := directtest.NewBrowser(t, direct.ChannelLabel)
-	h.Message(context.Background(), message(t, "attachment.direct.offer", map[string]any{
-		"attachmentId": attachmentUnderTest, "sdp": offer, "iceServers": []string{},
-	}))
-	answer := sent.waitFor(t, "attachment.direct.answer", func(m any) bool {
-		_, ok := m.(link.AttachmentDirectAnswer)
-		return ok
-	}).(link.AttachmentDirectAnswer)
+	hs.offer(t, attachmentUnderTest, offer, []string{})
+	answer := waitSent[link.AttachmentDirectAnswer](t, sent, nil)
 	browser.Accept(t, answer.Sdp)
-	sent.waitFor(t, "attachment.path", func(m any) bool {
-		_, ok := m.(link.AttachmentPath)
-		return ok
-	})
+	waitSent[link.AttachmentPath](t, sent, nil)
 	return browser
 }
 
@@ -361,22 +306,20 @@ func openDirect(t *testing.T, h *linkHandler, sent *capturedLink) *directtest.Br
 // left open would keep streaming a pane to a browser no relay admits, and
 // hold one of the host's few peer slots.
 func TestADroppedLinkStopsItsAttachmentsAndTheirDirectPeers(t *testing.T) {
-	pty := newHeldPTY(false)
-	h, sent, _ := newAttachHarness(t, pty, nil)
-	h.direct = testAnswerer(t)
-	h.Message(context.Background(), attachMessage(t))
-	waitForAttachment(t, h)
-	openDirect(t, h, sent)
+	pty := fake.NewPTY(false)
+	hs := newHarness(t, pty, nil, testAnswerer(t))
+	hs.attached(t, false)
+	hs.openDirect(t)
 
-	h.Disconnected(1)
+	hs.dropLink()
 
-	if !pty.isClosed() {
+	if !pty.IsClosed() {
 		t.Fatal("the PTY outlived its link")
 	}
-	if n := streamsOpen(h); n != 0 {
+	if n := hs.open(); n != 0 {
 		t.Fatalf("%d attachments in the table after the link went", n)
 	}
-	waitPeers(t, h.direct, 0, "after the link dropped")
+	waitPeers(t, hs.h.opts.Answerer, 0, "after the link dropped")
 }
 
 // silentSTUN is a STUN server that never answers, so an answer's candidate
@@ -396,37 +339,32 @@ func silentSTUN(t *testing.T) string {
 // rather than kept, nor is the answer sent. Kept, it would hold a peer slot
 // and a channel to a browser the relay already let go.
 func TestADetachWhileAnOfferIsAnsweredLeavesNoPeerBehind(t *testing.T) {
-	pty := newHeldPTY(false)
-	h, sent, _ := newAttachHarness(t, pty, nil)
+	pty := fake.NewPTY(false)
 	prove, _ := directtest.NewProver(t)
-	h.direct = direct.NewAnswerer(direct.Options{Prove: prove, GatherTimeout: time.Second})
-	h.Message(context.Background(), attachMessage(t))
-	waitForAttachment(t, h)
+	answerer := direct.NewAnswerer(direct.Options{Prove: prove, GatherTimeout: time.Second})
+	hs := newHarness(t, pty, nil, answerer)
+	hs.attached(t, false)
 
 	_, offer := directtest.NewBrowser(t, direct.ChannelLabel)
-	h.Message(context.Background(), message(t, "attachment.direct.offer", map[string]any{
-		"attachmentId": attachmentUnderTest, "sdp": offer, "iceServers": []string{silentSTUN(t)},
-	}))
-	waitPeers(t, h.direct, 1, "while the answer is gathered")
-	h.Message(context.Background(), message(t, "session.detach", map[string]any{
+	hs.offer(t, attachmentUnderTest, offer, []string{silentSTUN(t)})
+	waitPeers(t, answerer, 1, "while the answer is gathered")
+	hs.send(t, link.TypeSessionDetach, map[string]any{
 		"commandId": "77777777-7777-4777-8777-777777777777", "sessionId": sessionUnderTest,
 		"attachmentId": attachmentUnderTest,
-	}))
+	})
 	deadline := time.Now().Add(2 * time.Second)
-	for !pty.isClosed() {
+	for !pty.IsClosed() {
 		if time.Now().After(deadline) {
 			t.Fatal("the detach never closed the PTY")
 		}
 		time.Sleep(time.Millisecond)
 	}
 
-	waitPeers(t, h.direct, 0, "after the answer for a detached attachment")
-	if n := streamsOpen(h); n != 0 {
+	waitPeers(t, answerer, 0, "after the answer for a detached attachment")
+	if n := hs.open(); n != 0 {
 		t.Fatalf("%d attachments in the table after the detach", n)
 	}
-	sent.mu.Lock()
-	defer sent.mu.Unlock()
-	for _, m := range sent.sent {
+	for _, m := range hs.sent.Sent() {
 		if _, ok := m.(link.AttachmentDirectAnswer); ok {
 			t.Fatal("an answer went out for an attachment that was detached")
 		}
@@ -438,27 +376,26 @@ func TestADetachWhileAnOfferIsAnsweredLeavesNoPeerBehind(t *testing.T) {
 // relay again, and releasing them once the relay reached the old offset would
 // put them after keystrokes the relay carries next, out of the order typed.
 func TestAFallbackWithChannelInputHeldKeepsTheRelaysOrder(t *testing.T) {
-	pty := newHeldPTY(false)
-	h, _, _ := newAttachHarness(t, pty, nil)
-	h.Message(context.Background(), attachMessage(t))
-	waitForAttachment(t, h)
-	att := h.attachmentByID(attachmentUnderTest)
+	pty := fake.NewPTY(false)
+	hs := newHarness(t, pty, nil, nil)
+	h := hs.h
+	att := hs.attached(t, false)
 	ch := &fakeChannel{}
 	att.path.Offer()
 	att.path.Negotiated(ch)
 	att.path.Opened(ch)
 
-	h.Message(context.Background(), pathMessage(t, 2))
-	h.Frame(context.Background(), attachmentUnderTest, []byte("a"))
+	hs.movePath(t, 2)
+	hs.frame(attachmentUnderTest, []byte("a"))
 	h.directInput(att, []byte("c"))
 	waitWritten(t, pty, "a")
 
 	h.directClosed(att)
-	h.Frame(context.Background(), attachmentUnderTest, []byte("b"))
-	h.Frame(context.Background(), attachmentUnderTest, []byte("d"))
+	hs.frame(attachmentUnderTest, []byte("b"))
+	hs.frame(attachmentUnderTest, []byte("d"))
 	waitWritten(t, pty, "abd")
 	time.Sleep(20 * time.Millisecond)
-	if got := writtenTo(pty); got != "abd" {
+	if got := pty.Written(); got != "abd" {
 		t.Fatalf("the PTY got %q after the fallback, want the relay's keystrokes alone", got)
 	}
 }
@@ -476,21 +413,18 @@ func (c *countingChannel) Close() {}
 // fallback forgets them. Kept in flight, a channel that closed with a full
 // window would leave the terminal frozen on the relay it fell back to.
 func TestAFallbackGivesBackTheWindowTheChannelSpent(t *testing.T) {
-	pty := newHeldPTY(false)
-	pty.flood(ptyRead)
-	h, sent, _ := newAttachHarness(t, pty, nil)
-	h.Message(context.Background(), attachMessage(t))
-	waitForAttachment(t, h)
-	att := h.attachmentByID(attachmentUnderTest)
+	pty := fake.NewPTY(false)
+	pty.Flood(ReadBuffer)
+	hs := newHarness(t, pty, nil, nil)
+	h, sent := hs.h, hs.sent
+	att := hs.attached(t, false)
 	waitFramedBytes(t, sent, link.CreditWindow)
 
 	ch := &countingChannel{}
 	att.path.Offer()
 	att.path.Negotiated(ch)
 	att.path.Opened(ch)
-	h.Message(context.Background(), message(t, "attachment.credit", map[string]any{
-		"attachmentId": attachmentUnderTest, "bytes": link.CreditWindow,
-	}))
+	hs.send(t, link.TypeAttachmentCredit, map[string]any{"attachmentId": attachmentUnderTest, "bytes": link.CreditWindow})
 	deadline := time.Now().Add(5 * time.Second)
 	for ch.sent.Load() != link.CreditWindow {
 		if time.Now().After(deadline) {

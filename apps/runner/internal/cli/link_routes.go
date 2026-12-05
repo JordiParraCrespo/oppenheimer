@@ -7,11 +7,13 @@ import (
 	desktoplink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/adapters/linkhandler"
 	deviceslink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/adapters/linkhandler"
 	devdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/domain"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/direct"
 	hostlink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	portslink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
 	sessionslink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/linkhandler"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/terminal"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram"
 	tglink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp"
@@ -41,6 +43,25 @@ func (h *linkHandler) route(r link.Route) {
 		h.routeByType[t] = r
 	}
 	h.routes = append(h.routes, r)
+}
+
+// startTerminal routes the sessions' terminals: the attachments the relay
+// opens, their input and output, and the direct path beside the link, which
+// answerer, when not nil, offers.
+func (h *linkHandler) startTerminal(answerer *direct.Answerer) {
+	h.route(terminal.New(terminal.Options{
+		Sessions: h.app.Sessions, Conversations: h.app.Conversations, Answerer: answerer,
+		Interacted: h.interacted, Logger: h.logger,
+	}, linkPort{h}))
+}
+
+// interacted reports a person typing into a session's terminal as
+// `session.interacted`, which resets the control plane's idle clock.
+func (h *linkHandler) interacted(sessionID string) {
+	if h.reporter == nil {
+		return
+	}
+	h.reporter.Append(sessionID, "session.interacted", map[string]any{"source": "terminal"})
 }
 
 // startHost routes the host's own commands (programs, the screen, a
