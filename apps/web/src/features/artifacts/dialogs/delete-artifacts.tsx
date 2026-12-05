@@ -1,11 +1,12 @@
 import type { ArtifactSummary } from '@oppenheimer/frontend-consumer';
-import { useDeleteArtifact } from '@oppenheimer/frontend-consumer/react';
+import { useDeleteArtifactInBatch } from '@oppenheimer/frontend-consumer/react';
 import { BulkConfirmDialog, notifySuccess } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 
 /**
  * Delete the artifacts picked in the gallery, one delete each, side by side;
- * each leaves the grid as a single delete's does. When some fail, the dialog
+ * each leaves the grid at once, and the list is read again once, by the
+ * workspace's event stream, rather than after each. When some fail, the dialog
  * stays with them and Delete tries them again (`BulkConfirmDialog`).
  */
 export function DeleteArtifactsDialog({
@@ -19,7 +20,7 @@ export function DeleteArtifactsDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const remove = useDeleteArtifact();
+  const remove = useDeleteArtifactInBatch();
 
   return (
     <BulkConfirmDialog
@@ -27,7 +28,7 @@ export function DeleteArtifactsDialog({
       keyOf={(artifact) => artifact.id}
       run={(artifact) => remove.mutateAsync(artifact.id)}
       title={(count) => t('artifacts.deleteMany.title', { count })}
-      description={t('artifacts.page.deleteBody')}
+      description={t('artifacts.deleteMany.description', { count: artifacts.length })}
       confirmLabel={(count) => t('artifacts.deleteMany.confirm', { count })}
       pendingLabel={t('artifacts.page.deleting')}
       partial={(count) => t('artifacts.deleteMany.partial', { count })}

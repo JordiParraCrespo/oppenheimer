@@ -92,3 +92,20 @@ export const useDeleteArtifact = mutation<void, string>({
     return queryClient.invalidateQueries({ queryKey: artifactsKeys.list() });
   },
 });
+
+/**
+ * Deletes one artifact of a bulk delete: it leaves the list at once, with no
+ * read of the list after it. A gallery deleting up to the workspace's 200
+ * side by side would otherwise read the list once per page and run into the
+ * API's rate limit; the workspace's event stream re-reads it once the
+ * deletes settle.
+ */
+export const useDeleteArtifactInBatch = mutation<void, string>({
+  run: (app, id) => app.artifacts.delete(id),
+  update: (queryClient, _result, id) => {
+    queryClient.setQueryData<ArtifactSummary[]>(artifactsKeys.list(), (list) =>
+      list?.filter((artifact) => artifact.id !== id),
+    );
+    queryClient.removeQueries({ queryKey: artifactsKeys.detail(id) });
+  },
+});

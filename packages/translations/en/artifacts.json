@@ -91,6 +91,8 @@
   "deleteMany": {
     "title_one": "Delete {{count}} artifact?",
     "title_other": "Delete {{count}} artifacts?",
+    "description_one": "The page is removed from Artifacts. It cannot be brought back; its bot can publish it again.",
+    "description_other": "The pages are removed from Artifacts. They cannot be brought back; their bots can publish them again.",
     "confirm_one": "Delete artifact",
     "confirm_other": "Delete {{count}} artifacts",
     "partial_one": "{{count}} artifact was not deleted",

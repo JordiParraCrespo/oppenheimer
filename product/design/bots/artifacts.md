@@ -54,7 +54,8 @@ what we took and what we did not is §5.
   and Clear), kept in the address (`?q=&bot=&kind=&shared=`); on hover or
   focus each card shows a Delete (asked first) and a checkbox, and while
   any is picked a click toggles a card and a bar at the foot deletes them
-  all, as Projects' does.
+  all, as Projects' does. The delete route takes 250 a minute per caller,
+  so a workspace's 200 pages go in one bulk delete.
 - **One kill switch**, the `artifacts` flag (ops, on): off, the tool
   refuses, the routes answer as a flag that is off, and the rail item goes.
   Whether HTML runs at all is still `visual_html`'s, as for a visual.

@@ -1,5 +1,6 @@
 export {
   useDeleteArtifact,
+  useDeleteArtifactInBatch,
   useShareArtifact,
   useSuspenseArtifact,
   useSuspenseArtifacts,

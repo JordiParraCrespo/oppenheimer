@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
 
 /**
  * Delete one artifact, from its page or its card: it cannot be brought back,
- * so it asks first. `onDeleted` runs once it is gone: the page goes back to
- * the gallery; the gallery has nothing to do, the card leaves on its own.
+ * so it asks first. Once it is gone the dialog closes and `onDeleted` runs:
+ * the page goes back to the gallery; on the gallery the card leaves on its own.
  */
 export function DeleteArtifactDialog({
   artifact,
@@ -22,6 +22,7 @@ export function DeleteArtifactDialog({
     onSuccess: () => {
       notifySuccess('artifactDeleted', { name: artifact.title });
       onDeleted?.();
+      onClose();
     },
   });
 
