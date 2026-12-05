@@ -16,24 +16,16 @@
   },
   "cards": {
     "attended": "Attended",
-    "attendedDetail": "{{share}}% of the time open",
     "open": "Open",
     "cost": "Cost at API prices",
     "costNone": "No price",
-    "unpricedDetail": "{{tokens}} tokens of models with no price",
-    "previousUnpriced": "The range before has tokens with no price",
     "fiveHour": "5-hour window",
     "sevenDay": "Weekly limit",
     "planUnit": "points",
     "planUnknown": "Not reported",
-    "planUnknownDetail": "Only accounts whose agent reports its plan limits count here",
     "tools": "Tool calls",
-    "vsPrevious": "against the range before",
-    "noPrevious": "Nothing to compare with",
     "tokens": "Tokens",
-    "messages": "Messages",
-    "peakDay": "Most on {{day}}",
-    "sevenDayDetail": "Of the weekly limit, used in this range"
+    "messages": "Messages"
   },
   "time": {
     "title": "Time by day",

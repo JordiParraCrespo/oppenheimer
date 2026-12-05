@@ -4643,24 +4643,16 @@
     },
     "cards": {
       "attended": "Atendido",
-      "attendedDetail": "{{share}} % del tiempo abierto",
       "open": "Abierto",
       "cost": "Coste a precios de la API",
       "costNone": "Sin precio",
-      "unpricedDetail": "{{tokens}} tokens de modelos sin precio",
-      "previousUnpriced": "El periodo anterior tiene tokens sin precio",
       "fiveHour": "Ventana de 5 horas",
       "sevenDay": "Límite semanal",
       "planUnit": "puntos",
       "planUnknown": "Sin datos",
-      "planUnknownDetail": "Solo cuentan las cuentas cuyo agente informa de sus límites del plan",
       "tools": "Llamadas a herramientas",
-      "vsPrevious": "frente al periodo anterior",
-      "noPrevious": "Nada con lo que comparar",
       "tokens": "Tokens",
-      "messages": "Mensajes",
-      "peakDay": "El día con más: {{day}}",
-      "sevenDayDetail": "Del límite semanal, usados en este periodo"
+      "messages": "Mensajes"
     },
     "time": {
       "title": "Tiempo por día",
