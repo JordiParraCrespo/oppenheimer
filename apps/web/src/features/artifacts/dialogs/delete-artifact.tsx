@@ -1,23 +1,28 @@
 import type { ArtifactSummary } from '@oppenheimer/frontend-consumer';
 import { useDeleteArtifact } from '@oppenheimer/frontend-consumer/react';
 import { ConfirmDialog, notifySuccess } from '@oppenheimer/frontend-web';
-import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
-/** Delete an artifact from its page: it cannot be brought back, so it asks first, then goes back to the gallery. */
+/**
+ * Delete one artifact, from its page or its card: it cannot be brought back,
+ * so it asks first. Once it is gone the dialog closes and `onDeleted` runs:
+ * the page goes back to the gallery; on the gallery the card leaves on its own.
+ */
 export function DeleteArtifactDialog({
   artifact,
+  onDeleted,
   onClose,
 }: {
   artifact: Pick<ArtifactSummary, 'id' | 'title'>;
+  onDeleted?: () => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const remove = useDeleteArtifact({
     onSuccess: () => {
       notifySuccess('artifactDeleted', { name: artifact.title });
-      void navigate({ to: '/artifacts' });
+      onDeleted?.();
+      onClose();
     },
   });
 
