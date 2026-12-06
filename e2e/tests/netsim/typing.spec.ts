@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, chromium, expect, type Page, test } from '@playwright/test';
+import { chromiumPath } from '../../../scripts/chromium.mjs';
 import { WEB_URL } from '../../playwright.config';
 import { signedUpContext } from '../../support/auth';
 import { query } from '../../support/db';
@@ -215,7 +216,7 @@ test('typing latency: relay vs direct, by place and host connection', async () =
     }
     restoreFlag = await enableDirectPath(api);
 
-    const chrome = process.env.PLAYWRIGHT_CHROMIUM_PATH ?? chromium.executablePath();
+    const chrome = chromiumPath() ?? chromium.executablePath();
     // No GPU: the console refuses software WebGL, so the grid stays on the DOM
     // renderer, whose `.xterm-rows` the specs read.
     browser = await chromium.launch({
