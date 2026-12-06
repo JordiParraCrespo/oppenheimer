@@ -95,8 +95,11 @@ Cost per completed task.
   who did it (you, an agent). Plan's Stats keeps a summary of the same
   numbers on the project page, and links here for the rest (§9).
 - **Where tasks wait**: the median time a task spends in To do, Doing and
-  Review, as one stacked bar per week. It uses `status_changed` events,
-  read in order per task. It shows the stage work stalls in, the way the
+  Review, as one stacked bar per week. It reads each task's events in
+  order: `status_changed {from, to}` between the open columns,
+  `completed {from}` into Done and `reopened {to}` out of it, so the last
+  stage before Done (usually Review) is counted. A `created` event has no
+  payload, so a task's first column is the `from` of its next event. It shows the stage work stalls in, the way the
   pull requests' cycle time shows theirs.
 - **Milestones**: each open milestone's done against total over time, with
   the date it reaches 100% at the last four weeks' pace, against its target
@@ -180,9 +183,17 @@ Each page keeps the shared range.
 **The bots count here too.** The AI tab answers "what does the AI cost
 me", and a bot's turns are AI as much as a session's. A bot turn keeps its
 model and tokens (`bot_turn`, `bot_model_call`), so `costOf` prices it
-like a session's. Clearing a bot's chat deletes those rows, though, so the
-cost over a range reads the bots' kept ledger (§7), not the chat's own
-rows. That is the price table the `/usage` card was waiting
+like a session's, once its tokens are in the sessions' convention. A bot
+turn's `inputTokens` already includes its cache reads and writes, while a
+session's input and `costOf` count them apart. So the ledger stores fresh
+input (input less cache read and cache write), and the cache hit rate
+means the same for both. Clearing a bot's chat deletes the turn rows, so
+the cost over a range reads the bots' kept ledger (§7), not the chat's own
+rows. Overview's split by source is a change to `GET /v1/analytics`,
+which takes the ledger's rows beside the sessions' (slice 6). Limits is
+not split: a bot's plan readings live only in `bot_turn.planLimits`,
+which a clear deletes, so Limits draws the sessions' readings and says
+so. That is the price table the `/usage` card was waiting
 for (`../bots/bots.md`, `/usage`, "Not built: money"). Every page splits by
 source (sessions, bots) and totals both. The Bots tab shows a bot's own
 cost; the AI tab shows it beside the sessions'.
@@ -263,16 +274,23 @@ with the chat. They go when the bot is deleted, which ends its history.
 
 | Table | Key | Columns |
 |-------|-----|---------|
-| `bot_usage` | `(botId, day, origin, outcome, provider, model)` | `turns`, `activeMs`, input, output, cache read and cache write tokens; model calls outside turns as origin `background` |
-| `bot_tool_usage` | `(botId, day, tool)` | `calls`, `errors` |
-| `bot_turn_time` | one row per turn | `botId`, `day`, `origin`, `outcome`, `activeMs`, so a turn's time has a median |
-| `bot_decision` | one row per approval or question | `botId`, `tool`, `kind`, `outcome` (the approval's or the question's own final status, `failed` and `dismissed` included), `askedAt`, `decidedAt` |
-| `bot_goal_end` | one row per goal that ended | `botId`, `ending` (the goal's own ending, `cleared` and `exhausted` included), `continuations`, `tokensUsed`, `startedAt`, `endedAt` |
+| `bot_usage` | `(botId, hourStart, origin, status, failure, provider, model)` | `turns`, `activeMs`, fresh input, output, cache read and cache write tokens (fresh input is the turn's input less its cache reads and writes, as sessions count it); model calls outside turns as origin `background` |
+| `bot_tool_usage` | `(botId, hourStart, tool)` | `calls`, `errors` |
+| `bot_turn_time` | `turnId` (no foreign key, so it outlives the turn) | `botId`, `automationRunId` (null for a turn no automation ran), `origin`, `status`, `failure`, `startedAt`, `activeMs`, so a turn's time has a median and a run's outcome survives a clear |
+| `bot_decision` | one row per approval, question or form | `botId`, `tool`, `kind`, `outcome` (the approval's, question's or form's own final status, `failed` and `dismissed` included), `askedAt`, `decidedAt` |
+| `bot_goal_end` | one row per goal that ended | `botId`, `ending`: met, impossible, stopped, cleared, exhausted or replaced, written by every path that ends a goal (a replacement deletes the goal with no ending today, and `end_goal` called from another turn ends it with a null ending, which is met), `continuations`, `tokensUsed`, `startedAt`, `endedAt` |
+
+Buckets are hourly, as the sessions' meters are, so a day in the reader's
+zone sums cleanly; `failure` is the turn's closed reason, empty unless the
+turn failed.
 
 The turns, cost, tool calls, decisions and goals read the ledger. It
 counts from the day it ships, and a backfill from the rows still held
 fills in the time before. Two figures read other tables. Automation runs
-read `automation_run`, kept 180 days, longer than the longest range.
+read `automation_run`, kept 180 days, longer than the longest range. A bot
+run's outcome is read live from its turn today, and a cleared chat nulls
+`botTurnId`, leaving the run reading as running. So the run history reads
+a bot run's outcome from `bot_turn_time` by `automationRunId`.
 Artifacts read `artifact`, which counts only the artifacts not deleted,
 and the tile says "kept".
 
@@ -317,8 +335,8 @@ Each slice is one pull request; each ships on its own.
 | 2 | The tab shell | `/analytics/<tab>` with the shared range and project filter; today's screen as AI → Overview; today's PR analytics as GitHub, with the redirect; `GET /pulls/analytics` takes the shared presets and `projectId` | — |
 | 3 | Work | Its read in the tasks module, over `plan_event`; the tab. Plan's Stats chart links to it | `plan_event` kind `focused` |
 | 4 | Sessions | Agent time and waiting on you from `work_session_event`; the tab | — |
-| 5 | The bots' ledger | `bot_usage`, `bot_tool_usage`, `bot_turn_time`, `bot_decision`, `bot_goal_end`, written as each ends; backfilled from the rows still held | the five tables |
-| 6 | AI pages and Bots | Models, Tools and Limits, with the bots priced from the ledger; the Bots tab over it | — |
+| 5 | The bots' ledger | `bot_usage`, `bot_tool_usage`, `bot_turn_time`, `bot_decision`, `bot_goal_end`, written by every path that ends a turn, decision or goal; backfilled from the rows still held; the automation run history reads a bot run's outcome from it | the five tables |
+| 6 | AI pages and Bots | Models, Tools and Limits; `GET /v1/analytics` adds the ledger's rows and splits by source; the Bots tab over the ledger | — |
 | 7 | GitHub widened | CI findings, the agent funnel and review sessions | — |
 | later | Data | Host connect history; a runner report of prompts and pushes; skill counters; the stored pull request history of `../pull-requests/pull-requests.md` §6 | each its own |
 
