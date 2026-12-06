@@ -5,7 +5,7 @@
 //
 //   node scripts/asc-app-id.mjs check  fail unless a numeric id is available
 //   node scripts/asc-app-id.mjs write  also write it into eas.json if missing
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -55,4 +55,11 @@ function main() {
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();
+// Real paths: through a symlinked checkout the two differ, and a skipped check
+// would pass a release it should stop.
+if (
+  process.argv[1] &&
+  realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])
+) {
+  main();
+}
