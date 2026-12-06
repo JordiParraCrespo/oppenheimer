@@ -58,3 +58,6 @@ export const SESSION_CLOUD_CHAT_REPOSITORY = Symbol('SESSION_CLOUD_CHAT_REPOSITO
 
 /** What runners meter of sessions (`SessionMeterRepositoryPort`). */
 export const SESSION_METER_REPOSITORY = Symbol('SESSION_METER_REPOSITORY');
+
+/** A person's time on sessions, from their console (`SessionAttentionRepositoryPort`). */
+export const SESSION_ATTENTION_REPOSITORY = Symbol('SESSION_ATTENTION_REPOSITORY');

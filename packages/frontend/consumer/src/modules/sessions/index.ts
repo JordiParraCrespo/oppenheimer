@@ -78,6 +78,11 @@ export {
   type StartCloudSessionInput,
   sessionAgentLabel,
 } from './session.entity';
+export {
+  type AttentionBucket,
+  AttentionClock,
+  type AttentionState,
+} from './session-attention';
 export { groupByProject, matchesQuery, type ProjectGroup } from './session-groups';
 export { isSessionNotFound } from './session-not-found';
 export { type SessionStateWord, stateWordFor } from './session-state-word';

@@ -15,6 +15,8 @@ import { RevokeOtherSessionsCommandHandler } from './commands/revoke-other-sessi
 import { RevokeOtherSessionsHttpController } from './commands/revoke-other-sessions/revoke-other-sessions.http.controller';
 import { RevokeSessionCommandHandler } from './commands/revoke-session/revoke-session.command-handler';
 import { RevokeProfileSessionHttpController } from './commands/revoke-session/revoke-session.http.controller';
+import { SetAttentionIdleCommandHandler } from './commands/set-attention-idle/set-attention-idle.command-handler';
+import { SetAttentionIdleHttpController } from './commands/set-attention-idle/set-attention-idle.http.controller';
 import { SetClaudeRemoteControlCommandHandler } from './commands/set-claude-remote-control/set-claude-remote-control.command-handler';
 import { SetClaudeRemoteControlHttpController } from './commands/set-claude-remote-control/set-claude-remote-control.http.controller';
 import { UpdateProfileCommandHandler } from './commands/update-profile/update-profile.command-handler';
@@ -50,6 +52,7 @@ const httpControllers = [
   GetUserSettingsHttpController,
   UpdateUserSettingsHttpController,
   SetClaudeRemoteControlHttpController,
+  SetAttentionIdleHttpController,
   UploadAvatarHttpController,
   DeleteAvatarHttpController,
   FindProfileSessionsHttpController,
@@ -65,6 +68,7 @@ const commandHandlers: Provider[] = [
   UpdateProfileCommandHandler,
   UpdateUserSettingsCommandHandler,
   SetClaudeRemoteControlCommandHandler,
+  SetAttentionIdleCommandHandler,
   UploadAvatarCommandHandler,
   DeleteAvatarCommandHandler,
   ChangePasswordCommandHandler,

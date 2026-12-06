@@ -65,6 +65,10 @@ export type UserSettingsResponseDto = {
      * Show sessions in the Claude app: the account's hosts start Claude Code with Remote Control
      */
     claudeRemoteControl: boolean;
+    /**
+     * Seconds without input after which the console stops counting time on a session as attended (15 to 600)
+     */
+    attentionIdleSeconds: number;
     createdAt: string;
     updatedAt: string;
 };
@@ -79,6 +83,10 @@ export type UpdateUserSettingsRequest = {
 
 export type SetClaudeRemoteControlRequest = {
     enabled: boolean;
+};
+
+export type SetAttentionIdleRequest = {
+    seconds: number;
 };
 
 export type ProfileResponseDto = {
@@ -1569,7 +1577,7 @@ export type SessionLaunchResponseDto = {
      */
     effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | null;
     /**
-     * The vendor's remote project the agent runs its conversations in, with the session's terminal as their client (Antigravity's Remote Agents, `agy --remote-agent`): the session's project's name when it was created. Null runs the agent on the host.
+     * The Remote Agents project an Antigravity cloud session opened its conversation in (`agy --remote-agent --project`): the session's project's name when it was created. Null for every other session.
      */
     remoteProject: string | null;
 };
@@ -2312,6 +2320,14 @@ export type RenameSessionRequest = {
 
 export type SetSessionMuteRequest = {
     muted: boolean;
+};
+
+export type RecordSessionAttentionRequest = {
+    buckets: Array<{
+        hourStart: string;
+        openSeconds: number;
+        attendedSeconds: number;
+    }>;
 };
 
 export type SetSessionVisibilityRequest = {
@@ -6541,6 +6557,32 @@ export type SetClaudeRemoteControlResponses = {
 };
 
 export type SetClaudeRemoteControlResponse = SetClaudeRemoteControlResponses[keyof SetClaudeRemoteControlResponses];
+
+export type SetAttentionIdleData = {
+    body: SetAttentionIdleRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/profile/attention-idle';
+};
+
+export type SetAttentionIdleErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type SetAttentionIdleError = SetAttentionIdleErrors[keyof SetAttentionIdleErrors];
+
+export type SetAttentionIdleResponses = {
+    200: UserSettingsResponseDto;
+};
+
+export type SetAttentionIdleResponse = SetAttentionIdleResponses[keyof SetAttentionIdleResponses];
 
 export type DeleteAvatarData = {
     body?: never;
@@ -12561,6 +12603,42 @@ export type SetSessionMuteResponses = {
 };
 
 export type SetSessionMuteResponse = SetSessionMuteResponses[keyof SetSessionMuteResponses];
+
+export type RecordSessionAttentionData = {
+    body: RecordSessionAttentionRequest;
+    path: {
+        id: string;
+        spanId: string;
+    };
+    query?: never;
+    url: '/api/v1/sessions/{id}/attention/{spanId}';
+};
+
+export type RecordSessionAttentionErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * SESSIONS_001 — Session not found, or the span is another person’s
+     */
+    404: ProblemDetailsDto;
+};
+
+export type RecordSessionAttentionError = RecordSessionAttentionErrors[keyof RecordSessionAttentionErrors];
+
+export type RecordSessionAttentionResponses = {
+    /**
+     * Recorded
+     */
+    204: void;
+};
+
+export type RecordSessionAttentionResponse = RecordSessionAttentionResponses[keyof RecordSessionAttentionResponses];
 
 export type SetSessionVisibilityData = {
     body: SetSessionVisibilityRequest;

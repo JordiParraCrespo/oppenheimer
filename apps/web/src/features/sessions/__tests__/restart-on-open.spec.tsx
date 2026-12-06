@@ -36,6 +36,8 @@ vi.mock('@oppenheimer/frontend-core/react', () => ({
   shareEntities: (data: unknown) => data,
 }));
 
+vi.mock('../hooks/use-session-attention', () => ({ useSessionAttention: () => {} }));
+
 vi.mock('../hooks/use-session-chat', () => ({
   useSessionChat: () => ({}),
   useChatReading: () => ({ offered: false }),

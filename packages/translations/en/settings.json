@@ -82,6 +82,17 @@
     "failed": "The devices could not be loaded.",
     "revokeFailed": "That device could not be signed out."
   },
+  "timeTracking": {
+    "heading": "Time tracking",
+    "idle": "Stop counting after",
+    "idleHint": "How long you can go without typing, clicking or scrolling before your time on a session stops counting as attended. Open time counts whenever the tab is in front.",
+    "seconds_one": "{{count}} s",
+    "seconds_other": "{{count}} s",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "loadFailed": "We could not load your time tracking setting.",
+    "saveFailed": "We could not save the idle time. It is as it was."
+  },
   "account": {
     "heading": "Account",
     "delete": "Delete account",

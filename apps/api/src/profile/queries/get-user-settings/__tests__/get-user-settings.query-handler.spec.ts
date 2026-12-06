@@ -33,6 +33,8 @@ describe('GetUserSettingsQueryHandler', () => {
         density: 'compact',
         weeklyDigest: false,
         productUpdates: true,
+        claudeRemoteControl: false,
+        attentionIdleSeconds: 60,
       },
     });
     repo.findOneById = vi.fn().mockResolvedValue(Some(saved));

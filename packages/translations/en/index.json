@@ -477,6 +477,7 @@
       "PROFILE_CLIENT_012": "We could not send the confirmation to that address.",
       "PROFILE_CLIENT_013": "We could not delete your account. Nothing was removed.",
       "PROFILE_CLIENT_014": "We could not change Show sessions in the Claude app. It is as it was.",
+      "PROFILE_CLIENT_015": "We could not change the idle threshold. It is as it was.",
       "FLAG_001": "That feature flag does not exist.",
       "FLAG_002": "Those targeting rules are not valid for this flag.",
       "FLAG_003": "This feature is not available right now.",
@@ -4659,6 +4660,17 @@
       "signingOutOthers": "Signing out of other devices…",
       "failed": "The devices could not be loaded.",
       "revokeFailed": "That device could not be signed out."
+    },
+    "timeTracking": {
+      "heading": "Time tracking",
+      "idle": "Stop counting after",
+      "idleHint": "How long you can go without typing, clicking or scrolling before your time on a session stops counting as attended. Open time counts whenever the tab is in front.",
+      "seconds_one": "{{count}} s",
+      "seconds_other": "{{count}} s",
+      "minutes_one": "{{count}} min",
+      "minutes_other": "{{count}} min",
+      "loadFailed": "We could not load your time tracking setting.",
+      "saveFailed": "We could not save the idle time. It is as it was."
     },
     "account": {
       "heading": "Account",

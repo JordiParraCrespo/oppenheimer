@@ -82,6 +82,19 @@
     "failed": "No se han podido cargar los dispositivos.",
     "revokeFailed": "No se ha podido cerrar la sesión en ese dispositivo."
   },
+  "timeTracking": {
+    "heading": "Registro de tiempo",
+    "idle": "Dejar de contar tras",
+    "idleHint": "Cuánto tiempo puedes pasar sin escribir, hacer clic ni desplazarte antes de que tu tiempo en una sesión deje de contar como atendido. El tiempo abierto cuenta siempre que la pestaña esté delante.",
+    "seconds_one": "{{count}} s",
+    "seconds_other": "{{count}} s",
+    "seconds_many": "{{count}} s",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "minutes_many": "{{count}} min",
+    "loadFailed": "No hemos podido cargar tu ajuste de registro de tiempo.",
+    "saveFailed": "No hemos podido guardar el tiempo de inactividad. Sigue como estaba."
+  },
   "account": {
     "heading": "Cuenta",
     "delete": "Eliminar cuenta",

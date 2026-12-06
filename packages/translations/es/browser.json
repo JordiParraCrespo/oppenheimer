@@ -480,6 +480,7 @@
       "PROFILE_CLIENT_012": "No hemos podido enviar la confirmación a esa dirección.",
       "PROFILE_CLIENT_013": "No hemos podido eliminar tu cuenta. No se ha borrado nada.",
       "PROFILE_CLIENT_014": "No hemos podido cambiar Mostrar las sesiones en la app de Claude. Sigue como estaba.",
+      "PROFILE_CLIENT_015": "No hemos podido cambiar el tiempo de inactividad. Sigue como estaba.",
       "FLAG_001": "Ese feature flag no existe.",
       "FLAG_002": "Esas reglas de segmentación no son válidas para este flag.",
       "FLAG_003": "Esta funcionalidad no está disponible en este momento.",
@@ -4763,6 +4764,19 @@
       "signingOutOthers": "Cerrando las demás sesiones…",
       "failed": "No se han podido cargar los dispositivos.",
       "revokeFailed": "No se ha podido cerrar la sesión en ese dispositivo."
+    },
+    "timeTracking": {
+      "heading": "Registro de tiempo",
+      "idle": "Dejar de contar tras",
+      "idleHint": "Cuánto tiempo puedes pasar sin escribir, hacer clic ni desplazarte antes de que tu tiempo en una sesión deje de contar como atendido. El tiempo abierto cuenta siempre que la pestaña esté delante.",
+      "seconds_one": "{{count}} s",
+      "seconds_other": "{{count}} s",
+      "seconds_many": "{{count}} s",
+      "minutes_one": "{{count}} min",
+      "minutes_other": "{{count}} min",
+      "minutes_many": "{{count}} min",
+      "loadFailed": "No hemos podido cargar tu ajuste de registro de tiempo.",
+      "saveFailed": "No hemos podido guardar el tiempo de inactividad. Sigue como estaba."
     },
     "account": {
       "heading": "Cuenta",
