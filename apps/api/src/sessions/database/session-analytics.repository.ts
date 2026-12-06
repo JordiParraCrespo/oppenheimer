@@ -59,6 +59,7 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
     if (range.from > range.to) return [];
     const rows: unknown[] = await this.tokens.query(
       `SELECT t."hourStart" AS "hourStart", to_char(t."hourStart" AT TIME ZONE $2, 'YYYY-MM-DD') AS "day",
+              extract(hour FROM t."hourStart" AT TIME ZONE $2)::integer AS "hourOfDay",
               ${SESSION_COLUMNS}, t."model" AS "model",
               sum(t."messages") AS "messages", sum(t."inputTokens") AS "inputTokens",
               sum(t."outputTokens") AS "outputTokens", sum(t."cacheReadTokens") AS "cacheReadTokens",

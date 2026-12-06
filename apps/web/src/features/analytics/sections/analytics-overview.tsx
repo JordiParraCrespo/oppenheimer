@@ -1,0 +1,71 @@
+import { EmptyState } from '@oppenheimer/design-system-web';
+import { ChartColumn } from '@oppenheimer/design-system-web/icons';
+import { useSuspenseAnalytics } from '@oppenheimer/frontend-consumer/react';
+import { ErrorAlert, formatCalendarDay, useLocale } from '@oppenheimer/frontend-web';
+import { useDeferredValue } from 'react';
+import { useTranslation } from 'react-i18next';
+import { AnalyticsCharts } from '../components/analytics-charts';
+import { AnalyticsHero } from '../components/analytics-hero';
+import { AnalyticsModels } from '../components/analytics-models';
+import { AnalyticsTools } from '../components/analytics-tools';
+import { useAnalyticsQuery } from '../hooks/use-analytics-query';
+import { measuredAnything } from '../lib/analytics-view';
+import { AnalyticsActivity } from './analytics-activity';
+import { AnalyticsBreakdown } from './analytics-breakdown';
+import { AnalyticsHeader } from './analytics-header';
+
+/**
+ * Analytics for the range: the headline figures, the last year's activity,
+ * the models and the busiest hour, time and tokens by day, the tools, and
+ * where it went by project, task or session.
+ *
+ * Read under Suspense, in the screen's `QueryState`, with the range deferred:
+ * a new range renders in the background and the one on screen stays until it
+ * answers. A refetch that fails keeps the numbers and says so above them.
+ */
+export function AnalyticsOverview() {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const query = useDeferredValue(useAnalyticsQuery());
+  const { data, error } = useSuspenseAnalytics(query);
+  const measured = measuredAnything(data);
+  const from = formatCalendarDay(data.from, locale);
+  const meta =
+    data.days.length === 1
+      ? t('analytics.periodOneDay', { from })
+      : t('analytics.period', {
+          from,
+          to: formatCalendarDay(data.to, locale),
+          days: data.days.length,
+        });
+
+  return (
+    <>
+      <AnalyticsHeader meta={<span className="figures">{meta}</span>} />
+      <ErrorAlert error={error} fallback={t('analytics.loadFailed')} />
+      {measured ? (
+        <AnalyticsHero data={data} locale={locale} />
+      ) : (
+        <EmptyState>
+          <EmptyState.Header>
+            <EmptyState.Media variant="icon">
+              <ChartColumn />
+            </EmptyState.Media>
+            <EmptyState.Title>{t('analytics.empty.title')}</EmptyState.Title>
+            <EmptyState.Description>{t('analytics.empty.description')}</EmptyState.Description>
+          </EmptyState.Header>
+        </EmptyState>
+      )}
+      {/* The year has its own read: an empty range does not hide the streaks. */}
+      <AnalyticsActivity locale={locale} />
+      {measured ? (
+        <>
+          <AnalyticsModels data={data} locale={locale} />
+          <AnalyticsCharts data={data} locale={locale} />
+          <AnalyticsTools data={data} />
+          <AnalyticsBreakdown data={data} locale={locale} />
+        </>
+      ) : null}
+    </>
+  );
+}

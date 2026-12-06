@@ -74,7 +74,7 @@ export function ConsoleSidebar({ list }: { list: ConsoleList }) {
   }
   return (
     <Suspense fallback={null}>
-      {list === 'inbox' || list === 'artifacts' ? null : list === 'bots' ? (
+      {list === 'inbox' || list === 'artifacts' || list === 'analytics' ? null : list === 'bots' ? (
         <BotsSidebar />
       ) : list === 'automations' ? (
         <AutomationsSidebar bots={<SectionBots section="automations" />} />

@@ -197,6 +197,8 @@ describe('sessions: analytics reads (integration)', () => {
       {
         hourStart: Date.parse('2026-12-04T10:00:00Z'),
         day: '2026-12-04',
+        // 10:00Z is 15:30 in Kolkata: the clock hour it starts in is 15.
+        hourOfDay: 15,
         sessionId,
         projectId,
         hostId,

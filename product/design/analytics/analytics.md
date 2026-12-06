@@ -250,8 +250,8 @@ tiers by context length takes its lower tier, as Haiku 5.5 does.
 ## 6. The screen
 
 A rail item, **Analytics**, at `/analytics`, beside Plan. One range
-picker (today, 7 days, 30 days, this month, custom; the previous period
-for comparison), one project filter, and four sections:
+control (today, 7 days, 30 days, 90 days, each ending today; every figure
+against the range of the same length before), and four sections:
 
 | Section | Shows |
 |---------|-------|
@@ -260,9 +260,41 @@ for comparison), one project filter, and four sections:
 | **Models** | Each model's share of tokens and of cost, messages, sessions that used it |
 | **Tools** | Calls by tool (MCP tools grouped by server), error rate, the tools that grew most against the previous period |
 
-A table under them, by project or by task (a toggle): attended time,
-open time, tokens, cost at API prices, plan share, tool calls. A row
-opens the sessions it counts.
+A table under them, by project, task or session (a toggle): attended
+time, tokens, cost at API prices, weekly share, tool calls, and how many
+sessions a project or task counts; a session's row opens it. The table by
+project stands in for a project filter. A range where nothing was measured
+says so, and why: time counts only while a session's page is in front, and
+tokens only once a runner reports them. A cost with no price reads "No
+price" and names the models; a plan window no account reports reads "Not
+reported", never 0.
+
+As built (2026-12-04): the range is the four presets, not a month or a
+custom range, and the session pane's Usage line below is not built yet.
+
+As redesigned (2026-12-04), at the owner's word that the first screen was
+not striking enough: it opens on four large figures (attended time,
+tokens, cost at API prices, weekly points) over a quieter row (open time,
+the 5-hour window, tool calls, messages). Then comes **Activity**, the last
+52 weeks whatever the range: tokens day by day as a grid of dots, the
+longest and current runs of active days (a day with tokens or attended
+time; the current run survives a today with nothing yet), the active days
+and a bar per week. It is a read of its own, without the comparison, so
+the range draws first. Then the three busiest models ranked with their
+agent's mark, every model's share of tokens as a ring, and the hour of the
+day the agents write the most messages in, which the read answers as
+`messagesByHour` in the reader's zone. Then time and tokens by day, the
+tools, and the table.
+
+Since 2026-12-06, at the owner's word that the large figures read as
+busy: the headline is eight plain tiles, each a label over its figure.
+The tiles are attended time, tokens, cost at API prices, weekly points,
+open time, messages, tool calls and the 5-hour window. They sit four to a
+row from a laptop width and two below it. A tile has no comparison, line
+or detail: the header still names the range it is set against. A cost
+with no price, or a window nobody reports, says so in the tile. The models
+panel names the models that have no price. Pointing at an hour's dot on
+the dial reads that hour and its messages in the dial's middle.
 
 On a session's own pane, the bar's menu gets a small **Usage** line:
 attended time, tokens, cost at API prices, plan share. That way a

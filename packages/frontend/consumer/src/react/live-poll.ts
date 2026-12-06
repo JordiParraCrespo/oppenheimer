@@ -131,6 +131,14 @@ export const LIVE_POLL = {
    */
   gmailWatch: { interval: 60_000, inBackground: false },
   /**
+   * Analytics while it is open: a runner reports tokens and tool calls as an
+   * agent works, and another tab records attended time, so the range on
+   * screen, which always ends today, keeps filling in. A minute, the pace the
+   * time is recorded at. Not in the background, and the workspace stream
+   * announces none of those measurements.
+   */
+  analytics: { interval: 60_000, inBackground: false },
+  /**
    * A session's windows while its agent is not installed on its host, so the
    * pane that says how to install it gives way to the agent within seconds
    * of an install. Each read asks the host, which looks the agent up. In the

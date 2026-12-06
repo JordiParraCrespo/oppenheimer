@@ -18,6 +18,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthPublicRouteImport } from './routes/_auth/_public'
 import { Route as AuthOnboardingRouteImport } from './routes/_auth/onboarding'
 import { Route as AuthenticatedSplatRouteImport } from './routes/_authenticated/$'
+import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
 import { Route as AuthenticatedArtifactsRouteImport } from './routes/_authenticated/artifacts'
 import { Route as AuthenticatedAutomationsRouteImport } from './routes/_authenticated/automations'
 import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated/inbox'
@@ -132,6 +133,11 @@ const AuthOnboardingRoute = AuthOnboardingRouteImport.update({
 const AuthenticatedSplatRoute = AuthenticatedSplatRouteImport.update({
   id: '/$',
   path: '/$',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedAnalyticsRoute = AuthenticatedAnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedArtifactsRoute = AuthenticatedArtifactsRouteImport.update({
@@ -557,6 +563,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/onboarding': typeof AuthOnboardingRouteWithChildren
   '/$': typeof AuthenticatedSplatRoute
+  '/analytics': typeof AuthenticatedAnalyticsRoute
   '/artifacts': typeof AuthenticatedArtifactsRoute
   '/automations': typeof AuthenticatedAutomationsRouteWithChildren
   '/inbox': typeof AuthenticatedInboxRoute
@@ -637,6 +644,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
   '/$': typeof AuthenticatedSplatRoute
+  '/analytics': typeof AuthenticatedAnalyticsRoute
   '/artifacts': typeof AuthenticatedArtifactsRoute
   '/inbox': typeof AuthenticatedInboxRoute
   '/a/$slug': typeof ASlugRoute
@@ -717,6 +725,7 @@ export interface FileRoutesById {
   '/_auth/_public': typeof AuthPublicRouteWithChildren
   '/_auth/onboarding': typeof AuthOnboardingRouteWithChildren
   '/_authenticated/$': typeof AuthenticatedSplatRoute
+  '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
   '/_authenticated/artifacts': typeof AuthenticatedArtifactsRoute
   '/_authenticated/automations': typeof AuthenticatedAutomationsRouteWithChildren
   '/_authenticated/inbox': typeof AuthenticatedInboxRoute
@@ -800,6 +809,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/onboarding'
     | '/$'
+    | '/analytics'
     | '/artifacts'
     | '/automations'
     | '/inbox'
@@ -880,6 +890,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/terms'
     | '/$'
+    | '/analytics'
     | '/artifacts'
     | '/inbox'
     | '/a/$slug'
@@ -959,6 +970,7 @@ export interface FileRouteTypes {
     | '/_auth/_public'
     | '/_auth/onboarding'
     | '/_authenticated/$'
+    | '/_authenticated/analytics'
     | '/_authenticated/artifacts'
     | '/_authenticated/automations'
     | '/_authenticated/inbox'
@@ -1109,6 +1121,13 @@ declare module '@tanstack/react-router' {
       path: '/$'
       fullPath: '/$'
       preLoaderRoute: typeof AuthenticatedSplatRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/analytics': {
+      id: '/_authenticated/analytics'
+      path: '/analytics'
+      fullPath: '/analytics'
+      preLoaderRoute: typeof AuthenticatedAnalyticsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/artifacts': {
@@ -1831,6 +1850,7 @@ const AuthenticatedBotsBotIdSettingsRouteWithChildren =
 
 interface AuthenticatedRouteChildren {
   AuthenticatedSplatRoute: typeof AuthenticatedSplatRoute
+  AuthenticatedAnalyticsRoute: typeof AuthenticatedAnalyticsRoute
   AuthenticatedArtifactsRoute: typeof AuthenticatedArtifactsRoute
   AuthenticatedAutomationsRoute: typeof AuthenticatedAutomationsRouteWithChildren
   AuthenticatedInboxRoute: typeof AuthenticatedInboxRoute
@@ -1854,6 +1874,7 @@ interface AuthenticatedRouteChildren {
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedSplatRoute: AuthenticatedSplatRoute,
+  AuthenticatedAnalyticsRoute: AuthenticatedAnalyticsRoute,
   AuthenticatedArtifactsRoute: AuthenticatedArtifactsRoute,
   AuthenticatedAutomationsRoute: AuthenticatedAutomationsRouteWithChildren,
   AuthenticatedInboxRoute: AuthenticatedInboxRoute,

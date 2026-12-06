@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeOf, niceTicks, weeklyPoints } from '../lib/stats-chart';
+import { changeOf, niceTicks, weeklyPoints } from './stats-chart';
 
 /**
  * A Stats chart's axis always tops out at or above the busiest week, a week

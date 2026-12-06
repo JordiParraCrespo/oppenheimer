@@ -42478,6 +42478,13 @@
               "type": "number"
             }
           },
+          "messagesByHour": {
+            "description": "The agents' messages by the clock hour they were written in: 24 entries, 0 to 23, in the range's timezone.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
           "unpricedModels": {
             "description": "Models whose tokens have no price, for the price table to learn.",
             "type": "array",
@@ -42555,6 +42562,7 @@
           "attendedByDay",
           "tokensByDay",
           "costByDay",
+          "messagesByHour",
           "unpricedModels",
           "models",
           "tools",

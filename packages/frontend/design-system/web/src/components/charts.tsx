@@ -30,6 +30,13 @@ import { StatBar } from './stat-card';
  * - `BarList`: ranked rows (why pull requests waited), each a label, the
  *   value and its previous one over a `StatBar` share.
  * - `ChartLegend`: the series' dots and names, under a chart.
+ * - `ActivityGrid`: a year of days as dots, a column per week, each shaded
+ *   by where its value falls among the active days (four steps of
+ *   `--chart-1`), an empty day on the data track.
+ * - `HourDial`: the 24 hours of a day on an arc from midnight to 11 PM,
+ *   each dot sized and shaded by its value, the busiest named in the middle.
+ * - `WeekBars`: one rounded bar per week over the data track, filled to its
+ *   share of the busiest week.
  */
 
 interface ChartSeries {
@@ -359,6 +366,10 @@ function TimeSeries({
   const x = (i: number) => (points.length < 2 ? 50 : (i / (points.length - 1)) * 100);
   const y = (v: number) => 100 - (Math.min(v, top) / top) * 100;
   const hovered = hover === null ? null : points[hover];
+  // One point draws no line, so its dots stay on: a range of one day still
+  // shows its values without a pointer over it.
+  const marked = hover ?? (points.length === 1 ? 0 : null);
+  const markedPoint = marked === null ? null : points[marked];
   const tickColumn = (
     <div aria-hidden className="relative" style={{ height }}>
       {ticks.map((t) => (
@@ -408,24 +419,24 @@ function TimeSeries({
             ))}
           </svg>
           {hovered && hover !== null ? (
-            <>
-              <span
-                aria-hidden
-                className="pointer-events-none absolute inset-y-0 w-px bg-border"
-                // biome-ignore lint/style/noInlineStyles: the crosshair follows the pointer.
-                style={{ left: `${x(hover)}%` }}
-              />
-              {series.map((s) => (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 w-px bg-border"
+              // biome-ignore lint/style/noInlineStyles: the crosshair follows the pointer.
+              style={{ left: `${x(hover)}%` }}
+            />
+          ) : null}
+          {markedPoint && marked !== null
+            ? series.map((s) => (
                 <span
                   key={s.key}
                   aria-hidden
                   className={cn('pointer-events-none absolute -mb-[4.5px] -ml-[4.5px] size-[9px] rounded-pill shadow-[0_0_0_2px_var(--card)]', TONE_BG[s.tone])}
                   // biome-ignore lint/style/noInlineStyles: the dot sits on the value.
-                  style={{ left: `${x(hover)}%`, bottom: `${100 - y(hovered.values[s.key] ?? 0)}%` }}
+                  style={{ left: `${x(marked)}%`, bottom: `${100 - y(markedPoint.values[s.key] ?? 0)}%` }}
                 />
-              ))}
-            </>
-          ) : null}
+              ))
+            : null}
           <div className="absolute inset-0 flex">
             {points.map((p, i) => (
               <span key={p.label} aria-hidden className="h-full flex-1" onMouseEnter={() => setHover(i)} />
@@ -565,7 +576,7 @@ function AreaChart({
       }}
       xAxis={(hover, x) => (
         <div aria-hidden className="relative ml-10.5 h-4">
-          {points.map((p, i) => (
+          {points.map((p, i) => labelledPoint(i, points.length, hover) ? (
             <span
               key={p.label}
               className={cn(
@@ -577,13 +588,32 @@ function AreaChart({
             >
               {p.label}
             </span>
-          ))}
+          ) : null)}
         </div>
       )}
       className={className}
       aria-label={ariaLabel}
     />
   );
+}
+
+/**
+ * How many x labels a line or area chart draws at most. Its plot is often half
+ * a page wide, so a month of daily points labelled one by one overlaps into a
+ * smear; past this many the axis keeps an evenly spaced subset that always
+ * ends on the last point, and while the pointer is on the plot it shows only
+ * the hovered point's label.
+ */
+const MAX_LINE_LABELS = 8;
+
+function labelledPoint(index: number, count: number, hover: number | null): boolean {
+  if (count <= MAX_LINE_LABELS) return true;
+  if (hover !== null) return hover === index;
+  const stride = Math.ceil((count - 1) / (MAX_LINE_LABELS - 1));
+  const fromEnd = count - 1 - index;
+  // Counted back from the last point, so today is always labelled; the first
+  // point drops out when it would sit closer than a stride to its neighbour.
+  return fromEnd % stride === 0;
 }
 
 function RingChart({
@@ -703,6 +733,265 @@ function BarList({
   );
 }
 
-export { AreaChart, BarChart, BarList, ChartHero, ChartLegend, ChartRow, LineChart, RingChart };
-export type { BarDatum, ChartSeries, LinePoint };
+/** One day in an `ActivityGrid`: its value and what its title reads. */
+interface ActivityDay {
+  date: string;
+  value: number;
+  label: string;
+}
+
+const ACTIVITY_OPACITY = [0, 0.32, 0.52, 0.76, 1] as const;
+const CELL = 14;
+
+/**
+ * The shade of each active day, 1 to 4: where it falls among the quartiles of
+ * the active days, so one huge day does not wash every other day out to the
+ * palest step.
+ */
+function activityLevels(values: readonly number[]): (value: number) => number {
+  const active = values.filter((value) => value > 0).sort((a, b) => a - b);
+  const at = (q: number) => active[Math.min(active.length - 1, Math.floor(q * active.length))] ?? 0;
+  const cuts = [at(0.25), at(0.5), at(0.75)];
+  return (value) => (value <= 0 ? 0 : 1 + cuts.filter((cut) => value > cut).length);
+}
+
+/**
+ * A year of activity, a column per week (oldest first) and a row per weekday,
+ * each day a dot shaded by its level; `null` is a slot outside the range. It
+ * keeps its size and scrolls sideways on a narrow screen, opening on the
+ * newest weeks.
+ */
+function ActivityGrid({
+  weeks,
+  months,
+  less,
+  more,
+  className,
+  ...props
+}: Omit<React.ComponentProps<'div'>, 'children'> & {
+  weeks: readonly (readonly (ActivityDay | null)[])[];
+  /** The column each month's name sits over. */
+  months: readonly { column: number; label: string }[];
+  /** The legend's two ends: "Less", "More". */
+  less: string;
+  more: string;
+}) {
+  const levelOf = activityLevels(weeks.flatMap((week) => week.map((day) => day?.value ?? 0)));
+  const width = weeks.length * CELL;
+  const top = 16;
+  return (
+    <div data-slot="activity-grid" role="img" className={cn('flex flex-col gap-2', className)} {...props}>
+      <div
+        className="overflow-x-auto"
+        ref={(element) => {
+          if (element) element.scrollLeft = element.scrollWidth;
+        }}
+      >
+        <svg aria-hidden viewBox={`0 0 ${width} ${top + 7 * CELL}`} className="block w-full min-w-[640px]">
+          {months.map((month) => {
+            // A month that starts in the last columns has no room to its right: it ends at the edge.
+            const atEdge = month.column >= weeks.length - 2;
+            return (
+              <text
+                key={`${month.column}-${month.label}`}
+                x={atEdge ? width : month.column * CELL + 1}
+                y={10}
+                textAnchor={atEdge ? 'end' : 'start'}
+                className="fill-fg-muted text-[9px]"
+              >
+                {month.label}
+              </text>
+            );
+          })}
+          {weeks.map((week, column) =>
+            week.map((day, row) =>
+              day ? (
+                <circle
+                  // biome-ignore lint/suspicious/noArrayIndexKey: a slot's place in the grid is its identity.
+                  key={`${column}-${row}`}
+                  cx={column * CELL + CELL / 2}
+                  cy={top + row * CELL + CELL / 2}
+                  r={5.25}
+                  fill={levelOf(day.value) ? 'var(--chart-1)' : 'var(--data-track)'}
+                  fillOpacity={ACTIVITY_OPACITY[levelOf(day.value)] || 1}
+                >
+                  <title>{day.label}</title>
+                </circle>
+              ) : null,
+            ),
+          )}
+        </svg>
+      </div>
+      <div aria-hidden className="flex items-center justify-end gap-1 text-xs text-fg-muted">
+        <span className="mr-1">{less}</span>
+        {ACTIVITY_OPACITY.map((opacity, level) => (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: the legend's steps are fixed.
+            key={level}
+            className={cn('size-2.5 rounded-pill', level ? 'bg-chart-1' : 'bg-data-track')}
+            // biome-ignore lint/style/noInlineStyles: each step is a shade of the one tone.
+            style={level ? { opacity } : undefined}
+          />
+        ))}
+        <span className="ml-1">{more}</span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The hours of a day on an arc, midnight at the lower left over the top to
+ * 11 PM at the lower right: each hour a dot sized and shaded by its share of
+ * the busiest, which the middle names.
+ */
+function HourDial({
+  values,
+  hourLabels,
+  value,
+  label,
+  readout,
+  className,
+  ...props
+}: Omit<React.ComponentProps<'div'>, 'children'> & {
+  /** 24 values, from midnight. */
+  values: readonly number[];
+  /** The labels under the first, the noon and the last dot. */
+  hourLabels: { start: string; noon: string; end: string };
+  /** In the middle: the busiest hour. */
+  value: React.ReactNode;
+  label: React.ReactNode;
+  /** What the middle says while the pointer is on an hour's dot: its hour and its count. */
+  readout: (hour: number, value: number) => { value: React.ReactNode; label: React.ReactNode };
+}) {
+  const [hover, setHover] = React.useState<number | null>(null);
+  const shown = hover === null ? { value, label } : readout(hover, values[hover] ?? 0);
+  const peak = Math.max(0, ...values);
+  const busiest = peak > 0 ? values.indexOf(peak) : -1;
+  const point = (hour: number, radius: number) => {
+    const angle = ((200 - (hour * 220) / 23) * Math.PI) / 180;
+    return { x: 100 + radius * Math.cos(angle), y: 96 - radius * Math.sin(angle) };
+  };
+  const labelAt = (hour: number, text: string, anchor: 'start' | 'middle' | 'end') => {
+    const { x, y } = point(hour, 66);
+    return (
+      <text x={x} y={y + 3} textAnchor={anchor} className="fill-fg-subtle text-[7.5px]">
+        {text}
+      </text>
+    );
+  };
+  return (
+    <div
+      data-slot="hour-dial"
+      role="img"
+      className={cn('relative mx-auto w-full max-w-[340px]', className)}
+      {...props}
+    >
+      {/* Tall enough for the arc's lowest dots at their largest: 96 + 84·sin 20° + 6.2. */}
+      <svg aria-hidden viewBox="0 0 200 134" className="block w-full">
+        {values.map((hourValue, hour) => {
+          const share = peak > 0 ? hourValue / peak : 0;
+          const { x, y } = point(hour, 84);
+          return (
+            <circle
+              // biome-ignore lint/suspicious/noArrayIndexKey: an hour's place on the dial is its identity.
+              key={hour}
+              cx={x}
+              cy={y}
+              r={hourValue > 0 ? 1.8 + 4.4 * Math.sqrt(share) : 1.6}
+              fill={hourValue > 0 ? 'var(--chart-1)' : 'var(--data-track)'}
+              fillOpacity={hourValue > 0 ? (hour === busiest || hour === hover ? 1 : 0.3 + 0.55 * share) : 1}
+              stroke={hour === hover ? 'var(--fg)' : 'none'}
+              strokeWidth={0.8}
+            />
+          );
+        })}
+        {values.map((_, hour) => {
+          const { x, y } = point(hour, 84);
+          return (
+            <circle
+              // biome-ignore lint/suspicious/noArrayIndexKey: an hour's place on the dial is its identity.
+              key={hour}
+              data-slot="hour-dial-target"
+              cx={x}
+              cy={y}
+              r={7.5}
+              fill="transparent"
+              onPointerEnter={() => setHover(hour)}
+              onPointerLeave={() => setHover((h) => (h === hour ? null : h))}
+            />
+          );
+        })}
+        {labelAt(0, hourLabels.start, 'start')}
+        {labelAt(12, hourLabels.noon, 'middle')}
+        {labelAt(23, hourLabels.end, 'end')}
+      </svg>
+      <div className="pointer-events-none absolute inset-x-0 bottom-[6%] flex flex-col items-center gap-1">
+        <span className="figures text-[28px] leading-none font-medium tracking-[-0.02em] text-fg">
+          {shown.value}
+        </span>
+        <span className="text-xs text-fg-muted">{shown.label}</span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * One rounded bar per week, oldest first, each filled from the bottom to its
+ * share of the busiest week over the data track; a week with any value shows
+ * at least a sliver. Like `ActivityGrid`, it keeps its width on a narrow
+ * screen and scrolls, opening on the newest weeks.
+ */
+function WeekBars({
+  weeks,
+  className,
+  ...props
+}: Omit<React.ComponentProps<'div'>, 'children'> & {
+  weeks: readonly { key: string; value: number; label: string }[];
+}) {
+  const peak = Math.max(0, ...weeks.map((week) => week.value));
+  return (
+    <div
+      data-slot="week-bars"
+      role="img"
+      className={cn('overflow-x-auto', className)}
+      ref={(element) => {
+        if (element) element.scrollLeft = element.scrollWidth;
+      }}
+      {...props}
+    >
+      <div className="flex h-24 min-w-[640px] items-stretch gap-[3px]">
+      {weeks.map((week) => (
+        <span
+          key={week.key}
+          title={week.label}
+          className="relative flex-1 overflow-hidden rounded-pill bg-data-track"
+        >
+          {week.value > 0 ? (
+            <span
+              className="absolute inset-x-0 bottom-0 rounded-pill bg-chart-1"
+              // biome-ignore lint/style/noInlineStyles: a bar's height is its week's share.
+              style={{ height: `${Math.max(8, (week.value / (peak || 1)) * 100)}%` }}
+            />
+          ) : null}
+        </span>
+      ))}
+      </div>
+    </div>
+  );
+}
+
+export {
+  ActivityGrid,
+  AreaChart,
+  BarChart,
+  BarList,
+  ChartHero,
+  ChartLegend,
+  ChartRow,
+  HourDial,
+  LineChart,
+  RingChart,
+  WeekBars,
+};
+export type { ActivityDay, BarDatum, ChartSeries, LinePoint };
 export type { DataTone };

@@ -4681,6 +4681,112 @@
       "partial_many": "{{count}} artefactos no se han eliminado"
     }
   },
+  "analytics": {
+    "title": "Analíticas",
+    "rangeLabel": "Periodo",
+    "ranges": {
+      "today": "Hoy",
+      "d7": "7 días",
+      "d30": "30 días",
+      "d90": "90 días"
+    },
+    "period": "Del {{from}} al {{to}}, frente a los {{days}} días anteriores",
+    "periodOneDay": "{{from}}, frente al día anterior",
+    "loadFailed": "No se han podido cargar las analíticas.",
+    "empty": {
+      "title": "Nada medido en este periodo",
+      "description": "El tiempo cuenta mientras la página de una sesión está abierta delante de ti. Los tokens, modelos y herramientas aparecen cuando el runner de un host los envía. Elige un periodo más largo para ver trabajo anterior."
+    },
+    "cards": {
+      "attended": "Atendido",
+      "open": "Abierto",
+      "cost": "Coste a precios de la API",
+      "costNone": "Sin precio",
+      "fiveHour": "Ventana de 5 horas",
+      "sevenDay": "Límite semanal",
+      "planUnit": "puntos",
+      "planUnknown": "Sin datos",
+      "tools": "Llamadas a herramientas",
+      "tokens": "Tokens",
+      "messages": "Mensajes"
+    },
+    "time": {
+      "title": "Tiempo por día",
+      "attended": "Atendido",
+      "open": "Abierto"
+    },
+    "tokens": {
+      "title": "Tokens por día",
+      "meta": "Entrada y salida",
+      "otherModels": "Otros modelos"
+    },
+    "models": {
+      "messages_one": "{{count}} mensaje",
+      "messages_many": "{{count}} mensajes",
+      "messages_other": "{{count}} mensajes",
+      "sessions_one": "{{count}} sesión",
+      "sessions_many": "{{count}} sesiones",
+      "sessions_other": "{{count}} sesiones",
+      "noPrice": "sin precio",
+      "unpriced": "Sin precio para {{models}}. Sus tokens cuentan; su coste queda fuera.",
+      "none": "No se han enviado tokens en este periodo.",
+      "share": "Reparto de tokens",
+      "ringLabel_one": "modelo",
+      "ringLabel_many": "modelos",
+      "ringLabel_other": "modelos",
+      "rankDetail": "{{share}} % · {{tokens}}"
+    },
+    "tools": {
+      "title": "Herramientas",
+      "meta": "Llamadas, y el periodo anterior",
+      "server": "{{tool}} · {{server}} (MCP)",
+      "errors": "{{rate}} % fallidas",
+      "errorsUnknown": "Fallos no enviados",
+      "none": "No se han enviado llamadas a herramientas en este periodo."
+    },
+    "breakdown": {
+      "label": "Agrupar por",
+      "projects": "Proyectos",
+      "tasks": "Tareas",
+      "sessions": "Sesiones",
+      "detail": "{{tokens}} tokens · {{cost}} · {{plan}} · {{calls}} llamadas",
+      "planShare": "{{points}} puntos semanales",
+      "planUnknown": "cuota semanal sin datos",
+      "sessionCount_one": "{{count}} sesión",
+      "sessionCount_many": "{{count}} sesiones",
+      "sessionCount_other": "{{count}} sesiones",
+      "unnamedProject": "Proyecto no encontrado",
+      "unnamedSession": "Sesión sin nombre",
+      "noTasks": "Ninguna sesión de este periodo pertenece a una tarea.",
+      "truncated": "Se muestran las {{count}} sesiones más atendidas. Los totales de arriba las cuentan todas."
+    },
+    "activity": {
+      "title": "Actividad",
+      "meta": "{{tokens}} tokens en los últimos 12 meses",
+      "longest": "Racha más larga",
+      "current": "Racha actual",
+      "activeDays": "Días con actividad",
+      "days_one": "{{count}} día",
+      "days_many": "{{count}} días",
+      "days_other": "{{count}} días",
+      "less": "Menos",
+      "more": "Más",
+      "gridLabel": "Tokens por día en los últimos 12 meses, de lunes a domingo por semana",
+      "dayLabel": "{{date}}: {{tokens}} tokens, {{time}} de atención",
+      "weeks_one": "{{count}} semana con actividad",
+      "weeks_many": "{{count}} semanas con actividad",
+      "weeks_other": "{{count}} semanas con actividad",
+      "weeksLabel": "Tokens por semana en los últimos 12 meses",
+      "weekLabel": "Semana del {{date}}: {{tokens}} tokens",
+      "loadFailed": "No se han podido cargar los últimos 12 meses."
+    },
+    "hours": {
+      "title": "Mensajes por hora",
+      "busiest": "hora con más actividad",
+      "none": "No hay mensajes en este periodo.",
+      "label": "Mensajes por hora del día; la de más actividad es {{hour}}"
+    }
+  },
   "settings": {
     "nav": {
       "back": "Volver a la consola",
@@ -5307,7 +5413,8 @@
     "inbox": "Bandeja",
     "employeesShort": "Bots",
     "automationsShort": "Autos",
-    "artifacts": "Artefactos"
+    "artifacts": "Artefactos",
+    "analytics": "Analíticas"
   },
   "language": {
     "label": "Idioma",
