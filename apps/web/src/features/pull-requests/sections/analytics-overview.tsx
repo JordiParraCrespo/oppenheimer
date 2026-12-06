@@ -16,7 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { AnalyticsDelta } from '../components/analytics-figure';
 import { useAnalyticsRange } from '../hooks/use-analytics-range';
 import { useReadNotices } from '../hooks/use-read-notices';
-import { LANE_TONE, rangeLabel, shareOf } from '../lib/analytics-view';
+import { LANE_TONE, RANGE_DAYS, rangeLabel, shareOf } from '../lib/analytics-view';
 import { deltaOf, formatHours } from '../lib/view';
 import { CreatedMergedPanel } from './created-merged-panel';
 
@@ -49,9 +49,7 @@ export function AnalyticsOverview() {
         <span>
           <span className="figures text-fg">{rangeLabel(data, locale)}</span>{' '}
           {t('pullRequests.analytics.compared', {
-            count: Math.round(
-              (new Date(data.to).getTime() - new Date(data.from).getTime()) / 86_400_000,
-            ),
+            count: RANGE_DAYS[settled],
           })}
         </span>
       </PageHeaderMeta>
