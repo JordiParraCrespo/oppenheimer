@@ -58,6 +58,8 @@ export function SessionProvisioning({ session }: { session: SessionEntity }) {
       failure: failure?.reason ?? null,
       folder: session.isFolder ? session.folderPath : null,
       shell: session.agent === 'shell',
+      cloud: session.isCloud,
+      skipsCheckout: session.isCloud && session.agent !== 'claude-code',
     },
     t,
   );

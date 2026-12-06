@@ -19,6 +19,7 @@ package cloud
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -41,10 +42,20 @@ var (
 	// `<conversation://id>` link, or the `--conversation=id` of its resume
 	// line (1.5.x).
 	conversationRef = regexp.MustCompile(`conversation://([0-9A-Za-z][^>\s` + "`" + `]*)|--conversation[= ]([0-9A-Za-z][^\s` + "`" + `'"]*)`)
-	// googleSignedOut is the CLI saying it holds no Google sign-in Remote
-	// Agents takes, in the wordings seen in 1.5.x: no plan on the account,
-	// or the browser sign-in it asks for in a terminal.
-	googleSignedOut = regexp.MustCompile(`(?i)no licenses found|paste the authorization code|not (signed|logged) in|sign in with google`)
+	// googleSignedOutExplicit are wordings that only appear when agy holds no
+	// usable Google sign-in for Remote Agents (never on its startup splash).
+	googleSignedOutExplicit = regexp.MustCompile(`(?i)no licenses found|paste the authorization code|sign in with google|select google cloud sign-in|credentials are expired or revoked|no authentication methods available`)
+	// googleSignedOutSplash appears on every agy 1.5.x startup banner while
+	// keyring sign-in is still loading ("You are currently not signed in."). It
+	// only indicates a signed-out host when the CLI never reaches the remote
+	// workspace.
+	googleSignedOutSplash = regexp.MustCompile(`(?i)not (signed|logged) in`)
+	// remoteWorkspaceReady is the signed-in remote TUI header or status bar.
+	remoteWorkspaceReady = regexp.MustCompile(`(?i)remote workspace|remote\s+·\s+`)
+	// remoteWorkspaceHeader appears in the TUI header only after agy clears
+	// sign-in, onboarding, and workspace trust prompts (unlike the footer
+	// status bar, which can still render behind those prompts).
+	remoteWorkspaceHeader = regexp.MustCompile(`(?i)remote workspace`)
 	// projectMissing is the CLI saying it found no remote project by the name
 	// or id it was given and fell back to the machine's default one, in the
 	// wordings Google's docs give ("Project Not Found"; "uses this machine's
@@ -52,6 +63,17 @@ var (
 	// stop: the task then runs where the CLI puts it.
 	projectMissing = regexp.MustCompile(`(?i)project not found|machine'?s default remote project`)
 )
+
+// remoteBlockingPrompts are interactive prompts agy shows before entering the
+// remote workspace that nobody can answer during a non-interactive cloud start.
+var remoteBlockingPrompts = []blockingPrompt{
+	{seen: "Do you trust the contents of this project?", detail: func(dir string) string {
+		return "agy asked whether to trust " + dir + ", and nobody is there to answer"
+	}},
+	{seen: "Choose your color scheme:", detail: func(string) string {
+		return "agy asked for first-run setup, and nobody is there to answer: run agy once on this host, then try again"
+	}},
+}
 
 // AntigravityStarter runs `agy` for a Remote Agents conversation. The zero
 // value runs `agy` from PATH with a two-minute limit.
@@ -65,7 +87,7 @@ type AntigravityStarter struct {
 	Settle time.Duration
 	// Attached is the longest the client is left attached before it is told
 	// to leave, however much it is still writing (a spinner, the agent's
-	// steps); zero is thirty seconds.
+	// steps); zero is fifteen seconds.
 	Attached time.Duration
 }
 
@@ -98,17 +120,24 @@ func (s AntigravityStarter) Start(ctx context.Context, args []string) (Started, 
 			if err != nil {
 				return Started{}, err
 			}
+		case probe.blocked != "":
+			return Started{}, domain.ErrRemoteStart.WithDetail("%s: %s", probe.blocked, lastWords(probe.raw))
 		case ctx.Err() != nil:
 			return Started{}, domain.ErrRemoteStart.WithDetail(
 				"agy --remote-agent did not open the remote project %q within %s: %s", project, s.timeout(), lastWords(probe.raw)).
 				WithCause(err)
-		case !named(probe.raw) && googleSignedOut.MatchString(clean(probe.raw)):
+		case !named(probe.raw) && isSignedOutText(clean(probe.raw)):
 			// Read as the run's is: only from a CLI that named nothing.
 			return Started{}, domain.ErrRemoteSignIn.WithDetail("%s", lastWords(probe.raw))
+		case err != nil && !probe.interrupted:
+			return Started{}, remoteFailed(probe.raw, "", err)
 		}
 	}
 
 	run, err := s.attach(ctx, dir, args, nil)
+	if run.blocked != "" {
+		return Started{}, domain.ErrRemoteStart.WithDetail("%s: %s", run.blocked, lastWords(run.raw))
+	}
 	if projectMissing.MatchString(beforeTask(clean(run.raw), task)) {
 		// Found a moment ago and gone now: the task ran in the default
 		// project, which is said rather than reported as started, with the
@@ -132,11 +161,13 @@ func (s AntigravityStarter) Start(ctx context.Context, args []string) (Started, 
 		WithCause(ctx.Err())
 }
 
-// attachment is what one run of the CLI wrote, and whether it was stopped
-// because stopOn saw what it waited for.
+// attachment is what one run of the CLI wrote, whether it was stopped because
+// stopOn saw what it waited for, or blocked on an interactive startup prompt.
 type attachment struct {
-	raw     string
-	stopped bool
+	raw         string
+	stopped     bool
+	blocked     string
+	interrupted bool
 }
 
 // attach runs the CLI with args in dir under a terminal and tells it to leave
@@ -144,7 +175,8 @@ type attachment struct {
 // stopOn, when given, ends it at once on what it is looking for. The error is
 // how the CLI exited, or the context's when it ran out first.
 func (s AntigravityStarter) attach(ctx context.Context, dir string, args []string, stopOn func(string) bool) (attachment, error) {
-	cmd := exec.CommandContext(ctx, s.command(), args...) //nolint:gosec // the CLI by name, and every value one argument: no shell reads them
+	argv := withTrustedWorkspace(dir, args)
+	cmd := exec.CommandContext(ctx, s.command(), argv...) //nolint:gosec // the CLI by name, and every value one argument: no shell reads them
 	cmd.Dir = dir
 	cmd.Env = os.Environ()
 	proc, term, err := startProcess(cmd)
@@ -166,6 +198,8 @@ func (s AntigravityStarter) attach(ctx context.Context, dir string, args []strin
 	began := time.Now()
 	lastLen, still := 0, began
 	var leftAt time.Time
+	var secondEOF, interrupted bool
+	secondEOFDelay := min(400*time.Millisecond, s.settle()/2)
 	for {
 		select {
 		case <-proc.exited:
@@ -173,14 +207,18 @@ func (s AntigravityStarter) attach(ctx context.Context, dir string, args []strin
 			case <-copied:
 			case <-time.After(time.Second):
 			}
-			return attachment{raw: out.String()}, proc.err
+			return attachment{raw: out.String(), interrupted: interrupted}, proc.err
 		case <-tick.C:
 			// Whether the CLI is signed in is read only once it has ended
 			// without a conversation: while it runs, the transcript holds the
 			// task and the agent's words, which can say anything.
 			raw := out.String()
-			if stopOn != nil && stopOn(clean(raw)) {
+			cleaned := clean(raw)
+			if stopOn != nil && stopOn(cleaned) {
 				return attachment{raw: raw, stopped: true}, nil
+			}
+			if prompt, ok := blockedRemoteOn(cleaned); ok {
+				return attachment{raw: raw, blocked: prompt.detail(dir)}, nil
 			}
 			if len(raw) != lastLen {
 				lastLen, still = len(raw), time.Now()
@@ -188,20 +226,75 @@ func (s AntigravityStarter) attach(ctx context.Context, dir string, args []strin
 			_, named := parseConversation(raw)
 			switch {
 			case leftAt.IsZero() && (named || time.Since(still) >= s.settle() || time.Since(began) >= s.attached()):
-				// End of input, twice: the first clears a line being typed,
-				// the second leaves, and the resume line follows.
+				// End of input, spaced into two writes: agy asks to "press
+				// ctrl+d again to exit", and spacing the second byte keeps a
+				// busy TUI from coalescing both into one keypress.
 				leftAt = time.Now()
-				_, _ = term.Write([]byte{4, 4})
-			case !leftAt.IsZero() && time.Since(leftAt) >= s.settle():
-				// Still attached a settle later: interrupt it, which leaves
-				// the same way.
+				_, _ = term.Write([]byte{4})
+			case !leftAt.IsZero() && !secondEOF && time.Since(leftAt) >= secondEOFDelay:
+				secondEOF = true
 				leftAt = time.Now()
+				_, _ = term.Write([]byte{4})
+			case !leftAt.IsZero() && secondEOF && time.Since(leftAt) >= s.settle():
+				// Still attached a settle after the second EOF: interrupt it,
+				// which leaves the same way.
+				leftAt = time.Now()
+				interrupted = true
 				_, _ = term.Write([]byte{3, 3})
 			}
 		case <-ctx.Done():
-			return attachment{raw: out.String()}, ctx.Err()
+			return attachment{raw: out.String(), interrupted: interrupted}, ctx.Err()
 		}
 	}
+}
+
+// withTrustedWorkspace adds `--settings {"trustedWorkspaces":[...]}` for this
+// invocation only so agy does not block on "Do you trust the contents of this
+// project?" in a scratch directory, without touching the host's settings.json.
+// Both dir and its symlink-resolved path (e.g. /private/var on macOS) are
+// included, placed before `--prompt-interactive` when present.
+func withTrustedWorkspace(dir string, args []string) []string {
+	dirs := []string{dir}
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil && resolved != "" && resolved != dir {
+		dirs = append(dirs, resolved)
+	}
+	settings, err := json.Marshal(struct {
+		TrustedWorkspaces []string `json:"trustedWorkspaces"`
+	}{TrustedWorkspaces: dirs})
+	if err != nil {
+		return args
+	}
+	at := len(args)
+	for i, arg := range args {
+		if arg == "--prompt-interactive" {
+			at = i
+			break
+		}
+	}
+	out := make([]string, 0, len(args)+2)
+	out = append(out, args[:at]...)
+	out = append(out, "--settings", string(settings))
+	out = append(out, args[at:]...)
+	return out
+}
+
+func blockedRemoteOn(cleaned string) (blockingPrompt, bool) {
+	if remoteWorkspaceHeader.MatchString(cleaned) {
+		return blockingPrompt{}, false
+	}
+	for _, prompt := range remoteBlockingPrompts {
+		if strings.Contains(cleaned, prompt.seen) {
+			return prompt, true
+		}
+	}
+	return blockingPrompt{}, false
+}
+
+func isSignedOutText(said string) bool {
+	if googleSignedOutExplicit.MatchString(said) {
+		return true
+	}
+	return googleSignedOutSplash.MatchString(said) && !remoteWorkspaceReady.MatchString(said)
 }
 
 // newProjectArgs is the start that makes the remote project the CLI did not
@@ -214,7 +307,12 @@ func newProjectArgs(scratch, project string, args []string, at int) (string, []s
 			"there is no remote project named %q, and a directory cannot carry that name to make one: create it in Antigravity", project)
 	}
 	dir := filepath.Join(scratch, project)
-	if err := os.Mkdir(dir, 0o700); err != nil {
+	root, err := os.OpenRoot(scratch)
+	if err != nil {
+		return "", nil, domain.ErrRemoteStart.WithDetail("open scratch directory for agy: %v", err).WithCause(err)
+	}
+	defer func() { _ = root.Close() }()
+	if err := root.Mkdir(project, 0o700); err != nil {
 		return "", nil, domain.ErrRemoteStart.WithDetail("make a directory named %q for agy: %v", project, err).WithCause(err)
 	}
 	next := append(append(append([]string(nil), args[:at]...), "--new-project"), args[at+1:]...)
@@ -289,7 +387,7 @@ func remoteFailed(raw, task string, waitErr error) error {
 	if task != "" {
 		said = strings.ReplaceAll(said, task, "")
 	}
-	if googleSignedOut.MatchString(said) {
+	if isSignedOutText(said) {
 		return domain.ErrRemoteSignIn.WithDetail("%s", detail)
 	}
 	return domain.ErrRemoteStart.WithDetail("%s", detail)
@@ -313,7 +411,7 @@ func taskOf(args []string) string {
 
 func (s AntigravityStarter) attached() time.Duration {
 	if s.Attached <= 0 {
-		return 30 * time.Second
+		return 15 * time.Second
 	}
 	return s.Attached
 }
