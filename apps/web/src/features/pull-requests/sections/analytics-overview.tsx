@@ -10,7 +10,7 @@ import {
 } from '@oppenheimer/design-system-web';
 import { Bot, User } from '@oppenheimer/design-system-web/icons';
 import { useSuspensePullRequestAnalytics } from '@oppenheimer/frontend-consumer/react';
-import { ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
+import { ErrorAlert, useLocale, viewerTimeZone } from '@oppenheimer/frontend-web';
 import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnalyticsDelta } from '../components/analytics-figure';
@@ -36,7 +36,7 @@ export function AnalyticsOverview() {
   const locale = useLocale();
   const { range } = useAnalyticsRange();
   const settled = useDeferredValue(range);
-  const { data, error } = useSuspensePullRequestAnalytics(settled);
+  const { data, error } = useSuspensePullRequestAnalytics(settled, viewerTimeZone());
   useReadNotices(data.unreadable);
   const vsPrevious = t(`pullRequests.analytics.vsPrevious.${settled}`);
   const mergedTotal = data.lanes.reduce((sum, lane) => sum + lane.value, 0);

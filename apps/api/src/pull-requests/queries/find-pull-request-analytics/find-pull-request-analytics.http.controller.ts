@@ -40,11 +40,21 @@ export class FindPullRequestAnalyticsHttpController {
     enum: PULL_REQUEST_ANALYTICS_RANGES,
     description: 'Default `month`',
   })
+  @ApiQuery({
+    name: 'timeZone',
+    required: false,
+    type: String,
+    example: 'Europe/Madrid',
+    description:
+      'The reader’s IANA zone, default `UTC`: `today` runs from its midnight to now, against the whole day before, and is drawn as that one local day.',
+  })
   @ApiResponse({ status: 200, type: PullRequestAnalyticsResponseDto })
   async find(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindPullRequestAnalyticsRequest,
   ): Promise<PullRequestAnalyticsResponseDto> {
-    return this.queryBus.execute(new FindPullRequestAnalyticsQuery({ scope, range: query.range }));
+    return this.queryBus.execute(
+      new FindPullRequestAnalyticsQuery({ scope, range: query.range, timeZone: query.timeZone }),
+    );
   }
 }

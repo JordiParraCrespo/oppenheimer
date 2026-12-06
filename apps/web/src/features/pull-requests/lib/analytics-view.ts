@@ -45,11 +45,13 @@ export function dayBars(
   });
 }
 
-/** `Sep 5 – Oct 4`. */
+/** `Sep 5 – Oct 4`, or `Dec 5` for a period inside one local day (today). */
 export function rangeLabel(analytics: PullRequestAnalytics, locale: string): string {
   const format = (at: string) =>
     new Date(at).toLocaleDateString(locale, { month: 'short', day: 'numeric' });
-  return `${format(analytics.from)} – ${format(analytics.to)}`;
+  const from = format(analytics.from);
+  const to = format(analytics.to);
+  return from === to ? from : `${from} – ${to}`;
 }
 
 export function shareOf(value: number, total: number): number {

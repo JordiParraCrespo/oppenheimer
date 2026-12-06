@@ -224,11 +224,15 @@ function useRepositoriesQuery() {
  * counts, medians, a lane mix and dates that name nothing. Reading them from
  * storage is what spares the page a skeleton on every visit.
  */
-export function useSuspensePullRequestAnalytics(range: PullRequestAnalyticsRange) {
+export function useSuspensePullRequestAnalytics(
+  range: PullRequestAnalyticsRange,
+  /** The reader's zone: where `today` starts. */
+  timeZone: string,
+) {
   const app = useConsumerApp();
   return useSuspenseQuery<PullRequestAnalytics, Error>({
-    queryKey: pullRequestsKeys.analyticsRange(range),
-    queryFn: () => app.pullRequests.analytics(range),
+    queryKey: pullRequestsKeys.analyticsRange(range, timeZone),
+    queryFn: () => app.pullRequests.analytics(range, timeZone),
     meta: PERSIST_META,
   });
 }

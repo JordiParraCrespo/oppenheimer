@@ -42,6 +42,6 @@ export const pullRequestsKeys = {
   repositories: () => [...pullRequestsKeys.all, 'repositories'] as const,
   reviewSessions: () => [...pullRequestsKeys.all, 'review-sessions'] as const,
   analytics: () => [...pullRequestsKeys.all, 'analytics'] as const,
-  analyticsRange: (range: PullRequestAnalyticsRange) =>
-    [...pullRequestsKeys.analytics(), range] as const,
+  analyticsRange: (range: PullRequestAnalyticsRange, timeZone: string) =>
+    [...pullRequestsKeys.analytics(), range, timeZone] as const,
 };

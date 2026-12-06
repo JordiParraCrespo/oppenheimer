@@ -23776,6 +23776,16 @@
         "operationId": "findPullRequestAnalytics",
         "parameters": [
           {
+            "name": "timeZone",
+            "required": false,
+            "in": "query",
+            "description": "The reader’s IANA zone, default `UTC`: `today` runs from its midnight to now, against the whole day before, and is drawn as that one local day.",
+            "schema": {
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
             "name": "range",
             "required": false,
             "in": "query",

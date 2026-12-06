@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { timeZoneSchema } from './automation.schema.js';
 
 /**
  * The Pull requests area. Pull requests are GitHub's: nothing here mirrors one,
@@ -108,6 +109,8 @@ export type SetRepositoryWatchDto = z.infer<typeof setRepositoryWatchSchema>;
 /** `GET /pulls/analytics`. */
 export const pullRequestAnalyticsQuerySchema = z.object({
   range: z.enum(PULL_REQUEST_ANALYTICS_RANGES).default('month'),
+  /** The reader's zone: what `today` starts at, and the day its one bar is. */
+  timeZone: timeZoneSchema.default('UTC'),
 });
 export type PullRequestAnalyticsQueryDto = z.infer<typeof pullRequestAnalyticsQuerySchema>;
 

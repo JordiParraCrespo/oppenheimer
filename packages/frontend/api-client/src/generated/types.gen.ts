@@ -17933,6 +17933,10 @@ export type FindPullRequestAnalyticsData = {
     path?: never;
     query?: {
         /**
+         * The reader’s IANA zone, default `UTC`: `today` runs from its midnight to now, against the whole day before, and is drawn as that one local day.
+         */
+        timeZone?: string;
+        /**
          * Default `month`
          */
         range?: 'today' | 'week' | 'month' | 'quarter';

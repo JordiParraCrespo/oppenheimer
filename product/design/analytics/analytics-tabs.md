@@ -355,7 +355,10 @@ GitHub (`/analytics/github`, the pull request analytics). `/analytics`
 opens the tab last used on this device, AI the first time.
 `GET /pulls/analytics` takes `today` beside week, month and quarter, and the
 GitHub tab maps the shared range onto them (7 days a week, 30 a month, 90 a
-quarter). `/pulls/analytics` redirects to the GitHub tab with its old range,
+quarter). Today is the reader's calendar day on both tabs: the console sends
+its zone (`timeZone`, default UTC), and the pull request read runs from that
+zone's midnight to now, against the whole day before, drawn as that one local
+day, so its bar is its figure. `/pulls/analytics` redirects to the GitHub tab with its old range,
 and the Pull requests sidebar's Analytics links there. The default range of
 the GitHub tab is now 7 days, the tabs' default, where it was a month. The
 project filter is not in this slice: it moves to a slice of its own, since
