@@ -1,44 +1,41 @@
-package cli
+package linkhandler
 
 // `terminal.drive`: a bot typing into a blank-terminal session and reading
-// its screen back. The host's exec policy
-// decides first: a shell runs anything, so only `full` lets a bot drive one.
+// its screen back. The host's exec policy decides first (Options.Drivable).
 // Answered with `terminal.screen`, or `command.failed`.
 
 import (
 	"context"
+	"errors"
 	"time"
 
-	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
-	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 )
 
 // laneTerminal is one lane per session: drives of one terminal in order, and
 // a retried drive (the same command id) behind the one it repeats.
 const laneTerminal = "terminal:"
 
-func (h *linkHandler) driveTerminal(ctx context.Context, m link.TerminalDrive) {
+// errNoDrivePolicy refuses every drive on a handler built without the
+// host's policy: a bot types into no shell nobody allowed.
+var errNoDrivePolicy = errors.New("this runner was built without a policy for driving terminals")
+
+func (h *Handler) driveTerminal(ctx context.Context, m link.TerminalDrive) {
 	if left, ok := h.drives.Get(m.CommandID); ok {
-		_ = h.client.Send(left)
+		_ = h.port.Send(left)
 		return
 	}
-	policy, err := h.app.Host.ExecPolicy()
-	if err != nil {
-		h.fail(m.CommandID, err)
+	if err := h.drivable(); err != nil {
+		h.port.Fail(m.CommandID, err)
 		return
 	}
-	if policy.Mode != hostdomain.ExecFull {
-		h.fail(m.CommandID, hostdomain.ErrTerminalNeedsFull.WithDetail(
-			"this host's exec mode is %s; the person on this host can allow it with `runner exec mode full`", policy.Mode))
-		return
-	}
-	result, err := h.app.Sessions.Drive(ctx, m.SessionID, sessionsapp.DriveRequest{
+	result, err := h.opts.Sessions.Drive(ctx, m.SessionID, app.DriveRequest{
 		Window: m.Window, Text: m.Text, Keys: m.Keys, WaitFor: m.WaitFor,
 		Wait: time.Duration(m.WaitSeconds) * time.Second, History: m.History,
 	})
 	if err != nil {
-		h.fail(m.CommandID, err)
+		h.port.Fail(m.CommandID, err)
 		return
 	}
 	screen := result.Screen
@@ -50,5 +47,12 @@ func (h *linkHandler) driveTerminal(ctx context.Context, m link.TerminalDrive) {
 		Screen: screen, Matched: result.Matched, WaitedMs: result.Waited.Milliseconds(),
 	}
 	h.drives.Put(m.CommandID, left)
-	_ = h.client.Send(left)
+	_ = h.port.Send(left)
+}
+
+func (h *Handler) drivable() error {
+	if h.opts.Drivable == nil {
+		return errNoDrivePolicy
+	}
+	return h.opts.Drivable()
 }
