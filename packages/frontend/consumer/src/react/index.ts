@@ -1,5 +1,7 @@
 export {
   useDeleteArtifact,
+  useDeleteArtifactInBatch,
+  useRefreshArtifacts,
   useShareArtifact,
   useSuspenseArtifact,
   useSuspenseArtifacts,
@@ -319,6 +321,7 @@ export {
   type OpenSessionWindowVariables,
   type PutSessionShareVariables,
   type RenameSessionVariables,
+  type SessionAgentMissing,
   type SessionsWriteResult,
   type SetSessionHiddenVariables,
   type SetSessionSharePeopleVariables,
@@ -341,6 +344,7 @@ export {
   useRestartSession,
   useRetrySession,
   useSession,
+  useSessionAgentMissing,
   useSessionOpening,
   useSessionShare,
   useSessionStartProgress,

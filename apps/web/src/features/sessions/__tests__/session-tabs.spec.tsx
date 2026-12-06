@@ -1,6 +1,8 @@
 import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render as renderBare, screen, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ConsoleDialogProvider } from '@/lib/console';
 import { SessionTabs } from '../sections/session-tabs';
 
 /**
@@ -8,8 +10,9 @@ import { SessionTabs } from '../sections/session-tabs';
  * and closing the last goes to New session; a session deleted since its tab
  * was opened is left off once the list answers without it, while the page
  * on screen keeps its tab, drawn from the session itself, whatever the list
- * holds. The sessions and bots lists
- * are the product package's, mocked here.
+ * holds. A session's tab menu offers what its sidebar row's does. The
+ * sessions and bots lists and the session writes are the product package's,
+ * mocked here.
  */
 
 vi.mock('react-i18next', () => ({
@@ -24,6 +27,7 @@ const lists = vi.hoisted(() => ({
   sessionsPending: false,
 }));
 const navigate = vi.hoisted(() => vi.fn());
+const writes = vi.hoisted(() => ({ mute: vi.fn(), hide: vi.fn(), move: vi.fn() }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useSessions: ({ select }: { select: (list: { id: string }[]) => unknown }) =>
@@ -38,6 +42,10 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useBots: ({ select }: { select: (list: { id: string }[]) => unknown }) => ({
     data: select(lists.bots),
   }),
+  useSetSessionsMuted: () => ({ mutate: writes.mute }),
+  useSetSessionHidden: () => ({ mutate: writes.hide }),
+  useMoveSession: () => ({ mutate: writes.move }),
+  useProjectsSnapshot: () => () => [],
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -63,9 +71,20 @@ afterEach(() => {
   navigate.mockReset();
   lists.detail = null;
   lists.sessionsPending = false;
+  for (const write of Object.values(writes)) write.mockReset();
 });
 
+// The strip opens the console's dialogs (Share), mounted at the authenticated layout.
+function render(ui: ReactElement) {
+  return renderBare(<ConsoleDialogProvider>{ui}</ConsoleDialogProvider>);
+}
+
 const noBot = () => null;
+
+/** A picked item shuts the menu; the next right-click waits until it has gone. */
+async function shut() {
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+}
 
 function openFirst(...ids: string[]) {
   window.localStorage.setItem(
@@ -235,5 +254,35 @@ describe('the tabs over Sessions', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: 'sessions.tabs.menu.closeAll' }));
     expect(navigate).toHaveBeenLastCalledWith({ to: '/sessions/new' });
     expect(window.localStorage.getItem('oppenheimer.sessions.tabs')).toBe('[]');
+  });
+
+  it("offers a session tab the menu of the session's sidebar row, making the same writes", async () => {
+    lists.sessions = [
+      sessionEntity({ id: 'a', name: 'Fix login' }),
+      sessionEntity({ id: 'b', name: 'New website' }),
+    ];
+    openFirst('a', 'b');
+    render(<SessionTabs shown={{ kind: 'session', id: 'a' }} bot={noBot} />);
+
+    // A tab that is not on screen: the menu acts on its session, not the page's.
+    fireEvent.contextMenu(screen.getByRole('link', { name: 'New website' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'sessions.sidebar.mute' }));
+    expect(writes.mute).toHaveBeenCalledWith({ ids: ['b'], muted: true });
+    await shut();
+
+    fireEvent.contextMenu(screen.getByRole('link', { name: 'New website' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'sessions.sidebar.pin' }));
+    // The sidebar's pins, so its row moves under Pinned.
+    expect(window.localStorage.getItem('oppenheimer.sidebar.pins')).toBe('["b"]');
+    await shut();
+
+    fireEvent.contextMenu(screen.getByRole('link', { name: 'New website' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'sessions.sidebar.hide' }));
+    expect(writes.hide).toHaveBeenCalledWith({ id: 'b', hidden: true });
+    // Hiding it leaves its tab open: the tab is the reader's, the sidebar's list is not.
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Fix login',
+      'New website',
+    ]);
   });
 });

@@ -18,8 +18,8 @@ import { MoveProjectList } from './move-project-list';
  * The picked rows' right-click menu, opened at the pointer: the selection
  * bar's actions (pin, move, delete, clear) for a reader whose hand is on the
  * rows, not the head, and the reader's own marks on this device (read,
- * muted) for all of them at once. Move and Notifications & read slide to a
- * pane, as on a row's own menu. Each mark is one toggle: when every picked
+ * muted) for all of them at once. Move slides to a pane, as on a row's own
+ * menu; the marks sit on the first level. Each mark is one toggle: when every picked
  * row has it, the item takes it off; otherwise it puts it on all. It has no
  * trigger; the point is its anchor.
  */
@@ -60,7 +60,7 @@ export function SessionsSelectionMenu({
   onClear: () => void;
 }) {
   const { t } = useTranslation();
-  const [pane, setPane] = useState<'root' | 'move' | 'notify'>('root');
+  const [pane, setPane] = useState<'root' | 'move'>('root');
   const anchor = at
     ? { getBoundingClientRect: () => DOMRect.fromRect({ x: at.x, y: at.y, width: 0, height: 0 }) }
     : undefined;
@@ -94,26 +94,16 @@ export function SessionsSelectionMenu({
             >
               {t('sessions.selection.move')}
             </DropdownMenuPaneItem>
-            <DropdownMenuPaneItem disabled={count === 0} onClick={() => setPane('notify')}>
-              {t('sessions.sidebar.notifyTitle')}
-            </DropdownMenuPaneItem>
+            <DropdownMenuItem disabled={count === 0} onClick={() => onUnreadChange(!allUnread)}>
+              {allUnread ? t('sessions.sidebar.markRead') : t('sessions.sidebar.markUnread')}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={count === 0} onClick={() => onMutedChange(!allMuted)}>
+              {allMuted ? t('sessions.sidebar.unmute') : t('sessions.sidebar.mute')}
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={onClear}>{t('sessions.selection.clear')}</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" disabled={count === 0} onClick={onDelete}>
               {t('sessions.selection.delete')}
-            </DropdownMenuItem>
-          </>
-        ) : pane === 'notify' ? (
-          <>
-            <DropdownMenuBack onClick={() => setPane('root')}>
-              {t('sessions.sidebar.notifyTitle')}
-            </DropdownMenuBack>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => onUnreadChange(!allUnread)}>
-              {allUnread ? t('sessions.sidebar.markRead') : t('sessions.sidebar.markUnread')}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onMutedChange(!allMuted)}>
-              {allMuted ? t('sessions.sidebar.unmute') : t('sessions.sidebar.mute')}
             </DropdownMenuItem>
           </>
         ) : (

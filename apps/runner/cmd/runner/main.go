@@ -329,9 +329,13 @@ func agents(ctx context.Context, args []string) (int, error) {
 		return withApp(ctx, func(ctx context.Context, app *cli.App) error {
 			return app.InstallTool(ctx, os.Stdout, hostdomain.InstallAgent, args[1])
 		})
+	case len(args) == 2 && args[0] == "ready":
+		// A session's window asks this while it waits for a missing agent;
+		// light, without the whole app, since it asks every two seconds.
+		return cli.AgentReady(ctx, args[1], os.Stdout)
 	}
 	usage(os.Stderr)
-	return cli.ExitUsage, errors.New("usage: runner agents update | runner agents install <" +
+	return cli.ExitUsage, errors.New("usage: runner agents update | runner agents ready <command> | runner agents install <" +
 		strings.Join(hostdomain.Installable(hostdomain.InstallAgent), "|") + ">")
 }
 
@@ -745,6 +749,7 @@ var commandSections = []struct {
 	}},
 	{"Agents and tools", []commandEntry{
 		{"runner agents update", "bring every installed agent CLI to its latest release\n(run does it on its own unless RUNNER_AGENT_UPDATES=off)"},
+		{"runner agents ready <command>", "print where an agent CLI is and exit 0 once nothing installs\nor updates it (what a session waiting for it asks)"},
 		{"runner agents install <name>", "install an agent CLI (" + strings.Join(hostdomain.Installable(hostdomain.InstallAgent), ", ") + ") as you,\nfrom a checksum-verified release or npm; no sudo"},
 		{"runner tools [ls]", "git, tmux, gh and the agents: versions, and how to get what is missing"},
 		{"runner tools install gh", "install GitHub's CLI into ~/.local/bin (git and tmux: the package\nmanager's command is printed, the runner never uses sudo)"},

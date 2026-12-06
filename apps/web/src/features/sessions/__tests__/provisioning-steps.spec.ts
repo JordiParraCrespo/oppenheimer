@@ -132,3 +132,62 @@ describe('provisioningSteps for a folder session', () => {
     expect(steps[1]?.state).toBe('pending');
   });
 });
+
+/**
+ * A cloud session runs at its vendor, not in tmux; Antigravity and Codex also
+ * clone nothing on the host, so their start reads host then agent — never two
+ * empty clone/branch rows above a tmux label.
+ */
+describe('provisioningSteps for a cloud session', () => {
+  it('omits clone and worktree for a cloud session that skips checkout and says cloud instead of tmux', () => {
+    const steps = provisioningSteps(
+      [
+        step('host', 'done'),
+        step('clone', 'pending'),
+        step('worktree', 'pending'),
+        step('agent', 'running'),
+      ],
+      { ...context, agent: 'Antigravity', cloud: true, skipsCheckout: true },
+      t,
+    );
+    expect(steps.map((row) => row.id)).toEqual(['host', 'agent']);
+    expect(steps[1]?.meta).toBe('sessions.provisioning.steps.agent.doingCloud');
+  });
+
+  it('carries a pre-agent failure onto the agent row when checkout steps are omitted', () => {
+    const steps = provisioningSteps(
+      [
+        step('host', 'done'),
+        step('clone', 'failed'),
+        step('worktree', 'pending'),
+        step('agent', 'pending'),
+      ],
+      {
+        ...context,
+        agent: 'Antigravity',
+        cloud: true,
+        skipsCheckout: true,
+        failure: 'missing project',
+      },
+      t,
+    );
+    expect(steps.map((row) => row.id)).toEqual(['host', 'agent']);
+    expect(steps[1]?.state).toBe('failed');
+    expect(steps[1]?.meta).toBe('missing project');
+  });
+
+  it('keeps clone and worktree for Claude Code cloud while saying cloud on the agent step', () => {
+    const steps = provisioningSteps(
+      [
+        step('host', 'done'),
+        step('clone', 'done', 900),
+        step('worktree', 'done', 200),
+        step('agent', 'running'),
+      ],
+      { ...context, cloud: true, skipsCheckout: false },
+      t,
+    );
+    expect(steps.map((row) => row.id)).toEqual(['host', 'clone', 'worktree', 'agent']);
+    expect(steps[3]?.meta).toBe('sessions.provisioning.steps.agent.doingCloud');
+  });
+});

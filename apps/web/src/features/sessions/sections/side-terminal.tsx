@@ -32,6 +32,7 @@ export function SideTerminal({
     onFiles: upload.send,
     hostId,
     snapshotKey: `${sessionId}:${window}`,
+    requests: { sessionId, window },
   });
   const { containerRef, status, ended, retryNow, awaySince } = terminal;
   const phase = hostLinkPhaseOf({
