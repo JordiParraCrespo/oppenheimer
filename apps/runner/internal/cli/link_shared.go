@@ -13,7 +13,10 @@ import (
 // time: each is a directory listing and one small file.
 const laneSharedPreview = "shared:preview"
 
-var _ sessionsapp.FileSharer = (*linkHandler)(nil)
+var (
+	_ sessionsapp.FileSharer    = (*linkHandler)(nil)
+	_ sessionsapp.UsageReporter = (*linkHandler)(nil)
+)
 
 // FileShared is the session service's file sharer: `file.shared` with what a
 // file an agent shared is, never its path nor its bytes, so a bot can name it.

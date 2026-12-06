@@ -5,8 +5,10 @@ import type {
   RunnerSessionEvent,
 } from '../../application/record-session-events.port';
 import { SessionNamingResolver } from '../../application/session-naming.resolver';
+import type { SessionMeterRepositoryPort } from '../../database/session-meter.repository.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
-import { WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
+import { type MeterReport, takeMeterReports } from '../../domain/session-meter.policy';
+import { SESSION_METER_REPOSITORY, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { RecordSessionEventsCommand } from './record-session-events.command';
 
 /**
@@ -19,6 +21,9 @@ import { RecordSessionEventsCommand } from './record-session-events.command';
  *
  * Refusal is per row, not per batch: an event the log will never accept is rejected
  * so the runner stops resending it, and a key in neither list should be sent again.
+ *
+ * Usage reports (`usage.reported`) are taken out first and go to the meter's
+ * tables, never the log (`takeMeterReports`), checked against the host the same way.
  */
 @CommandHandler(RecordSessionEventsCommand)
 export class RecordSessionEventsCommandHandler
@@ -28,9 +33,44 @@ export class RecordSessionEventsCommandHandler
     @Inject(WORK_SESSION_REPOSITORY)
     private readonly sessions: WorkSessionRepositoryPort,
     private readonly naming: SessionNamingResolver,
+    @Inject(SESSION_METER_REPOSITORY)
+    private readonly meter: SessionMeterRepositoryPort,
   ) {}
 
   async execute(command: RecordSessionEventsCommand): Promise<RunnerEventAck> {
+    const { reports, rest } = takeMeterReports(command.events);
+    const metered = await this.recordMeter(command, reports);
+    if (rest.length === 0) return { batchId: command.batchId, ...metered };
+    const logged = await this.appendLog({ ...command, events: rest });
+    return {
+      batchId: command.batchId,
+      accepted: [...metered.accepted, ...logged.accepted],
+      rejected: [...metered.rejected, ...logged.rejected],
+    };
+  }
+
+  /** Usage reports go to the meter's tables, each checked against the host. */
+  private async recordMeter(
+    command: RecordSessionEventsCommand,
+    reports: MeterReport[],
+  ): Promise<Omit<RunnerEventAck, 'batchId'>> {
+    const ack: Omit<RunnerEventAck, 'batchId'> = { accepted: [], rejected: [] };
+    for (const report of reports) {
+      const reason =
+        'refused' in report
+          ? report.refused
+          : (await this.meter.recordForHost(command.hostId, command.sessionId, report.payload))
+            ? null
+            : NOT_THIS_HOSTS;
+      if (reason) ack.rejected.push({ idempotencyKey: report.idempotencyKey, reason });
+      else ack.accepted.push(report.idempotencyKey);
+    }
+    return ack;
+  }
+
+  private async appendLog(
+    command: Pick<RecordSessionEventsCommand, 'hostId' | 'sessionId' | 'events'>,
+  ): Promise<Omit<RunnerEventAck, 'batchId'>> {
     const appended = await this.sessions.appendEventsForHost(
       command.hostId,
       command.sessionId,
@@ -40,13 +80,10 @@ export class RecordSessionEventsCommandHandler
     // the runner must learn to stop resending, and an error would have it retry for
     // ever.
     if (appended.isNone()) {
+      const reason = NOT_THIS_HOSTS;
       return {
-        batchId: command.batchId,
         accepted: [],
-        rejected: command.events.map((event) => ({
-          idempotencyKey: event.idempotencyKey,
-          reason: 'no such session on this host',
-        })),
+        rejected: command.events.map(({ idempotencyKey }) => ({ idempotencyKey, reason })),
       };
     }
 
@@ -56,9 +93,11 @@ export class RecordSessionEventsCommandHandler
     // the conversation off the host), and a runner's acknowledgement must not
     // wait on that — or fail because of it.
     void this.naming.nameFromBatch(session, outcome.appended);
-    return { batchId: command.batchId, accepted: outcome.accepted, rejected: outcome.rejected };
+    return { accepted: outcome.accepted, rejected: outcome.rejected };
   }
 }
+
+const NOT_THIS_HOSTS = 'no such session on this host';
 
 function toAppend(event: RunnerSessionEvent) {
   return {
