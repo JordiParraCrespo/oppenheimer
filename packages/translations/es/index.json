@@ -3729,19 +3729,9 @@
       "comments_many": "{{count}} comentarios"
     },
     "analytics": {
-      "title": "Tu {{range}} de revisiones",
-      "ranges": {
-        "week": "Semana",
-        "month": "Mes",
-        "quarter": "Trimestre"
-      },
-      "rangeWord": {
-        "week": "semana",
-        "month": "mes",
-        "quarter": "trimestre"
-      },
-      "compared": "comparado con los {{days}} días anteriores · repositorios seguidos",
-      "rangeLabel": "Periodo",
+      "compared_one": "comparado con el día anterior · repositorios seguidos",
+      "compared_other": "comparado con los {{count}} días anteriores · repositorios seguidos",
+      "compared_many": "comparado con los {{count}} días anteriores · repositorios seguidos",
       "created": "PR creadas",
       "merged": "PR fusionadas",
       "from": "desde {{value}}",
@@ -3753,7 +3743,12 @@
       "waitForReview": "Espera mediana a revisión",
       "timeToMerge": "Tiempo mediano hasta fusionar",
       "waitTitle": "Espera mediana a revisión",
-      "vsPrevious": "frente al {{range}} anterior",
+      "vsPrevious": {
+        "today": "frente al día anterior",
+        "week": "frente a los 7 días anteriores",
+        "month": "frente a los 30 días anteriores",
+        "quarter": "frente a los 90 días anteriores"
+      },
       "agents": "Sesiones de agente",
       "people": "Personas",
       "laneMix": "Mezcla de carriles",
@@ -3764,7 +3759,12 @@
       "nothingWaits": "Ahora mismo nada frena ninguna pull request abierta.",
       "loadFailed": "No se pudo cargar la analítica.",
       "none": "—",
-      "capped": "Calculado con las pull requests cerradas más recientes: en este {{range}} se cerraron más de las que cabe leer de una vez.",
+      "capped": {
+        "today": "Calculado con las pull requests cerradas más recientes: hoy se cerraron más de las que cabe leer de una vez.",
+        "week": "Calculado con las pull requests cerradas más recientes: en estos 7 días se cerraron más de las que cabe leer de una vez.",
+        "month": "Calculado con las pull requests cerradas más recientes: en estos 30 días se cerraron más de las que cabe leer de una vez.",
+        "quarter": "Calculado con las pull requests cerradas más recientes: en estos 90 días se cerraron más de las que cabe leer de una vez."
+      },
       "weekOf": "Semana del {{date}}",
       "hoverWeek": "Pasa por una semana"
     },
@@ -4683,6 +4683,11 @@
   },
   "analytics": {
     "title": "Analíticas",
+    "tabs": {
+      "label": "Secciones de Analytics",
+      "ai": "IA",
+      "github": "GitHub"
+    },
     "rangeLabel": "Periodo",
     "ranges": {
       "today": "Hoy",

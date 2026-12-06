@@ -2,6 +2,7 @@ import {
   BarList,
   Callout,
   ChartRow,
+  PageHeaderMeta,
   Panel,
   PanelGrid,
   RingChart,
@@ -17,7 +18,6 @@ import { useAnalyticsRange } from '../hooks/use-analytics-range';
 import { useReadNotices } from '../hooks/use-read-notices';
 import { LANE_TONE, rangeLabel, shareOf } from '../lib/analytics-view';
 import { deltaOf, formatHours } from '../lib/view';
-import { AnalyticsHeader } from './analytics-header';
 import { CreatedMergedPanel } from './created-merged-panel';
 
 /**
@@ -38,29 +38,25 @@ export function AnalyticsOverview() {
   const settled = useDeferredValue(range);
   const { data, error } = useSuspensePullRequestAnalytics(settled);
   useReadNotices(data.unreadable);
-  const rangeWord = t(`pullRequests.analytics.rangeWord.${settled}`);
+  const vsPrevious = t(`pullRequests.analytics.vsPrevious.${settled}`);
   const mergedTotal = data.lanes.reduce((sum, lane) => sum + lane.value, 0);
   const waitingTotal = data.waiting.reduce((sum, row) => sum + row.value, 0);
   const from = (value: string) => t('pullRequests.analytics.from', { value });
 
   return (
     <>
-      <AnalyticsHeader
-        meta={
-          <span>
-            <span className="figures text-fg">{rangeLabel(data, locale)}</span>{' '}
-            {t('pullRequests.analytics.compared', {
-              days: Math.round(
-                (new Date(data.to).getTime() - new Date(data.from).getTime()) / 86_400_000,
-              ),
-            })}
-          </span>
-        }
-      />
+      <PageHeaderMeta indent={false}>
+        <span>
+          <span className="figures text-fg">{rangeLabel(data, locale)}</span>{' '}
+          {t('pullRequests.analytics.compared', {
+            count: Math.round(
+              (new Date(data.to).getTime() - new Date(data.from).getTime()) / 86_400_000,
+            ),
+          })}
+        </span>
+      </PageHeaderMeta>
       <ErrorAlert error={error} fallback={t('pullRequests.analytics.loadFailed')} />
-      {data.complete ? null : (
-        <Callout>{t('pullRequests.analytics.capped', { range: rangeWord })}</Callout>
-      )}
+      {data.complete ? null : <Callout>{t(`pullRequests.analytics.capped.${settled}`)}</Callout>}
       <CreatedMergedPanel analytics={data} />
       <div className="grid gap-3 md:grid-cols-3">
         <StatCard
@@ -94,10 +90,7 @@ export function AnalyticsOverview() {
           }
         />
       </div>
-      <Panel
-        title={t('pullRequests.analytics.waitTitle')}
-        meta={t('pullRequests.analytics.vsPrevious', { range: rangeWord })}
-      >
+      <Panel title={t('pullRequests.analytics.waitTitle')} meta={vsPrevious}>
         <div className="grid gap-2 sm:grid-cols-2">
           <StatCard
             label={
@@ -134,10 +127,7 @@ export function AnalyticsOverview() {
         </div>
       </Panel>
       <PanelGrid>
-        <Panel
-          title={t('pullRequests.analytics.laneMix')}
-          meta={t('pullRequests.analytics.vsPrevious', { range: rangeWord })}
-        >
+        <Panel title={t('pullRequests.analytics.laneMix')} meta={vsPrevious}>
           <RingChart
             label={t('pullRequests.analytics.mergedWord')}
             value={mergedTotal}

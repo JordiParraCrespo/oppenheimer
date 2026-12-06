@@ -161,14 +161,19 @@ test.describe('Pull requests', () => {
       .locator('[data-slot="chart-hero"]', { hasText: 'PRs merged' })
       .locator('.figures')
       .first();
+    // The sidebar's Analytics opens Analytics' GitHub tab.
     await analytics.click();
-    await expect(page).toHaveURL(/\/pulls\/analytics/);
-    await expect(page.getByRole('heading', { name: 'Your review month' })).toBeVisible();
+    await expect(page).toHaveURL(/\/analytics\/github/);
+    await expect(page.getByRole('heading', { name: 'Analytics' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'GitHub' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     // The watched repositories' merged pull requests count.
     await expect(merged).toHaveText(/^[1-9]\d*$/, { timeout: 30_000 });
     await expect(page.getByText('Lane mix')).toBeVisible();
 
-    // Unwatched, their pull requests leave the queue and the month.
+    // Unwatched, their pull requests leave the queue and the range.
     await page.goto('/settings/repositories');
     for (const name of ['acme-labs/xrp-mobile', 'acme-labs/xrp-web']) {
       const unwatch = page.getByRole('button', { name: `Stop watching ${name}` });
@@ -184,7 +189,7 @@ test.describe('Pull requests', () => {
       timeout: 30_000,
     });
     await expect(held).toHaveCount(0);
-    await analytics.click();
+    await page.locator('[data-slot="routine-item"]', { hasText: 'Analytics' }).click();
     await expect(merged).toHaveText('0', { timeout: 30_000 });
   });
 

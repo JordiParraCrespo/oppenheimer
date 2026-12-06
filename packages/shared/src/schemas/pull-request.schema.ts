@@ -33,8 +33,11 @@ export type ReviewVerdict = (typeof REVIEW_VERDICTS)[number];
 export const MERGE_METHODS = ['squash', 'merge', 'rebase'] as const;
 export type MergeMethod = (typeof MERGE_METHODS)[number];
 
-/** The analytics ranges the header offers. */
-export const PULL_REQUEST_ANALYTICS_RANGES = ['week', 'month', 'quarter'] as const;
+/**
+ * The analytics ranges: today and the last week, month or quarter, each
+ * against the period of the same length before it.
+ */
+export const PULL_REQUEST_ANALYTICS_RANGES = ['today', 'week', 'month', 'quarter'] as const;
 export type PullRequestAnalyticsRange = (typeof PULL_REQUEST_ANALYTICS_RANGES)[number];
 
 export const REVIEW_COMMENT_MAX = 65_000;

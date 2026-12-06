@@ -17,6 +17,13 @@ describe('the analytics window', () => {
     expect(days).toHaveLength(7);
     expect(days.at(-1)).toBe('2026-10-06');
   });
+
+  it('reads today as the last day against the day before, not as an empty range', () => {
+    const window = analyticsWindow('today', NOW);
+    expect(daysOf(window)).toEqual(['2026-10-06']);
+    expect(periodOf('2026-10-06T08:00:00.000Z', window)).toBe('current');
+    expect(periodOf('2026-10-05T08:00:00.000Z', window)).toBe('previous');
+  });
 });
 
 describe('the median', () => {

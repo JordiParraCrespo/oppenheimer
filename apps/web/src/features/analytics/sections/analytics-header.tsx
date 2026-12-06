@@ -1,23 +1,26 @@
 import {
   PageHeader,
-  PageHeaderMeta,
   PageHeaderRow,
+  PillTabLink,
+  PillTabNav,
   SegmentedControl,
   SegmentedControlItem,
 } from '@oppenheimer/design-system-web';
-import type { ReactNode } from 'react';
+import { Link, useMatchRoute } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { useAnalyticsView } from '../hooks/use-analytics-view';
-import { ANALYTICS_RANGES, type AnalyticsRange } from '../lib/analytics-search';
+import { useAnalyticsRange } from '../hooks/use-analytics-view';
+import { ANALYTICS_RANGES, ANALYTICS_TABS, type AnalyticsRange } from '../lib/analytics-search';
 
 /**
- * Analytics' title and its range, which only need the URL, so they are drawn
- * before the range answers and stay put while it loads; `meta` is the line
- * under them, the range's dates once there are some.
+ * Analytics' title, the range every tab shares and the tabs, each a page.
+ * They only need the address, so they are drawn before a tab's read answers
+ * and stay put while it loads or when the reader switches tab; a tab link
+ * keeps the range.
  */
-export function AnalyticsHeader({ meta }: { meta: ReactNode }) {
+export function AnalyticsHeader() {
   const { t } = useTranslation();
-  const { range, setRange } = useAnalyticsView();
+  const { range, setRange } = useAnalyticsRange();
+  const matchRoute = useMatchRoute();
   return (
     <PageHeader>
       <PageHeaderRow
@@ -38,7 +41,22 @@ export function AnalyticsHeader({ meta }: { meta: ReactNode }) {
           </SegmentedControl>
         }
       />
-      <PageHeaderMeta indent={false}>{meta}</PageHeaderMeta>
+      <PillTabNav label={t('analytics.tabs.label')}>
+        {ANALYTICS_TABS.map((tab) => (
+          <PillTabLink
+            key={tab}
+            active={Boolean(matchRoute({ to: `/analytics/${tab}` }))}
+            render={
+              <Link
+                to={`/analytics/${tab}`}
+                search={(previous: Record<string, unknown>) => ({ range: previous.range })}
+              />
+            }
+          >
+            {t(`analytics.tabs.${tab}`)}
+          </PillTabLink>
+        ))}
+      </PillTabNav>
     </PageHeader>
   );
 }

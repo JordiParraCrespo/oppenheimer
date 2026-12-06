@@ -25,7 +25,7 @@ Only repositories an installation covers appear in the pickers. Archived reposit
 
 ## Pull requests
 
-The **Pull requests** rail item has three views in its sidebar, **PR queue**, **Review** and **Analytics**, and **For review** listing your review sessions by repository.
+The **Pull requests** rail item has two views in its sidebar, **PR queue** and **Review**, a link to **Analytics** (the GitHub tab of the Analytics rail item), and **For review** listing your review sessions by repository.
 
 ### The PR queue
 
@@ -60,7 +60,7 @@ The queue reads the open pull requests of the repositories you watch.
 
 ### Analytics
 
-Your review over a week, month or quarter on watched repositories: pull requests created and merged per day, how many you reviewed, the median wait for review and time to merge, agent sessions against people, the lane mix, and what holds open pull requests now.
+The **GitHub** tab of **Analytics** (the sidebar's Analytics opens it; the old `/pulls/analytics` address lands there too). It shares the range picked at the top of Analytics (today, 7, 30 or 90 days) and shows your review on watched repositories: pull requests created and merged per day, how many you reviewed, the median wait for review and time to merge, agent sessions against people, the lane mix, and what holds open pull requests now.
 
 ## GitHub in the rest of Oppenheimer
 

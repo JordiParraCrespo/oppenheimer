@@ -452,7 +452,7 @@ export type { PermissionLevel, PermissionOption } from './components/permission-
 export { PermissionMenu } from './components/permission-menu';
 export { PillGroup, PillGroupItem } from './components/pill-group';
 export type { PillTabsSize } from './components/pill-tabs';
-export { PillTab, PillTabs } from './components/pill-tabs';
+export { PillTab, PillTabLink, PillTabNav, PillTabs } from './components/pill-tabs';
 export {
   Popover,
   PopoverContent,

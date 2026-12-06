@@ -1,5 +1,10 @@
 {
   "title": "Analíticas",
+  "tabs": {
+    "label": "Secciones de Analytics",
+    "ai": "IA",
+    "github": "GitHub"
+  },
   "rangeLabel": "Periodo",
   "ranges": {
     "today": "Hoy",

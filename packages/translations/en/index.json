@@ -3646,19 +3646,9 @@
       "comments_many": "{{count}} comments"
     },
     "analytics": {
-      "title": "Your review {{range}}",
-      "ranges": {
-        "week": "Week",
-        "month": "Month",
-        "quarter": "Quarter"
-      },
-      "rangeWord": {
-        "week": "week",
-        "month": "month",
-        "quarter": "quarter"
-      },
-      "compared": "compared with the {{days}} days before · watched repositories",
-      "rangeLabel": "Range",
+      "compared_one": "compared with the day before · watched repositories",
+      "compared_other": "compared with the {{count}} days before · watched repositories",
+      "compared_many": "compared with the {{count}} days before · watched repositories",
       "created": "PRs created",
       "merged": "PRs merged",
       "from": "from {{value}}",
@@ -3670,7 +3660,12 @@
       "waitForReview": "Median wait for review",
       "timeToMerge": "Median time to merge",
       "waitTitle": "Median wait for review",
-      "vsPrevious": "vs the {{range}} before",
+      "vsPrevious": {
+        "today": "vs the day before",
+        "week": "vs the 7 days before",
+        "month": "vs the 30 days before",
+        "quarter": "vs the 90 days before"
+      },
       "agents": "Agent sessions",
       "people": "People",
       "laneMix": "Lane mix",
@@ -3681,7 +3676,12 @@
       "nothingWaits": "Nothing holds an open pull request right now.",
       "loadFailed": "Could not load analytics.",
       "none": "—",
-      "capped": "Counted from the most recently closed pull requests: more closed this {{range}} than one read takes.",
+      "capped": {
+        "today": "Counted from the most recently closed pull requests: more closed today than one read takes.",
+        "week": "Counted from the most recently closed pull requests: more closed in these 7 days than one read takes.",
+        "month": "Counted from the most recently closed pull requests: more closed in these 30 days than one read takes.",
+        "quarter": "Counted from the most recently closed pull requests: more closed in these 90 days than one read takes."
+      },
       "weekOf": "Week of {{date}}",
       "hoverWeek": "Hover a week"
     },
@@ -4579,6 +4579,11 @@
   },
   "analytics": {
     "title": "Analytics",
+    "tabs": {
+      "label": "Analytics sections",
+      "ai": "AI",
+      "github": "GitHub"
+    },
     "rangeLabel": "Range",
     "ranges": {
       "today": "Today",

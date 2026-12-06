@@ -8,7 +8,12 @@ const DAY_MS = 86_400_000;
  * the installation. Past it the answer says it is not complete.
  */
 export const CLOSED_CEILING = 150;
-const RANGE_DAYS: Record<PullRequestAnalyticsRange, number> = { week: 7, month: 30, quarter: 90 };
+const RANGE_DAYS: Record<PullRequestAnalyticsRange, number> = {
+  today: 1,
+  week: 7,
+  month: 30,
+  quarter: 90,
+};
 
 /** The period on screen and the one before it, both ending on `now`'s side. */
 export interface AnalyticsWindow {

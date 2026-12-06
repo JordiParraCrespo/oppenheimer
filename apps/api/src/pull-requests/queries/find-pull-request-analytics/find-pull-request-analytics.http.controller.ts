@@ -32,7 +32,7 @@ export class FindPullRequestAnalyticsHttpController {
   @ApiOperation({
     summary: 'Pull request analytics',
     description:
-      'The watched repositories over a week, a month or a quarter against the period before: created and merged per day, what you reviewed, median waits for review (sessions and people apart) and to merge, the lane mix, and what holds the open pull requests now.',
+      'The watched repositories over a day, a week, a month or a quarter against the period before: created and merged per day, what you reviewed, median waits for review (sessions and people apart) and to merge, the lane mix, and what holds the open pull requests now.',
   })
   @ApiQuery({
     name: 'range',

@@ -1,4 +1,4 @@
-import { EmptyState } from '@oppenheimer/design-system-web';
+import { EmptyState, PageHeaderMeta } from '@oppenheimer/design-system-web';
 import { ChartColumn } from '@oppenheimer/design-system-web/icons';
 import { useSuspenseAnalytics } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, formatCalendarDay, useLocale } from '@oppenheimer/frontend-web';
@@ -12,7 +12,6 @@ import { useAnalyticsQuery } from '../hooks/use-analytics-query';
 import { measuredAnything } from '../lib/analytics-view';
 import { AnalyticsActivity } from './analytics-activity';
 import { AnalyticsBreakdown } from './analytics-breakdown';
-import { AnalyticsHeader } from './analytics-header';
 
 /**
  * Analytics for the range: the headline figures, the last year's activity,
@@ -41,7 +40,9 @@ export function AnalyticsOverview() {
 
   return (
     <>
-      <AnalyticsHeader meta={<span className="figures">{meta}</span>} />
+      <PageHeaderMeta indent={false}>
+        <span className="figures">{meta}</span>
+      </PageHeaderMeta>
       <ErrorAlert error={error} fallback={t('analytics.loadFailed')} />
       {measured ? (
         <AnalyticsHero data={data} locale={locale} />

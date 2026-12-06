@@ -4853,7 +4853,7 @@ export type AnalyticsWaitingDto = {
 };
 
 export type PullRequestAnalyticsResponseDto = {
-    range: 'week' | 'month' | 'quarter';
+    range: 'today' | 'week' | 'month' | 'quarter';
     from: string;
     to: string;
     created: AnalyticsFigureDto;
@@ -17935,7 +17935,7 @@ export type FindPullRequestAnalyticsData = {
         /**
          * Default `month`
          */
-        range?: 'week' | 'month' | 'quarter';
+        range?: 'today' | 'week' | 'month' | 'quarter';
     };
     url: '/api/v1/pulls/analytics';
 };
