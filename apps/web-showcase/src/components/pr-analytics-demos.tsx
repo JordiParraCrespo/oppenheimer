@@ -180,6 +180,7 @@ export function PullRequestAnalyticsDemo() {
             hourLabels={{ start: '12 AM', noon: '12 PM', end: '11 PM' }}
             value="1 PM"
             label="busiest hour"
+            readout={(hour, count) => ({ value: `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`, label: `${count} messages` })}
             aria-label="Messages by hour; the busiest is 1 PM"
           />
         </Panel>

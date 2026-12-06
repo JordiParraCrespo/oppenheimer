@@ -849,6 +849,7 @@ function HourDial({
   hourLabels,
   value,
   label,
+  readout,
   className,
   ...props
 }: Omit<React.ComponentProps<'div'>, 'children'> & {
@@ -859,7 +860,11 @@ function HourDial({
   /** In the middle: the busiest hour. */
   value: React.ReactNode;
   label: React.ReactNode;
+  /** What the middle says while the pointer is on an hour's dot: its hour and its count. */
+  readout: (hour: number, value: number) => { value: React.ReactNode; label: React.ReactNode };
 }) {
+  const [hover, setHover] = React.useState<number | null>(null);
+  const shown = hover === null ? { value, label } : readout(hover, values[hover] ?? 0);
   const peak = Math.max(0, ...values);
   const busiest = peak > 0 ? values.indexOf(peak) : -1;
   const point = (hour: number, radius: number) => {
@@ -894,7 +899,25 @@ function HourDial({
               cy={y}
               r={hourValue > 0 ? 1.8 + 4.4 * Math.sqrt(share) : 1.6}
               fill={hourValue > 0 ? 'var(--chart-1)' : 'var(--data-track)'}
-              fillOpacity={hourValue > 0 ? (hour === busiest ? 1 : 0.3 + 0.55 * share) : 1}
+              fillOpacity={hourValue > 0 ? (hour === busiest || hour === hover ? 1 : 0.3 + 0.55 * share) : 1}
+              stroke={hour === hover ? 'var(--fg)' : 'none'}
+              strokeWidth={0.8}
+            />
+          );
+        })}
+        {values.map((_, hour) => {
+          const { x, y } = point(hour, 84);
+          return (
+            <circle
+              // biome-ignore lint/suspicious/noArrayIndexKey: an hour's place on the dial is its identity.
+              key={hour}
+              data-slot="hour-dial-target"
+              cx={x}
+              cy={y}
+              r={7.5}
+              fill="transparent"
+              onPointerEnter={() => setHover(hour)}
+              onPointerLeave={() => setHover((h) => (h === hour ? null : h))}
             />
           );
         })}
@@ -902,11 +925,11 @@ function HourDial({
         {labelAt(12, hourLabels.noon, 'middle')}
         {labelAt(23, hourLabels.end, 'end')}
       </svg>
-      <div className="absolute inset-x-0 bottom-[6%] flex flex-col items-center gap-1">
+      <div className="pointer-events-none absolute inset-x-0 bottom-[6%] flex flex-col items-center gap-1">
         <span className="figures text-[28px] leading-none font-medium tracking-[-0.02em] text-fg">
-          {value}
+          {shown.value}
         </span>
-        <span className="text-xs text-fg-muted">{label}</span>
+        <span className="text-xs text-fg-muted">{shown.label}</span>
       </div>
     </div>
   );

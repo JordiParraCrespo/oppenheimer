@@ -286,6 +286,16 @@ day the agents write the most messages in, which the read answers as
 `messagesByHour` in the reader's zone. Then time and tokens by day, the
 tools, and the table.
 
+Since 2026-12-06, at the owner's word that the large figures read as
+busy: the headline is eight plain tiles, each a label over its figure.
+The tiles are attended time, tokens, cost at API prices, weekly points,
+open time, messages, tool calls and the 5-hour window. They sit four to a
+row from a laptop width and two below it. A tile has no comparison, line
+or detail: the header still names the range it is set against. A cost
+with no price, or a window nobody reports, says so in the tile. The models
+panel names the models that have no price. Pointing at an hour's dot on
+the dial reads that hour and its messages in the dial's middle.
+
 On a session's own pane, the bar's menu gets a small **Usage** line:
 attended time, tokens, cost at API prices, plan share. That way a
 session's numbers are a click away without leaving it.

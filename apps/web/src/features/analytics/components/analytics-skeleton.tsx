@@ -18,9 +18,10 @@ const FIGURES = [
 ] as const;
 
 /**
- * Analytics before the range answers: the headline's tiles with their
- * labels, and the two charts' panels with their titles, so nothing above the
- * fold moves when it lands.
+ * Analytics before the range answers, in the order it lands: the headline's
+ * tiles with their labels, then the Activity panel, the models' share and
+ * hour panels and the two charts' panels with their titles, so no heading
+ * moves when it lands.
  */
 export function AnalyticsSkeleton() {
   const { t } = useTranslation();
@@ -44,6 +45,20 @@ export function AnalyticsSkeleton() {
           />
         ))}
       </div>
+      <Panel title={t('analytics.activity.title')}>
+        {/* A block stands in here: the year's grid and week bars are one shape, as tall as they will be. */}
+        <Skeleton shape="sm" className="h-56 w-full opacity-60" />
+      </Panel>
+      <PanelGrid>
+        <Panel title={t('analytics.models.share')}>
+          {/* A block stands in here: the ring and its legend are one shape until the models land. */}
+          <Skeleton shape="sm" className="h-36 w-full opacity-60" />
+        </Panel>
+        <Panel title={t('analytics.hours.title')}>
+          {/* A block stands in here: the dial is one shape until the hours land. */}
+          <Skeleton shape="sm" className="h-36 w-full opacity-60" />
+        </Panel>
+      </PanelGrid>
       <PanelGrid>
         <Panel title={t('analytics.time.title')}>{chart}</Panel>
         <Panel title={t('analytics.tokens.title')}>{chart}</Panel>

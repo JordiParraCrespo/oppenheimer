@@ -139,6 +139,10 @@ export function AnalyticsModels({ data, locale }: { data: Analytics; locale: str
               }}
               value={formatClockHour(peak, locale)}
               label={t('analytics.hours.busiest')}
+              readout={(hour, count) => ({
+                value: formatClockHour(hour, locale),
+                label: t('analytics.models.messages', { count }),
+              })}
               aria-label={t('analytics.hours.label', { hour: formatClockHour(peak, locale) })}
             />
           )}
