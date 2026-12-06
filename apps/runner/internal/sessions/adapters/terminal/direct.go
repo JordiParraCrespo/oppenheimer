@@ -1,8 +1,8 @@
-package cli
+package terminal
 
 // The direct path's handler side: the link
 // forwards a browser's offer, this file answers it and tells the attachment's
-// path (attachment_path.go) what happened. Which bytes go where is the
+// path (direct.Path) what happened. Which bytes go where is the
 // path's; this file only translates between the link, the channel and it.
 //
 // A channel that closes sends the attachment back to the link, and tmux
@@ -37,27 +37,27 @@ const attachWait = 50 * time.Millisecond
 // sendOutput hands one PTY read to whichever path the attachment is on. A
 // channel that closes under the send is the path falling back, never the PTY
 // ending: the read goes to the link instead, and the pump carries on there.
-func (h *linkHandler) sendOutput(ctx context.Context, att *attachment, bytes []byte) error {
-	if channel := att.path.output(bytes); channel != nil {
+func (h *Handler) sendOutput(ctx context.Context, att *attachment, bytes []byte) error {
+	if channel := att.path.Output(bytes); channel != nil {
 		err := channel.Send(ctx, bytes)
 		if err == nil || ctx.Err() != nil {
 			return err
 		}
 		h.directClosed(att)
 	}
-	return h.client.SendFrame(ctx, att.id, bytes)
+	return h.port.SendFrame(ctx, att.id, bytes)
 }
 
 // awaitAttachment is the attachment id names, waiting for one this link is
 // still opening; nil once ctx ends or the link that allocated the id is gone.
-func (h *linkHandler) awaitAttachment(ctx context.Context, id uint32, epoch uint64) *attachment {
+func (h *Handler) awaitAttachment(ctx context.Context, id uint32, epoch uint64) *attachment {
 	ticker := time.NewTicker(attachWait)
 	defer ticker.Stop()
 	for {
 		if att := h.attachmentByID(id); att != nil {
 			return att
 		}
-		if !h.liveEpoch(epoch) {
+		if !h.port.Streams().Live(epoch) {
 			return nil
 		}
 		select {
@@ -70,26 +70,26 @@ func (h *linkHandler) awaitAttachment(ctx context.Context, id uint32, epoch uint
 
 // directOffer answers a browser's offer for an attachment this host holds.
 // It runs off the read loop: gathering candidates takes up to seconds.
-func (h *linkHandler) directOffer(m link.AttachmentDirectOffer, epoch uint64) {
+func (h *Handler) directOffer(m link.AttachmentDirectOffer, epoch uint64) {
 	refuse := func(reason string) {
-		_ = h.client.Send(link.AttachmentDirectRefused{Type: link.TypeAttachmentDirectRefused, AttachmentID: m.AttachmentID, Reason: reason})
+		_ = h.port.Send(link.AttachmentDirectRefused{Type: link.TypeAttachmentDirectRefused, AttachmentID: m.AttachmentID, Reason: reason})
 	}
-	if h.direct == nil {
+	if h.opts.Answerer == nil {
 		refuse("this host has no direct path")
 		return
 	}
-	ctx, cancel := context.WithTimeout(h.life, offerTimeout)
+	ctx, cancel := context.WithTimeout(h.port.Life(), offerTimeout)
 	defer cancel()
 	att := h.awaitAttachment(ctx, m.AttachmentID, epoch)
 	if att == nil {
 		refuse("no such attachment on this host")
 		return
 	}
-	if !att.path.offer() {
+	if !att.path.Offer() {
 		refuse("this attachment already has a direct path")
 		return
 	}
-	answer, peer, err := h.direct.Answer(ctx, m.Sdp, m.IceServers, direct.Handlers{
+	answer, peer, err := h.opts.Answerer.Answer(ctx, m.Sdp, m.IceServers, direct.Handlers{
 		Open:    func(ch *direct.Channel) { h.directOpened(att, ch) },
 		Message: func(bytes []byte) { h.directInput(att, bytes) },
 		Closed:  func() { h.directClosed(att) },
@@ -100,36 +100,36 @@ func (h *linkHandler) directOffer(m link.AttachmentDirectOffer, epoch uint64) {
 			reason = err.Error()
 		}
 		h.logger.Info("direct path refused", slog.String("attachment", att.String()), slog.Any("error", err))
-		att.path.closed()
+		att.path.Closed()
 		refuse(reason)
 		return
 	}
-	if !att.path.negotiated(peer) || h.attachmentByID(att.id) != att {
+	if !att.path.Negotiated(peer) || h.attachmentByID(att.id) != att {
 		// Detached while the answer was being gathered.
 		peer.Close()
 		return
 	}
-	_ = h.client.Send(link.AttachmentDirectAnswer{Type: link.TypeAttachmentDirectAnswer, AttachmentID: att.id, Sdp: answer})
+	_ = h.port.Send(link.AttachmentDirectAnswer{Type: link.TypeAttachmentDirectAnswer, AttachmentID: att.id, Sdp: answer})
 }
 
 // directOpened moves the attachment's output to ch and tells the browser
 // after which byte.
-func (h *linkHandler) directOpened(att *attachment, ch *direct.Channel) {
-	offset, ok := att.path.opened(ch)
+func (h *Handler) directOpened(att *attachment, ch *direct.Channel) {
+	offset, ok := att.path.Opened(ch)
 	if !ok || h.attachmentByID(att.id) != att {
 		ch.Close()
 		return
 	}
 	h.logger.Info("attachment moved to a direct path", slog.String("attachment", att.String()), slog.Uint64("offset", offset))
-	_ = h.client.Send(link.AttachmentPath{Type: link.TypeAttachmentPath, AttachmentID: att.id, Offset: offset})
+	_ = h.port.Send(link.AttachmentPath{Type: link.TypeAttachmentPath, AttachmentID: att.id, Offset: offset})
 }
 
 // directClosed puts the attachment back on the link when its channel goes
 // away. If the channel had been carrying output, some of it may not have
 // arrived: the client is asked to repaint, and the bytes that were in flight,
 // which will never be credited, are forgotten.
-func (h *linkHandler) directClosed(att *attachment) {
-	if !att.path.closed() || h.attachmentByID(att.id) != att {
+func (h *Handler) directClosed(att *attachment) {
+	if !att.path.Closed() || h.attachmentByID(att.id) != att {
 		return
 	}
 	h.logger.Info("direct path closed; attachment back on the link", slog.String("attachment", att.String()))
@@ -141,26 +141,26 @@ func (h *linkHandler) directClosed(att *attachment) {
 }
 
 // directInput is a keystroke frame from the channel.
-func (h *linkHandler) directInput(att *attachment, bytes []byte) {
+func (h *Handler) directInput(att *attachment, bytes []byte) {
 	if att.readOnly {
 		// A watcher's input is dropped here on this path too, as Frame drops
 		// it on the link; tmux holds the client read-only as well.
 		return
 	}
 	frame := append([]byte(nil), bytes...)
-	if !att.path.channelInput(frame, directHeld, h.inputQueue(att)) && h.release(att) {
+	if !att.path.ChannelInput(frame, directHeld, h.inputQueue(att)) && h.release(att) {
 		go h.closeAttachment(att, "direct input outran the relay")
 	}
 }
 
 // directInputOffset records where the browser's input moved to the channel.
-func (h *linkHandler) directInputOffset(m link.AttachmentPath) {
+func (h *Handler) directInputOffset(m link.AttachmentPath) {
 	if att := h.attachmentByID(m.AttachmentID); att != nil {
-		att.path.inputMoved(m.Offset, h.inputQueue(att))
+		att.path.InputMoved(m.Offset, h.inputQueue(att))
 	}
 }
 
 // inputQueue is queueInput for one attachment, as the path calls it.
-func (h *linkHandler) inputQueue(att *attachment) pathInput {
+func (h *Handler) inputQueue(att *attachment) direct.InputQueue {
 	return func(frame []byte) bool { return h.queueInput(att, frame) }
 }

@@ -1,39 +1,33 @@
-package cli
-
-// The attachments of the link: one PTY per browser connection, opened by
-// `session.attach` under the id the control plane allocated, pumped one read
-// per frame under that id, paused by the credit window, and closed by
-// `session.detach`, by the PTY ending, or by the link going away.
+package terminal
 
 import (
 	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
-	"fmt"
 	"log/slog"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
-	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 )
 
 // attach opens a PTY for the id epoch's link allocated. Opening it runs tmux
 // and takes a while, so the link may be gone by the time it is open: an id
 // belongs to the link that allocated it — the next may give it to another
 // browser — so a PTY opened for a link that is gone is closed, not streamed.
-func (h *linkHandler) attach(ctx context.Context, m link.SessionAttach, epoch uint64) {
+func (h *Handler) attach(ctx context.Context, m link.SessionAttach, epoch uint64) {
 	readOnly := m.ReadOnly
-	pty, err := h.app.Sessions.Attach(ctx, m.SessionID, m.Window, sessionsapp.Size{Cols: clampSize(m.Cols), Rows: clampSize(m.Rows)}, readOnly)
+	pty, err := h.opts.Sessions.Attach(ctx, m.SessionID, m.Window, Size(m.Cols, m.Rows), readOnly)
 	if err != nil {
-		h.fail(m.CommandID, err)
+		h.port.Fail(m.CommandID, err)
 		return
 	}
 	readCtx, cancel := context.WithCancel(context.Background())
 	att := &attachment{
-		id: m.AttachmentID, sessionID: m.SessionID, window: m.Window, pty: pty, cancel: cancel,
+		h: h, id: m.AttachmentID, sessionID: m.SessionID, window: m.Window, pty: pty, cancel: cancel,
 		flow: link.NewFlowWindow(), epoch: epoch, input: make(chan []byte, attachmentInput), readOnly: readOnly,
 		history: make(chan int, 1),
 	}
@@ -41,7 +35,7 @@ func (h *linkHandler) attach(ctx context.Context, m link.SessionAttach, epoch ui
 		// The console can ask for older turns, so the chat goes tail first.
 		att.chatOlder = make(chan int64, 1)
 	}
-	previous, held, ok := h.streams.Add(m.AttachmentID, epoch, att)
+	previous, held, ok := h.port.Streams().Add(m.AttachmentID, epoch, att)
 	if !ok {
 		cancel()
 		_ = pty.Close()
@@ -49,7 +43,7 @@ func (h *linkHandler) attach(ctx context.Context, m link.SessionAttach, epoch ui
 	}
 	// The viewport the browser sent while this attachment was still opening.
 	if early, hadEarly := held.(link.SessionResize); hadEarly {
-		_ = pty.Resize(sessionsapp.Size{Cols: clampSize(early.Cols), Rows: clampSize(early.Rows)})
+		_ = pty.Resize(Size(early.Cols, early.Rows))
 	}
 	if previous != nil {
 		previous.Stop()
@@ -74,14 +68,14 @@ const historyPace = time.Second
 // open, one at a time and at most one a `historyPace`, each with one
 // `attachment.history.page`. A read or a send that fails answers with a
 // `failed` page, so the console says so rather than show nothing to scroll.
-func (h *linkHandler) history(ctx context.Context, att *attachment) {
+func (h *Handler) history(ctx context.Context, att *attachment) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case lines := <-att.history:
 			readCtx, cancel := context.WithTimeout(ctx, historyWait)
-			text, err := h.app.Sessions.Scrollback(readCtx, att.sessionID, att.window, lines)
+			text, err := h.opts.Sessions.Scrollback(readCtx, att.sessionID, att.window, lines)
 			cancel()
 			failed := err != nil
 			if failed {
@@ -96,10 +90,10 @@ func (h *linkHandler) history(ctx context.Context, att *attachment) {
 			answer := link.AttachmentHistoryPage{
 				Type: link.TypeAttachmentHistoryPage, AttachmentID: att.id, Text: page, Truncated: truncated, Failed: failed,
 			}
-			if err := h.client.Send(answer); err != nil {
+			if err := h.port.Send(answer); err != nil {
 				h.logger.Debug("could not send the session's scrollback", slog.String("session", att.sessionID), slog.Any("error", err))
 				answer.Text, answer.Truncated, answer.Failed = "", false, true
-				_ = h.client.Send(answer)
+				_ = h.port.Send(answer)
 			}
 			select {
 			case <-ctx.Done():
@@ -155,11 +149,11 @@ func jsonSize(s string) int {
 // view while the attachment is open, as `attachment.chat`. It rides the
 // control queue, so a full one holds the batch for the next check rather
 // than dropping it. An agent with no transcript to follow sends nothing.
-func (h *linkHandler) chat(ctx context.Context, att *attachment) {
-	err := h.app.Conversations.FollowChat(ctx, att.sessionID, link.ChatEntryMaxBytes, link.ChatBatchMaxEntries, link.ChatCommandsMax, att.chatOlder, func(batch sessionsapp.ChatBatch) error {
-		return h.client.Send(attachmentChat(att.id, batch))
+func (h *Handler) chat(ctx context.Context, att *attachment) {
+	err := h.opts.Conversations.FollowChat(ctx, att.sessionID, link.ChatEntryMaxBytes, link.ChatBatchMaxEntries, link.ChatCommandsMax, att.chatOlder, func(batch app.ChatBatch) error {
+		return h.port.Send(attachmentChat(att.id, batch))
 	})
-	if err != nil && !errors.Is(err, sessionsapp.ErrNoChat) {
+	if err != nil && !errors.Is(err, app.ErrNoChat) {
 		h.logger.Debug("could not follow the session's transcript", slog.String("session", att.sessionID), slog.Any("error", err))
 	}
 }
@@ -169,7 +163,7 @@ func (h *linkHandler) chat(ctx context.Context, att *attachment) {
 // reset with no entries, and a nil slice would go as `null`, which the
 // control plane refuses, so the console would never learn the chat is there
 // and would show the terminal until the agent's first line.
-func attachmentChat(id uint32, batch sessionsapp.ChatBatch) link.AttachmentChat {
+func attachmentChat(id uint32, batch app.ChatBatch) link.AttachmentChat {
 	entries := batch.Entries
 	if entries == nil {
 		entries = []string{}
@@ -210,11 +204,11 @@ func classifyTerminalInput(frame []byte) (human, submitted bool) {
 	return true, bytes.ContainsAny(stripped, "\r\n")
 }
 
-// noteInteraction reports throttled human terminal keystrokes as
-// `session.interacted` so both direct WebRTC and relay attachments reset the
-// backend idle clock without amplifying log writes.
-func (h *linkHandler) noteInteraction(sessionID string, frame []byte) {
-	if h.reporter == nil {
+// noteInteraction reports throttled human terminal keystrokes through
+// Interacted, so both direct WebRTC and relay attachments reset the backend
+// idle clock without amplifying log writes.
+func (h *Handler) noteInteraction(sessionID string, frame []byte) {
+	if h.opts.Interacted == nil {
 		return
 	}
 	human, submitted := classifyTerminalInput(frame)
@@ -243,13 +237,13 @@ func (h *linkHandler) noteInteraction(sessionID string, frame []byte) {
 		}
 	}
 	h.mu.Unlock()
-	h.reporter.Append(sessionID, "session.interacted", map[string]any{"source": "terminal"})
+	h.opts.Interacted(sessionID)
 }
 
 // inputPump is the one goroutine writing an attachment's keystrokes to its
 // PTY. Closing the PTY — detach, the link going, a stalled queue — unblocks
 // a write stuck on it, and the attachment's context ends the loop.
-func (h *linkHandler) inputPump(ctx context.Context, att *attachment) {
+func (h *Handler) inputPump(ctx context.Context, att *attachment) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -264,8 +258,8 @@ func (h *linkHandler) inputPump(ctx context.Context, att *attachment) {
 }
 
 // pump is the one goroutine reading an attachment's PTY: one read, one frame.
-func (h *linkHandler) pump(ctx context.Context, att *attachment) {
-	buf := make([]byte, ptyRead)
+func (h *Handler) pump(ctx context.Context, att *attachment) {
+	buf := make([]byte, ReadBuffer)
 	for {
 		// Flow control: the read waits while the browser's window is spent,
 		// so tmux's own buffer, not this process, holds a runaway pane.
@@ -299,68 +293,64 @@ func (h *linkHandler) pump(ctx context.Context, att *attachment) {
 	}
 	// The PTY ended on its own — the window closed, or tmux went — so the id
 	// is free and the control plane is told.
-	h.streams.Release(att.id, att)
+	h.port.Streams().Release(att.id, att)
 	// Its context ends with it, or inputPump, waiting on it, never returns.
 	att.stop()
-	_ = h.client.Send(link.AttachmentClosed{Type: "attachment.closed", AttachmentID: att.id, Reason: "pty closed"})
+	_ = h.port.Send(link.AttachmentClosed{Type: link.TypeAttachmentClosed, AttachmentID: att.id, Reason: "pty closed"})
 }
 
 // input is the control plane's own path for a window nobody is watching: the
 // bytes are typed through tmux. An attached browser's keystrokes never come
 // this way — they are binary frames under the attachment id (see Frame).
-func (h *linkHandler) input(ctx context.Context, m link.SessionInput) {
+func (h *Handler) input(ctx context.Context, m link.SessionInput) {
 	data, err := base64.StdEncoding.DecodeString(m.Data)
 	if err != nil || len(data) == 0 {
 		return
 	}
-	if err := h.app.Sessions.Send(ctx, m.SessionID, m.Window, string(data)); err != nil {
-		h.fail(m.CommandID, err)
+	if err := h.opts.Sessions.Send(ctx, m.SessionID, m.Window, string(data)); err != nil {
+		h.port.Fail(m.CommandID, err)
 	}
 }
 
-// resize sizes an open attachment's PTY, and reports whether there was one.
 // holdResize keeps a viewport for an attachment that is still being opened,
 // so the attach can apply it as soon as it exists. Only the newest is kept:
 // the browser resends on every change, and what the pane needs is the latest.
-func (h *linkHandler) holdResize(m link.SessionResize) {
-	h.streams.Hold(m.AttachmentID, m)
+func (h *Handler) holdResize(m link.SessionResize) {
+	h.port.Streams().Hold(m.AttachmentID, m)
 }
 
-func (h *linkHandler) resize(m link.SessionResize) bool {
+// resize sizes an open attachment's PTY, and reports whether there was one.
+func (h *Handler) resize(m link.SessionResize) bool {
 	att := h.attachmentByID(m.AttachmentID)
 	if att == nil {
 		return false
 	}
-	_ = att.pty.Resize(sessionsapp.Size{Cols: clampSize(m.Cols), Rows: clampSize(m.Rows)})
+	_ = att.pty.Resize(Size(m.Cols, m.Rows))
 	return true
 }
 
 // release takes att out of the table if it is still there, and reports
 // whether it was — so only one caller goes on to close it.
-func (h *linkHandler) release(att *attachment) bool {
-	return h.streams.Release(att.id, att)
+func (h *Handler) release(att *attachment) bool {
+	return h.port.Streams().Release(att.id, att)
 }
 
 // closeAttachment ends an attachment the host gave up on and tells the
 // control plane, which frees the id.
-func (h *linkHandler) closeAttachment(att *attachment, reason string) {
+func (h *Handler) closeAttachment(att *attachment, reason string) {
 	att.stop()
-	_ = h.client.Send(link.AttachmentClosed{Type: "attachment.closed", AttachmentID: att.id, Reason: reason})
+	_ = h.port.Send(link.AttachmentClosed{Type: link.TypeAttachmentClosed, AttachmentID: att.id, Reason: reason})
 }
 
-func (h *linkHandler) detach(id uint32) {
-	if st, ok := h.streams.Take(id, isAttachment); ok {
+func (h *Handler) detach(id uint32) {
+	if st, ok := h.port.Streams().Take(id, isAttachment); ok {
 		st.(*attachment).stop()
 	}
 }
 
-func (h *linkHandler) attachmentByID(id uint32) *attachment {
-	att, _ := h.streams.Get(id).(*attachment)
+func (h *Handler) attachmentByID(id uint32) *attachment {
+	att, _ := h.port.Streams().Get(id).(*attachment)
 	return att
 }
 
 func isAttachment(st link.Stream) bool { _, ok := st.(*attachment); return ok }
-
-// Attachment ids are printed in logs as hex, for a person matching them to
-// the control plane's; nothing parses them back.
-func (att *attachment) String() string { return fmt.Sprintf("attachment#%08x", att.id) }

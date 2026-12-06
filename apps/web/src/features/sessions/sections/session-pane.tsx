@@ -2,6 +2,7 @@ import type { SessionEntity } from '@oppenheimer/frontend-consumer';
 import { useSessionOpening, useSuspenseSession } from '@oppenheimer/frontend-consumer/react';
 import { useDeploymentCapabilities, useFeatureFlag } from '@oppenheimer/frontend-core/react';
 import { ErrorAlert, PageBar } from '@oppenheimer/frontend-web';
+import { isCodingAgentId } from '@oppenheimer/shared/agents';
 import { Link } from '@tanstack/react-router';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +21,7 @@ import { useClearUnreadOnOpen } from '../hooks/use-session-unread';
 import { DEFAULT_SESSION_VIEW, type PaneReading, type SessionView } from '../lib/chat-blocks';
 import { createFileHandOff } from '../lib/file-hand-off';
 import type { PreviewTab } from '../lib/preview-open';
+import { SessionAgentMissing } from './session-agent-missing';
 import { SessionBar } from './session-bar';
 import { SessionChat } from './session-chat';
 import { SessionCloud } from './session-cloud';
@@ -313,8 +315,19 @@ export function SessionPane({
           (`SessionsConsole.dc.html`): a row, so the terminal keeps the width
           the pane leaves it. */}
       <div className="flex min-h-0 flex-1">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-term-bg">
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-term-bg">
           {terminal(session, reading, statusItems)}
+          {/* The agent's terminal says, in plain text, that its agent is not
+              on the host and waits for it; this says it over the terminal,
+              with Install, until the agent starts. */}
+          {session.hostId && isCodingAgentId(session.agent) && session.agent !== 'shell' ? (
+            <SessionAgentMissing
+              sessionId={session.id}
+              hostId={session.hostId}
+              agent={session.agent}
+              {...(sideOffered ? { onShowSide: () => preview.toggle(true) } : {})}
+            />
+          ) : null}
         </div>
         {sideOffered && side ? (
           <PreviewFrame phase={preview.phase} onTransitionEnd={preview.onTransitionEnd}>

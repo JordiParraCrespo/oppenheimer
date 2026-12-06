@@ -127,7 +127,7 @@ describe('SessionRowMenu', () => {
     expect(onMove).toHaveBeenCalledWith('p2');
   });
 
-  it("keeps the reader's marks under Notifications & read, and each one there acts", () => {
+  it("puts the reader's marks on the first level, one click each", () => {
     const onUnreadChange = vi.fn();
     const onMutedChange = vi.fn();
     render(
@@ -150,16 +150,9 @@ describe('SessionRowMenu', () => {
         currentProjectId={null}
       />,
     );
-    // Not on the first level: that is the point of the pane.
-    expect(screen.queryByText('sessions.sidebar.markUnread')).toBeNull();
-    expect(screen.queryByText('sessions.sidebar.unmute')).toBeNull();
-
-    fireEvent.click(screen.getByText('sessions.sidebar.notifyTitle'));
+    // A regression back to a pane would need a click on its title first.
     fireEvent.click(screen.getByText('sessions.sidebar.unmute'));
     expect(onMutedChange).toHaveBeenCalledWith(false);
-
-    // A pick closes the menu, so it opens on the first level again.
-    fireEvent.click(screen.getByText('sessions.sidebar.notifyTitle'));
     fireEvent.click(screen.getByText('sessions.sidebar.markUnread'));
     expect(onUnreadChange).toHaveBeenCalledWith(true);
   });

@@ -1,13 +1,13 @@
-package cli
+package direct
 
 import (
 	"context"
 	"sync"
 )
 
-// The path an attachment's bytes take: the link, or a direct data channel to
-// its browser. attachmentPath owns every rule about
-// it, under one lock, so the link handler only hands it bytes and events:
+// Path is the path an attachment's bytes take: the link, or a direct data
+// channel to its browser. It owns every rule about it, under one lock, so the
+// link handler only hands it bytes and events:
 //
 //	onLink ──offer──▶ negotiating ──opened──▶ onChannel
 //	                       │                      │
@@ -19,33 +19,14 @@ import (
 // relay: channel keystrokes are held until the link has delivered that many,
 // so the PTY sees them in the order they were typed. A fallback is final:
 // the attachment stays on the link, and late channel input is dropped.
-
-type pathMode int
-
-const (
-	pathOnLink pathMode = iota
-	pathNegotiating
-	pathOnChannel
-	pathFellBack
-)
-
-// pathChannel is the direct channel as the path uses it (*direct.Channel).
-type pathChannel interface {
-	Send(ctx context.Context, bytes []byte) error
-	Close()
-}
-
-// pathInput hands one keystroke frame to the PTY's queue and reports whether
-// it took it. The path calls it with its lock held, which is what orders the
-// two paths' keystrokes; it must not block.
-type pathInput func(frame []byte) bool
-
-type attachmentPath struct {
+//
+// The zero Path is an attachment on the link.
+type Path struct {
 	mu   sync.Mutex
 	mode pathMode
 	// peer is the negotiated channel, open or not, so closing the attachment
 	// abandons a negotiation too.
-	peer pathChannel
+	peer PathChannel
 	// outBytes is every PTY byte handed to the link.
 	outBytes uint64
 	// inBytes is every keystroke byte the link delivered.
@@ -59,9 +40,31 @@ type attachmentPath struct {
 	heldBytes int
 }
 
-// offer starts a negotiation, and reports whether this attachment may have
+type pathMode int
+
+const (
+	pathOnLink pathMode = iota
+	pathNegotiating
+	pathOnChannel
+	pathFellBack
+)
+
+// PathChannel is the direct channel as a Path uses it.
+type PathChannel interface {
+	Send(ctx context.Context, bytes []byte) error
+	Close()
+}
+
+var _ PathChannel = (*Channel)(nil)
+
+// InputQueue hands one keystroke frame to the PTY's queue and reports whether
+// it took it. The Path calls it with its lock held, which is what orders the
+// two paths' keystrokes; it must not block.
+type InputQueue func(frame []byte) bool
+
+// Offer starts a negotiation, and reports whether this attachment may have
 // one: only the first offer, on the link, may.
-func (p *attachmentPath) offer() bool {
+func (p *Path) Offer() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.mode != pathOnLink {
@@ -71,9 +74,9 @@ func (p *attachmentPath) offer() bool {
 	return true
 }
 
-// negotiated keeps the peer an answer produced, and reports whether the path
+// Negotiated keeps the peer an answer produced, and reports whether the path
 // still wants it; one that ended meanwhile does not, and the caller closes it.
-func (p *attachmentPath) negotiated(peer pathChannel) bool {
+func (p *Path) Negotiated(peer PathChannel) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.mode != pathNegotiating {
@@ -83,8 +86,8 @@ func (p *attachmentPath) negotiated(peer pathChannel) bool {
 	return true
 }
 
-// opened moves the output to ch, and returns the output offset.
-func (p *attachmentPath) opened(ch pathChannel) (uint64, bool) {
+// Opened moves the output to ch, and returns the output offset.
+func (p *Path) Opened(ch PathChannel) (uint64, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.mode != pathNegotiating {
@@ -94,10 +97,10 @@ func (p *attachmentPath) opened(ch pathChannel) (uint64, bool) {
 	return p.outBytes, true
 }
 
-// closed records that the channel is gone. The attachment is on the link for
+// Closed records that the channel is gone. The attachment is on the link for
 // good; carried says whether the channel had been carrying output, whose
 // screen may now be missing bytes.
-func (p *attachmentPath) closed() (carried bool) {
+func (p *Path) Closed() (carried bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	carried = p.mode == pathOnChannel
@@ -107,10 +110,10 @@ func (p *attachmentPath) closed() (carried bool) {
 	return carried
 }
 
-// output says where one PTY read goes: the channel, or nil for the link, in
+// Output says where one PTY read goes: the channel, or nil for the link, in
 // which case it is counted into the output offset. The count and the choice
 // are taken together, so a counted byte is a byte that went to the link.
-func (p *attachmentPath) output(bytes []byte) pathChannel {
+func (p *Path) Output(bytes []byte) PathChannel {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.mode == pathOnChannel && p.peer != nil {
@@ -120,9 +123,9 @@ func (p *attachmentPath) output(bytes []byte) pathChannel {
 	return nil
 }
 
-// linkInput is a keystroke frame from the link: queued with the count it
+// LinkInput is a keystroke frame from the link: queued with the count it
 // advances, then any channel input that count has caught up to, after it.
-func (p *attachmentPath) linkInput(frame []byte, queue pathInput) {
+func (p *Path) LinkInput(frame []byte, queue InputQueue) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.inBytes += uint64(len(frame))
@@ -131,11 +134,11 @@ func (p *attachmentPath) linkInput(frame []byte, queue pathInput) {
 	}
 }
 
-// channelInput is a keystroke frame from the channel. It is queued only after
+// ChannelInput is a keystroke frame from the channel. It is queued only after
 // every byte the browser sent on the relay before switching; until then it
 // waits, up to limit bytes. It reports false when it would exceed that: a
 // browser whose offset never comes is not worth waiting for.
-func (p *attachmentPath) channelInput(frame []byte, limit int, queue pathInput) bool {
+func (p *Path) ChannelInput(frame []byte, limit int, queue InputQueue) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	switch {
@@ -152,9 +155,9 @@ func (p *attachmentPath) channelInput(frame []byte, limit int, queue pathInput) 
 	return true
 }
 
-// inputMoved records where the browser's input moved to the channel, and
+// InputMoved records where the browser's input moved to the channel, and
 // queues whatever was held for it once the link has caught up.
-func (p *attachmentPath) inputMoved(offset uint64, queue pathInput) {
+func (p *Path) InputMoved(offset uint64, queue InputQueue) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.mode == pathFellBack {
@@ -164,8 +167,8 @@ func (p *attachmentPath) inputMoved(offset uint64, queue pathInput) {
 	p.releaseHeld(queue)
 }
 
-// close abandons the channel, open or still negotiating, with the attachment.
-func (p *attachmentPath) close() {
+// Close abandons the channel, open or still negotiating, with the attachment.
+func (p *Path) Close() {
 	p.mu.Lock()
 	peer := p.peer
 	p.peer = nil
@@ -175,13 +178,13 @@ func (p *attachmentPath) close() {
 	}
 }
 
-func (p *attachmentPath) inputReached() bool {
+func (p *Path) inputReached() bool {
 	return p.inputKnown && p.inBytes >= p.inputOffset
 }
 
 // releaseHeld queues the held channel input once the link has delivered
 // everything before the browser's switch. Called with mu held.
-func (p *attachmentPath) releaseHeld(queue pathInput) {
+func (p *Path) releaseHeld(queue InputQueue) {
 	if !p.inputReached() || len(p.held) == 0 {
 		return
 	}

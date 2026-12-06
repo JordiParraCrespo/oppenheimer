@@ -311,5 +311,11 @@
       "failed": "No se han podido listar las carpetas de este host.",
       "hostFallback": "el host"
     }
+  },
+  "selection": {
+    "selectAll": "Seleccionar todos",
+    "selectNone": "No seleccionar ninguno",
+    "delete": "Eliminar seleccionados",
+    "clear": "Quitar selección"
   }
 }

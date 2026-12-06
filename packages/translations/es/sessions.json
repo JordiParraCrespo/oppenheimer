@@ -37,6 +37,7 @@
       "agent": {
         "label": "Iniciar {{agent}}",
         "doing": "Lanzando en tmux…",
+        "doingCloud": "Iniciando en la nube…",
         "done": "Listo",
         "shell": "Iniciar shell"
       }
@@ -272,7 +273,6 @@
     "mute": "Silenciar notificaciones",
     "unmute": "Activar notificaciones",
     "mutedLabel": "Notificaciones silenciadas",
-    "notifyTitle": "Notificaciones y lectura",
     "hide": "Ocultar",
     "show": "Mostrar",
     "hidden": "Oculta",
@@ -872,7 +872,7 @@
     },
     "antigravity": {
       "eyebrow": "Nube de Antigravity",
-      "statusSource": "Antigravity la ejecuta en los Remote Agents de Google, en el proyecto remoto que lleva el nombre del proyecto de esta sesión. Síguela allí; este estado solo dice si empezó.",
+      "statusSource": "Se ejecuta en los Remote Agents de Google. Este estado solo muestra si empezó.",
       "open": "Abrir Antigravity",
       "teleport": "Para seguirla en una terminal, ejecuta esto en el host que la inició:"
     }
@@ -942,5 +942,18 @@
       "closeRight": "Cerrar pestañas a la derecha",
       "closeAll": "Cerrar todas las pestañas"
     }
+  },
+  "agentMissing": {
+    "title": "{{agent}} no está instalado en {{host}}",
+    "description": "Tu sesión está lista y esperando. Instala {{agent}} en el host y se iniciará aquí solo, con tus ajustes y tu primera tarea.",
+    "descriptionManual": "Tu sesión está lista y esperando. Instala {{agent}} en el host como indica su propia documentación, y se iniciará aquí solo, con tus ajustes y tu primera tarea.",
+    "install": "Instalar {{agent}}",
+    "openTerminal": "Abrir terminal",
+    "lead": "O ejecuta esto en cualquier terminal del host:",
+    "copy": "Copiar comando",
+    "copied": "Copiado",
+    "waiting": "Esperando a {{agent}}. Se iniciará aquí en cuanto esté instalado.",
+    "installing": "Instalando en la terminal de al lado. {{agent}} se iniciará aquí cuando termine.",
+    "openFailed": "No se abrió la terminal para instalar"
   }
 }

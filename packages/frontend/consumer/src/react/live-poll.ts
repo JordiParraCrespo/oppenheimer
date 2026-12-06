@@ -138,6 +138,14 @@ export const LIVE_POLL = {
    * announces none of those measurements.
    */
   analytics: { interval: 60_000, inBackground: false },
+  /**
+   * A session's windows while its agent is not installed on its host, so the
+   * pane that says how to install it gives way to the agent within seconds
+   * of an install. Each read asks the host, which looks the agent up. In the
+   * background too: a reader installs in another window and comes back. The
+   * workspace stream carries no window, so it never stands this poll down.
+   */
+  agentInstall: { interval: 3000, inBackground: true },
 } as const;
 
 export type LivePollKind = keyof typeof LIVE_POLL;

@@ -7,11 +7,13 @@ import (
 	desktoplink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/adapters/linkhandler"
 	deviceslink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/adapters/linkhandler"
 	devdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/domain"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/direct"
 	hostlink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	portslink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
 	sessionslink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/linkhandler"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/terminal"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram"
 	tglink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp"
@@ -43,6 +45,25 @@ func (h *linkHandler) route(r link.Route) {
 	h.routes = append(h.routes, r)
 }
 
+// startTerminal routes the sessions' terminals: the attachments the relay
+// opens, their input and output, and the direct path beside the link, which
+// answerer, when not nil, offers.
+func (h *linkHandler) startTerminal(answerer *direct.Answerer) {
+	h.route(terminal.New(terminal.Options{
+		Sessions: h.app.Sessions, Conversations: h.app.Conversations, Answerer: answerer,
+		Interacted: h.interacted, Logger: h.logger,
+	}, linkPort{h}))
+}
+
+// interacted reports a person typing into a session's terminal as
+// `session.interacted`, which resets the control plane's idle clock.
+func (h *linkHandler) interacted(sessionID string) {
+	if h.reporter == nil {
+		return
+	}
+	h.reporter.Append(sessionID, "session.interacted", map[string]any{"source": "terminal"})
+}
+
 // startHost routes the host's own commands (programs, the screen, a
 // browser, the switches, the folder picker) to the host service.
 func (h *linkHandler) startHost() {
@@ -50,7 +71,8 @@ func (h *linkHandler) startHost() {
 }
 
 // startSessionReads routes the session commands that read or ask and answer
-// once (a conversation's page, a checkout's changes, a cloud reply).
+// once (a conversation's page, a checkout's changes, a cloud reply, a bot's
+// drive of a terminal, which the host's exec policy allows or refuses).
 func (h *linkHandler) startSessionReads() {
 	var replier sessionslink.CloudReplier = cloud.Replier{}
 	if h.app.CloudReplies != nil {
@@ -58,6 +80,7 @@ func (h *linkHandler) startSessionReads() {
 	}
 	h.route(sessionslink.New(sessionslink.Options{
 		Sessions: h.app.Sessions, Conversations: h.app.Conversations, Replier: replier,
+		Drivable: func() error { return h.app.Host.TerminalDrivable() },
 	}, linkPort{h}))
 }
 

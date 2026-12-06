@@ -23,6 +23,21 @@ func (s *Service) ExecPolicy() (domain.ExecPolicy, error) {
 	return policy.Normalized(), nil
 }
 
+// TerminalDrivable is whether the host lets a bot drive a blank terminal
+// (`terminal.drive`): a shell runs anything, so only `full` does. The policy
+// is read from disk, as Exec reads it.
+func (s *Service) TerminalDrivable() error {
+	policy, err := s.ExecPolicy()
+	if err != nil {
+		return err
+	}
+	if policy.Mode != domain.ExecFull {
+		return domain.ErrTerminalNeedsFull.WithDetail(
+			"this host's exec mode is %s; the person on this host can allow it with `runner exec mode full`", policy.Mode)
+	}
+	return nil
+}
+
 // SetExecPolicy saves what the host lets bots run, for `runner exec`.
 func (s *Service) SetExecPolicy(policy domain.ExecPolicy) error {
 	if s.policies == nil {

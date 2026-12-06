@@ -312,6 +312,12 @@
         "failed": "No se han podido listar las carpetas de este host.",
         "hostFallback": "el host"
       }
+    },
+    "selection": {
+      "selectAll": "Seleccionar todos",
+      "selectNone": "No seleccionar ninguno",
+      "delete": "Eliminar seleccionados",
+      "clear": "Quitar selección"
     }
   },
   "validation": {
@@ -737,7 +743,7 @@
         "SESS_010": "El entorno de Codex elegido no está en esta cuenta de ChatGPT.",
         "SESS_019": "Sin sesión en claude.ai. Ejecuta claude auth login en el host.",
         "SESS_022": "Sin sesión en ChatGPT. Ejecuta codex login en el host.",
-        "SESS_024": "Antigravity no pudo iniciar la conversación en la nube de Google.",
+        "SESS_024": "Antigravity no pudo iniciar la conversación en la nube de Google. Ejecuta agy en el host para ver por qué y vuelve a intentarlo.",
         "SESS_025": "Antigravity no tiene sesión en Google. Ejecuta agy en el host e inicia sesión con una cuenta de Google AI Pro o Ultra."
       },
       "help": {
@@ -983,11 +989,7 @@
       "count_one": "{{count}} seleccionado",
       "count_other": "{{count}} seleccionados",
       "count_many": "{{count}} seleccionados",
-      "selectOne": "Seleccionar {{name}}",
-      "selectAll": "Seleccionar todos",
-      "selectNone": "No seleccionar ninguno",
-      "delete": "Eliminar seleccionados",
-      "clear": "Quitar selección"
+      "selectOne": "Seleccionar {{name}}"
     },
     "deleteProjects": {
       "title_one": "¿Eliminar {{count}} proyecto?",
@@ -1041,6 +1043,7 @@
         "agent": {
           "label": "Iniciar {{agent}}",
           "doing": "Lanzando en tmux…",
+          "doingCloud": "Iniciando en la nube…",
           "done": "Listo",
           "shell": "Iniciar shell"
         }
@@ -1276,7 +1279,6 @@
       "mute": "Silenciar notificaciones",
       "unmute": "Activar notificaciones",
       "mutedLabel": "Notificaciones silenciadas",
-      "notifyTitle": "Notificaciones y lectura",
       "hide": "Ocultar",
       "show": "Mostrar",
       "hidden": "Oculta",
@@ -1876,7 +1878,7 @@
       },
       "antigravity": {
         "eyebrow": "Nube de Antigravity",
-        "statusSource": "Antigravity la ejecuta en los Remote Agents de Google, en el proyecto remoto que lleva el nombre del proyecto de esta sesión. Síguela allí; este estado solo dice si empezó.",
+        "statusSource": "Se ejecuta en los Remote Agents de Google. Este estado solo muestra si empezó.",
         "open": "Abrir Antigravity",
         "teleport": "Para seguirla en una terminal, ejecuta esto en el host que la inició:"
       }
@@ -1946,6 +1948,19 @@
         "closeRight": "Cerrar pestañas a la derecha",
         "closeAll": "Cerrar todas las pestañas"
       }
+    },
+    "agentMissing": {
+      "title": "{{agent}} no está instalado en {{host}}",
+      "description": "Tu sesión está lista y esperando. Instala {{agent}} en el host y se iniciará aquí solo, con tus ajustes y tu primera tarea.",
+      "descriptionManual": "Tu sesión está lista y esperando. Instala {{agent}} en el host como indica su propia documentación, y se iniciará aquí solo, con tus ajustes y tu primera tarea.",
+      "install": "Instalar {{agent}}",
+      "openTerminal": "Abrir terminal",
+      "lead": "O ejecuta esto en cualquier terminal del host:",
+      "copy": "Copiar comando",
+      "copied": "Copiado",
+      "waiting": "Esperando a {{agent}}. Se iniciará aquí en cuanto esté instalado.",
+      "installing": "Instalando en la terminal de al lado. {{agent}} se iniciará aquí cuando termine.",
+      "openFailed": "No se abrió la terminal para instalar"
     }
   },
   "bots": {
@@ -4510,6 +4525,9 @@
       "body_many": "Su turno terminó hace más de {{count}} minutos y espera desde entonces. Responde aquí para ver lo que hizo y darle el siguiente paso, o abre la sesión.",
       "reply": "Responder aquí",
       "hideReply": "Ocultar respuesta",
+      "mute": "Silenciar sesión",
+      "muteFailed": "“{{name}}” no se ha silenciado. Vuelve a silenciarla desde su tarjeta o su menú en la barra lateral.",
+      "unmuteFailed": "“{{name}}” sigue silenciada. Quita el silencio desde su menú en la barra lateral.",
       "chat": "{{name}}, en directo"
     },
     "notice": {
@@ -4572,7 +4590,8 @@
       "deletedBot": "Un bot eliminado",
       "html": "Página",
       "markdown": "Documento",
-      "shared": "Compartida"
+      "shared": "Compartida",
+      "deleteOne": "Eliminar «{{title}}»"
     },
     "page": {
       "back": "Artefactos",
@@ -4623,6 +4642,43 @@
       "failed": "No se ha podido crear el enlace. Inténtalo de nuevo.",
       "stopFailed": "No se ha podido dejar de compartir. Inténtalo de nuevo.",
       "youMark": "(tú)"
+    },
+    "filters": {
+      "search": "Buscar artefactos",
+      "bot": "Bot",
+      "allBots": "Todos los bots",
+      "kind": "Tipo",
+      "allKinds": "Todos los tipos",
+      "pages": "Páginas",
+      "documents": "Documentos",
+      "sharing": "Compartir",
+      "anySharing": "Compartidos o no",
+      "shared": "Compartidos",
+      "private": "Solo tú",
+      "clear": "Quitar filtros",
+      "noMatchTitle": "Ningún artefacto coincide",
+      "noMatch": "Nada encaja con estos filtros. Quítalos para ver todos los artefactos."
+    },
+    "selection": {
+      "label": "Artefactos seleccionados",
+      "count_one": "{{count}} seleccionado",
+      "count_other": "{{count}} seleccionados",
+      "count_many": "{{count}} seleccionados",
+      "selectOne": "Seleccionar «{{title}}»"
+    },
+    "deleteMany": {
+      "title_one": "¿Eliminar {{count}} artefacto?",
+      "title_other": "¿Eliminar {{count}} artefactos?",
+      "title_many": "¿Eliminar {{count}} artefactos?",
+      "description_one": "La página se quita de Artefactos. No se puede recuperar; su bot puede volver a publicarla.",
+      "description_other": "Las páginas se quitan de Artefactos. No se pueden recuperar; sus bots pueden volver a publicarlas.",
+      "description_many": "Las páginas se quitan de Artefactos. No se pueden recuperar; sus bots pueden volver a publicarlas.",
+      "confirm_one": "Eliminar artefacto",
+      "confirm_other": "Eliminar {{count}} artefactos",
+      "confirm_many": "Eliminar {{count}} artefactos",
+      "partial_one": "{{count}} artefacto no se ha eliminado",
+      "partial_other": "{{count}} artefactos no se han eliminado",
+      "partial_many": "{{count}} artefactos no se han eliminado"
     }
   },
   "analytics": {
@@ -5631,6 +5687,8 @@
     "sessionsHidden": "{{n}} sesiones ocultas. Muestra las sesiones ocultas desde el menú de filtros.",
     "sessionsShown": "{{n}} sesiones mostradas.",
     "sessionsMoved": "{{n}} sesiones se han movido a {{project}}.",
+    "sessionMuted": "“{{name}}” silenciada. La bandeja de entrada ya no la muestra cuando está inactiva.",
+    "undoMute": "Deshacer",
     "projectCreated": "Se ha creado «{{name}}».",
     "projectSaved": "Se ha guardado «{{name}}».",
     "projectDeleted": "Se ha eliminado «{{name}}».",
@@ -5663,6 +5721,7 @@
     "botDeleted": "Se ha eliminado «{{name}}».",
     "inboxStillWaiting": "Marcado como hecho. El agente sigue esperando tu respuesta.",
     "inboxStillWaitingSome": "Marcado como hecho. {{count}} agentes siguen esperando tu respuesta.",
-    "artifactDeleted": "Se ha eliminado «{{name}}»."
+    "artifactDeleted": "Se ha eliminado «{{name}}».",
+    "artifactsDeleted": "{{n}} artefactos eliminados."
   }
 }

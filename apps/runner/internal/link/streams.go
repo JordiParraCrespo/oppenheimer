@@ -11,6 +11,14 @@ type Stream interface {
 	Stop()
 }
 
+// FrameSink is a stream that takes the relay's binary frames under its id
+// itself, as a Tunnel does, so the dispatcher needs no stream's concrete type.
+type FrameSink interface {
+	Frame(bytes []byte)
+}
+
+var _ FrameSink = (*Tunnel)(nil)
+
 // Streams is the host's open attachments, by id, and the link they belong
 // to. An attachment id belongs to the link that allocated it: one opened for
 // a link that dropped meanwhile is refused, and a drop takes every open one
@@ -158,6 +166,14 @@ func (s *Streams) Get(id uint32) Stream {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.open[id]
+}
+
+// Credit hands the relay's credit to the stream open under id, whatever its
+// kind: every stream in the table is paced by the same message.
+func (s *Streams) Credit(id uint32, bytes int) {
+	if st := s.Get(id); st != nil {
+		st.Credit(bytes)
+	}
 }
 
 // Take takes the stream under id out of the table and answers it, when it is
