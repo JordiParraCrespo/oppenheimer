@@ -87,12 +87,19 @@ test('a just-requested session is not unattended yet, and has its idle check sta
   const id = await createSession(api, runner.hostId, installationId, { agent: 'shell' });
   const read = await session(id);
   expect(read).toMatchObject({ muted: false, unattended: null });
-  const [job] = await query<{ availableAt: Date; payload: { activitySeq: number } }>(
-    `SELECT "availableAt", payload FROM outbox_message
-      WHERE topic = 'session-idle-checks' AND "aggregateId" = $1`,
-    [id],
-  );
-  expect(job, 'an idle check for the request').toBeDefined();
+  // The check is staged by a handler of the request's domain event, which the
+  // outbox relay delivers after the request has answered: under a full suite
+  // that lands after a single read, so the read waits for it.
+  const staged = () =>
+    query<{ availableAt: Date; payload: { activitySeq: number } }>(
+      `SELECT "availableAt", payload FROM outbox_message
+        WHERE topic = 'session-idle-checks' AND "aggregateId" = $1`,
+      [id],
+    );
+  await expect
+    .poll(async () => (await staged()).length, { message: 'an idle check for the request' })
+    .toBe(1);
+  const [job] = await staged();
   expect(job.payload.activitySeq).toBe(1);
   expect(new Date(job.availableAt).getTime()).toBeGreaterThan(Date.now() + 8 * 60_000);
 });
