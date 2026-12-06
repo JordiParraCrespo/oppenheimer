@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
 import type { ArtifactEntity, ArtifactSummary } from '../../modules/artifacts/artifact.entity';
 import { artifactsKeys } from '../artifacts.keys';
-import { useShareArtifact } from '../artifacts.queries';
+import { useDeleteArtifactInBatch, useShareArtifact } from '../artifacts.queries';
 import { fakeKernel } from './fake-kernel';
 
 /**
@@ -30,8 +30,8 @@ const page = (updatedAt: string, shareSlug: string | null, content: string): Art
   updatedAt: new Date(updatedAt),
 });
 
-function setup(share: (id: string) => Promise<ArtifactEntity>) {
-  const app = fakeKernel({ [TOKENS.ArtifactsRepository]: { share } });
+function setup(share: (id: string) => Promise<ArtifactEntity>, more: Record<string, unknown> = {}) {
+  const app = fakeKernel({ [TOKENS.ArtifactsRepository]: { share, ...more } });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   function wrapper({ children }: { children: ReactNode }) {
     return (
@@ -79,5 +79,42 @@ describe('useShareArtifact', () => {
     expect(queryClient.getQueryData<ArtifactSummary[]>(artifactsKeys.list())?.[0]?.shareSlug).toBe(
       'new-link',
     );
+  });
+});
+
+/**
+ * A bulk delete drops each card in place and reads the list once at the end.
+ * A list read already in flight when a delete lands answers with the page
+ * still in it; were it let through, the deleted card would come back and a
+ * second delete of it would fail with a 404.
+ */
+describe('useDeleteArtifactInBatch', () => {
+  it('keeps a deleted card gone when an older list read lands after it', async () => {
+    const kept = page('2026-11-29T10:00:00Z', null, '<p>a</p>');
+    const gone = { ...page('2026-11-29T10:00:00Z', null, '<p>b</p>'), id: 'art-2' };
+    const { wrapper, queryClient } = setup(vi.fn(), {
+      delete: vi.fn().mockResolvedValue(undefined),
+    });
+    queryClient.setQueryData<ArtifactSummary[]>(artifactsKeys.list(), [kept, gone]);
+    let answer: (rows: ArtifactSummary[]) => void = () => {};
+    const staleRead = queryClient
+      .fetchQuery({
+        queryKey: artifactsKeys.list(),
+        queryFn: () =>
+          new Promise<ArtifactSummary[]>((resolve) => {
+            answer = resolve;
+          }),
+        staleTime: 0,
+      })
+      .catch(() => undefined);
+    const { result } = renderHook(() => useDeleteArtifactInBatch(), { wrapper });
+
+    await act(() => result.current.mutateAsync('art-2'));
+    answer([kept, gone]);
+    await staleRead;
+
+    expect(
+      queryClient.getQueryData<ArtifactSummary[]>(artifactsKeys.list())?.map((row) => row.id),
+    ).toEqual(['art-1']);
   });
 });

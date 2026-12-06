@@ -1,7 +1,7 @@
 'use client';
 
 import { useSuspenseQuery } from '@oppenheimer/frontend-core/react';
-import type { QueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import type { ArtifactEntity, ArtifactSummary, SharedArtifact } from '../modules/artifacts';
 import { artifactsKeys } from './artifacts.keys';
 import { useConsumerApp } from './context';
@@ -81,14 +81,41 @@ export const useUnshareArtifact = mutation<void, string>({
   },
 });
 
-/** Deletes an artifact: it leaves the list at once, and its page is forgotten. */
+/** What a delete does to the cache: the artifact leaves the list, and its page is forgotten. */
+function removeArtifact(queryClient: QueryClient, id: string): void {
+  queryClient.setQueryData<ArtifactSummary[]>(artifactsKeys.list(), (list) =>
+    list?.filter((artifact) => artifact.id !== id),
+  );
+  queryClient.removeQueries({ queryKey: artifactsKeys.detail(id) });
+}
+
+/** Deletes an artifact: it leaves the list at once, then the list is read again. */
 export const useDeleteArtifact = mutation<void, string>({
   run: (app, id) => app.artifacts.delete(id),
   update: (queryClient, _result, id) => {
-    queryClient.setQueryData<ArtifactSummary[]>(artifactsKeys.list(), (list) =>
-      list?.filter((artifact) => artifact.id !== id),
-    );
-    queryClient.removeQueries({ queryKey: artifactsKeys.detail(id) });
+    removeArtifact(queryClient, id);
     return queryClient.invalidateQueries({ queryKey: artifactsKeys.list() });
   },
 });
+
+/**
+ * Deletes one artifact of a bulk delete: it leaves the list at once, with no
+ * read of the list after each. A gallery deleting up to the workspace's 200
+ * side by side would otherwise read the list once per page and run into the
+ * API's rate limit. A list read already in flight is cancelled first, so its
+ * older answer cannot bring the card back; once the batch settles,
+ * `useRefreshArtifacts` reads the list once.
+ */
+export const useDeleteArtifactInBatch = mutation<void, string>({
+  run: (app, id) => app.artifacts.delete(id),
+  update: async (queryClient, _result, id) => {
+    await queryClient.cancelQueries({ queryKey: artifactsKeys.list() });
+    removeArtifact(queryClient, id);
+  },
+});
+
+/** Reads the artifacts list again: once, after a bulk delete settles. */
+export function useRefreshArtifacts(): () => Promise<void> {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: artifactsKeys.list() });
+}

@@ -7,6 +7,7 @@ import { InboxKindIcon } from '@/features/inbox/components/inbox-kind-icon';
 import { useInboxHold } from '@/features/inbox/hooks/use-inbox-hold';
 import { useInboxSlot } from '@/features/inbox/hooks/use-inbox-slot';
 import type { InboxCopy } from '@/features/inbox/lib/inbox-copy';
+import { InboxMuteSession } from '@/features/inbox/sections/inbox-mute-session';
 import { InboxReplyHere } from '@/features/inbox/sections/inbox-reply-here';
 
 /**
@@ -18,7 +19,8 @@ import { InboxReplyHere } from '@/features/inbox/sections/inbox-reply-here';
  * (`inboxHeld`): the session going back to work takes it off the list, not
  * from under your hands; closing the reply, Done or moving on lets go. Open
  * session goes to its page, and the item stays until the session works
- * again. The dock's Done puts it away for that turn.
+ * again. The dock's Done puts it away for that turn. Mute session keeps the
+ * session from coming back here when it sits idle (`InboxMuteSession`).
  */
 export function InboxUnattendedCard({
   item,
@@ -56,12 +58,15 @@ export function InboxUnattendedCard({
           pane: t('inbox.unattended.chat', { name: copy.sender }),
         }}
         link={
-          <Button
-            variant="secondary"
-            render={<Link to="/sessions/$sessionId" params={{ sessionId }} />}
-          >
-            {t('inbox.session.open')}
-          </Button>
+          <>
+            <Button
+              variant="secondary"
+              render={<Link to="/sessions/$sessionId" params={{ sessionId }} />}
+            >
+              {t('inbox.session.open')}
+            </Button>
+            <InboxMuteSession itemKey={item.key} session={item.session} />
+          </>
         }
         className="overflow-hidden bg-term-bg"
       />

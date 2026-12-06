@@ -264,8 +264,8 @@ describe('SessionsSidebar', () => {
   });
 
   /**
-   * Notifications & read marks every picked row at once, the right-clicked
-   * one included, rather than only the row under the pointer.
+   * Mark as unread marks every picked row at once, the right-clicked one
+   * included, rather than only the row under the pointer.
    */
   it('marks every picked row unread from the selection menu', () => {
     act(() => {
@@ -273,9 +273,6 @@ describe('SessionsSidebar', () => {
     });
     act(() => {
       fireEvent.contextMenu(screen.getByRole('button', { name: 'delta' }));
-    });
-    act(() => {
-      fireEvent.click(screen.getByRole('menuitem', { name: 'sessions.sidebar.notifyTitle' }));
     });
     act(() => {
       fireEvent.click(screen.getByRole('menuitem', { name: 'sessions.sidebar.markUnread' }));

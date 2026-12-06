@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -29,6 +30,9 @@ export class DeleteArtifactHttpController {
 
   @Delete(':id')
   @Version('1')
+  // A workspace keeps up to 200 artifacts and the gallery deletes the picked
+  // ones side by side, so every one of them fits in one window.
+  @Throttle({ default: { limit: 250, ttl: 60_000 } })
   @HttpCode(204)
   @NoPolicy('removes an artifact of the workspace the credential acts in')
   @RequireScopes('artifacts:write')
