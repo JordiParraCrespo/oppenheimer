@@ -35,7 +35,11 @@ const OTHER_READERS: { pattern: RegExp; reader: string; directory: string }[] = 
   { pattern: /_IMAGE$/, reader: 'the compose files', directory: 'docker' },
   { pattern: /^VITE_/, reader: 'the web console', directory: 'apps/web/src' },
   // oppenheimer:begin mobile
-  { pattern: /^EXPO_PUBLIC_/, reader: 'the mobile app', directory: 'apps/mobile' },
+  {
+    pattern: /^(EXPO_PUBLIC_|EXPO_OWNER$|EAS_PROJECT_ID$|MOBILE_(IOS_BUNDLE_ID|ANDROID_PACKAGE)$)/,
+    reader: 'the mobile app',
+    directory: 'apps/mobile',
+  },
   // oppenheimer:end mobile
   {
     pattern: /^SENTRY_(AUTH_TOKEN|ORG|WEB_PROJECT)$/,
