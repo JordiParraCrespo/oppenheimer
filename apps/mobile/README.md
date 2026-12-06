@@ -57,7 +57,10 @@ lints and tests `@oppenheimer/mobile`, builds the iOS app on EAS, submits the
 finished build to TestFlight, and tags `mobile-v<version>` once the upload
 succeeds. Running the workflow manually (`workflow_dispatch`) ships a fresh
 build number on TestFlight even when `version` did not change. From a local
-checkout, `pnpm --filter @oppenheimer/mobile release:ios` does the same.
+checkout, `pnpm --filter @oppenheimer/mobile release:ios` does the same: its
+`--auto-submit` submits the build that command made. To resubmit a finished
+build, name it: `pnpm --filter @oppenheimer/mobile submit:ios <build-id>`
+(never "the latest", which can be another run's build).
 
 **Once, before the first TestFlight build:**
 

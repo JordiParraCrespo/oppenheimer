@@ -11,13 +11,13 @@
     "build:dev": "pnpm dlx eas-cli@28 build --profile development",
     "build:preview": "pnpm dlx eas-cli@28 build --profile preview",
     "build:prod": "pnpm dlx eas-cli@28 build --profile production",
-    "submit:ios": "pnpm dlx eas-cli@28 submit --platform ios --profile production --latest",
+    "submit:ios": "pnpm dlx eas-cli@28 submit --platform ios --profile production --id",
     "release:ios": "pnpm dlx eas-cli@28 build --platform ios --profile production --auto-submit",
-    "lint": "biome check app/ features/ lib/ app.config.ts && tsc --noEmit",
+    "lint": "biome check app/ features/ lib/ scripts/ app.config.ts && tsc --noEmit",
     "lint:design": "oxlint -c ../../packages/frontend/design-system/mobile/oxlint.design.json app features lib",
     "test": "vitest run --passWithNoTests",
     "clean": "rm -rf .expo node_modules",
-    "postinstall": "npx tailwindcss -i ./global.css -o ./node_modules/.cache/nativewind/global.css && node -e \"if (process.env.EAS_BUILD === 'true') require('node:child_process').execFileSync('pnpm', ['--dir', '../..', 'exec', 'turbo', 'run', 'build', '--filter=@oppenheimer/mobile^...'], { stdio: 'inherit' })\"",
+    "postinstall": "npx tailwindcss -i ./global.css -o ./node_modules/.cache/nativewind/global.css && node scripts/eas-postinstall.mjs",
     "arch": "depcruise app features lib --config .dependency-cruiser.cjs"
   },
   "dependencies": {

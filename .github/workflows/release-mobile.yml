@@ -52,16 +52,7 @@ jobs:
         if: steps.release.outputs.skip != 'true'
         env:
           APPLE_ASC_APP_ID: ${{ vars.APPLE_ASC_APP_ID }}
-        run: |
-          node -e '
-            const fs = require("node:fs");
-            const eas = JSON.parse(fs.readFileSync("apps/mobile/eas.json", "utf8"));
-            const ascAppId = (eas.submit?.production?.ios?.ascAppId ?? process.env.APPLE_ASC_APP_ID ?? "").trim();
-            if (!/^\d+$/.test(ascAppId)) {
-              console.error("Set APPLE_ASC_APP_ID (numeric App Store Connect Apple ID) or commit submit.production.ios.ascAppId in apps/mobile/eas.json.");
-              process.exit(1);
-            }
-          '
+        run: node apps/mobile/scripts/asc-app-id.mjs check
 
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         if: steps.release.outputs.skip != 'true'
@@ -111,9 +102,8 @@ jobs:
           ' "$out")
           echo "id=$build_id" >> "$GITHUB_OUTPUT"
 
-      # Non-interactive `eas submit` reads `submit.production.ios.ascAppId` from
-      # `eas.json` (it does not interpolate env vars), so inject APPLE_ASC_APP_ID
-      # here when it is supplied as a repository variable rather than committed.
+      # Non-interactive `eas submit` reads the App Store Connect Apple ID only
+      # from `eas.json`; `asc-app-id.mjs write` puts APPLE_ASC_APP_ID there.
       - name: Submit iOS build to TestFlight
         if: steps.release.outputs.skip != 'true'
         working-directory: apps/mobile
@@ -125,33 +115,14 @@ jobs:
           APPLE_ASC_APP_ID: ${{ vars.APPLE_ASC_APP_ID }}
           BUILD_ID: ${{ steps.build.outputs.id }}
         run: |
-          node -e '
-            const fs = require("node:fs");
-            const eas = JSON.parse(fs.readFileSync("eas.json", "utf8"));
-            if (!eas.submit?.production?.ios?.ascAppId && process.env.APPLE_ASC_APP_ID) {
-              eas.submit = eas.submit ?? {};
-              eas.submit.production = eas.submit.production ?? {};
-              eas.submit.production.ios = { ...(eas.submit.production.ios ?? {}), ascAppId: process.env.APPLE_ASC_APP_ID.trim() };
-              fs.writeFileSync("eas.json", JSON.stringify(eas, null, 2) + "\n");
-            }
-          '
+          node scripts/asc-app-id.mjs write
           pnpm dlx eas-cli@28 submit --platform ios --profile production --id "$BUILD_ID" --non-interactive
 
       # The tag is pushed only after EAS finishes building and submitting, so a
       # failed build never blocks a retry of the same version.
       - name: Install the GitHub CLI
         if: steps.release.outputs.skip != 'true' && steps.release.outputs.tag_exists != 'true'
-        env:
-          GH_VERSION: 2.62.0
-          GH_SHA256: 41c8b0698ad3003cb5c44bde672a1ffd5f818595abd80162fbf8cc999418446a
-        run: |
-          dir="$RUNNER_TEMP/gh"
-          mkdir -p "$dir"
-          tgz="gh_${GH_VERSION}_linux_amd64.tar.gz"
-          curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/$tgz" -o "$dir/$tgz"
-          echo "$GH_SHA256  $dir/$tgz" | sha256sum -c -
-          tar -xzf "$dir/$tgz" -C "$dir" --strip-components=1
-          echo "$dir/bin" >> "$GITHUB_PATH"
+        uses: ./.github/actions/install-gh
 
       - name: Tag the release
         if: steps.release.outputs.skip != 'true' && steps.release.outputs.tag_exists != 'true'
