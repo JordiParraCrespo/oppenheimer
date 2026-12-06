@@ -22,10 +22,13 @@ describe('the chat composer slash menu', () => {
     expect(sessionSlashQuery('use /full then fix', 9)?.query).toBe('full');
   });
 
-  it('opens nothing for a slash inside a word, or with the caret past the command', () => {
+  it('opens nothing for a slash inside a word, or with the caret past or inside the command', () => {
     expect(sessionSlashQuery('and/or', 6)).toBeNull();
     expect(sessionSlashQuery('use /full then', 14)).toBeNull();
     expect(sessionSlashQuery('/full', null)).toBeNull();
+    // Picking there would keep the rest of the word (`/review ew`).
+    expect(sessionSlashQuery('/review', 5)).toBeNull();
+    expect(sessionSlashQuery('run /full-review now', 9)).toBeNull();
   });
 
   it("offers Claude Code's built-ins only when the command starts the draft", () => {

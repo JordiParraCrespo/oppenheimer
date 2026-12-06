@@ -346,13 +346,18 @@ test("the composer's / menu offers Claude Code's commands and the project's skil
   await expect(menu).toBeHidden();
 
   // A skill named mid-sentence opens it too, with the project's skills alone:
-  // Claude Code's own commands run only as the whole message.
+  // Claude Code's own commands run only as the whole message. Tab picks there;
+  // Enter would send, since a `/word` mid-sentence may be a path.
   await composer.fill('Then run /shi');
   await expect(menu.getByRole('option', { name: 'Use /ship-it' })).toBeVisible();
   await expect(menu.getByRole('option', { name: 'Use /compact' })).toBeHidden();
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
   await expect(composer).toHaveValue('Then run /ship-it ');
   await expect(menu).toBeHidden();
+  await composer.fill('the logs are in /shi');
+  await expect(menu.getByRole('option', { name: 'Use /ship-it' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(composer).toHaveValue('');
 });
 
 test('Ctrl+F finds words in the conversation, opens the turn they are folded in and lands on them', async ({

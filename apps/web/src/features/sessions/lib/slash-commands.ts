@@ -34,13 +34,15 @@ const TYPED_COMMAND = /(?:^|\s)(\/([A-Za-z0-9_.:-]*))$/;
  * What the person is typing after `/` at `caret` in `draft`, where its slash
  * is, and whether it starts the draft (`/rec`) or sits in a sentence
  * (`ask it to /rev`); null while the caret is not at the end of a command
- * being typed.
+ * being typed, or while it sits inside a word.
  */
 export function sessionSlashQuery(
   draft: string,
   caret: number | null,
 ): { query: string; start: number; leading: boolean } | null {
   if (caret === null || caret > draft.length) return null;
+  // Inside a word (`/revi|ew`) a pick would keep the rest of it: only at its end.
+  if (/\S/.test(draft.charAt(caret))) return null;
   const match = TYPED_COMMAND.exec(draft.slice(0, caret));
   if (!match?.[1] || match[2] === undefined) return null;
   const start = caret - match[1].length;
