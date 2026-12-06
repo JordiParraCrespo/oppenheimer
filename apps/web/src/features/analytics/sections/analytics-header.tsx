@@ -6,7 +6,7 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from '@oppenheimer/design-system-web';
-import { Link, useMatchRoute } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useAnalyticsRange } from '../hooks/use-analytics-view';
 import { ANALYTICS_RANGES, ANALYTICS_TABS, type AnalyticsRange } from '../lib/analytics-search';
@@ -20,7 +20,6 @@ import { ANALYTICS_RANGES, ANALYTICS_TABS, type AnalyticsRange } from '../lib/an
 export function AnalyticsHeader() {
   const { t } = useTranslation();
   const { range, setRange } = useAnalyticsRange();
-  const matchRoute = useMatchRoute();
   return (
     <PageHeader>
       <PageHeaderRow
@@ -45,10 +44,13 @@ export function AnalyticsHeader() {
         {ANALYTICS_TABS.map((tab) => (
           <PillTabLink
             key={tab}
-            active={Boolean(matchRoute({ to: `/analytics/${tab}` }))}
             render={
+              // The router's link lights the tab and sets `aria-current`, so
+              // one reading of the location decides it: a second one lagged
+              // while the next tab loaded, and both tabs read as current.
               <Link
                 to={`/analytics/${tab}`}
+                activeProps={{ 'data-active': '' }}
                 search={(previous: Record<string, unknown>) => ({ range: previous.range })}
               />
             }
