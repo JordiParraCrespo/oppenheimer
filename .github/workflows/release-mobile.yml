@@ -8,8 +8,8 @@
 # dispatch always ships a fresh build number on TestFlight.
 #
 # Off until Expo EAS and App Store Connect are configured: set the repository
-# variable MOBILE_PUBLISH_ENABLED=true and the EXPO_TOKEN secret once they are
-# (apps/mobile/README.md, "Publish to TestFlight").
+# variable MOBILE_PUBLISH_ENABLED=true, the repository variables below, and the
+# EXPO_TOKEN secret once they are (apps/mobile/README.md, "Publish to TestFlight").
 name: Release mobile
 
 on:
@@ -46,6 +46,23 @@ jobs:
             fi
           fi
 
+      # Fail before installing or starting a remote build if non-interactive
+      # submission would abort for lack of an App Store Connect Apple ID.
+      - name: Check submit configuration
+        if: steps.release.outputs.skip != 'true'
+        env:
+          APPLE_ASC_APP_ID: ${{ vars.APPLE_ASC_APP_ID }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const eas = JSON.parse(fs.readFileSync("apps/mobile/eas.json", "utf8"));
+            const ascAppId = (eas.submit?.production?.ios?.ascAppId ?? process.env.APPLE_ASC_APP_ID ?? "").trim();
+            if (!/^\d+$/.test(ascAppId)) {
+              console.error("Set APPLE_ASC_APP_ID (numeric App Store Connect Apple ID) or commit submit.production.ios.ascAppId in apps/mobile/eas.json.");
+              process.exit(1);
+            }
+          '
+
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         if: steps.release.outputs.skip != 'true'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -65,7 +82,7 @@ jobs:
       # EAS cloud workers load the app's EXPO_PUBLIC_* values from the EAS
       # `production` environment (`eas.json`); passing them here as well keeps
       # local `app.config.ts` evaluation on this runner in sync before upload.
-      - name: Build and submit iOS to TestFlight
+      - name: Build iOS on EAS
         if: steps.release.outputs.skip != 'true'
         working-directory: apps/mobile
         env:
@@ -73,10 +90,35 @@ jobs:
           EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
           EXPO_OWNER: ${{ vars.EXPO_OWNER }}
           MOBILE_IOS_BUNDLE_ID: ${{ vars.MOBILE_IOS_BUNDLE_ID }}
-          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || vars.DEV_URL }}
-          EXPO_PUBLIC_WEB_URL: ${{ vars.EXPO_PUBLIC_WEB_URL || vars.DEV_URL }}
+          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+          EXPO_PUBLIC_WEB_URL: ${{ vars.EXPO_PUBLIC_WEB_URL }}
           EXPO_PUBLIC_MOBILE_SCHEME: ${{ vars.EXPO_PUBLIC_MOBILE_SCHEME || 'oppenheimer' }}
-        run: pnpm dlx eas-cli@16 build --platform ios --profile production --auto-submit --non-interactive
+        run: pnpm dlx eas-cli@16 build --platform ios --profile production --non-interactive
+
+      # Non-interactive `eas submit` reads `submit.production.ios.ascAppId` from
+      # `eas.json` (it does not interpolate env vars), so inject APPLE_ASC_APP_ID
+      # here when it is supplied as a repository variable rather than committed.
+      - name: Submit latest iOS build to TestFlight
+        if: steps.release.outputs.skip != 'true'
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+          EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+          MOBILE_IOS_BUNDLE_ID: ${{ vars.MOBILE_IOS_BUNDLE_ID }}
+          APPLE_ASC_APP_ID: ${{ vars.APPLE_ASC_APP_ID }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const eas = JSON.parse(fs.readFileSync("eas.json", "utf8"));
+            if (!eas.submit?.production?.ios?.ascAppId && process.env.APPLE_ASC_APP_ID) {
+              eas.submit = eas.submit ?? {};
+              eas.submit.production = eas.submit.production ?? {};
+              eas.submit.production.ios = { ...(eas.submit.production.ios ?? {}), ascAppId: process.env.APPLE_ASC_APP_ID.trim() };
+              fs.writeFileSync("eas.json", JSON.stringify(eas, null, 2) + "\n");
+            }
+          '
+          pnpm dlx eas-cli@16 submit --platform ios --profile production --latest --non-interactive
 
       # The tag is pushed only after EAS finishes building and submitting, so a
       # failed build never blocks a retry of the same version.
