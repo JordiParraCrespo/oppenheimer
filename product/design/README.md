@@ -75,6 +75,7 @@ What the person and the agents spent: time, tokens, tools and models.
 | Document | Covers |
 |----------|--------|
 | [Analytics](analytics/analytics.md) | Proposed 2026-12-04: attended and open time per session, task and project, measured in the console (visible, focused, and input within the person's idle threshold, 60 s by default); the runner meters every session's transcript, attached or not, for tokens by model, tool calls and the plan's limits, sent as cumulative hourly buckets; the plan's share split by cost among the sessions that worked; API-equivalent cost from a price table we keep; an Analytics rail item; five stacked pull requests |
+| [Analytics in tabs](analytics/analytics-tabs.md) | Proposed 2026-12-06: Analytics becomes five tabs, each with the one question it answers. Work reads `plan_event` (throughput, cycle time, where tasks wait, milestones, the To do list). Sessions reads the session log (agent time, how long agents wait on you). AI is today's screen plus Models, Tools and Limits pages, with bots priced and counted. GitHub is today's PR analytics, moved and widened with CI findings and the agent funnel. Bots covers turns, how they end, approvals and automations, from a ledger that survives a cleared chat. Joined numbers are cost per task, task to merged PR, and time agents waited on you. Seven slices |
 
 ## Automations
 
