@@ -65,12 +65,16 @@ export function localDateOf(at: Date, timeZone: string): string {
 /**
  * The instant a local date begins in `timeZone`. Guess the UTC midnight, take
  * the zone's offset there, then once more at the corrected instant: the second
- * read is what keeps a day that changes its offset (DST) right.
+ * read is what keeps a day that changes its offset (DST) right. Where the
+ * clocks jump forward at midnight (Santiago in September), midnight does not
+ * exist and the second read lands on the evening before; the day then begins
+ * at its first instant, which the first read found.
  */
 export function startOfLocalDay(day: string, timeZone: string): Date {
   const guess = Date.parse(`${day}T00:00:00Z`);
   const first = guess - offsetOf(new Date(guess), timeZone);
-  return new Date(guess - offsetOf(new Date(first), timeZone));
+  const second = new Date(guess - offsetOf(new Date(first), timeZone));
+  return localDateOf(second, timeZone) === day ? second : new Date(first);
 }
 
 /** How far `timeZone`'s wall clock is ahead of UTC at `at`, in milliseconds. */

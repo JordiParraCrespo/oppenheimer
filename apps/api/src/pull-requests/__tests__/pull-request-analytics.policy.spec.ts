@@ -69,6 +69,16 @@ describe('the analytics window', () => {
     expect(window.previousFrom.toISOString()).toBe('2026-12-04T18:30:00.000Z');
     expect(daysOf(window)).toEqual(['2026-12-06']);
   });
+
+  it('starts a day whose midnight the clocks skip at its first instant, not the evening before', () => {
+    // Santiago jumps from 00:00 to 01:00 on Sep 6 2026 (UTC-4 to UTC-3), so
+    // the day begins at 01:00 local, 04:00Z. Midnight read naively is 03:00Z,
+    // Sep 5 at 23:00 there: a pull request merged at 23:30 would count as today.
+    const window = analyticsWindow('today', new Date('2026-09-06T16:00:00Z'), 'America/Santiago');
+    expect(window.from.toISOString()).toBe('2026-09-06T04:00:00.000Z');
+    expect(periodOf('2026-09-06T03:30:00Z', window)).toBe('previous');
+    expect(daysOf(window)).toEqual(['2026-09-06']);
+  });
 });
 
 describe('the median', () => {
