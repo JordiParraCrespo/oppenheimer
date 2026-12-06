@@ -29,23 +29,38 @@ export function useMultiSelection(shown: readonly string[]) {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [any]);
 
+  const toggle = (key: string, on: boolean, range = false) => {
+    const from = range && anchor !== null ? shown.indexOf(anchor) : -1;
+    const to = shown.indexOf(key);
+    const run =
+      from >= 0 && to >= 0 ? shown.slice(Math.min(from, to), Math.max(from, to) + 1) : [key];
+    const next = new Set(selected);
+    for (const each of run) {
+      if (on) next.add(each);
+      else next.delete(each);
+    }
+    setPicked(next);
+    setAnchor(key);
+  };
+
   return {
     keys,
     has: (key: string) => selected.has(key),
     any,
     all: any && keys.length === shown.length,
-    toggle(key: string, on: boolean, range = false) {
-      const from = range && anchor !== null ? shown.indexOf(anchor) : -1;
-      const to = shown.indexOf(key);
-      const run =
-        from >= 0 && to >= 0 ? shown.slice(Math.min(from, to), Math.max(from, to) + 1) : [key];
-      const next = new Set(selected);
-      for (const each of run) {
-        if (on) next.add(each);
-        else next.delete(each);
-      }
-      setPicked(next);
-      setAnchor(key);
+    toggle,
+    /** A row's checkbox changed: a shift-click picks the run from the last one. */
+    check(key: string, on: boolean, event?: Event) {
+      toggle(key, on, event instanceof MouseEvent && event.shiftKey);
+    },
+    /**
+     * A click on a card that opens something: while anything is picked it
+     * toggles the card instead, so a grid being picked is not left by a slip.
+     */
+    clickCard(key: string, event: { preventDefault: () => void; shiftKey: boolean }) {
+      if (!any) return;
+      event.preventDefault();
+      toggle(key, !selected.has(key), event.shiftKey);
     },
     toggleAll() {
       setPicked(any && keys.length === shown.length ? new Set() : new Set(shown));

@@ -487,3 +487,18 @@ type ModelSettings interface {
 type OwnInstructions interface {
 	OwnInstructions(agent domain.Agent, dir string) string
 }
+
+// AgentHandoffs are the files a missing agent's window writes when it starts
+// its agent (domain.MissingAgentCommandLine): until then it drops what is
+// typed, whether or not the agent is on the host yet.
+type AgentHandoffs interface {
+	// Marker is the file window `window` of session writes as it hands off,
+	// cleared of any earlier launch's.
+	Marker(session string, window int) string
+	// Started says whether that window has handed off since its last
+	// launch. It keeps saying so until the next launch: a read never takes
+	// the answer away.
+	Started(session string, window int) bool
+	// Forget drops every handoff of a session that has ended.
+	Forget(session string)
+}

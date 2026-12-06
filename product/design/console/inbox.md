@@ -833,6 +833,25 @@ session" above, and nothing else:
   reading a new row stages its check at thirty minutes, the time its own
   handler expects, so neither drops the push (at worst it comes late, never
   later than before).
+
+### One click to mute, from the row and from the card (2026-12-04)
+
+The owner found the Notifications & read pane a second click for every
+mark, and asked for the marks on the first level and for a way to mute a
+session from its Inbox card:
+
+- **The row menu is flat again.** Mark as unread (or read) and Mute (or
+  Unmute) notifications sit on the first level of a session row's menu,
+  after Share, and on the selection's right-click menu after Move. The
+  Notifications & read pane is gone; Move to project keeps its pane.
+- **Mute session on the idle card.** The unattended card has a third
+  answer, Mute session, beside Reply here and Open session. It mutes the
+  session the same way the row's menu does (`PUT /v1/sessions/{id}/mute`),
+  so the card leaves the list at the click; a toast says where it went
+  ("The Inbox no longer lists it when it sits idle") with an Undo that
+  unmutes it. A mute the API refuses puts the card back and says nothing.
+  The other session cards (waiting on you, failed) do not offer it: a mute
+  only keeps a session out of the idle reminder.
 - **Checks already queued at thirty minutes are harmless.** Each check
   recomputes from the policy when it runs: one whose activity epoch moved on
   (the session's next quiet period has its own check at ten minutes) is

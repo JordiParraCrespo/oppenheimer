@@ -27,3 +27,29 @@ func TestLiveStartWithTheRealCLI(t *testing.T) {
 	}
 	t.Logf("started %s (%q) at %s", started.ID, started.Title, started.URL)
 }
+
+// TestLiveAntigravityStartWithTheRealCLI starts a real Remote Agents
+// conversation with this machine's own `agy`. It is opt-in: it creates a
+// conversation on the signed-in Google account.
+//
+//	OPPENHEIMER_ANTIGRAVITY_LIVE_PROJECT=oppenheimer go test -v -run TestLiveAntigravity ./internal/sessions/adapters/cloud/
+func TestLiveAntigravityStartWithTheRealCLI(t *testing.T) {
+	project := os.Getenv("OPPENHEIMER_ANTIGRAVITY_LIVE_PROJECT")
+	if project == "" {
+		t.Skip("set OPPENHEIMER_ANTIGRAVITY_LIVE_PROJECT to a remote project name to start a real Antigravity conversation")
+	}
+	args := []string{
+		"--model", "gemini-4-neon",
+		"--effort", "high",
+		"--remote-agent", "--project=" + project,
+		"--prompt-interactive", "Oppenheimer runner live test: reply with the single word OK and change nothing.",
+	}
+	started, err := AntigravityStarter{}.Start(context.Background(), args)
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if started.ID == "" || started.URL != AntigravityHome {
+		t.Fatalf("started = %+v", started)
+	}
+	t.Logf("started %s at %s", started.ID, started.URL)
+}

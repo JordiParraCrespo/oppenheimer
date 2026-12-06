@@ -20,6 +20,13 @@ export const sessionTerminalWindowSchema = z.object({
   index: z.number().int().min(0),
   name: z.string(),
   agent: z.boolean(),
+  /**
+   * Present when the window's agent is not installed on the host. The window
+   * starts it once it is, with its settings and first task, and takes no
+   * prompt meanwhile. `install` is the command that installs it from a
+   * terminal on the host, absent when the runner installs none.
+   */
+  agentMissing: z.object({ install: z.string().optional() }).optional(),
 });
 
 export type SessionTerminalWindow = z.infer<typeof sessionTerminalWindowSchema>;

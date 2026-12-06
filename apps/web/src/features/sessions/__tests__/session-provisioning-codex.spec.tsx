@@ -30,13 +30,19 @@ vi.mock('@oppenheimer/frontend-web', async (importOriginal) => ({
   PageFrame: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
-let failure: { code: string | null; detail: string | null };
+let failure: { code: string | null; detail: string | null } | null;
+let steps: Array<{
+  id: 'host' | 'clone' | 'worktree' | 'agent';
+  state: 'pending' | 'running' | 'done' | 'failed';
+  durationMs: number | null;
+  download: boolean;
+}> = [];
 const retry = vi.fn();
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useHosts: () => ({ data: 'mac-studio' }),
   useRetrySession: () => ({ mutate: retry, isPending: false, error: null }),
   useSessionStartProgress: () => ({
-    data: { steps: [], downloading: false, failure, settled: true },
+    data: { steps, downloading: false, failure, settled: failure !== null },
     error: null,
   }),
 }));
@@ -50,12 +56,16 @@ const SESSION = {
   scopeLabel: 'acme-labs/oppenheimer',
   isHostOffline: false,
   isFolder: false,
+  isCloud: true,
   folderPath: null,
   cwdCheckout: null,
   createdAt: new Date(),
 } as unknown as SessionEntity;
 
-afterEach(cleanup);
+afterEach(() => {
+  steps = [];
+  cleanup();
+});
 
 describe('SessionProvisioning after a failed Codex cloud start', () => {
   it('explains an environment not on the account and links to Codex Cloud settings', () => {
@@ -87,5 +97,33 @@ describe('SessionProvisioning after a failed Codex cloud start', () => {
 
     expect(screen.queryByText(/startFailure\.help/)).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('renders only host and agent with cloud copy while an Antigravity cloud session starts', () => {
+    failure = null;
+    steps = [
+      { id: 'host', state: 'done', durationMs: 120, download: false },
+      { id: 'clone', state: 'pending', durationMs: null, download: false },
+      { id: 'worktree', state: 'pending', durationMs: null, download: false },
+      { id: 'agent', state: 'running', durationMs: null, download: false },
+    ];
+    render(
+      <SessionProvisioning
+        session={
+          {
+            ...SESSION,
+            lifecycle: 'starting',
+            agent: 'antigravity',
+            isCloud: true,
+          } as unknown as SessionEntity
+        }
+      />,
+    );
+
+    expect(screen.getByText('sessions.provisioning.steps.host.label')).toBeTruthy();
+    expect(screen.getByText('sessions.provisioning.steps.agent.label')).toBeTruthy();
+    expect(screen.getByText('sessions.provisioning.steps.agent.doingCloud')).toBeTruthy();
+    expect(screen.queryByText('sessions.provisioning.steps.clone.label')).toBeNull();
+    expect(screen.queryByText('sessions.provisioning.steps.worktree.label')).toBeNull();
   });
 });

@@ -308,5 +308,11 @@
       "failed": "Could not list the folders on this host.",
       "hostFallback": "the host"
     }
+  },
+  "selection": {
+    "selectAll": "Select all",
+    "selectNone": "Select none",
+    "delete": "Delete selected",
+    "clear": "Clear selection"
   }
 }

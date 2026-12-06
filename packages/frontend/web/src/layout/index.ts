@@ -1,4 +1,5 @@
 export { AppPending } from './components/app-pending';
+export { BulkDeleteBar } from './components/bulk-delete-bar';
 export { LoadingAnnouncer, LoadingStatus } from './components/loading-status';
 export { OfflineOnce } from './components/offline-once';
 export { QueryState } from './components/query-state';

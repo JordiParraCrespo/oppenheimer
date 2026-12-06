@@ -166,6 +166,31 @@ type Window struct {
 	Index int    `json:"index"`
 	Name  string `json:"name"`
 	Agent bool   `json:"agent"`
+	// Waiting marks a window whose agent was not on the host at launch: it
+	// shows how to install it and starts it once it is there
+	// (MissingAgentCommandLine), and takes no typed text meanwhile.
+	Waiting bool `json:"waiting,omitempty"`
+	// Install is how the runner installs a waiting window's agent, "" when
+	// it installs none. It is worked out when the windows are listed, for
+	// the console to offer, and never recorded.
+	Install string `json:"-"`
+}
+
+// KeepWaiting is live, the windows tmux holds now, with the Waiting mark
+// recorded carries over, since tmux knows nothing of it. Window 0 matches
+// by index, since tmux renames it as the program in it changes. Any other
+// window matches by index and name, so a shell that takes over a closed
+// agent window's index does not take its mark too.
+func KeepWaiting(recorded, live []Window) []Window {
+	out := slices.Clone(live)
+	for i, w := range out {
+		for _, r := range recorded {
+			if r.Waiting && r.Index == w.Index && (w.Index == 0 || r.Name == w.Name) {
+				out[i].Waiting = true
+			}
+		}
+	}
+	return out
 }
 
 // Session is the aggregate.
