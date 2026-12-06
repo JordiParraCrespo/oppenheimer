@@ -1363,7 +1363,7 @@ describe('the / menu', () => {
       { name: 'recap', kind: 'skill', description: 'Close the task' },
       { name: 'review', kind: 'command', description: 'Shadowed by the built-in' },
     ]);
-    fireEvent.change(field, { target: { value: '/re' } });
+    fireEvent.input(field, { target: { value: '/re' } });
 
     const menu = screen.getByRole('listbox', { name: 'sessions.chat.slash.menu' });
     expect(menu.textContent).toContain('/review');
@@ -1385,7 +1385,7 @@ describe('the / menu', () => {
 
   it("offers Claude Code's commands from a host that names no project commands, and Escape closes it", () => {
     const { field } = renderOnHost();
-    fireEvent.change(field, { target: { value: '/' } });
+    fireEvent.input(field, { target: { value: '/' } });
     expect(screen.getByRole('listbox', { name: 'sessions.chat.slash.menu' }).textContent).toContain(
       '/compact',
     );
@@ -1396,10 +1396,29 @@ describe('the / menu', () => {
   // What breaks this: Enter that confirms an IME's composition picking a command instead.
   it('leaves Enter to an IME that is composing', () => {
     const { field } = renderOnHost([{ name: 'recap', kind: 'skill' }]);
-    fireEvent.change(field, { target: { value: '/' } });
+    fireEvent.input(field, { target: { value: '/' } });
     fireEvent.keyDown(field, { key: 'Enter', isComposing: true });
     expect(field.value).toBe('/');
     expect(screen.getByRole('listbox', { name: 'sessions.chat.slash.menu' })).toBeTruthy();
+  });
+
+  // What breaks this: a skill named mid-sentence opening nothing, a built-in
+  // offered where it would not run, or Enter on a message that ends in a path
+  // (`logs in /tmp`) rewriting it instead of sending.
+  it("opens mid-sentence on the project's skills alone: Tab picks there, Enter still sends", () => {
+    const { field, typed } = renderOnHost([{ name: 'recap', kind: 'skill' }]);
+    fireEvent.input(field, { target: { value: 'then /re' } });
+    const menu = screen.getByRole('listbox', { name: 'sessions.chat.slash.menu' });
+    expect(menu.textContent).toContain('/recap');
+    expect(menu.textContent).not.toContain('/review');
+    fireEvent.keyDown(field, { key: 'Tab' });
+    expect(field.value).toBe('then /recap ');
+    expect(typed).toEqual([]);
+
+    fireEvent.input(field, { target: { value: 'logs in /re' } });
+    expect(screen.getByRole('listbox', { name: 'sessions.chat.slash.menu' })).toBeTruthy();
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(typed.join('')).toContain('logs in /re');
   });
 });
 
