@@ -32,6 +32,8 @@ export function AnalyticsSidebar() {
             name={t(`analytics.tabs.${tab}`)}
             icon={ICONS[tab]}
             nativeButton={false}
+            // A link in a nav, not the list item a bare row says it is.
+            role="link"
             render={
               <Link
                 to={`/analytics/${tab}`}
