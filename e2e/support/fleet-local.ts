@@ -264,11 +264,14 @@ export function startLocalHost(
     // Every local host is this machine: its hostname proves nothing about which
     // host ran a command, and it cannot lose its network alone (no `cutLink`).
     machine: hostname(),
+    // The daemon only, as the container's `fleet-host kill-runner` does: each
+    // session's window 0 runs under `runner pty`, which is also named
+    // `runner`, and killing it ends the pane and, with the last one, tmux.
     killRunner: () => {
       execFileSync('pkill', [
         '-KILL',
-        '-x',
-        'runner',
+        '-f',
+        '^runner run$',
         ...(isRoot ? ['-u', record.user] : ['-g', String(supervisor)]),
       ]);
     },
