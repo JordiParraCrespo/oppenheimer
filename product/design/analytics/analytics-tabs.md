@@ -99,7 +99,8 @@ Cost per completed task.
   order: `status_changed {from, to}` between the open columns,
   `completed {from}` into Done and `reopened {to}` out of it, so the last
   stage before Done (usually Review) is counted. A `created` event has no
-  payload, so a task's first column is the `from` of its next event. It shows the stage work stalls in, the way the
+  payload, so a task's first column is the `from` of its next event, or its
+current status when it never moved. It shows the stage work stalls in, the way the
   pull requests' cycle time shows theirs.
 - **Milestones**: each open milestone's done against total over time, with
   the date it reaches 100% at the last four weeks' pace, against its target
@@ -274,11 +275,17 @@ with the chat. They go when the bot is deleted, which ends its history.
 
 | Table | Key | Columns |
 |-------|-----|---------|
-| `bot_usage` | `(botId, hourStart, origin, status, failure, provider, model)` | `turns`, `activeMs`, fresh input, output, cache read and cache write tokens (fresh input is the turn's input less its cache reads and writes, as sessions count it); model calls outside turns as origin `background` |
-| `bot_tool_usage` | `(botId, hourStart, tool)` | `calls`, `errors` |
+| `bot_usage` | `(botId, hourStart, origin, status, failure, provider, model)` | `turns`, `messages` (the assistant messages the turns wrote, as sessions count them, for the messages tile, the busiest hour and tokens per message), `activeMs`, fresh input, output, cache read and cache write tokens (fresh input is the turn's input less its cache reads and writes, as sessions count it); model calls outside turns as origin `background` |
+| `bot_tool_usage` | `(botId, hourStart, tool)` | `calls`, `errors`; an MCP tool under its full name (`mcp__server__tool`), as sessions keep it, so Tools groups both by server |
 | `bot_turn_time` | `turnId` (no foreign key, so it outlives the turn) | `botId`, `automationRunId` (null for a turn no automation ran), `origin`, `status`, `failure`, `startedAt`, `activeMs`, so a turn's time has a median and a run's outcome survives a clear |
 | `bot_decision` | one row per approval, question or form | `botId`, `tool`, `kind`, `outcome` (the approval's, question's or form's own final status, `failed` and `dismissed` included), `askedAt`, `decidedAt` |
-| `bot_goal_end` | one row per goal that ended | `botId`, `ending`: met, impossible, stopped, cleared, exhausted or replaced, written by every path that ends a goal (a replacement deletes the goal with no ending today, and `end_goal` called from another turn ends it with a null ending, which is met), `continuations`, `tokensUsed`, `startedAt`, `endedAt` |
+| `bot_goal_end` | one row per goal that ended | `botId`, `ending`: met, stopped, cleared, exhausted or replaced (a reviewer's "impossible" pauses the goal rather than ending it), written by every path that ends a goal (a replacement deletes the goal with no ending today, and `end_goal` called from another turn ends it with a null ending, which is met), `continuations`, `tokensUsed`, `startedAt`, `endedAt` |
+
+A turn is counted where it ends (`finish`). A queued steer that is folded
+into the running turn did no work of its own and is not counted. A card
+still waiting when its chat is cleared is deleted with its turn, so the
+clear writes its `bot_decision` with the outcome `cleared`, and "Approvals
+asked" stays whole.
 
 Buckets are hourly, as the sessions' meters are, so a day in the reader's
 zone sums cleanly; `failure` is the turn's closed reason, empty unless the
