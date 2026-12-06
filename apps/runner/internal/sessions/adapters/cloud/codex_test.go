@@ -98,12 +98,20 @@ func token(exp time.Time) string {
 }
 
 // signedIn writes a ChatGPT sign-in as `codex login` keeps it, for an account
-// of the test's own, and answers the Codex home that holds it.
+// of the test's own, and answers the Codex home that holds it. A pause is
+// process-wide and outlives the test, so the account's is lifted when the
+// test ends: run again (-count), the test would find its account still paused.
 func signedIn(t *testing.T, access string) string {
 	t.Helper()
 	home := t.TempDir()
+	account := "acc-" + t.Name()
+	t.Cleanup(func() {
+		codexPauses.Lock()
+		delete(codexPauses.until, account)
+		codexPauses.Unlock()
+	})
 	auth := fmt.Sprintf(`{"OPENAI_API_KEY": null, "tokens": {"id_token": "x", "access_token": %q, "refresh_token": "r", "account_id": %q}}`,
-		access, "acc-"+t.Name())
+		access, account)
 	if err := os.WriteFile(filepath.Join(home, "auth.json"), []byte(auth), 0o600); err != nil {
 		t.Fatal(err)
 	}
