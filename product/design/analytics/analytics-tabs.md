@@ -40,7 +40,8 @@ together:
 - **Cost per completed task**: a task's sessions' cost at API prices
   (AI), over its completion (Work).
 - **Task to merged pull request**: from a task's first session to the
-  merge of the pull request its session pushed (Work, Sessions, GitHub).
+  merge of a pull request that session followed (`pull.watched` in its
+  log) (Work, Sessions, GitHub).
 - **Time agents waited on you**: an agent's blocked time, against your
   attended time (Sessions, AI).
 
@@ -52,7 +53,9 @@ the other tab's view of the same rows.
 - **One range, in the address.** Today, 7, 30 and 90 days, as now
   (`analytics.md` §6), held in the search params, so switching tabs keeps
   it. A project filter sits beside it on Work, Sessions, AI and GitHub.
-  Bots have no project, so the Bots tab shows no project filter.
+  Bots have no project, so the Bots tab shows no project filter, and on AI
+  a project filter shows the sessions alone and says the bots are left
+  out.
 - **Plain tiles first, then the charts, then a table.** This is the shape
   the AI screen settled on (2026-12-06): a row of four to eight tiles,
   each a label over a figure; two or three charts; a table whose rows open
@@ -125,25 +128,28 @@ lifecycle step and every `agent.observed` state (working, blocked, idle,
 done). Add `session_turn` and `session_attention` to that.
 
 **Tiles:** Sessions started · Agent working time · Waited on you · Median
-answer time · Failed starts · Prompts sent · Sessions per task ·
-Pushed a branch.
+answer time · Failed starts · Restarts · Sessions per task ·
+Pull requests followed.
 
 **Charts:**
 
 - **Agent time**: the agents' working, waiting on you and idle hours per day,
   from the `agent.observed` intervals. This is "agent time", listed as
   later in `analytics.md` §9.
-- **Waiting on you**: the time from an agent becoming blocked to your next
-  prompt, answer or input, as a median and p75 per day, and the hour of
-  day you are slowest. It is the number an agent-first workspace exists
-  to shorten.
+- **Waiting on you**: the time from an agent becoming blocked to it
+  working again (both `agent.observed`), as a median and p75 per day, and
+  the hour of day you are slowest. It is the number an agent-first
+  workspace exists to shorten. It is read from the agent's states, not
+  from your prompts: a prompt typed at the terminal is logged only as
+  `session.interacted`, at most one every 5 seconds, so the log cannot
+  count your prompts.
 - **Starts**: sessions started per day by origin (you, an automation, a
   review, a bot) and by agent, with failed starts marked.
 - **Where they run**: sessions by place (worktree, folder, cloud) and by host.
 
 **Table:** by session, task or project: duration, working, waited on you,
-prompts, turns that failed or were denied a permission, attended time,
-cost. A row opens the session.
+restarts, pull requests followed, attended time, cost. A row opens the
+session.
 
 **Needs new data:**
 
@@ -151,6 +157,11 @@ cost. A row opens the session.
   `host_event` logs no connect or disconnect, so "host online 97% of the
   week" needs a `connected`/`disconnected` pair in `host_event`. It is a
   small slice of its own, and the hosts part of this tab waits for it.
+- **Prompts and pushes.** Your own prompts are not counted (see above), and
+  `session_checkout.pushedAt` is never written: nothing calls
+  `markPushed`, and the link has no push report. "Prompts sent" and
+  "pushed a branch" wait for the runner to report both. Until then the
+  tab counts the pull requests a session followed.
 - **Previews** are live reads with no history. They are left out until
   someone asks which session used one.
 
@@ -210,13 +221,16 @@ an optional `projectId`, which it resolves to the project's repositories
   that a person or a bot recorded, one per check and head commit, so this
   counts the failures someone looked at, not every red run. The tile says
   "diagnosed". It answers which check wastes the most of your time.
-- **The agent funnel**: sessions that pushed a branch (`session_checkout.pushedAt`),
-  pull requests opened from a session, and the share merged. This is
-  the "Agents" group §5.2 planned, joined through the session's checkout
-  and watched pulls.
+- **The agent funnel**: pull requests a session followed (`pull.watched`
+  in the session's log, which is kept, unlike `work_session.watchedPulls`,
+  which a close clears), and the share of them merged. This is the
+  "Agents" group §5.2 planned. Sessions that pushed without opening one
+  wait for the push report of §4.
 - **Review sessions**: pull requests reviewed in a session
   (`pull_request_review_session`), and how long each review took, from
-  its creation to the session's `stoppedAt`.
+  its creation to the session's first `session.stopped` or
+  `session.closed` in its log. `work_session.stoppedAt` cannot say: a
+  restart clears it, and a review left open never gets one.
 
 **The limits it keeps:** pull requests are read live from GitHub, not
 stored. A range reads at most 150 closed pull requests and says so, and
@@ -251,11 +265,16 @@ with the chat. They go when the bot is deleted, which ends its history.
 |-------|-----|---------|
 | `bot_usage` | `(botId, day, origin, outcome, provider, model)` | `turns`, `activeMs`, input, output, cache read and cache write tokens; model calls outside turns as origin `background` |
 | `bot_tool_usage` | `(botId, day, tool)` | `calls`, `errors` |
-| `bot_decision` | one row per approval or question | `botId`, `tool`, `kind`, `outcome` (approved, denied, expired, answered), `askedAt`, `decidedAt` |
-| `bot_goal_end` | one row per goal that ended | `botId`, `ending` (met, impossible, stopped, replaced), `continuations`, `tokensUsed`, `startedAt`, `endedAt` |
+| `bot_turn_time` | one row per turn | `botId`, `day`, `origin`, `outcome`, `activeMs`, so a turn's time has a median |
+| `bot_decision` | one row per approval or question | `botId`, `tool`, `kind`, `outcome` (the approval's or the question's own final status, `failed` and `dismissed` included), `askedAt`, `decidedAt` |
+| `bot_goal_end` | one row per goal that ended | `botId`, `ending` (the goal's own ending, `cleared` and `exhausted` included), `continuations`, `tokensUsed`, `startedAt`, `endedAt` |
 
-Every figure below reads the ledger. It counts from the day the ledger
-ships, and a backfill from the rows still held fills in the time before.
+The turns, cost, tool calls, decisions and goals read the ledger. It
+counts from the day it ships, and a backfill from the rows still held
+fills in the time before. Two figures read other tables. Automation runs
+read `automation_run`, kept 180 days, longer than the longest range.
+Artifacts read `artifact`, which counts only the artifacts not deleted,
+and the tile says "kept".
 
 **Tiles:** Turns · Ended well (completed, against failed and cancelled) ·
 Cost at API prices · Approvals asked · Median time to decide ·
@@ -274,11 +293,13 @@ Goals met · Automation runs · Artifacts made.
   a candidate for "auto". The tab says so, and links to the bot's
   permissions.
 - **Automations**: runs per day, dispatched, skipped (with the reason) and
-  failed. This is `GET /automation-runs/history`, moved here, by
-  automation.
+  failed, by automation. This is `GET /automation-runs/history`, moved
+  here. An automation runs a bot or a session. Both are counted here,
+  since an automation is work you set up to run without you. The session
+  runs also show on Sessions, as starts with origin automation.
 
 **Table:** by bot: turns, ended well, tokens, cost, tool calls, approvals,
-median turn time. A row opens the bot.
+median turn time (`bot_turn_time`). A row opens the bot.
 
 **Needs new data:** the ledger above. Tool calls exist otherwise only
 inside `bot_message.steps`, as JSON, which a range read would have to scan,
@@ -296,10 +317,10 @@ Each slice is one pull request; each ships on its own.
 | 2 | The tab shell | `/analytics/<tab>` with the shared range and project filter; today's screen as AI → Overview; today's PR analytics as GitHub, with the redirect; `GET /pulls/analytics` takes the shared presets and `projectId` | — |
 | 3 | Work | Its read in the tasks module, over `plan_event`; the tab. Plan's Stats chart links to it | `plan_event` kind `focused` |
 | 4 | Sessions | Agent time and waiting on you from `work_session_event`; the tab | — |
-| 5 | The bots' ledger | `bot_usage`, `bot_tool_usage`, `bot_decision`, `bot_goal_end`, written as each ends; backfilled from the rows still held | the four tables |
+| 5 | The bots' ledger | `bot_usage`, `bot_tool_usage`, `bot_turn_time`, `bot_decision`, `bot_goal_end`, written as each ends; backfilled from the rows still held | the five tables |
 | 6 | AI pages and Bots | Models, Tools and Limits, with the bots priced from the ledger; the Bots tab over it | — |
 | 7 | GitHub widened | CI findings, the agent funnel and review sessions | — |
-| later | Data | Host connect history; skill counters; the stored pull request history of `../pull-requests/pull-requests.md` §6 | each its own |
+| later | Data | Host connect history; a runner report of prompts and pushes; skill counters; the stored pull request history of `../pull-requests/pull-requests.md` §6 | each its own |
 
 ## 9. Questions for the owner, with the default taken
 
