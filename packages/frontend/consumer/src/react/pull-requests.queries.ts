@@ -228,10 +228,16 @@ export function useSuspensePullRequestAnalytics(
   range: PullRequestAnalyticsRange,
   /** The reader's zone: where `today` starts. */
   timeZone: string,
+  /**
+   * The reader's calendar day (`YYYY-MM-DD` in that zone). Every range ends
+   * on it, so a page left open past midnight asks again rather than showing
+   * yesterday's answer from the cache.
+   */
+  day: string,
 ) {
   const app = useConsumerApp();
   return useSuspenseQuery<PullRequestAnalytics, Error>({
-    queryKey: pullRequestsKeys.analyticsRange(range, timeZone),
+    queryKey: pullRequestsKeys.analyticsRange(range, timeZone, day),
     queryFn: () => app.pullRequests.analytics(range, timeZone),
     meta: PERSIST_META,
   });

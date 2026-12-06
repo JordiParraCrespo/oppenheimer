@@ -1,9 +1,7 @@
 'use client';
 
-import { mergeProps } from '@base-ui/react/merge-props';
 import { Toggle as TogglePrimitive } from '@base-ui/react/toggle';
 import { ToggleGroup as ToggleGroupPrimitive } from '@base-ui/react/toggle-group';
-import { useRender } from '@base-ui/react/use-render';
 import type * as React from 'react';
 
 import { cn } from '../lib/utils';
@@ -21,8 +19,7 @@ type PillTabsSize = 'md' | 'sm';
  * a heading.
  *
  * Exactly one tab is on, so the value is a string. For a form's two ways to
- * read one panel use `SegmentedControl`; for a route, tabs are links:
- * `PillTabNav` and `PillTabLink`.
+ * read one panel use `SegmentedControl`; for a route, tabs are links.
  */
 function PillTabs({
   value,
@@ -50,13 +47,6 @@ function PillTabs({
   );
 }
 
-/** A tab's look, pressed (`data-pressed`) or current (`data-active`) alike. */
-const TAB_CLASSES = cn(
-  'inline-flex items-center gap-1.5 rounded-pill whitespace-nowrap text-fg-muted no-underline outline-none transition-[background-color,color] duration-fast ease-standard hover:text-fg hover:no-underline focus-visible:ring-2 focus-visible:ring-ring data-pressed:text-fg data-active:text-fg',
-  'group-data-[size=md]/tabs:h-(--control-h-md) group-data-[size=md]/tabs:px-3.5 group-data-[size=md]/tabs:text-operate group-data-[size=md]/tabs:font-medium group-data-[size=md]/tabs:tracking-[-0.006em] group-data-[size=md]/tabs:data-pressed:bg-card group-data-[size=md]/tabs:data-active:bg-card',
-  'group-data-[size=sm]/tabs:h-(--control-h-sm) group-data-[size=sm]/tabs:px-[11px] group-data-[size=sm]/tabs:text-[13px] group-data-[size=sm]/tabs:data-pressed:bg-hover-surface group-data-[size=sm]/tabs:data-active:bg-hover-surface',
-);
-
 function PillTab({
   count,
   mono = false,
@@ -68,7 +58,9 @@ function PillTab({
     <TogglePrimitive
       data-slot="pill-tab"
       className={cn(
-        TAB_CLASSES,
+        'inline-flex items-center gap-1.5 rounded-pill whitespace-nowrap text-fg-muted outline-none transition-[background-color,color] duration-fast ease-standard hover:text-fg focus-visible:ring-2 focus-visible:ring-ring data-pressed:text-fg',
+        'group-data-[size=md]/tabs:h-(--control-h-md) group-data-[size=md]/tabs:px-3.5 group-data-[size=md]/tabs:text-operate group-data-[size=md]/tabs:font-medium group-data-[size=md]/tabs:tracking-[-0.006em] group-data-[size=md]/tabs:data-pressed:bg-card',
+        'group-data-[size=sm]/tabs:h-(--control-h-sm) group-data-[size=sm]/tabs:px-[11px] group-data-[size=sm]/tabs:text-[13px] group-data-[size=sm]/tabs:data-pressed:bg-hover-surface',
         mono && 'font-mono font-normal group-data-[size=md]/tabs:text-[13px] group-data-[size=md]/tabs:font-normal',
         className,
       )}
@@ -88,52 +80,5 @@ function PillTab({
   );
 }
 
-/**
- * The tabs of a route: a `nav` of `PillTabLink`s that look like `PillTabs`,
- * each a page, so the address says which is shown and Back walks them.
- * `label` names the strip for a screen reader.
- */
-function PillTabNav({
-  size = 'md',
-  label,
-  className,
-  ...props
-}: Omit<React.ComponentProps<'nav'>, 'aria-label'> & { size?: PillTabsSize; label: string }) {
-  return (
-    <nav
-      data-slot="pill-tabs"
-      data-size={size}
-      aria-label={label}
-      className={cn('group/tabs flex flex-wrap gap-0.5', className)}
-      {...props}
-    />
-  );
-}
-
-/**
- * One tab of a `PillTabNav`: a link (the router's, through `render`) lit while
- * its page is the current one, which it says with `aria-current="page"`.
- */
-function PillTabLink({
-  active = false,
-  render,
-  className,
-  ...props
-}: useRender.ComponentProps<'a'> & { active?: boolean }) {
-  return useRender({
-    defaultTagName: 'a',
-    render,
-    props: mergeProps<'a'>(
-      {
-        className: cn(TAB_CLASSES, className),
-        'aria-current': active ? 'page' : undefined,
-      },
-      props,
-    ),
-    state: { active },
-    stateAttributesMapping: { active: (value) => (value ? { 'data-active': '' } : null) },
-  });
-}
-
-export { PillTab, PillTabLink, PillTabNav, PillTabs };
+export { PillTab, PillTabs };
 export type { PillTabsSize };

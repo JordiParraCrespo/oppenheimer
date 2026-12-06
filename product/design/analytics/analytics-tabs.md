@@ -348,8 +348,10 @@ Each slice is one pull request; each ships on its own.
 | later | Data | Host connect history; a runner report of prompts and pushes; skill counters; the stored pull request history of `../pull-requests/pull-requests.md` §6 | each its own |
 
 As built (2026-12-06), slice 2: `/analytics` is a layout with one header
-(the title, the shared range, and the tabs as links in a `nav`, each with
-`aria-current` when shown), then the tab's page. Only the built tabs are
+(the title and the shared range), then the tab's page. The tabs are rows in
+Analytics' sidebar, as Plan lists its views, each a link with
+`aria-current` when shown (at the owner's word, 2026-12-06, in place of pill
+tabs under the header). Only the built tabs are
 drawn: AI (`/analytics/ai`, the screen as it was, with its `?group=`) and
 GitHub (`/analytics/github`, the pull request analytics). `/analytics`
 opens the tab last used on this device, AI the first time.

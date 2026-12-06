@@ -34,9 +34,10 @@ import { CreatedMergedPanel } from './created-merged-panel';
 export function AnalyticsOverview() {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { range } = useAnalyticsRange();
+  const { range, today } = useAnalyticsRange();
   const settled = useDeferredValue(range);
-  const { data, error } = useSuspensePullRequestAnalytics(settled, viewerTimeZone());
+  const day = useDeferredValue(today);
+  const { data, error } = useSuspensePullRequestAnalytics(settled, viewerTimeZone(), day);
   useReadNotices(data.unreadable);
   const vsPrevious = t(`pullRequests.analytics.vsPrevious.${settled}`);
   const mergedTotal = data.lanes.reduce((sum, lane) => sum + lane.value, 0);
