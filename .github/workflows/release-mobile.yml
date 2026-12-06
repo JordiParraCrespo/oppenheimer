@@ -1,0 +1,105 @@
+# Build and submit the iOS app (apps/mobile) to TestFlight through EAS whenever
+# main carries a version that has not been released yet, or on demand.
+#
+# The marketing version is `apps/mobile/package.json`'s (read by
+# `app.config.ts`); EAS auto-increments the iOS build number remotely on every
+# build (`appVersionSource: "remote"` in `apps/mobile/eas.json`). A push to
+# main with a version already tagged `mobile-v<version>` is skipped; a manual
+# dispatch always ships a fresh build number on TestFlight.
+#
+# Off until Expo EAS and App Store Connect are configured: set the repository
+# variable MOBILE_PUBLISH_ENABLED=true and the EXPO_TOKEN secret once they are
+# (apps/mobile/README.md, "Publish to TestFlight").
+name: Release mobile
+
+on:
+  push:
+    branches: [main]
+    paths: [apps/mobile/package.json]
+  workflow_dispatch:
+
+concurrency: ${{ github.workflow }}
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Build and submit to TestFlight
+    if: vars.MOBILE_PUBLISH_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: gha-vm
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Read the version
+        id: release
+        run: |
+          version=$(node -p "require('./apps/mobile/package.json').version")
+          tag="mobile-v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "tag_exists=true" >> "$GITHUB_OUTPUT"
+            if [ "${{ github.event_name }}" = "push" ]; then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "Mobile $version is already released ($tag): nothing to do." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        if: steps.release.outputs.skip != 'true'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.release.outputs.skip != 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Build dependencies and test
+        if: steps.release.outputs.skip != 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm turbo run build --filter=@oppenheimer/mobile^...
+          pnpm --filter @oppenheimer/mobile lint
+          pnpm --filter @oppenheimer/mobile test
+
+      # EAS cloud workers load the app's EXPO_PUBLIC_* values from the EAS
+      # `production` environment (`eas.json`); passing them here as well keeps
+      # local `app.config.ts` evaluation on this runner in sync before upload.
+      - name: Build and submit iOS to TestFlight
+        if: steps.release.outputs.skip != 'true'
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+          EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+          MOBILE_IOS_BUNDLE_ID: ${{ vars.MOBILE_IOS_BUNDLE_ID }}
+          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || vars.DEV_URL }}
+          EXPO_PUBLIC_WEB_URL: ${{ vars.EXPO_PUBLIC_WEB_URL || vars.DEV_URL }}
+          EXPO_PUBLIC_MOBILE_SCHEME: ${{ vars.EXPO_PUBLIC_MOBILE_SCHEME || 'oppenheimer' }}
+        run: pnpm dlx eas-cli@16 build --platform ios --profile production --auto-submit --non-interactive
+
+      # The tag is pushed only after EAS finishes building and submitting, so a
+      # failed build never blocks a retry of the same version.
+      - name: Install the GitHub CLI
+        if: steps.release.outputs.skip != 'true' && steps.release.outputs.tag_exists != 'true'
+        env:
+          GH_VERSION: 2.62.0
+          GH_SHA256: 41c8b0698ad3003cb5c44bde672a1ffd5f818595abd80162fbf8cc999418446a
+        run: |
+          dir="$RUNNER_TEMP/gh"
+          mkdir -p "$dir"
+          tgz="gh_${GH_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/$tgz" -o "$dir/$tgz"
+          echo "$GH_SHA256  $dir/$tgz" | sha256sum -c -
+          tar -xzf "$dir/$tgz" -C "$dir" --strip-components=1
+          echo "$dir/bin" >> "$GITHUB_PATH"
+
+      - name: Tag the release
+        if: steps.release.outputs.skip != 'true' && steps.release.outputs.tag_exists != 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "mobile $VERSION" \
+            --notes "Submitted to TestFlight via EAS Build and EAS Submit."

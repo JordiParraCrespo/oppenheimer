@@ -72,7 +72,8 @@
         "packages/frontend/mobile",
         "packages/frontend/design-system/mobile",
         "apps/api/src/auth/infrastructure/mobile-app-auth.util.ts",
-        "apps/api/src/auth/__tests__/mobile-app-auth.util.spec.ts"
+        "apps/api/src/auth/__tests__/mobile-app-auth.util.spec.ts",
+        ".github/workflows/release-mobile.yml"
       ],
       "json": [
         {

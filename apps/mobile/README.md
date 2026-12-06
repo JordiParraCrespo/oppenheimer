@@ -41,7 +41,67 @@ pnpm --filter @oppenheimer/mobile lint         # Biome + tsc --noEmit
 pnpm --filter @oppenheimer/mobile test         # Vitest
 pnpm --filter @oppenheimer/mobile arch         # dependency-cruiser
 pnpm --filter @oppenheimer/mobile build:dev    # EAS build (development profile)
+pnpm --filter @oppenheimer/mobile release:ios  # EAS production build + TestFlight submit
 ```
+
+## Publish to TestFlight
+
+iOS builds ship to TestFlight through **EAS Build** and **EAS Submit** (`eas.json`).
+The marketing version (`CFBundleShortVersionString`) comes from this
+`package.json`'s `version`, and EAS auto-increments the iOS build number
+(`CFBundleVersion`) remotely (`appVersionSource: "remote"`).
+
+**A new version** is a bump of `version` in this `package.json`, by hand or
+through a changeset, merged to `main`. `.github/workflows/release-mobile.yml`
+lints and tests `@oppenheimer/mobile`, runs `eas build --platform ios --profile
+production --auto-submit --non-interactive`, and tags `mobile-v<version>` once
+the upload succeeds. Running the workflow manually (`workflow_dispatch`) ships
+a fresh build number on TestFlight even when `version` did not change. From a
+local checkout, `pnpm --filter @oppenheimer/mobile release:ios` does the same.
+
+**Once, before the first TestFlight build:**
+
+1. On the API deployment the phone talks to (for example `/srv/oppenheimer/config/api.env`),
+   set `MOBILE_SCHEME=oppenheimer` so Better Auth trusts OAuth and
+   password-reset deep links back into the app.
+2. In the Apple Developer portal, register a unique **App ID** (for example
+   `com.<you>.oppenheimer`), and in **App Store Connect** → **Apps** → **New App**
+   create the iOS app for that bundle identifier.
+3. Log in to Expo and link this directory to an EAS project:
+   ```bash
+   pnpm dlx eas-cli@16 login
+   cd apps/mobile && pnpm dlx eas-cli@16 init
+   ```
+   Keep the printed project UUID (`EAS_PROJECT_ID`).
+4. Set the production build variables in EAS's `production` environment so the
+   EAS cloud build worker bakes your live server URL and bundle identifier into
+   the bundle (`.env` is gitignored and never uploaded to EAS):
+   ```bash
+   cd apps/mobile
+   pnpm dlx eas-cli@16 env:create --environment production --name EXPO_PUBLIC_API_URL --value https://<your-host> --visibility plaintext
+   pnpm dlx eas-cli@16 env:create --environment production --name EXPO_PUBLIC_WEB_URL --value https://<your-host> --visibility plaintext
+   pnpm dlx eas-cli@16 env:create --environment production --name EXPO_PUBLIC_MOBILE_SCHEME --value oppenheimer --visibility plaintext
+   pnpm dlx eas-cli@16 env:create --environment production --name MOBILE_IOS_BUNDLE_ID --value com.<you>.oppenheimer --visibility plaintext
+   pnpm dlx eas-cli@16 env:create --environment production --name EAS_PROJECT_ID --value <uuid> --visibility plaintext
+   ```
+5. Run the first build and submission interactively from your machine so EAS
+   creates and stores your Apple Distribution Certificate, Provisioning Profile
+   and App Store Connect API Key:
+   ```bash
+   pnpm turbo run build --filter=@oppenheimer/mobile^...
+   EAS_PROJECT_ID=<uuid> MOBILE_IOS_BUNDLE_ID=com.<you>.oppenheimer \
+     pnpm --filter @oppenheimer/mobile release:ios
+   ```
+   Once Apple finishes processing the build, open App Store Connect →
+   **TestFlight** and add yourself to an **Internal Testing** group (no App
+   Review wait for internal testers).
+6. To let GitHub Actions ship every version bump automatically, create an Expo
+   robot/access token (`https://expo.dev/settings/access-tokens`) and add it to
+   the repository's Actions settings as secret `EXPO_TOKEN`, along with
+   repository variables `EAS_PROJECT_ID`, `MOBILE_IOS_BUNDLE_ID`,
+   `MOBILE_PUBLISH_ENABLED=true` (and `EXPO_PUBLIC_API_URL` /
+   `EXPO_PUBLIC_WEB_URL` if different from `DEV_URL`). Tag the manually uploaded
+   version (`mobile-v<version>`) so the workflow does not send it twice.
 
 ### Native builds across worktrees
 
