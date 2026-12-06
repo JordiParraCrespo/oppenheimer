@@ -129,15 +129,21 @@ describe('environment coverage', () => {
 
   it('holds every claim another reader makes against that reader’s source', () => {
     const claimed = [...declared].filter((name) => !apiReads.has(name));
+    const directoryContents = new Map<string, string[]>();
+    const contentsOf = (directory: string) => {
+      let contents = directoryContents.get(directory);
+      if (!contents) {
+        contents = sourceFiles(join(REPO, directory), /\.(tsx?|go|ya?ml)$|^Dockerfile/, true).map(
+          (file) => readFileSync(file, 'utf8'),
+        );
+        directoryContents.set(directory, contents);
+      }
+      return contents;
+    };
     const unfounded = claimed.flatMap((name) => {
       const owner = OTHER_READERS.find(({ pattern }) => pattern.test(name));
       if (!owner) return [];
-      const files = sourceFiles(
-        join(REPO, owner.directory),
-        /\.(tsx?|go|ya?ml)$|^Dockerfile/,
-        true,
-      );
-      const read = files.some((file) => readFileSync(file, 'utf8').includes(name));
+      const read = contentsOf(owner.directory).some((source) => source.includes(name));
       return read ? [] : [`${name}: not found in ${owner.reader} (${owner.directory})`];
     });
     expect(unfounded).toEqual([]);
