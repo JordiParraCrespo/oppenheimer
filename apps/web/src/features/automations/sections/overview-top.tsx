@@ -25,7 +25,7 @@ export function OverviewTop() {
           </PillTab>
         ))}
       </PillTabs>
-      <Button variant="secondary" onClick={() => dialogs.open({ kind: 'automation' })}>
+      <Button onClick={() => dialogs.open({ kind: 'automation' })}>
         {t('automations.page.new')}
       </Button>
     </EditorPageTop>
