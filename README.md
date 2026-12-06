@@ -69,8 +69,8 @@ with the agent already running.
 | --- | --- |
 | Console | http://localhost:3000 |
 | API | http://localhost:3001 · [Swagger](http://localhost:3001/api/docs) |
-| Docs | http://localhost:3003 |
-| Design system | http://localhost:3002 |
+| Docs (`pnpm dev`) | http://localhost:3003 |
+| Design system (`pnpm dev`) | http://localhost:3002 |
 
 ## How it works
 
@@ -113,7 +113,7 @@ session. Run ten agents on one repository without them touching each other's
 files, and come back tomorrow to the same screen.
 
 **Every agent you use.** Claude Code, Codex, OpenCode, Grok, Pi, Oh My Pi,
-Antigravity, Qwen, ZCode, Hermes, Muse and fx, or a blank terminal. Each one's
+Antigravity, Qwen Code, ZCode, Hermes, Muse and fx, or a blank terminal. Each one's
 status (working, waiting on you, done) is read from the agent itself and its
 screen.
 
@@ -147,8 +147,8 @@ opp sessions wait <id>    # until it is through, or needs you
 
 ## Repository
 
-A Turborepo + pnpm monorepo. The MVP is the first four apps; `pnpm dev:mvp`
-starts them.
+A Turborepo + pnpm monorepo. `pnpm dev:mvp` starts the API, the console and
+the runner; `pnpm dev` starts every app.
 
 | Path | What it is |
 | --- | --- |
