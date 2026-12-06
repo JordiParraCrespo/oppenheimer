@@ -123,7 +123,18 @@ them.
   which version; `notes` says what is not yet watched. The working rule is
   anchored to the status line and lists every word it takes; the idle prompt
   has a rule; patterns are checked against `tmux capture-pane -p`.
-- Tests: `TestBundledManifestsLoad`'s list; a `launch_test.go` case for argv
+- **Folder trust.** A session's folder is one the runner made for the agent,
+  so the agent never asks whether to trust it. If the CLI has such a question
+  (search its source for "trust"), the runner answers it before launch in
+  `internal/sessions/adapters/agenttrust`: a `trust<Agent>` writing the
+  answer where the CLI keeps it (Claude Code's `.claude.json`, Codex's
+  `config.toml`, agy's `settings.json`), its path an `Options` field set in
+  `internal/cli/app.go`, every other key the person's, a file that does not
+  parse left alone. Prefer that over a per-launch flag, which a resume or a
+  restart can lose. One with no such question says so in the manifest's
+  `notes`.
+- Tests: `TestBundledManifestsLoad`'s list; for folder trust, an
+  `agenttrust` test that the folder is trusted and the file kept; a `launch_test.go` case for argv
   (what it does not take adds nothing, Ask is sent, a restart resumes right);
   if the runner installs it, `TestInstallScriptsByKindAndPlatform` and
   `TestOnlyUnattendedAgentUpdatersAreRun` (`false` for one that updates
