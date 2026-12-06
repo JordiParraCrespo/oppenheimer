@@ -234,7 +234,8 @@ func New(version string) (*App, error) {
 	programStatus := statuspty.New(statuspty.Options{Executable: stableRunner(paths), Dir: programStatusDir(paths)})
 	trust := agenttrust.New(agenttrust.Options{
 		ClaudeConfig: claudeConfigPath(paths), ClaudeProjects: claudeProjectsPath(paths),
-		CodexConfig: agentHomeFile(paths, "CODEX_HOME", ".codex", "config.toml"),
+		CodexConfig:         agentHomeFile(paths, "CODEX_HOME", ".codex", "config.toml"),
+		AntigravitySettings: antigravitySettings(paths),
 	})
 	models := agentmodel.New(agentmodel.Options{ZCodeProviders: zcodeProvidersPath(paths)})
 	transcripts := transcript.New(transcript.Options{
@@ -664,6 +665,15 @@ func antigravityHome(paths Paths) string {
 		return ""
 	}
 	return filepath.Join(paths.UserHome, ".gemini", "antigravity-cli")
+}
+
+// antigravitySettings is agy's settings.json, where it keeps the folders it
+// was told to trust; "" when there is no home to find it in.
+func antigravitySettings(paths Paths) string {
+	if home := antigravityHome(paths); home != "" {
+		return filepath.Join(home, "settings.json")
+	}
+	return ""
 }
 
 // agentHomeFile is name inside an agent CLI's home: `$<homeEnv>` when that is

@@ -74,6 +74,18 @@ test('an Antigravity session starts agy with its task, reads as the chat, live, 
   );
   await terminal.close();
 
+  // The folder agy ran in was trusted before it started; without it a real
+  // agy stops on "Do you trust the contents of this project?".
+  const folders = JSON.parse(
+    box.host.exec(`python3 -c 'import json, os
+home = os.path.join(os.path.expanduser("~"), ".gemini", "antigravity-cli")
+ran_in = list(json.load(open(os.path.join(home, "cache", "last_conversations.json"))))
+trusted = json.load(open(os.path.join(home, "settings.json")))["trustedWorkspaces"]
+print(json.dumps({"ranIn": ran_in, "trusted": trusted}))'`),
+  ) as { ranIn: string[]; trusted: string[] };
+  expect(folders.ranIn).toHaveLength(1);
+  expect(folders.trusted).toContain(folders.ranIn[0]);
+
   appendAntigravity(box.host, [
     { source: 'SYSTEM', type: 'SYSTEM_MESSAGE', content: 'hidden internal note' },
     {

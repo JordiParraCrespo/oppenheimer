@@ -15,9 +15,9 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
-// Store is app.Trust over Claude Code's state file and Codex's config file.
-// Other agents have no such question this runner answers yet, and are left
-// alone.
+// Store is app.Trust over Claude Code's state file, Codex's config file and
+// Antigravity's settings file. Other agents have no such question this runner
+// answers yet, and are left alone; an agent that adds one adds its file here.
 type Store struct {
 	// claudeConfig is Claude Code's global state, `~/.claude.json`, or
 	// `$CLAUDE_CONFIG_DIR/.claude.json` when that is set.
@@ -28,8 +28,10 @@ type Store struct {
 	// codexConfig is Codex's config, `~/.codex/config.toml`, or
 	// `$CODEX_HOME/config.toml` when that is set.
 	codexConfig string
-	logger      *slog.Logger
-	mu          sync.Mutex
+	// antigravitySettings is agy's settings, `~/.gemini/antigravity-cli/settings.json`.
+	antigravitySettings string
+	logger              *slog.Logger
+	mu                  sync.Mutex
 }
 
 // Options names the files the store edits.
@@ -40,6 +42,8 @@ type Options struct {
 	ClaudeProjects string
 	// CodexConfig is Codex's `config.toml`; empty leaves Codex to ask.
 	CodexConfig string
+	// AntigravitySettings is agy's `settings.json`; empty leaves agy to ask.
+	AntigravitySettings string
 	// Logger reports a mark that failed, which the session service drops
 	// (app.Trust is best-effort); nil is the process's default logger.
 	Logger *slog.Logger
@@ -53,7 +57,7 @@ func New(opts Options) *Store {
 	}
 	return &Store{
 		claudeConfig: opts.ClaudeConfig, claudeProjects: opts.ClaudeProjects,
-		codexConfig: opts.CodexConfig, logger: logger,
+		codexConfig: opts.CodexConfig, antigravitySettings: opts.AntigravitySettings, logger: logger,
 	}
 }
 
@@ -78,6 +82,8 @@ func (s *Store) Trust(agent domain.Agent, dir string) error {
 		err = s.trustClaude(dir)
 	case agent == domain.AgentCodex && s.codexConfig != "":
 		err = s.trustCodex(dir)
+	case agent == domain.AgentAntigravity && s.antigravitySettings != "":
+		err = s.trustAntigravity(dir)
 	default:
 		return nil
 	}
