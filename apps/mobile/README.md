@@ -72,8 +72,8 @@ checkout, `pnpm --filter @oppenheimer/mobile release:ios` does the same.
    and link this directory to an EAS project:
    ```bash
    pnpm turbo run build --filter=@oppenheimer/mobile^...
-   pnpm dlx eas-cli@16 login
-   cd apps/mobile && pnpm dlx eas-cli@16 init
+   pnpm dlx eas-cli@28 login
+   cd apps/mobile && pnpm dlx eas-cli@28 init
    ```
    Put the printed project UUID and your bundle identifier into the root `.env`
    so `app.config.ts` picks them up for every local `eas` command:
@@ -86,11 +86,11 @@ checkout, `pnpm --filter @oppenheimer/mobile release:ios` does the same.
    the bundle (`.env` is gitignored and never uploaded to EAS):
    ```bash
    cd apps/mobile
-   pnpm dlx eas-cli@16 env:create --environment production --name EXPO_PUBLIC_API_URL --value https://<your-host> --visibility plaintext
-   pnpm dlx eas-cli@16 env:create --environment production --name EXPO_PUBLIC_WEB_URL --value https://<your-host> --visibility plaintext
-   pnpm dlx eas-cli@16 env:create --environment production --name EXPO_PUBLIC_MOBILE_SCHEME --value oppenheimer --visibility plaintext
-   pnpm dlx eas-cli@16 env:create --environment production --name MOBILE_IOS_BUNDLE_ID --value com.<you>.oppenheimer --visibility plaintext
-   pnpm dlx eas-cli@16 env:create --environment production --name EAS_PROJECT_ID --value <uuid> --visibility plaintext
+   pnpm dlx eas-cli@28 env:set --environment production --name EXPO_PUBLIC_API_URL --value https://<your-host> --visibility plaintext
+   pnpm dlx eas-cli@28 env:set --environment production --name EXPO_PUBLIC_WEB_URL --value https://<your-host> --visibility plaintext
+   pnpm dlx eas-cli@28 env:set --environment production --name EXPO_PUBLIC_MOBILE_SCHEME --value oppenheimer --visibility plaintext
+   pnpm dlx eas-cli@28 env:set --environment production --name MOBILE_IOS_BUNDLE_ID --value com.<you>.oppenheimer --visibility plaintext
+   pnpm dlx eas-cli@28 env:set --environment production --name EAS_PROJECT_ID --value <uuid> --visibility plaintext
    ```
 5. Run the first build and submission interactively from your machine so EAS
    creates and stores your Apple Distribution Certificate, Provisioning Profile

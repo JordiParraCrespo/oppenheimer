@@ -97,7 +97,7 @@ jobs:
           EXPO_PUBLIC_MOBILE_SCHEME: ${{ vars.EXPO_PUBLIC_MOBILE_SCHEME || 'oppenheimer' }}
         run: |
           out="$RUNNER_TEMP/eas-build.json"
-          pnpm --silent dlx eas-cli@16 build --platform ios --profile production --non-interactive --json > "$out"
+          pnpm --silent dlx eas-cli@28 build --platform ios --profile production --non-interactive --json > "$out"
           build_id=$(node -e '
             const fs = require("node:fs");
             const data = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
@@ -135,7 +135,7 @@ jobs:
               fs.writeFileSync("eas.json", JSON.stringify(eas, null, 2) + "\n");
             }
           '
-          pnpm dlx eas-cli@16 submit --platform ios --profile production --id "$BUILD_ID" --non-interactive
+          pnpm dlx eas-cli@28 submit --platform ios --profile production --id "$BUILD_ID" --non-interactive
 
       # The tag is pushed only after EAS finishes building and submitting, so a
       # failed build never blocks a retry of the same version.
