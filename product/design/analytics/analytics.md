@@ -296,6 +296,10 @@ with no price, or a window nobody reports, says so in the tile. The models
 panel names the models that have no price. Pointing at an hour's dot on
 the dial reads that hour and its messages in the dial's middle.
 
+Since 2026-12-06 (proposed), Analytics is in tabs (`analytics-tabs.md`):
+this screen becomes the AI tab's Overview page, at `/analytics/ai`, beside
+Work, Sessions, GitHub and Bots.
+
 On a session's own pane, the bar's menu gets a small **Usage** line:
 attended time, tokens, cost at API prices, plan share. That way a
 session's numbers are a click away without leaving it.

@@ -494,6 +494,9 @@ The day analytics covers more than PRs — agent time and token spend per
 session, host load, automation runs, the funnel from session started to
 PR merged — it becomes its own item in the rail, with *Pull requests* as
 one of its tabs, and the Pull requests sidebar keeps a link to that tab.
+Proposed on 2026-12-06 (`../analytics/analytics-tabs.md`): that day has
+come. This page becomes Analytics' GitHub tab, `/pulls/analytics` redirects
+to `/analytics/github`, and CI findings and the agent funnel join it.
 
 ### 5.1 Principles
 

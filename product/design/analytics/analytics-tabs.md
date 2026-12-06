@@ -1,0 +1,282 @@
+# Analytics in tabs: what each part of the product can measure
+
+Proposed 2026-12-06, at the owner's request. Analytics stops being one page
+about the agents' tokens. It becomes the rail item that holds every number
+the product keeps, in five tabs:
+
+1. **Work**: how tasks, projects, milestones and the To do list move.
+2. **Sessions**: what the sessions did, and how long the agents waited for you.
+3. **AI**: tokens, cost, models, tools and the plan's limits, over a few
+   pages. This is today's screen (`analytics.md`) and grows from it.
+4. **GitHub**: pull requests, reviews and CI. Today's `/pulls/analytics`
+   moves here.
+5. **Bots**: what the bots did on their own, what they cost, and how often
+   they needed you.
+
+The pull requests note foresaw this day (`../pull-requests/pull-requests.md`
+§5): "The day analytics covers more than PRs … it becomes its own item in
+the rail, with *Pull requests* as one of its tabs, and the Pull requests
+sidebar keeps a link to that tab." This note does that, and decides what
+each tab shows.
+
+## 1. The question each tab answers
+
+A tab earns its place by one question the person asks often enough to
+open it. Each question has a single headline number.
+
+| Tab | The question | Its headline |
+|-----|--------------|--------------|
+| Work | Am I getting things done, and where does work stall? | Tasks completed, and median cycle time |
+| Sessions | Do my agents work, or do they wait for me? | Hours agents waited on you, and your median answer time |
+| AI | What does the AI cost me, and is it worth it? | Cost at API prices, and the weekly limit used |
+| GitHub | Does my code ship, and what holds it? | Pull requests merged, and median time to merge |
+| Bots | What do my bots do without me, and does it work? | Bot turns, and the share that ended well |
+
+The tabs ask different questions, but they all count the same work. The
+numbers that join two tabs are the ones nothing else can draw, because only
+Oppenheimer holds the task, the session, the tokens and the pull request
+together:
+
+- **Cost per completed task**: a task's sessions' cost at API prices
+  (AI), over its completion (Work).
+- **Task to merged pull request**: from a task's first session to the
+  merge of the pull request its session pushed (Work, Sessions, GitHub).
+- **Time agents waited on you**: an agent's blocked time, against your
+  attended time (Sessions, AI).
+
+Each joined number appears once, on the tab of its question, and links to
+the other tab's view of the same rows.
+
+## 2. What every tab shares
+
+- **One range, in the address.** Today, 7, 30 and 90 days, as now
+  (`analytics.md` §6), held in the search params, so switching tabs keeps
+  it. A project filter sits beside it on Work, Sessions, AI and GitHub.
+  Bots have no project, so the Bots tab shows no project filter.
+- **Plain tiles first, then the charts, then a table.** This is the shape
+  the AI screen settled on (2026-12-06): a row of four to eight tiles,
+  each a label over a figure; two or three charts; a table whose rows open
+  what they count.
+- **Medians with p75, never averages**, for every duration, as the pull
+  requests note decided (§5.1): one task open for a month must not move
+  the headline.
+- **Not measured is not zero.** A figure without data says why ("Not
+  reported", "No price", "Measured from 2026-12-04"), as the AI screen
+  already does.
+- **No ranking of people.** The workspace is personal; when it is not, the
+  numbers stay flow, not a leaderboard (`../pull-requests/pull-requests.md`
+  §5.1).
+- **One read per tab**, computed on read from the tables that exist, with
+  no rollups until a query is measured slow. Each tab's read lives in the
+  module that owns its rows, and the analytics module composes the ones
+  that cross modules, as it does today.
+- **The tab is in the path**: `/analytics/work`, `/analytics/sessions`,
+  `/analytics/ai` (with its pages below it), `/analytics/github`,
+  `/analytics/bots`. `/analytics` opens the last tab the person used, or
+  AI the first time, since it is the page they know.
+
+## 3. Work
+
+The tasks, milestones and the To do list. The source is `plan_event`, the
+append-only log of every create, completion, reopen, status move, reschedule,
+block and session link, with who did it (a person or an agent). It is kept
+for good, so this tab can reach any range.
+
+**Tiles:** Completed · Created · Median cycle time · Reopened · Blocked now ·
+On time (completed on or before their due date) · Done by agents ·
+Cost per completed task.
+
+**Charts:**
+
+- **Throughput**: tasks created and completed per day or week, split by
+  who did it (you, an agent). It replaces Plan's Stats chart of the same
+  numbers.
+- **Where tasks wait**: the median time a task spends in To do, Doing and
+  Review, as one stacked bar per week. It uses `status_changed` events,
+  read in order per task. It shows the stage work stalls in, the way the
+  pull requests' cycle time shows theirs.
+- **Milestones**: each open milestone's done against total over time, with
+  the date it reaches 100% at the last four weeks' pace, against its target
+  date. Late milestones are drawn first.
+- **The To do list**: tasks planned for a day (focused on it, or due), and
+  how many of them were done that day. The rest carry over. It shows
+  whether the list is honest.
+
+**Table:** by project or by milestone: completed, median cycle time,
+reopened, slipped (rescheduled or retargeted), attended time, cost at API
+prices and cost per completed task. A row opens Plan filtered to it.
+
+**Needs new data:** none for the above. A milestone has no completed date,
+so "milestones finished" is computed (all its tasks done). Rank and text
+edits are not logged on purpose, so "time editing" is out.
+
+## 4. Sessions
+
+What the sessions on your hosts and clouds did. The source is
+`work_session` and its append-only log, `work_session_event`: every
+lifecycle step and every `agent.observed` state (working, blocked, idle,
+done). Add `session_turn` and `session_attention` to that.
+
+**Tiles:** Sessions started · Agent working time · Waited on you · Median
+answer time · Failed starts · Prompts sent · Sessions per task ·
+Pushed a branch.
+
+**Charts:**
+
+- **Agent time**: the agents' working, waiting on you and idle hours per day,
+  from the `agent.observed` intervals. This is "agent time", listed as
+  later in `analytics.md` §9.
+- **Waiting on you**: the time from an agent becoming blocked to your next
+  prompt, answer or input, as a median and p75 per day, and the hour of
+  day you are slowest. It is the number an agent-first workspace exists
+  to shorten.
+- **Starts**: sessions started per day by origin (you, an automation, a
+  review, a bot) and by agent, with failed starts marked.
+- **Where they run**: sessions by place (worktree, folder, cloud) and by host.
+
+**Table:** by session, task or project: duration, working, waited on you,
+prompts, turns that failed or were denied a permission, attended time,
+cost. A row opens the session.
+
+**Needs new data:**
+
+- **Host uptime.** `host_presence` holds only the current connection and
+  `host_event` logs no connect or disconnect, so "host online 97% of the
+  week" needs a `connected`/`disconnected` pair in `host_event`. It is a
+  small slice of its own, and the hosts part of this tab waits for it.
+- **Previews** are live reads with no history. They are left out until
+  someone asks which session used one.
+
+## 5. AI
+
+Today's Analytics screen, grown into four pages, with the bots counted.
+Each page keeps the shared range.
+
+| Page | Shows | Source |
+|------|-------|--------|
+| **Overview** (`/analytics/ai`) | Today's screen: the eight tiles, the year of activity, the busiest models and hour, time and tokens by day, the table | `GET /v1/analytics`, as built |
+| **Models** (`…/models`) | Each model's tokens, cost, messages, sessions and cache hit rate over time; cost per model per day; which agent runs which model | the same rows, by model |
+| **Tools** (`…/tools`) | Calls and failures per tool and MCP server over time; tools that grew or appeared; failure rate by tool | `session_tool_usage` |
+| **Limits** (`…/limits`) | The weekly and 5-hour windows as curves over the range, each reset marked; how often a window reached 100%; this week's pace and the day it runs out at that pace | `plan_limit_sample` |
+
+**The bots count here too.** The AI tab answers "what does the AI cost
+me", and a bot's turns are AI as much as a session's. A bot turn keeps its
+model and tokens (`bot_turn`, `bot_model_call`), so `costOf` prices it
+like a session's. That is the price table the `/usage` card was waiting
+for (`../bots/bots.md`, `/usage`, "Not built: money"). Every page splits by
+source (sessions, bots) and totals both. The Bots tab shows a bot's own
+cost; the AI tab shows it beside the sessions'.
+
+**Efficiency**, on Overview: the cache hit rate (cache reads as a share
+of input) and tokens per message. These are cheap, honest signals of
+whether long sessions are paying for their context.
+
+**Needs new data:** per-account plan readings wait for accounts
+(`../sessions/multi-account.md`), as `analytics.md` §9 says. Agents other
+than Claude Code and Codex, and cloud sessions, report no tokens yet.
+
+## 6. GitHub
+
+Today's pull request analytics (`../pull-requests/pull-requests.md` §5),
+moved, then widened with what Oppenheimer already stores about CI and
+sessions.
+
+**As it is, moved:** created and merged, reviewed by you, median wait for
+review and time to merge (agents and people apart), merged by lane, and
+what holds the open ones. The read stays `GET /pulls/analytics` in the
+pull-requests module. `/pulls/analytics` redirects to
+`/analytics/github`, and the Pull requests sidebar's Analytics entry
+links there.
+
+**Added from data we keep:**
+
+- **CI**: failures by check, the share diagnosed as flaky, and the root
+  causes, from `pull_request_ci_finding`. This answers which check
+  wastes the most of your time.
+- **The agent funnel**: sessions that pushed a branch (`session_checkout.pushedAt`),
+  pull requests opened from a session, and the share merged. This is
+  the "Agents" group §5.2 planned, joined through the session's checkout
+  and watched pulls.
+- **Review sessions**: pull requests reviewed in a session (`review_session`),
+  and how long each review took.
+
+**The limits it keeps:** pull requests are read live from GitHub, not
+stored. A range reads at most 150 closed pull requests and says so, and
+webhook history (`inbound_event`) is kept 30 days. The 90-day backfill and
+the `pull_request_event` table of §6 are what would lift both. They are
+the largest build in this note, so they are not in its first slices
+(§8).
+
+**Out on purpose:** lines changed per person and commit counts measure
+typing, not work (§5.3).
+
+## 7. Bots
+
+What the bots did, mostly while you were away. The source is `bot_turn`
+(status, origin, failure, model, tokens, plan limits, start and end),
+`bot_model_call`, `bot_approval`, `bot_question`, `bot_goal`, `bot_loop`,
+`bot_subscription`, `automation_run` and `artifact`.
+
+**Tiles:** Turns · Ended well (completed, against failed and cancelled) ·
+Cost at API prices · Approvals asked · Median time to decide ·
+Goals met · Automation runs · Artifacts made.
+
+**Charts:**
+
+- **Why bots woke**: turns per day by origin (your message, a routine, a
+  subscription, a goal, a loop, Telegram, WhatsApp, Slack, GitHub). It
+  shows how much of the bots' work you did not ask for in the moment.
+- **How turns end**: completed, cancelled, and failed by reason (usage
+  limit, credential, context, time limit, …). The reasons are a closed
+  set, so each one maps to a fix ("credential: reconnect the account").
+- **Waiting on you**: approvals and questions asked, the share approved,
+  and the median time to decide, by tool. A tool approved every time is
+  a candidate for "auto". The tab says so, and links to the bot's
+  permissions.
+- **Automations**: runs per day, dispatched, skipped (with the reason) and
+  failed. This is `GET /automation-runs/history`, moved here, by
+  automation.
+
+**Table:** by bot: turns, ended well, tokens, cost, tool calls, approvals,
+median turn time. A row opens the bot.
+
+**Needs new data:**
+
+- **Skill use.** Nothing counts a skill's invocation. A counter per skill
+  and day is a small slice.
+- **Tool calls by tool.** They exist only inside `bot_message.steps`,
+  as JSON. Counting them on read means scanning every message of the
+  range, so a turn writes its tool counts to a `bot_tool_usage` row, as
+  sessions do, before this chart ships.
+
+## 8. The slices
+
+Each slice is one pull request; each ships on its own.
+
+| # | Slice | Holds | New data |
+|---|-------|-------|----------|
+| 1 | This note | The tabs and their questions | — |
+| 2 | The tab shell | `/analytics/<tab>` with the shared range and project filter; today's screen as AI → Overview; today's PR analytics as GitHub, with the redirect | — |
+| 3 | Work | Its read in the tasks module, over `plan_event`; the tab. Plan's Stats chart links to it | — |
+| 4 | Sessions | Agent time and waiting on you from `work_session_event`; the tab | — |
+| 5 | AI pages | Models, Tools and Limits; bots' turns priced and counted by source | — |
+| 6 | Bots | Its read over the bots tables; the tab | `bot_tool_usage` |
+| 7 | GitHub widened | CI findings, the agent funnel and review sessions | — |
+| later | Data | Host connect history; skill counters; the stored pull request history of `../pull-requests/pull-requests.md` §6 | each its own |
+
+## 9. Questions for the owner, with the default taken
+
+- **Which tab opens first?** Default: the last one you used, AI the first
+  time.
+- **Do the bots count in AI's totals?** Default: yes, split by source,
+  so "what the AI costs me" is the whole bill.
+- **Does Plan's Stats go?** Default: it stays on the project page as a
+  summary, and its charts link to Work, which supersedes them. It does
+  not move, since a project page without its numbers would be a step
+  back.
+- **Stored pull request history now or later?** Default: later. Every
+  GitHub number above works with the live read and its 150-PR cap. The
+  stored history matters once a quarter's range is regularly cut short.
+- **An Overview tab across all five?** Default: no. Each tab already
+  opens on its headline. A page of everyone's headlines would be a sixth
+  thing to keep in step.
