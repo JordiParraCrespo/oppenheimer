@@ -47,7 +47,7 @@ describe('the chat composer slash menu', () => {
     });
     expect(insertCommand('run /fu now', { start: 4, caret: 7 }, 'full-review')).toEqual({
       text: 'run /full-review now',
-      caret: 16,
+      caret: 17,
     });
   });
 });

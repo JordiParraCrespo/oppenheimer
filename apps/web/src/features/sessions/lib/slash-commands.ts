@@ -52,7 +52,7 @@ export function sessionSlashQuery(
 /**
  * The draft once `name` is picked: the `/query` before the caret gives way
  * to `/<name>` and a space (none when a space already follows), the caret
- * after them, for the command's input to follow.
+ * past that space, for the command's input to follow.
  */
 export function insertCommand(
   draft: string,
@@ -63,7 +63,8 @@ export function insertCommand(
   const inserted = /^\s/.test(after) ? `/${name}` : `/${name} `;
   return {
     text: `${draft.slice(0, at.start)}${inserted}${after}`,
-    caret: at.start + inserted.length,
+    // Past the space either way, so what is typed next is the command's input.
+    caret: at.start + `/${name} `.length,
   };
 }
 
