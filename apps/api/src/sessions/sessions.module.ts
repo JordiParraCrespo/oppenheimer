@@ -127,6 +127,7 @@ import { UseHostComputerCommandHandler } from './commands/use-host-computer/use-
 import { WakeCloudSessionCommandHandler } from './commands/wake-cloud-session/wake-cloud-session.command-handler';
 import { WatchSessionTerminalCommandHandler } from './commands/watch-session-terminal/watch-session-terminal.command-handler';
 import { PlanLimitSampleOrmEntity } from './database/plan-limit-sample.orm-entity';
+import { SessionAnalyticsRepository } from './database/session-analytics.repository';
 import { SessionAttentionOrmEntity } from './database/session-attention.orm-entity';
 import { SessionAttentionRepository } from './database/session-attention.repository';
 import { SessionCheckoutOrmEntity } from './database/session-checkout.orm-entity';
@@ -191,6 +192,7 @@ import { SessionTerminalWatchMapper } from './session-terminal-watch.mapper';
 import {
   CLOUD_FILES,
   RECORD_SESSION_EVENTS,
+  SESSION_ANALYTICS_READER,
   SESSION_ATTENTION_REPOSITORY,
   SESSION_CLOUD_CHAT_REPOSITORY,
   SESSION_IDLE_CHECKS,
@@ -347,6 +349,7 @@ const adapters: Provider[] = [
   { provide: SESSION_INTERACTION, useClass: SessionInteractionResolver },
   { provide: SESSION_RECONCILIATION, useClass: SessionReconciliationResolver },
   { provide: SESSION_USAGE_READER, useClass: SessionUsageRepository },
+  { provide: SESSION_ANALYTICS_READER, useClass: SessionAnalyticsRepository },
   { provide: CLOUD_FILES, useClass: StorageCloudFilesAdapter },
 ];
 
@@ -452,16 +455,18 @@ const adapters: Provider[] = [
     { provide: SESSION_TERMINAL_WATCH_REPOSITORY, useClass: SessionTerminalWatchRepository },
     { provide: SESSION_CLOUD_CHAT_REPOSITORY, useClass: SessionCloudChatRepository },
   ],
-  // The three application ports and the usage read, and nothing else. The
-  // repository is this module's persistence adapter: publishing it would let the
-  // next slice read and append past `RECORD_SESSION_EVENTS`, which is the door
-  // that checks the host. The usage reader only aggregates, so it can be handed out.
+  // The three application ports and the usage and analytics reads, and nothing
+  // else. The repository is this module's persistence adapter: publishing it
+  // would let the next slice read and append past `RECORD_SESSION_EVENTS`, which
+  // is the door that checks the host. The readers only aggregate, so they can be
+  // handed out.
   exports: [
     RECORD_SESSION_EVENTS,
     SESSION_LOOKUP,
     SESSION_INTERACTION,
     SESSION_RECONCILIATION,
     SESSION_USAGE_READER,
+    SESSION_ANALYTICS_READER,
   ],
 })
 export class SessionsModule {}

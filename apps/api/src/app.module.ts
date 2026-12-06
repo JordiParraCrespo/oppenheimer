@@ -26,6 +26,7 @@ import es from '@oppenheimer/translations/es/index.json';
 import { AuthModule as BetterAuthModule } from '@thallesp/nestjs-better-auth';
 import type Redis from 'ioredis';
 import { AdminModule } from './admin/admin.module';
+import { AnalyticsModule } from './analytics/analytics.module';
 import { ApiTokensModule } from './api-tokens/api-tokens.module';
 import { ArtifactsModule } from './artifacts/artifacts.module';
 import { AuthModule } from './auth/auth.module';
@@ -295,6 +296,7 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
     // The console's change feed, published from the outbox after each commit.
     WorkspaceEventsModule,
     TasksModule,
+    AnalyticsModule,
     CalendarModule,
     MailModule,
     WhatsappModule,

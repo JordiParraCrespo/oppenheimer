@@ -20626,6 +20626,115 @@
         ]
       }
     },
+    "/api/v1/analytics": {
+      "get": {
+        "description": "Your open and attended time on sessions, the agents’ tokens and their cost at API prices, the plan’s share, models and tools, by day from `from` to `to` (included, at most 366 days) in `timeZone`, for the workspace or one project, by session, project and task. With `compare=true`, also the totals of the range of the same length before it.",
+        "operationId": "findAnalytics",
+        "parameters": [
+          {
+            "name": "compare",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-04",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-11-05",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Analytics for a range",
+        "tags": [
+          "Analytics"
+        ]
+      }
+    },
     "/api/v1/calendar/events": {
       "get": {
         "description": "Both days included, at most 62 of them; by day, all-day first, then by start.",
@@ -41816,7 +41925,7 @@
           "costUsd": {
             "type": "number",
             "nullable": true,
-            "description": "What the agents reported the turns cost, in US dollars; null when none did."
+            "description": "What the turns cost, in US dollars: the agent’s own figure where it reported one, else the price table’s at API list prices; null when no turn reported usage."
           },
           "pullRequestsMerged": {
             "type": "number",
@@ -41874,7 +41983,7 @@
           "costUsd": {
             "type": "number",
             "nullable": true,
-            "description": "What the agents reported the turns cost, in US dollars; null when none did."
+            "description": "What the turns cost, in US dollars: the agent’s own figure where it reported one, else the price table’s at API list prices; null when no turn reported usage."
           },
           "pullRequestsMerged": {
             "type": "number",
@@ -41984,6 +42093,475 @@
           "current",
           "projects",
           "tokensMeasured"
+        ]
+      },
+      "AnalyticsTotalsDto": {
+        "type": "object",
+        "properties": {
+          "attendedSeconds": {
+            "type": "number",
+            "description": "Seconds the tab was in front, focused, with input within your idle threshold."
+          },
+          "openSeconds": {
+            "type": "number",
+            "description": "Seconds a session’s tab was in front."
+          },
+          "tokens": {
+            "type": "number",
+            "description": "Input plus output tokens the agents spent."
+          },
+          "costUsd": {
+            "type": "number",
+            "nullable": true,
+            "description": "What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price."
+          },
+          "unpricedTokens": {
+            "type": "number",
+            "description": "Input plus output tokens of models the price table has no row for."
+          },
+          "fiveHourPercent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits."
+          },
+          "sevenDayPercent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Percentage points of the weekly plan window spent; null when no account behind the row reports its limits."
+          },
+          "toolCalls": {
+            "type": "number",
+            "description": "Tool calls the agents made."
+          }
+        },
+        "required": [
+          "attendedSeconds",
+          "openSeconds",
+          "tokens",
+          "unpricedTokens",
+          "toolCalls"
+        ]
+      },
+      "AnalyticsModelDto": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "As the agent wrote it.",
+            "example": "claude-opus-5-5"
+          },
+          "inputTokens": {
+            "type": "number",
+            "description": "Input not read from the cache."
+          },
+          "outputTokens": {
+            "type": "number"
+          },
+          "cacheReadTokens": {
+            "type": "number"
+          },
+          "cacheWriteTokens": {
+            "type": "number"
+          },
+          "tokens": {
+            "type": "number",
+            "description": "Input plus output."
+          },
+          "tokensByDay": {
+            "description": "Input plus output per day, in the order of `days`.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "messages": {
+            "type": "number",
+            "description": "Messages the model wrote."
+          },
+          "sessions": {
+            "type": "number",
+            "description": "Sessions that used it."
+          },
+          "costUsd": {
+            "type": "number",
+            "nullable": true,
+            "description": "At API list prices; null when the price table has no row for it."
+          }
+        },
+        "required": [
+          "model",
+          "inputTokens",
+          "outputTokens",
+          "cacheReadTokens",
+          "cacheWriteTokens",
+          "tokens",
+          "tokensByDay",
+          "messages",
+          "sessions"
+        ]
+      },
+      "AnalyticsToolDto": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string",
+            "description": "As the agent calls it; an MCP tool keeps `mcp__server__tool`.",
+            "example": "Bash"
+          },
+          "server": {
+            "type": "string",
+            "nullable": true,
+            "description": "The MCP server of an MCP tool."
+          },
+          "calls": {
+            "type": "number"
+          },
+          "errors": {
+            "type": "number",
+            "nullable": true,
+            "description": "Calls whose result was an error; null when the agent did not say."
+          },
+          "previousCalls": {
+            "type": "number",
+            "nullable": true,
+            "description": "Calls in the range before; null without `compare=true`."
+          }
+        },
+        "required": [
+          "tool",
+          "calls"
+        ]
+      },
+      "AnalyticsSessionDto": {
+        "type": "object",
+        "properties": {
+          "attendedSeconds": {
+            "type": "number",
+            "description": "Seconds the tab was in front, focused, with input within your idle threshold."
+          },
+          "openSeconds": {
+            "type": "number",
+            "description": "Seconds a session’s tab was in front."
+          },
+          "tokens": {
+            "type": "number",
+            "description": "Input plus output tokens the agents spent."
+          },
+          "costUsd": {
+            "type": "number",
+            "nullable": true,
+            "description": "What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price."
+          },
+          "unpricedTokens": {
+            "type": "number",
+            "description": "Input plus output tokens of models the price table has no row for."
+          },
+          "fiveHourPercent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits."
+          },
+          "sevenDayPercent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Percentage points of the weekly plan window spent; null when no account behind the row reports its limits."
+          },
+          "toolCalls": {
+            "type": "number",
+            "description": "Tool calls the agents made."
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent": {
+            "type": "string",
+            "example": "claude-code"
+          },
+          "taskIds": {
+            "description": "The tasks that hold the session.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "attendedSeconds",
+          "openSeconds",
+          "tokens",
+          "unpricedTokens",
+          "toolCalls",
+          "sessionId",
+          "name",
+          "projectId",
+          "agent",
+          "taskIds"
+        ]
+      },
+      "AnalyticsProjectDto": {
+        "type": "object",
+        "properties": {
+          "attendedSeconds": {
+            "type": "number",
+            "description": "Seconds the tab was in front, focused, with input within your idle threshold."
+          },
+          "openSeconds": {
+            "type": "number",
+            "description": "Seconds a session’s tab was in front."
+          },
+          "tokens": {
+            "type": "number",
+            "description": "Input plus output tokens the agents spent."
+          },
+          "costUsd": {
+            "type": "number",
+            "nullable": true,
+            "description": "What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price."
+          },
+          "unpricedTokens": {
+            "type": "number",
+            "description": "Input plus output tokens of models the price table has no row for."
+          },
+          "fiveHourPercent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits."
+          },
+          "sevenDayPercent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Percentage points of the weekly plan window spent; null when no account behind the row reports its limits."
+          },
+          "toolCalls": {
+            "type": "number",
+            "description": "Tool calls the agents made."
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sessions": {
+            "type": "number",
+            "description": "Sessions counted."
+          }
+        },
+        "required": [
+          "attendedSeconds",
+          "openSeconds",
+          "tokens",
+          "unpricedTokens",
+          "toolCalls",
+          "projectId",
+          "sessions"
+        ]
+      },
+      "AnalyticsTaskDto": {
+        "type": "object",
+        "properties": {
+          "attendedSeconds": {
+            "type": "number",
+            "description": "Seconds the tab was in front, focused, with input within your idle threshold."
+          },
+          "openSeconds": {
+            "type": "number",
+            "description": "Seconds a session’s tab was in front."
+          },
+          "tokens": {
+            "type": "number",
+            "description": "Input plus output tokens the agents spent."
+          },
+          "costUsd": {
+            "type": "number",
+            "nullable": true,
+            "description": "What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price."
+          },
+          "unpricedTokens": {
+            "type": "number",
+            "description": "Input plus output tokens of models the price table has no row for."
+          },
+          "fiveHourPercent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits."
+          },
+          "sevenDayPercent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Percentage points of the weekly plan window spent; null when no account behind the row reports its limits."
+          },
+          "toolCalls": {
+            "type": "number",
+            "description": "Tool calls the agents made."
+          },
+          "taskId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sessions": {
+            "type": "number",
+            "description": "Sessions counted."
+          }
+        },
+        "required": [
+          "attendedSeconds",
+          "openSeconds",
+          "tokens",
+          "unpricedTokens",
+          "toolCalls",
+          "taskId",
+          "title",
+          "sessions"
+        ]
+      },
+      "AnalyticsResponseDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "days": {
+            "description": "Every day of the range, `YYYY-MM-DD`; every `…ByDay` follows it.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/AnalyticsTotalsDto"
+          },
+          "openByDay": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "attendedByDay": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "tokensByDay": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "costByDay": {
+            "description": "Priced tokens only.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "unpricedModels": {
+            "description": "Models whose tokens have no price, for the price table to learn.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "models": {
+            "description": "Most tokens first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsModelDto"
+            }
+          },
+          "tools": {
+            "description": "Most calls first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsToolDto"
+            }
+          },
+          "sessions": {
+            "description": "Most attended first, then most expensive; at most 500.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsSessionDto"
+            }
+          },
+          "sessionsTruncated": {
+            "type": "boolean",
+            "description": "Whether more sessions counted than `sessions` lists."
+          },
+          "projects": {
+            "description": "Most attended first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsProjectDto"
+            }
+          },
+          "tasks": {
+            "description": "Most attended first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsTaskDto"
+            }
+          },
+          "previous": {
+            "nullable": true,
+            "description": "The range before; null without `compare=true`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsTotalsDto"
+              }
+            ]
+          },
+          "previousFrom": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "previousTo": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "timeZone",
+          "days",
+          "totals",
+          "openByDay",
+          "attendedByDay",
+          "tokensByDay",
+          "costByDay",
+          "unpricedModels",
+          "models",
+          "tools",
+          "sessions",
+          "sessionsTruncated",
+          "projects",
+          "tasks"
         ]
       },
       "CalendarEventResponseDto": {

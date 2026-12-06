@@ -85,6 +85,10 @@ describe('a row of the weekly usage aggregate', () => {
         cacheReadTokens: '123456',
         cacheWriteTokens: '9876',
         costUsd: '0.183400',
+        unreportedInputTokens: '41',
+        unreportedOutputTokens: null,
+        unreportedCacheReadTokens: '6',
+        unreportedCacheWriteTokens: '0',
         turns: 2,
       }),
     ).toEqual({
@@ -97,6 +101,7 @@ describe('a row of the weekly usage aggregate', () => {
       cacheWriteTokens: 9876,
       costUsd: 0.1834,
       turns: 2,
+      unreported: { inputTokens: 41, outputTokens: 0, cacheReadTokens: 6, cacheWriteTokens: 0 },
     });
   });
 

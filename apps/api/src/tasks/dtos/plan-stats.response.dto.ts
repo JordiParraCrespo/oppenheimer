@@ -35,7 +35,8 @@ export class PlanStatsTotalsDto {
   @ApiPropertyOptional({
     nullable: true,
     type: Number,
-    description: 'What the agents reported the turns cost, in US dollars; null when none did.',
+    description:
+      'What the turns cost, in US dollars: the agent’s own figure where it reported one, else the price table’s at API list prices; null when no turn reported usage.',
   })
   costUsd!: number | null;
 
