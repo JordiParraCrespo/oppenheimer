@@ -77,8 +77,12 @@ test('the console reads a Claude Code session as a chat, live, and types into it
   await expect(
     page.locator('[data-slot="chat-user-message"]').getByText('Fix the empty wallet'),
   ).toBeVisible();
-  await expect(page.getByText('pnpm test wallet')).toBeVisible();
   await expect(page.getByText('had no initial value.')).toBeVisible();
+  // A settled turn folds its calls behind how long it worked; opened, the
+  // agent's command is there.
+  await expect(page.getByText('pnpm test wallet')).toBeHidden();
+  await page.getByRole('button', { name: /^Worked for/ }).click();
+  await expect(page.getByText('pnpm test wallet')).toBeVisible();
 
   // A line the agent writes after the page opened arrives on its own.
   append([entry('assistant', 'a3', [{ type: 'text', text: 'Fixed and tested.' }])]);
