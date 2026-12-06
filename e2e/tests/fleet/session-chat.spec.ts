@@ -283,7 +283,7 @@ test('a guest on a view-only link reads the chat, with no composer', async ({ br
   });
 });
 
-test("the composer's / menu offers Claude Code's commands and the project's skills, read on the host", async ({
+test("the composer's / menu offers Claude Code's commands and the project's skills, read on the host, mid-sentence too", async ({
   page,
 }) => {
   const up = await fetch(WEB_URL).then(
@@ -343,6 +343,15 @@ test("the composer's / menu offers Claude Code's commands and the project's skil
   await composer.fill('/shi');
   await page.keyboard.press('Enter');
   await expect(composer).toHaveValue('/ship-it ');
+  await expect(menu).toBeHidden();
+
+  // A skill named mid-sentence opens it too, with the project's skills alone:
+  // Claude Code's own commands run only as the whole message.
+  await composer.fill('Then run /shi');
+  await expect(menu.getByRole('option', { name: 'Use /ship-it' })).toBeVisible();
+  await expect(menu.getByRole('option', { name: 'Use /compact' })).toBeHidden();
+  await page.keyboard.press('Enter');
+  await expect(composer).toHaveValue('Then run /ship-it ');
   await expect(menu).toBeHidden();
 });
 
