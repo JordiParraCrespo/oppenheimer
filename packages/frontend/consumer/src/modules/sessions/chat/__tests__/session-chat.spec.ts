@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ChatFeedbackAction, ChatFeedbackDraft } from '../feedback-draft';
 import { type ChatStep, classify, SessionChat, toTurns } from '../session-chat';
+import { latestTodos } from '../session-chat-tasks';
 
 /**
  * The chat view's reading of a Claude Code transcript: prompts open turns,
@@ -1812,5 +1813,34 @@ describe('the drafted-feedback card', () => {
     chat.setFeedback(card('Send without reviewing (full draft + env, no transcript)?'));
     expect(chat.pressFeedback(send)).toBe(true);
     expect(typed).toEqual(['2', '2']);
+  });
+});
+
+describe('latestTodos', () => {
+  const turnOf = (uuid: string, content: unknown[]) => [
+    user(`${uuid}-u`, 'Go'),
+    assistant(`${uuid}-a`, content),
+  ];
+  const tool = (id: string, name: string, input: Record<string, unknown>) => ({
+    type: 'tool_use',
+    id,
+    name,
+    input,
+  });
+
+  it("keeps Claude Code's task list in reach after a turn that did not touch it, and lets a TodoWrite list go with its turn", () => {
+    // What breaks this: the composer's task list gone on the next prompt
+    // while Claude Code still shows the session's tasks.
+    const tasks = turnOf('t', [tool('c', 'TaskCreate', { subject: 'Ship' })]);
+    const quiet = turnOf('q', [{ type: 'text', text: 'Hi' }]);
+    const written = turnOf('w', [
+      tool('w', 'TodoWrite', { todos: [{ content: 'One', status: 'pending' }] }),
+    ]);
+    expect(latestTodos(toTurns([...tasks, ...quiet]))).toEqual([
+      { text: 'Ship', status: 'pending' },
+    ]);
+    expect(latestTodos(toTurns(written))).toEqual([{ text: 'One', status: 'pending' }]);
+    expect(latestTodos(toTurns([...written, ...quiet]))).toBeNull();
+    expect(latestTodos(toTurns([...tasks, ...written, ...quiet]))).toBeNull();
   });
 });

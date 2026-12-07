@@ -1,5 +1,6 @@
 import {
   type SessionChat as Chat,
+  latestTodos,
   offeredSuggestion,
   pendingPermission,
   type SessionAgent,
@@ -19,7 +20,6 @@ import {
   chatVocabulary,
   latestContext,
   latestModel,
-  latestTodos,
   modelName,
   pendingQuestion,
 } from '../lib/chat-blocks';

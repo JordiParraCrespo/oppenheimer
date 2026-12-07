@@ -17,11 +17,18 @@ export type ChatTaskChange =
       /** The task's number, as the CLI gave it back (`Task #3 created…`). */
       id: string;
       subject: string | null;
-      status: ChatItemTodo['status'] | 'deleted' | null;
+      status: ChatTaskStatus | null;
     }
   | { op: 'read' };
 
-const STATUSES: ReadonlySet<unknown> = new Set(['pending', 'in_progress', 'completed', 'deleted']);
+/** A status `TaskUpdate` sets: a list item's, or `deleted`, which takes the task out. */
+type ChatTaskStatus = ChatItemTodo['status'] | 'deleted';
+
+const STATUSES: readonly ChatTaskStatus[] = ['pending', 'in_progress', 'completed', 'deleted'];
+
+function isTaskStatus(value: unknown): value is ChatTaskStatus {
+  return STATUSES.some((status) => status === value);
+}
 
 /** The number `TaskCreate` answers with: "Task #12 created successfully: …". */
 const CREATED = /\bTask #(\w+)\b/;
@@ -48,7 +55,7 @@ export function taskChangeOf(
         op: 'update',
         id,
         subject: words(input.subject),
-        status: STATUSES.has(input.status) ? (input.status as ChatItemTodo['status']) : null,
+        status: isTaskStatus(input.status) ? input.status : null,
       };
     }
     case 'TaskList':
@@ -129,4 +136,22 @@ function* taskCalls(turns: readonly ChatTurn[]): Generator<ChatToolCall> {
       if (step.kind === 'tool' && step.call.task) yield step.call;
     }
   }
+}
+
+/**
+ * The task list the composer keeps in reach: the last one the agent wrote.
+ * A `TodoWrite` list is its turn's plan and goes with that turn; Claude
+ * Code's task list is the session's (the ledger above), so it stays in
+ * reach across turns until the agent changes it again.
+ */
+export function latestTodos(turns: readonly ChatTurn[]): ChatItemTodo[] | null {
+  for (let t = turns.length - 1; t >= 0; t -= 1) {
+    const steps = turns[t]?.steps ?? [];
+    for (let i = steps.length - 1; i >= 0; i -= 1) {
+      const step = steps[i];
+      if (step?.kind !== 'tool' || step.call.kind !== 'todo') continue;
+      return t === turns.length - 1 || step.call.task ? step.call.todos : null;
+    }
+  }
+  return null;
 }

@@ -5,7 +5,6 @@ import type {
   ChatStatus,
   ChatStep,
   ChatTaskStatus,
-  ChatTodo,
   ChatToolCall,
   ChatToolKind,
   ChatTranscriptImage,
@@ -283,24 +282,6 @@ export function pendingQuestion(turn: ChatTurn | undefined): ChatToolCall | null
     const step = turn.steps[i];
     if (step?.kind !== 'tool' || step.call.kind !== 'question') continue;
     return step.call.status === 'running' && step.call.questions?.length ? step.call : null;
-  }
-  return null;
-}
-
-/**
- * The task list the composer keeps in reach: the last one the agent wrote in
- * the latest turn. A `TodoWrite` list is that turn's plan and goes with it;
- * Claude Code's task list (`TaskCreate`, `TaskUpdate`) is the session's,
- * so it stays in reach across turns until the agent changes it again.
- */
-export function latestTodos(turns: readonly ChatTurn[]): ChatTodo[] | null {
-  for (let t = turns.length - 1; t >= 0; t -= 1) {
-    const steps = turns[t]?.steps ?? [];
-    for (let i = steps.length - 1; i >= 0; i -= 1) {
-      const step = steps[i];
-      if (step?.kind !== 'tool' || step.call.kind !== 'todo') continue;
-      return t === turns.length - 1 || step.call.task ? step.call.todos : null;
-    }
   }
   return null;
 }
