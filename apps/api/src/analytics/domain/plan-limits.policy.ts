@@ -1,4 +1,4 @@
-import type { PlanLimitWindow } from '@oppenheimer/shared/protocol';
+import type { LimitPace, LimitPaceGap, LimitSeries } from '@oppenheimer/shared';
 import { groupSeries, type PlanSample, stepOf } from './plan-share.policy';
 
 const HOUR_MS = 3_600_000;
@@ -16,53 +16,6 @@ export function limitBucketMs(days: number): number {
   if (days <= 7) return HOUR_MS;
   if (days <= 31) return 6 * HOUR_MS;
   return DAY_MS;
-}
-
-/** One account's window over the range. */
-export interface LimitSeries {
-  hostId: string;
-  agent: string;
-  window: PlanLimitWindow;
-  /**
-   * The window's use per bucket, in percent: the highest level read in it, or
-   * the level carried from before while the window lasts, 0 once it reset
-   * with nothing read since, null before the first reading and after now.
-   */
-  values: (number | null)[];
-  /** When a window of this series reset inside the range, epoch milliseconds, oldest first. */
-  resets: number[];
-  /** Windows that were live in the range, and how many of them reached 100%. */
-  windows: number;
-  windowsFull: number;
-  /** The first reading in the range or carried into it; null when none was. */
-  measuredFrom: number | null;
-}
-
-export type LimitPaceStatus = 'runsOut' | 'doesNotRunOut' | 'ranOut' | 'notMeasured';
-
-/** Why this week's pace could not be read. */
-export type LimitPaceGap = 'noReading' | 'noReset' | 'windowEnded' | 'tooEarly' | 'stale';
-
-/**
- * One account's weekly window as of its last reading: how fast it fills, and
- * when it would be full at that rate.
- */
-export interface LimitPace {
-  hostId: string;
-  agent: string;
-  status: LimitPaceStatus;
-  /** Set when `status` is `notMeasured`. */
-  gap: LimitPaceGap | null;
-  usedPercent: number | null;
-  observedAt: number | null;
-  windowStartsAt: number | null;
-  resetsAt: number | null;
-  /** Percentage points a day, from the window's start to the last reading. */
-  perDay: number | null;
-  /** The window's use at its reset at that rate. */
-  projectedPercent: number | null;
-  /** When it reaches 100% at that rate (`runsOut`), or when it did (`ranOut`). */
-  runsOutAt: number | null;
 }
 
 export interface PlanLimits {
