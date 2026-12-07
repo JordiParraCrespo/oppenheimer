@@ -12,6 +12,7 @@ export { CopyTextButton } from './components/copy-text-button';
 export { MessageReactButton } from './components/message-react-button';
 export { useCommandMenu } from './hooks/use-command-menu';
 export { useExploredLine } from './hooks/use-explored-line';
+export { useFieldCaret } from './hooks/use-field-caret';
 export { useObjectUrls } from './hooks/use-object-urls';
 export type { ChatGalleryImage } from './lib/chat-images';
 export type { ChatUsageContext, ChatUsageLimit } from './lib/chat-usage';

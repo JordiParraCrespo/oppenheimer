@@ -13,7 +13,8 @@ import {
  * visit; anything else in storage never drops or duplicates a view, one this
  * build added since takes its default place, and Plan opens on the view at
  * the top. An order stored while the Inbox was Plan's first view reads
- * without it, and opens on the view after it.
+ * without it, and opens on the view after it. Artifacts, which joined last,
+ * is passed over while its flag is off.
  */
 
 const DEFAULT = [...PLAN_NAV_IDS];
@@ -22,6 +23,8 @@ const item = (id: string) => ({ id, data: {} });
 
 afterEach(() => window.localStorage.clear());
 
+const ON = { artifactsOn: true };
+
 describe('storedPlanNavOrder', () => {
   it('is the default order with nothing stored', () => {
     expect(storedPlanNavOrder()).toEqual(DEFAULT);
@@ -29,7 +32,14 @@ describe('storedPlanNavOrder', () => {
 
   it('drops unknown and repeated ids, the former Inbox among them, and appends the rest', () => {
     store(JSON.stringify(['inbox', 'calendar', 'gone', 'calendar', 'tasks']));
-    expect(storedPlanNavOrder()).toEqual(['calendar', 'tasks', 'todo', 'milestones', 'projects']);
+    expect(storedPlanNavOrder()).toEqual([
+      'calendar',
+      'tasks',
+      'todo',
+      'milestones',
+      'projects',
+      'artifacts',
+    ]);
   });
 
   it.each(['{not json', '{}', '"tasks"'])('falls back to the default order on %s', (raw) => {
@@ -40,17 +50,28 @@ describe('storedPlanNavOrder', () => {
 
 describe('planLanding', () => {
   it('opens on the board for a reader who never dragged', () => {
-    expect(planLanding()).toBe('/plan');
+    expect(planLanding(ON)).toBe('/plan');
   });
 
   it('opens on the view the reader dragged to the top', () => {
     store(JSON.stringify(['calendar', 'tasks', 'todo', 'milestones', 'projects']));
-    expect(planLanding()).toBe('/plan/calendar');
+    expect(planLanding(ON)).toBe('/plan/calendar');
   });
 
   it('opens on the view after the Inbox for an order that led with it', () => {
     store(JSON.stringify(['inbox', 'todo', 'tasks']));
-    expect(planLanding()).toBe('/plan/todo');
+    expect(planLanding(ON)).toBe('/plan/todo');
+  });
+
+  it('opens on the gallery for a reader who dragged Artifacts to the top', () => {
+    store(JSON.stringify(['artifacts', 'todo']));
+    expect(planLanding(ON)).toBe('/plan/artifacts');
+  });
+
+  it('opens on the next view while Artifacts is switched off', () => {
+    // Landing on a gallery the workspace has turned off shows a page that refuses to load.
+    store(JSON.stringify(['artifacts', 'todo']));
+    expect(planLanding({ artifactsOn: false })).toBe('/plan/todo');
   });
 });
 
@@ -61,8 +82,22 @@ describe('usePlanNavOrder', () => {
     act(() => result.current.handlers.onDragStart(item('calendar')));
     act(() => result.current.handlers.onDragEnd({ active: item('calendar'), over: item('tasks') }));
 
-    expect(result.current.order).toEqual(['calendar', 'tasks', 'todo', 'milestones', 'projects']);
-    expect(storedPlanNavOrder()).toEqual(['calendar', 'tasks', 'todo', 'milestones', 'projects']);
+    expect(result.current.order).toEqual([
+      'calendar',
+      'tasks',
+      'todo',
+      'milestones',
+      'projects',
+      'artifacts',
+    ]);
+    expect(storedPlanNavOrder()).toEqual([
+      'calendar',
+      'tasks',
+      'todo',
+      'milestones',
+      'projects',
+      'artifacts',
+    ]);
   });
 
   it('keeps the order when a drag is cancelled', () => {
