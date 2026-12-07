@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
@@ -10,8 +9,6 @@ import { BotRepository } from '../../bots/database/bot.repository';
 import { BotDocumentOrmEntity } from '../../bots/database/bot-document.orm-entity';
 import { BotDocumentRevisionOrmEntity } from '../../bots/database/bot-document-revision.orm-entity';
 import { BotEntity } from '../../bots/domain/bot.entity';
-import { userActor } from '../../bots/domain/bot.types';
-import { BotDocumentEntity } from '../../bots/domain/bot-document.entity';
 import { BotPermissionRuleMapper } from '../bot-permission-rule.mapper';
 import { BotToolPermissionMapper } from '../bot-tool-permission.mapper';
 import { BotPermissionRuleOrmEntity } from '../database/bot-permission-rule.orm-entity';
@@ -20,6 +17,7 @@ import { BotToolPermissionOrmEntity } from '../database/bot-tool-permission.orm-
 import { BotToolPermissionRepository } from '../database/bot-tool-permission.repository';
 import { BotPermissionRuleEntity } from '../domain/bot-permission-rule.entity';
 import { BotToolPermissionEntity } from '../domain/bot-tool-permission.entity';
+import { insertBot, insertOrganization, insertUser } from './bot-rows.spec-support';
 
 /**
  * A bot's tool settings, grants and rules against a real Postgres: one decision
@@ -85,47 +83,12 @@ describe('bot permissions (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = await insertOrganization();
-    userId = randomUUID();
-    await dataSource.query(
-      `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
-       VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
-      [userId, `${userId}@example.com`],
-    );
+    organizationId = await insertOrganization(dataSource);
+    userId = await insertUser(dataSource);
   });
 
-  async function insertOrganization(): Promise<string> {
-    const id = randomUUID();
-    await dataSource.query(
-      `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
-      [id, `acme-${id.slice(0, 8)}`],
-    );
-    return id;
-  }
-
-  async function create(organization = organizationId): Promise<BotEntity> {
-    const bot = BotEntity.createNew({
-      organizationId: organization,
-      createdByUserId: userId,
-      name: 'Ops',
-      description: '',
-      avatarColor: 'mint',
-      groupId: null,
-      homeHostId: null,
-      provider: 'anthropic',
-    });
-    const docs = (['soul', 'instructions'] as const).map((name) =>
-      BotDocumentEntity.initial({
-        organizationId: bot.organizationId,
-        botId: bot.id,
-        name,
-        content: '',
-        actor: userActor(userId),
-      }),
-    );
-    expect(await bots.insert(bot, docs)).toBe('saved');
-    return bot;
-  }
+  const create = (organization = organizationId): Promise<BotEntity> =>
+    insertBot(bots, { organizationId: organization, userId, name: 'Ops' });
 
   const decision = (bot: BotEntity, tool: string, value: 'allow' | 'ask' | 'off') =>
     BotToolPermissionEntity.decide({
@@ -188,7 +151,7 @@ describe('bot permissions (integration)', () => {
   it('writes nothing for a bot that is gone, or in another workspace', async () => {
     const bot = await create();
     const elsewhere = BotToolPermissionEntity.decide({
-      organizationId: await insertOrganization(),
+      organizationId: await insertOrganization(dataSource),
       botId: bot.id,
       tool: 'recall',
       decision: 'off',
@@ -243,7 +206,7 @@ describe('bot permissions (integration)', () => {
     await settings.setDecision(decided);
     const written = rule(bot, 'Ask before payments');
     await rules.insert(written, 10);
-    const stranger = scopeOf(await insertOrganization());
+    const stranger = scopeOf(await insertOrganization(dataSource));
 
     expect(await settings.deleteGrant(stranger, bot.id, given.id)).toBe(false);
     expect(await rules.delete(stranger, bot.id, written.id)).toBe(false);
