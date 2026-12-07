@@ -171,6 +171,9 @@
       "review": "Revisiones",
       "bot": "Bots",
       "failed": "Fallidos",
+      "perDay": "Por día",
+      "perWeek": "Por semana",
+      "weekOf": "Semana del {{date}}",
       "agentDetail": "{{started}} iniciadas, {{failed}} fallidas"
     },
     "places": {
