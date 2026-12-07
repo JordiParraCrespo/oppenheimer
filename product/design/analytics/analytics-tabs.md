@@ -382,6 +382,28 @@ with no repositories, or none of them watched, answers an empty period
 without asking GitHub and says which. AI does not yet say the bots are left
 out, since its read holds no bot rows until slice 6.
 
+As built (2026-12-07), slice 3: Work is `/analytics/work`, first among
+Analytics' tabs, and reads `GET /v1/plan/analytics` from the tasks module
+over the shared range and project; it needs `sessions:read` as well as
+`tasks:read`, since it shows the attended time and cost of the tasks'
+sessions. Everything is counted from `plan_event`, attributed to where the
+task was filed when the change happened, so deleted tasks still count.
+`plan_event` gained the kind `focused`, written on every move of a task's
+To do day or off-To do flag with the day and flag before and after; it wakes
+no bot, and the To do chart counts from the workspace's first `focused` row
+and says "Measured from". A task is planned for day D when its focus day or
+due day was D and it was not off To do, read at the end of D or just before
+it was completed. Cycle time runs from creation to each completion (lead
+time), as median and p75. "Where tasks wait" takes each column's median time
+by the week a task left it; a task still in a column counts once it moves. A
+slip is a due date moved later or removed, or a milestone retargeted.
+Milestones project 100% at the last 28 days' pace against their target, late
+ones first, as a list. Cost per completed task is the API-price cost, within
+the range, of the sessions linked to the tasks completed in it, divided by
+those tasks. Throughput is grouped bars (the design system has no stacked
+bar), one per week above 14 days. Plan's Stats links to the tab for its
+project.
+
 ## 9. Questions for the owner, with the default taken
 
 - **Which tab opens first?** Default: the last one you used, AI the first
