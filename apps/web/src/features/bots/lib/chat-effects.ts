@@ -331,7 +331,8 @@ function trophy(width: number, height: number, random: Random): Particle[] {
 
 /** Columns of green characters falling, as code rains in a terminal. */
 function matrix(width: number, height: number, random: Random): Particle[] {
-  const step = 20;
+  // Columns widen past 20px on a wide screen, so a 4K display draws as many characters as a laptop.
+  const step = Math.max(20, width / 80);
   const columns = Math.ceil(width / step);
   const rows = Math.ceil(height / step);
   return Array.from({ length: columns }).flatMap((_, column) => {

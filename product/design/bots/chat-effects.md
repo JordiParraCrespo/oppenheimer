@@ -21,7 +21,8 @@ the same day at their pick from a list of ideas. Proposed the same day.
   Permissions, where the owner can turn it off like any tool.
 - **When**: when the person asks for one, and now and then unasked when
   something worth celebrating happens (a release, a green suite, a goal
-  met); never on every reply, never on bad news. `bombs` is for playful
+  met); never on every reply, never on bad news while the person is
+  worried. `rain` is for a gloomy mood told lightly and `bombs` for playful
   drama, never for a real failure. The `bot-effect` eval holds this
   (`scripts/evals/bot-effect/`).
 - **Two a turn** (`EFFECTS_PER_TURN`): a celebration, not a light show. A
