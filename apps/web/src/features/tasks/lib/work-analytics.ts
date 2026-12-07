@@ -17,8 +17,11 @@ export const WORK_TILES = [
   'costPerCompleted',
 ] as const;
 
-/** Past this many days, throughput draws a bar a week: ninety bars of three are unreadable. */
-const DAILY_BARS_MAX = 31;
+/**
+ * Past this many days, throughput draws a bar a week: a month of groups of
+ * three is hairlines on a phone, and a fortnight is the most that still reads.
+ */
+const DAILY_BARS_MAX = 14;
 
 /** A range's days, both ends included, ending on `today`. */
 export function workDaysOf(range: WorkRange, today: string): { from: string; to: string } {
@@ -37,7 +40,7 @@ export interface WorkBar {
   values: { created: number; byYou: number; byAgents: number };
 }
 
-/** Throughput's bars: one a day up to a month, one a week past it. */
+/** Throughput's bars: one a day up to a fortnight, one a week past it. */
 export function throughputBars(data: WorkAnalytics): { weekly: boolean; bars: WorkBar[] } {
   const weekly = data.days.length > DAILY_BARS_MAX;
   const bars = new Map<string, WorkBar>();
@@ -50,6 +53,32 @@ export function throughputBars(data: WorkAnalytics): { weekly: boolean; bars: Wo
     bars.set(start, bar);
   });
   return { weekly, bars: [...bars.values()] };
+}
+
+/** A bar's x label and, under it, the month's name. */
+export interface AxisLabel {
+  label: string;
+  sublabel?: string;
+}
+
+/**
+ * The x labels of day or week bars, as the GitHub tab draws them: the day of
+ * the month, with the month's name under the first bar that falls in it. A
+ * label of a digit or two keeps the chart's thinned axis from overlapping at
+ * a phone's width, where "Nov 10" beside "Nov 12" does not fit.
+ */
+export function calendarAxis(starts: readonly string[], locale: string): AxisLabel[] {
+  return starts.map((start, index) => {
+    const date = new Date(`${start}T00:00:00Z`);
+    const before = index === 0 ? null : new Date(`${starts[index - 1]}T00:00:00Z`);
+    const startsMonth = before === null || before.getUTCMonth() !== date.getUTCMonth();
+    return {
+      label: String(date.getUTCDate()),
+      sublabel: startsMonth
+        ? date.toLocaleString(locale, { month: 'short', timeZone: 'UTC' })
+        : undefined,
+    };
+  });
 }
 
 /** The To do days that were measured; the ones before the log began are not drawn as none. */

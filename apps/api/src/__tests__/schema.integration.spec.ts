@@ -319,6 +319,8 @@ describe('the migrated schema (integration)', () => {
     'IDX_work_session_event_first_prompt',
     'IDX_work_session_created_by',
     'IDX_session_checkout_installation',
+    'IDX_plan_event_subject_occurred',
+    'IDX_plan_event_focused_occurred',
   ];
 
   const indexDefinitions = () =>
@@ -342,6 +344,13 @@ describe('the migrated schema (integration)', () => {
     );
     expect(definition.get('IDX_work_session_event_first_prompt')?.definition).toMatch(
       /USING btree \("sessionId"\) WHERE \(\(kind\)::text = 'prompt.first'::text\)$/,
+    );
+    // The Work tab reads each followed task's whole log, and the first `focused` row.
+    expect(definition.get('IDX_plan_event_subject_occurred')?.definition).toMatch(
+      /USING btree \("organizationId", "subjectId", "occurredAt"\)$/,
+    );
+    expect(definition.get('IDX_plan_event_focused_occurred')?.definition).toMatch(
+      /USING btree \("organizationId", "occurredAt"\) WHERE \(\(kind\)::text = 'focused'::text\)$/,
     );
     expect(definition.get('IDX_automation_run_created_brin')?.definition).toMatch(
       /USING brin \("createdAt"\)$/,
