@@ -2,6 +2,7 @@ import { Button, EmptyState, PageHeaderMeta, Skeleton } from '@oppenheimer/desig
 import { FolderX } from '@oppenheimer/design-system-web/icons';
 import { AppError } from '@oppenheimer/frontend-core';
 import { ErrorAlert, QueryState } from '@oppenheimer/frontend-web';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnalyticsSkeleton } from '../components/analytics-skeleton';
 import { useAnalyticsRange } from '../hooks/use-analytics-range';
@@ -19,7 +20,7 @@ const PROJECT_NOT_FOUND = 'PROJECTS_001';
  * found it gone) reads again rather than keeping the failure its read met. A
  * project the read cannot find says so, with the way back to every project.
  */
-export function PullRequestAnalyticsScreen() {
+export function PullRequestAnalyticsScreen({ projectMeta }: { projectMeta?: ReactNode }) {
   const { t } = useTranslation();
   const { range, projectId, showAllProjects } = useAnalyticsRange();
   return (
@@ -64,7 +65,7 @@ export function PullRequestAnalyticsScreen() {
         }
       </QueryState.Error>
       <QueryState.Data>
-        <AnalyticsOverview />
+        <AnalyticsOverview projectMeta={projectMeta} />
       </QueryState.Data>
     </QueryState>
   );

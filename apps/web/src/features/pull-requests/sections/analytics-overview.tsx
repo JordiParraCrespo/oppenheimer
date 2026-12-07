@@ -1,9 +1,8 @@
-import { PageHeaderMeta, PageHeaderSep } from '@oppenheimer/design-system-web';
+import { PageHeaderMeta } from '@oppenheimer/design-system-web';
 import { useSuspensePullRequestAnalytics } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, useLocale, viewerTimeZone } from '@oppenheimer/frontend-web';
-import { useDeferredValue } from 'react';
+import { type ReactNode, useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAnalyticsProjectLabel } from '../hooks/use-analytics-project-label';
 import { useAnalyticsRange } from '../hooks/use-analytics-range';
 import { useReadNotices } from '../hooks/use-read-notices';
 import { RANGE_DAYS, rangeLabel } from '../lib/analytics-view';
@@ -20,9 +19,11 @@ import { ProjectNotRead } from './analytics-project-not-read';
  * deferred: a new range renders in the background and the period on screen
  * stays until it answers, rather than dropping back to the placeholder. The
  * project is not deferred: the screen keys its `QueryState` by it. A refetch
- * that fails keeps the numbers and says so above them.
+ * that fails keeps the numbers and says so above them. `projectMeta` heads the
+ * meta line: "In <project>" from the Analytics feature, which owns the
+ * picker; the route hands it over.
  */
-export function AnalyticsOverview() {
+export function AnalyticsOverview({ projectMeta }: { projectMeta?: ReactNode }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const { range, today, projectId } = useAnalyticsRange();
@@ -34,18 +35,12 @@ export function AnalyticsOverview() {
     day,
     projectId,
   );
-  const inProject = useAnalyticsProjectLabel(projectId);
   useReadNotices(data.unreadable);
 
   return (
     <>
       <PageHeaderMeta indent={false}>
-        {inProject ? (
-          <>
-            <span className="text-fg">{inProject}</span>
-            <PageHeaderSep />
-          </>
-        ) : null}
+        {projectMeta}
         <span>
           <span className="figures text-fg">{rangeLabel(data, locale)}</span>{' '}
           {t('pullRequests.analytics.compared', {

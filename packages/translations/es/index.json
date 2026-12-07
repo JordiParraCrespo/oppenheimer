@@ -4900,6 +4900,7 @@
       "openProject": "Abrir el proyecto",
       "notWatchedTitle": "No sigues ninguno de los repositorios de este proyecto",
       "notWatchedDescription_other": "Solo se leen los repositorios que sigues. Sigue uno de los {{count}} repositorios de este proyecto para ver aquí sus pull requests.",
+      "notWatchedDescription_many": "Solo se leen los repositorios que sigues. Sigue uno de los {{count}} repositorios de este proyecto para ver aquí sus pull requests.",
       "notWatchedDescription_one": "Solo se leen los repositorios que sigues. Sigue el repositorio de este proyecto para ver aquí sus pull requests.",
       "watchRepositories": "Elegir repositorios seguidos",
       "notFoundTitle": "Proyecto no encontrado",
