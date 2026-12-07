@@ -38,18 +38,14 @@ import {
 import { type TurnEndDelivery, turnEndDeliveries } from '../domain/bot-turn-end.policy';
 import { claimAttachmentsWithin, claimShownWithin } from './bot-attachment.repository';
 import type { BotConversationRepositoryPort } from './bot-conversation.repository.port';
+import { clearConsoleChatWithin } from './bot-conversation-clear';
 import {
   claimContinuationWithin,
   holdGoalWithin,
   owesGoalWithin,
   setGoalWithin,
 } from './bot-goal.repository';
-import {
-  goalBeforeClearWithin,
-  recordClearedCardsWithin,
-  recordClearedGoalWithin,
-  recordTurnWithin,
-} from './bot-ledger.repository';
+import { recordTurnWithin } from './bot-ledger.repository';
 import {
   claimLoopWithin,
   owesLoopWithin,
@@ -64,7 +60,6 @@ import type {
   BotSteerTaken,
   BotTurnRepositoryPort,
 } from './bot-turn.repository.port';
-import { clearModelCallsWithin } from './bot-usage.repository';
 
 /** The job that runs one turn; its payload is `{ turnId }`. */
 export const RUN_BOT_TURN_JOB = 'run-bot-turn';
@@ -755,17 +750,7 @@ export class BotTurnRepository
         [organizationId, botId],
       );
       if (active > 0) return 'busy';
-      // The ledger keeps what the clear deletes: the cards still waiting, and
-      // the goal, which goes with the turn that set it.
-      await recordClearedCardsWithin(manager, organizationId, botId);
-      const goal = await goalBeforeClearWithin(manager, organizationId, botId);
-      await this.conversations.deleteWithin(manager, organizationId, botId);
-      await manager.query(
-        `DELETE FROM bot_turn WHERE "organizationId" = $1 AND "botId" = $2 AND "conversationId" = $2`,
-        [organizationId, botId],
-      );
-      await clearModelCallsWithin(manager, organizationId, botId);
-      if (goal) await recordClearedGoalWithin(manager, goal);
+      await clearConsoleChatWithin(manager, this.conversations, organizationId, botId);
       return 'cleared';
     });
   }
