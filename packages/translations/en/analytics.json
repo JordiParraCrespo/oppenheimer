@@ -2,6 +2,7 @@
   "title": "Analytics",
   "tabs": {
     "label": "Analytics sections",
+    "sessions": "Sessions",
     "ai": "AI",
     "github": "GitHub"
   },
@@ -101,5 +102,95 @@
     "busiest": "busiest hour",
     "none": "No messages in this range.",
     "label": "Messages by hour of the day; the busiest is {{hour}}"
+  },
+  "sessions": {
+    "loadFailed": "Could not load the sessions' numbers.",
+    "periodNote": "Agents' time comes from the states they report.",
+    "truncated": "More than {{count}} sessions were active in this range. These numbers count the {{count}} most recently active.",
+    "notMeasured": "Not reported",
+    "empty": {
+      "title": "No sessions in this range",
+      "description": "Sessions you start, and those automations, reviews and bots start, show up here. Pick a longer range to see earlier work."
+    },
+    "emptyProject": {
+      "title": "No sessions in this project in this range",
+      "description": "Clear the project filter to see the whole workspace, or pick a longer range."
+    },
+    "cards": {
+      "started": "Sessions started",
+      "startedDetail_one": "{{count}} active in the range",
+      "startedDetail_other": "{{count}} active in the range",
+      "working": "Agent working time",
+      "waited": "Waited on you",
+      "measuredDetail": "{{measured}} of {{count}} sessions reported their state",
+      "notMeasuredDetail": "No agent reported its state",
+      "answer": "Median answer time",
+      "answerDetail_one": "p75 {{value}}, {{count}} answer",
+      "answerDetail_other": "p75 {{value}}, {{count}} answers",
+      "noAnswers": "No answers yet",
+      "noAnswersDetail": "Counted when a blocked agent works again",
+      "failedStarts": "Failed starts",
+      "restarts": "Restarts",
+      "perTask": "Sessions per task",
+      "perTaskDetail_one": "Over {{count}} task",
+      "perTaskDetail_other": "Over {{count}} tasks",
+      "perTaskNone": "No task",
+      "perTaskNoneDetail": "No session here belongs to a task",
+      "pulls": "Pull requests followed",
+      "pullsDetail": "Pushed branches are not reported yet"
+    },
+    "time": {
+      "title": "Agent time",
+      "working": "Working",
+      "blocked": "Waiting on you",
+      "idle": "Idle"
+    },
+    "waiting": {
+      "title": "Waiting on you",
+      "median": "Median",
+      "p75": "p75",
+      "slowest": "Slowest around {{hour}}: median {{value}} over {{count}} answers",
+      "slowestNone": "Too few answers yet to name your slowest hour",
+      "note": "From an agent becoming blocked to it working again. Your own prompts are not counted: the log does not record them.",
+      "none": "No answer"
+    },
+    "starts": {
+      "title": "Starts",
+      "person": "You",
+      "automation": "Automations",
+      "review": "Reviews",
+      "bot": "Bots",
+      "failed": "Failed",
+      "agentDetail": "{{started}} started, {{failed}} failed"
+    },
+    "places": {
+      "title": "Where they run",
+      "worktree": "Worktree",
+      "folder": "Folder",
+      "cloud": "Cloud",
+      "hosts": "Hosts",
+      "unknownHost": "Host not found",
+      "hostDetail_one": "{{count}} session, {{working}} working",
+      "hostDetail_other": "{{count}} sessions, {{working}} working",
+      "note": "Host uptime is not measured yet."
+    },
+    "breakdown": {
+      "label": "Group by",
+      "sessions": "Sessions",
+      "tasks": "Tasks",
+      "projects": "Projects",
+      "detail": "{{working}} working · {{duration}} open · {{attended}} yours · {{cost}}",
+      "restarts_one": "{{count}} restart",
+      "restarts_other": "{{count}} restarts",
+      "pulls_one": "{{count}} pull request",
+      "pulls_other": "{{count}} pull requests",
+      "sessionCount_one": "{{count}} session",
+      "sessionCount_other": "{{count}} sessions",
+      "notMeasured": "not reported",
+      "noCost": "no cost reported",
+      "noTasks": "No session in this range belongs to a task.",
+      "unnamedSession": "Unnamed session",
+      "unnamedProject": "Project not found"
+    }
   }
 }

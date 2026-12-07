@@ -2,6 +2,10 @@
 
 import { useSuspenseQuery } from '@oppenheimer/frontend-core/react';
 import type { Analytics, AnalyticsQuery } from '../modules/analytics/analytics';
+import type {
+  SessionAnalytics,
+  SessionAnalyticsQuery,
+} from '../modules/analytics/session-analytics';
 import { analyticsKeys } from './analytics.keys';
 import { useConsumerApp } from './context';
 import { usePollWhile } from './live-poll';
@@ -18,6 +22,22 @@ export function useSuspenseAnalytics(query: AnalyticsQuery) {
   return useSuspenseQuery<Analytics>({
     queryKey,
     queryFn: () => app.analytics.find(query),
+    ...usePollWhile('analytics', queryKey, true),
+  });
+}
+
+/**
+ * The Sessions tab over a range under a Suspense `QueryState`: one project's
+ * when the query names one. Each range, day, zone and project is its own
+ * read; read again every minute while on screen, since an agent still
+ * working keeps adding to today.
+ */
+export function useSuspenseSessionAnalytics(query: SessionAnalyticsQuery) {
+  const app = useConsumerApp();
+  const queryKey = analyticsKeys.sessionsOf(query);
+  return useSuspenseQuery<SessionAnalytics>({
+    queryKey,
+    queryFn: () => app.analytics.sessions(query),
     ...usePollWhile('analytics', queryKey, true),
   });
 }

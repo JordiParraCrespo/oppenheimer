@@ -1,11 +1,12 @@
 import { RoutineItem, SidebarListHead } from '@oppenheimer/design-system-web';
-import { GitPullRequest, Sparkles } from '@oppenheimer/design-system-web/icons';
+import { GitPullRequest, Sparkles, Terminal } from '@oppenheimer/design-system-web/icons';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ANALYTICS_TABS, type AnalyticsTab } from '../lib/analytics-search';
 
 const ICONS: Record<AnalyticsTab, ReactNode> = {
+  sessions: <Terminal />,
   ai: <Sparkles />,
   github: <GitPullRequest />,
 };

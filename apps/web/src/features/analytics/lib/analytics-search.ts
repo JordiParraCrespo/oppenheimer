@@ -20,6 +20,8 @@ export const DEFAULT_GROUP: AnalyticsGroup = 'projects';
  */
 export const analyticsSearchSchema = z.object({
   range: z.enum(ANALYTICS_RANGES).optional().catch(undefined),
+  /** One project's numbers; none is the whole workspace. */
+  project: z.string().uuid().optional().catch(undefined),
 });
 
 /** The AI tab's own grouping of the table under its charts. */
@@ -27,8 +29,18 @@ export const analyticsAiSearchSchema = z.object({
   group: z.enum(ANALYTICS_GROUPS).optional().catch(undefined),
 });
 
+/** The Sessions tab's table: by session first, since a row opens one. */
+export const SESSIONS_GROUPS = ['sessions', 'tasks', 'projects'] as const;
+export type SessionsGroup = (typeof SESSIONS_GROUPS)[number];
+export const DEFAULT_SESSIONS_GROUP: SessionsGroup = 'sessions';
+
+/** The Sessions tab's own grouping of its table. */
+export const analyticsSessionsSearchSchema = z.object({
+  group: z.enum(SESSIONS_GROUPS).optional().catch(undefined),
+});
+
 /** Analytics' tabs, in the order the strip draws them; each is a route. */
-export const ANALYTICS_TABS = ['ai', 'github'] as const;
+export const ANALYTICS_TABS = ['sessions', 'ai', 'github'] as const;
 export type AnalyticsTab = (typeof ANALYTICS_TABS)[number];
 
 /** A range's days, both ends included, ending on `today`. */
