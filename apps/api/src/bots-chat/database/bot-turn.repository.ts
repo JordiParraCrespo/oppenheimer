@@ -38,7 +38,7 @@ import {
 import { type TurnEndDelivery, turnEndDeliveries } from '../domain/bot-turn-end.policy';
 import { claimAttachmentsWithin, claimShownWithin } from './bot-attachment.repository';
 import type { BotConversationRepositoryPort } from './bot-conversation.repository.port';
-import { clearConsoleChatWithin } from './bot-conversation-clear';
+import { clearConsoleChatWithin } from './bot-conversation-clear.repository';
 import {
   claimContinuationWithin,
   holdGoalWithin,
