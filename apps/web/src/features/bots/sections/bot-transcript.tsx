@@ -22,6 +22,7 @@ import { BotEventLine } from '@/features/bots/components/bot-event-line';
 import { BotTurn } from '@/features/bots/components/bot-turn';
 import { BotTurnLiveLine } from '@/features/bots/components/bot-turn-live-line';
 import { useChatEffects } from '@/features/bots/hooks/use-chat-effects';
+import { useCommandDescription } from '@/features/bots/hooks/use-command-description';
 import { useOlderOnScrollUp } from '@/features/bots/hooks/use-older-on-scroll-up';
 import { useSentGlide } from '@/features/bots/hooks/use-sent-glide';
 import { useToolCallsShownInChat } from '@/features/bots/hooks/use-tool-calls-shown';
@@ -35,6 +36,7 @@ import {
   retryContent,
   visibleTurns,
 } from '@/features/bots/lib/chat-turns';
+import { leadingCommand } from '@/features/bots/lib/slash-menu';
 import { BotMessageImages } from '@/features/bots/sections/bot-message-images';
 
 /**
@@ -67,6 +69,12 @@ export function BotTranscript({
   const locale = useLocale();
   const { data: conversation, error } = useSuspenseBotConversation(botId);
   const live = useBotLive(botId);
+  const describeCommand = useCommandDescription(
+    botId,
+    conversation.messages.some(
+      (message) => message.role === 'user' && leadingCommand(message.content) !== null,
+    ),
+  );
   const retry = useSendBotMessage();
   const react = useReactToBotMessage();
   const navigate = useNavigate();
@@ -172,6 +180,7 @@ export function BotTranscript({
                       retrying={retry.isPending}
                       onReact={(messageId, emoji) => react.mutate({ id: botId, messageId, emoji })}
                       onOpenProviders={() => navigate({ to: '/settings/model-providers' })}
+                      describeCommand={describeCommand}
                     />
                   )}
                 </Fragment>

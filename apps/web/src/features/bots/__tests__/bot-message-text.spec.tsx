@@ -46,4 +46,20 @@ describe('BotMessageText', () => {
     rerender(<BotMessageText text="run /ship later" />);
     expect(container.querySelector('[data-slot="chat-command"]')).toBeNull();
   });
+
+  it('shows what the /command does on focus, and no tooltip for a command it cannot describe', async () => {
+    const { container, rerender } = render(
+      <BotMessageText
+        text="/ship it"
+        describeCommand={(command) => (command === '/ship' ? 'Cut a release' : undefined)}
+      />,
+    );
+
+    const mark = container.querySelector('[data-slot="chat-command"]')
+      ?.parentElement as HTMLElement;
+    fireEvent.focus(mark);
+    expect(await screen.findByText('Cut a release')).toBeTruthy();
+    rerender(<BotMessageText text="/other it" describeCommand={() => undefined} />);
+    expect(container.querySelector('[tabindex]')).toBeNull();
+  });
 });
