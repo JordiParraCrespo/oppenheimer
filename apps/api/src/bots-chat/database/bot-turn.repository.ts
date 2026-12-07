@@ -25,6 +25,7 @@ import type { BotChainState, BotChainVerdict } from '../domain/bot-chain.policy'
 import { sendsAsItGoes } from '../domain/bot-channel-turn.policy';
 import type { BotGoalEntity } from '../domain/bot-goal.entity';
 import { HEARTBEAT_QUIET_ORIGINS, type HeartbeatView } from '../domain/bot-heartbeat.policy';
+import { turnLedgerEntry } from '../domain/bot-ledger.policy';
 import type { BotLoopEntity } from '../domain/bot-loop.entity';
 import { loopKeyPrefix } from '../domain/bot-loop.policy';
 import type { BotMessageEntity } from '../domain/bot-message.entity';
@@ -43,6 +44,12 @@ import {
   owesGoalWithin,
   setGoalWithin,
 } from './bot-goal.repository';
+import {
+  goalBeforeClearWithin,
+  recordClearedCardsWithin,
+  recordClearedGoalWithin,
+  recordTurnWithin,
+} from './bot-ledger.repository';
 import {
   claimLoopWithin,
   owesLoopWithin,
@@ -589,6 +596,8 @@ export class BotTurnRepository
         .execute();
       if (result.affected !== 1) return false;
       turn.markPersisted();
+      // The ledger counts the turn with its end, once: only the write that won gets here.
+      await recordTurnWithin(manager, turnLedgerEntry(turn, new Date()));
       if (sendsAsItGoes(turn)) await holdReplyWithin(manager, turn);
       await this.outbox.stageEvents(manager, turn.domainEvents);
       turn.clearEvents();
@@ -746,12 +755,17 @@ export class BotTurnRepository
         [organizationId, botId],
       );
       if (active > 0) return 'busy';
+      // The ledger keeps what the clear deletes: the cards still waiting, and
+      // the goal, which goes with the turn that set it.
+      await recordClearedCardsWithin(manager, organizationId, botId);
+      const goal = await goalBeforeClearWithin(manager, organizationId, botId);
       await this.conversations.deleteWithin(manager, organizationId, botId);
       await manager.query(
         `DELETE FROM bot_turn WHERE "organizationId" = $1 AND "botId" = $2 AND "conversationId" = $2`,
         [organizationId, botId],
       );
       await clearModelCallsWithin(manager, organizationId, botId);
+      if (goal) await recordClearedGoalWithin(manager, goal);
       return 'cleared';
     });
   }

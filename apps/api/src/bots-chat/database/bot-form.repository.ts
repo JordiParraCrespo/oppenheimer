@@ -14,6 +14,7 @@ import type { BotMessageEntity } from '../domain/bot-message.entity';
 import type { BotTurnEntity } from '../domain/bot-turn.entity';
 import { BotFormOrmEntity } from './bot-form.orm-entity';
 import type { BotFormRepositoryPort } from './bot-form.repository.port';
+import { recordDecisionWithin } from './bot-ledger.repository';
 import { enqueueWithin, lockBot, waitingCardWithin } from './bot-turn.repository';
 
 /** The insert broke `UQ_bot_form_pending`: the bot already has a form waiting. */
@@ -112,6 +113,8 @@ export class BotFormRepository
         })
         .execute();
       if (result.affected !== 1) return false;
+      // The ledger keeps how it ended, with the move, past a cleared chat.
+      await recordDecisionWithin(manager, 'form', form);
       form.markPersisted();
       if (continuation) {
         await enqueueWithin(

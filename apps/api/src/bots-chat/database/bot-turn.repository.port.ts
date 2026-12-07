@@ -214,7 +214,8 @@ export interface BotTurnRepositoryPort {
    * queued turn, under the same lock on
    * the bot `enqueue` takes, so a message sent meanwhile is never left
    * queued with no job; an ask also stages the job that queues its answer
-   * on the asker. Whether this write won.
+   * on the asker. The bots' ledger counts the turn in the same transaction,
+   * once: only the write that won counts it. Whether this write won.
    */
   finish(turn: BotTurnEntity, correlationId: string | null): Promise<boolean>;
 
@@ -258,7 +259,9 @@ export interface BotTurnRepositoryPort {
   /**
    * Clear history: the bot's turns, and the rest of its conversation through
    * `BotConversationRepositoryPort` on the same transaction, under the lock a
-   * send takes. `busy`, and nothing deleted,
+   * send takes. The bots' ledger keeps what it deletes that had not ended:
+   * a card still waiting as `cleared`, and the goal that goes with the turn
+   * that set it as ended `cleared`. `busy`, and nothing deleted,
    * while one of its turns is queued or running; `missing` when the bot is gone.
    */
   clearConversation(organizationId: string, botId: string): Promise<'cleared' | 'busy' | 'missing'>;

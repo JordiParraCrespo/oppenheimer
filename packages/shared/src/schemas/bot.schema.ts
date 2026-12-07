@@ -1237,6 +1237,43 @@ export const BOT_TURN_ORIGINS = [
 export type BotTurnOrigin = (typeof BOT_TURN_ORIGINS)[number];
 
 /**
+ * What the bots' ledger counts spend under: a turn's origin, or `background`
+ * for a model call the bot made outside its turns (a goal's review, a
+ * summary, a dream). The ledger outlives a cleared chat; it goes with the bot.
+ */
+export const BOT_LEDGER_ORIGINS = [...BOT_TURN_ORIGINS, 'background'] as const;
+export type BotLedgerOrigin = (typeof BOT_LEDGER_ORIGINS)[number];
+
+/** The cards a bot puts to its owner, as the ledger keeps their outcome. */
+export const BOT_DECISION_KINDS = ['approval', 'question', 'form'] as const;
+export type BotDecisionKind = (typeof BOT_DECISION_KINDS)[number];
+
+/**
+ * How a card ended: its own final status (an approval's, a card of
+ * questions', a form's), or `cleared` when the chat was cleared while it waited.
+ */
+export const BOT_DECISION_OUTCOMES = [
+  'approved',
+  'denied',
+  'expired',
+  'failed',
+  'answered',
+  'dismissed',
+  'submitted',
+  'cleared',
+] as const;
+export type BotDecisionOutcome = (typeof BOT_DECISION_OUTCOMES)[number];
+
+/**
+ * How a goal ended: the bot met it (or said so from another turn), it
+ * stopped on its own (access lost), the owner stopped it or cleared the chat
+ * (`cleared`), it ran out of continuations, or a new goal replaced it. A
+ * reviewer's "impossible" pauses a goal; it does not end it.
+ */
+export const BOT_GOAL_ENDINGS = ['met', 'stopped', 'cleared', 'exhausted', 'replaced'] as const;
+export type BotGoalEnding = (typeof BOT_GOAL_ENDINGS)[number];
+
+/**
  * The turns a person is waiting on: one they started by writing (in the
  * console, on Telegram, WhatsApp or Slack), or by deciding a card. A routine's
  * run, a wake and a goal's continuation run with nobody there, so a tool
