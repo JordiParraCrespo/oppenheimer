@@ -67,7 +67,12 @@ export function BotTranscript({
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { data: conversation, error } = useSuspenseBotConversation(botId);
+  const {
+    data: conversation,
+    error,
+    dataUpdatedAt,
+    isFetching,
+  } = useSuspenseBotConversation(botId);
   const live = useBotLive(botId);
   const describeCommand = useCommandDescription(
     botId,
@@ -79,7 +84,7 @@ export function BotTranscript({
   const react = useReactToBotMessage();
   const navigate = useNavigate();
   const toolCallsShown = useToolCallsShownInChat();
-  useChatEffects(botId, conversation);
+  useChatEffects(botId, conversation.messages, { at: dataUpdatedAt, fetching: isFetching });
   const all = chatTurns(conversation);
   const blocks = visibleTurns(all, toolCallsShown);
   // The approved calls still running, each held under the turn its yes opened.

@@ -1,11 +1,11 @@
 // @vitest-environment node
-import { BotMessageEntity, type BotToolStep, BotTurnEntity } from '@oppenheimer/frontend-consumer';
+import { BotMessageEntity, type BotToolStep } from '@oppenheimer/frontend-consumer';
 import { CHAT_EFFECTS } from '@oppenheimer/shared/schemas/chat-effect';
 import { describe, expect, it } from 'vitest';
 import {
   EFFECT_FRESH_MS,
+  type EffectWatch,
   effectsToPlay,
-  finishedEffects,
   startEffect,
   stepParticles,
 } from '../lib/chat-effects';
@@ -42,44 +42,70 @@ const OPENED = Date.parse('2026-12-07T12:00:00Z');
 const line = (id: string, steps: BotToolStep[], at = OPENED + 1000) =>
   new BotMessageEntity(id, 'turn-1', 'activity', '', steps, new Date(at));
 
-const turn = (id: string, endedAt: number | null) =>
-  new BotTurnEntity(
-    id,
-    endedAt === null ? 'running' : 'completed',
-    'anthropic',
-    'model',
-    null,
-    0,
-    0,
-    false,
-    new Date(OPENED - 60_000),
-    new Date(OPENED - 60_000),
-    endedAt === null ? null : new Date(endedAt),
-  );
+/** A chat that opened at `OPENED`, before its first read. */
+const opened = (): EffectWatch => ({ seen: new Set(), openedAt: OPENED, settled: false });
 
-const chat = (messages: BotMessageEntity[], turns: BotTurnEntity[] = []) => ({ messages, turns });
+/** The read the chat opened on, cached before it opened. */
+const CACHED = { at: OPENED - 60_000, fetching: false };
+/** The read the chat makes once its stream is live. */
+const REFETCHING = { at: OPENED - 60_000, fetching: true };
+const READ = { at: OPENED + 500, fetching: false };
+const LATER = { at: OPENED + 5_000, fetching: false };
+
+/** A chat past its first read, holding `messages` as its history. */
+const settled = (messages: BotMessageEntity[]): EffectWatch => {
+  const watch = opened();
+  effectsToPlay(messages, watch, READ);
+  return watch;
+};
 
 describe('effectsToPlay', () => {
   it('plays a call once, however often the chat is read again', () => {
-    const seen = new Set<string>();
+    const watch = settled([]);
     const messages = [line('m1', [step('c1', { effect: 'confetti' })])];
 
-    expect(effectsToPlay(chat(messages), seen, OPENED)).toEqual(['confetti']);
-    expect(effectsToPlay(chat(messages), seen, OPENED)).toEqual([]);
+    expect(effectsToPlay(messages, watch, LATER)).toEqual(['confetti']);
+    expect(effectsToPlay(messages, watch, LATER)).toEqual([]);
   });
 
   it('never plays the history the chat opened on', () => {
     const history = [line('m1', [step('c1', { effect: 'fireworks' })])];
-    const seen = new Set(finishedEffects(history).map(({ callId }) => callId));
-    const later = [...history, line('m2', [step('c2', { effect: 'bombs' })])];
+    const watch = opened();
 
-    expect(effectsToPlay(chat(later), seen, OPENED)).toEqual(['bombs']);
+    expect(effectsToPlay(history, watch, READ)).toEqual([]);
+    const later = [...history, line('m2', [step('c2', { effect: 'bombs' })])];
+    expect(effectsToPlay(later, watch, LATER)).toEqual(['bombs']);
+  });
+
+  it('never plays a call that landed while the chat was closed, brought by the read after a stale cache', () => {
+    const watch = opened();
+    const stale = [
+      line('m1', [step('c1', { effect: 'rocket' }, { output: null })], OPENED - 30_000),
+    ];
+    expect(effectsToPlay(stale, watch, CACHED)).toEqual([]);
+    expect(effectsToPlay(stale, watch, REFETCHING)).toEqual([]);
+
+    const refreshed = [line('m1', [step('c1', { effect: 'rocket' })], OPENED - 30_000)];
+    expect(effectsToPlay(refreshed, watch, READ)).toEqual([]);
+    expect(effectsToPlay(refreshed, watch, LATER)).toEqual([]);
+  });
+
+  it('plays a call that ends after the first read, in a turn that began before the chat opened', () => {
+    const running = [
+      line('m1', [step('c1', { effect: 'money' }, { output: null })], OPENED - 30_000),
+    ];
+    const watch = opened();
+    expect(effectsToPlay(running, watch, CACHED)).toEqual([]);
+    expect(effectsToPlay(running, watch, READ)).toEqual([]);
+
+    const ended = [line('m1', [step('c1', { effect: 'money' })], OPENED - 30_000)];
+    expect(effectsToPlay(ended, watch, LATER)).toEqual(['money']);
   });
 
   it('waits for a running call to end, and skips a refused or unknown one', () => {
-    const seen = new Set<string>();
+    const watch = settled([]);
     const running = [line('m1', [step('c1', { effect: 'snow' }, { output: null })])];
-    expect(effectsToPlay(chat(running), seen, OPENED)).toEqual([]);
+    expect(effectsToPlay(running, watch, LATER)).toEqual([]);
 
     const ended = [
       line('m1', [
@@ -88,13 +114,13 @@ describe('effectsToPlay', () => {
         step('c3', { effect: 'lasers' }),
       ]),
     ];
-    expect(effectsToPlay(chat(ended), seen, OPENED)).toEqual(['snow']);
+    expect(effectsToPlay(ended, watch, LATER)).toEqual(['snow']);
   });
 
   it('never plays an older page read by scrolling up', () => {
     const old = [line('m0', [step('c0', { effect: 'stars' })], OPENED - EFFECT_FRESH_MS - 1)];
 
-    expect(effectsToPlay(chat(old), new Set(), OPENED)).toEqual([]);
+    expect(effectsToPlay(old, settled([]), LATER)).toEqual([]);
   });
 });
 
@@ -107,26 +133,5 @@ describe('an effect', () => {
     }
 
     expect(particles).toEqual([]);
-  });
-
-  it('never plays a call from a turn that ended before the chat opened, read after a stale cache', () => {
-    const stale = [line('m1', [])];
-    const seen = new Set(finishedEffects(stale).map(({ callId }) => callId));
-    const refreshed = [line('m1', [step('c1', { effect: 'rocket' })], OPENED - 30_000)];
-
-    expect(effectsToPlay(chat(refreshed, [turn('turn-1', OPENED - 5_000)]), seen, OPENED)).toEqual(
-      [],
-    );
-  });
-
-  it('plays a call from a turn that was still running when the chat opened', () => {
-    const lines = [line('m1', [step('c1', { effect: 'money' })], OPENED - 30_000)];
-
-    expect(effectsToPlay(chat(lines, [turn('turn-1', OPENED + 2_000)]), new Set(), OPENED)).toEqual(
-      ['money'],
-    );
-    expect(effectsToPlay(chat(lines, [turn('turn-1', null)]), new Set(), OPENED)).toEqual([
-      'money',
-    ]);
   });
 });

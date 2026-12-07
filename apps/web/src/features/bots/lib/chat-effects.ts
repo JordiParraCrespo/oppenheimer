@@ -1,4 +1,4 @@
-import type { BotConversationEntity, BotMessageEntity } from '@oppenheimer/frontend-consumer';
+import type { BotMessageEntity } from '@oppenheimer/frontend-consumer';
 import { type ChatEffect, isChatEffect } from '@oppenheimer/shared/schemas/chat-effect';
 
 /**
@@ -12,7 +12,7 @@ import { type ChatEffect, isChatEffect } from '@oppenheimer/shared/schemas/chat-
 const PLAY_EFFECT_TOOL = 'play_effect';
 
 /** A `play_effect` call that ended well, by its call id. */
-export interface PlayedEffect {
+interface PlayedEffect {
   callId: string;
   effect: ChatEffect;
 }
@@ -22,7 +22,7 @@ export interface PlayedEffect {
  * first. A call still running, refused, or naming an effect this console
  * does not know is left out.
  */
-export function finishedEffects(messages: readonly BotMessageEntity[]): PlayedEffect[] {
+function finishedEffects(messages: readonly BotMessageEntity[]): PlayedEffect[] {
   return messages.flatMap((message) =>
     message.steps.flatMap((step) =>
       step.name === PLAY_EFFECT_TOOL &&
@@ -44,33 +44,47 @@ export function finishedEffects(messages: readonly BotMessageEntity[]): PlayedEf
 export const EFFECT_FRESH_MS = 2 * 60_000;
 
 /**
+ * What a chat has accounted for since it opened: every call id already seen,
+ * when it opened, and whether it has had its first read made since then.
+ */
+export interface EffectWatch {
+  seen: Set<string>;
+  openedAt: number;
+  settled: boolean;
+}
+
+/** One read of the conversation: when its data was read, and whether a newer read is on its way. */
+export interface EffectRead {
+  at: number;
+  fetching: boolean;
+}
+
+/**
  * The effects to play now: those finished since the chat was last read, on a
- * line no older than `EFFECT_FRESH_MS` before `openedAt`, in a turn that had
- * not ended before then. `seen` is every call id already accounted for, the
- * history the chat opened on included, so opening a chat or reading it again
- * never replays one; it is updated in place. The turn's end is what tells a
- * call that landed while the chat was closed: the cache a chat opens on can
- * be older than the read that follows it, so `seen` alone misses those.
+ * line no older than `EFFECT_FRESH_MS` before the chat opened; `watch` is
+ * updated in place. Until the chat has a read made after it opened, every
+ * finished call is history and none plays: the cache a chat opens on can be
+ * older than its first read, and a call that landed while the chat was closed
+ * must not play when that read brings it. A call that lands while the first
+ * read is on its way is missed, the safe way to miss.
  */
 export function effectsToPlay(
-  conversation: Pick<BotConversationEntity, 'messages' | 'turns'>,
-  seen: Set<string>,
-  openedAt: number,
+  messages: readonly BotMessageEntity[],
+  watch: EffectWatch,
+  read: EffectRead,
 ): ChatEffect[] {
-  const endedBefore = new Set(
-    conversation.turns
-      .filter((turn) => turn.endedAt !== null && turn.endedAt.getTime() < openedAt)
-      .map((turn) => turn.id),
-  );
+  if (!watch.settled) {
+    for (const { callId } of finishedEffects(messages)) watch.seen.add(callId);
+    watch.settled = read.at >= watch.openedAt && !read.fetching;
+    return [];
+  }
   const fresh: ChatEffect[] = [];
-  const recent = conversation.messages.filter(
-    (message) =>
-      message.createdAt.getTime() >= openedAt - EFFECT_FRESH_MS &&
-      !(message.turnId !== null && endedBefore.has(message.turnId)),
+  const recent = messages.filter(
+    (message) => message.createdAt.getTime() >= watch.openedAt - EFFECT_FRESH_MS,
   );
   for (const { callId, effect } of finishedEffects(recent)) {
-    if (seen.has(callId)) continue;
-    seen.add(callId);
+    if (watch.seen.has(callId)) continue;
+    watch.seen.add(callId);
     fresh.push(effect);
   }
   return fresh;
