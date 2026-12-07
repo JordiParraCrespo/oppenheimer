@@ -49,11 +49,12 @@ export class SessionPullActivityRepository implements SessionPullActivityReader 
           window.from,
           window.to,
           window.organizationId,
-          [...window.githubRepoIds],
+          // The payload is JSON text: the ids are matched as its decimal form.
+          window.githubRepoIds.map(String),
         ],
       );
     return rows.map((row) => ({
-      githubRepoId: String(row.githubRepoId),
+      githubRepoId: Number(row.githubRepoId),
       number: Number(row.number),
       firstFollowedAt: new Date(row.firstFollowedAt),
     }));

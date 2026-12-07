@@ -214,10 +214,10 @@ describe('FindPullRequestAnalyticsQueryHandler, from what Oppenheimer keeps', ()
     for (const read of [
       findings.tallyIn.mock.calls[0]?.[1],
       reviews.startedIn.mock.calls[0]?.[1],
-      sessions.followedPulls.mock.calls[0]?.[0],
     ]) {
       expect(read?.githubRepoIds).toEqual(['1', '3']);
     }
+    expect(sessions.followedPulls.mock.calls[0]?.[0].githubRepoIds).toEqual([1, 3]);
   });
 
   // A followed pull request is matched by its repository and number: by the
@@ -225,9 +225,9 @@ describe('FindPullRequestAnalyticsQueryHandler, from what Oppenheimer keeps', ()
   it('counts a followed pull request merged only when that repository’s one merged', async () => {
     const { handler } = handlerWith({
       followed: [
-        { githubRepoId: '1', number: 7 },
-        { githubRepoId: '2', number: 7 },
-        { githubRepoId: '2', number: 8 },
+        { githubRepoId: 1, number: 7 },
+        { githubRepoId: 2, number: 7 },
+        { githubRepoId: 2, number: 8 },
       ],
       counted: [
         { githubRepoId: 1, number: 7, merged: true },
