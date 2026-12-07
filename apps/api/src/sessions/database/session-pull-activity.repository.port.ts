@@ -23,6 +23,12 @@ export interface SessionEnding {
   occurredAt: Date;
 }
 
+/** When a session was created: the start a review's duration is timed from. */
+export interface SessionStart {
+  sessionId: string;
+  createdAt: Date;
+}
+
 /**
  * The sessions module's published read of what its sessions' logs say about
  * pull requests, for Analytics' GitHub tab: which pull requests an agent
@@ -43,4 +49,6 @@ export interface SessionPullActivityReader {
    * sessions of another workspace, and unknown ids, have none.
    */
   endings(organizationId: string, sessionIds: readonly string[]): Promise<SessionEnding[]>;
+  /** When each of these sessions was created; another workspace's, and unknown ids, are left out. */
+  starts(organizationId: string, sessionIds: readonly string[]): Promise<SessionStart[]>;
 }
