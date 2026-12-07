@@ -78,9 +78,10 @@ export interface ActivitySession {
   /** When a closed session's agent last ended, epoch milliseconds; null while it is not closed. */
   endedAt: number | null;
   /**
-   * In log order: the last state observed and the last other entry of these
-   * kinds before the range (what was running when it began), then every one
-   * inside it.
+   * In log order: the last state observed, the last request or retry and
+   * the last other entry of these kinds before the range (what was running
+   * when it began, and whether this attempt's agent had been seen), then
+   * every one inside it.
    */
   events: readonly ActivityEvent[];
 }
@@ -174,7 +175,11 @@ export function sessionActivityReport(
     const totals: Record<Bucket, number> = { working: 0, blocked: 0, idle: 0 };
     let measured = false;
     let span: { bucket: Bucket; state: string; since: number } | null = null;
-    let running = false;
+    // Whether this attempt's agent has been seen running: a state other than
+    // `unknown` observed since the last request or retry. `session.started`
+    // is no evidence: the runner reports it once the terminal exists, before
+    // the clone, the worktree and the agent's launch.
+    let agentSeen = false;
     // Why no agent runs now, as the session fold reads it: a late start does
     // not lift a failure (only a retry does), and nothing lifts a close.
     let halted: 'stopped' | 'failed' | 'closed' | null = null;
@@ -208,8 +213,8 @@ export function sessionActivityReport(
       const inRange = event.at >= window.start && event.at < window.end;
       if (event.kind === SESSION_EVENT_KINDS.AGENT_OBSERVED) {
         if (halted) continue;
-        running = true;
         const bucket = event.state === null ? undefined : BUCKET_OF[event.state];
+        if (bucket) agentSeen = true;
         if (bucket && inRange) measured = true;
         if (span && span.state === event.state) continue;
         close(event.at, bucket === 'working');
@@ -224,18 +229,19 @@ export function sessionActivityReport(
       close(event.at, false);
       switch (event.kind) {
         case SESSION_EVENT_KINDS.REQUESTED:
-          running = false;
+          agentSeen = false;
           break;
         case SESSION_EVENT_KINDS.RETRY_REQUESTED:
-          running = false;
+          agentSeen = false;
           if (halted === 'failed') halted = null;
           break;
         case SESSION_EVENT_KINDS.STARTED:
-          running = true;
           if (halted === 'stopped') halted = null;
           break;
         case SESSION_EVENT_KINDS.RESTARTED:
-          running = true;
+          // A restart relaunches an agent that ran before: what fails after
+          // it is a run, not a start.
+          agentSeen = true;
           if (inRange) restarts += 1;
           if (halted !== 'closed') halted = null;
           break;
@@ -246,15 +252,15 @@ export function sessionActivityReport(
           halted = 'closed';
           break;
         case SESSION_EVENT_KINDS.FAILED:
-          // A failure before the agent ever ran is a start that failed; one
-          // after is a run that failed, which the person sees elsewhere.
-          if (!running && inRange) {
+          // A failure before this attempt's agent was seen running is a
+          // start that failed; one after is a run that failed, which the
+          // person sees elsewhere.
+          if (!agentSeen && inRange) {
             failedStarts += 1;
             const day = dayIndexOf(days, event.at);
             if (day !== null) startsByDay.failed[day] = (startsByDay.failed[day] ?? 0) + 1;
             agent.failed += 1;
           }
-          running = false;
           if (halted !== 'closed') halted = 'failed';
           break;
       }

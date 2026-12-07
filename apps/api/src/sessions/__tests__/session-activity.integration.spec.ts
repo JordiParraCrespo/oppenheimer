@@ -4,6 +4,7 @@ import { useTestDatabase } from '../../__tests__/integration-services';
 import { SessionAnalyticsRepository } from '../database/session-analytics.repository';
 import type { SessionAnalyticsRange } from '../database/session-analytics.repository.port';
 import { SessionTokenUsageOrmEntity } from '../database/session-token-usage.orm-entity';
+import { sessionActivityReport } from '../domain/session-activity.policy';
 
 /**
  * The Sessions tab's read of the logs against the schema the migrations
@@ -12,7 +13,10 @@ import { SessionTokenUsageOrmEntity } from '../database/session-token-usage.orm-
  * still working through a range it logged nothing in, and the cap.
  * Regression: carrying only the last entry before the range handed a cloud
  * run cancelled before it the idle written after its stop, and not the stop,
- * so it counted as idle from the range's start to now.
+ * so it counted as idle from the range's start to now. Carrying only the
+ * last state and the last lifecycle entry dropped a retry made before the
+ * range behind the start that followed it, so the retried attempt read as
+ * one whose agent had run, and its failure as no failed start.
  */
 describe('sessions: activity read (integration)', () => {
   let dataSource: DataSource;
@@ -31,6 +35,7 @@ describe('sessions: activity read (integration)', () => {
   const elsewhere = randomUUID();
   const foreign = randomUUID();
   const cancelled = randomUUID();
+  const retried = randomUUID();
 
   const range: SessionAnalyticsRange = {
     organizationId,
@@ -142,6 +147,14 @@ describe('sessions: activity read (integration)', () => {
       '2026-12-01T09:00:00Z',
       'idle',
     );
+    await session(
+      retried,
+      organizationId,
+      projectId,
+      '2026-11-29T08:00:00Z',
+      '2026-12-01T09:00:00Z',
+      null,
+    );
 
     let seq = 0;
     const log = (id: string, kind: string, at: string, payload: unknown = {}) => {
@@ -183,6 +196,13 @@ describe('sessions: activity read (integration)', () => {
       number: 10,
       watch: true,
     });
+    await log(retried, 'session.requested', '2026-11-29T08:00:00Z');
+    await log(retried, 'session.started', '2026-11-29T08:00:01Z');
+    await log(retried, 'agent.observed', '2026-11-29T08:01:00Z', { state: 'working' });
+    await log(retried, 'session.failed', '2026-11-29T09:00:00Z');
+    await log(retried, 'session.retry_requested', '2026-11-30T10:00:00Z');
+    await log(retried, 'session.started', '2026-11-30T10:00:01Z');
+    await log(retried, 'session.failed', '2026-12-01T09:00:00Z');
     await log(foreign, 'agent.observed', '2026-12-01T09:00:00Z', { state: 'working' });
   });
 
@@ -194,7 +214,7 @@ describe('sessions: activity read (integration)', () => {
     const { sessions, truncated } = await reader.activity(range, null, 10);
     expect(truncated).toBe(false);
     expect(sessions.map((s) => s.sessionId).sort()).toEqual(
-      [busy, cancelled, elsewhere, quiet].sort(),
+      [busy, cancelled, elsewhere, quiet, retried].sort(),
     );
     const read = sessions.find((s) => s.sessionId === busy);
     expect(read).toMatchObject({ origin: 'automation', place: 'worktree', hostId });
@@ -224,6 +244,25 @@ describe('sessions: activity read (integration)', () => {
       ['agent.observed', 'idle'],
       ['pull.watched', '1#10'],
     ]);
+  });
+
+  it('carries a retry from before the range, so the attempt it began is judged on its own agent', async () => {
+    const { sessions } = await reader.activity(range, null, 10);
+    const read = sessions.find((s) => s.sessionId === retried);
+    expect(read?.events.map((e) => [e.kind, e.state])).toEqual([
+      ['agent.observed', 'working'],
+      ['session.retry_requested', null],
+      ['session.started', null],
+      ['session.failed', null],
+    ]);
+    const report = sessionActivityReport(read ? [read] : [], {
+      days: ['2026-12-01', '2026-12-02'],
+      timeZone: 'UTC',
+      start: Date.parse('2026-12-01T00:00:00Z'),
+      end: Date.parse('2026-12-03T00:00:00Z'),
+      now: Date.parse('2026-12-05T00:00:00Z'),
+    });
+    expect(report.rows[0]?.failedStarts).toBe(1);
   });
 
   it('reads one project’s sessions when asked, and says when the cap left some out', async () => {
