@@ -147,6 +147,77 @@ describe('sessionActivityReport', () => {
     });
   });
 
+  // A cancelled cloud run writes its stop, then the agent at its prompt, at
+  // the same instant. Regression: that idle opened a span nothing ended, so a
+  // stopped session sat idle from the cancel to now.
+  it('opens no span on a state observed after a stop, a failure or a close, until it starts again', () => {
+    const report = sessionActivityReport(
+      [
+        session(
+          [
+            observed('2026-12-01T10:00:00Z', 'working'),
+            event('2026-12-01T11:00:00Z', 'session.stopped'),
+            observed('2026-12-01T11:00:00Z', 'idle'),
+          ],
+          { sessionId: 'stopped' },
+        ),
+        session(
+          [
+            observed('2026-12-01T10:00:00Z', 'working'),
+            event('2026-12-01T11:00:00Z', 'session.failed'),
+            observed('2026-12-01T11:00:00Z', 'idle'),
+          ],
+          { sessionId: 'failed' },
+        ),
+        session(
+          [
+            observed('2026-12-01T10:00:00Z', 'working'),
+            event('2026-12-01T11:00:00Z', 'session.closed'),
+            observed('2026-12-01T11:00:00Z', 'idle'),
+            event('2026-12-01T12:00:00Z', 'session.restarted'),
+            observed('2026-12-01T12:00:00Z', 'working'),
+          ],
+          { sessionId: 'closed' },
+        ),
+        session(
+          [
+            event('2026-12-01T09:00:00Z', 'session.stopped'),
+            observed('2026-12-01T09:00:00Z', 'idle'),
+            event('2026-12-01T10:00:00Z', 'session.started'),
+            observed('2026-12-01T10:00:00Z', 'working'),
+            event('2026-12-01T10:30:00Z', 'session.stopped'),
+          ],
+          { sessionId: 'resumed' },
+        ),
+      ],
+      utc,
+    );
+    for (const id of ['stopped', 'failed', 'closed']) {
+      expect(report.rows.find((row) => row.sessionId === id)).toMatchObject({
+        workingSeconds: 3600,
+        idleSeconds: 0,
+      });
+    }
+    expect(report.rows.find((row) => row.sessionId === 'resumed')).toMatchObject({
+      workingSeconds: 1800,
+      idleSeconds: 0,
+    });
+  });
+
+  it('draws a stopped session whose only state came after the stop as not measured', () => {
+    const report = sessionActivityReport(
+      [
+        session([
+          event('2026-11-30T20:00:00Z', 'session.stopped'),
+          observed('2026-12-01T10:00:00Z', 'idle'),
+        ]),
+      ],
+      utc,
+    );
+    expect(report.rows[0]).toMatchObject({ workingSeconds: null, idleSeconds: null });
+    expect(report.idleByDay).toEqual([0, 0]);
+  });
+
   it('draws a session no state was observed for as not measured, not as zero', () => {
     const report = sessionActivityReport(
       [session([event('2026-12-01T10:00:00Z', 'session.requested')])],
