@@ -166,12 +166,14 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
       .map((row) => SessionAnalyticsMapper.toActivitySession(row));
     if (sessions.length === 0) return { sessions, truncated };
 
-    // The last state observed and the last lifecycle entry before the range
-    // say what was running when it began: both, because a cancelled cloud
-    // run observes its agent at the prompt after its stop, and the stop is
-    // what says that idle never ran. A heartbeat (the same state observed
-    // again, right after itself) is dropped here so a busy agent's log does
-    // not cross the wire whole.
+    // The last state observed, the last request or retry and the last other
+    // lifecycle entry before the range say what was running when it began:
+    // all three, because a cancelled cloud run observes its agent at the
+    // prompt after its stop, and the stop is what says that idle never ran;
+    // and a retry after a run whose agent was seen begins an attempt whose
+    // agent was not, whatever lifecycle entry followed it. A heartbeat (the
+    // same state observed again, right after itself) is dropped here so a
+    // busy agent's log does not cross the wire whole.
     const eventRows: unknown[] = await this.tokens.query(
       `WITH picked AS (
          SELECT e."sessionId", e."seq", e."kind", e."occurredAt", e."payload"
@@ -180,13 +182,17 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
             AND e."occurredAt" >= ${FROM} AND e."occurredAt" < ${TO}
          UNION ALL
          SELECT last.* FROM unnest($1::uuid[]) AS ids("sessionId")
-          CROSS JOIN (VALUES (true), (false)) AS pick("observed")
+          CROSS JOIN (VALUES ('observed'), ('attempt'), ('lifecycle')) AS pick("group")
           CROSS JOIN LATERAL (
             SELECT e."sessionId", e."seq", e."kind", e."occurredAt", e."payload"
               FROM "work_session_event" e
              WHERE e."sessionId" = ids."sessionId" AND e."kind" = ANY($5::text[])
                AND e."kind" <> 'pull.watched' AND e."occurredAt" < ${FROM}
-               AND (e."kind" = 'agent.observed') = pick."observed"
+               AND CASE
+                     WHEN e."kind" = 'agent.observed' THEN 'observed'
+                     WHEN e."kind" IN ('session.requested', 'session.retry_requested') THEN 'attempt'
+                     ELSE 'lifecycle'
+                   END = pick."group"
              ORDER BY e."seq" DESC
              LIMIT 1) last
        ), stepped AS (

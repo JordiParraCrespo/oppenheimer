@@ -1,11 +1,11 @@
 import type { BarDatum } from '@oppenheimer/design-system-web';
 import type { SessionAnalytics } from '@oppenheimer/frontend-consumer';
 import {
-  addDays,
   calendarAxis,
+  type DayOrWeekBar,
+  dayOrWeekBars,
   formatCalendarDay,
   formatWorkTime,
-  weekdayOf,
 } from '@oppenheimer/frontend-web';
 import { CODING_AGENTS, isCodingAgentId } from '@oppenheimer/shared/agents';
 import { CLOUD_AGENT_LABELS } from '@oppenheimer/shared/schemas/cloud-agent';
@@ -57,33 +57,11 @@ export function waitingBars(data: SessionAnalytics, locale: string): BarDatum[] 
   }));
 }
 
-/**
- * Past this many days, Starts draws a bar a week: a month of groups of five
- * is hairlines, and a fortnight is the most that still reads.
- */
-const DAILY_BARS_MAX = 14;
-
-export interface StartsBar {
-  /** The day, or the Monday of the week. */
-  start: string;
-  /** Starts by origin, and the failed ones, that day or week. */
-  values: Record<keyof SessionAnalytics['startsByDay'], number>;
-}
+/** A Starts bar: starts by origin, and the failed ones, that day or week. */
+export type StartsBar = DayOrWeekBar<keyof SessionAnalytics['startsByDay']>;
 
 /** Starts' bars: one a day up to a fortnight, one a week past it, the failed ones summed with the rest. */
 export function startsBars(data: SessionAnalytics): { weekly: boolean; bars: StartsBar[] } {
-  const weekly = data.days.length > DAILY_BARS_MAX;
-  const bars = new Map<string, StartsBar>();
-  data.days.forEach((day, i) => {
-    const start = weekly ? addDays(day, -weekdayOf(day)) : day;
-    const bar = bars.get(start) ?? {
-      start,
-      values: { person: 0, automation: 0, review: 0, bot: 0, failed: 0 },
-    };
-    for (const key of Object.keys(bar.values) as (keyof StartsBar['values'])[]) {
-      bar.values[key] += data.startsByDay[key]?.[i] ?? 0;
-    }
-    bars.set(start, bar);
-  });
-  return { weekly, bars: [...bars.values()] };
+  const { person, automation, review, bot, failed } = data.startsByDay;
+  return dayOrWeekBars(data.days, { person, automation, review, bot, failed });
 }

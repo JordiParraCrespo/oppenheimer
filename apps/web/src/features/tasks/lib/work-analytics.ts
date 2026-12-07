@@ -1,5 +1,5 @@
 import type { WorkAnalytics, WorkTodoDay } from '@oppenheimer/frontend-consumer';
-import { addDays } from '@oppenheimer/frontend-web';
+import { addDays, type DayOrWeekBar, dayOrWeekBars } from '@oppenheimer/frontend-web';
 
 /** Analytics' shared ranges, in days ending today. */
 const RANGE_DAYS = { today: 1, d7: 7, d30: 30, d90: 90 } as const;
@@ -17,42 +17,20 @@ export const WORK_TILES = [
   'costPerCompleted',
 ] as const;
 
-/**
- * Past this many days, throughput draws a bar a week: a month of groups of
- * three is hairlines on a phone, and a fortnight is the most that still reads.
- */
-const DAILY_BARS_MAX = 14;
-
 /** A range's days, both ends included, ending on `today`. */
 export function workDaysOf(range: WorkRange, today: string): { from: string; to: string } {
   return { from: addDays(today, -(RANGE_DAYS[range] - 1)), to: today };
 }
 
-/** The Monday of a day's week. */
-function mondayOf(day: string): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  return addDays(day, -((date.getUTCDay() + 6) % 7));
-}
-
-export interface WorkBar {
-  /** The day, or the Monday of the week. */
-  start: string;
-  values: { created: number; byYou: number; byAgents: number };
-}
+export type WorkBar = DayOrWeekBar<'created' | 'byYou' | 'byAgents'>;
 
 /** Throughput's bars: one a day up to a fortnight, one a week past it. */
 export function throughputBars(data: WorkAnalytics): { weekly: boolean; bars: WorkBar[] } {
-  const weekly = data.days.length > DAILY_BARS_MAX;
-  const bars = new Map<string, WorkBar>();
-  data.days.forEach((day, i) => {
-    const start = weekly ? mondayOf(day) : day;
-    const bar = bars.get(start) ?? { start, values: { created: 0, byYou: 0, byAgents: 0 } };
-    bar.values.created += data.createdByDay[i] ?? 0;
-    bar.values.byYou += data.completedByPersonByDay[i] ?? 0;
-    bar.values.byAgents += data.completedByAgentByDay[i] ?? 0;
-    bars.set(start, bar);
+  return dayOrWeekBars(data.days, {
+    created: data.createdByDay,
+    byYou: data.completedByPersonByDay,
+    byAgents: data.completedByAgentByDay,
   });
-  return { weekly, bars: [...bars.values()] };
 }
 
 /** The To do days that were measured; the ones before the log began are not drawn as none. */
