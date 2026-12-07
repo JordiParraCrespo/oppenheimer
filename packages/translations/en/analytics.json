@@ -385,7 +385,8 @@
       "failedOf": "{{errors}} of {{calls}} calls failed",
       "tableTitle": "Every tool",
       "failedUnknown": "Not reported",
-      "failedUnknownDetail": "The agents did not say which calls failed"
+      "failedUnknownDetail": "The agents did not say which calls failed",
+      "weekOf": "Week of {{date}}"
     },
     "limits": {
       "loadFailed": "Could not load the plan's limits. Reload the page to try again.",
