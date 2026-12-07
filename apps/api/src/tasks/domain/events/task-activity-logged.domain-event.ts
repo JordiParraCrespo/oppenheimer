@@ -1,6 +1,7 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd';
-import type { PlanTaskEventKind, TaskStatus } from '@oppenheimer/shared';
+import type { TaskStatus } from '@oppenheimer/shared';
 import type { PlanActor } from '../plan-change.types';
+import type { TaskActivityKind } from '../task-activity.policy';
 
 /**
  * Plan logged a change to a task: one event per `plan_event` row, staged in
@@ -10,7 +11,7 @@ import type { PlanActor } from '../plan-change.types';
  */
 export class TaskActivityLoggedDomainEvent extends DomainEvent {
   readonly organizationId: string;
-  readonly kind: PlanTaskEventKind;
+  readonly kind: TaskActivityKind;
   /** Where the task is filed after the change. */
   readonly projectId: string;
   readonly milestoneId: string | null;

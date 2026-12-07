@@ -15,7 +15,7 @@ import {
 } from '../agents/effort-levels.js';
 import type { GithubEventType } from '../automations/catalog.js';
 import { isValidTimeZone } from '../automations/schedule.js';
-import { PLAN_TASK_EVENT_KINDS, type PlanTaskEventKind, type TaskStatus } from './task.schema.js';
+import { type PlanTaskEventKind, type TaskStatus } from './task.schema.js';
 
 /**
  * Bot shapes: a bot, the sidebar groups it sits in, its two documents with
@@ -931,11 +931,24 @@ export interface BotGithubAskEvent {
 
 /**
  * What a bot following a project, or one milestone of it, can be woken by: the
- * changes Plan logs for a task. The bot names the ones it wants;
+ * changes Plan logs for a task, but its TODO days (`focused`), which are the
+ * person's own planning and would wake it every morning. The bot names the ones it wants;
  * `BOT_TASK_WAKE_DEFAULT` is what it follows when it names none, where the task
  * stands rather than its words or its dates.
  */
-export const BOT_TASK_WAKE_EVENTS = PLAN_TASK_EVENT_KINDS;
+export const BOT_TASK_WAKE_EVENTS = [
+  'created',
+  'deleted',
+  'completed',
+  'reopened',
+  'status_changed',
+  'rescheduled',
+  'reassigned',
+  'blocked',
+  'unblocked',
+  'session_linked',
+] as const satisfies readonly PlanTaskEventKind[];
+export type BotTaskWakeEvent = (typeof BOT_TASK_WAKE_EVENTS)[number];
 export const BOT_TASK_WAKE_DEFAULT = [
   'created',
   'status_changed',

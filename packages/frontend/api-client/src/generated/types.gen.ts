@@ -3924,6 +3924,184 @@ export type PlanStatsResponseDto = {
     tokensMeasured: 'headless' | 'none';
 };
 
+export type WorkDurationDto = {
+    medianHours?: number | null;
+    p75Hours?: number | null;
+    /**
+     * How many durations the figures are of.
+     */
+    count: number;
+};
+
+export type WorkOnTimeDto = {
+    /**
+     * Completed on or before the due date they had then.
+     */
+    onTime: number;
+    /**
+     * Completed tasks that had a due date.
+     */
+    withDueDate: number;
+};
+
+export type WorkCostPerCompletedDto = {
+    /**
+     * The range’s cost at API prices of the sessions on the tasks it completed, per task completed.
+     */
+    costUsd?: number | null;
+    /**
+     * Why there is no figure: nothing completed, no session on them reported tokens, or none of their models has a price.
+     */
+    reason?: 'none_completed' | 'not_measured' | 'no_price';
+};
+
+export type WorkTilesDto = {
+    completed: number;
+    created: number;
+    /**
+     * From creation to completion.
+     */
+    cycleTime: WorkDurationDto;
+    reopened: number;
+    /**
+     * Open tasks blocked now, whatever the range.
+     */
+    blockedNow: number;
+    onTime: WorkOnTimeDto;
+    /**
+     * Completions an agent made.
+     */
+    doneByAgents: number;
+    costPerCompleted: WorkCostPerCompletedDto;
+};
+
+export type WorkStageWeekDto = {
+    /**
+     * The Monday the week starts on, `YYYY-MM-DD`.
+     */
+    weekStart: string;
+    /**
+     * Median hours in To do of the tasks that left it that week.
+     */
+    todo?: number | null;
+    doing?: number | null;
+    review?: number | null;
+    /**
+     * How many moves out of a column the week’s medians are of.
+     */
+    moves: number;
+};
+
+export type WorkMilestoneDto = {
+    milestoneId: string;
+    name: string;
+    projectId: string;
+    done: number;
+    total: number;
+    targetDate?: string | null;
+    /**
+     * When it reaches 100% at the last four weeks’ pace; null with no pace.
+     */
+    projectedDate?: string | null;
+    /**
+     * Projected past its target, or its target passed with work left.
+     */
+    late: boolean;
+    /**
+     * Tasks completed per week over the last four weeks.
+     */
+    pacePerWeek: number;
+};
+
+export type WorkTodoDayDto = {
+    day: string;
+    /**
+     * Tasks planned for the day or due that day; null before TODO days were logged.
+     */
+    planned?: number | null;
+    /**
+     * Of those, done that day.
+     */
+    done?: number | null;
+};
+
+export type WorkRowDto = {
+    /**
+     * The project’s or the milestone’s id.
+     */
+    id: string;
+    /**
+     * A milestone’s name; null for a project, and for a milestone since deleted.
+     */
+    name?: string | null;
+    /**
+     * A milestone’s project; null for a project row.
+     */
+    projectId?: string | null;
+    completed: number;
+    cycleTime: WorkDurationDto;
+    reopened: number;
+    /**
+     * Due dates moved later or off, and milestone targets moved.
+     */
+    slipped: number;
+    /**
+     * Your attended time on its sessions over the range, in seconds.
+     */
+    attendedSeconds: number;
+    /**
+     * Its sessions’ tokens over the range.
+     */
+    tokens: number;
+    /**
+     * Its sessions’ cost at API prices; null when no tokens had a price.
+     */
+    costUsd?: number | null;
+    costPerCompletedUsd?: number | null;
+};
+
+export type WorkAnalyticsResponseDto = {
+    from: string;
+    to: string;
+    timeZone: string;
+    projectId?: string | null;
+    /**
+     * Every day of the range, oldest first.
+     */
+    days: Array<string>;
+    /**
+     * The Mondays of the weeks the range touches.
+     */
+    weeks: Array<string>;
+    /**
+     * More tasks qualified than one read follows; the figures are of the first ones only.
+     */
+    truncated: boolean;
+    tiles: WorkTilesDto;
+    /**
+     * Per day, in the order of `days`.
+     */
+    createdByDay: Array<number>;
+    completedByPersonByDay: Array<number>;
+    completedByAgentByDay: Array<number>;
+    /**
+     * Per week, in the order of `weeks`.
+     */
+    stages: Array<WorkStageWeekDto>;
+    /**
+     * Open milestones, late ones first.
+     */
+    milestones: Array<WorkMilestoneDto>;
+    milestonesTruncated: boolean;
+    /**
+     * The first day TODO days were logged in the workspace; null for none yet.
+     */
+    todoMeasuredFrom?: string | null;
+    todo: Array<WorkTodoDayDto>;
+    projects: Array<WorkRowDto>;
+    milestoneRows: Array<WorkRowDto>;
+};
+
 export type AnalyticsTotalsDto = {
     /**
      * Seconds the tab was in front, focused, with input within your idle threshold.
@@ -16403,6 +16581,41 @@ export type FindPlanStatsResponses = {
 };
 
 export type FindPlanStatsResponse = FindPlanStatsResponses[keyof FindPlanStatsResponses];
+
+export type FindWorkAnalyticsData = {
+    body?: never;
+    path?: never;
+    query: {
+        projectId?: string;
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/plan/analytics';
+};
+
+export type FindWorkAnalyticsErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindWorkAnalyticsError = FindWorkAnalyticsErrors[keyof FindWorkAnalyticsErrors];
+
+export type FindWorkAnalyticsResponses = {
+    200: WorkAnalyticsResponseDto;
+};
+
+export type FindWorkAnalyticsResponse = FindWorkAnalyticsResponses[keyof FindWorkAnalyticsResponses];
 
 export type FindAnalyticsData = {
     body?: never;

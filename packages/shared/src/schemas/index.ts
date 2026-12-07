@@ -44,3 +44,4 @@ export * from './visual.schema.js';
 export * from './voice.schema.js';
 export * from './voice-catalog.schema.js';
 export * from './whatsapp.schema.js';
+export * from './work-analytics.schema.js';
