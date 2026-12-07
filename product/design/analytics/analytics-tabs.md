@@ -401,7 +401,7 @@ Milestones project 100% at the last 28 days' pace against their target, late
 ones first, as a list. Cost per completed task is the API-price cost, within
 the range, of the sessions linked to the tasks completed in it, divided by
 those tasks. Throughput is grouped bars (the design system has no stacked
-bar), one per week above 31 days. Plan's Stats links to the tab for its
+bar), one per week above 14 days. Plan's Stats links to the tab for its
 project.
 
 ## 9. Questions for the owner, with the default taken
