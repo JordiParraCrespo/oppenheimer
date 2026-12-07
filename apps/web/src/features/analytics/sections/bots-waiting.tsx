@@ -6,6 +6,22 @@ import { useTranslation } from 'react-i18next';
 import { shareOf } from '../lib/analytics-view';
 import { formatMs } from '../lib/bots-view';
 
+/** A question and a form are answered, not approved: they share their lines. */
+const ANSWERED_KEYS = {
+  decided: 'analytics.bots.waiting.answeredDetail',
+  undecided: 'analytics.bots.waiting.answeredUndecided',
+} as const;
+
+/** The line under a row, by the card's kind and whether you decided any of them. */
+const DETAIL_KEYS = {
+  approval: {
+    decided: 'analytics.bots.waiting.detail',
+    undecided: 'analytics.bots.waiting.detailUndecided',
+  },
+  question: ANSWERED_KEYS,
+  form: ANSWERED_KEYS,
+} as const satisfies Record<BotAnalyticsWaiting['kind'], { decided: string; undecided: string }>;
+
 /**
  * What the bots asked you, by bot and tool, most asked first: how often, the
  * share approved and how long you took to decide (median and p75). A
@@ -20,25 +36,13 @@ export function BotsWaiting({ data, locale }: { data: BotAnalytics; locale: stri
     ms === null ? t('analytics.bots.waiting.notDecided') : formatMs(ms, locale);
   const count = (value: number) => formatPoints(value, locale, 0);
   const detail = (row: BotAnalyticsWaiting) => {
-    const undecided = row.medianDecideMs === null;
-    const figures = undecided
-      ? t(
-          row.kind === 'approval'
-            ? 'analytics.bots.waiting.detailUndecided'
-            : 'analytics.bots.waiting.answeredUndecided',
-          { approved: count(row.approved), decided: count(row.decided) },
-        )
-      : row.kind === 'approval'
-        ? t('analytics.bots.waiting.detail', {
-            approved: count(row.approved),
-            median: time(row.medianDecideMs),
-            p75: time(row.p75DecideMs),
-          })
-        : t('analytics.bots.waiting.answeredDetail', {
-            decided: count(row.decided),
-            median: time(row.medianDecideMs),
-            p75: time(row.p75DecideMs),
-          });
+    const keys = DETAIL_KEYS[row.kind];
+    const figures = t(row.medianDecideMs === null ? keys.undecided : keys.decided, {
+      approved: count(row.approved),
+      decided: count(row.decided),
+      median: time(row.medianDecideMs),
+      p75: time(row.p75DecideMs),
+    });
     if (!row.alwaysApproved) return figures;
     return (
       <span className="flex flex-col gap-0.5">
