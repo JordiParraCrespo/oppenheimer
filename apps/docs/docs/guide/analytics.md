@@ -110,7 +110,7 @@ Under the tiles:
 
 - **Why bots woke**: turns per day by what started them: your message, decision or answer, a routine, a subscription, a goal, a loop, a check back, or Telegram, WhatsApp, Slack and GitHub. Everything but what you sent ran without you asking in the moment.
 - **How turns end**: completed, cancelled, and failed by reason (usage limit, credential, context full, and the rest), each reason with what fixes it.
-- **Waiting on you**: what each bot asked you, by tool, most asked first, with how many you approved or answered and your median and 75th percentile time to decide. A permission you approved every time, three times or more, is named a candidate for auto, with a link to that bot's permissions.
+- **Waiting on you**: what each bot asked you, by tool, most asked first, with how many you approved or answered and your median and 75th percentile time to decide. A permission you approved every time, three times or more, is named a candidate for auto, with a link to that bot's permissions, when it is one you can allow: a tool decided call by call, such as merging a pull request or sending mail, is never named.
 - **Automations**: runs per day, dispatched, skipped and failed, then each automation with why its runs were skipped. A bot's routine opens its bot's routines, a session's automation opens itself. Session runs also show on Sessions, as starts by an automation.
 - A table **by bot**: turns, the share that ended well, tokens, cost, tool calls, cards asked and the median turn time with its 75th percentile. A row opens the bot.
 

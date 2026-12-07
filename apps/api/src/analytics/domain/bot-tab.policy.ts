@@ -90,6 +90,8 @@ export interface BotTabSources {
   goals: readonly BotTabGoals[];
   runs: readonly BotTabRuns[];
   artifacts: number;
+  /** The tools a person can set to Allow: a tool decided call by call is never standing. */
+  allowable: ReadonlySet<string>;
 }
 
 /** The share of turns that ended well: completed, against cancelled and failed. */
@@ -104,15 +106,18 @@ export function endedWellShare(counts: {
 
 /**
  * A permission card the person approved every time, at least
- * `BOT_ALWAYS_APPROVED_MIN` times: asking again costs them a click and the bot
- * a wait. Questions and forms ask for an answer, not a yes, so never are.
+ * `BOT_ALWAYS_APPROVED_MIN` times, of a tool they can allow: asking again
+ * costs them a click and the bot a wait. Questions and forms ask for an
+ * answer, not a yes, so never are; nor is a tool decided call by call
+ * (merging, sending mail), which Permissions offers no Allow for.
  */
-export function isAlwaysApproved(card: {
-  kind: BotDecisionKind;
-  asked: number;
-  approved: number;
-}): boolean {
-  return card.kind === 'approval' && card.asked >= BOT_ALWAYS_APPROVED_MIN
+export function isAlwaysApproved(
+  card: { kind: BotDecisionKind; tool: string; asked: number; approved: number },
+  allowable: ReadonlySet<string>,
+): boolean {
+  return card.kind === 'approval' &&
+    card.asked >= BOT_ALWAYS_APPROVED_MIN &&
+    allowable.has(card.tool)
     ? card.approved === card.asked
     : false;
 }
@@ -333,7 +338,7 @@ export function botTab(sources: BotTabSources): BotAnalyticsReport {
         decided: card.decided,
         medianDecideMs: card.decided ? card.medianDecideMs : null,
         p75DecideMs: card.decided ? card.p75DecideMs : null,
-        alwaysApproved: isAlwaysApproved(card),
+        alwaysApproved: isAlwaysApproved(card, sources.allowable),
       }))
       .sort((a, b) => b.asked - a.asked || a.tool.localeCompare(b.tool)),
     runsByDay,

@@ -316,7 +316,8 @@ Goals met · Automation runs · Artifacts made.
 - **Waiting on you**: approvals and questions asked, the share approved,
   and the median time to decide, by tool. A tool approved every time is
   a candidate for "auto". The tab says so, and links to the bot's
-  permissions.
+  permissions, for a tool the person can allow: one decided call by call
+  (merging, sending mail) never stands, so it is never named.
 - **Automations**: runs per day, dispatched, skipped (with the reason) and
   failed, by automation. This is `GET /automation-runs/history`, moved
   here. An automation runs a bot or a session. Both are counted here,
@@ -503,7 +504,12 @@ median and p75 over the cards a person answered, so expired and cleared
 cards are left out, and an approval that later failed counts as approved.
 Waiting on you lists each bot's cards by tool, and names a permission
 approved every time, three times or more, as a candidate for auto, with a
-link to that bot's permissions. Automations counts bots' and sessions' runs
+link to that bot's permissions. Since 2026-12-07 only a tool Permissions
+lets the person set to Allow is named: one decided call by call
+(`perCallOnly`, such as `merge_pull_request`, `send_mail` or
+`submit_in_browser`) is not, however often it was approved. The analytics
+module reads which tools those are from the bots' tool catalog, through a
+port the bots-chat module exports, so a new tool needs no list kept here. Automations counts bots' and sessions' runs
 per day as dispatched, skipped (with the reason) or failed, a bot run's
 outcome read from the ledger. The Artifacts tile shows only while the
 artifacts feature is on. With no bot and nothing counted, the tab says what

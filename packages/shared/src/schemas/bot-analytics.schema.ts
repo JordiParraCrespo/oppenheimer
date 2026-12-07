@@ -91,7 +91,10 @@ export interface BotAnalyticsWaiting {
   decided: number;
   medianDecideMs: number | null;
   p75DecideMs: number | null;
-  /** Approved every time it was asked, often enough to call it a habit: a candidate for "auto". */
+  /**
+   * Approved every time it was asked, often enough to call it a habit, and of
+   * a tool the person can allow (never one decided call by call): a candidate for "auto".
+   */
   alwaysApproved: boolean;
 }
 

@@ -61,6 +61,7 @@ const tab = (over: Partial<BotTabSources> = {}) =>
     goals: [],
     runs: [],
     artifacts: 0,
+    allowable: new Set(['run_command']),
     ...over,
   });
 
@@ -84,20 +85,35 @@ describe('ended well', () => {
 });
 
 describe('a tool approved every time', () => {
+  // `merge_pull_request` is decided call by call: Permissions offers no Allow for it.
+  const allowable = new Set(['run_command']);
+  const approval = (over: { tool?: string; asked: number; approved: number }) => ({
+    kind: 'approval' as const,
+    tool: 'run_command',
+    ...over,
+  });
+
   it('is a candidate for auto once approved every time it was asked, often enough', () => {
-    expect(isAlwaysApproved({ kind: 'approval', asked: 3, approved: 3 })).toBe(true);
+    expect(isAlwaysApproved(approval({ asked: 3, approved: 3 }), allowable)).toBe(true);
   });
 
   it('is not one after a single yes, which is no habit yet', () => {
-    expect(isAlwaysApproved({ kind: 'approval', asked: 1, approved: 1 })).toBe(false);
+    expect(isAlwaysApproved(approval({ asked: 1, approved: 1 }), allowable)).toBe(false);
   });
 
   it('is not one once it was refused, or expired unanswered, even once', () => {
-    expect(isAlwaysApproved({ kind: 'approval', asked: 5, approved: 4 })).toBe(false);
+    expect(isAlwaysApproved(approval({ asked: 5, approved: 4 }), allowable)).toBe(false);
   });
 
   it('is never a card of questions or a form, which ask for an answer, not a yes', () => {
-    expect(isAlwaysApproved({ kind: 'question', asked: 5, approved: 5 })).toBe(false);
+    expect(
+      isAlwaysApproved({ kind: 'question', tool: 'run_command', asked: 5, approved: 5 }, allowable),
+    ).toBe(false);
+  });
+
+  it('is not one when the tool can never be allowed for good, however often it was approved', () => {
+    const merge = approval({ tool: 'merge_pull_request', asked: 9, approved: 9 });
+    expect(isAlwaysApproved(merge, allowable)).toBe(false);
   });
 });
 

@@ -5015,7 +5015,7 @@ export type BotAnalyticsWaitingDto = {
     medianDecideMs?: number | null;
     p75DecideMs?: number | null;
     /**
-     * A permission approved every time, often enough to be a candidate for "auto".
+     * A permission approved every time, often enough to be a candidate for "auto", of a tool the person can allow (never one decided call by call).
      */
     alwaysApproved: boolean;
 };

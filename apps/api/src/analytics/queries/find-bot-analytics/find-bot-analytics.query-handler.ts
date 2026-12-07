@@ -8,7 +8,8 @@ import { AUTOMATION_RUN_REPOSITORY } from '../../../automations/automations.di-t
 import type { AutomationRunRepositoryPort } from '../../../automations/database/automation-run.repository.port';
 import { BOT_REPOSITORY } from '../../../bots/bots.di-tokens';
 import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
-import { BOT_LEDGER_READER } from '../../../bots-chat/bots-chat.di-tokens';
+import type { BotToolCatalog } from '../../../bots-chat/application/bot-tool-catalog.port';
+import { BOT_LEDGER_READER, BOT_TOOL_CATALOG } from '../../../bots-chat/bots-chat.di-tokens';
 import type {
   BotLedgerRange,
   BotLedgerReader,
@@ -20,8 +21,9 @@ import { FindBotAnalyticsQuery } from './find-bot-analytics.query';
 /**
  * The Bots tab: what the bots did and spent from their ledger, which a
  * cleared chat leaves whole; every automation's runs, bots' and sessions',
- * since an automation is work set up to run without you; and the artifacts
- * made that are still kept.
+ * since an automation is work set up to run without you; the artifacts
+ * made that are still kept; and which tools a person can allow, so a card
+ * approved every time is named a candidate for auto only where Allow exists.
  */
 @QueryHandler(FindBotAnalyticsQuery)
 export class FindBotAnalyticsQueryHandler
@@ -32,6 +34,7 @@ export class FindBotAnalyticsQueryHandler
     @Inject(BOT_REPOSITORY) private readonly bots: BotRepositoryPort,
     @Inject(AUTOMATION_RUN_REPOSITORY) private readonly runs: AutomationRunRepositoryPort,
     @Inject(ARTIFACT_COUNT_READER) private readonly artifacts: ArtifactCountReader,
+    @Inject(BOT_TOOL_CATALOG) private readonly tools: BotToolCatalog,
   ) {}
 
   async execute({ scope, range }: FindBotAnalyticsQuery): Promise<BotAnalyticsResponseDto> {
@@ -69,6 +72,7 @@ export class FindBotAnalyticsQueryHandler
         goals,
         runs,
         artifacts,
+        allowable: this.tools.allowable(),
       }),
     };
   }
