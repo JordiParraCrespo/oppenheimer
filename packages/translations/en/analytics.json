@@ -347,7 +347,7 @@
       "costTitle": "Cost per model by day",
       "costMeta": "At API prices",
       "cacheTitle": "Cache hit rate by day",
-      "cacheMeta": "The three busiest models. A day a model did not run is drawn at 0.",
+      "cacheMeta": "The three busiest models",
       "tableTitle": "Every model",
       "tableMeta": "Most tokens first",
       "bots_one": "{{count}} bot",

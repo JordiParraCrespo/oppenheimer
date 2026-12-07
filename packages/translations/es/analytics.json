@@ -354,7 +354,7 @@
       "costTitle": "Coste por modelo y día",
       "costMeta": "A precios de la API",
       "cacheTitle": "Aciertos de caché por día",
-      "cacheMeta": "Los tres modelos con más uso. Un día sin uso de un modelo se dibuja en 0.",
+      "cacheMeta": "Los tres modelos con más uso",
       "tableTitle": "Todos los modelos",
       "tableMeta": "Primero los de más tokens",
       "bots_one": "{{count}} bot",

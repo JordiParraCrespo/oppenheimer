@@ -2,6 +2,7 @@ import { ChartLegend, type ChartSeries, LineChart, Panel } from '@oppenheimer/de
 import type { LimitSeries } from '@oppenheimer/frontend-consumer';
 import { formatDateTime } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
+import { gapPoints } from '../lib/ai-figures';
 
 const TONES = ['chart-1', 'chart-2', 'chart-3'] as const;
 
@@ -12,8 +13,8 @@ const NAMED_RESETS = 3;
  * One plan window over the range, a line per account (the three that reach
  * highest): its use in percent, each drop to 0 a reset, and under it each
  * account's resets, how many windows reached 100%, and from when it is
- * measured. A gap before the first reading or after now is drawn at 0 and
- * said under the chart, since the chart has no gaps.
+ * measured. Before an account's first reading and after now nothing is
+ * drawn: a drop to 0 is a reset, so a 0 there would read as one.
  */
 export function AiLimitWindow({
   title,
@@ -38,10 +39,10 @@ export function AiLimitWindow({
     label: accountOf(row),
     tone: TONES[i] ?? 'chart-1',
   }));
-  const points = buckets.map((bucket, b) => ({
-    label: at(bucket),
-    values: Object.fromEntries(drawn.map((row, i) => [String(i), row.values[b] ?? 0])),
-  }));
+  const points = gapPoints(
+    buckets.map(at),
+    Object.fromEntries(drawn.map((row, i) => [String(i), row.values])),
+  );
   const peak = Math.max(100, ...drawn.flatMap((row) => row.values.map(Number)));
   const ticks = [0, 1, 2, 3, 4].map((step) => (step * Math.ceil(peak / 100) * 100) / 4);
 

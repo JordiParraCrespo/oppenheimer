@@ -22,7 +22,8 @@ import { StatBar } from './stat-card';
  *   month under the first day of each; hovering a day lifts it, fades the
  *   others and reads its values out above the chart.
  * - `LineChart`: two series over time with a crosshair, a dot per series on
- *   the hovered point, ticks on the right, and the readout above.
+ *   the hovered point, ticks on the right, and the readout above. A `null`
+ *   value is a gap in the line (both charts): nothing measured is not 0.
  * - `AreaChart`: volume over time (Plan's Stats): monotone curves over a
  *   wash of their tone, ticks on the left, a label under every point.
  * - `RingChart`: shares of a whole (the lane mix) as a ring with rounded
@@ -91,6 +92,9 @@ function ChartLegend({ series, className }: { series: readonly ChartSeries[]; cl
   );
 }
 
+/** What a readout or the points' list says for a series with no value at a point. */
+const NO_VALUE = '–';
+
 /**
  * What a chart reads out above itself while a point is hovered: the
  * point's label, muted, then each series' dot and value in mono, in text
@@ -105,7 +109,7 @@ function ChartReadout({
 }: {
   series: readonly ChartSeries[];
   label?: string;
-  values?: Record<string, number>;
+  values?: Record<string, number | null>;
   format: (value: number) => string;
   idle?: React.ReactNode;
 }) {
@@ -117,7 +121,7 @@ function ChartReadout({
           {series.map((s) => (
             <span key={s.key} className="flex items-center gap-1.5">
               <Dot tone={s.tone} className="size-1.5" />
-              {format(values[s.key] ?? 0)}
+              {values[s.key] === null ? NO_VALUE : format(values[s.key] ?? 0)}
             </span>
           ))}
         </>
@@ -275,7 +279,34 @@ function BarChart({
 
 interface LinePoint {
   label: string;
-  values: Record<string, number>;
+  /** Each series' value; `null` where nothing was measured, drawn as a gap, never as 0. */
+  values: Record<string, number | null>;
+}
+
+/**
+ * A series' points split where it has no value, so a line stops at the last
+ * reading and starts again at the next one instead of falling to 0 between.
+ */
+function runsOf(
+  points: readonly LinePoint[],
+  key: string,
+  at: (i: number, value: number) => readonly [number, number],
+): (readonly (readonly [number, number])[])[] {
+  const runs: (readonly [number, number])[][] = [];
+  let run: (readonly [number, number])[] | null = null;
+  points.forEach((p, i) => {
+    const value = p.values[key];
+    if (value === null) {
+      run = null;
+      return;
+    }
+    if (run === null) {
+      run = [];
+      runs.push(run);
+    }
+    run.push(at(i, value ?? 0));
+  });
+  return runs;
 }
 
 /**
@@ -353,8 +384,8 @@ function TimeSeries({
   height: number;
   format: (value: number) => string;
   tickSide: 'left' | 'right';
-  /** One series' marks inside the 100×100 plot, given its points there. */
-  draw: (s: ChartSeries, at: readonly (readonly [number, number])[]) => React.ReactNode;
+  /** One series' marks inside the 100×100 plot, given its runs of points there (a gap between runs). */
+  draw: (s: ChartSeries, runs: readonly (readonly (readonly [number, number])[])[]) => React.ReactNode;
   /** What sits under the plot, given the hovered index and the x of a point (0–100). */
   xAxis: (hover: number | null, x: (i: number) => number) => React.ReactNode;
   className?: string;
@@ -362,7 +393,11 @@ function TimeSeries({
 }) {
   const [hover, setHover] = React.useState<number | null>(null);
   // An empty period (`ticks={[0]}`, every value 0) still draws its zero line.
-  const top = Math.max(1, ticks[ticks.length - 1] ?? Math.max(...points.flatMap((p) => Object.values(p.values))));
+  const top = Math.max(
+    1,
+    ticks[ticks.length - 1] ??
+      Math.max(...points.flatMap((p) => Object.values(p.values).filter((v): v is number => v !== null))),
+  );
   const x = (i: number) => (points.length < 2 ? 50 : (i / (points.length - 1)) * 100);
   const y = (v: number) => 100 - (Math.min(v, top) / top) * 100;
   const hovered = hover === null ? null : points[hover];
@@ -415,7 +450,7 @@ function TimeSeries({
           ))}
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden className="absolute inset-0 size-full overflow-visible">
             {series.map((s) => (
-              <g key={s.key}>{draw(s, points.map((p, i) => [x(i), y(p.values[s.key] ?? 0)] as const))}</g>
+              <g key={s.key}>{draw(s, runsOf(points, s.key, (i, v) => [x(i), y(v)] as const))}</g>
             ))}
           </svg>
           {hovered && hover !== null ? (
@@ -427,7 +462,7 @@ function TimeSeries({
             />
           ) : null}
           {markedPoint && marked !== null
-            ? series.map((s) => (
+            ? series.map((s) => markedPoint.values[s.key] === null ? null : (
                 <span
                   key={s.key}
                   aria-hidden
@@ -449,7 +484,10 @@ function TimeSeries({
       <ul className="sr-only">
         {points.map((p) => (
           <li key={p.label}>
-            {p.label}: {series.map((s) => `${s.label} ${format(p.values[s.key] ?? 0)}`).join(', ')}
+            {p.label}:{' '}
+            {series
+              .map((s) => `${s.label} ${p.values[s.key] === null ? NO_VALUE : format(p.values[s.key] ?? 0)}`)
+              .join(', ')}
           </li>
         ))}
       </ul>
@@ -457,7 +495,10 @@ function TimeSeries({
   );
 }
 
+/** A run of one point has no segment to draw, so it is drawn as a dot: a zero-length stroke with round caps. */
 function linePath(at: readonly (readonly [number, number])[]) {
+  const only = at.length === 1 ? at[0] : undefined;
+  if (only) return `M${only[0]} ${only[1]} L${only[0]} ${only[1]}`;
   return at.map(([px, py], i) => `${i ? 'L' : 'M'}${px} ${py}`).join(' ');
 }
 
@@ -507,7 +548,7 @@ function LineChart({
       height={height}
       format={format}
       tickSide="right"
-      draw={(s, at) => <SeriesLine d={linePath(at)} tone={s.tone} />}
+      draw={(s, runs) => runs.map((at) => <SeriesLine key={at[0]?.[0]} d={linePath(at)} tone={s.tone} />)}
       xAxis={() =>
         from || to ? (
           <div aria-hidden className="flex justify-between pr-11 text-[11px] text-fg-subtle">
@@ -561,19 +602,21 @@ function AreaChart({
       height={height}
       format={format}
       tickSide="left"
-      draw={(s, at) => {
-        const line = monotonePath(at);
-        const first = at[0];
-        const last = at[at.length - 1];
-        return (
-          <>
-            {area && first && last && at.length > 1 ? (
-              <path d={`${line} L${last[0]} 100 L${first[0]} 100 Z`} fill={TONE_STROKE[s.tone]} opacity={wash} />
-            ) : null}
-            <SeriesLine d={line} tone={s.tone} />
-          </>
-        );
-      }}
+      draw={(s, runs) =>
+        runs.map((at) => {
+          const line = at.length === 1 ? linePath(at) : monotonePath(at);
+          const first = at[0];
+          const last = at[at.length - 1];
+          return (
+            <React.Fragment key={first?.[0]}>
+              {area && first && last && at.length > 1 ? (
+                <path d={`${line} L${last[0]} 100 L${first[0]} 100 Z`} fill={TONE_STROKE[s.tone]} opacity={wash} />
+              ) : null}
+              <SeriesLine d={line} tone={s.tone} />
+            </React.Fragment>
+          );
+        })
+      }
       xAxis={(hover, x) => (
         <div aria-hidden className="relative ml-10.5 h-4">
           {points.map((p, i) => labelledPoint(i, points.length, hover) ? (

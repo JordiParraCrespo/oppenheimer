@@ -25,7 +25,7 @@ import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnalyticsKpi } from '../components/analytics-kpi';
 import { useAnalyticsQuery } from '../hooks/use-analytics-query';
-import { cacheHitRate, percentOf } from '../lib/ai-figures';
+import { cacheHitRate, gapPoints, percentOf } from '../lib/ai-figures';
 import { shareOf } from '../lib/analytics-view';
 import { AiModelTable } from './ai-model-table';
 import { AiPageMeta } from './ai-page-meta';
@@ -62,7 +62,7 @@ export function AiModels() {
     key: String(i),
     label: row.model,
     tone: (['chart-1', 'chart-2', 'chart-3'] as const)[i] ?? 'chart-1',
-    values: row.cacheHitByDay.map((share) => (share === null ? 0 : percentOf(share))),
+    values: row.cacheHitByDay.map((share) => (share === null ? null : percentOf(share))),
   }));
   const rates = Object.fromEntries(rated.map((line) => [line.key, line.values]));
   const hit = cacheHitRate(data.bySource.sessions, data.bySource.bots);
@@ -164,7 +164,7 @@ export function AiModels() {
             <ChartLegend series={rated} />
             <LineChart
               series={rated}
-              points={weeklyPoints(labels, rates)}
+              points={gapPoints(labels, rates)}
               ticks={[0, 25, 50, 75, 100]}
               format={(value) => t('analytics.ai.percent', { value: Math.round(value) })}
               from={labels[0]}
