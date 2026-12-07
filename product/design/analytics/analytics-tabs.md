@@ -404,6 +404,46 @@ those tasks. Throughput is grouped bars (the design system has no stacked
 bar), one per week above 14 days. Plan's Stats links to the tab for its
 project.
 
+As built (2026-12-07), slice 4: Sessions is `/analytics/sessions`, listed
+before AI, and reads `GET /v1/analytics/sessions`, which needs
+`sessions:read` and `tasks:read`. The read lives in the analytics module,
+which composes reads across modules, because sessions per task and cost
+cross the tasks module, which already imports sessions. Its rows come from a
+new sessions-module port that reads the workspace's sessions that lived in
+the range (at most 500, the most recently active, and the tab says so) with
+their `agent.observed`, lifecycle and `pull.watched` entries, plus each
+session's last entry before the range. A pure sessions policy turns those
+into working, waiting-on-you and idle time, clipped to the range and to now
+and split at the reader's midnights. An observed state lasts until another
+state, or until a stop, failure, close or new start; a repeated state is a
+heartbeat. An answer is a wait that began in the range and ended with the
+agent working again; it is booked to the day and hour it began, as median
+and p75, and the slowest hour needs three answers. Attended time and cost
+come from the AI read's per-session figures; an unmetered session's cost is
+unknown, not 0. A session whose agent reported no state is "not reported",
+and the tab says it does not count your prompts, pushes or host uptime.
+Restarts count `session.restarted`, which a host reboot also writes. Agent
+time is an area chart, as on AI. The range is at most 90 days.
+
+As built (2026-12-07), slice 5: the bots keep the ledger in its five tables,
+each with a composite foreign key to the bot (deleted with it) and none to
+the turn, card or goal it records, so a cleared chat keeps it. `bot_usage`
+and `bot_tool_usage` are bucketed by the UTC hour the turn ended; `bot_usage`
+holds fresh input beside the cache counts, and model calls outside a turn
+count under origin `background` with no turn. `failure` is empty unless the
+turn failed. `bot_turn_time` keeps one row per ended turn, with a null
+`startedAt` for a turn cancelled while queued (counted as a turn of no time),
+and the routine run it served; the run history reads a bot run's outcome
+from it, so a cleared chat no longer leaves a run reading as running. A
+decision's row is written when its card leaves pending and updated by a later
+transition; ranges read it by `decidedAt`. Every row is written in the
+transaction that ends the turn, card or goal: a chat clear records its
+waiting cards and its goal as `cleared`, a replaced goal as `replaced`. The
+migration backfills from the rows still held, skipping folded steers; goals
+that ended before the ledger, and runs whose chat was cleared before it,
+cannot be recovered. Tool steps inside `delegate` are not counted apart, and
+skills are not counted.
+
 ## 9. Questions for the owner, with the default taken
 
 - **Which tab opens first?** Default: the last one you used, AI the first
