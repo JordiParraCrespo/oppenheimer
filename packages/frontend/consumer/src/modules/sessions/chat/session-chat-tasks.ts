@@ -70,13 +70,18 @@ export function taskChangeOf(
 export class ChatTaskLedger {
   private readonly tasks = new Map<string, ChatItemTodo>();
   /**
-   * Whether every task the calls name is one this ledger saw made. It is not
-   * once an update names a task made before the lines held (the console
-   * holds a long session's last turns), or a create ends without the number
-   * its result is read for: the list would then be part of the CLI's, drawn
-   * as the whole of it, so there is none until the earlier lines are read.
+   * Whether this ledger has seen every task made. It has not when the lines
+   * it reads start after the conversation's first (the console opens a long
+   * session on its last turns), when an update names a task it never saw
+   * made, or when a create ends without the number its result is read for:
+   * the list would then be part of the CLI's, drawn as the whole of it, so
+   * there is none until the earlier lines are read.
    */
-  private whole = true;
+  private whole: boolean;
+
+  constructor(whole = true) {
+    this.whole = whole;
+  }
 
   /**
    * Applies a call. A failed one changed nothing; a create still running
@@ -123,9 +128,12 @@ export function foldTasks(turns: readonly ChatTurn[], ledger: ChatTaskLedger): v
   }
 }
 
-/** The ledger these turns leave, for a build that starts after them. */
-export function ledgerOf(turns: readonly ChatTurn[]): ChatTaskLedger {
-  const ledger = new ChatTaskLedger();
+/**
+ * The ledger these turns leave, for a build that starts after them; `whole`
+ * when they start at the conversation's first line.
+ */
+export function ledgerOf(turns: readonly ChatTurn[], whole: boolean): ChatTaskLedger {
+  const ledger = new ChatTaskLedger(whole);
   for (const call of taskCalls(turns)) ledger.apply(call);
   return ledger;
 }

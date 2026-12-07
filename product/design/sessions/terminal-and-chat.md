@@ -86,9 +86,10 @@ nothing reads or relays the person's Claude credentials.
   calls in order, by the number each `TaskCreate` answers with, into the
   same list; it is the session's, so the composer keeps it across turns
   until every task is done, where a `TodoWrite` list goes with its turn
-  (2026-12-07). A long session opens on its last turns, so an update can
-  name a task made before them: the chat then draws no list rather than
-  part of one, until the earlier turns are read.
+  (2026-12-07). A long session opens on its last turns, which may not hold
+  every task made: while the turns held start after the conversation's
+  first, or an update names a task they never made, the chat draws no list
+  rather than part of one, until the earlier turns are read.
 - **Typing in the chat** types into the same PTY: a line as it is, several
   lines as one bracketed paste, then Enter; Stop presses Escape. The chat
   never reaches the agent any way the terminal could not. The protocol is

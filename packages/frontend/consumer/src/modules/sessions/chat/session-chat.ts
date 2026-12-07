@@ -519,8 +519,12 @@ class Transcript {
     return true;
   }
 
-  /** The turns: the closed ones as they were, the rest built from the lines. */
-  turns(): ChatTurn[] {
+  /**
+   * The turns: the closed ones as they were, the rest built from the lines.
+   * `whole` says the lines start at the conversation's first, which a task
+   * list needs to be drawn (`session-chat-tasks.ts`).
+   */
+  turns(whole: boolean): ChatTurn[] {
     let answered = Number.POSITIVE_INFINITY;
     for (let index = this.unread; index < this.lines.length; index += 1) {
       answered = Math.min(answered, this.closedAnswered(this.lines[index]?.entry, index));
@@ -533,7 +537,7 @@ class Transcript {
       this.openFrom,
       false,
       lastModel(this.closed),
-      ledgerOf(this.closed),
+      ledgerOf(this.closed, whole),
     );
     const open = turns.length - 1;
     for (const [index, turn] of turns.slice(0, Math.max(0, open)).entries()) {
@@ -825,7 +829,11 @@ export class SessionChat {
 
   /** The conversation's turns, with the shared files and visuals placed in them. */
   private turnsOf(files: readonly ChatSharedFile[]): ChatTurn[] {
-    return withSharedFiles(this.subagents.place(this.transcript.turns()), files, this.visuals);
+    return withSharedFiles(
+      this.subagents.place(this.transcript.turns(this.heldFrom <= 0)),
+      files,
+      this.visuals,
+    );
   }
 
   /** A first load is still arriving. */

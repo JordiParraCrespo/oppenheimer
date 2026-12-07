@@ -528,6 +528,47 @@ describe('toTurns', () => {
     expect(calls[1]?.todos).toBeNull();
   });
 
+  it('draws no task list while the lines held start after the conversation began', () => {
+    // What breaks this: a long session opened on its last turns, which hold
+    // only task #3 made and done, drawn as a whole list with nothing open,
+    // so the composer hid the two tasks made earlier and still pending.
+    const line = (entry: unknown) => JSON.stringify(entry);
+    const entries = [
+      line(user('u1', 'Go on')),
+      line(
+        assistant('a1', [
+          { type: 'tool_use', id: 'c3', name: 'TaskCreate', input: { subject: 'Third' } },
+        ]),
+      ),
+      line(
+        user('r3', [
+          {
+            type: 'tool_result',
+            tool_use_id: 'c3',
+            content: 'Task #3 created successfully: Third',
+          },
+        ]),
+      ),
+      line(
+        assistant('a2', [
+          {
+            type: 'tool_use',
+            id: 'up',
+            name: 'TaskUpdate',
+            input: { taskId: '3', status: 'completed' },
+          },
+        ]),
+      ),
+    ];
+    const tail = new SessionChat();
+    tail.apply({ reset: true, history: 'end', before: 5000, entries });
+    expect(latestTodos(tail.snapshot().turns)).toBeNull();
+
+    const whole = new SessionChat();
+    whole.apply({ reset: true, history: 'end', entries });
+    expect(latestTodos(whole.snapshot().turns)).toEqual([{ text: 'Third', status: 'completed' }]);
+  });
+
   it('keeps the task list the turns before held when a later turn is built on its own', () => {
     // What breaks this: the ledger started empty for the open turn, so an
     // update after a new prompt found no task to move.
