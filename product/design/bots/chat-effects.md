@@ -1,10 +1,13 @@
 # Chat effects
 
 A bot can play an effect over its chat: confetti, fireworks, bombs,
-balloons, hearts, snow or stars, drawn by the console over the whole screen
+balloons, hearts, snow, stars, rain (with lightning), a rocket, money, a
+trophy, matrix code rain or a love attack (hearts bursting round one big
+beating heart), drawn by the console over the whole screen
 for a few seconds. Asked for by the owner on 2026-12-07 ("the bots can
 launch confetti, or show fireworks, launch bombs and more in the chat
-view"). Proposed the same day.
+view"); rain, rocket, money, trophy, matrix and the love attack added
+the same day at their pick from a list of ideas. Proposed the same day.
 
 ## Decided
 

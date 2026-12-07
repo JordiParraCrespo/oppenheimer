@@ -11,6 +11,12 @@ export const CHAT_EFFECTS = [
   'hearts',
   'snow',
   'stars',
+  'rain',
+  'rocket',
+  'money',
+  'trophy',
+  'matrix',
+  'love',
 ] as const;
 
 export type ChatEffect = (typeof CHAT_EFFECTS)[number];

@@ -66,7 +66,7 @@ export function effectsToPlay(
   return fresh;
 }
 
-type Shape = 'rect' | 'dot' | 'glyph' | 'ring' | 'flash';
+type Shape = 'rect' | 'dot' | 'glyph' | 'ring' | 'flash' | 'drop' | 'screen' | 'code';
 
 /** One thing drawn on the canvas, in CSS pixels and seconds. */
 export interface Particle {
@@ -89,8 +89,12 @@ export interface Particle {
   glyph?: string;
   /** Side to side sway, px; balloons and snow drift. */
   sway?: number;
-  /** What it becomes when its life ends: a rocket bursts, a bomb explodes. */
+  /** What it becomes when its life ends: a firework bursts, a bomb explodes. */
   becomes?: 'burst' | 'explode';
+  /** What it leaves behind as it moves: a rocket's smoke. */
+  trail?: 'smoke';
+  /** Grows from nothing to its size in its first moments, then beats: the trophy, the big heart. */
+  grow?: boolean;
   /** Seconds to wait before it shows and moves. */
   delay: number;
 }
@@ -107,6 +111,7 @@ const CONFETTI_COLORS = [
   '#14b8a6',
 ];
 const FIRE_COLORS = ['#f97316', '#facc15', '#ef4444', '#fde68a'];
+const MATRIX_GLYPHS = 'ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄ0123456789';
 
 function between(random: Random, min: number, max: number): number {
   return min + random() * (max - min);
@@ -225,9 +230,15 @@ function drift(
   );
 }
 
-/** Stars bursting out from the middle. */
-function stars(width: number, height: number, random: Random): Particle[] {
-  return Array.from({ length: 60 }, () => {
+/** Glyphs bursting out from the middle: stars, or the hearts of a love attack. */
+function fromTheMiddle(
+  width: number,
+  height: number,
+  random: Random,
+  glyphs: readonly string[],
+  { count, size }: { count: number; size: [number, number] },
+): Particle[] {
+  return Array.from({ length: count }, () => {
     const angle = random() * Math.PI * 2;
     const speed = between(random, 200, 700);
     return particle({
@@ -238,12 +249,108 @@ function stars(width: number, height: number, random: Random): Particle[] {
       gravity: 150,
       drag: 0.35,
       life: between(random, 1.6, 2.6),
-      size: between(random, 16, 30),
+      size: between(random, size[0], size[1]),
       spin: between(random, -3, 3),
       shape: 'glyph',
-      glyph: pick(random, ['⭐', '✨', '🌟']),
+      glyph: pick(random, glyphs),
       delay: between(random, 0, 0.2),
     });
+  });
+}
+
+/** One glyph that grows in the middle and beats, for a trophy or a big heart. */
+function centrepiece(width: number, height: number, glyph: string, size: number): Particle {
+  return particle({
+    x: width / 2,
+    y: height / 2,
+    life: 2.4,
+    size,
+    shape: 'glyph',
+    glyph,
+    grow: true,
+  });
+}
+
+/** Rain slanting down, with two flashes of lightning. */
+function rain(width: number, height: number, random: Random): Particle[] {
+  const drops = Array.from({ length: 220 }, () =>
+    particle({
+      x: between(random, -width * 0.1, width * 1.1),
+      y: between(random, -height * 0.6, -10),
+      vx: -height * 0.25,
+      vy: between(random, height * 1.3, height * 1.8),
+      life: between(random, 1, 1.6),
+      size: between(random, 14, 26),
+      color: '#60a5fa',
+      shape: 'drop',
+      delay: between(random, 0, 2),
+    }),
+  );
+  const lightning = [0.6, 1.9].map((delay) =>
+    particle({ x: 0, y: 0, life: 0.22, color: '#e0f2fe', shape: 'screen', delay }),
+  );
+  return [...drops, ...lightning];
+}
+
+/** A rocket from the bottom left to the top right, smoke behind it. */
+function rocket(width: number, height: number): Particle[] {
+  const life = 1.6;
+  return [
+    particle({
+      x: -40,
+      y: height + 40,
+      vx: (width + 80) / life,
+      vy: -(height + 80) / life,
+      life,
+      size: 64,
+      shape: 'glyph',
+      glyph: '🚀',
+      trail: 'smoke',
+    }),
+  ];
+}
+
+/** Money raining down, spinning. */
+function money(width: number, height: number, random: Random): Particle[] {
+  return drift(width, height, random, ['💸', '💵', '💰', '🪙'], {
+    count: 46,
+    rising: false,
+    size: [26, 44],
+  }).map((note) => ({ ...note, spin: between(random, -2, 2), vy: note.vy * 1.6 }));
+}
+
+/** A trophy that grows in the middle, stars bursting around it. */
+function trophy(width: number, height: number, random: Random): Particle[] {
+  return [
+    centrepiece(width, height, '🏆', 120),
+    ...fromTheMiddle(width, height, random, ['⭐', '✨'], { count: 36, size: [14, 26] }).map(
+      (star) => ({ ...star, delay: star.delay + 0.35 }),
+    ),
+  ];
+}
+
+/** Columns of green characters falling, as code rains in a terminal. */
+function matrix(width: number, height: number, random: Random): Particle[] {
+  const step = 20;
+  const columns = Math.ceil(width / step);
+  const rows = Math.ceil(height / step);
+  return Array.from({ length: columns }).flatMap((_, column) => {
+    if (random() < 0.45) return [];
+    const start = between(random, 0, 1.6);
+    const length = Math.min(rows, Math.floor(between(random, 8, 28)));
+    const from = Math.floor(between(random, 0, Math.max(1, rows - length)));
+    return Array.from({ length }, (_, row) =>
+      particle({
+        x: column * step + step / 2,
+        y: (from + row) * step,
+        life: 1.1,
+        size: 16,
+        color: '#22c55e',
+        shape: 'code',
+        glyph: pick(random, [...MATRIX_GLYPHS]),
+        delay: start + row * 0.06,
+      }),
+    );
   });
 }
 
@@ -276,7 +383,28 @@ export function startEffect(
         size: [14, 28],
       });
     case 'stars':
-      return stars(width, height, random);
+      return fromTheMiddle(width, height, random, ['⭐', '✨', '🌟'], {
+        count: 60,
+        size: [16, 30],
+      });
+    case 'rain':
+      return rain(width, height, random);
+    case 'rocket':
+      return rocket(width, height);
+    case 'money':
+      return money(width, height, random);
+    case 'trophy':
+      return trophy(width, height, random);
+    case 'matrix':
+      return matrix(width, height, random);
+    case 'love':
+      return [
+        centrepiece(width, height, '❤️', 140),
+        ...fromTheMiddle(width, height, random, ['❤️', '💖', '💕', '💗', '😍'], {
+          count: 90,
+          size: [20, 42],
+        }),
+      ];
   }
 }
 
@@ -298,6 +426,21 @@ function burst(from: Particle, random: Random): Particle[] {
       color: random() < 0.15 ? '#ffffff' : color,
       shape: 'dot',
     });
+  });
+}
+
+/** A puff of smoke left behind a rocket. */
+function smoke(from: Particle, random: Random): Particle {
+  return particle({
+    x: from.x - 18 + between(random, -6, 6),
+    y: from.y + 18 + between(random, -6, 6),
+    vx: between(random, -20, 20),
+    vy: between(random, -30, 10),
+    drag: 0.5,
+    life: between(random, 0.6, 1.1),
+    size: between(random, 10, 22),
+    color: 'rgba(156, 163, 175, 0.5)',
+    shape: 'dot',
   });
 }
 
@@ -349,6 +492,7 @@ export function stepParticles(
       if (current.becomes === 'explode') next.push(...explode(current, random));
       continue;
     }
+    if (current.trail === 'smoke' && dt > 0) next.push(smoke(current, random));
     const keep = current.drag ** dt;
     const vx = current.vx * keep;
     const vy = current.vy * keep + current.gravity * dt;
@@ -396,11 +540,41 @@ function draw(context: CanvasRenderingContext2D, item: Particle, time: number): 
       context.arc(0, 0, item.size / 2, 0, Math.PI * 2);
       context.fill();
       break;
-    case 'glyph':
-      context.font = `${item.size}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+    case 'glyph': {
+      // A centrepiece pops in over its first fifth, overshooting, then beats.
+      const scale = item.grow
+        ? Math.min(1, age * 5) * (1 + 0.15 * Math.sin(Math.min(1, age * 5) * Math.PI)) +
+          (age > 0.2 ? 0.06 * Math.sin(time * 12) : 0)
+        : 1;
+      context.font = `${item.size * scale}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
       context.textAlign = 'center';
       context.textBaseline = 'middle';
       context.fillText(item.glyph ?? '', 0, 0);
+      break;
+    }
+    case 'code':
+      // The newest character of a column is the bright head.
+      context.fillStyle = age < 0.12 ? '#dcfce7' : item.color;
+      context.font = `${item.size}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText(item.glyph ?? '', 0, 0);
+      break;
+    case 'drop': {
+      context.strokeStyle = item.color;
+      context.lineWidth = 1.5;
+      const length = Math.hypot(item.vx, item.vy) || 1;
+      context.beginPath();
+      context.moveTo(0, 0);
+      context.lineTo((-item.vx / length) * item.size, (-item.vy / length) * item.size);
+      context.stroke();
+      break;
+    }
+    case 'screen':
+      // Lightning: the whole screen, flashing out.
+      context.globalAlpha = 0.45 * (1 - age);
+      context.fillStyle = item.color;
+      context.fillRect(-item.x, -item.y, context.canvas.width, context.canvas.height);
       break;
     case 'ring':
       context.strokeStyle = item.color;
