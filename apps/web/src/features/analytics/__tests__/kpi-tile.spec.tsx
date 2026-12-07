@@ -94,6 +94,11 @@ describe('KpiTile', () => {
     const unit = screen.getByText('total');
     expect(unit.className).toContain('whitespace-nowrap');
     expect(unit.parentElement?.className).not.toContain('flex-wrap');
+    // The figure keeps its own width (never squeezed into "$104.8" / "7"); the sparkline gets what is left.
+    const figure = unit.parentElement?.parentElement;
+    expect(figure?.className).toMatch(/\bw-max\b/);
+    expect(figure?.className).toMatch(/\bshrink-0\b/);
+    expect(screen.getByText('$1,234.56').className).not.toMatch(/break-all|break-words/);
     const tile = container.querySelector('[data-slot="kpi-tile"]');
     const parts = [...(tile?.children ?? [])];
     // Label, then the figure row (with its sparkline), then the detail: never the figure pushed below the line.

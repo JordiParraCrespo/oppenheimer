@@ -50,20 +50,27 @@ const FAMILY_INK: Record<KpiFamily, string> = {
 const TILE = 'min-w-0 justify-start gap-3 px-4 py-3.5 sm:px-4.5 sm:py-4';
 
 /**
- * The figure and its sparkline. Beside each other once the tile's content is
- * 11rem wide (a quarter of a desktop page has room); under each other on a
- * narrower tile (two a row on a phone). Decided by the tile's width, never
- * by how long the figure is, so a row's tiles agree. The row is as tall as a
- * sparkline either way, so a tile without one puts its detail at the same y.
+ * The figure and its sparkline. On a narrow tile (two a row on a phone,
+ * under 11rem of content) the sparkline goes under the figure at full width.
+ * On a wider one they share a row that wraps: the figure takes its own width
+ * first and never wraps or breaks, the sparkline takes what is left, and when
+ * that is under 3.5rem (a long figure in a narrow tile) it wraps onto a line
+ * of its own, at full width. The row is as tall as a sparkline either way,
+ * so a tile without one puts its detail at the same height.
  */
 const ROW =
-  'flex flex-col gap-2 @min-[11rem]:min-h-10 @min-[11rem]:flex-row @min-[11rem]:items-center @min-[11rem]:justify-between @min-[11rem]:gap-3';
+  'flex flex-col gap-2 @min-[11rem]:min-h-10 @min-[11rem]:flex-row @min-[11rem]:flex-wrap @min-[11rem]:items-center @min-[11rem]:gap-x-3';
 
 /**
- * About two fifths of the row beside the figure. It gives way first when the
- * figure needs the room, down to 3rem, before the figure wraps.
+ * Its own width, never less: a figure and its unit stay on one line. It grows
+ * as much as the sparkline does into the space left, so the sparkline ends
+ * up at about two fifths of the row beside a figure with its unit. Only a
+ * figure wider than the whole tile (a long model name) wraps.
  */
-const SPARK = 'w-full @min-[11rem]:w-auto @min-[11rem]:min-w-12 @min-[11rem]:shrink-[20] @min-[11rem]:basis-[42%]';
+const FIGURE = 'flex w-max max-w-full min-w-0 shrink-0 flex-col gap-0.5 @min-[11rem]:grow';
+
+/** What the figure leaves, wrapping onto its own line below 3.5rem. */
+const SPARK = 'w-full @min-[11rem]:w-auto @min-[11rem]:min-w-0 @min-[11rem]:grow @min-[11rem]:basis-14';
 
 function KpiHead({ family, icon, label }: { family: KpiFamily; icon?: React.ReactNode; label: React.ReactNode }) {
   return (
@@ -110,11 +117,11 @@ function KpiTile({
       <KpiHead family={family} icon={icon} label={label} />
       <div className="@container">
         <div className={ROW}>
-          <span className="flex min-w-0 flex-col gap-0.5">
+          <span className={FIGURE}>
             {caption ? <span className="text-xs text-fg-muted">{caption}</span> : null}
             {/* No wrap between the figure and its unit: "total" stays on the figure's line. */}
             <span className="flex min-w-0 items-baseline gap-x-1.5">
-              <span className="figures min-w-0 text-[22px] leading-[1.15] font-medium tracking-[-0.015em] break-words text-fg @min-[15rem]:text-[24px]">
+              <span className="figures min-w-0 text-[22px] leading-[1.15] font-medium tracking-[-0.015em] [overflow-wrap:anywhere] text-fg @min-[15rem]:text-[24px]">
                 {value}
               </span>
               {unit ? <span className="shrink-0 text-sm whitespace-nowrap text-fg-muted">{unit}</span> : null}
@@ -150,7 +157,7 @@ function KpiTileSkeleton({
       <KpiHead family={family} icon={icon} label={label} />
       <div className="@container">
         <div className={ROW}>
-          <span className="flex h-[25px] items-center @min-[15rem]:h-7">
+          <span className={cn(FIGURE, 'h-[25px] justify-center @min-[15rem]:h-7')}>
             <Skeleton shape="sm" className="h-5 w-20" />
           </span>
           {sparkline ? <Skeleton shape="sm" className={cn(SPARK, 'h-10 opacity-60')} /> : null}
