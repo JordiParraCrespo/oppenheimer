@@ -323,4 +323,22 @@ describe('the report', () => {
     const report = workReport({ ...base, projectId: PROJECT, events, sessions: new Map() });
     expect([report.created, report.completed]).toEqual([1, 0]);
   });
+
+  // Reading the project off the day's last event gave a spell left in one project to the project the task moved to later that day.
+  it('files a spell under the project the task was in when it left the column', () => {
+    const events = new Map([
+      [
+        'task-1',
+        [
+          event('created', 0),
+          event('status_changed', 3, { from: 'todo', to: 'doing' }),
+          event('reassigned', 5, {}, { projectId: 'other' }),
+        ],
+      ],
+    ]);
+    const todoOf = (projectId: string) =>
+      workReport({ ...base, projectId, events, sessions: new Map() }).stages[0]?.todo;
+    expect(todoOf(PROJECT)).toBe(3);
+    expect(todoOf('other')).toBeNull();
+  });
 });

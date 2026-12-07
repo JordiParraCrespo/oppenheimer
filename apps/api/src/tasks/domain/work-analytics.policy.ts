@@ -88,6 +88,8 @@ export interface WorkStint {
   hours: number;
   /** The day it left, in the reader's zone. */
   leftDay: string;
+  /** Where the task was filed when it left. */
+  projectId: string;
 }
 
 /** Rows by a key, each group in the order the rows came in. */
@@ -252,7 +254,12 @@ export function stintsOf(events: readonly WorkEvent[]): WorkStint[] {
   const close = (left: TaskStatus | null, event: WorkEvent) => {
     const closed = stageOf(left ?? stage);
     if (since !== null && closed !== null) {
-      out.push({ stage: closed, hours: (event.at - since) / HOUR_MS, leftDay: event.day });
+      out.push({
+        stage: closed,
+        hours: (event.at - since) / HOUR_MS,
+        leftDay: event.day,
+        projectId: event.projectId,
+      });
     }
   };
   for (const event of events) {
@@ -296,7 +303,7 @@ export interface WorkStageWeek {
 
 /** The median wait per column for each week, by the week the spell ended in. */
 export function stageWeeks(
-  stints: readonly WorkStint[],
+  stints: readonly Pick<WorkStint, 'stage' | 'hours' | 'leftDay'>[],
   weeks: readonly string[],
 ): WorkStageWeek[] {
   return weeks.map((weekStart) => {
@@ -568,7 +575,7 @@ export function workReport(sources: WorkSources): WorkReport {
     completions.push(...completionsOf(log, task, inRange).filter((c) => inProject(c.projectId)));
     stints.push(
       ...stintsOf(log).filter(
-        (stint) => inRange(stint.leftDay) && inProject(projectAtDay(log, stint.leftDay)),
+        (stint) => inRange(stint.leftDay) && inProject(stint.projectId),
       ),
     );
     for (const event of log) {
@@ -689,11 +696,6 @@ function cycleHoursOf(completions: readonly WorkCompletion[]): number[] {
   return completions.flatMap((completion) =>
     completion.cycleHours === null ? [] : [completion.cycleHours],
   );
-}
-
-function projectAtDay(log: readonly WorkEvent[], day: string): string {
-  const before = log.filter((event) => event.day <= day);
-  return (before.at(-1) ?? log[0])?.projectId ?? '';
 }
 
 function bump(values: number[], index: number | undefined): void {
