@@ -26,7 +26,6 @@ import { ModelProviderCredentialRepository } from '../../bots/database/model-pro
 import type { PersonMemoryRepositoryPort } from '../../bots/database/person-memory.repository.port';
 import { BotEntity } from '../../bots/domain/bot.entity';
 import { userActor } from '../../bots/domain/bot.types';
-import { BotDocumentEntity } from '../../bots/domain/bot-document.entity';
 import { BotMemoryFactEntity } from '../../bots/domain/bot-memory-fact.entity';
 import { BotSkillEntity } from '../../bots/domain/bot-skill.entity';
 import { ModelProviderCredentialEntity } from '../../bots/domain/model-provider-credential.entity';
@@ -123,6 +122,13 @@ import { OutboxBotStallChecksAdapter } from '../infrastructure/outbox-bot-stall-
 import type { OwnerHostsPort } from '../infrastructure/owner-hosts.port';
 import { FindBotTurnQuery } from '../queries/find-bot-turn/find-bot-turn.query';
 import { FindBotTurnQueryHandler } from '../queries/find-bot-turn/find-bot-turn.query-handler';
+import {
+  botTurnRepository,
+  insertBot,
+  insertUser,
+  insertOrganization as insertWorkspace,
+  sentTurn,
+} from './bot-rows.spec-support';
 
 /**
  * A bot's chat against a real Postgres: one running turn per bot and the next
@@ -229,15 +235,7 @@ describe('bots chat (integration)', () => {
       dataSource.getRepository(ModelProviderCredentialOrmEntity),
       new ModelProviderCredentialMapper(),
     );
-    turns = new BotTurnRepository(
-      dataSource.getRepository(BotTurnOrmEntity),
-      new OutboxService(dataSource),
-      new BotTurnMapper(),
-      new BotMessageMapper(),
-      new BotConversationRepository(dataSource, new BotConversationMapper()),
-      new BotGoalMapper(),
-      new BotLoopMapper(),
-    );
+    turns = botTurnRepository(dataSource, new OutboxService(dataSource));
     messages = new BotMessageRepository(
       dataSource.getRepository(BotMessageOrmEntity),
       dataSource,
@@ -299,46 +297,18 @@ describe('bots chat (integration)', () => {
 
   beforeEach(async () => {
     organizationId = await insertOrganization();
-    userId = randomUUID();
-    await dataSource.query(
-      `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
-       VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
-      [userId, `${userId}@example.com`],
-    );
+    userId = await insertUser(dataSource);
   });
 
-  async function insertOrganization(): Promise<string> {
-    const id = randomUUID();
-    await dataSource.query(
-      `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
-      [id, `acme-${id.slice(0, 8)}`],
-    );
-    return id;
-  }
+  const insertOrganization = () => insertWorkspace(dataSource);
 
-  async function create(name: string, options: { organization?: string } = {}): Promise<BotEntity> {
-    const bot = BotEntity.createNew({
+  const create = (name: string, options: { organization?: string } = {}): Promise<BotEntity> =>
+    insertBot(bots, {
       organizationId: options.organization ?? organizationId,
-      createdByUserId: userId,
+      userId,
       name,
-      description: '',
-      avatarColor: 'mint',
-      groupId: null,
-      homeHostId: null,
-      provider: 'anthropic',
+      soul: `You are ${name}.`,
     });
-    const docs = (['soul', 'instructions'] as const).map((documentName) =>
-      BotDocumentEntity.initial({
-        organizationId: bot.organizationId,
-        botId: bot.id,
-        name: documentName,
-        content: documentName === 'soul' ? `You are ${name}.` : '',
-        actor: userActor(userId),
-      }),
-    );
-    expect(await bots.insert(bot, docs)).toBe('saved');
-    return bot;
-  }
 
   function credential(key: string, organization = organizationId) {
     return ModelProviderCredentialEntity.createNew({
@@ -350,27 +320,8 @@ describe('bots chat (integration)', () => {
     });
   }
 
-  function sent(bot: BotEntity, content: string, options: { steer?: boolean } = {}) {
-    const turn = BotTurnEntity.queue({
-      organizationId: bot.organizationId,
-      botId: bot.id,
-      requestedByUserId: userId,
-      provider: 'glm',
-      model: 'glm-5.3',
-      effort: null,
-      steer: options.steer ?? false,
-    });
-    const message = BotMessageEntity.createNew({
-      organizationId: bot.organizationId,
-      botId: bot.id,
-      turnId: turn.id,
-      role: 'user',
-      content,
-      steps: [],
-      position: 0,
-    });
-    return { turn, message };
-  }
+  const sent = (bot: BotEntity, content: string, options: { steer?: boolean } = {}) =>
+    sentTurn(bot, userId, content, options);
 
   async function stagedTurns(): Promise<string[]> {
     const rows: { payload: { turnId: string } }[] = await dataSource.query(

@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SESSION_PLACES, type SessionPlace } from '@oppenheimer/shared';
 import { SESSION_ORIGINS, type SessionOrigin } from '../../sessions/domain/session-turn.policy';
+import { AnalyticsRangeResponseDto } from './analytics-range.response.dto';
 
 /** The range's headline figures. */
 export class SessionAnalyticsTotalsDto {
@@ -238,25 +239,7 @@ export class SessionAnalyticsTaskDto extends SessionAnalyticsFiguresDto {
 }
 
 /** `GET /analytics/sessions`: what the sessions did over a range of the reader's days. */
-export class SessionAnalyticsResponseDto {
-  @ApiProperty({ format: 'date' })
-  from!: string;
-
-  @ApiProperty({ format: 'date' })
-  to!: string;
-
-  @ApiProperty()
-  timeZone!: string;
-
-  @ApiPropertyOptional({ nullable: true, type: String, format: 'uuid' })
-  projectId!: string | null;
-
-  @ApiProperty({
-    type: [String],
-    description: 'Every day of the range; every `…ByDay` follows it.',
-  })
-  days!: string[];
-
+export class SessionAnalyticsResponseDto extends AnalyticsRangeResponseDto {
   @ApiProperty({
     description:
       'More sessions lived in the range than one read takes; the figures cover the most recently active.',

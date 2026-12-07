@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ANALYTICS_SOURCES, type AnalyticsSource } from '@oppenheimer/shared';
+import { AnalyticsRangeResponseDto } from './analytics-range.response.dto';
 
 /** The figures every row of Analytics carries. */
 export class AnalyticsTotalsDto {
@@ -276,25 +277,7 @@ export class AnalyticsToolDto {
 }
 
 /** A person's analytics over a range. */
-export class AnalyticsResponseDto {
-  @ApiProperty({ format: 'date' })
-  from!: string;
-
-  @ApiProperty({ format: 'date' })
-  to!: string;
-
-  @ApiProperty()
-  timeZone!: string;
-
-  @ApiPropertyOptional({ nullable: true, type: String, format: 'uuid' })
-  projectId!: string | null;
-
-  @ApiProperty({
-    type: [String],
-    description: 'Every day of the range, `YYYY-MM-DD`; every `…ByDay` follows it.',
-  })
-  days!: string[];
-
+export class AnalyticsResponseDto extends AnalyticsRangeResponseDto {
   @ApiProperty({
     type: AnalyticsTotalsDto,
     description:
