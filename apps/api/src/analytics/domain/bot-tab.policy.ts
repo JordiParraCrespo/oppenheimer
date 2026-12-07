@@ -50,16 +50,26 @@ export interface BotTabTurnTimes {
   p75Ms: number;
 }
 
-/** A bot's cards of one tool; the row with no bot is every card of the range. */
-export interface BotTabDecisions {
-  botId: string | null;
-  kind: BotDecisionKind | null;
-  tool: string | null;
+/** How a set of cards went: asked, approved, decided and how long deciding took. */
+export interface BotTabDecisionFigures {
   asked: number;
   approved: number;
   decided: number;
   medianDecideMs: number | null;
   p75DecideMs: number | null;
+}
+
+/** A bot's cards of one tool. */
+export interface BotTabToolDecisions extends BotTabDecisionFigures {
+  botId: string;
+  kind: BotDecisionKind;
+  tool: string;
+}
+
+/** The range's cards: `range` is every card at once, its median the range's own. */
+export interface BotTabDecisions {
+  range: BotTabDecisionFigures;
+  byTool: readonly BotTabToolDecisions[];
 }
 
 export interface BotTabGoals {
@@ -86,7 +96,7 @@ export interface BotTabSources {
   usage: readonly BotTabUsage[];
   tools: readonly BotTabTools[];
   turnTimes: readonly BotTabTurnTimes[];
-  decisions: readonly BotTabDecisions[];
+  decisions: BotTabDecisions;
   goals: readonly BotTabGoals[];
   runs: readonly BotTabRuns[];
   artifacts: number;
@@ -214,12 +224,8 @@ export function botTab(sources: BotTabSources): BotAnalyticsReport {
     toolsOf.set(row.botId, (toolsOf.get(row.botId) ?? 0) + row.calls);
   }
 
-  const all = sources.decisions.find((row) => row.botId === null);
-  const cards = sources.decisions.flatMap((row) =>
-    row.botId !== null && row.kind !== null && row.tool !== null
-      ? [{ ...row, botId: row.botId, kind: row.kind, tool: row.tool }]
-      : [],
-  );
+  const all = sources.decisions.range;
+  const cards = sources.decisions.byTool;
   const askedOf = new Map<string, number>();
   for (const card of cards) askedOf.set(card.botId, (askedOf.get(card.botId) ?? 0) + card.asked);
   const approvals = cards.filter((card) => card.kind === 'approval');
@@ -308,9 +314,9 @@ export function botTab(sources: BotTabSources): BotAnalyticsReport {
       questionsAsked: cards
         .filter((card) => card.kind !== 'approval')
         .reduce((sum, card) => sum + card.asked, 0),
-      decided: all?.decided ?? 0,
-      decideMedianMs: all?.decided ? all.medianDecideMs : null,
-      decideP75Ms: all?.decided ? all.p75DecideMs : null,
+      decided: all.decided,
+      decideMedianMs: all.decided ? all.medianDecideMs : null,
+      decideP75Ms: all.decided ? all.p75DecideMs : null,
       goalsEnded: sources.goals.reduce((sum, row) => sum + row.goals, 0),
       goalsMet: sources.goals
         .filter((row) => row.ending === 'met')

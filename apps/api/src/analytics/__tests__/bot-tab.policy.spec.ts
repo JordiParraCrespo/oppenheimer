@@ -1,7 +1,8 @@
 import {
-  type BotTabDecisions,
+  type BotTabDecisionFigures,
   type BotTabRuns,
   type BotTabSources,
+  type BotTabToolDecisions,
   type BotTabUsage,
   botTab,
   endedWellShare,
@@ -25,10 +26,19 @@ const usage = (over: Partial<BotTabUsage> = {}): BotTabUsage => ({
   ...over,
 });
 
-const card = (over: Partial<BotTabDecisions> = {}): BotTabDecisions => ({
+const card = (over: Partial<BotTabToolDecisions> = {}): BotTabToolDecisions => ({
   botId: 'b1',
   kind: 'approval',
   tool: 'run_command',
+  asked: 3,
+  approved: 3,
+  decided: 3,
+  medianDecideMs: 20_000,
+  p75DecideMs: 40_000,
+  ...over,
+});
+
+const range = (over: Partial<BotTabDecisionFigures> = {}): BotTabDecisionFigures => ({
   asked: 3,
   approved: 3,
   decided: 3,
@@ -57,7 +67,7 @@ const tab = (over: Partial<BotTabSources> = {}) =>
     usage: [],
     tools: [],
     turnTimes: [],
-    decisions: [],
+    decisions: { range: range({ asked: 0, approved: 0, decided: 0 }), byTool: [] },
     goals: [],
     runs: [],
     artifacts: 0,
@@ -168,11 +178,13 @@ describe('the Bots tab', () => {
 
   it('takes the time to decide from the range’s own median and p75, not a median of the tools’', () => {
     const { totals, waiting } = tab({
-      decisions: [
-        card({ botId: null, kind: null, tool: null, asked: 7, decided: 6 }),
-        card({ medianDecideMs: 1_000, p75DecideMs: 2_000 }),
-        card({ tool: 'ask_user', kind: 'question', asked: 4, approved: 0, decided: 3 }),
-      ],
+      decisions: {
+        range: range({ asked: 7, decided: 6 }),
+        byTool: [
+          card({ medianDecideMs: 1_000, p75DecideMs: 2_000 }),
+          card({ tool: 'ask_user', kind: 'question', asked: 4, approved: 0, decided: 3 }),
+        ],
+      },
     });
     expect(totals.decideMedianMs).toBe(20_000);
     expect(totals.decideP75Ms).toBe(40_000);
@@ -186,7 +198,7 @@ describe('the Bots tab', () => {
 
   it('has no time to decide when every card expired or went with a cleared chat', () => {
     const { totals } = tab({
-      decisions: [card({ botId: null, kind: null, tool: null, asked: 2, decided: 0 })],
+      decisions: { range: range({ asked: 2, decided: 0 }), byTool: [] },
     });
     expect(totals.decideMedianMs).toBeNull();
     expect(totals.decideP75Ms).toBeNull();

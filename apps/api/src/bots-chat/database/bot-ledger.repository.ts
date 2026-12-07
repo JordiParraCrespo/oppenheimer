@@ -18,6 +18,7 @@ import {
 import type { BotModelCall } from '../domain/bot-usage.policy';
 import { tokenCount } from '../domain/bot-usage.policy';
 import type {
+  BotDecisionFigures,
   BotDecisionTimes,
   BotDecisionTotal,
   BotGoalEndTotal,
@@ -387,7 +388,7 @@ export class BotLedgerRepository implements BotLedgerReader {
     }));
   }
 
-  async decisionTimes(range: BotLedgerRange): Promise<BotDecisionTimes[]> {
+  async decisionTimes(range: BotLedgerRange): Promise<BotDecisionTimes> {
     // A card that expired or went with a cleared chat was asked but never
     // decided, so it has no time to decide.
     const decided = `"outcome" NOT IN ('expired', 'cleared')`;
@@ -408,19 +409,28 @@ export class BotLedgerRepository implements BotLedgerReader {
     );
     const ms = (value: unknown) =>
       value === null || value === undefined ? null : tokenCount(value);
-    return rows.map((row) => {
-      const all = Number(row.all) === 1;
-      return {
-        botId: all ? null : String(row.botId),
-        kind: all ? null : (String(row.kind) as BotDecisionKind),
-        tool: all ? null : String(row.tool),
-        asked: tokenCount(row.asked),
-        approved: tokenCount(row.approved),
-        decided: tokenCount(row.decided),
-        medianDecideMs: ms(row.medianMs),
-        p75DecideMs: ms(row.p75Ms),
-      };
+    const figures = (row: Record<string, unknown>): BotDecisionFigures => ({
+      asked: tokenCount(row.asked),
+      approved: tokenCount(row.approved),
+      decided: tokenCount(row.decided),
+      medianDecideMs: ms(row.medianMs),
+      p75DecideMs: ms(row.p75Ms),
     });
+    // The empty grouping set always answers, with zeros over an empty range.
+    const total = rows.find((row) => Number(row.all) === 1);
+    return {
+      range: total
+        ? figures(total)
+        : { asked: 0, approved: 0, decided: 0, medianDecideMs: null, p75DecideMs: null },
+      byTool: rows
+        .filter((row) => Number(row.all) !== 1)
+        .map((row) => ({
+          botId: String(row.botId),
+          kind: String(row.kind) as BotDecisionKind,
+          tool: String(row.tool),
+          ...figures(row),
+        })),
+    };
   }
 
   async goalEnds(range: BotLedgerRange): Promise<BotGoalEndTotal[]> {

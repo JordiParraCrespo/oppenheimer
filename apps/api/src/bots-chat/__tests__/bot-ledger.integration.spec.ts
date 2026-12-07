@@ -456,42 +456,42 @@ describe('bot ledger (integration)', () => {
     await card('ask_user', 'cleared', 0);
     const span = { organizationId, from: '2026-11-30', to: '2026-11-30', timeZone: 'UTC' };
 
-    expect(await ledger.decisionTimes(span)).toEqual([
-      {
-        botId: null,
-        kind: null,
-        tool: null,
+    expect(await ledger.decisionTimes(span)).toEqual({
+      range: {
         asked: 6,
         approved: 3,
         decided: 4,
         medianDecideMs: 25_000,
         p75DecideMs: 47_500,
       },
-      {
-        botId: bot.id,
-        kind: 'approval',
-        tool: 'run_command',
-        asked: 4,
-        approved: 3,
-        decided: 3,
-        medianDecideMs: 20_000,
-        p75DecideMs: 25_000,
-      },
-      {
-        botId: bot.id,
-        kind: 'question',
-        tool: 'ask_user',
-        asked: 2,
-        approved: 0,
-        decided: 1,
-        medianDecideMs: 100_000,
-        p75DecideMs: 100_000,
-      },
-    ]);
+      byTool: [
+        {
+          botId: bot.id,
+          kind: 'approval',
+          tool: 'run_command',
+          asked: 4,
+          approved: 3,
+          decided: 3,
+          medianDecideMs: 20_000,
+          p75DecideMs: 25_000,
+        },
+        {
+          botId: bot.id,
+          kind: 'question',
+          tool: 'ask_user',
+          asked: 2,
+          approved: 0,
+          decided: 1,
+          medianDecideMs: 100_000,
+          p75DecideMs: 100_000,
+        },
+      ],
+    });
     // Decided at 10:00 UTC: the next day already in Kiritimati, UTC+14.
-    expect(await ledger.decisionTimes({ ...span, timeZone: 'Pacific/Kiritimati' })).toMatchObject([
-      { botId: null, asked: 0, medianDecideMs: null },
-    ]);
+    expect(await ledger.decisionTimes({ ...span, timeZone: 'Pacific/Kiritimati' })).toMatchObject({
+      range: { asked: 0, medianDecideMs: null },
+      byTool: [],
+    });
     expect(
       await ledger.decisionTimes({
         ...span,
@@ -499,7 +499,7 @@ describe('bot ledger (integration)', () => {
         to: '2026-12-01',
         timeZone: 'Pacific/Kiritimati',
       }),
-    ).toMatchObject([{ botId: null, asked: 6 }, {}, {}]);
+    ).toMatchObject({ range: { asked: 6 }, byTool: [{}, {}] });
   });
 
   it("puts a turn's hour on the reader's calendar day, not UTC's", async () => {
