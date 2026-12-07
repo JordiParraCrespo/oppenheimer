@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { BotMessageEntity, type BotToolStep } from '@oppenheimer/frontend-consumer';
+import { CHAT_EFFECTS } from '@oppenheimer/shared/schemas/chat-effect';
 import { describe, expect, it } from 'vitest';
 import {
   EFFECT_FRESH_MS,
@@ -80,15 +81,7 @@ describe('effectsToPlay', () => {
 });
 
 describe('an effect', () => {
-  it.each([
-    'confetti',
-    'fireworks',
-    'bombs',
-    'balloons',
-    'hearts',
-    'snow',
-    'stars',
-  ] as const)('%s ends within its few seconds', (effect) => {
+  it.each(CHAT_EFFECTS)('%s ends within its few seconds', (effect) => {
     let particles = startEffect(effect, 1280, 800, () => 0.5);
     expect(particles.length).toBeGreaterThan(0);
     for (let frame = 0; frame < 8 * 60 && particles.length > 0; frame += 1) {
