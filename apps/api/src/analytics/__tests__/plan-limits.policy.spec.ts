@@ -54,6 +54,21 @@ describe('planLimits, this week’s pace', () => {
     expect(pace).toMatchObject({ status: 'notMeasured', gap: 'stale', runsOutAt: null });
   });
 
+  // 40% on Dec 3 and still 40% on Dec 7: the week slowed to about 6.7
+  // points a day and lasts. Regression: the later reading at the same level
+  // was dropped as stale, so the pace kept Dec 3's date and read as stale.
+  it('paces from the latest reading when the level has not moved', () => {
+    const [pace] = read(
+      [
+        sample('seven_day', START + 2 * DAY, 40, START + 7 * DAY),
+        sample('seven_day', START + 6 * DAY, 40, START + 7 * DAY),
+      ],
+      START + 6 * DAY + HOUR,
+    ).pace;
+    expect(pace).toMatchObject({ status: 'doesNotRunOut', observedAt: START + 6 * DAY });
+    expect(pace?.perDay).toBeCloseTo(40 / 6);
+  });
+
   it('dates a week already full by the reading that first said so', () => {
     const [pace] = read([
       sample('seven_day', START + 2 * DAY, 90, START + 7 * DAY),

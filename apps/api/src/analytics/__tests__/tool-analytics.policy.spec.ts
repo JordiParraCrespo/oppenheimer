@@ -26,7 +26,7 @@ describe('toolReport', () => {
     ]);
     expect(report.totals).toMatchObject({ calls: 7, tools: 2, newTools: 1, previousCalls: 3 });
     expect(report.servers).toEqual([
-      { server: 'github', calls: 2, errors: 0, tools: 1, callsByDay: [0, 2] },
+      { server: 'github', calls: 2, errors: 0, measuredCalls: 2, tools: 1, callsByDay: [0, 2] },
     ]);
   });
 
@@ -48,8 +48,8 @@ describe('toolReport', () => {
     ]);
     expect(report.callsByDay).toEqual({ sessions: [2, 0], bots: [0, 4] });
     expect(report.bySource).toEqual({
-      sessions: { calls: 2, errors: null },
-      bots: { calls: 4, errors: 1 },
+      sessions: { calls: 2, errors: null, measuredCalls: 0 },
+      bots: { calls: 4, errors: 1, measuredCalls: 4 },
     });
   });
 
@@ -65,6 +65,22 @@ describe('toolReport', () => {
     );
     expect(report.tools[0]?.errors).toBeNull();
     expect(report.totals.errors).toBeNull();
+  });
+
+  // One bot call failed beside 99 session calls nobody reported on: the rate
+  // is one of one measured, not one of a hundred. Regression: the unmeasured
+  // calls were counted as successes in the failure rate's denominator.
+  it('counts only the calls whose outcome was reported as measured', () => {
+    const report = toolReport(
+      {
+        sessions: [used('remember', 99, null)],
+        bots: [{ day: '2026-12-04', tool: 'remember', calls: 1, errors: 1 }],
+      },
+      { sessions: [], bots: [] },
+      DAYS,
+      null,
+    );
+    expect(report.totals).toMatchObject({ calls: 100, errors: 1, measuredCalls: 1 });
   });
 
   // Bots have no project: a project's read counts its own sessions and says

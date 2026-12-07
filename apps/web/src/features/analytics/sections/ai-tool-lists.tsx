@@ -62,7 +62,7 @@ export function AiToolLists({ data, locale }: { data: ToolAnalytics; locale: str
                 share: percentOf(rate),
                 detail: t('analytics.ai.tools.failedOf', {
                   errors: number(tool.errors ?? 0),
-                  calls: number(tool.calls),
+                  calls: number(tool.measuredCalls),
                 }),
               }))}
             />
@@ -83,7 +83,7 @@ export function AiToolLists({ data, locale }: { data: ToolAnalytics; locale: str
               row.errors === null
                 ? t('analytics.tools.errorsUnknown')
                 : row.errors > 0
-                  ? t('analytics.tools.errors', { rate: shareOf(row.errors, row.calls) })
+                  ? t('analytics.tools.errors', { rate: shareOf(row.errors, row.measuredCalls) })
                   : undefined,
           }))}
         />
