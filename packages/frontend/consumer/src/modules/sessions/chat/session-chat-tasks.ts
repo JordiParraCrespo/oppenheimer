@@ -62,6 +62,14 @@ export function taskChangeOf(
 /** The list as the calls so far left it, in the order the tasks were made. */
 export class ChatTaskLedger {
   private readonly tasks = new Map<string, ChatItemTodo>();
+  /**
+   * Whether every task the calls name is one this ledger saw made. It is not
+   * once an update names a task made before the lines held (the console
+   * holds a long session's last turns), or a create ends without the number
+   * its result is read for: the list would then be part of the CLI's, drawn
+   * as the whole of it, so there is none until the earlier lines are read.
+   */
+  private whole = true;
 
   /**
    * Applies a call. A failed one changed nothing; a create still running
@@ -71,12 +79,16 @@ export class ChatTaskLedger {
     const change = call.task;
     if (!change || change.op === 'read' || call.status === 'failed') return;
     if (change.op === 'create') {
-      const id = CREATED.exec(call.output ?? '')?.[1] ?? `call:${call.id}`;
-      this.tasks.set(id, { text: change.subject, status: 'pending' });
+      const id = CREATED.exec(call.output ?? '')?.[1];
+      if (!id && call.status === 'done') this.whole = false;
+      this.tasks.set(id ?? `call:${call.id}`, { text: change.subject, status: 'pending' });
       return;
     }
     const task = this.tasks.get(change.id);
-    if (!task) return;
+    if (!task) {
+      this.whole = false;
+      return;
+    }
     if (change.status === 'deleted') {
       this.tasks.delete(change.id);
       return;
@@ -87,8 +99,9 @@ export class ChatTaskLedger {
     });
   }
 
-  list(): ChatItemTodo[] {
-    return [...this.tasks.values()];
+  /** The list, or none while it may be missing tasks (`whole`). */
+  list(): ChatItemTodo[] | null {
+    return this.whole ? [...this.tasks.values()] : null;
   }
 }
 

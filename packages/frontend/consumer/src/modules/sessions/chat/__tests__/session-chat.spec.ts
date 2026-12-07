@@ -499,6 +499,34 @@ describe('toTurns', () => {
     ]);
   });
 
+  it('draws no task list while an update names a task made before the lines held', () => {
+    // What breaks this: a long session opened on its last turns, where the
+    // ledger dropped the update to an earlier task and drew the tasks it
+    // had seen as the whole list.
+    const turns = toTurns([
+      user('u1', 'Go on'),
+      assistant('a1', [
+        { type: 'tool_use', id: 'c3', name: 'TaskCreate', input: { subject: 'Third' } },
+      ]),
+      user('r3', [
+        { type: 'tool_result', tool_use_id: 'c3', content: 'Task #3 created successfully: Third' },
+      ]),
+      assistant('a2', [
+        {
+          type: 'tool_use',
+          id: 'up',
+          name: 'TaskUpdate',
+          input: { taskId: '1', status: 'completed' },
+        },
+      ]),
+    ]);
+    const calls = (turns[0]?.steps ?? []).flatMap((step) =>
+      step.kind === 'tool' ? [step.call] : [],
+    );
+    expect(calls[0]?.todos).toEqual([{ text: 'Third', status: 'pending' }]);
+    expect(calls[1]?.todos).toBeNull();
+  });
+
   it('keeps the task list the turns before held when a later turn is built on its own', () => {
     // What breaks this: the ledger started empty for the open turn, so an
     // update after a new prompt found no task to move.
