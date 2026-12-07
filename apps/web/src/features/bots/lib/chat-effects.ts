@@ -631,7 +631,11 @@ const EFFECT_MAX_SECONDS = 8;
  * the pointer and of screen readers, and removes it when the last particle
  * is gone. Returns how to stop it early.
  */
-export function playChatEffect(effect: ChatEffect, document: Document): () => void {
+export function playChatEffect(
+  effect: ChatEffect,
+  document: Document,
+  onEnd: () => void = () => {},
+): () => void {
   const view = document.defaultView;
   if (!view) return () => {};
   const canvas = document.createElement('canvas');
@@ -659,9 +663,16 @@ export function playChatEffect(effect: ChatEffect, document: Document): () => vo
   let frame = 0;
   let last: number | null = null;
   let elapsed = 0;
+  let ended = false;
   const stop = () => {
+    if (ended) return;
+    ended = true;
     view.cancelAnimationFrame(frame);
     canvas.remove();
+    // A full-screen backing store at the display's density: give it back now.
+    canvas.width = 0;
+    canvas.height = 0;
+    onEnd();
   };
   const tick = (now: number) => {
     // A tab in the background pauses frames: never step more than a frame's worth at once.

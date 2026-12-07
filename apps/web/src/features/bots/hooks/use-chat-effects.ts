@@ -31,7 +31,11 @@ export function useChatEffects(
     const fresh = effectsToPlay(messages, watch.current, { at, fetching });
     if (fresh.length === 0) return;
     if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    for (const effect of fresh) stops.current.add(playChatEffect(effect, document));
+    const playing = stops.current;
+    for (const effect of fresh) {
+      const stop = playChatEffect(effect, document, () => playing.delete(stop));
+      playing.add(stop);
+    }
   }, [botId, messages, at, fetching]);
 
   // The canvases go with the chat: leaving it mid-effect leaves nothing behind.
