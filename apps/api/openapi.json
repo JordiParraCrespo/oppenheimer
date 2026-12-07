@@ -44530,7 +44530,8 @@
               "noReading",
               "noReset",
               "windowEnded",
-              "tooEarly"
+              "tooEarly",
+              "stale"
             ],
             "description": "Why there is no pace: no reading, no reset time from the agent, the window ended after its last reading, or under an hour into it."
           },
@@ -44863,7 +44864,7 @@
           },
           "alwaysApproved": {
             "type": "boolean",
-            "description": "A permission approved every time, often enough to be a candidate for \"auto\"."
+            "description": "A permission approved every time, often enough to be a candidate for \"auto\", of a tool the person can allow (never one decided call by call)."
           }
         },
         "required": [

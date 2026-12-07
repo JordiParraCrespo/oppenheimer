@@ -4865,7 +4865,7 @@ export type LimitPaceDto = {
     /**
      * Why there is no pace: no reading, no reset time from the agent, the window ended after its last reading, or under an hour into it.
      */
-    gap?: 'noReading' | 'noReset' | 'windowEnded' | 'tooEarly';
+    gap?: 'noReading' | 'noReset' | 'windowEnded' | 'tooEarly' | 'stale';
     usedPercent?: number | null;
     /**
      * Epoch milliseconds.
@@ -5015,7 +5015,7 @@ export type BotAnalyticsWaitingDto = {
     medianDecideMs?: number | null;
     p75DecideMs?: number | null;
     /**
-     * A permission approved every time, often enough to be a candidate for "auto".
+     * A permission approved every time, often enough to be a candidate for "auto", of a tool the person can allow (never one decided call by call).
      */
     alwaysApproved: boolean;
 };

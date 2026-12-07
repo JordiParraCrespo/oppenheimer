@@ -157,6 +157,7 @@ import {
   BOT_STALL_CHECKS,
   BOT_STREAM,
   BOT_SUBSCRIPTION_REPOSITORY,
+  BOT_TOOL_CATALOG,
   BOT_TOOL_PERMISSION_REPOSITORY,
   BOT_TURN_REPOSITORY,
   BOT_USAGE_REPOSITORY,
@@ -688,6 +689,7 @@ const queryHandlers: Provider[] = [
     { provide: BOT_LOOP_REPOSITORY, useClass: BotLoopRepository },
     { provide: BOT_USAGE_REPOSITORY, useClass: BotUsageRepository },
     { provide: BOT_LEDGER_READER, useClass: BotLedgerRepository },
+    { provide: BOT_TOOL_CATALOG, useExisting: BotToolboxFactory },
     { provide: BOT_TOOL_PERMISSION_REPOSITORY, useClass: BotToolPermissionRepository },
     { provide: BOT_PERMISSION_RULE_REPOSITORY, useClass: BotPermissionRuleRepository },
     { provide: BOT_ATTACHMENT_FILES, useClass: StorageBotAttachmentFilesAdapter },
@@ -699,7 +701,7 @@ const queryHandlers: Provider[] = [
     ...createMetricsProvider(BotEngineMetrics),
     { provide: BOT_ENGINE, useClass: MeteredBotEngine },
   ],
-  // The bots' ledger, for Analytics to read over a range.
-  exports: [BOT_LEDGER_READER],
+  // For Analytics: the bots' ledger, read over a range, and which tools a person can allow.
+  exports: [BOT_LEDGER_READER, BOT_TOOL_CATALOG],
 })
 export class BotsChatModule {}

@@ -5208,7 +5208,8 @@
           "noReading": "No agent reported the weekly window",
           "noReset": "The agent gives no reset time",
           "windowEnded": "The week reset after the last reading",
-          "tooEarly": "The week began under an hour before the last reading"
+          "tooEarly": "The week began under an hour before the last reading",
+          "stale": "No reading since the week's pace ran past its run-out date"
         },
         "weeklyTitle": "Weekly window",
         "fiveHourTitle": "5-hour window",
