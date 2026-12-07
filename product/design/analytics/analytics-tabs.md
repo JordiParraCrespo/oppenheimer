@@ -444,6 +444,26 @@ that ended before the ledger, and runs whose chat was cleared before it,
 cannot be recovered. Tool steps inside `delegate` are not counted apart, and
 skills are not counted.
 
+As built (2026-12-07), slice 7: below GitHub's own figures, the GitHub tab
+draws three panels from what Oppenheimer keeps, over the same watched (or
+project) repositories and the same window, in the one `GET /pulls/analytics`
+read. **CI failures diagnosed** counts the `pull_request_ci_finding` rows
+first filed in the period: the count, the share called a flake (`unsure` is
+not), the checks that fail most, a ring of causes, and the newest ten, each
+opening its pull request. **Pull requests your sessions followed** reads
+`pull.watched` (`watch: true`) through a sessions-module port and matches
+each, by repository id and number, against the closed pull requests the live
+read took; one not among them (still open, or past the 150 cap) is counted
+apart, and the merged share reads "at least" when the read was capped.
+**Review sessions** counts the reader's own reviews started in the period,
+each timed from its start to the first stop or close in its log, as median
+and p75, with open reviews counted apart. CI and follows count the
+workspace; reviews count the reader, as For review does. The window is the
+tab's own (rolling 7, 30 or 90 days; today the reader's day), and the new
+figures carry no comparison with the period before. A share or time over
+nothing is drawn as unmeasured. A partial index on `work_session_event`'s
+`pull.watched` rows keeps the follow read off the rest of the log.
+
 ## 9. Questions for the owner, with the default taken
 
 - **Which tab opens first?** Default: the last one you used, AI the first
