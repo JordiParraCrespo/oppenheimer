@@ -978,7 +978,7 @@ export interface BotTaskEvent {
   taskId: string;
   /** The task's title at the change. */
   title: string;
-  event: PlanTaskEventKind;
+  event: BotTaskWakeEvent;
   /** The column it left, for a move, a completion or a reopening; otherwise null. */
   from: TaskStatus | null;
   /** The column it is in after the change; null once it is deleted. */
