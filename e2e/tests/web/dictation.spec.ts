@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { chromiumPath } from '../../../scripts/chromium.mjs';
 import { turnOnForEveryone } from '../../support/flags';
 import { STUB_TRANSCRIPT, tidied } from '../../support/namer-stub';
 import { connectInstallation, pairHost, STUB_REPOSITORIES } from '../../support/sessions';
@@ -13,7 +14,7 @@ import { provisionedUser, signInAs } from '../../support/web';
  */
 test.use({
   launchOptions: {
-    executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH,
+    executablePath: chromiumPath(),
     args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
   },
   permissions: ['microphone'],

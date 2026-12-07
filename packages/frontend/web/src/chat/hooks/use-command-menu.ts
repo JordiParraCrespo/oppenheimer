@@ -6,7 +6,8 @@ import type { SlashCommand } from '../lib/command-menu';
  * A composer's `/` or `:` menu over its draft: while `query` is a command or
  * a shortcode being typed (the caller reads it off the draft, by its own grammar), the rows
  * `rowsFor` gives for it, in groups whose order is the keyboard's. Up and
- * Down move through every row, Tab or Enter picks one, Escape closes the
+ * Down move through every row, Tab or Enter picks one (Tab alone when
+ * `enterPicks` is false, so Enter goes on to send), Escape closes the
  * menu for that draft; none of them while an IME is composing. The highlight belongs to what was typed, so a new
  * letter starts it at the top again with no effect to reset it.
  */
@@ -18,11 +19,13 @@ export function useCommandMenu<
   query,
   rowsFor,
   onPick,
+  enterPicks = true,
 }: {
   draft: string;
   query: string | null;
   rowsFor: (query: string) => Groups;
   onPick: (row: Row) => void;
+  enterPicks?: boolean;
 }) {
   const [dismissed, setDismissed] = useState<string | null>(null);
   const [highlight, setHighlight] = useState<{ query: string; index: number } | null>(null);
@@ -41,7 +44,7 @@ export function useCommandMenu<
       ArrowDown: () => move(1),
       ArrowUp: () => move(-1),
       Tab: () => items[index] && onPick(items[index]),
-      Enter: () => items[index] && onPick(items[index]),
+      ...(enterPicks ? { Enter: () => items[index] && onPick(items[index]) } : {}),
       Escape: () => setDismissed(draft),
     };
     const action = event.shiftKey ? undefined : handled[event.key];

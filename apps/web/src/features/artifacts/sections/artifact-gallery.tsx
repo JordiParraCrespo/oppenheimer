@@ -143,7 +143,9 @@ export function ArtifactGallery({
                   </IconButton>
                 }
                 onClick={(event) => selection.clickCard(artifact.id, event)}
-                render={<Link to="/artifacts/$artifactId" params={{ artifactId: artifact.id }} />}
+                render={
+                  <Link to="/plan/artifacts/$artifactId" params={{ artifactId: artifact.id }} />
+                }
               />
             );
           })}

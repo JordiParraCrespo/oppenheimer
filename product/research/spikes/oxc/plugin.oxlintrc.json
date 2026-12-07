@@ -1,0 +1,5 @@
+{
+  "jsPlugins": ["./query-skip-token.mjs"],
+  "categories": { "correctness": "off" },
+  "rules": { "oppenheimer/query-skip-token": "error" }
+}

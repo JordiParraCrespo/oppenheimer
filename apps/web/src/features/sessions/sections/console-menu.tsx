@@ -15,7 +15,7 @@ import { PHONE_MENU, railItemShown } from '../lib/rail-order';
 
 /**
  * The phone's menu: the rail's items its tab bar has no room for (Pull
- * requests, Automations, Artifacts), as rows at the head of the sidebar
+ * requests, Automations, Analytics), as rows at the head of the sidebar
  * drawer, with a hairline under them and a gap before the list's own body. The shell
  * shows it under 768px only. A press closes the drawer, as it opens the list.
  * An item waits for its flag as on the rail (`railItemShown`).
@@ -24,7 +24,7 @@ export function ConsoleMenu() {
   const { t } = useTranslation();
   const list = useConsoleList();
   const { setOpenMobile } = useSidebar();
-  const flags = { inboxOn: useFeatureFlag('inbox'), artifactsOn: useFeatureFlag('artifacts') };
+  const flags = { inboxOn: useFeatureFlag('inbox') };
 
   return (
     <>
