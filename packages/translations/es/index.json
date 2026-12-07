@@ -4139,7 +4139,9 @@
       "eventsFailed": "No se han podido cargar tus eventos.",
       "googleFailed": "No se ha podido leer Google Calendar.",
       "moveFailed": "No se ha podido mover a otro día.",
-      "allDay": "Todo el día"
+      "allDay": "Todo el día",
+      "tasksFailed": "No se han podido cargar tus tareas.",
+      "runsFailed": "No se han podido cargar las ejecuciones de tus automatizaciones."
     },
     "event": {
       "newTitle": "Nuevo evento",

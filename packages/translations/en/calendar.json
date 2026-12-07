@@ -44,7 +44,9 @@
     "eventsFailed": "Couldn’t load your events.",
     "googleFailed": "Couldn’t read Google Calendar.",
     "moveFailed": "Couldn’t move that to another day.",
-    "allDay": "All day"
+    "allDay": "All day",
+    "tasksFailed": "Couldn’t load your tasks.",
+    "runsFailed": "Couldn’t load your automation runs."
   },
   "event": {
     "newTitle": "New event",

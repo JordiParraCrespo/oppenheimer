@@ -22,8 +22,8 @@ const calendar = getRouteApi('/_authenticated/plan/calendar');
 /**
  * Everything the layers that are on put on the view's days — personal
  * events, Google's (each in its account's colour), tasks due and scheduled
- * automation runs, narrowed by the filter row — the two reads whose failure the view says, and
- * whether any read is still on its way. `over` reads another span than the view's (the
+ * automation runs, narrowed by the filter row — each layer's failure, and whether a read for
+ * a layer that is on is still on its way (a failed read has finished). `over` reads another span than the view's (the
  * rail's month, what comes next).
  */
 export function useCalendarItems(over?: { from: string; to: string }) {
@@ -34,26 +34,34 @@ export function useCalendarItems(over?: { from: string; to: string }) {
   const hidden = hiddenLayers(off);
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const events = useCalendarEvents(range);
-  const { data: connections = [] } = useGoogleCalendarConnections();
+  const accounts = useGoogleCalendarConnections();
+  const connections = accounts.data ?? [];
   const googleOn = !hidden.has('google') && connections.some((connection) => connection.isActive);
   const google = useGoogleCalendarEvents(range, timeZone, googleOn);
-  const { data: tasks } = useTasks({
+  const tasks = useTasks({
     select: (rows) => taskItems(inScope(rows, scope), range.from, range.to),
   });
-  const { data: automations } = useAutomations({
+  const automations = useAutomations({
     select: (rows) => automationItems(inProjects(rows, scope.projectIds), range.from, range.to),
   });
 
   const items: CalendarItem[] = [
     ...(hidden.has('events') ? [] : eventItems(events.data ?? [], 'events')),
     ...(hidden.has('google') ? [] : googleItems(google.data?.events ?? [], connections)),
-    ...(hidden.has('tasks') ? [] : (tasks ?? [])),
-    ...(hidden.has('automations') ? [] : (automations ?? [])),
+    ...(hidden.has('tasks') ? [] : (tasks.data ?? [])),
+    ...(hidden.has('automations') ? [] : (automations.data ?? [])),
   ];
   return {
     items,
     eventsError: events.error,
     googleError: google.error,
-    pending: events.isPending || (googleOn && google.isPending) || !tasks || !automations,
+    tasksError: hidden.has('tasks') ? null : tasks.error,
+    automationsError: hidden.has('automations') ? null : automations.error,
+    pending:
+      (!hidden.has('events') && events.isPending) ||
+      (!hidden.has('google') && accounts.isPending) ||
+      (googleOn && google.isPending) ||
+      (!hidden.has('tasks') && tasks.isPending) ||
+      (!hidden.has('automations') && automations.isPending),
   };
 }

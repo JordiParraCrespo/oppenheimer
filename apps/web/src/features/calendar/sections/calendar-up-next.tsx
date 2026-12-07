@@ -10,7 +10,7 @@ import { UP_NEXT_DAYS, upNext } from '../lib/up-next';
 /**
  * The rail's Up next: the next few things on the layers that are on, from
  * now through the next two weeks, whatever the view shows. Each opens what a
- * click on the grid opens. While any read loads it lists nothing, and a
+ * click on the grid opens, on its day. While any read loads it lists nothing, and a
  * failed read says so in its place, so it never says "nothing" before it knows.
  */
 export function CalendarUpNextSection() {
@@ -20,10 +20,11 @@ export function CalendarUpNextSection() {
   const clock = new Date(useNow(60_000));
   const now = `${String(clock.getHours()).padStart(2, '0')}:${String(clock.getMinutes()).padStart(2, '0')}`;
   const tomorrow = addDays(today, 1);
-  const { items, pending, eventsError, googleError } = useCalendarItems({
-    from: today,
-    to: addDays(today, UP_NEXT_DAYS),
-  });
+  const { items, pending, eventsError, googleError, tasksError, automationsError } =
+    useCalendarItems({
+      from: today,
+      to: addDays(today, UP_NEXT_DAYS),
+    });
   const openItem = useOpenItem();
   const next = upNext(items, today, now);
   const dayOf = (day: string) => {
@@ -39,6 +40,10 @@ export function CalendarUpNextSection() {
     return <ErrorAlert error={eventsError} fallback={t('calendar.grid.eventsFailed')} />;
   if (googleError)
     return <ErrorAlert error={googleError} fallback={t('calendar.grid.googleFailed')} />;
+  if (tasksError)
+    return <ErrorAlert error={tasksError} fallback={t('calendar.grid.tasksFailed')} />;
+  if (automationsError)
+    return <ErrorAlert error={automationsError} fallback={t('calendar.grid.runsFailed')} />;
   if (pending) return null;
   return (
     <CalendarUpNext
@@ -57,7 +62,7 @@ export function CalendarUpNextSection() {
       })}
       onOpen={(key) => {
         const item = next.find((candidate) => candidate.key === key);
-        if (item) openItem(item);
+        if (item) openItem(item, { onItsDay: true });
       }}
     />
   );
