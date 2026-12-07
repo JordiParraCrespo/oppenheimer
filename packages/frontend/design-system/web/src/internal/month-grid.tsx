@@ -52,15 +52,23 @@ function MonthGrid({
 }
 
 /**
+ * Today as Day, Week and the calendar's rail mark it: a red circle, as a
+ * wall calendar marks the day. The month card and the picker keep their own.
+ */
+const TODAY_MARK = 'bg-danger font-medium text-white';
+
+/**
  * A day's number. Outside the month it is muted in both faces. In the
  * calendar, today is the filled circle; in the picker, the picked day is
- * filled and today is ringed.
+ * filled and today is ringed. `todayMark="red"` paints today with
+ * `TODAY_MARK` instead, in either face.
  */
 function DayNumber({
   day,
   face,
   today,
   selected = false,
+  todayMark = 'face',
   className,
   children,
 }: {
@@ -68,17 +76,19 @@ function DayNumber({
   face: 'picker' | 'calendar';
   today: boolean;
   selected?: boolean;
+  todayMark?: 'face' | 'red';
   className?: string;
   children?: React.ReactNode;
 }) {
-  const filled = face === 'calendar' ? today : selected;
+  const red = today && todayMark === 'red';
+  const filled = !red && (face === 'calendar' ? today : selected);
   return (
     <span
       className={cn(
         'figures inline-flex items-center justify-center rounded-pill',
         face === 'picker' ? 'size-[34px] text-xs' : 'h-6 min-w-6 px-1.5 text-xs',
-        filled ? 'bg-fg font-medium text-background' : day.inMonth ? 'text-fg' : 'text-fg-subtle',
-        face === 'picker' && today && !selected && 'shadow-[inset_0_0_0_1.5px_var(--fg-muted)]',
+        red ? TODAY_MARK : filled ? 'bg-fg font-medium text-background' : day.inMonth ? 'text-fg' : 'text-fg-subtle',
+        face === 'picker' && today && !selected && !red && 'shadow-[inset_0_0_0_1.5px_var(--fg-muted)]',
         className,
       )}
     >
@@ -87,4 +97,4 @@ function DayNumber({
   );
 }
 
-export { DayNumber, MonthGrid };
+export { DayNumber, MonthGrid, TODAY_MARK };

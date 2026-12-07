@@ -1,10 +1,11 @@
 'use client';
 
-import { CircleCheckIcon, AlarmClockIcon } from 'lucide-react';
 import type * as React from 'react';
 
 import { TONE_WASH, toneClass } from '../internal/calendar-tone';
+import { EntryGlyph } from '../internal/entry-glyph';
 import { dateFormat, dateOf, type IsoDate } from '../internal/month';
+import { TODAY_MARK } from '../internal/month-grid';
 import { cn } from '../lib/utils';
 import { useDraggable, useDroppable } from './drag';
 import { CalendarEntry, type CalendarEntryData } from './month-calendar';
@@ -185,6 +186,13 @@ function blockLook(placed: Placed, hourHeight: number, compact: boolean, over: b
   };
 }
 
+/** Whether a block on `date` ending at `end` minutes is over: any day before today, or today once `now` has reached its end. */
+function ended(date: IsoDate, end: number, today: IsoDate | undefined, now: number | null): boolean {
+  if (today === undefined) return false;
+  if (date !== today) return date < today;
+  return now !== null && end <= now;
+}
+
 function AgendaBlock({
   placed,
   hourHeight,
@@ -216,10 +224,7 @@ function AgendaBlock({
     >
       <span aria-hidden className={cn('absolute left-1 w-[3px] rounded-pill', look.edgeClassName)} />
       <span className="flex min-w-0 max-w-full flex-auto items-center gap-[5px]">
-        {entry.kind === 'task' ? (
-          <CircleCheckIcon aria-hidden className={cn('size-3 shrink-0', entry.done ? 'text-success' : 'text-(--tone)')} />
-        ) : null}
-        {entry.kind === 'automation' ? <AlarmClockIcon aria-hidden className="size-[11px] shrink-0 text-(--tone)" /> : null}
+        <EntryGlyph kind={entry.kind} done={entry.done} />
         <span className={cn('min-w-0 truncate text-xs', look.titleClassName)}>{entry.title}</span>
       </span>
       {look.time ? (
@@ -376,7 +381,7 @@ function AgendaCalendar({
               <span
                 className={cn(
                   'figures inline-flex size-7 shrink-0 items-center justify-center rounded-pill text-sm',
-                  isToday ? 'bg-danger font-medium text-white' : 'text-fg',
+                  isToday ? TODAY_MARK : 'text-fg',
                 )}
               >
                 {dateOf(date).getDate()}
@@ -444,7 +449,7 @@ function AgendaCalendar({
                   placed={placed}
                   hourHeight={hourHeight}
                   compact={days.length > 1}
-                  over={today !== undefined && (date < today || (date === today && nowMinutes !== null && placed.end <= nowMinutes))}
+                  over={ended(date, placed.end, today, nowMinutes)}
                   onOpen={onOpenEntry}
                 />
               ))}

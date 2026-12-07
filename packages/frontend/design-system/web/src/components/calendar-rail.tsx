@@ -1,10 +1,11 @@
 'use client';
 
-import { AlarmClockIcon, ChevronLeftIcon, ChevronRightIcon, CircleCheckIcon } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import type * as React from 'react';
 
 import { TONE_WASH, toneClass } from '../internal/calendar-tone';
 import { dateFormat, type IsoDate } from '../internal/month';
+import { EntryGlyph } from '../internal/entry-glyph';
 import { DayNumber, MonthGrid } from '../internal/month-grid';
 import { cn } from '../lib/utils';
 import type { CalendarAccent, CalendarEntryKind } from './month-calendar';
@@ -86,10 +87,11 @@ function CalendarMiniMonth({
                 <DayNumber
                   day={day}
                   face="picker"
-                  today={false}
+                  today={isToday}
+                  todayMark="red"
                   className={cn(
                     'size-8 transition-colors duration-instant ease-standard',
-                    isToday ? 'bg-danger font-medium text-white' : 'group-hover/day:bg-hover-surface',
+                    !isToday && 'group-hover/day:bg-hover-surface',
                   )}
                 />
                 {marked?.has(day.iso) ? (
@@ -172,12 +174,7 @@ function CalendarUpNext({
               >
                 <span aria-hidden className="absolute inset-y-3 left-2 w-[3px] rounded-pill bg-(--tone)" />
                 <span className="flex min-w-0 items-center gap-1.5">
-                  {entry.kind === 'task' ? (
-                    <CircleCheckIcon aria-hidden className="size-3.5 shrink-0 text-(--tone)" />
-                  ) : null}
-                  {entry.kind === 'automation' ? (
-                    <AlarmClockIcon aria-hidden className="size-3.5 shrink-0 text-(--tone)" />
-                  ) : null}
+                  <EntryGlyph kind={entry.kind} size="md" />
                   <span className="min-w-0 truncate text-sm font-medium text-fg">{entry.title}</span>
                 </span>
                 <span className="figures truncate text-xs text-fg-muted">{entry.when}</span>
