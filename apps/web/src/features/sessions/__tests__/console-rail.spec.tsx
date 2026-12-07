@@ -74,7 +74,6 @@ describe('ConsoleRail', () => {
       'nav.sessions',
       'nav.automations',
       'nav.analytics',
-      'nav.artifacts',
     ]);
     expect(screen.getByRole('link', { name: 'nav.home' }).getAttribute('href')).toBe('/');
   });

@@ -2,7 +2,6 @@ import {
   AlarmClock,
   Bot,
   ChartColumn,
-  FileStack,
   GitPullRequest,
   Inbox,
   Layers,
@@ -55,12 +54,6 @@ const LOOK = {
     shortLabelKey: 'nav.analytics',
     Icon: ChartColumn,
   },
-  artifacts: {
-    lists: ['artifacts'],
-    labelKey: 'nav.artifacts',
-    shortLabelKey: 'nav.artifacts',
-    Icon: FileStack,
-  },
 } as const satisfies Record<
   RailItemId,
   { lists: readonly ConsoleList[]; labelKey: string; shortLabelKey: string; Icon: unknown }
@@ -90,12 +83,8 @@ export const PHONE_MENU: readonly RailEntry[] = RAIL.filter(
   (entry) => !PHONE_TAB_IDS.includes(entry.id),
 );
 
-/** Whether an item shows at all: the Inbox and Artifacts each wait for their flag. */
-export function railItemShown(
-  id: RailItemId,
-  flags: { inboxOn: boolean; artifactsOn: boolean },
-): boolean {
+/** Whether an item shows at all: the Inbox waits for its flag. */
+export function railItemShown(id: RailItemId, flags: { inboxOn: boolean }): boolean {
   if (id === 'inbox') return flags.inboxOn;
-  if (id === 'artifacts') return flags.artifactsOn;
   return true;
 }

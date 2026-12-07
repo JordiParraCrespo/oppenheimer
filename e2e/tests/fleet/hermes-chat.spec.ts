@@ -20,7 +20,6 @@ import { signInAs } from '../../support/web';
 test.describe.configure({ timeout: 180_000 });
 test.use({
   baseURL: WEB_URL,
-  launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH },
 });
 
 /** Adds rows to the host's Hermes conversation, newest first, as Hermes would. */

@@ -26,6 +26,11 @@ this note says what the real thing does instead.
   Since 2026-11-09 the page also has Stats (`?view=stats`, `plan-milestones-stats-accounts.md` §4 for one
   project): tasks completed and created per week, and tokens and cost once
   sessions report them, over a period against the one before.
+  Since 2026-12-07 the views also hold **Artifacts** (`/plan/artifacts`,
+  with how many pages the workspace keeps), the gallery of the pages the
+  bots published, moved here from a rail item of its own
+  (`../bots/artifacts.md`); it is left out while the `artifacts` flag is
+  off, and Plan never opens on it then.
 - **Routes.** `/plan` (the board, `?project=<slug>&goal=<id>`),
   `/plan/calendar` (`?month=2026-10`), and `?task=<id>` on either to open
   a task's dialog, which is the deep link the session header uses. The

@@ -1,5 +1,5 @@
-import type { KeyboardEvent, SyntheticEvent } from 'react';
-import { useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
+import { useState } from 'react';
 import {
   type EmojiRow,
   emojiQuery,
@@ -8,6 +8,7 @@ import {
   matchingEmoji,
 } from '../lib/emoji-menu';
 import { useCommandMenu } from './use-command-menu';
+import { useFieldCaret } from './use-field-caret';
 
 /** The menu's width in pixels (`w-72`), to keep it inside the box it opens over. */
 const MENU_WIDTH = 288;
@@ -43,35 +44,21 @@ function colonLeft(field: HTMLTextAreaElement, box: HTMLElement, start: number):
  * emoji in the shortcode's place and the caret after it. The menu opens over
  * the shortcode's colon, as Claude Code's does, not across the whole box.
  *
- * The caret is read from the field's own events, which bubble to the box
- * that spreads `track` (`onInput`, `onSelect`, `onKeyUp`, `onMouseUp`), so
- * any composer's textarea serves without handing its ref up. The menu takes
+ * The caret is `useFieldCaret`'s, read off the box that spreads `track`. The menu takes
  * only the field's keys, and closes when the field loses focus. The list of
  * emoji is fetched the first time a shortcode is typed.
  */
 export function useEmojiMenu(draft: string, setDraft: (next: string) => void) {
-  const [caret, setCaret] = useState<number | null>(null);
   const [emoji, setEmoji] = useState<readonly EmojiRow[] | null>(null);
   const [left, setLeft] = useState(0);
-  const field = useRef<HTMLTextAreaElement | null>(null);
-  const typed = emojiQuery(draft, caret);
-
-  function onCaret(event: SyntheticEvent<HTMLElement>) {
-    const target = event.target;
-    if (!(target instanceof HTMLTextAreaElement)) return;
-    field.current = target;
-    const at = target.selectionStart === target.selectionEnd ? target.selectionStart : null;
-    setCaret(at);
-    const open = emojiQuery(target.value, at);
+  // The field leaving focus (the mic's recorder, a chip) reads as no caret, so the menu closes and its keys stay theirs.
+  const { caret, place, track } = useFieldCaret((field, box, at) => {
+    const open = emojiQuery(field.value, at);
     if (!open) return;
-    setLeft(colonLeft(target, event.currentTarget, open.start));
+    setLeft(colonLeft(field, box, open.start));
     if (!emoji) loadEmoji().then(setEmoji, () => undefined);
-  }
-
-  // The field leaving focus (the mic's recorder, a chip) closes the menu, so its keys stay theirs.
-  function onBlur(event: SyntheticEvent<HTMLElement>) {
-    if (event.target instanceof HTMLTextAreaElement) setCaret(null);
-  }
+  });
+  const typed = emojiQuery(draft, caret);
 
   // Only a key in the field is the menu's: Enter on the recorder or a chip in the box stays theirs.
   function onKeyDownCapture(event: KeyboardEvent<HTMLElement>) {
@@ -86,12 +73,7 @@ export function useEmojiMenu(draft: string, setDraft: (next: string) => void) {
       if (!typed || caret === null) return;
       const next = insertEmoji(draft, { start: typed.start, caret }, row.emoji);
       setDraft(next.text);
-      setCaret(next.caret);
-      // After the new text has rendered, so the caret is not left at its end.
-      requestAnimationFrame(() => {
-        field.current?.focus();
-        field.current?.setSelectionRange(next.caret, next.caret);
-      });
+      place(next.caret);
     },
   });
 
@@ -102,6 +84,6 @@ export function useEmojiMenu(draft: string, setDraft: (next: string) => void) {
     highlighted: menu.highlighted,
     pick: menu.pick,
     onKeyDownCapture,
-    track: { onInput: onCaret, onSelect: onCaret, onKeyUp: onCaret, onMouseUp: onCaret, onBlur },
+    track,
   };
 }
