@@ -107,8 +107,6 @@ export function PlanNav() {
     artifacts,
   };
 
-  const shown = order.filter((id) => planViewShown(id, { artifactsOn }));
-
   return (
     <nav aria-label={t('tasks.nav.label')} className="px-3 pb-3">
       <DragProvider
@@ -122,11 +120,12 @@ export function PlanNav() {
       >
         <SortableGroup
           id={PLAN_NAV_GROUP}
-          items={shown}
+          items={order}
           accepts={['routine-item']}
           className="flex flex-col gap-0.5"
         >
-          {shown.map((id) => {
+          {order.map((id) => {
+            if (!planViewShown(id, { artifactsOn })) return null;
             const { labelKey, icon, route } = VIEWS[id];
             const count = counts[id];
             return (

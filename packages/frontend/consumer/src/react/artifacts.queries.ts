@@ -15,21 +15,18 @@ import { mutation } from './mutation';
 export function useArtifacts<TData = ArtifactSummary[]>(
   options?: Omit<UseQueryOptions<ArtifactSummary[], Error, TData>, 'queryKey' | 'queryFn'>,
 ) {
-  const app = useConsumerApp();
-  return useQuery<ArtifactSummary[], Error, TData>({
-    queryKey: artifactsKeys.list(),
-    queryFn: () => app.artifacts.findAll(),
-    ...options,
-  });
+  return useQuery<ArtifactSummary[], Error, TData>({ ...useArtifactListQuery(), ...options });
 }
 
 /** The workspace's artifacts, last changed first, under a Suspense `QueryState`: the gallery. */
 export function useSuspenseArtifacts() {
+  return useSuspenseQuery<ArtifactSummary[], Error>(useArtifactListQuery());
+}
+
+/** The artifacts read, for every hook over it: the key and the fetch, once. Not in the barrel. */
+function useArtifactListQuery() {
   const app = useConsumerApp();
-  return useSuspenseQuery<ArtifactSummary[], Error>({
-    queryKey: artifactsKeys.list(),
-    queryFn: () => app.artifacts.findAll(),
-  });
+  return { queryKey: artifactsKeys.list(), queryFn: () => app.artifacts.findAll() };
 }
 
 /**
