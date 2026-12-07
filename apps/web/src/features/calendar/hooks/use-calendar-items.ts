@@ -23,7 +23,7 @@ const calendar = getRouteApi('/_authenticated/plan/calendar');
  * Everything the layers that are on put on the view's days — personal
  * events, Google's (each in its account's colour), tasks due and scheduled
  * automation runs, narrowed by the filter row — the two reads whose failure the view says, and
- * whether the events are still on their way. `over` reads another span than the view's (the
+ * whether any read is still on its way. `over` reads another span than the view's (the
  * rail's month, what comes next).
  */
 export function useCalendarItems(over?: { from: string; to: string }) {
@@ -35,11 +35,8 @@ export function useCalendarItems(over?: { from: string; to: string }) {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const events = useCalendarEvents(range);
   const { data: connections = [] } = useGoogleCalendarConnections();
-  const google = useGoogleCalendarEvents(
-    range,
-    timeZone,
-    !hidden.has('google') && connections.some((connection) => connection.isActive),
-  );
+  const googleOn = !hidden.has('google') && connections.some((connection) => connection.isActive);
+  const google = useGoogleCalendarEvents(range, timeZone, googleOn);
   const { data: tasks } = useTasks({
     select: (rows) => taskItems(inScope(rows, scope), range.from, range.to),
   });
@@ -57,6 +54,6 @@ export function useCalendarItems(over?: { from: string; to: string }) {
     items,
     eventsError: events.error,
     googleError: google.error,
-    pending: events.isPending,
+    pending: events.isPending || (googleOn && google.isPending) || !tasks || !automations,
   };
 }

@@ -10,8 +10,8 @@ import { UP_NEXT_DAYS, upNext } from '../lib/up-next';
 /**
  * The rail's Up next: the next few things on the layers that are on, from
  * now through the next two weeks, whatever the view shows. Each opens what a
- * click on the grid opens. While the events load it lists nothing, so it
- * never says "nothing" before it knows.
+ * click on the grid opens. While any read loads it lists nothing, and a
+ * failed read says so in its place, so it never says "nothing" before it knows.
  */
 export function CalendarUpNextSection() {
   const { t } = useTranslation();
@@ -20,7 +20,7 @@ export function CalendarUpNextSection() {
   const clock = new Date(useNow(60_000));
   const now = `${String(clock.getHours()).padStart(2, '0')}:${String(clock.getMinutes()).padStart(2, '0')}`;
   const tomorrow = addDays(today, 1);
-  const { items, pending, eventsError } = useCalendarItems({
+  const { items, pending, eventsError, googleError } = useCalendarItems({
     from: today,
     to: addDays(today, UP_NEXT_DAYS),
   });
@@ -37,6 +37,8 @@ export function CalendarUpNextSection() {
 
   if (eventsError)
     return <ErrorAlert error={eventsError} fallback={t('calendar.grid.eventsFailed')} />;
+  if (googleError)
+    return <ErrorAlert error={googleError} fallback={t('calendar.grid.googleFailed')} />;
   if (pending) return null;
   return (
     <CalendarUpNext
