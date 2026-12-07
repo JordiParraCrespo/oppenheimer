@@ -413,7 +413,8 @@ cross the tasks module, which already imports sessions. Its rows come from a
 new sessions-module port that reads the workspace's sessions that lived in
 the range (at most 500, the most recently active, and the tab says so) with
 their `agent.observed`, lifecycle and `pull.watched` entries, plus each
-session's last entry before the range. A pure sessions policy turns those
+session's last state, last request or retry and last other lifecycle entry
+before the range. A pure sessions policy turns those
 into working, waiting-on-you and idle time, clipped to the range and to now
 and split at the reader's midnights. An observed state lasts until another
 state, or until a stop, failure, close or new start; a repeated state is a
@@ -423,7 +424,12 @@ and p75, and the slowest hour needs three answers. Attended time and cost
 come from the AI read's per-session figures; an unmetered session's cost is
 unknown, not 0. A session whose agent reported no state is "not reported",
 and the tab says it does not count your prompts, pushes or host uptime.
-Restarts count `session.restarted`, which a host reboot also writes. Agent
+Restarts count `session.restarted`, which a host reboot also writes. A
+failed start is a `session.failed` after the last request or retry and
+before its agent was observed in any state but `unknown` (2026-12-07):
+`session.started` is no evidence, since the runner writes it once the
+terminal exists, before the clone, the worktree and the agent's launch. A
+failure after a restart is a run that failed. Agent
 time is an area chart, as on AI. The range is at most 90 days.
 
 As built (2026-12-07), slice 5: the bots keep the ledger in its five tables,
