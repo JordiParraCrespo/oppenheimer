@@ -1,7 +1,20 @@
-import { mcpServerOf } from '@oppenheimer/shared';
+import {
+  type AnalyticsModel,
+  type AnalyticsModelSource,
+  type AnalyticsSourceFigures,
+  type AnalyticsTotals,
+  mcpServerOf,
+} from '@oppenheimer/shared';
 import { costOf, type TokenCounts } from '@oppenheimer/shared/pricing';
 import type { PlanLimitWindow } from '@oppenheimer/shared/protocol';
 import { type HourlyWork, planShares } from './plan-share.policy';
+
+export type {
+  AnalyticsModel,
+  AnalyticsModelSource,
+  AnalyticsSourceFigures,
+  AnalyticsTotals,
+} from '@oppenheimer/shared';
 
 /** The session a measured row is about. */
 interface Measured {
@@ -85,71 +98,6 @@ export interface AnalyticsSources {
   /** Epoch milliseconds: the range's first instant, and the one after its last. */
   start: number;
   end: number;
-}
-
-/** The figures every row of the report carries. */
-export interface AnalyticsTotals {
-  attendedSeconds: number;
-  openSeconds: number;
-  /** Input and output, the way Plan's Stats counts tokens; cache traffic is per model. */
-  tokens: number;
-  /** At API prices; null when there were tokens and none of them had a price. */
-  costUsd: number | null;
-  /** Input and output of models the price table has no row for. */
-  unpricedTokens: number;
-  /** Percentage points of the plan's windows; null when no account behind the row reports them. */
-  fiveHourPercent: number | null;
-  sevenDayPercent: number | null;
-  toolCalls: number;
-}
-
-/** One source's part of a model's work. */
-export interface AnalyticsModelSource {
-  tokens: number;
-  costUsd: number | null;
-  /** A session's model responses, or a bot's assistant messages in its chat. */
-  messages: number;
-}
-
-export interface AnalyticsModel {
-  model: string;
-  inputTokens: number;
-  outputTokens: number;
-  cacheReadTokens: number;
-  cacheWriteTokens: number;
-  tokens: number;
-  tokensByDay: number[];
-  /** Priced tokens only, per day. */
-  costByDay: number[];
-  /** Cache reads as a share of all input per day, 0 to 1; null on a day with no input. */
-  cacheHitByDay: (number | null)[];
-  /** The sessions' model responses; the bots' messages are in `sources.bots`, never summed in. */
-  messages: number;
-  sessions: number;
-  /** The session agents that ran it. */
-  agents: string[];
-  /** Bots that ran it. */
-  bots: number;
-  costUsd: number | null;
-  sources: { sessions: AnalyticsModelSource; bots: AnalyticsModelSource };
-}
-
-/**
- * One source's spend over the range: tokens in the sessions' convention (fresh
- * input, cache reads and writes apart), its cost, its messages and tool calls.
- */
-export interface AnalyticsSourceFigures {
-  tokens: number;
-  inputTokens: number;
-  outputTokens: number;
-  cacheReadTokens: number;
-  cacheWriteTokens: number;
-  costUsd: number | null;
-  unpricedTokens: number;
-  messages: number;
-  toolCalls: number;
-  tokensByDay: number[];
-  costByDay: number[];
 }
 
 export interface AnalyticsTool {

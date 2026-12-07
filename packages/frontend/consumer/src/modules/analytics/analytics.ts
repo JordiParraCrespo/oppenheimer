@@ -1,3 +1,18 @@
+import type {
+  AnalyticsModel,
+  AnalyticsSource,
+  AnalyticsSourceFigures,
+  AnalyticsTotals,
+} from '@oppenheimer/shared';
+
+export type {
+  AnalyticsModel,
+  AnalyticsModelSource,
+  AnalyticsSource,
+  AnalyticsSourceFigures,
+  AnalyticsTotals,
+} from '@oppenheimer/shared';
+
 /** What an Analytics read asks for: days in the reader's calendar and their timezone. */
 export interface AnalyticsQuery {
   from: string;
@@ -6,22 +21,6 @@ export interface AnalyticsQuery {
   projectId?: string;
   /** Whether to read the range before too, for the changes; on unless `false`. */
   compare?: boolean;
-}
-
-/**
- * The figures every row carries. A cost is `null` when there were tokens and
- * none had a price; a plan share is `null` when no account behind the row
- * reports that window.
- */
-export interface AnalyticsTotals {
-  attendedSeconds: number;
-  openSeconds: number;
-  tokens: number;
-  costUsd: number | null;
-  unpricedTokens: number;
-  fiveHourPercent: number | null;
-  sevenDayPercent: number | null;
-  toolCalls: number;
 }
 
 export interface AnalyticsSession extends AnalyticsTotals {
@@ -41,55 +40,6 @@ export interface AnalyticsTask extends AnalyticsTotals {
   taskId: string;
   title: string;
   sessions: number;
-}
-
-/** Where AI spend comes from: the agents in sessions, or the bots. */
-export type AnalyticsSource = 'sessions' | 'bots';
-
-/** One source's part of a model's work; a bot's messages are its chat's, not model responses. */
-export interface AnalyticsModelSource {
-  tokens: number;
-  costUsd: number | null;
-  messages: number;
-}
-
-export interface AnalyticsModel {
-  model: string;
-  inputTokens: number;
-  outputTokens: number;
-  cacheReadTokens: number;
-  cacheWriteTokens: number;
-  tokens: number;
-  tokensByDay: number[];
-  costByDay: number[];
-  /** Cache reads as a share of all input per day, 0 to 1; `null` on a day with no input. */
-  cacheHitByDay: (number | null)[];
-  /** The sessions' model responses; the bots' are in `sources.bots`. */
-  messages: number;
-  sessions: number;
-  /** The session agents that ran it. */
-  agents: string[];
-  bots: number;
-  costUsd: number | null;
-  sources: Record<AnalyticsSource, AnalyticsModelSource>;
-}
-
-/**
- * One source's spend: fresh input, output and cache traffic, its cost (`null`
- * when it spent tokens and none had a price), messages and tool calls.
- */
-export interface AnalyticsSourceFigures {
-  tokens: number;
-  inputTokens: number;
-  outputTokens: number;
-  cacheReadTokens: number;
-  cacheWriteTokens: number;
-  costUsd: number | null;
-  unpricedTokens: number;
-  messages: number;
-  toolCalls: number;
-  tokensByDay: number[];
-  costByDay: number[];
 }
 
 export interface AnalyticsTool {

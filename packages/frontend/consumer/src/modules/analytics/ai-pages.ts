@@ -1,4 +1,14 @@
+import type { LimitPace, LimitSeries } from '@oppenheimer/shared';
+import type { PlanLimitWindow } from '@oppenheimer/shared/protocol';
 import type { AnalyticsSource } from './analytics';
+
+export type {
+  LimitPace,
+  LimitPaceGap,
+  LimitPaceStatus,
+  LimitSeries,
+} from '@oppenheimer/shared';
+export type PlanWindow = PlanLimitWindow;
 
 /** What a Tools page read asks for: days in the reader's calendar, their zone, and maybe one project. */
 export interface ToolAnalyticsQuery {
@@ -56,39 +66,6 @@ export interface LimitAnalyticsQuery {
   from: string;
   to: string;
   timeZone: string;
-}
-
-export type PlanWindow = 'five_hour' | 'seven_day';
-
-/** One account's window over the range, a value per bucket (`null` where nothing is known). */
-export interface LimitSeries {
-  hostId: string;
-  agent: string;
-  window: PlanWindow;
-  values: (number | null)[];
-  /** Epoch milliseconds. */
-  resets: number[];
-  windows: number;
-  windowsFull: number;
-  measuredFrom: number | null;
-}
-
-export type LimitPaceStatus = 'runsOut' | 'doesNotRunOut' | 'ranOut' | 'notMeasured';
-export type LimitPaceGap = 'noReading' | 'noReset' | 'windowEnded' | 'tooEarly' | 'stale';
-
-/** One account's weekly window as of its last reading. Times are epoch milliseconds. */
-export interface LimitPace {
-  hostId: string;
-  agent: string;
-  status: LimitPaceStatus;
-  gap: LimitPaceGap | null;
-  usedPercent: number | null;
-  observedAt: number | null;
-  windowStartsAt: number | null;
-  resetsAt: number | null;
-  perDay: number | null;
-  projectedPercent: number | null;
-  runsOutAt: number | null;
 }
 
 /** The plan's windows over a range, as the sessions' agents reported them. */

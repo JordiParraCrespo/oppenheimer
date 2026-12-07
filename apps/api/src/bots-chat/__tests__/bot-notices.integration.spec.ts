@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
@@ -10,12 +9,11 @@ import { BotRepository } from '../../bots/database/bot.repository';
 import { BotDocumentOrmEntity } from '../../bots/database/bot-document.orm-entity';
 import { BotDocumentRevisionOrmEntity } from '../../bots/database/bot-document-revision.orm-entity';
 import { BotEntity } from '../../bots/domain/bot.entity';
-import { userActor } from '../../bots/domain/bot.types';
-import { BotDocumentEntity } from '../../bots/domain/bot-document.entity';
 import { BotNoticeMapper } from '../bot-notice.mapper';
 import { BotNoticeOrmEntity } from '../database/bot-notice.orm-entity';
 import { BotNoticeRepository } from '../database/bot-notice.repository';
 import { BotNoticeEntity } from '../domain/bot-notice.entity';
+import { insertBot, insertOrganization, insertUser } from './bot-rows.spec-support';
 
 /**
  * A bot's notices against a real Postgres: one row per
@@ -72,47 +70,12 @@ describe('bot notices (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = await insertOrganization();
-    userId = randomUUID();
-    await dataSource.query(
-      `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
-       VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
-      [userId, `${userId}@example.com`],
-    );
+    organizationId = await insertOrganization(dataSource);
+    userId = await insertUser(dataSource);
   });
 
-  async function insertOrganization(): Promise<string> {
-    const id = randomUUID();
-    await dataSource.query(
-      `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
-      [id, `acme-${id.slice(0, 8)}`],
-    );
-    return id;
-  }
-
-  async function create(name = 'Ops', organization = organizationId): Promise<BotEntity> {
-    const bot = BotEntity.createNew({
-      organizationId: organization,
-      createdByUserId: userId,
-      name,
-      description: '',
-      avatarColor: 'mint',
-      groupId: null,
-      homeHostId: null,
-      provider: 'anthropic',
-    });
-    const docs = (['soul', 'instructions'] as const).map((doc) =>
-      BotDocumentEntity.initial({
-        organizationId: bot.organizationId,
-        botId: bot.id,
-        name: doc,
-        content: '',
-        actor: userActor(userId),
-      }),
-    );
-    expect(await bots.insert(bot, docs)).toBe('saved');
-    return bot;
-  }
+  const create = (name = 'Ops', organization = organizationId): Promise<BotEntity> =>
+    insertBot(bots, { organizationId: organization, userId, name });
 
   const send = async (bot: BotEntity, text: string) => {
     const notice = BotNoticeEntity.send({
@@ -154,7 +117,7 @@ describe('bot notices (integration)', () => {
   it('reads the workspace’s notices newest first, each with its bot’s name, and none of another workspace', async () => {
     const ops = await create('Ops');
     const docs = await create('Docs');
-    const elsewhere = await create('Other', await insertOrganization());
+    const elsewhere = await create('Other', await insertOrganization(dataSource));
     await send(ops, 'Ops first.');
     await send(docs, 'Docs.');
     await send(elsewhere, 'Not yours.');
