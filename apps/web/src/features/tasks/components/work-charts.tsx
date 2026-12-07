@@ -7,9 +7,9 @@ import {
   PanelGrid,
 } from '@oppenheimer/design-system-web';
 import type { WorkAnalytics } from '@oppenheimer/frontend-consumer';
-import { formatCalendarDay, formatShortDuration } from '@oppenheimer/frontend-web';
+import { calendarAxis, formatCalendarDay, formatShortDuration } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { calendarAxis, throughputBars } from '../lib/work-analytics';
+import { throughputBars } from '../lib/work-analytics';
 
 const HOUR_MS = 3_600_000;
 

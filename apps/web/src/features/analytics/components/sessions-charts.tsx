@@ -2,6 +2,7 @@ import {
   AgentMark,
   AreaChart,
   BarChart,
+  type BarDatum,
   ChartLegend,
   ChartRow,
   type ChartSeries,
@@ -10,6 +11,7 @@ import {
 } from '@oppenheimer/design-system-web';
 import type { SessionAnalytics } from '@oppenheimer/frontend-consumer';
 import {
+  calendarAxis,
   formatCalendarDay,
   formatClockHour,
   formatWorkTime,
@@ -18,7 +20,7 @@ import {
   weeklyPoints,
 } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { agentLabelOf, formatWait, waitingMinutes } from '../lib/sessions-view';
+import { agentLabelOf, formatWait, startsBars, waitingBars } from '../lib/sessions-view';
 
 const HOUR = 3600;
 const ORIGINS = ['person', 'automation', 'review', 'bot'] as const;
@@ -32,7 +34,8 @@ const ORIGIN_TONE = {
 /**
  * The range day by day: the agents' working, waiting-on-you and idle hours;
  * how long you took to answer (median and p75) and the hour you are slowest;
- * and the starts by who started them, with the failed ones, and by agent.
+ * and the starts by who started them, with the failed ones (a bar a week past
+ * a fortnight), and by agent.
  */
 export function SessionsCharts({ data, locale }: { data: SessionAnalytics; locale: string }) {
   const { t } = useTranslation();
@@ -53,7 +56,6 @@ export function SessionsCharts({ data, locale }: { data: SessionAnalytics; local
     { key: 'median', label: t('analytics.sessions.waiting.median'), tone: 'warning' },
     { key: 'p75', label: t('analytics.sessions.waiting.p75'), tone: 'chart-3' },
   ];
-  const minutes = waitingMinutes(data);
   const slowest = data.slowestHour;
 
   const startSeries: ChartSeries[] = [
@@ -64,12 +66,20 @@ export function SessionsCharts({ data, locale }: { data: SessionAnalytics; local
     })),
     { key: 'failed', label: t('analytics.sessions.starts.failed'), tone: 'danger' },
   ];
-  const bars = (values: Record<string, readonly number[]>) =>
-    data.days.map((day, i) => ({
-      key: day,
-      label: labels[i] ?? day,
-      values: Object.fromEntries(Object.entries(values).map(([key, list]) => [key, list[i] ?? 0])),
-    }));
+  const starts = startsBars(data);
+  const startsAxis = calendarAxis(
+    starts.bars.map((bar) => bar.start),
+    locale,
+  );
+  const startsData: BarDatum[] = starts.bars.map((bar, i) => {
+    const date = formatCalendarDay(bar.start, locale);
+    return {
+      key: bar.start,
+      ...startsAxis[i],
+      readoutLabel: starts.weekly ? t('analytics.sessions.starts.weekOf', { date }) : date,
+      values: bar.values,
+    };
+  });
 
   return (
     <>
@@ -92,7 +102,7 @@ export function SessionsCharts({ data, locale }: { data: SessionAnalytics; local
         >
           <BarChart
             series={waitSeries}
-            data={bars(minutes)}
+            data={waitingBars(data, locale)}
             format={(value) =>
               value > 0 ? formatWait(value * 60, locale) : t('analytics.sessions.waiting.none')
             }
@@ -112,11 +122,14 @@ export function SessionsCharts({ data, locale }: { data: SessionAnalytics; local
       </PanelGrid>
       <Panel
         title={t('analytics.sessions.starts.title')}
-        meta={<ChartLegend series={startSeries} />}
+        meta={t(
+          starts.weekly ? 'analytics.sessions.starts.perWeek' : 'analytics.sessions.starts.perDay',
+        )}
       >
+        <ChartLegend series={startSeries} />
         <BarChart
           series={startSeries}
-          data={bars(data.startsByDay)}
+          data={startsData}
           aria-label={t('analytics.sessions.starts.title')}
         />
         {data.agents.length ? (
