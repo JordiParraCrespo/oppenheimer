@@ -105,3 +105,25 @@ const LEADING_COMMAND = new RegExp(
 export function leadingCommand(text: string): string | null {
   return LEADING_COMMAND.exec(text)?.[0] ?? null;
 }
+
+/**
+ * What a sent `/command` does, as the `/` menu says it: a built-in command's
+ * line first (it runs whatever else shares its name), then the bot's own skill
+ * under that name, then a built-in skill's; undefined for a name nothing
+ * answers to, or while the bot's skills are unread, when a built-in skill's
+ * line could be the wrong one.
+ */
+export function commandDescription(
+  command: string,
+  own: readonly Pick<SlashCommand, 'name' | 'description'>[] | undefined,
+  describe: (key: SlashDescriptionKey) => string,
+): string | undefined {
+  const name = command.slice(1);
+  const builtIn = BOT_BUILT_IN_COMMANDS.find((candidate) => candidate === name);
+  if (builtIn) return describe(BUILT_IN_DESCRIPTIONS[builtIn]);
+  if (!own) return undefined;
+  const skill = own.find((candidate) => candidate.name === name);
+  if (skill) return skill.description || undefined;
+  const builtInSkill = BOT_RUNNABLE_BUILT_IN_SKILL_NAMES.find((candidate) => candidate === name);
+  return builtInSkill ? describe(BUILT_IN_DESCRIPTIONS[builtInSkill]) : undefined;
+}

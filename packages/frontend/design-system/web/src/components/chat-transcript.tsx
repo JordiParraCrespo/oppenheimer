@@ -5,6 +5,7 @@ import type * as React from 'react';
 
 import { FoldChevron } from '../internal/fold';
 import { cn } from '../lib/utils';
+import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
 
 /**
  * The agent chat's transcript (Chat Components, Transcript): a 46rem column
@@ -122,13 +123,34 @@ function ChatCommand({ className, ...props }: React.ComponentProps<'span'>) {
  * Text that may open on a `/command`: the command marked (`ChatCommand`) and
  * the rest as it is, or the text alone when `command` is not its prefix.
  * What counts as a command is the caller's; the mark is drawn here, for a
- * sent message and for the composer's field alike.
+ * sent message and for the composer's field alike. With a `description` (what
+ * the command does, as the `/` menu says it), the mark shows it in a tooltip
+ * on hover and on focus.
  */
-function ChatCommandText({ text, command }: { text: string; command?: string | null }) {
+function ChatCommandText({
+  text,
+  command,
+  description,
+}: {
+  text: string;
+  command?: string | null;
+  description?: string;
+}) {
   if (!command || !text.startsWith(command)) return text;
   return (
     <>
-      <ChatCommand>{command}</ChatCommand>
+      {description ? (
+        <Tooltip>
+          <TooltipTrigger render={<span tabIndex={0} className="cursor-help rounded-xs" />}>
+            <ChatCommand>{command}</ChatCommand>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" align="start">
+            {description}
+          </TooltipContent>
+        </Tooltip>
+      ) : (
+        <ChatCommand>{command}</ChatCommand>
+      )}
       {text.slice(command.length)}
     </>
   );

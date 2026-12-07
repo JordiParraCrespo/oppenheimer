@@ -2,7 +2,13 @@ import { BotSkillEntity } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
 import { builtInCommandActionOf } from '../lib/built-in-command';
 import { skillRowModel } from '../lib/skill-row';
-import { leadingCommand, slashMenuItems, slashMenuRows, slashQuery } from '../lib/slash-menu';
+import {
+  commandDescription,
+  leadingCommand,
+  slashMenuItems,
+  slashMenuRows,
+  slashQuery,
+} from '../lib/slash-menu';
 
 /**
  * What the `/` menu reads of the draft and how a skill's row reads. What breaks
@@ -146,5 +152,31 @@ describe('leadingCommand', () => {
     expect(leadingCommand('/')).toBeNull();
     expect(leadingCommand('/etc/hosts is wrong')).toBeNull();
     expect(leadingCommand('run /ship')).toBeNull();
+  });
+});
+
+describe('commandDescription', () => {
+  const describeKey = (key: string) => `t:${key}`;
+  const own = [
+    { name: 'ship', description: 'Cut a release' },
+    { name: 'recap', description: 'My own recap' },
+    { name: 'goal', description: 'Shadowed by the built-in' },
+  ];
+
+  it('describes a sent /command as what runs: a built-in, else the bot’s own, else a built-in skill', () => {
+    expect(commandDescription('/goal', own, describeKey)).toBe('t:bots.chat.slash.builtIn.goal');
+    expect(commandDescription('/ship', own, describeKey)).toBe('Cut a release');
+    expect(commandDescription('/recap', own, describeKey)).toBe('My own recap');
+    expect(commandDescription('/recap', [], describeKey)).toBe(
+      't:bots.chat.slash.builtInSkill.recap',
+    );
+  });
+
+  it('says nothing for a name nothing answers to, nor for a skill until the skills are read', () => {
+    expect(commandDescription('/nope', own, describeKey)).toBeUndefined();
+    expect(commandDescription('/recap', undefined, describeKey)).toBeUndefined();
+    expect(commandDescription('/usage', undefined, describeKey)).toBe(
+      't:bots.chat.slash.builtIn.usage',
+    );
   });
 });
