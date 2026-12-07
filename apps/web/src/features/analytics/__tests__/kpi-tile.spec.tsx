@@ -80,6 +80,30 @@ describe('KpiTile', () => {
     expect(container.querySelector('[data-slot="sparkline"]')).not.toBeNull();
   });
 
+  it('keeps the unit on its figure’s line and the detail after the figure row', () => {
+    const { container } = render(
+      <KpiTile
+        family="spend"
+        label="Cost"
+        value="$1,234.56"
+        unit="total"
+        detail="At API prices"
+        series={[1, 2]}
+      />,
+    );
+    const unit = screen.getByText('total');
+    expect(unit.className).toContain('whitespace-nowrap');
+    expect(unit.parentElement?.className).not.toContain('flex-wrap');
+    const tile = container.querySelector('[data-slot="kpi-tile"]');
+    const parts = [...(tile?.children ?? [])];
+    // Label, then the figure row (with its sparkline), then the detail: never the figure pushed below the line.
+    expect(parts).toHaveLength(3);
+    expect(parts[1]?.querySelector('[data-slot="sparkline"]')).not.toBeNull();
+    expect(parts[2]?.textContent).toBe('At API prices');
+    expect(tile?.className).not.toContain('mt-auto');
+    expect(tile?.innerHTML).not.toContain('mt-auto');
+  });
+
   it('says a figure nothing measured in its place, with no sparkline', () => {
     const { container } = render(
       <KpiTile family="spend" label="Cost at API prices" value="No price" />,

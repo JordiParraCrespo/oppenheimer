@@ -12,8 +12,9 @@ import { Skeleton } from './skeleton';
  *   accent, then the figure in the mono figure type with a short muted unit
  *   beside it ("total", "median") or a caption above it, a `Sparkline` of the
  *   figure's values over the range on its right, and the detail line under
- *   it. Where the tile is too narrow for both (two tiles a row on a phone),
- *   the sparkline drops under the figure rather than squeezing it.
+ *   it. The figure always sits right under the label; the sparkline drops
+ *   under it only on a narrow tile (two a row on a phone), by the tile's
+ *   width, so every tile in a row puts its figure at the same height.
  * - `KpiTileSkeleton`: the same tile before its figure lands, its icon and
  *   label written, so nothing moves when it does.
  * - `KpiGrid`: the tiles' grid, two a row, four from `lg`.
@@ -44,6 +45,25 @@ const FAMILY_INK: Record<KpiFamily, string> = {
   spend: 'text-chart-4-ink',
   limit: 'text-chart-5-ink',
 };
+
+/** Content from the top: a row of tiles is as tall as its tallest, and every figure sits right under its label. */
+const TILE = 'min-w-0 justify-start gap-3 px-4 py-3.5 sm:px-4.5 sm:py-4';
+
+/**
+ * The figure and its sparkline. Beside each other once the tile's content is
+ * 11rem wide (a quarter of a desktop page has room); under each other on a
+ * narrower tile (two a row on a phone). Decided by the tile's width, never
+ * by how long the figure is, so a row's tiles agree. The row is as tall as a
+ * sparkline either way, so a tile without one puts its detail at the same y.
+ */
+const ROW =
+  'flex flex-col gap-2 @min-[11rem]:min-h-10 @min-[11rem]:flex-row @min-[11rem]:items-center @min-[11rem]:justify-between @min-[11rem]:gap-3';
+
+/**
+ * About two fifths of the row beside the figure. It gives way first when the
+ * figure needs the room, down to 3rem, before the figure wraps.
+ */
+const SPARK = 'w-full @min-[11rem]:w-auto @min-[11rem]:min-w-12 @min-[11rem]:shrink-[20] @min-[11rem]:basis-[42%]';
 
 function KpiHead({ family, icon, label }: { family: KpiFamily; icon?: React.ReactNode; label: React.ReactNode }) {
   return (
@@ -86,23 +106,24 @@ function KpiTile({
   series?: readonly (number | null)[];
 }) {
   return (
-    <Card data-slot="kpi-tile" className={cn('min-w-0 gap-3 px-4 py-3.5 sm:px-4.5 sm:py-4', className)} {...props}>
+    <Card data-slot="kpi-tile" className={cn(TILE, className)} {...props}>
       <KpiHead family={family} icon={icon} label={label} />
-      <div className="mt-auto flex flex-col gap-1.5">
-        <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+      <div className="@container">
+        <div className={ROW}>
           <span className="flex min-w-0 flex-col gap-0.5">
             {caption ? <span className="text-xs text-fg-muted">{caption}</span> : null}
-            <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
-              <span className="figures min-w-0 text-[22px] leading-[1.15] font-medium tracking-[-0.015em] break-words text-fg sm:text-[24px]">
+            {/* No wrap between the figure and its unit: "total" stays on the figure's line. */}
+            <span className="flex min-w-0 items-baseline gap-x-1.5">
+              <span className="figures min-w-0 text-[22px] leading-[1.15] font-medium tracking-[-0.015em] break-words text-fg @min-[15rem]:text-[24px]">
                 {value}
               </span>
-              {unit ? <span className="text-sm text-fg-muted">{unit}</span> : null}
+              {unit ? <span className="shrink-0 text-sm whitespace-nowrap text-fg-muted">{unit}</span> : null}
             </span>
           </span>
-          {series ? <Sparkline values={series} tone={FAMILY_TONE[family]} className="min-w-16 flex-1 basis-20" /> : null}
+          {series ? <Sparkline values={series} tone={FAMILY_TONE[family]} className={SPARK} /> : null}
         </div>
-        {detail ? <span className="text-xs break-words text-fg-muted">{detail}</span> : null}
       </div>
+      {detail ? <span className="text-xs break-words text-fg-muted">{detail}</span> : null}
     </Card>
   );
 }
@@ -125,17 +146,17 @@ function KpiTileSkeleton({
   className?: string;
 }) {
   return (
-    <Card data-slot="kpi-tile" className={cn('min-w-0 gap-3 px-4 py-3.5 sm:px-4.5 sm:py-4', className)}>
+    <Card data-slot="kpi-tile" className={cn(TILE, className)}>
       <KpiHead family={family} icon={icon} label={label} />
-      <div className="mt-auto flex flex-col gap-1.5">
-        <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
-          <span className="flex h-[25px] items-center sm:h-7">
+      <div className="@container">
+        <div className={ROW}>
+          <span className="flex h-[25px] items-center @min-[15rem]:h-7">
             <Skeleton shape="sm" className="h-5 w-20" />
           </span>
-          {sparkline ? <Skeleton shape="sm" className="h-10 min-w-16 flex-1 basis-20 opacity-60" /> : null}
+          {sparkline ? <Skeleton shape="sm" className={cn(SPARK, 'h-10 opacity-60')} /> : null}
         </div>
-        {detail ? <span className="text-xs text-fg-muted">{detail}</span> : null}
       </div>
+      {detail ? <span className="text-xs text-fg-muted">{detail}</span> : null}
     </Card>
   );
 }
