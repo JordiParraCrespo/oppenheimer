@@ -27,10 +27,7 @@ export function ModelProvidersSettingsScreen() {
   const { tab, setTab } = useModelProvidersTab();
   return (
     <>
-      <SettingsTitle
-        title={t('settings.modelProviders.title')}
-        description={t('settings.modelProviders.description')}
-      />
+      <SettingsTitle title={t('settings.modelProviders.title')} />
       {deployment && !deployment.bot_providers ? (
         <Callout className="mb-4">{t('settings.modelProviders.unavailable')}</Callout>
       ) : null}

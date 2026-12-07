@@ -15,7 +15,6 @@ export function HostsSettingsScreen() {
     <>
       <SettingsTitle
         title={t('settings.hosts.title')}
-        description={t('settings.hosts.description')}
         action={
           <Button render={<Link to="/settings/hosts/new" />}>
             <Plus className="size-3.75" />

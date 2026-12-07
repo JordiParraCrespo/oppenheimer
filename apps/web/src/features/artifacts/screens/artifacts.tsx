@@ -24,7 +24,6 @@ export function ArtifactsScreen() {
     <div className="flex flex-col gap-6">
       <PageHeader>
         <PageHeaderRow size="display" title={t('artifacts.title')} />
-        <p className="m-0 max-w-[60ch] text-sm text-fg-muted">{t('artifacts.description')}</p>
       </PageHeader>
       <QueryState>
         <QueryState.Pending>

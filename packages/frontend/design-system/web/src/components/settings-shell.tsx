@@ -69,29 +69,25 @@ function SettingsContent({
 }
 
 /**
- * How a section opens: the display title at the ladder's h2 stop, a muted
- * line under it, and the section's one action on the right (Add host),
- * aligned to the foot; on a narrow page the action wraps under the text.
+ * How a section opens: the display title at the ladder's h2 stop and the
+ * section's one action on the right (Add host); on a narrow page the action
+ * wraps under the title. No line under the title saying what the page is
+ * for: the nav item and the page itself say it.
  */
 function SettingsTitle({
   title,
-  description,
   action,
   className,
   ...props
 }: Omit<React.ComponentProps<'div'>, 'title'> & {
   title: React.ReactNode;
-  description?: React.ReactNode;
   action?: React.ReactNode;
 }) {
   return (
     <div data-slot="settings-title" className={cn('flex flex-wrap items-end gap-x-4 gap-y-3', className)} {...props}>
-      <div className="wrap-lead flex flex-col gap-1.5">
-        <h1 className="m-0 font-display text-h2 leading-(--leading-body) font-semibold tracking-[-0.02em] text-fg">
-          {title}
-        </h1>
-        {description ? <p className="m-0 text-operate text-pretty text-fg-muted">{description}</p> : null}
-      </div>
+      <h1 className="wrap-lead m-0 font-display text-h2 leading-(--leading-body) font-semibold tracking-[-0.02em] text-fg">
+        {title}
+      </h1>
       {action ? <div className="flex shrink-0 items-center gap-2">{action}</div> : null}
     </div>
   );

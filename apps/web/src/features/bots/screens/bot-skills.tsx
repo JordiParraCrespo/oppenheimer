@@ -13,10 +13,7 @@ export function BotSkillsScreen({ botId }: { botId: string }) {
 
   return (
     <>
-      <SettingsTitle
-        title={t('bots.settings.skills.title')}
-        description={t('bots.settings.skills.subtitle')}
-      />
+      <SettingsTitle title={t('bots.settings.skills.title')} />
       <QueryState>
         <QueryState.Pending>
           <BotSkillsSkeleton />

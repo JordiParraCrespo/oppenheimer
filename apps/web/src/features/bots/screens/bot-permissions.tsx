@@ -17,10 +17,7 @@ export function BotPermissionsScreen({ botId }: { botId: string }) {
 
   return (
     <>
-      <SettingsTitle
-        title={t('bots.settings.permissions.title')}
-        description={t('bots.settings.permissions.subtitle')}
-      />
+      <SettingsTitle title={t('bots.settings.permissions.title')} />
       <QueryState>
         <QueryState.Pending>
           <BotPermissionsSkeleton />

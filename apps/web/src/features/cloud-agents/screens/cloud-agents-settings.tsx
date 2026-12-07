@@ -12,10 +12,7 @@ export function CloudAgentsSettingsScreen() {
   const { t } = useTranslation();
   return (
     <>
-      <SettingsTitle
-        title={t('settings.cloudAgents.title')}
-        description={t('settings.cloudAgents.description')}
-      />
+      <SettingsTitle title={t('settings.cloudAgents.title')} />
       <QueryState>
         <QueryState.Pending>
           <CloudAgentProvidersSkeleton />
