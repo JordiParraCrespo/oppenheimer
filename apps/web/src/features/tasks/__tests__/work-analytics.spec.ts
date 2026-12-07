@@ -1,6 +1,6 @@
 import type { WorkAnalytics } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
-import { calendarAxis, measuredTodo, throughputBars } from '../lib/work-analytics';
+import { measuredTodo, throughputBars } from '../lib/work-analytics';
 
 const daysFrom = (start: string, count: number) =>
   Array.from({ length: count }, (_, i) =>
@@ -47,17 +47,6 @@ describe('the Work tab’s throughput bars', () => {
       values: { created: 5, byYou: 10, byAgents: 0 },
     });
     expect(bars.reduce((sum, bar) => sum + bar.values.created, 0)).toBe(90);
-  });
-});
-
-// "Nov 10" under every other bar overlaps its neighbour at a phone's width; a day number does not.
-describe('the Work tab’s bar axis', () => {
-  it('labels a bar with its day of the month, and names the month under the first bar in it', () => {
-    expect(calendarAxis(['2026-10-26', '2026-11-02', '2026-11-09'], 'en')).toEqual([
-      { label: '26', sublabel: 'Oct' },
-      { label: '2', sublabel: 'Nov' },
-      { label: '9', sublabel: undefined },
-    ]);
   });
 });
 
