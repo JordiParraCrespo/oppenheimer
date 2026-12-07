@@ -1,4 +1,4 @@
-import type { BotMessageEntity } from '@oppenheimer/frontend-consumer';
+import type { BotConversationEntity, BotMessageEntity } from '@oppenheimer/frontend-consumer';
 import { type ChatEffect, isChatEffect } from '@oppenheimer/shared/schemas/chat-effect';
 
 /**
@@ -45,18 +45,28 @@ export const EFFECT_FRESH_MS = 2 * 60_000;
 
 /**
  * The effects to play now: those finished since the chat was last read, on a
- * line no older than `EFFECT_FRESH_MS` before `openedAt`. `seen` is every
- * call id already accounted for, the history the chat opened on included, so
- * opening a chat or reading it again never replays one; it is updated in place.
+ * line no older than `EFFECT_FRESH_MS` before `openedAt`, in a turn that had
+ * not ended before then. `seen` is every call id already accounted for, the
+ * history the chat opened on included, so opening a chat or reading it again
+ * never replays one; it is updated in place. The turn's end is what tells a
+ * call that landed while the chat was closed: the cache a chat opens on can
+ * be older than the read that follows it, so `seen` alone misses those.
  */
 export function effectsToPlay(
-  messages: readonly BotMessageEntity[],
+  conversation: Pick<BotConversationEntity, 'messages' | 'turns'>,
   seen: Set<string>,
   openedAt: number,
 ): ChatEffect[] {
+  const endedBefore = new Set(
+    conversation.turns
+      .filter((turn) => turn.endedAt !== null && turn.endedAt.getTime() < openedAt)
+      .map((turn) => turn.id),
+  );
   const fresh: ChatEffect[] = [];
-  const recent = messages.filter(
-    (message) => message.createdAt.getTime() >= openedAt - EFFECT_FRESH_MS,
+  const recent = conversation.messages.filter(
+    (message) =>
+      message.createdAt.getTime() >= openedAt - EFFECT_FRESH_MS &&
+      !(message.turnId !== null && endedBefore.has(message.turnId)),
   );
   for (const { callId, effect } of finishedEffects(recent)) {
     if (seen.has(callId)) continue;

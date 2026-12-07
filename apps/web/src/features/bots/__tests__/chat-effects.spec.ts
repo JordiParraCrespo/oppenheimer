@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { BotMessageEntity, type BotToolStep } from '@oppenheimer/frontend-consumer';
+import { BotMessageEntity, type BotToolStep, BotTurnEntity } from '@oppenheimer/frontend-consumer';
 import { CHAT_EFFECTS } from '@oppenheimer/shared/schemas/chat-effect';
 import { describe, expect, it } from 'vitest';
 import {
@@ -15,7 +15,8 @@ import {
  * breaks this: opening a chat replays every effect in its history, a call
  * plays twice as the conversation is read again, a refused or running call
  * plays, the older history a scroll up reads plays, or an effect never
- * leaves the screen.
+ * leaves the screen, or a call that landed while the chat was closed plays
+ * once the read after a stale cache brings it in.
  */
 
 const step = (
@@ -41,13 +42,30 @@ const OPENED = Date.parse('2026-12-07T12:00:00Z');
 const line = (id: string, steps: BotToolStep[], at = OPENED + 1000) =>
   new BotMessageEntity(id, 'turn-1', 'activity', '', steps, new Date(at));
 
+const turn = (id: string, endedAt: number | null) =>
+  new BotTurnEntity(
+    id,
+    endedAt === null ? 'running' : 'completed',
+    'anthropic',
+    'model',
+    null,
+    0,
+    0,
+    false,
+    new Date(OPENED - 60_000),
+    new Date(OPENED - 60_000),
+    endedAt === null ? null : new Date(endedAt),
+  );
+
+const chat = (messages: BotMessageEntity[], turns: BotTurnEntity[] = []) => ({ messages, turns });
+
 describe('effectsToPlay', () => {
   it('plays a call once, however often the chat is read again', () => {
     const seen = new Set<string>();
     const messages = [line('m1', [step('c1', { effect: 'confetti' })])];
 
-    expect(effectsToPlay(messages, seen, OPENED)).toEqual(['confetti']);
-    expect(effectsToPlay(messages, seen, OPENED)).toEqual([]);
+    expect(effectsToPlay(chat(messages), seen, OPENED)).toEqual(['confetti']);
+    expect(effectsToPlay(chat(messages), seen, OPENED)).toEqual([]);
   });
 
   it('never plays the history the chat opened on', () => {
@@ -55,13 +73,13 @@ describe('effectsToPlay', () => {
     const seen = new Set(finishedEffects(history).map(({ callId }) => callId));
     const later = [...history, line('m2', [step('c2', { effect: 'bombs' })])];
 
-    expect(effectsToPlay(later, seen, OPENED)).toEqual(['bombs']);
+    expect(effectsToPlay(chat(later), seen, OPENED)).toEqual(['bombs']);
   });
 
   it('waits for a running call to end, and skips a refused or unknown one', () => {
     const seen = new Set<string>();
     const running = [line('m1', [step('c1', { effect: 'snow' }, { output: null })])];
-    expect(effectsToPlay(running, seen, OPENED)).toEqual([]);
+    expect(effectsToPlay(chat(running), seen, OPENED)).toEqual([]);
 
     const ended = [
       line('m1', [
@@ -70,13 +88,13 @@ describe('effectsToPlay', () => {
         step('c3', { effect: 'lasers' }),
       ]),
     ];
-    expect(effectsToPlay(ended, seen, OPENED)).toEqual(['snow']);
+    expect(effectsToPlay(chat(ended), seen, OPENED)).toEqual(['snow']);
   });
 
   it('never plays an older page read by scrolling up', () => {
     const old = [line('m0', [step('c0', { effect: 'stars' })], OPENED - EFFECT_FRESH_MS - 1)];
 
-    expect(effectsToPlay(old, new Set(), OPENED)).toEqual([]);
+    expect(effectsToPlay(chat(old), new Set(), OPENED)).toEqual([]);
   });
 });
 
@@ -89,5 +107,26 @@ describe('an effect', () => {
     }
 
     expect(particles).toEqual([]);
+  });
+
+  it('never plays a call from a turn that ended before the chat opened, read after a stale cache', () => {
+    const stale = [line('m1', [])];
+    const seen = new Set(finishedEffects(stale).map(({ callId }) => callId));
+    const refreshed = [line('m1', [step('c1', { effect: 'rocket' })], OPENED - 30_000)];
+
+    expect(effectsToPlay(chat(refreshed, [turn('turn-1', OPENED - 5_000)]), seen, OPENED)).toEqual(
+      [],
+    );
+  });
+
+  it('plays a call from a turn that was still running when the chat opened', () => {
+    const lines = [line('m1', [step('c1', { effect: 'money' })], OPENED - 30_000)];
+
+    expect(effectsToPlay(chat(lines, [turn('turn-1', OPENED + 2_000)]), new Set(), OPENED)).toEqual(
+      ['money'],
+    );
+    expect(effectsToPlay(chat(lines, [turn('turn-1', null)]), new Set(), OPENED)).toEqual([
+      'money',
+    ]);
   });
 });

@@ -79,7 +79,7 @@ export function BotTranscript({
   const react = useReactToBotMessage();
   const navigate = useNavigate();
   const toolCallsShown = useToolCallsShownInChat();
-  useChatEffects(botId, conversation.messages);
+  useChatEffects(botId, conversation);
   const all = chatTurns(conversation);
   const blocks = visibleTurns(all, toolCallsShown);
   // The approved calls still running, each held under the turn its yes opened.
