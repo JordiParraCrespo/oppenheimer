@@ -64,6 +64,13 @@ export interface WorkSessionMeasure {
   unpricedTokens: number;
 }
 
+/** A session on a task, with the milestone the task is on now. */
+export interface WorkSessionLink {
+  taskId: string;
+  sessionId: string;
+  milestoneId: string | null;
+}
+
 export interface DurationSummary {
   medianHours: number | null;
   p75Hours: number | null;
@@ -88,6 +95,8 @@ export interface WorkStint {
   hours: number;
   /** The day it left, in the reader's zone. */
   leftDay: string;
+  /** Where the task was filed when it left. */
+  projectId: string;
 }
 
 /** Rows by a key, each group in the order the rows came in. */
@@ -252,7 +261,12 @@ export function stintsOf(events: readonly WorkEvent[]): WorkStint[] {
   const close = (left: TaskStatus | null, event: WorkEvent) => {
     const closed = stageOf(left ?? stage);
     if (since !== null && closed !== null) {
-      out.push({ stage: closed, hours: (event.at - since) / HOUR_MS, leftDay: event.day });
+      out.push({
+        stage: closed,
+        hours: (event.at - since) / HOUR_MS,
+        leftDay: event.day,
+        projectId: event.projectId,
+      });
     }
   };
   for (const event of events) {
@@ -296,7 +310,7 @@ export interface WorkStageWeek {
 
 /** The median wait per column for each week, by the week the spell ended in. */
 export function stageWeeks(
-  stints: readonly WorkStint[],
+  stints: readonly Pick<WorkStint, 'stage' | 'hours' | 'leftDay'>[],
   weeks: readonly string[],
 ): WorkStageWeek[] {
   return weeks.map((weekStart) => {
@@ -506,7 +520,11 @@ export interface WorkSources {
   days: readonly string[];
   weeks: readonly string[];
   projectId: string | null;
-  /** Every event of each task followed, oldest first, up to the range's end. */
+  /**
+   * Every event of each task followed, oldest first, up to the range's end,
+   * then its first reschedule and first focus move after it, which say what
+   * those fields held in the range and count as nothing that happened in it.
+   */
   events: ReadonlyMap<string, readonly WorkEvent[]>;
   tasks: ReadonlyMap<string, WorkTask>;
   /** Milestone retargets in the range: where each was filed. */
@@ -515,8 +533,11 @@ export interface WorkSources {
   /** Tasks completed per milestone over the last four weeks. */
   pace: ReadonlyMap<string, number>;
   sessions: ReadonlyMap<string, WorkSessionMeasure>;
-  /** The sessions on each task. */
-  sessionsOfTask: ReadonlyMap<string, readonly string[]>;
+  /**
+   * The tasks of each session measured, whether or not the task had Plan
+   * activity in the range: a session's cost counts toward its tasks' milestones.
+   */
+  sessionLinks: readonly WorkSessionLink[];
   measuredFrom: string | null;
   blockedNow: number;
 }
@@ -567,9 +588,7 @@ export function workReport(sources: WorkSources): WorkReport {
     const task = sources.tasks.get(taskId);
     completions.push(...completionsOf(log, task, inRange).filter((c) => inProject(c.projectId)));
     stints.push(
-      ...stintsOf(log).filter(
-        (stint) => inRange(stint.leftDay) && inProject(projectAtDay(log, stint.leftDay)),
-      ),
+      ...stintsOf(log).filter((stint) => inRange(stint.leftDay) && inProject(stint.projectId)),
     );
     for (const event of log) {
       if (!inRange(event.day) || !inProject(event.projectId)) continue;
@@ -591,7 +610,9 @@ export function workReport(sources: WorkSources): WorkReport {
   const withDue = completions.filter((completion) => isOnTime(completion) !== null);
   const completedTasks = new Set(completions.map((completion) => completion.taskId));
   const completedSessions = new Set(
-    [...completedTasks].flatMap((taskId) => sources.sessionsOfTask.get(taskId) ?? []),
+    sources.sessionLinks
+      .filter((link) => completedTasks.has(link.taskId))
+      .map((link) => link.sessionId),
   );
   const completedCost = costOfSessions(
     [...completedSessions].map((id) => sources.sessions.get(id)),
@@ -613,11 +634,10 @@ export function workReport(sources: WorkSources): WorkReport {
       .filter(inProject),
   );
   const sessionsOfMilestone = new Map<string, Set<string>>();
-  for (const [taskId, sessionIds] of sources.sessionsOfTask) {
-    const milestoneId = sources.tasks.get(taskId)?.milestoneId;
+  for (const { sessionId, milestoneId } of sources.sessionLinks) {
     if (!milestoneId) continue;
     const set = sessionsOfMilestone.get(milestoneId) ?? new Set<string>();
-    for (const id of sessionIds) set.add(id);
+    set.add(sessionId);
     sessionsOfMilestone.set(milestoneId, set);
   }
   const milestoneRows = rows(
@@ -689,11 +709,6 @@ function cycleHoursOf(completions: readonly WorkCompletion[]): number[] {
   return completions.flatMap((completion) =>
     completion.cycleHours === null ? [] : [completion.cycleHours],
   );
-}
-
-function projectAtDay(log: readonly WorkEvent[], day: string): string {
-  const before = log.filter((event) => event.day <= day);
-  return (before.at(-1) ?? log[0])?.projectId ?? '';
 }
 
 function bump(values: number[], index: number | undefined): void {
