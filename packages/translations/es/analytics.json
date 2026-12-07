@@ -5,7 +5,8 @@
     "work": "Trabajo",
     "sessions": "Sesiones",
     "ai": "IA",
-    "github": "GitHub"
+    "github": "GitHub",
+    "bots": "Bots"
   },
   "rangeLabel": "Periodo",
   "ranges": {
@@ -310,6 +311,159 @@
       "deletedMilestone": "Hito eliminado",
       "noProjects": "Ningún proyecto se movió en estos días.",
       "noMilestones": "Ningún hito se movió en estos días."
+    }
+  },
+  "bots": {
+    "loadFailed": "No se pudieron cargar las cifras de los bots.",
+    "periodNote": "Contado desde el registro de los bots, que vaciar un chat no borra.",
+    "noBots": {
+      "title": "Aún no hay bots",
+      "description": "Un bot trabaja para ti por su cuenta: responde en Telegram, WhatsApp o Slack, ejecuta rutinas mientras no estás y mantiene sus objetivos en marcha. Lo que hace, lo que cuesta y cuántas veces te necesita aparece aquí.",
+      "create": "Nuevo bot",
+      "creating": "Creando…",
+      "createFailed": "No se pudo crear el bot. Inténtalo de nuevo."
+    },
+    "empty": {
+      "title": "Nada de tus bots en este periodo",
+      "description": "No terminó ningún turno, no se pidió ninguna tarjeta y no se ejecutó ninguna automatización. Elige un periodo más largo para ver trabajo anterior."
+    },
+    "cards": {
+      "turns": "Turnos",
+      "turnsDetail": "{{cancelled}} cancelados, {{failed}} fallidos",
+      "endedWell": "Terminaron bien",
+      "endedWellDetail_one": "Completados, de {{count}} turno terminado",
+      "endedWellDetail_other": "Completados, de {{count}} turnos terminados",
+      "endedWellNone": "Ningún turno terminó",
+      "cost": "Coste a precios de API",
+      "costDetail": "{{tokens}} tokens",
+      "costUnpricedDetail": "{{tokens}} tokens, {{unpriced}} sin precio",
+      "noPrice": "Sin precio",
+      "approvals": "Aprobaciones pedidas",
+      "approvalsDetail": "{{approved}} aprobadas, {{questions}} preguntas y formularios",
+      "decide": "Mediana para decidir",
+      "decideDetail_one": "p75 {{value}}, {{count}} tarjeta decidida",
+      "decideDetail_other": "p75 {{value}}, {{count}} tarjetas decididas",
+      "decideNone": "Nada decidido",
+      "decideNoneDetail": "Cuenta cuando respondes una tarjeta",
+      "goals": "Objetivos cumplidos",
+      "goalsDetail_one": "De {{count}} objetivo terminado",
+      "goalsDetail_other": "De {{count}} objetivos terminados",
+      "goalsNone": "Ningún objetivo terminó",
+      "runs": "Ejecuciones de automatizaciones",
+      "runsDetail": "{{skipped}} omitidas, {{failed}} fallidas",
+      "artifacts": "Artefactos creados",
+      "artifactsDetail": "Los que se conservan; los borrados no cuentan"
+    },
+    "woke": {
+      "title": "Por qué despertaron",
+      "note": "Todo salvo tus mensajes, decisiones y canales se ejecutó sin que lo pidieras en ese momento.",
+      "origins": {
+        "message": "Tu mensaje",
+        "approval": "Tu decisión",
+        "question": "Tu respuesta",
+        "routine": "Rutina",
+        "subscription": "Suscripción",
+        "goal": "Objetivo",
+        "loop": "Bucle",
+        "telegram": "Telegram",
+        "whatsapp": "WhatsApp",
+        "slack": "Slack",
+        "github": "GitHub",
+        "check_back": "Revisión pendiente"
+      },
+      "none": "Ningún turno de bot terminó en este periodo."
+    },
+    "endings": {
+      "title": "Cómo terminan los turnos",
+      "completed": "Completados",
+      "cancelled": "Cancelados",
+      "failedAs": "Fallidos: {{reason}}",
+      "turns_one": "{{count}} turno",
+      "turns_other": "{{count}} turnos",
+      "reasons": {
+        "rate_limit": "límite de frecuencia",
+        "usage_limit": "límite de uso",
+        "credential": "credencial",
+        "refused": "rechazado",
+        "unavailable": "proveedor no disponible",
+        "context": "contexto lleno",
+        "time_limit": "límite de tiempo",
+        "step_limit": "límite de pasos",
+        "stalled": "detenido",
+        "loop": "bucle",
+        "interrupted": "interrumpido",
+        "storage": "no se pudo guardar",
+        "other": "otro"
+      },
+      "fixes": {
+        "rate_limit": "El proveedor pidió esperar. Se pasa; envíalo de nuevo más tarde.",
+        "usage_limit": "La cuenta se quedó sin cuota o crédito. Recárgala o espera a que el plan se renueve.",
+        "credential": "Se rechazó la clave o el inicio de sesión. Vuelve a conectar la cuenta en los ajustes del bot.",
+        "refused": "El proveedor rechazó la petición. Reformúlala o elige otro modelo.",
+        "unavailable": "El proveedor estaba caído o saturado. Se pasa; envíalo de nuevo.",
+        "context": "La conversación superó la ventana del modelo. Vacía el chat o envía menos de una vez.",
+        "time_limit": "El turno superó su tiempo. Los turnos antiguos tenían un límite; los nuevos no.",
+        "step_limit": "El turno superó sus idas y vueltas con el modelo. Los turnos antiguos tenían un límite; los nuevos no.",
+        "stalled": "El modelo dejó de responder sin ninguna herramienta en marcha. Suele pasarse; envíalo de nuevo.",
+        "loop": "El bot repetía llamadas que no cambiaban nada. Acota lo que pediste.",
+        "interrupted": "El proceso que lo ejecutaba se detuvo. Envíalo de nuevo.",
+        "storage": "No pudimos guardar lo que hizo el turno. Envíalo de nuevo.",
+        "other": "Sin causa conocida. La línea del turno en el chat da más detalle."
+      },
+      "none": "Ningún turno de bot terminó en este periodo."
+    },
+    "waiting": {
+      "title": "Esperando por ti",
+      "meta": "Mediana {{median}}, p75 {{p75}}",
+      "asked_one": "{{count}} pedida",
+      "asked_other": "{{count}} pedidas",
+      "detail": "{{approved}} aprobadas · mediana {{median}}, p75 {{p75}}",
+      "answeredDetail": "{{decided}} respondidas · mediana {{median}}, p75 {{p75}}",
+      "notDecided": "sin decidir",
+      "unnamedBot": "Bot no encontrado",
+      "candidate": "Aprobada siempre: candidata a automática.",
+      "permissions": "Abrir sus permisos",
+      "none": "Ningún bot te preguntó nada en este periodo."
+    },
+    "runs": {
+      "title": "Automatizaciones",
+      "dispatched": "Lanzadas",
+      "skipped": "Omitidas",
+      "failed": "Fallidas",
+      "note": "Las ejecuciones de todas las automatizaciones: las que despiertan a un bot y las que inician una sesión. Las de sesión también aparecen en Sesiones.",
+      "detail": "{{dispatched}} lanzadas, {{skipped}} omitidas, {{failed}} fallidas",
+      "botTarget": "Despierta a un bot",
+      "sessionTarget": "Inicia una sesión",
+      "deleted": "Borrada",
+      "none": "Ninguna automatización se ejecutó en este periodo.",
+      "skips": {
+        "paused": "en pausa",
+        "deleted": "borrada",
+        "own_event": "evento propio",
+        "own_session_event": "evento de su propia sesión",
+        "automation_rate_limited": "su límite por hora",
+        "workspace_rate_limited": "el límite por hora del espacio",
+        "overlapping": "otra ejecución en marcha",
+        "missed": "franja perdida",
+        "not_launchable": "no pudo iniciarse",
+        "agent_unavailable": "agente no instalado en el host",
+        "unattended": "dueño ausente",
+        "idle": "nada nuevo",
+        "slack_access": "sin acceso a Slack",
+        "expired": "demasiado tarde"
+      },
+      "skipCount": "{{reason}} {{count}}"
+    },
+    "breakdown": {
+      "title": "Por bot",
+      "turns_one": "{{count}} turno",
+      "turns_other": "{{count}} turnos",
+      "detail": "{{endedWell}} terminaron bien · {{tokens}} tokens · {{cost}} · {{tools}} llamadas a herramientas · {{asked}} pedidas · mediana por turno {{median}}, p75 {{p75}}",
+      "noEnded": "ninguno terminó",
+      "noCost": "sin precio",
+      "noTime": "sin medir",
+      "unnamedBot": "Bot no encontrado",
+      "none": "Ningún bot gastó nada en este periodo."
     }
   }
 }

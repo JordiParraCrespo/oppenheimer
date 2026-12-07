@@ -39,7 +39,7 @@ export const analyticsSessionsSearchSchema = z.object({
 });
 
 /** Analytics' tabs, in the order the strip draws them; each is a route. */
-export const ANALYTICS_TABS = ['work', 'sessions', 'ai', 'github'] as const;
+export const ANALYTICS_TABS = ['work', 'sessions', 'ai', 'github', 'bots'] as const;
 export type AnalyticsTab = (typeof ANALYTICS_TABS)[number];
 
 /** The tabs whose rows belong to no project: a bot works for the workspace, not a project. */
