@@ -1,6 +1,6 @@
 ---
 title: Analytics
-description: The Analytics rail item and its tabs, which share one range (today, 7, 30 or 90 days) and one project; the Work tab (tasks, milestones and the To do list), the Sessions tab (how long your agents worked and waited on you, how fast you answered, starts, restarts, where sessions ran, and each session, task and project), and what it does not measure yet; the AI tab (time, tokens, models, cost and tools); and where the GitHub tab is described.
+description: The Analytics rail item and its tabs, which share one range (today, 7, 30 or 90 days) and one project; the Work tab (tasks, milestones and the To do list), the Sessions tab (how long your agents worked and waited on you, how fast you answered, starts, restarts, where sessions ran, and each session, task and project), and what it does not measure yet; the AI tab (time, tokens and cost of sessions and bots by source, efficiency, and its Models, Tools and Limits pages); and where the GitHub tab is described.
 sidebar_position: 20
 ---
 
@@ -57,7 +57,33 @@ What the tab does not measure yet:
 
 ## AI
 
-The **AI** tab shows what your agents spent: attended and open time per day, tokens per day by model, each model's share and its cost at API prices, the tools they called, messages by hour, and a year of activity. Its table groups by project, task or session.
+The **AI** tab answers what the AI costs you. It counts the agents in your sessions and your bots together, and splits every figure by where it came from. It has four pages, listed under **AI** in the sidebar; each keeps the range and the project.
+
+When you pick a project, the bots are left out, since a bot works for the workspace and has no project, and the page says so.
+
+### Overview
+
+- **Tiles**: your attended and open time, tokens, cost at API prices, the weekly limit and 5-hour window you used, messages and tool calls. Tokens, cost and tool calls total the sessions and the bots and show each under the figure. Messages are the sessions' model responses; the bots' chat messages are shown beside them, never added, because they are not the same thing.
+- **Cost by source**: the cost per day of the sessions and of the bots.
+- **Efficiency**: the cache hit rate (cache reads as a share of all input, sessions and bots apart), the tokens a session's model response read and wrote, cache included, and the bots' messages.
+- Then a year of activity, the busiest models and hour, time and tokens per day, the tools (a bot's tool is marked as a bot's), and a table by project, task or session.
+
+A bot's cost is priced like a session's: its tokens are kept with its fresh input apart from its cache reads and writes, the way sessions count them, and they are read from the bots' own record, so clearing a bot's chat does not remove its spend.
+
+### Models
+
+Each model's tokens and cost per day, the cache hit rate per day of the three busiest models, and a row per model: who ran it (the session agents and how many bots), the sessions' and the bots' tokens apart, messages, cache hit rate and cost.
+
+### Tools
+
+Tool calls with the sessions and bots apart, how many failed, how many tools were used and how many are new against the range before. Then the calls per day by source, the MCP servers the agents called, the tools that grew or appeared, the failure rate by tool (tools with at least 5 calls and reported failures), and every tool against the range before. A bot's tools are its own and sit under no MCP server. An agent that does not say which calls failed shows "Failures not reported", not 0.
+
+### Limits
+
+The plan's weekly and 5-hour windows, as Claude Code and Codex report them while a session runs. The bots' readings are not kept, so they are not counted here, and a window belongs to an account, not a project, so the page shows every account whatever project is picked.
+
+- **Tiles**: the weekly limit used, this week's pace in points a day and where the week ends at that pace, the day it runs out at that pace ("Does not run out at this pace" when it lasts), and how many weeks and 5-hour windows reached 100%. When a figure cannot be read (no reading, no reset time from the agent, or the week reset after the last reading) the tile says why.
+- **Weekly window** and **5-hour window**: each account's use over the range as a curve, each drop to 0 a reset, with the resets, the windows that reached 100% and the day it is measured from listed under it.
 
 ## GitHub
 
