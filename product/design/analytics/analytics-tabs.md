@@ -464,6 +464,30 @@ figures carry no comparison with the period before. A share or time over
 nothing is drawn as unmeasured. A partial index on `work_session_event`'s
 `pull.watched` rows keeps the follow read off the rest of the log.
 
+As built (2026-12-07), slice 6, AI: four pages under `/analytics/ai`,
+Overview, Models, Tools and Limits, listed as rows indented under AI in
+Analytics' sidebar, each keeping the range and the project. `GET
+/v1/analytics` reads the bots' ledger through the bots-chat module's read
+port beside the sessions' meter: every spend total counts both sources and
+carries a `bySource` split, priced with the same `costOf` on fresh input,
+while time and the plan's share stay the sessions'. Since its totals hold
+the bots' spend, it now needs `bots:read` beside `sessions:read` and
+`tasks:read`, as `GET /v1/analytics/tools` does. A bot's chat messages are
+drawn beside the sessions' model responses, never added to them; tokens per
+message is a sessions-only figure that includes cache, and the cache hit
+rate is cache reads as a share of all input. With a project picked the bots
+are not read and each page says "Bots have no project: they are left out".
+Overview and Models share one request. Tools reads `GET
+/v1/analytics/tools` (calls and failures by day, per MCP server, per source,
+against the range before; a bot's tools under no MCP server). Limits reads
+`GET /v1/analytics/limits`, over the sessions' `plan_limit_sample` only and
+for every account whatever the project: curves with resets marked, the
+windows that reached 100%, and this week's pace with when it runs out at
+that pace ("Not this week" when it lasts, a stated reason when it cannot be
+measured). The charts draw no line where nothing was read: the design
+system's line and area charts gained gaps for that, so a window before its
+first reading, or a day a model took no input, is not drawn as 0.
+
 ## 9. Questions for the owner, with the default taken
 
 - **Which tab opens first?** Default: the last one you used, AI the first
