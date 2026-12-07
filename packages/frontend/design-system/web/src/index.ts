@@ -88,6 +88,7 @@ export {
   HourDial,
   LineChart,
   RingChart,
+  Sparkline,
   WeekBars,
 } from './components/charts';
 export type { ProposedPlanLabels, SubagentState } from './components/chat-cards';
@@ -418,6 +419,8 @@ export { Input, inputVariants } from './components/input';
 export type { JsonTreeAnnotate } from './components/json-tree';
 export { JsonTree } from './components/json-tree';
 export { Kbd } from './components/kbd';
+export type { KpiFamily } from './components/kpi-tile';
+export { KpiGrid, KpiTile, KpiTileSkeleton } from './components/kpi-tile';
 export { Launcher, LauncherHeading, LauncherItem } from './components/launcher';
 export { Link } from './components/link';
 export { MergePath } from './components/merge-path';

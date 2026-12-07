@@ -71,6 +71,7 @@ import {
 } from '../components/plan-stats-demos';
 import { ShareSection } from '../components/share-demos';
 import { NumberStepperDemo, PillGroupDemo, SwitchDemo } from '../components/control-demos';
+import { KpiTileDemo } from '../components/kpi-tile-demos';
 import { PullRequestAnalyticsDemo } from '../components/pr-analytics-demos';
 import { PullRequestDescriptionDemo, PullRequestQueueDemo } from '../components/pull-request-demos';
 import { DragPrimitivesDemo } from '../components/drag-demos';
@@ -1584,6 +1585,19 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
         bare
       >
         <PullRequestAnalyticsDemo />
+      </Spec>
+
+      <Spec
+        id="kpitiles"
+        title="KpiTile · Sparkline"
+        meta="kpi-tile.tsx · charts.tsx"
+        desc="Analytics' headline figures, a tile each, two a row on a phone and four on a wide screen. The head is a 16px icon and the label in the tile's accent, one chart tone per family of figure (time, spend, activity, outcomes, the plan's limits), drawn in the tone's ink so it reads in light and dark. Under it the figure in mono with a short muted unit, and on its right a Sparkline of its values over the range: a thin monotone line over a wash of the tone that fades out at the foot, a gap where a day was not measured, a dot for a value alone, a flat line on the floor for a range of zeros. Where the tile is too narrow for both, the sparkline drops under the figure. A figure nothing measured says so and draws no sparkline. KpiTileSkeleton holds the tile's head and its sparkline's place while the figures load."
+        code={`<KpiGrid>
+  <KpiTile family="time" icon={<Clock />} label="Attended" value="42h 10m" unit="total" series={attendedByDay} />
+  <KpiTile family="spend" icon={<DollarSign />} label="Cost" value="No price" detail="No model has a price." />
+</KpiGrid>`}
+      >
+        <KpiTileDemo />
       </Spec>
 
       <GroupHead>Settings</GroupHead>
