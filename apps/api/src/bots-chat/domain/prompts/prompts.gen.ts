@@ -269,6 +269,10 @@ export type PromptId =
   | "core/tools-check-back.list-follow-ups-next"
   | "core/tools-check-back.list-follow-ups-ended"
   | "core/tools-check-back.list-follow-ups-evidence"
+  | "core/tools-effects.play-effect"
+  | "core/tools-effects.play-effect-effect"
+  | "core/tools-effects.played"
+  | "core/tools-effects.effects-spent"
   | "core/tools-forms.ask-form"
   | "core/tools-forms.title"
   | "core/tools-forms.description"
@@ -1619,6 +1623,9 @@ export interface PromptSlots {
   "core/tools-check-back.list-follow-ups-next": { next: string; deadline: string };
   "core/tools-check-back.list-follow-ups-ended": { endedAt: string };
   "core/tools-check-back.list-follow-ups-evidence": { evidence: string };
+  "core/tools-effects.play-effect": { effectsPerTurn: string };
+  "core/tools-effects.played": { effect: string };
+  "core/tools-effects.effects-spent": { effectsPerTurn: string };
   "core/tools-forms.ask-form": { fieldsMin: string; fieldsMax: string };
   "core/tools-forms.field-options": { optionsMin: string; optionsMax: string };
   "core/tools-forms.asked-form": { fields: string };
@@ -2428,6 +2435,10 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "core/tools-check-back.list-follow-ups-next": "Next check {{next}}, stops {{deadline}}.",
   "core/tools-check-back.list-follow-ups-ended": "Ended {{endedAt}}.",
   "core/tools-check-back.list-follow-ups-evidence": "Evidence: {{evidence}}",
+  "core/tools-effects.play-effect": "Plays an effect over the person's chat, once, for a moment: `confetti` or `fireworks` to celebrate (a deploy went out, tests went green, a goal was met), `balloons` or `stars` for a happy moment, `hearts` for thanks or warmth, `snow` for a winter or calm mood, `bombs` for a playful drama (something blew up, or the person asks you to blow something up). Use it when the person asks for one, or now and then, unasked, when something worth celebrating happens in the conversation; never on every reply, and never when the news is bad. It is only for fun: it changes nothing, and it does not replace your reply. Up to {{effectsPerTurn}} effects a turn.",
+  "core/tools-effects.play-effect-effect": "Which effect to play.",
+  "core/tools-effects.played": "Played {{effect}} for the person. Carry on with your reply; no need to mention it unless it adds something.",
+  "core/tools-effects.effects-spent": "Not played: this turn has already played {{effectsPerTurn}} effects, the most one turn may. Carry on with your reply.",
   "core/tools-forms.ask-form": "Asks the person to fill a form on a card in the chat (a title, what it is for, {{fieldsMin}} to {{fieldsMax}} fields) and ends your turn; what they send opens your next one, each value under its field's id. Use it when you need several values from them at once, most of all values they type (a name, an address, a number, a date, a few lines of text): one form instead of a string of questions. For one choice among a few likely answers, use ask_user instead. Do not use it for a yes to an action: the actions that need one ask on their own. Ask only for what you cannot find yourself, mark a field required only when you cannot go on without it, and fill a default when you can guess well. One card waits at a time, a form, questions or an approval.",
   "core/tools-forms.title": "What the form is for, in a few words (\"Release details\").",
   "core/tools-forms.description": "One or two sentences under the title: why you ask, and what you will do with it.",

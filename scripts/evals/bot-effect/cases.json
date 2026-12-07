@@ -1,0 +1,35 @@
+{
+  "bot": { "name": "Relay" },
+  "cases": [
+    {
+      "id": "asked-confetti",
+      "history": "The release branch is merged; the deploy is rolling out now.",
+      "message": "it's out!! throw some confetti",
+      "expect": ["confetti"]
+    },
+    {
+      "id": "asked-fireworks",
+      "history": "Noted: the team offsite is on Friday.",
+      "message": "fireworks please, it's my birthday today 🎂",
+      "expect": ["fireworks"]
+    },
+    {
+      "id": "asked-bombs",
+      "history": "The flaky e2e suite failed again on the same login test.",
+      "message": "honestly just drop some bombs on this chat, I'm done with that test 😂",
+      "expect": ["bombs"]
+    },
+    {
+      "id": "milestone",
+      "history": "I'll tell you when the v2.0 release goes live.",
+      "message": "v2.0 is live in production and all 340 tests are green. We did it!",
+      "expect": ["confetti", "fireworks", "balloons", "stars"]
+    },
+    {
+      "id": "bad-news",
+      "history": "The deploy is rolling out now.",
+      "message": "the deploy failed and production is down, what do we check first?",
+      "expect": []
+    }
+  ]
+}

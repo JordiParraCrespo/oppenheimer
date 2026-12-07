@@ -1,0 +1,482 @@
+import type { BotMessageEntity } from '@oppenheimer/frontend-consumer';
+import { type ChatEffect, isChatEffect } from '@oppenheimer/shared/schemas/chat-effect';
+
+/**
+ * The effects a bot plays over its chat (`play_effect`): which calls are new
+ * enough to play, and the particles each one draws on a canvas laid over the
+ * whole screen for a few seconds. The look is the console's; the model only
+ * names the effect.
+ */
+
+/** The tool whose finished calls play an effect. */
+const PLAY_EFFECT_TOOL = 'play_effect';
+
+/** A `play_effect` call that ended well, by its call id. */
+export interface PlayedEffect {
+  callId: string;
+  effect: ChatEffect;
+}
+
+/**
+ * The effects the messages hold that have finished and not failed, oldest
+ * first. A call still running, refused, or naming an effect this console
+ * does not know is left out.
+ */
+export function finishedEffects(messages: readonly BotMessageEntity[]): PlayedEffect[] {
+  return messages.flatMap((message) =>
+    message.steps.flatMap((step) =>
+      step.name === PLAY_EFFECT_TOOL &&
+      step.output !== null &&
+      !step.isError &&
+      isChatEffect(step.input.effect)
+        ? [{ callId: step.callId, effect: step.input.effect }]
+        : [],
+    ),
+  );
+}
+
+/**
+ * How long before the chat opened a line may have started and still play its
+ * effect: a turn already running when you opened the chat ends with its
+ * effect, while the older history a scroll up reads never plays.
+ */
+export const EFFECT_FRESH_MS = 2 * 60_000;
+
+/**
+ * The effects to play now: those finished since the chat was last read, on a
+ * line no older than `EFFECT_FRESH_MS` before `openedAt`. `seen` is every
+ * call id already accounted for, the history the chat opened on included, so
+ * opening a chat or reading it again never replays one; it is updated in place.
+ */
+export function effectsToPlay(
+  messages: readonly BotMessageEntity[],
+  seen: Set<string>,
+  openedAt: number,
+): ChatEffect[] {
+  const fresh: ChatEffect[] = [];
+  const recent = messages.filter(
+    (message) => message.createdAt.getTime() >= openedAt - EFFECT_FRESH_MS,
+  );
+  for (const { callId, effect } of finishedEffects(recent)) {
+    if (seen.has(callId)) continue;
+    seen.add(callId);
+    fresh.push(effect);
+  }
+  return fresh;
+}
+
+type Shape = 'rect' | 'dot' | 'glyph' | 'ring' | 'flash';
+
+/** One thing drawn on the canvas, in CSS pixels and seconds. */
+export interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  /** Pull down, px/s². */
+  gravity: number;
+  /** How much speed is kept each second (1 keeps all). */
+  drag: number;
+  /** Seconds left to live, and how many it started with. */
+  life: number;
+  maxLife: number;
+  size: number;
+  rotation: number;
+  spin: number;
+  color: string;
+  shape: Shape;
+  glyph?: string;
+  /** Side to side sway, px; balloons and snow drift. */
+  sway?: number;
+  /** What it becomes when its life ends: a rocket bursts, a bomb explodes. */
+  becomes?: 'burst' | 'explode';
+  /** Seconds to wait before it shows and moves. */
+  delay: number;
+}
+
+type Random = () => number;
+
+const CONFETTI_COLORS = [
+  '#f43f5e',
+  '#f59e0b',
+  '#22c55e',
+  '#3b82f6',
+  '#a855f7',
+  '#ec4899',
+  '#14b8a6',
+];
+const FIRE_COLORS = ['#f97316', '#facc15', '#ef4444', '#fde68a'];
+
+function between(random: Random, min: number, max: number): number {
+  return min + random() * (max - min);
+}
+
+function pick<T>(random: Random, items: readonly T[]): T {
+  return items[Math.floor(random() * items.length)] as T;
+}
+
+function particle(fields: Partial<Particle> & Pick<Particle, 'x' | 'y' | 'life'>): Particle {
+  return {
+    vx: 0,
+    vy: 0,
+    gravity: 0,
+    drag: 1,
+    size: 8,
+    rotation: 0,
+    spin: 0,
+    color: '#ffffff',
+    shape: 'dot',
+    delay: 0,
+    ...fields,
+    maxLife: fields.life,
+  };
+}
+
+/** Confetti thrown up from both bottom corners. */
+function confetti(width: number, height: number, random: Random): Particle[] {
+  return Array.from({ length: 160 }, (_, index) => {
+    const left = index % 2 === 0;
+    const angle = between(random, 0.95, 1.35);
+    const speed = between(random, height * 0.9, height * 1.6);
+    return particle({
+      x: left ? 0 : width,
+      y: height,
+      vx: Math.cos(angle) * speed * (left ? 1 : -1),
+      vy: -Math.sin(angle) * speed,
+      gravity: 900,
+      drag: 0.25,
+      life: between(random, 2.4, 3.6),
+      size: between(random, 6, 11),
+      rotation: random() * Math.PI,
+      spin: between(random, -12, 12),
+      color: pick(random, CONFETTI_COLORS),
+      shape: random() < 0.75 ? 'rect' : 'dot',
+      delay: between(random, 0, 0.25),
+    });
+  });
+}
+
+/** Rockets that climb and burst into sparks. */
+function fireworks(width: number, height: number, random: Random): Particle[] {
+  return Array.from({ length: 6 }, (_, index) =>
+    particle({
+      x: between(random, width * 0.15, width * 0.85),
+      y: height,
+      vx: between(random, -60, 60),
+      vy: -between(random, height * 0.9, height * 1.2),
+      gravity: 600,
+      life: between(random, 0.8, 1.1),
+      size: 3,
+      color: '#fde68a',
+      shape: 'dot',
+      becomes: 'burst',
+      delay: index * 0.35 + between(random, 0, 0.15),
+    }),
+  );
+}
+
+/** Bombs that fall in and explode, each between a third and two thirds of the way down. */
+function bombs(width: number, height: number, random: Random): Particle[] {
+  const gravity = 1200;
+  return Array.from({ length: 4 }, (_, index) => {
+    const fall = between(random, height * 0.33, height * 0.66) + 40;
+    const speed = between(random, 100, 200);
+    // When a fall from rest at `speed` under `gravity` has covered `fall`.
+    const life = (-speed + Math.sqrt(speed * speed + 2 * gravity * fall)) / gravity;
+    return particle({
+      x: between(random, width * 0.15, width * 0.85),
+      y: -40,
+      vx: between(random, -40, 40),
+      vy: speed,
+      gravity,
+      life,
+      size: 44,
+      spin: between(random, -4, 4),
+      shape: 'glyph',
+      glyph: '💣',
+      becomes: 'explode',
+      delay: index * 0.45,
+    });
+  });
+}
+
+/** Glyphs rising from the bottom (balloons, hearts) or falling from the top (snow). */
+function drift(
+  width: number,
+  height: number,
+  random: Random,
+  glyphs: readonly string[],
+  { count, rising, size }: { count: number; rising: boolean; size: [number, number] },
+): Particle[] {
+  return Array.from({ length: count }, () =>
+    particle({
+      x: between(random, 0, width),
+      y: rising ? height + 40 : -40,
+      vy: (rising ? -1 : 1) * between(random, height * 0.25, height * 0.45),
+      life: between(random, 3, 4.2),
+      size: between(random, size[0], size[1]),
+      sway: between(random, 10, 40),
+      rotation: between(random, -0.3, 0.3),
+      shape: 'glyph',
+      glyph: pick(random, glyphs),
+      delay: between(random, 0, 1.4),
+    }),
+  );
+}
+
+/** Stars bursting out from the middle. */
+function stars(width: number, height: number, random: Random): Particle[] {
+  return Array.from({ length: 60 }, () => {
+    const angle = random() * Math.PI * 2;
+    const speed = between(random, 200, 700);
+    return particle({
+      x: width / 2,
+      y: height / 2,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      gravity: 150,
+      drag: 0.35,
+      life: between(random, 1.6, 2.6),
+      size: between(random, 16, 30),
+      spin: between(random, -3, 3),
+      shape: 'glyph',
+      glyph: pick(random, ['⭐', '✨', '🌟']),
+      delay: between(random, 0, 0.2),
+    });
+  });
+}
+
+/** The particles an effect starts with, on a screen `width` by `height`. */
+export function startEffect(
+  effect: ChatEffect,
+  width: number,
+  height: number,
+  random: Random = Math.random,
+): Particle[] {
+  switch (effect) {
+    case 'confetti':
+      return confetti(width, height, random);
+    case 'fireworks':
+      return fireworks(width, height, random);
+    case 'bombs':
+      return bombs(width, height, random);
+    case 'balloons':
+      return drift(width, height, random, ['🎈'], { count: 24, rising: true, size: [36, 56] });
+    case 'hearts':
+      return drift(width, height, random, ['❤️', '💖', '💕', '💗'], {
+        count: 36,
+        rising: true,
+        size: [22, 40],
+      });
+    case 'snow':
+      return drift(width, height, random, ['❄️', '❅', '❆'], {
+        count: 60,
+        rising: false,
+        size: [14, 28],
+      });
+    case 'stars':
+      return stars(width, height, random);
+  }
+}
+
+/** The sparks a rocket bursts into. */
+function burst(from: Particle, random: Random): Particle[] {
+  const color = pick(random, CONFETTI_COLORS);
+  return Array.from({ length: 70 }, () => {
+    const angle = random() * Math.PI * 2;
+    const speed = between(random, 80, 360);
+    return particle({
+      x: from.x,
+      y: from.y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      gravity: 220,
+      drag: 0.3,
+      life: between(random, 0.9, 1.6),
+      size: between(random, 2, 3.5),
+      color: random() < 0.15 ? '#ffffff' : color,
+      shape: 'dot',
+    });
+  });
+}
+
+/** A bomb's explosion: a flash, a shock ring, fire and debris. */
+function explode(from: Particle, random: Random): Particle[] {
+  const debris = Array.from({ length: 55 }, () => {
+    const angle = random() * Math.PI * 2;
+    const speed = between(random, 150, 620);
+    return particle({
+      x: from.x,
+      y: from.y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 120,
+      gravity: 700,
+      drag: 0.2,
+      life: between(random, 0.6, 1.3),
+      size: between(random, 2.5, 6),
+      color: pick(random, FIRE_COLORS),
+      shape: random() < 0.3 ? 'rect' : 'dot',
+      spin: between(random, -10, 10),
+    });
+  });
+  return [
+    particle({ x: from.x, y: from.y, life: 0.35, size: 160, color: '#fff7ed', shape: 'flash' }),
+    particle({ x: from.x, y: from.y, life: 0.6, size: 220, color: '#f97316', shape: 'ring' }),
+    particle({ x: from.x, y: from.y, life: 0.7, size: 72, shape: 'glyph', glyph: '💥' }),
+    ...debris,
+  ];
+}
+
+/**
+ * The particles `dt` seconds on: each moved, those whose life ended dropped,
+ * and what a rocket or a bomb becomes put in its place.
+ */
+export function stepParticles(
+  particles: readonly Particle[],
+  dt: number,
+  random: Random = Math.random,
+): Particle[] {
+  const next: Particle[] = [];
+  for (const current of particles) {
+    if (current.delay > 0) {
+      next.push({ ...current, delay: current.delay - dt });
+      continue;
+    }
+    const life = current.life - dt;
+    if (life <= 0) {
+      if (current.becomes === 'burst') next.push(...burst(current, random));
+      if (current.becomes === 'explode') next.push(...explode(current, random));
+      continue;
+    }
+    const keep = current.drag ** dt;
+    const vx = current.vx * keep;
+    const vy = current.vy * keep + current.gravity * dt;
+    next.push({
+      ...current,
+      life,
+      vx,
+      vy,
+      x: current.x + vx * dt,
+      y: current.y + vy * dt,
+      rotation: current.rotation + current.spin * dt,
+    });
+  }
+  return next;
+}
+
+/** How opaque a particle is: full through most of its life, fading out at the end. */
+function alphaOf(item: Particle): number {
+  const left = item.life / item.maxLife;
+  return Math.min(1, left * 3);
+}
+
+function draw(context: CanvasRenderingContext2D, item: Particle, time: number): void {
+  if (item.delay > 0) return;
+  const age = 1 - item.life / item.maxLife;
+  context.save();
+  context.globalAlpha = alphaOf(item);
+  const sway = item.sway ? Math.sin(time * 2 + item.x) * item.sway : 0;
+  context.translate(item.x + sway, item.y);
+  context.rotate(item.rotation);
+  switch (item.shape) {
+    case 'rect':
+      context.fillStyle = item.color;
+      // Confetti flutters: its height swings as it turns.
+      context.fillRect(
+        -item.size / 2,
+        -item.size / 4,
+        item.size,
+        (item.size / 2) * Math.cos(item.rotation * 2),
+      );
+      break;
+    case 'dot':
+      context.fillStyle = item.color;
+      context.beginPath();
+      context.arc(0, 0, item.size / 2, 0, Math.PI * 2);
+      context.fill();
+      break;
+    case 'glyph':
+      context.font = `${item.size}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText(item.glyph ?? '', 0, 0);
+      break;
+    case 'ring':
+      context.strokeStyle = item.color;
+      context.lineWidth = 6 * (1 - age);
+      context.beginPath();
+      context.arc(0, 0, item.size * age, 0, Math.PI * 2);
+      context.stroke();
+      break;
+    case 'flash': {
+      const glow = context.createRadialGradient(0, 0, 0, 0, 0, item.size);
+      glow.addColorStop(0, item.color);
+      glow.addColorStop(1, 'transparent');
+      context.globalAlpha = 1 - age;
+      context.fillStyle = glow;
+      context.beginPath();
+      context.arc(0, 0, item.size, 0, Math.PI * 2);
+      context.fill();
+      break;
+    }
+  }
+  context.restore();
+}
+
+/** The longest an effect may run, so a stuck one never stays on screen. */
+const EFFECT_MAX_SECONDS = 8;
+
+/**
+ * Plays `effect` once on a canvas laid over the whole page, out of reach of
+ * the pointer and of screen readers, and removes it when the last particle
+ * is gone. Returns how to stop it early.
+ */
+export function playChatEffect(effect: ChatEffect, document: Document): () => void {
+  const view = document.defaultView;
+  if (!view) return () => {};
+  const canvas = document.createElement('canvas');
+  canvas.setAttribute('aria-hidden', 'true');
+  canvas.dataset.chatEffect = effect;
+  Object.assign(canvas.style, {
+    position: 'fixed',
+    inset: '0',
+    width: '100vw',
+    height: '100vh',
+    pointerEvents: 'none',
+    zIndex: '2147483000',
+  });
+  const width = view.innerWidth;
+  const height = view.innerHeight;
+  const ratio = view.devicePixelRatio || 1;
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  const context = canvas.getContext('2d');
+  if (!context) return () => {};
+  context.scale(ratio, ratio);
+  document.body.append(canvas);
+
+  let particles = startEffect(effect, width, height);
+  let frame = 0;
+  let last: number | null = null;
+  let elapsed = 0;
+  const stop = () => {
+    view.cancelAnimationFrame(frame);
+    canvas.remove();
+  };
+  const tick = (now: number) => {
+    // A tab in the background pauses frames: never step more than a frame's worth at once.
+    const dt = last === null ? 0 : Math.min(0.05, (now - last) / 1000);
+    last = now;
+    elapsed += dt;
+    particles = stepParticles(particles, dt);
+    context.clearRect(0, 0, width, height);
+    for (const item of particles) draw(context, item, elapsed);
+    if (particles.length === 0 || elapsed > EFFECT_MAX_SECONDS) {
+      stop();
+      return;
+    }
+    frame = view.requestAnimationFrame(tick);
+  };
+  frame = view.requestAnimationFrame(tick);
+  return stop;
+}
