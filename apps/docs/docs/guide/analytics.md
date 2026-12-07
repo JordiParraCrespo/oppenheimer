@@ -42,7 +42,7 @@ Under the tiles:
 
 - **Agent time**: working, waiting on you and idle hours per day.
 - **Waiting on you**: the median and 75th percentile answer time per day, by the day the wait began, and the hour of the day you answer slowest once there are enough answers.
-- **Starts**: sessions started per day by who started them (you, an automation, a review or a bot), the failed starts, and the starts per agent.
+- **Starts**: sessions started per day (per week on 30 and 90 days) by who started them (you, an automation, a review or a bot), the failed starts, and the starts per agent.
 - **Where they run**: sessions by place (worktree, folder or cloud) and by host.
 - A table **by session, task or project**: waited on you first, then working time, how long it was open, your own attended time, its cost at API prices, restarts and pull requests followed. A session row opens the session. A session in two tasks counts in both.
 

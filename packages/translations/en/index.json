@@ -4743,6 +4743,9 @@
         "review": "Reviews",
         "bot": "Bots",
         "failed": "Failed",
+        "perDay": "Per day",
+        "perWeek": "Per week",
+        "weekOf": "Week of {{date}}",
         "agentDetail": "{{started}} started, {{failed}} failed"
       },
       "places": {
