@@ -7,31 +7,31 @@ import {
   PanelGrid,
 } from '@oppenheimer/design-system-web';
 import type { BotAnalytics } from '@oppenheimer/frontend-consumer';
-import { formatCalendarDay } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { shareOf } from '../lib/analytics-view';
+import { calendarBars } from '../lib/calendar-bars';
 
 /** The tones the origins take in the order they are drawn; past five they repeat. */
 const TONES = ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5'] as const;
 
 /**
- * Why the bots woke, day by day (your message, a routine, a goal, a channel…),
+ * Why the bots woke, by day or, past a fortnight, by week (your message, a routine, a goal, a channel…),
  * and how their turns ended: completed, cancelled, and failed by reason,
  * each reason with what fixes it.
  */
 export function BotsCharts({ data, locale }: { data: BotAnalytics; locale: string }) {
   const { t } = useTranslation();
-  const labels = data.days.map((day) => formatCalendarDay(day, locale));
   const series: ChartSeries[] = data.wokeByDay.map((row, i) => ({
     key: row.origin,
     label: t(`analytics.bots.woke.origins.${row.origin}`),
     tone: TONES[i % TONES.length] ?? 'chart-1',
   }));
-  const bars = data.days.map((day, i) => ({
-    key: day,
-    label: labels[i] ?? day,
-    values: Object.fromEntries(data.wokeByDay.map((row) => [row.origin, row.turns[i] ?? 0])),
-  }));
+  const { bars } = calendarBars(
+    data.days,
+    Object.fromEntries(data.wokeByDay.map((row) => [row.origin, row.turns])),
+    locale,
+    (date) => t('analytics.bots.weekOf', { date }),
+  );
   const ended = data.endings.reduce((sum, row) => sum + row.turns, 0);
 
   return (

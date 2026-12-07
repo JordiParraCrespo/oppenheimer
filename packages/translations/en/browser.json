@@ -5061,6 +5061,8 @@
         "asked_other": "{{count}} asked",
         "detail": "{{approved}} approved · median {{median}}, p75 {{p75}}",
         "answeredDetail": "{{decided}} answered · median {{median}}, p75 {{p75}}",
+        "detailUndecided": "{{approved}} approved · none decided by you",
+        "answeredUndecided": "{{decided}} answered · none decided by you",
         "notDecided": "not decided",
         "unnamedBot": "Bot not found",
         "candidate": "Approved every time: a candidate for auto.",
@@ -5106,7 +5108,8 @@
         "noTime": "not measured",
         "unnamedBot": "Bot not found",
         "none": "No bot spent anything in this range."
-      }
+      },
+      "weekOf": "Week of {{date}}"
     },
     "ai": {
       "pages": {

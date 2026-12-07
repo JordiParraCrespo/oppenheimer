@@ -9,20 +9,14 @@ import {
 } from '@oppenheimer/design-system-web';
 import { Wrench } from '@oppenheimer/design-system-web/icons';
 import { useSuspenseToolAnalytics } from '@oppenheimer/frontend-consumer/react';
-import {
-  calendarAxis,
-  dayOrWeekBars,
-  ErrorAlert,
-  formatCalendarDay,
-  formatPoints,
-  useLocale,
-} from '@oppenheimer/frontend-web';
+import { ErrorAlert, formatCalendarDay, formatPoints, useLocale } from '@oppenheimer/frontend-web';
 import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnalyticsTile } from '../components/analytics-tile';
 import { useToolAnalyticsQuery } from '../hooks/use-tool-analytics-query';
 import { percentOf } from '../lib/ai-figures';
 import { shareOf } from '../lib/analytics-view';
+import { calendarBars } from '../lib/calendar-bars';
 import { TOOL_FIGURES as FIGURES, sumByDay } from '../lib/kpi-figures';
 import { AiPageMeta } from './ai-page-meta';
 import { AiToolLists } from './ai-tool-lists';
@@ -47,23 +41,12 @@ export function AiTools() {
       ? [{ key: 'bots', label: t('analytics.ai.source.bots'), tone: 'chart-2' as const }]
       : []),
   ];
-  // A bar a day up to a fortnight, a bar a week past it, on the calendar axis.
   const bySource: Record<string, readonly number[]> = { sessions: data.callsByDay.sessions };
   if (data.callsByDay.bots) bySource.bots = data.callsByDay.bots;
-  const calls = dayOrWeekBars(data.days, bySource);
-  const axis = calendarAxis(
-    calls.bars.map((bar) => bar.start),
-    locale,
+  const calls = calendarBars(data.days, bySource, locale, (date) =>
+    t('analytics.ai.tools.weekOf', { date }),
   );
-  const bars = calls.bars.map((bar, i) => {
-    const date = formatCalendarDay(bar.start, locale);
-    return {
-      key: bar.start,
-      ...axis[i],
-      readoutLabel: calls.weekly ? t('analytics.ai.tools.weekOf', { date }) : date,
-      values: bar.values,
-    };
-  });
+  const bars = calls.bars;
   const callsTitle = t(
     calls.weekly ? 'analytics.ai.tools.callsTitleWeekly' : 'analytics.ai.tools.callsTitle',
   );
