@@ -1,5 +1,6 @@
 import type { BarDatum, ChartSeries, DataTone } from '@oppenheimer/design-system-web';
 import type {
+  CiFindingRelation,
   PullRequestAnalytics,
   PullRequestAnalyticsRange,
   PullRequestLane,
@@ -15,6 +16,17 @@ export const LANE_TONE: Record<PullRequestLane, DataTone> = {
   medium: 'chart-2',
   deep: 'chart-3',
 };
+
+export const RELATION_TONE: Record<CiFindingRelation, DataTone> = {
+  this_change: 'chart-1',
+  unrelated: 'chart-2',
+  unclear: 'chart-3',
+};
+
+/** A share the API gives as 0 to 1, as a whole percentage; null stays unmeasured. */
+export function percentOf(share: number | null): string | null {
+  return share === null ? null : `${Math.round(share * 100)}%`;
+}
 
 /** One bar per day: the day of the month, with the month under the first bar of each. */
 export function dayBars(

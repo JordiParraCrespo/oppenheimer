@@ -279,7 +279,72 @@
       "quarter": "Calculado con las pull requests cerradas más recientes: en estos 90 días se cerraron más de las que cabe leer de una vez."
     },
     "weekOf": "Semana del {{date}}",
-    "hoverWeek": "Pasa por una semana"
+    "hoverWeek": "Pasa por una semana",
+    "ci": {
+      "title": "Fallos de CI diagnosticados",
+      "meta": "Revisados por ti o por un bot, no cada ejecución en rojo",
+      "diagnosed": "Fallos diagnosticados",
+      "checks_one": "en {{count}} check",
+      "checks_other": "en {{count}} checks",
+      "checks_many": "en {{count}} checks",
+      "noneDiagnosed": "Ninguno en este periodo",
+      "flaky": "Diagnosticados como inestables",
+      "flakyOf": "{{flaky}} de {{diagnosed}} diagnosticados",
+      "flakyUnmeasured": "Nada diagnosticado que medir",
+      "byCheck": "Por check",
+      "checkFlaky_one": "{{count}} inestable",
+      "checkFlaky_other": "{{count}} inestables",
+      "checkFlaky_many": "{{count}} inestables",
+      "moreChecks_one": "Y {{count}} check más",
+      "moreChecks_other": "Y {{count}} checks más",
+      "moreChecks_many": "Y {{count}} checks más",
+      "relations": "Causa",
+      "relationsWord": "Diagnosticados",
+      "relation": {
+        "this_change": "El propio cambio",
+        "unrelated": "Ajena al cambio",
+        "unclear": "Sin aclarar"
+      },
+      "flake": {
+        "flake": "Inestable",
+        "real": "Fallo real",
+        "unsure": "Sin saber si es inestable"
+      },
+      "latest": "Últimos diagnósticos",
+      "empty": "No se diagnosticó ningún check fallido en este periodo. Un diagnóstico se guarda cuando tú o un bot investigáis por qué falló un check en una pull request."
+    },
+    "funnel": {
+      "title": "Pull requests que siguieron tus sesiones",
+      "meta": "Un agente pidió seguirlas",
+      "followed": "Seguidas por sesiones",
+      "followedOutcome": "{{merged}} fusionadas · {{closed}} cerradas sin fusionar",
+      "noneFollowed": "Ninguna sesión siguió una en este periodo",
+      "merged": "Fusionadas",
+      "mergedOf": "de {{count}} seguidas",
+      "mergedAtLeast": "como mínimo, de {{count}} seguidas",
+      "mergedUnmeasured": "Nada seguido que medir",
+      "notClosed_one": "{{count}} sigue abierta o no estaba entre las pull requests cerradas leídas.",
+      "notClosed_other": "{{count}} siguen abiertas o no estaban entre las pull requests cerradas leídas.",
+      "notClosed_many": "{{count}} siguen abiertas o no estaban entre las pull requests cerradas leídas."
+    },
+    "reviews": {
+      "title": "Sesiones de revisión",
+      "meta": "Desde el inicio hasta la primera parada de la sesión",
+      "started": "Revisadas en una sesión",
+      "stillOpen_one": "{{count}} sigue abierta",
+      "stillOpen_other": "{{count}} siguen abiertas",
+      "stillOpen_many": "{{count}} siguen abiertas",
+      "allStopped": "Todas paradas o cerradas",
+      "noneStarted": "Ninguna iniciada en este periodo",
+      "median": "Tiempo mediano de revisión",
+      "p75": "p75 {{hours}}",
+      "noneStopped": "Ninguna revisión se ha parado aún",
+      "noneToMeasure": "Nada revisado que medir",
+      "latest": "Últimas sesiones de revisión",
+      "open": "Sigue abierta",
+      "capped": "Calculado con las {{count}} sesiones de revisión más recientes.",
+      "empty": "No se revisó ninguna pull request en una sesión en este periodo. Inicia una desde la pestaña Chat de una pull request."
+    }
   },
   "reviewSession": {
     "start": "Iniciar sesión de revisión",
