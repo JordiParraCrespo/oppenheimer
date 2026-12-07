@@ -893,6 +893,78 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       ).resolves.toMatchObject({ status: 'running', projectId: null, agent: null, hostId: null });
     });
 
+    // What breaks it: reading a bot run's outcome from its live turn alone.
+    // Clearing the bot's chat deletes the turn and nulls `botTurnId`, and a
+    // run that failed then read as running, in the routine's card and the run
+    // page, for as long as the run is kept.
+    it("reads a routine run's outcome from the bots' ledger once a cleared chat took its turn", async () => {
+      const botId = await insertBot();
+      const routine = AutomationEntity.createRoutine({
+        organizationId,
+        ownerUserId: userId,
+        botId,
+        name: 'Nightly check',
+        prompt: 'Check the build.',
+        triggers: [hourly(3)],
+        active: true,
+        credentialScopes: null,
+        now: new Date(),
+      });
+      await automations.insert(routine);
+      const now = new Date();
+      const run = AutomationRunEntity.fire(
+        {
+          organizationId,
+          automationId: routine.id,
+          revisionId: routine.revision.id,
+          triggerId: routine.triggers[0].id,
+          cause: 'manual',
+          causeKey: `manual:${randomUUID()}`,
+          causeSummary: { label: 'Run now', text: '', eventType: 'manual' },
+          inboundEventId: null,
+          scheduledFor: now,
+          requestedByUserId: userId,
+        },
+        now,
+      );
+      await runs.insertFiring(run, 'correlation');
+      await dataSource.query(
+        `INSERT INTO bot_conversation (id, "organizationId", "botId", kind)
+         VALUES ($2, $1, $2, 'console') ON CONFLICT (id) DO NOTHING`,
+        [organizationId, botId],
+      );
+      const [turn]: { id: string }[] = await dataSource.query(
+        `INSERT INTO bot_turn ("organizationId", "botId", "conversationId", status, origin, provider, model,
+                               failure, "startedAt", "endedAt")
+         VALUES ($1, $2, $2, 'failed', 'routine', 'glm', 'glm-5.3', 'credential', now(), now()) RETURNING id`,
+        [organizationId, botId],
+      );
+      run.dispatched({ kind: 'bot_turn', turnId: turn.id }, routine.revision.id, now);
+      await runs.save(run, 'correlation');
+      // What the turn's end wrote to the ledger, keyed by the run.
+      await dataSource.query(
+        `INSERT INTO bot_turn_time ("turnId", "organizationId", "botId", "automationRunId", origin, status,
+                                    failure, "startedAt", "endedAt", "activeMs")
+         VALUES ($1, $2, $3, $4, 'routine', 'failed', 'credential', now(), now(), 1200)`,
+        [turn.id, organizationId, botId, run.id],
+      );
+
+      // The chat is cleared: the turn goes, and the run keeps no link to it.
+      await dataSource.query(`DELETE FROM bot_turn WHERE id = $1`, [turn.id]);
+      const [stored] = await dataSource.query(
+        `SELECT "botTurnId" FROM automation_run WHERE id = $1`,
+        [run.id],
+      );
+      expect(stored.botTurnId).toBeNull();
+
+      expect((await runs.findOne(scope(), run.id)).unwrap()).toMatchObject({ status: 'failed' });
+      const digest = (await runs.digests(scope(), [routine.id], new Date(Date.now() - DAY))).get(
+        routine.id,
+      );
+      expect(digest).toMatchObject({ running: false, runCount: 1 });
+      expect(digest?.lastRuns.map((last) => last.status)).toEqual(['failed']);
+    });
+
     // What a routine's card says of each run. What breaks it: a
     // quiet turn read as a reply, a refused notice read as sent, or a skip
     // missing from the card, so a routine that did not run looks like one that

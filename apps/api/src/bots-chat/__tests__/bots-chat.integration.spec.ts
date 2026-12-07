@@ -3864,7 +3864,7 @@ describe('bots chat (integration)', () => {
       const goal = goalFor(bot, turn.id);
       await goals.set(goal);
       const loaded = (await goals.findForBot(bot.organizationId, bot.id)) as BotGoalEntity;
-      await goals.end(goal, null);
+      await goals.end(goal, 'met', null);
       const next = continuation(bot, loaded);
       expect(await turns.enqueueContinuation(next.turn, next.opening, null, loaded)).toBe('lost');
       const queued: unknown[] = await dataSource.query(
@@ -3997,8 +3997,8 @@ describe('bots chat (integration)', () => {
       const turn = await runningTurn(bot);
       const goal = goalFor(bot, turn.id);
       await goals.set(goal);
-      expect(await goals.end(goal, goalEndLine(goal, 'cleared', null))).toBe(true);
-      expect(await goals.end(goal, goalEndLine(goal, 'cleared', null))).toBe(false);
+      expect(await goals.end(goal, 'cleared', goalEndLine(goal, 'cleared', null))).toBe(true);
+      expect(await goals.end(goal, 'cleared', goalEndLine(goal, 'cleared', null))).toBe(false);
       const lines: { turnId: string | null }[] = await dataSource.query(
         `SELECT "turnId" FROM bot_message WHERE "botId" = $1 AND event->>'kind' = 'goal'`,
         [bot.id],

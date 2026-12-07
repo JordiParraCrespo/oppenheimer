@@ -1,0 +1,91 @@
+import { Injectable } from '@nestjs/common';
+import type { WorkMilestone, WorkReport, WorkRow } from './domain/work-analytics.policy';
+import type { WorkAnalyticsResponseDto, WorkRowDto } from './dtos/work-analytics.response.dto';
+
+const round = (value: number | null, places = 2) =>
+  value === null ? null : Math.round(value * 10 ** places) / 10 ** places;
+
+/** The Work tab's report, as the response the tab draws. */
+@Injectable()
+export class WorkAnalyticsMapper {
+  toResponse(input: {
+    from: string;
+    to: string;
+    timeZone: string;
+    projectId: string | null;
+    days: readonly string[];
+    weeks: readonly string[];
+    truncated: boolean;
+    measuredFrom: string | null;
+    milestones: readonly WorkMilestone[];
+    report: WorkReport;
+  }): WorkAnalyticsResponseDto {
+    const { report } = input;
+    const milestones = new Map(input.milestones.map((milestone) => [milestone.id, milestone]));
+    const duration = (summary: WorkRow['cycleTime']) => ({
+      medianHours: round(summary.medianHours),
+      p75Hours: round(summary.p75Hours),
+      count: summary.count,
+    });
+    const row = (value: WorkRow, milestone: boolean): WorkRowDto => ({
+      id: value.id,
+      name: milestone ? (milestones.get(value.id)?.name ?? null) : null,
+      projectId: milestone ? (milestones.get(value.id)?.projectId ?? null) : null,
+      completed: value.completed,
+      cycleTime: duration(value.cycleTime),
+      reopened: value.reopened,
+      slipped: value.slipped,
+      attendedSeconds: Math.round(value.attendedSeconds),
+      tokens: value.tokens,
+      costUsd: round(value.costUsd),
+      costPerCompletedUsd: round(value.costPerCompletedUsd),
+    });
+    return {
+      from: input.from,
+      to: input.to,
+      timeZone: input.timeZone,
+      projectId: input.projectId,
+      days: [...input.days],
+      weeks: [...input.weeks],
+      truncated: input.truncated,
+      tiles: {
+        completed: report.completed,
+        created: report.created,
+        cycleTime: duration(report.cycleTime),
+        reopened: report.reopened,
+        blockedNow: report.blockedNow,
+        onTime: report.onTime,
+        doneByAgents: report.doneByAgents,
+        costPerCompleted: {
+          costUsd: round(report.costPerCompleted.costUsd),
+          reason: report.costPerCompleted.reason,
+        },
+      },
+      createdByDay: report.createdByDay,
+      completedByPersonByDay: report.completedByPersonByDay,
+      completedByAgentByDay: report.completedByAgentByDay,
+      stages: report.stages.map((week) => ({
+        ...week,
+        todo: round(week.todo),
+        doing: round(week.doing),
+        review: round(week.review),
+      })),
+      milestones: report.milestones.map((milestone) => ({
+        milestoneId: milestone.id,
+        name: milestone.name,
+        projectId: milestone.projectId,
+        done: milestone.done,
+        total: milestone.total,
+        targetDate: milestone.targetDate,
+        projectedDate: milestone.projectedDate,
+        late: milestone.late,
+        pacePerWeek: round(milestone.pacePerWeek, 1) ?? 0,
+      })),
+      milestonesTruncated: report.milestonesTruncated,
+      todoMeasuredFrom: input.measuredFrom,
+      todo: report.todo,
+      projects: report.projects.map((value) => row(value, false)),
+      milestoneRows: report.milestoneRows.map((value) => row(value, true)),
+    };
+  }
+}

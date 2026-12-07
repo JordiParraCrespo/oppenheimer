@@ -35,6 +35,28 @@ export const analyticsQuerySchema = z
 export type AnalyticsQueryDto = z.infer<typeof analyticsQuerySchema>;
 export type AnalyticsQueryInput = z.input<typeof analyticsQuerySchema>;
 
+/** The longest range the Sessions tab reads: each session's log is walked on read. */
+export const SESSION_ANALYTICS_MAX_DAYS = 90;
+
+/**
+ * `GET /analytics/sessions`: what the sessions did over a range of the
+ * reader's days, the agents' working and waiting time read from their logs.
+ */
+export const sessionAnalyticsQuerySchema = z
+  .object({
+    from: calendarDateSchema,
+    /** Included. */
+    to: calendarDateSchema,
+    timeZone: timeZoneSchema,
+    projectId: z.string().uuid().optional(),
+  })
+  .refine((query) => query.from <= query.to, { path: ['to'] })
+  .refine((query) => planStatsDays(query.from, query.to) <= SESSION_ANALYTICS_MAX_DAYS, {
+    path: ['from'],
+  });
+
+export type SessionAnalyticsQueryDto = z.infer<typeof sessionAnalyticsQuerySchema>;
+
 const DAY_MS = 86_400_000;
 
 /** Every day from `from` to `to`, both included, `YYYY-MM-DD`. */

@@ -10,3 +10,4 @@ export type {
 } from './analytics';
 export { AnalyticsModule } from './analytics.module';
 export { AnalyticsRepository } from './analytics.repository';
+export type { SessionAnalytics, SessionAnalyticsQuery } from './session-analytics';

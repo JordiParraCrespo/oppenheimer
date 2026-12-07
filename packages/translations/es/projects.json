@@ -102,7 +102,8 @@
     },
     "otherModels": "Otros modelos",
     "headlessOnly": "turnos sin terminal",
-    "measuredHeadless": "Medido en los turnos sin terminal"
+    "measuredHeadless": "Medido en los turnos sin terminal",
+    "openWork": "Abrir en Analíticas"
   },
   "unassigned": "Sin asignar",
   "selection": {

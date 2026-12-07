@@ -17,6 +17,7 @@ import { BotTurnMapper } from '../bot-turn.mapper';
 import type { BotApprovalEntity } from '../domain/bot-approval.entity';
 import { BotApprovalOrmEntity } from './bot-approval.orm-entity';
 import type { BotApprovalEffects, BotApprovalRepositoryPort } from './bot-approval.repository.port';
+import { recordDecisionWithin } from './bot-ledger.repository';
 import { insertMessageWithin } from './bot-message.repository';
 import { insertGrantWithin, upsertDecisionWithin } from './bot-tool-permission.repository';
 import { enqueueWithin, lockBot, waitingCardWithin } from './bot-turn.repository';
@@ -161,6 +162,8 @@ export class BotApprovalRepository
       if (approval.statusAtLoad === 'approved') update.andWhere('"result" IS NULL');
       const result = await update.execute();
       if (result.affected !== 1) return false;
+      // The ledger keeps how it ended, with the move, past a cleared chat.
+      await recordDecisionWithin(manager, 'approval', approval);
       await this.outbox.stageEvents(manager, approval.domainEvents);
       approval.clearEvents();
       approval.markPersisted();

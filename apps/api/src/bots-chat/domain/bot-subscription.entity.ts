@@ -398,7 +398,7 @@ export class BotSubscriptionEntity extends AggregateRoot<BotSubscriptionProps> {
     if (!events || events.length === 0) {
       throw new ArgumentInvalidException('A plan subscription follows at least one kind of change');
     }
-    if (events.some((kind) => !BOT_TASK_WAKE_EVENTS.includes(kind))) {
+    if (events.some((kind) => !(BOT_TASK_WAKE_EVENTS as readonly string[]).includes(kind))) {
       throw new ArgumentInvalidException('A plan subscription follows the changes Plan logs');
     }
     if (props.until !== 'closed' || props.lastTurn !== null || props.terminalWatch) {

@@ -21,7 +21,8 @@ export interface BotFormRepositoryPort {
 
   /**
    * Stores a move, conditioned on the status the form was loaded in, with
-   * the turn that reports back in the same transaction. Whether this write
+   * the turn that reports back in the same transaction. A move out of `pending`
+   * writes its outcome to the bots' ledger with it. Whether this write
    * won: `false` means another got there first, and nothing was written.
    */
   saveTransition(

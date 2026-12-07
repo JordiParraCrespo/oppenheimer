@@ -1,4 +1,4 @@
-export { useSuspenseAnalytics } from './analytics.queries';
+export { useSuspenseAnalytics, useSuspenseSessionAnalytics } from './analytics.queries';
 export {
   useDeleteArtifact,
   useDeleteArtifactInBatch,
@@ -399,6 +399,7 @@ export {
   useSuspensePlanStats,
   useSuspenseStartSession,
   useSuspenseTaskBoard,
+  useSuspenseWorkAnalytics,
   useTasks,
   useTriageTask,
   useUnlinkTaskSession,

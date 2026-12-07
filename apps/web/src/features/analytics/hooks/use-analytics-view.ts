@@ -6,6 +6,8 @@ import {
   type AnalyticsRange,
   DEFAULT_GROUP,
   DEFAULT_RANGE,
+  DEFAULT_SESSIONS_GROUP,
+  type SessionsGroup,
 } from '../lib/analytics-search';
 
 /**
@@ -41,6 +43,22 @@ export function useAnalyticsView() {
     setGroup: (next: AnalyticsGroup) =>
       navigate({
         search: (previous) => ({ ...previous, group: next === DEFAULT_GROUP ? undefined : next }),
+      }),
+  };
+}
+
+/** The Sessions tab's grouping of its table, in the address. */
+export function useSessionsGroup() {
+  const search = useSearch({ from: '/_authenticated/analytics/sessions' });
+  const navigate = useNavigate({ from: '/analytics/sessions' });
+  return {
+    group: search.group ?? DEFAULT_SESSIONS_GROUP,
+    setGroup: (next: SessionsGroup) =>
+      navigate({
+        search: (previous) => ({
+          ...previous,
+          group: next === DEFAULT_SESSIONS_GROUP ? undefined : next,
+        }),
       }),
   };
 }
