@@ -3737,7 +3737,8 @@
       "calendar": "Calendar",
       "milestones": "Milestones",
       "projects": "Projects",
-      "todo": "TODO"
+      "todo": "TODO",
+      "artifacts": "Artifacts"
     },
     "sidebar": {
       "unassigned": "Unassigned"
@@ -5319,7 +5320,6 @@
     "inbox": "Inbox",
     "employeesShort": "Bots",
     "automationsShort": "Autos",
-    "artifacts": "Artifacts",
     "analytics": "Analytics"
   },
   "language": {

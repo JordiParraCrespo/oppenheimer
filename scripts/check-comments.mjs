@@ -87,6 +87,18 @@ function tsComments(text, path) {
     }
     // `{/* … */}`: a JSX expression that holds only a comment.
     if (ts.isJsxExpression(node)) around(node.getStart(source) + 1);
+    // A body, class or literal that holds only comments has no child node
+    // for them to sit beside: they lead its closing token instead.
+    else if (!inJsxText) {
+      for (const child of node.getChildren(source)) {
+        if (
+          child.kind === ts.SyntaxKind.CloseBraceToken ||
+          child.kind === ts.SyntaxKind.CloseBracketToken
+        ) {
+          around(child.pos);
+        }
+      }
+    }
     ts.forEachChild(node, visit);
   })(source);
   return [...seen.values()]
