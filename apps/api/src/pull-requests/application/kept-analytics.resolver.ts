@@ -65,11 +65,20 @@ export class KeptAnalyticsResolver {
       this.sessions.followedPulls({ organizationId, ...span }),
       this.reviews.startedIn(scope, span, REVIEW_READ_LIMIT + 1),
     ]);
-    const reviews = started.slice(0, REVIEW_READ_LIMIT);
-    const endings = await this.sessions.endings(
-      organizationId,
-      reviews.map((review) => review.sessionId),
-    );
+    const linked = started.slice(0, REVIEW_READ_LIMIT);
+    const ids = linked.map((review) => review.sessionId);
+    const [endings, starts] = await Promise.all([
+      this.sessions.endings(organizationId, ids),
+      this.sessions.starts(organizationId, ids),
+    ]);
+    // A review is timed from its session's creation, not from the link row,
+    // which is written only once the session was created and named: a stop
+    // in between would otherwise fall before the start and leave it open.
+    const startOf = new Map(starts.map((start) => [start.sessionId, start.createdAt]));
+    const reviews = linked.map((review) => ({
+      ...review,
+      createdAt: startOf.get(review.sessionId) ?? review.createdAt,
+    }));
     return {
       tallies,
       latestFindings,

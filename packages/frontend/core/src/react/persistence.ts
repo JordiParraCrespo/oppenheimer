@@ -103,7 +103,7 @@ export function reconcileCacheOwner(queryClient: QueryClient, ownerId: string | 
  * already-stored cache unsafe to hydrate, or changes the shape of a persisted
  * key so an old entry would sit in storage that nothing reads.
  */
-const QUERY_PERSIST_REVISION = 5;
+const QUERY_PERSIST_REVISION = 6;
 
 /**
  * Persistence options every app shares. The app supplies the platform's

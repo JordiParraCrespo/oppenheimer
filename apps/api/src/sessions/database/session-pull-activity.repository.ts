@@ -7,6 +7,7 @@ import type {
   SessionEnding,
   SessionPullActivityReader,
   SessionPullWindow,
+  SessionStart,
 } from './session-pull-activity.repository.port';
 import { WorkSessionEventOrmEntity } from './work-session-event.orm-entity';
 
@@ -75,6 +76,20 @@ export class SessionPullActivityRepository implements SessionPullActivityReader 
       sessionId: String(row.sessionId),
       kind: row.kind,
       occurredAt: new Date(row.occurredAt),
+    }));
+  }
+
+  async starts(organizationId: string, sessionIds: readonly string[]): Promise<SessionStart[]> {
+    if (sessionIds.length === 0) return [];
+    const rows: { sessionId: string; createdAt: Date | string }[] = await this.events.query(
+      `SELECT s."id" AS "sessionId", s."createdAt" AS "createdAt"
+         FROM "work_session" s
+        WHERE s."id" = ANY($1::uuid[]) AND s."organizationId" = $2`,
+      [[...sessionIds], organizationId],
+    );
+    return rows.map((row) => ({
+      sessionId: String(row.sessionId),
+      createdAt: new Date(row.createdAt),
     }));
   }
 }
