@@ -4106,6 +4106,15 @@
       "readOnly": "Read-only here: change it in Google Calendar.",
       "join": "Join meeting",
       "open": "Open in Google Calendar"
+    },
+    "rail": {
+      "label": "Coming up",
+      "upNext": "Up next",
+      "nothing": "Nothing in the next two weeks.",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month"
     }
   },
   "hosts": {

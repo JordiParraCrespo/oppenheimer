@@ -102,5 +102,14 @@
     "readOnly": "Aquí es de solo lectura: cámbialo en Google Calendar.",
     "join": "Unirse a la reunión",
     "open": "Abrir en Google Calendar"
+  },
+  "rail": {
+    "label": "Próximamente",
+    "upNext": "A continuación",
+    "nothing": "Nada en las próximas dos semanas.",
+    "today": "Hoy",
+    "tomorrow": "Mañana",
+    "previousMonth": "Mes anterior",
+    "nextMonth": "Mes siguiente"
   }
 }

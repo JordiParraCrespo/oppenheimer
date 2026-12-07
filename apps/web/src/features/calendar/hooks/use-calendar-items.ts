@@ -22,12 +22,15 @@ const calendar = getRouteApi('/_authenticated/plan/calendar');
 /**
  * Everything the layers that are on put on the view's days — personal
  * events, Google's (each in its account's colour), tasks due and scheduled
- * automation runs, narrowed by the filter row — and the two reads whose failure the view says.
+ * automation runs, narrowed by the filter row — the two reads whose failure the view says, and
+ * whether the events are still on their way. `over` reads another span than the view's (the
+ * rail's month, what comes next).
  */
-export function useCalendarItems() {
+export function useCalendarItems(over?: { from: string; to: string }) {
   const { off } = calendar.useSearch();
   const scope = useCalendarScope();
-  const { range } = useCalendarView();
+  const view = useCalendarView();
+  const range = over ?? view.range;
   const hidden = hiddenLayers(off);
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const events = useCalendarEvents(range);
@@ -50,5 +53,10 @@ export function useCalendarItems() {
     ...(hidden.has('tasks') ? [] : (tasks ?? [])),
     ...(hidden.has('automations') ? [] : (automations ?? [])),
   ];
-  return { items, eventsError: events.error, googleError: google.error };
+  return {
+    items,
+    eventsError: events.error,
+    googleError: google.error,
+    pending: events.isPending,
+  };
 }
