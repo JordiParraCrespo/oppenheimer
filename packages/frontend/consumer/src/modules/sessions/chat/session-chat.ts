@@ -43,6 +43,13 @@ import { FirstLoad, linesToCome, Quiet } from './session-chat-history';
 import { isHostWake, typedPrompt, withoutReminders } from './session-chat-prompt';
 import { type ChatSending, SentMessages } from './session-chat-sending';
 import { Subagents } from './session-chat-subagents';
+import {
+  type ChatTaskChange,
+  ChatTaskLedger,
+  foldTasks,
+  ledgerOf,
+  taskChangeOf,
+} from './session-chat-tasks';
 
 export type { ChatSending } from './session-chat-sending';
 
@@ -101,7 +108,14 @@ export interface ChatToolCall {
   edits: ChatFileEdit[] | null;
   /** The host cut the call's input, so `edits` is not the whole change (`truncated` is also a cut result). */
   editsTruncated: boolean;
+  /**
+   * The task list as this call left it: `TodoWrite`'s own list, or, for a
+   * `TaskCreate`, `TaskUpdate`, `TaskList` or `TaskGet`, the list every task
+   * call up to it made (`session-chat-tasks.ts`).
+   */
   todos: ChatTodo[] | null;
+  /** What a `TaskCreate`, `TaskUpdate`, `TaskList` or `TaskGet` did to the task list. */
+  task: ChatTaskChange | null;
   /** The plan text `ExitPlanMode` proposes. */
   plan: string | null;
   /** What `AskUserQuestion` asks, in order. */
@@ -505,8 +519,12 @@ class Transcript {
     return true;
   }
 
-  /** The turns: the closed ones as they were, the rest built from the lines. */
-  turns(): ChatTurn[] {
+  /**
+   * The turns: the closed ones as they were, the rest built from the lines.
+   * `whole` says the lines start at the conversation's first, which a task
+   * list needs to be drawn (`session-chat-tasks.ts`).
+   */
+  turns(whole: boolean): ChatTurn[] {
     let answered = Number.POSITIVE_INFINITY;
     for (let index = this.unread; index < this.lines.length; index += 1) {
       answered = Math.min(answered, this.closedAnswered(this.lines[index]?.entry, index));
@@ -519,6 +537,7 @@ class Transcript {
       this.openFrom,
       false,
       lastModel(this.closed),
+      ledgerOf(this.closed, whole),
     );
     const open = turns.length - 1;
     for (const [index, turn] of turns.slice(0, Math.max(0, open)).entries()) {
@@ -810,7 +829,11 @@ export class SessionChat {
 
   /** The conversation's turns, with the shared files and visuals placed in them. */
   private turnsOf(files: readonly ChatSharedFile[]): ChatTurn[] {
-    return withSharedFiles(this.subagents.place(this.transcript.turns()), files, this.visuals);
+    return withSharedFiles(
+      this.subagents.place(this.transcript.turns(this.heldFrom <= 0)),
+      files,
+      this.visuals,
+    );
   }
 
   /** A first load is still arriving. */
@@ -1382,6 +1405,8 @@ function buildTurns(
   sidechain = false,
   /** The model the agent last answered on before `from`, so a change across a build is still seen. */
   before: string | null = null,
+  /** The task list the turns before `from` left. */
+  tasks: ChatTaskLedger = new ChatTaskLedger(),
 ): { turns: ChatTurn[]; starts: number[] } {
   let model = before;
   const turns: ChatTurn[] = [];
@@ -1474,6 +1499,7 @@ function buildTurns(
     const fresh = woken.get(last) === last.steps.length;
     last.working = !answered.has(last) && (fresh || isWorking(last));
   }
+  foldTasks(turns, tasks);
   return { turns, starts };
 }
 
@@ -1526,6 +1552,7 @@ function toolCall(block: Loose): ChatToolCall {
   const input = record(block.input) ?? {};
   const { kind, label, target, opensPage } = classifyTool(name, input, 'agent');
   const edits = kind === 'edit' || kind === 'write' ? editsOf(name, input) : null;
+  const task = taskChangeOf(name, input);
   return {
     id: text(block.id) ?? name,
     name,
@@ -1539,7 +1566,8 @@ function toolCall(block: Loose): ChatToolCall {
     diff: edits ? diffOf(edits) : null,
     edits,
     editsTruncated: block.truncated === true,
-    todos: kind === 'todo' ? todosOf(input.todos) : null,
+    todos: task ? [] : kind === 'todo' ? todosOf(input.todos) : null,
+    task,
     plan: kind === 'plan' ? fieldOf(input, ['plan']) : null,
     questions: kind === 'question' ? questionsOf(input.questions) : null,
     answers: null,
