@@ -1,14 +1,12 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { artifactsSearchSchema } from '@/features/artifacts/lib/artifacts-search';
-import { ArtifactsScreen } from '@/features/artifacts/screens/artifacts';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
 /**
- * Artifacts: the pages the workspace's bots published, as a gallery. A page
- * of its own beside the rail, with no sidebar. `?q=`, `?bot=`, `?kind=` and
- * `?shared=` narrow the cards.
+ * `/artifacts`, where Artifacts lived while it was a section of the rail
+ * (2026-11-29 to 2026-12-07): an old link or bookmark goes on to Plan's
+ * Artifacts, its filters kept for that route's schema to read.
  */
 export const Route = createFileRoute('/_authenticated/artifacts')({
-  validateSearch: artifactsSearchSchema,
-  staticData: { pane: 'board', sidebar: 'none' },
-  component: ArtifactsScreen,
+  beforeLoad: () => {
+    throw redirect({ to: '/plan/artifacts', search: true, replace: true });
+  },
 });

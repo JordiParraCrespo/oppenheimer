@@ -5,7 +5,8 @@
     "calendar": "Calendario",
     "milestones": "Hitos",
     "projects": "Proyectos",
-    "todo": "TODO"
+    "todo": "TODO",
+    "artifacts": "Artefactos"
   },
   "sidebar": {
     "unassigned": "Sin asignar"

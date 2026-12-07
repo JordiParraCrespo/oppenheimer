@@ -45,6 +45,7 @@ import { Route as AuthenticatedAutomationsRunsRouteImport } from './routes/_auth
 import { Route as AuthenticatedBotsIndexRouteImport } from './routes/_authenticated/bots/index'
 import { Route as AuthenticatedBotsBotIdRouteImport } from './routes/_authenticated/bots/$botId'
 import { Route as AuthenticatedPlanIndexRouteImport } from './routes/_authenticated/plan/index'
+import { Route as AuthenticatedPlanArtifactsRouteImport } from './routes/_authenticated/plan/artifacts'
 import { Route as AuthenticatedPlanCalendarRouteImport } from './routes/_authenticated/plan/calendar'
 import { Route as AuthenticatedPlanInboxRouteImport } from './routes/_authenticated/plan/inbox'
 import { Route as AuthenticatedPlanMilestonesRouteImport } from './routes/_authenticated/plan/milestones'
@@ -70,6 +71,7 @@ import { Route as AuthenticatedSettingsTelegramRouteImport } from './routes/_aut
 import { Route as AuthenticatedSettingsWhatsappRouteImport } from './routes/_authenticated/settings/whatsapp'
 import { Route as AuthenticatedAutomationsBotsBotIdRouteImport } from './routes/_authenticated/automations_.bots.$botId'
 import { Route as AuthenticatedBotsBotIdSettingsRouteImport } from './routes/_authenticated/bots_.$botId.settings'
+import { Route as AuthenticatedPlanArtifactsArtifactIdRouteImport } from './routes/_authenticated/plan/artifacts_.$artifactId'
 import { Route as AuthenticatedPlanCalendarGoogleRouteImport } from './routes/_authenticated/plan/calendar_.google'
 import { Route as AuthenticatedPlanProjectsProjectIdRouteImport } from './routes/_authenticated/plan/projects_.$projectId'
 import { Route as AuthenticatedPlanBotsBotIdRouteImport } from './routes/_authenticated/plan_.bots.$botId'
@@ -277,6 +279,12 @@ const AuthenticatedPlanIndexRoute = AuthenticatedPlanIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedPlanRoute,
 } as any)
+const AuthenticatedPlanArtifactsRoute =
+  AuthenticatedPlanArtifactsRouteImport.update({
+    id: '/artifacts',
+    path: '/artifacts',
+    getParentRoute: () => AuthenticatedPlanRoute,
+  } as any)
 const AuthenticatedPlanCalendarRoute =
   AuthenticatedPlanCalendarRouteImport.update({
     id: '/calendar',
@@ -422,6 +430,12 @@ const AuthenticatedBotsBotIdSettingsRoute =
     id: '/bots_/$botId/settings',
     path: '/bots/$botId/settings',
     getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedPlanArtifactsArtifactIdRoute =
+  AuthenticatedPlanArtifactsArtifactIdRouteImport.update({
+    id: '/artifacts_/$artifactId',
+    path: '/artifacts/$artifactId',
+    getParentRoute: () => AuthenticatedPlanRoute,
   } as any)
 const AuthenticatedPlanCalendarGoogleRoute =
   AuthenticatedPlanCalendarGoogleRouteImport.update({
@@ -586,6 +600,7 @@ export interface FileRoutesByFullPath {
   '/automations/routines': typeof AuthenticatedAutomationsRoutinesRoute
   '/automations/runs': typeof AuthenticatedAutomationsRunsRoute
   '/bots/$botId': typeof AuthenticatedBotsBotIdRoute
+  '/plan/artifacts': typeof AuthenticatedPlanArtifactsRoute
   '/plan/calendar': typeof AuthenticatedPlanCalendarRoute
   '/plan/inbox': typeof AuthenticatedPlanInboxRoute
   '/plan/milestones': typeof AuthenticatedPlanMilestonesRoute
@@ -615,6 +630,7 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/automations/bots/$botId': typeof AuthenticatedAutomationsBotsBotIdRoute
   '/bots/$botId/settings': typeof AuthenticatedBotsBotIdSettingsRouteWithChildren
+  '/plan/artifacts/$artifactId': typeof AuthenticatedPlanArtifactsArtifactIdRoute
   '/plan/calendar/google': typeof AuthenticatedPlanCalendarGoogleRoute
   '/plan/projects/$projectId': typeof AuthenticatedPlanProjectsProjectIdRoute
   '/plan/bots/$botId': typeof AuthenticatedPlanBotsBotIdRoute
@@ -663,6 +679,7 @@ export interface FileRoutesByTo {
   '/automations/routines': typeof AuthenticatedAutomationsRoutinesRoute
   '/automations/runs': typeof AuthenticatedAutomationsRunsRoute
   '/bots/$botId': typeof AuthenticatedBotsBotIdRoute
+  '/plan/artifacts': typeof AuthenticatedPlanArtifactsRoute
   '/plan/calendar': typeof AuthenticatedPlanCalendarRoute
   '/plan/inbox': typeof AuthenticatedPlanInboxRoute
   '/plan/milestones': typeof AuthenticatedPlanMilestonesRoute
@@ -691,6 +708,7 @@ export interface FileRoutesByTo {
   '/sessions': typeof AuthenticatedSessionsIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/automations/bots/$botId': typeof AuthenticatedAutomationsBotsBotIdRoute
+  '/plan/artifacts/$artifactId': typeof AuthenticatedPlanArtifactsArtifactIdRoute
   '/plan/calendar/google': typeof AuthenticatedPlanCalendarGoogleRoute
   '/plan/projects/$projectId': typeof AuthenticatedPlanProjectsProjectIdRoute
   '/plan/bots/$botId': typeof AuthenticatedPlanBotsBotIdRoute
@@ -748,6 +766,7 @@ export interface FileRoutesById {
   '/_authenticated/automations/routines': typeof AuthenticatedAutomationsRoutinesRoute
   '/_authenticated/automations/runs': typeof AuthenticatedAutomationsRunsRoute
   '/_authenticated/bots/$botId': typeof AuthenticatedBotsBotIdRoute
+  '/_authenticated/plan/artifacts': typeof AuthenticatedPlanArtifactsRoute
   '/_authenticated/plan/calendar': typeof AuthenticatedPlanCalendarRoute
   '/_authenticated/plan/inbox': typeof AuthenticatedPlanInboxRoute
   '/_authenticated/plan/milestones': typeof AuthenticatedPlanMilestonesRoute
@@ -777,6 +796,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/automations_/bots/$botId': typeof AuthenticatedAutomationsBotsBotIdRoute
   '/_authenticated/bots_/$botId/settings': typeof AuthenticatedBotsBotIdSettingsRouteWithChildren
+  '/_authenticated/plan/artifacts_/$artifactId': typeof AuthenticatedPlanArtifactsArtifactIdRoute
   '/_authenticated/plan/calendar_/google': typeof AuthenticatedPlanCalendarGoogleRoute
   '/_authenticated/plan/projects_/$projectId': typeof AuthenticatedPlanProjectsProjectIdRoute
   '/_authenticated/plan_/bots/$botId': typeof AuthenticatedPlanBotsBotIdRoute
@@ -832,6 +852,7 @@ export interface FileRouteTypes {
     | '/automations/routines'
     | '/automations/runs'
     | '/bots/$botId'
+    | '/plan/artifacts'
     | '/plan/calendar'
     | '/plan/inbox'
     | '/plan/milestones'
@@ -861,6 +882,7 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/automations/bots/$botId'
     | '/bots/$botId/settings'
+    | '/plan/artifacts/$artifactId'
     | '/plan/calendar/google'
     | '/plan/projects/$projectId'
     | '/plan/bots/$botId'
@@ -909,6 +931,7 @@ export interface FileRouteTypes {
     | '/automations/routines'
     | '/automations/runs'
     | '/bots/$botId'
+    | '/plan/artifacts'
     | '/plan/calendar'
     | '/plan/inbox'
     | '/plan/milestones'
@@ -937,6 +960,7 @@ export interface FileRouteTypes {
     | '/sessions'
     | '/settings'
     | '/automations/bots/$botId'
+    | '/plan/artifacts/$artifactId'
     | '/plan/calendar/google'
     | '/plan/projects/$projectId'
     | '/plan/bots/$botId'
@@ -993,6 +1017,7 @@ export interface FileRouteTypes {
     | '/_authenticated/automations/routines'
     | '/_authenticated/automations/runs'
     | '/_authenticated/bots/$botId'
+    | '/_authenticated/plan/artifacts'
     | '/_authenticated/plan/calendar'
     | '/_authenticated/plan/inbox'
     | '/_authenticated/plan/milestones'
@@ -1022,6 +1047,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/'
     | '/_authenticated/automations_/bots/$botId'
     | '/_authenticated/bots_/$botId/settings'
+    | '/_authenticated/plan/artifacts_/$artifactId'
     | '/_authenticated/plan/calendar_/google'
     | '/_authenticated/plan/projects_/$projectId'
     | '/_authenticated/plan_/bots/$botId'
@@ -1312,6 +1338,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPlanIndexRouteImport
       parentRoute: typeof AuthenticatedPlanRoute
     }
+    '/_authenticated/plan/artifacts': {
+      id: '/_authenticated/plan/artifacts'
+      path: '/artifacts'
+      fullPath: '/plan/artifacts'
+      preLoaderRoute: typeof AuthenticatedPlanArtifactsRouteImport
+      parentRoute: typeof AuthenticatedPlanRoute
+    }
     '/_authenticated/plan/calendar': {
       id: '/_authenticated/plan/calendar'
       path: '/calendar'
@@ -1486,6 +1519,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/bots/$botId/settings'
       preLoaderRoute: typeof AuthenticatedBotsBotIdSettingsRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/plan/artifacts_/$artifactId': {
+      id: '/_authenticated/plan/artifacts_/$artifactId'
+      path: '/artifacts/$artifactId'
+      fullPath: '/plan/artifacts/$artifactId'
+      preLoaderRoute: typeof AuthenticatedPlanArtifactsArtifactIdRouteImport
+      parentRoute: typeof AuthenticatedPlanRoute
     }
     '/_authenticated/plan/calendar_/google': {
       id: '/_authenticated/plan/calendar_/google'
@@ -1717,6 +1757,7 @@ const AuthenticatedAutomationsRouteWithChildren =
   )
 
 interface AuthenticatedPlanRouteChildren {
+  AuthenticatedPlanArtifactsRoute: typeof AuthenticatedPlanArtifactsRoute
   AuthenticatedPlanCalendarRoute: typeof AuthenticatedPlanCalendarRoute
   AuthenticatedPlanInboxRoute: typeof AuthenticatedPlanInboxRoute
   AuthenticatedPlanMilestonesRoute: typeof AuthenticatedPlanMilestonesRoute
@@ -1724,11 +1765,13 @@ interface AuthenticatedPlanRouteChildren {
   AuthenticatedPlanProjectsRoute: typeof AuthenticatedPlanProjectsRoute
   AuthenticatedPlanTodoRoute: typeof AuthenticatedPlanTodoRoute
   AuthenticatedPlanIndexRoute: typeof AuthenticatedPlanIndexRoute
+  AuthenticatedPlanArtifactsArtifactIdRoute: typeof AuthenticatedPlanArtifactsArtifactIdRoute
   AuthenticatedPlanCalendarGoogleRoute: typeof AuthenticatedPlanCalendarGoogleRoute
   AuthenticatedPlanProjectsProjectIdRoute: typeof AuthenticatedPlanProjectsProjectIdRoute
 }
 
 const AuthenticatedPlanRouteChildren: AuthenticatedPlanRouteChildren = {
+  AuthenticatedPlanArtifactsRoute: AuthenticatedPlanArtifactsRoute,
   AuthenticatedPlanCalendarRoute: AuthenticatedPlanCalendarRoute,
   AuthenticatedPlanInboxRoute: AuthenticatedPlanInboxRoute,
   AuthenticatedPlanMilestonesRoute: AuthenticatedPlanMilestonesRoute,
@@ -1736,6 +1779,8 @@ const AuthenticatedPlanRouteChildren: AuthenticatedPlanRouteChildren = {
   AuthenticatedPlanProjectsRoute: AuthenticatedPlanProjectsRoute,
   AuthenticatedPlanTodoRoute: AuthenticatedPlanTodoRoute,
   AuthenticatedPlanIndexRoute: AuthenticatedPlanIndexRoute,
+  AuthenticatedPlanArtifactsArtifactIdRoute:
+    AuthenticatedPlanArtifactsArtifactIdRoute,
   AuthenticatedPlanCalendarGoogleRoute: AuthenticatedPlanCalendarGoogleRoute,
   AuthenticatedPlanProjectsProjectIdRoute:
     AuthenticatedPlanProjectsProjectIdRoute,

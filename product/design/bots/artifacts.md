@@ -1,8 +1,9 @@
 # Artifacts
 
 Pages a bot builds and keeps in the workspace (a report, a table of
-findings, a dashboard of figures it gathered, a plan), opened from a rail
-item of their own and found again later. Proposed 2026-11-29, first
+findings, a dashboard of figures it gathered, a plan), opened from Plan's
+sidebar and found again later (a rail item of their own until
+2026-12-07). Proposed 2026-11-29, first
 version built the same day. A bot publishes; the person reads and deletes.
 Researched from Orca's artifacts (`stablyai/orca`, `src/main/artifacts/`):
 what we took and what we did not is §5.
@@ -31,7 +32,13 @@ what we took and what we did not is §5.
   dark, the frame's own classes, a layout that rewraps down to a phone,
   charts that read without hovering, everything inline. Held by
   `scripts/evals/bot-artifacts` (`dashboard-html`, `write-up-for-team`,
-  `act-now-advice`).
+  `act-now-advice`). Since 2026-12-07 the description borrows more of how
+  Claude Code's artifact server words its tools: a page when the request
+  names who else will read it, a recommendation someone else decides from
+  is a page, the bot's own verdict stays in the chat with the page offered
+  in one line, and never a page that imitates a real person or
+  organization or a record presented as genuine (`own-verdict`,
+  `recommendation-for-lead`, `real-company-receipt`).
 - **The workspace's, until shared.** An artifact is the workspace's like a
   session is; another workspace's id is not found.
 - **Shared by a public link** (§Sharing): anyone with `/a/<slug>` reads the
@@ -45,9 +52,13 @@ what we took and what we did not is §5.
   id AND "organizationId" AND "botId"`, so a bot that names another bot's
   id (or a page deleted meanwhile) is told it has none to replace
   (`ARTIFACTS_001`).
-- **The console:** a rail item, Artifacts, at `/artifacts`: the pages as
+- **The console:** a view of Plan's sidebar, Artifacts, at
+  `/plan/artifacts`, after Projects and with the workspace's page count
+  (since 2026-12-07; it was a rail item of its own at `/artifacts`, and
+  `/artifacts` and `/artifacts/<id>` now go on to the new addresses so a
+  link passed on still opens): the pages as
   cards, last changed first, each with its kind, its title, its bot and
-  when. A card opens the page at `/artifacts/<id>`, filling the pane under a
+  when. A card opens the page at `/plan/artifacts/<id>`, filling the pane under a
   bar with its title, its bot, when it changed and Delete (asked first).
   Since 2026-12-05 the gallery narrows and deletes in place: a filter row
   (a search over titles, then Bot, Kind and Sharing, each with its count,
@@ -57,7 +68,7 @@ what we took and what we did not is §5.
   all, as Projects' does. The delete route takes 250 a minute per caller,
   so a workspace's 200 pages go in one bulk delete.
 - **One kill switch**, the `artifacts` flag (ops, on): off, the tool
-  refuses, the routes answer as a flag that is off, and the rail item goes.
+  refuses, the routes answer as a flag that is off, and Plan's Artifacts view goes.
   Whether HTML runs at all is still `visual_html`'s, as for a visual.
 
 ## Sharing
