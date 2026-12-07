@@ -8,7 +8,7 @@ sidebar_position: 20
 
 The tabs, in the sidebar's order, are **Work**, **Sessions**, **AI**, **GitHub** and **Bots**.
 
-Each tab opens on a row of tiles, one figure each. A tile's colour and icon say what kind of figure it is: blue for time, teal for what came of the work, violet for counts of things done, green for tokens and cost, amber for the plan's limits. Where the tab reads that figure day by day, a small line beside it draws the days of the range; where a day's figure was not measured (the plan's limits, the time to answer), the line leaves a gap rather than dropping to zero, and a range of one day is a dot. A figure that is a median over the range, a count of right now or not measured at all has no line. The tiles do not compare the range with the one before it, except on GitHub, which always has, and the tools first used in this range on AI's Tools page.
+Each tab opens on a row of tiles, one figure each. A tile's colour and icon say what kind of figure it is: blue for time, teal for what came of the work, violet for counts, green for tokens and cost, amber for the plan's limits. Where the tab reads a figure day by day, a small line beside it draws the range's days; a day not measured (the plan's limits, the time to answer) is a gap, not zero, and a one-day range is a dot. A median, a count of right now or a figure not measured has no line. Tiles do not compare with the range before, except on GitHub and for the tools first used on AI's Tools page.
 
 ## Work
 
