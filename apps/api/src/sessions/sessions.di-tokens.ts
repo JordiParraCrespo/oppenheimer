@@ -38,6 +38,8 @@ export const SESSION_SHARE_REPOSITORY = Symbol('SESSION_SHARE_REPOSITORY');
 export const SESSION_USAGE_READER = Symbol('SESSION_USAGE_READER');
 /** What sessions measured, for Analytics (`SessionAnalyticsReader`). */
 export const SESSION_ANALYTICS_READER = Symbol('SESSION_ANALYTICS_READER');
+/** What sessions' logs say about pull requests, for Analytics' GitHub tab (`SessionPullActivityReader`). */
+export const SESSION_PULL_ACTIVITY_READER = Symbol('SESSION_PULL_ACTIVITY_READER');
 /** Where a cloud session's first-task files are kept and linked from (`CloudFilesPort`). */
 export const CLOUD_FILES = Symbol('CLOUD_FILES');
 /** A session's terminal watches (`session_terminal_watch`). */

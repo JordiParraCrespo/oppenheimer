@@ -45,6 +45,8 @@ function setup(checks: { value: unknown; refusal: string | null }) {
   const findings = {
     record: vi.fn(async (_findings: readonly CiFindingEntity[]) => {}),
     findForHead: vi.fn(),
+    tallyIn: vi.fn(),
+    latestIn: vi.fn(),
   } satisfies CiFindingRepositoryPort;
   const handler = new RecordCiFindingsCommandHandler(
     access as unknown as PullRequestReadPort,

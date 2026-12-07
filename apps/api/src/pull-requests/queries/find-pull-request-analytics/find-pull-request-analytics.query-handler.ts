@@ -3,6 +3,7 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import type { PullRequestDirectoryPort } from '../../../github/application/pull-request-directory.port';
 import type { PullRequestListingPort } from '../../../github/application/pull-request-listing.port';
 import { PULL_REQUEST_DIRECTORY, PULL_REQUEST_LISTINGS } from '../../../github/github.di-tokens';
+import { KeptAnalyticsResolver } from '../../application/kept-analytics.resolver';
 import { ProjectRepositoriesResolver } from '../../application/project-repositories.resolver';
 import { WatchedRepositoriesResolver } from '../../application/watched-repositories.resolver';
 import { analyticsWindow, CLOSED_CEILING } from '../../domain/pull-request-analytics.policy';
@@ -16,8 +17,8 @@ import { FindPullRequestAnalyticsQuery } from './find-pull-request-analytics.que
 /**
  * The review period against the one before, over the watched repositories:
  * computed from GitHub's own answers on each read — the open pull requests and
- * those closed since the previous period began — with nothing stored. Medians,
- * never means.
+ * those closed since the previous period began — with nothing of them stored,
+ * and beside them what we keep (`KeptAnalyticsResolver`). Medians, never means.
  */
 @QueryHandler(FindPullRequestAnalyticsQuery)
 export class FindPullRequestAnalyticsQueryHandler
@@ -31,6 +32,7 @@ export class FindPullRequestAnalyticsQueryHandler
     private readonly watched: WatchedRepositoriesResolver,
     private readonly mapper: PullRequestMapper,
     private readonly projects: ProjectRepositoriesResolver,
+    private readonly kept: KeptAnalyticsResolver,
   ) {}
 
   async execute({
@@ -41,8 +43,10 @@ export class FindPullRequestAnalyticsQueryHandler
   }: FindPullRequestAnalyticsQuery): Promise<PullRequestAnalyticsResponseDto> {
     const now = new Date();
     const window = analyticsWindow(range, now, timeZone);
-    const empty = (project: PullRequestAnalyticsProjectDto | null) =>
-      this.mapper.toEmptyAnalytics({ range, window, now, project });
+    const empty = (project: PullRequestAnalyticsProjectDto | null) => ({
+      ...this.mapper.toEmptyAnalytics({ range, window, now, project }),
+      ...this.kept.empty(),
+    });
     // Looked up before anything else, so a project the caller cannot see is
     // refused the same way whatever they watch.
     const held = projectId === null ? null : await this.projects.githubRepoIdsOf(scope, projectId);
@@ -80,7 +84,8 @@ export class FindPullRequestAnalyticsQueryHandler
     // slots depend on whichever Redis miss resumed first, so a view could
     // spend everything on open rows and draw no lane mix at all, or the
     // reverse, with nothing in the code saying which.
-    const [open, closed] = await Promise.all([
+    // Our own rows over the same repositories, read beside GitHub's.
+    const [open, closed, kept] = await Promise.all([
       Promise.all(
         repositories.map((repository) =>
           this.listings.openPullRequests(scope, repository, openBudget),
@@ -93,8 +98,9 @@ export class FindPullRequestAnalyticsQueryHandler
         CLOSED_CEILING,
         closedBudget,
       ),
+      this.kept.read(scope, window, repositories),
     ]);
-    return this.mapper.toAnalytics({
+    const live = this.mapper.toAnalytics({
       range,
       window,
       open: open.flatMap((read) => read.snapshots),
@@ -106,5 +112,6 @@ export class FindPullRequestAnalyticsQueryHandler
       unreadable: this.mapper.toUnreadable([...open, ...closed.pulls]),
       project,
     });
+    return { ...live, ...this.kept.answer(kept, repositories, closed.counted) };
   }
 }

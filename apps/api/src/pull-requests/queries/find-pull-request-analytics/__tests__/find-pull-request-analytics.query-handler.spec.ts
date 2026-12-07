@@ -8,9 +8,14 @@ import type { PullRequestListingPort } from '../../../../github/application/pull
 import type { ProjectLookupPort } from '../../../../projects/application/project-lookup.port';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
 import type { ProjectRepositoryProps } from '../../../../projects/domain/project-repositories.policy';
+import type { SessionPullActivityReader } from '../../../../sessions/database/session-pull-activity.repository.port';
+import { KeptAnalyticsResolver } from '../../../application/kept-analytics.resolver';
 import { ProjectRepositoriesResolver } from '../../../application/project-repositories.resolver';
 import type { WatchedRepositoriesResolver } from '../../../application/watched-repositories.resolver';
+import type { CiFindingRepositoryPort } from '../../../database/ci-finding.repository.port';
+import type { ReviewSessionRepositoryPort } from '../../../database/review-session.repository.port';
 import { PullRequestMapper } from '../../../pull-request.mapper';
+import { PullRequestKeptAnalyticsMapper } from '../../../pull-request-kept-analytics.mapper';
 import { FindPullRequestAnalyticsQuery } from '../find-pull-request-analytics.query';
 import { FindPullRequestAnalyticsQueryHandler } from '../find-pull-request-analytics.query-handler';
 
@@ -75,9 +80,13 @@ const projectHolding = (repositories: ProjectRepositoryProps[]) =>
 function handlerWith({
   project,
   watched = [WEB, API, DOCS_BY_TOKEN],
+  counted = [],
+  followed = [],
 }: {
   project?: ProjectEntity | null;
   watched?: WorkspaceRepository[];
+  counted?: { githubRepoId: number; number: number; merged: boolean }[];
+  followed?: { githubRepoId: string; number: number }[];
 }) {
   const findOneById = vi.fn().mockResolvedValue(project ? Some(project) : None);
   const listings = {
@@ -88,8 +97,21 @@ function handlerWith({
       deferred: 0,
       gaps: [],
     })),
-    closedPullRequests: vi.fn().mockResolvedValue({ pulls: [], counted: [], complete: true }),
+    closedPullRequests: vi.fn().mockResolvedValue({ pulls: [], counted, complete: true }),
   };
+  const findings = {
+    tallyIn: vi.fn().mockResolvedValue([]),
+    latestIn: vi.fn().mockResolvedValue([]),
+  };
+  const reviews = { startedIn: vi.fn().mockResolvedValue([]) };
+  const sessions = {
+    followedPulls: vi
+      .fn()
+      .mockResolvedValue(
+        followed.map((pull) => ({ ...pull, firstFollowedAt: new Date('2026-12-05T10:00:00Z') })),
+      ),
+    endings: vi.fn().mockResolvedValue([]),
+  } satisfies SessionPullActivityReader;
   const handler = new FindPullRequestAnalyticsQueryHandler(
     { viewerLogin: vi.fn().mockResolvedValue('me') } as unknown as PullRequestDirectoryPort,
     listings as unknown as PullRequestListingPort,
@@ -99,8 +121,14 @@ function handlerWith({
     } as unknown as WatchedRepositoriesResolver,
     new PullRequestMapper(),
     new ProjectRepositoriesResolver({ findOneById } as unknown as ProjectLookupPort),
+    new KeptAnalyticsResolver(
+      findings as unknown as CiFindingRepositoryPort,
+      reviews as unknown as ReviewSessionRepositoryPort,
+      sessions,
+      new PullRequestKeptAnalyticsMapper(),
+    ),
   );
-  return { handler, listings, findOneById };
+  return { handler, listings, findOneById, findings, reviews, sessions };
 }
 
 const query = (projectId?: string) =>
@@ -167,5 +195,65 @@ describe('FindPullRequestAnalyticsQueryHandler, narrowed to a project', () => {
 
     expect(answer.project).toEqual({ repositories: 1, watched: 0 });
     expect(listings.closedPullRequests).not.toHaveBeenCalled();
+  });
+});
+
+// The figures from our own rows count the same repositories as GitHub's: a
+// project's CI diagnoses, followed pull requests and review sessions, not the
+// workspace's. Reading them unnarrowed would draw another project's failures
+// under this one's name.
+describe('FindPullRequestAnalyticsQueryHandler, from what Oppenheimer keeps', () => {
+  it('reads the diagnoses, follows and review sessions of the repositories the live read takes', async () => {
+    const { handler, findings, reviews, sessions } = handlerWith({
+      project: projectHolding([held(1), held(3), held(9)]),
+    });
+
+    await handler.execute(query(PROJECT_ID));
+
+    for (const read of [
+      findings.tallyIn.mock.calls[0]?.[1],
+      reviews.startedIn.mock.calls[0]?.[1],
+      sessions.followedPulls.mock.calls[0]?.[0],
+    ]) {
+      expect(read?.githubRepoIds).toEqual(['1', '3']);
+    }
+  });
+
+  // A followed pull request is matched by its repository and number: by the
+  // number alone, #7 merged in one repository would merge #7 in another.
+  it('counts a followed pull request merged only when that repository’s one merged', async () => {
+    const { handler } = handlerWith({
+      followed: [
+        { githubRepoId: '1', number: 7 },
+        { githubRepoId: '2', number: 7 },
+        { githubRepoId: '2', number: 8 },
+      ],
+      counted: [
+        { githubRepoId: 1, number: 7, merged: true },
+        { githubRepoId: 2, number: 8, merged: false },
+      ],
+    });
+
+    const answer = await handler.execute(query());
+
+    expect(answer.agentFunnel).toEqual({
+      followed: 3,
+      merged: 1,
+      closed: 1,
+      notClosed: 1,
+      mergedShare: 1 / 3,
+    });
+  });
+
+  it('answers an empty period with nothing kept read and nothing measured', async () => {
+    const { handler, findings, sessions } = handlerWith({ watched: [] });
+
+    const answer = await handler.execute(query());
+
+    expect(answer.ci.flakyShare).toBeNull();
+    expect(answer.agentFunnel.mergedShare).toBeNull();
+    expect(answer.reviewSessions.medianHours).toBeNull();
+    expect(findings.tallyIn).not.toHaveBeenCalled();
+    expect(sessions.followedPulls).not.toHaveBeenCalled();
   });
 });

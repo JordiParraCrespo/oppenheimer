@@ -53,6 +53,13 @@ import type {
   PullRequestAnalyticsProjectDto,
   PullRequestAnalyticsResponseDto,
 } from './dtos/pull-request-analytics.response.dto';
+
+/** The period as GitHub's own answers draw it; what our own rows add is the kept analytics mapper's. */
+export type LivePullRequestAnalytics = Omit<
+  PullRequestAnalyticsResponseDto,
+  'ci' | 'agentFunnel' | 'reviewSessions'
+>;
+
 import type { ReviewSessionDto } from './dtos/review-session.response.dto';
 
 const LANES: PullRequestLane[] = ['deep', 'medium', 'quick'];
@@ -250,7 +257,7 @@ export class PullRequestMapper {
     window: AnalyticsWindow;
     now: Date;
     project: PullRequestAnalyticsProjectDto | null;
-  }): PullRequestAnalyticsResponseDto {
+  }): LivePullRequestAnalytics {
     return this.toAnalytics({
       ...input,
       open: [],
@@ -275,7 +282,7 @@ export class PullRequestMapper {
     unreadable: UnreadableRepositoryDto[];
     /** The project the read was narrowed to, counted; absent for every watched repository. */
     project?: PullRequestAnalyticsProjectDto | null;
-  }): PullRequestAnalyticsResponseDto {
+  }): LivePullRequestAnalytics {
     const { window, viewerLogin, now } = input;
     const all = dedupe([...input.open, ...input.closed]);
     // A figure counts listings, not snapshots: a pull request this read had no

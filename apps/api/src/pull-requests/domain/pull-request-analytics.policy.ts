@@ -1,4 +1,9 @@
-import type { PullRequestAnalyticsRange } from '@oppenheimer/shared';
+import {
+  CI_FINDING_RELATIONS,
+  type CiFindingFlake,
+  type CiFindingRelation,
+  type PullRequestAnalyticsRange,
+} from '@oppenheimer/shared';
 
 const DAY_MS = 86_400_000;
 
@@ -186,4 +191,187 @@ export function mondayOf(day: string): string {
   const date = new Date(`${day}T00:00:00Z`);
   const weekday = (date.getUTCDay() + 6) % 7;
   return new Date(date.getTime() - weekday * DAY_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * The value `fraction` of the way through the sorted values, between the two
+ * nearest when it falls between them: at a half it is the median, so the
+ * median and the p75 drawn beside it come from one rule.
+ */
+export function percentile(values: readonly number[], fraction: number): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const position = (sorted.length - 1) * fraction;
+  const below = Math.floor(position);
+  const above = Math.ceil(position);
+  const low = sorted[below] as number;
+  return low + ((sorted[above] as number) - low) * (position - below);
+}
+
+/** How many diagnoses one check, flake verdict and relation hold. */
+export interface CiDiagnosisTally {
+  check: string;
+  flake: CiFindingFlake;
+  relation: CiFindingRelation;
+  count: number;
+}
+
+export interface CiCheckSummary {
+  check: string;
+  diagnosed: number;
+  flaky: number;
+}
+
+export interface CiSummary {
+  diagnosed: number;
+  flaky: number;
+  /** Diagnosed flaky over diagnosed; null when nothing was diagnosed, which is not 0%. */
+  flakyShare: number | null;
+  /** Most diagnosed first, then by name, so two reads of one period list them alike. */
+  checks: CiCheckSummary[];
+  relations: { relation: CiFindingRelation; value: number }[];
+}
+
+/**
+ * The period's diagnoses by check and by how they relate to the change. A
+ * diagnosis marked `unsure` is not flaky: the share counts what someone said
+ * was a flake, so it never reads higher than what was found.
+ */
+export function ciSummaryOf(tallies: readonly CiDiagnosisTally[]): CiSummary {
+  const checks = new Map<string, CiCheckSummary>();
+  const relations = new Map<CiFindingRelation, number>(
+    CI_FINDING_RELATIONS.map((relation) => [relation, 0]),
+  );
+  let diagnosed = 0;
+  let flaky = 0;
+  for (const tally of tallies) {
+    const check = checks.get(tally.check) ?? { check: tally.check, diagnosed: 0, flaky: 0 };
+    const flake = tally.flake === 'flake' ? tally.count : 0;
+    check.diagnosed += tally.count;
+    check.flaky += flake;
+    checks.set(tally.check, check);
+    relations.set(tally.relation, (relations.get(tally.relation) ?? 0) + tally.count);
+    diagnosed += tally.count;
+    flaky += flake;
+  }
+  return {
+    diagnosed,
+    flaky,
+    flakyShare: diagnosed === 0 ? null : flaky / diagnosed,
+    checks: [...checks.values()].sort(
+      (a, b) => b.diagnosed - a.diagnosed || a.check.localeCompare(b.check),
+    ),
+    relations: [...relations.entries()].map(([relation, value]) => ({ relation, value })),
+  };
+}
+
+/** A pull request as GitHub's closed listing gave it, enough to say what came of it. */
+export interface ClosedPullFact {
+  githubRepoId: number;
+  number: number;
+  merged: boolean;
+}
+
+export interface AgentFunnel {
+  followed: number;
+  merged: number;
+  /** Closed without merging. */
+  closed: number;
+  /** Not among the closed ones read: still open, or past what the read took. */
+  notClosed: number;
+  /** Merged over followed; null when no session followed one, which is not 0%. */
+  mergedShare: number | null;
+}
+
+/**
+ * What came of the pull requests sessions followed, matched by repository and
+ * number against the closed ones the period's read took. One not among them
+ * is counted apart, never as unmerged: with the read capped it may have
+ * merged past what was read.
+ */
+export function agentFunnelOf(
+  followed: readonly { githubRepoId: string; number: number }[],
+  closed: readonly ClosedPullFact[],
+): AgentFunnel {
+  const outcome = new Map<string, boolean>(
+    closed.map((pull) => [`${pull.githubRepoId}#${pull.number}`, pull.merged]),
+  );
+  const keys = new Set(followed.map((pull) => `${pull.githubRepoId}#${pull.number}`));
+  let merged = 0;
+  let closedCount = 0;
+  for (const key of keys) {
+    const fate = outcome.get(key);
+    if (fate === true) merged += 1;
+    else if (fate === false) closedCount += 1;
+  }
+  return {
+    followed: keys.size,
+    merged,
+    closed: closedCount,
+    notClosed: keys.size - merged - closedCount,
+    mergedShare: keys.size === 0 ? null : merged / keys.size,
+  };
+}
+
+/** One stop or close in a session's log. */
+export interface SessionEndingFact {
+  sessionId: string;
+  occurredAt: Date;
+}
+
+/**
+ * How long a review took, in hours: from the review session's start to the
+ * first stop or close its log holds after it. A restart and a second stop do
+ * not move it; a review with neither is still open, and has no duration
+ * rather than one that grows with the clock.
+ */
+export function reviewHoursOf(
+  startedAt: Date,
+  endings: readonly SessionEndingFact[],
+): number | null {
+  const first = endings
+    .map((ending) => ending.occurredAt.getTime())
+    .filter((at) => at >= startedAt.getTime())
+    .sort((a, b) => a - b)[0];
+  return first === undefined ? null : hoursBetween(startedAt, new Date(first));
+}
+
+export interface ReviewSessionSummary {
+  started: number;
+  finished: number;
+  /** No stop nor close in the log yet: counted, never measured. */
+  open: number;
+  medianHours: number | null;
+  p75Hours: number | null;
+}
+
+/** The period's review sessions, with each one's time to its first stop or close. */
+export function reviewSessionSummaryOf(
+  reviews: readonly { sessionId: string; startedAt: Date }[],
+  endings: readonly SessionEndingFact[],
+): { summary: ReviewSessionSummary; hours: Map<string, number | null> } {
+  const bySession = new Map<string, SessionEndingFact[]>();
+  for (const ending of endings) {
+    bySession.set(ending.sessionId, [...(bySession.get(ending.sessionId) ?? []), ending]);
+  }
+  const hours = new Map(
+    reviews.map(
+      (review) =>
+        [
+          review.sessionId,
+          reviewHoursOf(review.startedAt, bySession.get(review.sessionId) ?? []),
+        ] as const,
+    ),
+  );
+  const measured = [...hours.values()].filter((value): value is number => value !== null);
+  return {
+    summary: {
+      started: reviews.length,
+      finished: measured.length,
+      open: reviews.length - measured.length,
+      medianHours: median(measured),
+      p75Hours: percentile(measured, 0.75),
+    },
+    hours,
+  };
 }

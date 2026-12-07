@@ -5,6 +5,8 @@ import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { BotsModule } from '../bots/bots.module';
 import { GithubModule } from '../github/github.module';
 import { ProjectsModule } from '../projects/projects.module';
+import { SessionsModule } from '../sessions/sessions.module';
+import { KeptAnalyticsResolver } from './application/kept-analytics.resolver';
 import { ProjectRepositoriesResolver } from './application/project-repositories.resolver';
 import { PullRequestBriefResolver } from './application/pull-request-brief.resolver';
 import { WatchedRepositoriesResolver } from './application/watched-repositories.resolver';
@@ -29,6 +31,7 @@ import { WatchedRepositoryOrmEntity } from './database/watched-repository.orm-en
 import { WatchedRepositoryRepository } from './database/watched-repository.repository';
 import { PullRequestMapper } from './pull-request.mapper';
 import { PullRequestBriefMapper } from './pull-request-brief.mapper';
+import { PullRequestKeptAnalyticsMapper } from './pull-request-kept-analytics.mapper';
 import {
   CI_FINDING_REPOSITORY,
   REVIEW_SESSION_REPOSITORY,
@@ -117,6 +120,8 @@ const queryHandlers: Provider[] = [
     GithubModule,
     // Which repositories a project holds, for analytics narrowed to one.
     ProjectsModule,
+    // What sessions' logs say about pull requests, for analytics.
+    SessionsModule,
   ],
   controllers: [...httpControllers],
   providers: [
@@ -124,10 +129,12 @@ const queryHandlers: Provider[] = [
     ...queryHandlers,
     PullRequestMapper,
     PullRequestBriefMapper,
+    PullRequestKeptAnalyticsMapper,
     PullRequestBriefResolver,
     CiFindingMapper,
     WatchedRepositoriesResolver,
     ProjectRepositoriesResolver,
+    KeptAnalyticsResolver,
     { provide: WATCHED_REPOSITORY_REPOSITORY, useClass: WatchedRepositoryRepository },
     { provide: REVIEW_SESSION_REPOSITORY, useClass: ReviewSessionRepository },
     { provide: CI_FINDING_REPOSITORY, useClass: CiFindingRepository },

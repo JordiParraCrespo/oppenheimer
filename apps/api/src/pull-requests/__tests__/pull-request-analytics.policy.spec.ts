@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  agentFunnelOf,
   analyticsWindow,
   barOf,
   bucketOf,
+  ciSummaryOf,
   daysOf,
   median,
+  percentile,
   periodOf,
+  reviewHoursOf,
+  reviewSessionSummaryOf,
 } from '../domain/pull-request-analytics.policy';
 
 const NOW = new Date('2026-10-06T12:00:00.000Z');
@@ -86,5 +91,123 @@ describe('the median', () => {
     expect(median([])).toBeNull();
     expect(median([1, 2, 900])).toBe(2);
     expect(median([4, 1, 3, 2])).toBe(2.5);
+  });
+});
+
+describe('the p75', () => {
+  // One rule for both figures: a p75 by another rule could sit below the median beside it.
+  it('agrees with the median at a half and falls between the two nearest values', () => {
+    expect(percentile([1, 2, 3, 4], 0.5)).toBe(median([1, 2, 3, 4]));
+    expect(percentile([1, 2, 3, 4, 5], 0.75)).toBe(4);
+    expect(percentile([1, 2, 3, 4], 0.75)).toBe(3.25);
+    expect(percentile([], 0.75)).toBeNull();
+  });
+});
+
+describe('the CI diagnoses', () => {
+  it('groups by check, most diagnosed first, and counts only what was called a flake as flaky', () => {
+    const summary = ciSummaryOf([
+      { check: 'unit', flake: 'real', relation: 'this_change', count: 2 },
+      { check: 'e2e', flake: 'flake', relation: 'unrelated', count: 3 },
+      { check: 'e2e', flake: 'unsure', relation: 'unclear', count: 1 },
+      { check: 'unit', flake: 'flake', relation: 'unrelated', count: 1 },
+      { check: 'lint', flake: 'real', relation: 'this_change', count: 1 },
+    ]);
+
+    expect(summary.checks).toEqual([
+      { check: 'e2e', diagnosed: 4, flaky: 3 },
+      { check: 'unit', diagnosed: 3, flaky: 1 },
+      { check: 'lint', diagnosed: 1, flaky: 0 },
+    ]);
+    // An `unsure` verdict is not a flake: the share never reads above what was found.
+    expect(summary.diagnosed).toBe(8);
+    expect(summary.flaky).toBe(4);
+    expect(summary.flakyShare).toBe(0.5);
+    expect(summary.relations).toEqual([
+      { relation: 'this_change', value: 3 },
+      { relation: 'unrelated', value: 4 },
+      { relation: 'unclear', value: 1 },
+    ]);
+  });
+
+  it('has no flaky share over no diagnosis, rather than 0%', () => {
+    const summary = ciSummaryOf([]);
+    expect(summary.flakyShare).toBeNull();
+    expect(summary.relations.every((row) => row.value === 0)).toBe(true);
+  });
+});
+
+describe('the agent funnel', () => {
+  it('counts a pull request two sessions followed once, and one not among the closed apart', () => {
+    const funnel = agentFunnelOf(
+      [
+        { githubRepoId: '1', number: 7 },
+        { githubRepoId: '1', number: 7 },
+        { githubRepoId: '1', number: 8 },
+        { githubRepoId: '1', number: 9 },
+        { githubRepoId: '1', number: 10 },
+      ],
+      [
+        { githubRepoId: 1, number: 7, merged: true },
+        { githubRepoId: 1, number: 8, merged: true },
+        { githubRepoId: 1, number: 9, merged: false },
+      ],
+    );
+
+    expect(funnel).toEqual({
+      followed: 4,
+      merged: 2,
+      closed: 1,
+      notClosed: 1,
+      mergedShare: 0.5,
+    });
+  });
+
+  it('has no merged share when no session followed one, rather than 0%', () => {
+    expect(agentFunnelOf([], []).mergedShare).toBeNull();
+  });
+});
+
+describe('a review session’s time', () => {
+  const START = new Date('2026-12-04T10:00:00Z');
+  const at = (iso: string) => ({ sessionId: 's1', occurredAt: new Date(iso) });
+
+  // `stoppedAt` is cleared by a restart; the log keeps the first stop, which is when the review ended.
+  it('runs to the first stop, not to a later one after a restart', () => {
+    expect(reviewHoursOf(START, [at('2026-12-04T13:00:00Z'), at('2026-12-05T10:00:00Z')])).toBe(3);
+  });
+
+  it('ends at a close when the session was closed without stopping first', () => {
+    expect(reviewHoursOf(START, [at('2026-12-04T10:30:00Z')])).toBe(0.5);
+  });
+
+  it('has no time while still open, rather than one that grows with the clock', () => {
+    expect(reviewHoursOf(START, [])).toBeNull();
+  });
+
+  it('counts an open review apart from the measured ones, never as a duration', () => {
+    const { summary, hours } = reviewSessionSummaryOf(
+      [
+        { sessionId: 'a', startedAt: START },
+        { sessionId: 'b', startedAt: START },
+        { sessionId: 'c', startedAt: START },
+        { sessionId: 'open', startedAt: START },
+      ],
+      [
+        { sessionId: 'a', occurredAt: new Date('2026-12-04T11:00:00Z') },
+        { sessionId: 'b', occurredAt: new Date('2026-12-04T12:00:00Z') },
+        { sessionId: 'c', occurredAt: new Date('2026-12-04T15:00:00Z') },
+        { sessionId: 'c', occurredAt: new Date('2026-12-04T19:00:00Z') },
+      ],
+    );
+
+    expect(summary).toEqual({
+      started: 4,
+      finished: 3,
+      open: 1,
+      medianHours: 2,
+      p75Hours: 3.5,
+    });
+    expect(hours.get('open')).toBeNull();
   });
 });

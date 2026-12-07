@@ -19,6 +19,7 @@ import type { SessionEventSource } from '../domain/work-session-event.entity';
 @Entity('work_session_event')
 @Index('IDX_work_session_event_session_seq', ['sessionId', 'seq'], { unique: true })
 @Index('IDX_work_session_event_first_prompt', ['sessionId'], { where: `"kind" = 'prompt.first'` })
+@Index('IDX_work_session_event_pull_watched', ['occurredAt'], { where: `"kind" = 'pull.watched'` })
 @Unique('UQ_work_session_event_session_key', ['sessionId', 'idempotencyKey'])
 // GIN over work_session_event_search_vector("kind", "payload"), partial on the
 // kinds with words, for search_sessions (`AddSessionSearch`).

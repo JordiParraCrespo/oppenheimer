@@ -44185,6 +44185,279 @@
           "watched"
         ]
       },
+      "AnalyticsCiCheckDto": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "type": "string",
+            "example": "unit"
+          },
+          "diagnosed": {
+            "type": "number"
+          },
+          "flaky": {
+            "type": "number",
+            "description": "Of those, the ones diagnosed as a flake."
+          }
+        },
+        "required": [
+          "check",
+          "diagnosed",
+          "flaky"
+        ]
+      },
+      "AnalyticsCiRelationDto": {
+        "type": "object",
+        "properties": {
+          "relation": {
+            "type": "string",
+            "enum": [
+              "this_change",
+              "unrelated",
+              "unclear"
+            ]
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "relation",
+          "value"
+        ]
+      },
+      "AnalyticsCiFindingDto": {
+        "type": "object",
+        "properties": {
+          "installationId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The installation that reaches the repository; null for one only a token opens."
+          },
+          "githubRepoId": {
+            "type": "number"
+          },
+          "repository": {
+            "type": "string",
+            "example": "acme-labs/xrp-mobile"
+          },
+          "number": {
+            "type": "number"
+          },
+          "check": {
+            "type": "string",
+            "example": "unit"
+          },
+          "rootCause": {
+            "type": "string",
+            "description": "Why it failed, in a sentence or two."
+          },
+          "flake": {
+            "type": "string",
+            "enum": [
+              "flake",
+              "real",
+              "unsure"
+            ]
+          },
+          "relation": {
+            "type": "string",
+            "enum": [
+              "this_change",
+              "unrelated",
+              "unclear"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "installationId",
+          "githubRepoId",
+          "repository",
+          "number",
+          "check",
+          "rootCause",
+          "flake",
+          "relation",
+          "createdAt"
+        ]
+      },
+      "AnalyticsCiDto": {
+        "type": "object",
+        "properties": {
+          "diagnosed": {
+            "type": "number",
+            "description": "Diagnoses first made in the period."
+          },
+          "flaky": {
+            "type": "number",
+            "description": "Of those, the ones diagnosed as a flake."
+          },
+          "flakyShare": {
+            "type": "number",
+            "nullable": true,
+            "description": "Flaky over diagnosed, 0 to 1; null when nothing was diagnosed."
+          },
+          "checks": {
+            "description": "The most diagnosed checks first, at most eight.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsCiCheckDto"
+            }
+          },
+          "checkCount": {
+            "type": "number",
+            "description": "How many checks were diagnosed in all."
+          },
+          "relations": {
+            "description": "Whether the change caused them: every relation, zero included.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsCiRelationDto"
+            }
+          },
+          "latest": {
+            "description": "The newest ten, with their causes.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsCiFindingDto"
+            }
+          }
+        },
+        "required": [
+          "diagnosed",
+          "flaky",
+          "checks",
+          "checkCount",
+          "relations",
+          "latest"
+        ]
+      },
+      "AnalyticsAgentFunnelDto": {
+        "type": "object",
+        "properties": {
+          "followed": {
+            "type": "number",
+            "description": "Pull requests a session asked to follow in the period."
+          },
+          "merged": {
+            "type": "number"
+          },
+          "closed": {
+            "type": "number",
+            "description": "Closed without merging."
+          },
+          "notClosed": {
+            "type": "number",
+            "description": "Not among the closed pull requests read: open, or past what a capped read took (`complete`)."
+          },
+          "mergedShare": {
+            "type": "number",
+            "nullable": true,
+            "description": "Merged over followed, 0 to 1; null when no session followed one."
+          }
+        },
+        "required": [
+          "followed",
+          "merged",
+          "closed",
+          "notClosed"
+        ]
+      },
+      "AnalyticsReviewSessionDto": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "installationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "githubRepoId": {
+            "type": "number"
+          },
+          "number": {
+            "type": "number"
+          },
+          "repository": {
+            "type": "string",
+            "example": "acme-labs/xrp-mobile",
+            "description": "As it was when it started."
+          },
+          "title": {
+            "type": "string",
+            "description": "The pull request’s title when it started."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "hours": {
+            "type": "number",
+            "nullable": true,
+            "description": "Hours to its first stop or close; null while it has neither."
+          }
+        },
+        "required": [
+          "sessionId",
+          "installationId",
+          "githubRepoId",
+          "number",
+          "repository",
+          "title",
+          "createdAt"
+        ]
+      },
+      "AnalyticsReviewSessionsDto": {
+        "type": "object",
+        "properties": {
+          "started": {
+            "type": "number",
+            "description": "Review sessions started in the period."
+          },
+          "finished": {
+            "type": "number",
+            "description": "Of those, the ones that stopped or closed: the ones measured."
+          },
+          "open": {
+            "type": "number",
+            "description": "Still open: counted, never measured."
+          },
+          "medianHours": {
+            "type": "number",
+            "nullable": true,
+            "description": "In hours."
+          },
+          "p75Hours": {
+            "type": "number",
+            "nullable": true,
+            "description": "In hours."
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "False when more started than one read takes; the figures count the newest."
+          },
+          "latest": {
+            "description": "The newest ten.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsReviewSessionDto"
+            }
+          }
+        },
+        "required": [
+          "started",
+          "finished",
+          "open",
+          "complete",
+          "latest"
+        ]
+      },
       "PullRequestAnalyticsResponseDto": {
         "type": "object",
         "properties": {
@@ -44298,6 +44571,15 @@
                 "$ref": "#/components/schemas/PullRequestAnalyticsProjectDto"
               }
             ]
+          },
+          "ci": {
+            "$ref": "#/components/schemas/AnalyticsCiDto"
+          },
+          "agentFunnel": {
+            "$ref": "#/components/schemas/AnalyticsAgentFunnelDto"
+          },
+          "reviewSessions": {
+            "$ref": "#/components/schemas/AnalyticsReviewSessionsDto"
           }
         },
         "required": [
@@ -44316,7 +44598,10 @@
           "lanes",
           "waiting",
           "complete",
-          "unreadable"
+          "unreadable",
+          "ci",
+          "agentFunnel",
+          "reviewSessions"
         ]
       },
       "WatchedRepositoryDto": {

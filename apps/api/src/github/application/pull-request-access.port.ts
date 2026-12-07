@@ -3,6 +3,7 @@ import type {
   GithubChecks,
   GithubPullRequestDetail,
   GithubPullRequestReview,
+  GithubPullRequestSummary,
   GithubRefusal,
 } from '../infrastructure/github-pulls.port';
 
@@ -97,6 +98,13 @@ export interface PullRequestSnapshot extends PullRequestRead {
  * instead of a row that quietly reports `checks_unavailable`.
  */
 export type ClosedPullRequestSnapshot = PullRequestRead;
+
+/**
+ * A pull request as its repository's listing gave it, with the repository it
+ * came from: the listing row names no repository, and a stored row (a
+ * session's watch) is matched to it by GitHub's id and the number.
+ */
+export type CountedPullRequest = GithubPullRequestSummary & { githubRepoId: number };
 
 /** What GitHub did not give on a read of a repository, and the refusal it gave. */
 export interface ReadGap {
