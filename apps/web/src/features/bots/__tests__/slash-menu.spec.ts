@@ -155,13 +155,18 @@ describe('leadingCommand', () => {
   });
 });
 
+function described(name: string, description: string, userInvocable = true) {
+  const at = new Date();
+  return new BotSkillEntity(name, name, description, 'x', userInvocable, true, 'user', at, at);
+}
+
 describe('commandDescription', () => {
   const describeKey = (key: string) => `t:${key}`;
   const own = [
-    { name: 'ship', description: 'Cut a release', userInvocable: true },
-    { name: 'recap', description: 'My own recap', userInvocable: true },
-    { name: 'goal', description: 'Shadowed by the built-in', userInvocable: true },
-    { name: 'tidy', description: 'Only the bot runs this', userInvocable: false },
+    described('ship', 'Cut a release'),
+    described('recap', 'My own recap'),
+    described('goal', 'Shadowed by the built-in'),
+    described('tidy', 'Only the bot runs this', false),
   ];
 
   it('describes a sent /command as what runs: a built-in, else the bot’s own, else a built-in skill', () => {
@@ -177,11 +182,7 @@ describe('commandDescription', () => {
     expect(commandDescription('/nope', own, describeKey)).toBeUndefined();
     expect(commandDescription('/tidy', own, describeKey)).toBeUndefined();
     expect(
-      commandDescription(
-        '/recap',
-        [{ name: 'recap', description: 'Bot-only', userInvocable: false }],
-        describeKey,
-      ),
+      commandDescription('/recap', [described('recap', 'Bot-only', false)], describeKey),
     ).toBeUndefined();
     expect(commandDescription('/recap', undefined, describeKey)).toBeUndefined();
     expect(commandDescription('/usage', undefined, describeKey)).toBe(
