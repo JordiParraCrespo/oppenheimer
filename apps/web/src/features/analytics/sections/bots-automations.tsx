@@ -6,13 +6,14 @@ import {
   Panel,
 } from '@oppenheimer/design-system-web';
 import type { BotAnalytics, BotAnalyticsAutomation } from '@oppenheimer/frontend-consumer';
-import { formatCalendarDay, formatPoints } from '@oppenheimer/frontend-web';
+import { formatPoints } from '@oppenheimer/frontend-web';
 import { Link as RouterLink } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { shareOf } from '../lib/analytics-view';
+import { calendarBars } from '../lib/calendar-bars';
 
 /**
- * Every automation's runs per day, dispatched, skipped and failed, then each
+ * Every automation's runs by day (by week past a fortnight), dispatched, skipped and failed, then each
  * automation with why its runs were skipped. A bot's routine opens the bot's
  * routines; a session's automation opens itself; a deleted one opens nothing.
  */
@@ -23,15 +24,9 @@ export function BotsAutomations({ data, locale }: { data: BotAnalytics; locale: 
     { key: 'skipped', label: t('analytics.bots.runs.skipped'), tone: 'muted' },
     { key: 'failed', label: t('analytics.bots.runs.failed'), tone: 'danger' },
   ];
-  const bars = data.days.map((day, i) => ({
-    key: day,
-    label: formatCalendarDay(day, locale),
-    values: {
-      dispatched: data.runsByDay.dispatched[i] ?? 0,
-      skipped: data.runsByDay.skipped[i] ?? 0,
-      failed: data.runsByDay.failed[i] ?? 0,
-    },
-  }));
+  const { bars } = calendarBars(data.days, data.runsByDay, locale, (date) =>
+    t('analytics.bots.weekOf', { date }),
+  );
   const count = (value: number) => formatPoints(value, locale, 0);
   const runsOf = (row: BotAnalyticsAutomation) => row.dispatched + row.skipped + row.failed;
   const all = data.automations.reduce((sum, row) => sum + runsOf(row), 0);

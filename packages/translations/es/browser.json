@@ -5185,6 +5185,8 @@
         "asked_many": "{{count}} pedidas",
         "detail": "{{approved}} aprobadas · mediana {{median}}, p75 {{p75}}",
         "answeredDetail": "{{decided}} respondidas · mediana {{median}}, p75 {{p75}}",
+        "detailUndecided": "{{approved}} aprobadas · ninguna decidida por ti",
+        "answeredUndecided": "{{decided}} respondidas · ninguna decidida por ti",
         "notDecided": "sin decidir",
         "unnamedBot": "Bot no encontrado",
         "candidate": "Aprobada siempre: candidata a automática.",
@@ -5231,7 +5233,8 @@
         "noTime": "sin medir",
         "unnamedBot": "Bot no encontrado",
         "none": "Ningún bot gastó nada en este periodo."
-      }
+      },
+      "weekOf": "Semana del {{date}}"
     },
     "ai": {
       "pages": {

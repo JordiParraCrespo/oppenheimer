@@ -20,8 +20,15 @@ export function BotsWaiting({ data, locale }: { data: BotAnalytics; locale: stri
     ms === null ? t('analytics.bots.waiting.notDecided') : formatMs(ms, locale);
   const count = (value: number) => formatPoints(value, locale, 0);
   const detail = (row: BotAnalyticsWaiting) => {
-    const figures =
-      row.kind === 'approval'
+    const undecided = row.medianDecideMs === null;
+    const figures = undecided
+      ? t(
+          row.kind === 'approval'
+            ? 'analytics.bots.waiting.detailUndecided'
+            : 'analytics.bots.waiting.answeredUndecided',
+          { approved: count(row.approved), decided: count(row.decided) },
+        )
+      : row.kind === 'approval'
         ? t('analytics.bots.waiting.detail', {
             approved: count(row.approved),
             median: time(row.medianDecideMs),
