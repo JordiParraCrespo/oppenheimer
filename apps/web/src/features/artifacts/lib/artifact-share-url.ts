@@ -5,5 +5,8 @@ export function artifactShareUrl(shareSlug: string): string {
 
 /** A page's own console address, which opens only for the person signed in to its workspace. */
 export function artifactPageUrl(artifactId: string): string {
-  return new URL(`/artifacts/${encodeURIComponent(artifactId)}`, window.location.origin).toString();
+  return new URL(
+    `/plan/artifacts/${encodeURIComponent(artifactId)}`,
+    window.location.origin,
+  ).toString();
 }
