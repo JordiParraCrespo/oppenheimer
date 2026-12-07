@@ -3821,7 +3821,8 @@
       "calendar": "Calendario",
       "milestones": "Hitos",
       "projects": "Proyectos",
-      "todo": "TODO"
+      "todo": "TODO",
+      "artifacts": "Artefactos"
     },
     "sidebar": {
       "unassigned": "Sin asignar"
@@ -5631,7 +5632,6 @@
     "inbox": "Bandeja",
     "employeesShort": "Bots",
     "automationsShort": "Autos",
-    "artifacts": "Artefactos",
     "analytics": "Analíticas"
   },
   "language": {

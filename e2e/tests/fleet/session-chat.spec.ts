@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { chromiumPath } from '../../../scripts/chromium.mjs';
 import { WEB_URL } from '../../playwright.config';
 import { signedUpContext } from '../../support/auth';
 import { turnOnForEveryone } from '../../support/flags';
@@ -30,7 +31,7 @@ test.describe.configure({ timeout: 180_000 });
 test.use({
   baseURL: WEB_URL,
   launchOptions: {
-    executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH,
+    executablePath: chromiumPath(),
     args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
   },
   permissions: ['microphone'],
@@ -76,8 +77,12 @@ test('the console reads a Claude Code session as a chat, live, and types into it
   await expect(
     page.locator('[data-slot="chat-user-message"]').getByText('Fix the empty wallet'),
   ).toBeVisible();
-  await expect(page.getByText('pnpm test wallet')).toBeVisible();
   await expect(page.getByText('had no initial value.')).toBeVisible();
+  // A settled turn folds its calls behind how long it worked; opened, the
+  // agent's command is there.
+  await expect(page.getByText('pnpm test wallet')).toBeHidden();
+  await page.getByRole('button', { name: /^Worked for/ }).click();
+  await expect(page.getByText('pnpm test wallet')).toBeVisible();
 
   // A line the agent writes after the page opened arrives on its own.
   append([entry('assistant', 'a3', [{ type: 'text', text: 'Fixed and tested.' }])]);
@@ -283,7 +288,7 @@ test('a guest on a view-only link reads the chat, with no composer', async ({ br
   });
 });
 
-test("the composer's / menu offers Claude Code's commands and the project's skills, read on the host", async ({
+test("the composer's / menu offers Claude Code's commands and the project's skills, read on the host, mid-sentence too", async ({
   page,
 }) => {
   const up = await fetch(WEB_URL).then(
@@ -344,6 +349,20 @@ test("the composer's / menu offers Claude Code's commands and the project's skil
   await page.keyboard.press('Enter');
   await expect(composer).toHaveValue('/ship-it ');
   await expect(menu).toBeHidden();
+
+  // A skill named mid-sentence opens it too, with the project's skills alone:
+  // Claude Code's own commands run only as the whole message. Tab picks there;
+  // Enter would send, since a `/word` mid-sentence may be a path.
+  await composer.fill('Then run /shi');
+  await expect(menu.getByRole('option', { name: 'Use /ship-it' })).toBeVisible();
+  await expect(menu.getByRole('option', { name: 'Use /compact' })).toBeHidden();
+  await page.keyboard.press('Tab');
+  await expect(composer).toHaveValue('Then run /ship-it ');
+  await expect(menu).toBeHidden();
+  await composer.fill('the logs are in /shi');
+  await expect(menu.getByRole('option', { name: 'Use /ship-it' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(composer).toHaveValue('');
 });
 
 test('Ctrl+F finds words in the conversation, opens the turn they are folded in and lands on them', async ({

@@ -50,7 +50,8 @@
   to the top. Since 2026-12-02, on a phone (under 768px) the rail's
   floating tab bar holds four, always in this order whatever the reader
   dragged: Inbox, Plan, Sessions, Employees. Pull requests, Automations and
-  Artifacts are the phone's menu, at the head of the sidebar, which on a
+  Analytics are the phone's menu (Artifacts, a view of Plan's since
+  2026-12-07, is in Plan's sidebar), at the head of the sidebar, which on a
   phone is a drawer that pushes the page aside (its edge stays in view, a
   tap there closes it), with the account's avatar and New session at its
   foot. Every screen opens it (the Inbox, which has no sidebar, from its
