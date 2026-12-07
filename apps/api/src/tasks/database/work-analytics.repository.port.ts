@@ -32,6 +32,13 @@ export interface WorkTaskRow {
   offTodo: boolean;
 }
 
+/** A session on a task, with the milestone the task is on now. */
+export interface WorkSessionLinkRow {
+  taskId: string;
+  sessionId: string;
+  milestoneId: string | null;
+}
+
 export interface WorkMilestoneRow {
   id: string;
   name: string;
@@ -43,24 +50,30 @@ export interface WorkMilestoneRow {
 
 /**
  * The Work tab's reads of Plan: the log of the tasks the range touches, those
- * tasks' rows and sessions, the milestones and their pace. A read port: it
+ * tasks' rows, the tasks of the sessions measured, the milestones and their pace. A read port: it
  * hands out no aggregate.
  */
 export interface WorkAnalyticsReader {
   /**
    * Every event, up to the range's end, of at most `limit` tasks: those with an
    * event in the range, and those planned for or due on one of its days (by
-   * their row, or by a move of either in the year before). `followed` is how
-   * many tasks qualified, so a reader can say it was capped.
+   * their row, or by a move of either in the year before). Each task's first
+   * `rescheduled` and first `focused` after the range's end follow, since their
+   * `from` is what the field held through the range when it last changed after
+   * it; they are not activity in it. `followed` is how many tasks qualified, so
+   * a reader can say it was capped.
    */
   taskEvents(range: WorkRange, limit: number): Promise<{ rows: WorkEventRow[]; followed: number }>;
   /** The rows of the workspace's tasks among `ids`; a deleted one is absent. */
   tasks(organizationId: string, ids: readonly string[]): Promise<WorkTaskRow[]>;
-  /** The sessions on each of the tasks, one row per task and session. */
-  sessionsOfTasks(
+  /**
+   * The tasks each of `sessionIds` is on, one row per task and session,
+   * whether or not the task had Plan activity in the range.
+   */
+  tasksOfSessions(
     organizationId: string,
-    taskIds: readonly string[],
-  ): Promise<{ taskId: string; sessionId: string }[]>;
+    sessionIds: readonly string[],
+  ): Promise<WorkSessionLinkRow[]>;
   /** Open tasks blocked now. */
   blockedNow(organizationId: string, projectId: string | null): Promise<number>;
   /** Milestones with their tasks done and in all, at most `limit`, soonest target first. */
