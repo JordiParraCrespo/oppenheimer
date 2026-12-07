@@ -404,6 +404,27 @@ those tasks. Throughput is grouped bars (the design system has no stacked
 bar), one per week above 14 days. Plan's Stats links to the tab for its
 project.
 
+As built (2026-12-07), slice 4: Sessions is `/analytics/sessions`, listed
+before AI, and reads `GET /v1/analytics/sessions`, which needs
+`sessions:read` and `tasks:read`. The read lives in the analytics module,
+which composes reads across modules, because sessions per task and cost
+cross the tasks module, which already imports sessions. Its rows come from a
+new sessions-module port that reads the workspace's sessions that lived in
+the range (at most 500, the most recently active, and the tab says so) with
+their `agent.observed`, lifecycle and `pull.watched` entries, plus each
+session's last entry before the range. A pure sessions policy turns those
+into working, waiting-on-you and idle time, clipped to the range and to now
+and split at the reader's midnights. An observed state lasts until another
+state, or until a stop, failure, close or new start; a repeated state is a
+heartbeat. An answer is a wait that began in the range and ended with the
+agent working again; it is booked to the day and hour it began, as median
+and p75, and the slowest hour needs three answers. Attended time and cost
+come from the AI read's per-session figures; an unmetered session's cost is
+unknown, not 0. A session whose agent reported no state is "not reported",
+and the tab says it does not count your prompts, pushes or host uptime.
+Restarts count `session.restarted`, which a host reboot also writes. Agent
+time is an area chart, as on AI. The range is at most 90 days.
+
 ## 9. Questions for the owner, with the default taken
 
 - **Which tab opens first?** Default: the last one you used, AI the first
