@@ -84,7 +84,7 @@ function SettingsTitle({
   action?: React.ReactNode;
 }) {
   return (
-    <div data-slot="settings-title" className={cn('flex flex-wrap items-end gap-x-4 gap-y-3', className)} {...props}>
+    <div data-slot="settings-title" className={cn('flex flex-wrap items-center gap-x-4 gap-y-3', className)} {...props}>
       <h1 className="wrap-lead m-0 font-display text-h2 leading-(--leading-body) font-semibold tracking-[-0.02em] text-fg">
         {title}
       </h1>
