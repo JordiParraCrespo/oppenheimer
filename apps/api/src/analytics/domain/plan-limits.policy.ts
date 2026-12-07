@@ -1,5 +1,5 @@
 import type { LimitPace, LimitPaceGap, LimitSeries } from '@oppenheimer/shared';
-import { groupSeries, type PlanSample, stepOf } from './plan-share.policy';
+import { groupSeries, type PlanSample, RESET_SLACK_MS, stepOf } from './plan-share.policy';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -58,9 +58,17 @@ export function planLimits(
     const windows: Window[] = [];
     const resets: number[] = [];
     let level: PlanSample | undefined;
+    // The latest reading of the current level: a later one at the same
+    // percentage adds nothing to the curve, but it dates the pace.
+    let latest: PlanSample | undefined;
     for (const after of samples) {
       const step = stepOf(level, after);
-      if (step.kind === 'stale') continue;
+      if (step.kind === 'stale') {
+        if (level && latest && sameLevel(level, after) && after.observedAt > latest.observedAt) {
+          latest = after;
+        }
+        continue;
+      }
       const inRange = after.observedAt >= start && after.observedAt < end;
       if (!level || step.reset) {
         if (level && step.reset) {
@@ -81,6 +89,7 @@ export function planLimits(
       if (inRange || (current.resetsAt !== null && current.resetsAt > start)) current.live = true;
       current.resetsAt = after.resetsAt ?? current.resetsAt;
       level = after;
+      latest = after;
       levels.push(after);
     }
     // A window that reset after its last reading, with nothing read since.
@@ -102,7 +111,7 @@ export function planLimits(
       measuredFrom: measured ? Math.max(start, measured.observedAt) : null,
     });
     if (first.window === 'seven_day') {
-      pace.push(paceOf(first, level, windows[windows.length - 1] ?? null, now));
+      pace.push(paceOf(first, latest, windows[windows.length - 1] ?? null, now));
     }
   }
   series.sort(
@@ -113,6 +122,13 @@ export function planLimits(
   );
   pace.sort((a, b) => a.agent.localeCompare(b.agent) || a.hostId.localeCompare(b.hostId));
   return { buckets, series, pace };
+}
+
+/** Whether `after` reads the same window at the same use as `level`. */
+function sameLevel(level: PlanSample, after: PlanSample): boolean {
+  if (after.usedPercent !== level.usedPercent) return false;
+  if (level.resetsAt === null || after.resetsAt === null) return level.resetsAt === after.resetsAt;
+  return Math.abs(after.resetsAt - level.resetsAt) <= RESET_SLACK_MS;
 }
 
 /** Each bucket's use: its highest level, or the last one carried while its window lasts. */
