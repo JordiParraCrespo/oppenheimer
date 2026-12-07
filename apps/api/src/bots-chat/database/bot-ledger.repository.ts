@@ -18,6 +18,7 @@ import {
 import type { BotModelCall } from '../domain/bot-usage.policy';
 import { tokenCount } from '../domain/bot-usage.policy';
 import type {
+  BotDecisionTimes,
   BotDecisionTotal,
   BotGoalEndTotal,
   BotLedgerRange,
@@ -386,6 +387,42 @@ export class BotLedgerRepository implements BotLedgerReader {
       count: tokenCount(row.count),
       medianDecideMs: tokenCount(row.medianDecideMs),
     }));
+  }
+
+  async decisionTimes(range: BotLedgerRange): Promise<BotDecisionTimes[]> {
+    // A card that expired or went with a cleared chat was asked but never
+    // decided, so it has no time to decide.
+    const decided = `"outcome" NOT IN ('expired', 'cleared')`;
+    const rows = await this.read(
+      range,
+      `SELECT "botId", "kind", "tool", GROUPING("botId") AS "all", count(*) AS "asked",
+              count(*) FILTER (WHERE "outcome" IN ('approved', 'failed')) AS "approved",
+              count(*) FILTER (WHERE ${decided}) AS "decided",
+              percentile_cont(0.5) WITHIN GROUP (ORDER BY "ms") FILTER (WHERE ${decided}) AS "medianMs",
+              percentile_cont(0.75) WITHIN GROUP (ORDER BY "ms") FILTER (WHERE ${decided}) AS "p75Ms"
+         FROM (
+           SELECT *, greatest(0, extract(epoch FROM "decidedAt" - "askedAt") * 1000) AS "ms"
+             FROM bot_decision
+            WHERE "organizationId" = $1 AND "decidedAt" >= ${FROM} AND "decidedAt" < ${TO} :bot
+         ) card
+        GROUP BY GROUPING SETS (("botId", "kind", "tool"), ())
+        ORDER BY "all" DESC, "botId", "kind", "tool"`,
+    );
+    const ms = (value: unknown) =>
+      value === null || value === undefined ? null : tokenCount(value);
+    return rows.map((row) => {
+      const all = Number(row.all) === 1;
+      return {
+        botId: all ? null : String(row.botId),
+        kind: all ? null : (String(row.kind) as BotDecisionKind),
+        tool: all ? null : String(row.tool),
+        asked: tokenCount(row.asked),
+        approved: tokenCount(row.approved),
+        decided: tokenCount(row.decided),
+        medianDecideMs: ms(row.medianMs),
+        p75DecideMs: ms(row.p75Ms),
+      };
+    });
   }
 
   async goalEnds(range: BotLedgerRange): Promise<BotGoalEndTotal[]> {

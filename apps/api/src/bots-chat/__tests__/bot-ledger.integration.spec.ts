@@ -474,6 +474,99 @@ describe('bot ledger (integration)', () => {
     );
   });
 
+  // Analytics' Bots tab reads the time to decide as the range's own median and
+  // p75. What breaks it: an expired or cleared card counted as decided in no
+  // time, a median taken of the tools' medians, or the range cut at UTC
+  // midnight rather than the reader's.
+  it('reads the time to decide over the decided cards alone, per tool and over the range', async () => {
+    const bot = await create();
+    const asked = Date.parse('2026-11-30T10:00:00Z');
+    const card = (tool: string, outcome: string, seconds: number) =>
+      dataSource.query(
+        `INSERT INTO bot_decision ("id", "organizationId", "botId", "kind", "tool", "outcome", "askedAt", "decidedAt")
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          randomUUID(),
+          organizationId,
+          bot.id,
+          tool === 'ask_user' ? 'question' : 'approval',
+          tool,
+          outcome,
+          new Date(asked),
+          new Date(asked + seconds * 1000),
+        ],
+      );
+    await card('run_command', 'approved', 10);
+    await card('run_command', 'approved', 20);
+    await card('run_command', 'failed', 30);
+    await card('run_command', 'expired', 3600);
+    await card('ask_user', 'answered', 100);
+    await card('ask_user', 'cleared', 0);
+    const span = { organizationId, from: '2026-11-30', to: '2026-11-30', timeZone: 'UTC' };
+
+    expect(await ledger.decisionTimes(span)).toEqual([
+      {
+        botId: null,
+        kind: null,
+        tool: null,
+        asked: 6,
+        approved: 3,
+        decided: 4,
+        medianDecideMs: 25_000,
+        p75DecideMs: 47_500,
+      },
+      {
+        botId: bot.id,
+        kind: 'approval',
+        tool: 'run_command',
+        asked: 4,
+        approved: 3,
+        decided: 3,
+        medianDecideMs: 20_000,
+        p75DecideMs: 25_000,
+      },
+      {
+        botId: bot.id,
+        kind: 'question',
+        tool: 'ask_user',
+        asked: 2,
+        approved: 0,
+        decided: 1,
+        medianDecideMs: 100_000,
+        p75DecideMs: 100_000,
+      },
+    ]);
+    // Decided at 10:00 UTC: the next day already in Kiritimati, UTC+14.
+    expect(await ledger.decisionTimes({ ...span, timeZone: 'Pacific/Kiritimati' })).toMatchObject([
+      { botId: null, asked: 0, medianDecideMs: null },
+    ]);
+    expect(
+      await ledger.decisionTimes({
+        ...span,
+        from: '2026-12-01',
+        to: '2026-12-01',
+        timeZone: 'Pacific/Kiritimati',
+      }),
+    ).toMatchObject([{ botId: null, asked: 6 }, {}, {}]);
+  });
+
+  it("puts a turn's hour on the reader's calendar day, not UTC's", async () => {
+    const bot = await create();
+    await dataSource.query(
+      `INSERT INTO bot_usage ("organizationId", "botId", "hourStart", "origin", "status", "failure",
+                              "provider", "model", "turns")
+       VALUES ($1, $2, '2026-11-30T23:00:00Z', 'routine', 'completed', '', 'anthropic', 'claude-sonnet-4', 1)`,
+      [organizationId, bot.id],
+    );
+    const madrid = { organizationId, timeZone: 'Europe/Madrid' };
+    expect(await ledger.usageByHour({ ...madrid, from: '2026-11-30', to: '2026-11-30' })).toEqual(
+      [],
+    );
+    expect(
+      await ledger.usageByHour({ ...madrid, from: '2026-12-01', to: '2026-12-01' }),
+    ).toMatchObject([{ day: '2026-12-01', origin: 'routine', turns: 1 }]);
+  });
+
   it('goes with the bot, and with nothing else', async () => {
     const bot = await create();
     const turn = await running(bot);

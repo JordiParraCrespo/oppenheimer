@@ -172,4 +172,20 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
     if (deleted) artifact.clearEvents();
     return deleted;
   }
+
+  async countMade(
+    organizationId: string,
+    range: { from: string; to: string; timeZone: string },
+  ): Promise<number> {
+    if (range.from > range.to) return 0;
+    // IDX_artifact_org_updated: a workspace keeps a capped few, so its rows are read whole.
+    const [row]: { made: string }[] = await this.repository.query(
+      `SELECT count(*) AS "made" FROM artifact
+        WHERE "organizationId" = $1
+          AND "createdAt" >= ($3::date)::timestamp AT TIME ZONE $2
+          AND "createdAt" < ($4::date + 1)::timestamp AT TIME ZONE $2`,
+      [organizationId, range.timeZone, range.from, range.to],
+    );
+    return Number(row?.made ?? 0);
+  }
 }

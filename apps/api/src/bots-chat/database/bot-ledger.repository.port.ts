@@ -71,6 +71,25 @@ export interface BotDecisionTotal {
   medianDecideMs: number;
 }
 
+/**
+ * How a bot's cards of one tool went over the range, by when they ended; the
+ * row whose `botId` is null is every card of the range at once, so its
+ * median is the range's own, not a median of medians.
+ */
+export interface BotDecisionTimes {
+  botId: string | null;
+  kind: BotDecisionKind | null;
+  tool: string | null;
+  asked: number;
+  /** Approved, including a call approved that then failed. */
+  approved: number;
+  /** Answered by a person: neither expired nor cleared with the chat. */
+  decided: number;
+  /** From asked to decided, over the decided ones; null when none was. */
+  medianDecideMs: number | null;
+  p75DecideMs: number | null;
+}
+
 /** One bot's goals that ended one way over the range. */
 export interface BotGoalEndTotal {
   botId: string;
@@ -90,5 +109,7 @@ export interface BotLedgerReader {
   toolTotals(range: BotLedgerRange): Promise<BotToolTotal[]>;
   turnTimes(range: BotLedgerRange): Promise<BotTurnTimeStats[]>;
   decisions(range: BotLedgerRange): Promise<BotDecisionTotal[]>;
+  /** Each bot's cards by tool, and every card of the range together. */
+  decisionTimes(range: BotLedgerRange): Promise<BotDecisionTimes[]>;
   goalEnds(range: BotLedgerRange): Promise<BotGoalEndTotal[]>;
 }
