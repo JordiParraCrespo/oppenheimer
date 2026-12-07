@@ -141,11 +141,11 @@ describe('the agent funnel', () => {
   it('counts a pull request two sessions followed once, and one not among the closed apart', () => {
     const funnel = agentFunnelOf(
       [
-        { githubRepoId: '1', number: 7 },
-        { githubRepoId: '1', number: 7 },
-        { githubRepoId: '1', number: 8 },
-        { githubRepoId: '1', number: 9 },
-        { githubRepoId: '1', number: 10 },
+        { githubRepoId: 1, number: 7 },
+        { githubRepoId: 1, number: 7 },
+        { githubRepoId: 1, number: 8 },
+        { githubRepoId: 1, number: 9 },
+        { githubRepoId: 1, number: 10 },
       ],
       [
         { githubRepoId: 1, number: 7, merged: true },

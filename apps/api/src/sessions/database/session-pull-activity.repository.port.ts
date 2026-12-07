@@ -5,13 +5,13 @@ export interface SessionPullWindow {
   from: Date;
   /** Its last instant, included. */
   to: Date;
-  /** GitHub's repository ids, as decimal strings; none reads nothing. */
-  githubRepoIds: readonly string[];
+  /** GitHub's repository ids; none reads nothing. */
+  githubRepoIds: readonly number[];
 }
 
 /** A pull request some session followed, and when the first one began to. */
 export interface FollowedPull {
-  githubRepoId: string;
+  githubRepoId: number;
   number: number;
   firstFollowedAt: Date;
 }

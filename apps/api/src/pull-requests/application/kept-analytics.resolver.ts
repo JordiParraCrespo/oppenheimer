@@ -62,7 +62,12 @@ export class KeptAnalyticsResolver {
     const [tallies, latestFindings, followed, started] = await Promise.all([
       this.findings.tallyIn(scope, span),
       this.findings.latestIn(scope, span, KEPT_LATEST),
-      this.sessions.followedPulls({ organizationId, ...span }),
+      this.sessions.followedPulls({
+        organizationId,
+        from: span.from,
+        to: span.to,
+        githubRepoIds: [...new Set(repositories.map((repository) => repository.githubRepoId))],
+      }),
       this.reviews.startedIn(scope, span, REVIEW_READ_LIMIT + 1),
     ]);
     const linked = started.slice(0, REVIEW_READ_LIMIT);
