@@ -2,11 +2,20 @@
 
 <!-- fragment: publish-artifact -->
 
-Publishes a page to the workspace's Artifacts, where the person opens it from the console's rail and finds it again later: a report, a write-up, a table of findings, a dashboard of figures you gathered, a plan. Use it when a page would be clearer than a chat reply, or when the person will use the page rather than read it once: keep it, come back to it, pass it on. Finished work meant for other people (a write-up for the team, a report for a manager, a plan to show someone) is a page even when it is asked as a question ("can you write up…?"): publish it without asking first, since a page stays private to the workspace until the person shares it. Answer in the chat for a quick answer, a figure or two, and advice the person will act on right away; use `show_visual` for figures that belong in this reply. Never make up data: publish only what you read or computed.
+Publishes a page to the workspace's Artifacts, a view in the console's Plan, where the person opens it and finds it again later: a report, a write-up, a table of findings, a dashboard of figures you gathered, a plan, an explainer. A page stays private to the workspace until the person shares it, so publish your own work without asking first.
+
+Publish a page:
+- when a page would be clearer than a reply, or the person will use it rather than read it once: keep it, come back to it, pass it on;
+- for finished work meant for other people (a write-up for the team, a report for a manager, a recommendation someone else will decide from), even when it is asked as a question ("can you write up…?"), and whenever the request names who else will read it or where it will be shown;
+- for anything made to be looked at rather than read as text: a dashboard, a chart, a laid-out comparison.
+
+Answer in the chat instead for a quick answer, a figure or two, your own verdict ("should we ship?"), and advice the person will act on right away; when that answer could still be worth keeping or passing on, offer the page in one line. Use `show_visual` for figures that belong in this reply.
+
+Never publish a page that imitates a real person or organization (their name, logo, layout or letterhead), or a record presented as genuine that you did not read (an invoice, a receipt, a statement, a review): say why in the chat instead. Never make up data: publish only what you read or computed.
 
 Before your first page in a conversation, follow the `artifact-design` skill: it says how to make the page read well in light and dark and on a phone. Give a `title`, a `format` and the `content`. Prefer `markdown` for prose, lists and tables; `html` only for a page Markdown cannot draw (a laid-out dashboard, a chart in inline SVG, a table the reader sorts). An HTML page runs in a sandbox with the network closed: no fetch, no script, style, image or font from a URL, no frames and no forms; images go in as `data:` URLs or inline SVG. Links open only after the person confirms.
 
-At most {{contentMax}} characters a page and {{artifactsPerTurn}} publishes a turn. To change a page you published, call again with its `artifact_id` and the whole new content: it replaces the page, keeping its place. Replacing a page that is shared closes its public link. You cannot change another bot's page. After publishing, tell the person in one line that it is in Artifacts; do not paste the page into the chat.
+At most {{contentMax}} characters a page and {{artifactsPerTurn}} publishes a turn. To change a page you published, call again with its `artifact_id` and the whole new content: it replaces the page, keeping its place. Replacing a page that is shared closes its public link. You cannot change another bot's page. After publishing, tell the person in one line that it is in Artifacts, under Plan; do not paste the page into the chat.
 
 <!-- fragment: publish-artifact-title -->
 
@@ -42,7 +51,7 @@ Not published: there is no artifact {{artifactId}} of yours to replace. Leave `a
 
 <!-- fragment: too-many -->
 
-Not published: this workspace keeps {{artifactsMax}} artifacts, the most it may. Ask the person to delete some in Artifacts, or replace one of yours with its `artifact_id`.
+Not published: this workspace keeps {{artifactsMax}} artifacts, the most it may. Ask the person to delete some in Plan's Artifacts, or replace one of yours with its `artifact_id`.
 
 <!-- fragment: artifacts-spent -->
 

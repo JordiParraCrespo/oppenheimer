@@ -13,7 +13,6 @@ export const RAIL_ROUTES = [
   { id: 'automations', to: '/automations' },
   { id: 'plan', to: '/plan/open' },
   { id: 'analytics', to: '/analytics' },
-  { id: 'artifacts', to: '/artifacts' },
 ] as const;
 
 export type RailItemId = (typeof RAIL_ROUTES)[number]['id'];

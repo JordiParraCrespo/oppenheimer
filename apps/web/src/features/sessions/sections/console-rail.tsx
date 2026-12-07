@@ -30,7 +30,7 @@ import { PHONE_TABS, type RailEntry, railEntry, railItemShown } from '../lib/rai
  * A section rather than kit because the counts are product reads: the
  * sessions the sidebar already subscribes to, Plan's open tasks, the board's
  * own read, and the Inbox's, what needs you, with the dot while anything
- * does. The Inbox and Artifacts are each left out while their flag is off.
+ * does. The Inbox is left out while its flag is off.
  *
  * The reader drags the items into their own order, as the design's rail
  * does; a press still opens the list, and the order is kept on this device
@@ -54,7 +54,6 @@ export function ConsoleRail() {
   const dragLabels = useDragLabels();
   const { order, handlers } = useRailOrder();
   const inboxOn = useFeatureFlag('inbox');
-  const artifactsOn = useFeatureFlag('artifacts');
   // A minute tick: a snooze that ends brings its item back into the count.
   const needsYou = useInboxCount(useNow(60_000));
   const counts: Partial<Record<RailItemId, ReactNode>> = {
@@ -67,7 +66,7 @@ export function ConsoleRail() {
     bots: botsNeedYou,
   };
   const phone = useIsMobile();
-  const flags = { inboxOn, artifactsOn };
+  const flags = { inboxOn };
   const itemProps = (entry: RailEntry) => {
     const lists: readonly ConsoleList[] = entry.lists;
     return {

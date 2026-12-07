@@ -1,19 +1,32 @@
 'use client';
 
-import { useSuspenseQuery } from '@oppenheimer/frontend-core/react';
-import { type QueryClient, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useSuspenseQuery } from '@oppenheimer/frontend-core/react';
+import { type QueryClient, type UseQueryOptions, useQueryClient } from '@tanstack/react-query';
 import type { ArtifactEntity, ArtifactSummary, SharedArtifact } from '../modules/artifacts';
 import { artifactsKeys } from './artifacts.keys';
 import { useConsumerApp } from './context';
 import { mutation } from './mutation';
 
+/**
+ * The workspace's artifacts, for a read that draws no loading of its own:
+ * the count beside Plan's Artifacts row. `select` narrows it to what the
+ * reader draws; `enabled` keeps it quiet while Artifacts is switched off.
+ */
+export function useArtifacts<TData = ArtifactSummary[]>(
+  options?: Omit<UseQueryOptions<ArtifactSummary[], Error, TData>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery<ArtifactSummary[], Error, TData>({ ...useArtifactListQuery(), ...options });
+}
+
 /** The workspace's artifacts, last changed first, under a Suspense `QueryState`: the gallery. */
 export function useSuspenseArtifacts() {
+  return useSuspenseQuery<ArtifactSummary[], Error>(useArtifactListQuery());
+}
+
+/** The artifacts read, for every hook over it: the key and the fetch, once. Not in the barrel. */
+function useArtifactListQuery() {
   const app = useConsumerApp();
-  return useSuspenseQuery<ArtifactSummary[], Error>({
-    queryKey: artifactsKeys.list(),
-    queryFn: () => app.artifacts.findAll(),
-  });
+  return { queryKey: artifactsKeys.list(), queryFn: () => app.artifacts.findAll() };
 }
 
 /**

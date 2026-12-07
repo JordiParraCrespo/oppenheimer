@@ -103,7 +103,7 @@ export function ArtifactPage({ artifactId }: { artifactId: string }) {
       {deleting ? (
         <DeleteArtifactDialog
           artifact={artifact}
-          onDeleted={() => void navigate({ to: '/artifacts' })}
+          onDeleted={() => void navigate({ to: '/plan/artifacts' })}
           onClose={() => setDeleting(false)}
         />
       ) : null}
