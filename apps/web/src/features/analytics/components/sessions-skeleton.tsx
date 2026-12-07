@@ -1,18 +1,8 @@
 import { Panel, PanelGrid, Skeleton } from '@oppenheimer/design-system-web';
 import { LoadingStatus } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { AnalyticsKpi } from './analytics-kpi';
-
-const FIGURES = [
-  'waited',
-  'answer',
-  'working',
-  'started',
-  'failedStarts',
-  'restarts',
-  'perTask',
-  'pulls',
-] as const;
+import { SESSION_FIGURES } from '../lib/kpi-figures';
+import { AnalyticsTilesSkeleton } from './analytics-tiles-skeleton';
 
 /** The table's rows, each a name of its own length. */
 const ROWS = ['w-48', 'w-36', 'w-56', 'w-40'];
@@ -37,15 +27,7 @@ export function SessionsSkeleton() {
   return (
     <div aria-busy className="contents">
       <LoadingStatus />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {FIGURES.map((key) => (
-          <AnalyticsKpi
-            key={key}
-            label={t(`analytics.sessions.cards.${key}`)}
-            value={<Skeleton shape="sm" className="inline-block h-6 w-24 align-middle" />}
-          />
-        ))}
-      </div>
+      <AnalyticsTilesSkeleton figures={SESSION_FIGURES} />
       <PanelGrid>
         <Panel title={t('analytics.sessions.time.title')}>{chart}</Panel>
         <Panel title={t('analytics.sessions.waiting.title')}>{chart}</Panel>

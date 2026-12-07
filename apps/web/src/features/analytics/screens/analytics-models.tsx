@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { AiPageSkeleton } from '../components/ai-page-skeleton';
 import { useAnalyticsProject } from '../hooks/use-analytics-project';
 import { useAnalyticsRange } from '../hooks/use-analytics-view';
+import { MODEL_FIGURES } from '../lib/kpi-figures';
 import { AiModels } from '../sections/ai-models';
 
 /**
@@ -24,12 +25,7 @@ export function AnalyticsModelsScreen() {
           <Skeleton shape="sm" className="h-2.5 w-64" />
         </PageHeaderMeta>
         <AiPageSkeleton
-          tiles={[
-            t('analytics.ai.models.used'),
-            t('analytics.ai.models.top'),
-            t('analytics.cards.cost'),
-            t('analytics.ai.efficiency.cacheHit'),
-          ]}
+          tiles={MODEL_FIGURES}
           charts={[t('analytics.ai.models.tokensTitle'), t('analytics.ai.models.costTitle')]}
           table={t('analytics.ai.models.tableTitle')}
         />

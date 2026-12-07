@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { AiPageSkeleton } from '../components/ai-page-skeleton';
 import { useAnalyticsProject } from '../hooks/use-analytics-project';
 import { useAnalyticsRange } from '../hooks/use-analytics-view';
+import { LIMIT_FIGURES } from '../lib/kpi-figures';
 import { AiLimits } from '../sections/ai-limits';
 
 /**
@@ -24,12 +25,7 @@ export function AnalyticsLimitsScreen() {
           <Skeleton shape="sm" className="h-2.5 w-64" />
         </PageHeaderMeta>
         <AiPageSkeleton
-          tiles={[
-            t('analytics.ai.limits.weekUsed'),
-            t('analytics.ai.limits.pace'),
-            t('analytics.ai.limits.runsOut'),
-            t('analytics.ai.limits.windowsFull'),
-          ]}
+          tiles={LIMIT_FIGURES}
           charts={[t('analytics.ai.limits.weeklyTitle'), t('analytics.ai.limits.fiveHourTitle')]}
           table={null}
         />

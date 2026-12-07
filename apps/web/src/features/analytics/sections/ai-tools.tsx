@@ -3,6 +3,7 @@ import {
   ChartLegend,
   type ChartSeries,
   EmptyState,
+  KpiGrid,
   Panel,
   PanelGrid,
 } from '@oppenheimer/design-system-web';
@@ -11,10 +12,11 @@ import { useSuspenseToolAnalytics } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, formatCalendarDay, formatPoints, useLocale } from '@oppenheimer/frontend-web';
 import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AnalyticsKpi } from '../components/analytics-kpi';
+import { AnalyticsTile } from '../components/analytics-tile';
 import { useToolAnalyticsQuery } from '../hooks/use-tool-analytics-query';
 import { percentOf } from '../lib/ai-figures';
 import { shareOf } from '../lib/analytics-view';
+import { TOOL_FIGURES as FIGURES, sumByDay } from '../lib/kpi-figures';
 import { AiPageMeta } from './ai-page-meta';
 import { AiToolLists } from './ai-tool-lists';
 
@@ -82,10 +84,15 @@ export function AiTools() {
         </EmptyState>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <AnalyticsKpi
-              label={t('analytics.cards.tools')}
+          <KpiGrid>
+            <AnalyticsTile
+              figure={FIGURES.calls}
               value={number(totals.calls)}
+              unit={t('analytics.kpi.total')}
+              series={sumByDay(data.days.length, [
+                data.callsByDay.sessions,
+                data.callsByDay.bots ?? [],
+              ])}
               detail={
                 bots
                   ? t('analytics.ai.split', {
@@ -95,8 +102,10 @@ export function AiTools() {
                   : undefined
               }
             />
-            <AnalyticsKpi
-              label={t('analytics.ai.tools.failed')}
+            <AnalyticsTile
+              figure={FIGURES.failed}
+              unit={totals.errors === null ? undefined : t('analytics.kpi.total')}
+              series={totals.errors === null ? undefined : data.errorsByDay}
               value={
                 totals.errors === null
                   ? t('analytics.ai.tools.failedUnknown')
@@ -110,16 +119,16 @@ export function AiTools() {
                     })
               }
             />
-            <AnalyticsKpi label={t('analytics.ai.tools.used')} value={number(totals.tools)} />
-            <AnalyticsKpi
-              label={t('analytics.ai.tools.newTools')}
+            <AnalyticsTile figure={FIGURES.used} value={number(totals.tools)} />
+            <AnalyticsTile
+              figure={FIGURES.newTools}
               value={number(totals.newTools)}
               detail={t('analytics.ai.tools.against', {
                 from: formatCalendarDay(data.previousFrom, locale),
                 to: formatCalendarDay(data.previousTo, locale),
               })}
             />
-          </div>
+          </KpiGrid>
           <PanelGrid>
             <Panel
               title={t('analytics.ai.tools.callsTitle')}

@@ -579,5 +579,8 @@
       "fullOfWindows_other": "{{full}} of {{count}} windows reached 100%",
       "measuredFrom": "Measured from {{date}}"
     }
+  },
+  "kpi": {
+    "total": "total"
   }
 }

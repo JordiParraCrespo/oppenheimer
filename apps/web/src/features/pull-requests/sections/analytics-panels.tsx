@@ -2,6 +2,8 @@ import {
   BarList,
   Callout,
   ChartRow,
+  KpiGrid,
+  KpiTile,
   Panel,
   PanelGrid,
   RingChart,
@@ -14,7 +16,7 @@ import type {
 } from '@oppenheimer/frontend-consumer';
 import { useTranslation } from 'react-i18next';
 import { AnalyticsDelta } from '../components/analytics-figure';
-import { LANE_TONE, shareOf } from '../lib/analytics-view';
+import { HEADLINE_FIGURES as FIGURES, LANE_TONE, shareOf } from '../lib/analytics-view';
 import { deltaOf, formatHours } from '../lib/view';
 import { AnalyticsCi } from './analytics-ci';
 import { AnalyticsSessionsFollowed } from './analytics-sessions-followed';
@@ -22,7 +24,8 @@ import { CreatedMergedPanel } from './created-merged-panel';
 
 /**
  * The period's figures and panels, once there are repositories to count:
- * GitHub's answers first, then what Oppenheimer keeps about the same
+ * GitHub's answers first (the headline tiles keep their change against the
+ * period before, which this tab has always drawn), then what Oppenheimer keeps about the same
  * repositories (CI diagnoses, the pull requests sessions followed, review
  * sessions).
  */
@@ -43,9 +46,11 @@ export function AnalyticsPanels({
     <>
       {data.complete ? null : <Callout>{t(`pullRequests.analytics.capped.${settled}`)}</Callout>}
       <CreatedMergedPanel analytics={data} />
-      <div className="grid gap-3 md:grid-cols-3">
-        <StatCard
-          label={t('pullRequests.analytics.reviewedByYou')}
+      <KpiGrid className="md:grid-cols-3 lg:grid-cols-3">
+        <KpiTile
+          family={FIGURES.reviewedByYou.family}
+          icon={<FIGURES.reviewedByYou.icon />}
+          label={t(FIGURES.reviewedByYou.label)}
           value={data.reviewedByYou.value}
           detail={
             <AnalyticsDelta
@@ -54,8 +59,10 @@ export function AnalyticsPanels({
             />
           }
         />
-        <StatCard
-          label={t('pullRequests.analytics.waitForReview')}
+        <KpiTile
+          family={FIGURES.waitForReview.family}
+          icon={<FIGURES.waitForReview.icon />}
+          label={t(FIGURES.waitForReview.label)}
           value={formatHours(data.waitForReview.value)}
           detail={
             <AnalyticsDelta
@@ -64,8 +71,10 @@ export function AnalyticsPanels({
             />
           }
         />
-        <StatCard
-          label={t('pullRequests.analytics.timeToMerge')}
+        <KpiTile
+          family={FIGURES.timeToMerge.family}
+          icon={<FIGURES.timeToMerge.icon />}
+          label={t(FIGURES.timeToMerge.label)}
           value={formatHours(data.timeToMerge.value)}
           detail={
             <AnalyticsDelta
@@ -74,7 +83,7 @@ export function AnalyticsPanels({
             />
           }
         />
-      </div>
+      </KpiGrid>
       <Panel title={t('pullRequests.analytics.waitTitle')} meta={vsPrevious}>
         <div className="grid gap-2 sm:grid-cols-2">
           <StatCard

@@ -3,6 +3,7 @@ import {
   ChartLegend,
   type ChartSeries,
   EmptyState,
+  KpiGrid,
   LineChart,
   Panel,
   PanelGrid,
@@ -23,10 +24,11 @@ import {
 } from '@oppenheimer/frontend-web';
 import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AnalyticsKpi } from '../components/analytics-kpi';
+import { AnalyticsTile } from '../components/analytics-tile';
 import { useAnalyticsQuery } from '../hooks/use-analytics-query';
 import { cacheHitRate, gapPoints, percentOf } from '../lib/ai-figures';
 import { shareOf } from '../lib/analytics-view';
+import { MODEL_FIGURES as FIGURES } from '../lib/kpi-figures';
 import { AiModelTable } from './ai-model-table';
 import { AiPageMeta } from './ai-page-meta';
 
@@ -102,28 +104,28 @@ export function AiModels() {
         </EmptyState>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <AnalyticsKpi
-              label={t('analytics.ai.models.used')}
-              value={formatPoints(models.length, locale, 0)}
-            />
-            <AnalyticsKpi
-              label={t('analytics.ai.models.top')}
+          <KpiGrid>
+            <AnalyticsTile figure={FIGURES.used} value={formatPoints(models.length, locale, 0)} />
+            <AnalyticsTile
+              figure={FIGURES.top}
               value={<span title={top.model}>{top.model}</span>}
+              series={top.tokensByDay}
               detail={t('analytics.ai.models.topDetail', {
                 share: shareOf(top.tokens, data.totals.tokens),
               })}
             />
-            <AnalyticsKpi
-              label={t('analytics.cards.cost')}
+            <AnalyticsTile
+              figure={FIGURES.cost}
               value={
                 data.totals.costUsd === null
                   ? t('analytics.cards.costNone')
                   : formatUsd(data.totals.costUsd, locale)
               }
+              unit={data.totals.costUsd === null ? undefined : t('analytics.kpi.total')}
+              series={data.totals.costUsd === null ? undefined : data.costByDay}
             />
-            <AnalyticsKpi
-              label={t('analytics.ai.efficiency.cacheHit')}
+            <AnalyticsTile
+              figure={FIGURES.cacheHit}
               value={
                 hit === null
                   ? t('analytics.ai.efficiency.notMeasured')
@@ -131,7 +133,7 @@ export function AiModels() {
               }
               detail={t('analytics.ai.efficiency.cacheHitDetail')}
             />
-          </div>
+          </KpiGrid>
           <PanelGrid>
             <Panel title={t('analytics.ai.models.tokensTitle')} meta={t('analytics.tokens.meta')}>
               <ChartLegend series={tokens.series} />

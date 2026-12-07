@@ -5,18 +5,6 @@ import { addDays } from '@oppenheimer/frontend-web';
 const RANGE_DAYS = { today: 1, d7: 7, d30: 30, d90: 90 } as const;
 export type WorkRange = keyof typeof RANGE_DAYS;
 
-/** The tiles, in the order the tab draws them. */
-export const WORK_TILES = [
-  'completed',
-  'created',
-  'cycleTime',
-  'reopened',
-  'blockedNow',
-  'onTime',
-  'doneByAgents',
-  'costPerCompleted',
-] as const;
-
 /**
  * Past this many days, throughput draws a bar a week: a month of groups of
  * three is hairlines on a phone, and a fortnight is the most that still reads.

@@ -1,16 +1,17 @@
-import { EmptyState, PanelGrid } from '@oppenheimer/design-system-web';
+import { EmptyState, KpiGrid, PanelGrid } from '@oppenheimer/design-system-web';
 import { Gauge } from '@oppenheimer/design-system-web/icons';
 import type { LimitPace } from '@oppenheimer/frontend-consumer';
 import { useSuspenseHosts, useSuspenseLimitAnalytics } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, formatPoints, useLocale } from '@oppenheimer/frontend-web';
 import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AnalyticsKpi } from '../components/analytics-kpi';
+import { AnalyticsTile } from '../components/analytics-tile';
 import { useAnalyticsProject } from '../hooks/use-analytics-project';
 import { useAnalyticsRange } from '../hooks/use-analytics-view';
 import { useLimitAnalyticsQuery } from '../hooks/use-tool-analytics-query';
 import { tightestPace } from '../lib/ai-figures';
 import { formatInstant } from '../lib/ai-limits';
+import { LIMIT_FIGURES as FIGURES } from '../lib/kpi-figures';
 import { agentLabelOf } from '../lib/sessions-view';
 import { AiLimitWindow } from './ai-limit-window';
 import { AiPageMeta } from './ai-page-meta';
@@ -47,6 +48,11 @@ export function AiLimits() {
   const gapOf = (row: LimitPace | undefined) =>
     t(`analytics.ai.limits.gap.${row?.gap ?? 'noReading'}`);
   const several = data.pace.length > 1;
+  // The week's curve of the account the tiles speak for, a gap where it reported nothing.
+  const paceCurve =
+    pace?.usedPercent == null
+      ? undefined
+      : weekly.find((row) => row.hostId === pace.hostId && row.agent === pace.agent)?.values;
 
   return (
     <>
@@ -70,9 +76,10 @@ export function AiLimits() {
         </EmptyState>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <AnalyticsKpi
-              label={t('analytics.ai.limits.weekUsed')}
+          <KpiGrid>
+            <AnalyticsTile
+              figure={FIGURES.weekUsed}
+              series={paceCurve}
               value={
                 pace?.usedPercent == null
                   ? t('analytics.cards.planUnknown')
@@ -89,8 +96,8 @@ export function AiLimits() {
                       .join(' · ')
               }
             />
-            <AnalyticsKpi
-              label={t('analytics.ai.limits.pace')}
+            <AnalyticsTile
+              figure={FIGURES.pace}
               value={
                 pace?.perDay == null
                   ? t('analytics.ai.efficiency.notMeasured')
@@ -108,8 +115,8 @@ export function AiLimits() {
                     })
               }
             />
-            <AnalyticsKpi
-              label={t('analytics.ai.limits.runsOut')}
+            <AnalyticsTile
+              figure={FIGURES.runsOut}
               value={
                 pace?.status === 'runsOut' && pace.runsOutAt !== null
                   ? at(pace.runsOutAt)
@@ -131,8 +138,8 @@ export function AiLimits() {
                         : gapOf(pace)
               }
             />
-            <AnalyticsKpi
-              label={t('analytics.ai.limits.windowsFull')}
+            <AnalyticsTile
+              figure={FIGURES.windowsFull}
               value={
                 weekly.length
                   ? t('analytics.ai.limits.fullOf', {
@@ -150,7 +157,7 @@ export function AiLimits() {
                   : undefined
               }
             />
-          </div>
+          </KpiGrid>
           <PanelGrid>
             <AiLimitWindow
               title={t('analytics.ai.limits.weeklyTitle')}
