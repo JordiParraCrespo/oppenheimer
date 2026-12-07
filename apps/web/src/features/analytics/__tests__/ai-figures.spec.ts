@@ -16,13 +16,20 @@ const tokens = (inputTokens: number, cacheReadTokens: number, outputTokens = 0) 
   cacheWriteTokens: 0,
 });
 
-const tool = (name: string, calls: number, previousCalls: number, errors: number | null) =>
+const tool = (
+  name: string,
+  calls: number,
+  previousCalls: number,
+  errors: number | null,
+  measuredCalls = errors === null ? 0 : calls,
+) =>
   ({
     source: 'sessions',
     tool: name,
     server: null,
     calls,
     errors,
+    measuredCalls,
     previousCalls,
     callsByDay: [],
     errorsByDay: [],
@@ -90,6 +97,13 @@ describe('the Tools page lists', () => {
       ['Bash', 0.5],
       ['Grep', 0.1],
     ]);
+  });
+
+  // 3 of the 6 calls that were reported failed; the other 94 said nothing.
+  // Regression: dividing by every call ranked it at 3%, under healthier tools.
+  it('divides a failure rate by the calls whose outcome was reported', () => {
+    const [failing] = failingTools([tool('Bash', 100, 0, 3, 6)], 5);
+    expect(failing?.rate).toBe(0.5);
   });
 });
 

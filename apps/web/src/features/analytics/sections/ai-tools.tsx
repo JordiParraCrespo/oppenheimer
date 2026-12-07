@@ -124,9 +124,17 @@ export function AiTools() {
               detail={
                 totals.errors === null
                   ? t('analytics.ai.tools.failedUnknownDetail')
-                  : t('analytics.ai.tools.failedRate', {
-                      rate: percentOf(totals.calls ? totals.errors / totals.calls : 0),
-                    })
+                  : t(
+                      totals.measuredCalls < totals.calls
+                        ? 'analytics.ai.tools.failedRateReported'
+                        : 'analytics.ai.tools.failedRate',
+                      {
+                        rate: percentOf(
+                          totals.measuredCalls ? totals.errors / totals.measuredCalls : 0,
+                        ),
+                        calls: number(totals.measuredCalls),
+                      },
+                    )
               }
             />
             <AnalyticsKpi label={t('analytics.ai.tools.used')} value={number(totals.tools)} />

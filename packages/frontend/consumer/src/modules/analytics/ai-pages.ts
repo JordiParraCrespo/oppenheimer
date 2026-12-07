@@ -22,6 +22,8 @@ export interface ToolAnalyticsQuery {
 export interface ToolCalls {
   calls: number;
   errors: number | null;
+  /** The calls whose agent said whether they failed: what a failure rate divides by. */
+  measuredCalls: number;
 }
 
 export interface ToolAnalyticsTool extends ToolCalls {

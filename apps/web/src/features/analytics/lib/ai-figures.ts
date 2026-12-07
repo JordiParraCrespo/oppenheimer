@@ -58,8 +58,8 @@ export const FAILURE_RATE_MIN_CALLS = 5;
 export function failingTools(tools: readonly ToolAnalyticsTool[], limit: number) {
   return tools
     .flatMap((tool) =>
-      tool.errors !== null && tool.errors > 0 && tool.calls >= FAILURE_RATE_MIN_CALLS
-        ? [{ tool, rate: tool.errors / tool.calls }]
+      tool.errors !== null && tool.errors > 0 && tool.measuredCalls >= FAILURE_RATE_MIN_CALLS
+        ? [{ tool, rate: tool.errors / tool.measuredCalls }]
         : [],
     )
     .sort((a, b) => b.rate - a.rate || b.tool.calls - a.tool.calls)

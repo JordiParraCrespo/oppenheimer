@@ -380,6 +380,7 @@
       "emptyDescription": "Las llamadas cuentan a medida que los agentes y los bots las hacen. Elige un periodo más largo para ver más.",
       "failed": "Fallidas",
       "failedRate": "{{rate}} % de las llamadas",
+      "failedRateReported": "{{rate}} % de las {{calls}} llamadas con datos",
       "used": "Herramientas usadas",
       "newTools": "Nuevas en este periodo",
       "against": "Frente a {{from}} a {{to}}",

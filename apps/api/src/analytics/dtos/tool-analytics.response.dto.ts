@@ -12,6 +12,11 @@ export class ToolCallsDto {
     description: 'Calls whose result was an error; null when no agent behind them said.',
   })
   errors!: number | null;
+
+  @ApiProperty({
+    description: 'Calls whose agent said whether they failed: what a failure rate divides by.',
+  })
+  measuredCalls!: number;
 }
 
 /** The range's calls, split by source. */

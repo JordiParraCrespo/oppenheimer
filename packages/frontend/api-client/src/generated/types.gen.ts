@@ -4714,6 +4714,10 @@ export type ToolAnalyticsTotalsDto = {
      */
     errors?: number | null;
     /**
+     * Calls whose agent said whether they failed: what a failure rate divides by.
+     */
+    measuredCalls: number;
+    /**
      * Tools called.
      */
     tools: number;
@@ -4733,6 +4737,10 @@ export type ToolCallsDto = {
      * Calls whose result was an error; null when no agent behind them said.
      */
     errors?: number | null;
+    /**
+     * Calls whose agent said whether they failed: what a failure rate divides by.
+     */
+    measuredCalls: number;
 };
 
 export type ToolCallsBySourceDto = {
@@ -4754,6 +4762,10 @@ export type ToolAnalyticsToolDto = {
      * Calls whose result was an error; null when no agent behind them said.
      */
     errors?: number | null;
+    /**
+     * Calls whose agent said whether they failed: what a failure rate divides by.
+     */
+    measuredCalls: number;
     /**
      * An agent’s tool in a session, or a bot’s own.
      */
@@ -4786,6 +4798,10 @@ export type ToolAnalyticsServerDto = {
      * Calls whose result was an error; null when no agent behind them said.
      */
     errors?: number | null;
+    /**
+     * Calls whose agent said whether they failed: what a failure rate divides by.
+     */
+    measuredCalls: number;
     server: string;
     /**
      * Its tools called.
