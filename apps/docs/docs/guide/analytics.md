@@ -33,7 +33,7 @@ The tiles at the top:
 - **Median answer time**: from an agent becoming blocked to it working again, as a median, with the 75th percentile under it. A wait that ended another way (the agent went idle, or the session stopped) is not an answer.
 - **Agent working time**.
 - **Sessions started**, and how many were active in the range.
-- **Failed starts**: sessions that failed before their agent ran.
+- **Failed starts**: sessions that failed before their agent was seen running. A session whose terminal opened but whose clone, worktree or agent launch failed counts here; one that failed after its agent reported working, waiting or idle is a run that failed, not a failed start. After a retry, each attempt counts on its own.
 - **Restarts**: an agent started again in the same session.
 - **Sessions per task**, over the tasks that hold a session.
 - **Pull requests followed**: those your agents asked to be woken by.
