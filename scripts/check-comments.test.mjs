@@ -314,3 +314,26 @@ test("a vendor's announced date is a fact about the world, not a decision date",
     [],
   );
 });
+
+test('a comment alone in a body, class, object or array is read', () => {
+  assert.deepEqual(
+    hits(
+      [
+        'export function f() {',
+        '  // ====',
+        '}',
+        'export class K {',
+        '  // ----',
+        '}',
+        'export const o = {',
+        '  // ~~~~',
+        '};',
+        'export const a = [',
+        '  // ****',
+        '];',
+      ].join('\n'),
+      'apps/api/src/empty.ts',
+    ),
+    ['2 divider', '5 divider', '8 divider', '11 divider'],
+  );
+});

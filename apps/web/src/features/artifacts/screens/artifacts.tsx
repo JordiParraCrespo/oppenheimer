@@ -6,7 +6,7 @@ import { ArtifactGallerySkeleton } from '../components/artifact-gallery-skeleton
 import type { ArtifactsSearch } from '../lib/artifacts-search';
 import { ArtifactGallery } from '../sections/artifact-gallery';
 
-const artifactsRoute = getRouteApi('/_authenticated/artifacts');
+const artifactsRoute = getRouteApi('/_authenticated/plan/artifacts');
 
 /**
  * Artifacts: the pages the workspace's bots published, as a gallery of cards.
