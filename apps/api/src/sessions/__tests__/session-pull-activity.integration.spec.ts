@@ -108,12 +108,12 @@ describe('sessions: pull activity reads (integration)', () => {
     organizationId,
     from: new Date('2026-12-03T00:00:00Z'),
     to: new Date('2026-12-05T00:00:00Z'),
-    githubRepoIds: ['100'],
+    githubRepoIds: [100],
   };
 
   it('lists each followed pull request once, at its first follow in the span, for the workspace alone', async () => {
     expect(await reader.followedPulls(span)).toEqual([
-      { githubRepoId: '100', number: 7, firstFollowedAt: new Date('2026-12-04T09:00:00Z') },
+      { githubRepoId: 100, number: 7, firstFollowedAt: new Date('2026-12-04T09:00:00Z') },
     ]);
   });
 

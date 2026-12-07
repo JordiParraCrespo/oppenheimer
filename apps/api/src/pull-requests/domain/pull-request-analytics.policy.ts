@@ -290,7 +290,7 @@ export interface AgentFunnel {
  * merged past what was read.
  */
 export function agentFunnelOf(
-  followed: readonly { githubRepoId: string; number: number }[],
+  followed: readonly { githubRepoId: number; number: number }[],
   closed: readonly ClosedPullFact[],
 ): AgentFunnel {
   const outcome = new Map<string, boolean>(
