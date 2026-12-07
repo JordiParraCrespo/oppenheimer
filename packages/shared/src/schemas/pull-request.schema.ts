@@ -111,6 +111,8 @@ export const pullRequestAnalyticsQuerySchema = z.object({
   range: z.enum(PULL_REQUEST_ANALYTICS_RANGES).default('month'),
   /** The reader's zone: what `today` starts at, and the day its one bar is. */
   timeZone: timeZoneSchema.default('UTC'),
+  /** Only the watched repositories this project holds. */
+  projectId: z.string().uuid().optional(),
 });
 export type PullRequestAnalyticsQueryDto = z.infer<typeof pullRequestAnalyticsQuerySchema>;
 

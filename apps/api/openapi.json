@@ -23772,9 +23772,19 @@
     },
     "/api/v1/pulls/analytics": {
       "get": {
-        "description": "The watched repositories over a day, a week, a month or a quarter against the period before: created and merged per day, what you reviewed, median waits for review (sessions and people apart) and to merge, the lane mix, and what holds the open pull requests now.",
+        "description": "The watched repositories (or those of one project) over a day, a week, a month or a quarter against the period before: created and merged per day, what you reviewed, median waits for review (sessions and people apart) and to merge, the lane mix, and what holds the open pull requests now.",
         "operationId": "findPullRequestAnalytics",
         "parameters": [
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "description": "Only the watched repositories this project holds. A project the caller cannot see (missing, archived, another workspace’s) is `PROJECTS_001`.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
           {
             "name": "timeZone",
             "required": false,
@@ -44158,6 +44168,23 @@
           "value"
         ]
       },
+      "PullRequestAnalyticsProjectDto": {
+        "type": "object",
+        "properties": {
+          "repositories": {
+            "type": "number",
+            "description": "The repositories the project holds."
+          },
+          "watched": {
+            "type": "number",
+            "description": "Of those, the ones the caller watches: the only ones counted. Zero answers an empty period."
+          }
+        },
+        "required": [
+          "repositories",
+          "watched"
+        ]
+      },
       "PullRequestAnalyticsResponseDto": {
         "type": "object",
         "properties": {
@@ -44261,6 +44288,16 @@
             "items": {
               "$ref": "#/components/schemas/UnreadableRepositoryDto"
             }
+          },
+          "project": {
+            "nullable": true,
+            "description": "Set when `projectId` narrowed the read; null for every watched repository.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PullRequestAnalyticsProjectDto"
+              }
+            ]
           }
         },
         "required": [
