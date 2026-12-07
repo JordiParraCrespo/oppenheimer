@@ -57,8 +57,11 @@ export interface WorkAnalyticsReader {
   /**
    * Every event, up to the range's end, of at most `limit` tasks: those with an
    * event in the range, and those planned for or due on one of its days (by
-   * their row, or by a move of either in the year before). `followed` is how
-   * many tasks qualified, so a reader can say it was capped.
+   * their row, or by a move of either in the year before). Each task's first
+   * `rescheduled` and first `focused` after the range's end follow, since their
+   * `from` is what the field held through the range when it last changed after
+   * it; they are not activity in it. `followed` is how many tasks qualified, so
+   * a reader can say it was capped.
    */
   taskEvents(range: WorkRange, limit: number): Promise<{ rows: WorkEventRow[]; followed: number }>;
   /** The rows of the workspace's tasks among `ids`; a deleted one is absent. */

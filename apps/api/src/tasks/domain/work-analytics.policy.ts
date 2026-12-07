@@ -520,7 +520,11 @@ export interface WorkSources {
   days: readonly string[];
   weeks: readonly string[];
   projectId: string | null;
-  /** Every event of each task followed, oldest first, up to the range's end. */
+  /**
+   * Every event of each task followed, oldest first, up to the range's end,
+   * then its first reschedule and first focus move after it, which say what
+   * those fields held in the range and count as nothing that happened in it.
+   */
   events: ReadonlyMap<string, readonly WorkEvent[]>;
   tasks: ReadonlyMap<string, WorkTask>;
   /** Milestone retargets in the range: where each was filed. */

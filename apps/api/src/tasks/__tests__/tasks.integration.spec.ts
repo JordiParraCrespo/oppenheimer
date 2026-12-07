@@ -19,7 +19,7 @@ import { WorkAnalyticsRepository } from '../database/work-analytics.repository';
 import { MilestoneEntity } from '../domain/milestone.entity';
 import { type PlanActor, userActor } from '../domain/plan-change.types';
 import { TaskEntity } from '../domain/task.entity';
-import { todoDays } from '../domain/work-analytics.policy';
+import { todoDays, workReport } from '../domain/work-analytics.policy';
 import { MilestoneMapper } from '../milestone.mapper';
 import { PlanEventMapper } from '../plan-event.mapper';
 import { TaskMapper } from '../task.mapper';
@@ -437,6 +437,74 @@ describe('tasks: the board (integration)', () => {
     );
     expect(await reader.tasksOfSessions(organizationId, [sessionId])).toHaveLength(2);
     expect(await reader.tasksOfSessions(randomUUID(), [sessionId])).toEqual([]);
+  });
+
+  // Reading only up to the range's end left a field changed after it to today's row: a completion due on the 6th read as on time once moved to the 8th.
+  it('reads the due date a task had in a past range from a reschedule after it, for on time and To do', async () => {
+    // Created due on the 6th, which logs no reschedule: only the later one says what it was.
+    const a = TaskEntity.createNew({
+      organizationId,
+      projectId,
+      milestoneId: null,
+      status: 'todo',
+      title: 'a',
+      dueDate: '2026-12-06',
+      createdByUserId: userId,
+      actor: userActor(userId),
+      origin: 'person',
+    });
+    await tasks.insert(a, { status: 'todo', after: { kind: 'last' } });
+    await tasks.move(await reload(a.id), { status: 'done', after: { kind: 'first' } });
+    const later = await reload(a.id);
+    later.edit({ dueDate: '2026-12-08' });
+    await tasks.saveFields(later);
+    await dataSource.query(
+      `UPDATE plan_event SET "occurredAt" = CASE
+         WHEN kind = 'created' THEN timestamptz '2026-12-01 09:00:00+00'
+         WHEN kind = 'completed' THEN timestamptz '2026-12-07 10:00:00+00'
+         ELSE timestamptz '2026-12-08 10:00:00+00' END
+       WHERE "subjectId" = $1`,
+      [a.id],
+    );
+    const reader = new WorkAnalyticsRepository(dataSource.getRepository(PlanEventOrmEntity));
+    const range = {
+      organizationId,
+      projectId: null,
+      from: '2026-12-01',
+      to: '2026-12-07',
+      timeZone: 'UTC',
+    };
+    const { rows } = await reader.taskEvents(range, 10);
+    const log = rows.map((row) => ({ ...row, at: row.occurredAt.getTime() }));
+    const [task] = await reader.tasks(organizationId, [a.id]);
+    const report = workReport({
+      ...range,
+      days: [
+        '2026-12-01',
+        '2026-12-02',
+        '2026-12-03',
+        '2026-12-04',
+        '2026-12-05',
+        '2026-12-06',
+        '2026-12-07',
+      ],
+      weeks: ['2026-11-30', '2026-12-07'],
+      events: new Map([[a.id, log]]),
+      tasks: new Map(task ? [[a.id, task]] : []),
+      retargets: [],
+      milestones: [],
+      pace: new Map(),
+      sessions: new Map(),
+      sessionLinks: [],
+      measuredFrom: '2026-12-01',
+      blockedNow: 0,
+    });
+    expect(report.onTime).toEqual({ onTime: 0, withDueDate: 1 });
+    // And it was on the 6th's To do, due that day, not on the 8th's it was moved to after.
+    expect(report.todo.find((day) => day.day === '2026-12-06')?.planned).toBe(1);
+    // The later change helps read the range; it is not activity in it.
+    expect(report.completed).toBe(1);
+    expect(report.projects.map((row) => row.slipped)).toEqual([0]);
   });
 
   it('keeps a priority without moving the task in its column, clears it with null, and refuses a level it does not know', async () => {

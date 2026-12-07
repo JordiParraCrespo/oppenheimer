@@ -21,7 +21,8 @@ const END = (to: string, zone: string) => `((${to}::date + 1)::timestamp AT TIME
  * first. The scans of a range go through `IDX_plan_event_occurred` (or
  * `_project_occurred` for one project); the tasks followed are capped before
  * their logs are read, and each log, read from its start, goes through
- * `IDX_plan_event_subject_occurred`. The first `focused` row is found through
+ * `IDX_plan_event_subject_occurred`, as does each task's first reschedule and
+ * first focus move after the range. The first `focused` row is found through
  * the partial `IDX_plan_event_focused_occurred`. A session's tasks are found
  * through `IDX_task_session_session`.
  */
@@ -70,15 +71,30 @@ export class WorkAnalyticsRepository implements WorkAnalyticsReader {
     const [rows, counted] = await Promise.all([
       this.events.query(
         `${followed},
-         kept AS (SELECT id FROM followed ORDER BY rank, id LIMIT $6)
-         SELECT e."subjectId" AS "taskId", e.kind, e."projectId", e."milestoneId", e."actorType",
-                e.payload, e."occurredAt",
-                to_char(e."occurredAt" AT TIME ZONE $4, 'YYYY-MM-DD') AS day
-           FROM plan_event e
-           JOIN kept ON kept.id = e."subjectId"
-          WHERE e."organizationId" = $1 AND e."subjectType" = 'task'
-            AND e."occurredAt" < ${END('$3', '$4')}
-          ORDER BY e."subjectId", e."occurredAt", e.id`,
+         kept AS (SELECT id FROM followed ORDER BY rank, id LIMIT $6),
+         logged AS (
+           SELECT e.* FROM plan_event e
+             JOIN kept ON kept.id = e."subjectId"
+            WHERE e."organizationId" = $1 AND e."subjectType" = 'task'
+              AND e."occurredAt" < ${END('$3', '$4')}
+           UNION ALL
+           SELECT later.* FROM kept CROSS JOIN LATERAL (
+             (SELECT * FROM plan_event e
+               WHERE e."organizationId" = $1 AND e."subjectId" = kept.id AND e."subjectType" = 'task'
+                 AND e.kind = 'rescheduled' AND e."occurredAt" >= ${END('$3', '$4')}
+               ORDER BY e."occurredAt", e.id LIMIT 1)
+             UNION ALL
+             (SELECT * FROM plan_event e
+               WHERE e."organizationId" = $1 AND e."subjectId" = kept.id AND e."subjectType" = 'task'
+                 AND e.kind = 'focused' AND e."occurredAt" >= ${END('$3', '$4')}
+               ORDER BY e."occurredAt", e.id LIMIT 1)
+           ) later
+         )
+         SELECT "subjectId" AS "taskId", kind, "projectId", "milestoneId", "actorType",
+                payload, "occurredAt",
+                to_char("occurredAt" AT TIME ZONE $4, 'YYYY-MM-DD') AS day
+           FROM logged
+          ORDER BY "subjectId", "occurredAt", id`,
         params,
       ) as Promise<WorkEventRow[]>,
       this.events.query(
