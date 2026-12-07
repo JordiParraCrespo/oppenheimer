@@ -1,4 +1,8 @@
-export { useSuspenseAnalytics, useSuspenseSessionAnalytics } from './analytics.queries';
+export {
+  useSuspenseAnalytics,
+  useSuspenseBotAnalytics,
+  useSuspenseSessionAnalytics,
+} from './analytics.queries';
 export {
   useDeleteArtifact,
   useDeleteArtifactInBatch,
