@@ -25,6 +25,7 @@ import {
   dictationSlots,
   useCommandMenu,
   useDictation,
+  useFieldCaret,
   type VoiceInput,
 } from '@oppenheimer/frontend-web';
 import { type ChatCommand, SESSION_FILE_ACCEPT } from '@oppenheimer/shared/protocol';
@@ -34,7 +35,7 @@ import { type HeldFile, useHeldFiles } from '../hooks/use-held-files';
 import { useTakeFiles } from '../hooks/use-take-files';
 import type { FileHandOff } from '../lib/file-hand-off';
 import { CHAT_MESSAGE_MAX_FILES, refusalText } from '../lib/session-files';
-import { sessionSlashQuery, sessionSlashRows } from '../lib/slash-commands';
+import { insertCommand, sessionSlashQuery, sessionSlashRows } from '../lib/slash-commands';
 import { takesSuggestion } from '../lib/suggestion-key';
 import { SessionSlashMenu } from './session-slash-menu';
 
@@ -69,10 +70,12 @@ export type ChatSendResult = { sent: true } | { sent: false; landed: readonly st
  * with the words, to be sent again.
  *
  * **The `/` menu**, for an agent whose commands it knows (`commands`): while
- * the draft is a command being typed, the project's skills and commands
- * and Claude Code's own commands that match open over the box. Up and Down
- * move, Tab or Enter writes `/<name> ` for its input to follow, Escape
- * closes it for that draft.
+ * a command is being typed before the caret, at the start of the draft or
+ * after a space in it, the project's skills and commands that match open over
+ * the box, and Claude Code's own commands too when it starts the draft. Up and
+ * Down move, Tab (or Enter, at the start of the draft) writes `/<name> ` in
+ * its place for its input to follow, Escape closes it for that draft.
+ * Mid-sentence Enter still sends, since a `/word` there may be a path.
  *
  * **The suggestion**: the next message the agent predicts, off its own input
  * box (`suggestion`), stands in the empty field as its placeholder, and Tab
@@ -134,11 +137,21 @@ export function SessionChatComposer({
   const picker = useRef<HTMLInputElement>(null);
   const dictation = useDictation({ voice, onText: dictateInto(setDraft) });
   useTakeFiles(handOff, hold);
+  const field = useFieldCaret();
+  const typed = commands ? sessionSlashQuery(draft, field.caret) : null;
   const slash = useCommandMenu({
     draft,
-    query: commands ? sessionSlashQuery(draft) : null,
-    rowsFor: (query) => sessionSlashRows(query, commands ?? [], (key) => t(key)),
-    onPick: (command) => setDraft(`/${command.name} `),
+    query: typed?.query ?? null,
+    rowsFor: (query) =>
+      sessionSlashRows({ query, leading: typed?.leading ?? true }, commands ?? [], (key) => t(key)),
+    onPick: (command) => {
+      if (!typed || field.caret === null) return;
+      const next = insertCommand(draft, { start: typed.start, caret: field.caret }, command.name);
+      setDraft(next.text);
+      field.place(next.caret);
+    },
+    // Mid-sentence a `/word` may be a path (`logs in /tmp`): Enter still sends, Tab picks.
+    enterPicks: typed?.leading ?? true,
   });
   const done = todos?.filter((todo) => todo.status === 'completed').length ?? 0;
   // A list the agent has finished is history, which the turn already tells.
@@ -228,7 +241,7 @@ export function SessionChatComposer({
           }}
         />
       ) : null}
-      <ComposerEmojiBox draft={draft} setDraft={setDraft}>
+      <ComposerEmojiBox draft={draft} setDraft={setDraft} track={field.track}>
         {slash.groups ? (
           <SessionSlashMenu
             project={slash.groups.project}

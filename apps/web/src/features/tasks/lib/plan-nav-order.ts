@@ -2,8 +2,17 @@
  * Plan's sidebar views by id, in the order a reader who never dragged one
  * sees them, and the reader's own order as this device keeps it. The Inbox was the first until it became a page of
  * its own: an order stored then still names it, and reads without it.
+ * Artifacts comes last because it joined last, when it left the rail: an
+ * order stored before then gets it at the end, where a new view goes.
  */
-export const PLAN_NAV_IDS = ['tasks', 'todo', 'milestones', 'calendar', 'projects'] as const;
+export const PLAN_NAV_IDS = [
+  'tasks',
+  'todo',
+  'milestones',
+  'calendar',
+  'projects',
+  'artifacts',
+] as const;
 
 export type PlanNavId = (typeof PLAN_NAV_IDS)[number];
 
@@ -39,15 +48,22 @@ export const PLAN_VIEW_PATHS = {
   milestones: '/plan/milestones',
   calendar: '/plan/calendar',
   projects: '/plan/projects',
+  artifacts: '/plan/artifacts',
 } as const satisfies Record<PlanNavId, string>;
 
+/** Whether a view shows at all: Artifacts waits for its flag. */
+export function planViewShown(id: PlanNavId, flags: { artifactsOn: boolean }): boolean {
+  return id !== 'artifacts' || flags.artifactsOn;
+}
+
 /**
- * Where Plan opens: the first view in the reader's order, so a reader who
- * dragged Calendar first lands on the calendar; the board for a reader who
- * never dragged one.
+ * Where Plan opens: the first view in the reader's order that shows, so a
+ * reader who dragged Calendar first lands on the calendar; the board for a
+ * reader who never dragged one.
  */
-export function planLanding(): (typeof PLAN_VIEW_PATHS)[PlanNavId] {
-  return PLAN_VIEW_PATHS[storedPlanNavOrder()[0] ?? 'tasks'];
+export function planLanding(flags: { artifactsOn: boolean }): (typeof PLAN_VIEW_PATHS)[PlanNavId] {
+  const first = storedPlanNavOrder().find((id) => planViewShown(id, flags));
+  return PLAN_VIEW_PATHS[first ?? 'tasks'];
 }
 
 export function rememberPlanNavOrder(order: readonly PlanNavId[]) {

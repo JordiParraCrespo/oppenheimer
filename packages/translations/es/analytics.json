@@ -492,6 +492,7 @@
     "botTool": "{{tool}} · bot",
     "botMessages_one": "Bots: {{formatted}} mensaje en sus chats",
     "botMessages_other": "Bots: {{formatted}} mensajes en sus chats",
+    "botMessages_many": "Bots: {{formatted}} mensajes en sus chats",
     "bySource": {
       "title": "Coste por origen"
     },
@@ -521,6 +522,7 @@
       "tableMeta": "Primero los de más tokens",
       "bots_one": "{{count}} bot",
       "bots_other": "{{count}} bots",
+      "bots_many": "{{count}} bots",
       "cacheHitRow": "{{value}} % de aciertos de caché"
     },
     "tools": {
@@ -538,6 +540,7 @@
       "serversNone": "No se llamó a ninguna herramienta MCP en este periodo.",
       "serverTools_one": "{{count}} herramienta",
       "serverTools_other": "{{count}} herramientas",
+      "serverTools_many": "{{count}} herramientas",
       "serverCalls": "{{calls}} llamadas · {{share}} %",
       "grewTitle": "Crecieron o aparecieron",
       "grewMeta": "Frente al periodo anterior",
@@ -547,6 +550,7 @@
       "failuresTitle": "Tasa de fallos por herramienta",
       "failuresMeta_one": "Herramientas con {{count}} llamada o más y fallos informados",
       "failuresMeta_other": "Herramientas con {{count}} llamadas o más y fallos informados",
+      "failuresMeta_many": "Herramientas con {{count}} llamadas o más y fallos informados",
       "failuresNone": "Ninguna herramienta con suficientes llamadas informó de un fallo en este periodo.",
       "failedOf": "Fallaron {{errors}} de {{calls}} llamadas",
       "tableTitle": "Todas las herramientas",
@@ -588,10 +592,13 @@
       "resetsNone": "Sin reinicios en este periodo",
       "resetsAt_one": "Se reinició el {{dates}}",
       "resetsAt_other": "Se reinició {{count}} veces: {{dates}}",
+      "resetsAt_many": "Se reinició {{count}} veces: {{dates}}",
       "resets_one": "Se reinició una vez",
       "resets_other": "Se reinició {{count}} veces",
+      "resets_many": "Se reinició {{count}} veces",
       "fullOfWindows_one": "{{full}} de {{count}} ventana llegó al 100 %",
       "fullOfWindows_other": "{{full}} de {{count}} ventanas llegaron al 100 %",
+      "fullOfWindows_many": "{{full}} de {{count}} ventanas llegaron al 100 %",
       "measuredFrom": "Medido desde el {{date}}"
     }
   }

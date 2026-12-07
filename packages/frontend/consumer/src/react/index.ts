@@ -6,6 +6,7 @@ export {
   useSuspenseToolAnalytics,
 } from './analytics.queries';
 export {
+  useArtifacts,
   useDeleteArtifact,
   useDeleteArtifactInBatch,
   useRefreshArtifacts,
