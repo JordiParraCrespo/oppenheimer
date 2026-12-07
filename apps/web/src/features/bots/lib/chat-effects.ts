@@ -37,8 +37,9 @@ export function finishedEffects(messages: readonly BotMessageEntity[]): PlayedEf
 
 /**
  * How long before the chat opened a line may have started and still play its
- * effect: a turn already running when you opened the chat ends with its
- * effect, while the older history a scroll up reads never plays.
+ * effect: a turn whose activity line began shortly before you opened the chat
+ * still plays the effect it ends with, while the older history a scroll up
+ * reads never plays. A line older than this plays nothing, the safe way to miss.
  */
 export const EFFECT_FRESH_MS = 2 * 60_000;
 
