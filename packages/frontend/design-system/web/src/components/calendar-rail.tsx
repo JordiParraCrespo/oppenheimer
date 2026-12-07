@@ -10,7 +10,7 @@ import { cn } from '../lib/utils';
 import type { CalendarAccent, CalendarEntryKind } from './month-calendar';
 
 /**
- * CalendarMiniMonth — the calendar rail's month (the 2026-12-07 week frame):
+ * CalendarMiniMonth — the month in the rail beside Day and Week:
  * the month's name with previous and next, then its whole weeks, Monday
  * first. Today is filled red, as the week's head marks it; the days the page
  * shows (`shown`, a day or a week) sit on a band; a day with something on it
@@ -135,8 +135,8 @@ interface UpNextEntry {
 }
 
 /**
- * CalendarUpNext — the calendar rail's next few things (the 2026-12-07 week
- * frame): a card each, a bar of its colour down the left, its title, when,
+ * CalendarUpNext — the next few things, in the rail beside Day and Week:
+ * a card each, a bar of its colour down the left, its title, when,
  * and where it comes from. Each opens on `onOpen`. With nothing ahead it
  * says `emptyLabel` in one quiet line.
  */
