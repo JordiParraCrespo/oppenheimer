@@ -1,7 +1,12 @@
 import {
   BOT_ALWAYS_APPROVED_MIN,
   BOT_TURN_ORIGINS,
+  type BotAnalyticsAutomation,
+  type BotAnalyticsEnding,
+  type BotAnalyticsReport,
+  type BotAnalyticsRow,
   type BotAnalyticsRunKind,
+  type BotAnalyticsSkipReason,
   type BotDecisionKind,
   type BotLedgerOrigin,
   type BotTurnFailure,
@@ -87,106 +92,6 @@ export interface BotTabSources {
   artifacts: number;
 }
 
-/** What a skipped run was skipped for: the guard's reason, or `expired` for a firing too old to run. */
-export type BotTabSkipReason = AutomationSkipReason | 'expired';
-
-export interface BotTabTotals {
-  turns: number;
-  completed: number;
-  cancelled: number;
-  failed: number;
-  /** Completed turns over every turn that ended; null when none did. */
-  endedWell: number | null;
-  tokens: number;
-  /** Null when no token in the range has a price. */
-  costUsd: number | null;
-  unpricedTokens: number;
-  unpricedModels: string[];
-  toolCalls: number;
-  toolErrors: number;
-  approvalsAsked: number;
-  approvalsApproved: number;
-  /** Cards of questions and forms. */
-  questionsAsked: number;
-  decided: number;
-  decideMedianMs: number | null;
-  decideP75Ms: number | null;
-  goalsEnded: number;
-  goalsMet: number;
-  automationRuns: number;
-  automationRunsSkipped: number;
-  automationRunsFailed: number;
-  artifactsKept: number;
-}
-
-export interface BotTabWoke {
-  origin: BotTurnOrigin;
-  turns: number[];
-}
-
-export interface BotTabEnding {
-  status: 'completed' | 'cancelled' | 'failed';
-  failure: BotTurnFailure | null;
-  turns: number;
-}
-
-export interface BotTabWaiting {
-  botId: string;
-  botName: string | null;
-  kind: BotDecisionKind;
-  tool: string;
-  asked: number;
-  approved: number;
-  decided: number;
-  medianDecideMs: number | null;
-  p75DecideMs: number | null;
-  /** Approved every time it was asked, often enough to call it a habit: a candidate for "auto". */
-  alwaysApproved: boolean;
-}
-
-export interface BotTabSkip {
-  reason: BotTabSkipReason;
-  runs: number;
-}
-
-export interface BotTabAutomation {
-  automationId: string;
-  name: string;
-  target: 'bot' | 'session';
-  botId: string | null;
-  deleted: boolean;
-  dispatched: number;
-  skipped: number;
-  failed: number;
-  skips: BotTabSkip[];
-}
-
-export interface BotTabRow {
-  botId: string;
-  name: string | null;
-  turns: number;
-  completed: number;
-  endedWell: number | null;
-  tokens: number;
-  costUsd: number | null;
-  unpricedTokens: number;
-  toolCalls: number;
-  asked: number;
-  turnMedianMs: number | null;
-  turnP75Ms: number | null;
-}
-
-export interface BotTab {
-  bots: number;
-  totals: BotTabTotals;
-  wokeByDay: BotTabWoke[];
-  endings: BotTabEnding[];
-  waiting: BotTabWaiting[];
-  runsByDay: Record<BotAnalyticsRunKind, number[]>;
-  automations: BotTabAutomation[];
-  rows: BotTabRow[];
-}
-
 /** The share of turns that ended well: completed, against cancelled and failed. */
 export function endedWellShare(counts: {
   completed: number;
@@ -262,7 +167,7 @@ function addSpend(spend: Spend, row: BotTabUsage, cost: number | null): void {
  * them counts in the totals and in no day. A bot the workspace no longer has
  * keeps its row, with no name.
  */
-export function botTab(sources: BotTabSources): BotTab {
+export function botTab(sources: BotTabSources): BotAnalyticsReport {
   const dayIndex = new Map(sources.days.map((day, i) => [day, i]));
   const zeros = () => sources.days.map(() => 0);
 
@@ -270,7 +175,7 @@ export function botTab(sources: BotTabSources): BotTab {
   const perBot = new Map<string, Spend>();
   const unpricedModels = new Set<string>();
   const woke = new Map<BotTurnOrigin, number[]>();
-  const endings = new Map<string, BotTabEnding>();
+  const endings = new Map<string, BotAnalyticsEnding>();
   for (const row of sources.usage) {
     const cost = costOf({ model: row.model, tokens: row });
     if (cost === null && tokensOf(row) > 0) unpricedModels.add(row.model);
@@ -315,7 +220,7 @@ export function botTab(sources: BotTabSources): BotTab {
   const approvals = cards.filter((card) => card.kind === 'approval');
 
   const runsByDay = { dispatched: zeros(), skipped: zeros(), failed: zeros() };
-  const automations = new Map<string, BotTabAutomation & { skipsBy: Map<string, number> }>();
+  const automations = new Map<string, BotAnalyticsAutomation & { skipsBy: Map<string, number> }>();
   for (const row of sources.runs) {
     const kind = runKindOf(row.status);
     const i = dayIndex.get(row.day);
@@ -339,19 +244,19 @@ export function botTab(sources: BotTabSources): BotTab {
     }
     automations.set(row.automationId, automation);
   }
-  const runsOf = (automation: BotTabAutomation) =>
+  const runsOf = (automation: BotAnalyticsAutomation) =>
     automation.dispatched + automation.skipped + automation.failed;
   const automationRows = [...automations.values()]
     .map(({ skipsBy, ...automation }) => ({
       ...automation,
       skips: [...skipsBy]
-        .map(([reason, runs]) => ({ reason: reason as BotTabSkipReason, runs }))
+        .map(([reason, runs]) => ({ reason: reason as BotAnalyticsSkipReason, runs }))
         .sort((a, b) => b.runs - a.runs || a.reason.localeCompare(b.reason)),
     }))
     .sort((a, b) => runsOf(b) - runsOf(a) || a.name.localeCompare(b.name));
 
   const timesOf = new Map(sources.turnTimes.map((row) => [row.botId, row]));
-  const rows: BotTabRow[] = [...perBot].map(([botId, spend]) => {
+  const rows: BotAnalyticsRow[] = [...perBot].map(([botId, spend]) => {
     const times = timesOf.get(botId);
     return {
       botId,
@@ -437,7 +342,7 @@ export function botTab(sources: BotTabSources): BotTab {
   };
 }
 
-const ENDING_ORDER: Record<BotTabEnding['status'], number> = {
+const ENDING_ORDER: Record<BotAnalyticsEnding['status'], number> = {
   completed: 0,
   cancelled: 1,
   failed: 2,

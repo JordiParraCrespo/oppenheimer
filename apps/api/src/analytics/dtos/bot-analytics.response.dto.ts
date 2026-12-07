@@ -3,12 +3,12 @@ import {
   BOT_DECISION_KINDS,
   BOT_TURN_FAILURES,
   BOT_TURN_ORIGINS,
+  type BotAnalyticsSkipReason,
   type BotDecisionKind,
   type BotTurnFailure,
   type BotTurnOrigin,
 } from '@oppenheimer/shared';
 import { AUTOMATION_SKIP_REASONS } from '@oppenheimer/shared/automations';
-import type { BotTabSkipReason } from '../domain/bot-tab.policy';
 
 const SKIP_REASONS = [...AUTOMATION_SKIP_REASONS, 'expired'];
 
@@ -164,7 +164,7 @@ export class BotAnalyticsRunsByDayDto {
 
 export class BotAnalyticsSkipDto {
   @ApiProperty({ enum: SKIP_REASONS })
-  reason!: BotTabSkipReason;
+  reason!: BotAnalyticsSkipReason;
 
   @ApiProperty()
   runs!: number;
