@@ -5166,6 +5166,7 @@
         "emptyDescription": "Tool calls count as the agents and the bots make them. Pick a longer range to see more.",
         "failed": "Failed",
         "failedRate": "{{rate}}% of calls",
+        "failedRateReported": "{{rate}}% of the {{calls}} calls reported",
         "used": "Tools used",
         "newTools": "New this range",
         "against": "Against {{from}} to {{to}}",

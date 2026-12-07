@@ -29,6 +29,8 @@ export interface ToolCalls {
   calls: number;
   /** Null when none of the calls' agents said which failed. */
   errors: number | null;
+  /** The calls whose agent said whether they failed: what a failure rate divides by. */
+  measuredCalls: number;
 }
 
 export interface ToolRow extends ToolCalls {
@@ -90,6 +92,7 @@ export function toolReport(
         server: source === 'sessions' ? mcpServerOf(row.tool) : null,
         calls: 0,
         errors: null,
+        measuredCalls: 0,
         callsByDay: zeros(),
         errorsByDay: zeros(),
         previousCalls: 0,
@@ -97,7 +100,10 @@ export function toolReport(
       tools.set(key, tool);
     }
     tool.calls += row.calls;
-    if (row.errors !== null) tool.errors = (tool.errors ?? 0) + row.errors;
+    if (row.errors !== null) {
+      tool.errors = (tool.errors ?? 0) + row.errors;
+      tool.measuredCalls += row.calls;
+    }
     const i = dayIndex.get(row.day);
     if (i === undefined) return;
     tool.callsByDay[i] = (tool.callsByDay[i] ?? 0) + row.calls;
@@ -123,6 +129,7 @@ export function toolReport(
     errors: list.some((row) => row.errors !== null)
       ? list.reduce((total, row) => total + (row.errors ?? 0), 0)
       : null,
+    measuredCalls: list.reduce((total, row) => total + row.measuredCalls, 0),
   });
   const ofSource = (source: AnalyticsSourceName) => rows.filter((row) => row.source === source);
   const byDay = (list: readonly ToolRow[], pick: (row: ToolRow) => number[]) =>
@@ -135,11 +142,13 @@ export function toolReport(
       server: row.server,
       calls: 0,
       errors: null,
+      measuredCalls: 0,
       tools: 0,
       callsByDay: zeros(),
     };
     server.calls += row.calls;
     if (row.errors !== null) server.errors = (server.errors ?? 0) + row.errors;
+    server.measuredCalls += row.measuredCalls;
     server.tools += 1;
     server.callsByDay = server.callsByDay.map((calls, i) => calls + (row.callsByDay[i] ?? 0));
     servers.set(row.server, server);

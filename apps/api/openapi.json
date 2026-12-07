@@ -44194,6 +44194,10 @@
             "nullable": true,
             "description": "Calls whose result was an error; null when no agent behind them said."
           },
+          "measuredCalls": {
+            "type": "number",
+            "description": "Calls whose agent said whether they failed: what a failure rate divides by."
+          },
           "tools": {
             "type": "number",
             "description": "Tools called."
@@ -44209,6 +44213,7 @@
         },
         "required": [
           "calls",
+          "measuredCalls",
           "tools",
           "newTools",
           "previousCalls"
@@ -44224,10 +44229,15 @@
             "type": "number",
             "nullable": true,
             "description": "Calls whose result was an error; null when no agent behind them said."
+          },
+          "measuredCalls": {
+            "type": "number",
+            "description": "Calls whose agent said whether they failed: what a failure rate divides by."
           }
         },
         "required": [
-          "calls"
+          "calls",
+          "measuredCalls"
         ]
       },
       "ToolCallsBySourceDto": {
@@ -44283,6 +44293,10 @@
             "nullable": true,
             "description": "Calls whose result was an error; null when no agent behind them said."
           },
+          "measuredCalls": {
+            "type": "number",
+            "description": "Calls whose agent said whether they failed: what a failure rate divides by."
+          },
           "source": {
             "type": "string",
             "enum": [
@@ -44321,6 +44335,7 @@
         },
         "required": [
           "calls",
+          "measuredCalls",
           "source",
           "tool",
           "callsByDay",
@@ -44339,6 +44354,10 @@
             "nullable": true,
             "description": "Calls whose result was an error; null when no agent behind them said."
           },
+          "measuredCalls": {
+            "type": "number",
+            "description": "Calls whose agent said whether they failed: what a failure rate divides by."
+          },
           "server": {
             "type": "string"
           },
@@ -44355,6 +44374,7 @@
         },
         "required": [
           "calls",
+          "measuredCalls",
           "server",
           "tools",
           "callsByDay"

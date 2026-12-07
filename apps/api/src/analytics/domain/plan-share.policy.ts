@@ -32,7 +32,7 @@ export interface PlanShare {
 
 const HOUR_MS = 3_600_000;
 /** How far two readings of one window may disagree on its reset time and still be one window. */
-const RESET_SLACK_MS = 5 * 60_000;
+export const RESET_SLACK_MS = 5 * 60_000;
 const WINDOW_KEY: Record<PlanLimitWindow, keyof PlanShare> = {
   five_hour: 'fiveHour',
   seven_day: 'sevenDay',
