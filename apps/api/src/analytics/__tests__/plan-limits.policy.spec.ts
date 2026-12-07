@@ -47,7 +47,10 @@ describe('planLimits, this week’s pace', () => {
   // since, that date is behind us and the week was never seen full.
   // Regression: the tab forecast a run-out that had already passed.
   it('reads no pace when the run-out date it would give has already passed', () => {
-    const [pace] = read([sample('seven_day', START + 2 * DAY, 40, START + 7 * DAY)], START + 6 * DAY).pace;
+    const [pace] = read(
+      [sample('seven_day', START + 2 * DAY, 40, START + 7 * DAY)],
+      START + 6 * DAY,
+    ).pace;
     expect(pace).toMatchObject({ status: 'notMeasured', gap: 'stale', runsOutAt: null });
   });
 
