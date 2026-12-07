@@ -387,7 +387,9 @@
       "failuresMeta_other": "Herramientas con {{count}} llamadas o más y fallos informados",
       "failuresNone": "Ninguna herramienta con suficientes llamadas informó de un fallo en este periodo.",
       "failedOf": "Fallaron {{errors}} de {{calls}} llamadas",
-      "tableTitle": "Todas las herramientas"
+      "tableTitle": "Todas las herramientas",
+      "failedUnknown": "Sin datos",
+      "failedUnknownDetail": "Los agentes no dijeron qué llamadas fallaron"
     },
     "limits": {
       "loadFailed": "No se pudieron cargar los límites del plan. Recarga la página para intentarlo de nuevo.",
@@ -400,9 +402,11 @@
       "runsOut": "Se agota",
       "windowsFull": "Semanas al 100 %",
       "asOf": "A fecha de {{date}}",
-      "perDay": "{{points}} puntos al día",
-      "projected": "{{value}} % al reiniciarse el {{date}}",
+      "perDay": "{{points}} / día",
+      "paceDetail": "{{points}} puntos al día, {{value}} % al reiniciarse el {{date}}",
       "doesNotRunOut": "No se agota a este ritmo",
+      "notThisWeek": "No esta semana",
+      "runsOutDetail": "Al ritmo de esta semana",
       "ranOut": "Llegó al 100 %",
       "ranOutAt": "El {{date}}",
       "fullOf": "{{full}} de {{windows}}",

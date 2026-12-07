@@ -5025,7 +5025,9 @@
         "failuresMeta_other": "Tools with {{count}} calls or more and reported failures",
         "failuresNone": "No tool with enough calls reported a failure in this range.",
         "failedOf": "{{errors}} of {{calls}} calls failed",
-        "tableTitle": "Every tool"
+        "tableTitle": "Every tool",
+        "failedUnknown": "Not reported",
+        "failedUnknownDetail": "The agents did not say which calls failed"
       },
       "limits": {
         "loadFailed": "Could not load the plan's limits. Reload the page to try again.",
@@ -5038,9 +5040,11 @@
         "runsOut": "Runs out",
         "windowsFull": "Weeks at 100%",
         "asOf": "As of {{date}}",
-        "perDay": "{{points}} points a day",
-        "projected": "{{value}}% by the reset on {{date}}",
+        "perDay": "{{points}} / day",
+        "paceDetail": "{{points}} points a day, {{value}}% by the reset on {{date}}",
         "doesNotRunOut": "Does not run out at this pace",
+        "notThisWeek": "Not this week",
+        "runsOutDetail": "At this week's pace",
         "ranOut": "Reached 100%",
         "ranOutAt": "On {{date}}",
         "fullOf": "{{full}} of {{windows}}",

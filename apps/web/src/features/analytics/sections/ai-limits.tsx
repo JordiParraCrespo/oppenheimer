@@ -2,13 +2,15 @@ import { EmptyState, PanelGrid } from '@oppenheimer/design-system-web';
 import { Gauge } from '@oppenheimer/design-system-web/icons';
 import type { LimitPace } from '@oppenheimer/frontend-consumer';
 import { useSuspenseHosts, useSuspenseLimitAnalytics } from '@oppenheimer/frontend-consumer/react';
-import { ErrorAlert, formatDateTime, formatPoints, useLocale } from '@oppenheimer/frontend-web';
+import { ErrorAlert, formatPoints, useLocale } from '@oppenheimer/frontend-web';
 import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnalyticsKpi } from '../components/analytics-kpi';
 import { useAnalyticsProject } from '../hooks/use-analytics-project';
+import { useAnalyticsRange } from '../hooks/use-analytics-view';
 import { useLimitAnalyticsQuery } from '../hooks/use-tool-analytics-query';
 import { tightestPace } from '../lib/ai-figures';
+import { formatInstant } from '../lib/ai-limits';
 import { agentLabelOf } from '../lib/sessions-view';
 import { AiLimitWindow } from './ai-limit-window';
 import { AiPageMeta } from './ai-page-meta';
@@ -35,7 +37,8 @@ export function AiLimits() {
       agent: agentLabelOf(row.agent),
       host: hosts.get(row.hostId) ?? t('analytics.ai.limits.removedHost'),
     });
-  const at = (ms: number) => formatDateTime(new Date(ms), locale);
+  const thisYear = Number(useAnalyticsRange().today.slice(0, 4));
+  const at = (ms: number) => formatInstant(ms, locale, thisYear);
   const pace = tightestPace(data.pace);
   const weekly = data.series.filter((row) => row.window === 'seven_day');
   const fiveHour = data.series.filter((row) => row.window === 'five_hour');
@@ -98,7 +101,8 @@ export function AiLimits() {
                   ? pace?.status === 'ranOut'
                     ? undefined
                     : gapOf(pace)
-                  : t('analytics.ai.limits.projected', {
+                  : t('analytics.ai.limits.paceDetail', {
+                      points: formatPoints(pace.perDay, locale),
                       value: formatPoints(pace.projectedPercent ?? 0, locale, 0),
                       date: at(pace.resetsAt ?? 0),
                     })
@@ -112,15 +116,19 @@ export function AiLimits() {
                   : pace?.status === 'ranOut'
                     ? t('analytics.ai.limits.ranOut')
                     : pace?.status === 'doesNotRunOut'
-                      ? t('analytics.ai.limits.doesNotRunOut')
+                      ? t('analytics.ai.limits.notThisWeek')
                       : t('analytics.ai.efficiency.notMeasured')
               }
               detail={
                 pace?.status === 'ranOut' && pace.runsOutAt !== null
                   ? t('analytics.ai.limits.ranOutAt', { date: at(pace.runsOutAt) })
-                  : pace?.status === 'notMeasured' || pace === undefined
-                    ? gapOf(pace)
-                    : undefined
+                  : pace?.status === 'runsOut'
+                    ? t('analytics.ai.limits.runsOutDetail')
+                    : pace?.status === 'doesNotRunOut'
+                      ? t('analytics.ai.limits.doesNotRunOut')
+                      : pace?.status === 'ranOut'
+                        ? undefined
+                        : gapOf(pace)
               }
             />
             <AnalyticsKpi
