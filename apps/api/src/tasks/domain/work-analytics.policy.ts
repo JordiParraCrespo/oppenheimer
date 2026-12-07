@@ -64,6 +64,13 @@ export interface WorkSessionMeasure {
   unpricedTokens: number;
 }
 
+/** A session on a task, with the milestone the task is on now. */
+export interface WorkSessionLink {
+  taskId: string;
+  sessionId: string;
+  milestoneId: string | null;
+}
+
 export interface DurationSummary {
   medianHours: number | null;
   p75Hours: number | null;
@@ -522,8 +529,11 @@ export interface WorkSources {
   /** Tasks completed per milestone over the last four weeks. */
   pace: ReadonlyMap<string, number>;
   sessions: ReadonlyMap<string, WorkSessionMeasure>;
-  /** The sessions on each task. */
-  sessionsOfTask: ReadonlyMap<string, readonly string[]>;
+  /**
+   * The tasks of each session measured, whether or not the task had Plan
+   * activity in the range: a session's cost counts toward its tasks' milestones.
+   */
+  sessionLinks: readonly WorkSessionLink[];
   measuredFrom: string | null;
   blockedNow: number;
 }
@@ -574,9 +584,7 @@ export function workReport(sources: WorkSources): WorkReport {
     const task = sources.tasks.get(taskId);
     completions.push(...completionsOf(log, task, inRange).filter((c) => inProject(c.projectId)));
     stints.push(
-      ...stintsOf(log).filter(
-        (stint) => inRange(stint.leftDay) && inProject(stint.projectId),
-      ),
+      ...stintsOf(log).filter((stint) => inRange(stint.leftDay) && inProject(stint.projectId)),
     );
     for (const event of log) {
       if (!inRange(event.day) || !inProject(event.projectId)) continue;
@@ -598,7 +606,9 @@ export function workReport(sources: WorkSources): WorkReport {
   const withDue = completions.filter((completion) => isOnTime(completion) !== null);
   const completedTasks = new Set(completions.map((completion) => completion.taskId));
   const completedSessions = new Set(
-    [...completedTasks].flatMap((taskId) => sources.sessionsOfTask.get(taskId) ?? []),
+    sources.sessionLinks
+      .filter((link) => completedTasks.has(link.taskId))
+      .map((link) => link.sessionId),
   );
   const completedCost = costOfSessions(
     [...completedSessions].map((id) => sources.sessions.get(id)),
@@ -620,11 +630,10 @@ export function workReport(sources: WorkSources): WorkReport {
       .filter(inProject),
   );
   const sessionsOfMilestone = new Map<string, Set<string>>();
-  for (const [taskId, sessionIds] of sources.sessionsOfTask) {
-    const milestoneId = sources.tasks.get(taskId)?.milestoneId;
+  for (const { sessionId, milestoneId } of sources.sessionLinks) {
     if (!milestoneId) continue;
     const set = sessionsOfMilestone.get(milestoneId) ?? new Set<string>();
-    for (const id of sessionIds) set.add(id);
+    set.add(sessionId);
     sessionsOfMilestone.set(milestoneId, set);
   }
   const milestoneRows = rows(

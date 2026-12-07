@@ -68,18 +68,13 @@ export class FindWorkAnalyticsQueryHandler
       log.rows.map((row) => ({ ...row, at: row.occurredAt.getTime() })),
       (row) => row.taskId,
     );
-    const ids = [...events.keys()];
-    const [taskRows, links] = await Promise.all([
-      this.work.tasks(organizationId, ids),
-      this.work.sessionsOfTasks(organizationId, ids),
+    const sessions = sessionMeasures(attention, tokens);
+    // A session is attributed through every task it is on, not only those with Plan activity in the range.
+    const [taskRows, sessionLinks] = await Promise.all([
+      this.work.tasks(organizationId, [...events.keys()]),
+      this.work.tasksOfSessions(organizationId, [...sessions.keys()]),
     ]);
     const tasks = new Map<string, WorkTask>(taskRows.map((task) => [task.id, task]));
-    const sessionsOfTask = new Map(
-      [...groupBy(links, (link) => link.taskId)].map(([id, rows]) => [
-        id,
-        rows.map((row) => row.sessionId),
-      ]),
-    );
 
     const days = analyticsDays(range.from, range.to);
     const weeks = planStatsWeeks(range.from, range.to);
@@ -94,8 +89,8 @@ export class FindWorkAnalyticsQueryHandler
       retargets,
       milestones,
       pace,
-      sessions: sessionMeasures(attention, tokens),
-      sessionsOfTask,
+      sessions,
+      sessionLinks,
       measuredFrom,
       blockedNow,
     });

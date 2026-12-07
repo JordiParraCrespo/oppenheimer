@@ -404,6 +404,41 @@ describe('tasks: the board (integration)', () => {
     expect(days.map((day) => day.planned)).toEqual([1, 0, 0, 1]);
   });
 
+  // The Work tab attributes a measured session through every task it is on, with the milestone each is on now.
+  it('finds the tasks of the sessions measured, with their milestones, and none for another workspace', async () => {
+    const milestone = MilestoneEntity.createNew({
+      organizationId,
+      projectId,
+      name: 'Beta',
+      startDate: null,
+      targetDate: null,
+      createdByUserId: userId,
+      actor: userActor(userId),
+    });
+    await milestones.insert(milestone);
+    const onMilestone = await add('on the milestone', 'todo', milestone.id);
+    const loose = await add('loose');
+    const sessionId = await insertSession();
+    const link = {
+      sessionId,
+      origin: 'started' as const,
+      linkedByUserId: userId,
+      linkedAt: new Date(),
+    };
+    await tasks.attach(onMilestone, link, 'todo');
+    await tasks.attach(loose, link, 'todo');
+
+    const reader = new WorkAnalyticsRepository(dataSource.getRepository(PlanEventOrmEntity));
+    expect(await reader.tasksOfSessions(organizationId, [sessionId, randomUUID()])).toEqual(
+      expect.arrayContaining([
+        { taskId: onMilestone.id, sessionId, milestoneId: milestone.id },
+        { taskId: loose.id, sessionId, milestoneId: null },
+      ]),
+    );
+    expect(await reader.tasksOfSessions(organizationId, [sessionId])).toHaveLength(2);
+    expect(await reader.tasksOfSessions(randomUUID(), [sessionId])).toEqual([]);
+  });
+
   it('keeps a priority without moving the task in its column, clears it with null, and refuses a level it does not know', async () => {
     const a = await add('a');
     const b = await add('b');

@@ -8,6 +8,7 @@ import type {
   WorkEventRow,
   WorkMilestoneRow,
   WorkRange,
+  WorkSessionLinkRow,
   WorkTaskRow,
 } from './work-analytics.repository.port';
 
@@ -21,7 +22,8 @@ const END = (to: string, zone: string) => `((${to}::date + 1)::timestamp AT TIME
  * `_project_occurred` for one project); the tasks followed are capped before
  * their logs are read, and each log, read from its start, goes through
  * `IDX_plan_event_subject_occurred`. The first `focused` row is found through
- * the partial `IDX_plan_event_focused_occurred`.
+ * the partial `IDX_plan_event_focused_occurred`. A session's tasks are found
+ * through `IDX_task_session_session`.
  */
 @Injectable()
 export class WorkAnalyticsRepository implements WorkAnalyticsReader {
@@ -102,15 +104,17 @@ export class WorkAnalyticsRepository implements WorkAnalyticsReader {
     return rows;
   }
 
-  async sessionsOfTasks(
+  async tasksOfSessions(
     organizationId: string,
-    taskIds: readonly string[],
-  ): Promise<{ taskId: string; sessionId: string }[]> {
-    if (taskIds.length === 0) return [];
+    sessionIds: readonly string[],
+  ): Promise<WorkSessionLinkRow[]> {
+    if (sessionIds.length === 0) return [];
     return this.events.query(
-      `SELECT "taskId", "sessionId" FROM task_session
-        WHERE "organizationId" = $1 AND "taskId" = ANY($2::uuid[])`,
-      [organizationId, [...taskIds]],
+      `SELECT l."taskId", l."sessionId", t."milestoneId"
+         FROM task_session l
+         JOIN task t ON t."organizationId" = l."organizationId" AND t.id = l."taskId"
+        WHERE l."organizationId" = $1 AND l."sessionId" = ANY($2::uuid[])`,
+      [organizationId, [...sessionIds]],
     );
   }
 
