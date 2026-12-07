@@ -141,7 +141,12 @@ function ChatCommandText({
     <>
       {description ? (
         <Tooltip>
-          <TooltipTrigger render={<span tabIndex={0} className="cursor-help rounded-xs" />}>
+          <TooltipTrigger render={
+              <span
+                tabIndex={0}
+                className="cursor-help rounded-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            }>
             <ChatCommand>{command}</ChatCommand>
           </TooltipTrigger>
           <TooltipContent side="bottom" align="start">
