@@ -1,6 +1,6 @@
 'use client';
 
-import { Sparkline } from '@oppenheimer/design-system-web/charts';
+import { Sparkline } from '@oppenheimer/design-system-web/sparkline';
 import { Clock, Coins, DollarSign, Gauge, MessageSquare, Play, Timer, Wrench } from '@oppenheimer/design-system-web/icons';
 import { KpiGrid, KpiTile, KpiTileSkeleton } from '@oppenheimer/design-system-web/kpi-tile';
 

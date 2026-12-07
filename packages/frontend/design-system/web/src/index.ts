@@ -88,7 +88,6 @@ export {
   HourDial,
   LineChart,
   RingChart,
-  Sparkline,
   WeekBars,
 } from './components/charts';
 export type { ProposedPlanLabels, SubagentState } from './components/chat-cards';
@@ -605,6 +604,7 @@ export { Skeleton } from './components/skeleton';
 export type { SlugStatus } from './components/slug-input';
 export { SlugInput } from './components/slug-input';
 export { Toaster, toast } from './components/sonner';
+export { Sparkline } from './components/sparkline';
 export { StatBar, StatCard, StatDelta } from './components/stat-card';
 export type { StatusState } from './components/status-dot';
 export { dotVariants, STATUS_LABEL, StatusDot } from './components/status-dot';

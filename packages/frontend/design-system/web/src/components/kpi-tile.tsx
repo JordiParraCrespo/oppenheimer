@@ -2,7 +2,7 @@ import type * as React from 'react';
 
 import { cn } from '../lib/utils';
 import { Card } from './card';
-import { Sparkline } from './charts';
+import { Sparkline } from './sparkline';
 import { Skeleton } from './skeleton';
 
 /**
