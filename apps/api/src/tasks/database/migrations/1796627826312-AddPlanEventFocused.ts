@@ -10,8 +10,12 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  *   new kind. Every existing row passes it. Nothing is backfilled, since what a
  *   task was planned for before today is not known; the reader counts from the
  *   workspace's first `focused` row and says so.
- * - No index: the To do reads go through `IDX_plan_event_occurred`, as the
- *   other kinds do.
+ * - Two indexes for the Work tab's reads, which `IDX_plan_event_occurred`
+ *   cannot serve. `IDX_plan_event_subject_occurred` reads the whole log of each
+ *   task followed (up to the reader's cap), with no lower bound on time, so it
+ *   leads with the task. `IDX_plan_event_focused_occurred` finds the
+ *   workspace's first `focused` row without walking every other event, which
+ *   matters most when there is none.
  */
 export class AddPlanEventFocused1796627826312 implements MigrationInterface {
   name = 'AddPlanEventFocused1796627826312';
@@ -21,9 +25,17 @@ export class AddPlanEventFocused1796627826312 implements MigrationInterface {
     await queryRunner.query(
       `ALTER TABLE plan_event ADD CONSTRAINT "CHK_plan_event_kind" CHECK (kind IN (${kinds([...BEFORE, 'focused'])}))`,
     );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_plan_event_subject_occurred" ON plan_event USING btree ("organizationId", "subjectId", "occurredAt")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_plan_event_focused_occurred" ON plan_event USING btree ("organizationId", "occurredAt") WHERE (kind = 'focused')`,
+    );
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`DROP INDEX "IDX_plan_event_focused_occurred"`);
+    await queryRunner.query(`DROP INDEX "IDX_plan_event_subject_occurred"`);
     await queryRunner.query(`DELETE FROM plan_event WHERE kind = 'focused'`);
     await queryRunner.query(`ALTER TABLE plan_event DROP CONSTRAINT "CHK_plan_event_kind"`);
     await queryRunner.query(

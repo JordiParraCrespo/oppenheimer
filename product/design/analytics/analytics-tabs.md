@@ -382,6 +382,88 @@ with no repositories, or none of them watched, answers an empty period
 without asking GitHub and says which. AI does not yet say the bots are left
 out, since its read holds no bot rows until slice 6.
 
+As built (2026-12-07), slice 3: Work is `/analytics/work`, first among
+Analytics' tabs, and reads `GET /v1/plan/analytics` from the tasks module
+over the shared range and project; it needs `sessions:read` as well as
+`tasks:read`, since it shows the attended time and cost of the tasks'
+sessions. Everything is counted from `plan_event`, attributed to where the
+task was filed when the change happened, so deleted tasks still count.
+`plan_event` gained the kind `focused`, written on every move of a task's
+To do day or off-To do flag with the day and flag before and after; it wakes
+no bot, and the To do chart counts from the workspace's first `focused` row
+and says "Measured from". A task is planned for day D when its focus day or
+due day was D and it was not off To do, read at the end of D or just before
+it was completed. Cycle time runs from creation to each completion (lead
+time), as median and p75. "Where tasks wait" takes each column's median time
+by the week a task left it; a task still in a column counts once it moves. A
+slip is a due date moved later or removed, or a milestone retargeted.
+Milestones project 100% at the last 28 days' pace against their target, late
+ones first, as a list. Cost per completed task is the API-price cost, within
+the range, of the sessions linked to the tasks completed in it, divided by
+those tasks. Throughput is grouped bars (the design system has no stacked
+bar), one per week above 14 days. Plan's Stats links to the tab for its
+project.
+
+As built (2026-12-07), slice 4: Sessions is `/analytics/sessions`, listed
+before AI, and reads `GET /v1/analytics/sessions`, which needs
+`sessions:read` and `tasks:read`. The read lives in the analytics module,
+which composes reads across modules, because sessions per task and cost
+cross the tasks module, which already imports sessions. Its rows come from a
+new sessions-module port that reads the workspace's sessions that lived in
+the range (at most 500, the most recently active, and the tab says so) with
+their `agent.observed`, lifecycle and `pull.watched` entries, plus each
+session's last entry before the range. A pure sessions policy turns those
+into working, waiting-on-you and idle time, clipped to the range and to now
+and split at the reader's midnights. An observed state lasts until another
+state, or until a stop, failure, close or new start; a repeated state is a
+heartbeat. An answer is a wait that began in the range and ended with the
+agent working again; it is booked to the day and hour it began, as median
+and p75, and the slowest hour needs three answers. Attended time and cost
+come from the AI read's per-session figures; an unmetered session's cost is
+unknown, not 0. A session whose agent reported no state is "not reported",
+and the tab says it does not count your prompts, pushes or host uptime.
+Restarts count `session.restarted`, which a host reboot also writes. Agent
+time is an area chart, as on AI. The range is at most 90 days.
+
+As built (2026-12-07), slice 5: the bots keep the ledger in its five tables,
+each with a composite foreign key to the bot (deleted with it) and none to
+the turn, card or goal it records, so a cleared chat keeps it. `bot_usage`
+and `bot_tool_usage` are bucketed by the UTC hour the turn ended; `bot_usage`
+holds fresh input beside the cache counts, and model calls outside a turn
+count under origin `background` with no turn. `failure` is empty unless the
+turn failed. `bot_turn_time` keeps one row per ended turn, with a null
+`startedAt` for a turn cancelled while queued (counted as a turn of no time),
+and the routine run it served; the run history reads a bot run's outcome
+from it, so a cleared chat no longer leaves a run reading as running. A
+decision's row is written when its card leaves pending and updated by a later
+transition; ranges read it by `decidedAt`. Every row is written in the
+transaction that ends the turn, card or goal: a chat clear records its
+waiting cards and its goal as `cleared`, a replaced goal as `replaced`. The
+migration backfills from the rows still held, skipping folded steers; goals
+that ended before the ledger, and runs whose chat was cleared before it,
+cannot be recovered. Tool steps inside `delegate` are not counted apart, and
+skills are not counted.
+
+As built (2026-12-07), slice 7: below GitHub's own figures, the GitHub tab
+draws three panels from what Oppenheimer keeps, over the same watched (or
+project) repositories and the same window, in the one `GET /pulls/analytics`
+read. **CI failures diagnosed** counts the `pull_request_ci_finding` rows
+first filed in the period: the count, the share called a flake (`unsure` is
+not), the checks that fail most, a ring of causes, and the newest ten, each
+opening its pull request. **Pull requests your sessions followed** reads
+`pull.watched` (`watch: true`) through a sessions-module port and matches
+each, by repository id and number, against the closed pull requests the live
+read took; one not among them (still open, or past the 150 cap) is counted
+apart, and the merged share reads "at least" when the read was capped.
+**Review sessions** counts the reader's own reviews started in the period,
+each timed from its start to the first stop or close in its log, as median
+and p75, with open reviews counted apart. CI and follows count the
+workspace; reviews count the reader, as For review does. The window is the
+tab's own (rolling 7, 30 or 90 days; today the reader's day), and the new
+figures carry no comparison with the period before. A share or time over
+nothing is drawn as unmeasured. A partial index on `work_session_event`'s
+`pull.watched` rows keeps the follow read off the rest of the log.
+
 ## 9. Questions for the owner, with the default taken
 
 - **Which tab opens first?** Default: the last one you used, AI the first

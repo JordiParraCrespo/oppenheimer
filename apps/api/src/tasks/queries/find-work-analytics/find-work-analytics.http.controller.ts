@@ -26,7 +26,7 @@ export class FindWorkAnalyticsHttpController {
   @Version('1')
   @CheckPolicies({ action: 'read', subject: 'Task' })
   // Its cost and attended time are sums over the tasks' sessions, as Plan's Stats gives with this scope.
-  @RequireScopes('tasks:read')
+  @RequireScopes('sessions:read', 'tasks:read')
   @ApiOperation({
     summary: 'Analytics’ Work tab for a range',
     description:

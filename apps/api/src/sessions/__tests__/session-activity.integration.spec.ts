@@ -10,6 +10,9 @@ import { SessionTokenUsageOrmEntity } from '../database/session-token-usage.orm-
  * build: only the workspace's sessions (and one project's when asked), the
  * state an agent was in when the range began, a heartbeat dropped, a session
  * still working through a range it logged nothing in, and the cap.
+ * Regression: carrying only the last entry before the range handed a cloud
+ * run cancelled before it the idle written after its stop, and not the stop,
+ * so it counted as idle from the range's start to now.
  */
 describe('sessions: activity read (integration)', () => {
   let dataSource: DataSource;
@@ -27,6 +30,7 @@ describe('sessions: activity read (integration)', () => {
   const old = randomUUID();
   const elsewhere = randomUUID();
   const foreign = randomUUID();
+  const cancelled = randomUUID();
 
   const range: SessionAnalyticsRange = {
     organizationId,
@@ -130,6 +134,14 @@ describe('sessions: activity read (integration)', () => {
       '2026-12-01T09:00:00Z',
       null,
     );
+    await session(
+      cancelled,
+      organizationId,
+      otherProjectId,
+      '2026-11-29T08:00:00Z',
+      '2026-12-01T09:00:00Z',
+      'idle',
+    );
 
     let seq = 0;
     const log = (id: string, kind: string, at: string, payload: unknown = {}) => {
@@ -163,6 +175,14 @@ describe('sessions: activity read (integration)', () => {
     });
     await log(busy, 'session.stopped', '2026-12-01T12:00:00Z');
     await log(quiet, 'agent.observed', '2026-11-20T09:00:00Z', { state: 'working' });
+    await log(cancelled, 'agent.observed', '2026-11-29T09:00:00Z', { state: 'working' });
+    await log(cancelled, 'session.stopped', '2026-11-30T10:00:00Z');
+    await log(cancelled, 'agent.observed', '2026-11-30T10:00:00Z', { state: 'idle' });
+    await log(cancelled, 'pull.watched', '2026-12-01T09:00:00Z', {
+      githubRepoId: 1,
+      number: 10,
+      watch: true,
+    });
     await log(foreign, 'agent.observed', '2026-12-01T09:00:00Z', { state: 'working' });
   });
 
@@ -173,10 +193,13 @@ describe('sessions: activity read (integration)', () => {
   it('reads the workspace’s sessions that lived in the range, each from the state it began in', async () => {
     const { sessions, truncated } = await reader.activity(range, null, 10);
     expect(truncated).toBe(false);
-    expect(sessions.map((s) => s.sessionId).sort()).toEqual([busy, elsewhere, quiet].sort());
+    expect(sessions.map((s) => s.sessionId).sort()).toEqual(
+      [busy, cancelled, elsewhere, quiet].sort(),
+    );
     const read = sessions.find((s) => s.sessionId === busy);
     expect(read).toMatchObject({ origin: 'automation', place: 'worktree', hostId });
     expect(read?.events.map((e) => [e.kind, e.state ?? e.pull])).toEqual([
+      ['session.requested', null],
       ['agent.observed', 'blocked'],
       ['agent.observed', 'working'],
       ['pull.watched', '1#8'],
@@ -193,9 +216,19 @@ describe('sessions: activity read (integration)', () => {
     ]);
   });
 
+  it('carries a stop from before the range along with the state observed after it', async () => {
+    const { sessions } = await reader.activity(range, null, 10);
+    const read = sessions.find((s) => s.sessionId === cancelled);
+    expect(read?.events.map((e) => [e.kind, e.state ?? e.pull])).toEqual([
+      ['session.stopped', null],
+      ['agent.observed', 'idle'],
+      ['pull.watched', '1#10'],
+    ]);
+  });
+
   it('reads one project’s sessions when asked, and says when the cap left some out', async () => {
     const project = await reader.activity(range, otherProjectId, 10);
-    expect(project.sessions.map((s) => s.sessionId)).toEqual([elsewhere]);
+    expect(project.sessions.map((s) => s.sessionId).sort()).toEqual([cancelled, elsewhere].sort());
     const capped = await reader.activity(range, null, 1);
     expect(capped).toMatchObject({ truncated: true });
     expect(capped.sessions.map((s) => s.sessionId)).toEqual([busy]);
