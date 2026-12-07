@@ -1,6 +1,6 @@
 import type { WorkAnalytics } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
-import { measuredTodo, throughputBars } from '../lib/work-analytics';
+import { calendarAxis, measuredTodo, throughputBars } from '../lib/work-analytics';
 
 const daysFrom = (start: string, count: number) =>
   Array.from({ length: count }, (_, i) =>
@@ -18,10 +18,24 @@ const analytics = (days: string[], patch: Partial<WorkAnalytics> = {}): WorkAnal
   }) as unknown as WorkAnalytics;
 
 describe('the Work tab’s throughput bars', () => {
-  it('draws a bar a day over a month', () => {
-    const { weekly, bars } = throughputBars(analytics(daysFrom('2026-11-08', 30)));
+  it('draws a bar a day over a fortnight', () => {
+    const { weekly, bars } = throughputBars(analytics(daysFrom('2026-11-08', 14)));
     expect(weekly).toBe(false);
-    expect(bars).toHaveLength(30);
+    expect(bars).toHaveLength(14);
+  });
+
+  // Thirty groups of three bars are hairlines on a phone, with their dates on top of each other.
+  it('sums a month into a bar a week', () => {
+    const { weekly, bars } = throughputBars(analytics(daysFrom('2026-11-08', 30)));
+    expect(weekly).toBe(true);
+    expect(bars.map((bar) => bar.start)).toEqual([
+      '2026-11-02',
+      '2026-11-09',
+      '2026-11-16',
+      '2026-11-23',
+      '2026-11-30',
+      '2026-12-07',
+    ]);
   });
 
   // Ninety days of three bars each is a smear; a quarter reads by the week.
@@ -33,6 +47,17 @@ describe('the Work tab’s throughput bars', () => {
       values: { created: 5, byYou: 10, byAgents: 0 },
     });
     expect(bars.reduce((sum, bar) => sum + bar.values.created, 0)).toBe(90);
+  });
+});
+
+// "Nov 10" under every other bar overlaps its neighbour at a phone's width; a day number does not.
+describe('the Work tab’s bar axis', () => {
+  it('labels a bar with its day of the month, and names the month under the first bar in it', () => {
+    expect(calendarAxis(['2026-10-26', '2026-11-02', '2026-11-09'], 'en')).toEqual([
+      { label: '26', sublabel: 'Oct' },
+      { label: '2', sublabel: 'Nov' },
+      { label: '9', sublabel: undefined },
+    ]);
   });
 });
 

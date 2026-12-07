@@ -4992,6 +4992,7 @@
         "projects": "Proyectos",
         "milestones": "Hitos",
         "completed_one": "{{count}} completada",
+        "completed_many": "{{count}} completadas",
         "completed_other": "{{count}} completadas",
         "detail": "Mediana {{cycle}} · {{reopened}} reabiertas · {{slipped}} retrasadas · {{attended}} de atención · {{cost}}",
         "perCompleted": "{{cost}} por tarea",
