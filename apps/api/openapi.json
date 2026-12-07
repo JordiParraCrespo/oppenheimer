@@ -43094,12 +43094,12 @@
             }
           },
           "cacheHitByDay": {
-            "nullable": true,
-            "description": "Cache reads as a share of all input (fresh, cache read and cache write) per day, 0 to 1; null on a day with no input.",
             "type": "array",
             "items": {
-              "type": "number"
-            }
+              "type": "number",
+              "nullable": true
+            },
+            "description": "Cache reads as a share of all input (fresh, cache read and cache write) per day, 0 to 1; null on a day with no input."
           },
           "messages": {
             "type": "number",
@@ -44378,12 +44378,12 @@
             ]
           },
           "values": {
-            "nullable": true,
-            "description": "Percent used per bucket of `buckets`: the highest reading in it, or the level carried while the window lasts, 0 once it reset with nothing read since; null before the first reading and after now.",
             "type": "array",
             "items": {
-              "type": "number"
-            }
+              "type": "number",
+              "nullable": true
+            },
+            "description": "Percent used per bucket of `buckets`: the highest reading in it, or the level carried while the window lasts, 0 once it reset with nothing read since; null before the first reading and after now."
           },
           "resets": {
             "description": "When a window reset in the range, epoch milliseconds.",

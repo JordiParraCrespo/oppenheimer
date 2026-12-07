@@ -19,8 +19,8 @@ export class LimitSeriesDto {
   window!: (typeof WINDOWS)[number];
 
   @ApiProperty({
-    type: [Number],
-    nullable: true,
+    type: 'array',
+    items: { type: 'number', nullable: true },
     description:
       'Percent used per bucket of `buckets`: the highest reading in it, or the level carried while the window lasts, 0 once it reset with nothing read since; null before the first reading and after now.',
   })

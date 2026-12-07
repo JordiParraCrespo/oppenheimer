@@ -200,8 +200,8 @@ export class AnalyticsModelDto {
   costByDay!: number[];
 
   @ApiProperty({
-    type: [Number],
-    nullable: true,
+    type: 'array',
+    items: { type: 'number', nullable: true },
     description:
       'Cache reads as a share of all input (fresh, cache read and cache write) per day, 0 to 1; null on a day with no input.',
   })

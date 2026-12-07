@@ -4227,7 +4227,7 @@ export type AnalyticsModelDto = {
     /**
      * Cache reads as a share of all input (fresh, cache read and cache write) per day, 0 to 1; null on a day with no input.
      */
-    cacheHitByDay: Array<number> | null;
+    cacheHitByDay: Array<number | null>;
     /**
      * Messages the model wrote in sessions; the bots’ are in `sources.bots`.
      */
@@ -4839,7 +4839,7 @@ export type LimitSeriesDto = {
     /**
      * Percent used per bucket of `buckets`: the highest reading in it, or the level carried while the window lasts, 0 once it reset with nothing read since; null before the first reading and after now.
      */
-    values: Array<number> | null;
+    values: Array<number | null>;
     /**
      * When a window reset in the range, epoch milliseconds.
      */
