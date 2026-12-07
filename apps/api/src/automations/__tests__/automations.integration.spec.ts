@@ -505,6 +505,50 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       return id;
     }
 
+    /** A routine of a new bot, stored, with the bot's console chat every turn but a channel's runs in. */
+    async function insertBotRoutine(name: string, prompt: string, minute: number) {
+      const botId = await insertBot();
+      const routine = AutomationEntity.createRoutine({
+        organizationId,
+        ownerUserId: userId,
+        botId,
+        name,
+        prompt,
+        triggers: [hourly(minute)],
+        active: true,
+        credentialScopes: null,
+        now: new Date(),
+      });
+      await automations.insert(routine);
+      await dataSource.query(
+        `INSERT INTO bot_conversation (id, "organizationId", "botId", kind)
+         VALUES ($2, $1, $2, 'console') ON CONFLICT (id) DO NOTHING`,
+        [organizationId, botId],
+      );
+      return { botId, routine };
+    }
+
+    /** A run of `routine` fired by hand at `at`, stored as firing. */
+    async function fireByHand(routine: AutomationEntity, at: Date) {
+      const run = AutomationRunEntity.fire(
+        {
+          organizationId,
+          automationId: routine.id,
+          revisionId: routine.revision.id,
+          triggerId: routine.triggers[0].id,
+          cause: 'manual',
+          causeKey: `manual:${randomUUID()}`,
+          causeSummary: { label: 'Run now', text: '', eventType: 'manual' },
+          inboundEventId: null,
+          scheduledFor: at,
+          requestedByUserId: userId,
+        },
+        at,
+      );
+      await runs.insertFiring(run, 'correlation');
+      return run;
+    }
+
     it("stores a routine with no project and no host, and reads it back as its bot's", async () => {
       const botId = await insertBot();
       const routine = AutomationEntity.createRoutine({
@@ -832,42 +876,9 @@ describe('automations: firing under the caps, and the runs list (integration)', 
     });
 
     it("records the bot turn its run became, and reads the run's status from it", async () => {
-      const botId = await insertBot();
-      const routine = AutomationEntity.createRoutine({
-        organizationId,
-        ownerUserId: userId,
-        botId,
-        name: 'Stand-up',
-        prompt: 'Post the stand-up.',
-        triggers: [hourly(11)],
-        active: true,
-        credentialScopes: null,
-        now: new Date(),
-      });
-      await automations.insert(routine);
+      const { botId, routine } = await insertBotRoutine('Stand-up', 'Post the stand-up.', 11);
       const now = new Date();
-      const run = AutomationRunEntity.fire(
-        {
-          organizationId,
-          automationId: routine.id,
-          revisionId: routine.revision.id,
-          triggerId: routine.triggers[0].id,
-          cause: 'manual',
-          causeKey: `manual:${randomUUID()}`,
-          causeSummary: { label: 'Run now', text: '', eventType: 'manual' },
-          inboundEventId: null,
-          scheduledFor: now,
-          requestedByUserId: userId,
-        },
-        now,
-      );
-      await runs.insertFiring(run, 'correlation');
-      // The bot's console chat, which every turn but a channel's runs in.
-      await dataSource.query(
-        `INSERT INTO bot_conversation (id, "organizationId", "botId", kind)
-         VALUES ($2, $1, $2, 'console') ON CONFLICT (id) DO NOTHING`,
-        [organizationId, botId],
-      );
+      const run = await fireByHand(routine, now);
       const [turn]: { id: string }[] = await dataSource.query(
         `INSERT INTO bot_turn ("organizationId", "botId", "conversationId", status, origin, provider, model)
          VALUES ($1, $2, $2, 'running', 'routine', 'glm', 'glm-5.3') RETURNING id`,
@@ -898,41 +909,9 @@ describe('automations: firing under the caps, and the runs list (integration)', 
     // run that failed then read as running, in the routine's card and the run
     // page, for as long as the run is kept.
     it("reads a routine run's outcome from the bots' ledger once a cleared chat took its turn", async () => {
-      const botId = await insertBot();
-      const routine = AutomationEntity.createRoutine({
-        organizationId,
-        ownerUserId: userId,
-        botId,
-        name: 'Nightly check',
-        prompt: 'Check the build.',
-        triggers: [hourly(3)],
-        active: true,
-        credentialScopes: null,
-        now: new Date(),
-      });
-      await automations.insert(routine);
+      const { botId, routine } = await insertBotRoutine('Nightly check', 'Check the build.', 3);
       const now = new Date();
-      const run = AutomationRunEntity.fire(
-        {
-          organizationId,
-          automationId: routine.id,
-          revisionId: routine.revision.id,
-          triggerId: routine.triggers[0].id,
-          cause: 'manual',
-          causeKey: `manual:${randomUUID()}`,
-          causeSummary: { label: 'Run now', text: '', eventType: 'manual' },
-          inboundEventId: null,
-          scheduledFor: now,
-          requestedByUserId: userId,
-        },
-        now,
-      );
-      await runs.insertFiring(run, 'correlation');
-      await dataSource.query(
-        `INSERT INTO bot_conversation (id, "organizationId", "botId", kind)
-         VALUES ($2, $1, $2, 'console') ON CONFLICT (id) DO NOTHING`,
-        [organizationId, botId],
-      );
+      const run = await fireByHand(routine, now);
       const [turn]: { id: string }[] = await dataSource.query(
         `INSERT INTO bot_turn ("organizationId", "botId", "conversationId", status, origin, provider, model,
                                failure, "startedAt", "endedAt")
@@ -970,23 +949,10 @@ describe('automations: firing under the caps, and the runs list (integration)', 
     // missing from the card, so a routine that did not run looks like one that
     // ran and found nothing.
     it("reads each run's report and notice from its turn, and lists skipped runs for the Routines tab", async () => {
-      const botId = await insertBot();
-      const routine = AutomationEntity.createRoutine({
-        organizationId,
-        ownerUserId: userId,
-        botId,
-        name: 'Shipment watch',
-        prompt: 'Tell me when the shipment moves.',
-        triggers: [hourly(13)],
-        active: true,
-        credentialScopes: null,
-        now: new Date(),
-      });
-      await automations.insert(routine);
-      await dataSource.query(
-        `INSERT INTO bot_conversation (id, "organizationId", "botId", kind)
-         VALUES ($2, $1, $2, 'console') ON CONFLICT (id) DO NOTHING`,
-        [organizationId, botId],
+      const { botId, routine } = await insertBotRoutine(
+        'Shipment watch',
+        'Tell me when the shipment moves.',
+        13,
       );
       const step = (name: string, isError: boolean) => ({
         callId: randomUUID(),
@@ -1004,22 +970,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       ) => {
         minute += 1;
         const at = new Date(Date.now() - (60 - minute) * 60_000);
-        const run = AutomationRunEntity.fire(
-          {
-            organizationId,
-            automationId: routine.id,
-            revisionId: routine.revision.id,
-            triggerId: routine.triggers[0].id,
-            cause: 'manual',
-            causeKey: `manual:${randomUUID()}`,
-            causeSummary: { label: 'Run now', text: '', eventType: 'manual' },
-            inboundEventId: null,
-            scheduledFor: at,
-            requestedByUserId: userId,
-          },
-          at,
-        );
-        await runs.insertFiring(run, 'correlation');
+        const run = await fireByHand(routine, at);
         if (!turn) {
           run.skip('workspace_rate_limited');
           await runs.save(run, 'correlation');

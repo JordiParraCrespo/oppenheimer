@@ -12,7 +12,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAnalyticsView } from '../hooks/use-analytics-view';
 import { ANALYTICS_GROUPS, type AnalyticsGroup } from '../lib/analytics-search';
-import { shareOf } from '../lib/analytics-view';
+import { breakdownRows, shareOf } from '../lib/analytics-view';
 
 interface Row extends AnalyticsTotals {
   key: string;
@@ -34,7 +34,7 @@ export function AnalyticsBreakdown({ data, locale }: { data: Analytics; locale: 
     (projects) => new Map(projects.map((project) => [project.id, project.name])),
   ).data;
 
-  const rows = rowsOf(group, data, {
+  const rows: Row[] = breakdownRows(group, data, {
     project: (id) => names.get(id) ?? t('analytics.breakdown.unnamedProject'),
     session: (id, name) => (
       <Link to="/sessions/$sessionId" params={{ sessionId: id }} className="hover:underline">
@@ -97,30 +97,4 @@ export function AnalyticsBreakdown({ data, locale }: { data: Analytics; locale: 
       ) : null}
     </Panel>
   );
-}
-
-function rowsOf(
-  group: AnalyticsGroup,
-  data: Analytics,
-  label: {
-    project: (id: string) => string;
-    session: (id: string, name: string) => ReactNode;
-  },
-): Row[] {
-  if (group === 'projects') {
-    return data.projects.map((row) => ({
-      ...row,
-      key: row.projectId,
-      label: label.project(row.projectId),
-    }));
-  }
-  if (group === 'tasks') {
-    return data.tasks.map((row) => ({ ...row, key: row.taskId, label: row.title }));
-  }
-  return data.sessions.map((row) => ({
-    ...row,
-    key: row.sessionId,
-    label: label.session(row.sessionId, row.name),
-    sessions: 1,
-  }));
 }

@@ -10,20 +10,15 @@ import { BotRepository } from '../../bots/database/bot.repository';
 import { BotDocumentOrmEntity } from '../../bots/database/bot-document.orm-entity';
 import { BotDocumentRevisionOrmEntity } from '../../bots/database/bot-document-revision.orm-entity';
 import { BotEntity } from '../../bots/domain/bot.entity';
-import { userActor } from '../../bots/domain/bot.types';
-import { BotDocumentEntity } from '../../bots/domain/bot-document.entity';
 import { BotApprovalMapper } from '../bot-approval.mapper';
-import { BotConversationMapper } from '../bot-conversation.mapper';
 import { BotFormMapper } from '../bot-form.mapper';
 import { BotGoalMapper } from '../bot-goal.mapper';
-import { BotLoopMapper } from '../bot-loop.mapper';
 import { BotMessageMapper } from '../bot-message.mapper';
 import { BotQuestionMapper } from '../bot-question.mapper';
 import { BotToolPermissionMapper } from '../bot-tool-permission.mapper';
 import { BotTurnMapper } from '../bot-turn.mapper';
 import { BotApprovalOrmEntity } from '../database/bot-approval.orm-entity';
 import { BotApprovalRepository } from '../database/bot-approval.repository';
-import { BotConversationRepository } from '../database/bot-conversation.repository';
 import { BotDecisionOrmEntity } from '../database/bot-decision.orm-entity';
 import { BotFormOrmEntity } from '../database/bot-form.orm-entity';
 import { BotFormRepository } from '../database/bot-form.repository';
@@ -50,6 +45,13 @@ import { BotMessageEntity, type BotToolStep } from '../domain/bot-message.entity
 import { BotQuestionEntity } from '../domain/bot-question.entity';
 import { takesSteer } from '../domain/bot-steer.policy';
 import { BotTurnEntity } from '../domain/bot-turn.entity';
+import {
+  botTurnRepository,
+  insertBot,
+  insertOrganization,
+  insertUser,
+  sentTurn,
+} from './bot-rows.spec-support';
 
 /**
  * The bots' ledger against a real Postgres, written by the paths that end
@@ -107,15 +109,7 @@ describe('bot ledger (integration)', () => {
       new BotDocumentMapper(),
       outbox,
     );
-    turns = new BotTurnRepository(
-      dataSource.getRepository(BotTurnOrmEntity),
-      outbox,
-      new BotTurnMapper(),
-      new BotMessageMapper(),
-      new BotConversationRepository(dataSource, new BotConversationMapper()),
-      new BotGoalMapper(),
-      new BotLoopMapper(),
-    );
+    turns = botTurnRepository(dataSource, outbox);
     messages = new BotMessageRepository(
       dataSource.getRepository(BotMessageOrmEntity),
       dataSource,
@@ -158,62 +152,15 @@ describe('bot ledger (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
-    await dataSource.query(
-      `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
-      [organizationId, `acme-${organizationId.slice(0, 8)}`],
-    );
-    userId = randomUUID();
-    await dataSource.query(
-      `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
-       VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
-      [userId, `${userId}@example.com`],
-    );
+    organizationId = await insertOrganization(dataSource);
+    userId = await insertUser(dataSource);
   });
 
-  async function create(name = 'Ledger'): Promise<BotEntity> {
-    const bot = BotEntity.createNew({
-      organizationId,
-      createdByUserId: userId,
-      name,
-      description: '',
-      avatarColor: 'mint',
-      groupId: null,
-      homeHostId: null,
-      provider: 'anthropic',
-    });
-    const docs = (['soul', 'instructions'] as const).map((doc) =>
-      BotDocumentEntity.initial({
-        organizationId: bot.organizationId,
-        botId: bot.id,
-        name: doc,
-        content: '',
-        actor: userActor(userId),
-      }),
-    );
-    expect(await bots.insert(bot, docs)).toBe('saved');
-    return bot;
-  }
+  const create = (name = 'Ledger'): Promise<BotEntity> =>
+    insertBot(bots, { organizationId, userId, name });
 
   async function queued(bot: BotEntity, content: string, options: { steer?: boolean } = {}) {
-    const turn = BotTurnEntity.queue({
-      organizationId: bot.organizationId,
-      botId: bot.id,
-      requestedByUserId: userId,
-      provider: 'glm',
-      model: 'glm-5.3',
-      effort: null,
-      steer: options.steer ?? false,
-    });
-    const message = BotMessageEntity.createNew({
-      organizationId: bot.organizationId,
-      botId: bot.id,
-      turnId: turn.id,
-      role: 'user',
-      content,
-      steps: [],
-      position: 0,
-    });
+    const { turn, message } = sentTurn(bot, userId, content, options);
     await turns.enqueue(turn, message, null);
     return turn;
   }
