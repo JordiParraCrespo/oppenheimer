@@ -1,5 +1,10 @@
 import { RoutineItem, SidebarListHead } from '@oppenheimer/design-system-web';
-import { CircleCheck, GitPullRequest, Sparkles, Terminal } from '@oppenheimer/design-system-web/icons';
+import {
+  CircleCheck,
+  GitPullRequest,
+  Sparkles,
+  Terminal,
+} from '@oppenheimer/design-system-web/icons';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
