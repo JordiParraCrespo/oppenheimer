@@ -5294,6 +5294,7 @@
         "newTools": "Nuevas en este periodo",
         "against": "Frente a {{from}} a {{to}}",
         "callsTitle": "Llamadas por día",
+        "callsTitleWeekly": "Llamadas por semana",
         "serversTitle": "Servidores MCP",
         "serversMeta": "Herramientas MCP de los agentes. Las de un bot son suyas.",
         "serversNone": "No se llamó a ninguna herramienta MCP en este periodo.",
@@ -5314,7 +5315,8 @@
         "failedOf": "Fallaron {{errors}} de {{calls}} llamadas",
         "tableTitle": "Todas las herramientas",
         "failedUnknown": "Sin datos",
-        "failedUnknownDetail": "Los agentes no dijeron qué llamadas fallaron"
+        "failedUnknownDetail": "Los agentes no dijeron qué llamadas fallaron",
+        "weekOf": "Semana del {{date}}"
       },
       "limits": {
         "loadFailed": "No se pudieron cargar los límites del plan. Recarga la página para intentarlo de nuevo.",
