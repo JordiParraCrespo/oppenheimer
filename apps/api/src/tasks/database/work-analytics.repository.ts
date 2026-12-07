@@ -17,9 +17,11 @@ const END = (to: string, zone: string) => `((${to}::date + 1)::timestamp AT TIME
 
 /**
  * The Work tab's reads. Every statement is bounded by the workspace's key
- * first, so `IDX_plan_event_occurred` (or `_project_occurred` for one project)
- * serves the scans of `plan_event`, and the tasks followed are capped before
- * their logs are read.
+ * first. The scans of a range go through `IDX_plan_event_occurred` (or
+ * `_project_occurred` for one project); the tasks followed are capped before
+ * their logs are read, and each log, read from its start, goes through
+ * `IDX_plan_event_subject_occurred`. The first `focused` row is found through
+ * the partial `IDX_plan_event_focused_occurred`.
  */
 @Injectable()
 export class WorkAnalyticsRepository implements WorkAnalyticsReader {
