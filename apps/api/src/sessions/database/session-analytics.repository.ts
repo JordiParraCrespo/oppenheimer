@@ -14,6 +14,7 @@ import type {
   SessionAttentionDay,
   SessionLabel,
   SessionTokenHour,
+  SessionToolDay,
   SessionToolTotal,
 } from './session-analytics.repository.port';
 import { SessionTokenUsageOrmEntity } from './session-token-usage.orm-entity';
@@ -93,6 +94,22 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
       [range.organizationId, range.timeZone, range.from, range.to],
     );
     return rows.map((row) => SessionAnalyticsMapper.toToolTotal(row));
+  }
+
+  async toolsByDay(range: SessionAnalyticsRange): Promise<SessionToolDay[]> {
+    if (range.from > range.to) return [];
+    const rows: unknown[] = await this.tokens.query(
+      `SELECT to_char(u."hourStart" AT TIME ZONE $2, 'YYYY-MM-DD') AS "day", s."projectId" AS "projectId",
+              u."tool" AS "tool", sum(u."calls") AS "calls", sum(u."errors") AS "errors"
+         FROM "session_tool_usage" u
+         JOIN "work_session" s ON s."organizationId" = u."organizationId" AND s."id" = u."sessionId"
+        WHERE u."organizationId" = $1
+          AND u."hourStart" >= ${FROM} AND u."hourStart" < ${TO}
+        GROUP BY 1, s."projectId", u."tool"
+        ORDER BY 1, 2, 3`,
+      [range.organizationId, range.timeZone, range.from, range.to],
+    );
+    return rows.map((row) => SessionAnalyticsMapper.toToolDay(row));
   }
 
   async planReadings(range: SessionAnalyticsRange): Promise<PlanLimitReading[]> {

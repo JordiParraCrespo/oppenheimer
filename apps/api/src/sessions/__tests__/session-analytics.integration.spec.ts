@@ -223,6 +223,17 @@ describe('sessions: analytics reads (integration)', () => {
     ]);
   });
 
+  // The Tools page draws calls day by day per project: the same sums as the
+  // totals, cut by the zone's day. Regression: a sum over the project lost
+  // the unreported errors' null and drew a 0% failure rate.
+  it('sums tool calls per day and project, keeping unreported errors unknown', async () => {
+    const rows = await reader.toolsByDay(range);
+    expect(rows.map(({ day, tool, calls, errors }) => ({ day, tool, calls, errors }))).toEqual([
+      { day: '2026-12-04', tool: 'Bash', calls: 6, errors: 1 },
+      { day: '2026-12-04', tool: 'Read', calls: 3, errors: null },
+    ]);
+  });
+
   // Regression: the first rise of the range was lost without the reading
   // just before it, and a scan without the week's bound read every sample.
   // Regression: with only the last reading before the range, an idle

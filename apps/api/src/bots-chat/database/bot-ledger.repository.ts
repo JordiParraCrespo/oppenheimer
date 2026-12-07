@@ -22,6 +22,7 @@ import type {
   BotGoalEndTotal,
   BotLedgerRange,
   BotLedgerReader,
+  BotToolDay,
   BotToolTotal,
   BotTurnTimeStats,
   BotUsageHour,
@@ -340,6 +341,24 @@ export class BotLedgerRepository implements BotLedgerReader {
     );
     return rows.map((row) => ({
       botId: String(row.botId),
+      tool: String(row.tool),
+      calls: tokenCount(row.calls),
+      errors: tokenCount(row.errors),
+    }));
+  }
+
+  async toolsByDay(range: BotLedgerRange): Promise<BotToolDay[]> {
+    const rows = await this.read(
+      range,
+      `SELECT to_char("hourStart" AT TIME ZONE $2, 'YYYY-MM-DD') AS "day", "tool",
+              sum("calls") AS "calls", sum("errors") AS "errors"
+         FROM bot_tool_usage
+        WHERE "organizationId" = $1 AND "hourStart" >= ${FROM} AND "hourStart" < ${TO} :bot
+        GROUP BY 1, "tool"
+        ORDER BY 1, "tool"`,
+    );
+    return rows.map((row) => ({
+      day: String(row.day),
       tool: String(row.tool),
       calls: tokenCount(row.calls),
       errors: tokenCount(row.errors),

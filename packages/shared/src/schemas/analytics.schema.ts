@@ -35,6 +35,47 @@ export const analyticsQuerySchema = z
 export type AnalyticsQueryDto = z.infer<typeof analyticsQuerySchema>;
 export type AnalyticsQueryInput = z.input<typeof analyticsQuerySchema>;
 
+/**
+ * `GET /analytics/tools`: the tools the agents and the bots called over a
+ * range, by day, against the range of the same length before it.
+ */
+export const analyticsToolsQuerySchema = z
+  .object({
+    from: calendarDateSchema,
+    /** Included. */
+    to: calendarDateSchema,
+    timeZone: timeZoneSchema,
+    projectId: z.string().uuid().optional(),
+  })
+  .refine((query) => query.from <= query.to, { path: ['to'] })
+  .refine((query) => planStatsDays(query.from, query.to) <= ANALYTICS_MAX_DAYS, {
+    path: ['from'],
+  });
+
+export type AnalyticsToolsQueryDto = z.infer<typeof analyticsToolsQuerySchema>;
+
+/**
+ * `GET /analytics/limits`: the plan's windows over a range. A window is an
+ * account's, never a project's, so it takes no project.
+ */
+export const analyticsLimitsQuerySchema = z
+  .object({
+    from: calendarDateSchema,
+    /** Included. */
+    to: calendarDateSchema,
+    timeZone: timeZoneSchema,
+  })
+  .refine((query) => query.from <= query.to, { path: ['to'] })
+  .refine((query) => planStatsDays(query.from, query.to) <= ANALYTICS_MAX_DAYS, {
+    path: ['from'],
+  });
+
+export type AnalyticsLimitsQueryDto = z.infer<typeof analyticsLimitsQuerySchema>;
+
+/** Where AI spend comes from: the agents in sessions, or the bots. */
+export const ANALYTICS_SOURCES = ['sessions', 'bots'] as const;
+export type AnalyticsSource = (typeof ANALYTICS_SOURCES)[number];
+
 /** The longest range the Sessions tab reads: each session's log is walked on read. */
 export const SESSION_ANALYTICS_MAX_DAYS = 90;
 
