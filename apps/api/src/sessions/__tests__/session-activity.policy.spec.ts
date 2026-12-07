@@ -259,6 +259,93 @@ describe('sessionActivityReport', () => {
     expect(report.agents).toEqual([{ agent: 'claude-code', started: 2, failed: 1 }]);
   });
 
+  // The runner reports `session.started` once the terminal exists, before
+  // the clone, the worktree and the agent's launch. Regression: a start that
+  // failed after its terminal was made counted as a run that failed, so no
+  // failed-start figure saw it.
+  it('counts a failure before the agent was seen running as a failed start, terminal or not', () => {
+    const report = sessionActivityReport(
+      [
+        session(
+          [
+            event('2026-12-01T09:00:00Z', 'session.requested'),
+            event('2026-12-01T09:00:01Z', 'session.started'),
+            event('2026-12-01T09:00:30Z', 'session.failed'),
+          ],
+          { sessionId: 'terminal-only', createdAt: at('2026-12-01T09:00:00Z') },
+        ),
+        session(
+          [
+            event('2026-12-01T09:00:00Z', 'session.requested'),
+            event('2026-12-01T09:00:01Z', 'session.started'),
+            observed('2026-12-01T09:00:20Z', 'unknown'),
+            event('2026-12-01T09:00:30Z', 'session.failed'),
+          ],
+          { sessionId: 'loading', createdAt: at('2026-12-01T09:00:00Z') },
+        ),
+        session(
+          [
+            event('2026-12-01T09:00:00Z', 'session.requested'),
+            event('2026-12-01T09:00:01Z', 'session.started'),
+            observed('2026-12-01T09:00:20Z', 'working'),
+            event('2026-12-01T09:30:00Z', 'session.failed'),
+          ],
+          { sessionId: 'ran', createdAt: at('2026-12-01T09:00:00Z') },
+        ),
+        session(
+          [
+            event('2026-11-30T23:00:00Z', 'session.started'),
+            event('2026-12-01T00:10:00Z', 'session.failed'),
+          ],
+          { sessionId: 'begun-before', createdAt: at('2026-11-30T22:59:00Z') },
+        ),
+      ],
+      utc,
+    );
+    expect(report.rows.map((row) => [row.sessionId, row.failedStarts])).toEqual([
+      ['terminal-only', 1],
+      ['loading', 1],
+      ['ran', 0],
+      ['begun-before', 1],
+    ]);
+    expect(report.startsByDay.failed).toEqual([3, 0]);
+  });
+
+  it('judges each attempt after a retry on its own agent, not an earlier one', () => {
+    const report = sessionActivityReport(
+      [
+        session(
+          [
+            event('2026-12-01T09:00:00Z', 'session.requested'),
+            event('2026-12-01T09:00:01Z', 'session.started'),
+            event('2026-12-01T09:00:30Z', 'session.failed'),
+            event('2026-12-01T09:05:00Z', 'session.retry_requested'),
+            event('2026-12-01T09:05:01Z', 'session.started'),
+            observed('2026-12-01T09:05:20Z', 'working'),
+            event('2026-12-01T10:00:00Z', 'session.failed'),
+          ],
+          { sessionId: 'then-ran', createdAt: at('2026-12-01T09:00:00Z') },
+        ),
+        session(
+          [
+            event('2026-12-01T09:00:00Z', 'session.requested'),
+            observed('2026-12-01T09:00:20Z', 'working'),
+            event('2026-12-01T10:00:00Z', 'session.failed'),
+            event('2026-12-01T10:05:00Z', 'session.retry_requested'),
+            event('2026-12-01T10:05:01Z', 'session.started'),
+            event('2026-12-01T10:05:30Z', 'session.failed'),
+          ],
+          { sessionId: 'ran-then-not', createdAt: at('2026-12-01T09:00:00Z') },
+        ),
+      ],
+      utc,
+    );
+    expect(report.rows.map((row) => [row.sessionId, row.failedStarts])).toEqual([
+      ['then-ran', 1],
+      ['ran-then-not', 1],
+    ]);
+  });
+
   it('counts each pull request a session began following in the range once', () => {
     const report = sessionActivityReport(
       [
