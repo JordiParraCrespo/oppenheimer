@@ -73,6 +73,18 @@ export class AnalyticsWaitingDto {
   medianHours!: number | null;
 }
 
+/** The project a read was narrowed to: what it holds, and how much of that is watched. */
+export class PullRequestAnalyticsProjectDto {
+  @ApiProperty({ description: 'The repositories the project holds.' })
+  repositories!: number;
+
+  @ApiProperty({
+    description:
+      'Of those, the ones the caller watches: the only ones counted. Zero answers an empty period.',
+  })
+  watched!: number;
+}
+
 /** `GET /pulls/analytics`: the watched repositories' review period against the one before. */
 export class PullRequestAnalyticsResponseDto {
   @ApiProperty({ enum: PULL_REQUEST_ANALYTICS_RANGES })
@@ -138,4 +150,11 @@ export class PullRequestAnalyticsResponseDto {
 
   @ApiProperty({ type: [UnreadableRepositoryDto] })
   unreadable!: UnreadableRepositoryDto[];
+
+  @ApiPropertyOptional({
+    type: PullRequestAnalyticsProjectDto,
+    nullable: true,
+    description: 'Set when `projectId` narrowed the read; null for every watched repository.',
+  })
+  project!: PullRequestAnalyticsProjectDto | null;
 }

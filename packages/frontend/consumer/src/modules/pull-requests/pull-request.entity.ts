@@ -386,6 +386,12 @@ export interface PullRequestAnalytics {
   bucket: 'day' | 'week';
   lanes: ({ lane: PullRequestLane } & AnalyticsFigure)[];
   waiting: { reason: PullRequestBlocker; value: number; medianHours: number | null }[];
+  /**
+   * The project the read was narrowed to: the repositories it holds and, of
+   * those, the ones watched, the only ones counted. Null for every watched
+   * repository.
+   */
+  project: { repositories: number; watched: number } | null;
 }
 
 /**

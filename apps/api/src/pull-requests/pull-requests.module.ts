@@ -4,6 +4,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { BotsModule } from '../bots/bots.module';
 import { GithubModule } from '../github/github.module';
+import { ProjectsModule } from '../projects/projects.module';
+import { ProjectRepositoriesResolver } from './application/project-repositories.resolver';
 import { PullRequestBriefResolver } from './application/pull-request-brief.resolver';
 import { WatchedRepositoriesResolver } from './application/watched-repositories.resolver';
 import { CiFindingMapper } from './ci-finding.mapper';
@@ -113,6 +115,8 @@ const queryHandlers: Provider[] = [
     ]),
     AuthzKernelModule.forFeature([PullRequestResource]),
     GithubModule,
+    // Which repositories a project holds, for analytics narrowed to one.
+    ProjectsModule,
   ],
   controllers: [...httpControllers],
   providers: [
@@ -123,6 +127,7 @@ const queryHandlers: Provider[] = [
     PullRequestBriefResolver,
     CiFindingMapper,
     WatchedRepositoriesResolver,
+    ProjectRepositoriesResolver,
     { provide: WATCHED_REPOSITORY_REPOSITORY, useClass: WatchedRepositoryRepository },
     { provide: REVIEW_SESSION_REPOSITORY, useClass: ReviewSessionRepository },
     { provide: CI_FINDING_REPOSITORY, useClass: CiFindingRepository },
