@@ -20626,6 +20626,103 @@
         ]
       }
     },
+    "/api/v1/plan/analytics": {
+      "get": {
+        "description": "Tasks completed and created, cycle time (median and p75), reopened, blocked, on time, done by agents and cost per completed task; throughput per day by who completed it; the median wait in To do, Doing and Review per week; open milestones with their projected finish; the To do list as planned per day; and the same by project and milestone. From `from` to `to` (included, at most 90 days) in `timeZone`, for the workspace or one project.",
+        "operationId": "findWorkAnalytics",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-07",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-11-08",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkAnalyticsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Analytics’ Work tab for a range",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
     "/api/v1/analytics": {
       "get": {
         "description": "Your open and attended time on sessions, the agents’ tokens and their cost at API prices, the plan’s share, models and tools, by day from `from` to `to` (included, at most 366 days) in `timeZone`, for the workspace or one project, by session, project and task. With `compare=true`, also the totals of the range of the same length before it.",
@@ -23869,9 +23966,19 @@
     },
     "/api/v1/pulls/analytics": {
       "get": {
-        "description": "The watched repositories over a day, a week, a month or a quarter against the period before: created and merged per day, what you reviewed, median waits for review (sessions and people apart) and to merge, the lane mix, and what holds the open pull requests now.",
+        "description": "The watched repositories (or those of one project) over a day, a week, a month or a quarter against the period before: created and merged per day, what you reviewed, median waits for review (sessions and people apart) and to merge, the lane mix, and what holds the open pull requests now.",
         "operationId": "findPullRequestAnalytics",
         "parameters": [
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "description": "Only the watched repositories this project holds. A project the caller cannot see (missing, archived, another workspace’s) is `PROJECTS_001`.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
           {
             "name": "timeZone",
             "required": false,
@@ -42203,6 +42310,392 @@
           "tokensMeasured"
         ]
       },
+      "WorkDurationDto": {
+        "type": "object",
+        "properties": {
+          "medianHours": {
+            "type": "number",
+            "nullable": true
+          },
+          "p75Hours": {
+            "type": "number",
+            "nullable": true
+          },
+          "count": {
+            "type": "number",
+            "description": "How many durations the figures are of."
+          }
+        },
+        "required": [
+          "count"
+        ]
+      },
+      "WorkOnTimeDto": {
+        "type": "object",
+        "properties": {
+          "onTime": {
+            "type": "number",
+            "description": "Completed on or before the due date they had then."
+          },
+          "withDueDate": {
+            "type": "number",
+            "description": "Completed tasks that had a due date."
+          }
+        },
+        "required": [
+          "onTime",
+          "withDueDate"
+        ]
+      },
+      "WorkCostPerCompletedDto": {
+        "type": "object",
+        "properties": {
+          "costUsd": {
+            "type": "number",
+            "nullable": true,
+            "description": "The range’s cost at API prices of the sessions on the tasks it completed, per task completed."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "none_completed",
+              "not_measured",
+              "no_price"
+            ],
+            "description": "Why there is no figure: nothing completed, no session on them reported tokens, or none of their models has a price."
+          }
+        }
+      },
+      "WorkTilesDto": {
+        "type": "object",
+        "properties": {
+          "completed": {
+            "type": "number"
+          },
+          "created": {
+            "type": "number"
+          },
+          "cycleTime": {
+            "description": "From creation to completion.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkDurationDto"
+              }
+            ]
+          },
+          "reopened": {
+            "type": "number"
+          },
+          "blockedNow": {
+            "type": "number",
+            "description": "Open tasks blocked now, whatever the range."
+          },
+          "onTime": {
+            "$ref": "#/components/schemas/WorkOnTimeDto"
+          },
+          "doneByAgents": {
+            "type": "number",
+            "description": "Completions an agent made."
+          },
+          "costPerCompleted": {
+            "$ref": "#/components/schemas/WorkCostPerCompletedDto"
+          }
+        },
+        "required": [
+          "completed",
+          "created",
+          "cycleTime",
+          "reopened",
+          "blockedNow",
+          "onTime",
+          "doneByAgents",
+          "costPerCompleted"
+        ]
+      },
+      "WorkStageWeekDto": {
+        "type": "object",
+        "properties": {
+          "weekStart": {
+            "type": "string",
+            "description": "The Monday the week starts on, `YYYY-MM-DD`."
+          },
+          "todo": {
+            "type": "number",
+            "nullable": true,
+            "description": "Median hours in To do of the tasks that left it that week."
+          },
+          "doing": {
+            "type": "number",
+            "nullable": true
+          },
+          "review": {
+            "type": "number",
+            "nullable": true
+          },
+          "moves": {
+            "type": "number",
+            "description": "How many moves out of a column the week’s medians are of."
+          }
+        },
+        "required": [
+          "weekStart",
+          "moves"
+        ]
+      },
+      "WorkMilestoneDto": {
+        "type": "object",
+        "properties": {
+          "milestoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "done": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "targetDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "projectedDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "description": "When it reaches 100% at the last four weeks’ pace; null with no pace."
+          },
+          "late": {
+            "type": "boolean",
+            "description": "Projected past its target, or its target passed with work left."
+          },
+          "pacePerWeek": {
+            "type": "number",
+            "description": "Tasks completed per week over the last four weeks."
+          }
+        },
+        "required": [
+          "milestoneId",
+          "name",
+          "projectId",
+          "done",
+          "total",
+          "late",
+          "pacePerWeek"
+        ]
+      },
+      "WorkTodoDayDto": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "planned": {
+            "type": "number",
+            "nullable": true,
+            "description": "Tasks planned for the day or due that day; null before TODO days were logged."
+          },
+          "done": {
+            "type": "number",
+            "nullable": true,
+            "description": "Of those, done that day."
+          }
+        },
+        "required": [
+          "day"
+        ]
+      },
+      "WorkRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The project’s or the milestone’s id."
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "A milestone’s name; null for a project, and for a milestone since deleted."
+          },
+          "projectId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "A milestone’s project; null for a project row."
+          },
+          "completed": {
+            "type": "number"
+          },
+          "cycleTime": {
+            "$ref": "#/components/schemas/WorkDurationDto"
+          },
+          "reopened": {
+            "type": "number"
+          },
+          "slipped": {
+            "type": "number",
+            "description": "Due dates moved later or off, and milestone targets moved."
+          },
+          "attendedSeconds": {
+            "type": "number",
+            "description": "Your attended time on its sessions over the range, in seconds."
+          },
+          "tokens": {
+            "type": "number",
+            "description": "Its sessions’ tokens over the range."
+          },
+          "costUsd": {
+            "type": "number",
+            "nullable": true,
+            "description": "Its sessions’ cost at API prices; null when no tokens had a price."
+          },
+          "costPerCompletedUsd": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "completed",
+          "cycleTime",
+          "reopened",
+          "slipped",
+          "attendedSeconds",
+          "tokens"
+        ]
+      },
+      "WorkAnalyticsResponseDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Europe/Madrid"
+          },
+          "projectId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "days": {
+            "description": "Every day of the range, oldest first.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "weeks": {
+            "description": "The Mondays of the weeks the range touches.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "More tasks qualified than one read follows; the figures are of the first ones only."
+          },
+          "tiles": {
+            "$ref": "#/components/schemas/WorkTilesDto"
+          },
+          "createdByDay": {
+            "description": "Per day, in the order of `days`.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "completedByPersonByDay": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "completedByAgentByDay": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "stages": {
+            "description": "Per week, in the order of `weeks`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkStageWeekDto"
+            }
+          },
+          "milestones": {
+            "description": "Open milestones, late ones first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkMilestoneDto"
+            }
+          },
+          "milestonesTruncated": {
+            "type": "boolean"
+          },
+          "todoMeasuredFrom": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "description": "The first day TODO days were logged in the workspace; null for none yet."
+          },
+          "todo": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkTodoDayDto"
+            }
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkRowDto"
+            }
+          },
+          "milestoneRows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkRowDto"
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "timeZone",
+          "days",
+          "weeks",
+          "truncated",
+          "tiles",
+          "createdByDay",
+          "completedByPersonByDay",
+          "completedByAgentByDay",
+          "stages",
+          "milestones",
+          "milestonesTruncated",
+          "todo",
+          "projects",
+          "milestoneRows"
+        ]
+      },
       "AnalyticsTotalsDto": {
         "type": "object",
         "properties": {
@@ -44806,6 +45299,23 @@
           "value"
         ]
       },
+      "PullRequestAnalyticsProjectDto": {
+        "type": "object",
+        "properties": {
+          "repositories": {
+            "type": "number",
+            "description": "The repositories the project holds."
+          },
+          "watched": {
+            "type": "number",
+            "description": "Of those, the ones the caller watches: the only ones counted. Zero answers an empty period."
+          }
+        },
+        "required": [
+          "repositories",
+          "watched"
+        ]
+      },
       "PullRequestAnalyticsResponseDto": {
         "type": "object",
         "properties": {
@@ -44909,6 +45419,16 @@
             "items": {
               "$ref": "#/components/schemas/UnreadableRepositoryDto"
             }
+          },
+          "project": {
+            "nullable": true,
+            "description": "Set when `projectId` narrowed the read; null for every watched repository.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PullRequestAnalyticsProjectDto"
+              }
+            ]
           }
         },
         "required": [

@@ -1,6 +1,6 @@
 ---
 title: Projects and tasks
-description: Projects (repositories, default host and agent, the Unassigned project, making, editing and deleting them in Plan → Projects) and the rest of Plan as built, the Tasks board, starting a session from a task, Milestones, and the Calendar with Google Calendar.
+description: Projects (repositories, default host and agent, the Unassigned project, making, editing and deleting them in Plan → Projects) and the rest of Plan as built, the Tasks board, starting a session from a task, Milestones, Analytics' Work tab, and the Calendar with Google Calendar.
 sidebar_position: 4
 ---
 
@@ -72,6 +72,10 @@ Deleting a task leaves its sessions as they are.
 ## Milestones
 
 A milestone splits a project into stages with a target date (End of month and In 3 months are shortcuts). **Plan → Milestones** shows a project's milestones on a timeline, each with its progress: the share of its tasks that are done. A milestone without a target date has no place on the timeline but is still a filter on the board and a choice in the task dialog. Deleting a milestone keeps its tasks, without a milestone.
+
+## Analytics: the Work tab
+
+How tasks, milestones and the To do list moved over a range is **Analytics → Work**, described under [Analytics](./analytics.md#work). A project's **Stats** links to it with **Open in Analytics**.
 
 ## Calendar
 

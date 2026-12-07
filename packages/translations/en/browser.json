@@ -974,7 +974,8 @@
       },
       "otherModels": "Other models",
       "headlessOnly": "headless turns",
-      "measuredHeadless": "Measured on headless turns"
+      "measuredHeadless": "Measured on headless turns",
+      "openWork": "Open in Analytics"
     },
     "unassigned": "Unassigned",
     "selection": {
@@ -4581,6 +4582,7 @@
     "title": "Analytics",
     "tabs": {
       "label": "Analytics sections",
+      "work": "Work",
       "sessions": "Sessions",
       "ai": "AI",
       "github": "GitHub"
@@ -4770,6 +4772,117 @@
         "noTasks": "No session in this range belongs to a task.",
         "unnamedSession": "Unnamed session",
         "unnamedProject": "Project not found"
+      }
+    },
+    "project": {
+      "label": "Project",
+      "all": "All projects",
+      "none": "No project",
+      "loading": "Loading projects…",
+      "picked": "Picked project",
+      "loadFailed": "Projects could not be loaded",
+      "in": "In {{name}}",
+      "inNone": "With no project",
+      "emptyTitle": "Nothing measured in this project in this range",
+      "emptyDescription": "Only this project's sessions count here. Pick All projects or a longer range to see more.",
+      "noRepositoriesTitle": "This project has no repositories",
+      "noRepositoriesDescription": "Pull requests count by repository. Add one to the project to see its pull requests here.",
+      "openProject": "Open the project",
+      "notWatchedTitle": "You watch none of this project's repositories",
+      "notWatchedDescription_other": "Only watched repositories are read. Watch one of this project's {{count}} repositories to see its pull requests here.",
+      "notWatchedDescription_one": "Only watched repositories are read. Watch this project's repository to see its pull requests here.",
+      "watchRepositories": "Choose watched repositories",
+      "notFoundTitle": "Project not found",
+      "notFoundDescription": "It may have been archived or deleted, or the link is from another workspace.",
+      "showAll": "Show all projects"
+    },
+    "work": {
+      "loadFailed": "Could not load the work analytics. Reload the page to try again.",
+      "period": "{{from}} to {{to}}",
+      "capped": "More than {{count}} tasks moved in these days. The figures count the first {{count}}.",
+      "empty": {
+        "title": "No task moved in these days",
+        "description": "Tasks you create, move, plan and finish on Plan show here. Pick a longer range to see earlier work.",
+        "projectDescription": "No task in this project moved in these days. Pick a longer range or show every project.",
+        "allProjects": "Show every project",
+        "openPlan": "Open Plan"
+      },
+      "tiles": {
+        "completed": "Completed",
+        "created": "Created",
+        "cycleTime": "Median cycle time",
+        "cycleP75": "p75 {{value}}, from creation to done",
+        "cycleNone": "No task completed",
+        "reopened": "Reopened",
+        "blockedNow": "Blocked now",
+        "onTime": "On time",
+        "onTimeOf": "of {{count}} with a due date",
+        "onTimeNone": "No completed task had a due date",
+        "doneByAgents": "Done by agents",
+        "doneByAgentsShare": "{{share}}% of completed",
+        "costPerCompleted": "Cost per completed task",
+        "costDetail": "At API prices, its sessions in these days",
+        "costReason": {
+          "none_completed": "Nothing completed",
+          "not_measured": "Not reported",
+          "no_price": "No price"
+        },
+        "costReasonDetail": {
+          "none_completed": "No task was completed in these days",
+          "not_measured": "No session on a completed task reported tokens",
+          "no_price": "None of their models has a price"
+        }
+      },
+      "throughput": {
+        "title": "Throughput",
+        "perDay": "Per day",
+        "perWeek": "Per week",
+        "created": "Created",
+        "byYou": "Completed by you",
+        "byAgents": "Completed by agents",
+        "weekOf": "Week of {{date}}"
+      },
+      "stages": {
+        "title": "Where tasks wait",
+        "meta": "Median time in each column, by the week a task left it",
+        "todo": "To do",
+        "doing": "Doing",
+        "review": "Review",
+        "none": "No task left a column in these days. A task counts here once it moves on."
+      },
+      "milestones": {
+        "title": "Milestones",
+        "meta": "Projected at the last four weeks' pace",
+        "none": "No open milestone with tasks left.",
+        "progress": "{{done}} of {{total}}",
+        "late": "Late",
+        "projected": "Done by {{date}}",
+        "target": "target {{date}}",
+        "noTarget": "no target",
+        "noPace": "Nothing completed in the last four weeks",
+        "truncated": "Showing the first {{count}}, late ones first."
+      },
+      "todo": {
+        "title": "The To do list",
+        "planned": "Planned for the day",
+        "done": "Done that day",
+        "measuredFrom": "Measured from {{date}}",
+        "notMeasured": "Not measured yet. It counts from the first time a task is put on a day."
+      },
+      "table": {
+        "label": "Group by",
+        "projects": "Projects",
+        "milestones": "Milestones",
+        "completed_one": "{{count}} completed",
+        "completed_other": "{{count}} completed",
+        "detail": "Median {{cycle}} · {{reopened}} reopened · {{slipped}} slipped · {{attended}} attended · {{cost}}",
+        "perCompleted": "{{cost}} a task",
+        "noCost": "no cost reported",
+        "noCycle": "none completed",
+        "unnamedProject": "Project not found",
+        "deletedMilestone": "Deleted milestone",
+        "noProjects": "No project moved in these days.",
+        "noMilestones": "No milestone moved in these days."
       }
     }
   },

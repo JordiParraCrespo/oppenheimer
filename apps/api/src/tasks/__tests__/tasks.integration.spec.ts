@@ -15,9 +15,11 @@ import { TaskOrmEntity } from '../database/task.orm-entity';
 import { TaskRepository } from '../database/task.repository';
 import { TaskSessionOrmEntity } from '../database/task-session.orm-entity';
 import { TaskSessionRepository } from '../database/task-session.repository';
+import { WorkAnalyticsRepository } from '../database/work-analytics.repository';
 import { MilestoneEntity } from '../domain/milestone.entity';
 import { type PlanActor, userActor } from '../domain/plan-change.types';
 import { TaskEntity } from '../domain/task.entity';
+import { todoDays } from '../domain/work-analytics.policy';
 import { MilestoneMapper } from '../milestone.mapper';
 import { PlanEventMapper } from '../plan-event.mapper';
 import { TaskMapper } from '../task.mapper';
@@ -337,7 +339,7 @@ describe('tasks: the board (integration)', () => {
     expect((await reload(a.id)).blockedReason).toBeNull();
   });
 
-  it('keeps a focus date apart from the due date, clears it with null, and logs nothing for it', async () => {
+  it('keeps a focus date apart from the due date, clears it with null, and logs each move of it', async () => {
     const a = await add('a');
     const due = await reload(a.id);
     due.edit({ dueDate: '2026-11-20' });
@@ -352,8 +354,54 @@ describe('tasks: the board (integration)', () => {
     dropped.edit({ focusDate: null });
     await tasks.saveFields(dropped);
     expect(await reload(a.id)).toMatchObject({ focusDate: null, dueDate: '2026-11-20' });
-    // Planning a day is not a change Plan's log records; the due date is.
-    expect((await eventsOf(a.id)).map((e) => e.kind)).toEqual(['created', 'rescheduled']);
+
+    const same = await reload(a.id);
+    same.edit({ focusDate: null, title: 'a, renamed' });
+    await tasks.saveFields(same);
+    // Each move of the TODO day is logged, so a past day's To do can be rebuilt; an edit that keeps it logs none.
+    expect((await eventsOf(a.id)).map((e) => [e.kind, e.payload])).toEqual([
+      ['created', {}],
+      ['rescheduled', expect.anything()],
+      ['focused', { from: null, to: '2026-11-09', wasOffTodo: false, offTodo: false }],
+      ['focused', { from: '2026-11-09', to: null, wasOffTodo: false, offTodo: false }],
+    ]);
+  });
+
+  it('reads back the To do of a past day from the log after the task moved to another day', async () => {
+    const a = await add('a');
+    const planned = await reload(a.id);
+    planned.edit({ focusDate: '2026-11-09' });
+    await tasks.saveFields(planned);
+    const moved = await reload(a.id);
+    moved.edit({ focusDate: '2026-11-12' });
+    await tasks.saveFields(moved);
+    await dataSource.query(
+      `UPDATE plan_event SET "occurredAt" = CASE
+         WHEN kind = 'created' THEN timestamptz '2026-11-08 09:00:00+00'
+         WHEN payload->>'to' = '2026-11-09' THEN timestamptz '2026-11-08 10:00:00+00'
+         ELSE timestamptz '2026-11-10 10:00:00+00' END
+       WHERE "subjectId" = $1`,
+      [a.id],
+    );
+    const reader = new WorkAnalyticsRepository(dataSource.getRepository(PlanEventOrmEntity));
+    const range = {
+      organizationId,
+      projectId: null,
+      from: '2026-11-09',
+      to: '2026-11-12',
+      timeZone: 'Europe/Madrid',
+    };
+    const { rows, followed } = await reader.taskEvents(range, 10);
+    expect(followed).toBe(1);
+    const log = rows.map((row) => ({ ...row, at: row.occurredAt.getTime() }));
+    const days = todoDays(
+      new Map([[a.id, log]]),
+      new Map((await reader.tasks(organizationId, [a.id])).map((task) => [task.id, task])),
+      ['2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12'],
+      await reader.focusLoggedSince(organizationId, 'Europe/Madrid'),
+      null,
+    );
+    expect(days.map((day) => day.planned)).toEqual([1, 0, 0, 1]);
   });
 
   it('keeps a priority without moving the task in its column, clears it with null, and refuses a level it does not know', async () => {

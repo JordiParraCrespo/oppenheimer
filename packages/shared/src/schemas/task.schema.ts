@@ -263,6 +263,7 @@ export const PLAN_TASK_EVENT_KINDS = [
   'blocked',
   'unblocked',
   'session_linked',
+  'focused',
 ] as const;
 export const PLAN_MILESTONE_EVENT_KINDS = [
   'milestone_created',
@@ -274,3 +275,15 @@ export const PLAN_MILESTONE_EVENT_KINDS = [
 export type PlanTaskEventKind = (typeof PLAN_TASK_EVENT_KINDS)[number];
 export type PlanMilestoneEventKind = (typeof PLAN_MILESTONE_EVENT_KINDS)[number];
 export type PlanEventKind = PlanTaskEventKind | PlanMilestoneEventKind;
+
+/**
+ * A `focused` change: the task's TODO day and whether it is off To do, before
+ * and after. Written whenever either moves, so the To do list of a past day can
+ * be rebuilt.
+ */
+export interface PlanFocusedPayload {
+  from: string | null;
+  to: string | null;
+  wasOffTodo: boolean;
+  offTodo: boolean;
+}

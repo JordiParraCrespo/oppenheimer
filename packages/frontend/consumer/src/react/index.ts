@@ -399,6 +399,7 @@ export {
   useSuspensePlanStats,
   useSuspenseStartSession,
   useSuspenseTaskBoard,
+  useSuspenseWorkAnalytics,
   useTasks,
   useTriageTask,
   useUnlinkTaskSession,

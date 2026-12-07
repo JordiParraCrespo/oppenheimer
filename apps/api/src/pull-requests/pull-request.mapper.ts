@@ -49,7 +49,10 @@ import type {
   UnreadableRepositoryDto,
   WatchedRepositoryDto,
 } from './dtos/pull-request.response.dto';
-import type { PullRequestAnalyticsResponseDto } from './dtos/pull-request-analytics.response.dto';
+import type {
+  PullRequestAnalyticsProjectDto,
+  PullRequestAnalyticsResponseDto,
+} from './dtos/pull-request-analytics.response.dto';
 import type { ReviewSessionDto } from './dtos/review-session.response.dto';
 
 const LANES: PullRequestLane[] = ['deep', 'medium', 'quick'];
@@ -241,6 +244,24 @@ export class PullRequestMapper {
     };
   }
 
+  /** A period over no repository: nothing was read, so nothing is missing. */
+  toEmptyAnalytics(input: {
+    range: PullRequestAnalyticsRange;
+    window: AnalyticsWindow;
+    now: Date;
+    project: PullRequestAnalyticsProjectDto | null;
+  }): PullRequestAnalyticsResponseDto {
+    return this.toAnalytics({
+      ...input,
+      open: [],
+      closed: [],
+      counted: [],
+      viewerLogin: null,
+      complete: true,
+      unreadable: [],
+    });
+  }
+
   toAnalytics(input: {
     range: PullRequestAnalyticsRange;
     window: AnalyticsWindow;
@@ -252,6 +273,8 @@ export class PullRequestMapper {
     now: Date;
     complete: boolean;
     unreadable: UnreadableRepositoryDto[];
+    /** The project the read was narrowed to, counted; absent for every watched repository. */
+    project?: PullRequestAnalyticsProjectDto | null;
   }): PullRequestAnalyticsResponseDto {
     const { window, viewerLogin, now } = input;
     const all = dedupe([...input.open, ...input.closed]);
@@ -368,6 +391,7 @@ export class PullRequestMapper {
         .sort((a, b) => b.value - a.value),
       complete: input.complete,
       unreadable: input.unreadable,
+      project: input.project ?? null,
     };
   }
 
