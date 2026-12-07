@@ -2,11 +2,13 @@ import {
   type AnalyticsResponseDto,
   type AnalyticsTotalsDto,
   heyApiSdk,
+  type SessionAnalyticsResponseDto,
 } from '@oppenheimer/api-client';
 import { callApi } from '@oppenheimer/frontend-core';
 import { injectable } from 'inversify';
 import type { Analytics, AnalyticsQuery, AnalyticsTotals } from './analytics';
 import { AnalyticsErrors } from './analytics.errors';
+import type { SessionAnalytics, SessionAnalyticsQuery } from './session-analytics';
 
 /** A row's figures, with what was not measured as `null` whether the API left it out or sent it. */
 function toTotals(data: AnalyticsTotalsDto): AnalyticsTotals {
@@ -65,6 +67,47 @@ function toAnalytics(data: AnalyticsResponseDto): Analytics {
   };
 }
 
+/** The Sessions tab's read, with what was not measured as `null` whether the API left it out or sent it. */
+function toSessionAnalytics(data: SessionAnalyticsResponseDto): SessionAnalytics {
+  const figures = <
+    T extends {
+      workingSeconds?: number | null;
+      blockedSeconds?: number | null;
+      costUsd?: number | null;
+    },
+  >(
+    row: T,
+  ) => ({
+    ...row,
+    workingSeconds: row.workingSeconds ?? null,
+    blockedSeconds: row.blockedSeconds ?? null,
+    costUsd: row.costUsd ?? null,
+  });
+  const { totals } = data;
+  return {
+    ...data,
+    projectId: data.projectId ?? null,
+    totals: {
+      ...totals,
+      workingSeconds: totals.workingSeconds ?? null,
+      blockedSeconds: totals.blockedSeconds ?? null,
+      idleSeconds: totals.idleSeconds ?? null,
+      answerMedianSeconds: totals.answerMedianSeconds ?? null,
+      answerP75Seconds: totals.answerP75Seconds ?? null,
+      sessionsPerTask: totals.sessionsPerTask ?? null,
+    },
+    waitingByDay: data.waitingByDay.map((day) => ({
+      medianSeconds: day.medianSeconds ?? null,
+      p75Seconds: day.p75Seconds ?? null,
+      answers: day.answers,
+    })),
+    slowestHour: data.slowestHour ?? null,
+    sessions: data.sessions.map((row) => ({ ...figures(row), hostId: row.hostId ?? null })),
+    projects: data.projects.map(figures),
+    tasks: data.tasks.map(figures),
+  };
+}
+
 /** Analytics' one read: a range of the reader's days, against the range before it unless asked not to. */
 @injectable()
 export class AnalyticsRepository {
@@ -75,5 +118,12 @@ export class AnalyticsRepository {
       );
       return toAnalytics(data);
     });
+  }
+
+  /** The Sessions tab: what the sessions did over a range of the reader's days. */
+  sessions(query: SessionAnalyticsQuery): Promise<SessionAnalytics> {
+    return callApi(AnalyticsErrors.FETCH_FAILED, async (api) =>
+      toSessionAnalytics(await api.body(heyApiSdk.findSessionAnalytics({ query }))),
+    );
   }
 }

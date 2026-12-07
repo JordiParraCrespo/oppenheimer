@@ -36,6 +36,7 @@ import { TaskOrmEntity } from './database/task.orm-entity';
 import { TaskRepository } from './database/task.repository';
 import { TaskSessionOrmEntity } from './database/task-session.orm-entity';
 import { TaskSessionRepository } from './database/task-session.repository';
+import { WorkAnalyticsRepository } from './database/work-analytics.repository';
 import { MilestoneMapper } from './milestone.mapper';
 import { PlanEventMapper } from './plan-event.mapper';
 import { PlanStatsMapper } from './plan-stats.mapper';
@@ -49,14 +50,18 @@ import { FindTaskHttpController } from './queries/find-task/find-task.http.contr
 import { FindTaskQueryHandler } from './queries/find-task/find-task.query-handler';
 import { FindTasksHttpController } from './queries/find-tasks/find-tasks.http.controller';
 import { FindTasksQueryHandler } from './queries/find-tasks/find-tasks.query-handler';
+import { FindWorkAnalyticsHttpController } from './queries/find-work-analytics/find-work-analytics.http.controller';
+import { FindWorkAnalyticsQueryHandler } from './queries/find-work-analytics/find-work-analytics.query-handler';
 import { TaskMapper } from './task.mapper';
 import {
   MILESTONE_REPOSITORY,
   PLAN_EVENT_REPOSITORY,
   TASK_REPOSITORY,
   TASK_SESSION_READER,
+  WORK_ANALYTICS_READER,
 } from './tasks.di-tokens';
 import { TaskResource } from './tasks.resource';
+import { WorkAnalyticsMapper } from './work-analytics.mapper';
 
 const httpControllers = [
   FindTasksHttpController,
@@ -75,6 +80,7 @@ const httpControllers = [
   UpdateMilestoneHttpController,
   DeleteMilestoneHttpController,
   FindPlanStatsHttpController,
+  FindWorkAnalyticsHttpController,
 ];
 
 const commandHandlers: Provider[] = [
@@ -97,6 +103,7 @@ const queryHandlers: Provider[] = [
   FindMilestoneQueryHandler,
   FindPlanSummaryQueryHandler,
   FindPlanStatsQueryHandler,
+  FindWorkAnalyticsQueryHandler,
 ];
 
 /**
@@ -117,7 +124,7 @@ const queryHandlers: Provider[] = [
     AuthzKernelModule.forFeature([TaskResource]),
     // Whether a project can take a task, and the workspace's Unassigned project.
     ProjectsModule,
-    // Stats' tokens and cost: the turns' usage, read through the sessions module's port.
+    // Stats' tokens and cost, and the Work tab's time and cost: read through the sessions module's ports.
     SessionsModule,
   ],
   controllers: [...httpControllers],
@@ -128,11 +135,13 @@ const queryHandlers: Provider[] = [
     MilestoneMapper,
     PlanEventMapper,
     PlanStatsMapper,
+    WorkAnalyticsMapper,
     TaskFilingResolver,
     { provide: TASK_REPOSITORY, useClass: TaskRepository },
     { provide: MILESTONE_REPOSITORY, useClass: MilestoneRepository },
     { provide: PLAN_EVENT_REPOSITORY, useClass: PlanEventRepository },
     { provide: TASK_SESSION_READER, useClass: TaskSessionRepository },
+    { provide: WORK_ANALYTICS_READER, useClass: WorkAnalyticsRepository },
   ],
   // The task-session read only aggregates links, so Analytics can be handed it.
   exports: [TASK_SESSION_READER],

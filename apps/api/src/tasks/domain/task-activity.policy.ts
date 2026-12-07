@@ -1,9 +1,12 @@
 import { type PlanTaskEventKind, TASK_STATUSES, type TaskStatus } from '@oppenheimer/shared';
 import type { PlanChange } from './plan-change.types';
 
+/** The changes a follower hears of: all Plan logs but a TODO day, which is the person's own planning. */
+export type TaskActivityKind = Exclude<PlanTaskEventKind, 'focused'>;
+
 /** A change as a follower reads it: which columns it moved between, and where it was filed before. */
 export interface TaskActivity {
-  kind: PlanTaskEventKind;
+  kind: TaskActivityKind;
   from: TaskStatus | null;
   to: TaskStatus | null;
   previous: { projectId: string; milestoneId: string | null } | null;
@@ -17,7 +20,7 @@ export interface TaskActivity {
  * column it stays in. Pure.
  */
 export function taskActivityOf(change: PlanChange, status: TaskStatus): TaskActivity {
-  const kind = change.kind as PlanTaskEventKind;
+  const kind = change.kind as TaskActivityKind;
   const { payload } = change;
   const base = { kind, previous: null };
   switch (kind) {

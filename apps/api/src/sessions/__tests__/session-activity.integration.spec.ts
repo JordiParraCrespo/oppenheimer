@@ -1,0 +1,203 @@
+import { randomUUID } from 'node:crypto';
+import { DataSource } from 'typeorm';
+import { useTestDatabase } from '../../__tests__/integration-services';
+import { SessionAnalyticsRepository } from '../database/session-analytics.repository';
+import type { SessionAnalyticsRange } from '../database/session-analytics.repository.port';
+import { SessionTokenUsageOrmEntity } from '../database/session-token-usage.orm-entity';
+
+/**
+ * The Sessions tab's read of the logs against the schema the migrations
+ * build: only the workspace's sessions (and one project's when asked), the
+ * state an agent was in when the range began, a heartbeat dropped, a session
+ * still working through a range it logged nothing in, and the cap.
+ */
+describe('sessions: activity read (integration)', () => {
+  let dataSource: DataSource;
+  let reader: SessionAnalyticsRepository;
+
+  const organizationId = randomUUID();
+  const otherOrganizationId = randomUUID();
+  const projectId = randomUUID();
+  const otherProjectId = randomUUID();
+  const foreignProjectId = randomUUID();
+  const userId = randomUUID();
+  const hostId = randomUUID();
+  const busy = randomUUID();
+  const quiet = randomUUID();
+  const old = randomUUID();
+  const elsewhere = randomUUID();
+  const foreign = randomUUID();
+
+  const range: SessionAnalyticsRange = {
+    organizationId,
+    userId,
+    from: '2026-12-01',
+    to: '2026-12-02',
+    timeZone: 'UTC',
+  };
+
+  beforeAll(async () => {
+    const db = await useTestDatabase();
+    dataSource = new DataSource({
+      type: 'postgres',
+      url: db.url,
+      entities: [SessionTokenUsageOrmEntity],
+      synchronize: false,
+    });
+    await dataSource.initialize();
+    reader = new SessionAnalyticsRepository(dataSource.getRepository(SessionTokenUsageOrmEntity));
+
+    await dataSource.query(
+      `INSERT INTO "user" ("id", "email", "name", "firstName", "lastName", "emailVerified")
+       VALUES ($1, $2, 'Ana', 'Ana', 'Díaz', false)`,
+      [userId, `${userId}@example.com`],
+    );
+    await dataSource.query(
+      `INSERT INTO "host" ("id", "ownerUserId", "name", "publicKey", "publicKeyFingerprint")
+       VALUES ($1, $2, 'devbox', 'key', $3)`,
+      [hostId, userId, randomUUID()],
+    );
+    for (const [org, projects] of [
+      [organizationId, [projectId, otherProjectId]],
+      [otherOrganizationId, [foreignProjectId]],
+    ] as const) {
+      await dataSource.query(
+        `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
+        [org, `acme-${org.slice(0, 8)}`],
+      );
+      for (const project of projects) {
+        await dataSource.query(
+          `INSERT INTO "project" ("id", "organizationId", "name", "slug") VALUES ($1, $2, 'web', $3)`,
+          [project, org, `web-${project.slice(0, 8)}`],
+        );
+      }
+    }
+
+    const session = (
+      id: string,
+      org: string,
+      project: string,
+      createdAt: string,
+      lastEventAt: string,
+      observed: string | null,
+    ) =>
+      dataSource.query(
+        `INSERT INTO "work_session"
+           ("id", "organizationId", "projectId", "createdByUserId", "hostId", "name", "slug",
+            "agent", "state", "createdAt", "lastEventAt", "lastObservedState", "origin")
+         VALUES ($1, $2, $3, $4, $5, 'a session', $6, 'claude-code', 'open', $7, $8, $9, 'automation')`,
+        [id, org, project, userId, hostId, `s-${id.slice(0, 8)}`, createdAt, lastEventAt, observed],
+      );
+    await session(
+      busy,
+      organizationId,
+      projectId,
+      '2026-11-30T08:00:00Z',
+      '2026-12-01T12:00:00Z',
+      'working',
+    );
+    // Logged nothing in the range, but its agent was last seen working.
+    await session(
+      quiet,
+      organizationId,
+      projectId,
+      '2026-11-20T08:00:00Z',
+      '2026-11-20T09:00:00Z',
+      'working',
+    );
+    // Last active long before the range, and at its prompt: it did not live in it.
+    await session(
+      old,
+      organizationId,
+      projectId,
+      '2026-11-01T08:00:00Z',
+      '2026-11-01T09:00:00Z',
+      null,
+    );
+    await session(
+      elsewhere,
+      organizationId,
+      otherProjectId,
+      '2026-12-01T08:00:00Z',
+      '2026-12-01T09:00:00Z',
+      null,
+    );
+    await session(
+      foreign,
+      otherOrganizationId,
+      foreignProjectId,
+      '2026-12-01T08:00:00Z',
+      '2026-12-01T09:00:00Z',
+      null,
+    );
+
+    let seq = 0;
+    const log = (id: string, kind: string, at: string, payload: unknown = {}) => {
+      seq += 1;
+      return dataSource.query(
+        `INSERT INTO "work_session_event"
+           ("sessionId", "seq", "idempotencyKey", "source", "kind", "payload", "occurredAt")
+         VALUES ($1, $2, $3, 'runner', $4, $5, $6)`,
+        [id, seq, `k:${seq}`, kind, JSON.stringify(payload), at],
+      );
+    };
+    await log(busy, 'session.requested', '2026-11-30T08:00:00Z');
+    await log(busy, 'agent.observed', '2026-11-30T09:00:00Z', { state: 'idle' });
+    await log(busy, 'agent.observed', '2026-11-30T20:00:00Z', { state: 'blocked' });
+    await log(busy, 'pull.watched', '2026-11-30T21:00:00Z', {
+      githubRepoId: 1,
+      number: 7,
+      watch: true,
+    });
+    await log(busy, 'agent.observed', '2026-12-01T10:00:00Z', { state: 'working' });
+    await log(busy, 'agent.observed', '2026-12-01T10:05:00Z', { state: 'working' });
+    await log(busy, 'pull.watched', '2026-12-01T11:00:00Z', {
+      githubRepoId: 1,
+      number: 8,
+      watch: true,
+    });
+    await log(busy, 'pull.watched', '2026-12-01T11:30:00Z', {
+      githubRepoId: 1,
+      number: 9,
+      watch: false,
+    });
+    await log(busy, 'session.stopped', '2026-12-01T12:00:00Z');
+    await log(quiet, 'agent.observed', '2026-11-20T09:00:00Z', { state: 'working' });
+    await log(foreign, 'agent.observed', '2026-12-01T09:00:00Z', { state: 'working' });
+  });
+
+  afterAll(async () => {
+    await dataSource?.destroy();
+  });
+
+  it('reads the workspace’s sessions that lived in the range, each from the state it began in', async () => {
+    const { sessions, truncated } = await reader.activity(range, null, 10);
+    expect(truncated).toBe(false);
+    expect(sessions.map((s) => s.sessionId).sort()).toEqual([busy, elsewhere, quiet].sort());
+    const read = sessions.find((s) => s.sessionId === busy);
+    expect(read).toMatchObject({ origin: 'automation', place: 'worktree', hostId });
+    expect(read?.events.map((e) => [e.kind, e.state ?? e.pull])).toEqual([
+      ['agent.observed', 'blocked'],
+      ['agent.observed', 'working'],
+      ['pull.watched', '1#8'],
+      ['pull.watched', null],
+      ['session.stopped', null],
+    ]);
+    expect(sessions.find((s) => s.sessionId === quiet)?.events).toEqual([
+      {
+        kind: 'agent.observed',
+        at: Date.parse('2026-11-20T09:00:00Z'),
+        state: 'working',
+        pull: null,
+      },
+    ]);
+  });
+
+  it('reads one project’s sessions when asked, and says when the cap left some out', async () => {
+    const project = await reader.activity(range, otherProjectId, 10);
+    expect(project.sessions.map((s) => s.sessionId)).toEqual([elsewhere]);
+    const capped = await reader.activity(range, null, 1);
+    expect(capped).toMatchObject({ truncated: true });
+    expect(capped.sessions.map((s) => s.sessionId)).toEqual([busy]);
+  });
+});

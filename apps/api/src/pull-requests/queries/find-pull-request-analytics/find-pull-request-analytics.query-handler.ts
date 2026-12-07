@@ -3,9 +3,13 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import type { PullRequestDirectoryPort } from '../../../github/application/pull-request-directory.port';
 import type { PullRequestListingPort } from '../../../github/application/pull-request-listing.port';
 import { PULL_REQUEST_DIRECTORY, PULL_REQUEST_LISTINGS } from '../../../github/github.di-tokens';
+import { ProjectRepositoriesResolver } from '../../application/project-repositories.resolver';
 import { WatchedRepositoriesResolver } from '../../application/watched-repositories.resolver';
 import { analyticsWindow, CLOSED_CEILING } from '../../domain/pull-request-analytics.policy';
-import type { PullRequestAnalyticsResponseDto } from '../../dtos/pull-request-analytics.response.dto';
+import type {
+  PullRequestAnalyticsProjectDto,
+  PullRequestAnalyticsResponseDto,
+} from '../../dtos/pull-request-analytics.response.dto';
 import { PullRequestMapper } from '../../pull-request.mapper';
 import { FindPullRequestAnalyticsQuery } from './find-pull-request-analytics.query';
 
@@ -26,36 +30,44 @@ export class FindPullRequestAnalyticsQueryHandler
     private readonly listings: PullRequestListingPort,
     private readonly watched: WatchedRepositoriesResolver,
     private readonly mapper: PullRequestMapper,
+    private readonly projects: ProjectRepositoriesResolver,
   ) {}
 
   async execute({
     scope,
     range,
     timeZone,
+    projectId,
   }: FindPullRequestAnalyticsQuery): Promise<PullRequestAnalyticsResponseDto> {
     const now = new Date();
     const window = analyticsWindow(range, now, timeZone);
+    const empty = (project: PullRequestAnalyticsProjectDto | null) =>
+      this.mapper.toEmptyAnalytics({ range, window, now, project });
+    // Looked up before anything else, so a project the caller cannot see is
+    // refused the same way whatever they watch.
+    const held = projectId === null ? null : await this.projects.githubRepoIdsOf(scope, projectId);
     // A period over no repository is a period of nothing, and our own rows say
     // so before GitHub is asked anything.
+    if (held?.size === 0) return empty({ repositories: 0, watched: 0 });
     if (!(await this.watched.anyWatched(scope))) {
-      return this.mapper.toAnalytics({
-        range,
-        window,
-        open: [],
-        closed: [],
-        counted: [],
-        viewerLogin: null,
-        now,
-        complete: true,
-        unreadable: [],
-      });
+      return empty(held ? { repositories: held.size, watched: 0 } : null);
     }
-    const openBudget = this.listings.readBudget();
-    const closedBudget = this.listings.readBudget();
-    const [repositories, viewerLogin] = await Promise.all([
+    const [watched, viewerLogin] = await Promise.all([
       this.watched.watched(scope),
       this.directory.viewerLogin(scope),
     ]);
+    const repositories = held
+      ? watched.filter((repository) => held.has(String(repository.githubRepoId)))
+      : watched;
+    const project = held
+      ? {
+          repositories: held.size,
+          watched: new Set(repositories.map((repository) => repository.githubRepoId)).size,
+        }
+      : null;
+    if (project?.watched === 0) return empty(project);
+    const openBudget = this.listings.readBudget();
+    const closedBudget = this.listings.readBudget();
     // The closed reads are capped, newest first, so a page view costs the window
     // and not the installation. The counts and the day chart are the
     // listings', which every pull request has; the medians, the lane mix and
@@ -92,6 +104,7 @@ export class FindPullRequestAnalyticsQueryHandler
       now,
       complete: closed.complete,
       unreadable: this.mapper.toUnreadable([...open, ...closed.pulls]),
+      project,
     });
   }
 }

@@ -366,6 +366,22 @@ the GitHub tab is now 7 days, the tabs' default, where it was a month. The
 project filter is not in this slice: it moves to a slice of its own, since
 the AI read already takes a project and the pull request read does not yet.
 
+As built (2026-12-07), the project filter: the Analytics header has a
+Project picker beside the range on every tab that has projects (Bots, when
+it comes, has none). The pick is `?project=<id>` in the address and is kept
+when switching tabs. The picker reads the project list on its own, so a tab
+never waits for it, and a link to a project the list no longer holds
+(archived, deleted, another workspace's) is dropped and opens on All
+projects; "No project" picks the unassigned sessions. On AI the read and
+the year of activity follow the project. `GET /pulls/analytics` takes an
+optional `projectId`, resolved through the projects module's scoped lookup
+to the project's repositories (matched by GitHub id), and counts only the
+watched ones among them; a project the caller cannot see is `PROJECTS_001`,
+drawn as "Project not found" with a way back to all projects. A project
+with no repositories, or none of them watched, answers an empty period
+without asking GitHub and says which. AI does not yet say the bots are left
+out, since its read holds no bot rows until slice 6.
+
 ## 9. Questions for the owner, with the default taken
 
 - **Which tab opens first?** Default: the last one you used, AI the first

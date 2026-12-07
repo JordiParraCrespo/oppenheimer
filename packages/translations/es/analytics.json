@@ -2,6 +2,8 @@
   "title": "Analíticas",
   "tabs": {
     "label": "Secciones de Analytics",
+    "work": "Trabajo",
+    "sessions": "Sesiones",
     "ai": "IA",
     "github": "GitHub"
   },
@@ -107,5 +109,206 @@
     "busiest": "hora con más actividad",
     "none": "No hay mensajes en este periodo.",
     "label": "Mensajes por hora del día; la de más actividad es {{hour}}"
+  },
+  "sessions": {
+    "loadFailed": "No se pudieron cargar las cifras de las sesiones.",
+    "periodNote": "El tiempo de los agentes sale de los estados que informan.",
+    "truncated": "Hubo más de {{count}} sesiones activas en este periodo. Estas cifras cuentan las {{count}} activas más recientes.",
+    "notMeasured": "Sin datos",
+    "empty": {
+      "title": "No hay sesiones en este periodo",
+      "description": "Aquí aparecen las sesiones que inicias tú y las que inician automatizaciones, revisiones y bots. Elige un periodo más largo para ver trabajo anterior."
+    },
+    "emptyProject": {
+      "title": "No hay sesiones de este proyecto en este periodo",
+      "description": "Quita el filtro de proyecto para ver todo el espacio de trabajo, o elige un periodo más largo."
+    },
+    "cards": {
+      "started": "Sesiones iniciadas",
+      "startedDetail_one": "{{count}} activa en el periodo",
+      "startedDetail_other": "{{count}} activas en el periodo",
+      "working": "Tiempo trabajando del agente",
+      "waited": "Esperando por ti",
+      "measuredDetail": "{{measured}} de {{count}} sesiones informaron su estado",
+      "notMeasuredDetail": "Ningún agente informó su estado",
+      "answer": "Mediana de respuesta",
+      "answerDetail_one": "p75 {{value}}, {{count}} respuesta",
+      "answerDetail_other": "p75 {{value}}, {{count}} respuestas",
+      "noAnswers": "Sin respuestas aún",
+      "noAnswersDetail": "Cuenta cuando un agente bloqueado vuelve a trabajar",
+      "failedStarts": "Inicios fallidos",
+      "restarts": "Reinicios",
+      "perTask": "Sesiones por tarea",
+      "perTaskDetail_one": "En {{count}} tarea",
+      "perTaskDetail_other": "En {{count}} tareas",
+      "perTaskNone": "Sin tarea",
+      "perTaskNoneDetail": "Ninguna sesión de aquí pertenece a una tarea",
+      "pulls": "Pull requests seguidas",
+      "pullsDetail": "Las ramas subidas aún no se informan"
+    },
+    "time": {
+      "title": "Tiempo de los agentes",
+      "working": "Trabajando",
+      "blocked": "Esperando por ti",
+      "idle": "Inactivo"
+    },
+    "waiting": {
+      "title": "Esperando por ti",
+      "median": "Mediana",
+      "p75": "p75",
+      "slowest": "Más lento hacia las {{hour}}: mediana {{value}} en {{count}} respuestas",
+      "slowestNone": "Aún hay pocas respuestas para saber tu hora más lenta",
+      "note": "Desde que un agente se bloquea hasta que vuelve a trabajar. Tus propios prompts no se cuentan: el registro no los guarda.",
+      "none": "Sin respuesta"
+    },
+    "starts": {
+      "title": "Inicios",
+      "person": "Tú",
+      "automation": "Automatizaciones",
+      "review": "Revisiones",
+      "bot": "Bots",
+      "failed": "Fallidos",
+      "agentDetail": "{{started}} iniciadas, {{failed}} fallidas"
+    },
+    "places": {
+      "title": "Dónde se ejecutan",
+      "worktree": "Worktree",
+      "folder": "Carpeta",
+      "cloud": "Nube",
+      "hosts": "Hosts",
+      "unknownHost": "Host no encontrado",
+      "hostDetail_one": "{{count}} sesión, {{working}} trabajando",
+      "hostDetail_other": "{{count}} sesiones, {{working}} trabajando",
+      "note": "El tiempo en línea de los hosts aún no se mide."
+    },
+    "breakdown": {
+      "label": "Agrupar por",
+      "sessions": "Sesiones",
+      "tasks": "Tareas",
+      "projects": "Proyectos",
+      "detail": "{{working}} trabajando · {{duration}} abierta · {{attended}} tuyo · {{cost}}",
+      "restarts_one": "{{count}} reinicio",
+      "restarts_other": "{{count}} reinicios",
+      "pulls_one": "{{count}} pull request",
+      "pulls_other": "{{count}} pull requests",
+      "sessionCount_one": "{{count}} sesión",
+      "sessionCount_other": "{{count}} sesiones",
+      "notMeasured": "sin datos",
+      "noCost": "sin coste informado",
+      "noTasks": "Ninguna sesión de este periodo pertenece a una tarea.",
+      "unnamedSession": "Sesión sin nombre",
+      "unnamedProject": "Proyecto no encontrado"
+    }
+  },
+  "project": {
+    "label": "Proyecto",
+    "all": "Todos los proyectos",
+    "none": "Sin proyecto",
+    "loading": "Cargando proyectos…",
+    "picked": "Proyecto elegido",
+    "loadFailed": "No se pudieron cargar los proyectos",
+    "in": "En {{name}}",
+    "inNone": "Sin proyecto",
+    "emptyTitle": "Nada medido en este proyecto en este periodo",
+    "emptyDescription": "Aquí solo cuentan las sesiones de este proyecto. Elige Todos los proyectos o un periodo más largo para ver más.",
+    "noRepositoriesTitle": "Este proyecto no tiene repositorios",
+    "noRepositoriesDescription": "Las pull requests se cuentan por repositorio. Añade uno al proyecto para ver aquí sus pull requests.",
+    "openProject": "Abrir el proyecto",
+    "notWatchedTitle": "No sigues ninguno de los repositorios de este proyecto",
+    "notWatchedDescription_other": "Solo se leen los repositorios que sigues. Sigue uno de los {{count}} repositorios de este proyecto para ver aquí sus pull requests.",
+    "notWatchedDescription_one": "Solo se leen los repositorios que sigues. Sigue el repositorio de este proyecto para ver aquí sus pull requests.",
+    "watchRepositories": "Elegir repositorios seguidos",
+    "notFoundTitle": "Proyecto no encontrado",
+    "notFoundDescription": "Puede que se haya archivado o eliminado, o que el enlace sea de otro espacio de trabajo.",
+    "showAll": "Ver todos los proyectos"
+  },
+  "work": {
+    "loadFailed": "No se pudieron cargar las estadísticas de trabajo. Recarga la página para intentarlo de nuevo.",
+    "period": "Del {{from}} al {{to}}",
+    "capped": "Más de {{count}} tareas se movieron en estos días. Las cifras cuentan las primeras {{count}}.",
+    "empty": {
+      "title": "Ninguna tarea se movió en estos días",
+      "description": "Aquí aparecen las tareas que creas, mueves, planificas y terminas en Plan. Elige un periodo más largo para ver trabajo anterior.",
+      "projectDescription": "Ninguna tarea de este proyecto se movió en estos días. Elige un periodo más largo o muestra todos los proyectos.",
+      "allProjects": "Mostrar todos los proyectos",
+      "openPlan": "Abrir Plan"
+    },
+    "tiles": {
+      "completed": "Completadas",
+      "created": "Creadas",
+      "cycleTime": "Tiempo de ciclo mediano",
+      "cycleP75": "p75 {{value}}, de la creación a hecha",
+      "cycleNone": "Ninguna tarea completada",
+      "reopened": "Reabiertas",
+      "blockedNow": "Bloqueadas ahora",
+      "onTime": "A tiempo",
+      "onTimeOf": "de {{count}} con fecha límite",
+      "onTimeNone": "Ninguna tarea completada tenía fecha límite",
+      "doneByAgents": "Hechas por agentes",
+      "doneByAgentsShare": "{{share}} % de las completadas",
+      "costPerCompleted": "Coste por tarea completada",
+      "costDetail": "A precios de API, sus sesiones en estos días",
+      "costReason": {
+        "none_completed": "Nada completado",
+        "not_measured": "Sin datos",
+        "no_price": "Sin precio"
+      },
+      "costReasonDetail": {
+        "none_completed": "No se completó ninguna tarea en estos días",
+        "not_measured": "Ninguna sesión de una tarea completada informó de tokens",
+        "no_price": "Ninguno de sus modelos tiene precio"
+      }
+    },
+    "throughput": {
+      "title": "Ritmo",
+      "perDay": "Por día",
+      "perWeek": "Por semana",
+      "created": "Creadas",
+      "byYou": "Completadas por ti",
+      "byAgents": "Completadas por agentes",
+      "weekOf": "Semana del {{date}}"
+    },
+    "stages": {
+      "title": "Dónde esperan las tareas",
+      "meta": "Tiempo mediano en cada columna, por la semana en que la tarea salió",
+      "todo": "Por hacer",
+      "doing": "En curso",
+      "review": "En revisión",
+      "none": "Ninguna tarea salió de una columna en estos días. Una tarea cuenta aquí cuando avanza."
+    },
+    "milestones": {
+      "title": "Hitos",
+      "meta": "Proyectado al ritmo de las últimas cuatro semanas",
+      "none": "Ningún hito abierto con tareas pendientes.",
+      "progress": "{{done}} de {{total}}",
+      "late": "Con retraso",
+      "projected": "Terminado el {{date}}",
+      "target": "objetivo {{date}}",
+      "noTarget": "sin objetivo",
+      "noPace": "Nada completado en las últimas cuatro semanas",
+      "truncated": "Se muestran los primeros {{count}}, primero los retrasados."
+    },
+    "todo": {
+      "title": "La lista de Por hacer",
+      "planned": "Planificadas para el día",
+      "done": "Hechas ese día",
+      "measuredFrom": "Medido desde el {{date}}",
+      "notMeasured": "Aún sin medir. Cuenta desde la primera vez que se pone una tarea en un día."
+    },
+    "table": {
+      "label": "Agrupar por",
+      "projects": "Proyectos",
+      "milestones": "Hitos",
+      "completed_one": "{{count}} completada",
+      "completed_other": "{{count}} completadas",
+      "detail": "Mediana {{cycle}} · {{reopened}} reabiertas · {{slipped}} retrasadas · {{attended}} de atención · {{cost}}",
+      "perCompleted": "{{cost}} por tarea",
+      "noCost": "sin coste registrado",
+      "noCycle": "ninguna completada",
+      "unnamedProject": "Proyecto no encontrado",
+      "deletedMilestone": "Hito eliminado",
+      "noProjects": "Ningún proyecto se movió en estos días.",
+      "noMilestones": "Ningún hito se movió en estos días."
+    }
   }
 }

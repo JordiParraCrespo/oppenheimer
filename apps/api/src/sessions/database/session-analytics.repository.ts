@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
+import {
+  type ActivityEvent,
+  type ActivitySession,
+  SESSION_ACTIVITY_KINDS,
+} from '../domain/session-activity.policy';
 import { SessionAnalyticsMapper } from '../session-analytics.mapper';
 import type {
   PlanLimitReading,
@@ -128,6 +133,94 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
       [range.timeZone, range.from, range.to],
     );
     return SessionAnalyticsMapper.toBounds(row);
+  }
+
+  async activity(
+    range: SessionAnalyticsRange,
+    projectId: string | null,
+    limit: number,
+  ): Promise<{ sessions: ActivitySession[]; truncated: boolean }> {
+    if (range.from > range.to || limit < 1) return { sessions: [], truncated: false };
+    // A session lived in the range if it was requested in it, logged anything
+    // in it, or is still running an agent last seen at work or at its prompt,
+    // whose span then runs through the range with nothing logged.
+    const sessionRows: unknown[] = await this.tokens.query(
+      `SELECT s."id" AS "sessionId", s."projectId" AS "projectId", s."hostId" AS "hostId",
+              s."agent" AS "agent", s."place" AS "place", s."origin" AS "origin",
+              s."createdAt" AS "createdAt",
+              CASE WHEN s."state" = 'resolved' THEN s."stoppedAt" END AS "endedAt"
+         FROM "work_session" s
+        WHERE s."organizationId" = $1
+          AND ($5::uuid IS NULL OR s."projectId" = $5::uuid)
+          AND s."createdAt" < ${TO}
+          AND (s."createdAt" >= ${FROM} OR s."lastEventAt" >= ${FROM}
+               OR (s."state" NOT IN ('resolved', 'failed') AND s."stoppedAt" IS NULL
+                   AND s."lastObservedState" IN ('working', 'blocked', 'idle', 'done')))
+        ORDER BY coalesce(s."lastEventAt", s."createdAt") DESC, s."id"
+        LIMIT $6`,
+      [range.organizationId, range.timeZone, range.from, range.to, projectId, limit + 1],
+    );
+    const truncated = sessionRows.length > limit;
+    const sessions = sessionRows
+      .slice(0, limit)
+      .map((row) => SessionAnalyticsMapper.toActivitySession(row));
+    if (sessions.length === 0) return { sessions, truncated };
+
+    // The last entry before the range says what was running when it began;
+    // a heartbeat (the same state observed again, right after itself) is
+    // dropped here so a busy agent's log does not cross the wire whole.
+    const eventRows: unknown[] = await this.tokens.query(
+      `WITH picked AS (
+         SELECT e."sessionId", e."seq", e."kind", e."occurredAt", e."payload"
+           FROM "work_session_event" e
+          WHERE e."sessionId" = ANY($1::uuid[]) AND e."kind" = ANY($5::text[])
+            AND e."occurredAt" >= ${FROM} AND e."occurredAt" < ${TO}
+         UNION ALL
+         SELECT last.* FROM unnest($1::uuid[]) AS ids("sessionId")
+          CROSS JOIN LATERAL (
+            SELECT e."sessionId", e."seq", e."kind", e."occurredAt", e."payload"
+              FROM "work_session_event" e
+             WHERE e."sessionId" = ids."sessionId" AND e."kind" = ANY($5::text[])
+               AND e."kind" <> 'pull.watched' AND e."occurredAt" < ${FROM}
+             ORDER BY e."seq" DESC
+             LIMIT 1) last
+       ), stepped AS (
+         SELECT p.*, p."payload"->>'state' AS "state",
+                lag(p."kind") OVER w AS "previousKind",
+                lag(p."payload"->>'state') OVER w AS "previousState"
+           FROM picked p
+         WINDOW w AS (PARTITION BY p."sessionId" ORDER BY p."seq")
+       )
+       SELECT "sessionId", "kind", "occurredAt",
+              CASE WHEN "kind" = 'agent.observed' THEN "state" END AS "state",
+              CASE WHEN "kind" = 'pull.watched' AND "payload"->>'watch' = 'true'
+                   THEN ("payload"->>'githubRepoId') || '#' || ("payload"->>'number') END AS "pull"
+         FROM stepped
+        WHERE NOT ("kind" = 'agent.observed' AND "previousKind" = 'agent.observed'
+                   AND "previousState" IS NOT DISTINCT FROM "state")
+        ORDER BY "sessionId", "seq"`,
+      [
+        sessions.map((session) => session.sessionId),
+        range.timeZone,
+        range.from,
+        range.to,
+        [...SESSION_ACTIVITY_KINDS],
+      ],
+    );
+    const events = new Map<string, ActivityEvent[]>();
+    for (const row of eventRows) {
+      const { sessionId, event } = SessionAnalyticsMapper.toActivityEvent(row);
+      const list = events.get(sessionId);
+      if (list) list.push(event);
+      else events.set(sessionId, [event]);
+    }
+    return {
+      sessions: sessions.map((session) => ({
+        ...session,
+        events: events.get(session.sessionId) ?? [],
+      })),
+      truncated,
+    };
   }
 
   async labels(organizationId: string, sessionIds: readonly string[]): Promise<SessionLabel[]> {

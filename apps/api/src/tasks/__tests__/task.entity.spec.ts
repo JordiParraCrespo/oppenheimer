@@ -147,3 +147,52 @@ describe('TaskEntity: taken off To do', () => {
     expect(task.offTodo).toBe(false);
   });
 });
+
+describe('TaskEntity: what To do can be rebuilt from', () => {
+  const focusLog = (task: TaskEntity) =>
+    task.changesToLog.filter((change) => change.kind === 'focused').map((change) => change.payload);
+
+  // Without these a past day's list cannot be rebuilt: the row keeps only the latest day.
+  it('logs every move of its TODO day and of its place on To do, with what it was', () => {
+    const task = newTask();
+    task.clearChanges();
+    task.edit({ focusDate: '2026-12-07' });
+    task.edit({ focusDate: '2026-12-08' });
+    task.edit({ focusDate: null, offTodo: true });
+    task.edit({ dueDate: '2026-12-10' });
+    expect(focusLog(task)).toEqual([
+      { from: null, to: '2026-12-07', wasOffTodo: false, offTodo: false },
+      { from: '2026-12-07', to: '2026-12-08', wasOffTodo: false, offTodo: false },
+      { from: '2026-12-08', to: null, wasOffTodo: false, offTodo: true },
+      // A new due date puts it back on To do: that is a move of its place too.
+      { from: null, to: null, wasOffTodo: true, offTodo: false },
+    ]);
+  });
+
+  it('logs nothing for an edit that leaves its day and its place as they were', () => {
+    const task = newTask();
+    task.edit({ focusDate: '2026-12-07' });
+    task.clearChanges();
+    task.edit({ focusDate: '2026-12-07', title: 'Biometric unlock, v2' });
+    task.edit({ dueDate: '2026-12-09' });
+    expect(focusLog(task)).toEqual([]);
+  });
+
+  it('logs the day a task is made with, and tells no follower of it', () => {
+    const task = TaskEntity.createNew({
+      organizationId: randomUUID(),
+      projectId: randomUUID(),
+      milestoneId: null,
+      status: 'todo',
+      title: 'Biometric unlock',
+      focusDate: '2026-12-07',
+      createdByUserId: randomUUID(),
+      actor: userActor(randomUUID()),
+      origin: 'person',
+    });
+    expect(focusLog(task)).toEqual([
+      { from: null, to: '2026-12-07', wasOffTodo: false, offTodo: false },
+    ]);
+    expect(task.activityEvents().map((event) => event.kind)).toEqual(['created']);
+  });
+});
