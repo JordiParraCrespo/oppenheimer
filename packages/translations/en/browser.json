@@ -5013,6 +5013,7 @@
         "newTools": "New this range",
         "against": "Against {{from}} to {{to}}",
         "callsTitle": "Calls by day",
+        "callsTitleWeekly": "Calls by week",
         "serversTitle": "MCP servers",
         "serversMeta": "Agents' MCP tools. A bot's tools are its own.",
         "serversNone": "No MCP tool was called in this range.",

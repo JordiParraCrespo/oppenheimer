@@ -384,6 +384,7 @@
       "newTools": "Nuevas en este periodo",
       "against": "Frente a {{from}} a {{to}}",
       "callsTitle": "Llamadas por día",
+      "callsTitleWeekly": "Llamadas por semana",
       "serversTitle": "Servidores MCP",
       "serversMeta": "Herramientas MCP de los agentes. Las de un bot son suyas.",
       "serversNone": "No se llamó a ninguna herramienta MCP en este periodo.",

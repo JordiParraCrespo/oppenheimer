@@ -62,6 +62,9 @@ export function AiTools() {
       values: bar.values,
     };
   });
+  const callsTitle = t(
+    calls.weekly ? 'analytics.ai.tools.callsTitleWeekly' : 'analytics.ai.tools.callsTitle',
+  );
   const { sessions, bots } = data.bySource;
 
   return (
@@ -137,16 +140,8 @@ export function AiTools() {
             />
           </div>
           <PanelGrid>
-            <Panel
-              title={t('analytics.ai.tools.callsTitle')}
-              meta={<ChartLegend series={series} />}
-            >
-              <BarChart
-                series={series}
-                data={bars}
-                format={number}
-                aria-label={t('analytics.ai.tools.callsTitle')}
-              />
+            <Panel title={callsTitle} meta={<ChartLegend series={series} />}>
+              <BarChart series={series} data={bars} format={number} aria-label={callsTitle} />
             </Panel>
             <Panel
               title={t('analytics.ai.tools.serversTitle')}
