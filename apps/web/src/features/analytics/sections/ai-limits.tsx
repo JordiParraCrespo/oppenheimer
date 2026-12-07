@@ -157,6 +157,8 @@ export function AiLimits() {
               rows={weekly}
               buckets={data.buckets}
               accountOf={accountOf}
+              at={at}
+              oneDay={data.days.length === 1}
               locale={locale}
             />
             <AiLimitWindow
@@ -164,6 +166,8 @@ export function AiLimits() {
               rows={fiveHour}
               buckets={data.buckets}
               accountOf={accountOf}
+              at={at}
+              oneDay={data.days.length === 1}
               locale={locale}
             />
           </PanelGrid>

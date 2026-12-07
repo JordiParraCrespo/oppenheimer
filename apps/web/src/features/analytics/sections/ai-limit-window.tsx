@@ -1,10 +1,12 @@
 import { ChartLegend, type ChartSeries, LineChart, Panel } from '@oppenheimer/design-system-web';
 import type { LimitSeries } from '@oppenheimer/frontend-consumer';
-import { formatDateTime } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { gapPoints } from '../lib/ai-figures';
+import { formatAxisInstant } from '../lib/ai-limits';
 
 const TONES = ['chart-1', 'chart-2', 'chart-3'] as const;
+
+const DAY_MS = 86_400_000;
 
 /** How many resets the line under a curve names before it only counts them. */
 const NAMED_RESETS = 3;
@@ -21,16 +23,25 @@ export function AiLimitWindow({
   rows,
   buckets,
   accountOf,
+  at,
+  oneDay,
   locale,
 }: {
   title: string;
   rows: readonly LimitSeries[];
   buckets: readonly number[];
   accountOf: (row: LimitSeries) => string;
+  /** An instant in a note under the chart ("Dec 8, 4 PM"). */
+  at: (ms: number) => string;
+  /** Whether the range is one day, so the axis reads hours. */
+  oneDay: boolean;
   locale: string;
 }) {
   const { t } = useTranslation();
-  const at = (ms: number) => formatDateTime(new Date(ms), locale);
+  const axis = (ms: number) => formatAxisInstant(ms, locale, oneDay);
+  // A bucket of a day or more is a day; a shorter one in a longer range needs its hour too.
+  const daily = (buckets[1] ?? 0) - (buckets[0] ?? 0) >= DAY_MS;
+  const pointLabel = oneDay || daily ? axis : at;
   const drawn = [...rows]
     .sort((a, b) => Math.max(0, ...b.values.map(Number)) - Math.max(0, ...a.values.map(Number)))
     .slice(0, TONES.length);
@@ -40,7 +51,7 @@ export function AiLimitWindow({
     tone: TONES[i] ?? 'chart-1',
   }));
   const points = gapPoints(
-    buckets.map(at),
+    buckets.map(pointLabel),
     Object.fromEntries(drawn.map((row, i) => [String(i), row.values])),
   );
   const peak = Math.max(100, ...drawn.flatMap((row) => row.values.map(Number)));
@@ -56,8 +67,8 @@ export function AiLimitWindow({
             points={points}
             ticks={ticks}
             format={(value) => t('analytics.ai.percent', { value: Math.round(value) })}
-            from={buckets[0] === undefined ? undefined : at(buckets[0])}
-            to={buckets.length ? at(buckets[buckets.length - 1] as number) : undefined}
+            from={buckets[0] === undefined ? undefined : axis(buckets[0])}
+            to={buckets.length ? axis(buckets[buckets.length - 1] as number) : undefined}
             aria-label={title}
           />
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-xs text-fg-muted">

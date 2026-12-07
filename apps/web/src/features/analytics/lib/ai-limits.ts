@@ -18,6 +18,20 @@ export function formatInstant(ms: number, locale: string, thisYear: number): str
   }).format(date);
 }
 
+/**
+ * A plan window chart's axis end or a point's label, as short as the other
+ * charts': the day ("Nov 8"), or the hour ("4 PM", "16:00") on a range of
+ * one day, where every point is the same day.
+ */
+export function formatAxisInstant(ms: number, locale: string, oneDay: boolean): string {
+  return dateFormatter(
+    locale,
+    oneDay
+      ? { hour: 'numeric', ...(twelveHour(locale) ? {} : { minute: '2-digit' }) }
+      : { month: 'short', day: 'numeric' },
+  ).format(new Date(ms));
+}
+
 function twelveHour(locale: string): boolean {
   const cycle = dateFormatter(locale, { hour: 'numeric' }).resolvedOptions().hourCycle;
   return cycle === 'h11' || cycle === 'h12';
