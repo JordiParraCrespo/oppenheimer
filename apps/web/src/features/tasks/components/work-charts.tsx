@@ -9,13 +9,13 @@ import {
 import type { WorkAnalytics } from '@oppenheimer/frontend-consumer';
 import { formatCalendarDay, formatShortDuration } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { throughputBars } from '../lib/work-analytics';
+import { calendarAxis, throughputBars } from '../lib/work-analytics';
 
 const HOUR_MS = 3_600_000;
 
 /**
  * Throughput, created and completed by you and by agents, a bar a day (a
- * week past a month); and where tasks wait, the median time in To do, Doing
+ * week past a fortnight); and where tasks wait, the median time in To do, Doing
  * and Review by the week a task left the column.
  */
 export function WorkCharts({ data, locale }: { data: WorkAnalytics; locale: string }) {
@@ -28,12 +28,16 @@ export function WorkCharts({ data, locale }: { data: WorkAnalytics; locale: stri
     { key: 'byAgents', label: t('analytics.work.throughput.byAgents'), tone: 'chart-3' },
   ];
   const { weekly, bars } = throughputBars(data);
-  const flowData: BarDatum[] = bars.map((bar) => ({
+  const flowAxis = calendarAxis(
+    bars.map((bar) => bar.start),
+    locale,
+  );
+  const flowData: BarDatum[] = bars.map((bar, i) => ({
     key: bar.start,
-    label: day(bar.start),
+    ...flowAxis[i],
     readoutLabel: weekly
       ? t('analytics.work.throughput.weekOf', { date: day(bar.start) })
-      : undefined,
+      : day(bar.start),
     values: bar.values,
   }));
 
@@ -43,9 +47,13 @@ export function WorkCharts({ data, locale }: { data: WorkAnalytics; locale: stri
     { key: 'review', label: t('analytics.work.stages.review'), tone: 'chart-4' },
   ];
   const waited = data.stages.some((week) => week.moves > 0);
-  const stageData: BarDatum[] = data.stages.map((week) => ({
+  const stageAxis = calendarAxis(
+    data.stages.map((week) => week.weekStart),
+    locale,
+  );
+  const stageData: BarDatum[] = data.stages.map((week, i) => ({
     key: week.weekStart,
-    label: day(week.weekStart),
+    ...stageAxis[i],
     readoutLabel: t('analytics.work.throughput.weekOf', { date: day(week.weekStart) }),
     values: { todo: week.todo ?? 0, doing: week.doing ?? 0, review: week.review ?? 0 },
   }));
