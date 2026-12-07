@@ -130,4 +130,15 @@ describe('sessions: pull activity reads (integration)', () => {
       [first, 'session.closed', new Date('2026-12-04T15:00:00Z')],
     ]);
   });
+
+  it('answers when each of the workspace’s sessions asked for was created, and nothing of another’s', async () => {
+    await dataSource.query(`UPDATE "work_session" SET "createdAt" = $2 WHERE "id" = $1`, [
+      first,
+      '2026-12-04T08:30:00Z',
+    ]);
+
+    const starts = await reader.starts(organizationId, [first, others]);
+
+    expect(starts).toEqual([{ sessionId: first, createdAt: new Date('2026-12-04T08:30:00Z') }]);
+  });
 });

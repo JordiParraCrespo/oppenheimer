@@ -111,6 +111,7 @@ function handlerWith({
         followed.map((pull) => ({ ...pull, firstFollowedAt: new Date('2026-12-05T10:00:00Z') })),
       ),
     endings: vi.fn().mockResolvedValue([]),
+    starts: vi.fn().mockResolvedValue([]),
   } satisfies SessionPullActivityReader;
   const handler = new FindPullRequestAnalyticsQueryHandler(
     { viewerLogin: vi.fn().mockResolvedValue('me') } as unknown as PullRequestDirectoryPort,
@@ -243,6 +244,41 @@ describe('FindPullRequestAnalyticsQueryHandler, from what Oppenheimer keeps', ()
       notClosed: 1,
       mergedShare: 1 / 3,
     });
+  });
+
+  // The review link is written once the session was created and named, so an
+  // agent can stop before it. Timed from the link, that stop falls before the
+  // start and the finished review reads as open forever.
+  it('times a review from its session’s creation, so a stop before the link still finishes it', async () => {
+    const { handler, reviews, sessions } = handlerWith({});
+    const sessionId = '6d2f1c64-0a8f-4c55-9a52-3b1e5a1f0c11';
+    const created = new Date(Date.now() - 60 * 60 * 1000);
+    reviews.startedIn.mockResolvedValue([
+      {
+        sessionId,
+        installationId: 'installation',
+        githubRepoId: 1,
+        number: 7,
+        repository: 'acme/web',
+        title: 'Fix the redirect',
+        headRef: 'fix/redirect',
+        createdAt: new Date(created.getTime() + 30 * 60 * 1000),
+      },
+    ]);
+    sessions.starts.mockResolvedValue([{ sessionId, createdAt: created }]);
+    sessions.endings.mockResolvedValue([
+      {
+        sessionId,
+        kind: 'session.stopped',
+        occurredAt: new Date(created.getTime() + 15 * 60 * 1000),
+      },
+    ]);
+
+    const answer = await handler.execute(query());
+
+    expect(answer.reviewSessions.finished).toBe(1);
+    expect(answer.reviewSessions.open).toBe(0);
+    expect(answer.reviewSessions.medianHours).toBe(0.25);
   });
 
   it('answers an empty period with nothing kept read and nothing measured', async () => {
