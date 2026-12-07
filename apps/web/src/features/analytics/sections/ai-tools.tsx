@@ -8,7 +8,14 @@ import {
 } from '@oppenheimer/design-system-web';
 import { Wrench } from '@oppenheimer/design-system-web/icons';
 import { useSuspenseToolAnalytics } from '@oppenheimer/frontend-consumer/react';
-import { ErrorAlert, formatCalendarDay, formatPoints, useLocale } from '@oppenheimer/frontend-web';
+import {
+  calendarAxis,
+  dayOrWeekBars,
+  ErrorAlert,
+  formatCalendarDay,
+  formatPoints,
+  useLocale,
+} from '@oppenheimer/frontend-web';
 import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnalyticsKpi } from '../components/analytics-kpi';
@@ -38,14 +45,26 @@ export function AiTools() {
       ? [{ key: 'bots', label: t('analytics.ai.source.bots'), tone: 'chart-2' as const }]
       : []),
   ];
-  const bars = data.days.map((day, i) => ({
-    key: day,
-    label: formatCalendarDay(day, locale),
-    values: {
-      sessions: data.callsByDay.sessions[i] ?? 0,
-      ...(data.callsByDay.bots ? { bots: data.callsByDay.bots[i] ?? 0 } : {}),
-    },
-  }));
+  // A bar a day up to a fortnight, a bar a week past it, on the calendar axis.
+  const bySource: Record<string, readonly number[]> = { sessions: data.callsByDay.sessions };
+  if (data.callsByDay.bots) bySource.bots = data.callsByDay.bots;
+  const calls = dayOrWeekBars(data.days, bySource);
+  const axis = calendarAxis(
+    calls.bars.map((bar) => bar.start),
+    locale,
+  );
+  const bars = calls.bars.map((bar, i) => {
+    const date = formatCalendarDay(bar.start, locale);
+    return {
+      key: bar.start,
+      ...axis[i],
+      readoutLabel: calls.weekly ? t('analytics.ai.tools.weekOf', { date }) : date,
+      values: bar.values,
+    };
+  });
+  const callsTitle = t(
+    calls.weekly ? 'analytics.ai.tools.callsTitleWeekly' : 'analytics.ai.tools.callsTitle',
+  );
   const { sessions, bots } = data.bySource;
 
   return (
@@ -121,16 +140,8 @@ export function AiTools() {
             />
           </div>
           <PanelGrid>
-            <Panel
-              title={t('analytics.ai.tools.callsTitle')}
-              meta={<ChartLegend series={series} />}
-            >
-              <BarChart
-                series={series}
-                data={bars}
-                format={number}
-                aria-label={t('analytics.ai.tools.callsTitle')}
-              />
+            <Panel title={callsTitle} meta={<ChartLegend series={series} />}>
+              <BarChart series={series} data={bars} format={number} aria-label={callsTitle} />
             </Panel>
             <Panel
               title={t('analytics.ai.tools.serversTitle')}

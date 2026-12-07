@@ -521,6 +521,7 @@
       "newTools": "New this range",
       "against": "Against {{from}} to {{to}}",
       "callsTitle": "Calls by day",
+      "callsTitleWeekly": "Calls by week",
       "serversTitle": "MCP servers",
       "serversMeta": "Agents' MCP tools. A bot's tools are its own.",
       "serversNone": "No MCP tool was called in this range.",
@@ -539,7 +540,8 @@
       "failedOf": "{{errors}} of {{calls}} calls failed",
       "tableTitle": "Every tool",
       "failedUnknown": "Not reported",
-      "failedUnknownDetail": "The agents did not say which calls failed"
+      "failedUnknownDetail": "The agents did not say which calls failed",
+      "weekOf": "Week of {{date}}"
     },
     "limits": {
       "loadFailed": "Could not load the plan's limits. Reload the page to try again.",
