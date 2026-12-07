@@ -489,6 +489,8 @@ measured). The charts draw no line where nothing was read: the design
 system's line and area charts gained gaps for that, so a window before its
 first reading, or a day a model took no input, is not drawn as 0.
 
+As built, a pace whose run-out date is already behind the last reading reads as not measured ("stale"): a week never seen at 100% is not drawn as having run out on a date that passed unread.
+
 As built (2026-12-07), slice 6, Bots: `/analytics/bots` is the last tab,
 with no Project picker. Its one read, `GET /v1/analytics/bots` (it needs
 `bots:read`, `automations:read` and `artifacts:read`, at most 90 days), is

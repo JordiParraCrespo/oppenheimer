@@ -44530,7 +44530,8 @@
               "noReading",
               "noReset",
               "windowEnded",
-              "tooEarly"
+              "tooEarly",
+              "stale"
             ],
             "description": "Why there is no pace: no reading, no reset time from the agent, the window ended after its last reading, or under an hour into it."
           },

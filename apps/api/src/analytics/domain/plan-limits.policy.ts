@@ -41,7 +41,7 @@ export interface LimitSeries {
 export type LimitPaceStatus = 'runsOut' | 'doesNotRunOut' | 'ranOut' | 'notMeasured';
 
 /** Why this week's pace could not be read. */
-export type LimitPaceGap = 'noReading' | 'noReset' | 'windowEnded' | 'tooEarly';
+export type LimitPaceGap = 'noReading' | 'noReset' | 'windowEnded' | 'tooEarly' | 'stale';
 
 /**
  * One account's weekly window as of its last reading: how fast it fills, and
@@ -229,6 +229,9 @@ function paceOf(
   const projectedPercent = perMs * WEEK_MS;
   const runsOutAt = perMs > 0 ? windowStartsAt + FULL_PERCENT / perMs : null;
   const runsOut = runsOutAt !== null && runsOutAt < level.resetsAt;
+  // A run-out date already behind us came from a reading too old to say
+  // where the week stands now: nothing reported it at 100%.
+  if (runsOut && runsOutAt <= now) return { ...measured, status: 'notMeasured', gap: 'stale' };
   return {
     ...measured,
     status: runsOut ? 'runsOut' : 'doesNotRunOut',
