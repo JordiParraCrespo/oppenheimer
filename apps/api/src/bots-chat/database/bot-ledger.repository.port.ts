@@ -51,6 +51,15 @@ export interface BotToolTotal {
   errors: number;
 }
 
+/** The bots' calls of one tool in one day, every bot summed. */
+export interface BotToolDay {
+  /** `YYYY-MM-DD`, in the range's zone. */
+  day: string;
+  tool: string;
+  calls: number;
+  errors: number;
+}
+
 /** How long one bot's turns that ran took over the range. */
 export interface BotTurnTimeStats {
   botId: string;
@@ -107,6 +116,7 @@ export interface BotGoalEndTotal {
 export interface BotLedgerReader {
   usageByHour(range: BotLedgerRange): Promise<BotUsageHour[]>;
   toolTotals(range: BotLedgerRange): Promise<BotToolTotal[]>;
+  toolsByDay(range: BotLedgerRange): Promise<BotToolDay[]>;
   turnTimes(range: BotLedgerRange): Promise<BotTurnTimeStats[]>;
   decisions(range: BotLedgerRange): Promise<BotDecisionTotal[]>;
   /** Each bot's cards by tool, and every card of the range together. */

@@ -34,8 +34,8 @@ export function useAnalyticsRange() {
 /** The AI tab's range and the grouping of its table, in the address. */
 export function useAnalyticsView() {
   const { today, range } = useAnalyticsRange();
-  const search = useSearch({ from: '/_authenticated/analytics/ai' });
-  const navigate = useNavigate({ from: '/analytics/ai' });
+  const search = useSearch({ from: '/_authenticated/analytics/ai/' });
+  const navigate = useNavigate({ from: '/analytics/ai/' });
   return {
     today,
     range,

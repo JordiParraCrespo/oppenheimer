@@ -1,7 +1,9 @@
 export {
   useSuspenseAnalytics,
   useSuspenseBotAnalytics,
+  useSuspenseLimitAnalytics,
   useSuspenseSessionAnalytics,
+  useSuspenseToolAnalytics,
 } from './analytics.queries';
 export {
   useDeleteArtifact,

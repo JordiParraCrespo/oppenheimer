@@ -4112,7 +4112,7 @@ export type AnalyticsTotalsDto = {
      */
     openSeconds: number;
     /**
-     * Input plus output tokens the agents spent.
+     * Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`).
      */
     tokens: number;
     /**
@@ -4132,9 +4132,72 @@ export type AnalyticsTotalsDto = {
      */
     sevenDayPercent?: number | null;
     /**
-     * Tool calls the agents made.
+     * Tool calls the agents made, and on the range’s totals the bots’.
      */
     toolCalls: number;
+};
+
+export type AnalyticsSourceFiguresDto = {
+    /**
+     * Input plus output.
+     */
+    tokens: number;
+    /**
+     * Fresh input: cache reads and writes are apart.
+     */
+    inputTokens: number;
+    outputTokens: number;
+    cacheReadTokens: number;
+    cacheWriteTokens: number;
+    /**
+     * At API list prices; null when there were tokens and none had a price.
+     */
+    costUsd?: number | null;
+    /**
+     * Input plus output of models with no price.
+     */
+    unpricedTokens: number;
+    /**
+     * A session’s model responses, or a bot’s assistant messages in its chat: the two are not the same unit, so they are drawn apart.
+     */
+    messages: number;
+    toolCalls: number;
+    /**
+     * Input plus output per day, in the order of `days`.
+     */
+    tokensByDay: Array<number>;
+    /**
+     * Priced tokens only, per day.
+     */
+    costByDay: Array<number>;
+};
+
+export type AnalyticsBySourceDto = {
+    /**
+     * The agents in sessions.
+     */
+    sessions: AnalyticsSourceFiguresDto;
+    /**
+     * The bots, from their ledger; null when a project is picked, since bots have none.
+     */
+    bots?: AnalyticsSourceFiguresDto | null;
+};
+
+export type AnalyticsModelSourceDto = {
+    /**
+     * Input plus output.
+     */
+    tokens: number;
+    costUsd?: number | null;
+    /**
+     * Model responses for sessions; assistant messages for bots.
+     */
+    messages: number;
+};
+
+export type AnalyticsModelSourcesDto = {
+    sessions: AnalyticsModelSourceDto;
+    bots: AnalyticsModelSourceDto;
 };
 
 export type AnalyticsModelDto = {
@@ -4158,7 +4221,15 @@ export type AnalyticsModelDto = {
      */
     tokensByDay: Array<number>;
     /**
-     * Messages the model wrote.
+     * Priced tokens per day, in the order of `days`.
+     */
+    costByDay: Array<number>;
+    /**
+     * Cache reads as a share of all input (fresh, cache read and cache write) per day, 0 to 1; null on a day with no input.
+     */
+    cacheHitByDay: Array<number | null>;
+    /**
+     * Messages the model wrote in sessions; the bots’ are in `sources.bots`.
      */
     messages: number;
     /**
@@ -4166,12 +4237,25 @@ export type AnalyticsModelDto = {
      */
     sessions: number;
     /**
+     * The session agents that ran it.
+     */
+    agents: Array<string>;
+    /**
+     * Bots that ran it.
+     */
+    bots: number;
+    sources: AnalyticsModelSourcesDto;
+    /**
      * At API list prices; null when the price table has no row for it.
      */
     costUsd?: number | null;
 };
 
 export type AnalyticsToolDto = {
+    /**
+     * Whose tool: an agent’s in a session, or a bot’s own.
+     */
+    source: 'sessions' | 'bots';
     /**
      * As the agent calls it; an MCP tool keeps `mcp__server__tool`.
      */
@@ -4201,7 +4285,7 @@ export type AnalyticsSessionDto = {
      */
     openSeconds: number;
     /**
-     * Input plus output tokens the agents spent.
+     * Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`).
      */
     tokens: number;
     /**
@@ -4221,7 +4305,7 @@ export type AnalyticsSessionDto = {
      */
     sevenDayPercent?: number | null;
     /**
-     * Tool calls the agents made.
+     * Tool calls the agents made, and on the range’s totals the bots’.
      */
     toolCalls: number;
     sessionId: string;
@@ -4244,7 +4328,7 @@ export type AnalyticsProjectDto = {
      */
     openSeconds: number;
     /**
-     * Input plus output tokens the agents spent.
+     * Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`).
      */
     tokens: number;
     /**
@@ -4264,7 +4348,7 @@ export type AnalyticsProjectDto = {
      */
     sevenDayPercent?: number | null;
     /**
-     * Tool calls the agents made.
+     * Tool calls the agents made, and on the range’s totals the bots’.
      */
     toolCalls: number;
     projectId: string;
@@ -4284,7 +4368,7 @@ export type AnalyticsTaskDto = {
      */
     openSeconds: number;
     /**
-     * Input plus output tokens the agents spent.
+     * Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`).
      */
     tokens: number;
     /**
@@ -4304,7 +4388,7 @@ export type AnalyticsTaskDto = {
      */
     sevenDayPercent?: number | null;
     /**
-     * Tool calls the agents made.
+     * Tool calls the agents made, and on the range’s totals the bots’.
      */
     toolCalls: number;
     taskId: string;
@@ -4324,7 +4408,15 @@ export type AnalyticsResponseDto = {
      * Every day of the range, `YYYY-MM-DD`; every `…ByDay` follows it.
      */
     days: Array<string>;
+    /**
+     * Sessions and bots together; attended and open time and the plan’s share are the sessions’ alone.
+     */
     totals: AnalyticsTotalsDto;
+    bySource: AnalyticsBySourceDto;
+    /**
+     * Whether the bots were left out because a project is picked: a bot has no project.
+     */
+    botsLeftOut: boolean;
     openByDay: Array<number>;
     attendedByDay: Array<number>;
     tokensByDay: Array<number>;
@@ -4333,7 +4425,7 @@ export type AnalyticsResponseDto = {
      */
     costByDay: Array<number>;
     /**
-     * The agents' messages by the clock hour they were written in: 24 entries, 0 to 23, in the range's timezone.
+     * The sessions' messages by the clock hour they were written in: 24 entries, 0 to 23, in the range's timezone.
      */
     messagesByHour: Array<number>;
     /**
@@ -4613,6 +4705,215 @@ export type SessionAnalyticsResponseDto = {
     sessions: Array<SessionAnalyticsSessionDto>;
     projects: Array<SessionAnalyticsProjectDto>;
     tasks: Array<SessionAnalyticsTaskDto>;
+};
+
+export type ToolAnalyticsTotalsDto = {
+    calls: number;
+    /**
+     * Calls whose result was an error; null when no agent behind them said.
+     */
+    errors?: number | null;
+    /**
+     * Tools called.
+     */
+    tools: number;
+    /**
+     * Tools called in the range and not in the one before.
+     */
+    newTools: number;
+    /**
+     * Calls in the range before.
+     */
+    previousCalls: number;
+};
+
+export type ToolCallsDto = {
+    calls: number;
+    /**
+     * Calls whose result was an error; null when no agent behind them said.
+     */
+    errors?: number | null;
+};
+
+export type ToolCallsBySourceDto = {
+    sessions: ToolCallsDto;
+    /**
+     * Null when a project is picked: a bot has no project.
+     */
+    bots?: ToolCallsDto | null;
+};
+
+export type ToolCallsByDayDto = {
+    sessions: Array<number>;
+    bots?: Array<number> | null;
+};
+
+export type ToolAnalyticsToolDto = {
+    calls: number;
+    /**
+     * Calls whose result was an error; null when no agent behind them said.
+     */
+    errors?: number | null;
+    /**
+     * An agent’s tool in a session, or a bot’s own.
+     */
+    source: 'sessions' | 'bots';
+    /**
+     * As called; an agent’s MCP tool keeps `mcp__server__tool`.
+     */
+    tool: string;
+    /**
+     * The MCP server of an agent’s MCP tool; null for an agent’s own tools and every bot’s.
+     */
+    server?: string | null;
+    /**
+     * In the order of `days`.
+     */
+    callsByDay: Array<number>;
+    /**
+     * Reported failures, in the order of `days`.
+     */
+    errorsByDay: Array<number>;
+    /**
+     * Calls in the range before; 0 for a tool that appeared.
+     */
+    previousCalls: number;
+};
+
+export type ToolAnalyticsServerDto = {
+    calls: number;
+    /**
+     * Calls whose result was an error; null when no agent behind them said.
+     */
+    errors?: number | null;
+    server: string;
+    /**
+     * Its tools called.
+     */
+    tools: number;
+    callsByDay: Array<number>;
+};
+
+export type ToolAnalyticsResponseDto = {
+    from: string;
+    to: string;
+    timeZone: string;
+    projectId?: string | null;
+    /**
+     * The range before starts here.
+     */
+    previousFrom: string;
+    previousTo: string;
+    /**
+     * Whether the bots were left out because a project is picked.
+     */
+    botsLeftOut: boolean;
+    /**
+     * Every day of the range, `YYYY-MM-DD`.
+     */
+    days: Array<string>;
+    totals: ToolAnalyticsTotalsDto;
+    bySource: ToolCallsBySourceDto;
+    callsByDay: ToolCallsByDayDto;
+    /**
+     * Reported failures per day, both sources.
+     */
+    errorsByDay: Array<number>;
+    /**
+     * Most calls first.
+     */
+    tools: Array<ToolAnalyticsToolDto>;
+    /**
+     * Most calls first.
+     */
+    servers: Array<ToolAnalyticsServerDto>;
+};
+
+export type LimitSeriesDto = {
+    /**
+     * The host the agent ran on: an account, until accounts exist.
+     */
+    hostId: string;
+    agent: string;
+    window: 'five_hour' | 'seven_day';
+    /**
+     * Percent used per bucket of `buckets`: the highest reading in it, or the level carried while the window lasts, 0 once it reset with nothing read since; null before the first reading and after now.
+     */
+    values: Array<number | null>;
+    /**
+     * When a window reset in the range, epoch milliseconds.
+     */
+    resets: Array<number>;
+    /**
+     * Windows live in the range.
+     */
+    windows: number;
+    /**
+     * Of them, those that reached 100%.
+     */
+    windowsFull: number;
+    /**
+     * Epoch milliseconds the curve is measured from; null with no reading.
+     */
+    measuredFrom?: number | null;
+};
+
+export type LimitPaceDto = {
+    hostId: string;
+    agent: string;
+    status: 'runsOut' | 'doesNotRunOut' | 'ranOut' | 'notMeasured';
+    /**
+     * Why there is no pace: no reading, no reset time from the agent, the window ended after its last reading, or under an hour into it.
+     */
+    gap?: 'noReading' | 'noReset' | 'windowEnded' | 'tooEarly';
+    usedPercent?: number | null;
+    /**
+     * Epoch milliseconds.
+     */
+    observedAt?: number | null;
+    /**
+     * Epoch milliseconds.
+     */
+    windowStartsAt?: number | null;
+    /**
+     * Epoch milliseconds.
+     */
+    resetsAt?: number | null;
+    /**
+     * Percentage points a day.
+     */
+    perDay?: number | null;
+    /**
+     * The use at the reset at this pace.
+     */
+    projectedPercent?: number | null;
+    /**
+     * When it reaches 100% at this pace, or when it did; epoch milliseconds.
+     */
+    runsOutAt?: number | null;
+};
+
+export type LimitAnalyticsResponseDto = {
+    from: string;
+    to: string;
+    timeZone: string;
+    days: Array<string>;
+    /**
+     * When it was read, epoch milliseconds.
+     */
+    now: number;
+    /**
+     * Each bucket’s start, epoch milliseconds.
+     */
+    buckets: Array<number>;
+    /**
+     * The 5-hour windows first, then the weekly.
+     */
+    series: Array<LimitSeriesDto>;
+    /**
+     * One per account reporting a weekly window.
+     */
+    pace: Array<LimitPaceDto>;
 };
 
 export type BotAnalyticsTotalsDto = {
@@ -17272,6 +17573,75 @@ export type FindSessionAnalyticsResponses = {
 };
 
 export type FindSessionAnalyticsResponse = FindSessionAnalyticsResponses[keyof FindSessionAnalyticsResponses];
+
+export type FindToolAnalyticsData = {
+    body?: never;
+    path?: never;
+    query: {
+        projectId?: string;
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/analytics/tools';
+};
+
+export type FindToolAnalyticsErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindToolAnalyticsError = FindToolAnalyticsErrors[keyof FindToolAnalyticsErrors];
+
+export type FindToolAnalyticsResponses = {
+    200: ToolAnalyticsResponseDto;
+};
+
+export type FindToolAnalyticsResponse = FindToolAnalyticsResponses[keyof FindToolAnalyticsResponses];
+
+export type FindLimitAnalyticsData = {
+    body?: never;
+    path?: never;
+    query: {
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/analytics/limits';
+};
+
+export type FindLimitAnalyticsErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindLimitAnalyticsError = FindLimitAnalyticsErrors[keyof FindLimitAnalyticsErrors];
+
+export type FindLimitAnalyticsResponses = {
+    200: LimitAnalyticsResponseDto;
+};
+
+export type FindLimitAnalyticsResponse = FindLimitAnalyticsResponses[keyof FindLimitAnalyticsResponses];
 
 export type FindBotAnalyticsData = {
     body?: never;

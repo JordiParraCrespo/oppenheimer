@@ -20725,7 +20725,7 @@
     },
     "/api/v1/analytics": {
       "get": {
-        "description": "Your open and attended time on sessions, the agents’ tokens and their cost at API prices, the plan’s share, models and tools, by day from `from` to `to` (included, at most 366 days) in `timeZone`, for the workspace or one project, by session, project and task. With `compare=true`, also the totals of the range of the same length before it.",
+        "description": "Your open and attended time on sessions, the agents’ and the bots’ tokens and their cost at API prices, the plan’s share, models and tools, by day from `from` to `to` (included, at most 366 days) in `timeZone`, for the workspace or one project, by session, project and task. Every spend total is split by source (`bySource`: sessions, bots); a bot has no project, so with `projectId` the bots are left out and `botsLeftOut` says so. With `compare=true`, also the totals of the range of the same length before it.",
         "operationId": "findAnalytics",
         "parameters": [
           {
@@ -20924,6 +20924,191 @@
           }
         ],
         "summary": "Session analytics for a range",
+        "tags": [
+          "Analytics"
+        ]
+      }
+    },
+    "/api/v1/analytics/tools": {
+      "get": {
+        "description": "The tools the agents in sessions and the bots called from `from` to `to` (included, at most 366 days) in `timeZone`: calls and failures per tool, per MCP server and per day, split by source, each tool against the range of the same length before it. A bot’s tools are its own, under no MCP server. A bot has no project, so with `projectId` the bots are left out and `botsLeftOut` says so.",
+        "operationId": "findToolAnalytics",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-04",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-11-05",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolAnalyticsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Tool analytics for a range",
+        "tags": [
+          "Analytics"
+        ]
+      }
+    },
+    "/api/v1/analytics/limits": {
+      "get": {
+        "description": "The plan’s weekly and 5-hour windows from `from` to `to` (included, at most 366 days) in `timeZone`, as the sessions’ agents reported them: each account’s use over the range with its resets, how many windows reached 100%, and this week’s pace with the time it runs out at that pace. A window is an account’s, not a project’s, so it takes no project; the bots’ readings are not kept, so they are not in it.",
+        "operationId": "findLimitAnalytics",
+        "parameters": [
+          {
+            "name": "timeZone",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-04",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-11-05",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitAnalyticsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Plan limit analytics for a range",
         "tags": [
           "Analytics"
         ]
@@ -42797,7 +42982,7 @@
           },
           "tokens": {
             "type": "number",
-            "description": "Input plus output tokens the agents spent."
+            "description": "Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`)."
           },
           "costUsd": {
             "type": "number",
@@ -42820,7 +43005,7 @@
           },
           "toolCalls": {
             "type": "number",
-            "description": "Tool calls the agents made."
+            "description": "Tool calls the agents made, and on the range’s totals the bots’."
           }
         },
         "required": [
@@ -42829,6 +43014,132 @@
           "tokens",
           "unpricedTokens",
           "toolCalls"
+        ]
+      },
+      "AnalyticsSourceFiguresDto": {
+        "type": "object",
+        "properties": {
+          "tokens": {
+            "type": "number",
+            "description": "Input plus output."
+          },
+          "inputTokens": {
+            "type": "number",
+            "description": "Fresh input: cache reads and writes are apart."
+          },
+          "outputTokens": {
+            "type": "number"
+          },
+          "cacheReadTokens": {
+            "type": "number"
+          },
+          "cacheWriteTokens": {
+            "type": "number"
+          },
+          "costUsd": {
+            "type": "number",
+            "nullable": true,
+            "description": "At API list prices; null when there were tokens and none had a price."
+          },
+          "unpricedTokens": {
+            "type": "number",
+            "description": "Input plus output of models with no price."
+          },
+          "messages": {
+            "type": "number",
+            "description": "A session’s model responses, or a bot’s assistant messages in its chat: the two are not the same unit, so they are drawn apart."
+          },
+          "toolCalls": {
+            "type": "number"
+          },
+          "tokensByDay": {
+            "description": "Input plus output per day, in the order of `days`.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "costByDay": {
+            "description": "Priced tokens only, per day.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "tokens",
+          "inputTokens",
+          "outputTokens",
+          "cacheReadTokens",
+          "cacheWriteTokens",
+          "unpricedTokens",
+          "messages",
+          "toolCalls",
+          "tokensByDay",
+          "costByDay"
+        ]
+      },
+      "AnalyticsBySourceDto": {
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "description": "The agents in sessions.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsSourceFiguresDto"
+              }
+            ]
+          },
+          "bots": {
+            "nullable": true,
+            "description": "The bots, from their ledger; null when a project is picked, since bots have none.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsSourceFiguresDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "sessions"
+        ]
+      },
+      "AnalyticsModelSourceDto": {
+        "type": "object",
+        "properties": {
+          "tokens": {
+            "type": "number",
+            "description": "Input plus output."
+          },
+          "costUsd": {
+            "type": "number",
+            "nullable": true
+          },
+          "messages": {
+            "type": "number",
+            "description": "Model responses for sessions; assistant messages for bots."
+          }
+        },
+        "required": [
+          "tokens",
+          "messages"
+        ]
+      },
+      "AnalyticsModelSourcesDto": {
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "$ref": "#/components/schemas/AnalyticsModelSourceDto"
+          },
+          "bots": {
+            "$ref": "#/components/schemas/AnalyticsModelSourceDto"
+          }
+        },
+        "required": [
+          "sessions",
+          "bots"
         ]
       },
       "AnalyticsModelDto": {
@@ -42863,13 +43174,45 @@
               "type": "number"
             }
           },
+          "costByDay": {
+            "description": "Priced tokens per day, in the order of `days`.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "cacheHitByDay": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "nullable": true
+            },
+            "description": "Cache reads as a share of all input (fresh, cache read and cache write) per day, 0 to 1; null on a day with no input."
+          },
           "messages": {
             "type": "number",
-            "description": "Messages the model wrote."
+            "description": "Messages the model wrote in sessions; the bots’ are in `sources.bots`."
           },
           "sessions": {
             "type": "number",
             "description": "Sessions that used it."
+          },
+          "agents": {
+            "description": "The session agents that ran it.",
+            "example": [
+              "claude-code"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bots": {
+            "type": "number",
+            "description": "Bots that ran it."
+          },
+          "sources": {
+            "$ref": "#/components/schemas/AnalyticsModelSourcesDto"
           },
           "costUsd": {
             "type": "number",
@@ -42885,13 +43228,26 @@
           "cacheWriteTokens",
           "tokens",
           "tokensByDay",
+          "costByDay",
+          "cacheHitByDay",
           "messages",
-          "sessions"
+          "sessions",
+          "agents",
+          "bots",
+          "sources"
         ]
       },
       "AnalyticsToolDto": {
         "type": "object",
         "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "sessions",
+              "bots"
+            ],
+            "description": "Whose tool: an agent’s in a session, or a bot’s own."
+          },
           "tool": {
             "type": "string",
             "description": "As the agent calls it; an MCP tool keeps `mcp__server__tool`.",
@@ -42917,6 +43273,7 @@
           }
         },
         "required": [
+          "source",
           "tool",
           "calls"
         ]
@@ -42934,7 +43291,7 @@
           },
           "tokens": {
             "type": "number",
-            "description": "Input plus output tokens the agents spent."
+            "description": "Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`)."
           },
           "costUsd": {
             "type": "number",
@@ -42957,7 +43314,7 @@
           },
           "toolCalls": {
             "type": "number",
-            "description": "Tool calls the agents made."
+            "description": "Tool calls the agents made, and on the range’s totals the bots’."
           },
           "sessionId": {
             "type": "string",
@@ -43008,7 +43365,7 @@
           },
           "tokens": {
             "type": "number",
-            "description": "Input plus output tokens the agents spent."
+            "description": "Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`)."
           },
           "costUsd": {
             "type": "number",
@@ -43031,7 +43388,7 @@
           },
           "toolCalls": {
             "type": "number",
-            "description": "Tool calls the agents made."
+            "description": "Tool calls the agents made, and on the range’s totals the bots’."
           },
           "projectId": {
             "type": "string",
@@ -43065,7 +43422,7 @@
           },
           "tokens": {
             "type": "number",
-            "description": "Input plus output tokens the agents spent."
+            "description": "Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`)."
           },
           "costUsd": {
             "type": "number",
@@ -43088,7 +43445,7 @@
           },
           "toolCalls": {
             "type": "number",
-            "description": "Tool calls the agents made."
+            "description": "Tool calls the agents made, and on the range’s totals the bots’."
           },
           "taskId": {
             "type": "string",
@@ -43140,7 +43497,19 @@
             }
           },
           "totals": {
-            "$ref": "#/components/schemas/AnalyticsTotalsDto"
+            "description": "Sessions and bots together; attended and open time and the plan’s share are the sessions’ alone.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsTotalsDto"
+              }
+            ]
+          },
+          "bySource": {
+            "$ref": "#/components/schemas/AnalyticsBySourceDto"
+          },
+          "botsLeftOut": {
+            "type": "boolean",
+            "description": "Whether the bots were left out because a project is picked: a bot has no project."
           },
           "openByDay": {
             "type": "array",
@@ -43168,7 +43537,7 @@
             }
           },
           "messagesByHour": {
-            "description": "The agents' messages by the clock hour they were written in: 24 entries, 0 to 23, in the range's timezone.",
+            "description": "The sessions' messages by the clock hour they were written in: 24 entries, 0 to 23, in the range's timezone.",
             "type": "array",
             "items": {
               "type": "number"
@@ -43247,6 +43616,8 @@
           "timeZone",
           "days",
           "totals",
+          "bySource",
+          "botsLeftOut",
           "openByDay",
           "attendedByDay",
           "tokensByDay",
@@ -43810,6 +44181,455 @@
           "sessions",
           "projects",
           "tasks"
+        ]
+      },
+      "ToolAnalyticsTotalsDto": {
+        "type": "object",
+        "properties": {
+          "calls": {
+            "type": "number"
+          },
+          "errors": {
+            "type": "number",
+            "nullable": true,
+            "description": "Calls whose result was an error; null when no agent behind them said."
+          },
+          "tools": {
+            "type": "number",
+            "description": "Tools called."
+          },
+          "newTools": {
+            "type": "number",
+            "description": "Tools called in the range and not in the one before."
+          },
+          "previousCalls": {
+            "type": "number",
+            "description": "Calls in the range before."
+          }
+        },
+        "required": [
+          "calls",
+          "tools",
+          "newTools",
+          "previousCalls"
+        ]
+      },
+      "ToolCallsDto": {
+        "type": "object",
+        "properties": {
+          "calls": {
+            "type": "number"
+          },
+          "errors": {
+            "type": "number",
+            "nullable": true,
+            "description": "Calls whose result was an error; null when no agent behind them said."
+          }
+        },
+        "required": [
+          "calls"
+        ]
+      },
+      "ToolCallsBySourceDto": {
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "$ref": "#/components/schemas/ToolCallsDto"
+          },
+          "bots": {
+            "nullable": true,
+            "description": "Null when a project is picked: a bot has no project.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ToolCallsDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "sessions"
+        ]
+      },
+      "ToolCallsByDayDto": {
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "bots": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "sessions"
+        ]
+      },
+      "ToolAnalyticsToolDto": {
+        "type": "object",
+        "properties": {
+          "calls": {
+            "type": "number"
+          },
+          "errors": {
+            "type": "number",
+            "nullable": true,
+            "description": "Calls whose result was an error; null when no agent behind them said."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "sessions",
+              "bots"
+            ],
+            "description": "An agent’s tool in a session, or a bot’s own."
+          },
+          "tool": {
+            "type": "string",
+            "description": "As called; an agent’s MCP tool keeps `mcp__server__tool`."
+          },
+          "server": {
+            "type": "string",
+            "nullable": true,
+            "description": "The MCP server of an agent’s MCP tool; null for an agent’s own tools and every bot’s."
+          },
+          "callsByDay": {
+            "description": "In the order of `days`.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "errorsByDay": {
+            "description": "Reported failures, in the order of `days`.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "previousCalls": {
+            "type": "number",
+            "description": "Calls in the range before; 0 for a tool that appeared."
+          }
+        },
+        "required": [
+          "calls",
+          "source",
+          "tool",
+          "callsByDay",
+          "errorsByDay",
+          "previousCalls"
+        ]
+      },
+      "ToolAnalyticsServerDto": {
+        "type": "object",
+        "properties": {
+          "calls": {
+            "type": "number"
+          },
+          "errors": {
+            "type": "number",
+            "nullable": true,
+            "description": "Calls whose result was an error; null when no agent behind them said."
+          },
+          "server": {
+            "type": "string"
+          },
+          "tools": {
+            "type": "number",
+            "description": "Its tools called."
+          },
+          "callsByDay": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "calls",
+          "server",
+          "tools",
+          "callsByDay"
+        ]
+      },
+      "ToolAnalyticsResponseDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "previousFrom": {
+            "type": "string",
+            "format": "date",
+            "description": "The range before starts here."
+          },
+          "previousTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "botsLeftOut": {
+            "type": "boolean",
+            "description": "Whether the bots were left out because a project is picked."
+          },
+          "days": {
+            "description": "Every day of the range, `YYYY-MM-DD`.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ToolAnalyticsTotalsDto"
+          },
+          "bySource": {
+            "$ref": "#/components/schemas/ToolCallsBySourceDto"
+          },
+          "callsByDay": {
+            "$ref": "#/components/schemas/ToolCallsByDayDto"
+          },
+          "errorsByDay": {
+            "description": "Reported failures per day, both sources.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "tools": {
+            "description": "Most calls first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolAnalyticsToolDto"
+            }
+          },
+          "servers": {
+            "description": "Most calls first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolAnalyticsServerDto"
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "timeZone",
+          "previousFrom",
+          "previousTo",
+          "botsLeftOut",
+          "days",
+          "totals",
+          "bySource",
+          "callsByDay",
+          "errorsByDay",
+          "tools",
+          "servers"
+        ]
+      },
+      "LimitSeriesDto": {
+        "type": "object",
+        "properties": {
+          "hostId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The host the agent ran on: an account, until accounts exist."
+          },
+          "agent": {
+            "type": "string",
+            "example": "claude-code"
+          },
+          "window": {
+            "type": "string",
+            "enum": [
+              "five_hour",
+              "seven_day"
+            ]
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "nullable": true
+            },
+            "description": "Percent used per bucket of `buckets`: the highest reading in it, or the level carried while the window lasts, 0 once it reset with nothing read since; null before the first reading and after now."
+          },
+          "resets": {
+            "description": "When a window reset in the range, epoch milliseconds.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "windows": {
+            "type": "number",
+            "description": "Windows live in the range."
+          },
+          "windowsFull": {
+            "type": "number",
+            "description": "Of them, those that reached 100%."
+          },
+          "measuredFrom": {
+            "type": "number",
+            "nullable": true,
+            "description": "Epoch milliseconds the curve is measured from; null with no reading."
+          }
+        },
+        "required": [
+          "hostId",
+          "agent",
+          "window",
+          "values",
+          "resets",
+          "windows",
+          "windowsFull"
+        ]
+      },
+      "LimitPaceDto": {
+        "type": "object",
+        "properties": {
+          "hostId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "runsOut",
+              "doesNotRunOut",
+              "ranOut",
+              "notMeasured"
+            ]
+          },
+          "gap": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "noReading",
+              "noReset",
+              "windowEnded",
+              "tooEarly"
+            ],
+            "description": "Why there is no pace: no reading, no reset time from the agent, the window ended after its last reading, or under an hour into it."
+          },
+          "usedPercent": {
+            "type": "number",
+            "nullable": true
+          },
+          "observedAt": {
+            "type": "number",
+            "nullable": true,
+            "description": "Epoch milliseconds."
+          },
+          "windowStartsAt": {
+            "type": "number",
+            "nullable": true,
+            "description": "Epoch milliseconds."
+          },
+          "resetsAt": {
+            "type": "number",
+            "nullable": true,
+            "description": "Epoch milliseconds."
+          },
+          "perDay": {
+            "type": "number",
+            "nullable": true,
+            "description": "Percentage points a day."
+          },
+          "projectedPercent": {
+            "type": "number",
+            "nullable": true,
+            "description": "The use at the reset at this pace."
+          },
+          "runsOutAt": {
+            "type": "number",
+            "nullable": true,
+            "description": "When it reaches 100% at this pace, or when it did; epoch milliseconds."
+          }
+        },
+        "required": [
+          "hostId",
+          "agent",
+          "status"
+        ]
+      },
+      "LimitAnalyticsResponseDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "now": {
+            "type": "number",
+            "description": "When it was read, epoch milliseconds."
+          },
+          "buckets": {
+            "description": "Each bucket’s start, epoch milliseconds.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "series": {
+            "description": "The 5-hour windows first, then the weekly.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LimitSeriesDto"
+            }
+          },
+          "pace": {
+            "description": "One per account reporting a weekly window.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LimitPaceDto"
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "timeZone",
+          "days",
+          "now",
+          "buckets",
+          "series",
+          "pace"
         ]
       },
       "BotAnalyticsTotalsDto": {

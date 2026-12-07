@@ -91,27 +91,39 @@ export function planShares(
   return shares;
 }
 
-type Step = { kind: 'stale' } | { kind: 'level'; counted: boolean; rise: number };
+export type PlanStep =
+  | { kind: 'stale' }
+  | { kind: 'level'; counted: boolean; rise: number; reset: boolean };
 
 /**
  * What a reading says against the highest of its window so far: a new window
  * (a reset), a rise within it, or a stale figure from a session that last read
  * the window earlier, which moves nothing.
  */
-function stepOf(level: PlanSample | undefined, after: PlanSample): Step {
-  if (!level) return { kind: 'level', counted: false, rise: 0 };
+export function stepOf(level: PlanSample | undefined, after: PlanSample): PlanStep {
+  if (!level) return { kind: 'level', counted: false, rise: 0, reset: false };
   if (level.resetsAt !== null && after.resetsAt !== null) {
     if (after.resetsAt > level.resetsAt + RESET_SLACK_MS) {
-      return { kind: 'level', counted: true, rise: after.usedPercent };
+      return { kind: 'level', counted: true, rise: after.usedPercent, reset: true };
     }
     if (after.resetsAt < level.resetsAt - RESET_SLACK_MS) return { kind: 'stale' };
     return after.usedPercent > level.usedPercent
-      ? { kind: 'level', counted: true, rise: after.usedPercent - level.usedPercent }
+      ? {
+          kind: 'level',
+          counted: true,
+          rise: after.usedPercent - level.usedPercent,
+          reset: false,
+        }
       : { kind: 'stale' };
   }
   return after.usedPercent < level.usedPercent
-    ? { kind: 'level', counted: true, rise: after.usedPercent }
-    : { kind: 'level', counted: true, rise: after.usedPercent - level.usedPercent };
+    ? { kind: 'level', counted: true, rise: after.usedPercent, reset: true }
+    : {
+        kind: 'level',
+        counted: true,
+        rise: after.usedPercent - level.usedPercent,
+        reset: false,
+      };
 }
 
 function split(
@@ -133,7 +145,7 @@ function split(
 }
 
 /** The readings of each account's window, oldest first. */
-function groupSeries(samples: readonly PlanSample[]): PlanSample[][] {
+export function groupSeries(samples: readonly PlanSample[]): PlanSample[][] {
   const series = new Map<string, PlanSample[]>();
   for (const sample of samples) {
     const key = `${sample.hostId}\u0000${sample.agent}\u0000${sample.window}`;

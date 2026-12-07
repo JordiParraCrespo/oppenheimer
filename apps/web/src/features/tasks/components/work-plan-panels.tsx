@@ -11,7 +11,7 @@ import type { WorkAnalytics, WorkMilestone } from '@oppenheimer/frontend-consume
 import { formatCalendarDay } from '@oppenheimer/frontend-web';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { measuredTodo, shareOf } from '../lib/work-analytics';
+import { calendarAxis, measuredTodo, shareOf } from '../lib/work-analytics';
 
 /**
  * The open milestones, late ones first, each done against total with the
@@ -36,9 +36,14 @@ export function WorkPlanPanels({
     { key: 'planned', label: t('analytics.work.todo.planned'), tone: 'chart-2' },
     { key: 'done', label: t('analytics.work.todo.done'), tone: 'chart-1' },
   ];
-  const todoData: BarDatum[] = todo.map((row) => ({
+  const todoAxis = calendarAxis(
+    todo.map((row) => row.day),
+    locale,
+  );
+  const todoData: BarDatum[] = todo.map((row, i) => ({
     key: row.day,
-    label: day(row.day),
+    ...todoAxis[i],
+    readoutLabel: day(row.day),
     values: { planned: row.planned ?? 0, done: row.done ?? 0 },
   }));
 

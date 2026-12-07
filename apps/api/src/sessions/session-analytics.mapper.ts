@@ -5,6 +5,7 @@ import type {
   SessionAttentionDay,
   SessionLabel,
   SessionTokenHour,
+  SessionToolDay,
   SessionToolTotal,
 } from './database/session-analytics.repository.port';
 import type { ActivityEvent, ActivitySession } from './domain/session-activity.policy';
@@ -46,6 +47,17 @@ export class SessionAnalyticsMapper {
     const r = record(row);
     return {
       ...key(r),
+      tool: String(r.tool),
+      calls: count(r.calls),
+      errors: r.errors === null || r.errors === undefined ? null : count(r.errors),
+    };
+  }
+
+  static toToolDay(row: unknown): SessionToolDay {
+    const r = record(row);
+    return {
+      projectId: String(r.projectId),
+      day: String(r.day),
       tool: String(r.tool),
       calls: count(r.calls),
       errors: r.errors === null || r.errors === undefined ? null : count(r.errors),

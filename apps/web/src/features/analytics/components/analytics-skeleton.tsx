@@ -19,7 +19,8 @@ const FIGURES = [
 
 /**
  * Analytics before the range answers, in the order it lands: the headline's
- * tiles with their labels, then the Activity panel, the models' share and
+ * tiles with their labels, the cost by source and the efficiency panels, then
+ * the Activity panel, the models' share and
  * hour panels and the two charts' panels with their titles, so no heading
  * moves when it lands.
  */
@@ -45,6 +46,13 @@ export function AnalyticsSkeleton() {
           />
         ))}
       </div>
+      <PanelGrid>
+        <Panel title={t('analytics.ai.bySource.title')}>{chart}</Panel>
+        <Panel title={t('analytics.ai.efficiency.title')}>
+          {/* A block stands in here: the three figures are one shape until they land. */}
+          <Skeleton shape="sm" className="h-20 w-full opacity-60" />
+        </Panel>
+      </PanelGrid>
       <Panel title={t('analytics.activity.title')}>
         {/* A block stands in here: the year's grid and week bars are one shape, as tall as they will be. */}
         <Skeleton shape="sm" className="h-56 w-full opacity-60" />

@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ANALYTICS_SOURCES, type AnalyticsSource } from '@oppenheimer/shared';
 
 /** The figures every row of Analytics carries. */
 export class AnalyticsTotalsDto {
@@ -10,7 +11,10 @@ export class AnalyticsTotalsDto {
   @ApiProperty({ description: 'Seconds a session’s tab was in front.' })
   openSeconds!: number;
 
-  @ApiProperty({ description: 'Input plus output tokens the agents spent.' })
+  @ApiProperty({
+    description:
+      'Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`).',
+  })
   tokens!: number;
 
   @ApiPropertyOptional({
@@ -42,8 +46,89 @@ export class AnalyticsTotalsDto {
   })
   sevenDayPercent!: number | null;
 
-  @ApiProperty({ description: 'Tool calls the agents made.' })
+  @ApiProperty({ description: 'Tool calls the agents made, and on the range’s totals the bots’.' })
   toolCalls!: number;
+}
+
+/** One source's spend over the range, in the sessions' token convention. */
+export class AnalyticsSourceFiguresDto {
+  @ApiProperty({ description: 'Input plus output.' })
+  tokens!: number;
+
+  @ApiProperty({ description: 'Fresh input: cache reads and writes are apart.' })
+  inputTokens!: number;
+
+  @ApiProperty()
+  outputTokens!: number;
+
+  @ApiProperty()
+  cacheReadTokens!: number;
+
+  @ApiProperty()
+  cacheWriteTokens!: number;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Number,
+    description: 'At API list prices; null when there were tokens and none had a price.',
+  })
+  costUsd!: number | null;
+
+  @ApiProperty({ description: 'Input plus output of models with no price.' })
+  unpricedTokens!: number;
+
+  @ApiProperty({
+    description:
+      'A session’s model responses, or a bot’s assistant messages in its chat: the two are not the same unit, so they are drawn apart.',
+  })
+  messages!: number;
+
+  @ApiProperty()
+  toolCalls!: number;
+
+  @ApiProperty({
+    type: [Number],
+    description: 'Input plus output per day, in the order of `days`.',
+  })
+  tokensByDay!: number[];
+
+  @ApiProperty({ type: [Number], description: 'Priced tokens only, per day.' })
+  costByDay!: number[];
+}
+
+/** The range's spend split by where it came from. */
+export class AnalyticsBySourceDto {
+  @ApiProperty({ type: AnalyticsSourceFiguresDto, description: 'The agents in sessions.' })
+  sessions!: AnalyticsSourceFiguresDto;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: AnalyticsSourceFiguresDto,
+    description:
+      'The bots, from their ledger; null when a project is picked, since bots have none.',
+  })
+  bots!: AnalyticsSourceFiguresDto | null;
+}
+
+/** One source's part of a model's work. */
+export class AnalyticsModelSourceDto {
+  @ApiProperty({ description: 'Input plus output.' })
+  tokens!: number;
+
+  @ApiPropertyOptional({ nullable: true, type: Number })
+  costUsd!: number | null;
+
+  @ApiProperty({ description: 'Model responses for sessions; assistant messages for bots.' })
+  messages!: number;
+}
+
+/** A model's work split by source. */
+export class AnalyticsModelSourcesDto {
+  @ApiProperty({ type: AnalyticsModelSourceDto })
+  sessions!: AnalyticsModelSourceDto;
+
+  @ApiProperty({ type: AnalyticsModelSourceDto })
+  bots!: AnalyticsModelSourceDto;
 }
 
 /** One session's figures. */
@@ -111,11 +196,37 @@ export class AnalyticsModelDto {
   })
   tokensByDay!: number[];
 
-  @ApiProperty({ description: 'Messages the model wrote.' })
+  @ApiProperty({ type: [Number], description: 'Priced tokens per day, in the order of `days`.' })
+  costByDay!: number[];
+
+  @ApiProperty({
+    type: 'array',
+    items: { type: 'number', nullable: true },
+    description:
+      'Cache reads as a share of all input (fresh, cache read and cache write) per day, 0 to 1; null on a day with no input.',
+  })
+  cacheHitByDay!: (number | null)[];
+
+  @ApiProperty({
+    description: 'Messages the model wrote in sessions; the bots’ are in `sources.bots`.',
+  })
   messages!: number;
 
   @ApiProperty({ description: 'Sessions that used it.' })
   sessions!: number;
+
+  @ApiProperty({
+    type: [String],
+    description: 'The session agents that ran it.',
+    example: ['claude-code'],
+  })
+  agents!: string[];
+
+  @ApiProperty({ description: 'Bots that ran it.' })
+  bots!: number;
+
+  @ApiProperty({ type: AnalyticsModelSourcesDto })
+  sources!: AnalyticsModelSourcesDto;
 
   @ApiPropertyOptional({
     nullable: true,
@@ -127,6 +238,12 @@ export class AnalyticsModelDto {
 
 /** One tool's calls. */
 export class AnalyticsToolDto {
+  @ApiProperty({
+    enum: ANALYTICS_SOURCES,
+    description: 'Whose tool: an agent’s in a session, or a bot’s own.',
+  })
+  source!: AnalyticsSource;
+
   @ApiProperty({
     description: 'As the agent calls it; an MCP tool keeps `mcp__server__tool`.',
     example: 'Bash',
@@ -178,8 +295,21 @@ export class AnalyticsResponseDto {
   })
   days!: string[];
 
-  @ApiProperty({ type: AnalyticsTotalsDto })
+  @ApiProperty({
+    type: AnalyticsTotalsDto,
+    description:
+      'Sessions and bots together; attended and open time and the plan’s share are the sessions’ alone.',
+  })
   totals!: AnalyticsTotalsDto;
+
+  @ApiProperty({ type: AnalyticsBySourceDto })
+  bySource!: AnalyticsBySourceDto;
+
+  @ApiProperty({
+    description:
+      'Whether the bots were left out because a project is picked: a bot has no project.',
+  })
+  botsLeftOut!: boolean;
 
   @ApiProperty({ type: [Number] })
   openByDay!: number[];
@@ -196,7 +326,7 @@ export class AnalyticsResponseDto {
   @ApiProperty({
     type: [Number],
     description:
-      "The agents' messages by the clock hour they were written in: 24 entries, 0 to 23, in the range's timezone.",
+      "The sessions' messages by the clock hour they were written in: 24 entries, 0 to 23, in the range's timezone.",
   })
   messagesByHour!: number[];
 

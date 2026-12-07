@@ -14,6 +14,7 @@ import type {
   SessionAttentionDay,
   SessionLabel,
   SessionTokenHour,
+  SessionToolDay,
   SessionToolTotal,
 } from './session-analytics.repository.port';
 import { SessionTokenUsageOrmEntity } from './session-token-usage.orm-entity';
@@ -95,6 +96,22 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
     return rows.map((row) => SessionAnalyticsMapper.toToolTotal(row));
   }
 
+  async toolsByDay(range: SessionAnalyticsRange): Promise<SessionToolDay[]> {
+    if (range.from > range.to) return [];
+    const rows: unknown[] = await this.tokens.query(
+      `SELECT to_char(u."hourStart" AT TIME ZONE $2, 'YYYY-MM-DD') AS "day", s."projectId" AS "projectId",
+              u."tool" AS "tool", sum(u."calls") AS "calls", sum(u."errors") AS "errors"
+         FROM "session_tool_usage" u
+         JOIN "work_session" s ON s."organizationId" = u."organizationId" AND s."id" = u."sessionId"
+        WHERE u."organizationId" = $1
+          AND u."hourStart" >= ${FROM} AND u."hourStart" < ${TO}
+        GROUP BY 1, s."projectId", u."tool"
+        ORDER BY 1, 2, 3`,
+      [range.organizationId, range.timeZone, range.from, range.to],
+    );
+    return rows.map((row) => SessionAnalyticsMapper.toToolDay(row));
+  }
+
   async planReadings(range: SessionAnalyticsRange): Promise<PlanLimitReading[]> {
     if (range.from > range.to) return [];
     // The readings in the range; and from the week before it (a week bounds
@@ -166,9 +183,12 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
       .map((row) => SessionAnalyticsMapper.toActivitySession(row));
     if (sessions.length === 0) return { sessions, truncated };
 
-    // The last entry before the range says what was running when it began;
-    // a heartbeat (the same state observed again, right after itself) is
-    // dropped here so a busy agent's log does not cross the wire whole.
+    // The last state observed and the last lifecycle entry before the range
+    // say what was running when it began: both, because a cancelled cloud
+    // run observes its agent at the prompt after its stop, and the stop is
+    // what says that idle never ran. A heartbeat (the same state observed
+    // again, right after itself) is dropped here so a busy agent's log does
+    // not cross the wire whole.
     const eventRows: unknown[] = await this.tokens.query(
       `WITH picked AS (
          SELECT e."sessionId", e."seq", e."kind", e."occurredAt", e."payload"
@@ -177,11 +197,13 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
             AND e."occurredAt" >= ${FROM} AND e."occurredAt" < ${TO}
          UNION ALL
          SELECT last.* FROM unnest($1::uuid[]) AS ids("sessionId")
+          CROSS JOIN (VALUES (true), (false)) AS pick("observed")
           CROSS JOIN LATERAL (
             SELECT e."sessionId", e."seq", e."kind", e."occurredAt", e."payload"
               FROM "work_session_event" e
              WHERE e."sessionId" = ids."sessionId" AND e."kind" = ANY($5::text[])
                AND e."kind" <> 'pull.watched' AND e."occurredAt" < ${FROM}
+               AND (e."kind" = 'agent.observed') = pick."observed"
              ORDER BY e."seq" DESC
              LIMIT 1) last
        ), stepped AS (
