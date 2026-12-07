@@ -43,6 +43,14 @@ describe('planLimits, this week’s pace', () => {
     expect(pace?.projectedPercent).toBeCloseTo(70);
   });
 
+  // 40% on Dec 3 projects a run-out on Dec 6; read on Dec 7 with nothing
+  // since, that date is behind us and the week was never seen full.
+  // Regression: the tab forecast a run-out that had already passed.
+  it('reads no pace when the run-out date it would give has already passed', () => {
+    const [pace] = read([sample('seven_day', START + 2 * DAY, 40, START + 7 * DAY)], START + 6 * DAY).pace;
+    expect(pace).toMatchObject({ status: 'notMeasured', gap: 'stale', runsOutAt: null });
+  });
+
   it('dates a week already full by the reading that first said so', () => {
     const [pace] = read([
       sample('seven_day', START + 2 * DAY, 90, START + 7 * DAY),

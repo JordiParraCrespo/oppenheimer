@@ -488,6 +488,8 @@ measured). The charts draw no line where nothing was read: the design
 system's line and area charts gained gaps for that, so a window before its
 first reading, or a day a model took no input, is not drawn as 0.
 
+As built, a pace whose run-out date is already behind the last reading reads as not measured ("stale"): a week never seen at 100% is not drawn as having run out on a date that passed unread.
+
 ## 9. Questions for the owner, with the default taken
 
 - **Which tab opens first?** Default: the last one you used, AI the first

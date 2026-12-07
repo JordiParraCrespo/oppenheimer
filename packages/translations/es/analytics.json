@@ -427,7 +427,8 @@
         "noReading": "Ningún agente informó de la ventana semanal",
         "noReset": "El agente no da la hora de reinicio",
         "windowEnded": "La semana se reinició después de la última lectura",
-        "tooEarly": "La semana empezó menos de una hora antes de la última lectura"
+        "tooEarly": "La semana empezó menos de una hora antes de la última lectura",
+        "stale": "No hay lecturas desde que el ritmo de la semana pasó su fecha de agotamiento"
       },
       "weeklyTitle": "Ventana semanal",
       "fiveHourTitle": "Ventana de 5 horas",

@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 const WINDOWS = ['five_hour', 'seven_day'] as const;
 const PACE_STATUSES = ['runsOut', 'doesNotRunOut', 'ranOut', 'notMeasured'] as const;
-const PACE_GAPS = ['noReading', 'noReset', 'windowEnded', 'tooEarly'] as const;
+const PACE_GAPS = ['noReading', 'noReset', 'windowEnded', 'tooEarly', 'stale'] as const;
 
 /** One account's window over the range. */
 export class LimitSeriesDto {

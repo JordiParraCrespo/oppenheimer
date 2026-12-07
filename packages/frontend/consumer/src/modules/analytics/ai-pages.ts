@@ -74,7 +74,7 @@ export interface LimitSeries {
 }
 
 export type LimitPaceStatus = 'runsOut' | 'doesNotRunOut' | 'ranOut' | 'notMeasured';
-export type LimitPaceGap = 'noReading' | 'noReset' | 'windowEnded' | 'tooEarly';
+export type LimitPaceGap = 'noReading' | 'noReset' | 'windowEnded' | 'tooEarly' | 'stale';
 
 /** One account's weekly window as of its last reading. Times are epoch milliseconds. */
 export interface LimitPace {

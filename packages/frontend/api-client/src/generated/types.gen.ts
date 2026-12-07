@@ -4865,7 +4865,7 @@ export type LimitPaceDto = {
     /**
      * Why there is no pace: no reading, no reset time from the agent, the window ended after its last reading, or under an hour into it.
      */
-    gap?: 'noReading' | 'noReset' | 'windowEnded' | 'tooEarly';
+    gap?: 'noReading' | 'noReset' | 'windowEnded' | 'tooEarly' | 'stale';
     usedPercent?: number | null;
     /**
      * Epoch milliseconds.
