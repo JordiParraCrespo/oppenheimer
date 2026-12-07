@@ -177,7 +177,7 @@ export function SessionChatSend({
           // Stop only where the chat's source can stop a turn (a cloud
           // session's cannot: its message waits with the source instead).
           busy={state.interruptible && (last?.working ?? false)}
-          todos={last ? latestTodos(last) : null}
+          todos={latestTodos(state.turns)}
           model={modelName(latestModel(state.turns))}
           voice={voice}
           files={upload ? files : undefined}

@@ -117,7 +117,23 @@ describe('blocksOf', () => {
     expect(
       blocks.flatMap((block) => ('calls' in block ? block.calls : [])).map((call) => call.name),
     ).toEqual(['Read', 'Grep', 'Bash']);
-    expect(latestTodos(turn)).toEqual([{ text: 'One', status: 'completed' }]);
+    expect(latestTodos([turn])).toEqual([{ text: 'One', status: 'completed' }]);
+  });
+});
+
+describe('latestTodos', () => {
+  it("keeps Claude Code's task list in reach after a turn that did not touch it, and lets a TodoWrite list go with its turn", () => {
+    // What breaks this: the composer's task list gone on the next prompt
+    // while Claude Code still shows the session's tasks.
+    const tasks = turnOf([tool('c', 'TaskCreate', { subject: 'Ship' })]);
+    const quiet = turnOf([{ type: 'text', text: 'Hi' }]);
+    expect(latestTodos([tasks, quiet])).toEqual([{ text: 'Ship', status: 'pending' }]);
+
+    const written = turnOf([
+      tool('t', 'TodoWrite', { todos: [{ content: 'One', status: 'pending' }] }),
+    ]);
+    expect(latestTodos([written, quiet])).toBeNull();
+    expect(latestTodos([tasks, written, quiet])).toBeNull();
   });
 });
 

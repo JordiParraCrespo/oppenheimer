@@ -420,6 +420,133 @@ describe('toTurns', () => {
     expect(turns[1]?.working).toBe(false);
   });
 
+  it("folds Claude Code's task calls into the list each one left, by the number the CLI gave back", () => {
+    // What breaks this: a `TaskUpdate` read on its own, so the chat shows one
+    // task (or none) where Claude Code shows the whole list.
+    const created = (id: string, n: number, subject: string) =>
+      user(`r${id}`, [
+        {
+          type: 'tool_result',
+          tool_use_id: id,
+          content: `Task #${n} created successfully: ${subject}`,
+        },
+      ]);
+    const turns = toTurns([
+      user('u1', 'Ship it'),
+      assistant('a1', [
+        {
+          type: 'tool_use',
+          id: 'c1',
+          name: 'TaskCreate',
+          input: { subject: 'Write the spec', description: 'x' },
+        },
+        {
+          type: 'tool_use',
+          id: 'c2',
+          name: 'TaskCreate',
+          input: { subject: 'Fix the bug', description: 'x' },
+        },
+        {
+          type: 'tool_use',
+          id: 'c3',
+          name: 'TaskCreate',
+          input: { subject: 'Scratch', description: 'x' },
+        },
+      ]),
+      created('c1', 1, 'Write the spec'),
+      created('c2', 2, 'Fix the bug'),
+      created('c3', 3, 'Scratch'),
+      assistant('a2', [
+        {
+          type: 'tool_use',
+          id: 'u1',
+          name: 'TaskUpdate',
+          input: { taskId: '1', status: 'completed' },
+        },
+        {
+          type: 'tool_use',
+          id: 'u2',
+          name: 'TaskUpdate',
+          input: { taskId: '2', status: 'in_progress' },
+        },
+        {
+          type: 'tool_use',
+          id: 'u3',
+          name: 'TaskUpdate',
+          input: { taskId: '3', status: 'deleted' },
+        },
+        {
+          type: 'tool_use',
+          id: 'u4',
+          name: 'TaskUpdate',
+          input: { taskId: '1', status: 'pending' },
+        },
+        { type: 'tool_use', id: 'l', name: 'TaskList', input: {} },
+      ]),
+      user('ru4', [
+        { type: 'tool_result', tool_use_id: 'u4', content: 'No such task', is_error: true },
+      ]),
+    ]);
+    const calls = (turns[0]?.steps ?? []).flatMap((step) =>
+      step.kind === 'tool' ? [step.call] : [],
+    );
+    expect(calls.every((call) => call.kind === 'todo')).toBe(true);
+    expect(calls[2]?.todos).toHaveLength(3);
+    // A failed update changed nothing; a deleted task leaves the list.
+    expect(calls.at(-1)?.todos).toEqual([
+      { text: 'Write the spec', status: 'completed' },
+      { text: 'Fix the bug', status: 'in_progress' },
+    ]);
+  });
+
+  it('keeps the task list the turns before held when a later turn is built on its own', () => {
+    // What breaks this: the ledger started empty for the open turn, so an
+    // update after a new prompt found no task to move.
+    const chat = new SessionChat();
+    const line = (entry: unknown) => JSON.stringify(entry);
+    chat.apply({
+      reset: true,
+      history: 'end',
+      entries: [
+        line(user('u1', 'One')),
+        line(
+          assistant('a1', [
+            { type: 'tool_use', id: 'c1', name: 'TaskCreate', input: { subject: 'Plan' } },
+          ]),
+        ),
+        line(
+          user('r1', [
+            {
+              type: 'tool_result',
+              tool_use_id: 'c1',
+              content: 'Task #7 created successfully: Plan',
+            },
+          ]),
+        ),
+        line(user('u2', 'Two')),
+      ],
+    });
+    chat.snapshot();
+    chat.apply({
+      entries: [
+        line(
+          assistant('a2', [
+            {
+              type: 'tool_use',
+              id: 'up',
+              name: 'TaskUpdate',
+              input: { taskId: '7', status: 'in_progress' },
+            },
+          ]),
+        ),
+      ],
+    });
+    const step = chat.snapshot().turns[1]?.steps[0];
+    expect(step?.kind === 'tool' && step.call.todos).toEqual([
+      { text: 'Plan', status: 'in_progress' },
+    ]);
+  });
+
   it('sees a model change in a turn that arrives after the earlier ones were built', () => {
     const chat = new SessionChat();
     const line = (entry: unknown) => JSON.stringify(entry);
