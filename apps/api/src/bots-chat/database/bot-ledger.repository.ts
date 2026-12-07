@@ -237,47 +237,26 @@ export async function endGoalWithin(
   return (row?.ended ?? 0) > 0;
 }
 
-/** The bot's goal as it stood before a clear, locked, for `recordClearedGoalWithin`. */
-export interface GoalBeforeClear {
-  id: string;
-  organizationId: string;
-  botId: string;
-  continuations: number;
-  tokensUsed: string;
-  createdAt: Date;
-}
-
-/** UQ_bot_goal_bot: the bot's one goal, if it has one, under the lock a goal's end takes. */
-export async function goalBeforeClearWithin(
+/**
+ * Ends, as `cleared`, the goal a clear of the console chat takes with it: one
+ * set by a turn of that chat, which `FK_bot_goal_origin_turn` deletes with the
+ * turn. It is ended here, before the turns go, so the clear decides the ending
+ * rather than leaving it to the cascade. A goal set from a channel's chat stays.
+ */
+export async function endClearedGoalWithin(
   manager: EntityManager,
   organizationId: string,
   botId: string,
-): Promise<GoalBeforeClear | null> {
-  const [goal]: GoalBeforeClear[] = await manager.query(
-    `SELECT "id", "organizationId", "botId", "continuations", "tokensUsed", "createdAt"
-       FROM bot_goal WHERE "organizationId" = $1 AND "botId" = $2 FOR UPDATE`,
+): Promise<void> {
+  // UQ_bot_goal_bot: the bot's one goal, under the lock a goal's end takes.
+  const [goal]: { id: string }[] = await manager.query(
+    `SELECT g."id" FROM bot_goal g
+       JOIN bot_turn t ON t."organizationId" = g."organizationId" AND t."id" = g."originTurnId"
+      WHERE g."organizationId" = $1 AND g."botId" = $2 AND t."conversationId" = $2
+      FOR UPDATE OF g`,
     [organizationId, botId],
   );
-  return goal ?? null;
-}
-
-/**
- * A clear deletes the goal with the turn that set it (`FK_bot_goal_origin_turn`)
- * when that turn's chat goes: once the clear's deletes ran, a goal gone writes
- * `cleared`; one set from a chat the clear kept stays, and writes nothing.
- */
-export async function recordClearedGoalWithin(
-  manager: EntityManager,
-  goal: GoalBeforeClear,
-): Promise<void> {
-  await manager.query(
-    `INSERT INTO bot_goal_end
-       ("goalId", "organizationId", "botId", "ending", "continuations", "tokensUsed", "startedAt", "endedAt")
-     SELECT $1, $2, $3, 'cleared', $4, $5, $6, now()
-      WHERE NOT EXISTS (SELECT 1 FROM bot_goal WHERE "organizationId" = $2 AND "id" = $1)
-     ON CONFLICT ("goalId") DO NOTHING`,
-    [goal.id, goal.organizationId, goal.botId, goal.continuations, goal.tokensUsed, goal.createdAt],
-  );
+  if (goal) await endGoalWithin(manager, { organizationId, id: goal.id }, 'cleared');
 }
 
 /**
