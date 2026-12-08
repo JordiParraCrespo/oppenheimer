@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { pageOf } from '../lib/analytics-page';
+import { narrowed, pageOf } from '../lib/analytics-page';
 
 const rows = Array.from({ length: 23 }, (_, i) => i + 1);
 
@@ -26,5 +26,15 @@ describe('pageOf', () => {
 
   it('reads an empty list as one page with nothing on it', () => {
     expect(pageOf([], 4)).toEqual({ rows: [], page: 1, pages: 1, first: 0, last: 0, total: 0 });
+  });
+});
+
+describe('narrowed', () => {
+  it('keeps the rest of the address and drops the page, so a narrower list opens on page one', () => {
+    expect(narrowed({ range: 'd30', group: 'tasks', page: 3 }, { range: 'd7' })).toEqual({
+      range: 'd7',
+      group: 'tasks',
+      page: undefined,
+    });
   });
 });

@@ -1,4 +1,5 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
+import { narrowed } from '../lib/analytics-page';
 
 /**
  * Analytics' project, in the address and shared by every tab that takes one:
@@ -15,11 +16,7 @@ export function useAnalyticsProject() {
     setProject: (next: string | undefined, options?: { replace?: boolean }) =>
       navigate({
         to: '.',
-        search: (previous: Record<string, unknown>) => ({
-          ...previous,
-          project: next,
-          page: undefined,
-        }),
+        search: (previous: Record<string, unknown>) => narrowed(previous, { project: next }),
         replace: options?.replace,
       }),
   };

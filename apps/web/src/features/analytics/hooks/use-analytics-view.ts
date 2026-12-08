@@ -1,6 +1,7 @@
 import { useNow } from '@oppenheimer/design-system-web';
 import { todayIn } from '@oppenheimer/frontend-web';
 import { useNavigate, useSearch } from '@tanstack/react-router';
+import { narrowed } from '../lib/analytics-page';
 import {
   type AnalyticsGroup,
   type AnalyticsRange,
@@ -23,11 +24,8 @@ export function useAnalyticsRange() {
     setRange: (next: AnalyticsRange) =>
       navigate({
         to: '.',
-        search: (previous: Record<string, unknown>) => ({
-          ...previous,
-          range: next === DEFAULT_RANGE ? undefined : next,
-          page: undefined,
-        }),
+        search: (previous: Record<string, unknown>) =>
+          narrowed(previous, { range: next === DEFAULT_RANGE ? undefined : next }),
       }),
   };
 }
@@ -43,11 +41,8 @@ export function useAnalyticsView() {
     group: search.group ?? DEFAULT_GROUP,
     setGroup: (next: AnalyticsGroup) =>
       navigate({
-        search: (previous) => ({
-          ...previous,
-          group: next === DEFAULT_GROUP ? undefined : next,
-          page: undefined,
-        }),
+        search: (previous) =>
+          narrowed(previous, { group: next === DEFAULT_GROUP ? undefined : next }),
       }),
   };
 }
@@ -60,11 +55,8 @@ export function useSessionsGroup() {
     group: search.group ?? DEFAULT_SESSIONS_GROUP,
     setGroup: (next: SessionsGroup) =>
       navigate({
-        search: (previous) => ({
-          ...previous,
-          group: next === DEFAULT_SESSIONS_GROUP ? undefined : next,
-          page: undefined,
-        }),
+        search: (previous) =>
+          narrowed(previous, { group: next === DEFAULT_SESSIONS_GROUP ? undefined : next }),
       }),
   };
 }
