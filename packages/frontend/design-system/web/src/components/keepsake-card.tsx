@@ -51,7 +51,7 @@ function KeepsakeCard({
           'keepsake',
           TONES[tone],
           FRAME,
-          'w-full text-left no-underline outline-none transition-[filter] duration-fast ease-standard hover:no-underline hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          'w-full text-left no-underline outline-hidden transition-[filter] duration-fast ease-standard hover:no-underline hover:brightness-105 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring',
           className,
         ),
         children: (
