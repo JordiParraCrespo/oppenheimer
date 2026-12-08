@@ -258,6 +258,11 @@ describe('bot ledger (integration)', () => {
       { botId: bot.id, tool: 'remember', calls: 1, errors: 0 },
       { botId: bot.id, tool: 'web_search', calls: 2, errors: 1 },
     ]);
+    // The Tools page's day by day reads the same calls as the totals.
+    expect(await ledger.toolsByDay(range(bot))).toEqual([
+      { day: hours[0]?.day, tool: 'remember', calls: 1, errors: 0 },
+      { day: hours[0]?.day, tool: 'web_search', calls: 2, errors: 1 },
+    ]);
     expect(await ledger.turnTimes(range(bot))).toMatchObject([{ botId: bot.id, turns: 2 }]);
   });
 

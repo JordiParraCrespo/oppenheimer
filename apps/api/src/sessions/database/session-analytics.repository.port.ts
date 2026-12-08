@@ -54,6 +54,17 @@ export interface SessionToolTotal extends SessionKey {
   errors: number | null;
 }
 
+/** One project's calls of one tool in one day, every session in it summed. */
+export interface SessionToolDay {
+  projectId: string;
+  /** `YYYY-MM-DD`, in the range's zone. */
+  day: string;
+  tool: string;
+  calls: number;
+  /** Null when no report said how many failed. */
+  errors: number | null;
+}
+
 /** One reading of a plan window on one host for one agent. */
 export interface PlanLimitReading {
   hostId: string;
@@ -90,6 +101,8 @@ export interface SessionAnalyticsReader {
   tokensByHour(range: SessionAnalyticsRange): Promise<SessionTokenHour[]>;
   /** Tool calls per session and tool over the range. */
   toolTotals(range: SessionAnalyticsRange): Promise<SessionToolTotal[]>;
+  /** Tool calls per day, project and tool over the range. */
+  toolsByDay(range: SessionAnalyticsRange): Promise<SessionToolDay[]>;
   /**
    * The workspace's plan readings over the range, and for each host, agent
    * and window the last one in the week before it and the highest of its

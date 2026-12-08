@@ -66,7 +66,7 @@ export class FindSessionAnalyticsQueryHandler
     // Only the per-session time and cost are read from this: no plan share,
     // so no readings and no tools.
     const measured = analyticsPeriod(
-      { attention, tokens, tools: [], readings: [], ...bounds },
+      { attention, tokens, tools: [], readings: [], bots: null, ...bounds },
       days,
       projectId,
     ).sessions;

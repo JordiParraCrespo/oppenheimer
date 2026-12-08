@@ -1,3 +1,18 @@
+import type {
+  AnalyticsModel,
+  AnalyticsSource,
+  AnalyticsSourceFigures,
+  AnalyticsTotals,
+} from '@oppenheimer/shared';
+
+export type {
+  AnalyticsModel,
+  AnalyticsModelSource,
+  AnalyticsSource,
+  AnalyticsSourceFigures,
+  AnalyticsTotals,
+} from '@oppenheimer/shared';
+
 /** What an Analytics read asks for: days in the reader's calendar and their timezone. */
 export interface AnalyticsQuery {
   from: string;
@@ -6,22 +21,6 @@ export interface AnalyticsQuery {
   projectId?: string;
   /** Whether to read the range before too, for the changes; on unless `false`. */
   compare?: boolean;
-}
-
-/**
- * The figures every row carries. A cost is `null` when there were tokens and
- * none had a price; a plan share is `null` when no account behind the row
- * reports that window.
- */
-export interface AnalyticsTotals {
-  attendedSeconds: number;
-  openSeconds: number;
-  tokens: number;
-  costUsd: number | null;
-  unpricedTokens: number;
-  fiveHourPercent: number | null;
-  sevenDayPercent: number | null;
-  toolCalls: number;
 }
 
 export interface AnalyticsSession extends AnalyticsTotals {
@@ -43,20 +42,9 @@ export interface AnalyticsTask extends AnalyticsTotals {
   sessions: number;
 }
 
-export interface AnalyticsModel {
-  model: string;
-  inputTokens: number;
-  outputTokens: number;
-  cacheReadTokens: number;
-  cacheWriteTokens: number;
-  tokens: number;
-  tokensByDay: number[];
-  messages: number;
-  sessions: number;
-  costUsd: number | null;
-}
-
 export interface AnalyticsTool {
+  /** An agent's tool in a session, or a bot's own. */
+  source: AnalyticsSource;
   tool: string;
   /** The MCP server of an `mcp__server__tool`; `null` for the agent's own tools. */
   server: string | null;
@@ -76,12 +64,17 @@ export interface Analytics {
   from: string;
   to: string;
   days: string[];
+  /** Sessions and bots together; time and the plan's share are the sessions' alone. */
   totals: AnalyticsTotals;
+  /** The spend by source; `bots` is `null` when they were left out. */
+  bySource: { sessions: AnalyticsSourceFigures; bots: AnalyticsSourceFigures | null };
+  /** Whether a picked project left the bots out: a bot has no project. */
+  botsLeftOut: boolean;
   openByDay: number[];
   attendedByDay: number[];
   tokensByDay: number[];
   costByDay: number[];
-  /** The agents' messages by clock hour, 24 entries from midnight, in the reader's zone. */
+  /** The sessions' messages by clock hour, 24 entries from midnight, in the reader's zone. */
   messagesByHour: number[];
   unpricedModels: string[];
   models: AnalyticsModel[];

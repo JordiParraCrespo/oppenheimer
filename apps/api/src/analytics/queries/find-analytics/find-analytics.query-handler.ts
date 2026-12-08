@@ -6,6 +6,8 @@ import {
   analyticsDays,
   previousPlanStatsPeriod,
 } from '@oppenheimer/shared';
+import { BOT_LEDGER_READER } from '../../../bots-chat/bots-chat.di-tokens';
+import type { BotLedgerReader } from '../../../bots-chat/database/bot-ledger.repository.port';
 import type {
   SessionAnalyticsRange,
   SessionAnalyticsReader,
@@ -17,15 +19,18 @@ import { AnalyticsMapper } from '../../analytics.mapper';
 import {
   type AnalyticsSources,
   analyticsPeriod,
+  type BotSources,
   rollUp,
+  taskIdsBySession,
 } from '../../domain/analytics-report.policy';
 import type { AnalyticsResponseDto } from '../../dtos/analytics.response.dto';
 import { FindAnalyticsQuery } from './find-analytics.query';
 
 /**
- * Composes Analytics from the modules that own its rows: time, tokens, tools
- * and the plan's readings from the sessions module, which tasks hold a session
- * from the tasks module. Computed on read, with no rollups of its own.
+ * Composes Analytics from the modules that own its rows: the sessions' time,
+ * tokens, tools and plan readings, the bots' spend from their ledger, and the
+ * tasks holding each session. A bot has no project, so a project's read
+ * leaves the bots out. Computed on read, with no rollups of its own.
  */
 @QueryHandler(FindAnalyticsQuery)
 export class FindAnalyticsQueryHandler
@@ -36,6 +41,8 @@ export class FindAnalyticsQueryHandler
     private readonly sessions: SessionAnalyticsReader,
     @Inject(TASK_SESSION_READER)
     private readonly tasks: TaskSessionReader,
+    @Inject(BOT_LEDGER_READER)
+    private readonly bots: BotLedgerReader,
     private readonly mapper: AnalyticsMapper,
   ) {}
 
@@ -50,10 +57,11 @@ export class FindAnalyticsQueryHandler
       timeZone: range.timeZone,
     });
     const projectId = range.projectId ?? null;
+    const withBots = projectId === null;
     const before = range.compare ? previousPlanStatsPeriod(range.from, range.to) : null;
     const [current, previous] = await Promise.all([
-      this.read(span(range.from, range.to)),
-      before ? this.read(span(before.from, before.to)) : null,
+      this.read(span(range.from, range.to), withBots),
+      before ? this.read(span(before.from, before.to), withBots) : null,
     ]);
     const days = analyticsDays(range.from, range.to);
     const period = analyticsPeriod(current, days, projectId);
@@ -73,13 +81,11 @@ export class FindAnalyticsQueryHandler
         period.sessions.map((row) => row.sessionId),
       ),
     ]);
-    const taskIdsOf = new Map<string, string[]>();
-    for (const holder of holders) {
-      taskIdsOf.set(holder.sessionId, [...(taskIdsOf.get(holder.sessionId) ?? []), holder.taskId]);
-    }
+    const taskIdsOf = taskIdsBySession(holders);
 
     return this.mapper.toResponse({
       range: { from: range.from, to: range.to, timeZone: range.timeZone, projectId },
+      botsLeftOut: !withBots,
       days,
       period,
       listed,
@@ -93,14 +99,21 @@ export class FindAnalyticsQueryHandler
     });
   }
 
-  private async read(range: SessionAnalyticsRange): Promise<AnalyticsSources> {
-    const [attention, tokens, tools, readings, bounds] = await Promise.all([
+  private async read(range: SessionAnalyticsRange, withBots: boolean): Promise<AnalyticsSources> {
+    const [attention, tokens, tools, readings, bounds, bots] = await Promise.all([
       this.sessions.attentionByDay(range),
       this.sessions.tokensByHour(range),
       this.sessions.toolTotals(range),
       this.sessions.planReadings(range),
       this.sessions.bounds(range),
+      withBots ? this.readBots(range) : null,
     ]);
-    return { attention, tokens, tools, readings, ...bounds };
+    return { attention, tokens, tools, readings, ...bounds, bots };
+  }
+
+  private readBots({ userId: _, ...range }: SessionAnalyticsRange): Promise<BotSources> {
+    return Promise.all([this.bots.usageByHour(range), this.bots.toolTotals(range)]).then(
+      ([usage, tools]) => ({ usage, tools }),
+    );
   }
 }
