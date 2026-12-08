@@ -32,3 +32,13 @@ export const CHAT_EFFECT_SEQUENCE_MAX = CHAT_EFFECTS.length;
 export function isChatEffect(value: unknown): value is ChatEffect {
   return typeof value === 'string' && (CHAT_EFFECTS as readonly string[]).includes(value);
 }
+
+/**
+ * The effects a `play_effects` call plays, in the order it names them: those
+ * the console knows, each once, at most `CHAT_EFFECT_SEQUENCE_MAX`. The tool's
+ * answer and the console's player both read a sequence through this, so what
+ * the model is told played is what the person sees.
+ */
+export function chatEffectSequence(values: readonly unknown[]): ChatEffect[] {
+  return [...new Set(values.filter(isChatEffect))].slice(0, CHAT_EFFECT_SEQUENCE_MAX);
+}

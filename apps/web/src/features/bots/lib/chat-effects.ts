@@ -2,6 +2,7 @@ import type { BotMessageEntity } from '@oppenheimer/frontend-consumer';
 import {
   CHAT_EFFECT_SEQUENCE_MAX,
   type ChatEffect,
+  chatEffectSequence,
   isChatEffect,
 } from '@oppenheimer/shared/schemas/chat-effect';
 
@@ -25,13 +26,12 @@ interface PlayedEffect {
 
 /**
  * The effects one finished call plays, in order: `play_effect`'s one, or the
- * sequence `play_effects` names, each once and at most
- * `CHAT_EFFECT_SEQUENCE_MAX`. An effect this console does not know is skipped.
+ * sequence `play_effects` names, as the tool reads it (`chatEffectSequence`).
  */
 function effectsOfCall(name: string, input: Record<string, unknown>): ChatEffect[] {
   if (name === PLAY_EFFECT_TOOL) return isChatEffect(input.effect) ? [input.effect] : [];
   if (name !== PLAY_EFFECTS_TOOL || !Array.isArray(input.effects)) return [];
-  return [...new Set(input.effects.filter(isChatEffect))].slice(0, CHAT_EFFECT_SEQUENCE_MAX);
+  return chatEffectSequence(input.effects);
 }
 
 /**

@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { BOT_CHANNEL_ORIGINS, CHAT_EFFECT_SEQUENCE_MAX, CHAT_EFFECTS } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
 import {
-  EFFECT_SEQUENCES_PER_TURN,
-  EFFECTS_PER_TURN,
-  effectSequence,
-} from '../domain/bot-effect.policy';
+  BOT_CHANNEL_ORIGINS,
+  CHAT_EFFECT_SEQUENCE_MAX,
+  CHAT_EFFECTS,
+  chatEffectSequence,
+} from '@oppenheimer/shared';
+import { z } from 'zod/v4';
+import { EFFECT_SEQUENCES_PER_TURN, EFFECTS_PER_TURN } from '../domain/bot-effect.policy';
 import { NOT_ON_A_GITHUB_ASK } from '../domain/bot-github-ask.policy';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import {
@@ -82,7 +83,7 @@ export class BotEffectToolsFactory implements BotToolArea {
           if (!context.budget.take(SEQUENCE, EFFECT_SEQUENCES_PER_TURN)) {
             throw new BotToolRefusal(promptText('core/tools-effects.sequence-spent'));
           }
-          const played = effectSequence(effects, CHAT_EFFECT_SEQUENCE_MAX);
+          const played = chatEffectSequence(effects);
           return {
             content: promptText('core/tools-effects.played-sequence', {
               effects: played.join(', '),
