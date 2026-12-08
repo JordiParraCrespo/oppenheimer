@@ -12,7 +12,7 @@ import {
 
 /**
  * Analytics' range, in the address and shared by every tab: changing it keeps
- * the tab and the tab's own search. The default leaves the address plain.
+ * the tab and the tab's own search, and takes a long list back to its first page. The default leaves the address plain.
  */
 export function useAnalyticsRange() {
   const search = useSearch({ from: '/_authenticated/analytics' });
@@ -26,6 +26,7 @@ export function useAnalyticsRange() {
         search: (previous: Record<string, unknown>) => ({
           ...previous,
           range: next === DEFAULT_RANGE ? undefined : next,
+          page: undefined,
         }),
       }),
   };
@@ -42,7 +43,11 @@ export function useAnalyticsView() {
     group: search.group ?? DEFAULT_GROUP,
     setGroup: (next: AnalyticsGroup) =>
       navigate({
-        search: (previous) => ({ ...previous, group: next === DEFAULT_GROUP ? undefined : next }),
+        search: (previous) => ({
+          ...previous,
+          group: next === DEFAULT_GROUP ? undefined : next,
+          page: undefined,
+        }),
       }),
   };
 }
@@ -58,6 +63,7 @@ export function useSessionsGroup() {
         search: (previous) => ({
           ...previous,
           group: next === DEFAULT_SESSIONS_GROUP ? undefined : next,
+          page: undefined,
         }),
       }),
   };

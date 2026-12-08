@@ -5240,6 +5240,11 @@
     },
     "kpi": {
       "total": "total"
+    },
+    "pager": {
+      "range": "{{from}}–{{to}} of {{total}}",
+      "previous": "Previous page",
+      "next": "Next page"
     }
   },
   "settings": {

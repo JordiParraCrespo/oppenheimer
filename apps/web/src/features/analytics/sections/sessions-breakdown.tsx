@@ -10,7 +10,10 @@ import { formatUsd, formatWorkTime } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AnalyticsPager } from '../components/analytics-pager';
+import { useAnalyticsPage } from '../hooks/use-analytics-page';
 import { useSessionsGroup } from '../hooks/use-analytics-view';
+import { pageOf } from '../lib/analytics-page';
 import { SESSIONS_GROUPS, type SessionsGroup } from '../lib/analytics-search';
 import { breakdownRows, shareOf } from '../lib/analytics-view';
 
@@ -31,12 +34,13 @@ interface Row {
  * The range by session, task or project, waited on you first: the bar is the
  * share of the waiting, the line under it the working time, how long it was
  * open, your attended time, its cost, its restarts and the pull requests it
- * followed. A session row opens the session. A session in two tasks counts
+ * followed, ten rows to a page. A session row opens the session. A session in two tasks counts
  * in both, so task rows are not a split of the whole.
  */
 export function SessionsBreakdown({ data, locale }: { data: SessionAnalytics; locale: string }) {
   const { t } = useTranslation();
   const { group, setGroup } = useSessionsGroup();
+  const { page, setPage } = useAnalyticsPage();
   // A refetch that fails is not drawn here: the names it last read stay, and a
   // project it never read reads as not found.
   const names = useSuspenseProjects(
@@ -51,6 +55,7 @@ export function SessionsBreakdown({ data, locale }: { data: SessionAnalytics; lo
     ),
   });
   const waited = rows.reduce((sum, row) => sum + (row.blockedSeconds ?? 0), 0);
+  const shown = pageOf(rows, page);
   const time = (seconds: number | null) =>
     seconds === null
       ? t('analytics.sessions.breakdown.notMeasured')
@@ -96,15 +101,18 @@ export function SessionsBreakdown({ data, locale }: { data: SessionAnalytics; lo
       }
     >
       {rows.length ? (
-        <BarList
-          rows={rows.map((row) => ({
-            key: row.key,
-            label: row.label,
-            value: time(row.blockedSeconds),
-            share: shareOf(row.blockedSeconds ?? 0, waited),
-            detail: detail(row),
-          }))}
-        />
+        <>
+          <BarList
+            rows={shown.rows.map((row) => ({
+              key: row.key,
+              label: row.label,
+              value: time(row.blockedSeconds),
+              share: shareOf(row.blockedSeconds ?? 0, waited),
+              detail: detail(row),
+            }))}
+          />
+          <AnalyticsPager page={shown} onPage={setPage} />
+        </>
       ) : (
         <p className="m-0 text-sm text-fg-muted">{t('analytics.sessions.breakdown.noTasks')}</p>
       )}

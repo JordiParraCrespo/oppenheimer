@@ -2,7 +2,10 @@ import { BarList, Panel, PanelGrid } from '@oppenheimer/design-system-web';
 import type { ToolAnalytics } from '@oppenheimer/frontend-consumer';
 import { formatPoints } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
+import { AnalyticsPager } from '../components/analytics-pager';
+import { useAnalyticsPage } from '../hooks/use-analytics-page';
 import { FAILURE_RATE_MIN_CALLS, failingTools, grownTools, percentOf } from '../lib/ai-figures';
+import { pageOf } from '../lib/analytics-page';
 import { shareOf, toolLabelOf } from '../lib/analytics-view';
 
 /** How many rows the two ranked lists show. */
@@ -12,15 +15,17 @@ const RANKED = 8;
  * The Tools page's lists: the tools that grew or appeared against the range
  * before, the failure rate by tool (only tools with enough calls and a
  * report of their failures), and every tool with its calls, the range
- * before and what failed.
+ * before and what failed, ten to a page.
  */
 export function AiToolLists({ data, locale }: { data: ToolAnalytics; locale: string }) {
   const { t } = useTranslation();
+  const { page, setPage } = useAnalyticsPage();
   const number = (value: number) => formatPoints(value, locale, 0);
   const grown = grownTools(data.tools, RANKED);
   const peakGrowth = Math.max(0, ...grown.map((row) => row.calls - row.previousCalls));
   const failing = failingTools(data.tools, RANKED);
   const peakCalls = Math.max(0, ...data.tools.map((row) => row.calls));
+  const shown = pageOf(data.tools, page);
   const label = (row: ToolAnalytics['tools'][number]) => (
     <span title={row.tool}>{toolLabelOf(row, t)}</span>
   );
@@ -73,7 +78,7 @@ export function AiToolLists({ data, locale }: { data: ToolAnalytics; locale: str
       </PanelGrid>
       <Panel title={t('analytics.ai.tools.tableTitle')} meta={t('analytics.tools.meta')}>
         <BarList
-          rows={data.tools.map((row) => ({
+          rows={shown.rows.map((row) => ({
             key: `${row.source}:${row.tool}`,
             label: label(row),
             value: number(row.calls),
@@ -87,6 +92,7 @@ export function AiToolLists({ data, locale }: { data: ToolAnalytics; locale: str
                   : undefined,
           }))}
         />
+        <AnalyticsPager page={shown} onPage={setPage} />
       </Panel>
     </>
   );

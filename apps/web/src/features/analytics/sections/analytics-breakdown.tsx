@@ -10,7 +10,10 @@ import { formatPoints, formatTokens, formatUsd, formatWorkTime } from '@oppenhei
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AnalyticsPager } from '../components/analytics-pager';
+import { useAnalyticsPage } from '../hooks/use-analytics-page';
 import { useAnalyticsView } from '../hooks/use-analytics-view';
+import { pageOf } from '../lib/analytics-page';
 import { ANALYTICS_GROUPS, type AnalyticsGroup } from '../lib/analytics-search';
 import { breakdownRows, shareOf } from '../lib/analytics-view';
 
@@ -22,12 +25,14 @@ interface Row extends AnalyticsTotals {
 
 /**
  * Where the range went, by project, task or session: attended time first,
- * then each row's tokens, cost, weekly share and tool calls. A session in two
- * tasks counts in both, so the task rows are not a split of the total.
+ * then each row's tokens, cost, weekly share and tool calls, ten rows to a
+ * page. A session in two tasks counts in both, so the task rows are not a
+ * split of the total.
  */
 export function AnalyticsBreakdown({ data, locale }: { data: Analytics; locale: string }) {
   const { t } = useTranslation();
   const { group, setGroup } = useAnalyticsView();
+  const { page, setPage } = useAnalyticsPage();
   // A refetch that fails is not drawn here: the names it last read stay, and a
   // project it never read reads as unnamed.
   const names = useSuspenseProjects(
@@ -43,6 +48,7 @@ export function AnalyticsBreakdown({ data, locale }: { data: Analytics; locale: 
     ),
   });
   const attended = rows.reduce((sum, row) => sum + row.attendedSeconds, 0);
+  const shown = pageOf(rows, page);
   const detail = (row: Row) =>
     t('analytics.breakdown.detail', {
       tokens: formatTokens(row.tokens, locale),
@@ -75,18 +81,21 @@ export function AnalyticsBreakdown({ data, locale }: { data: Analytics; locale: 
       }
     >
       {rows.length ? (
-        <BarList
-          rows={rows.map((row) => ({
-            key: row.key,
-            label: row.label,
-            value: formatWorkTime(row.attendedSeconds, locale),
-            share: shareOf(row.attendedSeconds, attended),
-            detail:
-              group === 'sessions'
-                ? detail(row)
-                : `${t('analytics.breakdown.sessionCount', { count: row.sessions })} · ${detail(row)}`,
-          }))}
-        />
+        <>
+          <BarList
+            rows={shown.rows.map((row) => ({
+              key: row.key,
+              label: row.label,
+              value: formatWorkTime(row.attendedSeconds, locale),
+              share: shareOf(row.attendedSeconds, attended),
+              detail:
+                group === 'sessions'
+                  ? detail(row)
+                  : `${t('analytics.breakdown.sessionCount', { count: row.sessions })} · ${detail(row)}`,
+            }))}
+          />
+          <AnalyticsPager page={shown} onPage={setPage} />
+        </>
       ) : (
         <p className="m-0 text-sm text-fg-muted">{t('analytics.breakdown.noTasks')}</p>
       )}

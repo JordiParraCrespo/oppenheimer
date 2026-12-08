@@ -620,5 +620,10 @@
   },
   "kpi": {
     "total": "en total"
+  },
+  "pager": {
+    "range": "{{from}}–{{to}} de {{total}}",
+    "previous": "Página anterior",
+    "next": "Página siguiente"
   }
 }
