@@ -22,9 +22,10 @@ const calendar = getRouteApi('/_authenticated/plan/calendar');
 /**
  * Everything the layers that are on put on the view's days — personal
  * events, Google's (each in its account's colour), tasks due and scheduled
- * automation runs, narrowed by the filter row — each layer's failure, and whether a read for
- * a layer that is on is still on its way (a failed read has finished). `over` reads another span than the view's (the
- * rail's month, what comes next).
+ * automation runs, narrowed by the filter row — each shown layer's failure
+ * (a layer switched off cannot block the others), and whether a read for a
+ * layer that is on is still on its way (a failed read has finished). `over`
+ * reads another span than the view's (the rail's month, what comes next).
  */
 export function useCalendarItems(over?: { from: string; to: string }) {
   const { off } = calendar.useSearch();
@@ -53,8 +54,8 @@ export function useCalendarItems(over?: { from: string; to: string }) {
   ];
   return {
     items,
-    eventsError: events.error,
-    googleError: google.error,
+    eventsError: hidden.has('events') ? null : events.error,
+    googleError: hidden.has('google') ? null : google.error,
     tasksError: hidden.has('tasks') ? null : tasks.error,
     automationsError: hidden.has('automations') ? null : automations.error,
     pending:
