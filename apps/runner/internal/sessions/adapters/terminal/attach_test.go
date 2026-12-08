@@ -60,8 +60,15 @@ func newHarnessOn(t *testing.T, port link.Port, sent *linktest.Port, pty *fake.P
 	}); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = pty.Close() })
 	hs := &harness{port: port, sent: sent, pty: pty, terminals: terminals}
+	// A pump waiting on a spent credit window never reads the PTY's end, so
+	// closing the PTY alone would leave its attachment, and its input pump,
+	// running into the next test. Dropping the link stops every one, as it
+	// does on a host.
+	t.Cleanup(func() {
+		_ = pty.Close()
+		hs.dropLink()
+	})
 	hs.h = New(Options{
 		Sessions: svc, Conversations: app.NewConversations(app.ConversationsOptions{Sessions: svc}),
 		Answerer: answerer, Interacted: func(string) { hs.interactions.Add(1) },
@@ -304,12 +311,15 @@ func inputPumps() int {
 // A PTY that ends on its own — the window closed, tmux went — takes its
 // input goroutine with it, not only its table entry.
 func TestAPTYEndingOnItsOwnStopsItsInputPump(t *testing.T) {
+	// An earlier test's cleanup closes its PTY, and that attachment's pump
+	// stops a moment later: counted from a baseline that still held it, this
+	// one's pump would be miscounted. Every earlier pump ends first.
+	waitUntil(t, "the input pumps of earlier tests stopped", func() bool { return inputPumps() == 0 })
 	pty := fake.NewPTY(false)
 	hs := newHarness(t, pty, nil, nil)
-	before := inputPumps()
 	hs.attached(t, false)
-	if running := inputPumps(); running != before+1 {
-		t.Fatalf("%d input pumps after the attach, want %d", running, before+1)
+	if running := inputPumps(); running != 1 {
+		t.Fatalf("%d input pumps after the attach, want 1", running)
 	}
 
 	_ = pty.Close() // Read now returns EOF: the PTY ended, not the host.
@@ -317,7 +327,7 @@ func TestAPTYEndingOnItsOwnStopsItsInputPump(t *testing.T) {
 		return c.AttachmentID == attachmentUnderTest && c.Reason == "pty closed"
 	})
 
-	waitUntil(t, "the input pump of an attachment whose PTY ended stopped", func() bool { return inputPumps() == before })
+	waitUntil(t, "the input pump of an attachment whose PTY ended stopped", func() bool { return inputPumps() == 0 })
 }
 
 // waitFramedBytes waits until the link has carried exactly n PTY bytes.
