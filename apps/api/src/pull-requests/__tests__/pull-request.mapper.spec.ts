@@ -98,6 +98,35 @@ describe('a pull request read in part', () => {
     expect(unread.lanes.every((lane) => lane.value === 0)).toBe(true);
   });
 
+  it('puts every pull request of a zoned today in its one bar, so the bar is the figure', () => {
+    // 18:00 on Dec 5 in Los Angeles; both merged that local day, one before UTC midnight.
+    const now = new Date('2026-12-06T02:00:00Z');
+    const pull = (number: number, mergedAt: string) => ({
+      ...snapshot([]).pull,
+      number,
+      nodeId: `PR_${number}`,
+      htmlUrl: `https://github.com/acme/xrp/pull/${number}`,
+      createdAt: mergedAt,
+      mergedAt,
+      closedAt: mergedAt,
+    });
+    const counted = [pull(1, '2026-12-05T20:00:00Z'), pull(2, '2026-12-06T01:00:00Z')];
+    const read = mapper.toAnalytics({
+      range: 'today',
+      window: analyticsWindow('today', now, 'America/Los_Angeles'),
+      open: [],
+      closed: [],
+      counted,
+      viewerLogin: 'ana',
+      now,
+      complete: true,
+      unreadable: [],
+    });
+    expect(read.merged.value).toBe(2);
+    expect(read.created.value).toBe(2);
+    expect(read.days).toEqual([{ date: '2026-12-05', created: 2, merged: 2 }]);
+  });
+
   it('holds a pull request whose checks GitHub would not show: it is never ready to merge', () => {
     const row = mapper.toRow(
       {

@@ -1,4 +1,4 @@
-import { EmptyState } from '@oppenheimer/design-system-web';
+import { EmptyState, PageHeaderMeta, PageHeaderSep } from '@oppenheimer/design-system-web';
 import { ChartColumn } from '@oppenheimer/design-system-web/icons';
 import { useSuspenseAnalytics } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, formatCalendarDay, useLocale } from '@oppenheimer/frontend-web';
@@ -8,11 +8,11 @@ import { AnalyticsCharts } from '../components/analytics-charts';
 import { AnalyticsHero } from '../components/analytics-hero';
 import { AnalyticsModels } from '../components/analytics-models';
 import { AnalyticsTools } from '../components/analytics-tools';
+import { useAnalyticsProjectLabel } from '../hooks/use-analytics-project-label';
 import { useAnalyticsQuery } from '../hooks/use-analytics-query';
 import { measuredAnything } from '../lib/analytics-view';
 import { AnalyticsActivity } from './analytics-activity';
 import { AnalyticsBreakdown } from './analytics-breakdown';
-import { AnalyticsHeader } from './analytics-header';
 
 /**
  * Analytics for the range: the headline figures, the last year's activity,
@@ -28,6 +28,7 @@ export function AnalyticsOverview() {
   const locale = useLocale();
   const query = useDeferredValue(useAnalyticsQuery());
   const { data, error } = useSuspenseAnalytics(query);
+  const inProject = useAnalyticsProjectLabel(query.projectId);
   const measured = measuredAnything(data);
   const from = formatCalendarDay(data.from, locale);
   const meta =
@@ -41,7 +42,15 @@ export function AnalyticsOverview() {
 
   return (
     <>
-      <AnalyticsHeader meta={<span className="figures">{meta}</span>} />
+      <PageHeaderMeta indent={false}>
+        {inProject ? (
+          <>
+            <span className="text-fg">{inProject}</span>
+            <PageHeaderSep />
+          </>
+        ) : null}
+        <span className="figures">{meta}</span>
+      </PageHeaderMeta>
       <ErrorAlert error={error} fallback={t('analytics.loadFailed')} />
       {measured ? (
         <AnalyticsHero data={data} locale={locale} />
@@ -51,8 +60,17 @@ export function AnalyticsOverview() {
             <EmptyState.Media variant="icon">
               <ChartColumn />
             </EmptyState.Media>
-            <EmptyState.Title>{t('analytics.empty.title')}</EmptyState.Title>
-            <EmptyState.Description>{t('analytics.empty.description')}</EmptyState.Description>
+            {/* Empty by the filter is not empty: it says what narrowed it and the way out. */}
+            <EmptyState.Title>
+              {t(query.projectId ? 'analytics.project.emptyTitle' : 'analytics.empty.title')}
+            </EmptyState.Title>
+            <EmptyState.Description>
+              {t(
+                query.projectId
+                  ? 'analytics.project.emptyDescription'
+                  : 'analytics.empty.description',
+              )}
+            </EmptyState.Description>
           </EmptyState.Header>
         </EmptyState>
       )}

@@ -55,6 +55,7 @@ recording), and add a `pnpm eval:<name>` script.
 | Getting started, a new bot's first reply | `pnpm eval:bot-first-chat` |
 | Product lookup: `product_lookup`, `web/tools-product-lookup.md`, `bot-product-lookup.policy.ts` | `pnpm eval:bot-product-lookup` |
 | Reactions: `react`, the reaction line of how a turn goes | `pnpm eval:bot-react` |
+| Chat effects: `play_effect`, `core/tools-effects` | `pnpm eval:bot-effect` |
 | Artifacts: `publish_artifact`, `share_artifact`, `unshare_artifact`, `core/tools-artifacts` | `pnpm eval:bot-artifacts` |
 | Earlier images: `view_image`, the history's image notes (`core/turn-images`, `core/tools-images`), and images sent to another bot (`image_ids`, `bots/tools.peer-message-image-ids`) | `pnpm eval:bot-earlier-image` |
 | Research on the web: `web_fetch` and its `find`, `web/system`, `web/tools`, `web-page-find.policy.ts`, `web-page-text.policy.ts` | `pnpm eval:bot-web-research` (and `--baseline` to compare) |

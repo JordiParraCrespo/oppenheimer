@@ -12,6 +12,7 @@ import {
   goalKeyPrefix,
   goalPauseLine,
 } from '../domain/bot-goal.policy';
+import { goalEndingOf } from '../domain/bot-ledger.policy';
 import type { BotStreamPort } from '../infrastructure/bot-stream.port';
 import { BotModelAccessResolver } from './bot-model-access.resolver';
 import { BotOwnerScopeResolver } from './bot-owner-scope.resolver';
@@ -56,7 +57,7 @@ export class BotGoalResolver {
     correlationId: string | null,
   ): Promise<boolean> {
     const line = ending ? goalEndLine(goal, ending.activity, ending.reason) : null;
-    if (!(await this.goals.end(goal, line))) return false;
+    if (!(await this.goals.end(goal, goalEndingOf(ending?.activity ?? null), line))) return false;
     if (line) {
       await this.stream.publish(goal.botId, { type: 'message', turnId: null, messageId: line.id });
     }

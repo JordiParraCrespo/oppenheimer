@@ -20626,6 +20626,103 @@
         ]
       }
     },
+    "/api/v1/plan/analytics": {
+      "get": {
+        "description": "Tasks completed and created, cycle time (median and p75), reopened, blocked, on time, done by agents and cost per completed task; throughput per day by who completed it; the median wait in To do, Doing and Review per week; open milestones with their projected finish; the To do list as planned per day; and the same by project and milestone. From `from` to `to` (included, at most 90 days) in `timeZone`, for the workspace or one project.",
+        "operationId": "findWorkAnalytics",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-07",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-11-08",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkAnalyticsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Analytics’ Work tab for a range",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
     "/api/v1/analytics": {
       "get": {
         "description": "Your open and attended time on sessions, the agents’ tokens and their cost at API prices, the plan’s share, models and tools, by day from `from` to `to` (included, at most 366 days) in `timeZone`, for the workspace or one project, by session, project and task. With `compare=true`, also the totals of the range of the same length before it.",
@@ -20730,6 +20827,103 @@
           }
         ],
         "summary": "Analytics for a range",
+        "tags": [
+          "Analytics"
+        ]
+      }
+    },
+    "/api/v1/analytics/sessions": {
+      "get": {
+        "description": "What the sessions did from `from` to `to` (included, at most 90 days) in `timeZone`, for the workspace or one project: the agents’ working, waiting-on-you and idle time per day from their observed states, how long you took to answer a blocked agent (median and p75, per day, and the slowest hour), starts by origin and agent with the failed ones, restarts, where they ran, the pull requests they followed, and each session, project and task with your attended time and its cost at API prices. Reads at most 500 sessions, the most recently active, and says so.",
+        "operationId": "findSessionAnalytics",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-04",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-11-05",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionAnalyticsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Session analytics for a range",
         "tags": [
           "Analytics"
         ]
@@ -23772,9 +23966,29 @@
     },
     "/api/v1/pulls/analytics": {
       "get": {
-        "description": "The watched repositories over a week, a month or a quarter against the period before: created and merged per day, what you reviewed, median waits for review (sessions and people apart) and to merge, the lane mix, and what holds the open pull requests now.",
+        "description": "The watched repositories (or those of one project) over a day, a week, a month or a quarter against the period before: created and merged per day, what you reviewed, median waits for review (sessions and people apart) and to merge, the lane mix, and what holds the open pull requests now.",
         "operationId": "findPullRequestAnalytics",
         "parameters": [
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "description": "Only the watched repositories this project holds. A project the caller cannot see (missing, archived, another workspace’s) is `PROJECTS_001`.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "required": false,
+            "in": "query",
+            "description": "The reader’s IANA zone, default `UTC`: `today` runs from its midnight to now, against the whole day before, and is drawn as that one local day.",
+            "schema": {
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
           {
             "name": "range",
             "required": false,
@@ -23782,6 +23996,7 @@
             "description": "Default `month`",
             "schema": {
               "enum": [
+                "today",
                 "week",
                 "month",
                 "quarter"
@@ -42095,6 +42310,392 @@
           "tokensMeasured"
         ]
       },
+      "WorkDurationDto": {
+        "type": "object",
+        "properties": {
+          "medianHours": {
+            "type": "number",
+            "nullable": true
+          },
+          "p75Hours": {
+            "type": "number",
+            "nullable": true
+          },
+          "count": {
+            "type": "number",
+            "description": "How many durations the figures are of."
+          }
+        },
+        "required": [
+          "count"
+        ]
+      },
+      "WorkOnTimeDto": {
+        "type": "object",
+        "properties": {
+          "onTime": {
+            "type": "number",
+            "description": "Completed on or before the due date they had then."
+          },
+          "withDueDate": {
+            "type": "number",
+            "description": "Completed tasks that had a due date."
+          }
+        },
+        "required": [
+          "onTime",
+          "withDueDate"
+        ]
+      },
+      "WorkCostPerCompletedDto": {
+        "type": "object",
+        "properties": {
+          "costUsd": {
+            "type": "number",
+            "nullable": true,
+            "description": "The range’s cost at API prices of the sessions on the tasks it completed, per task completed."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "none_completed",
+              "not_measured",
+              "no_price"
+            ],
+            "description": "Why there is no figure: nothing completed, no session on them reported tokens, or none of their models has a price."
+          }
+        }
+      },
+      "WorkTilesDto": {
+        "type": "object",
+        "properties": {
+          "completed": {
+            "type": "number"
+          },
+          "created": {
+            "type": "number"
+          },
+          "cycleTime": {
+            "description": "From creation to completion.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkDurationDto"
+              }
+            ]
+          },
+          "reopened": {
+            "type": "number"
+          },
+          "blockedNow": {
+            "type": "number",
+            "description": "Open tasks blocked now, whatever the range."
+          },
+          "onTime": {
+            "$ref": "#/components/schemas/WorkOnTimeDto"
+          },
+          "doneByAgents": {
+            "type": "number",
+            "description": "Completions an agent made."
+          },
+          "costPerCompleted": {
+            "$ref": "#/components/schemas/WorkCostPerCompletedDto"
+          }
+        },
+        "required": [
+          "completed",
+          "created",
+          "cycleTime",
+          "reopened",
+          "blockedNow",
+          "onTime",
+          "doneByAgents",
+          "costPerCompleted"
+        ]
+      },
+      "WorkStageWeekDto": {
+        "type": "object",
+        "properties": {
+          "weekStart": {
+            "type": "string",
+            "description": "The Monday the week starts on, `YYYY-MM-DD`."
+          },
+          "todo": {
+            "type": "number",
+            "nullable": true,
+            "description": "Median hours in To do of the tasks that left it that week."
+          },
+          "doing": {
+            "type": "number",
+            "nullable": true
+          },
+          "review": {
+            "type": "number",
+            "nullable": true
+          },
+          "moves": {
+            "type": "number",
+            "description": "How many moves out of a column the week’s medians are of."
+          }
+        },
+        "required": [
+          "weekStart",
+          "moves"
+        ]
+      },
+      "WorkMilestoneDto": {
+        "type": "object",
+        "properties": {
+          "milestoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "done": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "targetDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "projectedDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "description": "When it reaches 100% at the last four weeks’ pace; null with no pace."
+          },
+          "late": {
+            "type": "boolean",
+            "description": "Projected past its target, or its target passed with work left."
+          },
+          "pacePerWeek": {
+            "type": "number",
+            "description": "Tasks completed per week over the last four weeks."
+          }
+        },
+        "required": [
+          "milestoneId",
+          "name",
+          "projectId",
+          "done",
+          "total",
+          "late",
+          "pacePerWeek"
+        ]
+      },
+      "WorkTodoDayDto": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "planned": {
+            "type": "number",
+            "nullable": true,
+            "description": "Tasks planned for the day or due that day; null before TODO days were logged."
+          },
+          "done": {
+            "type": "number",
+            "nullable": true,
+            "description": "Of those, done that day."
+          }
+        },
+        "required": [
+          "day"
+        ]
+      },
+      "WorkRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The project’s or the milestone’s id."
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "A milestone’s name; null for a project, and for a milestone since deleted."
+          },
+          "projectId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "A milestone’s project; null for a project row."
+          },
+          "completed": {
+            "type": "number"
+          },
+          "cycleTime": {
+            "$ref": "#/components/schemas/WorkDurationDto"
+          },
+          "reopened": {
+            "type": "number"
+          },
+          "slipped": {
+            "type": "number",
+            "description": "Due dates moved later or off, and milestone targets moved."
+          },
+          "attendedSeconds": {
+            "type": "number",
+            "description": "Your attended time on its sessions over the range, in seconds."
+          },
+          "tokens": {
+            "type": "number",
+            "description": "Its sessions’ tokens over the range."
+          },
+          "costUsd": {
+            "type": "number",
+            "nullable": true,
+            "description": "Its sessions’ cost at API prices; null when no tokens had a price."
+          },
+          "costPerCompletedUsd": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "completed",
+          "cycleTime",
+          "reopened",
+          "slipped",
+          "attendedSeconds",
+          "tokens"
+        ]
+      },
+      "WorkAnalyticsResponseDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Europe/Madrid"
+          },
+          "projectId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "days": {
+            "description": "Every day of the range, oldest first.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "weeks": {
+            "description": "The Mondays of the weeks the range touches.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "More tasks qualified than one read follows; the figures are of the first ones only."
+          },
+          "tiles": {
+            "$ref": "#/components/schemas/WorkTilesDto"
+          },
+          "createdByDay": {
+            "description": "Per day, in the order of `days`.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "completedByPersonByDay": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "completedByAgentByDay": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "stages": {
+            "description": "Per week, in the order of `weeks`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkStageWeekDto"
+            }
+          },
+          "milestones": {
+            "description": "Open milestones, late ones first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkMilestoneDto"
+            }
+          },
+          "milestonesTruncated": {
+            "type": "boolean"
+          },
+          "todoMeasuredFrom": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "description": "The first day TODO days were logged in the workspace; null for none yet."
+          },
+          "todo": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkTodoDayDto"
+            }
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkRowDto"
+            }
+          },
+          "milestoneRows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkRowDto"
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "timeZone",
+          "days",
+          "weeks",
+          "truncated",
+          "tiles",
+          "createdByDay",
+          "completedByPersonByDay",
+          "completedByAgentByDay",
+          "stages",
+          "milestones",
+          "milestonesTruncated",
+          "todo",
+          "projects",
+          "milestoneRows"
+        ]
+      },
       "AnalyticsTotalsDto": {
         "type": "object",
         "properties": {
@@ -42568,6 +43169,557 @@
           "tools",
           "sessions",
           "sessionsTruncated",
+          "projects",
+          "tasks"
+        ]
+      },
+      "SessionAnalyticsTotalsDto": {
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "type": "number",
+            "description": "Sessions that lived in the range: requested in it, active in it, or still running through it."
+          },
+          "started": {
+            "type": "number",
+            "description": "Sessions requested in the range."
+          },
+          "failedStarts": {
+            "type": "number",
+            "description": "Starts that failed before the agent ran."
+          },
+          "restarts": {
+            "type": "number",
+            "description": "Times an agent was started again in the same session (`session.restarted`)."
+          },
+          "measuredSessions": {
+            "type": "number",
+            "description": "Sessions whose agent reported a state in the range; the time figures cover these."
+          },
+          "workingSeconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "Seconds the agents were working; null when no agent reported a state."
+          },
+          "blockedSeconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "Seconds the agents were blocked on you: a question or a permission."
+          },
+          "idleSeconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "Seconds the agents sat at their prompt, idle or done."
+          },
+          "answers": {
+            "type": "number",
+            "description": "Waits that began in the range and ended with the agent working again."
+          },
+          "answerMedianSeconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "Median seconds from an agent becoming blocked to it working again."
+          },
+          "answerP75Seconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "The 75th percentile of the same."
+          },
+          "sessionsPerTask": {
+            "type": "number",
+            "nullable": true,
+            "description": "Sessions per task, over the tasks holding any of these sessions; null when none does."
+          },
+          "tasks": {
+            "type": "number",
+            "description": "Tasks holding any of these sessions."
+          },
+          "pullsFollowed": {
+            "type": "number",
+            "description": "Distinct pull requests the agents began following in the range (`pull.watched`)."
+          }
+        },
+        "required": [
+          "sessions",
+          "started",
+          "failedStarts",
+          "restarts",
+          "measuredSessions",
+          "answers",
+          "tasks",
+          "pullsFollowed"
+        ]
+      },
+      "SessionWaitingDayDto": {
+        "type": "object",
+        "properties": {
+          "medianSeconds": {
+            "type": "number",
+            "nullable": true
+          },
+          "p75Seconds": {
+            "type": "number",
+            "nullable": true
+          },
+          "answers": {
+            "type": "number",
+            "description": "Answered waits that began that day."
+          }
+        },
+        "required": [
+          "answers"
+        ]
+      },
+      "SessionSlowestHourDto": {
+        "type": "object",
+        "properties": {
+          "hour": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 23,
+            "description": "The clock hour the waits began in, in `timeZone`."
+          },
+          "medianSeconds": {
+            "type": "number"
+          },
+          "answers": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "hour",
+          "medianSeconds",
+          "answers"
+        ]
+      },
+      "SessionStartsByDayDto": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "description": "Started by you.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "automation": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "review": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "bot": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "failed": {
+            "description": "Starts that failed, by the day they failed.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "person",
+          "automation",
+          "review",
+          "bot",
+          "failed"
+        ]
+      },
+      "SessionAgentStartsDto": {
+        "type": "object",
+        "properties": {
+          "agent": {
+            "type": "string",
+            "example": "claude-code"
+          },
+          "started": {
+            "type": "number"
+          },
+          "failed": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "agent",
+          "started",
+          "failed"
+        ]
+      },
+      "SessionPlaceCountDto": {
+        "type": "object",
+        "properties": {
+          "place": {
+            "type": "string",
+            "enum": [
+              "worktree",
+              "folder",
+              "cloud"
+            ]
+          },
+          "sessions": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "place",
+          "sessions"
+        ]
+      },
+      "SessionHostCountDto": {
+        "type": "object",
+        "properties": {
+          "hostId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sessions": {
+            "type": "number"
+          },
+          "workingSeconds": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "hostId",
+          "sessions",
+          "workingSeconds"
+        ]
+      },
+      "SessionAnalyticsSessionDto": {
+        "type": "object",
+        "properties": {
+          "durationSeconds": {
+            "type": "number",
+            "description": "Seconds of the range from the request (or the range’s start) to the close, the range’s end or now."
+          },
+          "workingSeconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null when not measured."
+          },
+          "blockedSeconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null when not measured."
+          },
+          "restarts": {
+            "type": "number"
+          },
+          "pullsFollowed": {
+            "type": "number"
+          },
+          "attendedSeconds": {
+            "type": "number",
+            "description": "Your attended seconds on it."
+          },
+          "costUsd": {
+            "type": "number",
+            "nullable": true,
+            "description": "At API list prices, US dollars; null when no tokens were reported or none has a price."
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hostId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "agent": {
+            "type": "string",
+            "example": "claude-code"
+          },
+          "place": {
+            "type": "string",
+            "enum": [
+              "worktree",
+              "folder",
+              "cloud"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "person",
+              "automation",
+              "review",
+              "bot"
+            ]
+          },
+          "taskIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "failedStarts": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "durationSeconds",
+          "restarts",
+          "pullsFollowed",
+          "attendedSeconds",
+          "sessionId",
+          "name",
+          "projectId",
+          "agent",
+          "place",
+          "origin",
+          "taskIds",
+          "failedStarts"
+        ]
+      },
+      "SessionAnalyticsProjectDto": {
+        "type": "object",
+        "properties": {
+          "durationSeconds": {
+            "type": "number",
+            "description": "Seconds of the range from the request (or the range’s start) to the close, the range’s end or now."
+          },
+          "workingSeconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null when not measured."
+          },
+          "blockedSeconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null when not measured."
+          },
+          "restarts": {
+            "type": "number"
+          },
+          "pullsFollowed": {
+            "type": "number"
+          },
+          "attendedSeconds": {
+            "type": "number",
+            "description": "Your attended seconds on it."
+          },
+          "costUsd": {
+            "type": "number",
+            "nullable": true,
+            "description": "At API list prices, US dollars; null when no tokens were reported or none has a price."
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sessions": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "durationSeconds",
+          "restarts",
+          "pullsFollowed",
+          "attendedSeconds",
+          "projectId",
+          "sessions"
+        ]
+      },
+      "SessionAnalyticsTaskDto": {
+        "type": "object",
+        "properties": {
+          "durationSeconds": {
+            "type": "number",
+            "description": "Seconds of the range from the request (or the range’s start) to the close, the range’s end or now."
+          },
+          "workingSeconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null when not measured."
+          },
+          "blockedSeconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null when not measured."
+          },
+          "restarts": {
+            "type": "number"
+          },
+          "pullsFollowed": {
+            "type": "number"
+          },
+          "attendedSeconds": {
+            "type": "number",
+            "description": "Your attended seconds on it."
+          },
+          "costUsd": {
+            "type": "number",
+            "nullable": true,
+            "description": "At API list prices, US dollars; null when no tokens were reported or none has a price."
+          },
+          "taskId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sessions": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "durationSeconds",
+          "restarts",
+          "pullsFollowed",
+          "attendedSeconds",
+          "taskId",
+          "title",
+          "sessions"
+        ]
+      },
+      "SessionAnalyticsResponseDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "days": {
+            "description": "Every day of the range, `YYYY-MM-DD`; every `…ByDay` follows it.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "More sessions lived in the range than one read takes; the figures cover the most recently active."
+          },
+          "totals": {
+            "$ref": "#/components/schemas/SessionAnalyticsTotalsDto"
+          },
+          "workingByDay": {
+            "description": "Seconds working per day.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "blockedByDay": {
+            "description": "Seconds blocked on you per day.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "idleByDay": {
+            "description": "Seconds at the prompt per day.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "waitingByDay": {
+            "description": "Answer times of the waits that began each day.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionWaitingDayDto"
+            }
+          },
+          "slowestHour": {
+            "nullable": true,
+            "description": "Null with too few answers in any hour.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SessionSlowestHourDto"
+              }
+            ]
+          },
+          "startsByDay": {
+            "$ref": "#/components/schemas/SessionStartsByDayDto"
+          },
+          "agents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionAgentStartsDto"
+            }
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionPlaceCountDto"
+            }
+          },
+          "hosts": {
+            "description": "Cloud sessions run on no host and are not here.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionHostCountDto"
+            }
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionAnalyticsSessionDto"
+            }
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionAnalyticsProjectDto"
+            }
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionAnalyticsTaskDto"
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "timeZone",
+          "days",
+          "truncated",
+          "totals",
+          "workingByDay",
+          "blockedByDay",
+          "idleByDay",
+          "waitingByDay",
+          "startsByDay",
+          "agents",
+          "places",
+          "hosts",
+          "sessions",
           "projects",
           "tasks"
         ]
@@ -44147,12 +45299,303 @@
           "value"
         ]
       },
+      "PullRequestAnalyticsProjectDto": {
+        "type": "object",
+        "properties": {
+          "repositories": {
+            "type": "number",
+            "description": "The repositories the project holds."
+          },
+          "watched": {
+            "type": "number",
+            "description": "Of those, the ones the caller watches: the only ones counted. Zero answers an empty period."
+          }
+        },
+        "required": [
+          "repositories",
+          "watched"
+        ]
+      },
+      "AnalyticsCiCheckDto": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "type": "string",
+            "example": "unit"
+          },
+          "diagnosed": {
+            "type": "number"
+          },
+          "flaky": {
+            "type": "number",
+            "description": "Of those, the ones diagnosed as a flake."
+          }
+        },
+        "required": [
+          "check",
+          "diagnosed",
+          "flaky"
+        ]
+      },
+      "AnalyticsCiRelationDto": {
+        "type": "object",
+        "properties": {
+          "relation": {
+            "type": "string",
+            "enum": [
+              "this_change",
+              "unrelated",
+              "unclear"
+            ]
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "relation",
+          "value"
+        ]
+      },
+      "AnalyticsCiFindingDto": {
+        "type": "object",
+        "properties": {
+          "installationId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The installation that reaches the repository; null for one only a token opens."
+          },
+          "githubRepoId": {
+            "type": "number"
+          },
+          "repository": {
+            "type": "string",
+            "example": "acme-labs/xrp-mobile"
+          },
+          "number": {
+            "type": "number"
+          },
+          "check": {
+            "type": "string",
+            "example": "unit"
+          },
+          "rootCause": {
+            "type": "string",
+            "description": "Why it failed, in a sentence or two."
+          },
+          "flake": {
+            "type": "string",
+            "enum": [
+              "flake",
+              "real",
+              "unsure"
+            ]
+          },
+          "relation": {
+            "type": "string",
+            "enum": [
+              "this_change",
+              "unrelated",
+              "unclear"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "installationId",
+          "githubRepoId",
+          "repository",
+          "number",
+          "check",
+          "rootCause",
+          "flake",
+          "relation",
+          "createdAt"
+        ]
+      },
+      "AnalyticsCiDto": {
+        "type": "object",
+        "properties": {
+          "diagnosed": {
+            "type": "number",
+            "description": "Diagnoses first made in the period."
+          },
+          "flaky": {
+            "type": "number",
+            "description": "Of those, the ones diagnosed as a flake."
+          },
+          "flakyShare": {
+            "type": "number",
+            "nullable": true,
+            "description": "Flaky over diagnosed, 0 to 1; null when nothing was diagnosed."
+          },
+          "checks": {
+            "description": "The most diagnosed checks first, at most eight.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsCiCheckDto"
+            }
+          },
+          "checkCount": {
+            "type": "number",
+            "description": "How many checks were diagnosed in all."
+          },
+          "relations": {
+            "description": "Whether the change caused them: every relation, zero included.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsCiRelationDto"
+            }
+          },
+          "latest": {
+            "description": "The newest ten, with their causes.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsCiFindingDto"
+            }
+          }
+        },
+        "required": [
+          "diagnosed",
+          "flaky",
+          "checks",
+          "checkCount",
+          "relations",
+          "latest"
+        ]
+      },
+      "AnalyticsAgentFunnelDto": {
+        "type": "object",
+        "properties": {
+          "followed": {
+            "type": "number",
+            "description": "Pull requests a session asked to follow in the period."
+          },
+          "merged": {
+            "type": "number"
+          },
+          "closed": {
+            "type": "number",
+            "description": "Closed without merging."
+          },
+          "notClosed": {
+            "type": "number",
+            "description": "Not among the closed pull requests read: open, or past what a capped read took (`complete`)."
+          },
+          "mergedShare": {
+            "type": "number",
+            "nullable": true,
+            "description": "Merged over followed, 0 to 1; null when no session followed one."
+          }
+        },
+        "required": [
+          "followed",
+          "merged",
+          "closed",
+          "notClosed"
+        ]
+      },
+      "AnalyticsReviewSessionDto": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "installationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "githubRepoId": {
+            "type": "number"
+          },
+          "number": {
+            "type": "number"
+          },
+          "repository": {
+            "type": "string",
+            "example": "acme-labs/xrp-mobile",
+            "description": "As it was when it started."
+          },
+          "title": {
+            "type": "string",
+            "description": "The pull request’s title when it started."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "hours": {
+            "type": "number",
+            "nullable": true,
+            "description": "Hours to its first stop or close; null while it has neither."
+          }
+        },
+        "required": [
+          "sessionId",
+          "installationId",
+          "githubRepoId",
+          "number",
+          "repository",
+          "title",
+          "createdAt"
+        ]
+      },
+      "AnalyticsReviewSessionsDto": {
+        "type": "object",
+        "properties": {
+          "started": {
+            "type": "number",
+            "description": "Review sessions started in the period."
+          },
+          "finished": {
+            "type": "number",
+            "description": "Of those, the ones that stopped or closed: the ones measured."
+          },
+          "open": {
+            "type": "number",
+            "description": "Still open: counted, never measured."
+          },
+          "medianHours": {
+            "type": "number",
+            "nullable": true,
+            "description": "In hours."
+          },
+          "p75Hours": {
+            "type": "number",
+            "nullable": true,
+            "description": "In hours."
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "False when more started than one read takes; the figures count the newest."
+          },
+          "latest": {
+            "description": "The newest ten.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsReviewSessionDto"
+            }
+          }
+        },
+        "required": [
+          "started",
+          "finished",
+          "open",
+          "complete",
+          "latest"
+        ]
+      },
       "PullRequestAnalyticsResponseDto": {
         "type": "object",
         "properties": {
           "range": {
             "type": "string",
             "enum": [
+              "today",
               "week",
               "month",
               "quarter"
@@ -44249,6 +45692,25 @@
             "items": {
               "$ref": "#/components/schemas/UnreadableRepositoryDto"
             }
+          },
+          "project": {
+            "nullable": true,
+            "description": "Set when `projectId` narrowed the read; null for every watched repository.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PullRequestAnalyticsProjectDto"
+              }
+            ]
+          },
+          "ci": {
+            "$ref": "#/components/schemas/AnalyticsCiDto"
+          },
+          "agentFunnel": {
+            "$ref": "#/components/schemas/AnalyticsAgentFunnelDto"
+          },
+          "reviewSessions": {
+            "$ref": "#/components/schemas/AnalyticsReviewSessionsDto"
           }
         },
         "required": [
@@ -44267,7 +45729,10 @@
           "lanes",
           "waiting",
           "complete",
-          "unreadable"
+          "unreadable",
+          "ci",
+          "agentFunnel",
+          "reviewSessions"
         ]
       },
       "WatchedRepositoryDto": {

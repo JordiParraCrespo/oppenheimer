@@ -15,11 +15,7 @@ export function WatchedRepositoriesSettingsScreen() {
   const { t } = useTranslation();
   return (
     <>
-      <SettingsTitle
-        title={t('settings.repositories.title')}
-        description={t('settings.repositories.description')}
-        action={<WatchRepositorySearch />}
-      />
+      <SettingsTitle title={t('settings.repositories.title')} action={<WatchRepositorySearch />} />
       <QueryState>
         <QueryState.Pending>
           <WatchedRepositoriesSkeleton />

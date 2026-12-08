@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import type { BotGoalEnding } from '@oppenheimer/shared';
 import { DataSource, type EntityManager, type Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
 import { BotGoalMapper } from '../bot-goal.mapper';
@@ -11,6 +12,7 @@ import type { BotMessageEntity } from '../domain/bot-message.entity';
 import type { BotRateLimit } from '../domain/bot-rate-limit.policy';
 import { BotGoalOrmEntity } from './bot-goal.orm-entity';
 import type { BotGoalRepositoryPort, GoalTurnSpend } from './bot-goal.repository.port';
+import { endGoalWithin } from './bot-ledger.repository';
 import { insertMessageWithin } from './bot-message.repository';
 
 @Injectable()
@@ -99,13 +101,9 @@ export class BotGoalRepository
     return result.affected === 1;
   }
 
-  end(goal: BotGoalEntity, line: BotMessageEntity | null): Promise<boolean> {
+  end(goal: BotGoalEntity, ending: BotGoalEnding, line: BotMessageEntity | null): Promise<boolean> {
     return this.dataSource.transaction(async (manager) => {
-      const result = await manager.delete(BotGoalOrmEntity, {
-        id: goal.id,
-        organizationId: goal.organizationId,
-      });
-      if (result.affected !== 1) return false;
+      if (!(await endGoalWithin(manager, goal, ending))) return false;
       if (line) await insertMessageWithin(manager, this.messages, line);
       return true;
     });
@@ -128,7 +126,8 @@ export async function setGoalWithin(
     where: { organizationId: goal.organizationId, botId: goal.botId },
     lock: { mode: 'pessimistic_write' },
   });
-  if (previous) await manager.delete(BotGoalOrmEntity, { id: previous.id });
+  // The goal it replaces ends here, and the ledger says so: nothing else will.
+  if (previous) await endGoalWithin(manager, previous, 'replaced');
   await manager.insert(BotGoalOrmEntity, mapper.toPersistence(goal));
   return previous ? mapper.toDomain(previous) : null;
 }

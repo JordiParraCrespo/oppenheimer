@@ -52,12 +52,12 @@ const WAITS: LinePoint[] = Array.from({ length: 15 }, (_, i) => ({
 const hours = (h: number) => `${Math.floor(h)}h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}m`;
 
 /**
- * The review month: the range, created against merged per day with their
+ * The GitHub tab of Analytics over 30 days: the range, created against merged per day with their
  * headline figures, three tiles, the median wait for agent sessions and
  * for people, the lane mix and why pull requests waited.
  */
 export function PullRequestAnalyticsDemo() {
-  const [range, setRange] = React.useState('month');
+  const [range, setRange] = React.useState('d30');
   const [mode, setMode] = React.useState('both');
   const shown = mode === 'both' ? SERIES : SERIES.filter((s) => s.key === mode);
   return (
@@ -65,13 +65,13 @@ export function PullRequestAnalyticsDemo() {
       <PageHeader>
         <PageHeaderRow
           size="display"
-          title="Your review month"
+          title="Analytics"
           actions={
             <SegmentedControl size="md" value={range} onValueChange={setRange} aria-label="Range">
-              <SegmentedControlItem value="week">Week</SegmentedControlItem>
-              <SegmentedControlItem value="month">Month</SegmentedControlItem>
-              <SegmentedControlItem value="quarter">Quarter</SegmentedControlItem>
-              <SegmentedControlItem value="custom">Custom</SegmentedControlItem>
+              <SegmentedControlItem value="today">Today</SegmentedControlItem>
+              <SegmentedControlItem value="d7">7 days</SegmentedControlItem>
+              <SegmentedControlItem value="d30">30 days</SegmentedControlItem>
+              <SegmentedControlItem value="d90">90 days</SegmentedControlItem>
             </SegmentedControl>
           }
         />

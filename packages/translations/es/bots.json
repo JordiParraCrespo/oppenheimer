@@ -551,7 +551,6 @@
     },
     "profile": {
       "title": "Perfil",
-      "subtitle": "Quién es el bot y dónde aparece en la barra lateral.",
       "name": "Nombre",
       "description": "Descripción",
       "descriptionPlaceholder": "Qué hace, en una línea",
@@ -635,7 +634,6 @@
     },
     "instructions": {
       "title": "Instrucciones",
-      "subtitle": "Los dos archivos que el bot lee antes de cada mensaje.",
       "file": "Archivo",
       "soulHint": "Personalidad y tono",
       "instructionsHint": "Reglas que sigue en cada tarea",
@@ -664,7 +662,6 @@
     },
     "memory": {
       "title": "Memoria",
-      "subtitle": "Lo que el bot recuerda entre chats.",
       "learn": "Aprender automáticamente",
       "learnHint": "Guarda lo que aprende en el chat sin preguntar",
       "learnFailed": "No se ha podido cambiar cómo aprende el bot.",
@@ -723,7 +720,6 @@
     },
     "skills": {
       "title": "Habilidades",
-      "subtitle": "Formas guardadas de hacer una tarea. Ejecuta una escribiendo / y su nombre en el chat; el bot usa una por su cuenta cuando una petición encaja.",
       "count_one": "Habilidades · {{count}}",
       "count_other": "Habilidades · {{count}}",
       "count_many": "Habilidades · {{count}}",
@@ -770,7 +766,6 @@
     },
     "routines": {
       "title": "Rutinas",
-      "subtitle": "Trabajo que el bot hace según un horario o cuando pasa algo.",
       "empty": "Las rutinas son tareas que este bot ejecuta según un horario o cuando pasa algo. Pídele en el chat que configure una.",
       "askInChat": "Pedir en el chat",
       "schedule": "Horario · {{when}}",
@@ -870,7 +865,6 @@
     },
     "homeHost": {
       "title": "Máquina principal",
-      "subtitle": "Tu bot siempre se ejecuta en Oppenheimer. Cuando inicia una sesión de código y no has indicado una máquina, la sesión se ejecuta aquí.",
       "machines": "Máquinas",
       "none": "Sin máquina principal",
       "noneHint": "El bot pregunta qué máquina usar cada vez que inicia una sesión.",
@@ -888,7 +882,6 @@
     },
     "permissions": {
       "title": "Permisos",
-      "subtitle": "Lo que el bot hace por su cuenta y lo que te pregunta antes.",
       "loadFailed": "No se pudieron cargar los permisos del bot.",
       "saveFailed": "No se pudo cambiar el permiso.",
       "tools": "Herramientas",
@@ -978,7 +971,6 @@
         "failed": "No se pudo guardar dónde llegan los avisos urgentes."
       },
       "title": "Canales",
-      "subtitle": "Dónde la gente habla con este bot: los chats de WhatsApp que responde, los bots de Telegram en los que responde y su propia app de Slack.",
       "whatsappFailed": "No se pudieron cargar tus números de WhatsApp.",
       "telegramFailed": "No se pudieron cargar tus bots de Telegram.",
       "chatsFailed": "No se pudieron cargar los chats de este número.",

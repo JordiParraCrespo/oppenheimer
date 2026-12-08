@@ -23,8 +23,10 @@ import {
   type TaskMove,
 } from '../modules/tasks/task.entity';
 import type { StartedTaskSession, StartTaskSessionInput } from '../modules/tasks/tasks.repository';
+import type { WorkAnalytics, WorkAnalyticsQuery } from '../modules/tasks/work-analytics';
 import { useConsumerApp } from './context';
 import { useHostListQuery, useHostPresencePoll } from './hosts.queries';
+import { usePollWhile } from './live-poll';
 import { mutation } from './mutation';
 import { useProjectListQuery } from './projects.queries';
 import { sessionsKeys } from './sessions.keys';
@@ -130,6 +132,22 @@ export function useSuspensePlanStats(query: PlanStatsQuery) {
   return useSuspenseQuery<PlanStats>({
     queryKey: tasksKeys.statsOf(query),
     queryFn: () => app.tasks.findStats(query),
+  });
+}
+
+/**
+ * Analytics' Work tab for a range under a Suspense `QueryState`: a project's
+ * when the query names one. Keyed by the range's days, zone and project, so a
+ * range picked twice is answered from the cache, and read again every minute
+ * while it is on screen, since every range ends today.
+ */
+export function useSuspenseWorkAnalytics(query: WorkAnalyticsQuery) {
+  const app = useConsumerApp();
+  const queryKey = tasksKeys.workOf(query);
+  return useSuspenseQuery<WorkAnalytics>({
+    queryKey,
+    queryFn: () => app.tasks.findWorkAnalytics(query),
+    ...usePollWhile('analytics', queryKey, true),
   });
 }
 

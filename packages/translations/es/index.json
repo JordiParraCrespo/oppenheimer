@@ -981,7 +981,8 @@
       },
       "otherModels": "Otros modelos",
       "headlessOnly": "turnos sin terminal",
-      "measuredHeadless": "Medido en los turnos sin terminal"
+      "measuredHeadless": "Medido en los turnos sin terminal",
+      "openWork": "Abrir en Analíticas"
     },
     "unassigned": "Sin asignar",
     "selection": {
@@ -2516,7 +2517,6 @@
       },
       "profile": {
         "title": "Perfil",
-        "subtitle": "Quién es el bot y dónde aparece en la barra lateral.",
         "name": "Nombre",
         "description": "Descripción",
         "descriptionPlaceholder": "Qué hace, en una línea",
@@ -2600,7 +2600,6 @@
       },
       "instructions": {
         "title": "Instrucciones",
-        "subtitle": "Los dos archivos que el bot lee antes de cada mensaje.",
         "file": "Archivo",
         "soulHint": "Personalidad y tono",
         "instructionsHint": "Reglas que sigue en cada tarea",
@@ -2629,7 +2628,6 @@
       },
       "memory": {
         "title": "Memoria",
-        "subtitle": "Lo que el bot recuerda entre chats.",
         "learn": "Aprender automáticamente",
         "learnHint": "Guarda lo que aprende en el chat sin preguntar",
         "learnFailed": "No se ha podido cambiar cómo aprende el bot.",
@@ -2688,7 +2686,6 @@
       },
       "skills": {
         "title": "Habilidades",
-        "subtitle": "Formas guardadas de hacer una tarea. Ejecuta una escribiendo / y su nombre en el chat; el bot usa una por su cuenta cuando una petición encaja.",
         "count_one": "Habilidades · {{count}}",
         "count_other": "Habilidades · {{count}}",
         "count_many": "Habilidades · {{count}}",
@@ -2735,7 +2732,6 @@
       },
       "routines": {
         "title": "Rutinas",
-        "subtitle": "Trabajo que el bot hace según un horario o cuando pasa algo.",
         "empty": "Las rutinas son tareas que este bot ejecuta según un horario o cuando pasa algo. Pídele en el chat que configure una.",
         "askInChat": "Pedir en el chat",
         "schedule": "Horario · {{when}}",
@@ -2835,7 +2831,6 @@
       },
       "homeHost": {
         "title": "Máquina principal",
-        "subtitle": "Tu bot siempre se ejecuta en Oppenheimer. Cuando inicia una sesión de código y no has indicado una máquina, la sesión se ejecuta aquí.",
         "machines": "Máquinas",
         "none": "Sin máquina principal",
         "noneHint": "El bot pregunta qué máquina usar cada vez que inicia una sesión.",
@@ -2853,7 +2848,6 @@
       },
       "permissions": {
         "title": "Permisos",
-        "subtitle": "Lo que el bot hace por su cuenta y lo que te pregunta antes.",
         "loadFailed": "No se pudieron cargar los permisos del bot.",
         "saveFailed": "No se pudo cambiar el permiso.",
         "tools": "Herramientas",
@@ -2943,7 +2937,6 @@
           "failed": "No se pudo guardar dónde llegan los avisos urgentes."
         },
         "title": "Canales",
-        "subtitle": "Dónde la gente habla con este bot: los chats de WhatsApp que responde, los bots de Telegram en los que responde y su propia app de Slack.",
         "whatsappFailed": "No se pudieron cargar tus números de WhatsApp.",
         "telegramFailed": "No se pudieron cargar tus bots de Telegram.",
         "chatsFailed": "No se pudieron cargar los chats de este número.",
@@ -3739,19 +3732,9 @@
       "comments_many": "{{count}} comentarios"
     },
     "analytics": {
-      "title": "Tu {{range}} de revisiones",
-      "ranges": {
-        "week": "Semana",
-        "month": "Mes",
-        "quarter": "Trimestre"
-      },
-      "rangeWord": {
-        "week": "semana",
-        "month": "mes",
-        "quarter": "trimestre"
-      },
-      "compared": "comparado con los {{days}} días anteriores · repositorios seguidos",
-      "rangeLabel": "Periodo",
+      "compared_one": "comparado con el día anterior · repositorios seguidos",
+      "compared_other": "comparado con los {{count}} días anteriores · repositorios seguidos",
+      "compared_many": "comparado con los {{count}} días anteriores · repositorios seguidos",
       "created": "PR creadas",
       "merged": "PR fusionadas",
       "from": "desde {{value}}",
@@ -3763,7 +3746,12 @@
       "waitForReview": "Espera mediana a revisión",
       "timeToMerge": "Tiempo mediano hasta fusionar",
       "waitTitle": "Espera mediana a revisión",
-      "vsPrevious": "frente al {{range}} anterior",
+      "vsPrevious": {
+        "today": "frente al día anterior",
+        "week": "frente a los 7 días anteriores",
+        "month": "frente a los 30 días anteriores",
+        "quarter": "frente a los 90 días anteriores"
+      },
       "agents": "Sesiones de agente",
       "people": "Personas",
       "laneMix": "Mezcla de carriles",
@@ -3774,9 +3762,79 @@
       "nothingWaits": "Ahora mismo nada frena ninguna pull request abierta.",
       "loadFailed": "No se pudo cargar la analítica.",
       "none": "—",
-      "capped": "Calculado con las pull requests cerradas más recientes: en este {{range}} se cerraron más de las que cabe leer de una vez.",
+      "capped": {
+        "today": "Calculado con las pull requests cerradas más recientes: hoy se cerraron más de las que cabe leer de una vez.",
+        "week": "Calculado con las pull requests cerradas más recientes: en estos 7 días se cerraron más de las que cabe leer de una vez.",
+        "month": "Calculado con las pull requests cerradas más recientes: en estos 30 días se cerraron más de las que cabe leer de una vez.",
+        "quarter": "Calculado con las pull requests cerradas más recientes: en estos 90 días se cerraron más de las que cabe leer de una vez."
+      },
       "weekOf": "Semana del {{date}}",
-      "hoverWeek": "Pasa por una semana"
+      "hoverWeek": "Pasa por una semana",
+      "ci": {
+        "title": "Fallos de CI diagnosticados",
+        "meta": "Revisados por ti o por un bot, no cada ejecución en rojo",
+        "diagnosed": "Fallos diagnosticados",
+        "checks_one": "en {{count}} check",
+        "checks_other": "en {{count}} checks",
+        "checks_many": "en {{count}} checks",
+        "noneDiagnosed": "Ninguno en este periodo",
+        "flaky": "Diagnosticados como inestables",
+        "flakyOf": "{{flaky}} de {{diagnosed}} diagnosticados",
+        "flakyUnmeasured": "Nada diagnosticado que medir",
+        "byCheck": "Por check",
+        "checkFlaky_one": "{{count}} inestable",
+        "checkFlaky_other": "{{count}} inestables",
+        "checkFlaky_many": "{{count}} inestables",
+        "moreChecks_one": "Y {{count}} check más",
+        "moreChecks_other": "Y {{count}} checks más",
+        "moreChecks_many": "Y {{count}} checks más",
+        "relations": "Causa",
+        "relationsWord": "Diagnosticados",
+        "relation": {
+          "this_change": "El propio cambio",
+          "unrelated": "Ajena al cambio",
+          "unclear": "Sin aclarar"
+        },
+        "flake": {
+          "flake": "Inestable",
+          "real": "Fallo real",
+          "unsure": "Sin saber si es inestable"
+        },
+        "latest": "Últimos diagnósticos",
+        "empty": "No se diagnosticó ningún check fallido en este periodo. Un diagnóstico se guarda cuando tú o un bot investigáis por qué falló un check en una pull request."
+      },
+      "funnel": {
+        "title": "Pull requests que siguieron tus sesiones",
+        "meta": "Un agente pidió seguirlas",
+        "followed": "Seguidas por sesiones",
+        "followedOutcome": "{{merged}} fusionadas · {{closed}} cerradas sin fusionar",
+        "noneFollowed": "Ninguna sesión siguió una en este periodo",
+        "merged": "Fusionadas",
+        "mergedOf": "de {{count}} seguidas",
+        "mergedAtLeast": "como mínimo, de {{count}} seguidas",
+        "mergedUnmeasured": "Nada seguido que medir",
+        "notClosed_one": "{{count}} sigue abierta o no estaba entre las pull requests cerradas leídas.",
+        "notClosed_other": "{{count}} siguen abiertas o no estaban entre las pull requests cerradas leídas.",
+        "notClosed_many": "{{count}} siguen abiertas o no estaban entre las pull requests cerradas leídas."
+      },
+      "reviews": {
+        "title": "Sesiones de revisión",
+        "meta": "Desde el inicio hasta la primera parada de la sesión",
+        "started": "Revisadas en una sesión",
+        "stillOpen_one": "{{count}} sigue abierta",
+        "stillOpen_other": "{{count}} siguen abiertas",
+        "stillOpen_many": "{{count}} siguen abiertas",
+        "allStopped": "Todas paradas o cerradas",
+        "noneStarted": "Ninguna iniciada en este periodo",
+        "median": "Tiempo mediano de revisión",
+        "p75": "p75 {{hours}}",
+        "noneStopped": "Ninguna revisión se ha parado aún",
+        "noneToMeasure": "Nada revisado que medir",
+        "latest": "Últimas sesiones de revisión",
+        "open": "Sigue abierta",
+        "capped": "Calculado con las {{count}} sesiones de revisión más recientes.",
+        "empty": "No se revisó ninguna pull request en una sesión en este periodo. Inicia una desde la pestaña Chat de una pull request."
+      }
     },
     "reviewSession": {
       "start": "Iniciar sesión de revisión",
@@ -4592,7 +4650,6 @@
   },
   "artifacts": {
     "title": "Artefactos",
-    "description": "Páginas que tus bots han creado para ti: informes, tablas, resúmenes. Pide a un bot una página para guardar y aparecerá aquí.",
     "list": {
       "emptyTitle": "Aún no hay artefactos",
       "empty": "Pide a un bot un informe o una página para guardar y aparecerá aquí.",
@@ -4694,6 +4751,13 @@
   },
   "analytics": {
     "title": "Analíticas",
+    "tabs": {
+      "label": "Secciones de Analytics",
+      "work": "Trabajo",
+      "sessions": "Sesiones",
+      "ai": "IA",
+      "github": "GitHub"
+    },
     "rangeLabel": "Periodo",
     "ranges": {
       "today": "Hoy",
@@ -4796,6 +4860,219 @@
       "busiest": "hora con más actividad",
       "none": "No hay mensajes en este periodo.",
       "label": "Mensajes por hora del día; la de más actividad es {{hour}}"
+    },
+    "sessions": {
+      "loadFailed": "No se pudieron cargar las cifras de las sesiones.",
+      "periodNote": "El tiempo de los agentes sale de los estados que informan.",
+      "truncated": "Hubo más de {{count}} sesiones activas en este periodo. Estas cifras cuentan las {{count}} activas más recientes.",
+      "notMeasured": "Sin datos",
+      "empty": {
+        "title": "No hay sesiones en este periodo",
+        "description": "Aquí aparecen las sesiones que inicias tú y las que inician automatizaciones, revisiones y bots. Elige un periodo más largo para ver trabajo anterior."
+      },
+      "emptyProject": {
+        "title": "No hay sesiones de este proyecto en este periodo",
+        "description": "Quita el filtro de proyecto para ver todo el espacio de trabajo, o elige un periodo más largo."
+      },
+      "cards": {
+        "started": "Sesiones iniciadas",
+        "startedDetail_one": "{{count}} activa en el periodo",
+        "startedDetail_other": "{{count}} activas en el periodo",
+        "startedDetail_many": "{{count}} activas en el periodo",
+        "working": "Tiempo trabajando del agente",
+        "waited": "Esperando por ti",
+        "measuredDetail": "{{measured}} de {{count}} sesiones informaron su estado",
+        "notMeasuredDetail": "Ningún agente informó su estado",
+        "answer": "Mediana de respuesta",
+        "answerDetail_one": "p75 {{value}}, {{count}} respuesta",
+        "answerDetail_other": "p75 {{value}}, {{count}} respuestas",
+        "answerDetail_many": "p75 {{value}}, {{count}} respuestas",
+        "noAnswers": "Sin respuestas aún",
+        "noAnswersDetail": "Cuenta cuando un agente bloqueado vuelve a trabajar",
+        "failedStarts": "Inicios fallidos",
+        "restarts": "Reinicios",
+        "perTask": "Sesiones por tarea",
+        "perTaskDetail_one": "En {{count}} tarea",
+        "perTaskDetail_other": "En {{count}} tareas",
+        "perTaskDetail_many": "En {{count}} tareas",
+        "perTaskNone": "Sin tarea",
+        "perTaskNoneDetail": "Ninguna sesión de aquí pertenece a una tarea",
+        "pulls": "Pull requests seguidas",
+        "pullsDetail": "Las ramas subidas aún no se informan"
+      },
+      "time": {
+        "title": "Tiempo de los agentes",
+        "working": "Trabajando",
+        "blocked": "Esperando por ti",
+        "idle": "Inactivo"
+      },
+      "waiting": {
+        "title": "Esperando por ti",
+        "median": "Mediana",
+        "p75": "p75",
+        "slowest": "Más lento hacia las {{hour}}: mediana {{value}} en {{count}} respuestas",
+        "slowestNone": "Aún hay pocas respuestas para saber tu hora más lenta",
+        "note": "Desde que un agente se bloquea hasta que vuelve a trabajar. Tus propios prompts no se cuentan: el registro no los guarda.",
+        "none": "Sin respuesta"
+      },
+      "starts": {
+        "title": "Inicios",
+        "person": "Tú",
+        "automation": "Automatizaciones",
+        "review": "Revisiones",
+        "bot": "Bots",
+        "failed": "Fallidos",
+        "perDay": "Por día",
+        "perWeek": "Por semana",
+        "weekOf": "Semana del {{date}}",
+        "agentDetail": "{{started}} iniciadas, {{failed}} fallidas"
+      },
+      "places": {
+        "title": "Dónde se ejecutan",
+        "worktree": "Worktree",
+        "folder": "Carpeta",
+        "cloud": "Nube",
+        "hosts": "Hosts",
+        "unknownHost": "Host no encontrado",
+        "hostDetail_one": "{{count}} sesión, {{working}} trabajando",
+        "hostDetail_other": "{{count}} sesiones, {{working}} trabajando",
+        "hostDetail_many": "{{count}} sesiones, {{working}} trabajando",
+        "note": "El tiempo en línea de los hosts aún no se mide."
+      },
+      "breakdown": {
+        "label": "Agrupar por",
+        "sessions": "Sesiones",
+        "tasks": "Tareas",
+        "projects": "Proyectos",
+        "detail": "{{working}} trabajando · {{duration}} abierta · {{attended}} tuyo · {{cost}}",
+        "restarts_one": "{{count}} reinicio",
+        "restarts_other": "{{count}} reinicios",
+        "restarts_many": "{{count}} reinicios",
+        "pulls_one": "{{count}} pull request",
+        "pulls_other": "{{count}} pull requests",
+        "pulls_many": "{{count}} pull requests",
+        "sessionCount_one": "{{count}} sesión",
+        "sessionCount_other": "{{count}} sesiones",
+        "sessionCount_many": "{{count}} sesiones",
+        "notMeasured": "sin datos",
+        "noCost": "sin coste informado",
+        "noTasks": "Ninguna sesión de este periodo pertenece a una tarea.",
+        "unnamedSession": "Sesión sin nombre",
+        "unnamedProject": "Proyecto no encontrado"
+      }
+    },
+    "project": {
+      "label": "Proyecto",
+      "all": "Todos los proyectos",
+      "none": "Sin proyecto",
+      "loading": "Cargando proyectos…",
+      "picked": "Proyecto elegido",
+      "loadFailed": "No se pudieron cargar los proyectos",
+      "in": "En {{name}}",
+      "inNone": "Sin proyecto",
+      "emptyTitle": "Nada medido en este proyecto en este periodo",
+      "emptyDescription": "Aquí solo cuentan las sesiones de este proyecto. Elige Todos los proyectos o un periodo más largo para ver más.",
+      "noRepositoriesTitle": "Este proyecto no tiene repositorios",
+      "noRepositoriesDescription": "Las pull requests se cuentan por repositorio. Añade uno al proyecto para ver aquí sus pull requests.",
+      "openProject": "Abrir el proyecto",
+      "notWatchedTitle": "No sigues ninguno de los repositorios de este proyecto",
+      "notWatchedDescription_other": "Solo se leen los repositorios que sigues. Sigue uno de los {{count}} repositorios de este proyecto para ver aquí sus pull requests.",
+      "notWatchedDescription_many": "Solo se leen los repositorios que sigues. Sigue uno de los {{count}} repositorios de este proyecto para ver aquí sus pull requests.",
+      "notWatchedDescription_one": "Solo se leen los repositorios que sigues. Sigue el repositorio de este proyecto para ver aquí sus pull requests.",
+      "watchRepositories": "Elegir repositorios seguidos",
+      "notFoundTitle": "Proyecto no encontrado",
+      "notFoundDescription": "Puede que se haya archivado o eliminado, o que el enlace sea de otro espacio de trabajo.",
+      "showAll": "Ver todos los proyectos"
+    },
+    "work": {
+      "loadFailed": "No se pudieron cargar las estadísticas de trabajo. Recarga la página para intentarlo de nuevo.",
+      "period": "Del {{from}} al {{to}}",
+      "capped": "Más de {{count}} tareas se movieron en estos días. Las cifras cuentan las primeras {{count}}.",
+      "empty": {
+        "title": "Ninguna tarea se movió en estos días",
+        "description": "Aquí aparecen las tareas que creas, mueves, planificas y terminas en Plan. Elige un periodo más largo para ver trabajo anterior.",
+        "projectDescription": "Ninguna tarea de este proyecto se movió en estos días. Elige un periodo más largo o muestra todos los proyectos.",
+        "allProjects": "Mostrar todos los proyectos",
+        "openPlan": "Abrir Plan"
+      },
+      "tiles": {
+        "completed": "Completadas",
+        "created": "Creadas",
+        "cycleTime": "Tiempo de ciclo mediano",
+        "cycleP75": "p75 {{value}}, de la creación a hecha",
+        "cycleNone": "Ninguna tarea completada",
+        "reopened": "Reabiertas",
+        "blockedNow": "Bloqueadas ahora",
+        "onTime": "A tiempo",
+        "onTimeOf": "de {{count}} con fecha límite",
+        "onTimeNone": "Ninguna tarea completada tenía fecha límite",
+        "doneByAgents": "Hechas por agentes",
+        "doneByAgentsShare": "{{share}} % de las completadas",
+        "costPerCompleted": "Coste por tarea completada",
+        "costDetail": "A precios de API, sus sesiones en estos días",
+        "costReason": {
+          "none_completed": "Nada completado",
+          "not_measured": "Sin datos",
+          "no_price": "Sin precio"
+        },
+        "costReasonDetail": {
+          "none_completed": "No se completó ninguna tarea en estos días",
+          "not_measured": "Ninguna sesión de una tarea completada informó de tokens",
+          "no_price": "Ninguno de sus modelos tiene precio"
+        }
+      },
+      "throughput": {
+        "title": "Ritmo",
+        "perDay": "Por día",
+        "perWeek": "Por semana",
+        "created": "Creadas",
+        "byYou": "Completadas por ti",
+        "byAgents": "Completadas por agentes",
+        "weekOf": "Semana del {{date}}"
+      },
+      "stages": {
+        "title": "Dónde esperan las tareas",
+        "meta": "Tiempo mediano en cada columna, por la semana en que la tarea salió",
+        "todo": "Por hacer",
+        "doing": "En curso",
+        "review": "En revisión",
+        "none": "Ninguna tarea salió de una columna en estos días. Una tarea cuenta aquí cuando avanza."
+      },
+      "milestones": {
+        "title": "Hitos",
+        "meta": "Proyectado al ritmo de las últimas cuatro semanas",
+        "none": "Ningún hito abierto con tareas pendientes.",
+        "progress": "{{done}} de {{total}}",
+        "late": "Con retraso",
+        "projected": "Terminado el {{date}}",
+        "target": "objetivo {{date}}",
+        "noTarget": "sin objetivo",
+        "noPace": "Nada completado en las últimas cuatro semanas",
+        "truncated": "Se muestran los primeros {{count}}, primero los retrasados."
+      },
+      "todo": {
+        "title": "La lista de Por hacer",
+        "planned": "Planificadas para el día",
+        "done": "Hechas ese día",
+        "measuredFrom": "Medido desde el {{date}}",
+        "notMeasured": "Aún sin medir. Cuenta desde la primera vez que se pone una tarea en un día."
+      },
+      "table": {
+        "label": "Agrupar por",
+        "projects": "Proyectos",
+        "milestones": "Hitos",
+        "completed_one": "{{count}} completada",
+        "completed_many": "{{count}} completadas",
+        "completed_other": "{{count}} completadas",
+        "detail": "Mediana {{cycle}} · {{reopened}} reabiertas · {{slipped}} retrasadas · {{attended}} de atención · {{cost}}",
+        "perCompleted": "{{cost}} por tarea",
+        "noCost": "sin coste registrado",
+        "noCycle": "ninguna completada",
+        "unnamedProject": "Proyecto no encontrado",
+        "deletedMilestone": "Hito eliminado",
+        "noProjects": "Ningún proyecto se movió en estos días.",
+        "noMilestones": "Ningún hito se movió en estos días."
+      }
     }
   },
   "settings": {
@@ -4902,7 +5179,6 @@
     },
     "memory": {
       "title": "Memoria",
-      "description": "Lo que tus bots saben de ti. Todos los bots que crees lo leen, en cada chat.",
       "aboutTitle": "Sobre ti",
       "aboutHint": "Con tus palabras: quién eres, cómo trabajas, qué deben tener siempre presente tus bots. Tus bots lo leen y nunca lo cambian.",
       "aboutLabel": "Sobre ti",
@@ -4933,19 +5209,16 @@
     },
     "hosts": {
       "title": "Hosts",
-      "description": "Servidores donde se ejecutan tus sesiones. Nada del host queda expuesto a internet.",
       "add": "Añadir host",
       "empty": "Todavía no hay hosts",
       "emptyHint": "Los equipos que conectes aparecen aquí con sus sesiones en curso. Las sesiones no pueden empezar hasta que uno esté en línea.",
       "failed": "No se pudieron cargar los hosts."
     },
     "repositories": {
-      "title": "Repositorios observados",
-      "description": "Las pull requests abiertas de estos repositorios aparecen en la pestaña Observando de la cola de PR, aunque nadie haya pedido tu revisión."
+      "title": "Repositorios observados"
     },
     "modelProviders": {
       "title": "Proveedores de modelos",
-      "description": "Las claves con las que funcionan tus bots y la voz. Cada bot usa la clave de su proveedor; Groq y ElevenLabs sirven solo para la voz; Google Places permite a los bots consultar comercios locales y sus horarios. Una clave se guarda cifrada y no se vuelve a mostrar. Los bots nuevos empiezan con el proveedor predeterminado.",
       "tabs": {
         "label": "Vistas de proveedores de modelos",
         "providers": "Proveedores",
@@ -5084,7 +5357,6 @@
     },
     "cloudAgents": {
       "title": "Agentes en la nube",
-      "description": "Ejecuta una sesión en la nube de un proveedor, con tu propia clave: elígela en Nube, donde se ejecuta una sesión nueva. Se cobra en tu plan con el proveedor.",
       "unavailable": "Este servidor no puede guardar claves de agentes en la nube. Pide a quien lo administra que configure CLOUD_AGENTS_KEY.",
       "loadFailed": "No se pudieron cargar tus proveedores de agentes en la nube.",
       "providers": {
@@ -5109,7 +5381,6 @@
     },
     "mail": {
       "title": "Correo",
-      "description": "Conecta tus propias cuentas de Gmail para que tus bots puedan buscar y leer tu correo, escribir borradores, y enviar o programar correo cuando lo apruebes. Solo las usan tus bots, y solo para ti.",
       "unavailable": "Este servidor no puede conectar Gmail. Pide a quien lo administra que configure el cliente de Google y MAIL_TOKEN_KEY.",
       "loadFailed": "No se pudieron cargar tus cuentas de Gmail.",
       "emptyTitle": "Ninguna cuenta de Gmail conectada",
@@ -5151,7 +5422,6 @@
     },
     "whatsapp": {
       "title": "WhatsApp",
-      "description": "Vincula un número tuyo como dispositivo vinculado de WhatsApp en uno de tus hosts, como se vincula WhatsApp Web. Tus bots podrán leer sus chats y enviar mensajes en tu nombre, preguntándote antes. Las claves del dispositivo se quedan en tu host.",
       "risk": "Usa un número de repuesto. WhatsApp no permite clientes no oficiales y puede bloquear un número que los use.",
       "loadFailed": "No se pudieron cargar tus números de WhatsApp.",
       "emptyTitle": "Ningún número de WhatsApp vinculado",
@@ -5238,7 +5508,6 @@
         "manage": "Gestionar chats",
         "manageLabel": "Gestionar los chats de {{label}}",
         "pageTitle": "Número de WhatsApp",
-        "pageDescription": "Quién responde en este número: su bot por defecto, y cada grupo y persona que conoce.",
         "goneTitle": "Este número ya no está vinculado.",
         "back": "Volver a WhatsApp",
         "ownerFirst": "Confirma primero tu propio número. Después podrás elegir quién responde a cada grupo y persona aquí.",
@@ -5294,7 +5563,6 @@
     },
     "telegram": {
       "title": "Telegram",
-      "description": "Conecta un bot de Telegram que hayas creado con @BotFather, gestionado por el runner de uno de tus hosts. Tus bots podrán leer los chats que la gente tenga con él y responderlos, preguntándote antes. El token del bot se queda en tu host.",
       "privacy": "En los grupos, Telegram solo muestra a un bot los comandos, las menciones y las respuestas a él. Para que tus bots lean grupos enteros, envía /setprivacy a @BotFather y desactiva el modo privacidad de ese bot.",
       "loadFailed": "No se han podido cargar tus bots de Telegram.",
       "emptyTitle": "Ningún bot de Telegram conectado",
@@ -5374,7 +5642,6 @@
         "new-session": "Nueva sesión",
         "claude-code": "Claude Code"
       },
-      "pageHint": "Los agentes que ejecutan tus sesiones y cómo se inician.",
       "hint": "Qué agentes ofrece Nueva sesión en este dispositivo. Una sesión que ya usa uno que ocultes lo conserva.",
       "show": "Mostrar {{agent}} en Nueva sesión",
       "lastShown": "Nueva sesión necesita al menos un agente que ofrecer.",

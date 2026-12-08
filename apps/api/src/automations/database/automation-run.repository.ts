@@ -55,13 +55,17 @@ const LIVE_WHERE = `(ws."stoppedAt" IS NULL AND (turn."state" IN ${LIVE_TURN}
  * A run's status, derived once, here: the firing's own outcome until it
  * is dispatched, then the session's first turn — and, for a session whose turn
  * has not been folded yet, the session's lifecycle. A bot routine's run is its
- * bot turn's status, which names the same five states.
+ * bot turn's status, which names the same five states: once the turn ended,
+ * as the bots' ledger kept it (`bot_turn_time`), since clearing the bot's chat
+ * deletes the turn and nulls `botTurnId`, which would read as running; while
+ * it is queued or running, the live turn's.
  */
 const STATUS_SQL = `
   CASE
     WHEN run."outcome" = 'pending' THEN 'queued'
     WHEN run."outcome" = 'skipped' THEN 'skipped'
     WHEN run."outcome" = 'expired' THEN 'expired'
+    WHEN btt."status" IS NOT NULL THEN btt."status"
     WHEN run."botTurnId" IS NOT NULL THEN bt."status"
     WHEN turn."state" IS NULL THEN
       CASE ws."state" WHEN 'failed' THEN 'failed' WHEN 'resolved' THEN 'completed' ELSE 'running' END
@@ -119,7 +123,12 @@ const READ_MODEL_SQL = `
   JOIN "automation_revision" rev ON rev."id" = run."revisionId"
   LEFT JOIN "work_session" ws ON ws."id" = run."sessionId"
   LEFT JOIN "session_turn" turn ON turn."sessionId" = run."sessionId" AND turn."seq" = 1
-  LEFT JOIN "bot_turn" bt ON bt."id" = run."botTurnId"`;
+  LEFT JOIN "bot_turn" bt ON bt."id" = run."botTurnId"
+  LEFT JOIN LATERAL (
+    SELECT t."status" FROM "bot_turn_time" t
+     WHERE t."organizationId" = run."organizationId" AND t."automationRunId" = run."id"
+     ORDER BY t."endedAt" DESC LIMIT 1
+  ) btt ON true`;
 
 /** Insert a firing and, when it is pending, stage its dispatch — inside the caller's transaction. */
 export async function insertRunWithin(

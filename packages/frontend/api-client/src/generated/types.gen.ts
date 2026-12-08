@@ -3924,6 +3924,184 @@ export type PlanStatsResponseDto = {
     tokensMeasured: 'headless' | 'none';
 };
 
+export type WorkDurationDto = {
+    medianHours?: number | null;
+    p75Hours?: number | null;
+    /**
+     * How many durations the figures are of.
+     */
+    count: number;
+};
+
+export type WorkOnTimeDto = {
+    /**
+     * Completed on or before the due date they had then.
+     */
+    onTime: number;
+    /**
+     * Completed tasks that had a due date.
+     */
+    withDueDate: number;
+};
+
+export type WorkCostPerCompletedDto = {
+    /**
+     * The range’s cost at API prices of the sessions on the tasks it completed, per task completed.
+     */
+    costUsd?: number | null;
+    /**
+     * Why there is no figure: nothing completed, no session on them reported tokens, or none of their models has a price.
+     */
+    reason?: 'none_completed' | 'not_measured' | 'no_price';
+};
+
+export type WorkTilesDto = {
+    completed: number;
+    created: number;
+    /**
+     * From creation to completion.
+     */
+    cycleTime: WorkDurationDto;
+    reopened: number;
+    /**
+     * Open tasks blocked now, whatever the range.
+     */
+    blockedNow: number;
+    onTime: WorkOnTimeDto;
+    /**
+     * Completions an agent made.
+     */
+    doneByAgents: number;
+    costPerCompleted: WorkCostPerCompletedDto;
+};
+
+export type WorkStageWeekDto = {
+    /**
+     * The Monday the week starts on, `YYYY-MM-DD`.
+     */
+    weekStart: string;
+    /**
+     * Median hours in To do of the tasks that left it that week.
+     */
+    todo?: number | null;
+    doing?: number | null;
+    review?: number | null;
+    /**
+     * How many moves out of a column the week’s medians are of.
+     */
+    moves: number;
+};
+
+export type WorkMilestoneDto = {
+    milestoneId: string;
+    name: string;
+    projectId: string;
+    done: number;
+    total: number;
+    targetDate?: string | null;
+    /**
+     * When it reaches 100% at the last four weeks’ pace; null with no pace.
+     */
+    projectedDate?: string | null;
+    /**
+     * Projected past its target, or its target passed with work left.
+     */
+    late: boolean;
+    /**
+     * Tasks completed per week over the last four weeks.
+     */
+    pacePerWeek: number;
+};
+
+export type WorkTodoDayDto = {
+    day: string;
+    /**
+     * Tasks planned for the day or due that day; null before TODO days were logged.
+     */
+    planned?: number | null;
+    /**
+     * Of those, done that day.
+     */
+    done?: number | null;
+};
+
+export type WorkRowDto = {
+    /**
+     * The project’s or the milestone’s id.
+     */
+    id: string;
+    /**
+     * A milestone’s name; null for a project, and for a milestone since deleted.
+     */
+    name?: string | null;
+    /**
+     * A milestone’s project; null for a project row.
+     */
+    projectId?: string | null;
+    completed: number;
+    cycleTime: WorkDurationDto;
+    reopened: number;
+    /**
+     * Due dates moved later or off, and milestone targets moved.
+     */
+    slipped: number;
+    /**
+     * Your attended time on its sessions over the range, in seconds.
+     */
+    attendedSeconds: number;
+    /**
+     * Its sessions’ tokens over the range.
+     */
+    tokens: number;
+    /**
+     * Its sessions’ cost at API prices; null when no tokens had a price.
+     */
+    costUsd?: number | null;
+    costPerCompletedUsd?: number | null;
+};
+
+export type WorkAnalyticsResponseDto = {
+    from: string;
+    to: string;
+    timeZone: string;
+    projectId?: string | null;
+    /**
+     * Every day of the range, oldest first.
+     */
+    days: Array<string>;
+    /**
+     * The Mondays of the weeks the range touches.
+     */
+    weeks: Array<string>;
+    /**
+     * More tasks qualified than one read follows; the figures are of the first ones only.
+     */
+    truncated: boolean;
+    tiles: WorkTilesDto;
+    /**
+     * Per day, in the order of `days`.
+     */
+    createdByDay: Array<number>;
+    completedByPersonByDay: Array<number>;
+    completedByAgentByDay: Array<number>;
+    /**
+     * Per week, in the order of `weeks`.
+     */
+    stages: Array<WorkStageWeekDto>;
+    /**
+     * Open milestones, late ones first.
+     */
+    milestones: Array<WorkMilestoneDto>;
+    milestonesTruncated: boolean;
+    /**
+     * The first day TODO days were logged in the workspace; null for none yet.
+     */
+    todoMeasuredFrom?: string | null;
+    todo: Array<WorkTodoDayDto>;
+    projects: Array<WorkRowDto>;
+    milestoneRows: Array<WorkRowDto>;
+};
+
 export type AnalyticsTotalsDto = {
     /**
      * Seconds the tab was in front, focused, with input within your idle threshold.
@@ -4192,6 +4370,249 @@ export type AnalyticsResponseDto = {
     previous?: AnalyticsTotalsDto | null;
     previousFrom?: string | null;
     previousTo?: string | null;
+};
+
+export type SessionAnalyticsTotalsDto = {
+    /**
+     * Sessions that lived in the range: requested in it, active in it, or still running through it.
+     */
+    sessions: number;
+    /**
+     * Sessions requested in the range.
+     */
+    started: number;
+    /**
+     * Starts that failed before the agent ran.
+     */
+    failedStarts: number;
+    /**
+     * Times an agent was started again in the same session (`session.restarted`).
+     */
+    restarts: number;
+    /**
+     * Sessions whose agent reported a state in the range; the time figures cover these.
+     */
+    measuredSessions: number;
+    /**
+     * Seconds the agents were working; null when no agent reported a state.
+     */
+    workingSeconds?: number | null;
+    /**
+     * Seconds the agents were blocked on you: a question or a permission.
+     */
+    blockedSeconds?: number | null;
+    /**
+     * Seconds the agents sat at their prompt, idle or done.
+     */
+    idleSeconds?: number | null;
+    /**
+     * Waits that began in the range and ended with the agent working again.
+     */
+    answers: number;
+    /**
+     * Median seconds from an agent becoming blocked to it working again.
+     */
+    answerMedianSeconds?: number | null;
+    /**
+     * The 75th percentile of the same.
+     */
+    answerP75Seconds?: number | null;
+    /**
+     * Sessions per task, over the tasks holding any of these sessions; null when none does.
+     */
+    sessionsPerTask?: number | null;
+    /**
+     * Tasks holding any of these sessions.
+     */
+    tasks: number;
+    /**
+     * Distinct pull requests the agents began following in the range (`pull.watched`).
+     */
+    pullsFollowed: number;
+};
+
+export type SessionWaitingDayDto = {
+    medianSeconds?: number | null;
+    p75Seconds?: number | null;
+    /**
+     * Answered waits that began that day.
+     */
+    answers: number;
+};
+
+export type SessionSlowestHourDto = {
+    /**
+     * The clock hour the waits began in, in `timeZone`.
+     */
+    hour: number;
+    medianSeconds: number;
+    answers: number;
+};
+
+export type SessionStartsByDayDto = {
+    /**
+     * Started by you.
+     */
+    person: Array<number>;
+    automation: Array<number>;
+    review: Array<number>;
+    bot: Array<number>;
+    /**
+     * Starts that failed, by the day they failed.
+     */
+    failed: Array<number>;
+};
+
+export type SessionAgentStartsDto = {
+    agent: string;
+    started: number;
+    failed: number;
+};
+
+export type SessionPlaceCountDto = {
+    place: 'worktree' | 'folder' | 'cloud';
+    sessions: number;
+};
+
+export type SessionHostCountDto = {
+    hostId: string;
+    sessions: number;
+    workingSeconds: number;
+};
+
+export type SessionAnalyticsSessionDto = {
+    /**
+     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
+     */
+    durationSeconds: number;
+    /**
+     * Null when not measured.
+     */
+    workingSeconds?: number | null;
+    /**
+     * Null when not measured.
+     */
+    blockedSeconds?: number | null;
+    restarts: number;
+    pullsFollowed: number;
+    /**
+     * Your attended seconds on it.
+     */
+    attendedSeconds: number;
+    /**
+     * At API list prices, US dollars; null when no tokens were reported or none has a price.
+     */
+    costUsd?: number | null;
+    sessionId: string;
+    name: string;
+    projectId: string;
+    hostId?: string | null;
+    agent: string;
+    place: 'worktree' | 'folder' | 'cloud';
+    origin: 'person' | 'automation' | 'review' | 'bot';
+    taskIds: Array<string>;
+    failedStarts: number;
+};
+
+export type SessionAnalyticsProjectDto = {
+    /**
+     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
+     */
+    durationSeconds: number;
+    /**
+     * Null when not measured.
+     */
+    workingSeconds?: number | null;
+    /**
+     * Null when not measured.
+     */
+    blockedSeconds?: number | null;
+    restarts: number;
+    pullsFollowed: number;
+    /**
+     * Your attended seconds on it.
+     */
+    attendedSeconds: number;
+    /**
+     * At API list prices, US dollars; null when no tokens were reported or none has a price.
+     */
+    costUsd?: number | null;
+    projectId: string;
+    sessions: number;
+};
+
+export type SessionAnalyticsTaskDto = {
+    /**
+     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
+     */
+    durationSeconds: number;
+    /**
+     * Null when not measured.
+     */
+    workingSeconds?: number | null;
+    /**
+     * Null when not measured.
+     */
+    blockedSeconds?: number | null;
+    restarts: number;
+    pullsFollowed: number;
+    /**
+     * Your attended seconds on it.
+     */
+    attendedSeconds: number;
+    /**
+     * At API list prices, US dollars; null when no tokens were reported or none has a price.
+     */
+    costUsd?: number | null;
+    taskId: string;
+    title: string;
+    sessions: number;
+};
+
+export type SessionAnalyticsResponseDto = {
+    from: string;
+    to: string;
+    timeZone: string;
+    projectId?: string | null;
+    /**
+     * Every day of the range, `YYYY-MM-DD`; every `…ByDay` follows it.
+     */
+    days: Array<string>;
+    /**
+     * More sessions lived in the range than one read takes; the figures cover the most recently active.
+     */
+    truncated: boolean;
+    totals: SessionAnalyticsTotalsDto;
+    /**
+     * Seconds working per day.
+     */
+    workingByDay: Array<number>;
+    /**
+     * Seconds blocked on you per day.
+     */
+    blockedByDay: Array<number>;
+    /**
+     * Seconds at the prompt per day.
+     */
+    idleByDay: Array<number>;
+    /**
+     * Answer times of the waits that began each day.
+     */
+    waitingByDay: Array<SessionWaitingDayDto>;
+    /**
+     * Null with too few answers in any hour.
+     */
+    slowestHour?: SessionSlowestHourDto | null;
+    startsByDay: SessionStartsByDayDto;
+    agents: Array<SessionAgentStartsDto>;
+    places: Array<SessionPlaceCountDto>;
+    /**
+     * Cloud sessions run on no host and are not here.
+     */
+    hosts: Array<SessionHostCountDto>;
+    sessions: Array<SessionAnalyticsSessionDto>;
+    projects: Array<SessionAnalyticsProjectDto>;
+    tasks: Array<SessionAnalyticsTaskDto>;
 };
 
 export type CalendarEventResponseDto = {
@@ -4852,8 +5273,153 @@ export type AnalyticsWaitingDto = {
     medianHours?: number | null;
 };
 
+export type PullRequestAnalyticsProjectDto = {
+    /**
+     * The repositories the project holds.
+     */
+    repositories: number;
+    /**
+     * Of those, the ones the caller watches: the only ones counted. Zero answers an empty period.
+     */
+    watched: number;
+};
+
+export type AnalyticsCiCheckDto = {
+    check: string;
+    diagnosed: number;
+    /**
+     * Of those, the ones diagnosed as a flake.
+     */
+    flaky: number;
+};
+
+export type AnalyticsCiRelationDto = {
+    relation: 'this_change' | 'unrelated' | 'unclear';
+    value: number;
+};
+
+export type AnalyticsCiFindingDto = {
+    /**
+     * The installation that reaches the repository; null for one only a token opens.
+     */
+    installationId: string | null;
+    githubRepoId: number;
+    repository: string;
+    number: number;
+    check: string;
+    /**
+     * Why it failed, in a sentence or two.
+     */
+    rootCause: string;
+    flake: 'flake' | 'real' | 'unsure';
+    relation: 'this_change' | 'unrelated' | 'unclear';
+    createdAt: string;
+};
+
+export type AnalyticsCiDto = {
+    /**
+     * Diagnoses first made in the period.
+     */
+    diagnosed: number;
+    /**
+     * Of those, the ones diagnosed as a flake.
+     */
+    flaky: number;
+    /**
+     * Flaky over diagnosed, 0 to 1; null when nothing was diagnosed.
+     */
+    flakyShare?: number | null;
+    /**
+     * The most diagnosed checks first, at most eight.
+     */
+    checks: Array<AnalyticsCiCheckDto>;
+    /**
+     * How many checks were diagnosed in all.
+     */
+    checkCount: number;
+    /**
+     * Whether the change caused them: every relation, zero included.
+     */
+    relations: Array<AnalyticsCiRelationDto>;
+    /**
+     * The newest ten, with their causes.
+     */
+    latest: Array<AnalyticsCiFindingDto>;
+};
+
+export type AnalyticsAgentFunnelDto = {
+    /**
+     * Pull requests a session asked to follow in the period.
+     */
+    followed: number;
+    merged: number;
+    /**
+     * Closed without merging.
+     */
+    closed: number;
+    /**
+     * Not among the closed pull requests read: open, or past what a capped read took (`complete`).
+     */
+    notClosed: number;
+    /**
+     * Merged over followed, 0 to 1; null when no session followed one.
+     */
+    mergedShare?: number | null;
+};
+
+export type AnalyticsReviewSessionDto = {
+    sessionId: string;
+    installationId: string;
+    githubRepoId: number;
+    number: number;
+    /**
+     * As it was when it started.
+     */
+    repository: string;
+    /**
+     * The pull request’s title when it started.
+     */
+    title: string;
+    createdAt: string;
+    /**
+     * Hours to its first stop or close; null while it has neither.
+     */
+    hours?: number | null;
+};
+
+export type AnalyticsReviewSessionsDto = {
+    /**
+     * Review sessions started in the period.
+     */
+    started: number;
+    /**
+     * Of those, the ones that stopped or closed: the ones measured.
+     */
+    finished: number;
+    /**
+     * Still open: counted, never measured.
+     */
+    open: number;
+    /**
+     * In hours.
+     */
+    medianHours?: number | null;
+    /**
+     * In hours.
+     */
+    p75Hours?: number | null;
+    /**
+     * False when more started than one read takes; the figures count the newest.
+     */
+    complete: boolean;
+    /**
+     * The newest ten.
+     */
+    latest: Array<AnalyticsReviewSessionDto>;
+};
+
 export type PullRequestAnalyticsResponseDto = {
-    range: 'week' | 'month' | 'quarter';
+    range: 'today' | 'week' | 'month' | 'quarter';
     from: string;
     to: string;
     created: AnalyticsFigureDto;
@@ -4896,6 +5462,13 @@ export type PullRequestAnalyticsResponseDto = {
      */
     complete: boolean;
     unreadable: Array<UnreadableRepositoryDto>;
+    /**
+     * Set when `projectId` narrowed the read; null for every watched repository.
+     */
+    project?: PullRequestAnalyticsProjectDto | null;
+    ci: AnalyticsCiDto;
+    agentFunnel: AnalyticsAgentFunnelDto;
+    reviewSessions: AnalyticsReviewSessionsDto;
 };
 
 export type WatchedRepositoryDto = {
@@ -16404,6 +16977,41 @@ export type FindPlanStatsResponses = {
 
 export type FindPlanStatsResponse = FindPlanStatsResponses[keyof FindPlanStatsResponses];
 
+export type FindWorkAnalyticsData = {
+    body?: never;
+    path?: never;
+    query: {
+        projectId?: string;
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/plan/analytics';
+};
+
+export type FindWorkAnalyticsErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindWorkAnalyticsError = FindWorkAnalyticsErrors[keyof FindWorkAnalyticsErrors];
+
+export type FindWorkAnalyticsResponses = {
+    200: WorkAnalyticsResponseDto;
+};
+
+export type FindWorkAnalyticsResponse = FindWorkAnalyticsResponses[keyof FindWorkAnalyticsResponses];
+
 export type FindAnalyticsData = {
     body?: never;
     path?: never;
@@ -16439,6 +17047,41 @@ export type FindAnalyticsResponses = {
 };
 
 export type FindAnalyticsResponse = FindAnalyticsResponses[keyof FindAnalyticsResponses];
+
+export type FindSessionAnalyticsData = {
+    body?: never;
+    path?: never;
+    query: {
+        projectId?: string;
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/analytics/sessions';
+};
+
+export type FindSessionAnalyticsErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindSessionAnalyticsError = FindSessionAnalyticsErrors[keyof FindSessionAnalyticsErrors];
+
+export type FindSessionAnalyticsResponses = {
+    200: SessionAnalyticsResponseDto;
+};
+
+export type FindSessionAnalyticsResponse = FindSessionAnalyticsResponses[keyof FindSessionAnalyticsResponses];
 
 export type FindCalendarEventsData = {
     body?: never;
@@ -17933,9 +18576,17 @@ export type FindPullRequestAnalyticsData = {
     path?: never;
     query?: {
         /**
+         * Only the watched repositories this project holds. A project the caller cannot see (missing, archived, another workspace’s) is `PROJECTS_001`.
+         */
+        projectId?: string;
+        /**
+         * The reader’s IANA zone, default `UTC`: `today` runs from its midnight to now, against the whole day before, and is drawn as that one local day.
+         */
+        timeZone?: string;
+        /**
          * Default `month`
          */
-        range?: 'week' | 'month' | 'quarter';
+        range?: 'today' | 'week' | 'month' | 'quarter';
     };
     url: '/api/v1/pulls/analytics';
 };

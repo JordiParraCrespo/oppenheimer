@@ -35,7 +35,7 @@ The console is a rail of sections on the left, a sidebar for the section you are
 | **Inbox** | What needs you, one card at a time. It has no sidebar. |
 | **Employees** | Your bots: a sidebar of bots in groups, a chat with each, and each bot's settings. |
 | **Sessions** | New session, and the sidebar of your sessions grouped by project, with Pinned at the top. |
-| **Pull requests** | The PR queue, Analytics, and review sessions under For review. |
+| **Pull requests** | The PR queue, the review deck, a link to Analytics' GitHub tab, and review sessions under For review. |
 | **Automations** | The automations list by project, their runs and run history. |
 | **Plan** | Tasks (the board), TODO, Milestones, Calendar and Projects. |
 

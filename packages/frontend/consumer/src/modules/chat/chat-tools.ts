@@ -86,6 +86,11 @@ const KINDS: Record<string, ChatToolKind> = {
   web_search_preview: 'web',
   TodoWrite: 'todo',
   todo_write: 'todo',
+  // Claude Code's task list, one task a call (`session-chat-tasks.ts` folds them).
+  TaskCreate: 'todo',
+  TaskUpdate: 'todo',
+  TaskList: 'todo',
+  TaskGet: 'todo',
   Task: 'agent',
   Agent: 'agent',
   // Codex's subagents, each a thread of its own.

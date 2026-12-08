@@ -1,5 +1,6 @@
 import { ChartHero, Panel, PanelGrid, Skeleton } from '@oppenheimer/design-system-web';
 import { Bot, User } from '@oppenheimer/design-system-web/icons';
+import type { PullRequestAnalyticsRange } from '@oppenheimer/frontend-consumer';
 import { LoadingStatus } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { DELTA_PLACEHOLDER, StatCardSkeleton } from './stat-card-skeleton';
@@ -44,9 +45,9 @@ const BARS = [
  * labels written, a bar where each figure goes and the charts' shapes in
  * outline, so the numbers land in place and nothing below them moves.
  */
-export function AnalyticsSkeleton({ rangeWord }: { rangeWord: string }) {
+export function AnalyticsSkeleton({ range }: { range: PullRequestAnalyticsRange }) {
   const { t } = useTranslation();
-  const vsPrevious = t('pullRequests.analytics.vsPrevious', { range: rangeWord });
+  const vsPrevious = t(`pullRequests.analytics.vsPrevious.${range}`);
   return (
     <div aria-busy className="contents">
       <LoadingStatus />
@@ -139,6 +140,47 @@ export function AnalyticsSkeleton({ rangeWord }: { rangeWord: string }) {
                 <Skeleton shape="sm" className="h-2 w-24 opacity-60" />
               </div>
             ))}
+          </div>
+        </Panel>
+      </PanelGrid>
+      <Panel
+        title={t('pullRequests.analytics.ci.title')}
+        meta={t('pullRequests.analytics.ci.meta')}
+      >
+        <div className="grid gap-2 sm:grid-cols-2">
+          <StatCardSkeleton label={t('pullRequests.analytics.ci.diagnosed')} />
+          <StatCardSkeleton label={t('pullRequests.analytics.ci.flaky')} />
+        </div>
+        <div aria-hidden className="grid gap-6 md:grid-cols-2">
+          <div className="flex flex-col gap-3">
+            {['w-3/4', 'w-1/2', 'w-1/4'].map((width) => (
+              <div key={width} className="flex flex-col gap-2">
+                <Skeleton shape="sm" className="h-2.5 w-24" />
+                <Skeleton shape="pill" className={`h-1.5 ${width}`} />
+              </div>
+            ))}
+          </div>
+          {/* A block stands in here: the causes' ring chart, one disc at its own size. */}
+          <Skeleton shape="pill" className="size-37 self-center" />
+        </div>
+      </Panel>
+      <PanelGrid>
+        <Panel
+          title={t('pullRequests.analytics.funnel.title')}
+          meta={t('pullRequests.analytics.funnel.meta')}
+        >
+          <div className="grid gap-2 sm:grid-cols-2">
+            <StatCardSkeleton label={t('pullRequests.analytics.funnel.followed')} />
+            <StatCardSkeleton label={t('pullRequests.analytics.funnel.merged')} />
+          </div>
+        </Panel>
+        <Panel
+          title={t('pullRequests.analytics.reviews.title')}
+          meta={t('pullRequests.analytics.reviews.meta')}
+        >
+          <div className="grid gap-2 sm:grid-cols-2">
+            <StatCardSkeleton label={t('pullRequests.analytics.reviews.started')} />
+            <StatCardSkeleton label={t('pullRequests.analytics.reviews.median')} />
           </div>
         </Panel>
       </PanelGrid>

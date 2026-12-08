@@ -520,7 +520,6 @@
     },
     "profile": {
       "title": "Profile",
-      "subtitle": "Who the bot is and where it sits in the sidebar.",
       "name": "Name",
       "description": "Description",
       "descriptionPlaceholder": "What it does, in a line",
@@ -602,7 +601,6 @@
     },
     "instructions": {
       "title": "Instructions",
-      "subtitle": "The two files the bot reads before every message.",
       "file": "File",
       "soulHint": "Personality and tone",
       "instructionsHint": "Rules it follows on every task",
@@ -631,7 +629,6 @@
     },
     "memory": {
       "title": "Memory",
-      "subtitle": "What the bot remembers between chats.",
       "learn": "Learn automatically",
       "learnHint": "Save facts it picks up in chat without asking",
       "learnFailed": "Could not change how the bot learns.",
@@ -688,7 +685,6 @@
     },
     "skills": {
       "title": "Skills",
-      "subtitle": "Saved ways of doing a task. Run one by typing / and its name in the chat; the bot uses one on its own when a request fits.",
       "count_one": "Skills · {{count}}",
       "count_other": "Skills · {{count}}",
       "empty": "No skills yet. Add one, or ask the bot to save how it did something as a skill.",
@@ -733,7 +729,6 @@
     },
     "routines": {
       "title": "Routines",
-      "subtitle": "Work the bot does on a schedule or when something happens.",
       "empty": "Routines are tasks this bot runs on a schedule or when something happens. Ask it in chat to set one up.",
       "askInChat": "Ask in chat",
       "schedule": "Schedule · {{when}}",
@@ -833,7 +828,6 @@
     },
     "homeHost": {
       "title": "Home host",
-      "subtitle": "Your bot always runs in Oppenheimer. When it starts a coding session and you haven't named a machine, the session runs here.",
       "machines": "Machines",
       "none": "No home host",
       "noneHint": "The bot asks which machine to use each time it starts a session.",
@@ -851,7 +845,6 @@
     },
     "permissions": {
       "title": "Permissions",
-      "subtitle": "What the bot does on its own, and what it asks you first.",
       "loadFailed": "Could not load the bot’s permissions.",
       "saveFailed": "Could not change the permission.",
       "tools": "Tools",
@@ -937,7 +930,6 @@
         "failed": "Could not save where urgent notices go."
       },
       "title": "Gateways",
-      "subtitle": "Where people reach this bot: the WhatsApp chats it answers, the Telegram bots it answers on, and its own Slack app.",
       "whatsappFailed": "Couldn’t load your WhatsApp numbers.",
       "telegramFailed": "Couldn’t load your Telegram bots.",
       "chatsFailed": "Couldn’t load this number’s chats.",

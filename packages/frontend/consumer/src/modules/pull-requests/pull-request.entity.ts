@@ -13,6 +13,7 @@ import type {
 } from '@oppenheimer/shared/schemas/pull-request';
 
 export type {
+  CiFindingRelation,
   MergeMethod,
   PullRequestAnalyticsRange,
   PullRequestLane,
@@ -386,6 +387,74 @@ export interface PullRequestAnalytics {
   bucket: 'day' | 'week';
   lanes: ({ lane: PullRequestLane } & AnalyticsFigure)[];
   waiting: { reason: PullRequestBlocker; value: number; medianHours: number | null }[];
+  /**
+   * The project the read was narrowed to: the repositories it holds and, of
+   * those, the ones watched, the only ones counted. Null for every watched
+   * repository.
+   */
+  project: { repositories: number; watched: number } | null;
+  /** Failures someone diagnosed, one per check and head commit: not every red run. */
+  ci: PullRequestAnalyticsCi;
+  /** Pull requests sessions followed, and what came of them. */
+  agentFunnel: PullRequestAnalyticsFunnel;
+  /** Pull requests reviewed in a session, and how long each review took. */
+  reviewSessions: PullRequestAnalyticsReviews;
+}
+
+/** One diagnosis, newest first. ISO 8601 for the same reason as the period's bounds. */
+interface AnalyticsCiFinding extends PullRequestAddress {
+  repository: string;
+  check: string;
+  rootCause: string;
+  flake: CiFindingFlake;
+  relation: CiFindingRelation;
+  createdAt: string;
+}
+
+export interface PullRequestAnalyticsCi {
+  diagnosed: number;
+  flaky: number;
+  /** 0 to 1; null when nothing was diagnosed, which is not 0%. */
+  flakyShare: number | null;
+  /** The most diagnosed checks, at most eight. */
+  checks: { check: string; diagnosed: number; flaky: number }[];
+  /** How many checks were diagnosed in all. */
+  checkCount: number;
+  /** Every relation, zero included. */
+  relations: { relation: CiFindingRelation; value: number }[];
+  latest: AnalyticsCiFinding[];
+}
+
+interface PullRequestAnalyticsFunnel {
+  followed: number;
+  merged: number;
+  /** Closed without merging. */
+  closed: number;
+  /** Not among the closed pull requests read: open, or past a capped read. */
+  notClosed: number;
+  /** 0 to 1; null when no session followed one. */
+  mergedShare: number | null;
+}
+
+interface AnalyticsReviewSession extends PullRequestAddress {
+  sessionId: string;
+  repository: string;
+  title: string;
+  createdAt: string;
+  /** Hours to its first stop or close; null while it has neither. */
+  hours: number | null;
+}
+
+interface PullRequestAnalyticsReviews {
+  started: number;
+  finished: number;
+  /** Still open: counted, never measured. */
+  open: number;
+  medianHours: number | null;
+  p75Hours: number | null;
+  /** False when more started than one read takes. */
+  complete: boolean;
+  latest: AnalyticsReviewSession[];
 }
 
 /**

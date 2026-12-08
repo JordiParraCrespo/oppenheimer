@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ChatFeedbackAction, ChatFeedbackDraft } from '../feedback-draft';
 import { type ChatStep, classify, SessionChat, toTurns } from '../session-chat';
+import { latestTodos } from '../session-chat-tasks';
 
 /**
  * The chat view's reading of a Claude Code transcript: prompts open turns,
@@ -418,6 +419,202 @@ describe('toTurns', () => {
     expect(turns[1]?.model).toBe('claude-sonnet-5');
     // The change opens the turn; it does not keep it working.
     expect(turns[1]?.working).toBe(false);
+  });
+
+  it("folds Claude Code's task calls into the list each one left, by the number the CLI gave back", () => {
+    // What breaks this: a `TaskUpdate` read on its own, so the chat shows one
+    // task (or none) where Claude Code shows the whole list.
+    const created = (id: string, n: number, subject: string) =>
+      user(`r${id}`, [
+        {
+          type: 'tool_result',
+          tool_use_id: id,
+          content: `Task #${n} created successfully: ${subject}`,
+        },
+      ]);
+    const turns = toTurns([
+      user('u1', 'Ship it'),
+      assistant('a1', [
+        {
+          type: 'tool_use',
+          id: 'c1',
+          name: 'TaskCreate',
+          input: { subject: 'Write the spec', description: 'x' },
+        },
+        {
+          type: 'tool_use',
+          id: 'c2',
+          name: 'TaskCreate',
+          input: { subject: 'Fix the bug', description: 'x' },
+        },
+        {
+          type: 'tool_use',
+          id: 'c3',
+          name: 'TaskCreate',
+          input: { subject: 'Scratch', description: 'x' },
+        },
+      ]),
+      created('c1', 1, 'Write the spec'),
+      created('c2', 2, 'Fix the bug'),
+      created('c3', 3, 'Scratch'),
+      assistant('a2', [
+        {
+          type: 'tool_use',
+          id: 'u1',
+          name: 'TaskUpdate',
+          input: { taskId: '1', status: 'completed' },
+        },
+        {
+          type: 'tool_use',
+          id: 'u2',
+          name: 'TaskUpdate',
+          input: { taskId: '2', status: 'in_progress' },
+        },
+        {
+          type: 'tool_use',
+          id: 'u3',
+          name: 'TaskUpdate',
+          input: { taskId: '3', status: 'deleted' },
+        },
+        {
+          type: 'tool_use',
+          id: 'u4',
+          name: 'TaskUpdate',
+          input: { taskId: '1', status: 'pending' },
+        },
+        { type: 'tool_use', id: 'l', name: 'TaskList', input: {} },
+      ]),
+      user('ru4', [
+        { type: 'tool_result', tool_use_id: 'u4', content: 'No such task', is_error: true },
+      ]),
+    ]);
+    const calls = (turns[0]?.steps ?? []).flatMap((step) =>
+      step.kind === 'tool' ? [step.call] : [],
+    );
+    expect(calls.every((call) => call.kind === 'todo')).toBe(true);
+    expect(calls[2]?.todos).toHaveLength(3);
+    // A failed update changed nothing; a deleted task leaves the list.
+    expect(calls.at(-1)?.todos).toEqual([
+      { text: 'Write the spec', status: 'completed' },
+      { text: 'Fix the bug', status: 'in_progress' },
+    ]);
+  });
+
+  it('draws no task list while an update names a task made before the lines held', () => {
+    // What breaks this: a long session opened on its last turns, where the
+    // ledger dropped the update to an earlier task and drew the tasks it
+    // had seen as the whole list.
+    const turns = toTurns([
+      user('u1', 'Go on'),
+      assistant('a1', [
+        { type: 'tool_use', id: 'c3', name: 'TaskCreate', input: { subject: 'Third' } },
+      ]),
+      user('r3', [
+        { type: 'tool_result', tool_use_id: 'c3', content: 'Task #3 created successfully: Third' },
+      ]),
+      assistant('a2', [
+        {
+          type: 'tool_use',
+          id: 'up',
+          name: 'TaskUpdate',
+          input: { taskId: '1', status: 'completed' },
+        },
+      ]),
+    ]);
+    const calls = (turns[0]?.steps ?? []).flatMap((step) =>
+      step.kind === 'tool' ? [step.call] : [],
+    );
+    expect(calls[0]?.todos).toEqual([{ text: 'Third', status: 'pending' }]);
+    expect(calls[1]?.todos).toBeNull();
+  });
+
+  it('draws no task list while the lines held start after the conversation began', () => {
+    // What breaks this: a long session opened on its last turns, which hold
+    // only task #3 made and done, drawn as a whole list with nothing open,
+    // so the composer hid the two tasks made earlier and still pending.
+    const line = (entry: unknown) => JSON.stringify(entry);
+    const entries = [
+      line(user('u1', 'Go on')),
+      line(
+        assistant('a1', [
+          { type: 'tool_use', id: 'c3', name: 'TaskCreate', input: { subject: 'Third' } },
+        ]),
+      ),
+      line(
+        user('r3', [
+          {
+            type: 'tool_result',
+            tool_use_id: 'c3',
+            content: 'Task #3 created successfully: Third',
+          },
+        ]),
+      ),
+      line(
+        assistant('a2', [
+          {
+            type: 'tool_use',
+            id: 'up',
+            name: 'TaskUpdate',
+            input: { taskId: '3', status: 'completed' },
+          },
+        ]),
+      ),
+    ];
+    const tail = new SessionChat();
+    tail.apply({ reset: true, history: 'end', before: 5000, entries });
+    expect(latestTodos(tail.snapshot().turns)).toBeNull();
+
+    const whole = new SessionChat();
+    whole.apply({ reset: true, history: 'end', entries });
+    expect(latestTodos(whole.snapshot().turns)).toEqual([{ text: 'Third', status: 'completed' }]);
+  });
+
+  it('keeps the task list the turns before held when a later turn is built on its own', () => {
+    // What breaks this: the ledger started empty for the open turn, so an
+    // update after a new prompt found no task to move.
+    const chat = new SessionChat();
+    const line = (entry: unknown) => JSON.stringify(entry);
+    chat.apply({
+      reset: true,
+      history: 'end',
+      entries: [
+        line(user('u1', 'One')),
+        line(
+          assistant('a1', [
+            { type: 'tool_use', id: 'c1', name: 'TaskCreate', input: { subject: 'Plan' } },
+          ]),
+        ),
+        line(
+          user('r1', [
+            {
+              type: 'tool_result',
+              tool_use_id: 'c1',
+              content: 'Task #7 created successfully: Plan',
+            },
+          ]),
+        ),
+        line(user('u2', 'Two')),
+      ],
+    });
+    chat.snapshot();
+    chat.apply({
+      entries: [
+        line(
+          assistant('a2', [
+            {
+              type: 'tool_use',
+              id: 'up',
+              name: 'TaskUpdate',
+              input: { taskId: '7', status: 'in_progress' },
+            },
+          ]),
+        ),
+      ],
+    });
+    const step = chat.snapshot().turns[1]?.steps[0];
+    expect(step?.kind === 'tool' && step.call.todos).toEqual([
+      { text: 'Plan', status: 'in_progress' },
+    ]);
   });
 
   it('sees a model change in a turn that arrives after the earlier ones were built', () => {
@@ -1657,5 +1854,34 @@ describe('the drafted-feedback card', () => {
     chat.setFeedback(card('Send without reviewing (full draft + env, no transcript)?'));
     expect(chat.pressFeedback(send)).toBe(true);
     expect(typed).toEqual(['2', '2']);
+  });
+});
+
+describe('latestTodos', () => {
+  const turnOf = (uuid: string, content: unknown[]) => [
+    user(`${uuid}-u`, 'Go'),
+    assistant(`${uuid}-a`, content),
+  ];
+  const tool = (id: string, name: string, input: Record<string, unknown>) => ({
+    type: 'tool_use',
+    id,
+    name,
+    input,
+  });
+
+  it("keeps Claude Code's task list in reach after a turn that did not touch it, and lets a TodoWrite list go with its turn", () => {
+    // What breaks this: the composer's task list gone on the next prompt
+    // while Claude Code still shows the session's tasks.
+    const tasks = turnOf('t', [tool('c', 'TaskCreate', { subject: 'Ship' })]);
+    const quiet = turnOf('q', [{ type: 'text', text: 'Hi' }]);
+    const written = turnOf('w', [
+      tool('w', 'TodoWrite', { todos: [{ content: 'One', status: 'pending' }] }),
+    ]);
+    expect(latestTodos(toTurns([...tasks, ...quiet]))).toEqual([
+      { text: 'Ship', status: 'pending' },
+    ]);
+    expect(latestTodos(toTurns(written))).toEqual([{ text: 'One', status: 'pending' }]);
+    expect(latestTodos(toTurns([...written, ...quiet]))).toBeNull();
+    expect(latestTodos(toTurns([...tasks, ...written, ...quiet]))).toBeNull();
   });
 });

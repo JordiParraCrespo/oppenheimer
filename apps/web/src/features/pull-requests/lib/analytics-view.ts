@@ -1,5 +1,10 @@
 import type { BarDatum, ChartSeries, DataTone } from '@oppenheimer/design-system-web';
-import type { PullRequestAnalytics, PullRequestLane } from '@oppenheimer/frontend-consumer';
+import type {
+  CiFindingRelation,
+  PullRequestAnalytics,
+  PullRequestAnalyticsRange,
+  PullRequestLane,
+} from '@oppenheimer/frontend-consumer';
 
 export const DAY_SERIES = (created: string, merged: string): ChartSeries[] => [
   { key: 'created', label: created, tone: 'chart-1' },
@@ -11,6 +16,17 @@ export const LANE_TONE: Record<PullRequestLane, DataTone> = {
   medium: 'chart-2',
   deep: 'chart-3',
 };
+
+export const RELATION_TONE: Record<CiFindingRelation, DataTone> = {
+  this_change: 'chart-1',
+  unrelated: 'chart-2',
+  unclear: 'chart-3',
+};
+
+/** A share the API gives as 0 to 1, as a whole percentage; null stays unmeasured. */
+export function percentOf(share: number | null): string | null {
+  return share === null ? null : `${Math.round(share * 100)}%`;
+}
 
 /** One bar per day: the day of the month, with the month under the first bar of each. */
 export function dayBars(
@@ -45,11 +61,25 @@ export function dayBars(
   });
 }
 
-/** `Sep 5 – Oct 4`. */
+/**
+ * How many days each range compares against: read from the range, not from
+ * `to - from`, since today runs from local midnight to now and is less than
+ * a day long until it ends.
+ */
+export const RANGE_DAYS: Record<PullRequestAnalyticsRange, number> = {
+  today: 1,
+  week: 7,
+  month: 30,
+  quarter: 90,
+};
+
+/** `Sep 5 – Oct 4`, or `Dec 5` for a period inside one local day (today). */
 export function rangeLabel(analytics: PullRequestAnalytics, locale: string): string {
   const format = (at: string) =>
     new Date(at).toLocaleDateString(locale, { month: 'short', day: 'numeric' });
-  return `${format(analytics.from)} – ${format(analytics.to)}`;
+  const from = format(analytics.from);
+  const to = format(analytics.to);
+  return from === to ? from : `${from} – ${to}`;
 }
 
 export function shareOf(value: number, total: number): number {

@@ -5,6 +5,7 @@ import type { BotModelCallPurpose, BotProvider, BotUsage } from '@oppenheimer/sh
 import type { EntityManager, Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
 import { type BotModelCall, botUsageOf, tokenCount } from '../domain/bot-usage.policy';
+import { recordBackgroundCallWithin } from './bot-ledger.repository';
 import { BotModelCallOrmEntity } from './bot-model-call.orm-entity';
 import type { BotUsageRepositoryPort } from './bot-usage.repository.port';
 
@@ -39,16 +40,21 @@ export class BotUsageRepository
   }
 
   async recordCall(call: BotModelCall): Promise<void> {
-    await this.repository.insert({
-      organizationId: call.organizationId,
-      botId: call.botId,
-      purpose: call.purpose,
-      provider: call.provider,
-      model: call.model,
-      inputTokens: call.inputTokens,
-      outputTokens: call.outputTokens,
-      cacheReadTokens: call.cacheReadTokens,
-      cacheWriteTokens: call.cacheWriteTokens,
+    // The ledger's bucket with the call's row: `/usage` reads the one, which
+    // a clear deletes, Analytics the other, which it keeps.
+    await this.repository.manager.transaction(async (manager) => {
+      await manager.insert(BotModelCallOrmEntity, {
+        organizationId: call.organizationId,
+        botId: call.botId,
+        purpose: call.purpose,
+        provider: call.provider,
+        model: call.model,
+        inputTokens: call.inputTokens,
+        outputTokens: call.outputTokens,
+        cacheReadTokens: call.cacheReadTokens,
+        cacheWriteTokens: call.cacheWriteTokens,
+      });
+      await recordBackgroundCallWithin(manager, call);
     });
   }
 

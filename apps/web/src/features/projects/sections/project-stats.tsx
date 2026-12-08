@@ -4,6 +4,7 @@ import {
   type ChartSeries,
   Panel,
   StatCard,
+  Link as TextLink,
 } from '@oppenheimer/design-system-web';
 import { useSuspensePlanStats } from '@oppenheimer/frontend-consumer/react';
 import {
@@ -17,6 +18,7 @@ import {
   useLocale,
   weeklyPoints,
 } from '@oppenheimer/frontend-web';
+import { Link } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProjectUsagePanels } from '../components/project-usage-panels';
@@ -26,7 +28,8 @@ import { useStatsQuery } from '../hooks/use-stats-query';
  * A project's Stats: tasks completed and created, and tokens and agent cost
  * once any session reports them (nothing is drawn for them before), each
  * against the period of the same length before. Pull requests are not in
- * the API's stats yet, so they are not drawn.
+ * the API's stats yet, so they are not drawn. The tasks chart links to
+ * Analytics' Work tab for the project, which holds the rest.
  *
  * Read under Suspense, in the screen's `QueryState`, with the range deferred:
  * a new range renders in the background and the one on screen stays until it
@@ -110,7 +113,19 @@ export function ProjectStatsSection({ projectId }: { projectId: string }) {
           />
         ) : null}
       </div>
-      <Panel title={t('projects.stats.tasksTitle')} meta={<ChartLegend series={taskSeries} />}>
+      <Panel
+        title={t('projects.stats.tasksTitle')}
+        meta={
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <ChartLegend series={taskSeries} />
+            <span className="text-sm">
+              <TextLink render={<Link to="/analytics/work" search={{ project: projectId }} />}>
+                {t('projects.stats.openWork')}
+              </TextLink>
+            </span>
+          </span>
+        }
+      >
         <AreaChart
           series={taskSeries}
           points={weeklyPoints(weekLabels, tasks)}

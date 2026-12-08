@@ -32,7 +32,7 @@ export class FindPullRequestAnalyticsHttpController {
   @ApiOperation({
     summary: 'Pull request analytics',
     description:
-      'The watched repositories over a week, a month or a quarter against the period before: created and merged per day, what you reviewed, median waits for review (sessions and people apart) and to merge, the lane mix, and what holds the open pull requests now.',
+      'The watched repositories (or those of one project) over a day, a week, a month or a quarter against the period before: created and merged per day, what you reviewed, median waits for review (sessions and people apart) and to merge, the lane mix, and what holds the open pull requests now.',
   })
   @ApiQuery({
     name: 'range',
@@ -40,11 +40,34 @@ export class FindPullRequestAnalyticsHttpController {
     enum: PULL_REQUEST_ANALYTICS_RANGES,
     description: 'Default `month`',
   })
+  @ApiQuery({
+    name: 'timeZone',
+    required: false,
+    type: String,
+    example: 'Europe/Madrid',
+    description:
+      'The reader’s IANA zone, default `UTC`: `today` runs from its midnight to now, against the whole day before, and is drawn as that one local day.',
+  })
+  @ApiQuery({
+    name: 'projectId',
+    required: false,
+    type: String,
+    format: 'uuid',
+    description:
+      'Only the watched repositories this project holds. A project the caller cannot see (missing, archived, another workspace’s) is `PROJECTS_001`.',
+  })
   @ApiResponse({ status: 200, type: PullRequestAnalyticsResponseDto })
   async find(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindPullRequestAnalyticsRequest,
   ): Promise<PullRequestAnalyticsResponseDto> {
-    return this.queryBus.execute(new FindPullRequestAnalyticsQuery({ scope, range: query.range }));
+    return this.queryBus.execute(
+      new FindPullRequestAnalyticsQuery({
+        scope,
+        range: query.range,
+        timeZone: query.timeZone,
+        projectId: query.projectId,
+      }),
+    );
   }
 }

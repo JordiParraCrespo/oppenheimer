@@ -16,6 +16,12 @@ export function slashQuery(draft: string): string | null {
 }
 
 /**
+ * The names a command runs something else under; a skill under a built-in
+ * skill's name (`oppenheimer`) is still the bot's and still runs.
+ */
+const RESERVED: readonly string[] = ['skill', ...BOT_BUILT_IN_COMMANDS];
+
+/**
  * The menu's rows: the built-ins that match first, then the skills, within
  * the menu's cap. A skill saved under a name that is now a built-in's is
  * left out, since its `/<name>` runs the built-in.
@@ -25,12 +31,9 @@ export function slashMenuItems(
   skills: readonly SlashCommand[],
   query: string,
 ): { builtIns: SlashCommand[]; skills: SlashCommand[] } {
-  // Only a command's name runs something else; a skill under a built-in
-  // skill's name (`oppenheimer`) is still the bot's and still runs.
-  const reserved: readonly string[] = ['skill', ...BOT_BUILT_IN_COMMANDS];
   const [ownBuiltIns, ownSkills] = leadThenFollow(
     builtIns,
-    skills.filter((skill) => !reserved.includes(skill.name)),
+    skills.filter((skill) => !RESERVED.includes(skill.name)),
     query,
   );
   return { builtIns: ownBuiltIns, skills: ownSkills };
@@ -55,17 +58,16 @@ type SlashDescriptionKey = (typeof BUILT_IN_DESCRIPTIONS)[keyof typeof BUILT_IN_
 type OwnSkill = SlashCommand & { userInvocable: boolean };
 
 /**
- * The `/` menu's rows for a bot, the one place that decides them: the
- * built-in commands, always; then the built-in skills the person may run
- * (`/recap`), then the bot's own that they may run. A skill of the bot's
- * saved under a built-in skill's name before it was reserved is the one
- * `/<name>` means, so the built-in gives way to it, even when only the bot
- * may use it and the menu offers neither; and until the bot's skills are read
- * (`undefined`: loading, or the read failed) that cannot be told, so no
- * skill is offered yet.
+ * What each `/<name>` runs for a bot, uncapped and in the menu's order, the
+ * one place that decides it: the built-in commands, always; then the built-in
+ * skills the person may run (`/recap`), then the bot's own that they may run.
+ * A skill of the bot's saved under a built-in skill's name before it was
+ * reserved is the one `/<name>` means, so the built-in gives way to it, even
+ * when only the bot may use it and neither is offered; and until the bot's
+ * skills are read (`undefined`: loading, or the read failed) that cannot be
+ * told, so no skill is offered yet.
  */
-export function slashMenuRows(
-  query: string,
+function runnableCommands(
   own: readonly OwnSkill[] | undefined,
   describe: (key: SlashDescriptionKey) => string,
 ): { builtIns: SlashCommand[]; skills: SlashCommand[] } {
@@ -76,7 +78,7 @@ export function slashMenuRows(
     description: describe(BUILT_IN_DESCRIPTIONS[name]),
   });
   const builtIns = BOT_BUILT_IN_COMMANDS.map((name) => row('built-in', name));
-  if (!own) return slashMenuItems(builtIns, [], query);
+  if (!own) return { builtIns, skills: [] };
   const shadowed = new Set(own.map((skill) => skill.name));
   const skills = [
     ...BOT_RUNNABLE_BUILT_IN_SKILL_NAMES.filter((name) => !shadowed.has(name)).map((name) =>
@@ -84,6 +86,16 @@ export function slashMenuRows(
     ),
     ...own.filter((skill) => skill.userInvocable),
   ];
+  return { builtIns, skills };
+}
+
+/** The `/` menu's rows for a bot: what `runnableCommands` offers that matches, within the cap. */
+export function slashMenuRows(
+  query: string,
+  own: readonly OwnSkill[] | undefined,
+  describe: (key: SlashDescriptionKey) => string,
+): { builtIns: SlashCommand[]; skills: SlashCommand[] } {
+  const { builtIns, skills } = runnableCommands(own, describe);
   return slashMenuItems(builtIns, skills, query);
 }
 
@@ -104,4 +116,22 @@ const LEADING_COMMAND = new RegExp(
  */
 export function leadingCommand(text: string): string | null {
   return LEADING_COMMAND.exec(text)?.[0] ?? null;
+}
+
+/**
+ * What a sent `/command` does, as the `/` menu says it: the description of
+ * what `runnableCommands` says the name runs, with its order and shadowing;
+ * undefined when it runs nothing the person may run, or names a skill while
+ * the bot's skills are unread.
+ */
+export function commandDescription(
+  command: string,
+  own: readonly OwnSkill[] | undefined,
+  describe: (key: SlashDescriptionKey) => string,
+): string | undefined {
+  const { builtIns, skills } = runnableCommands(own, describe);
+  const runs = [...builtIns, ...skills.filter((skill) => !RESERVED.includes(skill.name))].find(
+    (candidate) => candidate.command === command,
+  );
+  return runs?.description || undefined;
 }

@@ -81,6 +81,7 @@ export function BotTurn({
   retrying = false,
   onOpenProviders,
   onReact,
+  describeCommand,
 }: {
   block: ChatTurnBlock;
   live: string | undefined;
@@ -108,6 +109,8 @@ export function BotTurn({
   onOpenProviders?: () => void;
   /** Sets your reaction to a message of yours or the bot's words; null takes it back. */
   onReact?: (messageId: string, emoji: string | null) => void;
+  /** What a `/command` your message starts with does, shown on its mark. */
+  describeCommand?: (command: string) => string | undefined;
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -189,7 +192,9 @@ export function BotTurn({
             }
             attachments={message.attachments.length > 0 ? images(message.attachments) : undefined}
           >
-            {message.content ? <BotMessageText text={message.content} /> : null}
+            {message.content ? (
+              <BotMessageText text={message.content} describeCommand={describeCommand} />
+            ) : null}
           </ChatUserMessage>
         ),
       )}
@@ -208,6 +213,7 @@ export function BotTurn({
               key={message.id}
               message={message}
               time={time.format(message.createdAt)}
+              describeCommand={describeCommand}
             />
           ) : message.attachments.length > 0 || message.reaction ? (
             <div key={message.id} className="flex flex-col gap-3">

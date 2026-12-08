@@ -21,11 +21,11 @@ import type {
 import type { ReviewSessionRow } from './database/review-session.repository.port';
 import {
   type AnalyticsWindow,
+  barOf,
   barsOf,
   bucketOf,
   hoursBetween,
   median,
-  mondayOf,
   periodOf,
 } from './domain/pull-request-analytics.policy';
 import { decideLane } from './domain/pull-request-lane.policy';
@@ -49,7 +49,17 @@ import type {
   UnreadableRepositoryDto,
   WatchedRepositoryDto,
 } from './dtos/pull-request.response.dto';
-import type { PullRequestAnalyticsResponseDto } from './dtos/pull-request-analytics.response.dto';
+import type {
+  PullRequestAnalyticsProjectDto,
+  PullRequestAnalyticsResponseDto,
+} from './dtos/pull-request-analytics.response.dto';
+
+/** The period as GitHub's own answers draw it; what our own rows add is the kept analytics mapper's. */
+export type LivePullRequestAnalytics = Omit<
+  PullRequestAnalyticsResponseDto,
+  'ci' | 'agentFunnel' | 'reviewSessions'
+>;
+
 import type { ReviewSessionDto } from './dtos/review-session.response.dto';
 
 const LANES: PullRequestLane[] = ['deep', 'medium', 'quick'];
@@ -241,6 +251,24 @@ export class PullRequestMapper {
     };
   }
 
+  /** A period over no repository: nothing was read, so nothing is missing. */
+  toEmptyAnalytics(input: {
+    range: PullRequestAnalyticsRange;
+    window: AnalyticsWindow;
+    now: Date;
+    project: PullRequestAnalyticsProjectDto | null;
+  }): LivePullRequestAnalytics {
+    return this.toAnalytics({
+      ...input,
+      open: [],
+      closed: [],
+      counted: [],
+      viewerLogin: null,
+      complete: true,
+      unreadable: [],
+    });
+  }
+
   toAnalytics(input: {
     range: PullRequestAnalyticsRange;
     window: AnalyticsWindow;
@@ -252,7 +280,9 @@ export class PullRequestMapper {
     now: Date;
     complete: boolean;
     unreadable: UnreadableRepositoryDto[];
-  }): PullRequestAnalyticsResponseDto {
+    /** The project the read was narrowed to, counted; absent for every watched repository. */
+    project?: PullRequestAnalyticsProjectDto | null;
+  }): LivePullRequestAnalytics {
     const { window, viewerLogin, now } = input;
     const all = dedupe([...input.open, ...input.closed]);
     // A figure counts listings, not snapshots: a pull request this read had no
@@ -302,7 +332,7 @@ export class PullRequestMapper {
     const mergedOf = (s: PullRequestRead) => s.pull.mergedAt;
     // One bar per day, or per week over a quarter, as the artboard draws it.
     const bucket = bucketOf(input.range);
-    const barOf = (at: string) => (bucket === 'week' ? mondayOf(at.slice(0, 10)) : at.slice(0, 10));
+    const barOfMoment = (at: string) => barOf(at, window, bucket);
     // Each bar counts this period only, the same test the headline figures use,
     // so the bars sum to them. Over a quarter the first bar is the Monday of
     // the week the window opens in, which is usually before `from`: without
@@ -313,10 +343,10 @@ export class PullRequestMapper {
     const days = barsOf(window, bucket).map((date) => ({
       date,
       created: everyPull.filter(
-        (pull) => inPeriod(pull.createdAt) && barOf(pull.createdAt) === date,
+        (pull) => inPeriod(pull.createdAt) && barOfMoment(pull.createdAt) === date,
       ).length,
       merged: everyPull.filter(
-        (pull) => inPeriod(pull.mergedAt) && barOf(pull.mergedAt as string) === date,
+        (pull) => inPeriod(pull.mergedAt) && barOfMoment(pull.mergedAt as string) === date,
       ).length,
     }));
     // The lane mix counts only pull requests whose files were read: a guessed lane would skew it.
@@ -368,6 +398,7 @@ export class PullRequestMapper {
         .sort((a, b) => b.value - a.value),
       complete: input.complete,
       unreadable: input.unreadable,
+      project: input.project ?? null,
     };
   }
 
