@@ -5,7 +5,6 @@ import type {
   ChatStatus,
   ChatStep,
   ChatTaskStatus,
-  ChatTodo,
   ChatToolCall,
   ChatToolKind,
   ChatTranscriptImage,
@@ -283,15 +282,6 @@ export function pendingQuestion(turn: ChatTurn | undefined): ChatToolCall | null
     const step = turn.steps[i];
     if (step?.kind !== 'tool' || step.call.kind !== 'question') continue;
     return step.call.status === 'running' && step.call.questions?.length ? step.call : null;
-  }
-  return null;
-}
-
-/** The task list the agent last wrote in a turn, which the composer keeps in reach. */
-export function latestTodos(turn: ChatTurn): ChatTodo[] | null {
-  for (let i = turn.steps.length - 1; i >= 0; i -= 1) {
-    const step = turn.steps[i];
-    if (step?.kind === 'tool' && step.call.kind === 'todo') return step.call.todos;
   }
   return null;
 }

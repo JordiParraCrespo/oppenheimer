@@ -39,7 +39,6 @@ describe('storedRailOrder', () => {
       'bots',
       'pulls',
       'analytics',
-      'artifacts',
     ]);
   });
 
@@ -53,7 +52,6 @@ describe('storedRailOrder', () => {
       'sessions',
       'pulls',
       'analytics',
-      'artifacts',
     ]);
   });
 
@@ -95,7 +93,6 @@ describe('useRailOrder', () => {
       'pulls',
       'automations',
       'analytics',
-      'artifacts',
     ]);
     expect(storedRailOrder()).toEqual([
       'inbox',
@@ -105,7 +102,6 @@ describe('useRailOrder', () => {
       'pulls',
       'automations',
       'analytics',
-      'artifacts',
     ]);
   });
 
@@ -126,11 +122,6 @@ describe("the phone's tab bar and menu", () => {
   it('puts every other rail item in the menu, so none is unreachable on a phone', () => {
     const shown = [...PHONE_TABS, ...PHONE_MENU].map((entry) => entry.id).sort();
     expect(shown).toEqual(RAIL_ROUTES.map((item) => item.id).sort());
-    expect(PHONE_MENU.map((entry) => entry.id)).toEqual([
-      'pulls',
-      'automations',
-      'analytics',
-      'artifacts',
-    ]);
+    expect(PHONE_MENU.map((entry) => entry.id)).toEqual(['pulls', 'automations', 'analytics']);
   });
 });

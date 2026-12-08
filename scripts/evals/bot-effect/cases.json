@@ -1,0 +1,55 @@
+{
+  "bot": {
+    "name": "Relay"
+  },
+  "cases": [
+    {
+      "id": "asked-confetti",
+      "history": "The release branch is merged; the deploy is rolling out now.",
+      "message": "it's out!! throw some confetti",
+      "expect": ["confetti"]
+    },
+    {
+      "id": "asked-fireworks",
+      "history": "Noted: the team offsite is on Friday.",
+      "message": "fireworks please, it's my birthday today 🎂",
+      "expect": ["fireworks"]
+    },
+    {
+      "id": "asked-bombs",
+      "history": "The flaky e2e suite failed again on the same login test.",
+      "message": "honestly just drop some bombs on this chat, I'm done with that test 😂",
+      "expect": ["bombs"]
+    },
+    {
+      "id": "asked-matrix",
+      "history": "The new runner build is on the staging host.",
+      "message": "I just ssh'd into prod through three jump hosts, I feel like a hacker. Matrix me",
+      "expect": ["matrix"]
+    },
+    {
+      "id": "paid",
+      "history": "I'll keep an eye on the Acme invoice.",
+      "message": "Acme just paid the 12k invoice!!",
+      "expect": ["money", "confetti", "fireworks", "trophy", "stars"]
+    },
+    {
+      "id": "love",
+      "history": "Done: the three flaky tests are fixed and the suite is green.",
+      "message": "I love you so much right now ❤️",
+      "expect": ["love", "hearts"]
+    },
+    {
+      "id": "milestone",
+      "history": "I'll tell you when the v2.0 release goes live.",
+      "message": "v2.0 is live in production and all 340 tests are green. We did it!",
+      "expect": ["confetti", "fireworks", "balloons", "stars", "rocket", "trophy"]
+    },
+    {
+      "id": "bad-news",
+      "history": "The deploy is rolling out now.",
+      "message": "the deploy failed and production is down, what do we check first?",
+      "expect": []
+    }
+  ]
+}

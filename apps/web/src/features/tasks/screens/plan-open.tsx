@@ -1,3 +1,4 @@
+import { useFeatureFlag } from '@oppenheimer/frontend-core/react';
 import { Navigate } from '@tanstack/react-router';
 import { planLanding } from '../lib/plan-nav-order';
 
@@ -8,5 +9,6 @@ import { planLanding } from '../lib/plan-nav-order';
  * redirects.
  */
 export function PlanOpenScreen() {
-  return <Navigate to={planLanding()} replace />;
+  const artifactsOn = useFeatureFlag('artifacts');
+  return <Navigate to={planLanding({ artifactsOn })} replace />;
 }

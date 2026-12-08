@@ -14,10 +14,7 @@ export function MailSettingsScreen() {
   const { t } = useTranslation();
   return (
     <>
-      <SettingsTitle
-        title={t('settings.mail.title')}
-        description={t('settings.mail.description')}
-      />
+      <SettingsTitle title={t('settings.mail.title')} />
       <QueryState>
         <QueryState.Pending>
           <GmailAccountsSkeleton />

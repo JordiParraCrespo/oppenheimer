@@ -1,5 +1,10 @@
 {
   "title": "Analytics",
+  "tabs": {
+    "label": "Analytics sections",
+    "ai": "AI",
+    "github": "GitHub"
+  },
   "rangeLabel": "Range",
   "ranges": {
     "today": "Today",

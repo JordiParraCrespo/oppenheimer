@@ -14,11 +14,22 @@ export type AnalyticsGroup = (typeof ANALYTICS_GROUPS)[number];
 export const DEFAULT_RANGE: AnalyticsRange = 'd7';
 export const DEFAULT_GROUP: AnalyticsGroup = 'projects';
 
-/** The address's range and grouping; anything it does not know is the default. */
+/**
+ * The address's range, shared by every tab, so switching tabs keeps it;
+ * anything it does not know is the default.
+ */
 export const analyticsSearchSchema = z.object({
   range: z.enum(ANALYTICS_RANGES).optional().catch(undefined),
+});
+
+/** The AI tab's own grouping of the table under its charts. */
+export const analyticsAiSearchSchema = z.object({
   group: z.enum(ANALYTICS_GROUPS).optional().catch(undefined),
 });
+
+/** Analytics' tabs, in the order the strip draws them; each is a route. */
+export const ANALYTICS_TABS = ['ai', 'github'] as const;
+export type AnalyticsTab = (typeof ANALYTICS_TABS)[number];
 
 /** A range's days, both ends included, ending on `today`. */
 export function daysOf(range: AnalyticsRange, today: string): { from: string; to: string } {

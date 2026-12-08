@@ -239,6 +239,10 @@
       "identifiers": [".agents/skills/control-height-campaign", "/control-height-campaign"],
       "neededBy": ["web"]
     },
+    ".agents/skills/description-campaign": {
+      "identifiers": [".agents/skills/description-campaign", "/description-campaign"],
+      "neededBy": ["web"]
+    },
     "scripts/check-react-compiler.mjs": {
       "identifiers": ["check-react-compiler", "check:compiler"],
       "neededBy": ["web"],

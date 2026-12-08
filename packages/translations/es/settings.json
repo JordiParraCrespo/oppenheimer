@@ -102,7 +102,6 @@
   },
   "memory": {
     "title": "Memoria",
-    "description": "Lo que tus bots saben de ti. Todos los bots que crees lo leen, en cada chat.",
     "aboutTitle": "Sobre ti",
     "aboutHint": "Con tus palabras: quién eres, cómo trabajas, qué deben tener siempre presente tus bots. Tus bots lo leen y nunca lo cambian.",
     "aboutLabel": "Sobre ti",
@@ -133,19 +132,16 @@
   },
   "hosts": {
     "title": "Hosts",
-    "description": "Servidores donde se ejecutan tus sesiones. Nada del host queda expuesto a internet.",
     "add": "Añadir host",
     "empty": "Todavía no hay hosts",
     "emptyHint": "Los equipos que conectes aparecen aquí con sus sesiones en curso. Las sesiones no pueden empezar hasta que uno esté en línea.",
     "failed": "No se pudieron cargar los hosts."
   },
   "repositories": {
-    "title": "Repositorios observados",
-    "description": "Las pull requests abiertas de estos repositorios aparecen en la pestaña Observando de la cola de PR, aunque nadie haya pedido tu revisión."
+    "title": "Repositorios observados"
   },
   "modelProviders": {
     "title": "Proveedores de modelos",
-    "description": "Las claves con las que funcionan tus bots y la voz. Cada bot usa la clave de su proveedor; Groq y ElevenLabs sirven solo para la voz; Google Places permite a los bots consultar comercios locales y sus horarios. Una clave se guarda cifrada y no se vuelve a mostrar. Los bots nuevos empiezan con el proveedor predeterminado.",
     "tabs": {
       "label": "Vistas de proveedores de modelos",
       "providers": "Proveedores",
@@ -284,7 +280,6 @@
   },
   "cloudAgents": {
     "title": "Agentes en la nube",
-    "description": "Ejecuta una sesión en la nube de un proveedor, con tu propia clave: elígela en Nube, donde se ejecuta una sesión nueva. Se cobra en tu plan con el proveedor.",
     "unavailable": "Este servidor no puede guardar claves de agentes en la nube. Pide a quien lo administra que configure CLOUD_AGENTS_KEY.",
     "loadFailed": "No se pudieron cargar tus proveedores de agentes en la nube.",
     "providers": {
@@ -309,7 +304,6 @@
   },
   "mail": {
     "title": "Correo",
-    "description": "Conecta tus propias cuentas de Gmail para que tus bots puedan buscar y leer tu correo, escribir borradores, y enviar o programar correo cuando lo apruebes. Solo las usan tus bots, y solo para ti.",
     "unavailable": "Este servidor no puede conectar Gmail. Pide a quien lo administra que configure el cliente de Google y MAIL_TOKEN_KEY.",
     "loadFailed": "No se pudieron cargar tus cuentas de Gmail.",
     "emptyTitle": "Ninguna cuenta de Gmail conectada",
@@ -351,7 +345,6 @@
   },
   "whatsapp": {
     "title": "WhatsApp",
-    "description": "Vincula un número tuyo como dispositivo vinculado de WhatsApp en uno de tus hosts, como se vincula WhatsApp Web. Tus bots podrán leer sus chats y enviar mensajes en tu nombre, preguntándote antes. Las claves del dispositivo se quedan en tu host.",
     "risk": "Usa un número de repuesto. WhatsApp no permite clientes no oficiales y puede bloquear un número que los use.",
     "loadFailed": "No se pudieron cargar tus números de WhatsApp.",
     "emptyTitle": "Ningún número de WhatsApp vinculado",
@@ -438,7 +431,6 @@
       "manage": "Gestionar chats",
       "manageLabel": "Gestionar los chats de {{label}}",
       "pageTitle": "Número de WhatsApp",
-      "pageDescription": "Quién responde en este número: su bot por defecto, y cada grupo y persona que conoce.",
       "goneTitle": "Este número ya no está vinculado.",
       "back": "Volver a WhatsApp",
       "ownerFirst": "Confirma primero tu propio número. Después podrás elegir quién responde a cada grupo y persona aquí.",
@@ -494,7 +486,6 @@
   },
   "telegram": {
     "title": "Telegram",
-    "description": "Conecta un bot de Telegram que hayas creado con @BotFather, gestionado por el runner de uno de tus hosts. Tus bots podrán leer los chats que la gente tenga con él y responderlos, preguntándote antes. El token del bot se queda en tu host.",
     "privacy": "En los grupos, Telegram solo muestra a un bot los comandos, las menciones y las respuestas a él. Para que tus bots lean grupos enteros, envía /setprivacy a @BotFather y desactiva el modo privacidad de ese bot.",
     "loadFailed": "No se han podido cargar tus bots de Telegram.",
     "emptyTitle": "Ningún bot de Telegram conectado",
@@ -574,7 +565,6 @@
       "new-session": "Nueva sesión",
       "claude-code": "Claude Code"
     },
-    "pageHint": "Los agentes que ejecutan tus sesiones y cómo se inician.",
     "hint": "Qué agentes ofrece Nueva sesión en este dispositivo. Una sesión que ya usa uno que ocultes lo conserva.",
     "show": "Mostrar {{agent}} en Nueva sesión",
     "lastShown": "Nueva sesión necesita al menos un agente que ofrecer.",

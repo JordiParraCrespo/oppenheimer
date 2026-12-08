@@ -1,16 +1,16 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { ArtifactScreen } from '@/features/artifacts/screens/artifact';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
 /**
- * One artifact, filling the pane under a bar of its own: its HTML in the
- * sandboxed visuals frame, or its Markdown drawn by the console.
+ * `/artifacts/<id>`, an artifact's address while Artifacts was a section of
+ * the rail: a link a bot or a person passed on then goes on to the page's
+ * address under Plan.
  */
 export const Route = createFileRoute('/_authenticated/artifacts_/$artifactId')({
-  staticData: { pane: 'full', bar: 'own', sidebar: 'none' },
-  component: ArtifactRoute,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/plan/artifacts/$artifactId',
+      params: { artifactId: params.artifactId },
+      replace: true,
+    });
+  },
 });
-
-function ArtifactRoute() {
-  const { artifactId } = Route.useParams();
-  return <ArtifactScreen artifactId={artifactId} />;
-}

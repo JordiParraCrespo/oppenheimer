@@ -31,9 +31,10 @@ export class FindPullRequestAnalyticsQueryHandler
   async execute({
     scope,
     range,
+    timeZone,
   }: FindPullRequestAnalyticsQuery): Promise<PullRequestAnalyticsResponseDto> {
     const now = new Date();
-    const window = analyticsWindow(range, now);
+    const window = analyticsWindow(range, now, timeZone);
     // A period over no repository is a period of nothing, and our own rows say
     // so before GitHub is asked anything.
     if (!(await this.watched.anyWatched(scope))) {
