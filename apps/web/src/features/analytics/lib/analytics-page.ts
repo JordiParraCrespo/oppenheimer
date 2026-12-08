@@ -1,5 +1,5 @@
 /** How many rows a long Analytics list shows at a time. */
-export const ANALYTICS_PAGE_SIZE = 10;
+const ANALYTICS_PAGE_SIZE = 10;
 
 /** One page of a list, with where it sits in the whole. */
 export interface AnalyticsPage<T> {
