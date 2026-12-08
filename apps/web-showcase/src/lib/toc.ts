@@ -194,6 +194,7 @@ export const TOC: TocGroup[] = [
       { id: 'taskboard', label: 'TaskBoard · MilestoneCard', icon: KanbanIcon, components: ['task-board', 'milestone-card'] },
       { id: 'calendar', label: 'MonthCalendar', icon: CalendarDaysIcon, components: ['month-calendar', 'calendar-source'] },
       { id: 'agenda', label: 'AgendaCalendar', icon: CalendarDaysIcon, components: ['agenda-calendar'] },
+      { id: 'calendarrail', label: 'CalendarMiniMonth · CalendarUpNext', icon: CalendarDaysIcon, components: ['calendar-rail'] },
       { id: 'todo', label: 'TodoRow', icon: CircleCheckIcon, components: ['todo-row'] },
       { id: 'calendaraccounts', label: 'CalendarAccountList', icon: CalendarDaysIcon, components: [] },
       { id: 'projectcards', label: 'ProjectCard · ProjectOverview', icon: FolderIcon, components: ['project-card', 'project-overview'] },

@@ -55,7 +55,7 @@ import {
   DropZoneTerminalDemo,
   TerminalHostLinkDemo,
 } from '../components/host-link-demos';
-import { AgendaCalendarDemo, DatePickerDemo, MonthCalendarDemo, TodoListDemo } from '../components/calendar-demos';
+import { AgendaCalendarDemo, CalendarRailDemo, DatePickerDemo, MonthCalendarDemo, TodoListDemo } from '../components/calendar-demos';
 import { DiffDemo } from '../components/diff-demos';
 import { ProjectCardsDemo } from '../components/project-demos';
 import { ArtifactCardsDemo } from '../components/artifact-demos';
@@ -1409,13 +1409,24 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
         id="agenda"
         title="AgendaCalendar"
         meta="agenda-calendar.tsx"
-        desc="Plan's Day and Week: a column per day headed by its weekday and number (today filled, the head opens that day), an All day row, then 07:00 to 22:00 ruled every hour. A timed entry is a block from its time to its end; entries that overlap share the column side by side. A busy event sits on the control wash, a task on the card with a border and its check, an automation run and a free event on the card, muted; a done task fades and is struck. Today's column carries a line at now. Drag an event or a task onto another half hour or into All day: each half hour is a target whose id is <date>T<HH:MM>, the All day cell the bare date, and agendaSlot reads one back. Clicking an empty half hour is onAddSlot."
+        desc="Plan's Day and Week: a column per day headed by its weekday and number (today in the primary blue, the head opens that day; Saturday and Sunday on a quieter ground), an All day row, then 07:00 to 22:00 ruled every hour. A timed entry is a block from its time to its end; entries that overlap share the column side by side. A busy event sits on the control wash, a task on the card with a border and its check, an automation run and a free event on the card, muted; a done task fades and is struck. Today's column carries a blue line at now, and what has ended fades. A block tall enough reads its title over its times. Drag an event or a task onto another half hour or into All day: each half hour is a target whose id is <date>T<HH:MM>, the All day cell the bare date, and agendaSlot reads one back. Clicking an empty half hour is onAddSlot."
         code={`<DragProvider overlay={(a) => <CalendarEntry entry={byId(a.id)} lifted />} onDragEnd={({ active, over }) => over && move(active.id, agendaSlot(over.id))}>
   <AgendaCalendar days={week} entries={entries} today={today} now="11:20" onOpenEntry={open} onOpenDay={openDay} onAddSlot={add} />
 </DragProvider>`}
         bare
       >
         <AgendaCalendarDemo />
+      </Spec>
+
+      <Spec
+        id="calendarrail"
+        title="CalendarMiniMonth · CalendarUpNext"
+        meta="calendar-rail.tsx"
+        desc="The calendar's right rail, beside Day and Week. CalendarMiniMonth is the month with previous and next: today filled blue as the week's head marks it, the days the page shows on a band, a dot under each day with something on it; a day opens it. CalendarUpNext is the next few things, a card each with a bar of its colour, the title, when and where it comes from; with nothing ahead it says so in one quiet line."
+        code={`<CalendarMiniMonth year={2026} month={9} today={today} shown={{ from, to }} marked={days} onMonthChange={setMonth} onPickDay={open} />
+<CalendarUpNext entries={next} onOpen={openEntry} />`}
+      >
+        <CalendarRailDemo />
       </Spec>
 
       <Spec
