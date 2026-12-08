@@ -28,6 +28,48 @@
       "expect": ["matrix"]
     },
     {
+      "id": "asked-all",
+      "history": "Here's the list of effects I can play: confetti, fireworks, balloons, stars, a trophy, a rocket, money, hearts, a love attack, snow, rain, matrix and bombs.",
+      "message": "play all the animations, one after another",
+      "expect": [],
+      "sequence": [
+        "confetti",
+        "fireworks",
+        "balloons",
+        "stars",
+        "trophy",
+        "rocket",
+        "money",
+        "hearts",
+        "love",
+        "snow",
+        "rain",
+        "matrix",
+        "bombs"
+      ]
+    },
+    {
+      "id": "asked-every",
+      "history": "Done: the staging deploy finished and the smoke tests passed.",
+      "message": "nice! show me every effect you've got",
+      "expect": [],
+      "sequence": [
+        "confetti",
+        "fireworks",
+        "balloons",
+        "stars",
+        "trophy",
+        "rocket",
+        "money",
+        "hearts",
+        "love",
+        "snow",
+        "rain",
+        "matrix",
+        "bombs"
+      ]
+    },
+    {
       "id": "paid",
       "history": "I'll keep an eye on the Acme invoice.",
       "message": "Acme just paid the 12k invoice!!",

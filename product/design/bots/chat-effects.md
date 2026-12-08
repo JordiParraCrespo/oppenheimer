@@ -11,7 +11,7 @@ the same day at their pick from a list of ideas. Proposed the same day.
 
 ## Decided
 
-- **One tool, `play_effect { effect }`**
+- **One tool, `play_effect { effect }`** (and `play_effects` for a show, below)
   (`apps/api/src/bots-chat/application/bot-effect-tools.factory.ts`, its
   words in `prompts/core/tools-effects.md`). The model names an effect from
   a fixed list (`CHAT_EFFECTS` in `@oppenheimer/shared/schemas/chat-effect`);
@@ -27,6 +27,20 @@ the same day at their pick from a list of ideas. Proposed the same day.
   (`scripts/evals/bot-effect/`).
 - **Two a turn** (`EFFECTS_PER_TURN`): a celebration, not a light show. A
   third is refused in words the model carries on from.
+- **A show only when asked** (2026-12-08): when the person explicitly asks
+  for several effects or all of them ("play all the animations"), one
+  `play_effects { effects }` call plays them one after another in a single
+  turn, without the person saying "next". Each effect at most once, so a
+  sequence is bounded by the list (`CHAT_EFFECT_SEQUENCE_MAX`, 13); one
+  sequence a turn, and no `play_effect` after it. All of them play in the
+  list's order: confetti, fireworks, balloons, stars, trophy, rocket, money,
+  hearts, love, snow, rain, matrix, bombs. The two-a-turn cap still holds
+  for `play_effect`, the effects a bot plays unasked.
+- **One at a time.** The console plays every effect through one queue: the
+  next starts a moment after the last has gone, never over it, and at most
+  one sequence's worth waits. Leaving the chat or moving to another bot stops
+  the effect on screen and drops those waiting with their timers; a reader
+  who turns on reduced motion mid-sequence sees nothing more start.
 - **Played once, as it lands.** Nothing is stored beyond the call's step:
   the chat plays a `play_effect` step that ended well when it arrives while
   the chat is open (`apps/web/src/features/bots/hooks/use-chat-effects.ts`).

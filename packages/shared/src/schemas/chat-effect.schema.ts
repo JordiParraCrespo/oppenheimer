@@ -2,24 +2,31 @@
  * The effects a bot can play over its chat (`play_effect`): a moment of
  * celebration or drama drawn by the console over the whole screen, once, as
  * the call lands. The console owns how each one looks; the model names one.
+ * In the order a person who asks for all of them sees them (`play_effects`).
  */
 export const CHAT_EFFECTS = [
   'confetti',
   'fireworks',
-  'bombs',
   'balloons',
-  'hearts',
-  'snow',
   'stars',
-  'rain',
+  'trophy',
   'rocket',
   'money',
-  'trophy',
-  'matrix',
+  'hearts',
   'love',
+  'snow',
+  'rain',
+  'matrix',
+  'bombs',
 ] as const;
 
 export type ChatEffect = (typeof CHAT_EFFECTS)[number];
+
+/**
+ * The most effects one `play_effects` call plays, one after another: each
+ * effect once, so a sequence is bounded by the list itself.
+ */
+export const CHAT_EFFECT_SEQUENCE_MAX = CHAT_EFFECTS.length;
 
 /** Whether `value` is an effect the console knows how to play. */
 export function isChatEffect(value: unknown): value is ChatEffect {

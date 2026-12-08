@@ -54,8 +54,8 @@ import { BotMessageImages } from '@/features/bots/sections/bot-message-images';
  * you send glides to the top of the pane, the answer beneath it. Scrolled to
  * the top, the history older than the chat's window is read a page at a time
  * and laid above, your place kept (`useOlderOnScrollUp`).
- * An effect the bot plays (`play_effect`) runs over the screen as it lands
- * (`useChatEffects`).
+ * An effect the bot plays (`play_effect`, or a sequence with `play_effects`)
+ * runs over the screen as it lands, one at a time (`useChatEffects`).
  */
 export function BotTranscript({
   botId,

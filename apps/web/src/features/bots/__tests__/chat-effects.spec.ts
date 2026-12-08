@@ -1,9 +1,15 @@
 // @vitest-environment node
 import { BotMessageEntity, type BotToolStep } from '@oppenheimer/frontend-consumer';
-import { CHAT_EFFECTS } from '@oppenheimer/shared/schemas/chat-effect';
+import {
+  CHAT_EFFECT_SEQUENCE_MAX,
+  CHAT_EFFECTS,
+  type ChatEffect,
+} from '@oppenheimer/shared/schemas/chat-effect';
 import { describe, expect, it } from 'vitest';
 import {
+  createEffectQueue,
   EFFECT_FRESH_MS,
+  EFFECT_GAP_MS,
   type EffectWatch,
   effectsToPlay,
   playChatEffect,
@@ -17,16 +23,22 @@ import {
  * plays twice as the conversation is read again, a refused or running call
  * plays, the older history a scroll up reads plays, or an effect never
  * leaves the screen, or a call that landed while the chat was closed plays
- * once the read after a stale cache brings it in.
+ * once the read after a stale cache brings it in, a sequence plays out of
+ * order or two effects at once, a turn lines up effects without end, or a
+ * cancelled or reduced-motion queue starts another effect.
  */
 
 const step = (
   callId: string,
   input: Record<string, unknown>,
-  { output = 'Played', isError = false }: { output?: string | null; isError?: boolean } = {},
+  {
+    output = 'Played',
+    isError = false,
+    name = 'play_effect',
+  }: { output?: string | null; isError?: boolean; name?: string } = {},
 ): BotToolStep => ({
   callId,
-  name: 'play_effect',
+  name,
   input,
   output,
   isError,
@@ -118,6 +130,29 @@ describe('effectsToPlay', () => {
     expect(effectsToPlay(ended, watch, LATER)).toEqual(['snow']);
   });
 
+  it('plays an asked-for sequence of every effect in the order it names, once each', () => {
+    const watch = settled([]);
+    const all = [...CHAT_EFFECTS, 'confetti', 'lasers'];
+    const messages = [line('m1', [step('c1', { effects: all }, { name: 'play_effects' })])];
+
+    expect(effectsToPlay(messages, watch, LATER)).toEqual([
+      'confetti',
+      'fireworks',
+      'balloons',
+      'stars',
+      'trophy',
+      'rocket',
+      'money',
+      'hearts',
+      'love',
+      'snow',
+      'rain',
+      'matrix',
+      'bombs',
+    ]);
+    expect(effectsToPlay(messages, watch, LATER)).toEqual([]);
+  });
+
   it('never plays an older page read by scrolling up', () => {
     const old = [line('m0', [step('c0', { effect: 'stars' })], OPENED - EFFECT_FRESH_MS - 1)];
 
@@ -178,5 +213,119 @@ describe('playChatEffect', () => {
     expect(ended).toBe(1);
     expect(canvas.removed).toBe(true);
     expect([canvas.width, canvas.height]).toEqual([0, 0]);
+  });
+});
+
+/** A queue over fake effects and timers: what is on screen, and what each started. */
+function fakeQueue({ reduced = false } = {}) {
+  const started: ChatEffect[] = [];
+  const onScreen = new Map<ChatEffect, () => void>();
+  const stopped: ChatEffect[] = [];
+  const timers = new Map<number, () => void>();
+  let nextTimer = 0;
+  const motion = { reduced };
+  const queue = createEffectQueue({
+    play: (effect, onEnd) => {
+      started.push(effect);
+      onScreen.set(effect, onEnd);
+      return () => {
+        stopped.push(effect);
+        onScreen.delete(effect);
+        onEnd();
+      };
+    },
+    reducedMotion: () => motion.reduced,
+    setTimer: (run, ms) => {
+      expect(ms).toBe(EFFECT_GAP_MS);
+      nextTimer += 1;
+      timers.set(nextTimer, run);
+      return nextTimer;
+    },
+    clearTimer: (timer) => timers.delete(timer as number),
+  });
+  /** Ends the effect on screen on its own, then lets the gap pass. */
+  const finish = () => {
+    expect(onScreen.size).toBe(1);
+    const [[effect, onEnd]] = [...onScreen];
+    onScreen.delete(effect);
+    onEnd();
+    for (const [id, run] of [...timers]) {
+      timers.delete(id);
+      run();
+    }
+  };
+  return { queue, started, onScreen, stopped, timers, motion, finish };
+}
+
+describe('createEffectQueue', () => {
+  it('plays every effect of a sequence in order, one at a time, with nothing to say next', () => {
+    const fake = fakeQueue();
+    fake.queue.add(CHAT_EFFECTS);
+
+    for (let index = 0; index < CHAT_EFFECTS.length; index += 1) {
+      expect(fake.onScreen.size).toBe(1);
+      fake.finish();
+    }
+
+    expect(fake.started).toEqual([...CHAT_EFFECTS]);
+    expect(fake.onScreen.size).toBe(0);
+    expect(fake.timers.size).toBe(0);
+  });
+
+  it('plays effects that land while one is on screen after it, not over it', () => {
+    const fake = fakeQueue();
+    fake.queue.add(['confetti']);
+    fake.queue.add(['fireworks']);
+
+    expect(fake.started).toEqual(['confetti']);
+    fake.finish();
+    expect(fake.started).toEqual(['confetti', 'fireworks']);
+  });
+
+  it('holds no more than one sequence of effects waiting', () => {
+    const fake = fakeQueue();
+    fake.queue.add(CHAT_EFFECTS);
+    fake.queue.add(CHAT_EFFECTS);
+    while (fake.onScreen.size > 0) fake.finish();
+
+    expect(fake.started).toHaveLength(CHAT_EFFECT_SEQUENCE_MAX + 1);
+  });
+
+  it('stops the effect on screen and starts none of those waiting once cancelled', () => {
+    const fake = fakeQueue();
+    fake.queue.add(CHAT_EFFECTS);
+    fake.finish();
+    fake.queue.cancel();
+
+    expect(fake.stopped).toEqual(['fireworks']);
+    expect(fake.onScreen.size).toBe(0);
+    expect(fake.timers.size).toBe(0);
+    expect(fake.started).toEqual(['confetti', 'fireworks']);
+  });
+
+  it('drops the effect due after the gap when cancelled between two', () => {
+    const fake = fakeQueue();
+    fake.queue.add(['confetti', 'fireworks']);
+    const [[, onEnd]] = [...fake.onScreen];
+    fake.onScreen.clear();
+    onEnd();
+    expect(fake.timers.size).toBe(1);
+
+    fake.queue.cancel();
+
+    expect(fake.timers.size).toBe(0);
+    expect(fake.started).toEqual(['confetti']);
+  });
+
+  it('starts nothing more once the reader asks to reduce motion mid-sequence', () => {
+    const fake = fakeQueue();
+    fake.queue.add(CHAT_EFFECTS);
+    fake.motion.reduced = true;
+    fake.finish();
+
+    expect(fake.started).toEqual(['confetti']);
+    fake.motion.reduced = false;
+    fake.queue.add(['snow']);
+    expect(fake.started).toEqual(['confetti', 'snow']);
   });
 });

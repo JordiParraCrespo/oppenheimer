@@ -1,5 +1,9 @@
 import type { BotMessageEntity } from '@oppenheimer/frontend-consumer';
-import { type ChatEffect, isChatEffect } from '@oppenheimer/shared/schemas/chat-effect';
+import {
+  CHAT_EFFECT_SEQUENCE_MAX,
+  type ChatEffect,
+  isChatEffect,
+} from '@oppenheimer/shared/schemas/chat-effect';
 
 /**
  * The effects a bot plays over its chat (`play_effect`): which calls are new
@@ -8,13 +12,26 @@ import { type ChatEffect, isChatEffect } from '@oppenheimer/shared/schemas/chat-
  * names the effect.
  */
 
-/** The tool whose finished calls play an effect. */
+/** The tool whose finished calls play one effect. */
 const PLAY_EFFECT_TOOL = 'play_effect';
+/** The tool whose finished calls play a sequence, one effect after another. */
+const PLAY_EFFECTS_TOOL = 'play_effects';
 
-/** A `play_effect` call that ended well, by its call id. */
+/** One effect a call that ended well plays, by an id unique to it within the call. */
 interface PlayedEffect {
   callId: string;
   effect: ChatEffect;
+}
+
+/**
+ * The effects one finished call plays, in order: `play_effect`'s one, or the
+ * sequence `play_effects` names, each once and at most
+ * `CHAT_EFFECT_SEQUENCE_MAX`. An effect this console does not know is skipped.
+ */
+function effectsOfCall(name: string, input: Record<string, unknown>): ChatEffect[] {
+  if (name === PLAY_EFFECT_TOOL) return isChatEffect(input.effect) ? [input.effect] : [];
+  if (name !== PLAY_EFFECTS_TOOL || !Array.isArray(input.effects)) return [];
+  return [...new Set(input.effects.filter(isChatEffect))].slice(0, CHAT_EFFECT_SEQUENCE_MAX);
 }
 
 /**
@@ -25,12 +42,12 @@ interface PlayedEffect {
 function finishedEffects(messages: readonly BotMessageEntity[]): PlayedEffect[] {
   return messages.flatMap((message) =>
     message.steps.flatMap((step) =>
-      step.name === PLAY_EFFECT_TOOL &&
-      step.output !== null &&
-      !step.isError &&
-      isChatEffect(step.input.effect)
-        ? [{ callId: step.callId, effect: step.input.effect }]
-        : [],
+      step.output === null || step.isError
+        ? []
+        : effectsOfCall(step.name, step.input).map((effect, index) => ({
+            callId: index === 0 ? step.callId : `${step.callId}#${index}`,
+            effect,
+          })),
     ),
   );
 }
@@ -629,7 +646,8 @@ const EFFECT_MAX_SECONDS = 8;
 /**
  * Plays `effect` once on a canvas laid over the whole page, out of reach of
  * the pointer and of screen readers, and removes it when the last particle
- * is gone. Returns how to stop it early.
+ * is gone, calling `onEnd` once either way (at once when nothing can draw).
+ * Returns how to stop it early.
  */
 export function playChatEffect(
   effect: ChatEffect,
@@ -637,7 +655,10 @@ export function playChatEffect(
   onEnd: () => void = () => {},
 ): () => void {
   const view = document.defaultView;
-  if (!view) return () => {};
+  if (!view) {
+    onEnd();
+    return () => {};
+  }
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
   canvas.dataset.chatEffect = effect;
@@ -655,7 +676,10 @@ export function playChatEffect(
   canvas.width = Math.round(width * ratio);
   canvas.height = Math.round(height * ratio);
   const context = canvas.getContext('2d');
-  if (!context) return () => {};
+  if (!context) {
+    onEnd();
+    return () => {};
+  }
   context.scale(ratio, ratio);
   document.body.append(canvas);
 
@@ -690,4 +714,77 @@ export function playChatEffect(
   };
   frame = view.requestAnimationFrame(tick);
   return stop;
+}
+
+/** The pause between two effects of a queue, so one has left before the next starts. */
+export const EFFECT_GAP_MS = 300;
+
+/** What an effect queue plays with; the browser's by default, a test's in a spec. */
+export interface EffectQueueDeps {
+  /** Starts `effect`, calling `onEnd` once when it is gone; returns how to stop it early. */
+  play: (effect: ChatEffect, onEnd: () => void) => () => void;
+  /** Whether the reader asked to reduce motion, read before each effect starts. */
+  reducedMotion: () => boolean;
+  setTimer: (run: () => void, ms: number) => unknown;
+  clearTimer: (timer: unknown) => void;
+}
+
+/** Plays effects one at a time, in the order they came, until cancelled. */
+export interface EffectQueue {
+  /** Adds effects behind those waiting; past `CHAT_EFFECT_SEQUENCE_MAX` waiting, the rest are dropped. */
+  add: (effects: readonly ChatEffect[]) => void;
+  /** Stops the effect on screen and drops every one waiting, with its timer. */
+  cancel: () => void;
+}
+
+/**
+ * A queue that never plays two effects at once: the next starts
+ * `EFFECT_GAP_MS` after the last one ends. It holds at most
+ * `CHAT_EFFECT_SEQUENCE_MAX` waiting, so no turn can line up a show without
+ * end, and nothing starts for a reader who asks to reduce motion, even mid-sequence.
+ */
+export function createEffectQueue(deps: EffectQueueDeps): EffectQueue {
+  const waiting: ChatEffect[] = [];
+  let stopCurrent: (() => void) | null = null;
+  let timer: unknown = null;
+  // Bumped on cancel, so an effect stopped by it does not start the next one.
+  let generation = 0;
+
+  const next = () => {
+    timer = null;
+    if (stopCurrent || waiting.length === 0) return;
+    if (deps.reducedMotion()) {
+      waiting.length = 0;
+      return;
+    }
+    const effect = waiting.shift() as ChatEffect;
+    const mine = generation;
+    let ended = false;
+    const stop = deps.play(effect, () => {
+      if (ended) return;
+      ended = true;
+      if (mine !== generation) return;
+      stopCurrent = null;
+      if (waiting.length > 0) timer = deps.setTimer(next, EFFECT_GAP_MS);
+    });
+    if (!ended) stopCurrent = stop;
+  };
+
+  return {
+    add(effects) {
+      const room = CHAT_EFFECT_SEQUENCE_MAX - waiting.length;
+      if (room <= 0 || effects.length === 0) return;
+      waiting.push(...effects.slice(0, room));
+      if (!stopCurrent && timer === null) next();
+    },
+    cancel() {
+      generation += 1;
+      waiting.length = 0;
+      if (timer !== null) deps.clearTimer(timer);
+      timer = null;
+      const stop = stopCurrent;
+      stopCurrent = null;
+      stop?.();
+    },
+  };
 }
