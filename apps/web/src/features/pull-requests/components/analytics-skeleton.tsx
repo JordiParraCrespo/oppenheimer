@@ -1,5 +1,6 @@
 import { ChartHero, Panel, PanelGrid, Skeleton } from '@oppenheimer/design-system-web';
 import { Bot, User } from '@oppenheimer/design-system-web/icons';
+import type { PullRequestAnalyticsRange } from '@oppenheimer/frontend-consumer';
 import { LoadingStatus } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { DELTA_PLACEHOLDER, StatCardSkeleton } from './stat-card-skeleton';
@@ -44,9 +45,9 @@ const BARS = [
  * labels written, a bar where each figure goes and the charts' shapes in
  * outline, so the numbers land in place and nothing below them moves.
  */
-export function AnalyticsSkeleton({ rangeWord }: { rangeWord: string }) {
+export function AnalyticsSkeleton({ range }: { range: PullRequestAnalyticsRange }) {
   const { t } = useTranslation();
-  const vsPrevious = t('pullRequests.analytics.vsPrevious', { range: rangeWord });
+  const vsPrevious = t(`pullRequests.analytics.vsPrevious.${range}`);
   return (
     <div aria-busy className="contents">
       <LoadingStatus />

@@ -23772,9 +23772,19 @@
     },
     "/api/v1/pulls/analytics": {
       "get": {
-        "description": "The watched repositories over a week, a month or a quarter against the period before: created and merged per day, what you reviewed, median waits for review (sessions and people apart) and to merge, the lane mix, and what holds the open pull requests now.",
+        "description": "The watched repositories over a day, a week, a month or a quarter against the period before: created and merged per day, what you reviewed, median waits for review (sessions and people apart) and to merge, the lane mix, and what holds the open pull requests now.",
         "operationId": "findPullRequestAnalytics",
         "parameters": [
+          {
+            "name": "timeZone",
+            "required": false,
+            "in": "query",
+            "description": "The reader’s IANA zone, default `UTC`: `today` runs from its midnight to now, against the whole day before, and is drawn as that one local day.",
+            "schema": {
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
           {
             "name": "range",
             "required": false,
@@ -23782,6 +23792,7 @@
             "description": "Default `month`",
             "schema": {
               "enum": [
+                "today",
                 "week",
                 "month",
                 "quarter"
@@ -44153,6 +44164,7 @@
           "range": {
             "type": "string",
             "enum": [
+              "today",
               "week",
               "month",
               "quarter"

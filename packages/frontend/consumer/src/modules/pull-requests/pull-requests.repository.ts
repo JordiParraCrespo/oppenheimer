@@ -319,9 +319,11 @@ export class PullRequestsRepository {
     });
   }
 
-  analytics(range: PullRequestAnalyticsRange): Promise<PullRequestAnalytics> {
+  analytics(range: PullRequestAnalyticsRange, timeZone: string): Promise<PullRequestAnalytics> {
     return callApi(PullRequestsErrors.FETCH_ANALYTICS_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findPullRequestAnalytics({ query: { range } }));
+      const data = await api.body(
+        heyApiSdk.findPullRequestAnalytics({ query: { range, timeZone } }),
+      );
       return toAnalytics(data);
     });
   }

@@ -4853,7 +4853,7 @@ export type AnalyticsWaitingDto = {
 };
 
 export type PullRequestAnalyticsResponseDto = {
-    range: 'week' | 'month' | 'quarter';
+    range: 'today' | 'week' | 'month' | 'quarter';
     from: string;
     to: string;
     created: AnalyticsFigureDto;
@@ -17933,9 +17933,13 @@ export type FindPullRequestAnalyticsData = {
     path?: never;
     query?: {
         /**
+         * The reader’s IANA zone, default `UTC`: `today` runs from its midnight to now, against the whole day before, and is drawn as that one local day.
+         */
+        timeZone?: string;
+        /**
          * Default `month`
          */
-        range?: 'week' | 'month' | 'quarter';
+        range?: 'today' | 'week' | 'month' | 'quarter';
     };
     url: '/api/v1/pulls/analytics';
 };

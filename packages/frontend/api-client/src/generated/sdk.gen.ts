@@ -3598,7 +3598,7 @@ export const findPullRequests = <ThrowOnError extends boolean = false>(options?:
 /**
  * Pull request analytics
  *
- * The watched repositories over a week, a month or a quarter against the period before: created and merged per day, what you reviewed, median waits for review (sessions and people apart) and to merge, the lane mix, and what holds the open pull requests now.
+ * The watched repositories over a day, a week, a month or a quarter against the period before: created and merged per day, what you reviewed, median waits for review (sessions and people apart) and to merge, the lane mix, and what holds the open pull requests now.
  */
 export const findPullRequestAnalytics = <ThrowOnError extends boolean = false>(options?: Options<FindPullRequestAnalyticsData, ThrowOnError>): RequestResult<FindPullRequestAnalyticsResponses, FindPullRequestAnalyticsErrors, ThrowOnError> => (options?.client ?? client).get<FindPullRequestAnalyticsResponses, FindPullRequestAnalyticsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
