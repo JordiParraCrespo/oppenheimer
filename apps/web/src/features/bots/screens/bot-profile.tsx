@@ -10,10 +10,7 @@ export function BotProfileScreen({ botId }: { botId: string }) {
 
   return (
     <>
-      <SettingsTitle
-        title={t('bots.settings.profile.title')}
-        description={t('bots.settings.profile.subtitle')}
-      />
+      <SettingsTitle title={t('bots.settings.profile.title')} />
       <QueryState>
         <QueryState.Pending>
           <BotProfileSkeleton />

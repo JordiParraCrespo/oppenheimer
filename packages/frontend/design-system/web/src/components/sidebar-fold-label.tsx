@@ -56,7 +56,9 @@ function SidebarFoldLabel({
  * SidebarFoldPanel — the list a `SidebarFoldLabel` folds: the chat's
  * `FoldPanel` (it closes on its height and fades, reduced motion keeps the
  * jump) under a Root that `open` drives. Its children are unmounted once it
- * has closed.
+ * has closed. The panel clips while it moves, so it starts 4px above its
+ * place and pads them back: the focus ring of the control at its top (a
+ * Search bots field) is drawn whole.
  */
 function SidebarFoldPanel({
   open,
@@ -65,7 +67,7 @@ function SidebarFoldPanel({
 }: Omit<CollapsiblePrimitive.Panel.Props, 'keepMounted'> & { open: boolean }) {
   return (
     <CollapsiblePrimitive.Root open={open}>
-      <FoldPanel data-slot="sidebar-fold-panel" className={className} {...props} />
+      <FoldPanel data-slot="sidebar-fold-panel" className={cn('-mt-1 pt-1', className)} {...props} />
     </CollapsiblePrimitive.Root>
   );
 }
