@@ -9,6 +9,7 @@ export * from './bot.schema.js';
 export * from './bot-analytics.schema.js';
 export * from './bot-skill.schema.js';
 export * from './calendar.schema.js';
+export * from './chat-effect.schema.js';
 export * from './chat-item.schema.js';
 export * from './cloud-agent.schema.js';
 export * from './github.schema.js';

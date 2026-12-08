@@ -13,10 +13,7 @@ export function TelegramSettingsScreen() {
   const { t } = useTranslation();
   return (
     <>
-      <SettingsTitle
-        title={t('settings.telegram.title')}
-        description={t('settings.telegram.description')}
-      />
+      <SettingsTitle title={t('settings.telegram.title')} />
       <QueryState>
         <QueryState.Pending>
           <TelegramAccountsSkeleton />

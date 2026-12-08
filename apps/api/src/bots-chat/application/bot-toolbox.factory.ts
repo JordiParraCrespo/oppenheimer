@@ -24,6 +24,7 @@ import { BotPeerToolsFactory } from './bot-bots-tools.factory';
 import { BotBrowserToolsFactory } from './bot-browser-tools.factory';
 import { BotCheckBackToolsFactory } from './bot-check-back-tools.factory';
 import { BotComputerToolsFactory } from './bot-computer-tools.factory';
+import { BotEffectToolsFactory } from './bot-effect-tools.factory';
 import { BotFormToolsFactory } from './bot-form-tools.factory';
 import { BotGithubToolsFactory } from './bot-github-tools.factory';
 import { BotGoalToolsFactory } from './bot-goal-tools.factory';
@@ -123,6 +124,7 @@ export class BotToolboxFactory implements BotToolCatalog {
     checkBacks: BotCheckBackToolsFactory,
     images: BotImageToolsFactory,
     artifacts: BotArtifactToolsFactory,
+    effects: BotEffectToolsFactory,
   ) {
     this.areas = [
       self,
@@ -164,6 +166,7 @@ export class BotToolboxFactory implements BotToolCatalog {
       places,
       products,
       visuals,
+      effects,
       artifacts,
       images,
       subagents,

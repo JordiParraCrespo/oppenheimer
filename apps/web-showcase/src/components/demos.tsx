@@ -2096,7 +2096,6 @@ export function SettingsShellDemo() {
           <SettingsContent>
             <SettingsTitle
               title="Hosts"
-              description="Servers your sessions run on."
               action={<Button size="sm">Add host</Button>}
             />
             <div className="h-24 rounded-2xl border border-border-subtle bg-card" />

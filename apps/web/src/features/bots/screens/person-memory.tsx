@@ -17,10 +17,7 @@ export function PersonMemoryScreen() {
 
   return (
     <>
-      <SettingsTitle
-        title={t('settings.memory.title')}
-        description={t('settings.memory.description')}
-      />
+      <SettingsTitle title={t('settings.memory.title')} />
       <QueryState>
         <QueryState.Pending>
           <PersonAboutSkeleton />

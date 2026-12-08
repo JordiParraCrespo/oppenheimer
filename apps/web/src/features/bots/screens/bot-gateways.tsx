@@ -21,10 +21,7 @@ export function BotGatewaysScreen({ botId }: { botId: string }) {
 
   return (
     <>
-      <SettingsTitle
-        title={t('bots.settings.gateways.title')}
-        description={t('bots.settings.gateways.subtitle')}
-      />
+      <SettingsTitle title={t('bots.settings.gateways.title')} />
       <div className="flex flex-col gap-4">
         <BotUrgentNotices botId={botId} />
         <PillTabs

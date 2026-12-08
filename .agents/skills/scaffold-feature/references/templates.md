@@ -224,7 +224,7 @@ export function ThingsSettingsScreen() {
   const { t } = useTranslation();
   return (
     <>
-      <SettingsTitle title={t('settings.things.title')} description={t('settings.things.description')} />
+      <SettingsTitle title={t('settings.things.title')} />
       <CreateThingCard />
       <QueryState>
         <QueryState.Pending>
@@ -312,8 +312,8 @@ only a slab (`<Skeleton className="h-16 w-full" />`).
 
 Check each design-system component's props in its file before copying a
 call: `EmptyState` is a compound (`EmptyState.Header`, `.Media`, `.Title`,
-`.Description`), and `SettingsTitle` takes `title`, `description` and an
-`action` slot.
+`.Description`), and `SettingsTitle` takes `title` and an `action` slot,
+no description: a page opens on its title alone.
 
 ## 6. A row that owns its menu's dialog, and the confirm dialog
 

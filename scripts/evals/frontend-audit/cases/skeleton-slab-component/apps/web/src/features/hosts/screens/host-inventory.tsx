@@ -9,10 +9,7 @@ export function HostInventoryScreen() {
   const { t } = useTranslation();
   return (
     <>
-      <SettingsTitle
-        title={t('settings.hosts.title')}
-        description={t('settings.hosts.description')}
-      />
+      <SettingsTitle title={t('settings.hosts.title')} />
       <QueryState>
         <QueryState.Pending>
           <HostInventorySkeleton />

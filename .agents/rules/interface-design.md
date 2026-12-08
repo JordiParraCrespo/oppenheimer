@@ -155,6 +155,11 @@ today are debt, not precedent: fix one when you touch it.
   title it adds to (the host above "Starting your session"), stays.
 - **No decorative numbering** ("01", "§", "//" before a heading). Numbers
   are for steps a person does in order.
+- **No page intro.** A page opens on its title, then its content: no
+  paragraph under the title saying what the page is for ("Pages your bots
+  built for you…", "Servers your sessions run on"). The nav item and the
+  page itself say it. `SettingsTitle` takes no description for this reason;
+  the campaign that removed them is `/description-campaign`.
 - **No reflex subtitle.** A heading gets a line under it only when the line
   says something the heading does not; boilerplate reassurance ("No setup
   required", "Simple but powerful") goes.
