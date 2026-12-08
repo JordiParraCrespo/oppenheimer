@@ -2,6 +2,7 @@
 
 import { AgendaCalendar, type AgendaEntryData, agendaSlot } from '@oppenheimer/design-system-web/agenda-calendar';
 import { Button } from '@oppenheimer/design-system-web/button';
+import { CalendarMiniMonth, CalendarUpNext } from '@oppenheimer/design-system-web/calendar-rail';
 import { CalendarLayerItem } from '@oppenheimer/design-system-web/calendar-source';
 import { DatePicker } from '@oppenheimer/design-system-web/date-picker';
 import { DragProvider } from '@oppenheimer/design-system-web/drag';
@@ -191,6 +192,30 @@ export function AgendaCalendarDemo() {
       >
         <AgendaCalendar days={day ? [day] : WEEK} entries={entries} today={TODAY} now="11:20" onOpenDay={setDay} />
       </DragProvider>
+    </div>
+  );
+}
+
+/** The calendar's rail: the month with the shown week on its band, and what comes next. */
+export function CalendarRailDemo() {
+  const [shown, setShown] = React.useState({ year: 2026, month: 9 });
+  return (
+    <div className="flex w-72 flex-col gap-6">
+      <CalendarMiniMonth
+        year={shown.year}
+        month={shown.month}
+        today={TODAY}
+        shown={{ from: WEEK[0] ?? TODAY, to: WEEK[WEEK.length - 1] ?? TODAY }}
+        marked={new Set(AGENDA.map((e) => e.date))}
+        onMonthChange={setShown}
+      />
+      <CalendarUpNext
+        entries={[
+          { id: 'u1', kind: 'event', title: 'Quarterly business review', when: 'Today · 14:00', source: 'me@acme.dev', accent: 'chart-2' },
+          { id: 'u2', kind: 'event', title: 'Contract extension meeting', when: 'Wed, Oct 7 · 10:20' },
+          { id: 'u3', kind: 'task', title: 'Rotate API keys', when: 'Thu, Oct 8 · 09:00', source: 'Client sites' },
+        ]}
+      />
     </div>
   );
 }
