@@ -13,7 +13,7 @@ import type { CalendarAccent, CalendarEntryKind } from './month-calendar';
 /**
  * CalendarMiniMonth — the month in the rail beside Day and Week:
  * the month's name with previous and next, then its whole weeks, Monday
- * first. Today is filled red, as the week's head marks it; the days the page
+ * first. Today is filled in the selection blue, as the week's head marks it; the days the page
  * shows (`shown`, a day or a week) sit on a band; a day with something on it
  * carries a dot under its number. A day opens on `onPickDay`.
  */
@@ -88,7 +88,7 @@ function CalendarMiniMonth({
                   day={day}
                   face="picker"
                   today={isToday}
-                  todayMark="red"
+                  todayMark="primary"
                   className={cn(
                     'size-8 transition-colors duration-instant ease-standard',
                     !isToday && 'group-hover/day:bg-hover-surface',
@@ -99,7 +99,7 @@ function CalendarMiniMonth({
                     aria-hidden
                     className={cn(
                       'absolute bottom-[3px] left-1/2 size-[3px] -translate-x-1/2 rounded-pill',
-                      isToday ? 'bg-white' : day.inMonth ? 'bg-fg-muted' : 'bg-fg-subtle',
+                      isToday ? 'bg-primary-foreground' : day.inMonth ? 'bg-fg-muted' : 'bg-fg-subtle',
                     )}
                   />
                 ) : null}

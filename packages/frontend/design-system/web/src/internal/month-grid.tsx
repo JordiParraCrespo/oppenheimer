@@ -52,15 +52,16 @@ function MonthGrid({
 }
 
 /**
- * Today as Day, Week and the calendar's rail mark it: a red circle, as a
- * wall calendar marks the day. The month card and the picker keep their own.
+ * Today as Day, Week and the calendar's rail mark it: a circle in the
+ * selection blue, so today reads as where the calendar stands. The month
+ * card and the picker keep their own.
  */
-const TODAY_MARK = 'bg-danger font-medium text-white';
+const TODAY_MARK = 'bg-primary font-medium text-primary-foreground';
 
 /**
  * A day's number. Outside the month it is muted in both faces. In the
  * calendar, today is the filled circle; in the picker, the picked day is
- * filled and today is ringed. `todayMark="red"` paints today with
+ * filled and today is ringed. `todayMark="primary"` paints today with
  * `TODAY_MARK` instead, in either face.
  */
 function DayNumber({
@@ -76,19 +77,19 @@ function DayNumber({
   face: 'picker' | 'calendar';
   today: boolean;
   selected?: boolean;
-  todayMark?: 'face' | 'red';
+  todayMark?: 'face' | 'primary';
   className?: string;
   children?: React.ReactNode;
 }) {
-  const red = today && todayMark === 'red';
-  const filled = !red && (face === 'calendar' ? today : selected);
+  const marked = today && todayMark === 'primary';
+  const filled = !marked && (face === 'calendar' ? today : selected);
   return (
     <span
       className={cn(
         'figures inline-flex items-center justify-center rounded-pill',
         face === 'picker' ? 'size-[34px] text-xs' : 'h-6 min-w-6 px-1.5 text-xs',
-        red ? TODAY_MARK : filled ? 'bg-fg font-medium text-background' : day.inMonth ? 'text-fg' : 'text-fg-subtle',
-        face === 'picker' && today && !selected && !red && 'shadow-[inset_0_0_0_1.5px_var(--fg-muted)]',
+        marked ? TODAY_MARK : filled ? 'bg-fg font-medium text-background' : day.inMonth ? 'text-fg' : 'text-fg-subtle',
+        face === 'picker' && today && !selected && !marked && 'shadow-[inset_0_0_0_1.5px_var(--fg-muted)]',
         className,
       )}
     >

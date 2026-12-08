@@ -201,9 +201,9 @@ sentence still holds:
   tone is an identity outside a chart: it wears its calendar's or its
   kind's (`internal/calendar-tone.ts`) as a wash and an edge, and an
   automation run, which is not a commitment, stays in subtle ink.
-  Today on the calendar is the one red that is not run state: the day's
+  Today on the calendar wears the selection blue (`--primary`): the day's
   number in `AgendaCalendar`'s head and `CalendarMiniMonth`, and the line
-  at now, as a wall calendar marks the day (2026-12-07, from the user's reference).
+  at now. Never red, which is run state.
   Beside Day and Week, `CalendarMiniMonth` and `CalendarUpNext` make the
   rail.
 - **A gate is a status, not a new vocabulary.** Whether something may go

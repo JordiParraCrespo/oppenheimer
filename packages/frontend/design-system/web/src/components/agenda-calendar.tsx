@@ -22,8 +22,8 @@ import { CalendarEntry, type CalendarEntryData } from './month-calendar';
  * task's check and a run's alarm clock in it too; a block tall enough reads
  * its title over its times; a free event is a lighter wash behind a dashed
  * edge, its title muted; a done task fades, and so does whatever has already
- * ended. Today's number and its line at `now` are red, as a wall calendar
- * marks the day; Saturday and Sunday sit on a quieter ground.
+ * ended. Today's number and its line at `now` are the selection blue;
+ * Saturday and Sunday sit on a quieter ground.
  *
  * Entries move by dragging, on the drag layer inside the page's
  * `DragProvider`, as on `MonthCalendar`: each entry is a `calendar-entry`
@@ -375,7 +375,7 @@ function AgendaCalendar({
                 isWeekend(date) && WEEKEND_GROUND,
               )}
             >
-              <span className={cn('truncate text-sm', isToday ? 'font-medium text-danger' : 'text-fg-muted')}>
+              <span className={cn('truncate text-sm', isToday ? 'font-medium text-primary' : 'text-fg-muted')}>
                 {weekday.format(dateOf(date))}
               </span>
               <span
@@ -457,9 +457,9 @@ function AgendaCalendar({
                 <span
                   aria-hidden
                   style={{ top: ((nowMinutes - START_HOUR * 60) / 60) * hourHeight }}
-                  className="pointer-events-none absolute inset-x-0 z-3 border-t-2 border-danger"
+                  className="pointer-events-none absolute inset-x-0 z-3 border-t-2 border-primary"
                 >
-                  <span className="absolute -top-[5px] -left-[5px] size-2 rounded-pill bg-danger" />
+                  <span className="absolute -top-[5px] -left-[5px] size-2 rounded-pill bg-primary" />
                 </span>
               ) : null}
             </div>
