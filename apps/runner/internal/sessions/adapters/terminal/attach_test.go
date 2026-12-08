@@ -318,9 +318,8 @@ func TestAPTYEndingOnItsOwnStopsItsInputPump(t *testing.T) {
 	pty := fake.NewPTY(false)
 	hs := newHarness(t, pty, nil, nil)
 	hs.attached(t, false)
-	if running := inputPumps(); running != 1 {
-		t.Fatalf("%d input pumps after the attach, want 1", running)
-	}
+	// The attachment is in the table before its input pump starts.
+	waitUntil(t, "the attachment's input pump started", func() bool { return inputPumps() == 1 })
 
 	_ = pty.Close() // Read now returns EOF: the PTY ended, not the host.
 	waitSent(t, hs.sent, func(c link.AttachmentClosed) bool {
