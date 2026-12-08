@@ -1,6 +1,5 @@
 {
   "title": "Artifacts",
-  "description": "Pages your bots built for you: reports, tables, write-ups. Ask a bot for a page to keep and it lands here.",
   "list": {
     "emptyTitle": "No artifacts yet",
     "empty": "Ask a bot for a report or a page to keep, and it shows up here.",

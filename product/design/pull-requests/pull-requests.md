@@ -497,6 +497,9 @@ one of its tabs, and the Pull requests sidebar keeps a link to that tab.
 Proposed on 2026-12-06 (`../analytics/analytics-tabs.md`): that day has
 come. This page becomes Analytics' GitHub tab, `/pulls/analytics` redirects
 to `/analytics/github`, and CI findings and the agent funnel join it.
+Built the same day: the page is the GitHub tab, its range is the tabs'
+shared one (7 days by default, where it was a month), and the old address
+redirects.
 
 ### 5.1 Principles
 

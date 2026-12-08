@@ -16,10 +16,7 @@ export function AgentsSettingsScreen() {
 
   return (
     <>
-      <SettingsTitle
-        title={t('settings.agents.title')}
-        description={t('settings.agents.pageHint')}
-      />
+      <SettingsTitle title={t('settings.agents.title')} />
       <PillTabs
         size="sm"
         aria-label={t('settings.agents.tabs.label')}

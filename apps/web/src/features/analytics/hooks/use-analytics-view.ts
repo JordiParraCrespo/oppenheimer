@@ -8,23 +8,39 @@ import {
   DEFAULT_RANGE,
 } from '../lib/analytics-search';
 
-/** Analytics' range and grouping, in the URL; the defaults leave the address plain. */
-export function useAnalyticsView() {
+/**
+ * Analytics' range, in the address and shared by every tab: changing it keeps
+ * the tab and the tab's own search. The default leaves the address plain.
+ */
+export function useAnalyticsRange() {
   const search = useSearch({ from: '/_authenticated/analytics' });
-  const navigate = useNavigate({ from: '/analytics' });
-  const range = search.range ?? DEFAULT_RANGE;
-  const group = search.group ?? DEFAULT_GROUP;
+  const navigate = useNavigate();
   return {
     today: todayIn(useNow(60_000)),
-    range,
-    group,
+    range: search.range ?? DEFAULT_RANGE,
     setRange: (next: AnalyticsRange) =>
       navigate({
-        search: (prev) => ({ ...prev, range: next === DEFAULT_RANGE ? undefined : next }),
+        to: '.',
+        search: (previous: Record<string, unknown>) => ({
+          ...previous,
+          range: next === DEFAULT_RANGE ? undefined : next,
+        }),
       }),
+  };
+}
+
+/** The AI tab's range and the grouping of its table, in the address. */
+export function useAnalyticsView() {
+  const { today, range } = useAnalyticsRange();
+  const search = useSearch({ from: '/_authenticated/analytics/ai' });
+  const navigate = useNavigate({ from: '/analytics/ai' });
+  return {
+    today,
+    range,
+    group: search.group ?? DEFAULT_GROUP,
     setGroup: (next: AnalyticsGroup) =>
       navigate({
-        search: (prev) => ({ ...prev, group: next === DEFAULT_GROUP ? undefined : next }),
+        search: (previous) => ({ ...previous, group: next === DEFAULT_GROUP ? undefined : next }),
       }),
   };
 }

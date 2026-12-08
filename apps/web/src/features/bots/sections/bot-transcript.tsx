@@ -21,6 +21,7 @@ import { ApprovedCallLive } from '@/features/bots/components/approved-call-live'
 import { BotEventLine } from '@/features/bots/components/bot-event-line';
 import { BotTurn } from '@/features/bots/components/bot-turn';
 import { BotTurnLiveLine } from '@/features/bots/components/bot-turn-live-line';
+import { useChatEffects } from '@/features/bots/hooks/use-chat-effects';
 import { useCommandDescription } from '@/features/bots/hooks/use-command-description';
 import { useOlderOnScrollUp } from '@/features/bots/hooks/use-older-on-scroll-up';
 import { useSentGlide } from '@/features/bots/hooks/use-sent-glide';
@@ -53,6 +54,8 @@ import { BotMessageImages } from '@/features/bots/sections/bot-message-images';
  * you send glides to the top of the pane, the answer beneath it. Scrolled to
  * the top, the history older than the chat's window is read a page at a time
  * and laid above, your place kept (`useOlderOnScrollUp`).
+ * An effect the bot plays (`play_effect`) runs over the screen as it lands
+ * (`useChatEffects`).
  */
 export function BotTranscript({
   botId,
@@ -64,7 +67,12 @@ export function BotTranscript({
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { data: conversation, error } = useSuspenseBotConversation(botId);
+  const {
+    data: conversation,
+    error,
+    dataUpdatedAt,
+    isFetching,
+  } = useSuspenseBotConversation(botId);
   const live = useBotLive(botId);
   const describeCommand = useCommandDescription(
     botId,
@@ -76,6 +84,7 @@ export function BotTranscript({
   const react = useReactToBotMessage();
   const navigate = useNavigate();
   const toolCallsShown = useToolCallsShownInChat();
+  useChatEffects(botId, conversation.messages, { at: dataUpdatedAt, fetching: isFetching });
   const all = chatTurns(conversation);
   const blocks = visibleTurns(all, toolCallsShown);
   // The approved calls still running, each held under the turn its yes opened.

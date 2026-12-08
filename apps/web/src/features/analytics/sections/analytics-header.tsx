@@ -1,23 +1,21 @@
 import {
   PageHeader,
-  PageHeaderMeta,
   PageHeaderRow,
   SegmentedControl,
   SegmentedControlItem,
 } from '@oppenheimer/design-system-web';
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAnalyticsView } from '../hooks/use-analytics-view';
+import { useAnalyticsRange } from '../hooks/use-analytics-view';
 import { ANALYTICS_RANGES, type AnalyticsRange } from '../lib/analytics-search';
 
 /**
- * Analytics' title and its range, which only need the URL, so they are drawn
- * before the range answers and stay put while it loads; `meta` is the line
- * under them, the range's dates once there are some.
+ * Analytics' title and the range every tab shares (the tabs are the
+ * sidebar's rows). It only needs the address, so it is drawn before a tab's
+ * read answers and stays put while it loads or when the reader switches tab.
  */
-export function AnalyticsHeader({ meta }: { meta: ReactNode }) {
+export function AnalyticsHeader() {
   const { t } = useTranslation();
-  const { range, setRange } = useAnalyticsView();
+  const { range, setRange } = useAnalyticsRange();
   return (
     <PageHeader>
       <PageHeaderRow
@@ -38,7 +36,6 @@ export function AnalyticsHeader({ meta }: { meta: ReactNode }) {
           </SegmentedControl>
         }
       />
-      <PageHeaderMeta indent={false}>{meta}</PageHeaderMeta>
     </PageHeader>
   );
 }

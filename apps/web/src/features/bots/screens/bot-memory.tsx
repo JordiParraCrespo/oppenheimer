@@ -17,10 +17,7 @@ export function BotMemoryScreen({ botId }: { botId: string }) {
 
   return (
     <>
-      <SettingsTitle
-        title={t('bots.settings.memory.title')}
-        description={t('bots.settings.memory.subtitle')}
-      />
+      <SettingsTitle title={t('bots.settings.memory.title')} />
       <QueryState>
         <QueryState.Pending>
           <SettingsGroup aria-busy>

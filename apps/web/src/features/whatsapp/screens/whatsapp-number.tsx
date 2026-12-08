@@ -12,10 +12,7 @@ export function WhatsappNumberScreen({ accountId }: { accountId: string }) {
   const { t } = useTranslation();
   return (
     <>
-      <SettingsTitle
-        title={t('settings.whatsapp.chats.pageTitle')}
-        description={t('settings.whatsapp.chats.pageDescription')}
-      />
+      <SettingsTitle title={t('settings.whatsapp.chats.pageTitle')} />
       <QueryState>
         <QueryState.Pending>
           <WhatsappNumberSkeleton />

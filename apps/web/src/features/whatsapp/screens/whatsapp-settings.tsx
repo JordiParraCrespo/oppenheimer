@@ -13,10 +13,7 @@ export function WhatsappSettingsScreen() {
   const { t } = useTranslation();
   return (
     <>
-      <SettingsTitle
-        title={t('settings.whatsapp.title')}
-        description={t('settings.whatsapp.description')}
-      />
+      <SettingsTitle title={t('settings.whatsapp.title')} />
       {/* Always drawn, so it sits outside the read and never pushes the list
           down when it lands. */}
       <Callout className="mb-4">{t('settings.whatsapp.risk')}</Callout>
