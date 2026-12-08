@@ -1,6 +1,7 @@
 import {
   type AnalyticsResponseDto,
   type AnalyticsTotalsDto,
+  type BotAnalyticsResponseDto,
   heyApiSdk,
   type LimitAnalyticsResponseDto,
   type SessionAnalyticsResponseDto,
@@ -21,6 +22,7 @@ import type {
   AnalyticsTotals,
 } from './analytics';
 import { AnalyticsErrors } from './analytics.errors';
+import type { BotAnalytics, BotAnalyticsQuery } from './bot-analytics';
 import type { SessionAnalytics, SessionAnalyticsQuery } from './session-analytics';
 
 /** A row's figures, with what was not measured as `null` whether the API left it out or sent it. */
@@ -137,6 +139,37 @@ function toSessionAnalytics(data: SessionAnalyticsResponseDto): SessionAnalytics
   };
 }
 
+/** The Bots tab's read, with what was not measured as `null` whether the API left it out or sent it. */
+function toBotAnalytics(data: BotAnalyticsResponseDto): BotAnalytics {
+  const { totals } = data;
+  return {
+    ...data,
+    totals: {
+      ...totals,
+      endedWell: totals.endedWell ?? null,
+      costUsd: totals.costUsd ?? null,
+      decideMedianMs: totals.decideMedianMs ?? null,
+      decideP75Ms: totals.decideP75Ms ?? null,
+    },
+    endings: data.endings.map((row) => ({ ...row, failure: row.failure ?? null })),
+    waiting: data.waiting.map((row) => ({
+      ...row,
+      botName: row.botName ?? null,
+      medianDecideMs: row.medianDecideMs ?? null,
+      p75DecideMs: row.p75DecideMs ?? null,
+    })),
+    automations: data.automations.map((row) => ({ ...row, botId: row.botId ?? null })),
+    rows: data.rows.map((row) => ({
+      ...row,
+      name: row.name ?? null,
+      endedWell: row.endedWell ?? null,
+      costUsd: row.costUsd ?? null,
+      turnMedianMs: row.turnMedianMs ?? null,
+      turnP75Ms: row.turnP75Ms ?? null,
+    })),
+  };
+}
+
 /** AI's Tools page, with failures nobody reported as `null` whether the API left them out or sent them. */
 function toToolAnalytics(data: ToolAnalyticsResponseDto): ToolAnalytics {
   const calls = <T extends { errors?: number | null }>(row: T) => ({
@@ -211,6 +244,13 @@ export class AnalyticsRepository {
   sessions(query: SessionAnalyticsQuery): Promise<SessionAnalytics> {
     return callApi(AnalyticsErrors.FETCH_FAILED, async (api) =>
       toSessionAnalytics(await api.body(heyApiSdk.findSessionAnalytics({ query }))),
+    );
+  }
+
+  /** The Bots tab: what the bots did over a range of the reader's days. */
+  bots(query: BotAnalyticsQuery): Promise<BotAnalytics> {
+    return callApi(AnalyticsErrors.FETCH_FAILED, async (api) =>
+      toBotAnalytics(await api.body(heyApiSdk.findBotAnalytics({ query }))),
     );
   }
 }

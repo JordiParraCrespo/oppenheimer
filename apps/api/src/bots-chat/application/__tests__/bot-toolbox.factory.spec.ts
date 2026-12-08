@@ -120,6 +120,26 @@ describe('BotToolboxFactory', () => {
     expect(toolbox.catalog(['bots:write'], STANDING)).toEqual([]);
   });
 
+  // What breaks this: Analytics naming a tool decided call by call (merging,
+  // sending mail) a candidate for auto, linking to an Allow Permissions refuses.
+  it('names as allowable every listed tool but those decided call by call', () => {
+    const merging = toolboxOf({
+      definitions: () => [
+        tool('start_session', 'sessions:write'),
+        defineBotTool({
+          name: 'merge_pull_request',
+          scope: 'sessions:write',
+          description: 'Merges.',
+          input: z.object({}),
+          asks: true,
+          perCallOnly: true,
+          run: async () => 'merged',
+        }),
+      ],
+    });
+    expect([...merging.allowable()]).toEqual(['start_session']);
+  });
+
   it('offers a tool that needs someone to answer only on a turn a person is waiting on', () => {
     const asking = toolboxOf({
       definitions: () => [

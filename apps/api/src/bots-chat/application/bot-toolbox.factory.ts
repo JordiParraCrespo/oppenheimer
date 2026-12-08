@@ -64,6 +64,7 @@ import {
   ownersOwnTurn,
   raisedCard,
 } from './bot-tool.factory';
+import type { BotToolCatalog } from './bot-tool-catalog.port';
 import { BotVisualToolsFactory } from './bot-visual-tools.factory';
 import { BotWatchToolsFactory } from './bot-watch-tools.factory';
 import { BotWeatherToolsFactory } from './bot-weather-tools.factory';
@@ -77,7 +78,7 @@ import { BotWhatsappToolsFactory } from './bot-whatsapp-tools.factory';
  * from the same definitions, so the two never disagree.
  */
 @Injectable()
-export class BotToolboxFactory {
+export class BotToolboxFactory implements BotToolCatalog {
   private readonly areas: readonly BotToolArea[];
 
   constructor(
@@ -307,6 +308,14 @@ export class BotToolboxFactory {
   listed(): { group: BotToolArea['group']; definition: BotToolDefinition }[] {
     return this.areas.flatMap((area) =>
       area.definitions().map((definition) => ({ group: area.group, definition })),
+    );
+  }
+
+  allowable(): ReadonlySet<string> {
+    return new Set(
+      this.listed().flatMap(({ definition }) =>
+        definition.traits.perCallOnly ? [] : [definition.name],
+      ),
     );
   }
 

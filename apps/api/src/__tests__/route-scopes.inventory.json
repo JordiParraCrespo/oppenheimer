@@ -58,6 +58,7 @@
   "GET /v1/admin/users/:id": ["admin:read"],
   "GET /v1/admin/users/:id/sessions": ["admin:read"],
   "GET /v1/analytics": ["sessions:read", "tasks:read", "bots:read"],
+  "GET /v1/analytics/bots": ["bots:read", "automations:read", "artifacts:read"],
   "GET /v1/analytics/limits": ["sessions:read"],
   "GET /v1/analytics/sessions": ["sessions:read", "tasks:read"],
   "GET /v1/analytics/tools": ["sessions:read", "bots:read"],

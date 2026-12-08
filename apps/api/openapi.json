@@ -21114,6 +21114,94 @@
         ]
       }
     },
+    "/api/v1/analytics/bots": {
+      "get": {
+        "description": "What the bots did from `from` to `to` (included, at most 90 days) in `timeZone`, from their ledger, which clearing a chat leaves whole: turns per day by what woke them, how they ended (failed ones by reason), tokens and their cost at API prices, tool calls, the cards they put to you by tool with the share approved and your median and p75 time to decide, goals met, every automation’s runs per day (dispatched, skipped with the reason, failed), the artifacts made that are still kept, and each bot’s figures.",
+        "operationId": "findBotAnalytics",
+        "parameters": [
+          {
+            "name": "timeZone",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-04",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-11-05",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotAnalyticsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Bot analytics for a range",
+        "tags": [
+          "Analytics"
+        ]
+      }
+    },
     "/api/v1/bots/{id}/conversation/export": {
       "get": {
         "description": "Every message of the conversation, oldest first, as newline-delimited JSON (`application/x-ndjson`): one message per line, each shaped as in `GET /bots/:id/conversation`, which holds only the newest. Lines are written as the chat is read, a page at a time, so a reader can handle each as it arrives.",
@@ -23953,6 +24041,420 @@
         "summary": "Remove a standing grant from a bot",
         "tags": [
           "Bots"
+        ]
+      }
+    },
+    "/api/v1/artifacts": {
+      "get": {
+        "description": "The pages the workspace’s bots published, last changed first, without their content. A workspace keeps at most 200, so this is all of them.",
+        "operationId": "findArtifacts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ArtifactSummaryResponseDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FLAG_003 — The \"artifacts\" feature is switched off for the caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List artifacts",
+        "tags": [
+          "Artifacts"
+        ]
+      }
+    },
+    "/api/v1/artifacts/{id}": {
+      "get": {
+        "description": "One artifact with its page, as the bot wrote it. The content is untrusted HTML or Markdown, returned as a JSON string.",
+        "operationId": "findArtifact",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FLAG_003 — The \"artifacts\" feature is switched off for the caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ARTIFACTS_001 — Artifact not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read an artifact",
+        "tags": [
+          "Artifacts"
+        ]
+      },
+      "delete": {
+        "description": "Removes a page a bot published; it cannot be brought back.",
+        "operationId": "deleteArtifact",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The artifact is gone."
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FLAG_003 — The \"artifacts\" feature is switched off for the caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ARTIFACTS_001 — Artifact not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete an artifact",
+        "tags": [
+          "Artifacts"
+        ]
+      }
+    },
+    "/api/v1/artifacts/{id}/share": {
+      "post": {
+        "description": "Opens a public link: anyone with `/a/<shareSlug>` reads the page, signed in or not, until it is stopped. Sharing a page that is already shared answers the link it has.",
+        "operationId": "shareArtifact",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FLAG_003 — The \"artifact_sharing\" feature is switched off for the caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ARTIFACTS_001 — Artifact not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ARTIFACTS_004 — The page changed meanwhile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Share an artifact by link",
+        "tags": [
+          "Artifacts"
+        ]
+      },
+      "delete": {
+        "description": "Closes its public link: the address opens nothing from now on, and sharing it again gives a new one. Stopping a page that is not shared succeeds.",
+        "operationId": "unshareArtifact",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The page has no public link."
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FLAG_003 — The \"artifacts\" feature is switched off for the caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ARTIFACTS_001 — Artifact not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Stop sharing an artifact",
+        "tags": [
+          "Artifacts"
+        ]
+      }
+    },
+    "/api/v1/shared-artifacts/lookup": {
+      "post": {
+        "description": "The shared page: its title, format, content, when it last changed, and whether its workspace runs agents’ HTML. Nothing about its workspace or bot.",
+        "operationId": "findSharedArtifact",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FindSharedArtifactRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedArtifactResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ARTIFACTS_003 — This link opens nothing",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_001 — Rate limit reached",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "What an artifact’s public link opens",
+        "tags": [
+          "Shared artifacts"
         ]
       }
     },
@@ -29801,420 +30303,6 @@
         "summary": "Answer an Inbox report",
         "tags": [
           "Inbox"
-        ]
-      }
-    },
-    "/api/v1/artifacts": {
-      "get": {
-        "description": "The pages the workspace’s bots published, last changed first, without their content. A workspace keeps at most 200, so this is all of them.",
-        "operationId": "findArtifacts",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ArtifactSummaryResponseDto"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "TENANT_001 — No active workspace",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FLAG_003 — The \"artifacts\" feature is switched off for the caller",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List artifacts",
-        "tags": [
-          "Artifacts"
-        ]
-      }
-    },
-    "/api/v1/artifacts/{id}": {
-      "get": {
-        "description": "One artifact with its page, as the bot wrote it. The content is untrusted HTML or Markdown, returned as a JSON string.",
-        "operationId": "findArtifact",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArtifactResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "TENANT_001 — No active workspace",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FLAG_003 — The \"artifacts\" feature is switched off for the caller",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "ARTIFACTS_001 — Artifact not found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Read an artifact",
-        "tags": [
-          "Artifacts"
-        ]
-      },
-      "delete": {
-        "description": "Removes a page a bot published; it cannot be brought back.",
-        "operationId": "deleteArtifact",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "The artifact is gone."
-          },
-          "400": {
-            "description": "TENANT_001 — No active workspace",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FLAG_003 — The \"artifacts\" feature is switched off for the caller",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "ARTIFACTS_001 — Artifact not found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Delete an artifact",
-        "tags": [
-          "Artifacts"
-        ]
-      }
-    },
-    "/api/v1/artifacts/{id}/share": {
-      "post": {
-        "description": "Opens a public link: anyone with `/a/<shareSlug>` reads the page, signed in or not, until it is stopped. Sharing a page that is already shared answers the link it has.",
-        "operationId": "shareArtifact",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArtifactResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "TENANT_001 — No active workspace",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FLAG_003 — The \"artifact_sharing\" feature is switched off for the caller",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "ARTIFACTS_001 — Artifact not found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "ARTIFACTS_004 — The page changed meanwhile",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Share an artifact by link",
-        "tags": [
-          "Artifacts"
-        ]
-      },
-      "delete": {
-        "description": "Closes its public link: the address opens nothing from now on, and sharing it again gives a new one. Stopping a page that is not shared succeeds.",
-        "operationId": "unshareArtifact",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "The page has no public link."
-          },
-          "400": {
-            "description": "TENANT_001 — No active workspace",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FLAG_003 — The \"artifacts\" feature is switched off for the caller",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "ARTIFACTS_001 — Artifact not found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Stop sharing an artifact",
-        "tags": [
-          "Artifacts"
-        ]
-      }
-    },
-    "/api/v1/shared-artifacts/lookup": {
-      "post": {
-        "description": "The shared page: its title, format, content, when it last changed, and whether its workspace runs agents’ HTML. Nothing about its workspace or bot.",
-        "operationId": "findSharedArtifact",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FindSharedArtifactRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SharedArtifactResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "ARTIFACTS_003 — This link opens nothing",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "RATE_001 — Rate limit reached",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "What an artifact’s public link opens",
-        "tags": [
-          "Shared artifacts"
         ]
       }
     },
@@ -44565,6 +44653,503 @@
           "pace"
         ]
       },
+      "BotAnalyticsTotalsDto": {
+        "type": "object",
+        "properties": {
+          "turns": {
+            "type": "number",
+            "description": "Bot turns that ended in the range, however they ended."
+          },
+          "completed": {
+            "type": "number"
+          },
+          "cancelled": {
+            "type": "number"
+          },
+          "failed": {
+            "type": "number"
+          },
+          "endedWell": {
+            "type": "number",
+            "nullable": true,
+            "description": "Completed turns over every turn that ended, 0 to 1; null when none ended."
+          },
+          "tokens": {
+            "type": "number",
+            "description": "Tokens the bots spent, in turns and outside them: input, output and cache."
+          },
+          "costUsd": {
+            "type": "number",
+            "nullable": true,
+            "description": "What those tokens cost at API prices; null when none of them has a price."
+          },
+          "unpricedTokens": {
+            "type": "number",
+            "description": "Tokens of models with no price, left out of the cost."
+          },
+          "unpricedModels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "toolCalls": {
+            "type": "number"
+          },
+          "toolErrors": {
+            "type": "number",
+            "description": "Tool calls that answered with an error."
+          },
+          "approvalsAsked": {
+            "type": "number",
+            "description": "Permission cards the bots put to you."
+          },
+          "approvalsApproved": {
+            "type": "number",
+            "description": "Of those, approved (a call approved that then failed included)."
+          },
+          "questionsAsked": {
+            "type": "number",
+            "description": "Cards of questions and forms the bots put to you."
+          },
+          "decided": {
+            "type": "number",
+            "description": "Cards you answered: neither expired nor cleared with the chat."
+          },
+          "decideMedianMs": {
+            "type": "number",
+            "nullable": true,
+            "description": "Median milliseconds from a card asked to your answer; null when none decided."
+          },
+          "decideP75Ms": {
+            "type": "number",
+            "nullable": true,
+            "description": "The 75th percentile."
+          },
+          "goalsEnded": {
+            "type": "number",
+            "description": "Goals that ended in the range, however they ended."
+          },
+          "goalsMet": {
+            "type": "number"
+          },
+          "automationRuns": {
+            "type": "number",
+            "description": "Runs of every automation, bots’ and sessions’, that fired."
+          },
+          "automationRunsSkipped": {
+            "type": "number"
+          },
+          "automationRunsFailed": {
+            "type": "number"
+          },
+          "artifactsKept": {
+            "type": "number",
+            "description": "Artifacts made in the range that the workspace still keeps."
+          }
+        },
+        "required": [
+          "turns",
+          "completed",
+          "cancelled",
+          "failed",
+          "tokens",
+          "unpricedTokens",
+          "unpricedModels",
+          "toolCalls",
+          "toolErrors",
+          "approvalsAsked",
+          "approvalsApproved",
+          "questionsAsked",
+          "decided",
+          "goalsEnded",
+          "goalsMet",
+          "automationRuns",
+          "automationRunsSkipped",
+          "automationRunsFailed",
+          "artifactsKept"
+        ]
+      },
+      "BotAnalyticsWokeDto": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string",
+            "enum": [
+              "message",
+              "approval",
+              "question",
+              "routine",
+              "subscription",
+              "goal",
+              "loop",
+              "telegram",
+              "whatsapp",
+              "slack",
+              "github",
+              "check_back"
+            ]
+          },
+          "turns": {
+            "description": "Turns per day of `days`.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "origin",
+          "turns"
+        ]
+      },
+      "BotAnalyticsEndingDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "cancelled",
+              "failed"
+            ]
+          },
+          "failure": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "rate_limit",
+              "usage_limit",
+              "credential",
+              "refused",
+              "unavailable",
+              "context",
+              "time_limit",
+              "step_limit",
+              "stalled",
+              "loop",
+              "interrupted",
+              "storage",
+              "other"
+            ]
+          },
+          "turns": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "status",
+          "turns"
+        ]
+      },
+      "BotAnalyticsWaitingDto": {
+        "type": "object",
+        "properties": {
+          "botId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "botName": {
+            "type": "string",
+            "nullable": true
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "approval",
+              "question",
+              "form"
+            ]
+          },
+          "tool": {
+            "type": "string",
+            "description": "The tool that asked; a card of questions or a form is its own."
+          },
+          "asked": {
+            "type": "number"
+          },
+          "approved": {
+            "type": "number"
+          },
+          "decided": {
+            "type": "number"
+          },
+          "medianDecideMs": {
+            "type": "number",
+            "nullable": true
+          },
+          "p75DecideMs": {
+            "type": "number",
+            "nullable": true
+          },
+          "alwaysApproved": {
+            "type": "boolean",
+            "description": "A permission approved every time, often enough to be a candidate for \"auto\", of a tool the person can allow (never one decided call by call)."
+          }
+        },
+        "required": [
+          "botId",
+          "kind",
+          "tool",
+          "asked",
+          "approved",
+          "decided",
+          "alwaysApproved"
+        ]
+      },
+      "BotAnalyticsRunsByDayDto": {
+        "type": "object",
+        "properties": {
+          "dispatched": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "dispatched",
+          "skipped",
+          "failed"
+        ]
+      },
+      "BotAnalyticsSkipDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "paused",
+              "deleted",
+              "own_event",
+              "own_session_event",
+              "automation_rate_limited",
+              "workspace_rate_limited",
+              "overlapping",
+              "missed",
+              "not_launchable",
+              "agent_unavailable",
+              "unattended",
+              "idle",
+              "slack_access",
+              "expired"
+            ]
+          },
+          "runs": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "reason",
+          "runs"
+        ]
+      },
+      "BotAnalyticsAutomationDto": {
+        "type": "object",
+        "properties": {
+          "automationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "bot",
+              "session"
+            ]
+          },
+          "botId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "dispatched": {
+            "type": "number"
+          },
+          "skipped": {
+            "type": "number"
+          },
+          "failed": {
+            "type": "number"
+          },
+          "skips": {
+            "description": "Why its runs were skipped, most first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotAnalyticsSkipDto"
+            }
+          }
+        },
+        "required": [
+          "automationId",
+          "name",
+          "target",
+          "deleted",
+          "dispatched",
+          "skipped",
+          "failed",
+          "skips"
+        ]
+      },
+      "BotAnalyticsRowDto": {
+        "type": "object",
+        "properties": {
+          "botId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null for a bot the workspace no longer has."
+          },
+          "turns": {
+            "type": "number"
+          },
+          "completed": {
+            "type": "number"
+          },
+          "endedWell": {
+            "type": "number",
+            "nullable": true
+          },
+          "tokens": {
+            "type": "number"
+          },
+          "costUsd": {
+            "type": "number",
+            "nullable": true
+          },
+          "unpricedTokens": {
+            "type": "number"
+          },
+          "toolCalls": {
+            "type": "number"
+          },
+          "asked": {
+            "type": "number",
+            "description": "Cards it put to you: permissions, questions and forms."
+          },
+          "turnMedianMs": {
+            "type": "number",
+            "nullable": true,
+            "description": "Median milliseconds its turns ran; null when none ran."
+          },
+          "turnP75Ms": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "botId",
+          "turns",
+          "completed",
+          "tokens",
+          "unpricedTokens",
+          "toolCalls",
+          "asked"
+        ]
+      },
+      "BotAnalyticsResponseDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "days": {
+            "description": "Every day of the range; every `…ByDay` follows it.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bots": {
+            "type": "number",
+            "description": "Bots the workspace has now."
+          },
+          "totals": {
+            "$ref": "#/components/schemas/BotAnalyticsTotalsDto"
+          },
+          "wokeByDay": {
+            "description": "Turns per day by what woke the bot; an origin with no turn is left out.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotAnalyticsWokeDto"
+            }
+          },
+          "endings": {
+            "description": "Completed, cancelled, then failed by reason, most first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotAnalyticsEndingDto"
+            }
+          },
+          "waiting": {
+            "description": "Each bot’s cards by tool, most asked first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotAnalyticsWaitingDto"
+            }
+          },
+          "runsByDay": {
+            "$ref": "#/components/schemas/BotAnalyticsRunsByDayDto"
+          },
+          "automations": {
+            "description": "Most runs first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotAnalyticsAutomationDto"
+            }
+          },
+          "rows": {
+            "description": "Each bot with turns, most first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotAnalyticsRowDto"
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "timeZone",
+          "days",
+          "bots",
+          "totals",
+          "wokeByDay",
+          "endings",
+          "waiting",
+          "runsByDay",
+          "automations",
+          "rows"
+        ]
+      },
       "BotApprovalEventResponseDto": {
         "type": "object",
         "properties": {
@@ -47462,6 +48047,176 @@
         "required": [
           "effect",
           "text"
+        ]
+      },
+      "ArtifactSummaryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "botId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "The bot that published it; null once that bot is deleted."
+          },
+          "title": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "html",
+              "markdown"
+            ]
+          },
+          "length": {
+            "type": "integer",
+            "description": "The page’s length, in characters."
+          },
+          "shareSlug": {
+            "type": "string",
+            "nullable": true,
+            "description": "The public link’s address: the page opens to anyone at `/a/<shareSlug>` on the console. Null while it is not shared."
+          },
+          "sharedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Its last publish or revision."
+          }
+        },
+        "required": [
+          "id",
+          "botId",
+          "title",
+          "format",
+          "length",
+          "shareSlug",
+          "sharedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "ArtifactResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "botId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "The bot that published it; null once that bot is deleted."
+          },
+          "title": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "html",
+              "markdown"
+            ]
+          },
+          "length": {
+            "type": "integer",
+            "description": "The page’s length, in characters."
+          },
+          "shareSlug": {
+            "type": "string",
+            "nullable": true,
+            "description": "The public link’s address: the page opens to anyone at `/a/<shareSlug>` on the console. Null while it is not shared."
+          },
+          "sharedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Its last publish or revision."
+          },
+          "content": {
+            "type": "string",
+            "description": "The bot’s HTML or Markdown, as it wrote it. Untrusted: never render it as HTML on a page with any credential; the console runs HTML only in its sandboxed visuals frame."
+          }
+        },
+        "required": [
+          "id",
+          "botId",
+          "title",
+          "format",
+          "length",
+          "shareSlug",
+          "sharedAt",
+          "createdAt",
+          "updatedAt",
+          "content"
+        ]
+      },
+      "FindSharedArtifactRequest": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22}$"
+          }
+        },
+        "required": [
+          "slug"
+        ]
+      },
+      "SharedArtifactResponseDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "html",
+              "markdown"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "description": "The bot’s HTML or Markdown. Untrusted: run HTML only in a sandboxed frame on an origin of its own."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Its last publish or revision."
+          },
+          "runsHtml": {
+            "type": "boolean",
+            "description": "Whether the page’s workspace runs agents’ HTML (`visual_html`). False: show an HTML page as source, never run it, whoever reads the link."
+          }
+        },
+        "required": [
+          "title",
+          "format",
+          "content",
+          "updatedAt",
+          "runsHtml"
         ]
       },
       "CalendarEventResponseDto": {
@@ -50829,176 +51584,6 @@
         },
         "required": [
           "text"
-        ]
-      },
-      "ArtifactSummaryResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "botId": {
-            "type": "string",
-            "nullable": true,
-            "format": "uuid",
-            "description": "The bot that published it; null once that bot is deleted."
-          },
-          "title": {
-            "type": "string"
-          },
-          "format": {
-            "type": "string",
-            "enum": [
-              "html",
-              "markdown"
-            ]
-          },
-          "length": {
-            "type": "integer",
-            "description": "The page’s length, in characters."
-          },
-          "shareSlug": {
-            "type": "string",
-            "nullable": true,
-            "description": "The public link’s address: the page opens to anyone at `/a/<shareSlug>` on the console. Null while it is not shared."
-          },
-          "sharedAt": {
-            "type": "string",
-            "nullable": true,
-            "format": "date-time"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Its last publish or revision."
-          }
-        },
-        "required": [
-          "id",
-          "botId",
-          "title",
-          "format",
-          "length",
-          "shareSlug",
-          "sharedAt",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "ArtifactResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "botId": {
-            "type": "string",
-            "nullable": true,
-            "format": "uuid",
-            "description": "The bot that published it; null once that bot is deleted."
-          },
-          "title": {
-            "type": "string"
-          },
-          "format": {
-            "type": "string",
-            "enum": [
-              "html",
-              "markdown"
-            ]
-          },
-          "length": {
-            "type": "integer",
-            "description": "The page’s length, in characters."
-          },
-          "shareSlug": {
-            "type": "string",
-            "nullable": true,
-            "description": "The public link’s address: the page opens to anyone at `/a/<shareSlug>` on the console. Null while it is not shared."
-          },
-          "sharedAt": {
-            "type": "string",
-            "nullable": true,
-            "format": "date-time"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Its last publish or revision."
-          },
-          "content": {
-            "type": "string",
-            "description": "The bot’s HTML or Markdown, as it wrote it. Untrusted: never render it as HTML on a page with any credential; the console runs HTML only in its sandboxed visuals frame."
-          }
-        },
-        "required": [
-          "id",
-          "botId",
-          "title",
-          "format",
-          "length",
-          "shareSlug",
-          "sharedAt",
-          "createdAt",
-          "updatedAt",
-          "content"
-        ]
-      },
-      "FindSharedArtifactRequest": {
-        "type": "object",
-        "properties": {
-          "slug": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9_-]{22}$"
-          }
-        },
-        "required": [
-          "slug"
-        ]
-      },
-      "SharedArtifactResponseDto": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "type": "string"
-          },
-          "format": {
-            "type": "string",
-            "enum": [
-              "html",
-              "markdown"
-            ]
-          },
-          "content": {
-            "type": "string",
-            "description": "The bot’s HTML or Markdown. Untrusted: run HTML only in a sandboxed frame on an origin of its own."
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Its last publish or revision."
-          },
-          "runsHtml": {
-            "type": "boolean",
-            "description": "Whether the page’s workspace runs agents’ HTML (`visual_html`). False: show an HTML page as source, never run it, whoever reads the link."
-          }
-        },
-        "required": [
-          "title",
-          "format",
-          "content",
-          "updatedAt",
-          "runsHtml"
         ]
       },
       "LivenessResponseDto": {

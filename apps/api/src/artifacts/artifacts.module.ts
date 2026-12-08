@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ArtifactMapper } from './artifact.mapper';
-import { ARTIFACT_REPOSITORY } from './artifacts.di-tokens';
+import { ARTIFACT_COUNT_READER, ARTIFACT_REPOSITORY } from './artifacts.di-tokens';
 import { DeleteArtifactCommandHandler } from './commands/delete-artifact/delete-artifact.command-handler';
 import { DeleteArtifactHttpController } from './commands/delete-artifact/delete-artifact.http.controller';
 import { PublishArtifactCommandHandler } from './commands/publish-artifact/publish-artifact.command-handler';
@@ -46,6 +46,8 @@ import { FindSharedArtifactQueryHandler } from './queries/find-shared-artifact/f
     FindArtifactQueryHandler,
     ArtifactMapper,
     { provide: ARTIFACT_REPOSITORY, useClass: ArtifactRepository },
+    { provide: ARTIFACT_COUNT_READER, useExisting: ARTIFACT_REPOSITORY },
   ],
+  exports: [ARTIFACT_COUNT_READER],
 })
 export class ArtifactsModule {}

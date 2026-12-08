@@ -4932,6 +4932,196 @@ export type LimitAnalyticsResponseDto = {
     pace: Array<LimitPaceDto>;
 };
 
+export type BotAnalyticsTotalsDto = {
+    /**
+     * Bot turns that ended in the range, however they ended.
+     */
+    turns: number;
+    completed: number;
+    cancelled: number;
+    failed: number;
+    /**
+     * Completed turns over every turn that ended, 0 to 1; null when none ended.
+     */
+    endedWell?: number | null;
+    /**
+     * Tokens the bots spent, in turns and outside them: input, output and cache.
+     */
+    tokens: number;
+    /**
+     * What those tokens cost at API prices; null when none of them has a price.
+     */
+    costUsd?: number | null;
+    /**
+     * Tokens of models with no price, left out of the cost.
+     */
+    unpricedTokens: number;
+    unpricedModels: Array<string>;
+    toolCalls: number;
+    /**
+     * Tool calls that answered with an error.
+     */
+    toolErrors: number;
+    /**
+     * Permission cards the bots put to you.
+     */
+    approvalsAsked: number;
+    /**
+     * Of those, approved (a call approved that then failed included).
+     */
+    approvalsApproved: number;
+    /**
+     * Cards of questions and forms the bots put to you.
+     */
+    questionsAsked: number;
+    /**
+     * Cards you answered: neither expired nor cleared with the chat.
+     */
+    decided: number;
+    /**
+     * Median milliseconds from a card asked to your answer; null when none decided.
+     */
+    decideMedianMs?: number | null;
+    /**
+     * The 75th percentile.
+     */
+    decideP75Ms?: number | null;
+    /**
+     * Goals that ended in the range, however they ended.
+     */
+    goalsEnded: number;
+    goalsMet: number;
+    /**
+     * Runs of every automation, bots’ and sessions’, that fired.
+     */
+    automationRuns: number;
+    automationRunsSkipped: number;
+    automationRunsFailed: number;
+    /**
+     * Artifacts made in the range that the workspace still keeps.
+     */
+    artifactsKept: number;
+};
+
+export type BotAnalyticsWokeDto = {
+    origin: 'message' | 'approval' | 'question' | 'routine' | 'subscription' | 'goal' | 'loop' | 'telegram' | 'whatsapp' | 'slack' | 'github' | 'check_back';
+    /**
+     * Turns per day of `days`.
+     */
+    turns: Array<number>;
+};
+
+export type BotAnalyticsEndingDto = {
+    status: 'completed' | 'cancelled' | 'failed';
+    failure?: 'rate_limit' | 'usage_limit' | 'credential' | 'refused' | 'unavailable' | 'context' | 'time_limit' | 'step_limit' | 'stalled' | 'loop' | 'interrupted' | 'storage' | 'other';
+    turns: number;
+};
+
+export type BotAnalyticsWaitingDto = {
+    botId: string;
+    botName?: string | null;
+    kind: 'approval' | 'question' | 'form';
+    /**
+     * The tool that asked; a card of questions or a form is its own.
+     */
+    tool: string;
+    asked: number;
+    approved: number;
+    decided: number;
+    medianDecideMs?: number | null;
+    p75DecideMs?: number | null;
+    /**
+     * A permission approved every time, often enough to be a candidate for "auto", of a tool the person can allow (never one decided call by call).
+     */
+    alwaysApproved: boolean;
+};
+
+export type BotAnalyticsRunsByDayDto = {
+    dispatched: Array<number>;
+    skipped: Array<number>;
+    failed: Array<number>;
+};
+
+export type BotAnalyticsSkipDto = {
+    reason: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | 'slack_access' | 'expired';
+    runs: number;
+};
+
+export type BotAnalyticsAutomationDto = {
+    automationId: string;
+    name: string;
+    target: 'bot' | 'session';
+    botId?: string | null;
+    deleted: boolean;
+    dispatched: number;
+    skipped: number;
+    failed: number;
+    /**
+     * Why its runs were skipped, most first.
+     */
+    skips: Array<BotAnalyticsSkipDto>;
+};
+
+export type BotAnalyticsRowDto = {
+    botId: string;
+    /**
+     * Null for a bot the workspace no longer has.
+     */
+    name?: string | null;
+    turns: number;
+    completed: number;
+    endedWell?: number | null;
+    tokens: number;
+    costUsd?: number | null;
+    unpricedTokens: number;
+    toolCalls: number;
+    /**
+     * Cards it put to you: permissions, questions and forms.
+     */
+    asked: number;
+    /**
+     * Median milliseconds its turns ran; null when none ran.
+     */
+    turnMedianMs?: number | null;
+    turnP75Ms?: number | null;
+};
+
+export type BotAnalyticsResponseDto = {
+    from: string;
+    to: string;
+    timeZone: string;
+    /**
+     * Every day of the range; every `…ByDay` follows it.
+     */
+    days: Array<string>;
+    /**
+     * Bots the workspace has now.
+     */
+    bots: number;
+    totals: BotAnalyticsTotalsDto;
+    /**
+     * Turns per day by what woke the bot; an origin with no turn is left out.
+     */
+    wokeByDay: Array<BotAnalyticsWokeDto>;
+    /**
+     * Completed, cancelled, then failed by reason, most first.
+     */
+    endings: Array<BotAnalyticsEndingDto>;
+    /**
+     * Each bot’s cards by tool, most asked first.
+     */
+    waiting: Array<BotAnalyticsWaitingDto>;
+    runsByDay: BotAnalyticsRunsByDayDto;
+    /**
+     * Most runs first.
+     */
+    automations: Array<BotAnalyticsAutomationDto>;
+    /**
+     * Each bot with turns, most first.
+     */
+    rows: Array<BotAnalyticsRowDto>;
+};
+
 export type BotApprovalEventResponseDto = {
     kind: 'approval';
     outcome: 'approved' | 'denied' | 'stopped' | 'failed';
@@ -6166,6 +6356,79 @@ export type SetBotToolDecisionRequest = {
 export type CreateBotPermissionRuleRequest = {
     effect: 'allow' | 'ask';
     text: string;
+};
+
+export type ArtifactSummaryResponseDto = {
+    id: string;
+    /**
+     * The bot that published it; null once that bot is deleted.
+     */
+    botId: string | null;
+    title: string;
+    format: 'html' | 'markdown';
+    /**
+     * The page’s length, in characters.
+     */
+    length: number;
+    /**
+     * The public link’s address: the page opens to anyone at `/a/<shareSlug>` on the console. Null while it is not shared.
+     */
+    shareSlug: string | null;
+    sharedAt: string | null;
+    createdAt: string;
+    /**
+     * Its last publish or revision.
+     */
+    updatedAt: string;
+};
+
+export type ArtifactResponseDto = {
+    id: string;
+    /**
+     * The bot that published it; null once that bot is deleted.
+     */
+    botId: string | null;
+    title: string;
+    format: 'html' | 'markdown';
+    /**
+     * The page’s length, in characters.
+     */
+    length: number;
+    /**
+     * The public link’s address: the page opens to anyone at `/a/<shareSlug>` on the console. Null while it is not shared.
+     */
+    shareSlug: string | null;
+    sharedAt: string | null;
+    createdAt: string;
+    /**
+     * Its last publish or revision.
+     */
+    updatedAt: string;
+    /**
+     * The bot’s HTML or Markdown, as it wrote it. Untrusted: never render it as HTML on a page with any credential; the console runs HTML only in its sandboxed visuals frame.
+     */
+    content: string;
+};
+
+export type FindSharedArtifactRequest = {
+    slug: string;
+};
+
+export type SharedArtifactResponseDto = {
+    title: string;
+    format: 'html' | 'markdown';
+    /**
+     * The bot’s HTML or Markdown. Untrusted: run HTML only in a sandboxed frame on an origin of its own.
+     */
+    content: string;
+    /**
+     * Its last publish or revision.
+     */
+    updatedAt: string;
+    /**
+     * Whether the page’s workspace runs agents’ HTML (`visual_html`). False: show an HTML page as source, never run it, whoever reads the link.
+     */
+    runsHtml: boolean;
 };
 
 export type CalendarEventResponseDto = {
@@ -7474,79 +7737,6 @@ export type InboxReportResponseDto = {
 
 export type AnswerInboxReportRequest = {
     text: string;
-};
-
-export type ArtifactSummaryResponseDto = {
-    id: string;
-    /**
-     * The bot that published it; null once that bot is deleted.
-     */
-    botId: string | null;
-    title: string;
-    format: 'html' | 'markdown';
-    /**
-     * The page’s length, in characters.
-     */
-    length: number;
-    /**
-     * The public link’s address: the page opens to anyone at `/a/<shareSlug>` on the console. Null while it is not shared.
-     */
-    shareSlug: string | null;
-    sharedAt: string | null;
-    createdAt: string;
-    /**
-     * Its last publish or revision.
-     */
-    updatedAt: string;
-};
-
-export type ArtifactResponseDto = {
-    id: string;
-    /**
-     * The bot that published it; null once that bot is deleted.
-     */
-    botId: string | null;
-    title: string;
-    format: 'html' | 'markdown';
-    /**
-     * The page’s length, in characters.
-     */
-    length: number;
-    /**
-     * The public link’s address: the page opens to anyone at `/a/<shareSlug>` on the console. Null while it is not shared.
-     */
-    shareSlug: string | null;
-    sharedAt: string | null;
-    createdAt: string;
-    /**
-     * Its last publish or revision.
-     */
-    updatedAt: string;
-    /**
-     * The bot’s HTML or Markdown, as it wrote it. Untrusted: never render it as HTML on a page with any credential; the console runs HTML only in its sandboxed visuals frame.
-     */
-    content: string;
-};
-
-export type FindSharedArtifactRequest = {
-    slug: string;
-};
-
-export type SharedArtifactResponseDto = {
-    title: string;
-    format: 'html' | 'markdown';
-    /**
-     * The bot’s HTML or Markdown. Untrusted: run HTML only in a sandboxed frame on an origin of its own.
-     */
-    content: string;
-    /**
-     * Its last publish or revision.
-     */
-    updatedAt: string;
-    /**
-     * Whether the page’s workspace runs agents’ HTML (`visual_html`). False: show an HTML page as source, never run it, whoever reads the link.
-     */
-    runsHtml: boolean;
 };
 
 export type LivenessResponseDto = {
@@ -17469,6 +17659,40 @@ export type FindLimitAnalyticsResponses = {
 
 export type FindLimitAnalyticsResponse = FindLimitAnalyticsResponses[keyof FindLimitAnalyticsResponses];
 
+export type FindBotAnalyticsData = {
+    body?: never;
+    path?: never;
+    query: {
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/analytics/bots';
+};
+
+export type FindBotAnalyticsErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindBotAnalyticsError = FindBotAnalyticsErrors[keyof FindBotAnalyticsErrors];
+
+export type FindBotAnalyticsResponses = {
+    200: BotAnalyticsResponseDto;
+};
+
+export type FindBotAnalyticsResponse = FindBotAnalyticsResponses[keyof FindBotAnalyticsResponses];
+
 export type ExportBotConversationData = {
     body?: never;
     path: {
@@ -18808,6 +19032,216 @@ export type DeleteBotToolGrantResponses = {
 };
 
 export type DeleteBotToolGrantResponse = DeleteBotToolGrantResponses[keyof DeleteBotToolGrantResponses];
+
+export type FindArtifactsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/artifacts';
+};
+
+export type FindArtifactsErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * FLAG_003 — The "artifacts" feature is switched off for the caller
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindArtifactsError = FindArtifactsErrors[keyof FindArtifactsErrors];
+
+export type FindArtifactsResponses = {
+    200: Array<ArtifactSummaryResponseDto>;
+};
+
+export type FindArtifactsResponse = FindArtifactsResponses[keyof FindArtifactsResponses];
+
+export type DeleteArtifactData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/artifacts/{id}';
+};
+
+export type DeleteArtifactErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * FLAG_003 — The "artifacts" feature is switched off for the caller
+     */
+    403: ProblemDetailsDto;
+    /**
+     * ARTIFACTS_001 — Artifact not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type DeleteArtifactError = DeleteArtifactErrors[keyof DeleteArtifactErrors];
+
+export type DeleteArtifactResponses = {
+    /**
+     * The artifact is gone.
+     */
+    204: void;
+};
+
+export type DeleteArtifactResponse = DeleteArtifactResponses[keyof DeleteArtifactResponses];
+
+export type FindArtifactData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/artifacts/{id}';
+};
+
+export type FindArtifactErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * FLAG_003 — The "artifacts" feature is switched off for the caller
+     */
+    403: ProblemDetailsDto;
+    /**
+     * ARTIFACTS_001 — Artifact not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindArtifactError = FindArtifactErrors[keyof FindArtifactErrors];
+
+export type FindArtifactResponses = {
+    200: ArtifactResponseDto;
+};
+
+export type FindArtifactResponse = FindArtifactResponses[keyof FindArtifactResponses];
+
+export type UnshareArtifactData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/artifacts/{id}/share';
+};
+
+export type UnshareArtifactErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * FLAG_003 — The "artifacts" feature is switched off for the caller
+     */
+    403: ProblemDetailsDto;
+    /**
+     * ARTIFACTS_001 — Artifact not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type UnshareArtifactError = UnshareArtifactErrors[keyof UnshareArtifactErrors];
+
+export type UnshareArtifactResponses = {
+    /**
+     * The page has no public link.
+     */
+    204: void;
+};
+
+export type UnshareArtifactResponse = UnshareArtifactResponses[keyof UnshareArtifactResponses];
+
+export type ShareArtifactData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/artifacts/{id}/share';
+};
+
+export type ShareArtifactErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * FLAG_003 — The "artifact_sharing" feature is switched off for the caller
+     */
+    403: ProblemDetailsDto;
+    /**
+     * ARTIFACTS_001 — Artifact not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * ARTIFACTS_004 — The page changed meanwhile
+     */
+    409: ProblemDetailsDto;
+};
+
+export type ShareArtifactError = ShareArtifactErrors[keyof ShareArtifactErrors];
+
+export type ShareArtifactResponses = {
+    200: ArtifactResponseDto;
+};
+
+export type ShareArtifactResponse = ShareArtifactResponses[keyof ShareArtifactResponses];
+
+export type FindSharedArtifactData = {
+    body: FindSharedArtifactRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/shared-artifacts/lookup';
+};
+
+export type FindSharedArtifactErrors = {
+    /**
+     * ARTIFACTS_003 — This link opens nothing
+     */
+    404: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
+};
+
+export type FindSharedArtifactError = FindSharedArtifactErrors[keyof FindSharedArtifactErrors];
+
+export type FindSharedArtifactResponses = {
+    200: SharedArtifactResponseDto;
+};
+
+export type FindSharedArtifactResponse = FindSharedArtifactResponses[keyof FindSharedArtifactResponses];
 
 export type FindCalendarEventsData = {
     body?: never;
@@ -21559,216 +21993,6 @@ export type AnswerInboxReportResponses = {
 };
 
 export type AnswerInboxReportResponse = AnswerInboxReportResponses[keyof AnswerInboxReportResponses];
-
-export type FindArtifactsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/artifacts';
-};
-
-export type FindArtifactsErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * FLAG_003 — The "artifacts" feature is switched off for the caller
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindArtifactsError = FindArtifactsErrors[keyof FindArtifactsErrors];
-
-export type FindArtifactsResponses = {
-    200: Array<ArtifactSummaryResponseDto>;
-};
-
-export type FindArtifactsResponse = FindArtifactsResponses[keyof FindArtifactsResponses];
-
-export type DeleteArtifactData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/artifacts/{id}';
-};
-
-export type DeleteArtifactErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * FLAG_003 — The "artifacts" feature is switched off for the caller
-     */
-    403: ProblemDetailsDto;
-    /**
-     * ARTIFACTS_001 — Artifact not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type DeleteArtifactError = DeleteArtifactErrors[keyof DeleteArtifactErrors];
-
-export type DeleteArtifactResponses = {
-    /**
-     * The artifact is gone.
-     */
-    204: void;
-};
-
-export type DeleteArtifactResponse = DeleteArtifactResponses[keyof DeleteArtifactResponses];
-
-export type FindArtifactData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/artifacts/{id}';
-};
-
-export type FindArtifactErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * FLAG_003 — The "artifacts" feature is switched off for the caller
-     */
-    403: ProblemDetailsDto;
-    /**
-     * ARTIFACTS_001 — Artifact not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type FindArtifactError = FindArtifactErrors[keyof FindArtifactErrors];
-
-export type FindArtifactResponses = {
-    200: ArtifactResponseDto;
-};
-
-export type FindArtifactResponse = FindArtifactResponses[keyof FindArtifactResponses];
-
-export type UnshareArtifactData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/artifacts/{id}/share';
-};
-
-export type UnshareArtifactErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * FLAG_003 — The "artifacts" feature is switched off for the caller
-     */
-    403: ProblemDetailsDto;
-    /**
-     * ARTIFACTS_001 — Artifact not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type UnshareArtifactError = UnshareArtifactErrors[keyof UnshareArtifactErrors];
-
-export type UnshareArtifactResponses = {
-    /**
-     * The page has no public link.
-     */
-    204: void;
-};
-
-export type UnshareArtifactResponse = UnshareArtifactResponses[keyof UnshareArtifactResponses];
-
-export type ShareArtifactData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/artifacts/{id}/share';
-};
-
-export type ShareArtifactErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * FLAG_003 — The "artifact_sharing" feature is switched off for the caller
-     */
-    403: ProblemDetailsDto;
-    /**
-     * ARTIFACTS_001 — Artifact not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * ARTIFACTS_004 — The page changed meanwhile
-     */
-    409: ProblemDetailsDto;
-};
-
-export type ShareArtifactError = ShareArtifactErrors[keyof ShareArtifactErrors];
-
-export type ShareArtifactResponses = {
-    200: ArtifactResponseDto;
-};
-
-export type ShareArtifactResponse = ShareArtifactResponses[keyof ShareArtifactResponses];
-
-export type FindSharedArtifactData = {
-    body: FindSharedArtifactRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/shared-artifacts/lookup';
-};
-
-export type FindSharedArtifactErrors = {
-    /**
-     * ARTIFACTS_003 — This link opens nothing
-     */
-    404: ProblemDetailsDto;
-    /**
-     * RATE_001 — Rate limit reached
-     */
-    429: ProblemDetailsDto;
-};
-
-export type FindSharedArtifactError = FindSharedArtifactErrors[keyof FindSharedArtifactErrors];
-
-export type FindSharedArtifactResponses = {
-    200: SharedArtifactResponseDto;
-};
-
-export type FindSharedArtifactResponse = FindSharedArtifactResponses[keyof FindSharedArtifactResponses];
 
 export type CheckData = {
     body?: never;

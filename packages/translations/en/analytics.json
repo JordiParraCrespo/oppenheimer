@@ -5,7 +5,8 @@
     "work": "Work",
     "sessions": "Sessions",
     "ai": "AI",
-    "github": "GitHub"
+    "github": "GitHub",
+    "bots": "Bots"
   },
   "rangeLabel": "Range",
   "ranges": {
@@ -307,6 +308,162 @@
       "noProjects": "No project moved in these days.",
       "noMilestones": "No milestone moved in these days."
     }
+  },
+  "bots": {
+    "loadFailed": "Could not load the bots' numbers.",
+    "periodNote": "Counted from the bots' ledger, which clearing a chat leaves whole.",
+    "noBots": {
+      "title": "No bots yet",
+      "description": "A bot works for you on its own: it answers on Telegram, WhatsApp or Slack, runs routines while you are away and keeps goals going. What it does, what it costs and how often it needs you shows up here.",
+      "create": "New bot",
+      "creating": "Creating…",
+      "createFailed": "Could not create the bot. Try again."
+    },
+    "empty": {
+      "title": "Nothing from your bots in this range",
+      "description": "No bot turn ended, no card was asked and no automation ran. Pick a longer range to see earlier work."
+    },
+    "cards": {
+      "turns": "Turns",
+      "turnsDetail": "{{cancelled}} cancelled, {{failed}} failed",
+      "endedWell": "Ended well",
+      "endedWellDetail_one": "Completed, of {{count}} turn that ended",
+      "endedWellDetail_other": "Completed, of {{count}} turns that ended",
+      "endedWellNone": "No turn ended",
+      "cost": "Cost at API prices",
+      "costDetail": "{{tokens}} tokens",
+      "costUnpricedDetail": "{{tokens}} tokens, {{unpriced}} with no price",
+      "noPrice": "No price",
+      "approvals": "Approvals asked",
+      "approvalsDetail": "{{approved}} approved, {{questions}} questions and forms",
+      "decide": "Median time to decide",
+      "decideDetail_one": "p75 {{value}}, {{count}} card decided",
+      "decideDetail_other": "p75 {{value}}, {{count}} cards decided",
+      "decideNone": "Nothing decided",
+      "decideNoneDetail": "Counted when you answer a card",
+      "goals": "Goals met",
+      "goalsDetail_one": "Of {{count}} goal that ended",
+      "goalsDetail_other": "Of {{count}} goals that ended",
+      "goalsNone": "No goal ended",
+      "runs": "Automation runs",
+      "runsDetail": "{{skipped}} skipped, {{failed}} failed",
+      "artifacts": "Artifacts made",
+      "artifactsDetail": "Still kept; deleted ones are not counted"
+    },
+    "woke": {
+      "title": "Why bots woke",
+      "note": "Everything but your messages, decisions and channels ran without you asking in the moment.",
+      "origins": {
+        "message": "Your message",
+        "approval": "Your decision",
+        "question": "Your answer",
+        "routine": "Routine",
+        "subscription": "Subscription",
+        "goal": "Goal",
+        "loop": "Loop",
+        "telegram": "Telegram",
+        "whatsapp": "WhatsApp",
+        "slack": "Slack",
+        "github": "GitHub",
+        "check_back": "Check back"
+      },
+      "none": "No bot turn ended in this range."
+    },
+    "endings": {
+      "title": "How turns end",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "failedAs": "Failed: {{reason}}",
+      "turns_one": "{{count}} turn",
+      "turns_other": "{{count}} turns",
+      "reasons": {
+        "rate_limit": "rate limit",
+        "usage_limit": "usage limit",
+        "credential": "credential",
+        "refused": "refused",
+        "unavailable": "provider unavailable",
+        "context": "context full",
+        "time_limit": "time limit",
+        "step_limit": "step limit",
+        "stalled": "stalled",
+        "loop": "loop",
+        "interrupted": "interrupted",
+        "storage": "could not save",
+        "other": "other"
+      },
+      "fixes": {
+        "rate_limit": "The provider said not now. It passes; send it again later.",
+        "usage_limit": "The account is out of quota or credit. Top it up or wait for the plan to reset.",
+        "credential": "The key or sign-in was refused. Reconnect the account in the bot's settings.",
+        "refused": "The provider refused the request. Reword it or pick another model.",
+        "unavailable": "The provider was down or overloaded. It passes; send it again.",
+        "context": "The conversation outgrew the model's window. Clear the chat or send less at once.",
+        "time_limit": "The turn ran past its time. Older turns had a bound; new ones do not.",
+        "step_limit": "The turn ran past its model round trips. Older turns had a bound; new ones do not.",
+        "stalled": "The model went quiet while no tool ran. It usually passes; send it again.",
+        "loop": "The bot kept making calls that changed nothing. Narrow what you asked.",
+        "interrupted": "The worker running it stopped. Send it again.",
+        "storage": "We could not save what the turn did. Send it again.",
+        "other": "No known cause. The turn's own line in the chat says more."
+      },
+      "none": "No bot turn ended in this range."
+    },
+    "waiting": {
+      "title": "Waiting on you",
+      "meta": "Median {{median}}, p75 {{p75}}",
+      "asked_one": "{{count}} asked",
+      "asked_other": "{{count}} asked",
+      "detail": "{{approved}} approved · median {{median}}, p75 {{p75}}",
+      "answeredDetail": "{{decided}} answered · median {{median}}, p75 {{p75}}",
+      "detailUndecided": "{{approved}} approved · none decided by you",
+      "answeredUndecided": "{{decided}} answered · none decided by you",
+      "notDecided": "not decided",
+      "unnamedBot": "Bot not found",
+      "candidate": "Approved every time: a candidate for auto.",
+      "permissions": "Open its permissions",
+      "none": "No bot asked you anything in this range."
+    },
+    "runs": {
+      "title": "Automations",
+      "dispatched": "Dispatched",
+      "skipped": "Skipped",
+      "failed": "Failed",
+      "note": "Every automation's runs: those that wake a bot and those that start a session. Session runs also show on Sessions.",
+      "detail": "{{dispatched}} dispatched, {{skipped}} skipped, {{failed}} failed",
+      "botTarget": "Wakes a bot",
+      "sessionTarget": "Starts a session",
+      "deleted": "Deleted",
+      "none": "No automation ran in this range.",
+      "skips": {
+        "paused": "paused",
+        "deleted": "deleted",
+        "own_event": "our own event",
+        "own_session_event": "its own session's event",
+        "automation_rate_limited": "its hourly limit",
+        "workspace_rate_limited": "the workspace's hourly limit",
+        "overlapping": "a run still going",
+        "missed": "slot missed",
+        "not_launchable": "could not start",
+        "agent_unavailable": "agent not on the host",
+        "unattended": "owner away",
+        "idle": "nothing new",
+        "slack_access": "Slack access lost",
+        "expired": "too late to run"
+      },
+      "skipCount": "{{reason}} {{count}}"
+    },
+    "breakdown": {
+      "title": "By bot",
+      "turns_one": "{{count}} turn",
+      "turns_other": "{{count}} turns",
+      "detail": "{{endedWell}} ended well · {{tokens}} tokens · {{cost}} · {{tools}} tool calls · {{asked}} asked · median turn {{median}}, p75 {{p75}}",
+      "noEnded": "none ended",
+      "noCost": "no price",
+      "noTime": "not measured",
+      "unnamedBot": "Bot not found",
+      "none": "No bot spent anything in this range."
+    },
+    "weekOf": "Week of {{date}}"
   },
   "ai": {
     "pages": {

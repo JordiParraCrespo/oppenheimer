@@ -316,7 +316,8 @@ Goals met · Automation runs · Artifacts made.
 - **Waiting on you**: approvals and questions asked, the share approved,
   and the median time to decide, by tool. A tool approved every time is
   a candidate for "auto". The tab says so, and links to the bot's
-  permissions.
+  permissions, for a tool the person can allow: one decided call by call
+  (merging, sending mail) never stands, so it is never named.
 - **Automations**: runs per day, dispatched, skipped (with the reason) and
   failed, by automation. This is `GET /automation-runs/history`, moved
   here. An automation runs a bot or a session. Both are counted here,
@@ -495,6 +496,32 @@ system's line and area charts gained gaps for that, so a window before its
 first reading, or a day a model took no input, is not drawn as 0.
 
 As built, a pace whose run-out date is already behind the last reading reads as not measured ("stale"): a week never seen at 100% is not drawn as having run out on a date that passed unread.
+
+As built (2026-12-07), slice 6, Bots: `/analytics/bots` is the last tab,
+with no Project picker. Its one read, `GET /v1/analytics/bots` (it needs
+`bots:read`, `automations:read` and `artifacts:read`, at most 90 days), is
+composed in the analytics module from the bots' ledger, every automation's
+runs and the artifacts kept; it sits under `/analytics` because
+`/bots/:id` would take the word `analytics` for an id. Turns, cost, tool
+calls, cards and goals count where they ended, in the reader's calendar
+days. Cost is priced with the shared table, and tokens of a model with no
+price are left out and named. Ended well is completed against cancelled and
+failed. Approvals asked counts permission cards; questions and forms are in
+the detail and in Waiting on you. The time to decide is the range's own
+median and p75 over the cards a person answered, so expired and cleared
+cards are left out, and an approval that later failed counts as approved.
+Waiting on you lists each bot's cards by tool, and names a permission
+approved every time, three times or more, as a candidate for auto, with a
+link to that bot's permissions. Since 2026-12-07 only a tool Permissions
+lets the person set to Allow is named: one decided call by call
+(`perCallOnly`, such as `merge_pull_request`, `send_mail` or
+`submit_in_browser`) is not, however often it was approved. The analytics
+module reads which tools those are from the bots' tool catalog, through a
+port the bots-chat module exports, so a new tool needs no list kept here. Automations counts bots' and sessions' runs
+per day as dispatched, skipped (with the reason) or failed, a bot run's
+outcome read from the ledger. The Artifacts tile shows only while the
+artifacts feature is on. With no bot and nothing counted, the tab says what
+bots are for and offers New bot.
 
 ## 9. Questions for the owner, with the default taken
 

@@ -1,12 +1,12 @@
 ---
 title: Analytics
-description: The Analytics rail item and its tabs, which share one range (today, 7, 30 or 90 days) and one project; the Work tab (tasks, milestones and the To do list), the Sessions tab (how long your agents worked and waited on you, how fast you answered, starts, restarts, where sessions ran, and each session, task and project), and what it does not measure yet; the AI tab (time, tokens and cost of sessions and bots by source, efficiency, and its Models, Tools and Limits pages); and where the GitHub tab is described.
+description: The Analytics rail item and its tabs, which share one range (today, 7, 30 or 90 days) and one project; the Work tab (tasks, milestones and the To do list), the Sessions tab (how long your agents worked and waited on you, how fast you answered, starts, restarts, where sessions ran, and each session, task and project), and what it does not measure yet; the AI tab (time, tokens and cost of sessions and bots by source, efficiency, and its Models, Tools and Limits pages); where the GitHub tab is described; and the Bots tab (what your bots did on their own, what it cost, how often they needed you, and every automation's runs).
 sidebar_position: 20
 ---
 
-**Analytics** holds the numbers the product keeps, in tabs listed in its sidebar. Every tab reads the same range, picked at the top: today, 7, 30 or 90 days, ending today in your own calendar. Beside the range, a **Project** picker narrows every tab that has projects to one project. The range and the project live in the address, so they survive a reload, and switching tabs keeps them.
+**Analytics** holds the numbers the product keeps, in tabs listed in its sidebar. Every tab reads the same range, picked at the top: today, 7, 30 or 90 days, ending today in your own calendar. Beside the range, a **Project** picker narrows every tab that has projects to one project; Bots has none, so it shows no picker. The range and the project live in the address, so they survive a reload, and switching tabs keeps them.
 
-The tabs, in the sidebar's order, are **Work**, **Sessions**, **AI** and **GitHub**.
+The tabs, in the sidebar's order, are **Work**, **Sessions**, **AI**, **GitHub** and **Bots**.
 
 ## Work
 
@@ -88,3 +88,30 @@ The plan's weekly and 5-hour windows, as Claude Code and Codex report them while
 ## GitHub
 
 The **GitHub** tab, your review on watched repositories, is described under [GitHub and pull requests](./github.md#analytics).
+
+## Bots
+
+The **Bots** tab answers: what do my bots do without me, and does it work? Bots belong to the workspace, not to a project, so the tab has no project picker.
+
+Its figures come from a ledger the bots keep as each turn, card and goal ends: counts and outcomes only, nothing of the conversation. Clearing a bot's chat leaves it whole; deleting the bot removes its history.
+
+The tiles at the top:
+
+- **Turns**: bot turns that ended in the range, with how many were cancelled and how many failed.
+- **Ended well**: the share of those turns that completed. With no turn ended it says so, not 0%.
+- **Cost at API prices**: what the bots' tokens, in turns and outside them (a goal's review, a summary), would cost at list prices. A model with no price is left out and named as such; if none has a price, the tile says **No price**.
+- **Approvals asked**: the permission cards the bots put to you, with how many you approved and how many questions and forms they asked besides.
+- **Median time to decide**: from a card asked to your answer, with the 75th percentile under it. A card that expired or went with a cleared chat was never decided and is not counted.
+- **Goals met**, out of the goals that ended.
+- **Automation runs**: every automation's runs, those that wake a bot and those that start a session, with the skipped and failed ones.
+- **Artifacts made**: the artifacts made in the range that you still keep; a deleted one is not counted.
+
+Under the tiles:
+
+- **Why bots woke**: turns per day by what started them: your message, decision or answer, a routine, a subscription, a goal, a loop, a check back, or Telegram, WhatsApp, Slack and GitHub. Everything but what you sent ran without you asking in the moment.
+- **How turns end**: completed, cancelled, and failed by reason (usage limit, credential, context full, and the rest), each reason with what fixes it.
+- **Waiting on you**: what each bot asked you, by tool, most asked first, with how many you approved or answered and your median and 75th percentile time to decide. A permission you approved every time, three times or more, is named a candidate for auto, with a link to that bot's permissions, when it is one you can allow: a tool decided call by call, such as merging a pull request or sending mail, is never named.
+- **Automations**: runs per day, dispatched, skipped and failed, then each automation with why its runs were skipped. A bot's routine opens its bot's routines, a session's automation opens itself. Session runs also show on Sessions, as starts by an automation.
+- A table **by bot**: turns, the share that ended well, tokens, cost, tool calls, cards asked and the median turn time with its 75th percentile. A row opens the bot.
+
+With no bot yet, the tab says what bots are for and offers **New bot**. With bots but nothing in the range, it says so; pick a longer range to see earlier work. One read covers at most 90 days.

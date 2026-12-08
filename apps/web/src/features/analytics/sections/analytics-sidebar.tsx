@@ -1,5 +1,6 @@
 import { RoutineItem, SidebarListHead } from '@oppenheimer/design-system-web';
 import {
+  Bot,
   ChartColumn,
   CircleCheck,
   Cpu,
@@ -26,6 +27,7 @@ const ICONS: Record<AnalyticsTab, ReactNode> = {
   sessions: <Terminal />,
   ai: <Sparkles />,
   github: <GitPullRequest />,
+  bots: <Bot />,
 };
 
 const AI_ICONS: Record<AiPage, ReactNode> = {
