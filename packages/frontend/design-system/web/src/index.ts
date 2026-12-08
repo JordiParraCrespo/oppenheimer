@@ -27,7 +27,6 @@ export {
   AlertTitle,
 } from './components/alert';
 export { ArtifactCard, ArtifactCardGrid, ArtifactCardSkeleton } from './components/artifact-card';
-export { KeepsakeCard, KeepsakeCardGrid, KeepsakeCardSkeleton } from './components/keepsake-card';
 export type { AvatarGradient, AvatarRadius } from './components/avatar';
 export {
   AVATAR_GRADIENTS,
@@ -419,6 +418,7 @@ export { Input, inputVariants } from './components/input';
 export type { JsonTreeAnnotate } from './components/json-tree';
 export { JsonTree } from './components/json-tree';
 export { Kbd } from './components/kbd';
+export { KeepsakeCard, KeepsakeCardGrid, KeepsakeCardSkeleton } from './components/keepsake-card';
 export { Launcher, LauncherHeading, LauncherItem } from './components/launcher';
 export { Link } from './components/link';
 export { MergePath } from './components/merge-path';
