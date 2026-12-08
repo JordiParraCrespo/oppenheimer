@@ -1,0 +1,94 @@
+import type {
+  BotDecisionKind,
+  BotDecisionOutcome,
+  BotGoalEnding,
+  BotLedgerOrigin,
+  BotProvider,
+  BotTurnFailure,
+  BotTurnStatus,
+} from '@oppenheimer/shared';
+
+/** A workspace's range, cut into days of `timeZone`; one bot's alone when `botId` is set. */
+export interface BotLedgerRange {
+  organizationId: string;
+  /** The first day, `YYYY-MM-DD`, in `timeZone`. */
+  from: string;
+  /** The last day, included, `YYYY-MM-DD`, in `timeZone`. */
+  to: string;
+  /** IANA zone the days are cut in. The caller validates it. */
+  timeZone: string;
+  botId?: string;
+}
+
+/** One bucket of a bot's spend: an hour's turns (or calls outside them) of one kind. */
+export interface BotUsageHour {
+  botId: string;
+  /** Epoch milliseconds, on the hour. */
+  hourStart: number;
+  /** The day that hour starts in, `YYYY-MM-DD`, in the range's zone. */
+  day: string;
+  origin: BotLedgerOrigin;
+  status: BotTurnStatus;
+  /** The turns' closed reason; null unless they failed. */
+  failure: BotTurnFailure | null;
+  provider: BotProvider;
+  model: string;
+  turns: number;
+  messages: number;
+  activeMs: number;
+  /** Fresh input, as sessions count it: cache reads and writes are apart. */
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+}
+
+/** One bot's calls of one tool over the range. */
+export interface BotToolTotal {
+  botId: string;
+  tool: string;
+  calls: number;
+  errors: number;
+}
+
+/** How long one bot's turns that ran took over the range. */
+export interface BotTurnTimeStats {
+  botId: string;
+  /** The turns that ran (one cancelled while queued did not). */
+  turns: number;
+  medianMs: number;
+  p75Ms: number;
+}
+
+/** One bot's cards of one kind, tool and outcome over the range, by when they ended. */
+export interface BotDecisionTotal {
+  botId: string;
+  kind: BotDecisionKind;
+  tool: string;
+  outcome: BotDecisionOutcome;
+  count: number;
+  /** From asked to decided. */
+  medianDecideMs: number;
+}
+
+/** One bot's goals that ended one way over the range. */
+export interface BotGoalEndTotal {
+  botId: string;
+  ending: BotGoalEnding;
+  goals: number;
+  continuations: number;
+  tokensUsed: number;
+}
+
+/**
+ * The bots' ledger, read over a range for Analytics: what the bots did and
+ * spent, kept past a cleared chat. A read port: it aggregates and hands out
+ * no aggregate.
+ */
+export interface BotLedgerReader {
+  usageByHour(range: BotLedgerRange): Promise<BotUsageHour[]>;
+  toolTotals(range: BotLedgerRange): Promise<BotToolTotal[]>;
+  turnTimes(range: BotLedgerRange): Promise<BotTurnTimeStats[]>;
+  decisions(range: BotLedgerRange): Promise<BotDecisionTotal[]>;
+  goalEnds(range: BotLedgerRange): Promise<BotGoalEndTotal[]>;
+}

@@ -25,6 +25,7 @@ import type { BotChainState, BotChainVerdict } from '../domain/bot-chain.policy'
 import { sendsAsItGoes } from '../domain/bot-channel-turn.policy';
 import type { BotGoalEntity } from '../domain/bot-goal.entity';
 import { HEARTBEAT_QUIET_ORIGINS, type HeartbeatView } from '../domain/bot-heartbeat.policy';
+import { turnLedgerEntry } from '../domain/bot-ledger.policy';
 import type { BotLoopEntity } from '../domain/bot-loop.entity';
 import { loopKeyPrefix } from '../domain/bot-loop.policy';
 import type { BotMessageEntity } from '../domain/bot-message.entity';
@@ -37,12 +38,14 @@ import {
 import { type TurnEndDelivery, turnEndDeliveries } from '../domain/bot-turn-end.policy';
 import { claimAttachmentsWithin, claimShownWithin } from './bot-attachment.repository';
 import type { BotConversationRepositoryPort } from './bot-conversation.repository.port';
+import { clearConsoleChatWithin } from './bot-conversation-clear.repository';
 import {
   claimContinuationWithin,
   holdGoalWithin,
   owesGoalWithin,
   setGoalWithin,
 } from './bot-goal.repository';
+import { recordTurnWithin } from './bot-ledger.repository';
 import {
   claimLoopWithin,
   owesLoopWithin,
@@ -57,7 +60,6 @@ import type {
   BotSteerTaken,
   BotTurnRepositoryPort,
 } from './bot-turn.repository.port';
-import { clearModelCallsWithin } from './bot-usage.repository';
 
 /** The job that runs one turn; its payload is `{ turnId }`. */
 export const RUN_BOT_TURN_JOB = 'run-bot-turn';
@@ -589,6 +591,8 @@ export class BotTurnRepository
         .execute();
       if (result.affected !== 1) return false;
       turn.markPersisted();
+      // The ledger counts the turn with its end, once: only the write that won gets here.
+      await recordTurnWithin(manager, turnLedgerEntry(turn, new Date()));
       if (sendsAsItGoes(turn)) await holdReplyWithin(manager, turn);
       await this.outbox.stageEvents(manager, turn.domainEvents);
       turn.clearEvents();
@@ -746,12 +750,7 @@ export class BotTurnRepository
         [organizationId, botId],
       );
       if (active > 0) return 'busy';
-      await this.conversations.deleteWithin(manager, organizationId, botId);
-      await manager.query(
-        `DELETE FROM bot_turn WHERE "organizationId" = $1 AND "botId" = $2 AND "conversationId" = $2`,
-        [organizationId, botId],
-      );
-      await clearModelCallsWithin(manager, organizationId, botId);
+      await clearConsoleChatWithin(manager, this.conversations, organizationId, botId);
       return 'cleared';
     });
   }

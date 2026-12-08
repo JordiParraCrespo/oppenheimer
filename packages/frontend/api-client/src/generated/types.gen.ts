@@ -4575,7 +4575,7 @@ export type SessionAnalyticsResponseDto = {
     timeZone: string;
     projectId?: string | null;
     /**
-     * Every day of the range; every `…ByDay` follows it.
+     * Every day of the range, `YYYY-MM-DD`; every `…ByDay` follows it.
      */
     days: Array<string>;
     /**

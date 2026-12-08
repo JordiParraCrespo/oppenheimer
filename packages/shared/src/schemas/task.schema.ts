@@ -247,12 +247,8 @@ export const listMilestonesQuerySchema = z.object({
 
 export type ListMilestonesQueryDto = z.infer<typeof listMilestonesQuerySchema>;
 
-/**
- * What Plan's event log records, and nothing else. A reorder
- * within a column and edits to a title, notes or a milestone's description
- * write nothing; a new kind needs a reader first.
- */
-export const PLAN_TASK_EVENT_KINDS = [
+/** The task events that change the task itself: all of them but `focused`, a move of its TODO day. */
+export const PLAN_TASK_CHANGE_KINDS = [
   'created',
   'deleted',
   'completed',
@@ -263,8 +259,13 @@ export const PLAN_TASK_EVENT_KINDS = [
   'blocked',
   'unblocked',
   'session_linked',
-  'focused',
 ] as const;
+/**
+ * What Plan's event log records, and nothing else. A reorder
+ * within a column and edits to a title, notes or a milestone's description
+ * write nothing; a new kind needs a reader first.
+ */
+export const PLAN_TASK_EVENT_KINDS = [...PLAN_TASK_CHANGE_KINDS, 'focused'] as const;
 export const PLAN_MILESTONE_EVENT_KINDS = [
   'milestone_created',
   'milestone_deleted',

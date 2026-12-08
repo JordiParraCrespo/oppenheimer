@@ -61,9 +61,10 @@ export interface BotApprovalRepositoryPort {
   /**
    * Stores a move, conditioned on the status the approval was loaded in (and,
    * for a result, on there being none yet), with what it owes in the same
-   * transaction: the turn that reports back, or the job that runs the call.
-   * Whether this write won: `false` means another got there first, and
-   * nothing it owed was written.
+   * transaction: the turn that reports back, or the job that runs the call,
+   * and the outcome it leaves in the bots' ledger (a call that fails after
+   * its yes moves it on). Whether this write won: `false` means another got
+   * there first, and nothing it owed was written.
    */
   saveTransition(
     approval: BotApprovalEntity,
