@@ -1,10 +1,11 @@
 'use client';
 
-import { CircleCheckIcon, AlarmClockIcon } from 'lucide-react';
 import type * as React from 'react';
 
 import { TONE_WASH, toneClass } from '../internal/calendar-tone';
+import { EntryGlyph } from '../internal/entry-glyph';
 import { dateFormat, dateOf, type IsoDate } from '../internal/month';
+import { TODAY_MARK } from '../internal/month-grid';
 import { cn } from '../lib/utils';
 import { useDraggable, useDroppable } from './drag';
 import { CalendarEntry, type CalendarEntryData } from './month-calendar';
@@ -18,9 +19,11 @@ import { CalendarEntry, type CalendarEntryData } from './month-calendar';
  * One that starts before 07:00 or from 22:00 sits in All day with its time,
  * so nothing on the day goes undrawn. Each block wears its colour
  * (`internal/calendar-tone`): a wash of it with a bar down the left edge, a
- * task's check and a run's alarm clock in it too; a free event is a lighter wash
- * behind a dashed edge, its title muted; a done task fades. Today's
- * column carries a line at `now`.
+ * task's check and a run's alarm clock in it too; a block tall enough reads
+ * its title over its times; a free event is a lighter wash behind a dashed
+ * edge, its title muted; a done task fades, and so does whatever has already
+ * ended. Today's number and its line at `now` are the selection blue;
+ * Saturday and Sunday sit on a quieter ground.
  *
  * Entries move by dragging, on the drag layer inside the page's
  * `DragProvider`, as on `MonthCalendar`: each entry is a `calendar-entry`
@@ -34,6 +37,9 @@ const START_HOUR = 7;
 const END_HOUR = 22;
 const SLOT_MINUTES = 30;
 
+/** Saturday's and Sunday's ground: a breath of ink over the card, in either theme. */
+const WEEKEND_GROUND = 'bg-[color-mix(in_oklab,var(--fg)_4%,var(--card))]';
+
 interface AgendaEntryData extends CalendarEntryData {
   /** "10:30": where a timed block ends; half an hour after `time` when absent. */
   end?: string;
@@ -46,6 +52,12 @@ function minutesOf(time: string): number {
 
 function timeOf(minutes: number): string {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/** Saturday or Sunday. */
+function isWeekend(date: IsoDate): boolean {
+  const day = dateOf(date).getDay();
+  return day === 0 || day === 6;
 }
 
 /** A half hour target's id: the day and the time it starts at. */
@@ -134,54 +146,69 @@ function useEntryDrag(entry: AgendaEntryData, onOpen?: (id: string) => void) {
 
 /**
  * Where a placed block sits and how it reads: its box on the hours, short
- * (a row) under 52px, the surface and ink its kind takes, and whether its
- * time fits (a short block in a week's narrow column drops it).
+ * (a row) under 40px, the surface and ink its kind takes, whether its time
+ * fits (a short block in a week's narrow column drops it), and whether it
+ * has already ended (`over`), which fades it.
  */
-function blockLook(placed: Placed, hourHeight: number, compact: boolean) {
+function blockLook(placed: Placed, hourHeight: number, compact: boolean, over: boolean) {
   const { entry, start, end, lane, lanes } = placed;
   const y = (minutes: number) =>
     ((Math.max(START_HOUR * 60, Math.min(END_HOUR * 60, minutes)) - START_HOUR * 60) / 60) * hourHeight;
   const top = y(start);
   const height = Math.max(20, y(end) - top - 2);
-  const short = height < 52;
+  const short = height < 40;
   const free = entry.kind === 'event' && !entry.busy;
   return {
     box: {
       top: top + 1,
       height,
-      left: `calc(${(lane / lanes) * 100}% + 3px)`,
-      width: `calc(${100 / lanes}% - 6px)`,
+      left: `calc(${(lane / lanes) * 100}% + 2px)`,
+      width: `calc(${100 / lanes}% - 4px)`,
     },
     className: cn(
-      short ? 'flex-row items-center gap-1.5 pr-2 pl-2.5' : 'flex-col items-start gap-0.5 py-1.5 pr-2 pl-2.5',
+      short ? 'flex-row items-center gap-1.5 pr-1.5 pl-3' : 'flex-col items-start gap-0.5 py-1.5 pr-1.5 pl-3',
       toneClass(entry),
       free ? TONE_WASH.free : TONE_WASH.soft,
       free ? 'z-1 border-dashed border-(--tone)/45' : 'z-2 border-transparent',
-      entry.done && 'opacity-60',
+      (entry.done || over) && 'opacity-60',
     ),
-    edgeClassName: free ? 'bg-(--tone)/45' : 'bg-(--tone)',
+    edgeClassName: cn(short ? 'inset-y-1' : 'inset-y-1.5', free ? 'bg-(--tone)/45' : 'bg-(--tone)'),
     titleClassName: cn(
       free || entry.done || entry.kind === 'automation' ? 'font-normal text-fg-muted' : 'font-medium text-fg',
       entry.done && 'line-through',
     ),
-    time: short && compact ? null : entry.kind === 'automation' ? (entry.time ?? null) : `${entry.time}–${timeOf(end)}`,
+    time:
+      short && compact
+        ? null
+        : entry.kind === 'automation'
+          ? timeOf(start)
+          : `${timeOf(start)}–${timeOf(end)}`,
   };
+}
+
+/** Whether a block on `date` ending at `end` minutes is over: any day before today, or today once `now` has reached its end. */
+function ended(date: IsoDate, end: number, today: IsoDate | undefined, now: number | null): boolean {
+  if (today === undefined) return false;
+  if (date !== today) return date < today;
+  return now !== null && end <= now;
 }
 
 function AgendaBlock({
   placed,
   hourHeight,
   compact,
+  over,
   onOpen,
 }: {
   placed: Placed;
   hourHeight: number;
   compact: boolean;
+  over: boolean;
   onOpen?: (id: string) => void;
 }) {
   const { entry } = placed;
   const drag = useEntryDrag(entry, onOpen);
-  const look = blockLook(placed, hourHeight, compact);
+  const look = blockLook(placed, hourHeight, compact, over);
   return (
     <button
       {...drag}
@@ -195,16 +222,13 @@ function AgendaBlock({
         look.className,
       )}
     >
-      <span aria-hidden className={cn('absolute inset-y-0 left-0 w-[3px]', look.edgeClassName)} />
+      <span aria-hidden className={cn('absolute left-1 w-[3px] rounded-pill', look.edgeClassName)} />
       <span className="flex min-w-0 max-w-full flex-auto items-center gap-[5px]">
-        {entry.kind === 'task' ? (
-          <CircleCheckIcon aria-hidden className={cn('size-3 shrink-0', entry.done ? 'text-success' : 'text-(--tone)')} />
-        ) : null}
-        {entry.kind === 'automation' ? <AlarmClockIcon aria-hidden className="size-[11px] shrink-0 text-(--tone)" /> : null}
+        <EntryGlyph kind={entry.kind} done={entry.done} />
         <span className={cn('min-w-0 truncate text-xs', look.titleClassName)}>{entry.title}</span>
       </span>
       {look.time ? (
-        <span className="figures min-w-0 shrink overflow-hidden whitespace-nowrap text-micro text-fg-muted">{look.time}</span>
+        <span className="figures min-w-0 max-w-full shrink truncate text-micro text-fg-muted">{look.time}</span>
       ) : null}
     </button>
   );
@@ -225,11 +249,13 @@ function AllDayCell({
   date,
   label,
   entries,
+  weekend,
   onOpen,
 }: {
   date: IsoDate;
   label: string;
   entries: AgendaEntryData[];
+  weekend: boolean;
   onOpen?: (id: string) => void;
 }) {
   const { ref, isOver } = useDroppable({ id: date, data: { label, date }, accepts: ['calendar-entry'] });
@@ -240,6 +266,7 @@ function AllDayCell({
       data-over={isOver || undefined}
       className={cn(
         'flex min-h-[38px] min-w-0 flex-col gap-0.5 border-l border-border-subtle p-1.5 transition-[background-color] duration-instant ease-standard',
+        weekend && WEEKEND_GROUND,
         isOver && 'bg-selected-surface',
       )}
     >
@@ -309,7 +336,7 @@ function AgendaCalendar({
   onAddSlot?: (date: IsoDate, time: string) => void;
   className?: string;
 }) {
-  const hourHeight = days.length > 1 ? 48 : 56;
+  const hourHeight = days.length > 1 ? 60 : 64;
   const columns = { gridTemplateColumns: `56px repeat(${days.length}, minmax(0, 1fr))` };
   const weekday = dateFormat(locale, { weekday: 'short' });
   const longDay = dateFormat(locale, { weekday: 'long', month: 'long', day: 'numeric' });
@@ -341,14 +368,20 @@ function AgendaCalendar({
               key={date}
               type="button"
               title={longDay.format(dateOf(date))}
+              aria-current={isToday ? 'date' : undefined}
               onClick={() => onOpenDay?.(date)}
-              className="flex min-w-0 items-center gap-1.5 border-l border-border-subtle px-2.5 py-2 text-left outline-none transition-colors duration-instant ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              className={cn(
+                'flex min-w-0 items-center justify-center gap-2 border-l border-border-subtle px-2.5 py-2.5 outline-none transition-colors duration-instant ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                isWeekend(date) && WEEKEND_GROUND,
+              )}
             >
-              <span className="text-micro font-medium text-fg-subtle uppercase">{weekday.format(dateOf(date))}</span>
+              <span className={cn('truncate text-sm', isToday ? 'font-medium text-primary' : 'text-fg-muted')}>
+                {weekday.format(dateOf(date))}
+              </span>
               <span
                 className={cn(
-                  'figures inline-flex h-6 min-w-6 items-center justify-center rounded-pill px-1.5 text-xs',
-                  isToday ? 'bg-fg font-medium text-background' : 'text-fg',
+                  'figures inline-flex size-7 shrink-0 items-center justify-center rounded-pill text-sm',
+                  isToday ? TODAY_MARK : 'text-fg',
                 )}
               >
                 {dateOf(date).getDate()}
@@ -365,6 +398,7 @@ function AgendaCalendar({
             date={date}
             label={longDay.format(dateOf(date))}
             entries={allDay(date)}
+            weekend={isWeekend(date)}
             onOpen={onOpenEntry}
           />
         ))}
@@ -386,7 +420,11 @@ function AgendaCalendar({
           const showNow =
             date === today && nowMinutes !== null && nowMinutes >= START_HOUR * 60 && nowMinutes <= END_HOUR * 60;
           return (
-            <div key={date} data-slot="agenda-day" className="relative min-w-0 border-l border-border-subtle">
+            <div
+              key={date}
+              data-slot="agenda-day"
+              className={cn('relative min-w-0 border-l border-border-subtle', isWeekend(date) && WEEKEND_GROUND)}
+            >
               {slots.map((minutes) => (
                 <Slot
                   key={minutes}
@@ -411,6 +449,7 @@ function AgendaCalendar({
                   placed={placed}
                   hourHeight={hourHeight}
                   compact={days.length > 1}
+                  over={ended(date, placed.end, today, nowMinutes)}
                   onOpen={onOpenEntry}
                 />
               ))}
@@ -418,9 +457,9 @@ function AgendaCalendar({
                 <span
                   aria-hidden
                   style={{ top: ((nowMinutes - START_HOUR * 60) / 60) * hourHeight }}
-                  className="pointer-events-none absolute inset-x-0 z-3 border-t-[1.5px] border-fg"
+                  className="pointer-events-none absolute inset-x-0 z-3 border-t-2 border-primary"
                 >
-                  <span className="absolute -top-[4.5px] -left-1 size-[7px] rounded-pill bg-fg" />
+                  <span className="absolute -top-[5px] -left-[5px] size-2 rounded-pill bg-primary" />
                 </span>
               ) : null}
             </div>

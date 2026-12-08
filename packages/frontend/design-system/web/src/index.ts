@@ -53,6 +53,8 @@ export { BrandGlyph } from './components/brand-glyph';
 export { BrandMark } from './components/brand-mark';
 export type { ButtonProps } from './components/button';
 export { Button, buttonVariants } from './components/button';
+export type { UpNextEntry } from './components/calendar-rail';
+export { CalendarMiniMonth, CalendarUpNext } from './components/calendar-rail';
 export {
   CalendarAccountAdd,
   CalendarAccountList,

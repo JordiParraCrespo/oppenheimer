@@ -44,7 +44,9 @@
     "eventsFailed": "Couldn’t load your events.",
     "googleFailed": "Couldn’t read Google Calendar.",
     "moveFailed": "Couldn’t move that to another day.",
-    "allDay": "All day"
+    "allDay": "All day",
+    "tasksFailed": "Couldn’t load your tasks.",
+    "runsFailed": "Couldn’t load your automation runs."
   },
   "event": {
     "newTitle": "New event",
@@ -100,5 +102,14 @@
     "readOnly": "Read-only here: change it in Google Calendar.",
     "join": "Join meeting",
     "open": "Open in Google Calendar"
+  },
+  "rail": {
+    "label": "Coming up",
+    "upNext": "Up next",
+    "nothing": "Nothing in the next two weeks.",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month"
   }
 }
