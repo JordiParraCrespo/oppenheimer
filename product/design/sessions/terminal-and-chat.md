@@ -81,7 +81,15 @@ nothing reads or relays the person's Claude credentials.
   design system's agent chat: `ChatTranscript`, `TurnHeader`, `ChatReply`,
   `ToolCallGroup` folding a run of calls into one verb summary,
   `ToolCallLive` for the call in flight, the task list fused on the
-  composer.
+  composer. Claude Code's task list (`TaskCreate`, `TaskUpdate`,
+  `TaskList`, `TaskGet`) changes one task a call, so the chat folds the
+  calls in order, by the number each `TaskCreate` answers with, into the
+  same list; it is the session's, so the composer keeps it across turns
+  until every task is done, where a `TodoWrite` list goes with its turn
+  (2026-12-07). A long session opens on its last turns, which may not hold
+  every task made: while the turns held start after the conversation's
+  first, or an update names a task they never made, the chat draws no list
+  rather than part of one, until the earlier turns are read.
 - **Typing in the chat** types into the same PTY: a line as it is, several
   lines as one bracketed paste, then Enter; Stop presses Escape. The chat
   never reaches the agent any way the terminal could not. The protocol is

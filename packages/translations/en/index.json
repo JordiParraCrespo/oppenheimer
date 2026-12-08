@@ -2449,7 +2449,6 @@
       },
       "profile": {
         "title": "Profile",
-        "subtitle": "Who the bot is and where it sits in the sidebar.",
         "name": "Name",
         "description": "Description",
         "descriptionPlaceholder": "What it does, in a line",
@@ -2522,7 +2521,6 @@
       },
       "instructions": {
         "title": "Instructions",
-        "subtitle": "The two files the bot reads before every message.",
         "file": "File",
         "soulHint": "Personality and tone",
         "instructionsHint": "Rules it follows on every task",
@@ -2551,7 +2549,6 @@
       },
       "memory": {
         "title": "Memory",
-        "subtitle": "What the bot remembers between chats.",
         "learn": "Learn automatically",
         "learnHint": "Save facts it picks up in chat without asking",
         "learnFailed": "Could not change how the bot learns.",
@@ -2608,7 +2605,6 @@
       },
       "skills": {
         "title": "Skills",
-        "subtitle": "Saved ways of doing a task. Run one by typing / and its name in the chat; the bot uses one on its own when a request fits.",
         "count_one": "Skills · {{count}}",
         "count_other": "Skills · {{count}}",
         "empty": "No skills yet. Add one, or ask the bot to save how it did something as a skill.",
@@ -2653,7 +2649,6 @@
       },
       "routines": {
         "title": "Routines",
-        "subtitle": "Work the bot does on a schedule or when something happens.",
         "empty": "Routines are tasks this bot runs on a schedule or when something happens. Ask it in chat to set one up.",
         "askInChat": "Ask in chat",
         "schedule": "Schedule · {{when}}",
@@ -2753,7 +2748,6 @@
       },
       "homeHost": {
         "title": "Home host",
-        "subtitle": "Your bot always runs in Oppenheimer. When it starts a coding session and you haven't named a machine, the session runs here.",
         "machines": "Machines",
         "none": "No home host",
         "noneHint": "The bot asks which machine to use each time it starts a session.",
@@ -2771,7 +2765,6 @@
       },
       "permissions": {
         "title": "Permissions",
-        "subtitle": "What the bot does on its own, and what it asks you first.",
         "loadFailed": "Could not load the bot’s permissions.",
         "saveFailed": "Could not change the permission.",
         "tools": "Tools",
@@ -2857,7 +2850,6 @@
           "failed": "Could not save where urgent notices go."
         },
         "title": "Gateways",
-        "subtitle": "Where people reach this bot: the WhatsApp chats it answers, the Telegram bots it answers on, and its own Slack app.",
         "whatsappFailed": "Couldn’t load your WhatsApp numbers.",
         "telegramFailed": "Couldn’t load your Telegram bots.",
         "chatsFailed": "Couldn’t load this number’s chats.",
@@ -4549,7 +4541,6 @@
   },
   "artifacts": {
     "title": "Artifacts",
-    "description": "Pages your bots built for you: reports, tables, write-ups. Ask a bot for a page to keep and it lands here.",
     "list": {
       "emptyTitle": "No artifacts yet",
       "empty": "Ask a bot for a report or a page to keep, and it shows up here.",
@@ -5339,7 +5330,6 @@
     },
     "memory": {
       "title": "Memory",
-      "description": "What your bots know about you. Every bot you make reads it, in every chat.",
       "aboutTitle": "About you",
       "aboutHint": "In your own words: who you are, how you work, what your bots should always keep in mind. Your bots read it and never change it.",
       "aboutLabel": "About you",
@@ -5369,19 +5359,16 @@
     },
     "hosts": {
       "title": "Hosts",
-      "description": "Servers your sessions run on. Nothing on a host is exposed to the internet.",
       "add": "Add host",
       "empty": "No hosts yet",
       "emptyHint": "Hosts you connect appear here with their live session count. Sessions cannot start until one is online.",
       "failed": "The hosts could not be loaded."
     },
     "repositories": {
-      "title": "Watched repositories",
-      "description": "Open pull requests from these repositories show up in the Watching tab of the PR queue, even when nobody asked for your review."
+      "title": "Watched repositories"
     },
     "modelProviders": {
       "title": "Model providers",
-      "description": "The keys your bots and voice run on. Each bot uses its provider’s key; Groq and ElevenLabs serve voice only; Google Places lets bots look up local businesses and their hours. A key is stored encrypted and never shown again. New bots start on the default provider.",
       "tabs": {
         "label": "Model providers views",
         "providers": "Providers",
@@ -5518,7 +5505,6 @@
     },
     "cloudAgents": {
       "title": "Cloud agents",
-      "description": "Run a session in a vendor’s cloud, on your own key: pick it under Cloud where a new session runs. It bills your plan with the vendor.",
       "unavailable": "This server can’t keep a cloud agent key. Ask whoever runs it to set CLOUD_AGENTS_KEY.",
       "loadFailed": "Couldn’t load your cloud agent providers.",
       "providers": {
@@ -5543,7 +5529,6 @@
     },
     "mail": {
       "title": "Mail",
-      "description": "Connect your own Gmail accounts so your bots can search and read your mail, write drafts, and send or schedule mail when you approve. Only your bots use them, and only for you.",
       "unavailable": "This server can’t connect Gmail. Ask whoever runs it to set the Google client and MAIL_TOKEN_KEY.",
       "loadFailed": "Couldn’t load your Gmail accounts.",
       "emptyTitle": "No Gmail account connected",
@@ -5584,7 +5569,6 @@
     },
     "whatsapp": {
       "title": "WhatsApp",
-      "description": "Link a number you own as a WhatsApp linked device on one of your hosts, the way WhatsApp Web links. Your bots can then read its chats and send messages as you, asking you first. The device’s keys stay on your host.",
       "risk": "Use a spare number. WhatsApp doesn’t allow unofficial clients and can ban a number that uses one.",
       "loadFailed": "Couldn’t load your WhatsApp numbers.",
       "emptyTitle": "No WhatsApp number linked",
@@ -5670,7 +5654,6 @@
         "manage": "Manage chats",
         "manageLabel": "Manage the chats on {{label}}",
         "pageTitle": "WhatsApp number",
-        "pageDescription": "Who answers on this number: its default bot, and each group and person it knows.",
         "goneTitle": "This number is no longer linked.",
         "back": "Back to WhatsApp",
         "ownerFirst": "Confirm your own number first. Then you can choose who answers each group and person here.",
@@ -5723,7 +5706,6 @@
     },
     "telegram": {
       "title": "Telegram",
-      "description": "Connect a Telegram bot you made with @BotFather, held by the runner on one of your hosts. Your bots can then read the chats people have with it and answer them, asking you first. The bot’s token stays on your host.",
       "privacy": "In groups, Telegram shows a bot only commands, mentions and replies to it. To let your bots read whole groups, send /setprivacy to @BotFather and turn privacy mode off for that bot.",
       "loadFailed": "Couldn’t load your Telegram bots.",
       "emptyTitle": "No Telegram bot connected",
@@ -5802,7 +5784,6 @@
         "new-session": "New session",
         "claude-code": "Claude Code"
       },
-      "pageHint": "The agents your sessions run, and how they start.",
       "hint": "Which agents New session offers on this device. A session that already runs one you hide keeps it.",
       "show": "Show {{agent}} in New session",
       "lastShown": "New session needs one agent to offer.",

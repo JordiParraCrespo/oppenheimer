@@ -10,10 +10,7 @@ export function BotInstructionsScreen({ botId }: { botId: string }) {
 
   return (
     <>
-      <SettingsTitle
-        title={t('bots.settings.instructions.title')}
-        description={t('bots.settings.instructions.subtitle')}
-      />
+      <SettingsTitle title={t('bots.settings.instructions.title')} />
       <QueryState>
         <QueryState.Pending>
           <BotDocumentsSkeleton />

@@ -26,6 +26,7 @@ import { BotCompletionResolver } from './application/bot-completion.resolver';
 import { BotComputerToolsFactory } from './application/bot-computer-tools.factory';
 import { BotDreamResolver } from './application/bot-dream.resolver';
 import { BotDreamTriggerPolicy } from './application/bot-dream-trigger.policy';
+import { BotEffectToolsFactory } from './application/bot-effect-tools.factory';
 import { BotFollowUpResolver } from './application/bot-follow-up.resolver';
 import { BotFormDecisionResolver } from './application/bot-form-decision.resolver';
 import { BotFormToolsFactory } from './application/bot-form-tools.factory';
@@ -628,6 +629,7 @@ const queryHandlers: Provider[] = [
     BotPlacesToolsFactory,
     BotProductToolsFactory,
     BotVisualToolsFactory,
+    BotEffectToolsFactory,
     BotArtifactToolsFactory,
     BotImageToolsFactory,
     BotMailToolsFactory,
