@@ -81,7 +81,7 @@ describe('createQueryPersistOptions', () => {
     const options = createQueryPersistOptions('1.2.3');
 
     expect(options.maxAge).toBe(QUERY_PERSIST_MAX_AGE);
-    expect(options.buster).toBe('1.2.3:5');
+    expect(options.buster).toBe('1.2.3:6');
     const { shouldDehydrateQuery: dehydrate } = options.dehydrateOptions;
     expect(dehydrate(query(authKeys.session()))).toBe(false);
     expect(dehydrate(query(flags))).toBe(true);

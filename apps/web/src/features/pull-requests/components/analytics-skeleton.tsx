@@ -143,6 +143,47 @@ export function AnalyticsSkeleton({ range }: { range: PullRequestAnalyticsRange 
           </div>
         </Panel>
       </PanelGrid>
+      <Panel
+        title={t('pullRequests.analytics.ci.title')}
+        meta={t('pullRequests.analytics.ci.meta')}
+      >
+        <div className="grid gap-2 sm:grid-cols-2">
+          <StatCardSkeleton label={t('pullRequests.analytics.ci.diagnosed')} />
+          <StatCardSkeleton label={t('pullRequests.analytics.ci.flaky')} />
+        </div>
+        <div aria-hidden className="grid gap-6 md:grid-cols-2">
+          <div className="flex flex-col gap-3">
+            {['w-3/4', 'w-1/2', 'w-1/4'].map((width) => (
+              <div key={width} className="flex flex-col gap-2">
+                <Skeleton shape="sm" className="h-2.5 w-24" />
+                <Skeleton shape="pill" className={`h-1.5 ${width}`} />
+              </div>
+            ))}
+          </div>
+          {/* A block stands in here: the causes' ring chart, one disc at its own size. */}
+          <Skeleton shape="pill" className="size-37 self-center" />
+        </div>
+      </Panel>
+      <PanelGrid>
+        <Panel
+          title={t('pullRequests.analytics.funnel.title')}
+          meta={t('pullRequests.analytics.funnel.meta')}
+        >
+          <div className="grid gap-2 sm:grid-cols-2">
+            <StatCardSkeleton label={t('pullRequests.analytics.funnel.followed')} />
+            <StatCardSkeleton label={t('pullRequests.analytics.funnel.merged')} />
+          </div>
+        </Panel>
+        <Panel
+          title={t('pullRequests.analytics.reviews.title')}
+          meta={t('pullRequests.analytics.reviews.meta')}
+        >
+          <div className="grid gap-2 sm:grid-cols-2">
+            <StatCardSkeleton label={t('pullRequests.analytics.reviews.started')} />
+            <StatCardSkeleton label={t('pullRequests.analytics.reviews.median')} />
+          </div>
+        </Panel>
+      </PanelGrid>
     </div>
   );
 }

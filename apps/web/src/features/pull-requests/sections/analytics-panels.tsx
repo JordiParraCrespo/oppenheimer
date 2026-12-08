@@ -16,9 +16,16 @@ import { useTranslation } from 'react-i18next';
 import { AnalyticsDelta } from '../components/analytics-figure';
 import { LANE_TONE, shareOf } from '../lib/analytics-view';
 import { deltaOf, formatHours } from '../lib/view';
+import { AnalyticsCi } from './analytics-ci';
+import { AnalyticsSessionsFollowed } from './analytics-sessions-followed';
 import { CreatedMergedPanel } from './created-merged-panel';
 
-/** The period's figures and panels, once there are repositories to count. */
+/**
+ * The period's figures and panels, once there are repositories to count:
+ * GitHub's answers first, then what Oppenheimer keeps about the same
+ * repositories (CI diagnoses, the pull requests sessions followed, review
+ * sessions).
+ */
 export function AnalyticsPanels({
   data,
   settled,
@@ -162,6 +169,8 @@ export function AnalyticsPanels({
           )}
         </Panel>
       </PanelGrid>
+      <AnalyticsCi ci={data.ci} />
+      <AnalyticsSessionsFollowed data={data} />
     </>
   );
 }

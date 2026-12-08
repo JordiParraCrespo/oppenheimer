@@ -3676,7 +3676,72 @@
         "quarter": "Counted from the most recently closed pull requests: more closed in these 90 days than one read takes."
       },
       "weekOf": "Week of {{date}}",
-      "hoverWeek": "Hover a week"
+      "hoverWeek": "Hover a week",
+      "ci": {
+        "title": "CI failures diagnosed",
+        "meta": "Looked into by you or a bot, not every red run",
+        "diagnosed": "Failures diagnosed",
+        "checks_one": "on {{count}} check",
+        "checks_other": "across {{count}} checks",
+        "checks_many": "across {{count}} checks",
+        "noneDiagnosed": "None in this period",
+        "flaky": "Diagnosed as flaky",
+        "flakyOf": "{{flaky}} of {{diagnosed}} diagnosed",
+        "flakyUnmeasured": "Nothing diagnosed to measure",
+        "byCheck": "By check",
+        "checkFlaky_one": "{{count}} flaky",
+        "checkFlaky_other": "{{count}} flaky",
+        "checkFlaky_many": "{{count}} flaky",
+        "moreChecks_one": "And {{count}} more check",
+        "moreChecks_other": "And {{count}} more checks",
+        "moreChecks_many": "And {{count}} more checks",
+        "relations": "Cause",
+        "relationsWord": "Diagnosed",
+        "relation": {
+          "this_change": "The change itself",
+          "unrelated": "Unrelated to the change",
+          "unclear": "Unclear"
+        },
+        "flake": {
+          "flake": "Flaky",
+          "real": "Real failure",
+          "unsure": "Not sure if flaky"
+        },
+        "latest": "Latest diagnoses",
+        "empty": "No failing check was diagnosed in this period. A diagnosis is kept when you or a bot looks into why a check failed on a pull request."
+      },
+      "funnel": {
+        "title": "Pull requests your sessions followed",
+        "meta": "Asked to follow by an agent",
+        "followed": "Followed by sessions",
+        "followedOutcome": "{{merged}} merged · {{closed}} closed unmerged",
+        "noneFollowed": "No session followed one in this period",
+        "merged": "Merged",
+        "mergedOf": "of {{count}} followed",
+        "mergedAtLeast": "at least, of {{count}} followed",
+        "mergedUnmeasured": "Nothing followed to measure",
+        "notClosed_one": "{{count}} is still open or was not among the closed pull requests read.",
+        "notClosed_other": "{{count}} are still open or were not among the closed pull requests read.",
+        "notClosed_many": "{{count}} are still open or were not among the closed pull requests read."
+      },
+      "reviews": {
+        "title": "Review sessions",
+        "meta": "From start to the session's first stop",
+        "started": "Reviewed in a session",
+        "stillOpen_one": "{{count}} still open",
+        "stillOpen_other": "{{count}} still open",
+        "stillOpen_many": "{{count}} still open",
+        "allStopped": "All stopped or closed",
+        "noneStarted": "None started in this period",
+        "median": "Median review time",
+        "p75": "p75 {{hours}}",
+        "noneStopped": "No review has stopped yet",
+        "noneToMeasure": "Nothing reviewed to measure",
+        "latest": "Latest review sessions",
+        "open": "Still open",
+        "capped": "Counted from the {{count}} newest review sessions.",
+        "empty": "No pull request was reviewed in a session in this period. Start one from a pull request's Chat tab."
+      }
     },
     "reviewSession": {
       "start": "Start review session",

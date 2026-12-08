@@ -62,6 +62,12 @@ The queue reads the open pull requests of the repositories you watch.
 
 The **GitHub** tab of **Analytics** (the sidebar's Analytics opens it; the old `/pulls/analytics` address lands there too). It shares the range picked at the top of Analytics (today, 7, 30 or 90 days) and shows your review on watched repositories: pull requests created and merged per day, how many you reviewed, the median wait for review and time to merge, agent sessions against people, the lane mix, and what holds open pull requests now.
 
+Below those, the same repositories and period from what Oppenheimer keeps:
+
+- **CI failures diagnosed**: the failing checks you or a bot looked into (one per check and head commit, not every red run), the share diagnosed as flaky, which checks fail most, whether the change caused them, and the latest diagnoses with their cause, each opening its pull request. A period nobody looked into says so rather than showing a clean record.
+- **Pull requests your sessions followed**: the ones an agent asked to follow (`runner sessions watch-pr`), how many merged or closed, and the share merged. A followed pull request that is still open, or that closed past what one read takes, is counted apart; when the read is capped the share reads "at least".
+- **Review sessions**: the pull requests you reviewed in a session, and how long each review took, from its start to the session's first stop or close (a restart does not move it). The median and p75 count the finished ones; a review still running is counted as open, never as a time.
+
 Beside the range, a **Project** picker narrows Analytics to one project (it is shown on every tab that has projects; the AI tab narrows to that project's sessions, its year of activity included). On the GitHub tab it counts only the pull requests of the project's repositories among the ones you watch. A project with no repositories says so and links to the project; a project whose repositories you do not watch says so and links to **Watched repositories**. A link to a project that was archived or deleted opens on **All projects**. The pick lives in the address with the range, so it survives a reload and switching tabs.
 
 ## GitHub in the rest of Oppenheimer

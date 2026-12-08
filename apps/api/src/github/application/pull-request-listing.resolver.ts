@@ -9,6 +9,7 @@ import type {
 } from '../infrastructure/github-pulls.port';
 import type {
   ClosedPullRequestSnapshot,
+  CountedPullRequest,
   PullRequestRead,
   PullRequestSnapshot,
   ReadBudget,
@@ -134,7 +135,7 @@ export class PullRequestListingResolver implements PullRequestListingPort {
     budget: ReadBudget,
   ): Promise<{
     pulls: RepositoryPulls<ClosedPullRequestSnapshot>[];
-    counted: GithubPullRequestSummary[];
+    counted: CountedPullRequest[];
     complete: boolean;
   }> {
     const listings = await Promise.all(
@@ -176,7 +177,12 @@ export class PullRequestListingResolver implements PullRequestListingPort {
     // pull request whose parts this view had no budget to fill is still
     // counted — the numbers are whole from the first read, and only the
     // medians and the lane mix deepen as later reads fill more.
-    const counted = plan.picks.flat();
+    const counted = plan.picks.flatMap((picks, index) =>
+      picks.map((pull) => ({
+        ...pull,
+        githubRepoId: (repositories[index] as WorkspaceRepository).githubRepoId,
+      })),
+    );
     return { pulls, counted, complete: plan.complete };
   }
 

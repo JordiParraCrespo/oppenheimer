@@ -5284,6 +5284,140 @@ export type PullRequestAnalyticsProjectDto = {
     watched: number;
 };
 
+export type AnalyticsCiCheckDto = {
+    check: string;
+    diagnosed: number;
+    /**
+     * Of those, the ones diagnosed as a flake.
+     */
+    flaky: number;
+};
+
+export type AnalyticsCiRelationDto = {
+    relation: 'this_change' | 'unrelated' | 'unclear';
+    value: number;
+};
+
+export type AnalyticsCiFindingDto = {
+    /**
+     * The installation that reaches the repository; null for one only a token opens.
+     */
+    installationId: string | null;
+    githubRepoId: number;
+    repository: string;
+    number: number;
+    check: string;
+    /**
+     * Why it failed, in a sentence or two.
+     */
+    rootCause: string;
+    flake: 'flake' | 'real' | 'unsure';
+    relation: 'this_change' | 'unrelated' | 'unclear';
+    createdAt: string;
+};
+
+export type AnalyticsCiDto = {
+    /**
+     * Diagnoses first made in the period.
+     */
+    diagnosed: number;
+    /**
+     * Of those, the ones diagnosed as a flake.
+     */
+    flaky: number;
+    /**
+     * Flaky over diagnosed, 0 to 1; null when nothing was diagnosed.
+     */
+    flakyShare?: number | null;
+    /**
+     * The most diagnosed checks first, at most eight.
+     */
+    checks: Array<AnalyticsCiCheckDto>;
+    /**
+     * How many checks were diagnosed in all.
+     */
+    checkCount: number;
+    /**
+     * Whether the change caused them: every relation, zero included.
+     */
+    relations: Array<AnalyticsCiRelationDto>;
+    /**
+     * The newest ten, with their causes.
+     */
+    latest: Array<AnalyticsCiFindingDto>;
+};
+
+export type AnalyticsAgentFunnelDto = {
+    /**
+     * Pull requests a session asked to follow in the period.
+     */
+    followed: number;
+    merged: number;
+    /**
+     * Closed without merging.
+     */
+    closed: number;
+    /**
+     * Not among the closed pull requests read: open, or past what a capped read took (`complete`).
+     */
+    notClosed: number;
+    /**
+     * Merged over followed, 0 to 1; null when no session followed one.
+     */
+    mergedShare?: number | null;
+};
+
+export type AnalyticsReviewSessionDto = {
+    sessionId: string;
+    installationId: string;
+    githubRepoId: number;
+    number: number;
+    /**
+     * As it was when it started.
+     */
+    repository: string;
+    /**
+     * The pull request’s title when it started.
+     */
+    title: string;
+    createdAt: string;
+    /**
+     * Hours to its first stop or close; null while it has neither.
+     */
+    hours?: number | null;
+};
+
+export type AnalyticsReviewSessionsDto = {
+    /**
+     * Review sessions started in the period.
+     */
+    started: number;
+    /**
+     * Of those, the ones that stopped or closed: the ones measured.
+     */
+    finished: number;
+    /**
+     * Still open: counted, never measured.
+     */
+    open: number;
+    /**
+     * In hours.
+     */
+    medianHours?: number | null;
+    /**
+     * In hours.
+     */
+    p75Hours?: number | null;
+    /**
+     * False when more started than one read takes; the figures count the newest.
+     */
+    complete: boolean;
+    /**
+     * The newest ten.
+     */
+    latest: Array<AnalyticsReviewSessionDto>;
+};
+
 export type PullRequestAnalyticsResponseDto = {
     range: 'today' | 'week' | 'month' | 'quarter';
     from: string;
@@ -5332,6 +5466,9 @@ export type PullRequestAnalyticsResponseDto = {
      * Set when `projectId` narrowed the read; null for every watched repository.
      */
     project?: PullRequestAnalyticsProjectDto | null;
+    ci: AnalyticsCiDto;
+    agentFunnel: AnalyticsAgentFunnelDto;
+    reviewSessions: AnalyticsReviewSessionsDto;
 };
 
 export type WatchedRepositoryDto = {
