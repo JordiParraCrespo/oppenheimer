@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { TOOL_FIGURES } from '../lib/kpi-figures';
 import { AiPageState } from '../sections/ai-page-state';
 import { AiTools } from '../sections/ai-tools';
 
@@ -8,12 +9,7 @@ export function AnalyticsToolsScreen() {
   return (
     <AiPageState
       skeleton={{
-        tiles: [
-          t('analytics.cards.tools'),
-          t('analytics.ai.tools.failed'),
-          t('analytics.ai.tools.used'),
-          t('analytics.ai.tools.newTools'),
-        ],
+        tiles: TOOL_FIGURES,
         charts: [t('analytics.ai.tools.callsTitle'), t('analytics.ai.tools.serversTitle')],
         table: t('analytics.ai.tools.tableTitle'),
       }}

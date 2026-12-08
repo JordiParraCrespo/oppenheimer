@@ -8,6 +8,8 @@ sidebar_position: 20
 
 The tabs, in the sidebar's order, are **Work**, **Sessions**, **AI**, **GitHub** and **Bots**.
 
+Each tab opens on a row of tiles, one figure each. A tile's colour and icon say what kind of figure it is: blue for time, teal for what came of the work, violet for counts, green for tokens and cost, amber for the plan's limits. Where the tab reads a figure day by day, a small line beside it draws the range's days; a day not measured (the plan's limits, the time to answer) is a gap, not zero, and a one-day range is a dot. A median, a count of right now or a figure not measured has no line. Tiles do not compare with the range before, except on GitHub and for the tools first used on AI's Tools page.
+
 ## Work
 
 The **Work** tab shows how tasks, milestones and the To do list moved over the range, for every project or the one picked. A project's **Stats** links to it with **Open in Analytics**. Everything is counted from Plan's log of changes, so a task deleted since still counts where it was done.

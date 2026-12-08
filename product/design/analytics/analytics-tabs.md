@@ -523,6 +523,8 @@ outcome read from the ledger. The Artifacts tile shows only while the
 artifacts feature is on. With no bot and nothing counted, the tab says what
 bots are for and offers New bot.
 
+As built (2026-12-07), slice 8, KPI tiles: every tab leads with one design-system tile, `KpiTile`, in the style the owner picked. Its header is a small icon and the label in an accent colour. The colour names the figure's family, one chart colour per family across all tabs: time blue, outcomes teal, activity violet, tokens and cost green, the plan's limits amber. The labels use ink tokens (`--chart-N-ink`) that read at 14px in light and dark. The figure sits directly under the header, never wraps, and carries a short muted unit ("total" for a summed figure that has a line, "points" for the plan). To its right, a sparkline draws the figure's days from what the tab's read already returns: a thin line with a fill fading down, a gap for a day not measured where the read carries one (the plan's limits, the time to answer), a dot for a lone day, a flat line for all zeros. A tile too narrow for both (two to a row on a phone) puts the sparkline under the figure, decided by the tile's own width. Medians, current counts, projections and figures not measured have no sparkline, and neither do GitHub's three tiles, whose read has no per-day series for them. Each tab's loading state draws the same shape. No comparison is drawn, except the change against the previous period that the GitHub tab has always shown and the new tools on AI's Tools page.
+
 ## 9. Questions for the owner, with the default taken
 
 - **Which tab opens first?** Default: the last one you used, AI the first

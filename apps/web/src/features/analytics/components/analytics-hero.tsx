@@ -1,7 +1,9 @@
+import { KpiGrid } from '@oppenheimer/design-system-web';
 import type { Analytics } from '@oppenheimer/frontend-consumer';
 import { formatPoints, formatTokens, formatUsd, formatWorkTime } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { AnalyticsKpi } from './analytics-kpi';
+import { OVERVIEW_FIGURES as FIGURES } from '../lib/kpi-figures';
+import { AnalyticsTile } from './analytics-tile';
 
 /**
  * The range's headline, one tile a figure: your attended and open time, the
@@ -16,39 +18,54 @@ export function AnalyticsHero({ data, locale }: { data: Analytics; locale: strin
   const { t } = useTranslation();
   const { totals } = data;
   const { sessions, bots } = data.bySource;
-  const points = (value: number | null) =>
-    value === null
-      ? t('analytics.cards.planUnknown')
-      : `${formatPoints(value, locale)} ${t('analytics.cards.planUnit')}`;
+  const total = t('analytics.kpi.total');
   const cost = (value: number | null) =>
     value === null ? t('analytics.cards.costNone') : formatUsd(value, locale);
   // Only a range that read the bots splits; a project's read has none to split.
   const split = (format: (figures: NonNullable<typeof bots>) => string) =>
     bots ? t('analytics.ai.split', { sessions: format(sessions), bots: format(bots) }) : undefined;
+  const plan = (figure: typeof FIGURES.sevenDay | typeof FIGURES.fiveHour, value: number | null) =>
+    value === null ? (
+      <AnalyticsTile figure={figure} value={t('analytics.cards.planUnknown')} />
+    ) : (
+      <AnalyticsTile
+        figure={figure}
+        value={formatPoints(value, locale)}
+        unit={t('analytics.cards.planUnit')}
+      />
+    );
 
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <AnalyticsKpi
-        label={t('analytics.cards.attended')}
+    <KpiGrid>
+      <AnalyticsTile
+        figure={FIGURES.attended}
         value={formatWorkTime(totals.attendedSeconds, locale)}
+        unit={total}
+        series={data.attendedByDay}
       />
-      <AnalyticsKpi
-        label={t('analytics.cards.tokens')}
+      <AnalyticsTile
+        figure={FIGURES.tokens}
         value={formatTokens(totals.tokens, locale)}
+        unit={total}
+        series={data.tokensByDay}
         detail={split((figures) => formatTokens(figures.tokens, locale))}
       />
-      <AnalyticsKpi
-        label={t('analytics.cards.cost')}
+      <AnalyticsTile
+        figure={FIGURES.cost}
         value={cost(totals.costUsd)}
+        unit={totals.costUsd === null ? undefined : total}
+        series={totals.costUsd === null ? undefined : data.costByDay}
         detail={split((figures) => cost(figures.costUsd))}
       />
-      <AnalyticsKpi label={t('analytics.cards.sevenDay')} value={points(totals.sevenDayPercent)} />
-      <AnalyticsKpi
-        label={t('analytics.cards.open')}
+      {plan(FIGURES.sevenDay, totals.sevenDayPercent)}
+      <AnalyticsTile
+        figure={FIGURES.open}
         value={formatWorkTime(totals.openSeconds, locale)}
+        unit={total}
+        series={data.openByDay}
       />
-      <AnalyticsKpi
-        label={t('analytics.cards.messages')}
+      <AnalyticsTile
+        figure={FIGURES.messages}
         value={formatPoints(sessions.messages, locale, 0)}
         detail={
           bots
@@ -59,12 +76,12 @@ export function AnalyticsHero({ data, locale }: { data: Analytics; locale: strin
             : undefined
         }
       />
-      <AnalyticsKpi
-        label={t('analytics.cards.tools')}
+      <AnalyticsTile
+        figure={FIGURES.tools}
         value={formatPoints(totals.toolCalls, locale, 0)}
         detail={split((figures) => formatPoints(figures.toolCalls, locale, 0))}
       />
-      <AnalyticsKpi label={t('analytics.cards.fiveHour')} value={points(totals.fiveHourPercent)} />
-    </div>
+      {plan(FIGURES.fiveHour, totals.fiveHourPercent)}
+    </KpiGrid>
   );
 }

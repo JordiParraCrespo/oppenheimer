@@ -1,8 +1,9 @@
-import { StatCard } from '@oppenheimer/design-system-web';
+import { KpiGrid, KpiTile } from '@oppenheimer/design-system-web';
 import type { WorkAnalytics } from '@oppenheimer/frontend-consumer';
 import { formatShortDuration, formatUsd } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { shareOf } from '../lib/work-analytics';
+import { WORK_FIGURES as FIGURES, type WorkFigure } from '../lib/work-figures';
 
 const HOUR_MS = 3_600_000;
 
@@ -10,19 +11,40 @@ const HOUR_MS = 3_600_000;
  * The range's headline, a tile a figure: completed and created, the median
  * cycle time with its p75, reopened, blocked now, on time, done by agents and
  * cost per completed task. A figure with nothing behind it says why, never 0.
+ * Completed, created and done by agents draw their days (a week's bar in the
+ * charts below is the same days summed); the rest have no day in the read.
  */
 export function WorkTiles({ data, locale }: { data: WorkAnalytics; locale: string }) {
   const { t } = useTranslation();
   const { tiles } = data;
   const hours = (value: number) => formatShortDuration(value * HOUR_MS, t, 'wait');
   const cost = tiles.costPerCompleted;
+  const total = t('analytics.kpi.total');
+  const head = (figure: WorkFigure) => ({
+    family: figure.family,
+    icon: <figure.icon />,
+    label: t(figure.label),
+  });
+  const completedByDay = data.completedByPersonByDay.map(
+    (count, i) => count + (data.completedByAgentByDay[i] ?? 0),
+  );
 
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <StatCard label={t('analytics.work.tiles.completed')} value={tiles.completed} />
-      <StatCard label={t('analytics.work.tiles.created')} value={tiles.created} />
-      <StatCard
-        label={t('analytics.work.tiles.cycleTime')}
+    <KpiGrid>
+      <KpiTile
+        {...head(FIGURES.completed)}
+        value={tiles.completed}
+        unit={total}
+        series={completedByDay}
+      />
+      <KpiTile
+        {...head(FIGURES.created)}
+        value={tiles.created}
+        unit={total}
+        series={data.createdByDay}
+      />
+      <KpiTile
+        {...head(FIGURES.cycleTime)}
         value={
           tiles.cycleTime.medianHours === null
             ? t('analytics.work.tiles.cycleNone')
@@ -34,10 +56,10 @@ export function WorkTiles({ data, locale }: { data: WorkAnalytics; locale: strin
             : t('analytics.work.tiles.cycleP75', { value: hours(tiles.cycleTime.p75Hours) })
         }
       />
-      <StatCard label={t('analytics.work.tiles.reopened')} value={tiles.reopened} />
-      <StatCard label={t('analytics.work.tiles.blockedNow')} value={tiles.blockedNow} />
-      <StatCard
-        label={t('analytics.work.tiles.onTime')}
+      <KpiTile {...head(FIGURES.reopened)} value={tiles.reopened} />
+      <KpiTile {...head(FIGURES.blockedNow)} value={tiles.blockedNow} />
+      <KpiTile
+        {...head(FIGURES.onTime)}
         value={tiles.onTime.withDueDate === 0 ? '—' : tiles.onTime.onTime}
         detail={
           tiles.onTime.withDueDate === 0
@@ -45,9 +67,11 @@ export function WorkTiles({ data, locale }: { data: WorkAnalytics; locale: strin
             : t('analytics.work.tiles.onTimeOf', { count: tiles.onTime.withDueDate })
         }
       />
-      <StatCard
-        label={t('analytics.work.tiles.doneByAgents')}
+      <KpiTile
+        {...head(FIGURES.doneByAgents)}
         value={tiles.doneByAgents}
+        unit={total}
+        series={data.completedByAgentByDay}
         detail={
           tiles.completed === 0
             ? undefined
@@ -56,8 +80,8 @@ export function WorkTiles({ data, locale }: { data: WorkAnalytics; locale: strin
               })
         }
       />
-      <StatCard
-        label={t('analytics.work.tiles.costPerCompleted')}
+      <KpiTile
+        {...head(FIGURES.costPerCompleted)}
         value={
           cost.costUsd === null
             ? t(`analytics.work.tiles.costReason.${cost.reason ?? 'not_measured'}`)
@@ -69,6 +93,6 @@ export function WorkTiles({ data, locale }: { data: WorkAnalytics; locale: strin
             : t('analytics.work.tiles.costDetail')
         }
       />
-    </div>
+    </KpiGrid>
   );
 }

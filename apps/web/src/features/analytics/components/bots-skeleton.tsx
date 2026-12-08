@@ -1,18 +1,8 @@
 import { Panel, PanelGrid, Skeleton } from '@oppenheimer/design-system-web';
 import { LoadingStatus } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { AnalyticsKpi } from './analytics-kpi';
-
-const FIGURES = [
-  'turns',
-  'endedWell',
-  'cost',
-  'approvals',
-  'decide',
-  'goals',
-  'runs',
-  'artifacts',
-] as const;
+import { BOT_FIGURES } from '../lib/kpi-figures';
+import { AnalyticsTilesSkeleton } from './analytics-tiles-skeleton';
 
 /** The table's rows, each a name of its own length. */
 const ROWS = ['w-48', 'w-36', 'w-56', 'w-40'];
@@ -47,15 +37,7 @@ export function BotsSkeleton() {
   return (
     <div aria-busy className="contents">
       <LoadingStatus />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {FIGURES.map((key) => (
-          <AnalyticsKpi
-            key={key}
-            label={t(`analytics.bots.cards.${key}`)}
-            value={<Skeleton shape="sm" className="inline-block h-6 w-24 align-middle" />}
-          />
-        ))}
-      </div>
+      <AnalyticsTilesSkeleton figures={BOT_FIGURES} />
       <PanelGrid>
         <Panel title={t('analytics.bots.woke.title')}>{chart}</Panel>
         <Panel title={t('analytics.bots.endings.title')}>{rows}</Panel>

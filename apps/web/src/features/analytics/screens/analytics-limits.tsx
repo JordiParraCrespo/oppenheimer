@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { LIMIT_FIGURES } from '../lib/kpi-figures';
 import { AiLimits } from '../sections/ai-limits';
 import { AiPageState } from '../sections/ai-page-state';
 
@@ -8,12 +9,7 @@ export function AnalyticsLimitsScreen() {
   return (
     <AiPageState
       skeleton={{
-        tiles: [
-          t('analytics.ai.limits.weekUsed'),
-          t('analytics.ai.limits.pace'),
-          t('analytics.ai.limits.runsOut'),
-          t('analytics.ai.limits.windowsFull'),
-        ],
+        tiles: LIMIT_FIGURES,
         charts: [t('analytics.ai.limits.weeklyTitle'), t('analytics.ai.limits.fiveHourTitle')],
         table: null,
       }}

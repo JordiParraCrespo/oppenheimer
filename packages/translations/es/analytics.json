@@ -617,5 +617,8 @@
       "fullOfWindows_many": "{{full}} de {{count}} ventanas llegaron al 100 %",
       "measuredFrom": "Medido desde el {{date}}"
     }
+  },
+  "kpi": {
+    "total": "en total"
   }
 }
