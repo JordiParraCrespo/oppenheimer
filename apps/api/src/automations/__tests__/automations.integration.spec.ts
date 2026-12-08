@@ -439,6 +439,44 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       expect(byProject.items.every((item) => item.automationId === second.id)).toBe(true);
     });
 
+    // Analytics' Automations chart. What breaks it: a run counted on UTC's day
+    // rather than the reader's, a skipped run without its reason, or another
+    // workspace's runs counted in.
+    it("counts each day's runs by status and skip reason, on the reader's calendar day", async () => {
+      const mine = await createAutomation([hourly(0)]);
+      const foreign = await createAutomation([hourly(0)], {
+        org: otherOrganizationId,
+        project: otherProjectId,
+      });
+      await everyStatus(mine, 0);
+      await everyStatus(foreign, 0);
+      await dataSource.query(
+        `UPDATE automation_run SET "createdAt" = '2026-11-30T20:00:00Z' WHERE "automationId" = ANY($1)`,
+        [[mine.id, foreign.id]],
+      );
+      const counted = (from: string, to: string, timeZone: string) =>
+        runs.countsByDay(scope(), { from, to, timeZone });
+
+      expect(await counted('2026-11-30', '2026-11-30', 'Asia/Tokyo')).toEqual([]);
+      const tokyo = await counted('2026-12-01', '2026-12-01', 'Asia/Tokyo');
+      expect(tokyo.every((row) => row.day === '2026-12-01' && row.automationId === mine.id)).toBe(
+        true,
+      );
+      expect(
+        Object.fromEntries(tokyo.map((row) => [`${row.status}:${row.skipReason ?? ''}`, row.runs])),
+      ).toEqual({
+        'queued:': 2,
+        'running:': 2,
+        'completed:': 1,
+        'failed:': 1,
+        'cancelled:': 1,
+        'skipped:workspace_rate_limited': 1,
+        'expired:': 1,
+      });
+      expect(tokyo[0]).toMatchObject({ runTarget: 'session', botId: null, deleted: false });
+      expect(await counted('2026-11-30', '2026-11-30', 'UTC')).toHaveLength(7);
+    });
+
     it('a bypass scope reaches every workspace, and a scope with none reaches nothing', async () => {
       const mine = await createAutomation([hourly(0)]);
       const foreign = await createAutomation([hourly(0)], {

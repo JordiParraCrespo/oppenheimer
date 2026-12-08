@@ -1,4 +1,10 @@
-export { useSuspenseAnalytics, useSuspenseSessionAnalytics } from './analytics.queries';
+export {
+  useSuspenseAnalytics,
+  useSuspenseBotAnalytics,
+  useSuspenseLimitAnalytics,
+  useSuspenseSessionAnalytics,
+  useSuspenseToolAnalytics,
+} from './analytics.queries';
 export {
   useArtifacts,
   useDeleteArtifact,

@@ -229,13 +229,15 @@ test('the calendar: a personal event on a day, and the layers', async ({ page })
   await dialog.getByLabel('Title').fill('Design review');
   await dialog.getByRole('button', { name: 'Add event' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('button', { name: /Design review/ })).toBeVisible();
+  // The grid's block, not the rail's Up next card, which can show the same event.
+  const grid = page.locator('[data-slot="agenda-calendar"]');
+  await expect(grid.getByRole('button', { name: /Design review/ })).toBeVisible();
 
   await layer.click();
   await expect(page).toHaveURL(/off=events/);
   await expect(page.getByRole('button', { name: /Design review/ })).toHaveCount(0);
   await layer.click();
-  await expect(page.getByRole('button', { name: /Design review/ })).toBeVisible();
+  await expect(grid.getByRole('button', { name: /Design review/ })).toBeVisible();
   await owner.api.dispose();
 });
 
@@ -289,7 +291,10 @@ test('the calendar: a Google meeting joins from its dialog, an event without one
   );
 
   await page.goto('/plan/calendar');
-  await page.getByRole('button', { name: /Team standup/ }).click();
+  await page
+    .locator('[data-slot="agenda-calendar"]')
+    .getByRole('button', { name: /Team standup/ })
+    .click();
   const meeting = page.getByRole('dialog', { name: 'Team standup' });
   const join = meeting.getByRole('link', { name: 'Join meeting' });
   await expect(join).toHaveAttribute('href', 'https://acme.zoom.us/j/123');

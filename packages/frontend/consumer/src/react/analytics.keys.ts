@@ -1,6 +1,8 @@
 'use client';
 
+import type { LimitAnalyticsQuery, ToolAnalyticsQuery } from '../modules/analytics/ai-pages';
 import type { AnalyticsQuery } from '../modules/analytics/analytics';
+import type { BotAnalyticsQuery } from '../modules/analytics/bot-analytics';
 import type { SessionAnalyticsQuery } from '../modules/analytics/session-analytics';
 
 export const analyticsKeys = {
@@ -10,4 +12,11 @@ export const analyticsKeys = {
   /** The Sessions tab's reads: one per range, day, zone and project. */
   sessions: () => [...analyticsKeys.all, 'sessions'] as const,
   sessionsOf: (query: SessionAnalyticsQuery) => [...analyticsKeys.sessions(), query] as const,
+  /** The Bots tab's reads: one per range, day and zone. */
+  bots: () => [...analyticsKeys.all, 'bots'] as const,
+  botsOf: (query: BotAnalyticsQuery) => [...analyticsKeys.bots(), query] as const,
+  /** AI's Tools page: one per range, day, zone and project. */
+  toolsOf: (query: ToolAnalyticsQuery) => [...analyticsKeys.all, 'tools', query] as const,
+  /** AI's Limits page: one per range, day and zone. */
+  limitsOf: (query: LimitAnalyticsQuery) => [...analyticsKeys.all, 'limits', query] as const,
 };

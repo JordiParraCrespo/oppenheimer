@@ -316,7 +316,8 @@ Goals met · Automation runs · Artifacts made.
 - **Waiting on you**: approvals and questions asked, the share approved,
   and the median time to decide, by tool. A tool approved every time is
   a candidate for "auto". The tab says so, and links to the bot's
-  permissions.
+  permissions, for a tool the person can allow: one decided call by call
+  (merging, sending mail) never stands, so it is never named.
 - **Automations**: runs per day, dispatched, skipped (with the reason) and
   failed, by automation. This is `GET /automation-runs/history`, moved
   here. An automation runs a bot or a session. Both are counted here,
@@ -469,6 +470,60 @@ tab's own (rolling 7, 30 or 90 days; today the reader's day), and the new
 figures carry no comparison with the period before. A share or time over
 nothing is drawn as unmeasured. A partial index on `work_session_event`'s
 `pull.watched` rows keeps the follow read off the rest of the log.
+
+As built (2026-12-07), slice 6, AI: four pages under `/analytics/ai`,
+Overview, Models, Tools and Limits, listed as rows indented under AI in
+Analytics' sidebar, each keeping the range and the project. `GET
+/v1/analytics` reads the bots' ledger through the bots-chat module's read
+port beside the sessions' meter: every spend total counts both sources and
+carries a `bySource` split, priced with the same `costOf` on fresh input,
+while time and the plan's share stay the sessions'. Since its totals hold
+the bots' spend, it now needs `bots:read` beside `sessions:read` and
+`tasks:read`, as `GET /v1/analytics/tools` does. A bot's chat messages are
+drawn beside the sessions' model responses, never added to them; tokens per
+message is a sessions-only figure that includes cache, and the cache hit
+rate is cache reads as a share of all input. With a project picked the bots
+are not read and each page says "Bots have no project: they are left out".
+Overview and Models share one request. Tools reads `GET
+/v1/analytics/tools` (calls and failures by day, per MCP server, per source,
+against the range before; a bot's tools under no MCP server). Limits reads
+`GET /v1/analytics/limits`, over the sessions' `plan_limit_sample` only and
+for every account whatever the project: curves with resets marked, the
+windows that reached 100%, and this week's pace with when it runs out at
+that pace ("Not this week" when it lasts, a stated reason when it cannot be
+measured). The charts draw no line where nothing was read: the design
+system's line and area charts gained gaps for that, so a window before its
+first reading, or a day a model took no input, is not drawn as 0.
+
+As built, a pace whose run-out date is already behind the last reading reads as not measured ("stale"): a week never seen at 100% is not drawn as having run out on a date that passed unread.
+
+As built (2026-12-07), slice 6, Bots: `/analytics/bots` is the last tab,
+with no Project picker. Its one read, `GET /v1/analytics/bots` (it needs
+`bots:read`, `automations:read` and `artifacts:read`, at most 90 days), is
+composed in the analytics module from the bots' ledger, every automation's
+runs and the artifacts kept; it sits under `/analytics` because
+`/bots/:id` would take the word `analytics` for an id. Turns, cost, tool
+calls, cards and goals count where they ended, in the reader's calendar
+days. Cost is priced with the shared table, and tokens of a model with no
+price are left out and named. Ended well is completed against cancelled and
+failed. Approvals asked counts permission cards; questions and forms are in
+the detail and in Waiting on you. The time to decide is the range's own
+median and p75 over the cards a person answered, so expired and cleared
+cards are left out, and an approval that later failed counts as approved.
+Waiting on you lists each bot's cards by tool, and names a permission
+approved every time, three times or more, as a candidate for auto, with a
+link to that bot's permissions. Since 2026-12-07 only a tool Permissions
+lets the person set to Allow is named: one decided call by call
+(`perCallOnly`, such as `merge_pull_request`, `send_mail` or
+`submit_in_browser`) is not, however often it was approved. The analytics
+module reads which tools those are from the bots' tool catalog, through a
+port the bots-chat module exports, so a new tool needs no list kept here. Automations counts bots' and sessions' runs
+per day as dispatched, skipped (with the reason) or failed, a bot run's
+outcome read from the ledger. The Artifacts tile shows only while the
+artifacts feature is on. With no bot and nothing counted, the tab says what
+bots are for and offers New bot.
+
+As built (2026-12-07), slice 8, KPI tiles: every tab leads with one design-system tile, `KpiTile`, in the style the owner picked. Its header is a small icon and the label in an accent colour. The colour names the figure's family, one chart colour per family across all tabs: time blue, outcomes teal, activity violet, tokens and cost green, the plan's limits amber. The labels use ink tokens (`--chart-N-ink`) that read at 14px in light and dark. The figure sits directly under the header, never wraps, and carries a short muted unit ("total" for a summed figure that has a line, "points" for the plan). To its right, a sparkline draws the figure's days from what the tab's read already returns: a thin line with a fill fading down, a gap for a day not measured where the read carries one (the plan's limits, the time to answer), a dot for a lone day, a flat line for all zeros. A tile too narrow for both (two to a row on a phone) puts the sparkline under the figure, decided by the tile's own width. Medians, current counts, projections and figures not measured have no sparkline, and neither do GitHub's three tiles, whose read has no per-day series for them. Each tab's loading state draws the same shape. No comparison is drawn, except the change against the previous period that the GitHub tab has always shown and the new tools on AI's Tools page.
 
 ## 9. Questions for the owner, with the default taken
 

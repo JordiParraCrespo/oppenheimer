@@ -39,8 +39,17 @@ export const analyticsSessionsSearchSchema = z.object({
 });
 
 /** Analytics' tabs, in the order the strip draws them; each is a route. */
-export const ANALYTICS_TABS = ['work', 'sessions', 'ai', 'github'] as const;
+export const ANALYTICS_TABS = ['work', 'sessions', 'ai', 'github', 'bots'] as const;
 export type AnalyticsTab = (typeof ANALYTICS_TABS)[number];
+
+/** The AI tab's pages, in the order its sidebar rows list them; Overview is the tab's own path. */
+export const AI_PAGES = ['overview', 'models', 'tools', 'limits'] as const;
+export type AiPage = (typeof AI_PAGES)[number];
+
+/** The address of an AI page. */
+export function aiPagePath(page: AiPage) {
+  return page === 'overview' ? '/analytics/ai' : (`/analytics/ai/${page}` as const);
+}
 
 /** The tabs whose rows belong to no project: a bot works for the workspace, not a project. */
 const TABS_WITHOUT_PROJECT: ReadonlySet<string> = new Set(['bots']);

@@ -195,6 +195,7 @@ export const TOC: TocGroup[] = [
       { id: 'taskboard', label: 'TaskBoard · MilestoneCard', icon: KanbanIcon, components: ['task-board', 'milestone-card'] },
       { id: 'calendar', label: 'MonthCalendar', icon: CalendarDaysIcon, components: ['month-calendar', 'calendar-source'] },
       { id: 'agenda', label: 'AgendaCalendar', icon: CalendarDaysIcon, components: ['agenda-calendar'] },
+      { id: 'calendarrail', label: 'CalendarMiniMonth · CalendarUpNext', icon: CalendarDaysIcon, components: ['calendar-rail'] },
       { id: 'todo', label: 'TodoRow', icon: CircleCheckIcon, components: ['todo-row'] },
       { id: 'calendaraccounts', label: 'CalendarAccountList', icon: CalendarDaysIcon, components: [] },
       { id: 'projectcards', label: 'ProjectCard · ProjectOverview', icon: FolderIcon, components: ['project-card', 'project-overview'] },
@@ -212,6 +213,7 @@ export const TOC: TocGroup[] = [
       { id: 'prdescription', label: 'Description · ReviewDecision', icon: FileTextIcon, components: ['pull-request-header', 'merge-path', 'review-decision', 'prose'] },
       { id: 'diffview', label: 'DiffView · DiffFileTree', icon: FileDiffIcon, components: ['diff-view', 'diff-file-tree', 'file-icon', 'diff-stat'] },
       { id: 'pranalytics', label: 'Charts · StatCard · Panel', icon: ChartColumnIcon, components: ['charts', 'stat-card', 'panel'] },
+      { id: 'kpitiles', label: 'KpiTile · Sparkline', icon: ChartColumnIcon, components: ['kpi-tile', 'sparkline'] },
     ],
   },
   {

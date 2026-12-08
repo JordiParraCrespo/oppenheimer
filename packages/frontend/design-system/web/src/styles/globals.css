@@ -182,6 +182,14 @@
     --chart-3: var(--op-violet-500);
     --chart-4: var(--op-green-500);
     --chart-5: var(--op-amber-500);
+    /* A tone as words (a KPI tile's label): the 500s fall under 4.5:1 at 14px
+       on the white card, so each is taken toward the text until it reads (5:1
+       or more). On the dark card the tones read as they are. */
+    --chart-1-ink: color-mix(in oklab, var(--chart-1) 72%, var(--fg));
+    --chart-2-ink: color-mix(in oklab, var(--chart-2) 72%, var(--fg));
+    --chart-3-ink: color-mix(in oklab, var(--chart-3) 72%, var(--fg));
+    --chart-4-ink: color-mix(in oklab, var(--chart-4) 72%, var(--fg));
+    --chart-5-ink: color-mix(in oklab, var(--chart-5) 72%, var(--fg));
     --chart-grid: var(--op-gray-200);
     --chart-axis: var(--op-gray-500);
 
@@ -667,6 +675,11 @@
     --chart-3: #9473ff; /* with --chart-1 and --chart-2, the validated categorical three on the dark card */
     --chart-4: var(--op-green-400);
     --chart-5: var(--op-amber-400);
+    --chart-1-ink: var(--chart-1);
+    --chart-2-ink: var(--chart-2);
+    --chart-3-ink: var(--chart-3);
+    --chart-4-ink: var(--chart-4);
+    --chart-5-ink: var(--chart-5);
     --chart-grid: #2a2a2d;
     --chart-axis: var(--op-gray-500);
     --brand-glyph-filter: invert(1);
@@ -991,6 +1004,11 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-chart-1-ink: var(--chart-1-ink);
+  --color-chart-2-ink: var(--chart-2-ink);
+  --color-chart-3-ink: var(--chart-3-ink);
+  --color-chart-4-ink: var(--chart-4-ink);
+  --color-chart-5-ink: var(--chart-5-ink);
   --color-avatar-mint: var(--avatar-mint);
   --color-avatar-tangerine: var(--avatar-tangerine);
   --color-avatar-snow: var(--avatar-snow);

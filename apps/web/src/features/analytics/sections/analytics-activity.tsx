@@ -2,6 +2,7 @@ import { Panel, Skeleton } from '@oppenheimer/design-system-web';
 import { QueryState } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { AnalyticsFigure } from '../components/analytics-figure';
+import { useAnalyticsProject } from '../hooks/use-analytics-project';
 import { AnalyticsActivityYear } from './analytics-activity-year';
 
 /**
@@ -12,8 +13,10 @@ import { AnalyticsActivityYear } from './analytics-activity-year';
  */
 export function AnalyticsActivity({ locale }: { locale: string }) {
   const { t } = useTranslation();
+  // Keyed by project: a failure is kept until Retry, and another pick should read.
+  const { projectId } = useAnalyticsProject();
   return (
-    <QueryState>
+    <QueryState key={projectId ?? 'all'}>
       <QueryState.Pending>
         <Panel title={t('analytics.activity.title')}>
           <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-6">

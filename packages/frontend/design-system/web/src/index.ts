@@ -53,6 +53,8 @@ export { BrandGlyph } from './components/brand-glyph';
 export { BrandMark } from './components/brand-mark';
 export type { ButtonProps } from './components/button';
 export { Button, buttonVariants } from './components/button';
+export type { UpNextEntry } from './components/calendar-rail';
+export { CalendarMiniMonth, CalendarUpNext } from './components/calendar-rail';
 export {
   CalendarAccountAdd,
   CalendarAccountList,
@@ -419,6 +421,8 @@ export type { JsonTreeAnnotate } from './components/json-tree';
 export { JsonTree } from './components/json-tree';
 export { Kbd } from './components/kbd';
 export { KeepsakeCard, KeepsakeCardGrid, KeepsakeCardSkeleton } from './components/keepsake-card';
+export type { KpiFamily } from './components/kpi-tile';
+export { KpiGrid, KpiTile, KpiTileSkeleton } from './components/kpi-tile';
 export { Launcher, LauncherHeading, LauncherItem } from './components/launcher';
 export { Link } from './components/link';
 export { MergePath } from './components/merge-path';
@@ -603,6 +607,7 @@ export { Skeleton } from './components/skeleton';
 export type { SlugStatus } from './components/slug-input';
 export { SlugInput } from './components/slug-input';
 export { Toaster, toast } from './components/sonner';
+export { Sparkline } from './components/sparkline';
 export { StatBar, StatCard, StatDelta } from './components/stat-card';
 export type { StatusState } from './components/status-dot';
 export { dotVariants, STATUS_LABEL, StatusDot } from './components/status-dot';

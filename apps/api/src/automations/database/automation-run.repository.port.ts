@@ -1,5 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { AutomationRunStatus } from '@oppenheimer/shared/automations';
+import type { AutomationRunStatus, AutomationSkipReason } from '@oppenheimer/shared/automations';
 import type { Option } from 'oxide.ts';
 import type {
   AutomationRunDigest,
@@ -23,6 +23,29 @@ export interface LiveRun {
   automationId: string;
   sessionId: string;
   dispatchedAt: Date;
+}
+
+/** The workspace's calendar days from `from` to `to`, both included, cut in `timeZone`. */
+export interface RunDayRange {
+  from: string;
+  to: string;
+  timeZone: string;
+}
+
+/** A day's runs of one automation that read one way, by the day they fired. */
+export interface AutomationRunDayCount {
+  /** `YYYY-MM-DD`, in the range's zone. */
+  day: string;
+  automationId: string;
+  automationName: string;
+  /** A bot's routine wakes a bot; any other automation starts a session. */
+  runTarget: 'bot' | 'session';
+  /** The bot a routine wakes; null for a session's automation. */
+  botId: string | null;
+  deleted: boolean;
+  status: AutomationRunStatus;
+  skipReason: AutomationSkipReason | null;
+  runs: number;
 }
 
 export interface AutomationRunRepositoryPort {
@@ -123,6 +146,13 @@ export interface AutomationRunRepositoryPort {
   ): Promise<RunHistoryBucket[]>;
 
   findOne(scope: AccessScope, id: string): Promise<Option<RunReadModel>>;
+
+  /**
+   * Every run of the workspace that fired in the range, bots' routines and
+   * sessions' automations alike, counted by day, automation, status and skip
+   * reason: what Analytics charts, with no run read whole.
+   */
+  countsByDay(scope: AccessScope, range: RunDayRange): Promise<AutomationRunDayCount[]>;
 
   /**
    * For each automation: whether a run is live, how many ran since `since`,

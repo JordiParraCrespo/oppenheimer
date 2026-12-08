@@ -201,6 +201,11 @@ sentence still holds:
   tone is an identity outside a chart: it wears its calendar's or its
   kind's (`internal/calendar-tone.ts`) as a wash and an edge, and an
   automation run, which is not a commitment, stays in subtle ink.
+  Today on the calendar wears the selection blue (`--primary`): the day's
+  number in `AgendaCalendar`'s head and `CalendarMiniMonth`, and the line
+  at now. Never red, which is run state.
+  Beside Day and Week, `CalendarMiniMonth` and `CalendarUpNext` make the
+  rail.
 - **A gate is a status, not a new vocabulary.** Whether something may go
   ahead (checks, conflicts, a merge step) is a `StatusDot` gate state
   (`passing`, `blocked`, `waiting`), worded by the caller; a run's state

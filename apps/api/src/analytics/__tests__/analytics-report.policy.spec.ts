@@ -1,9 +1,11 @@
+import { costOf } from '@oppenheimer/shared/pricing';
 import { describe, expect, it } from 'vitest';
 import {
   type AnalyticsSessionRow,
   type AnalyticsSources,
   type AttentionDay,
   analyticsPeriod,
+  type BotSpendHour,
   type PlanReading,
   rollUp,
   sumTotals,
@@ -68,6 +70,7 @@ function sources(over: Partial<AnalyticsSources> = {}): AnalyticsSources {
     tokens: [],
     tools: [],
     readings: [],
+    bots: null,
     start: at('2026-12-04T00:00:00Z'),
     end: at('2026-12-05T00:00:00Z'),
     ...over,
@@ -184,10 +187,127 @@ describe('analyticsPeriod', () => {
       null,
     );
     expect(period.tools).toEqual([
-      { tool: 'Bash', server: null, calls: 8, errors: 2 },
-      { tool: 'mcp__github__create_issue', server: 'github', calls: 1, errors: null },
+      { source: 'sessions', tool: 'Bash', server: null, calls: 8, errors: 2 },
+      {
+        source: 'sessions',
+        tool: 'mcp__github__create_issue',
+        server: 'github',
+        calls: 1,
+        errors: null,
+      },
     ]);
     expect(period.totals.toolCalls).toBe(9);
+  });
+});
+
+const botSpend = (model: string, over: Partial<BotSpendHour> = {}): BotSpendHour => ({
+  botId: 'bot-1',
+  day: '2026-12-04',
+  model,
+  messages: 1,
+  inputTokens: 0,
+  outputTokens: 0,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+  ...over,
+});
+
+describe('analyticsPeriod, by source', () => {
+  const spent = {
+    inputTokens: 1_000,
+    outputTokens: 200,
+    cacheReadTokens: 9_000,
+    cacheWriteTokens: 0,
+  };
+
+  // The ledger stores a bot's fresh input, as a session counts it, so the same
+  // tokens cost the same from either source. Regression: pricing a bot's input
+  // with its cache reads still in it billed 9,000 cached tokens at the input rate.
+  it("prices a bot's fresh input as a session's and totals both sources", () => {
+    const period = analyticsPeriod(
+      sources({
+        tokens: [tokens(S1, 'claude-opus-4-5', 1_000, { ...spent, messages: 3 })],
+        bots: { usage: [botSpend('claude-opus-4-5', { ...spent, messages: 7 })], tools: [] },
+      }),
+      DAYS,
+      null,
+    );
+    const price = costOf({ model: 'claude-opus-4-5', tokens: spent });
+    expect(price).not.toBeNull();
+    expect(period.bySource.sessions.costUsd).toBeCloseTo(price ?? 0);
+    expect(period.bySource.bots?.costUsd).toBeCloseTo(price ?? 0);
+    expect(period.bySource.bots).toMatchObject({ tokens: 1_200, cacheReadTokens: 9_000 });
+    expect(period.totals.tokens).toBe(2_400);
+    expect(period.totals.costUsd).toBeCloseTo(2 * (price ?? 0));
+    expect(period.tokensByDay).toEqual([2_400]);
+    // Time is the sessions' alone: a bot adds spend, not attention.
+    expect(period.totals.attendedSeconds).toBe(0);
+  });
+
+  // A bot's chat message and a session's model response are different units.
+  // Regression: summing them made "tokens per message" a figure of neither.
+  it("keeps the bots' messages beside the sessions', never in a model's message count", () => {
+    const period = analyticsPeriod(
+      sources({
+        tokens: [tokens(S1, 'claude-opus-4-5', 100, { messages: 3 })],
+        bots: {
+          usage: [botSpend('claude-opus-4-5', { inputTokens: 100, messages: 7 })],
+          tools: [],
+        },
+      }),
+      DAYS,
+      null,
+    );
+    const [model] = period.models;
+    expect(model).toMatchObject({ messages: 3, sessions: 1, bots: 1, agents: ['claude-code'] });
+    expect(model?.sources.bots.messages).toBe(7);
+    expect(period.bySource.sessions.messages).toBe(3);
+    expect(period.bySource.bots?.messages).toBe(7);
+    expect(period.messagesByHour[10]).toBe(3);
+  });
+
+  // Bots have no project: a project's read is handed no bot rows, and says so
+  // with a null source rather than a zero one.
+  it('reads the bots as left out, not as zero, when they were not read', () => {
+    const period = analyticsPeriod(
+      sources({ tokens: [tokens(S1, 'claude-opus-4-5', 100)] }),
+      DAYS,
+      'web',
+    );
+    expect(period.bySource.bots).toBeNull();
+    expect(period.totals.tokens).toBe(100);
+  });
+
+  // A bot's tools are its own, recorded bare. Regression: merging by name put
+  // a bot's `remember` and a session's tool of the same name in one row.
+  it("keeps a bot's tool in its own row, under no MCP server, and counts its calls in the total", () => {
+    const period = analyticsPeriod(
+      sources({
+        tools: [tool(S1, 'remember', 2, 0)],
+        bots: { usage: [], tools: [{ tool: 'remember', calls: 5, errors: 1 }] },
+      }),
+      DAYS,
+      null,
+    );
+    expect(period.tools).toEqual([
+      { source: 'bots', tool: 'remember', server: null, calls: 5, errors: 1 },
+      { source: 'sessions', tool: 'remember', server: null, calls: 2, errors: 0 },
+    ]);
+    expect(period.totals.toolCalls).toBe(7);
+    expect(period.bySource.bots?.toolCalls).toBe(5);
+  });
+
+  // The cache hit rate is cache reads over all input, fresh and cached; a day
+  // with no input has no rate, which is not a rate of 0.
+  it('reads a model’s cache hit rate per day, and none on a day with no input', () => {
+    const period = analyticsPeriod(
+      sources({
+        tokens: [tokens(S1, 'claude-opus-4-5', 250, { cacheReadTokens: 750 })],
+      }),
+      ['2026-12-04', '2026-12-05'],
+      null,
+    );
+    expect(period.models[0]?.cacheHitByDay).toEqual([0.75, null]);
   });
 });
 

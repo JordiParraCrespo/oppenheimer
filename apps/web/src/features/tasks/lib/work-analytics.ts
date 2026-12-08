@@ -5,18 +5,6 @@ import { addDays, type DayOrWeekBar, dayOrWeekBars } from '@oppenheimer/frontend
 const RANGE_DAYS = { today: 1, d7: 7, d30: 30, d90: 90 } as const;
 export type WorkRange = keyof typeof RANGE_DAYS;
 
-/** The tiles, in the order the tab draws them. */
-export const WORK_TILES = [
-  'completed',
-  'created',
-  'cycleTime',
-  'reopened',
-  'blockedNow',
-  'onTime',
-  'doneByAgents',
-  'costPerCompleted',
-] as const;
-
 /** A range's days, both ends included, ending on `today`. */
 export function workDaysOf(range: WorkRange, today: string): { from: string; to: string } {
   return { from: addDays(today, -(RANGE_DAYS[range] - 1)), to: today };

@@ -1,4 +1,5 @@
-import type { BarDatum, ChartSeries, DataTone } from '@oppenheimer/design-system-web';
+import type { BarDatum, ChartSeries, DataTone, KpiFamily } from '@oppenheimer/design-system-web';
+import { Eye, GitMerge, Hourglass, type LucideIcon } from '@oppenheimer/design-system-web/icons';
 import type {
   CiFindingRelation,
   PullRequestAnalytics,
@@ -10,6 +11,17 @@ export const DAY_SERIES = (created: string, merged: string): ChartSeries[] => [
   { key: 'created', label: created, tone: 'chart-1' },
   { key: 'merged', label: merged, tone: 'chart-2' },
 ];
+
+/**
+ * The headline tiles' look, held once for the tiles and their placeholder.
+ * None draws a sparkline: the read has created and merged by day, not what
+ * you reviewed or the waits, which are medians over the period.
+ */
+export const HEADLINE_FIGURES = {
+  reviewedByYou: { label: 'pullRequests.analytics.reviewedByYou', family: 'activity', icon: Eye },
+  waitForReview: { label: 'pullRequests.analytics.waitForReview', family: 'time', icon: Hourglass },
+  timeToMerge: { label: 'pullRequests.analytics.timeToMerge', family: 'time', icon: GitMerge },
+} as const satisfies Record<string, { label: string; family: KpiFamily; icon: LucideIcon }>;
 
 export const LANE_TONE: Record<PullRequestLane, DataTone> = {
   quick: 'chart-1',

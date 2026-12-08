@@ -1,13 +1,9 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { analyticsAiSearchSchema } from '@/features/analytics/lib/analytics-search';
-import { AnalyticsScreen } from '@/features/analytics/screens/analytics';
+import { createFileRoute, Outlet } from '@tanstack/react-router';
 
 /**
- * Analytics' AI tab: your time on sessions, and your agents' tokens, cost at
- * API prices, plan share, models and tools over the range; `?group=` is how
- * its table groups.
+ * Analytics' AI tab: what the AI costs, over four pages under this path
+ * (Overview, Models, Tools, Limits), each keeping the shared range.
  */
 export const Route = createFileRoute('/_authenticated/analytics/ai')({
-  validateSearch: analyticsAiSearchSchema,
-  component: AnalyticsScreen,
+  component: Outlet,
 });

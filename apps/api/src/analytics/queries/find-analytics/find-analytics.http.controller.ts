@@ -24,13 +24,18 @@ export class FindAnalyticsHttpController {
 
   @Get()
   @Version('1')
-  // Its rows name the tasks that hold each session, which `tasks:read` grants.
-  @CheckPolicies({ action: 'read', subject: 'Session' }, { action: 'read', subject: 'Task' })
-  @RequireScopes('sessions:read', 'tasks:read')
+  // Its rows name the tasks that hold each session, which `tasks:read` grants,
+  // and its totals hold the bots' spend, which `bots:read` grants.
+  @CheckPolicies(
+    { action: 'read', subject: 'Session' },
+    { action: 'read', subject: 'Task' },
+    { action: 'read', subject: 'Bot' },
+  )
+  @RequireScopes('sessions:read', 'tasks:read', 'bots:read')
   @ApiOperation({
     summary: 'Analytics for a range',
     description:
-      'Your open and attended time on sessions, the agents’ tokens and their cost at API prices, the plan’s share, models and tools, by day from `from` to `to` (included, at most 366 days) in `timeZone`, for the workspace or one project, by session, project and task. With `compare=true`, also the totals of the range of the same length before it.',
+      'Your open and attended time on sessions, the agents’ and the bots’ tokens and their cost at API prices, the plan’s share, models and tools, by day from `from` to `to` (included, at most 366 days) in `timeZone`, for the workspace or one project, by session, project and task. Every spend total is split by source (`bySource`: sessions, bots); a bot has no project, so with `projectId` the bots are left out and `botsLeftOut` says so. With `compare=true`, also the totals of the range of the same length before it.',
   })
   @ApiQuery({ name: 'from', required: true, type: String, format: 'date', example: '2026-11-05' })
   @ApiQuery({ name: 'to', required: true, type: String, format: 'date', example: '2026-12-04' })

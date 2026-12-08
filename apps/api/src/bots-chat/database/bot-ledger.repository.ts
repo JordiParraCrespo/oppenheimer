@@ -18,10 +18,13 @@ import {
 import type { BotModelCall } from '../domain/bot-usage.policy';
 import { tokenCount } from '../domain/bot-usage.policy';
 import type {
+  BotDecisionFigures,
+  BotDecisionTimes,
   BotDecisionTotal,
   BotGoalEndTotal,
   BotLedgerRange,
   BotLedgerReader,
+  BotToolDay,
   BotToolTotal,
   BotTurnTimeStats,
   BotUsageHour,
@@ -325,6 +328,24 @@ export class BotLedgerRepository implements BotLedgerReader {
     }));
   }
 
+  async toolsByDay(range: BotLedgerRange): Promise<BotToolDay[]> {
+    const rows = await this.read(
+      range,
+      `SELECT to_char("hourStart" AT TIME ZONE $2, 'YYYY-MM-DD') AS "day", "tool",
+              sum("calls") AS "calls", sum("errors") AS "errors"
+         FROM bot_tool_usage
+        WHERE "organizationId" = $1 AND "hourStart" >= ${FROM} AND "hourStart" < ${TO} :bot
+        GROUP BY 1, "tool"
+        ORDER BY 1, "tool"`,
+    );
+    return rows.map((row) => ({
+      day: String(row.day),
+      tool: String(row.tool),
+      calls: tokenCount(row.calls),
+      errors: tokenCount(row.errors),
+    }));
+  }
+
   async turnTimes(range: BotLedgerRange): Promise<BotTurnTimeStats[]> {
     const rows = await this.read(
       range,
@@ -365,6 +386,51 @@ export class BotLedgerRepository implements BotLedgerReader {
       count: tokenCount(row.count),
       medianDecideMs: tokenCount(row.medianDecideMs),
     }));
+  }
+
+  async decisionTimes(range: BotLedgerRange): Promise<BotDecisionTimes> {
+    // A card that expired or went with a cleared chat was asked but never
+    // decided, so it has no time to decide.
+    const decided = `"outcome" NOT IN ('expired', 'cleared')`;
+    const rows = await this.read(
+      range,
+      `SELECT "botId", "kind", "tool", GROUPING("botId") AS "all", count(*) AS "asked",
+              count(*) FILTER (WHERE "outcome" IN ('approved', 'failed')) AS "approved",
+              count(*) FILTER (WHERE ${decided}) AS "decided",
+              percentile_cont(0.5) WITHIN GROUP (ORDER BY "ms") FILTER (WHERE ${decided}) AS "medianMs",
+              percentile_cont(0.75) WITHIN GROUP (ORDER BY "ms") FILTER (WHERE ${decided}) AS "p75Ms"
+         FROM (
+           SELECT *, greatest(0, extract(epoch FROM "decidedAt" - "askedAt") * 1000) AS "ms"
+             FROM bot_decision
+            WHERE "organizationId" = $1 AND "decidedAt" >= ${FROM} AND "decidedAt" < ${TO} :bot
+         ) card
+        GROUP BY GROUPING SETS (("botId", "kind", "tool"), ())
+        ORDER BY "all" DESC, "botId", "kind", "tool"`,
+    );
+    const ms = (value: unknown) =>
+      value === null || value === undefined ? null : tokenCount(value);
+    const figures = (row: Record<string, unknown>): BotDecisionFigures => ({
+      asked: tokenCount(row.asked),
+      approved: tokenCount(row.approved),
+      decided: tokenCount(row.decided),
+      medianDecideMs: ms(row.medianMs),
+      p75DecideMs: ms(row.p75Ms),
+    });
+    // The empty grouping set always answers, with zeros over an empty range.
+    const total = rows.find((row) => Number(row.all) === 1);
+    return {
+      range: total
+        ? figures(total)
+        : { asked: 0, approved: 0, decided: 0, medianDecideMs: null, p75DecideMs: null },
+      byTool: rows
+        .filter((row) => Number(row.all) !== 1)
+        .map((row) => ({
+          botId: String(row.botId),
+          kind: String(row.kind) as BotDecisionKind,
+          tool: String(row.tool),
+          ...figures(row),
+        })),
+    };
   }
 
   async goalEnds(range: BotLedgerRange): Promise<BotGoalEndTotal[]> {

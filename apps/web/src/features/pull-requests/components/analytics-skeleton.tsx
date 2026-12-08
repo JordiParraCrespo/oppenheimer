@@ -1,8 +1,16 @@
-import { ChartHero, Panel, PanelGrid, Skeleton } from '@oppenheimer/design-system-web';
+import {
+  ChartHero,
+  KpiGrid,
+  KpiTileSkeleton,
+  Panel,
+  PanelGrid,
+  Skeleton,
+} from '@oppenheimer/design-system-web';
 import { Bot, User } from '@oppenheimer/design-system-web/icons';
 import type { PullRequestAnalyticsRange } from '@oppenheimer/frontend-consumer';
 import { LoadingStatus } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
+import { HEADLINE_FIGURES } from '../lib/analytics-view';
 import { DELTA_PLACEHOLDER, StatCardSkeleton } from './stat-card-skeleton';
 
 /** A per-day chart's bar heights: a shape, not data. */
@@ -84,11 +92,17 @@ export function AnalyticsSkeleton({ range }: { range: PullRequestAnalyticsRange 
           <Skeleton shape="sm" className="h-2.5 w-20" />
         </div>
       </Panel>
-      <div className="grid gap-3 md:grid-cols-3">
-        <StatCardSkeleton label={t('pullRequests.analytics.reviewedByYou')} />
-        <StatCardSkeleton label={t('pullRequests.analytics.waitForReview')} />
-        <StatCardSkeleton label={t('pullRequests.analytics.timeToMerge')} />
-      </div>
+      <KpiGrid className="md:grid-cols-3 lg:grid-cols-3">
+        {Object.values(HEADLINE_FIGURES).map((figure) => (
+          <KpiTileSkeleton
+            key={figure.label}
+            family={figure.family}
+            icon={<figure.icon />}
+            label={t(figure.label)}
+            detail={DELTA_PLACEHOLDER}
+          />
+        ))}
+      </KpiGrid>
       <Panel title={t('pullRequests.analytics.waitTitle')} meta={vsPrevious}>
         <div className="grid gap-2 sm:grid-cols-2">
           <StatCardSkeleton

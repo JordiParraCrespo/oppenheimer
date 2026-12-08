@@ -45,7 +45,9 @@
     "eventsFailed": "No se han podido cargar tus eventos.",
     "googleFailed": "No se ha podido leer Google Calendar.",
     "moveFailed": "No se ha podido mover a otro día.",
-    "allDay": "Todo el día"
+    "allDay": "Todo el día",
+    "tasksFailed": "No se han podido cargar tus tareas.",
+    "runsFailed": "No se han podido cargar las ejecuciones de tus automatizaciones."
   },
   "event": {
     "newTitle": "Nuevo evento",
@@ -102,5 +104,14 @@
     "readOnly": "Aquí es de solo lectura: cámbialo en Google Calendar.",
     "join": "Unirse a la reunión",
     "open": "Abrir en Google Calendar"
+  },
+  "rail": {
+    "label": "Próximamente",
+    "upNext": "A continuación",
+    "nothing": "Nada en las próximas dos semanas.",
+    "today": "Hoy",
+    "tomorrow": "Mañana",
+    "previousMonth": "Mes anterior",
+    "nextMonth": "Mes siguiente"
   }
 }

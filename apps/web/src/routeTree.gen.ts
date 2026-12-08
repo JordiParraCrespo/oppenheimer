@@ -39,6 +39,7 @@ import { Route as AuthOnboardingReadyRouteImport } from './routes/_auth/onboardi
 import { Route as AuthOnboardingWorkspaceRouteImport } from './routes/_auth/onboarding/workspace'
 import { Route as AuthenticatedAnalyticsIndexRouteImport } from './routes/_authenticated/analytics/index'
 import { Route as AuthenticatedAnalyticsAiRouteImport } from './routes/_authenticated/analytics/ai'
+import { Route as AuthenticatedAnalyticsBotsRouteImport } from './routes/_authenticated/analytics/bots'
 import { Route as AuthenticatedAnalyticsGithubRouteImport } from './routes/_authenticated/analytics/github'
 import { Route as AuthenticatedAnalyticsSessionsRouteImport } from './routes/_authenticated/analytics/sessions'
 import { Route as AuthenticatedAnalyticsWorkRouteImport } from './routes/_authenticated/analytics/work'
@@ -74,6 +75,10 @@ import { Route as AuthenticatedSettingsProfileRouteImport } from './routes/_auth
 import { Route as AuthenticatedSettingsRepositoriesRouteImport } from './routes/_authenticated/settings/repositories'
 import { Route as AuthenticatedSettingsTelegramRouteImport } from './routes/_authenticated/settings/telegram'
 import { Route as AuthenticatedSettingsWhatsappRouteImport } from './routes/_authenticated/settings/whatsapp'
+import { Route as AuthenticatedAnalyticsAiIndexRouteImport } from './routes/_authenticated/analytics/ai/index'
+import { Route as AuthenticatedAnalyticsAiLimitsRouteImport } from './routes/_authenticated/analytics/ai/limits'
+import { Route as AuthenticatedAnalyticsAiModelsRouteImport } from './routes/_authenticated/analytics/ai/models'
+import { Route as AuthenticatedAnalyticsAiToolsRouteImport } from './routes/_authenticated/analytics/ai/tools'
 import { Route as AuthenticatedAutomationsBotsBotIdRouteImport } from './routes/_authenticated/automations_.bots.$botId'
 import { Route as AuthenticatedBotsBotIdSettingsRouteImport } from './routes/_authenticated/bots_.$botId.settings'
 import { Route as AuthenticatedPlanArtifactsArtifactIdRouteImport } from './routes/_authenticated/plan/artifacts_.$artifactId'
@@ -249,6 +254,12 @@ const AuthenticatedAnalyticsAiRoute =
   AuthenticatedAnalyticsAiRouteImport.update({
     id: '/ai',
     path: '/ai',
+    getParentRoute: () => AuthenticatedAnalyticsRoute,
+  } as any)
+const AuthenticatedAnalyticsBotsRoute =
+  AuthenticatedAnalyticsBotsRouteImport.update({
+    id: '/bots',
+    path: '/bots',
     getParentRoute: () => AuthenticatedAnalyticsRoute,
   } as any)
 const AuthenticatedAnalyticsGithubRoute =
@@ -454,6 +465,30 @@ const AuthenticatedSettingsWhatsappRoute =
     path: '/whatsapp',
     getParentRoute: () => AuthenticatedSettingsRoute,
   } as any)
+const AuthenticatedAnalyticsAiIndexRoute =
+  AuthenticatedAnalyticsAiIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedAnalyticsAiRoute,
+  } as any)
+const AuthenticatedAnalyticsAiLimitsRoute =
+  AuthenticatedAnalyticsAiLimitsRouteImport.update({
+    id: '/limits',
+    path: '/limits',
+    getParentRoute: () => AuthenticatedAnalyticsAiRoute,
+  } as any)
+const AuthenticatedAnalyticsAiModelsRoute =
+  AuthenticatedAnalyticsAiModelsRouteImport.update({
+    id: '/models',
+    path: '/models',
+    getParentRoute: () => AuthenticatedAnalyticsAiRoute,
+  } as any)
+const AuthenticatedAnalyticsAiToolsRoute =
+  AuthenticatedAnalyticsAiToolsRouteImport.update({
+    id: '/tools',
+    path: '/tools',
+    getParentRoute: () => AuthenticatedAnalyticsAiRoute,
+  } as any)
 const AuthenticatedAutomationsBotsBotIdRoute =
   AuthenticatedAutomationsBotsBotIdRouteImport.update({
     id: '/automations_/bots/$botId',
@@ -630,7 +665,8 @@ export interface FileRoutesByFullPath {
   '/onboarding/host': typeof AuthOnboardingHostRoute
   '/onboarding/ready': typeof AuthOnboardingReadyRoute
   '/onboarding/workspace': typeof AuthOnboardingWorkspaceRoute
-  '/analytics/ai': typeof AuthenticatedAnalyticsAiRoute
+  '/analytics/ai': typeof AuthenticatedAnalyticsAiRouteWithChildren
+  '/analytics/bots': typeof AuthenticatedAnalyticsBotsRoute
   '/analytics/github': typeof AuthenticatedAnalyticsGithubRoute
   '/analytics/sessions': typeof AuthenticatedAnalyticsSessionsRoute
   '/analytics/work': typeof AuthenticatedAnalyticsWorkRoute
@@ -668,6 +704,9 @@ export interface FileRoutesByFullPath {
   '/pulls/': typeof AuthenticatedPullsIndexRoute
   '/sessions/': typeof AuthenticatedSessionsIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
+  '/analytics/ai/limits': typeof AuthenticatedAnalyticsAiLimitsRoute
+  '/analytics/ai/models': typeof AuthenticatedAnalyticsAiModelsRoute
+  '/analytics/ai/tools': typeof AuthenticatedAnalyticsAiToolsRoute
   '/automations/bots/$botId': typeof AuthenticatedAutomationsBotsBotIdRoute
   '/bots/$botId/settings': typeof AuthenticatedBotsBotIdSettingsRouteWithChildren
   '/plan/artifacts/$artifactId': typeof AuthenticatedPlanArtifactsArtifactIdRoute
@@ -679,6 +718,7 @@ export interface FileRoutesByFullPath {
   '/settings/hosts/new': typeof AuthenticatedSettingsHostsNewRoute
   '/settings/mail/google': typeof AuthenticatedSettingsMailGoogleRoute
   '/settings/whatsapp/$accountId': typeof AuthenticatedSettingsWhatsappAccountIdRoute
+  '/analytics/ai/': typeof AuthenticatedAnalyticsAiIndexRoute
   '/settings/hosts/': typeof AuthenticatedSettingsHostsIndexRoute
   '/automations/$automationId/sessions/$sessionId': typeof AuthenticatedAutomationsAutomationIdSessionsSessionIdRoute
   '/bots/$botId/settings/gateways': typeof AuthenticatedBotsBotIdSettingsGatewaysRoute
@@ -713,7 +753,7 @@ export interface FileRoutesByTo {
   '/onboarding/host': typeof AuthOnboardingHostRoute
   '/onboarding/ready': typeof AuthOnboardingReadyRoute
   '/onboarding/workspace': typeof AuthOnboardingWorkspaceRoute
-  '/analytics/ai': typeof AuthenticatedAnalyticsAiRoute
+  '/analytics/bots': typeof AuthenticatedAnalyticsBotsRoute
   '/analytics/github': typeof AuthenticatedAnalyticsGithubRoute
   '/analytics/sessions': typeof AuthenticatedAnalyticsSessionsRoute
   '/analytics/work': typeof AuthenticatedAnalyticsWorkRoute
@@ -751,6 +791,9 @@ export interface FileRoutesByTo {
   '/pulls': typeof AuthenticatedPullsIndexRoute
   '/sessions': typeof AuthenticatedSessionsIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
+  '/analytics/ai/limits': typeof AuthenticatedAnalyticsAiLimitsRoute
+  '/analytics/ai/models': typeof AuthenticatedAnalyticsAiModelsRoute
+  '/analytics/ai/tools': typeof AuthenticatedAnalyticsAiToolsRoute
   '/automations/bots/$botId': typeof AuthenticatedAutomationsBotsBotIdRoute
   '/plan/artifacts/$artifactId': typeof AuthenticatedPlanArtifactsArtifactIdRoute
   '/plan/calendar/google': typeof AuthenticatedPlanCalendarGoogleRoute
@@ -761,6 +804,7 @@ export interface FileRoutesByTo {
   '/settings/hosts/new': typeof AuthenticatedSettingsHostsNewRoute
   '/settings/mail/google': typeof AuthenticatedSettingsMailGoogleRoute
   '/settings/whatsapp/$accountId': typeof AuthenticatedSettingsWhatsappAccountIdRoute
+  '/analytics/ai': typeof AuthenticatedAnalyticsAiIndexRoute
   '/settings/hosts': typeof AuthenticatedSettingsHostsIndexRoute
   '/automations/$automationId/sessions/$sessionId': typeof AuthenticatedAutomationsAutomationIdSessionsSessionIdRoute
   '/bots/$botId/settings/gateways': typeof AuthenticatedBotsBotIdSettingsGatewaysRoute
@@ -805,7 +849,8 @@ export interface FileRoutesById {
   '/_auth/onboarding/host': typeof AuthOnboardingHostRoute
   '/_auth/onboarding/ready': typeof AuthOnboardingReadyRoute
   '/_auth/onboarding/workspace': typeof AuthOnboardingWorkspaceRoute
-  '/_authenticated/analytics/ai': typeof AuthenticatedAnalyticsAiRoute
+  '/_authenticated/analytics/ai': typeof AuthenticatedAnalyticsAiRouteWithChildren
+  '/_authenticated/analytics/bots': typeof AuthenticatedAnalyticsBotsRoute
   '/_authenticated/analytics/github': typeof AuthenticatedAnalyticsGithubRoute
   '/_authenticated/analytics/sessions': typeof AuthenticatedAnalyticsSessionsRoute
   '/_authenticated/analytics/work': typeof AuthenticatedAnalyticsWorkRoute
@@ -843,6 +888,9 @@ export interface FileRoutesById {
   '/_authenticated/pulls/': typeof AuthenticatedPullsIndexRoute
   '/_authenticated/sessions/': typeof AuthenticatedSessionsIndexRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
+  '/_authenticated/analytics/ai/limits': typeof AuthenticatedAnalyticsAiLimitsRoute
+  '/_authenticated/analytics/ai/models': typeof AuthenticatedAnalyticsAiModelsRoute
+  '/_authenticated/analytics/ai/tools': typeof AuthenticatedAnalyticsAiToolsRoute
   '/_authenticated/automations_/bots/$botId': typeof AuthenticatedAutomationsBotsBotIdRoute
   '/_authenticated/bots_/$botId/settings': typeof AuthenticatedBotsBotIdSettingsRouteWithChildren
   '/_authenticated/plan/artifacts_/$artifactId': typeof AuthenticatedPlanArtifactsArtifactIdRoute
@@ -854,6 +902,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/hosts/new': typeof AuthenticatedSettingsHostsNewRoute
   '/_authenticated/settings/mail_/google': typeof AuthenticatedSettingsMailGoogleRoute
   '/_authenticated/settings/whatsapp_/$accountId': typeof AuthenticatedSettingsWhatsappAccountIdRoute
+  '/_authenticated/analytics/ai/': typeof AuthenticatedAnalyticsAiIndexRoute
   '/_authenticated/settings/hosts/': typeof AuthenticatedSettingsHostsIndexRoute
   '/_authenticated/automations_/$automationId/sessions/$sessionId': typeof AuthenticatedAutomationsAutomationIdSessionsSessionIdRoute
   '/_authenticated/bots_/$botId/settings/gateways': typeof AuthenticatedBotsBotIdSettingsGatewaysRoute
@@ -897,6 +946,7 @@ export interface FileRouteTypes {
     | '/onboarding/ready'
     | '/onboarding/workspace'
     | '/analytics/ai'
+    | '/analytics/bots'
     | '/analytics/github'
     | '/analytics/sessions'
     | '/analytics/work'
@@ -934,6 +984,9 @@ export interface FileRouteTypes {
     | '/pulls/'
     | '/sessions/'
     | '/settings/'
+    | '/analytics/ai/limits'
+    | '/analytics/ai/models'
+    | '/analytics/ai/tools'
     | '/automations/bots/$botId'
     | '/bots/$botId/settings'
     | '/plan/artifacts/$artifactId'
@@ -945,6 +998,7 @@ export interface FileRouteTypes {
     | '/settings/hosts/new'
     | '/settings/mail/google'
     | '/settings/whatsapp/$accountId'
+    | '/analytics/ai/'
     | '/settings/hosts/'
     | '/automations/$automationId/sessions/$sessionId'
     | '/bots/$botId/settings/gateways'
@@ -979,7 +1033,7 @@ export interface FileRouteTypes {
     | '/onboarding/host'
     | '/onboarding/ready'
     | '/onboarding/workspace'
-    | '/analytics/ai'
+    | '/analytics/bots'
     | '/analytics/github'
     | '/analytics/sessions'
     | '/analytics/work'
@@ -1017,6 +1071,9 @@ export interface FileRouteTypes {
     | '/pulls'
     | '/sessions'
     | '/settings'
+    | '/analytics/ai/limits'
+    | '/analytics/ai/models'
+    | '/analytics/ai/tools'
     | '/automations/bots/$botId'
     | '/plan/artifacts/$artifactId'
     | '/plan/calendar/google'
@@ -1027,6 +1084,7 @@ export interface FileRouteTypes {
     | '/settings/hosts/new'
     | '/settings/mail/google'
     | '/settings/whatsapp/$accountId'
+    | '/analytics/ai'
     | '/settings/hosts'
     | '/automations/$automationId/sessions/$sessionId'
     | '/bots/$botId/settings/gateways'
@@ -1071,6 +1129,7 @@ export interface FileRouteTypes {
     | '/_auth/onboarding/ready'
     | '/_auth/onboarding/workspace'
     | '/_authenticated/analytics/ai'
+    | '/_authenticated/analytics/bots'
     | '/_authenticated/analytics/github'
     | '/_authenticated/analytics/sessions'
     | '/_authenticated/analytics/work'
@@ -1108,6 +1167,9 @@ export interface FileRouteTypes {
     | '/_authenticated/pulls/'
     | '/_authenticated/sessions/'
     | '/_authenticated/settings/'
+    | '/_authenticated/analytics/ai/limits'
+    | '/_authenticated/analytics/ai/models'
+    | '/_authenticated/analytics/ai/tools'
     | '/_authenticated/automations_/bots/$botId'
     | '/_authenticated/bots_/$botId/settings'
     | '/_authenticated/plan/artifacts_/$artifactId'
@@ -1119,6 +1181,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/hosts/new'
     | '/_authenticated/settings/mail_/google'
     | '/_authenticated/settings/whatsapp_/$accountId'
+    | '/_authenticated/analytics/ai/'
     | '/_authenticated/settings/hosts/'
     | '/_authenticated/automations_/$automationId/sessions/$sessionId'
     | '/_authenticated/bots_/$botId/settings/gateways'
@@ -1357,6 +1420,13 @@ declare module '@tanstack/react-router' {
       path: '/ai'
       fullPath: '/analytics/ai'
       preLoaderRoute: typeof AuthenticatedAnalyticsAiRouteImport
+      parentRoute: typeof AuthenticatedAnalyticsRoute
+    }
+    '/_authenticated/analytics/bots': {
+      id: '/_authenticated/analytics/bots'
+      path: '/bots'
+      fullPath: '/analytics/bots'
+      preLoaderRoute: typeof AuthenticatedAnalyticsBotsRouteImport
       parentRoute: typeof AuthenticatedAnalyticsRoute
     }
     '/_authenticated/analytics/github': {
@@ -1604,6 +1674,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsWhatsappRouteImport
       parentRoute: typeof AuthenticatedSettingsRoute
     }
+    '/_authenticated/analytics/ai/': {
+      id: '/_authenticated/analytics/ai/'
+      path: '/'
+      fullPath: '/analytics/ai/'
+      preLoaderRoute: typeof AuthenticatedAnalyticsAiIndexRouteImport
+      parentRoute: typeof AuthenticatedAnalyticsAiRoute
+    }
+    '/_authenticated/analytics/ai/limits': {
+      id: '/_authenticated/analytics/ai/limits'
+      path: '/limits'
+      fullPath: '/analytics/ai/limits'
+      preLoaderRoute: typeof AuthenticatedAnalyticsAiLimitsRouteImport
+      parentRoute: typeof AuthenticatedAnalyticsAiRoute
+    }
+    '/_authenticated/analytics/ai/models': {
+      id: '/_authenticated/analytics/ai/models'
+      path: '/models'
+      fullPath: '/analytics/ai/models'
+      preLoaderRoute: typeof AuthenticatedAnalyticsAiModelsRouteImport
+      parentRoute: typeof AuthenticatedAnalyticsAiRoute
+    }
+    '/_authenticated/analytics/ai/tools': {
+      id: '/_authenticated/analytics/ai/tools'
+      path: '/tools'
+      fullPath: '/analytics/ai/tools'
+      preLoaderRoute: typeof AuthenticatedAnalyticsAiToolsRouteImport
+      parentRoute: typeof AuthenticatedAnalyticsAiRoute
+    }
     '/_authenticated/automations_/bots/$botId': {
       id: '/_authenticated/automations_/bots/$botId'
       path: '/automations/bots/$botId'
@@ -1832,8 +1930,29 @@ const AuthRouteChildren: AuthRouteChildren = {
 
 const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 
+interface AuthenticatedAnalyticsAiRouteChildren {
+  AuthenticatedAnalyticsAiLimitsRoute: typeof AuthenticatedAnalyticsAiLimitsRoute
+  AuthenticatedAnalyticsAiModelsRoute: typeof AuthenticatedAnalyticsAiModelsRoute
+  AuthenticatedAnalyticsAiToolsRoute: typeof AuthenticatedAnalyticsAiToolsRoute
+  AuthenticatedAnalyticsAiIndexRoute: typeof AuthenticatedAnalyticsAiIndexRoute
+}
+
+const AuthenticatedAnalyticsAiRouteChildren: AuthenticatedAnalyticsAiRouteChildren =
+  {
+    AuthenticatedAnalyticsAiLimitsRoute: AuthenticatedAnalyticsAiLimitsRoute,
+    AuthenticatedAnalyticsAiModelsRoute: AuthenticatedAnalyticsAiModelsRoute,
+    AuthenticatedAnalyticsAiToolsRoute: AuthenticatedAnalyticsAiToolsRoute,
+    AuthenticatedAnalyticsAiIndexRoute: AuthenticatedAnalyticsAiIndexRoute,
+  }
+
+const AuthenticatedAnalyticsAiRouteWithChildren =
+  AuthenticatedAnalyticsAiRoute._addFileChildren(
+    AuthenticatedAnalyticsAiRouteChildren,
+  )
+
 interface AuthenticatedAnalyticsRouteChildren {
-  AuthenticatedAnalyticsAiRoute: typeof AuthenticatedAnalyticsAiRoute
+  AuthenticatedAnalyticsAiRoute: typeof AuthenticatedAnalyticsAiRouteWithChildren
+  AuthenticatedAnalyticsBotsRoute: typeof AuthenticatedAnalyticsBotsRoute
   AuthenticatedAnalyticsGithubRoute: typeof AuthenticatedAnalyticsGithubRoute
   AuthenticatedAnalyticsSessionsRoute: typeof AuthenticatedAnalyticsSessionsRoute
   AuthenticatedAnalyticsWorkRoute: typeof AuthenticatedAnalyticsWorkRoute
@@ -1842,7 +1961,8 @@ interface AuthenticatedAnalyticsRouteChildren {
 
 const AuthenticatedAnalyticsRouteChildren: AuthenticatedAnalyticsRouteChildren =
   {
-    AuthenticatedAnalyticsAiRoute: AuthenticatedAnalyticsAiRoute,
+    AuthenticatedAnalyticsAiRoute: AuthenticatedAnalyticsAiRouteWithChildren,
+    AuthenticatedAnalyticsBotsRoute: AuthenticatedAnalyticsBotsRoute,
     AuthenticatedAnalyticsGithubRoute: AuthenticatedAnalyticsGithubRoute,
     AuthenticatedAnalyticsSessionsRoute: AuthenticatedAnalyticsSessionsRoute,
     AuthenticatedAnalyticsWorkRoute: AuthenticatedAnalyticsWorkRoute,

@@ -1,7 +1,13 @@
-import { Panel, PanelGrid, Skeleton, StatCard } from '@oppenheimer/design-system-web';
+import {
+  KpiGrid,
+  KpiTileSkeleton,
+  Panel,
+  PanelGrid,
+  Skeleton,
+} from '@oppenheimer/design-system-web';
 import { LoadingStatus } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { WORK_TILES } from '../lib/work-analytics';
+import { WORK_FIGURES } from '../lib/work-figures';
 
 /** A day chart's bar heights: a shape, not data. */
 const BARS = ['h-[30%]', 'h-[45%]', 'h-[35%]', 'h-[60%]', 'h-[40%]', 'h-[70%]', 'h-[50%]'];
@@ -38,16 +44,18 @@ export function WorkAnalyticsSkeleton() {
   return (
     <div aria-busy className="contents">
       <LoadingStatus />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {WORK_TILES.map((key) => (
-          <StatCard
-            key={key}
-            label={t(`analytics.work.tiles.${key}`)}
-            value={<Skeleton shape="sm" className="inline-block h-6 w-16 align-middle" />}
+      <KpiGrid>
+        {Object.values(WORK_FIGURES).map((figure) => (
+          <KpiTileSkeleton
+            key={figure.label}
+            family={figure.family}
+            icon={<figure.icon />}
+            label={t(figure.label)}
+            sparkline={figure.sparkline}
             detail={<Skeleton shape="sm" className="inline-block h-2 w-24 align-middle" />}
           />
         ))}
-      </div>
+      </KpiGrid>
       <PanelGrid>
         <Panel title={t('analytics.work.throughput.title')}>{bars}</Panel>
         <Panel title={t('analytics.work.stages.title')}>{bars}</Panel>

@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { AnalyticsCharts } from '../components/analytics-charts';
 import { AnalyticsHero } from '../components/analytics-hero';
 import { AnalyticsModels } from '../components/analytics-models';
+import { AnalyticsSources } from '../components/analytics-sources';
 import { AnalyticsTools } from '../components/analytics-tools';
 import { useAnalyticsProjectLabel } from '../hooks/use-analytics-project-label';
 import { useAnalyticsQuery } from '../hooks/use-analytics-query';
@@ -15,9 +16,11 @@ import { AnalyticsActivity } from './analytics-activity';
 import { AnalyticsBreakdown } from './analytics-breakdown';
 
 /**
- * Analytics for the range: the headline figures, the last year's activity,
- * the models and the busiest hour, time and tokens by day, the tools, and
- * where it went by project, task or session.
+ * AI's Overview for the range: the headline figures (sessions and bots
+ * together, each split under its tile), the cost by source and the
+ * efficiency figures, the last year's activity, the models and the busiest
+ * hour, time and tokens by day, the tools, and where it went by project, task
+ * or session. A picked project leaves the bots out, and the page says so.
  *
  * Read under Suspense, in the screen's `QueryState`, with the range deferred:
  * a new range renders in the background and the one on screen stays until it
@@ -52,8 +55,14 @@ export function AnalyticsOverview() {
         <span className="figures">{meta}</span>
       </PageHeaderMeta>
       <ErrorAlert error={error} fallback={t('analytics.loadFailed')} />
+      {data.botsLeftOut ? (
+        <p className="m-0 text-sm text-fg-muted">{t('analytics.ai.botsLeftOut')}</p>
+      ) : null}
       {measured ? (
-        <AnalyticsHero data={data} locale={locale} />
+        <>
+          <AnalyticsHero data={data} locale={locale} />
+          <AnalyticsSources data={data} locale={locale} />
+        </>
       ) : (
         <EmptyState>
           <EmptyState.Header>

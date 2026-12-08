@@ -51,6 +51,15 @@ export interface BotToolTotal {
   errors: number;
 }
 
+/** The bots' calls of one tool in one day, every bot summed. */
+export interface BotToolDay {
+  /** `YYYY-MM-DD`, in the range's zone. */
+  day: string;
+  tool: string;
+  calls: number;
+  errors: number;
+}
+
 /** How long one bot's turns that ran took over the range. */
 export interface BotTurnTimeStats {
   botId: string;
@@ -71,6 +80,34 @@ export interface BotDecisionTotal {
   medianDecideMs: number;
 }
 
+/** How a set of cards went: asked, approved, decided and how long deciding took. */
+export interface BotDecisionFigures {
+  asked: number;
+  /** Approved, including a call approved that then failed. */
+  approved: number;
+  /** Answered by a person: neither expired nor cleared with the chat. */
+  decided: number;
+  /** From asked to decided, over the decided ones; null when none was. */
+  medianDecideMs: number | null;
+  p75DecideMs: number | null;
+}
+
+/** How a bot's cards of one tool went over the range. */
+export interface BotToolDecisions extends BotDecisionFigures {
+  botId: string;
+  kind: BotDecisionKind;
+  tool: string;
+}
+
+/**
+ * The range's cards, by when they ended: `range` is every card at once, so
+ * its median is the range's own and not a median of the tools' medians.
+ */
+export interface BotDecisionTimes {
+  range: BotDecisionFigures;
+  byTool: BotToolDecisions[];
+}
+
 /** One bot's goals that ended one way over the range. */
 export interface BotGoalEndTotal {
   botId: string;
@@ -88,7 +125,10 @@ export interface BotGoalEndTotal {
 export interface BotLedgerReader {
   usageByHour(range: BotLedgerRange): Promise<BotUsageHour[]>;
   toolTotals(range: BotLedgerRange): Promise<BotToolTotal[]>;
+  toolsByDay(range: BotLedgerRange): Promise<BotToolDay[]>;
   turnTimes(range: BotLedgerRange): Promise<BotTurnTimeStats[]>;
   decisions(range: BotLedgerRange): Promise<BotDecisionTotal[]>;
+  /** Each bot's cards by tool, and every card of the range together. */
+  decisionTimes(range: BotLedgerRange): Promise<BotDecisionTimes>;
   goalEnds(range: BotLedgerRange): Promise<BotGoalEndTotal[]>;
 }
