@@ -1,9 +1,6 @@
 import { KeepsakeCard, KeepsakeCardGrid } from '@oppenheimer/design-system-web';
 import { Heart, MessageCircle } from '@oppenheimer/design-system-web/icons';
-import {
-  useSuspenseBotDocuments,
-  useSuspenseBotMemory,
-} from '@oppenheimer/frontend-consumer/react';
+import { useSuspenseBotDocumentsAndMemory } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, formatMediumDate, useLocale } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -16,8 +13,7 @@ import { useTranslation } from 'react-i18next';
 export function BotKeepsakes({ botId }: { botId: string }) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { data: documents, error: documentsError } = useSuspenseBotDocuments(botId);
-  const { data: facts, error: memoryError } = useSuspenseBotMemory(botId);
+  const { documents, facts, error } = useSuspenseBotDocumentsAndMemory(botId);
   const soul = documents.find((row) => row.name === 'soul');
   const lastFact = facts.reduce<Date | null>(
     (latest, fact) => (latest === null || fact.updatedAt > latest ? fact.updatedAt : latest),
@@ -26,10 +22,7 @@ export function BotKeepsakes({ botId }: { botId: string }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <ErrorAlert
-        error={documentsError ?? memoryError}
-        fallback={t('bots.settings.profile.keepsakes.loadFailed')}
-      />
+      <ErrorAlert error={error} fallback={t('bots.settings.profile.keepsakes.loadFailed')} />
       <KeepsakeCardGrid>
         <KeepsakeCard
           tone="clay"

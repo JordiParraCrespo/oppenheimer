@@ -151,6 +151,7 @@ export {
   useSuspenseBot,
   useSuspenseBotAndHosts,
   useSuspenseBotDocuments,
+  useSuspenseBotDocumentsAndMemory,
   useSuspenseBotMemory,
   useSuspenseBotRevisions,
   useSuspenseBotsAndGroups,
