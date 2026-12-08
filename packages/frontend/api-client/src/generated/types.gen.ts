@@ -4372,6 +4372,249 @@ export type AnalyticsResponseDto = {
     previousTo?: string | null;
 };
 
+export type SessionAnalyticsTotalsDto = {
+    /**
+     * Sessions that lived in the range: requested in it, active in it, or still running through it.
+     */
+    sessions: number;
+    /**
+     * Sessions requested in the range.
+     */
+    started: number;
+    /**
+     * Starts that failed before the agent ran.
+     */
+    failedStarts: number;
+    /**
+     * Times an agent was started again in the same session (`session.restarted`).
+     */
+    restarts: number;
+    /**
+     * Sessions whose agent reported a state in the range; the time figures cover these.
+     */
+    measuredSessions: number;
+    /**
+     * Seconds the agents were working; null when no agent reported a state.
+     */
+    workingSeconds?: number | null;
+    /**
+     * Seconds the agents were blocked on you: a question or a permission.
+     */
+    blockedSeconds?: number | null;
+    /**
+     * Seconds the agents sat at their prompt, idle or done.
+     */
+    idleSeconds?: number | null;
+    /**
+     * Waits that began in the range and ended with the agent working again.
+     */
+    answers: number;
+    /**
+     * Median seconds from an agent becoming blocked to it working again.
+     */
+    answerMedianSeconds?: number | null;
+    /**
+     * The 75th percentile of the same.
+     */
+    answerP75Seconds?: number | null;
+    /**
+     * Sessions per task, over the tasks holding any of these sessions; null when none does.
+     */
+    sessionsPerTask?: number | null;
+    /**
+     * Tasks holding any of these sessions.
+     */
+    tasks: number;
+    /**
+     * Distinct pull requests the agents began following in the range (`pull.watched`).
+     */
+    pullsFollowed: number;
+};
+
+export type SessionWaitingDayDto = {
+    medianSeconds?: number | null;
+    p75Seconds?: number | null;
+    /**
+     * Answered waits that began that day.
+     */
+    answers: number;
+};
+
+export type SessionSlowestHourDto = {
+    /**
+     * The clock hour the waits began in, in `timeZone`.
+     */
+    hour: number;
+    medianSeconds: number;
+    answers: number;
+};
+
+export type SessionStartsByDayDto = {
+    /**
+     * Started by you.
+     */
+    person: Array<number>;
+    automation: Array<number>;
+    review: Array<number>;
+    bot: Array<number>;
+    /**
+     * Starts that failed, by the day they failed.
+     */
+    failed: Array<number>;
+};
+
+export type SessionAgentStartsDto = {
+    agent: string;
+    started: number;
+    failed: number;
+};
+
+export type SessionPlaceCountDto = {
+    place: 'worktree' | 'folder' | 'cloud';
+    sessions: number;
+};
+
+export type SessionHostCountDto = {
+    hostId: string;
+    sessions: number;
+    workingSeconds: number;
+};
+
+export type SessionAnalyticsSessionDto = {
+    /**
+     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
+     */
+    durationSeconds: number;
+    /**
+     * Null when not measured.
+     */
+    workingSeconds?: number | null;
+    /**
+     * Null when not measured.
+     */
+    blockedSeconds?: number | null;
+    restarts: number;
+    pullsFollowed: number;
+    /**
+     * Your attended seconds on it.
+     */
+    attendedSeconds: number;
+    /**
+     * At API list prices, US dollars; null when no tokens were reported or none has a price.
+     */
+    costUsd?: number | null;
+    sessionId: string;
+    name: string;
+    projectId: string;
+    hostId?: string | null;
+    agent: string;
+    place: 'worktree' | 'folder' | 'cloud';
+    origin: 'person' | 'automation' | 'review' | 'bot';
+    taskIds: Array<string>;
+    failedStarts: number;
+};
+
+export type SessionAnalyticsProjectDto = {
+    /**
+     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
+     */
+    durationSeconds: number;
+    /**
+     * Null when not measured.
+     */
+    workingSeconds?: number | null;
+    /**
+     * Null when not measured.
+     */
+    blockedSeconds?: number | null;
+    restarts: number;
+    pullsFollowed: number;
+    /**
+     * Your attended seconds on it.
+     */
+    attendedSeconds: number;
+    /**
+     * At API list prices, US dollars; null when no tokens were reported or none has a price.
+     */
+    costUsd?: number | null;
+    projectId: string;
+    sessions: number;
+};
+
+export type SessionAnalyticsTaskDto = {
+    /**
+     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
+     */
+    durationSeconds: number;
+    /**
+     * Null when not measured.
+     */
+    workingSeconds?: number | null;
+    /**
+     * Null when not measured.
+     */
+    blockedSeconds?: number | null;
+    restarts: number;
+    pullsFollowed: number;
+    /**
+     * Your attended seconds on it.
+     */
+    attendedSeconds: number;
+    /**
+     * At API list prices, US dollars; null when no tokens were reported or none has a price.
+     */
+    costUsd?: number | null;
+    taskId: string;
+    title: string;
+    sessions: number;
+};
+
+export type SessionAnalyticsResponseDto = {
+    from: string;
+    to: string;
+    timeZone: string;
+    projectId?: string | null;
+    /**
+     * Every day of the range; every `…ByDay` follows it.
+     */
+    days: Array<string>;
+    /**
+     * More sessions lived in the range than one read takes; the figures cover the most recently active.
+     */
+    truncated: boolean;
+    totals: SessionAnalyticsTotalsDto;
+    /**
+     * Seconds working per day.
+     */
+    workingByDay: Array<number>;
+    /**
+     * Seconds blocked on you per day.
+     */
+    blockedByDay: Array<number>;
+    /**
+     * Seconds at the prompt per day.
+     */
+    idleByDay: Array<number>;
+    /**
+     * Answer times of the waits that began each day.
+     */
+    waitingByDay: Array<SessionWaitingDayDto>;
+    /**
+     * Null with too few answers in any hour.
+     */
+    slowestHour?: SessionSlowestHourDto | null;
+    startsByDay: SessionStartsByDayDto;
+    agents: Array<SessionAgentStartsDto>;
+    places: Array<SessionPlaceCountDto>;
+    /**
+     * Cloud sessions run on no host and are not here.
+     */
+    hosts: Array<SessionHostCountDto>;
+    sessions: Array<SessionAnalyticsSessionDto>;
+    projects: Array<SessionAnalyticsProjectDto>;
+    tasks: Array<SessionAnalyticsTaskDto>;
+};
+
 export type CalendarEventResponseDto = {
     /**
      * Ours a uuid; Google’s its own id, with the day for an all-day event spanning several.
@@ -16667,6 +16910,41 @@ export type FindAnalyticsResponses = {
 };
 
 export type FindAnalyticsResponse = FindAnalyticsResponses[keyof FindAnalyticsResponses];
+
+export type FindSessionAnalyticsData = {
+    body?: never;
+    path?: never;
+    query: {
+        projectId?: string;
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/analytics/sessions';
+};
+
+export type FindSessionAnalyticsErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindSessionAnalyticsError = FindSessionAnalyticsErrors[keyof FindSessionAnalyticsErrors];
+
+export type FindSessionAnalyticsResponses = {
+    200: SessionAnalyticsResponseDto;
+};
+
+export type FindSessionAnalyticsResponse = FindSessionAnalyticsResponses[keyof FindSessionAnalyticsResponses];
 
 export type FindCalendarEventsData = {
     body?: never;

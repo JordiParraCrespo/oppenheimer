@@ -40,6 +40,7 @@ import { Route as AuthOnboardingWorkspaceRouteImport } from './routes/_auth/onbo
 import { Route as AuthenticatedAnalyticsIndexRouteImport } from './routes/_authenticated/analytics/index'
 import { Route as AuthenticatedAnalyticsAiRouteImport } from './routes/_authenticated/analytics/ai'
 import { Route as AuthenticatedAnalyticsGithubRouteImport } from './routes/_authenticated/analytics/github'
+import { Route as AuthenticatedAnalyticsSessionsRouteImport } from './routes/_authenticated/analytics/sessions'
 import { Route as AuthenticatedAnalyticsWorkRouteImport } from './routes/_authenticated/analytics/work'
 import { Route as AuthenticatedArtifactsArtifactIdRouteImport } from './routes/_authenticated/artifacts_.$artifactId'
 import { Route as AuthenticatedAutomationsIndexRouteImport } from './routes/_authenticated/automations/index'
@@ -254,6 +255,12 @@ const AuthenticatedAnalyticsGithubRoute =
   AuthenticatedAnalyticsGithubRouteImport.update({
     id: '/github',
     path: '/github',
+    getParentRoute: () => AuthenticatedAnalyticsRoute,
+  } as any)
+const AuthenticatedAnalyticsSessionsRoute =
+  AuthenticatedAnalyticsSessionsRouteImport.update({
+    id: '/sessions',
+    path: '/sessions',
     getParentRoute: () => AuthenticatedAnalyticsRoute,
   } as any)
 const AuthenticatedAnalyticsWorkRoute =
@@ -625,6 +632,7 @@ export interface FileRoutesByFullPath {
   '/onboarding/workspace': typeof AuthOnboardingWorkspaceRoute
   '/analytics/ai': typeof AuthenticatedAnalyticsAiRoute
   '/analytics/github': typeof AuthenticatedAnalyticsGithubRoute
+  '/analytics/sessions': typeof AuthenticatedAnalyticsSessionsRoute
   '/analytics/work': typeof AuthenticatedAnalyticsWorkRoute
   '/artifacts/$artifactId': typeof AuthenticatedArtifactsArtifactIdRoute
   '/automations/$automationId': typeof AuthenticatedAutomationsAutomationIdRoute
@@ -707,6 +715,7 @@ export interface FileRoutesByTo {
   '/onboarding/workspace': typeof AuthOnboardingWorkspaceRoute
   '/analytics/ai': typeof AuthenticatedAnalyticsAiRoute
   '/analytics/github': typeof AuthenticatedAnalyticsGithubRoute
+  '/analytics/sessions': typeof AuthenticatedAnalyticsSessionsRoute
   '/analytics/work': typeof AuthenticatedAnalyticsWorkRoute
   '/artifacts/$artifactId': typeof AuthenticatedArtifactsArtifactIdRoute
   '/automations/$automationId': typeof AuthenticatedAutomationsAutomationIdRoute
@@ -798,6 +807,7 @@ export interface FileRoutesById {
   '/_auth/onboarding/workspace': typeof AuthOnboardingWorkspaceRoute
   '/_authenticated/analytics/ai': typeof AuthenticatedAnalyticsAiRoute
   '/_authenticated/analytics/github': typeof AuthenticatedAnalyticsGithubRoute
+  '/_authenticated/analytics/sessions': typeof AuthenticatedAnalyticsSessionsRoute
   '/_authenticated/analytics/work': typeof AuthenticatedAnalyticsWorkRoute
   '/_authenticated/artifacts_/$artifactId': typeof AuthenticatedArtifactsArtifactIdRoute
   '/_authenticated/automations/$automationId': typeof AuthenticatedAutomationsAutomationIdRoute
@@ -888,6 +898,7 @@ export interface FileRouteTypes {
     | '/onboarding/workspace'
     | '/analytics/ai'
     | '/analytics/github'
+    | '/analytics/sessions'
     | '/analytics/work'
     | '/artifacts/$artifactId'
     | '/automations/$automationId'
@@ -970,6 +981,7 @@ export interface FileRouteTypes {
     | '/onboarding/workspace'
     | '/analytics/ai'
     | '/analytics/github'
+    | '/analytics/sessions'
     | '/analytics/work'
     | '/artifacts/$artifactId'
     | '/automations/$automationId'
@@ -1060,6 +1072,7 @@ export interface FileRouteTypes {
     | '/_auth/onboarding/workspace'
     | '/_authenticated/analytics/ai'
     | '/_authenticated/analytics/github'
+    | '/_authenticated/analytics/sessions'
     | '/_authenticated/analytics/work'
     | '/_authenticated/artifacts_/$artifactId'
     | '/_authenticated/automations/$automationId'
@@ -1351,6 +1364,13 @@ declare module '@tanstack/react-router' {
       path: '/github'
       fullPath: '/analytics/github'
       preLoaderRoute: typeof AuthenticatedAnalyticsGithubRouteImport
+      parentRoute: typeof AuthenticatedAnalyticsRoute
+    }
+    '/_authenticated/analytics/sessions': {
+      id: '/_authenticated/analytics/sessions'
+      path: '/sessions'
+      fullPath: '/analytics/sessions'
+      preLoaderRoute: typeof AuthenticatedAnalyticsSessionsRouteImport
       parentRoute: typeof AuthenticatedAnalyticsRoute
     }
     '/_authenticated/analytics/work': {
@@ -1815,6 +1835,7 @@ const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 interface AuthenticatedAnalyticsRouteChildren {
   AuthenticatedAnalyticsAiRoute: typeof AuthenticatedAnalyticsAiRoute
   AuthenticatedAnalyticsGithubRoute: typeof AuthenticatedAnalyticsGithubRoute
+  AuthenticatedAnalyticsSessionsRoute: typeof AuthenticatedAnalyticsSessionsRoute
   AuthenticatedAnalyticsWorkRoute: typeof AuthenticatedAnalyticsWorkRoute
   AuthenticatedAnalyticsIndexRoute: typeof AuthenticatedAnalyticsIndexRoute
 }
@@ -1823,6 +1844,7 @@ const AuthenticatedAnalyticsRouteChildren: AuthenticatedAnalyticsRouteChildren =
   {
     AuthenticatedAnalyticsAiRoute: AuthenticatedAnalyticsAiRoute,
     AuthenticatedAnalyticsGithubRoute: AuthenticatedAnalyticsGithubRoute,
+    AuthenticatedAnalyticsSessionsRoute: AuthenticatedAnalyticsSessionsRoute,
     AuthenticatedAnalyticsWorkRoute: AuthenticatedAnalyticsWorkRoute,
     AuthenticatedAnalyticsIndexRoute: AuthenticatedAnalyticsIndexRoute,
   }

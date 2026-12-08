@@ -8,10 +8,10 @@ import {
   PanelGrid,
 } from '@oppenheimer/design-system-web';
 import type { WorkAnalytics, WorkMilestone } from '@oppenheimer/frontend-consumer';
-import { formatCalendarDay } from '@oppenheimer/frontend-web';
+import { calendarAxis, formatCalendarDay } from '@oppenheimer/frontend-web';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { calendarAxis, measuredTodo, shareOf } from '../lib/work-analytics';
+import { measuredTodo, shareOf } from '../lib/work-analytics';
 
 /**
  * The open milestones, late ones first, each done against total with the

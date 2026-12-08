@@ -1,10 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import type { SessionLabel } from '../sessions/database/session-analytics.repository.port';
+import type { SessionActivityReport } from '../sessions/domain/session-activity.policy';
 import type {
   AnalyticsPeriod,
   AnalyticsSessionRow,
   AnalyticsTotals,
 } from './domain/analytics-report.policy';
+import type {
+  SessionTabGroup,
+  SessionTabRow,
+  sessionsPerTask,
+  sessionTabTotals,
+} from './domain/session-tab.policy';
 import {
   AnalyticsProjectDto,
   AnalyticsResponseDto,
@@ -12,6 +19,12 @@ import {
   AnalyticsTaskDto,
   AnalyticsTotalsDto,
 } from './dtos/analytics.response.dto';
+import {
+  SessionAnalyticsFiguresDto,
+  SessionAnalyticsResponseDto,
+  type SessionAnalyticsSessionDto,
+  SessionAnalyticsTotalsDto,
+} from './dtos/session-analytics.response.dto';
 
 export interface AnalyticsSourcesForResponse {
   range: { from: string; to: string; timeZone: string; projectId: string | null };
@@ -28,8 +41,23 @@ export interface AnalyticsSourcesForResponse {
   previous: { from: string; to: string; period: AnalyticsPeriod } | null;
 }
 
+export interface SessionTabSourcesForResponse {
+  range: { from: string; to: string; timeZone: string; projectId: string | null };
+  days: string[];
+  truncated: boolean;
+  report: SessionActivityReport;
+  rows: readonly SessionTabRow[];
+  totals: ReturnType<typeof sessionTabTotals>;
+  labels: readonly SessionLabel[];
+  perTask: ReturnType<typeof sessionsPerTask>;
+  projects: ReadonlyMap<string, SessionTabGroup>;
+  tasks: ReadonlyMap<string, SessionTabGroup>;
+  taskTitles: ReadonlyMap<string, string>;
+}
+
 const round2 = (value: number) => Math.round(value * 100) / 100;
 const round4 = (value: number) => Math.round(value * 10_000) / 10_000;
+const seconds = (value: number | null) => (value === null ? null : Math.round(value));
 const byAttended = (a: AnalyticsTotals, b: AnalyticsTotals) =>
   b.attendedSeconds - a.attendedSeconds || (b.costUsd ?? 0) - (a.costUsd ?? 0);
 
@@ -91,6 +119,81 @@ export class AnalyticsMapper {
     dto.previous = sources.previous ? this.toTotals(sources.previous.period.totals) : null;
     dto.previousFrom = sources.previous?.from ?? null;
     dto.previousTo = sources.previous?.to ?? null;
+    return dto;
+  }
+
+  /** The Sessions tab's figures, as the screen draws them: whole seconds, cents. */
+  toSessionsResponse(sources: SessionTabSourcesForResponse): SessionAnalyticsResponseDto {
+    const { report } = sources;
+    const dto = new SessionAnalyticsResponseDto();
+    Object.assign(dto, sources.range);
+    dto.days = sources.days;
+    dto.truncated = sources.truncated;
+    dto.totals = Object.assign(new SessionAnalyticsTotalsDto(), sources.totals, {
+      workingSeconds: seconds(sources.totals.workingSeconds),
+      blockedSeconds: seconds(sources.totals.blockedSeconds),
+      idleSeconds: seconds(sources.totals.idleSeconds),
+      answers: report.answers.count,
+      answerMedianSeconds: seconds(report.answers.medianSeconds),
+      answerP75Seconds: seconds(report.answers.p75Seconds),
+      sessionsPerTask: sources.perTask.value === null ? null : round2(sources.perTask.value),
+      tasks: sources.perTask.tasks,
+    });
+    dto.workingByDay = report.workingByDay.map(Math.round);
+    dto.blockedByDay = report.blockedByDay.map(Math.round);
+    dto.idleByDay = report.idleByDay.map(Math.round);
+    dto.waitingByDay = report.waitingByDay.map((day) => ({
+      medianSeconds: seconds(day.medianSeconds),
+      p75Seconds: seconds(day.p75Seconds),
+      answers: day.answers,
+    }));
+    dto.slowestHour = report.slowestHour
+      ? { ...report.slowestHour, medianSeconds: Math.round(report.slowestHour.medianSeconds) }
+      : null;
+    dto.startsByDay = report.startsByDay;
+    dto.agents = report.agents;
+    dto.places = report.places;
+    dto.hosts = report.hosts.map((host) => ({
+      ...host,
+      workingSeconds: Math.round(host.workingSeconds),
+    }));
+    const names = new Map(sources.labels.map((label) => [label.sessionId, label.name]));
+    dto.sessions = sources.rows.map(
+      (row): SessionAnalyticsSessionDto =>
+        Object.assign(this.toFigures({ ...row, pullsFollowed: row.pulls.length }), {
+          sessionId: row.sessionId,
+          name: names.get(row.sessionId) ?? '',
+          projectId: row.projectId,
+          hostId: row.hostId,
+          agent: row.agent,
+          place: row.place,
+          origin: row.origin,
+          taskIds: row.taskIds,
+          failedStarts: row.failedStarts,
+        }),
+    );
+    dto.projects = [...sources.projects].map(([projectId, group]) =>
+      Object.assign(this.toFigures(group), { projectId, sessions: group.sessions }),
+    );
+    dto.tasks = [...sources.tasks].map(([taskId, group]) =>
+      Object.assign(this.toFigures(group), {
+        taskId,
+        title: sources.taskTitles.get(taskId) ?? '',
+        sessions: group.sessions,
+      }),
+    );
+    return dto;
+  }
+
+  private toFigures(group: Omit<SessionTabGroup, 'sessions'>): SessionAnalyticsFiguresDto {
+    const dto = new SessionAnalyticsFiguresDto();
+    dto.durationSeconds = Math.round(group.durationSeconds);
+    dto.workingSeconds = seconds(group.workingSeconds);
+    dto.blockedSeconds = seconds(group.blockedSeconds);
+    dto.restarts = group.restarts;
+    dto.pullsFollowed = group.pullsFollowed;
+    dto.attendedSeconds = group.attendedSeconds;
+    dto.costUsd = group.costUsd === null ? null : round2(group.costUsd);
     return dto;
   }
 

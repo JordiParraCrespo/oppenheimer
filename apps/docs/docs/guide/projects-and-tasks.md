@@ -75,14 +75,7 @@ A milestone splits a project into stages with a target date (End of month and In
 
 ## Analytics: the Work tab
 
-**Analytics → Work** shows how tasks, milestones and the To do list moved over the range picked at the top of Analytics (today, 7, 30 or 90 days, as your own calendar days), for every project or the one picked there. A project's **Stats** links to it with **Open in Analytics**. Everything is counted from Plan's log of changes, so a task deleted since still counts where it was done.
-
-- **Tiles**: tasks completed and created; the median cycle time (from creation to done) with its 75th percentile under it; reopened; blocked now; on time (completed on or before the due date they had then, out of those that had one); done by agents; and cost per completed task: what the sessions on the completed tasks cost at API prices in those days, divided by the tasks. A tile with nothing behind it says why ("Not reported", "No price") rather than 0.
-- **Throughput**: tasks created, completed by you and completed by agents, per day (per week on 30 and 90 days).
-- **Where tasks wait**: the median time a task spent in To do, Doing and Review, by the week it left the column. A task counts once it moves on, so one still sitting in a column is not in it yet.
-- **Milestones**: each open milestone's tasks done out of all, the day it reaches 100% at the pace of the last four weeks, and its target. Late ones come first.
-- **The To do list**: for each day, the tasks planned for it (put on that day, or due that day, and not taken off To do) and how many were done that day. Moves of a task's TODO day are logged from the day this shipped, so the chart starts there and says "Measured from" that day.
-- **By project or milestone**: completed, median cycle time, reopened, slipped (a due date moved later or off, or a milestone's target moved), your attended time on their sessions and their cost. A row opens Plan filtered to it.
+How tasks, milestones and the To do list moved over a range is **Analytics → Work**, described under [Analytics](./analytics.md#work). A project's **Stats** links to it with **Open in Analytics**.
 
 ## Calendar
 
