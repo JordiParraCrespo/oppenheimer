@@ -149,6 +149,7 @@ function toAnalytics(dto: PullRequestAnalyticsResponseDto): PullRequestAnalytics
       value: row.value,
       medianHours: row.medianHours ?? null,
     })),
+    project: dto.project ?? null,
   };
 }
 
@@ -319,10 +320,14 @@ export class PullRequestsRepository {
     });
   }
 
-  analytics(range: PullRequestAnalyticsRange, timeZone: string): Promise<PullRequestAnalytics> {
+  analytics(
+    range: PullRequestAnalyticsRange,
+    timeZone: string,
+    projectId?: string,
+  ): Promise<PullRequestAnalytics> {
     return callApi(PullRequestsErrors.FETCH_ANALYTICS_FAILED, async (api) => {
       const data = await api.body(
-        heyApiSdk.findPullRequestAnalytics({ query: { range, timeZone } }),
+        heyApiSdk.findPullRequestAnalytics({ query: { range, timeZone, projectId } }),
       );
       return toAnalytics(data);
     });

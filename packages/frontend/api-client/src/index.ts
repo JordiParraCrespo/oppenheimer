@@ -268,6 +268,7 @@ export type {
   ProjectRepositoryResponseDto,
   ProjectResponseDto,
   PullRequestActivityItemDto,
+  PullRequestAnalyticsProjectDto,
   PullRequestAnalyticsResponseDto,
   PullRequestBriefImageDto,
   PullRequestBriefResponseDto,

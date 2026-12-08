@@ -4852,6 +4852,17 @@ export type AnalyticsWaitingDto = {
     medianHours?: number | null;
 };
 
+export type PullRequestAnalyticsProjectDto = {
+    /**
+     * The repositories the project holds.
+     */
+    repositories: number;
+    /**
+     * Of those, the ones the caller watches: the only ones counted. Zero answers an empty period.
+     */
+    watched: number;
+};
+
 export type PullRequestAnalyticsResponseDto = {
     range: 'today' | 'week' | 'month' | 'quarter';
     from: string;
@@ -4896,6 +4907,10 @@ export type PullRequestAnalyticsResponseDto = {
      */
     complete: boolean;
     unreadable: Array<UnreadableRepositoryDto>;
+    /**
+     * Set when `projectId` narrowed the read; null for every watched repository.
+     */
+    project?: PullRequestAnalyticsProjectDto | null;
 };
 
 export type WatchedRepositoryDto = {
@@ -17932,6 +17947,10 @@ export type FindPullRequestAnalyticsData = {
     body?: never;
     path?: never;
     query?: {
+        /**
+         * Only the watched repositories this project holds. A project the caller cannot see (missing, archived, another workspace’s) is `PROJECTS_001`.
+         */
+        projectId?: string;
         /**
          * The reader’s IANA zone, default `UTC`: `today` runs from its midnight to now, against the whole day before, and is drawn as that one local day.
          */

@@ -62,6 +62,8 @@ The queue reads the open pull requests of the repositories you watch.
 
 The **GitHub** tab of **Analytics** (the sidebar's Analytics opens it; the old `/pulls/analytics` address lands there too). It shares the range picked at the top of Analytics (today, 7, 30 or 90 days) and shows your review on watched repositories: pull requests created and merged per day, how many you reviewed, the median wait for review and time to merge, agent sessions against people, the lane mix, and what holds open pull requests now.
 
+Beside the range, a **Project** picker narrows Analytics to one project (it is shown on every tab that has projects; the AI tab narrows to that project's sessions, its year of activity included). On the GitHub tab it counts only the pull requests of the project's repositories among the ones you watch. A project with no repositories says so and links to the project; a project whose repositories you do not watch says so and links to **Watched repositories**. A link to a project that was archived or deleted opens on **All projects**. The pick lives in the address with the range, so it survives a reload and switching tabs.
+
 ## GitHub in the rest of Oppenheimer
 
 - **Automations** start on GitHub events such as a pull request opened, a check failed or a mention ([Automations](./automations.md)).
