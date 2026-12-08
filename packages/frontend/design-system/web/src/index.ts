@@ -27,6 +27,7 @@ export {
   AlertTitle,
 } from './components/alert';
 export { ArtifactCard, ArtifactCardGrid, ArtifactCardSkeleton } from './components/artifact-card';
+export { KeepsakeCard, KeepsakeCardGrid, KeepsakeCardSkeleton } from './components/keepsake-card';
 export type { AvatarGradient, AvatarRadius } from './components/avatar';
 export {
   AVATAR_GRADIENTS,

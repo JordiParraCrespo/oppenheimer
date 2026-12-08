@@ -25,6 +25,7 @@ import {
   FieldRow,
 } from '@oppenheimer/design-system-web/field';
 import { IconButton } from '@oppenheimer/design-system-web/icon-button';
+import { KeepsakeCard, KeepsakeCardGrid } from '@oppenheimer/design-system-web/keepsake-card';
 import { Input } from '@oppenheimer/design-system-web/input';
 import { Kbd } from '@oppenheimer/design-system-web/kbd';
 import { Link } from '@oppenheimer/design-system-web/link';
@@ -42,6 +43,8 @@ import {
   ArrowUpIcon,
   CheckIcon,
   CopyIcon,
+  HeartIcon,
+  MessageCircleIcon,
   MicIcon,
   PaperclipIcon,
   PlusIcon,
@@ -1616,6 +1619,19 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
         code={`<SettingsGroup><SettingsRow label="Full name"><Input … /></SettingsRow><SettingsSaveRow><Button variant="ghost" size="sm">Discard</Button><Button size="sm">Save changes</Button></SettingsSaveRow></SettingsGroup>`}
       >
         <SettingsGroupDemo />
+      </Spec>
+
+      <Spec
+        id="keepsakecard"
+        title="KeepsakeCard"
+        meta="keepsake-card.tsx"
+        desc="The cover of something a bot keeps about itself: its soul (clay) and its memory (tide). A toned ground with soft folds and a film grain, the system's one two-hue gradient, the same in both themes. The name, a spaced mono caption, and at the foot the date it last changed and a filled glyph. The whole card opens the page it stands for."
+        code={`<KeepsakeCardGrid><KeepsakeCard tone="clay" title="Soul" caption="Who it is" date="07.12.26" icon={<HeartIcon />} /><KeepsakeCard tone="tide" title="Memory" caption="24 facts" date="08.12.26" icon={<MessageCircleIcon />} /></KeepsakeCardGrid>`}
+      >
+        <KeepsakeCardGrid className="max-w-[460px]">
+          <KeepsakeCard tone="clay" title="Soul" caption="Who it is" date="07.12.26" icon={<HeartIcon />} />
+          <KeepsakeCard tone="tide" title="Memory" caption="24 facts" date="08.12.26" icon={<MessageCircleIcon />} />
+        </KeepsakeCardGrid>
       </Spec>
 
       <Spec

@@ -56,7 +56,7 @@ Follow `.agents/rules/frontend-ui.md` for components and classes and
   clauses. Every string in `packages/translations`, English and Spanish.
 - **No decoration without state**: no eyebrow restating a heading, no emoji,
   no icon in a tinted square per item, no badge or dot nothing drives, no
-  gradient, no arrow on a button.
+  gradient (`KeepsakeCard` is the one exception), no arrow on a button.
 - **Reuse the existing component** (`EmptyState`'s parts, `ConfirmDialog`,
   the feature's own dialogs) rather than hand-built `div`s.
 
