@@ -43,6 +43,7 @@ function setup(fromFork = false) {
   const reviews = {
     link: vi.fn().mockResolvedValue(undefined),
     findOpen: vi.fn(),
+    startedIn: vi.fn(),
   } satisfies ReviewSessionRepositoryPort;
   const commandBus = { execute: vi.fn().mockResolvedValue({ sessionId: 'session-1', hints: [] }) };
   const handler = new StartReviewSessionCommandHandler(

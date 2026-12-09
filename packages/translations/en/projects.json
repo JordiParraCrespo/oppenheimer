@@ -98,7 +98,8 @@
     },
     "otherModels": "Other models",
     "headlessOnly": "headless turns",
-    "measuredHeadless": "Measured on headless turns"
+    "measuredHeadless": "Measured on headless turns",
+    "openWork": "Open in Analytics"
   },
   "unassigned": "Unassigned",
   "selection": {

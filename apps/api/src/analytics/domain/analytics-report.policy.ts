@@ -1,7 +1,20 @@
-import { mcpServerOf } from '@oppenheimer/shared';
-import { costOf } from '@oppenheimer/shared/pricing';
+import {
+  type AnalyticsModel,
+  type AnalyticsModelSource,
+  type AnalyticsSourceFigures,
+  type AnalyticsTotals,
+  mcpServerOf,
+} from '@oppenheimer/shared';
+import { costOf, type TokenCounts } from '@oppenheimer/shared/pricing';
 import type { PlanLimitWindow } from '@oppenheimer/shared/protocol';
 import { type HourlyWork, planShares } from './plan-share.policy';
+
+export type {
+  AnalyticsModel,
+  AnalyticsModelSource,
+  AnalyticsSourceFigures,
+  AnalyticsTotals,
+} from '@oppenheimer/shared';
 
 /** The session a measured row is about. */
 interface Measured {
@@ -45,47 +58,51 @@ export interface PlanReading {
   resetsAt: number | null;
 }
 
+/**
+ * One hour of one bot's spend on one model, from the bots' ledger. Its input
+ * is fresh input, cache reads and writes apart, as a session's is.
+ */
+export interface BotSpendHour {
+  botId: string;
+  day: string;
+  model: string;
+  /** The turns' assistant messages in the chat: not a session's model responses. */
+  messages: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+}
+
+/** The bots' calls of one tool over the range; a bot's tools are its own, bare. */
+export interface BotToolCount {
+  tool: string;
+  calls: number;
+  errors: number;
+}
+
+/** What the bots' ledger answered for a range. */
+export interface BotSources {
+  usage: readonly BotSpendHour[];
+  tools: readonly BotToolCount[];
+}
+
 /** What one range's reads answered. */
 export interface AnalyticsSources {
   attention: readonly AttentionDay[];
   tokens: readonly TokenHour[];
   tools: readonly ToolTotal[];
   readings: readonly PlanReading[];
+  /** The bots' spend; null when they are left out, as they are from a project's read. */
+  bots: BotSources | null;
   /** Epoch milliseconds: the range's first instant, and the one after its last. */
   start: number;
   end: number;
 }
 
-/** The figures every row of the report carries. */
-export interface AnalyticsTotals {
-  attendedSeconds: number;
-  openSeconds: number;
-  /** Input and output, the way Plan's Stats counts tokens; cache traffic is per model. */
-  tokens: number;
-  /** At API prices; null when there were tokens and none of them had a price. */
-  costUsd: number | null;
-  /** Input and output of models the price table has no row for. */
-  unpricedTokens: number;
-  /** Percentage points of the plan's windows; null when no account behind the row reports them. */
-  fiveHourPercent: number | null;
-  sevenDayPercent: number | null;
-  toolCalls: number;
-}
-
-export interface AnalyticsModel {
-  model: string;
-  inputTokens: number;
-  outputTokens: number;
-  cacheReadTokens: number;
-  cacheWriteTokens: number;
-  tokens: number;
-  tokensByDay: number[];
-  messages: number;
-  sessions: number;
-  costUsd: number | null;
-}
-
 export interface AnalyticsTool {
+  /** Whose tool: an agent's in a session, or a bot's own. */
+  source: AnalyticsSourceName;
   tool: string;
   /** The MCP server an `mcp__server__tool` belongs to; null for the agent's own tools. */
   server: string | null;
@@ -98,19 +115,24 @@ export interface AnalyticsSessionRow extends AnalyticsTotals {
   projectId: string;
 }
 
+export type AnalyticsSourceName = 'sessions' | 'bots';
+
 /** One range, measured: the totals, by day, by model and tool, and per session. */
 export interface AnalyticsPeriod {
+  /** Sessions and bots together; time and the plan's share are the sessions' alone. */
   totals: AnalyticsTotals;
+  /** The spend split by where it came from; `bots` null when they were left out. */
+  bySource: { sessions: AnalyticsSourceFigures; bots: AnalyticsSourceFigures | null };
   openByDay: number[];
   attendedByDay: number[];
   tokensByDay: number[];
   costByDay: number[];
-  /** The agents' messages by the clock hour they were written in, 0 to 23, in the range's zone. */
+  /** The sessions' messages by the clock hour they were written in, 0 to 23, in the range's zone. */
   messagesByHour: number[];
   models: AnalyticsModel[];
   tools: AnalyticsTool[];
   unpricedModels: string[];
-  /** Every session that counted, most attended first, then most expensive. */
+  /** Every session that counted, most attended first, then most expensive; bots are in none. */
   sessions: AnalyticsSessionRow[];
 }
 
@@ -127,7 +149,7 @@ const tokensOf = (row: { inputTokens: number; outputTokens: number }) =>
  * hour) counts in the totals and in no day.
  */
 export function analyticsPeriod(
-  sources: AnalyticsSources,
+  input: AnalyticsSources,
   days: readonly string[],
   projectId: string | null,
 ): AnalyticsPeriod {
@@ -135,14 +157,14 @@ export function analyticsPeriod(
   const zeros = () => days.map(() => 0);
   const inProject = (row: Measured) => projectId === null || row.projectId === projectId;
 
-  const priced = sources.tokens.map((row) => ({
+  const priced = input.tokens.map((row) => ({
     row,
     cost: costOf({ model: row.model, tokens: row }),
   }));
-  const shares = planShares(sources.readings, hourlyWork(priced), sources.start, sources.end);
+  const shares = planShares(input.readings, hourlyWork(priced), input.start, input.end);
   const reporting = (window: PlanLimitWindow) =>
     new Set(
-      sources.readings.filter((r) => r.window === window).map((r) => accountKey(r.hostId, r.agent)),
+      input.readings.filter((r) => r.window === window).map((r) => accountKey(r.hostId, r.agent)),
     );
   const reportsFiveHour = reporting('five_hour');
   const reportsSevenDay = reporting('seven_day');
@@ -169,7 +191,7 @@ export function analyticsPeriod(
 
   const openByDay = zeros();
   const attendedByDay = zeros();
-  for (const row of sources.attention.filter(inProject)) {
+  for (const row of input.attention.filter(inProject)) {
     const session = sessionOf(row);
     session.openSeconds += row.openSeconds;
     session.attendedSeconds += row.attendedSeconds;
@@ -179,65 +201,101 @@ export function analyticsPeriod(
     attendedByDay[i] = (attendedByDay[i] ?? 0) + row.attendedSeconds;
   }
 
-  const tokensByDay = zeros();
-  const costByDay = zeros();
+  const split = { sessions: emptySource(days.length), bots: emptySource(days.length) };
   const messagesByHour = Array.from({ length: 24 }, () => 0);
-  const models = new Map<string, AnalyticsModel & { sessionIds: Set<string>; priced: boolean }>();
+  const models = new Map<string, ModelAccumulator>();
   const unpriced = new Set<string>();
+  const modelOf = (name: string) => {
+    let model = models.get(name);
+    if (!model) {
+      model = emptyModel(name, days.length);
+      models.set(name, model);
+    }
+    return model;
+  };
+  /** One row of spend, a session's or a bot's, into its source, its model and its day. */
+  const spend = (
+    source: AnalyticsSourceName,
+    row: { model: string; day: string; messages: number } & TokenCounts,
+    cost: number | null,
+  ) => {
+    const tokens = tokensOf(row);
+    const figures = split[source];
+    addTokens(figures, row);
+    figures.tokens += tokens;
+    figures.messages += row.messages;
+    const model = modelOf(row.model);
+    addTokens(model, row);
+    model.tokens += tokens;
+    const part = model.sources[source];
+    part.tokens += tokens;
+    part.messages += row.messages;
+    if (cost === null) {
+      figures.unpricedTokens += tokens;
+      if (tokens > 0) unpriced.add(row.model);
+    } else {
+      figures.priced = true;
+      figures.costUsd = (figures.costUsd ?? 0) + cost;
+      model.costUsd = (model.costUsd ?? 0) + cost;
+      part.costUsd = (part.costUsd ?? 0) + cost;
+    }
+    const i = dayIndex.get(row.day);
+    if (i === undefined) return;
+    add(figures.tokensByDay, i, tokens);
+    add(figures.costByDay, i, cost ?? 0);
+    add(model.tokensByDay, i, tokens);
+    add(model.costByDay, i, cost ?? 0);
+    add(model.inputByDay, i, row.inputTokens + row.cacheReadTokens + row.cacheWriteTokens);
+    add(model.cacheReadByDay, i, row.cacheReadTokens);
+  };
+
   for (const { row, cost } of priced.filter(({ row }) => inProject(row))) {
     const session = sessionOf(row);
     const tokens = tokensOf(row);
     session.tokens += tokens;
     if (cost === null) {
       session.unpricedTokens += tokens;
-      if (tokens > 0) unpriced.add(row.model);
     } else {
       session.costUsd = (session.costUsd ?? 0) + cost;
       session.priced = true;
     }
-    const model = models.get(row.model) ?? {
-      model: row.model,
-      inputTokens: 0,
-      outputTokens: 0,
-      cacheReadTokens: 0,
-      cacheWriteTokens: 0,
-      tokens: 0,
-      tokensByDay: zeros(),
-      messages: 0,
-      sessions: 0,
-      costUsd: null,
-      sessionIds: new Set<string>(),
-      priced: false,
-    };
-    model.inputTokens += row.inputTokens;
-    model.outputTokens += row.outputTokens;
-    model.cacheReadTokens += row.cacheReadTokens;
-    model.cacheWriteTokens += row.cacheWriteTokens;
-    model.tokens += tokens;
+    spend('sessions', row, cost);
+    const model = modelOf(row.model);
     model.messages += row.messages;
     model.sessionIds.add(row.sessionId);
-    if (cost !== null) model.costUsd = (model.costUsd ?? 0) + cost;
-    models.set(row.model, model);
-    const i = dayIndex.get(row.day);
-    if (i === undefined) continue;
-    tokensByDay[i] = (tokensByDay[i] ?? 0) + tokens;
-    model.tokensByDay[i] = (model.tokensByDay[i] ?? 0) + tokens;
-    costByDay[i] = (costByDay[i] ?? 0) + (cost ?? 0);
-    messagesByHour[row.hourOfDay] = (messagesByHour[row.hourOfDay] ?? 0) + row.messages;
+    model.agents.add(row.agent);
+    if (dayIndex.has(row.day)) {
+      messagesByHour[row.hourOfDay] = (messagesByHour[row.hourOfDay] ?? 0) + row.messages;
+    }
+  }
+  for (const row of input.bots?.usage ?? []) {
+    spend('bots', row, costOf({ model: row.model, tokens: row }));
+    modelOf(row.model).botIds.add(row.botId);
   }
 
   const tools = new Map<string, AnalyticsTool>();
-  for (const row of sources.tools.filter(inProject)) {
+  const toolOf = (source: AnalyticsSourceName, name: string, server: string | null) => {
+    const key = `${source}\u0000${name}`;
+    let tool = tools.get(key);
+    if (!tool) {
+      tool = { source, tool: name, server, calls: 0, errors: null };
+      tools.set(key, tool);
+    }
+    return tool;
+  };
+  for (const row of input.tools.filter(inProject)) {
     sessionOf(row).toolCalls += row.calls;
-    const tool = tools.get(row.tool) ?? {
-      tool: row.tool,
-      server: mcpServerOf(row.tool),
-      calls: 0,
-      errors: null,
-    };
+    split.sessions.toolCalls += row.calls;
+    const tool = toolOf('sessions', row.tool, mcpServerOf(row.tool));
     tool.calls += row.calls;
     if (row.errors !== null) tool.errors = (tool.errors ?? 0) + row.errors;
-    tools.set(row.tool, tool);
+  }
+  // A bot's tools are its own and recorded bare, so they belong to no MCP server.
+  for (const row of input.bots?.tools ?? []) {
+    split.bots.toolCalls += row.calls;
+    const tool = toolOf('bots', row.tool, null);
+    tool.calls += row.calls;
+    tool.errors = (tool.errors ?? 0) + row.errors;
   }
 
   const rows = [...sessions.values()].map(({ accounts, priced: anyPriced, ...session }) => {
@@ -258,17 +316,25 @@ export function analyticsPeriod(
       a.sessionId.localeCompare(b.sessionId),
   );
 
+  const bots = input.bots ? toFigures(split.bots) : null;
+  const sessionFigures = toFigures(split.sessions);
   return {
-    totals: sumTotals(rows),
+    totals: sumTotals(bots ? [...rows, botTotals(bots)] : rows),
+    bySource: { sessions: sessionFigures, bots },
     openByDay,
     attendedByDay,
-    tokensByDay,
-    costByDay,
+    tokensByDay: days.map(
+      (_, i) => (sessionFigures.tokensByDay[i] ?? 0) + (bots?.tokensByDay[i] ?? 0),
+    ),
+    costByDay: days.map((_, i) => (sessionFigures.costByDay[i] ?? 0) + (bots?.costByDay[i] ?? 0)),
     messagesByHour,
     models: [...models.values()]
-      .map(({ sessionIds, priced: _priced, ...model }) => ({ ...model, sessions: sessionIds.size }))
+      .map(toModel)
       .sort((a, b) => b.tokens - a.tokens || a.model.localeCompare(b.model)),
-    tools: [...tools.values()].sort((a, b) => b.calls - a.calls || a.tool.localeCompare(b.tool)),
+    tools: [...tools.values()].sort(
+      (a, b) =>
+        b.calls - a.calls || a.tool.localeCompare(b.tool) || a.source.localeCompare(b.source),
+    ),
     unpricedModels: [...unpriced].sort(),
     sessions: rows,
   };
@@ -321,6 +387,17 @@ export function rollUp(
   );
 }
 
+/** The tasks holding each session, from the task links read for them. */
+export function taskIdsBySession(
+  holders: readonly { sessionId: string; taskId: string }[],
+): Map<string, string[]> {
+  const taskIdsOf = new Map<string, string[]>();
+  for (const holder of holders) {
+    taskIdsOf.set(holder.sessionId, [...(taskIdsOf.get(holder.sessionId) ?? []), holder.taskId]);
+  }
+  return taskIdsOf;
+}
+
 function emptyTotals(): AnalyticsTotals {
   return {
     attendedSeconds: 0,
@@ -331,6 +408,106 @@ function emptyTotals(): AnalyticsTotals {
     fiveHourPercent: null,
     sevenDayPercent: null,
     toolCalls: 0,
+  };
+}
+
+type SourceAccumulator = AnalyticsSourceFigures & { priced: boolean };
+
+interface ModelAccumulator
+  extends Omit<AnalyticsModel, 'sessions' | 'agents' | 'bots' | 'cacheHitByDay'> {
+  inputByDay: number[];
+  cacheReadByDay: number[];
+  sessionIds: Set<string>;
+  botIds: Set<string>;
+  agents: Set<string>;
+}
+
+function emptySource(days: number): SourceAccumulator {
+  return {
+    tokens: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    costUsd: null,
+    unpricedTokens: 0,
+    messages: 0,
+    toolCalls: 0,
+    tokensByDay: Array.from({ length: days }, () => 0),
+    costByDay: Array.from({ length: days }, () => 0),
+    priced: false,
+  };
+}
+
+function emptyModel(model: string, days: number): ModelAccumulator {
+  const zeros = () => Array.from({ length: days }, () => 0);
+  const part = (): AnalyticsModelSource => ({ tokens: 0, costUsd: null, messages: 0 });
+  return {
+    model,
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    tokens: 0,
+    tokensByDay: zeros(),
+    costByDay: zeros(),
+    inputByDay: zeros(),
+    cacheReadByDay: zeros(),
+    messages: 0,
+    costUsd: null,
+    sources: { sessions: part(), bots: part() },
+    sessionIds: new Set(),
+    botIds: new Set(),
+    agents: new Set(),
+  };
+}
+
+function add(values: number[], i: number, value: number): void {
+  values[i] = (values[i] ?? 0) + value;
+}
+
+function addTokens(into: TokenCounts, row: TokenCounts): void {
+  into.inputTokens += row.inputTokens;
+  into.outputTokens += row.outputTokens;
+  into.cacheReadTokens += row.cacheReadTokens;
+  into.cacheWriteTokens += row.cacheWriteTokens;
+}
+
+/** A source's figures as read: a cost null when it spent tokens and none had a price. */
+function toFigures({ priced, ...figures }: SourceAccumulator): AnalyticsSourceFigures {
+  return {
+    ...figures,
+    costUsd: priced ? figures.costUsd : figures.tokens > 0 ? null : 0,
+  };
+}
+
+function toModel({
+  sessionIds,
+  botIds,
+  agents,
+  inputByDay,
+  cacheReadByDay,
+  ...model
+}: ModelAccumulator): AnalyticsModel {
+  return {
+    ...model,
+    cacheHitByDay: inputByDay.map((input, i) =>
+      input > 0 ? (cacheReadByDay[i] ?? 0) / input : null,
+    ),
+    sessions: sessionIds.size,
+    agents: [...agents].sort(),
+    bots: botIds.size,
+  };
+}
+
+/** The bots as one row of the totals: tokens, cost and tool calls, no time and no plan share. */
+function botTotals(bots: AnalyticsSourceFigures): AnalyticsTotals {
+  return {
+    ...emptyTotals(),
+    tokens: bots.tokens,
+    costUsd: bots.costUsd,
+    unpricedTokens: bots.unpricedTokens,
+    toolCalls: bots.toolCalls,
   };
 }
 

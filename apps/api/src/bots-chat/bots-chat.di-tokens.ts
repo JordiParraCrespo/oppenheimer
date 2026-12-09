@@ -34,6 +34,10 @@ export const BOT_FOLLOW_UP_REPOSITORY = Symbol('BOT_FOLLOW_UP_REPOSITORY');
 export const BOT_GOAL_REPOSITORY = Symbol('BOT_GOAL_REPOSITORY');
 export const BOT_LOOP_REPOSITORY = Symbol('BOT_LOOP_REPOSITORY');
 export const BOT_USAGE_REPOSITORY = Symbol('BOT_USAGE_REPOSITORY');
+/** The bots' ledger read over a range, for Analytics: what they did and spent, kept past a cleared chat. */
+export const BOT_LEDGER_READER = Symbol('BOT_LEDGER_READER');
+/** The bots' tools as Settings → Permissions offers them, for Analytics: which a person can allow. */
+export const BOT_TOOL_CATALOG = Symbol('BOT_TOOL_CATALOG');
 /** A bot's tool settings and standing grants. */
 export const BOT_TOOL_PERMISSION_REPOSITORY = Symbol('BOT_TOOL_PERMISSION_REPOSITORY');
 /** A bot's plain-language permission rules. */

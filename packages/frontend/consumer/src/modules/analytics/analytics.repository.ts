@@ -1,12 +1,29 @@
 import {
   type AnalyticsResponseDto,
   type AnalyticsTotalsDto,
+  type BotAnalyticsResponseDto,
   heyApiSdk,
+  type LimitAnalyticsResponseDto,
+  type SessionAnalyticsResponseDto,
+  type ToolAnalyticsResponseDto,
 } from '@oppenheimer/api-client';
 import { callApi } from '@oppenheimer/frontend-core';
 import { injectable } from 'inversify';
-import type { Analytics, AnalyticsQuery, AnalyticsTotals } from './analytics';
+import type {
+  LimitAnalytics,
+  LimitAnalyticsQuery,
+  ToolAnalytics,
+  ToolAnalyticsQuery,
+} from './ai-pages';
+import type {
+  Analytics,
+  AnalyticsQuery,
+  AnalyticsSourceFigures,
+  AnalyticsTotals,
+} from './analytics';
 import { AnalyticsErrors } from './analytics.errors';
+import type { BotAnalytics, BotAnalyticsQuery } from './bot-analytics';
+import type { SessionAnalytics, SessionAnalyticsQuery } from './session-analytics';
 
 /** A row's figures, with what was not measured as `null` whether the API left it out or sent it. */
 function toTotals(data: AnalyticsTotalsDto): AnalyticsTotals {
@@ -22,19 +39,35 @@ function toTotals(data: AnalyticsTotalsDto): AnalyticsTotals {
   };
 }
 
+function toSource(data: AnalyticsResponseDto['bySource']['sessions']): AnalyticsSourceFigures {
+  return { ...data, costUsd: data.costUsd ?? null };
+}
+
 function toAnalytics(data: AnalyticsResponseDto): Analytics {
   return {
     from: data.from,
     to: data.to,
     days: data.days,
     totals: toTotals(data.totals),
+    bySource: {
+      sessions: toSource(data.bySource.sessions),
+      bots: data.bySource.bots ? toSource(data.bySource.bots) : null,
+    },
+    botsLeftOut: data.botsLeftOut,
     openByDay: data.openByDay,
     attendedByDay: data.attendedByDay,
     tokensByDay: data.tokensByDay,
     costByDay: data.costByDay,
     messagesByHour: data.messagesByHour,
     unpricedModels: data.unpricedModels,
-    models: data.models.map((row) => ({ ...row, costUsd: row.costUsd ?? null })),
+    models: data.models.map((row) => ({
+      ...row,
+      costUsd: row.costUsd ?? null,
+      sources: {
+        sessions: { ...row.sources.sessions, costUsd: row.sources.sessions.costUsd ?? null },
+        bots: { ...row.sources.bots, costUsd: row.sources.bots.costUsd ?? null },
+      },
+    })),
     tools: data.tools.map((row) => ({
       ...row,
       server: row.server ?? null,
@@ -65,6 +98,122 @@ function toAnalytics(data: AnalyticsResponseDto): Analytics {
   };
 }
 
+/** The Sessions tab's read, with what was not measured as `null` whether the API left it out or sent it. */
+function toSessionAnalytics(data: SessionAnalyticsResponseDto): SessionAnalytics {
+  const figures = <
+    T extends {
+      workingSeconds?: number | null;
+      blockedSeconds?: number | null;
+      costUsd?: number | null;
+    },
+  >(
+    row: T,
+  ) => ({
+    ...row,
+    workingSeconds: row.workingSeconds ?? null,
+    blockedSeconds: row.blockedSeconds ?? null,
+    costUsd: row.costUsd ?? null,
+  });
+  const { totals } = data;
+  return {
+    ...data,
+    projectId: data.projectId ?? null,
+    totals: {
+      ...totals,
+      workingSeconds: totals.workingSeconds ?? null,
+      blockedSeconds: totals.blockedSeconds ?? null,
+      idleSeconds: totals.idleSeconds ?? null,
+      answerMedianSeconds: totals.answerMedianSeconds ?? null,
+      answerP75Seconds: totals.answerP75Seconds ?? null,
+      sessionsPerTask: totals.sessionsPerTask ?? null,
+    },
+    waitingByDay: data.waitingByDay.map((day) => ({
+      medianSeconds: day.medianSeconds ?? null,
+      p75Seconds: day.p75Seconds ?? null,
+      answers: day.answers,
+    })),
+    slowestHour: data.slowestHour ?? null,
+    sessions: data.sessions.map((row) => ({ ...figures(row), hostId: row.hostId ?? null })),
+    projects: data.projects.map(figures),
+    tasks: data.tasks.map(figures),
+  };
+}
+
+/** The Bots tab's read, with what was not measured as `null` whether the API left it out or sent it. */
+function toBotAnalytics(data: BotAnalyticsResponseDto): BotAnalytics {
+  const { totals } = data;
+  return {
+    ...data,
+    totals: {
+      ...totals,
+      endedWell: totals.endedWell ?? null,
+      costUsd: totals.costUsd ?? null,
+      decideMedianMs: totals.decideMedianMs ?? null,
+      decideP75Ms: totals.decideP75Ms ?? null,
+    },
+    endings: data.endings.map((row) => ({ ...row, failure: row.failure ?? null })),
+    waiting: data.waiting.map((row) => ({
+      ...row,
+      botName: row.botName ?? null,
+      medianDecideMs: row.medianDecideMs ?? null,
+      p75DecideMs: row.p75DecideMs ?? null,
+    })),
+    automations: data.automations.map((row) => ({ ...row, botId: row.botId ?? null })),
+    rows: data.rows.map((row) => ({
+      ...row,
+      name: row.name ?? null,
+      endedWell: row.endedWell ?? null,
+      costUsd: row.costUsd ?? null,
+      turnMedianMs: row.turnMedianMs ?? null,
+      turnP75Ms: row.turnP75Ms ?? null,
+    })),
+  };
+}
+
+/** AI's Tools page, with failures nobody reported as `null` whether the API left them out or sent them. */
+function toToolAnalytics(data: ToolAnalyticsResponseDto): ToolAnalytics {
+  const calls = <T extends { errors?: number | null }>(row: T) => ({
+    ...row,
+    errors: row.errors ?? null,
+  });
+  return {
+    from: data.from,
+    to: data.to,
+    previousFrom: data.previousFrom,
+    previousTo: data.previousTo,
+    botsLeftOut: data.botsLeftOut,
+    days: data.days,
+    totals: calls(data.totals),
+    bySource: {
+      sessions: calls(data.bySource.sessions),
+      bots: data.bySource.bots ? calls(data.bySource.bots) : null,
+    },
+    callsByDay: { sessions: data.callsByDay.sessions, bots: data.callsByDay.bots ?? null },
+    errorsByDay: data.errorsByDay,
+    tools: data.tools.map((row) => ({ ...calls(row), server: row.server ?? null })),
+    servers: data.servers.map(calls),
+  };
+}
+
+/** AI's Limits page, with what was not measured as `null` whether the API left it out or sent it. */
+function toLimitAnalytics(data: LimitAnalyticsResponseDto): LimitAnalytics {
+  return {
+    ...data,
+    series: data.series.map((row) => ({ ...row, measuredFrom: row.measuredFrom ?? null })),
+    pace: data.pace.map((row) => ({
+      ...row,
+      gap: row.gap ?? null,
+      usedPercent: row.usedPercent ?? null,
+      observedAt: row.observedAt ?? null,
+      windowStartsAt: row.windowStartsAt ?? null,
+      resetsAt: row.resetsAt ?? null,
+      perDay: row.perDay ?? null,
+      projectedPercent: row.projectedPercent ?? null,
+      runsOutAt: row.runsOutAt ?? null,
+    })),
+  };
+}
+
 /** Analytics' one read: a range of the reader's days, against the range before it unless asked not to. */
 @injectable()
 export class AnalyticsRepository {
@@ -75,5 +224,33 @@ export class AnalyticsRepository {
       );
       return toAnalytics(data);
     });
+  }
+
+  /** AI's Tools page: the agents' and the bots' tool calls over a range of the reader's days. */
+  tools(query: ToolAnalyticsQuery): Promise<ToolAnalytics> {
+    return callApi(AnalyticsErrors.FETCH_FAILED, async (api) =>
+      toToolAnalytics(await api.body(heyApiSdk.findToolAnalytics({ query }))),
+    );
+  }
+
+  /** AI's Limits page: the plan's windows over a range of the reader's days. */
+  limits(query: LimitAnalyticsQuery): Promise<LimitAnalytics> {
+    return callApi(AnalyticsErrors.FETCH_FAILED, async (api) =>
+      toLimitAnalytics(await api.body(heyApiSdk.findLimitAnalytics({ query }))),
+    );
+  }
+
+  /** The Sessions tab: what the sessions did over a range of the reader's days. */
+  sessions(query: SessionAnalyticsQuery): Promise<SessionAnalytics> {
+    return callApi(AnalyticsErrors.FETCH_FAILED, async (api) =>
+      toSessionAnalytics(await api.body(heyApiSdk.findSessionAnalytics({ query }))),
+    );
+  }
+
+  /** The Bots tab: what the bots did over a range of the reader's days. */
+  bots(query: BotAnalyticsQuery): Promise<BotAnalytics> {
+    return callApi(AnalyticsErrors.FETCH_FAILED, async (api) =>
+      toBotAnalytics(await api.body(heyApiSdk.findBotAnalytics({ query }))),
+    );
   }
 }

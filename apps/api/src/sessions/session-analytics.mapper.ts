@@ -1,11 +1,15 @@
+import type { SessionPlace } from '@oppenheimer/shared';
 import type { PlanLimitWindow } from '@oppenheimer/shared/protocol';
 import type {
   PlanLimitReading,
   SessionAttentionDay,
   SessionLabel,
   SessionTokenHour,
+  SessionToolDay,
   SessionToolTotal,
 } from './database/session-analytics.repository.port';
+import type { ActivityEvent, ActivitySession } from './domain/session-activity.policy';
+import type { SessionOrigin } from './domain/session-turn.policy';
 
 /**
  * The analytics aggregates' rows, as `SessionAnalyticsRepository` reads them.
@@ -49,6 +53,17 @@ export class SessionAnalyticsMapper {
     };
   }
 
+  static toToolDay(row: unknown): SessionToolDay {
+    const r = record(row);
+    return {
+      projectId: String(r.projectId),
+      day: String(r.day),
+      tool: String(r.tool),
+      calls: count(r.calls),
+      errors: r.errors === null || r.errors === undefined ? null : count(r.errors),
+    };
+  }
+
   static toPlanReading(row: unknown): PlanLimitReading {
     const r = record(row);
     return {
@@ -64,6 +79,35 @@ export class SessionAnalyticsMapper {
   static toBounds(row: unknown): { start: number; end: number } {
     const r = record(row);
     return { start: instant(r.start), end: instant(r.end) };
+  }
+
+  /** A session as the activity read lists it, its log still to be attached. */
+  static toActivitySession(row: unknown): ActivitySession {
+    const r = record(row);
+    return {
+      sessionId: String(r.sessionId),
+      projectId: String(r.projectId),
+      hostId: typeof r.hostId === 'string' ? r.hostId : null,
+      agent: String(r.agent),
+      place: String(r.place) as SessionPlace,
+      origin: String(r.origin) as SessionOrigin,
+      createdAt: instant(r.createdAt),
+      endedAt: r.endedAt === null || r.endedAt === undefined ? null : instant(r.endedAt),
+      events: [],
+    };
+  }
+
+  static toActivityEvent(row: unknown): { sessionId: string; event: ActivityEvent } {
+    const r = record(row);
+    return {
+      sessionId: String(r.sessionId),
+      event: {
+        kind: String(r.kind),
+        at: instant(r.occurredAt),
+        state: typeof r.state === 'string' ? r.state : null,
+        pull: typeof r.pull === 'string' ? r.pull : null,
+      },
+    };
   }
 
   static toLabel(row: unknown): SessionLabel {

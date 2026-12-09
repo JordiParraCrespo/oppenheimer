@@ -214,7 +214,9 @@ hierarchy, motion and decoration rules:
 - **No edge stripe** (`border-l-4` and the like in an accent or status
   colour, a coloured `::before` strip) unless the colour is the row's state.
 - **No gradient** between two hues, no gradient text (`bg-clip-text`), no
-  glow shadow.
+  glow shadow. The one exception is `KeepsakeCard` (the `keepsake` utility),
+  the covers of a bot's soul and memory, which the user asked for; it is not
+  a pattern to reuse elsewhere.
 
 ## The design-system linter enforces the two rules above
 

@@ -1,14 +1,14 @@
 import { BarList, Panel } from '@oppenheimer/design-system-web';
 import type { Analytics } from '@oppenheimer/frontend-consumer';
 import { useTranslation } from 'react-i18next';
-import { shareOf, toolNameOf } from '../lib/analytics-view';
+import { shareOf, toolLabelOf } from '../lib/analytics-view';
 
 /** How many rows each list shows: the rest are the long tail of a range. */
 const ROWS = 8;
 
 /**
- * Which tools the agents called, with how many failed and the calls in the
- * range before.
+ * Which tools the agents and the bots called, with how many failed and the
+ * calls in the range before; a bot's tool says it is a bot's.
  */
 export function AnalyticsTools({ data }: { data: Analytics }) {
   const { t } = useTranslation();
@@ -19,17 +19,8 @@ export function AnalyticsTools({ data }: { data: Analytics }) {
       {data.tools.length ? (
         <BarList
           rows={data.tools.slice(0, ROWS).map((row) => ({
-            key: row.tool,
-            label: (
-              <span title={row.tool}>
-                {row.server
-                  ? t('analytics.tools.server', {
-                      tool: toolNameOf(row.tool),
-                      server: row.server,
-                    })
-                  : row.tool}
-              </span>
-            ),
+            key: `${row.source}:${row.tool}`,
+            label: <span title={row.tool}>{toolLabelOf(row, t)}</span>,
             value: row.calls,
             share: shareOf(row.calls, peakCalls),
             previous: row.previousCalls ?? undefined,

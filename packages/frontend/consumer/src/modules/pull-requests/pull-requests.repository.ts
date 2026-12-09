@@ -149,6 +149,45 @@ function toAnalytics(dto: PullRequestAnalyticsResponseDto): PullRequestAnalytics
       value: row.value,
       medianHours: row.medianHours ?? null,
     })),
+    project: dto.project ?? null,
+    ci: {
+      diagnosed: dto.ci.diagnosed,
+      flaky: dto.ci.flaky,
+      flakyShare: dto.ci.flakyShare ?? null,
+      checks: dto.ci.checks,
+      checkCount: dto.ci.checkCount,
+      relations: dto.ci.relations,
+      latest: dto.ci.latest.map((finding) => ({
+        installationId: sourceOf(finding.installationId),
+        githubRepoId: finding.githubRepoId,
+        number: finding.number,
+        repository: finding.repository,
+        check: finding.check,
+        rootCause: finding.rootCause,
+        flake: finding.flake,
+        relation: finding.relation,
+        createdAt: finding.createdAt,
+      })),
+    },
+    agentFunnel: { ...dto.agentFunnel, mergedShare: dto.agentFunnel.mergedShare ?? null },
+    reviewSessions: {
+      started: dto.reviewSessions.started,
+      finished: dto.reviewSessions.finished,
+      open: dto.reviewSessions.open,
+      medianHours: dto.reviewSessions.medianHours ?? null,
+      p75Hours: dto.reviewSessions.p75Hours ?? null,
+      complete: dto.reviewSessions.complete,
+      latest: dto.reviewSessions.latest.map((review) => ({
+        sessionId: review.sessionId,
+        installationId: review.installationId,
+        githubRepoId: review.githubRepoId,
+        number: review.number,
+        repository: review.repository,
+        title: review.title,
+        createdAt: review.createdAt,
+        hours: review.hours ?? null,
+      })),
+    },
   };
 }
 
@@ -319,10 +358,14 @@ export class PullRequestsRepository {
     });
   }
 
-  analytics(range: PullRequestAnalyticsRange, timeZone: string): Promise<PullRequestAnalytics> {
+  analytics(
+    range: PullRequestAnalyticsRange,
+    timeZone: string,
+    projectId?: string,
+  ): Promise<PullRequestAnalytics> {
     return callApi(PullRequestsErrors.FETCH_ANALYTICS_FAILED, async (api) => {
       const data = await api.body(
-        heyApiSdk.findPullRequestAnalytics({ query: { range, timeZone } }),
+        heyApiSdk.findPullRequestAnalytics({ query: { range, timeZone, projectId } }),
       );
       return toAnalytics(data);
     });

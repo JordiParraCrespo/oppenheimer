@@ -1,11 +1,12 @@
 'use client';
 
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
-import { CircleCheckIcon, AlarmClockIcon, XIcon } from 'lucide-react';
+import { XIcon } from 'lucide-react';
 import type * as React from 'react';
 
 import { KIND_TONE, TONE_WASH, toneClass } from '../internal/calendar-tone';
 import { dateFormat, dateOf, type IsoDate, type MonthDay } from '../internal/month';
+import { EntryGlyph } from '../internal/entry-glyph';
 import { DayNumber, MonthGrid } from '../internal/month-grid';
 import { cn } from '../lib/utils';
 import { useDraggable, useDroppable } from './drag';
@@ -108,10 +109,7 @@ function CalendarEntry({
         aria-hidden
         className={cn('absolute inset-y-1 left-1 w-[3px] rounded-pill', free ? 'bg-(--tone)/45' : 'bg-(--tone)')}
       />
-      {entry.kind === 'task' ? (
-        <CircleCheckIcon aria-hidden className={cn('size-3 shrink-0', entry.done ? 'text-success' : 'text-(--tone)')} />
-      ) : null}
-      {entry.kind === 'automation' ? <AlarmClockIcon aria-hidden className="size-[11px] shrink-0 text-(--tone)" /> : null}
+      <EntryGlyph kind={entry.kind} done={entry.done} />
       {entry.time ? (
         <span className={cn('figures shrink-0 text-micro text-fg-muted', !full && '@max-[110px]/day:hidden')}>
           {entry.time}

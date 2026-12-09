@@ -1,4 +1,10 @@
-export { useSuspenseAnalytics } from './analytics.queries';
+export {
+  useSuspenseAnalytics,
+  useSuspenseBotAnalytics,
+  useSuspenseLimitAnalytics,
+  useSuspenseSessionAnalytics,
+  useSuspenseToolAnalytics,
+} from './analytics.queries';
 export {
   useArtifacts,
   useDeleteArtifact,
@@ -151,6 +157,7 @@ export {
   useSuspenseBot,
   useSuspenseBotAndHosts,
   useSuspenseBotDocuments,
+  useSuspenseBotDocumentsAndMemory,
   useSuspenseBotMemory,
   useSuspenseBotRevisions,
   useSuspenseBotsAndGroups,
@@ -400,6 +407,7 @@ export {
   useSuspensePlanStats,
   useSuspenseStartSession,
   useSuspenseTaskBoard,
+  useSuspenseWorkAnalytics,
   useTasks,
   useTriageTask,
   useUnlinkTaskSession,

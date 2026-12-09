@@ -147,6 +147,7 @@ import {
   BOT_FOLLOW_UP_REPOSITORY,
   BOT_FORM_REPOSITORY,
   BOT_GOAL_REPOSITORY,
+  BOT_LEDGER_READER,
   BOT_LOOP_REPOSITORY,
   BOT_MEMORY_DREAM_REPOSITORY,
   BOT_MESSAGE_REPOSITORY,
@@ -157,6 +158,7 @@ import {
   BOT_STALL_CHECKS,
   BOT_STREAM,
   BOT_SUBSCRIPTION_REPOSITORY,
+  BOT_TOOL_CATALOG,
   BOT_TOOL_PERMISSION_REPOSITORY,
   BOT_TURN_REPOSITORY,
   BOT_USAGE_REPOSITORY,
@@ -241,12 +243,15 @@ import { BotConversationOrmEntity } from './database/bot-conversation.orm-entity
 import { BotConversationRepository } from './database/bot-conversation.repository';
 import { BotConversationSummaryOrmEntity } from './database/bot-conversation-summary.orm-entity';
 import { BotConversationSummaryRepository } from './database/bot-conversation-summary.repository';
+import { BotDecisionOrmEntity } from './database/bot-decision.orm-entity';
 import { BotFollowUpOrmEntity } from './database/bot-follow-up.orm-entity';
 import { BotFollowUpRepository } from './database/bot-follow-up.repository';
 import { BotFormOrmEntity } from './database/bot-form.orm-entity';
 import { BotFormRepository } from './database/bot-form.repository';
 import { BotGoalOrmEntity } from './database/bot-goal.orm-entity';
 import { BotGoalRepository } from './database/bot-goal.repository';
+import { BotGoalEndOrmEntity } from './database/bot-goal-end.orm-entity';
+import { BotLedgerRepository } from './database/bot-ledger.repository';
 import { BotLoopOrmEntity } from './database/bot-loop.orm-entity';
 import { BotLoopRepository } from './database/bot-loop.repository';
 import { BotMemoryDreamOrmEntity } from './database/bot-memory-dream.orm-entity';
@@ -264,8 +269,11 @@ import { BotSubscriptionOrmEntity } from './database/bot-subscription.orm-entity
 import { BotSubscriptionRepository } from './database/bot-subscription.repository';
 import { BotToolPermissionOrmEntity } from './database/bot-tool-permission.orm-entity';
 import { BotToolPermissionRepository } from './database/bot-tool-permission.repository';
+import { BotToolUsageOrmEntity } from './database/bot-tool-usage.orm-entity';
 import { BotTurnOrmEntity } from './database/bot-turn.orm-entity';
 import { BotTurnRepository } from './database/bot-turn.repository';
+import { BotTurnTimeOrmEntity } from './database/bot-turn-time.orm-entity';
+import { BotUsageOrmEntity } from './database/bot-usage.orm-entity';
 import { BotUsageRepository } from './database/bot-usage.repository';
 import { PlacesUsageOrmEntity } from './database/places-usage.orm-entity';
 import { PlacesUsageRepository } from './database/places-usage.repository';
@@ -484,6 +492,11 @@ const queryHandlers: Provider[] = [
       BotFollowUpOrmEntity,
       BotLoopOrmEntity,
       BotModelCallOrmEntity,
+      BotUsageOrmEntity,
+      BotToolUsageOrmEntity,
+      BotTurnTimeOrmEntity,
+      BotDecisionOrmEntity,
+      BotGoalEndOrmEntity,
       PlacesUsageOrmEntity,
       BotToolPermissionOrmEntity,
       BotPermissionRuleOrmEntity,
@@ -677,6 +690,8 @@ const queryHandlers: Provider[] = [
     { provide: BOT_GOAL_REPOSITORY, useClass: BotGoalRepository },
     { provide: BOT_LOOP_REPOSITORY, useClass: BotLoopRepository },
     { provide: BOT_USAGE_REPOSITORY, useClass: BotUsageRepository },
+    { provide: BOT_LEDGER_READER, useClass: BotLedgerRepository },
+    { provide: BOT_TOOL_CATALOG, useExisting: BotToolboxFactory },
     { provide: BOT_TOOL_PERMISSION_REPOSITORY, useClass: BotToolPermissionRepository },
     { provide: BOT_PERMISSION_RULE_REPOSITORY, useClass: BotPermissionRuleRepository },
     { provide: BOT_ATTACHMENT_FILES, useClass: StorageBotAttachmentFilesAdapter },
@@ -688,5 +703,7 @@ const queryHandlers: Provider[] = [
     ...createMetricsProvider(BotEngineMetrics),
     { provide: BOT_ENGINE, useClass: MeteredBotEngine },
   ],
+  // For Analytics: the bots' ledger, read over a range, and which tools a person can allow.
+  exports: [BOT_LEDGER_READER, BOT_TOOL_CATALOG],
 })
 export class BotsChatModule {}

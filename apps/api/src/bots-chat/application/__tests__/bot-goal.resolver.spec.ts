@@ -77,7 +77,8 @@ describe('BotGoalResolver', () => {
     const { goals, turns, stream, waiting, resolver } = setup();
     expect(await resolver.end(goal, { activity: 'cleared', reason: null }, 'c-1')).toBe(true);
 
-    expect(goals.end.mock.calls[0][1]?.event).toMatchObject({ kind: 'goal', activity: 'cleared' });
+    expect(goals.end.mock.calls[0][1]).toBe('cleared');
+    expect(goals.end.mock.calls[0][2]?.event).toMatchObject({ kind: 'goal', activity: 'cleared' });
     expect(turns.findQueuedBySourcePrefix).toHaveBeenCalledWith(
       'org-1',
       'bot-1',
@@ -92,10 +93,11 @@ describe('BotGoalResolver', () => {
     });
   });
 
-  it('writes no line when the call that ended it is the record, and still cancels what waits', async () => {
+  it('writes no line when the call that ended it is the record, keeps it as met, and still cancels what waits', async () => {
     const { goals, turns, resolver } = setup();
     await resolver.end(open(), null, null);
-    expect(goals.end.mock.calls[0][1]).toBeNull();
+    expect(goals.end.mock.calls[0][1]).toBe('met');
+    expect(goals.end.mock.calls[0][2]).toBeNull();
     expect(turns.finish).toHaveBeenCalled();
   });
 

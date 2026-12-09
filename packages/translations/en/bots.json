@@ -588,7 +588,16 @@
       "failed": "Could not save the bot.",
       "showsIn": "Shows in",
       "showsInHint": "Sidebars that list it, beside Employees",
-      "showsInFailed": "Could not save where the bot shows."
+      "showsInFailed": "Could not save where the bot shows.",
+      "keepsakes": {
+        "soul": "Soul",
+        "memory": "Memory",
+        "soulCaption": "Who it is",
+        "memoryCaption_one": "{{count}} fact",
+        "memoryCaption_other": "{{count}} facts",
+        "blank": "Nothing yet",
+        "loadFailed": "Could not load the soul and memory."
+      }
     },
     "instructions": {
       "title": "Instructions",

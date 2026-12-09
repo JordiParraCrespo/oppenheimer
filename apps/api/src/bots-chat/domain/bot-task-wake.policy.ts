@@ -2,6 +2,7 @@ import {
   BOT_TASK_WAKE_EVENTS,
   type BotPlanWatchScope,
   type BotTaskEvent,
+  type BotTaskWakeEvent,
   type PlanTaskEventKind,
   type TaskStatus,
 } from '@oppenheimer/shared';
@@ -45,7 +46,7 @@ export interface TaskActivityFields {
   /** The domain event's id: one turn per change, however often it is delivered. */
   eventId: string;
   taskId: string;
-  kind: PlanTaskEventKind;
+  kind: BotTaskWakeEvent;
   projectId: string;
   milestoneId: string | null;
   title: string;

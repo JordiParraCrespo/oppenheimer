@@ -974,7 +974,8 @@
       },
       "otherModels": "Other models",
       "headlessOnly": "headless turns",
-      "measuredHeadless": "Measured on headless turns"
+      "measuredHeadless": "Measured on headless turns",
+      "openWork": "Open in Analytics"
     },
     "unassigned": "Unassigned",
     "selection": {
@@ -2516,7 +2517,16 @@
         "failed": "Could not save the bot.",
         "showsIn": "Shows in",
         "showsInHint": "Sidebars that list it, beside Employees",
-        "showsInFailed": "Could not save where the bot shows."
+        "showsInFailed": "Could not save where the bot shows.",
+        "keepsakes": {
+          "soul": "Soul",
+          "memory": "Memory",
+          "soulCaption": "Who it is",
+          "memoryCaption_one": "{{count}} fact",
+          "memoryCaption_other": "{{count}} facts",
+          "blank": "Nothing yet",
+          "loadFailed": "Could not load the soul and memory."
+        }
       },
       "instructions": {
         "title": "Instructions",
@@ -3675,7 +3685,72 @@
         "quarter": "Counted from the most recently closed pull requests: more closed in these 90 days than one read takes."
       },
       "weekOf": "Week of {{date}}",
-      "hoverWeek": "Hover a week"
+      "hoverWeek": "Hover a week",
+      "ci": {
+        "title": "CI failures diagnosed",
+        "meta": "Looked into by you or a bot, not every red run",
+        "diagnosed": "Failures diagnosed",
+        "checks_one": "on {{count}} check",
+        "checks_other": "across {{count}} checks",
+        "checks_many": "across {{count}} checks",
+        "noneDiagnosed": "None in this period",
+        "flaky": "Diagnosed as flaky",
+        "flakyOf": "{{flaky}} of {{diagnosed}} diagnosed",
+        "flakyUnmeasured": "Nothing diagnosed to measure",
+        "byCheck": "By check",
+        "checkFlaky_one": "{{count}} flaky",
+        "checkFlaky_other": "{{count}} flaky",
+        "checkFlaky_many": "{{count}} flaky",
+        "moreChecks_one": "And {{count}} more check",
+        "moreChecks_other": "And {{count}} more checks",
+        "moreChecks_many": "And {{count}} more checks",
+        "relations": "Cause",
+        "relationsWord": "Diagnosed",
+        "relation": {
+          "this_change": "The change itself",
+          "unrelated": "Unrelated to the change",
+          "unclear": "Unclear"
+        },
+        "flake": {
+          "flake": "Flaky",
+          "real": "Real failure",
+          "unsure": "Not sure if flaky"
+        },
+        "latest": "Latest diagnoses",
+        "empty": "No failing check was diagnosed in this period. A diagnosis is kept when you or a bot looks into why a check failed on a pull request."
+      },
+      "funnel": {
+        "title": "Pull requests your sessions followed",
+        "meta": "Asked to follow by an agent",
+        "followed": "Followed by sessions",
+        "followedOutcome": "{{merged}} merged · {{closed}} closed unmerged",
+        "noneFollowed": "No session followed one in this period",
+        "merged": "Merged",
+        "mergedOf": "of {{count}} followed",
+        "mergedAtLeast": "at least, of {{count}} followed",
+        "mergedUnmeasured": "Nothing followed to measure",
+        "notClosed_one": "{{count}} is still open or was not among the closed pull requests read.",
+        "notClosed_other": "{{count}} are still open or were not among the closed pull requests read.",
+        "notClosed_many": "{{count}} are still open or were not among the closed pull requests read."
+      },
+      "reviews": {
+        "title": "Review sessions",
+        "meta": "From start to the session's first stop",
+        "started": "Reviewed in a session",
+        "stillOpen_one": "{{count}} still open",
+        "stillOpen_other": "{{count}} still open",
+        "stillOpen_many": "{{count}} still open",
+        "allStopped": "All stopped or closed",
+        "noneStarted": "None started in this period",
+        "median": "Median review time",
+        "p75": "p75 {{hours}}",
+        "noneStopped": "No review has stopped yet",
+        "noneToMeasure": "Nothing reviewed to measure",
+        "latest": "Latest review sessions",
+        "open": "Still open",
+        "capped": "Counted from the {{count}} newest review sessions.",
+        "empty": "No pull request was reviewed in a session in this period. Start one from a pull request's Chat tab."
+      }
     },
     "reviewSession": {
       "start": "Start review session",
@@ -4042,7 +4117,9 @@
       "eventsFailed": "Couldn’t load your events.",
       "googleFailed": "Couldn’t read Google Calendar.",
       "moveFailed": "Couldn’t move that to another day.",
-      "allDay": "All day"
+      "allDay": "All day",
+      "tasksFailed": "Couldn’t load your tasks.",
+      "runsFailed": "Couldn’t load your automation runs."
     },
     "event": {
       "newTitle": "New event",
@@ -4098,6 +4175,15 @@
       "readOnly": "Read-only here: change it in Google Calendar.",
       "join": "Join meeting",
       "open": "Open in Google Calendar"
+    },
+    "rail": {
+      "label": "Coming up",
+      "upNext": "Up next",
+      "nothing": "Nothing in the next two weeks.",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month"
     }
   },
   "hosts": {
@@ -4573,8 +4659,11 @@
     "title": "Analytics",
     "tabs": {
       "label": "Analytics sections",
+      "work": "Work",
+      "sessions": "Sessions",
       "ai": "AI",
-      "github": "GitHub"
+      "github": "GitHub",
+      "bots": "Bots"
     },
     "rangeLabel": "Range",
     "ranges": {
@@ -4672,6 +4761,494 @@
       "busiest": "busiest hour",
       "none": "No messages in this range.",
       "label": "Messages by hour of the day; the busiest is {{hour}}"
+    },
+    "sessions": {
+      "loadFailed": "Could not load the sessions' numbers.",
+      "periodNote": "Agents' time comes from the states they report.",
+      "truncated": "More than {{count}} sessions were active in this range. These numbers count the {{count}} most recently active.",
+      "notMeasured": "Not reported",
+      "empty": {
+        "title": "No sessions in this range",
+        "description": "Sessions you start, and those automations, reviews and bots start, show up here. Pick a longer range to see earlier work."
+      },
+      "emptyProject": {
+        "title": "No sessions in this project in this range",
+        "description": "Clear the project filter to see the whole workspace, or pick a longer range."
+      },
+      "cards": {
+        "started": "Sessions started",
+        "startedDetail_one": "{{count}} active in the range",
+        "startedDetail_other": "{{count}} active in the range",
+        "working": "Agent working time",
+        "waited": "Waited on you",
+        "measuredDetail": "{{measured}} of {{count}} sessions reported their state",
+        "notMeasuredDetail": "No agent reported its state",
+        "answer": "Median answer time",
+        "answerDetail_one": "p75 {{value}}, {{count}} answer",
+        "answerDetail_other": "p75 {{value}}, {{count}} answers",
+        "noAnswers": "No answers yet",
+        "noAnswersDetail": "Counted when a blocked agent works again",
+        "failedStarts": "Failed starts",
+        "restarts": "Restarts",
+        "perTask": "Sessions per task",
+        "perTaskDetail_one": "Over {{count}} task",
+        "perTaskDetail_other": "Over {{count}} tasks",
+        "perTaskNone": "No task",
+        "perTaskNoneDetail": "No session here belongs to a task",
+        "pulls": "Pull requests followed",
+        "pullsDetail": "Pushed branches are not reported yet"
+      },
+      "time": {
+        "title": "Agent time",
+        "working": "Working",
+        "blocked": "Waiting on you",
+        "idle": "Idle"
+      },
+      "waiting": {
+        "title": "Waiting on you",
+        "median": "Median",
+        "p75": "p75",
+        "slowest": "Slowest around {{hour}}: median {{value}} over {{count}} answers",
+        "slowestNone": "Too few answers yet to name your slowest hour",
+        "note": "From an agent becoming blocked to it working again. Your own prompts are not counted: the log does not record them.",
+        "none": "No answer"
+      },
+      "starts": {
+        "title": "Starts",
+        "person": "You",
+        "automation": "Automations",
+        "review": "Reviews",
+        "bot": "Bots",
+        "failed": "Failed",
+        "perDay": "Per day",
+        "perWeek": "Per week",
+        "weekOf": "Week of {{date}}",
+        "agentDetail": "{{started}} started, {{failed}} failed"
+      },
+      "places": {
+        "title": "Where they run",
+        "worktree": "Worktree",
+        "folder": "Folder",
+        "cloud": "Cloud",
+        "hosts": "Hosts",
+        "unknownHost": "Host not found",
+        "hostDetail_one": "{{count}} session, {{working}} working",
+        "hostDetail_other": "{{count}} sessions, {{working}} working",
+        "note": "Host uptime is not measured yet."
+      },
+      "breakdown": {
+        "label": "Group by",
+        "sessions": "Sessions",
+        "tasks": "Tasks",
+        "projects": "Projects",
+        "detail": "{{working}} working · {{duration}} open · {{attended}} yours · {{cost}}",
+        "restarts_one": "{{count}} restart",
+        "restarts_other": "{{count}} restarts",
+        "pulls_one": "{{count}} pull request",
+        "pulls_other": "{{count}} pull requests",
+        "sessionCount_one": "{{count}} session",
+        "sessionCount_other": "{{count}} sessions",
+        "notMeasured": "not reported",
+        "noCost": "no cost reported",
+        "noTasks": "No session in this range belongs to a task.",
+        "unnamedSession": "Unnamed session",
+        "unnamedProject": "Project not found"
+      }
+    },
+    "project": {
+      "label": "Project",
+      "all": "All projects",
+      "none": "No project",
+      "loading": "Loading projects…",
+      "picked": "Picked project",
+      "loadFailed": "Projects could not be loaded",
+      "in": "In {{name}}",
+      "inNone": "With no project",
+      "emptyTitle": "Nothing measured in this project in this range",
+      "emptyDescription": "Only this project's sessions count here. Pick All projects or a longer range to see more.",
+      "noRepositoriesTitle": "This project has no repositories",
+      "noRepositoriesDescription": "Pull requests count by repository. Add one to the project to see its pull requests here.",
+      "openProject": "Open the project",
+      "notWatchedTitle": "You watch none of this project's repositories",
+      "notWatchedDescription_other": "Only watched repositories are read. Watch one of this project's {{count}} repositories to see its pull requests here.",
+      "notWatchedDescription_one": "Only watched repositories are read. Watch this project's repository to see its pull requests here.",
+      "watchRepositories": "Choose watched repositories",
+      "notFoundTitle": "Project not found",
+      "notFoundDescription": "It may have been archived or deleted, or the link is from another workspace.",
+      "showAll": "Show all projects"
+    },
+    "work": {
+      "loadFailed": "Could not load the work analytics. Reload the page to try again.",
+      "period": "{{from}} to {{to}}",
+      "capped": "More than {{count}} tasks moved in these days. The figures count the first {{count}}.",
+      "empty": {
+        "title": "No task moved in these days",
+        "description": "Tasks you create, move, plan and finish on Plan show here. Pick a longer range to see earlier work.",
+        "projectDescription": "No task in this project moved in these days. Pick a longer range or show every project.",
+        "allProjects": "Show every project",
+        "openPlan": "Open Plan"
+      },
+      "tiles": {
+        "completed": "Completed",
+        "created": "Created",
+        "cycleTime": "Median cycle time",
+        "cycleP75": "p75 {{value}}, from creation to done",
+        "cycleNone": "No task completed",
+        "reopened": "Reopened",
+        "blockedNow": "Blocked now",
+        "onTime": "On time",
+        "onTimeOf": "of {{count}} with a due date",
+        "onTimeNone": "No completed task had a due date",
+        "doneByAgents": "Done by agents",
+        "doneByAgentsShare": "{{share}}% of completed",
+        "costPerCompleted": "Cost per completed task",
+        "costDetail": "At API prices, its sessions in these days",
+        "costReason": {
+          "none_completed": "Nothing completed",
+          "not_measured": "Not reported",
+          "no_price": "No price"
+        },
+        "costReasonDetail": {
+          "none_completed": "No task was completed in these days",
+          "not_measured": "No session on a completed task reported tokens",
+          "no_price": "None of their models has a price"
+        }
+      },
+      "throughput": {
+        "title": "Throughput",
+        "perDay": "Per day",
+        "perWeek": "Per week",
+        "created": "Created",
+        "byYou": "Completed by you",
+        "byAgents": "Completed by agents",
+        "weekOf": "Week of {{date}}"
+      },
+      "stages": {
+        "title": "Where tasks wait",
+        "meta": "Median time in each column, by the week a task left it",
+        "todo": "To do",
+        "doing": "Doing",
+        "review": "Review",
+        "none": "No task left a column in these days. A task counts here once it moves on."
+      },
+      "milestones": {
+        "title": "Milestones",
+        "meta": "Projected at the last four weeks' pace",
+        "none": "No open milestone with tasks left.",
+        "progress": "{{done}} of {{total}}",
+        "late": "Late",
+        "projected": "Done by {{date}}",
+        "target": "target {{date}}",
+        "noTarget": "no target",
+        "noPace": "Nothing completed in the last four weeks",
+        "truncated": "Showing the first {{count}}, late ones first."
+      },
+      "todo": {
+        "title": "The To do list",
+        "planned": "Planned for the day",
+        "done": "Done that day",
+        "measuredFrom": "Measured from {{date}}",
+        "notMeasured": "Not measured yet. It counts from the first time a task is put on a day."
+      },
+      "table": {
+        "label": "Group by",
+        "projects": "Projects",
+        "milestones": "Milestones",
+        "completed_one": "{{count}} completed",
+        "completed_other": "{{count}} completed",
+        "detail": "Median {{cycle}} · {{reopened}} reopened · {{slipped}} slipped · {{attended}} attended · {{cost}}",
+        "perCompleted": "{{cost}} a task",
+        "noCost": "no cost reported",
+        "noCycle": "none completed",
+        "unnamedProject": "Project not found",
+        "deletedMilestone": "Deleted milestone",
+        "noProjects": "No project moved in these days.",
+        "noMilestones": "No milestone moved in these days."
+      }
+    },
+    "bots": {
+      "loadFailed": "Could not load the bots' numbers.",
+      "periodNote": "Counted from the bots' ledger, which clearing a chat leaves whole.",
+      "noBots": {
+        "title": "No bots yet",
+        "description": "A bot works for you on its own: it answers on Telegram, WhatsApp or Slack, runs routines while you are away and keeps goals going. What it does, what it costs and how often it needs you shows up here.",
+        "create": "New bot",
+        "creating": "Creating…",
+        "createFailed": "Could not create the bot. Try again."
+      },
+      "empty": {
+        "title": "Nothing from your bots in this range",
+        "description": "No bot turn ended, no card was asked and no automation ran. Pick a longer range to see earlier work."
+      },
+      "cards": {
+        "turns": "Turns",
+        "turnsDetail": "{{cancelled}} cancelled, {{failed}} failed",
+        "endedWell": "Ended well",
+        "endedWellDetail_one": "Completed, of {{count}} turn that ended",
+        "endedWellDetail_other": "Completed, of {{count}} turns that ended",
+        "endedWellNone": "No turn ended",
+        "cost": "Cost at API prices",
+        "costDetail": "{{tokens}} tokens",
+        "costUnpricedDetail": "{{tokens}} tokens, {{unpriced}} with no price",
+        "noPrice": "No price",
+        "approvals": "Approvals asked",
+        "approvalsDetail": "{{approved}} approved, {{questions}} questions and forms",
+        "decide": "Median time to decide",
+        "decideDetail_one": "p75 {{value}}, {{count}} card decided",
+        "decideDetail_other": "p75 {{value}}, {{count}} cards decided",
+        "decideNone": "Nothing decided",
+        "decideNoneDetail": "Counted when you answer a card",
+        "goals": "Goals met",
+        "goalsDetail_one": "Of {{count}} goal that ended",
+        "goalsDetail_other": "Of {{count}} goals that ended",
+        "goalsNone": "No goal ended",
+        "runs": "Automation runs",
+        "runsDetail": "{{skipped}} skipped, {{failed}} failed",
+        "artifacts": "Artifacts made",
+        "artifactsDetail": "Still kept; deleted ones are not counted"
+      },
+      "woke": {
+        "title": "Why bots woke",
+        "note": "Everything but your messages, decisions and channels ran without you asking in the moment.",
+        "origins": {
+          "message": "Your message",
+          "approval": "Your decision",
+          "question": "Your answer",
+          "routine": "Routine",
+          "subscription": "Subscription",
+          "goal": "Goal",
+          "loop": "Loop",
+          "telegram": "Telegram",
+          "whatsapp": "WhatsApp",
+          "slack": "Slack",
+          "github": "GitHub",
+          "check_back": "Check back"
+        },
+        "none": "No bot turn ended in this range."
+      },
+      "endings": {
+        "title": "How turns end",
+        "completed": "Completed",
+        "cancelled": "Cancelled",
+        "failedAs": "Failed: {{reason}}",
+        "turns_one": "{{count}} turn",
+        "turns_other": "{{count}} turns",
+        "reasons": {
+          "rate_limit": "rate limit",
+          "usage_limit": "usage limit",
+          "credential": "credential",
+          "refused": "refused",
+          "unavailable": "provider unavailable",
+          "context": "context full",
+          "time_limit": "time limit",
+          "step_limit": "step limit",
+          "stalled": "stalled",
+          "loop": "loop",
+          "interrupted": "interrupted",
+          "storage": "could not save",
+          "other": "other"
+        },
+        "fixes": {
+          "rate_limit": "The provider said not now. It passes; send it again later.",
+          "usage_limit": "The account is out of quota or credit. Top it up or wait for the plan to reset.",
+          "credential": "The key or sign-in was refused. Reconnect the account in the bot's settings.",
+          "refused": "The provider refused the request. Reword it or pick another model.",
+          "unavailable": "The provider was down or overloaded. It passes; send it again.",
+          "context": "The conversation outgrew the model's window. Clear the chat or send less at once.",
+          "time_limit": "The turn ran past its time. Older turns had a bound; new ones do not.",
+          "step_limit": "The turn ran past its model round trips. Older turns had a bound; new ones do not.",
+          "stalled": "The model went quiet while no tool ran. It usually passes; send it again.",
+          "loop": "The bot kept making calls that changed nothing. Narrow what you asked.",
+          "interrupted": "The worker running it stopped. Send it again.",
+          "storage": "We could not save what the turn did. Send it again.",
+          "other": "No known cause. The turn's own line in the chat says more."
+        },
+        "none": "No bot turn ended in this range."
+      },
+      "waiting": {
+        "title": "Waiting on you",
+        "meta": "Median {{median}}, p75 {{p75}}",
+        "asked_one": "{{count}} asked",
+        "asked_other": "{{count}} asked",
+        "detail": "{{approved}} approved · median {{median}}, p75 {{p75}}",
+        "answeredDetail": "{{decided}} answered · median {{median}}, p75 {{p75}}",
+        "detailUndecided": "{{approved}} approved · none decided by you",
+        "answeredUndecided": "{{decided}} answered · none decided by you",
+        "notDecided": "not decided",
+        "unnamedBot": "Bot not found",
+        "candidate": "Approved every time: a candidate for auto.",
+        "permissions": "Open its permissions",
+        "none": "No bot asked you anything in this range."
+      },
+      "runs": {
+        "title": "Automations",
+        "dispatched": "Dispatched",
+        "skipped": "Skipped",
+        "failed": "Failed",
+        "note": "Every automation's runs: those that wake a bot and those that start a session. Session runs also show on Sessions.",
+        "detail": "{{dispatched}} dispatched, {{skipped}} skipped, {{failed}} failed",
+        "botTarget": "Wakes a bot",
+        "sessionTarget": "Starts a session",
+        "deleted": "Deleted",
+        "none": "No automation ran in this range.",
+        "skips": {
+          "paused": "paused",
+          "deleted": "deleted",
+          "own_event": "our own event",
+          "own_session_event": "its own session's event",
+          "automation_rate_limited": "its hourly limit",
+          "workspace_rate_limited": "the workspace's hourly limit",
+          "overlapping": "a run still going",
+          "missed": "slot missed",
+          "not_launchable": "could not start",
+          "agent_unavailable": "agent not on the host",
+          "unattended": "owner away",
+          "idle": "nothing new",
+          "slack_access": "Slack access lost",
+          "expired": "too late to run"
+        },
+        "skipCount": "{{reason}} {{count}}"
+      },
+      "breakdown": {
+        "title": "By bot",
+        "turns_one": "{{count}} turn",
+        "turns_other": "{{count}} turns",
+        "detail": "{{endedWell}} ended well · {{tokens}} tokens · {{cost}} · {{tools}} tool calls · {{asked}} asked · median turn {{median}}, p75 {{p75}}",
+        "noEnded": "none ended",
+        "noCost": "no price",
+        "noTime": "not measured",
+        "unnamedBot": "Bot not found",
+        "none": "No bot spent anything in this range."
+      },
+      "weekOf": "Week of {{date}}"
+    },
+    "ai": {
+      "pages": {
+        "overview": "Overview",
+        "models": "Models",
+        "tools": "Tools",
+        "limits": "Limits"
+      },
+      "source": {
+        "sessions": "Sessions",
+        "bots": "Bots"
+      },
+      "split": "Sessions {{sessions}} · Bots {{bots}}",
+      "botsLeftOut": "Bots have no project: they are left out.",
+      "leftOut": "Left out",
+      "percent": "{{value}}%",
+      "botTool": "{{tool}} · bot",
+      "botMessages_one": "Bots: {{formatted}} message in their chats",
+      "botMessages_other": "Bots: {{formatted}} messages in their chats",
+      "bySource": {
+        "title": "Cost by source"
+      },
+      "efficiency": {
+        "title": "Efficiency",
+        "cacheHit": "Cache hit rate",
+        "cacheHitDetail": "Cache reads as a share of input",
+        "perMessage": "Tokens per message",
+        "perMessageDetail": "Input, cache and output per model response in sessions",
+        "botMessages": "Bot messages",
+        "botMessagesDetail": "Messages in the bots' chats. A different unit from a model response, so counted apart.",
+        "notMeasured": "Not measured"
+      },
+      "models": {
+        "loadFailed": "Could not load the models' numbers. Reload the page to try again.",
+        "emptyTitle": "No model reported tokens in this range",
+        "emptyDescription": "Claude Code, Codex and the bots report their tokens as they work. Pick a longer range to see more.",
+        "used": "Models used",
+        "top": "Most tokens",
+        "topDetail": "{{share}}% of the tokens",
+        "tokensTitle": "Tokens per model by day",
+        "costTitle": "Cost per model by day",
+        "costMeta": "At API prices",
+        "cacheTitle": "Cache hit rate by day",
+        "cacheMeta": "The three busiest models",
+        "tableTitle": "Every model",
+        "tableMeta": "Most tokens first",
+        "bots_one": "{{count}} bot",
+        "bots_other": "{{count}} bots",
+        "cacheHitRow": "{{value}}% cache hits"
+      },
+      "tools": {
+        "loadFailed": "Could not load the tools' numbers. Reload the page to try again.",
+        "emptyTitle": "No tool calls in this range",
+        "emptyDescription": "Tool calls count as the agents and the bots make them. Pick a longer range to see more.",
+        "failed": "Failed",
+        "failedRate": "{{rate}}% of calls",
+        "failedRateReported": "{{rate}}% of the {{calls}} calls reported",
+        "used": "Tools used",
+        "newTools": "New this range",
+        "against": "Against {{from}} to {{to}}",
+        "callsTitle": "Calls by day",
+        "callsTitleWeekly": "Calls by week",
+        "serversTitle": "MCP servers",
+        "serversMeta": "Agents' MCP tools. A bot's tools are its own.",
+        "serversNone": "No MCP tool was called in this range.",
+        "serverTools_one": "{{count}} tool",
+        "serverTools_other": "{{count}} tools",
+        "serverCalls": "{{calls}} calls · {{share}}%",
+        "grewTitle": "Grew or appeared",
+        "grewMeta": "Against the range before",
+        "grewNone": "No tool was called more than in the range before.",
+        "appeared": "New: not called in the range before",
+        "grewFrom": "From {{from}} to {{to}} calls",
+        "failuresTitle": "Failure rate by tool",
+        "failuresMeta_one": "Tools with {{count}} call or more and reported failures",
+        "failuresMeta_other": "Tools with {{count}} calls or more and reported failures",
+        "failuresNone": "No tool with enough calls reported a failure in this range.",
+        "failedOf": "{{errors}} of {{calls}} calls failed",
+        "tableTitle": "Every tool",
+        "failedUnknown": "Not reported",
+        "failedUnknownDetail": "The agents did not say which calls failed",
+        "weekOf": "Week of {{date}}"
+      },
+      "limits": {
+        "loadFailed": "Could not load the plan's limits. Reload the page to try again.",
+        "sessionsOnly": "Read from the sessions' agents. A bot's plan readings are not kept, so the bots are not in these numbers.",
+        "noProject": "A plan's limits are an account's, not a project's, so this page shows every account.",
+        "emptyTitle": "No plan limits reported in this range",
+        "emptyDescription": "Claude Code and Codex report their plan's windows while a session runs. Agents that do not report them leave this page empty.",
+        "weekUsed": "Weekly limit used",
+        "pace": "This week's pace",
+        "runsOut": "Runs out",
+        "windowsFull": "Weeks at 100%",
+        "asOf": "As of {{date}}",
+        "perDay": "{{points}} / day",
+        "paceDetail": "{{points}} points a day, {{value}}% by the reset on {{date}}",
+        "doesNotRunOut": "Does not run out at this pace",
+        "notThisWeek": "Not this week",
+        "runsOutDetail": "At this week's pace",
+        "ranOut": "Reached 100%",
+        "ranOutAt": "On {{date}}",
+        "fullOf": "{{full}} of {{windows}}",
+        "fiveHourFull": "5-hour windows at 100%: {{full}} of {{windows}}",
+        "gap": {
+          "noReading": "No agent reported the weekly window",
+          "noReset": "The agent gives no reset time",
+          "windowEnded": "The week reset after the last reading",
+          "tooEarly": "The week began under an hour before the last reading",
+          "stale": "No reading since the week's pace ran past its run-out date"
+        },
+        "weeklyTitle": "Weekly window",
+        "fiveHourTitle": "5-hour window",
+        "curveMeta": "Percent used; each drop to 0 is a reset",
+        "windowNone": "No account reported this window in this range.",
+        "account": "{{agent}} on {{host}}",
+        "removedHost": "a removed host",
+        "resetsNone": "No reset in this range",
+        "resetsAt_one": "Reset on {{dates}}",
+        "resetsAt_other": "Reset {{count}} times: {{dates}}",
+        "resets_one": "Reset once",
+        "resets_other": "Reset {{count}} times",
+        "fullOfWindows_one": "{{full}} of {{count}} window reached 100%",
+        "fullOfWindows_other": "{{full}} of {{count}} windows reached 100%",
+        "measuredFrom": "Measured from {{date}}"
+      }
+    },
+    "kpi": {
+      "total": "total"
     }
   },
   "settings": {

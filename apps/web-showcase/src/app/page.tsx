@@ -25,6 +25,7 @@ import {
   FieldRow,
 } from '@oppenheimer/design-system-web/field';
 import { IconButton } from '@oppenheimer/design-system-web/icon-button';
+import { KeepsakeCard, KeepsakeCardGrid } from '@oppenheimer/design-system-web/keepsake-card';
 import { Input } from '@oppenheimer/design-system-web/input';
 import { Kbd } from '@oppenheimer/design-system-web/kbd';
 import { Link } from '@oppenheimer/design-system-web/link';
@@ -42,6 +43,8 @@ import {
   ArrowUpIcon,
   CheckIcon,
   CopyIcon,
+  HeartIcon,
+  MessageCircleIcon,
   MicIcon,
   PaperclipIcon,
   PlusIcon,
@@ -55,7 +58,7 @@ import {
   DropZoneTerminalDemo,
   TerminalHostLinkDemo,
 } from '../components/host-link-demos';
-import { AgendaCalendarDemo, DatePickerDemo, MonthCalendarDemo, TodoListDemo } from '../components/calendar-demos';
+import { AgendaCalendarDemo, CalendarRailDemo, DatePickerDemo, MonthCalendarDemo, TodoListDemo } from '../components/calendar-demos';
 import { DiffDemo } from '../components/diff-demos';
 import { ProjectCardsDemo } from '../components/project-demos';
 import { ArtifactCardsDemo } from '../components/artifact-demos';
@@ -71,6 +74,7 @@ import {
 } from '../components/plan-stats-demos';
 import { ShareSection } from '../components/share-demos';
 import { NumberStepperDemo, PillGroupDemo, SwitchDemo } from '../components/control-demos';
+import { KpiTileDemo } from '../components/kpi-tile-demos';
 import { PullRequestAnalyticsDemo } from '../components/pr-analytics-demos';
 import { PullRequestDescriptionDemo, PullRequestQueueDemo } from '../components/pull-request-demos';
 import { DragPrimitivesDemo } from '../components/drag-demos';
@@ -1408,13 +1412,24 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
         id="agenda"
         title="AgendaCalendar"
         meta="agenda-calendar.tsx"
-        desc="Plan's Day and Week: a column per day headed by its weekday and number (today filled, the head opens that day), an All day row, then 07:00 to 22:00 ruled every hour. A timed entry is a block from its time to its end; entries that overlap share the column side by side. A busy event sits on the control wash, a task on the card with a border and its check, an automation run and a free event on the card, muted; a done task fades and is struck. Today's column carries a line at now. Drag an event or a task onto another half hour or into All day: each half hour is a target whose id is <date>T<HH:MM>, the All day cell the bare date, and agendaSlot reads one back. Clicking an empty half hour is onAddSlot."
+        desc="Plan's Day and Week: a column per day headed by its weekday and number (today in the primary blue, the head opens that day; Saturday and Sunday on a quieter ground), an All day row, then 07:00 to 22:00 ruled every hour. A timed entry is a block from its time to its end; entries that overlap share the column side by side. A busy event sits on the control wash, a task on the card with a border and its check, an automation run and a free event on the card, muted; a done task fades and is struck. Today's column carries a blue line at now, and what has ended fades. A block tall enough reads its title over its times. Drag an event or a task onto another half hour or into All day: each half hour is a target whose id is <date>T<HH:MM>, the All day cell the bare date, and agendaSlot reads one back. Clicking an empty half hour is onAddSlot."
         code={`<DragProvider overlay={(a) => <CalendarEntry entry={byId(a.id)} lifted />} onDragEnd={({ active, over }) => over && move(active.id, agendaSlot(over.id))}>
   <AgendaCalendar days={week} entries={entries} today={today} now="11:20" onOpenEntry={open} onOpenDay={openDay} onAddSlot={add} />
 </DragProvider>`}
         bare
       >
         <AgendaCalendarDemo />
+      </Spec>
+
+      <Spec
+        id="calendarrail"
+        title="CalendarMiniMonth · CalendarUpNext"
+        meta="calendar-rail.tsx"
+        desc="The calendar's right rail, beside Day and Week. CalendarMiniMonth is the month with previous and next: today filled blue as the week's head marks it, the days the page shows on a band, a dot under each day with something on it; a day opens it. CalendarUpNext is the next few things, a card each with a bar of its colour, the title, when and where it comes from; with nothing ahead it says so in one quiet line."
+        code={`<CalendarMiniMonth year={2026} month={9} today={today} shown={{ from, to }} marked={days} onMonthChange={setMonth} onPickDay={open} />
+<CalendarUpNext entries={next} onOpen={openEntry} />`}
+      >
+        <CalendarRailDemo />
       </Spec>
 
       <Spec
@@ -1586,6 +1601,19 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
         <PullRequestAnalyticsDemo />
       </Spec>
 
+      <Spec
+        id="kpitiles"
+        title="KpiTile · Sparkline"
+        meta="kpi-tile.tsx · charts.tsx"
+        desc="Analytics' headline figures, a tile each, two a row on a phone and four on a wide screen. The head is a 16px icon and the label in the tile's accent, one chart tone per family of figure (time, spend, activity, outcomes, the plan's limits), drawn in the tone's ink so it reads in light and dark. Under it the figure in mono with a short muted unit, and on its right a Sparkline of its values over the range: a thin monotone line over a wash of the tone that fades out at the foot, a gap where a day was not measured, a dot for a value alone, a flat line on the floor for a range of zeros. Where the tile is too narrow for both, the sparkline drops under the figure. A figure nothing measured says so and draws no sparkline. KpiTileSkeleton holds the tile's head and its sparkline's place while the figures load."
+        code={`<KpiGrid>
+  <KpiTile family="time" icon={<Clock />} label="Attended" value="42h 10m" unit="total" series={attendedByDay} />
+  <KpiTile family="spend" icon={<DollarSign />} label="Cost" value="No price" detail="No model has a price." />
+</KpiGrid>`}
+      >
+        <KpiTileDemo />
+      </Spec>
+
       <GroupHead>Settings</GroupHead>
 
       <Spec
@@ -1616,6 +1644,19 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
         code={`<SettingsGroup><SettingsRow label="Full name"><Input … /></SettingsRow><SettingsSaveRow><Button variant="ghost" size="sm">Discard</Button><Button size="sm">Save changes</Button></SettingsSaveRow></SettingsGroup>`}
       >
         <SettingsGroupDemo />
+      </Spec>
+
+      <Spec
+        id="keepsakecard"
+        title="KeepsakeCard"
+        meta="keepsake-card.tsx"
+        desc="The cover of something a bot keeps about itself: its soul (clay) and its memory (tide). A toned ground with soft folds and a film grain, the system's one two-hue gradient, the same in both themes. The name, a spaced mono caption, and at the foot the date it last changed and a filled glyph. The whole card opens the page it stands for."
+        code={`<KeepsakeCardGrid><KeepsakeCard tone="clay" title="Soul" caption="Who it is" date="07.12.26" icon={<HeartIcon />} /><KeepsakeCard tone="tide" title="Memory" caption="24 facts" date="08.12.26" icon={<MessageCircleIcon />} /></KeepsakeCardGrid>`}
+      >
+        <KeepsakeCardGrid className="max-w-[460px]">
+          <KeepsakeCard tone="clay" title="Soul" caption="Who it is" date="07.12.26" icon={<HeartIcon />} />
+          <KeepsakeCard tone="tide" title="Memory" caption="24 facts" date="08.12.26" icon={<MessageCircleIcon />} />
+        </KeepsakeCardGrid>
       </Spec>
 
       <Spec

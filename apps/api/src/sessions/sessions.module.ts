@@ -138,6 +138,7 @@ import { SessionCloudRunOrmEntity } from './database/session-cloud-run.orm-entit
 import { SessionMeterRepository } from './database/session-meter.repository';
 import { SessionMuteOrmEntity } from './database/session-mute.orm-entity';
 import { SessionMuteRepository } from './database/session-mute.repository';
+import { SessionPullActivityRepository } from './database/session-pull-activity.repository';
 import { SessionShareOrmEntity } from './database/session-share.orm-entity';
 import { SessionShareRepository } from './database/session-share.repository';
 import { SessionTerminalWatchOrmEntity } from './database/session-terminal-watch.orm-entity';
@@ -200,6 +201,7 @@ import {
   SESSION_LOOKUP,
   SESSION_METER_REPOSITORY,
   SESSION_MUTE_REPOSITORY,
+  SESSION_PULL_ACTIVITY_READER,
   SESSION_RECONCILIATION,
   SESSION_SHARE_REPOSITORY,
   SESSION_TERMINAL_WATCH_REPOSITORY,
@@ -350,6 +352,7 @@ const adapters: Provider[] = [
   { provide: SESSION_RECONCILIATION, useClass: SessionReconciliationResolver },
   { provide: SESSION_USAGE_READER, useClass: SessionUsageRepository },
   { provide: SESSION_ANALYTICS_READER, useClass: SessionAnalyticsRepository },
+  { provide: SESSION_PULL_ACTIVITY_READER, useClass: SessionPullActivityRepository },
   { provide: CLOUD_FILES, useClass: StorageCloudFilesAdapter },
 ];
 
@@ -455,7 +458,7 @@ const adapters: Provider[] = [
     { provide: SESSION_TERMINAL_WATCH_REPOSITORY, useClass: SessionTerminalWatchRepository },
     { provide: SESSION_CLOUD_CHAT_REPOSITORY, useClass: SessionCloudChatRepository },
   ],
-  // The three application ports and the usage and analytics reads, and nothing
+  // The three application ports and the usage, analytics and pull activity reads, and nothing
   // else. The repository is this module's persistence adapter: publishing it
   // would let the next slice read and append past `RECORD_SESSION_EVENTS`, which
   // is the door that checks the host. The readers only aggregate, so they can be
@@ -467,6 +470,7 @@ const adapters: Provider[] = [
     SESSION_RECONCILIATION,
     SESSION_USAGE_READER,
     SESSION_ANALYTICS_READER,
+    SESSION_PULL_ACTIVITY_READER,
   ],
 })
 export class SessionsModule {}

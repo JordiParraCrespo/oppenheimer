@@ -4,9 +4,14 @@ import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-aut
 import { Repository } from 'typeorm';
 import { CiFindingMapper } from '../ci-finding.mapper';
 import type { CiFindingEntity } from '../domain/ci-finding.entity';
+import type { CiDiagnosisTally } from '../domain/pull-request-analytics.policy';
 import { PullRequestResource } from '../pull-requests.resource';
 import { CiFindingOrmEntity } from './ci-finding.orm-entity';
-import type { CiFindingHead, CiFindingRepositoryPort } from './ci-finding.repository.port';
+import type {
+  CiFindingHead,
+  CiFindingRepositoryPort,
+  CiFindingWindow,
+} from './ci-finding.repository.port';
 
 /** The columns a second look at a check replaces; who and where stay the first row's key. */
 const REPLACED: (keyof CiFindingOrmEntity)[] = [
@@ -58,5 +63,49 @@ export class CiFindingRepository
       .orderBy('finding.check', 'ASC')
       .getMany();
     return rows.map((row) => this.mapper.toDomain(row));
+  }
+
+  async tallyIn(scope: AccessScope, window: CiFindingWindow): Promise<CiDiagnosisTally[]> {
+    if (window.githubRepoIds.length === 0) return [];
+    const rows = await this.inWindow(scope, window)
+      .select('finding.check', 'check')
+      .addSelect('finding.flake', 'flake')
+      .addSelect('finding.relation', 'relation')
+      .addSelect('count(*)::integer', 'count')
+      .groupBy('finding.check')
+      .addGroupBy('finding.flake')
+      .addGroupBy('finding.relation')
+      .getRawMany<{ check: string; flake: string; relation: string; count: number | string }>();
+    return rows.map((row) => ({
+      check: row.check,
+      flake: row.flake as CiDiagnosisTally['flake'],
+      relation: row.relation as CiDiagnosisTally['relation'],
+      count: Number(row.count),
+    }));
+  }
+
+  async latestIn(
+    scope: AccessScope,
+    window: CiFindingWindow,
+    limit: number,
+  ): Promise<CiFindingEntity[]> {
+    if (window.githubRepoIds.length === 0) return [];
+    const rows = await this.inWindow(scope, window)
+      .orderBy('finding.createdAt', 'DESC')
+      .addOrderBy('finding.id', 'ASC')
+      .take(limit)
+      .getMany();
+    return rows.map((row) => this.mapper.toDomain(row));
+  }
+
+  private inWindow(scope: AccessScope, window: CiFindingWindow) {
+    return this.scopedQuery(scope)
+      .andWhere('finding.createdAt >= :from AND finding.createdAt <= :to', {
+        from: window.from,
+        to: window.to,
+      })
+      .andWhere('finding.githubRepoId IN (:...githubRepoIds)', {
+        githubRepoIds: [...window.githubRepoIds],
+      });
   }
 }

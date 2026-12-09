@@ -1,5 +1,7 @@
-import type { BarDatum, ChartSeries, DataTone } from '@oppenheimer/design-system-web';
+import type { BarDatum, ChartSeries, DataTone, KpiFamily } from '@oppenheimer/design-system-web';
+import { Eye, GitMerge, Hourglass, type LucideIcon } from '@oppenheimer/design-system-web/icons';
 import type {
+  CiFindingRelation,
   PullRequestAnalytics,
   PullRequestAnalyticsRange,
   PullRequestLane,
@@ -10,11 +12,33 @@ export const DAY_SERIES = (created: string, merged: string): ChartSeries[] => [
   { key: 'merged', label: merged, tone: 'chart-2' },
 ];
 
+/**
+ * The headline tiles' look, held once for the tiles and their placeholder.
+ * None draws a sparkline: the read has created and merged by day, not what
+ * you reviewed or the waits, which are medians over the period.
+ */
+export const HEADLINE_FIGURES = {
+  reviewedByYou: { label: 'pullRequests.analytics.reviewedByYou', family: 'activity', icon: Eye },
+  waitForReview: { label: 'pullRequests.analytics.waitForReview', family: 'time', icon: Hourglass },
+  timeToMerge: { label: 'pullRequests.analytics.timeToMerge', family: 'time', icon: GitMerge },
+} as const satisfies Record<string, { label: string; family: KpiFamily; icon: LucideIcon }>;
+
 export const LANE_TONE: Record<PullRequestLane, DataTone> = {
   quick: 'chart-1',
   medium: 'chart-2',
   deep: 'chart-3',
 };
+
+export const RELATION_TONE: Record<CiFindingRelation, DataTone> = {
+  this_change: 'chart-1',
+  unrelated: 'chart-2',
+  unclear: 'chart-3',
+};
+
+/** A share the API gives as 0 to 1, as a whole percentage; null stays unmeasured. */
+export function percentOf(share: number | null): string | null {
+  return share === null ? null : `${Math.round(share * 100)}%`;
+}
 
 /** One bar per day: the day of the month, with the month under the first bar of each. */
 export function dayBars(

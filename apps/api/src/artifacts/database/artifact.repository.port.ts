@@ -47,4 +47,17 @@ export interface ArtifactRepositoryPort {
 
   /** Deletes the artifact. Whether it was still there. */
   delete(artifact: ArtifactEntity): Promise<boolean>;
+
+  /**
+   * How many artifacts made from the local midnight that starts `from` to the
+   * one after `to`, in `timeZone`, the workspace still keeps: a deleted one
+   * leaves no row to count.
+   */
+  countMade(
+    organizationId: string,
+    range: { from: string; to: string; timeZone: string },
+  ): Promise<number>;
 }
+
+/** What another module may read of the artifacts: a count, never a page. */
+export type ArtifactCountReader = Pick<ArtifactRepositoryPort, 'countMade'>;

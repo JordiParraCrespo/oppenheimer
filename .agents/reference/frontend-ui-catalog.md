@@ -53,6 +53,7 @@ This page lives outside `.agents/rules/` on purpose: a file there without a
 | Plan's tasks by status | `TaskBoard`, `TaskColumn`, `TaskColumnMore` for a column's folded cards, `TaskCard`, `TaskSessionChip`, `TaskComposer`; `MilestoneCard` above | a `Card` grid, a table |
 | A month with things on its days | `MonthCalendar` (`CalendarEntry` per item) inside the page's `DragProvider` | a grid of `div`s, a calendar library |
 | A day or a week on the hours (Plan's Day and Week) | `AgendaCalendar` inside the page's `DragProvider`; `agendaSlot` reads a drop's day and time | a hand-built hour grid, a `MonthCalendar` per day |
+| The rail beside Day and Week: the month to jump through, and what comes next | `CalendarMiniMonth` (today in the primary blue, the shown days on a band, a dot per day with something on it) and `CalendarUpNext` | a `DatePicker` left open, a `MonthCalendar` shrunk, a list of `CalendarEntry` chips |
 | A task on a day's list (Plan's To do) | `SortableTodoRow` per task in a `SortableGroup` (`TodoRow` for the lifted copy), `TodoRowAdd` under them, `TodoRowSkeleton` while the day loads | a board card, a hand-built row with its own ring |
 | Picking a day | `DatePicker` | `<input type="date">`, a `ChipSelect` of dates |
 | A page that opens on its own name with a line of counts | `PageHeaderRow size="display"` + `PageHeaderStat`s in `PageHeaderMeta indent={false}` | a hand-built `h1` and a paragraph |
@@ -61,6 +62,7 @@ This page lives outside `.agents/rules/` on purpose: a file there without a
 | A pull request's opening | `PullRequestHeader` | a `Card` of `div`s |
 | Gates as one strip (the diff stat and files in `leading`, the gates, their actions) | `MergePath` | a `Card` of `div`s, a `Stepper` of gates |
 | A review period's numbers | `StatCard` (+ `StatBar`, `StatDelta`), `Panel` | a `Card` of `div`s |
+| An analytics page's headline figures (Analytics' tabs) | `KpiTile` in a `KpiGrid` (a `Sparkline` of the figure's days on it; `KpiTileSkeleton` while it loads) | a `StatCard` grid, a `Card` of `div`s, a chart of your own in a tile |
 | Whether something may go ahead (checks, conflicts, a gate) | `StatusDot` with `passing` / `blocked` / `waiting` | a new state union, a coloured `Badge` |
 | One of a few described options (a review's verdict) | `RadioGroup` + `RadioGroupItem` | a list of `Button`s, a `SegmentedControl` |
 | Submitting a review | `ReviewDecision` in a `Popover` from `SubmitReviewButton` | a `Dialog`, a `DropdownMenu` of verdicts |
@@ -77,6 +79,7 @@ This page lives outside `.agents/rules/` on purpose: a file there without a
 | One facet of a list page's filter (Plan's Project, the queue's Checks) | `FacetSelect` (`pill` or `labelled`) | a `DropdownMenu` with a hand-built trigger, `PillTabs` |
 | Plan's Projects, and a project opened from it | `ProjectCard` in a `ProjectCardGrid` (`ProjectCardSkeleton` while it loads); the opened project a `ProjectOverview` of `ProjectOverviewColumn`s of `ProjectPanel`s holding `ProjectMilestoneRow`s and `ProjectTaskRow`s, `ProjectPanelEmpty` when a panel has none, `ProjectOverviewSkeleton` while it loads | a `SettingsListRow` list, a `Card` of `div`s, a `MilestoneCard` in a panel |
 | The pages bots published (Artifacts) | `ArtifactCard` in an `ArtifactCardGrid` (`ArtifactCardSkeleton` while it loads); the page itself through the kit's `VisualPage` (HTML) or `Markdown` | a `ProjectCard`, a `Card` of `div`s, a live preview of the page in the card |
+| A bot's soul and memory as covers (Profile) | `KeepsakeCard` (`clay` for the soul, `tide` for memory) in a `KeepsakeCardGrid`, `KeepsakeCardSkeleton` while they load | a gradient of your own anywhere else, a `Card` with a background image, a third tone for another page |
 | Milestones on time | `MilestoneTimeline`; `MilestoneGlyph` for the mark elsewhere | a `MonthCalendar`, a hand-drawn diamond |
 | The period a page reports on | `DateRangePicker` | two `DatePicker`s |
 | Volume over time (tokens, cost) | `AreaChart` | `LineChart` with a fill of your own, a chart library |

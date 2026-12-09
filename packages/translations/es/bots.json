@@ -620,7 +620,17 @@
       "failed": "No se ha podido guardar el bot.",
       "showsIn": "Aparece en",
       "showsInHint": "Barras laterales que lo muestran, además de Empleados",
-      "showsInFailed": "No se pudo guardar dónde aparece el bot."
+      "showsInFailed": "No se pudo guardar dónde aparece el bot.",
+      "keepsakes": {
+        "soul": "Alma",
+        "memory": "Memoria",
+        "soulCaption": "Quién es",
+        "memoryCaption_one": "{{count}} dato",
+        "memoryCaption_other": "{{count}} datos",
+        "memoryCaption_many": "{{count}} datos",
+        "blank": "Nada aún",
+        "loadFailed": "No se pudieron cargar el alma y la memoria."
+      }
     },
     "instructions": {
       "title": "Instrucciones",

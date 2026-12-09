@@ -1,4 +1,5 @@
 import type { PlanLimitWindow } from '@oppenheimer/shared/protocol';
+import type { ActivitySession } from '../domain/session-activity.policy';
 
 /** One person's range in one workspace, cut into days of `timeZone`. */
 export interface SessionAnalyticsRange {
@@ -53,6 +54,17 @@ export interface SessionToolTotal extends SessionKey {
   errors: number | null;
 }
 
+/** One project's calls of one tool in one day, every session in it summed. */
+export interface SessionToolDay {
+  projectId: string;
+  /** `YYYY-MM-DD`, in the range's zone. */
+  day: string;
+  tool: string;
+  calls: number;
+  /** Null when no report said how many failed. */
+  errors: number | null;
+}
+
 /** One reading of a plan window on one host for one agent. */
 export interface PlanLimitReading {
   hostId: string;
@@ -89,6 +101,8 @@ export interface SessionAnalyticsReader {
   tokensByHour(range: SessionAnalyticsRange): Promise<SessionTokenHour[]>;
   /** Tool calls per session and tool over the range. */
   toolTotals(range: SessionAnalyticsRange): Promise<SessionToolTotal[]>;
+  /** Tool calls per day, project and tool over the range. */
+  toolsByDay(range: SessionAnalyticsRange): Promise<SessionToolDay[]>;
   /**
    * The workspace's plan readings over the range, and for each host, agent
    * and window the last one in the week before it and the highest of its
@@ -98,6 +112,18 @@ export interface SessionAnalyticsReader {
   planReadings(range: SessionAnalyticsRange): Promise<PlanLimitReading[]>;
   /** The range's first instant and the one after its last, in epoch milliseconds. */
   bounds(range: SessionAnalyticsRange): Promise<{ start: number; end: number }>;
+  /**
+   * The workspace's sessions that lived in the range (one project's when
+   * `projectId` names one), most recently active first and at most `limit`,
+   * each with its log's agent states, lifecycle and followed pull requests:
+   * the last of them before the range, then every one in it, a repeated
+   * observation of one state dropped. `truncated` says sessions were left out.
+   */
+  activity(
+    range: SessionAnalyticsRange,
+    projectId: string | null,
+    limit: number,
+  ): Promise<{ sessions: ActivitySession[]; truncated: boolean }>;
   /** Names of the workspace's sessions among `sessionIds`; others are absent. */
   labels(organizationId: string, sessionIds: readonly string[]): Promise<SessionLabel[]>;
 }

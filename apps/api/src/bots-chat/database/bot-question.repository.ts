@@ -12,6 +12,7 @@ import { BotTurnMapper } from '../bot-turn.mapper';
 import type { BotMessageEntity } from '../domain/bot-message.entity';
 import type { BotQuestionEntity } from '../domain/bot-question.entity';
 import type { BotTurnEntity } from '../domain/bot-turn.entity';
+import { recordDecisionWithin } from './bot-ledger.repository';
 import { BotQuestionOrmEntity } from './bot-question.orm-entity';
 import type { BotQuestionRepositoryPort } from './bot-question.repository.port';
 import { enqueueWithin, lockBot, waitingCardWithin } from './bot-turn.repository';
@@ -119,6 +120,8 @@ export class BotQuestionRepository
         })
         .execute();
       if (result.affected !== 1) return false;
+      // The ledger keeps how it ended, with the move, past a cleared chat.
+      await recordDecisionWithin(manager, 'question', question);
       question.markPersisted();
       if (continuation) {
         await enqueueWithin(

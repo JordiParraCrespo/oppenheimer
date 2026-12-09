@@ -182,6 +182,14 @@
     --chart-3: var(--op-violet-500);
     --chart-4: var(--op-green-500);
     --chart-5: var(--op-amber-500);
+    /* A tone as words (a KPI tile's label): the 500s fall under 4.5:1 at 14px
+       on the white card, so each is taken toward the text until it reads (5:1
+       or more). On the dark card the tones read as they are. */
+    --chart-1-ink: color-mix(in oklab, var(--chart-1) 72%, var(--fg));
+    --chart-2-ink: color-mix(in oklab, var(--chart-2) 72%, var(--fg));
+    --chart-3-ink: color-mix(in oklab, var(--chart-3) 72%, var(--fg));
+    --chart-4-ink: color-mix(in oklab, var(--chart-4) 72%, var(--fg));
+    --chart-5-ink: color-mix(in oklab, var(--chart-5) 72%, var(--fg));
     --chart-grid: var(--op-gray-200);
     --chart-axis: var(--op-gray-500);
 
@@ -667,6 +675,11 @@
     --chart-3: #9473ff; /* with --chart-1 and --chart-2, the validated categorical three on the dark card */
     --chart-4: var(--op-green-400);
     --chart-5: var(--op-amber-400);
+    --chart-1-ink: var(--chart-1);
+    --chart-2-ink: var(--chart-2);
+    --chart-3-ink: var(--chart-3);
+    --chart-4-ink: var(--chart-4);
+    --chart-5-ink: var(--chart-5);
     --chart-grid: #2a2a2d;
     --chart-axis: var(--op-gray-500);
     --brand-glyph-filter: invert(1);
@@ -991,6 +1004,11 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-chart-1-ink: var(--chart-1-ink);
+  --color-chart-2-ink: var(--chart-2-ink);
+  --color-chart-3-ink: var(--chart-3-ink);
+  --color-chart-4-ink: var(--chart-4-ink);
+  --color-chart-5-ink: var(--chart-5-ink);
   --color-avatar-mint: var(--avatar-mint);
   --color-avatar-tangerine: var(--avatar-tangerine);
   --color-avatar-snow: var(--avatar-snow);
@@ -1468,6 +1486,46 @@
     color-mix(in srgb, var(--canvas-recessed) 1.3%, transparent) 96%,
     color-mix(in srgb, var(--canvas-recessed) 0%, transparent) 100%
   );
+}
+
+/* Keepsake: the cover of something a bot keeps about itself (its soul, its
+   memory), a card that reads as an object rather than a panel. The system's
+   one sanctioned two-hue gradient, asked for by the user: soft light folds
+   over a deep ground, with a film grain so the ramp never bands. The same in
+   both themes, since the card is its own picture and carries its own ink;
+   `--keepsake-*` are its two grounds and nothing else reads them. */
+@utility keepsake {
+  --keepsake-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fff;
+  background-color: var(--keepsake-ground);
+  background-image:
+    var(--keepsake-grain),
+    radial-gradient(120% 90% at 105% 115%, var(--keepsake-fold) 0%, transparent 55%),
+    radial-gradient(90% 120% at 70% -20%, var(--keepsake-light) 0%, transparent 60%),
+    linear-gradient(135deg, var(--keepsake-from) 0%, var(--keepsake-ground) 55%, var(--keepsake-to) 100%);
+  background-size: 160px 160px, auto, auto, auto;
+  background-blend-mode: overlay, normal, normal, normal;
+}
+
+/* Warm: dusk rose into sand, for what the bot is. */
+@utility keepsake-clay {
+  --keepsake-from: #6e5552;
+  --keepsake-ground: #8c7a63;
+  --keepsake-to: #a28c80;
+  --keepsake-light: rgba(214, 196, 160, 0.55);
+  --keepsake-fold: rgba(120, 96, 92, 0.6);
+}
+
+/* Cool: deep tide into shallow water, for what the bot remembers. */
+@utility keepsake-tide {
+  --keepsake-from: #2d5f86;
+  --keepsake-ground: #1d3f61;
+  --keepsake-to: #3f86a8;
+  --keepsake-light: rgba(92, 160, 196, 0.55);
+  --keepsake-fold: rgba(70, 140, 176, 0.75);
 }
 
 /* Kept for the assistant rail of the previous system; no new use. */
