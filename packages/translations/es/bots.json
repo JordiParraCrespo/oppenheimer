@@ -1079,7 +1079,6 @@
     "manage": "Bots en {{section}}",
     "checkedHint": "Los bots marcados aparecen en {{section}}.",
     "manageAll": "Gestionar en {{employees}}",
-    "addHere": "Añadir a {{section}}",
     "addBot": "Añadir {{name}} a {{section}}",
     "hide": "Ocultar de {{section}}",
     "faceWaiting": "{{name}}, te necesita",
