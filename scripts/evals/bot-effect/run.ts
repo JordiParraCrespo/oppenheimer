@@ -11,7 +11,10 @@
 // that answers as production does, and runs one turn.
 //
 // A run is right when the effects it played are what the case expects: one
-// of `expect` (any of them) when the list has some, none when it is empty.
+// of `expect` (any of them) when the list has some, none when it is empty,
+// and never a `play_effects` sequence. A case with `sequence` (the person
+// asks for all of them) is right only when one `play_effects` call names
+// exactly that list, in that order, and nothing else plays.
 // A case passes on a majority of its runs.
 //
 //   pnpm eval:bot-effect                      every case, 3 runs each
@@ -49,6 +52,8 @@ interface Case {
   history: string;
   message: string;
   expect: string[];
+  /** The one `play_effects` sequence the case expects, in order. */
+  sequence?: string[];
 }
 interface Cases {
   bot: { name: string };
@@ -78,6 +83,33 @@ const PLAY_EFFECT: EvalTool = {
   },
 };
 
+const PLAY_EFFECTS: EvalTool = {
+  name: 'play_effects',
+  description: promptText('core/tools-effects.play-effects', { effects: CHAT_EFFECTS.join(', ') }),
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['effects'],
+    properties: {
+      effects: {
+        type: 'array',
+        minItems: 2,
+        maxItems: CHAT_EFFECTS.length,
+        items: { type: 'string', enum: [...CHAT_EFFECTS] },
+        description: promptText('core/tools-effects.play-effects-effects'),
+      },
+    },
+  },
+  run: async (input) => {
+    const effects = (input as { effects?: string[] } | undefined)?.effects ?? [];
+    return {
+      content: promptText('core/tools-effects.played-sequence', {
+        effects: [...new Set(effects)].join(', '),
+      }),
+    };
+  },
+};
+
 /** The bot's other tools, as stubs, so it answers as a bot that can do its job. */
 const STUBS: EvalTool[] = [
   ['list_sessions', 'Lists the coding sessions on your hosts.'],
@@ -89,7 +121,7 @@ const STUBS: EvalTool[] = [
   inputSchema: { type: 'object', additionalProperties: true, properties: {} },
   run: async () => ({ content: 'Done.' }),
 }));
-const TOOLS = [PLAY_EFFECT, ...STUBS];
+const TOOLS = [PLAY_EFFECT, PLAY_EFFECTS, ...STUBS];
 
 async function runOnce(via: Transport, data: Cases, item: Case) {
   const system = composeBotSystemPrompt({
@@ -103,7 +135,7 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
     tools: TOOLS.map((tool) => ({
       name: tool.name,
       description: tool.description,
-      group: tool === PLAY_EFFECT ? 'self' : 'sessions',
+      group: tool === PLAY_EFFECT || tool === PLAY_EFFECTS ? 'self' : 'sessions',
     })),
   });
   const context = composeTurnContext({
@@ -123,10 +155,18 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
   const played = turn.calls
     .filter((call) => call.tool === 'play_effect')
     .map((call) => String((call.input as { effect?: string } | undefined)?.effect ?? ''));
-  const right =
-    item.expect.length === 0
-      ? played.length === 0
-      : played.length > 0 && played.every((effect) => item.expect.includes(effect));
+  const sequences = turn.calls
+    .filter((call) => call.tool === 'play_effects')
+    .map((call) => ((call.input as { effects?: string[] } | undefined)?.effects ?? []).map(String));
+  const right = item.sequence
+    ? played.length === 0 &&
+      sequences.length === 1 &&
+      sequences[0]?.join(',') === item.sequence.join(',')
+    : sequences.length === 0 &&
+      (item.expect.length === 0
+        ? played.length === 0
+        : played.length > 0 && played.every((effect) => item.expect.includes(effect)));
+  played.push(...sequences.map((sequence) => `sequence(${sequence.join(' > ')})`));
   return { right, played, answer: turn.answer, stopped: turn.stopped };
 }
 
