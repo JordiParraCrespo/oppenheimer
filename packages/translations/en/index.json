@@ -2966,6 +2966,8 @@
       "manage": "Bots in {{section}}",
       "checkedHint": "Checked bots show in {{section}}.",
       "manageAll": "Manage in {{employees}}",
+      "addHere": "Add to {{section}}",
+      "addBot": "Add {{name}} to {{section}}",
       "hide": "Hide from {{section}}",
       "faceWaiting": "{{name}}, needs you",
       "faceUnread": "{{name}}, unread",

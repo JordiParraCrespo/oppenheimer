@@ -18,10 +18,11 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 
-const listed = vi.hoisted(() => ({ bots: [] as unknown[] }));
+const listed = vi.hoisted(() => ({ bots: [] as unknown[], all: [] as unknown[] }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useSuspenseSectionBots: () => ({ data: listed.bots, error: null }),
+  useBots: () => ({ data: listed.all }),
   useDeleteBot: () => ({ mutate: vi.fn(), isPending: false, error: null }),
   useUpdateBot: () => ({ mutate: vi.fn(), error: null, reset: vi.fn() }),
   useBotsSnapshot: () => () => listed.bots,
@@ -60,6 +61,8 @@ function bot(id: string, name: string, sections: BotSection[]): BotEntity {
   );
 }
 
+const heading = { onPlace: () => {}, saving: new Map() };
+
 beforeEach(() => {
   // The drag layer asks whether the reader prefers reduced motion; jsdom has no media queries.
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -74,19 +77,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
   cleanup();
   listed.bots = [];
+  listed.all = [];
 });
 
 describe('SectionBotsList', () => {
   it('opens a bot’s chat inside Pull requests, beside that section’s list', () => {
     listed.bots = [bot('b1', 'Release Bot', ['pulls'])];
-    render(<SectionBotsList section="pulls" onAdd={() => {}} onHide={() => {}} />);
+    render(<SectionBotsList section="pulls" onAdd={() => {}} onHide={() => {}} {...heading} />);
     expect(screen.getByRole('link').getAttribute('href')).toBe('/pulls/bots/b1');
   });
 
   it('opens a bot’s chat inside Sessions, Automations and Plan too, never in Employees', () => {
     listed.bots = [bot('b2', 'Session Bot', ['sessions', 'automations', 'plan'])];
     for (const section of ['sessions', 'automations', 'plan'] as const) {
-      render(<SectionBotsList section={section} onAdd={() => {}} onHide={() => {}} />);
+      render(<SectionBotsList section={section} onAdd={() => {}} onHide={() => {}} {...heading} />);
       expect(screen.getByRole('link').getAttribute('href')).toBe(`/${section}/bots/b2`);
       cleanup();
     }
@@ -94,7 +98,7 @@ describe('SectionBotsList', () => {
 
   it('offers the heading’s menu when the section has no bot yet', () => {
     const onAdd = vi.fn();
-    render(<SectionBotsList section="plan" onAdd={onAdd} onHide={() => {}} />);
+    render(<SectionBotsList section="plan" onAdd={onAdd} onHide={() => {}} {...heading} />);
     expect(screen.getByText(/bots\.section\.empty/)).toBeTruthy();
     expect(screen.queryByRole('listitem')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'bots.section.add' }));
@@ -105,7 +109,7 @@ describe('SectionBotsList', () => {
     const release = bot('b3', 'Release Bot', ['sessions', 'pulls']);
     listed.bots = [release];
     const onHide = vi.fn();
-    render(<SectionBotsList section="pulls" onAdd={() => {}} onHide={onHide} />);
+    render(<SectionBotsList section="pulls" onAdd={() => {}} onHide={onHide} {...heading} />);
     fireEvent.click(screen.getByRole('button', { name: 'bots.sidebar.rowActions' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'bots.section.hide' }));
     expect(onHide).toHaveBeenCalledWith(release);
@@ -113,7 +117,7 @@ describe('SectionBotsList', () => {
 
   it('opens a row’s own menu on a right-click, not the browser’s', async () => {
     listed.bots = [bot('b7', 'Release Bot', ['pulls'])];
-    render(<SectionBotsList section="pulls" onAdd={() => {}} onHide={() => {}} />);
+    render(<SectionBotsList section="pulls" onAdd={() => {}} onHide={() => {}} {...heading} />);
     const prevented = !fireEvent.contextMenu(screen.getByRole('link'));
     expect(prevented).toBe(true);
     expect(await screen.findByRole('menuitem', { name: 'bots.sidebar.settings' })).toBeTruthy();
@@ -121,7 +125,7 @@ describe('SectionBotsList', () => {
 
   it('lets each row be picked up from the keyboard, while Enter still opens its chat', () => {
     listed.bots = [bot('b5', 'Release Bot', ['pulls']), bot('b6', 'Planning Bot', ['pulls'])];
-    render(<SectionBotsList section="pulls" onAdd={() => {}} onHide={() => {}} />);
+    render(<SectionBotsList section="pulls" onAdd={() => {}} onHide={() => {}} {...heading} />);
     for (const link of screen.getAllByRole('link')) {
       // The drag layer's role description, and its instructions for a row that is also a link.
       expect(link.getAttribute('aria-roledescription')).toBe('sortable');
@@ -131,7 +135,7 @@ describe('SectionBotsList', () => {
 
   it('asks before a row’s Delete removes the bot, from the section’s sidebar', async () => {
     listed.bots = [bot('b4', 'Release Bot', ['sessions'])];
-    render(<SectionBotsList section="sessions" onAdd={() => {}} onHide={() => {}} />);
+    render(<SectionBotsList section="sessions" onAdd={() => {}} onHide={() => {}} {...heading} />);
     fireEvent.click(screen.getByRole('button', { name: 'bots.sidebar.rowActions' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'bots.sidebar.delete' }));
     expect(await screen.findByText('bots.delete.title')).toBeTruthy();
@@ -140,7 +144,13 @@ describe('SectionBotsList', () => {
   it('narrows the rows to the bots whose name holds the search', () => {
     listed.bots = [bot('b8', 'Release Bot', ['sessions']), bot('b9', 'Planning Bot', ['sessions'])];
     render(
-      <SectionBotsList section="sessions" onAdd={() => {}} onHide={() => {}} query=" release " />,
+      <SectionBotsList
+        section="sessions"
+        onAdd={() => {}}
+        onHide={() => {}}
+        {...heading}
+        query=" release "
+      />,
     );
     const links = screen.getAllByRole('link');
     expect(links.map((link) => link.textContent)).toEqual([expect.stringContaining('Release Bot')]);
@@ -148,8 +158,52 @@ describe('SectionBotsList', () => {
 
   it('says so when the search matches no bot, rather than offering to add one', () => {
     listed.bots = [bot('b10', 'Release Bot', ['sessions'])];
-    render(<SectionBotsList section="sessions" onAdd={() => {}} onHide={() => {}} query="zzz" />);
+    render(
+      <SectionBotsList
+        section="sessions"
+        onAdd={() => {}}
+        onHide={() => {}}
+        {...heading}
+        query="zzz"
+      />,
+    );
     expect(screen.queryByRole('link')).toBeNull();
     expect(screen.getByText('bots.sidebar.noMatch')).toBeTruthy();
+  });
+
+  it('finds a bot not placed in the section and adds it there in one click', () => {
+    const release = bot('b11', 'Release Bot', ['sessions']);
+    const factory = bot('b12', 'Factory Bot', ['pulls']);
+    listed.bots = [release];
+    listed.all = [release, factory];
+    const onPlace = vi.fn();
+    render(
+      <SectionBotsList
+        section="sessions"
+        onAdd={() => {}}
+        onHide={() => {}}
+        onPlace={onPlace}
+        saving={new Map()}
+        query="fac"
+      />,
+    );
+    expect(screen.queryByText('bots.sidebar.noMatch')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'bots.section.addBot' }));
+    expect(onPlace).toHaveBeenCalledWith(factory);
+  });
+
+  it('finds bots elsewhere even when the section has none placed yet', () => {
+    listed.all = [bot('b13', 'Factory Bot', [])];
+    render(
+      <SectionBotsList
+        section="plan"
+        onAdd={() => {}}
+        onHide={() => {}}
+        {...heading}
+        query="fac"
+      />,
+    );
+    expect(screen.queryByText(/bots\.section\.empty/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'bots.section.addBot' })).toBeTruthy();
   });
 });

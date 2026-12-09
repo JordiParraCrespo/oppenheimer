@@ -111,6 +111,10 @@ export function SectionBots({
               section={section}
               onAdd={() => setMenuOpen(true)}
               onHide={(bot) => placeBot(bot, false)}
+              onPlace={(bot) => {
+                if (!saving.has(bot.id)) placeBot(bot, true);
+              }}
+              saving={saving}
               query={query}
             />
           </QueryState.Data>
