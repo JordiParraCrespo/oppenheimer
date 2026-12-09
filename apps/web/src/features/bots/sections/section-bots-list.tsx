@@ -1,5 +1,4 @@
 import {
-  BotItem,
   BotList,
   DragProvider,
   SidebarEmptyRow,
@@ -11,6 +10,7 @@ import { ErrorAlert, useDragLabels, useOfflineOnce } from '@oppenheimer/frontend
 import type { BotSection } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
 import { BotDragOverlay } from '@/features/bots/components/bot-drag-overlay';
+import { SectionBotsElsewhere } from '@/features/bots/components/section-bots-elsewhere';
 import { useRememberSectionBotCount } from '@/features/bots/hooks/use-remember-section-bot-count';
 import { useSectionBotOrder } from '@/features/bots/hooks/use-section-bot-order';
 import { SECTION_NAMES } from '@/features/bots/lib/section-names';
@@ -63,7 +63,6 @@ export function SectionBotsList({
   const elsewhere = term
     ? (all.data ?? []).filter((bot) => !placed.has(bot.id) && botMatchesQuery(bot, term))
     : [];
-  const where = t(SECTION_NAMES[section]);
 
   return (
     <>
@@ -74,20 +73,20 @@ export function SectionBotsList({
         onDismiss={reset}
         className="mx-3 mb-2"
       />
-      {bots.length === 0 && !term ? (
+      {!term && bots.length === 0 ? (
         <SidebarEmptyRow className="ml-3.5">
           {t('bots.section.empty')}{' '}
           <button type="button" onClick={onAdd}>
             {t('bots.section.add')}
           </button>
         </SidebarEmptyRow>
-      ) : matched.length === 0 ? (
-        elsewhere.length === 0 ? (
-          <SidebarEmptyRow className="ml-3.5">
-            {t('bots.sidebar.noMatch', { query: term })}
-          </SidebarEmptyRow>
-        ) : null
-      ) : (
+      ) : null}
+      {term && matched.length === 0 && elsewhere.length === 0 ? (
+        <SidebarEmptyRow className="ml-3.5">
+          {t('bots.sidebar.noMatch', { query: term })}
+        </SidebarEmptyRow>
+      ) : null}
+      {matched.length > 0 ? (
         <DragProvider
           {...handlers}
           labels={dragLabels}
@@ -114,30 +113,14 @@ export function SectionBotsList({
             </BotList>
           </SortableGroup>
         </DragProvider>
-      )}
+      ) : null}
       {elsewhere.length > 0 ? (
-        <section aria-label={t('bots.section.addHere', { section: where })}>
-          <p className="mx-3 mt-2 mb-1 px-1.75 text-xs text-fg-subtle">
-            {t('bots.section.addHere', { section: where })}
-          </p>
-          <BotList className="mx-3">
-            {elsewhere.map((bot) => (
-              <BotItem
-                key={bot.id}
-                name={bot.name}
-                initials={bot.initials}
-                face={bot.face}
-                className="text-fg-muted"
-                // A row shell, so the row stays the button that adds it.
-                rowProps={{}}
-                aria-label={t('bots.section.addBot', { name: bot.name, section: where })}
-                disabled={saving.has(bot.id)}
-                aria-busy={saving.has(bot.id) || undefined}
-                onClick={() => onPlace(bot)}
-              />
-            ))}
-          </BotList>
-        </section>
+        <SectionBotsElsewhere
+          bots={elsewhere}
+          where={t(SECTION_NAMES[section])}
+          saving={saving}
+          onPlace={onPlace}
+        />
       ) : null}
     </>
   );
