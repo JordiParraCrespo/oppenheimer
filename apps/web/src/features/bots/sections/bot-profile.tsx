@@ -1,15 +1,22 @@
-import { SettingsGroup, SettingsRow } from '@oppenheimer/design-system-web';
+import {
+  KeepsakeCardGrid,
+  KeepsakeCardSkeleton,
+  SettingsGroup,
+  SettingsRow,
+} from '@oppenheimer/design-system-web';
 import { useSuspenseBot } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, formatMediumDate, QueryState, useLocale } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { BotChatHistorySkeleton } from '@/features/bots/components/bot-chat-history-skeleton';
 import { BotChatHistory } from './bot-chat-history';
+import { BotKeepsakes } from './bot-keepsakes';
 import { BotProfileCard } from './bot-profile-card';
 import { BotShowsIn } from './bot-shows-in';
 
 /**
  * Settings → Profile below its title: the card (name, description, colour,
- * sidebar group, saved together), the sections it shows in, when the bot was made, and its chat
+ * sidebar group, saved together), the covers of its soul and memory (read on
+ * their own, like the chat history), the sections it shows in, when the bot was made, and its chat
  * history, which reads the chat on its own so the card never waits on it.
  */
 export function BotProfile({ botId }: { botId: string }) {
@@ -21,6 +28,18 @@ export function BotProfile({ botId }: { botId: string }) {
     <div className="flex flex-col gap-7">
       <ErrorAlert error={error} fallback={t('bots.settings.loadFailed')} />
       <BotProfileCard bot={bot} />
+      <QueryState>
+        <QueryState.Pending>
+          <KeepsakeCardGrid aria-hidden>
+            <KeepsakeCardSkeleton />
+            <KeepsakeCardSkeleton />
+          </KeepsakeCardGrid>
+        </QueryState.Pending>
+        <QueryState.Error fallback={t('bots.settings.profile.keepsakes.loadFailed')} />
+        <QueryState.Data>
+          <BotKeepsakes botId={botId} />
+        </QueryState.Data>
+      </QueryState>
       <BotShowsIn bot={bot} />
       <SettingsGroup>
         <SettingsRow label={t('bots.settings.profile.created')}>
