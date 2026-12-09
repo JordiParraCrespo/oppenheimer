@@ -88,6 +88,33 @@
       "expect": ["confetti", "fireworks", "balloons", "stars", "rocket", "trophy"]
     },
     {
+      "id": "praise-after-work",
+      "history": "Thanks. November is filed in the repo and uploaded to the accounting portal. The only open item is the Apple receipt, which the portal may have flagged.",
+      "message": "lets go fucking awesome work!",
+      "expect": [
+        "confetti",
+        "fireworks",
+        "balloons",
+        "stars",
+        "trophy",
+        "rocket",
+        "money",
+        "hearts"
+      ]
+    },
+    {
+      "id": "routine-step",
+      "history": "Done: the October invoices are filed in the repo.",
+      "message": "ok, now upload the Peersyst one for December",
+      "expect": []
+    },
+    {
+      "id": "routine-done",
+      "history": "Renamed the three receipts and pushed them to the invoices branch.",
+      "message": "ok thanks. what's next on the list?",
+      "expect": []
+    },
+    {
       "id": "bad-news",
       "history": "The deploy is rolling out now.",
       "message": "the deploy failed and production is down, what do we check first?",

@@ -19,12 +19,19 @@ the same day at their pick from a list of ideas. Proposed the same day.
   every effect reads in light and dark. The tool changes nothing, reaches
   nothing and never asks first. It sits under Self in Settings →
   Permissions, where the owner can turn it off like any tool.
-- **When**: when the person asks for one, and now and then unasked when
-  something worth celebrating happens (a release, a green suite, a goal
-  met); never on every reply, never on bad news while the person is
-  worried. `rain` is for a gloomy mood told lightly and `bombs` for playful
-  drama, never for a real failure. The `bot-effect` eval holds this
-  (`scripts/evals/bot-effect/`).
+- **When**: when the person asks for one, and now and then unasked on a
+  moment that stands out: the person is celebrating or plainly delighted
+  ("let's go!", "awesome work!"), praises a job finished together, or a
+  piece of work they cared about is done (a release, the month's invoices
+  filed, a goal met, money in). Ordinary work gets none: a task handed
+  over, a step done along the way, a status, a question, a plain "ok,
+  thanks" (2026-12-09: a bot let "lets go, awesome work!" after the
+  month's invoices were filed pass with words only; the owner wants an
+  effect there and none during routine work). Never on every reply, never
+  twice in a row for the same kind of thing, never on bad news while the
+  person is worried. `rain` is for a gloomy mood told lightly and `bombs`
+  for playful drama, never for a real failure. The `bot-effect` eval holds
+  this (`scripts/evals/bot-effect/`).
 - **Two a turn** (`EFFECTS_PER_TURN`): a celebration, not a light show. A
   third is refused in words the model carries on from.
 - **A show only when asked** (2026-12-08): when the person explicitly asks
