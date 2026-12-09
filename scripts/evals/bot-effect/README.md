@@ -11,13 +11,15 @@ in `core/tools-effects`) names one effect; the console plays it.
 
 Each case in `cases.json` is the bot's last message and the person's answer:
 an effect asked for by name (confetti, fireworks, bombs, matrix), a
-milestone and a payment worth celebrating unasked, love, and bad news. The runner builds the real system prompt
+milestone and a payment worth celebrating unasked, praise after finished
+work, love, routine work that gets none, and bad news. The runner builds the real system prompt
 with `play_effect` (its production description and effect list, as a stub)
 and a few stub session tools, and runs one turn.
 
 A run is right when the effects it played are among the case's `expect`, or
 when it played none and `expect` is empty. A case passes on a majority of
-its runs. Without the tool every case but `bad-news` fails by construction:
+its runs. Without the tool every case but `bad-news`, `routine-step` and
+`routine-done` fails by construction:
 nothing can be played.
 
 ```bash
@@ -40,3 +42,4 @@ BOT_EFFECT_EVAL_MODEL=glm-5.2 pnpm eval:bot-effect
 | --- | --- | --- |
 | 2026-12-07 | glm-5.2 | 14/15, every case passes (one confetti ask also played fireworks) |
 | 2026-12-07 | glm-5.2 | 23/24 with the six new effects and three new cases, every case passes (one confetti ask also played a rocket) |
+| 2026-12-09 | glm-5.2 | 39/39 with three new cases: praise after finished work plays one, two routine turns play none |
