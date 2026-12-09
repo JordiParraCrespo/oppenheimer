@@ -3045,6 +3045,7 @@
       "manage": "Bots en {{section}}",
       "checkedHint": "Los bots marcados aparecen en {{section}}.",
       "manageAll": "Gestionar en {{employees}}",
+      "addBot": "Añadir {{name}} a {{section}}",
       "hide": "Ocultar de {{section}}",
       "faceWaiting": "{{name}}, te necesita",
       "faceUnread": "{{name}}, sin leer",
