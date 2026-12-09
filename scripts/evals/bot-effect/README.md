@@ -18,7 +18,8 @@ and a few stub session tools, and runs one turn.
 
 A run is right when the effects it played are among the case's `expect`, or
 when it played none and `expect` is empty. A case passes on a majority of
-its runs. Without the tool every case but `bad-news` fails by construction:
+its runs. Without the tool every case but `bad-news`, `routine-step` and
+`routine-done` fails by construction:
 nothing can be played.
 
 ```bash
