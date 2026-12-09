@@ -1,4 +1,4 @@
-import { addDays } from '@oppenheimer/frontend-web';
+import { addDays, searchPage } from '@oppenheimer/frontend-web';
 import { z } from 'zod';
 
 /** The ranges Analytics offers, each ending today in the reader's calendar. */
@@ -23,9 +23,10 @@ export const analyticsSearchSchema = z.object({
   project: z.string().uuid().optional().catch(undefined),
 });
 
-/** The AI tab's own grouping of the table under its charts. */
+/** The AI tab's own grouping of the table under its charts, and the table's page. */
 export const analyticsAiSearchSchema = z.object({
   group: z.enum(ANALYTICS_GROUPS).optional().catch(undefined),
+  page: searchPage,
 });
 
 /** The Sessions tab's table: by session first, since a row opens one. */
@@ -33,9 +34,15 @@ export const SESSIONS_GROUPS = ['sessions', 'tasks', 'projects'] as const;
 export type SessionsGroup = (typeof SESSIONS_GROUPS)[number];
 export const DEFAULT_SESSIONS_GROUP: SessionsGroup = 'sessions';
 
-/** The Sessions tab's own grouping of its table. */
+/** The Sessions tab's own grouping of its table, and the table's page. */
 export const analyticsSessionsSearchSchema = z.object({
   group: z.enum(SESSIONS_GROUPS).optional().catch(undefined),
+  page: searchPage,
+});
+
+/** The AI Tools page's page of its list of every tool. */
+export const analyticsToolsSearchSchema = z.object({
+  page: searchPage,
 });
 
 /** Analytics' tabs, in the order the strip draws them; each is a route. */

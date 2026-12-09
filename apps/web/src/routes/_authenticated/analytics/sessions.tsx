@@ -4,7 +4,8 @@ import { AnalyticsSessionsScreen } from '@/features/analytics/screens/analytics-
 
 /**
  * Analytics' Sessions tab: what the sessions did over the range, how long the
- * agents worked and waited on you; `?group=` is how its table groups.
+ * agents worked and waited on you; `?group=` is how its table groups, `?page=`
+ * the page of it.
  */
 export const Route = createFileRoute('/_authenticated/analytics/sessions')({
   validateSearch: analyticsSessionsSearchSchema,

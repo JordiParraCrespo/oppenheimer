@@ -11,7 +11,6 @@ export function AnalyticsLimitsScreen() {
       skeleton={{
         tiles: LIMIT_FIGURES,
         charts: [t('analytics.ai.limits.weeklyTitle'), t('analytics.ai.limits.fiveHourTitle')],
-        table: null,
       }}
       loadFailed={t('analytics.ai.limits.loadFailed')}
     >

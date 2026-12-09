@@ -1,5 +1,6 @@
 import { Panel, PanelGrid, Skeleton } from '@oppenheimer/design-system-web';
 import { LoadingStatus } from '@oppenheimer/frontend-web';
+import type { ReactNode } from 'react';
 import type { KpiFigure } from '../lib/kpi-figures';
 import { AnalyticsTilesSkeleton } from './analytics-tiles-skeleton';
 
@@ -9,17 +10,18 @@ const POINTS = ['h-[40%]', 'h-[55%]', 'h-[35%]', 'h-[60%]', 'h-[45%]', 'h-[70%]'
 /**
  * An AI page before it answers, in the shape it lands in: its tiles with
  * their labels, its charts' panels two by two with their titles, then its
- * table's panel when it has one, so no heading moves when the figures arrive.
+ * table's own placeholder (`children`) when it has one, so no heading moves
+ * when the figures arrive.
  */
 export function AiPageSkeleton({
   tiles,
   charts,
-  table,
+  children,
 }: {
   tiles: Readonly<Record<string, KpiFigure>>;
   charts: readonly string[];
-  /** The table's title; `null` for a page with none. */
-  table: string | null;
+  /** The table's placeholder, in its own panel; left out for a page with none. */
+  children?: ReactNode;
 }) {
   const chart = (
     <div aria-hidden className="flex h-50 items-end gap-3 pl-10.5">
@@ -40,12 +42,7 @@ export function AiPageSkeleton({
           </Panel>
         ))}
       </PanelGrid>
-      {table === null ? null : (
-        <Panel title={table}>
-          {/* A block stands in here: the rows are one shape until they land. */}
-          <Skeleton shape="sm" className="h-48 w-full opacity-60" />
-        </Panel>
-      )}
+      {children}
     </div>
   );
 }

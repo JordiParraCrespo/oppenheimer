@@ -371,6 +371,15 @@ export {
 } from './components/field';
 export type { FieldSelectOption } from './components/field-select';
 export { FieldSelect, FieldSelectGroup, FieldSelectRow } from './components/field-select';
+export type { FigureTableWidth } from './components/figure-table';
+export {
+  FigureTable,
+  FigureTableCell,
+  FigureTableHead,
+  FigureTableLabel,
+  FigureTableRow,
+  FigureTableRowSkeleton,
+} from './components/figure-table';
 export { FileIcon } from './components/file-icon';
 export type { HostCardOffline, HostCardStatus } from './components/host-card';
 export { HostCard, HostCardSkeleton } from './components/host-card';

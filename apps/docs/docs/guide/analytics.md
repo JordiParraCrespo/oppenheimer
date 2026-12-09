@@ -78,7 +78,7 @@ Each model's tokens and cost per day, the cache hit rate per day of the three bu
 
 ### Tools
 
-Tool calls with the sessions and bots apart, how many failed, how many tools were used and how many are new against the range before. Then the calls per day by source, the MCP servers the agents called, the tools that grew or appeared, the failure rate by tool (tools with at least 5 calls and reported failures), and every tool against the range before. A bot's tools are its own and sit under no MCP server. An agent that does not say which calls failed shows "Failures not reported", not 0.
+Tool calls with the sessions and bots apart, how many failed, how many tools were used and how many are new against the range before. Then the calls per day by source, the MCP servers the agents called, the tools that grew or appeared, the failure rate by tool (tools with at least 5 calls and reported failures), and every tool against the range before. A bot's tools are its own and sit under no MCP server. An agent that does not say which calls failed shows "Failures not reported" in the failure figures, and a dash under Failed in the table of every tool, never 0.
 
 ### Limits
 

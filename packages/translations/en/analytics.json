@@ -71,11 +71,6 @@
     "projects": "Projects",
     "tasks": "Tasks",
     "sessions": "Sessions",
-    "detail": "{{tokens}} tokens · {{cost}} · {{plan}} · {{calls}} tool calls",
-    "planShare": "{{points}} weekly points",
-    "planUnknown": "weekly share not reported",
-    "sessionCount_one": "{{count}} session",
-    "sessionCount_other": "{{count}} sessions",
     "unnamedProject": "Project not found",
     "unnamedSession": "Unnamed session",
     "noTasks": "No session in this range belongs to a task.",
@@ -184,15 +179,6 @@
       "sessions": "Sessions",
       "tasks": "Tasks",
       "projects": "Projects",
-      "detail": "{{working}} working · {{duration}} open · {{attended}} yours · {{cost}}",
-      "restarts_one": "{{count}} restart",
-      "restarts_other": "{{count}} restarts",
-      "pulls_one": "{{count}} pull request",
-      "pulls_other": "{{count}} pull requests",
-      "sessionCount_one": "{{count}} session",
-      "sessionCount_other": "{{count}} sessions",
-      "notMeasured": "not reported",
-      "noCost": "no cost reported",
       "noTasks": "No session in this range belongs to a task.",
       "unnamedSession": "Unnamed session",
       "unnamedProject": "Project not found"
@@ -592,5 +578,32 @@
   },
   "kpi": {
     "total": "total"
+  },
+  "pager": {
+    "range": "{{from}}–{{to}} of {{total}}",
+    "previous": "Previous page",
+    "next": "Next page"
+  },
+  "table": {
+    "session": "Session",
+    "task": "Task",
+    "project": "Project",
+    "sessions": "Sessions",
+    "waited": "Waited",
+    "working": "Working",
+    "open": "Open",
+    "yours": "Yours",
+    "cost": "Cost",
+    "restarts": "Restarts",
+    "pulls": "PRs",
+    "attended": "Attended",
+    "tokens": "Tokens",
+    "weekly": "Weekly pts",
+    "toolCalls": "Tool calls",
+    "tool": "Tool",
+    "calls": "Calls",
+    "before": "Before",
+    "failed": "Failed",
+    "none": "—"
   }
 }
