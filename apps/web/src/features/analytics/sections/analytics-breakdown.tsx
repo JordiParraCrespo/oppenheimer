@@ -1,5 +1,9 @@
 import {
-  BarList,
+  FigureTable,
+  FigureTableCell,
+  FigureTableHead,
+  FigureTableLabel,
+  FigureTableRow,
   Panel,
   SegmentedControl,
   SegmentedControlItem,
@@ -15,7 +19,7 @@ import { useAnalyticsPage } from '../hooks/use-analytics-page';
 import { useAnalyticsView } from '../hooks/use-analytics-view';
 import { pageOf } from '../lib/analytics-page';
 import { ANALYTICS_GROUPS, type AnalyticsGroup } from '../lib/analytics-search';
-import { breakdownRows, shareOf } from '../lib/analytics-view';
+import { breakdownRows } from '../lib/analytics-view';
 
 interface Row extends AnalyticsTotals {
   key: string;
@@ -23,11 +27,15 @@ interface Row extends AnalyticsTotals {
   sessions: number;
 }
 
+/** The table's first column, named for what a row is. */
+const GROUP_LABEL = { sessions: 'session', tasks: 'task', projects: 'project' } as const;
+
 /**
- * Where the range went, by project, task or session: attended time first,
- * then each row's tokens, cost, weekly share and tool calls, ten rows to a
- * page. A session in two tasks counts in both, so the task rows are not a
- * split of the total.
+ * Where the range went, by project, task or session: a table of each row's
+ * attended time, tokens, cost, weekly points and tool calls, most attended
+ * first, ten rows to a page. The figures that matter less give way first on a
+ * narrow page. A session in two tasks counts in both, so the task rows are
+ * not a split of the total.
  */
 export function AnalyticsBreakdown({ data, locale }: { data: Analytics; locale: string }) {
   const { t } = useTranslation();
@@ -47,20 +55,8 @@ export function AnalyticsBreakdown({ data, locale }: { data: Analytics; locale: 
       </Link>
     ),
   });
-  const attended = rows.reduce((sum, row) => sum + row.attendedSeconds, 0);
   const shown = pageOf(rows, page);
-  const detail = (row: Row) =>
-    t('analytics.breakdown.detail', {
-      tokens: formatTokens(row.tokens, locale),
-      cost: row.costUsd === null ? t('analytics.models.noPrice') : formatUsd(row.costUsd, locale),
-      plan:
-        row.sevenDayPercent === null
-          ? t('analytics.breakdown.planUnknown')
-          : t('analytics.breakdown.planShare', {
-              points: formatPoints(row.sevenDayPercent, locale, 2),
-            }),
-      calls: row.toolCalls,
-    });
+  const none = t('analytics.table.none');
 
   return (
     <Panel
@@ -81,21 +77,37 @@ export function AnalyticsBreakdown({ data, locale }: { data: Analytics; locale: 
       }
     >
       {rows.length ? (
-        <>
-          <BarList
-            rows={shown.rows.map((row) => ({
-              key: row.key,
-              label: row.label,
-              value: formatWorkTime(row.attendedSeconds, locale),
-              share: shareOf(row.attendedSeconds, attended),
-              detail:
-                group === 'sessions'
-                  ? detail(row)
-                  : `${t('analytics.breakdown.sessionCount', { count: row.sessions })} · ${detail(row)}`,
-            }))}
-          />
+        <FigureTable>
+          <FigureTableHead>
+            <FigureTableLabel>{t(`analytics.table.${GROUP_LABEL[group]}`)}</FigureTableLabel>
+            {group === 'sessions' ? null : (
+              <FigureTableCell from="lg">{t('analytics.table.sessions')}</FigureTableCell>
+            )}
+            <FigureTableCell>{t('analytics.table.attended')}</FigureTableCell>
+            <FigureTableCell>{t('analytics.table.tokens')}</FigureTableCell>
+            <FigureTableCell from="xl">{t('analytics.table.cost')}</FigureTableCell>
+            <FigureTableCell from="2xl">{t('analytics.table.weekly')}</FigureTableCell>
+            <FigureTableCell from="2xl">{t('analytics.table.toolCalls')}</FigureTableCell>
+          </FigureTableHead>
+          {shown.rows.map((row) => (
+            <FigureTableRow key={row.key}>
+              <FigureTableLabel>{row.label}</FigureTableLabel>
+              {group === 'sessions' ? null : (
+                <FigureTableCell from="lg">{formatPoints(row.sessions, locale, 0)}</FigureTableCell>
+              )}
+              <FigureTableCell>{formatWorkTime(row.attendedSeconds, locale)}</FigureTableCell>
+              <FigureTableCell>{formatTokens(row.tokens, locale)}</FigureTableCell>
+              <FigureTableCell from="xl">
+                {row.costUsd === null ? none : formatUsd(row.costUsd, locale)}
+              </FigureTableCell>
+              <FigureTableCell from="2xl">
+                {row.sevenDayPercent === null ? none : formatPoints(row.sevenDayPercent, locale, 2)}
+              </FigureTableCell>
+              <FigureTableCell from="2xl">{formatPoints(row.toolCalls, locale, 0)}</FigureTableCell>
+            </FigureTableRow>
+          ))}
           <AnalyticsPager page={shown} onPage={setPage} />
-        </>
+        </FigureTable>
       ) : (
         <p className="m-0 text-sm text-fg-muted">{t('analytics.breakdown.noTasks')}</p>
       )}

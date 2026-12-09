@@ -71,6 +71,7 @@ import {
 } from '../components/plan-stats-demos';
 import { ShareSection } from '../components/share-demos';
 import { NumberStepperDemo, PillGroupDemo, SwitchDemo } from '../components/control-demos';
+import { FigureTableDemo } from '../components/figure-table-demos';
 import { KpiTileDemo } from '../components/kpi-tile-demos';
 import { PullRequestAnalyticsDemo } from '../components/pr-analytics-demos';
 import { PullRequestDescriptionDemo, PullRequestQueueDemo } from '../components/pull-request-demos';
@@ -1609,6 +1610,30 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
 </KpiGrid>`}
       >
         <KpiTileDemo />
+      </Spec>
+
+      <Spec
+        id="figuretable"
+        title="FigureTable"
+        meta="figure-table.tsx"
+        desc="A list of things with figures beside each, in the Runs list's shape: a 36px head of column names in subtle ink, a 44px row per thing, and RunsListFoot under the rows when the list is paged. The label takes the room left and truncates; each figure sits right-aligned in mono at one width, so a column of numbers lines up. A figure that matters less shows from a container width (from), so the table holds in a narrow panel as on a phone. It sits inside a Panel, the panel being the card. FigureTableRowSkeleton is a row before its figures land, its bars showing from the same widths as their columns."
+        code={`<Panel title="Sessions">
+  <FigureTable>
+    <FigureTableHead>
+      <FigureTableLabel>Session</FigureTableLabel>
+      <FigureTableCell>Waited</FigureTableCell>
+      <FigureTableCell from="xl">Open</FigureTableCell>
+    </FigureTableHead>
+    <FigureTableRow>
+      <FigureTableLabel>{name}</FigureTableLabel>
+      <FigureTableCell>53h 41m</FigureTableCell>
+      <FigureTableCell from="xl">161h 24m</FigureTableCell>
+    </FigureTableRow>
+    <RunsListFoot range="1–10 of 23" onNext={next} />
+  </FigureTable>
+</Panel>`}
+      >
+        <FigureTableDemo />
       </Spec>
 
       <GroupHead>Settings</GroupHead>

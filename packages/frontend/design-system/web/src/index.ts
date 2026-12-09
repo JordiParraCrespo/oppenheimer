@@ -420,6 +420,15 @@ export { Input, inputVariants } from './components/input';
 export type { JsonTreeAnnotate } from './components/json-tree';
 export { JsonTree } from './components/json-tree';
 export { Kbd } from './components/kbd';
+export type { FigureTableWidth } from './components/figure-table';
+export {
+  FigureTable,
+  FigureTableCell,
+  FigureTableHead,
+  FigureTableLabel,
+  FigureTableRow,
+  FigureTableRowSkeleton,
+} from './components/figure-table';
 export type { KpiFamily } from './components/kpi-tile';
 export { KpiGrid, KpiTile, KpiTileSkeleton } from './components/kpi-tile';
 export { Launcher, LauncherHeading, LauncherItem } from './components/launcher';

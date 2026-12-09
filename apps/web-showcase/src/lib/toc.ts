@@ -213,6 +213,7 @@ export const TOC: TocGroup[] = [
       { id: 'diffview', label: 'DiffView · DiffFileTree', icon: FileDiffIcon, components: ['diff-view', 'diff-file-tree', 'file-icon', 'diff-stat'] },
       { id: 'pranalytics', label: 'Charts · StatCard · Panel', icon: ChartColumnIcon, components: ['charts', 'stat-card', 'panel'] },
       { id: 'kpitiles', label: 'KpiTile · Sparkline', icon: ChartColumnIcon, components: ['kpi-tile', 'sparkline'] },
+      { id: 'figuretable', label: 'FigureTable', icon: ListIcon, components: ['figure-table'] },
     ],
   },
   {

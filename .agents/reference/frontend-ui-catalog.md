@@ -63,6 +63,7 @@ This page lives outside `.agents/rules/` on purpose: a file there without a
 | Gates as one strip (the diff stat and files in `leading`, the gates, their actions) | `MergePath` | a `Card` of `div`s, a `Stepper` of gates |
 | A review period's numbers | `StatCard` (+ `StatBar`, `StatDelta`), `Panel` | a `Card` of `div`s |
 | An analytics page's headline figures (Analytics' tabs) | `KpiTile` in a `KpiGrid` (a `Sparkline` of the figure's days on it; `KpiTileSkeleton` while it loads) | a `StatCard` grid, a `Card` of `div`s, a chart of your own in a tile |
+| A list of things with figures beside each, paged or long (Analytics' Sessions, AI and Tools lists) | `FigureTable` in a `Panel`: `FigureTableHead`, a `FigureTableRow` per thing (`FigureTableLabel`, then a `FigureTableCell` per figure, `from` for one that can wait for width), `RunsListFoot` under the rows when paged; `FigureTableRowSkeleton` while it loads | a `BarList` of every row, a hand-built `<table>`, a pager of the feature's own |
 | Whether something may go ahead (checks, conflicts, a gate) | `StatusDot` with `passing` / `blocked` / `waiting` | a new state union, a coloured `Badge` |
 | One of a few described options (a review's verdict) | `RadioGroup` + `RadioGroupItem` | a list of `Button`s, a `SegmentedControl` |
 | Submitting a review | `ReviewDecision` in a `Popover` from `SubmitReviewButton` | a `Dialog`, a `DropdownMenu` of verdicts |

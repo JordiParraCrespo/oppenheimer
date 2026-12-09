@@ -1,4 +1,13 @@
-import { BarList, Panel, PanelGrid } from '@oppenheimer/design-system-web';
+import {
+  BarList,
+  FigureTable,
+  FigureTableCell,
+  FigureTableHead,
+  FigureTableLabel,
+  FigureTableRow,
+  Panel,
+  PanelGrid,
+} from '@oppenheimer/design-system-web';
 import type { ToolAnalytics } from '@oppenheimer/frontend-consumer';
 import { formatPoints } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
@@ -14,8 +23,8 @@ const RANKED = 8;
 /**
  * The Tools page's lists: the tools that grew or appeared against the range
  * before, the failure rate by tool (only tools with enough calls and a
- * report of their failures), and every tool with its calls, the range
- * before and what failed, ten to a page.
+ * report of their failures), and a table of every tool with its calls, the
+ * range before and the share that failed, ten to a page.
  */
 export function AiToolLists({ data, locale }: { data: ToolAnalytics; locale: string }) {
   const { t } = useTranslation();
@@ -24,7 +33,6 @@ export function AiToolLists({ data, locale }: { data: ToolAnalytics; locale: str
   const grown = grownTools(data.tools, RANKED);
   const peakGrowth = Math.max(0, ...grown.map((row) => row.calls - row.previousCalls));
   const failing = failingTools(data.tools, RANKED);
-  const peakCalls = Math.max(0, ...data.tools.map((row) => row.calls));
   const shown = pageOf(data.tools, page);
   const label = (row: ToolAnalytics['tools'][number]) => (
     <span title={row.tool}>{toolLabelOf(row, t)}</span>
@@ -77,22 +85,27 @@ export function AiToolLists({ data, locale }: { data: ToolAnalytics; locale: str
         </Panel>
       </PanelGrid>
       <Panel title={t('analytics.ai.tools.tableTitle')} meta={t('analytics.tools.meta')}>
-        <BarList
-          rows={shown.rows.map((row) => ({
-            key: `${row.source}:${row.tool}`,
-            label: label(row),
-            value: number(row.calls),
-            share: shareOf(row.calls, peakCalls),
-            previous: number(row.previousCalls),
-            detail:
-              row.errors === null
-                ? t('analytics.tools.errorsUnknown')
-                : row.errors > 0
-                  ? t('analytics.tools.errors', { rate: shareOf(row.errors, row.measuredCalls) })
-                  : undefined,
-          }))}
-        />
-        <AnalyticsPager page={shown} onPage={setPage} />
+        <FigureTable>
+          <FigureTableHead>
+            <FigureTableLabel>{t('analytics.table.tool')}</FigureTableLabel>
+            <FigureTableCell>{t('analytics.table.calls')}</FigureTableCell>
+            <FigureTableCell from="md">{t('analytics.table.before')}</FigureTableCell>
+            <FigureTableCell from="lg">{t('analytics.table.failed')}</FigureTableCell>
+          </FigureTableHead>
+          {shown.rows.map((row) => (
+            <FigureTableRow key={`${row.source}:${row.tool}`}>
+              <FigureTableLabel>{label(row)}</FigureTableLabel>
+              <FigureTableCell>{number(row.calls)}</FigureTableCell>
+              <FigureTableCell from="md">{number(row.previousCalls)}</FigureTableCell>
+              <FigureTableCell from="lg">
+                {row.errors === null
+                  ? t('analytics.table.none')
+                  : t('analytics.ai.percent', { value: shareOf(row.errors, row.measuredCalls) })}
+              </FigureTableCell>
+            </FigureTableRow>
+          ))}
+          <AnalyticsPager page={shown} onPage={setPage} />
+        </FigureTable>
       </Panel>
     </>
   );

@@ -1,11 +1,20 @@
-import { Panel, PanelGrid, Skeleton } from '@oppenheimer/design-system-web';
+import {
+  FigureTable,
+  FigureTableCell,
+  FigureTableHead,
+  FigureTableLabel,
+  FigureTableRowSkeleton,
+  Panel,
+  PanelGrid,
+  Skeleton,
+} from '@oppenheimer/design-system-web';
 import { LoadingStatus } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { SESSION_FIGURES } from '../lib/kpi-figures';
 import { AnalyticsTilesSkeleton } from './analytics-tiles-skeleton';
 
-/** The table's rows, each a name of its own length. */
-const ROWS = ['w-48', 'w-36', 'w-56', 'w-40'];
+/** The table's figure columns by session, each from the width it shows at. */
+const FIGURES = [undefined, undefined, 'xl', '2xl', '2xl', '3xl', '3xl'] as const;
 
 const BARS = ['h-[40%]', 'h-[55%]', 'h-[35%]', 'h-[60%]', 'h-[45%]', 'h-[70%]', 'h-[50%]'];
 
@@ -38,16 +47,21 @@ export function SessionsSkeleton() {
         <Skeleton shape="sm" className="h-28 w-full" />
       </Panel>
       <Panel title={t('analytics.sessions.breakdown.sessions')}>
-        {ROWS.map((width) => (
-          <div key={width} className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-3">
-              <Skeleton shape="sm" className={`h-3 ${width}`} />
-              <Skeleton shape="sm" className="h-3 w-12" />
-            </div>
-            <Skeleton shape="sm" className="h-1.5 w-full" />
-            <Skeleton shape="sm" className="h-2.5 w-72" />
-          </div>
-        ))}
+        <FigureTable>
+          <FigureTableHead>
+            <FigureTableLabel>{t('analytics.table.session')}</FigureTableLabel>
+            <FigureTableCell>{t('analytics.table.waited')}</FigureTableCell>
+            <FigureTableCell>{t('analytics.table.working')}</FigureTableCell>
+            <FigureTableCell from="xl">{t('analytics.table.open')}</FigureTableCell>
+            <FigureTableCell from="2xl">{t('analytics.table.yours')}</FigureTableCell>
+            <FigureTableCell from="2xl">{t('analytics.table.cost')}</FigureTableCell>
+            <FigureTableCell from="3xl">{t('analytics.table.restarts')}</FigureTableCell>
+            <FigureTableCell from="3xl">{t('analytics.table.pulls')}</FigureTableCell>
+          </FigureTableHead>
+          {[0, 1, 2, 3].map((index) => (
+            <FigureTableRowSkeleton key={index} index={index} figures={FIGURES} />
+          ))}
+        </FigureTable>
       </Panel>
     </div>
   );
