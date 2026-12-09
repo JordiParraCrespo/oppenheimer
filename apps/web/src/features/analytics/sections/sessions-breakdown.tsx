@@ -98,8 +98,8 @@ export function SessionsBreakdown({ data, locale }: { data: SessionAnalytics; lo
             <FigureTableCell from="xl">{t('analytics.table.open')}</FigureTableCell>
             <FigureTableCell from="2xl">{t('analytics.table.yours')}</FigureTableCell>
             <FigureTableCell from="2xl">{t('analytics.table.cost')}</FigureTableCell>
-            <FigureTableCell from="3xl">{t('analytics.table.restarts')}</FigureTableCell>
-            <FigureTableCell from="3xl">{t('analytics.table.pulls')}</FigureTableCell>
+            <FigureTableCell from="4xl">{t('analytics.table.restarts')}</FigureTableCell>
+            <FigureTableCell from="4xl">{t('analytics.table.pulls')}</FigureTableCell>
           </FigureTableHead>
           {shown.rows.map((row) => (
             <FigureTableRow key={row.key}>
@@ -118,8 +118,8 @@ export function SessionsBreakdown({ data, locale }: { data: SessionAnalytics; lo
               <FigureTableCell from="2xl">
                 {row.costUsd === null ? t('analytics.table.none') : formatUsd(row.costUsd, locale)}
               </FigureTableCell>
-              <FigureTableCell from="3xl">{count(row.restarts)}</FigureTableCell>
-              <FigureTableCell from="3xl">{count(row.pullsFollowed)}</FigureTableCell>
+              <FigureTableCell from="4xl">{count(row.restarts)}</FigureTableCell>
+              <FigureTableCell from="4xl">{count(row.pullsFollowed)}</FigureTableCell>
             </FigureTableRow>
           ))}
           <AnalyticsPager page={shown} onPage={setPage} />

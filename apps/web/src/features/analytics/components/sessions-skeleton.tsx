@@ -14,7 +14,7 @@ import { SESSION_FIGURES } from '../lib/kpi-figures';
 import { AnalyticsTilesSkeleton } from './analytics-tiles-skeleton';
 
 /** The table's figure columns by session, each from the width it shows at. */
-const FIGURES = [undefined, undefined, 'xl', '2xl', '2xl', '3xl', '3xl'] as const;
+const FIGURES = [undefined, undefined, 'xl', '2xl', '2xl', '4xl', '4xl'] as const;
 
 const BARS = ['h-[40%]', 'h-[55%]', 'h-[35%]', 'h-[60%]', 'h-[45%]', 'h-[70%]', 'h-[50%]'];
 
@@ -55,8 +55,8 @@ export function SessionsSkeleton() {
             <FigureTableCell from="xl">{t('analytics.table.open')}</FigureTableCell>
             <FigureTableCell from="2xl">{t('analytics.table.yours')}</FigureTableCell>
             <FigureTableCell from="2xl">{t('analytics.table.cost')}</FigureTableCell>
-            <FigureTableCell from="3xl">{t('analytics.table.restarts')}</FigureTableCell>
-            <FigureTableCell from="3xl">{t('analytics.table.pulls')}</FigureTableCell>
+            <FigureTableCell from="4xl">{t('analytics.table.restarts')}</FigureTableCell>
+            <FigureTableCell from="4xl">{t('analytics.table.pulls')}</FigureTableCell>
           </FigureTableHead>
           {[0, 1, 2, 3].map((index) => (
             <FigureTableRowSkeleton key={index} index={index} figures={FIGURES} />

@@ -59,7 +59,7 @@ function FigureTableRow({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 /** The container widths a figure can wait for before it shows. */
-type FigureTableWidth = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl';
+type FigureTableWidth = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl';
 
 // Spelled out so Tailwind finds each class.
 const FROM: Record<FigureTableWidth, string> = {
@@ -69,6 +69,7 @@ const FROM: Record<FigureTableWidth, string> = {
   xl: 'hidden @xl:flex',
   '2xl': 'hidden @2xl:flex',
   '3xl': 'hidden @3xl:flex',
+  '4xl': 'hidden @4xl:flex',
 };
 
 /** The thing's name: the room left, truncated. In the head, the first column's name. */
