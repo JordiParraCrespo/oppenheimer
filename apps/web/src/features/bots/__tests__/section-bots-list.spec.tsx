@@ -18,11 +18,15 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 
-const listed = vi.hoisted(() => ({ bots: [] as unknown[], all: [] as unknown[] }));
+const listed = vi.hoisted(() => ({
+  bots: [] as unknown[],
+  all: [] as unknown[] | undefined,
+  allError: null as Error | null,
+}));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useSuspenseSectionBots: () => ({ data: listed.bots, error: null }),
-  useBots: () => ({ data: listed.all }),
+  useBots: () => ({ data: listed.all, error: listed.allError }),
   useDeleteBot: () => ({ mutate: vi.fn(), isPending: false, error: null }),
   useUpdateBot: () => ({ mutate: vi.fn(), error: null, reset: vi.fn() }),
   useBotsSnapshot: () => () => listed.bots,
@@ -78,6 +82,7 @@ afterEach(() => {
   cleanup();
   listed.bots = [];
   listed.all = [];
+  listed.allError = null;
 });
 
 describe('SectionBotsList', () => {
@@ -205,5 +210,37 @@ describe('SectionBotsList', () => {
     );
     expect(screen.queryByText(/bots\.section\.empty/)).toBeNull();
     expect(screen.getByRole('button', { name: 'bots.section.addBot' })).toBeTruthy();
+  });
+
+  it('does not say nothing matches while every bot is still being read', () => {
+    listed.bots = [bot('b14', 'Release Bot', ['sessions'])];
+    listed.all = undefined;
+    render(
+      <SectionBotsList
+        section="sessions"
+        onAdd={() => {}}
+        onHide={() => {}}
+        {...heading}
+        query="fac"
+      />,
+    );
+    expect(screen.queryByText('bots.sidebar.noMatch')).toBeNull();
+  });
+
+  it('says the bots could not be read, rather than that none match, when that read fails', () => {
+    listed.bots = [bot('b15', 'Release Bot', ['sessions'])];
+    listed.all = undefined;
+    listed.allError = new Error('offline');
+    render(
+      <SectionBotsList
+        section="sessions"
+        onAdd={() => {}}
+        onHide={() => {}}
+        {...heading}
+        query="fac"
+      />,
+    );
+    expect(screen.queryByText('bots.sidebar.noMatch')).toBeNull();
+    expect(screen.getByRole('alert')).toBeTruthy();
   });
 });

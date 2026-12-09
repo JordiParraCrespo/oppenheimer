@@ -29,11 +29,13 @@ import { SectionBotRow } from './section-bot-row';
  *
  * `query`, the heading's settled search, narrows the rows to the bots whose
  * name holds it. While it does, no row drags, since a drop would lose the
- * places of the bots it hides. Under its rows it also lists the bots that
- * match but are not placed here, from every bot the workspace has, under
- * "Add to <section>": a click on one places it here (`onPlace`, the
- * heading's write), and it stays still while that is in flight (`saving`).
- * A search that matches nothing, here or elsewhere, says so.
+ * places of the bots it hides. Under its rows it also lists, faded, the
+ * bots that match but are not placed here, from every bot the workspace
+ * has (`SectionBotsElsewhere`): a click on one places it here (`onPlace`,
+ * the heading's write), and it stays still while that is in flight
+ * (`saving`). A search that matches nothing, here or elsewhere, says so;
+ * not before every bot has been read, and a read that fails says that
+ * instead, so a match elsewhere is never reported as none.
  */
 export function SectionBotsList({
   section,
@@ -63,6 +65,8 @@ export function SectionBotsList({
   const elsewhere = term
     ? (all.data ?? []).filter((bot) => !placed.has(bot.id) && botMatchesQuery(bot, term))
     : [];
+  // Only a read of every bot can say nothing matches elsewhere.
+  const searchedEverywhere = all.data !== undefined;
 
   return (
     <>
@@ -73,6 +77,11 @@ export function SectionBotsList({
         onDismiss={reset}
         className="mx-3 mb-2"
       />
+      <ErrorAlert
+        error={term ? all.error : null}
+        fallback={t('bots.sidebar.loadFailed')}
+        className="mx-3 mb-2"
+      />
       {!term && bots.length === 0 ? (
         <SidebarEmptyRow className="ml-3.5">
           {t('bots.section.empty')}{' '}
@@ -81,7 +90,7 @@ export function SectionBotsList({
           </button>
         </SidebarEmptyRow>
       ) : null}
-      {term && matched.length === 0 && elsewhere.length === 0 ? (
+      {term && searchedEverywhere && matched.length === 0 && elsewhere.length === 0 ? (
         <SidebarEmptyRow className="ml-3.5">
           {t('bots.sidebar.noMatch', { query: term })}
         </SidebarEmptyRow>
