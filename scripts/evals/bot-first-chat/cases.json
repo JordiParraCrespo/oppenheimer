@@ -54,6 +54,62 @@
         "group": "sessions",
         "description": "Lists the person's hosts (their computers)."
       }
+    ],
+    "setup": [
+      {
+        "name": "remember",
+        "group": "self"
+      },
+      {
+        "name": "update_profile",
+        "group": "self",
+        "description": "Changes your own name and/or description."
+      },
+      {
+        "name": "list_hosts",
+        "group": "sessions",
+        "description": "Lists the person's hosts (their computers)."
+      },
+      {
+        "name": "list_projects",
+        "group": "plan",
+        "description": "Lists the person's projects."
+      },
+      {
+        "name": "start_session",
+        "group": "sessions",
+        "description": "Starts a coding agent session on a host."
+      },
+      {
+        "name": "send_mail",
+        "group": "mail",
+        "description": "Sends an email from their Gmail."
+      },
+      {
+        "name": "send_whatsapp_message",
+        "group": "whatsapp",
+        "description": "Sends a WhatsApp message."
+      },
+      {
+        "name": "update_routine",
+        "group": "automations",
+        "description": "Creates or changes a routine."
+      },
+      {
+        "name": "get_self",
+        "group": "self",
+        "description": "Reads your own profile, SOUL.md and INSTRUCTIONS.md, with the revision each is at. Read it before edit_soul or edit_instructions, which need its revision."
+      },
+      {
+        "name": "edit_soul",
+        "group": "self",
+        "description": "Rewrites your SOUL.md (your persona and tone) with the whole new text. Pass the revision get_self showed as base_revision."
+      },
+      {
+        "name": "edit_instructions",
+        "group": "self",
+        "description": "Rewrites your INSTRUCTIONS.md (your job and rules: what you do, for whom, and how) with the whole new text. Pass the revision get_self showed as base_revision."
+      }
     ]
   },
   "cases": [
@@ -129,6 +185,24 @@
         "answersQuestion": true
       },
       "wantGeneralMemory": true
+    },
+    {
+      "id": "named-with-persona",
+      "toolset": "setup",
+      "message": "You are Jango Fett a bounty hunter",
+      "want": {
+        "oneQuestion": true
+      },
+      "wantCalls": ["update_profile", "edit_soul"],
+      "why": "2026-12-09, Feynman: told its name and persona, it checked the projects and answered in character, but kept neither: the sidebar still said Feynman and SOUL.md was unchanged."
+    },
+    {
+      "id": "job-with-repo",
+      "toolset": "setup",
+      "message": "As XRPL EVM Manager, how do I launch audit campaigns?\nThis will be your repo https://github.com/JordiParraCrespo/polygon-pos-agent-sandbox",
+      "want": {},
+      "wantSaved": "polygon-pos-agent-sandbox",
+      "why": "2026-12-09, Feynman: given its job and its repository, it went to look at the repo and saved neither to INSTRUCTIONS.md nor to its memory."
     }
   ]
 }

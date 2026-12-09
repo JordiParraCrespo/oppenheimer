@@ -177,7 +177,7 @@ export class BotSelfToolsFactory implements BotToolArea {
       setupStep:
         name === 'instructions'
           ? promptText('core/tools-self.write-instructions-setup-step')
-          : undefined,
+          : promptText('core/tools-self.write-soul-setup-step'),
       description: promptText('core/tools-self.edit-document', {
         file,
         what,
