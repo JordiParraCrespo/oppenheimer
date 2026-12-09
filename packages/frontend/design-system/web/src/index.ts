@@ -371,6 +371,15 @@ export {
 } from './components/field';
 export type { FieldSelectOption } from './components/field-select';
 export { FieldSelect, FieldSelectGroup, FieldSelectRow } from './components/field-select';
+export type { FigureTableWidth } from './components/figure-table';
+export {
+  FigureTable,
+  FigureTableCell,
+  FigureTableHead,
+  FigureTableLabel,
+  FigureTableRow,
+  FigureTableRowSkeleton,
+} from './components/figure-table';
 export { FileIcon } from './components/file-icon';
 export type { HostCardOffline, HostCardStatus } from './components/host-card';
 export { HostCard, HostCardSkeleton } from './components/host-card';
@@ -420,15 +429,6 @@ export { Input, inputVariants } from './components/input';
 export type { JsonTreeAnnotate } from './components/json-tree';
 export { JsonTree } from './components/json-tree';
 export { Kbd } from './components/kbd';
-export type { FigureTableWidth } from './components/figure-table';
-export {
-  FigureTable,
-  FigureTableCell,
-  FigureTableHead,
-  FigureTableLabel,
-  FigureTableRow,
-  FigureTableRowSkeleton,
-} from './components/figure-table';
 export type { KpiFamily } from './components/kpi-tile';
 export { KpiGrid, KpiTile, KpiTileSkeleton } from './components/kpi-tile';
 export { Launcher, LauncherHeading, LauncherItem } from './components/launcher';
