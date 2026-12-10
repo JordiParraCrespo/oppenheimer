@@ -17,6 +17,7 @@ import {
   formatChatElapsed,
   modelName,
   shownImages,
+  speedOf,
   workingSince,
 } from '../lib/chat-blocks';
 import { ChatImages } from './chat-images';
@@ -49,6 +50,13 @@ export function ChatTurn({ turn, found = false }: { turn: Turn; found?: boolean 
   const blocks = blocksOf(turn);
   const live = turn.working;
   const since = workingSince(turn);
+  const speed = speedOf(turn);
+  const clock =
+    live && since ? (
+      <ElapsedClock since={since} ticking format={formatChatElapsed} />
+    ) : (
+      elapsedOf(turn)
+    );
   const shown = live || open || found;
   const visible = shown ? blocks : foldedBlocks(blocks);
   const pictures = shownImages(turn.prompt?.images ?? null);
@@ -98,11 +106,17 @@ export function ChatTurn({ turn, found = false }: { turn: Turn; found?: boolean 
           className="mt-4"
           state={live ? 'working' : 'done'}
           elapsed={
-            live && since ? (
-              <ElapsedClock since={since} ticking format={formatChatElapsed} />
-            ) : (
-              (elapsedOf(turn) ?? undefined)
-            )
+            clock || speed !== null ? (
+              <>
+                {clock}
+                {speed !== null ? (
+                  <span title={t('sessions.chat.turn.speedHint')}>
+                    {clock ? ' · ' : null}
+                    {t('sessions.chat.turn.speed', { rate: speed })}
+                  </span>
+                ) : null}
+              </>
+            ) : undefined
           }
           open={shown}
           onToggle={live || found ? undefined : () => setOpen(!open)}

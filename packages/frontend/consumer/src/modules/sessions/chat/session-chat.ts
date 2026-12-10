@@ -233,6 +233,14 @@ export interface ChatTurn {
    * clock of the turn's work leaves it out. Absent for none.
    */
   idleMs?: number;
+  /**
+   * What the model wrote in the turn and how long it took to write it, for
+   * its speed: the output tokens of each answer, and the time from what the
+   * agent was handed (the prompt, a tool's result) to the answer's last
+   * line, so time spent running tools is left out. Absent from a host that
+   * does not send the counts.
+   */
+  output?: { tokens: number; ms: number };
   /** The last turn, while the agent has not answered in words or a call is open. */
   working: boolean;
 }
@@ -1186,6 +1194,10 @@ type Reading =
       model: string | null;
       at: Date | null;
       contextTokens?: number | null;
+      /** The API message the line is part of: Claude Code writes one line per block. */
+      messageId?: string | null;
+      /** The message's output tokens, which every line of it repeats. */
+      outputTokens?: number | null;
     }
   | { kind: 'results'; results: ChatResult[]; at: Date | null }
   /**
@@ -1230,6 +1242,8 @@ export function classify(value: unknown, index: number, sidechain = false): Read
       model: modelOf(message.model),
       at,
       contextTokens: contextOf(message.usage),
+      messageId: text(message.id),
+      outputTokens: outputOf(message.usage),
     };
   }
   if (entry.type !== 'user') return null;
@@ -1415,6 +1429,10 @@ function buildTurns(
   const answered = new Set<ChatTurn>();
   /** How many steps a turn held when the host last woke its agent. */
   const woken = new Map<ChatTurn, number>();
+  /** Each answer's writing, by message, for its turn's speed. */
+  const writing = new Map<string, { turn: ChatTurn; from: Date; to: Date; tokens: number }>();
+  /** When the agent was last handed something to answer, or last wrote. */
+  let handed: Date | null = null;
   const current = (id: string, at: Date | null, index: number): ChatTurn => {
     const last = turns.at(-1);
     if (last) return last;
@@ -1425,6 +1443,9 @@ function buildTurns(
   for (let index = from; index < count; index += 1) {
     const reading = classify(entryAt(index), index, sidechain);
     if (!reading) continue;
+    const at = reading.kind === 'prompt' ? reading.prompt.at : reading.at;
+    const since = handed;
+    if (at) handed = at;
     switch (reading.kind) {
       case 'prompt':
         starts.push(index);
@@ -1442,6 +1463,12 @@ function buildTurns(
             at: reading.at,
             model: reading.model,
           });
+        }
+        const message = reading.messageId ?? reading.id;
+        const written = writing.get(message);
+        if (written && reading.at) written.to = reading.at;
+        else if (!written && since && reading.at && reading.outputTokens) {
+          writing.set(message, { turn, from: since, to: reading.at, tokens: reading.outputTokens });
         }
         model = reading.model ?? model;
         turn.model = reading.model ?? turn.model;
@@ -1498,6 +1525,11 @@ function buildTurns(
     // Woken and nothing written since: the agent is on it, as after a prompt.
     const fresh = woken.get(last) === last.steps.length;
     last.working = !answered.has(last) && (fresh || isWorking(last));
+  }
+  for (const { turn, from, to, tokens } of writing.values()) {
+    const ms = to.getTime() - from.getTime();
+    if (ms <= 0) continue;
+    turn.output = { tokens: (turn.output?.tokens ?? 0) + tokens, ms: (turn.output?.ms ?? 0) + ms };
   }
   foldTasks(turns, tasks);
   return { turns, starts };
@@ -1594,6 +1626,12 @@ function contextOf(value: unknown): number | null {
   const total =
     count('input_tokens') + count('cache_creation_input_tokens') + count('cache_read_input_tokens');
   return total > 0 ? total : null;
+}
+
+/** The tokens an answer wrote, off its `usage`. */
+function outputOf(value: unknown): number | null {
+  const n = record(value)?.output_tokens;
+  return typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : null;
 }
 
 /** A share the CLI sent, as a number from 0 to 100, or none. */
