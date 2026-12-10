@@ -16,6 +16,9 @@ import { useSectionBotOrder } from '@/features/bots/hooks/use-section-bot-order'
 import { SECTION_NAMES } from '@/features/bots/lib/section-names';
 import { SectionBotRow } from './section-bot-row';
 
+const NO_BOTS: BotEntity[] = [];
+const noBots = () => NO_BOTS;
+
 /**
  * The bots placed in `section`, in the Employees order. Before the first, a line says so and offers the
  * heading's menu (`onAdd`), where a bot is made or placed here. A row's Hide
@@ -60,7 +63,8 @@ export function SectionBotsList({
   useRememberSectionBotCount(section, bots.length);
   const term = query.trim();
   const matched = bots.filter((bot) => botMatchesQuery(bot, term));
-  const all = useBots();
+  // Without a search the list reads no bot, so a change to one elsewhere redraws nothing here.
+  const all = useBots({ select: term ? undefined : noBots });
   const placed = new Set(bots.map((bot) => bot.id));
   const elsewhere = term
     ? (all.data ?? []).filter((bot) => !placed.has(bot.id) && botMatchesQuery(bot, term))
