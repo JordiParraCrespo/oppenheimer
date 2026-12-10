@@ -2,8 +2,8 @@ import { CODING_AGENTS, type HostCloudAgentId } from '@oppenheimer/shared/agents
 import { HOST_CLOUD_CAPABILITIES, type RunnerCapability } from '@oppenheimer/shared/protocol';
 
 /**
- * Whether a host can start a cloud session of `agent` now — Claude Code's
- * or Codex's: it is online, its runner's live link
+ * Whether a host can start a cloud session of `agent` now — Claude Code's,
+ * Codex's or Antigravity's: it is online, its runner's live link
  * named the capability for that agent's cloud, and the agent's CLI is on it.
  * `null` is "not known here": the host is online but this process holds no
  * link for it, so the create is not refused on that account and the dispatch

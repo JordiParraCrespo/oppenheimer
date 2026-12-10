@@ -13,4 +13,12 @@ export class UserSettingsService {
   async get(): Promise<UserSettingsEntity> {
     return this.repository.get();
   }
+
+  async setClaudeRemoteControl(enabled: boolean): Promise<UserSettingsEntity> {
+    return this.repository.setClaudeRemoteControl(enabled);
+  }
+
+  async setAttentionIdle(seconds: number): Promise<UserSettingsEntity> {
+    return this.repository.setAttentionIdle(seconds);
+  }
 }

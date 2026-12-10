@@ -155,7 +155,7 @@ function applyCase(dir, testCase) {
   git(dir, 'commit', '-q', '-m', testCase.commit);
 }
 
-// ---- validate: the fixtures test the prompt, not the scripts ----------------
+// validate: the fixtures test the prompt, not the scripts
 
 function mechanicalFailures(dir, files) {
   const failed = [];
@@ -208,7 +208,7 @@ function validateCase(dir, base, testCase) {
   return { id: testCase.id, ok: problems.length === 0, problems };
 }
 
-// ---- agent ------------------------------------------------------------------
+// agent
 
 function runAgent(dir, prompt, { model, timeout }) {
   const started = Date.now();
@@ -262,7 +262,7 @@ function normalise(file, dir) {
   return dir && path.startsWith(dir) ? relative(dir, path) : path;
 }
 
-// ---- grade ------------------------------------------------------------------
+// grade
 
 function grade(testCase, audit, tolerate, dir) {
   if (!audit)

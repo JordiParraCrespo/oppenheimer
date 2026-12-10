@@ -212,11 +212,31 @@ export class WorkSessionOrmEntity {
   @Column({ type: 'varchar', length: 80, nullable: true })
   launchTeleport!: string | null;
 
+  /**
+   * The vendor's remote project the agent runs its conversations in, with the
+   * session's terminal as their client (`agy --remote-agent --project`): the
+   * session's project's name when it was created. Null runs it on the host.
+   */
+  @Column({ type: 'varchar', length: 200, nullable: true })
+  launchRemoteProject!: string | null;
+
   @Column({ type: 'varchar', nullable: true })
   reportHash!: string | null;
 
+  /** When `reportHash` was left: the last turn's end. */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
+  reportAt!: Date | null;
+
   @Column({ type: 'varchar', nullable: true })
   ackedReportHash!: string | null;
+
+  /** When conversation activity last occurred on this session: what the idle timer counts from. */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
+  lastActivityAt!: Date | null;
+
+  /** The `work_session_event.seq` of the event that set `lastActivityAt`. */
+  @Column({ type: 'int', nullable: true })
+  lastActivitySeq!: number | null;
 
   /**
    * Since when a close is owed to the host: a `session.close_requested` with no

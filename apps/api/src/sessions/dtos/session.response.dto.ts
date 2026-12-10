@@ -114,6 +114,15 @@ export class SessionLaunchResponseDto {
     description: 'How hard the agent may think. Null leaves the agent its own default.',
   })
   effort!: SessionEffortDto | null;
+
+  @ApiProperty({
+    description:
+      "The Remote Agents project an Antigravity cloud session opened its conversation in (`agy --remote-agent --project`): the session's project's name when it was created. Null for every other session.",
+    nullable: true,
+    type: String,
+    example: 'Payments',
+  })
+  remoteProject!: string | null;
 }
 
 /**
@@ -127,6 +136,35 @@ export class SessionCloseRequestResponseDto {
 
   @ApiProperty({ description: 'Whether the close may remove a worktree with unpushed work.' })
   acceptUnpushedWork!: boolean;
+}
+
+/** The last turn's end, read or not. */
+export class SessionLastReportResponseDto {
+  @ApiProperty({ description: 'The turn, named as `unreadReport` names it.', example: 'turn:42' })
+  hash!: string;
+
+  @ApiProperty({ description: 'When the turn ended: the agent came back to its prompt.' })
+  at!: Date;
+}
+
+/** A live session that has sat quiet past the deployment's threshold and should appear in the Inbox. */
+export class SessionUnattendedResponseDto {
+  @ApiProperty({
+    description:
+      'Occurrence key for this quiet period (`unattended:<id>:turn:<seq>` or `unattended:<id>:act:<seq>`), so Inbox marks stay scoped to it.',
+    example: 'unattended:00000000-0000-0000-0000-000000000000:act:4',
+  })
+  key!: string;
+
+  @ApiProperty({ description: 'When this quiet period began (last conversation activity).' })
+  since!: Date;
+
+  @ApiProperty({
+    description:
+      "The deployment's unattended threshold in minutes (`SESSION_UNATTENDED_AFTER_MINUTES`, 10 by default), which this session has crossed.",
+    example: 10,
+  })
+  afterMinutes!: number;
 }
 
 /** The host's refusal of the last close, until it is asked again or the session restarts. */
@@ -228,7 +266,7 @@ export class SessionResponseDto {
   @ApiProperty({
     enum: SESSION_PLACES,
     description:
-      "Where the session runs: `worktree`, a checkout the runner made for each repository, `folder`, a folder already on the host, where nothing is cloned or written (`product/versions/mvp/24-session-places.md`), or `cloud`, a vendor's cloud: Claude Code's, started from the host and living on claude.ai/code, or one the control plane launched with no host (Cursor's, with `cloud` set).",
+      "Where the session runs: `worktree`, a checkout the runner made for each repository, `folder`, a folder already on the host, where nothing is cloned or written (`product/design/sessions/session-places.md`), or `cloud`, a vendor's cloud: Claude Code's, started from the host and living on claude.ai/code, or one the control plane launched with no host (Cursor's, with `cloud` set).",
     example: 'worktree',
   })
   place!: SessionPlace;
@@ -257,7 +295,7 @@ export class SessionResponseDto {
   @ApiProperty({
     enum: SESSION_GROUPS,
     description:
-      'The derived group the sidebar dot shows, computed from the row by `sessionGroup` (`product/versions/mvp/03-control-plane.md`).',
+      'The derived group the sidebar dot shows, computed from the row by `sessionGroup` (`product/design/foundations/control-plane.md`).',
   })
   state!: (typeof SESSION_GROUPS)[number];
 
@@ -285,7 +323,7 @@ export class SessionResponseDto {
 
   @ApiPropertyOptional({
     description:
-      'When the agent entered the state it was last observed in (`blocked`, `working`…); null until a second report of that state is recorded. A blocked wait is named by it (the Inbox, `product/versions/mvp/29-inbox.md` §3).',
+      'When the agent entered the state it was last observed in (`blocked`, `working`…); null until a second report of that state is recorded. A blocked wait is named by it (the Inbox, `product/design/console/inbox.md` §3).',
     nullable: true,
     type: Date,
   })
@@ -320,6 +358,54 @@ export class SessionResponseDto {
     example: false,
   })
   hidden!: boolean;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The bot that started this session, so a task it is linked to can name who works it and open that bot’s chat. Null for a session a person, a script or an automation started, for a bot session from before this was kept, and once that bot is deleted.',
+  })
+  botId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The finished turn nobody has read yet (`ready-for-review`, the console’s blue dot), named the same while it stays unread, whatever else the log records: what `POST /sessions/{id}/report/acknowledge` reads. Null when there is none or it was read.',
+    example: 'turn:42',
+  })
+  unreadReport!: string | null;
+
+  @ApiProperty({
+    type: SessionLastReportResponseDto,
+    nullable: true,
+    description:
+      'The last finished turn, whether or not anybody read it. Null before any turn has ended.',
+  })
+  lastReport!: SessionLastReportResponseDto | null;
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description:
+      'When conversation activity last occurred on this session (start, restart, prompt, interaction, or turn end). Metadata writes never move it.',
+  })
+  lastActivityAt!: Date | null;
+
+  @ApiProperty({
+    description:
+      'Whether the caller muted this session (`PUT /sessions/{id}/mute`). A muted session is never unattended for them and raises none of their notifications. Per person, kept on the server.',
+  })
+  muted!: boolean;
+
+  @ApiProperty({
+    type: SessionUnattendedResponseDto,
+    nullable: true,
+    description:
+      "Set once an open session has sat quiet past the deployment's unattended threshold (10 minutes by default), whatever its state (idle, blocked, stopped, failed, a launch never ready), unless its agent is working, it is being closed or the caller muted it. Computed by the backend so every client agrees.",
+  })
+  unattended!: SessionUnattendedResponseDto | null;
 
   @ApiProperty({
     isArray: true,
@@ -479,6 +565,15 @@ export class SentSessionPromptResponseDto {
   session!: SessionResponseDto;
 }
 
+export class SessionWindowAgentMissingDto {
+  @ApiPropertyOptional({
+    example: 'npm install -g some-agent-cli',
+    description:
+      'The command that installs the agent from a terminal on the host; absent when the runner installs none.',
+  })
+  install?: string;
+}
+
 export class SessionTerminalWindowDto {
   @ApiProperty({
     example: 1,
@@ -498,6 +593,13 @@ export class SessionTerminalWindowDto {
       'Window 0, the session’s agent, whose state the session shows; the rest are plain shells or a second agent.',
   })
   agent!: boolean;
+
+  @ApiPropertyOptional({
+    type: () => SessionWindowAgentMissingDto,
+    description:
+      'Present when the window’s agent is not installed on the host: the window starts it once it is, and takes no prompt meanwhile.',
+  })
+  agentMissing?: SessionWindowAgentMissingDto;
 }
 
 export class SessionWindowsResponseDto {

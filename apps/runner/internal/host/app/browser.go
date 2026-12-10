@@ -44,7 +44,7 @@ func (s *Service) BrowserAvailable() (string, error) {
 }
 
 // Browser does one action in a bot's browser and answers with the page after
-// it (`browser.act`, 25 §4.2). The setting is read from disk on every call,
+// it (`browser.act`). The setting is read from disk on every call,
 // so `runner browser off` stops the next action without a restart, and it is
 // checked before anything is started.
 func (s *Service) Browser(ctx context.Context, req domain.BrowserRequest) (domain.BrowserPage, error) {
@@ -75,6 +75,14 @@ func (s *Service) Browser(ctx context.Context, req domain.BrowserRequest) (domai
 
 func browserProblem(err error) error {
 	switch {
+	case errors.Is(err, domain.ErrBrowserConsequential):
+		return domain.ErrBrowserNeedsSubmit.WithDetail("%v", err).WithCause(err)
+	case errors.Is(err, domain.ErrBrowserStale):
+		return domain.ErrBrowserChanged.WithDetail("%v", err).WithCause(err)
+	case errors.Is(err, domain.ErrBrowserHeld):
+		return domain.ErrBrowserPersonHas.WithDetail("%v", err).WithCause(err)
+	case errors.Is(err, domain.ErrBrowserNoScreen):
+		return domain.ErrBrowserNoHandoff.WithDetail("%v", err).WithCause(err)
 	case errors.Is(err, domain.ErrNoBrowser):
 		return domain.ErrBrowserMissing.WithDetail("%v", err).WithCause(err)
 	case errors.Is(err, domain.ErrBrowserRef), errors.Is(err, domain.ErrBrowserNotOpen),

@@ -13,10 +13,7 @@ export function BotHomeHostScreen({ botId }: { botId: string }) {
 
   return (
     <>
-      <SettingsTitle
-        title={t('bots.settings.homeHost.title')}
-        description={t('bots.settings.homeHost.subtitle')}
-      />
+      <SettingsTitle title={t('bots.settings.homeHost.title')} />
       <QueryState>
         <QueryState.Pending>
           <BotHomeHostSkeleton />

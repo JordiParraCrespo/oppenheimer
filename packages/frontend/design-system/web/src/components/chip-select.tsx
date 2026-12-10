@@ -4,11 +4,12 @@ import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox';
 import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, SearchIcon } from 'lucide-react';
 import * as React from 'react';
 
-import { ComboboxScope, enterWithNothingLit } from '../internal/combobox-scope';
+import { ComboboxScope, enterWithNothingLit, walkPanes } from '../internal/combobox-scope';
 import { selectedFirst } from '../internal/selected-first';
 import { cn } from '../lib/utils';
 import { Link } from './link';
 import { Popover, PopoverContent, PopoverTrigger } from './popover';
+import { ICON_ON_CAPS } from '../internal/icon-on-caps';
 
 type ChipSelectOption = {
   value: string;
@@ -70,7 +71,7 @@ function matches(option: ChipSelectOption, term: string) {
   return hay.includes(term);
 }
 
-/* ── Parts ───────────────────────────────────────────────────────────────── */
+// Parts
 
 
 
@@ -95,6 +96,8 @@ function ChipSelectCombobox({
   autoHighlight = true,
   resetOn,
   onEnterUnlit,
+  onBack,
+  onSideArrow,
   children,
 }: {
   query: string;
@@ -109,12 +112,23 @@ function ChipSelectCombobox({
   resetOn?: React.Key;
   /** Enter with nothing lit, in a pane that does not take its first row. */
   onEnterUnlit?: () => void;
+  /** The way out of a pane inside another: ← at the search's start, Backspace in it empty. */
+  onBack?: () => void;
+  /** ← or → in an empty search that neither a drill row nor `onBack` took: a tab strip's walk. */
+  onSideArrow?: (direction: 'left' | 'right') => void;
   children: React.ReactNode;
 }) {
   const [list, setList] = React.useState<HTMLElement | null>(null);
   const scope = React.useMemo(
-    () => ({ registerList: setList, list, firstOnEnter: autoHighlight === 'always', onEnterUnlit }),
-    [list, autoHighlight, onEnterUnlit],
+    () => ({
+      registerList: setList,
+      list,
+      firstOnEnter: autoHighlight === 'always',
+      onEnterUnlit,
+      onBack,
+      onSideArrow,
+    }),
+    [list, autoHighlight, onEnterUnlit, onBack, onSideArrow],
   );
   return (
     <ComboboxPrimitive.Root
@@ -176,20 +190,15 @@ function ChipSelectTrigger({
       className={cn(tab ? TAB_TRIGGER_CLASSES : TRIGGER_CLASSES, className)}
       {...props}
     >
-      {icon ? (
-        <span
-          className={cn(
-            'flex [&_svg:not([class*=size-])]:size-3.5',
-            tab ? 'text-inherit' : 'text-fg-subtle',
-          )}
-        >
-          {icon}
-        </span>
-      ) : null}
       <span
         data-slot="chip-select-value"
         className={cn('truncate', empty && 'text-field-placeholder')}
       >
+        {icon ? (
+          <span className={cn(ICON_ON_CAPS, tab ? 'mr-1.5 text-inherit' : 'mr-[7px] text-fg-subtle')}>
+            {icon}
+          </span>
+        ) : null}
         {empty ? placeholder : children}
       </span>
       {tab ? null : (
@@ -205,7 +214,7 @@ function ChipSelectTrigger({
 }
 
 /**
- * The listbox surface: 14px radius, 4px padding, the popover shadow.
+ * The listbox surface: 10px radius, 4px padding, the popover shadow.
  *
  * The density carries the pane's size, so a caller states one only to override
  * it (`RepositorySelect`, whose rows hold a branch cell). A `menu` pane takes
@@ -311,6 +320,7 @@ function ChipSelectSearch({
           onKeyDown={(event) => {
             onKeyDown?.(event);
             if (!event.defaultPrevented) enterWithNothingLit(combobox, event);
+            walkPanes(combobox, event);
           }}
         />
       ) : (
@@ -503,6 +513,7 @@ function ChipSelectItem({
   mono,
   trailing,
   count,
+  drills,
   className,
   children,
   ...props
@@ -516,6 +527,8 @@ function ChipSelectItem({
   trailing?: React.ReactNode;
   /** In mono before the check. */
   count?: number;
+  /** The row opens a pane of its own, so → in the combobox's search opens it as a click does. */
+  drills?: boolean;
 }) {
   const combobox = React.useContext(ComboboxScope);
   const value = React.useId();
@@ -523,6 +536,7 @@ function ChipSelectItem({
     'aria-selected': selected,
     'data-slot': 'chip-select-option',
     'data-selected': selected || undefined,
+    'data-drill': drills ? '' : undefined,
     className: cn(
       ITEM_CLASSES,
       ROW_GAP[density],
@@ -604,7 +618,7 @@ function ChipSelectEmpty({
     <div
       data-slot="chip-select-empty"
       aria-live={live ? 'polite' : undefined}
-      className={cn('px-3 py-3.5 text-center text-[12.5px] text-fg-muted', className)}
+      className={cn('px-3 py-3.5 text-center text-[12.5px] wrap-anywhere text-fg-muted', className)}
       {...props}
     />
   );
@@ -780,7 +794,7 @@ function PlusGlyph() {
   );
 }
 
-/* ── The single-value picker ─────────────────────────────────────────────── */
+// The single-value picker
 
 /**
  * ChipSelect — a scope decision stated as a chip: "Run X in **XRP Mobile**

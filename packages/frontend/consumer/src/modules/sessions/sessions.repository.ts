@@ -36,6 +36,7 @@ import {
   type SharedSession,
   type StartCloudSessionInput,
 } from './session.entity';
+import type { AttentionBucket } from './session-attention';
 import { type SessionStartEntry, settlesStart, toStartEntry } from './session-steps';
 import { SessionsErrors } from './sessions.errors';
 
@@ -168,6 +169,20 @@ function toEntity(data: SessionResponseDto): SessionEntity {
       : null,
     cloudSessionId: data.cloudSessionId ?? null,
     hidden: data.hidden ?? false,
+    botId: data.botId ?? null,
+    unreadReport: data.unreadReport ?? null,
+    lastReport: data.lastReport
+      ? { hash: data.lastReport.hash, at: new Date(data.lastReport.at) }
+      : null,
+    lastActivityAt: data.lastActivityAt ? new Date(data.lastActivityAt) : null,
+    muted: data.muted ?? false,
+    unattended: data.unattended
+      ? {
+          key: data.unattended.key,
+          since: new Date(data.unattended.since),
+          afterMinutes: data.unattended.afterMinutes,
+        }
+      : null,
   });
 }
 
@@ -184,6 +199,7 @@ export function toStartCloudSessionRequest(
     checkout: input.checkout,
     prompt: input.prompt,
     ...(input.projectId ? { projectId: input.projectId } : {}),
+    ...(input.name ? { name: input.name } : {}),
     ...(input.model ? { model: input.model } : {}),
   };
 }
@@ -386,6 +402,31 @@ export class SessionsRepository {
     });
   }
 
+  /** The reader mutes the session, or unmutes it: never unattended for them while muted. */
+  setMuted(id: string, muted: boolean): Promise<SessionEntity> {
+    return callApi(SessionsErrors.MUTE_FAILED, async (api) => {
+      const data = await api.body(heyApiSdk.setSessionMute({ path: { id }, body: { muted } }));
+      return toEntity(data);
+    });
+  }
+
+  /**
+   * One drawing of the session's pane, its time per hour so far. `keepalive`
+   * lets the request outlive the page, for the send as the tab goes away.
+   */
+  recordAttention(
+    id: string,
+    spanId: string,
+    buckets: AttentionBucket[],
+    keepalive = false,
+  ): Promise<void> {
+    return callApi(SessionsErrors.ATTENTION_FAILED, async (api) => {
+      await api.result(
+        heyApiSdk.recordSessionAttention({ path: { id, spanId }, body: { buckets }, keepalive }),
+      );
+    });
+  }
+
   /** What the agent's last turn left, read: the session is no longer ready for review. */
   acknowledgeReport(id: string): Promise<SessionEntity> {
     return callApi(SessionsErrors.REPORT_ACKNOWLEDGE_FAILED, async (api) => {
@@ -479,12 +520,16 @@ export class SessionsRepository {
   }
 
   /** A Claude Code cloud session's chat: transcript lines from `from` on, and its replies. */
-  findCloudChat(id: string, from: number): Promise<CloudChatPage> {
+  findCloudChat(id: string, from: number | null): Promise<CloudChatPage> {
     return callApi(SessionsErrors.CLOUD_CHAT_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findCloudChat({ path: { id }, query: { from } }));
+      const data = await api.body(
+        heyApiSdk.findCloudChat({ path: { id }, query: from === null ? {} : { from } }),
+      );
       return {
         lines: data.lines,
         next: data.next,
+        held: data.held,
+        source: data.source,
         replies: data.replies.map((reply) => ({
           id: reply.id,
           text: reply.text,
@@ -664,5 +709,17 @@ export class SessionsRepository {
 
 /** A window off the wire, copied so the generated DTO type stays at this boundary. */
 function toWindow(window: SessionTerminalWindowDto): SessionWindow {
-  return { index: window.index, name: window.name, agent: window.agent };
+  return {
+    index: window.index,
+    name: window.name,
+    agent: window.agent,
+    ...(window.agentMissing
+      ? {
+          agentMissing:
+            window.agentMissing.install !== undefined
+              ? { install: window.agentMissing.install }
+              : {},
+        }
+      : {}),
+  };
 }

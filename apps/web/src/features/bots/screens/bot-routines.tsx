@@ -15,10 +15,7 @@ export function BotRoutinesScreen({ botId }: { botId: string }) {
 
   return (
     <>
-      <SettingsTitle
-        title={t('bots.settings.routines.title')}
-        description={t('bots.settings.routines.subtitle')}
-      />
+      <SettingsTitle title={t('bots.settings.routines.title')} />
       <QueryState>
         <QueryState.Pending>
           <BotRoutinesSkeleton />

@@ -10,6 +10,7 @@ import { GithubAccessResolver } from './application/github-access.resolver';
 import { GithubTokenResolver } from './application/github-token.resolver';
 import { GithubUserGrantResolver } from './application/github-user-grant.resolver';
 import { InstallStateResolver } from './application/install-state.resolver';
+import { InstallationClaimResolver } from './application/installation-claim.resolver';
 import { IssueAccessResolver } from './application/issue-access.resolver';
 import { PullRequestDirectoryResolver } from './application/pull-request-directory.resolver';
 import { PullRequestListingResolver } from './application/pull-request-listing.resolver';
@@ -80,6 +81,7 @@ import { FindGithubTokenReadsHttpController } from './queries/find-github-token-
 import { FindGithubTokenReadsQueryHandler } from './queries/find-github-token-reads/find-github-token-reads.query-handler';
 import { FindGithubTokensHttpController } from './queries/find-github-tokens/find-github-tokens.http.controller';
 import { FindGithubTokensQueryHandler } from './queries/find-github-tokens/find-github-tokens.query-handler';
+import { FindGithubUserIdsQueryHandler } from './queries/find-github-user-ids/find-github-user-ids.query-handler';
 import { FindInstallationQueryHandler } from './queries/find-installation/find-installation.query-handler';
 import { FindInstallationsHttpController } from './queries/find-installations/find-installations.http.controller';
 import { FindInstallationsQueryHandler } from './queries/find-installations/find-installations.query-handler';
@@ -129,6 +131,7 @@ const commandHandlers: Provider[] = [
 
 const queryHandlers: Provider[] = [
   FindGithubLoginQueryHandler,
+  FindGithubUserIdsQueryHandler,
   FindGithubTokenReadsQueryHandler,
   FindGithubTokensQueryHandler,
   FindInstallationQueryHandler,
@@ -166,6 +169,7 @@ const adapters: Provider[] = [
   // The one client both GitHub adapters send through: one in-flight cap, one pause per bucket.
   GithubHttp,
   InstallStateResolver,
+  InstallationClaimResolver,
   GithubUserGrantResolver,
   GithubTokenResolver,
   // One fill per snapshot key, whether the queue, the figures or one pull request's screen asks.

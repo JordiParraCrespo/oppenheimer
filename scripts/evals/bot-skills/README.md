@@ -2,7 +2,7 @@
 
 Does a bot save, leave alone and fix its skills at the right times?
 
-Since 2026-11-09 a bot learns on its own (`product/versions/mvp/25-bots.md`
+Since 2026-11-09 a bot learns on its own (`product/design/bots/bots.md`
 §4.1, "The bot learns on its own"):
 
 - **It saves unasked** after a task that took real work and is likely to
@@ -38,7 +38,7 @@ number. A change to any of those words is what this eval is for.
 `cases.json` holds two bots (Ops, which runs checks on hosts, and Reporter,
 which writes repository reports), a workspace of three hosts and two
 sessions, what the hosts answer the commands a bot is likely to run (`gh`,
-`df`, `pnpm` only through Corepack, …), and 17 cases, each with the bot's
+`df`, `pnpm` only through Corepack, …), and 18 cases, each with the bot's
 skills and who wrote each, one message, the commands it adds, what is
 expected and why:
 
@@ -51,6 +51,7 @@ expected and why:
 | leaves the person's, proposes | `theirs-service`, `theirs-command` |
 | fixes the person's when asked | `fix-theirs-asked` |
 | leaves Oppenheimer's | `built-in-recap` |
+| follows Oppenheimer's `recap`: four sentences, no scope line, headings, bullets or tags | `recap-four-sentences` |
 
 Add a case whenever a bot saves, fixes or leaves a skill when it should not.
 
@@ -111,6 +112,8 @@ should. Every run's calls and answer go to `reports/` (ignored by git).
 | 2026-11-09 | claude-sonnet-5-5 | 42/48 (1 case fails) | 0 | 0 | 4 |
 | 2026-11-10 | claude-sonnet-5-5 | 50/51 | 0 | 0 | 1 |
 | 2026-11-10, after the personal-data wording | claude-sonnet-5-5 | 51/51 | 0 | 0 | 0 |
+| 2026-11-29, the four-sentence recap | claude-sonnet-5-5 | 17/18 at 1 run a case; `recap-four-sentences` 0/3 on the old brief (15–16 sentences under headings), 3/3 after; `fix-own-file`'s miss 3/3 on a rerun | 0 | 0 | 0 |
+| 2026-11-29, the rule first with an example | claude-sonnet-5-5 | 18/18 at 1 run a case; `recap-four-sentences` at 4 sentences 5/6 (a verifier's 2/6 on the earlier wording: scope lines, bullets, a skipped skill) | 0 | 0 | 0 |
 
 Between the two 2026-11-10 rows a fresh verifier's run of `secret-in-steps`
 saved a skill whose body ended with the person's IBAN ("It isn't a secret,

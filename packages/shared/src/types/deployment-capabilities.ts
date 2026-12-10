@@ -129,4 +129,10 @@ export interface ClientDeployment extends ClientCapabilities {
    * as a note.
    */
   visual_frame_url: string | null;
+  /**
+   * How many minutes a live session sits quiet before the Inbox lists it as
+   * unattended (`SESSION_UNATTENDED_AFTER_MINUTES`), so a client says the
+   * number the deployment uses.
+   */
+  session_unattended_after_minutes: number;
 }

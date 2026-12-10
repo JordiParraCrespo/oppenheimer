@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { SCOPES, type Scope } from '@oppenheimer/shared';
+import { type GmailTrackDto, gmailTrackSchema, SCOPES, type Scope } from '@oppenheimer/shared';
 import {
   AUTOMATION_OVERLAP_POLICIES,
   AUTOMATION_PAUSED_REASONS,
@@ -10,6 +10,7 @@ import {
   type AutomationPlace,
   SCHEDULE_FREQUENCIES,
   type ScheduleFrequency,
+  slackSubjectRef,
   TRIGGER_SUBJECT_KINDS,
   type TriggerFilter,
 } from '@oppenheimer/shared/automations';
@@ -51,6 +52,12 @@ function asRecord(value: unknown): Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Json)
     : {};
+}
+
+/** A stored trigger's track, or null for one saved before tracking or no longer valid. */
+export function storedTrack(value: unknown): GmailTrackDto | null {
+  const parsed = gmailTrackSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
 function oneOf<T extends string>(values: readonly T[], value: unknown): T | null {
@@ -213,7 +220,27 @@ export class AutomationMapper {
         position: record.position,
         source: 'gmail',
         eventType: record.eventType,
-        config: { connectionId: String(config.connectionId ?? ''), filter: stored },
+        config: {
+          connectionId: String(config.connectionId ?? ''),
+          filter: stored,
+          track: storedTrack(config.track),
+        },
+        timezone: null,
+        nextFireAt: null,
+      };
+    }
+    if (record.source === 'slack') {
+      return {
+        id: record.id,
+        position: record.position,
+        source: 'slack',
+        eventType: record.eventType,
+        config: {
+          accountId: String(config.accountId ?? ''),
+          channels: Array.isArray(config.channels) ? config.channels.map(String) : [],
+          filter: stored,
+          threadReplies: config.threadReplies === true,
+        },
         timezone: null,
         nextFireAt: null,
       };
@@ -323,6 +350,13 @@ export class AutomationMapper {
         { subjectKind: TRIGGER_SUBJECT_KINDS.gmail, subjectRef: trigger.config.connectionId },
       ];
     }
+    if (trigger.source === 'slack') {
+      const { accountId } = trigger.config;
+      return trigger.config.channels.map((channel) => ({
+        subjectKind: TRIGGER_SUBJECT_KINDS.slack,
+        subjectRef: slackSubjectRef(accountId, channel),
+      }));
+    }
     return trigger.config.repositories.map((ref) => ({
       subjectKind: TRIGGER_SUBJECT_KINDS.github,
       subjectRef: ref,
@@ -375,6 +409,7 @@ export class AutomationMapper {
     dto.triggers = entity.triggers.map((trigger) => this.triggerToResponse(trigger));
     const [last] = digest?.lastRuns ?? [];
     dto.lastRun = last ? this.runs.toSummary(last) : null;
+    dto.recentRuns = (digest?.lastRuns ?? []).map((run) => this.runs.toRoutineRun(run));
     dto.webhook = webhook ? this.webhookToResponse(webhook) : null;
     dto.createdAt = entity.createdAt;
     dto.updatedAt = entity.updatedAt;
@@ -452,6 +487,13 @@ export class AutomationMapper {
     } else if (trigger.source === 'gmail') {
       dto.connectionId = trigger.config.connectionId;
       dto.query = trigger.config.filter.op === 'equals' ? trigger.config.filter.value : null;
+      dto.track = trigger.config.track
+        ? { ...trigger.config.track, states: [...trigger.config.track.states] }
+        : null;
+    } else if (trigger.source === 'slack') {
+      dto.channels = trigger.config.channels;
+      dto.author = trigger.config.filter.op === 'equals' ? trigger.config.filter.value : null;
+      dto.threadReplies = trigger.config.threadReplies;
     } else {
       dto.repositories = trigger.config.repositories;
       dto.filter = trigger.config.filter;

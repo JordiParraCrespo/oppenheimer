@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ChatFeedbackAction, ChatFeedbackDraft } from '../feedback-draft';
 import { type ChatStep, classify, SessionChat, toTurns } from '../session-chat';
+import { latestTodos } from '../session-chat-tasks';
 
 /**
  * The chat view's reading of a Claude Code transcript: prompts open turns,
@@ -264,6 +265,68 @@ describe('toTurns', () => {
     expect(turns[0]?.steps).toEqual([]);
   });
 
+  it("leaves out the lines the host types to wake the agent, and keeps the agent's answer", () => {
+    const turns = toTurns([
+      user('u1', 'Open the pull request'),
+      assistant('a1', [{ type: 'text', text: 'Opened #1115.' }]),
+      user(
+        'w',
+        '<oppenheimer from="github" event="comment" repo="acme/app" pull="1115">Pull request #1115 of acme/app: new comment by @pau-g. Read it with gh pr view 1115 --repo acme/app --comments before you act on it.</oppenheimer>',
+      ),
+      assistant('a2', [{ type: 'text', text: 'Nothing to act on.' }]),
+      user('c', '<oppenheimer from="k2x7" state="done"></oppenheimer>'),
+    ]);
+    expect(turns).toHaveLength(1);
+    expect(turns[0]?.prompt?.text).toBe('Open the pull request');
+    expect(kinds(turns[0]?.steps ?? [])).toEqual(['reply', 'reply']);
+  });
+
+  it('keeps the wait before a wake out of the turn: its clock is the time the agent worked', () => {
+    const turns = toTurns([
+      user('u1', 'Open the pull request'),
+      assistant('a1', [{ type: 'text', text: 'Opened #1115.' }], '2026-10-21T09:00:30.000Z'),
+      // Three hours later, a review: the turn sat settled all that time.
+      user('w', '<oppenheimer from="github" event="review" pull="1115">Review</oppenheimer>', {
+        timestamp: '2026-10-21T12:00:30.000Z',
+      }),
+      assistant('a2', [{ type: 'text', text: 'Addressed it.' }], '2026-10-21T12:01:00.000Z'),
+    ]);
+    expect(turns[0]?.idleMs).toBe(3 * 60 * 60 * 1000);
+    // A wake that lands while the agent is still at work adds no wait.
+    const busy = toTurns([
+      user('u1', 'Open the pull request'),
+      assistant('a1', [
+        { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'gh pr create' } },
+      ]),
+      user('w', '<oppenheimer from="github" event="comment" pull="1115">Comment</oppenheimer>', {
+        timestamp: '2026-10-21T09:05:00.000Z',
+      }),
+    ]);
+    expect(busy[0]?.idleMs).toBeUndefined();
+    // Nor does a second wake before the agent wrote anything since the first.
+    const twice = toTurns([
+      user('u1', 'Open the pull request'),
+      assistant('a1', [{ type: 'text', text: 'Opened #1115.' }], '2026-10-21T09:00:30.000Z'),
+      user('w1', '<oppenheimer from="github" event="comment" pull="1115">One</oppenheimer>', {
+        timestamp: '2026-10-21T10:00:30.000Z',
+      }),
+      user('w2', '<oppenheimer from="github" event="comment" pull="1115">Two</oppenheimer>', {
+        timestamp: '2026-10-21T10:00:50.000Z',
+      }),
+    ]);
+    expect(twice[0]?.idleMs).toBe(60 * 60 * 1000);
+  });
+
+  it('reads the agent as working from the moment the host wakes it, before it writes', () => {
+    const turns = toTurns([
+      user('u1', 'Open the pull request'),
+      assistant('a1', [{ type: 'text', text: 'Opened #1115.' }]),
+      user('w', '<oppenheimer from="schedule" wake="3f9a">Check the deploy</oppenheimer>'),
+    ]);
+    expect(turns).toHaveLength(1);
+    expect(turns[0]?.working).toBe(true);
+  });
+
   it('reads pasted text without the tags the CLI wraps it in', () => {
     const turns = toTurns([
       user(
@@ -356,6 +419,202 @@ describe('toTurns', () => {
     expect(turns[1]?.model).toBe('claude-sonnet-5');
     // The change opens the turn; it does not keep it working.
     expect(turns[1]?.working).toBe(false);
+  });
+
+  it("folds Claude Code's task calls into the list each one left, by the number the CLI gave back", () => {
+    // What breaks this: a `TaskUpdate` read on its own, so the chat shows one
+    // task (or none) where Claude Code shows the whole list.
+    const created = (id: string, n: number, subject: string) =>
+      user(`r${id}`, [
+        {
+          type: 'tool_result',
+          tool_use_id: id,
+          content: `Task #${n} created successfully: ${subject}`,
+        },
+      ]);
+    const turns = toTurns([
+      user('u1', 'Ship it'),
+      assistant('a1', [
+        {
+          type: 'tool_use',
+          id: 'c1',
+          name: 'TaskCreate',
+          input: { subject: 'Write the spec', description: 'x' },
+        },
+        {
+          type: 'tool_use',
+          id: 'c2',
+          name: 'TaskCreate',
+          input: { subject: 'Fix the bug', description: 'x' },
+        },
+        {
+          type: 'tool_use',
+          id: 'c3',
+          name: 'TaskCreate',
+          input: { subject: 'Scratch', description: 'x' },
+        },
+      ]),
+      created('c1', 1, 'Write the spec'),
+      created('c2', 2, 'Fix the bug'),
+      created('c3', 3, 'Scratch'),
+      assistant('a2', [
+        {
+          type: 'tool_use',
+          id: 'u1',
+          name: 'TaskUpdate',
+          input: { taskId: '1', status: 'completed' },
+        },
+        {
+          type: 'tool_use',
+          id: 'u2',
+          name: 'TaskUpdate',
+          input: { taskId: '2', status: 'in_progress' },
+        },
+        {
+          type: 'tool_use',
+          id: 'u3',
+          name: 'TaskUpdate',
+          input: { taskId: '3', status: 'deleted' },
+        },
+        {
+          type: 'tool_use',
+          id: 'u4',
+          name: 'TaskUpdate',
+          input: { taskId: '1', status: 'pending' },
+        },
+        { type: 'tool_use', id: 'l', name: 'TaskList', input: {} },
+      ]),
+      user('ru4', [
+        { type: 'tool_result', tool_use_id: 'u4', content: 'No such task', is_error: true },
+      ]),
+    ]);
+    const calls = (turns[0]?.steps ?? []).flatMap((step) =>
+      step.kind === 'tool' ? [step.call] : [],
+    );
+    expect(calls.every((call) => call.kind === 'todo')).toBe(true);
+    expect(calls[2]?.todos).toHaveLength(3);
+    // A failed update changed nothing; a deleted task leaves the list.
+    expect(calls.at(-1)?.todos).toEqual([
+      { text: 'Write the spec', status: 'completed' },
+      { text: 'Fix the bug', status: 'in_progress' },
+    ]);
+  });
+
+  it('draws no task list while an update names a task made before the lines held', () => {
+    // What breaks this: a long session opened on its last turns, where the
+    // ledger dropped the update to an earlier task and drew the tasks it
+    // had seen as the whole list.
+    const turns = toTurns([
+      user('u1', 'Go on'),
+      assistant('a1', [
+        { type: 'tool_use', id: 'c3', name: 'TaskCreate', input: { subject: 'Third' } },
+      ]),
+      user('r3', [
+        { type: 'tool_result', tool_use_id: 'c3', content: 'Task #3 created successfully: Third' },
+      ]),
+      assistant('a2', [
+        {
+          type: 'tool_use',
+          id: 'up',
+          name: 'TaskUpdate',
+          input: { taskId: '1', status: 'completed' },
+        },
+      ]),
+    ]);
+    const calls = (turns[0]?.steps ?? []).flatMap((step) =>
+      step.kind === 'tool' ? [step.call] : [],
+    );
+    expect(calls[0]?.todos).toEqual([{ text: 'Third', status: 'pending' }]);
+    expect(calls[1]?.todos).toBeNull();
+  });
+
+  it('draws no task list while the lines held start after the conversation began', () => {
+    // What breaks this: a long session opened on its last turns, which hold
+    // only task #3 made and done, drawn as a whole list with nothing open,
+    // so the composer hid the two tasks made earlier and still pending.
+    const line = (entry: unknown) => JSON.stringify(entry);
+    const entries = [
+      line(user('u1', 'Go on')),
+      line(
+        assistant('a1', [
+          { type: 'tool_use', id: 'c3', name: 'TaskCreate', input: { subject: 'Third' } },
+        ]),
+      ),
+      line(
+        user('r3', [
+          {
+            type: 'tool_result',
+            tool_use_id: 'c3',
+            content: 'Task #3 created successfully: Third',
+          },
+        ]),
+      ),
+      line(
+        assistant('a2', [
+          {
+            type: 'tool_use',
+            id: 'up',
+            name: 'TaskUpdate',
+            input: { taskId: '3', status: 'completed' },
+          },
+        ]),
+      ),
+    ];
+    const tail = new SessionChat();
+    tail.apply({ reset: true, history: 'end', before: 5000, entries });
+    expect(latestTodos(tail.snapshot().turns)).toBeNull();
+
+    const whole = new SessionChat();
+    whole.apply({ reset: true, history: 'end', entries });
+    expect(latestTodos(whole.snapshot().turns)).toEqual([{ text: 'Third', status: 'completed' }]);
+  });
+
+  it('keeps the task list the turns before held when a later turn is built on its own', () => {
+    // What breaks this: the ledger started empty for the open turn, so an
+    // update after a new prompt found no task to move.
+    const chat = new SessionChat();
+    const line = (entry: unknown) => JSON.stringify(entry);
+    chat.apply({
+      reset: true,
+      history: 'end',
+      entries: [
+        line(user('u1', 'One')),
+        line(
+          assistant('a1', [
+            { type: 'tool_use', id: 'c1', name: 'TaskCreate', input: { subject: 'Plan' } },
+          ]),
+        ),
+        line(
+          user('r1', [
+            {
+              type: 'tool_result',
+              tool_use_id: 'c1',
+              content: 'Task #7 created successfully: Plan',
+            },
+          ]),
+        ),
+        line(user('u2', 'Two')),
+      ],
+    });
+    chat.snapshot();
+    chat.apply({
+      entries: [
+        line(
+          assistant('a2', [
+            {
+              type: 'tool_use',
+              id: 'up',
+              name: 'TaskUpdate',
+              input: { taskId: '7', status: 'in_progress' },
+            },
+          ]),
+        ),
+      ],
+    });
+    const step = chat.snapshot().turns[1]?.steps[0];
+    expect(step?.kind === 'tool' && step.call.todos).toEqual([
+      { text: 'Plan', status: 'in_progress' },
+    ]);
   });
 
   it('sees a model change in a turn that arrives after the earlier ones were built', () => {
@@ -939,9 +1198,9 @@ describe('typing into the session', () => {
     const chat = new SessionChat();
     const typed: string[] = [];
     chat.connect((data) => typed.push(data));
-    chat.send('', { withFiles: true });
+    chat.send('', { files: 2 });
     vi.runAllTimers();
-    chat.send('What is in these?', { withFiles: true });
+    chat.send('What is in these?', { files: 1 });
     vi.runAllTimers();
     expect(typed).toEqual(['\r', 'What is in these?', '\r']);
     vi.useRealTimers();
@@ -963,7 +1222,7 @@ describe('typing into the session', () => {
     vi.advanceTimersByTime(99);
     expect(typed).toEqual(['\u0015']);
     vi.runAllTimers();
-    chat.send('What is in these?', { withFiles: true });
+    chat.send('What is in these?', { files: 1 });
     vi.runAllTimers();
     expect(typed).toEqual(['\u0015', 'Now ship it', '\r', 'What is in these?', '\r']);
     vi.useRealTimers();
@@ -1037,8 +1296,9 @@ describe('a message on its way', () => {
     vi.useRealTimers();
   });
 
-  // The agent takes it at its next call, with no prompt of its own to replace the card.
-  it('shows nothing on its way for a message sent into the turn under way', () => {
+  // A message sent into the turn under way showed nothing until the agent
+  // took it: the agent takes it at its next call, where it opens no prompt.
+  it('shows a message sent into the turn under way until the turn goes on', () => {
     vi.useFakeTimers();
     const chat = new SessionChat();
     chat.connect(() => {});
@@ -1046,15 +1306,54 @@ describe('a message on its way', () => {
     chat.post('Also the docs');
     const [queued] = chat.snapshot().queued;
     chat.sendQueued(queued?.id ?? '');
+    expect(chat.snapshot().sending.map((sent) => sent.text)).toEqual(['Also the docs']);
+
+    // The agent works on for longer than the wait: it is still on its way.
+    vi.advanceTimersByTime(60_000);
+    expect(chat.snapshot().sending).toHaveLength(1);
+    chat.apply({
+      entries: [JSON.stringify(assistant('a1', [{ type: 'text', text: 'On it.' }]))],
+    });
     expect(chat.snapshot().sending).toEqual([]);
     vi.useRealTimers();
   });
 
-  it('leaves a source that cannot stop the turn to say what waits with it', () => {
+  // A cloud session's reply waits for the turn to end; the chat drew nothing for it.
+  it('shows a message for a source that cannot stop the turn until its own prompt comes', () => {
+    vi.useFakeTimers();
     const chat = new SessionChat();
     chat.connect(() => {}, undefined, { interruptible: false });
+    chat.apply({ reset: true, entries: [JSON.stringify(user('u1', 'Fix it'))] });
     chat.post('Hello');
+    expect(chat.snapshot().sending.map((sent) => sent.text)).toEqual(['Hello']);
+    chat.apply({
+      entries: [
+        JSON.stringify(
+          assistant('a1', [
+            { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'pnpm test' } },
+          ]),
+        ),
+      ],
+    });
+    vi.advanceTimersByTime(60_000);
+    expect(chat.snapshot().sending).toHaveLength(1);
+    chat.apply({ entries: [JSON.stringify(user('u2', 'Hello'))] });
     expect(chat.snapshot().sending).toEqual([]);
+    vi.useRealTimers();
+  });
+
+  // Files alone drew no card: nothing showed until the agent wrote the prompt down.
+  it('shows files sent without words, counted, until their prompt comes', () => {
+    vi.useFakeTimers();
+    const chat = new SessionChat();
+    chat.connect(() => {});
+    chat.send('', { files: 2 });
+    expect(chat.snapshot().sending.map(({ text, files }) => ({ text, files }))).toEqual([
+      { text: '', files: 2 },
+    ]);
+    chat.apply({ entries: [JSON.stringify(user('u1', '/tmp/a.png /tmp/b.png'))] });
+    expect(chat.snapshot().sending).toEqual([]);
+    vi.useRealTimers();
   });
 });
 
@@ -1555,5 +1854,34 @@ describe('the drafted-feedback card', () => {
     chat.setFeedback(card('Send without reviewing (full draft + env, no transcript)?'));
     expect(chat.pressFeedback(send)).toBe(true);
     expect(typed).toEqual(['2', '2']);
+  });
+});
+
+describe('latestTodos', () => {
+  const turnOf = (uuid: string, content: unknown[]) => [
+    user(`${uuid}-u`, 'Go'),
+    assistant(`${uuid}-a`, content),
+  ];
+  const tool = (id: string, name: string, input: Record<string, unknown>) => ({
+    type: 'tool_use',
+    id,
+    name,
+    input,
+  });
+
+  it("keeps Claude Code's task list in reach after a turn that did not touch it, and lets a TodoWrite list go with its turn", () => {
+    // What breaks this: the composer's task list gone on the next prompt
+    // while Claude Code still shows the session's tasks.
+    const tasks = turnOf('t', [tool('c', 'TaskCreate', { subject: 'Ship' })]);
+    const quiet = turnOf('q', [{ type: 'text', text: 'Hi' }]);
+    const written = turnOf('w', [
+      tool('w', 'TodoWrite', { todos: [{ content: 'One', status: 'pending' }] }),
+    ]);
+    expect(latestTodos(toTurns([...tasks, ...quiet]))).toEqual([
+      { text: 'Ship', status: 'pending' },
+    ]);
+    expect(latestTodos(toTurns(written))).toEqual([{ text: 'One', status: 'pending' }]);
+    expect(latestTodos(toTurns([...written, ...quiet]))).toBeNull();
+    expect(latestTodos(toTurns([...tasks, ...written, ...quiet]))).toBeNull();
   });
 });

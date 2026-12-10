@@ -6,7 +6,8 @@ package cli
 // disk, and nothing the sessions service tracks, so no poll of tmux ever
 // reports it stopped. Claude Code's lives on claude.ai/code from here;
 // Codex's on chatgpt.com/codex, and the host reads where it stands
-// (link_cloud_codex.go).
+// (link_cloud_codex.go); Antigravity's in Google's Remote Agents
+// (link_cloud_antigravity.go).
 
 import (
 	"context"
@@ -30,7 +31,7 @@ const (
 // CloudStarter starts a task in Claude Code's cloud from a checkout
 // (sessions/adapters/cloud).
 type CloudStarter interface {
-	Start(ctx context.Context, dir, prompt string) (cloud.Started, error)
+	Start(ctx context.Context, dir, prompt string, flags []string) (cloud.Started, error)
 }
 
 // CodexCloud starts threads in Codex cloud and reads where they stand
@@ -54,6 +55,8 @@ type cloudStartFunc func(h *linkHandler, ctx context.Context, m link.SessionCrea
 var cloudStarters = map[string]cloudStartFunc{
 	claudeCloudAgent: (*linkHandler).createClaudeCloud,
 	codexCloudAgent:  (*linkHandler).createCodexCloud,
+	// link_cloud_antigravity.go
+	antigravityCloudAgent: (*linkHandler).createAntigravityCloud,
 }
 
 // createCloud starts the session in its agent's cloud: what every agent
@@ -96,7 +99,7 @@ func (h *linkHandler) createCloud(ctx context.Context, m link.SessionCreate) {
 	start, known := cloudStarters[m.Agent]
 	if len(m.Checkouts) != 1 || m.Prompt == "" || !known {
 		fail(sessionsdomain.ErrInvalidInput.WithDetail(
-			"a cloud session is Claude Code or Codex with one checkout and a task"))
+			"a cloud session is Claude Code, Codex or Antigravity with one checkout and a task"))
 		return
 	}
 	start(h, ctx, m, ledger, stage, fail)
@@ -181,7 +184,7 @@ func (h *linkHandler) createClaudeCloud(
 	}
 	var started cloud.Started
 	if err := stage(sessionsdomain.StageAgent, false, func() error {
-		started, err = starter.Start(ctx, scratch, m.Prompt)
+		started, err = starter.Start(ctx, scratch, m.Prompt, cloudFlags(m))
 		return err
 	}); err != nil {
 		fail(err)
@@ -244,4 +247,15 @@ func (h *linkHandler) reportCloudStarted(sessionID string, started cloud.Started
 		"title":          started.Title,
 		"checkouts":      []map[string]any{},
 	})
+}
+
+// cloudFlags is what the frame's launch asks of a Claude Code cloud session
+// (its model, permission mode and effort), spelled as the CLI takes them on
+// the host. An effort is sent as a level, as a create on the host reads it.
+func cloudFlags(m link.SessionCreate) []string {
+	launch := sessionsdomain.Launch{
+		Model: m.Launch.Model, Permission: m.Launch.Permission,
+		Effort: m.Launch.Effort, EffortIsLevel: true,
+	}
+	return launch.CloudArgs(sessionsdomain.AgentClaude)
 }

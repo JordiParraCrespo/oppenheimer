@@ -44,6 +44,13 @@ func TestLaunchArgsMirrorTheCatalog(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("antigravity argv = %q, want %q", got, want)
 	}
+	// Auto is agy's own `auto` mode, never `accept-edits`, which asks before
+	// every command and is what an Auto session came up in.
+	got = Launch{Model: "gemini-4-neon", Permission: "auto"}.Args(AgentAntigravity)
+	want = []string{"--model", "gemini-4-neon", "--mode", "auto"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("antigravity auto argv = %q, want %q", got, want)
+	}
 	// fx's own default is `auto`, and a mode saved in its settings would
 	// otherwise win, so every level is sent; Full access is `full-access`.
 	got = Launch{Model: "spacexai/grok-4.7", Permission: "full", Effort: "xhigh", EffortIsLevel: true, Prompt: "fix the picker"}.Args(AgentFx)
@@ -67,7 +74,7 @@ func TestLaunchArgsMirrorTheCatalog(t *testing.T) {
 // `zcode` exits on an unknown command. Its permission is `--mode`, and a
 // restart sends no `--continue`, which exits when ZCode saved nothing yet.
 func TestZCodeTakesItsModeAndNeitherATaskNorAModel(t *testing.T) {
-	got := Launch{Model: "glm-5.3", Permission: "ask", Prompt: "fix the picker"}.Args(AgentZCode)
+	got := Launch{Model: "GLM-5.3", Effort: "high", EffortIsLevel: true, Permission: "ask", Prompt: "fix the picker"}.Args(AgentZCode)
 	want := []string{"--mode", "build"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("zcode argv = %q, want %q", got, want)
@@ -76,6 +83,29 @@ func TestZCodeTakesItsModeAndNeitherATaskNorAModel(t *testing.T) {
 	want = []string{"--mode", "yolo"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("reopened zcode argv = %q, want %q", got, want)
+	}
+}
+
+// ZCode's model goes in its settings file instead (ModelSetting): the
+// catalog's ids only, so a caller's string never reaches the file, with the
+// level kept only when the model offers it, and nothing for a launch that
+// named no model, whose host keeps the model it had.
+func TestZCodesModelIsASettingForItsListedModelsOnly(t *testing.T) {
+	got, ok := Launch{Model: "GLM-5.3", Effort: "low", EffortIsLevel: true}.ModelSetting(AgentZCode)
+	want := ModelSetting{File: "zcode", Model: "GLM-5.3", Level: "low", Levels: []string{"low", "high", "max"}}
+	if !ok || !reflect.DeepEqual(got, want) {
+		t.Fatalf("setting = %+v %v, want %+v", got, ok, want)
+	}
+	if got, _ := (Launch{Model: "GLM-5.2", Effort: "low", EffortIsLevel: true}).ModelSetting(AgentZCode); got.Level != "" {
+		t.Fatalf("GLM-5.2 offers no low, got level %q", got.Level)
+	}
+	for _, launch := range []Launch{{}, {Model: "GLM-9-made-up"}} {
+		if _, ok := launch.ModelSetting(AgentZCode); ok {
+			t.Fatalf("%+v wrote a setting", launch)
+		}
+	}
+	if _, ok := (Launch{Model: "claude-opus-5-5"}).ModelSetting(AgentClaude); ok {
+		t.Fatal("Claude Code takes its model on argv")
 	}
 }
 
@@ -514,6 +544,30 @@ func TestAClaudeSessionRunsTheRunnersStatusLineWhichIsNeverSaved(t *testing.T) {
 	}
 }
 
+// Remote Control is Claude Code's own and is always given a name: the flag
+// takes an optional one, so with none it would take the first task as the
+// session's name and start Claude Code with no task. The regression: a
+// switched-on host losing every session's first task, or handing the flag
+// to an agent that refuses it; a saved launch carrying it past a switch-off.
+func TestRemoteControlIsNamedAheadOfTheTaskAndOnlyForClaude(t *testing.T) {
+	launch := Launch{Permission: "auto", RemoteControl: "Fix the login page", Prompt: "fix it"}
+	got := launch.Args(AgentClaude)
+	want := []string{"--remote-control", "Fix the login page", "--permission-mode", "auto", "fix it"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("claude argv = %q, want %q", got, want)
+	}
+	if args := launch.Args(AgentCodex); slices.Contains(args, "--remote-control") {
+		t.Fatalf("codex argv = %q", args)
+	}
+	saved, err := json.Marshal(launch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(saved), "Fix the login page") {
+		t.Fatalf("saved launch = %s", saved)
+	}
+}
+
 // Which agent may join a session in another window without taking its
 // conversation over: any other kind; a second copy of its own only when the
 // session is found by its conversation's id. The regression: a second Codex,
@@ -562,5 +616,47 @@ func TestAgentsOfferedWithATaskAreTheOnesItReaches(t *testing.T) {
 	}
 	if all := AgentNames(false); len(all) != len(agentCatalogIDs) {
 		t.Errorf("AgentNames(false) has %d agents, the runner knows %d", len(all), len(agentCatalogIDs))
+	}
+}
+
+// A cloud start carries the foot row's choices and nothing of how the host
+// runs an agent; "ask", which is also what a launch naming no level reads as,
+// leaves the cloud at its own default, and so does "full", which Claude Code
+// refuses for a cloud session. Regression: the choices never reached
+// `claude --cloud`, so a cloud session ran at the defaults whatever was picked;
+// and a remembered Full access must not fail every cloud start.
+func TestCloudArgsCarryTheChoicesButNotAskOrFull(t *testing.T) {
+	got := Launch{Model: "claude-fable-5-1", Permission: "auto", Effort: "xhigh", EffortIsLevel: true,
+		Prompt: "fix it", Conversation: "c1", StatusLine: "x"}.CloudArgs(AgentClaude)
+	want := []string{"--model", "claude-fable-5-1", "--permission-mode", "auto", "--effort", "xhigh"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("cloud argv = %q, want %q", got, want)
+	}
+	if got := (Launch{Permission: "ask"}).CloudArgs(AgentClaude); len(got) != 0 {
+		t.Fatalf("ask sent %q, want nothing", got)
+	}
+	if got := (Launch{Permission: "full", Model: "claude-opus-5-5"}).CloudArgs(AgentClaude); !reflect.DeepEqual(got, []string{"--model", "claude-opus-5-5"}) {
+		t.Fatalf("full sent %q, want the model alone", got)
+	}
+}
+
+// A cloud Antigravity session starts its conversation in Google's Remote
+// Agents: the remote project inside its own word, so a name that starts with a
+// dash is never read as a flag, and the task as the interactive prompt the
+// conversation opens on. An agent with no remote form starts nothing this way.
+// A remote conversation asks as the account's remote settings say, whatever
+// mode the CLI is given: the launch's permission is not sent, so nothing
+// claims a safeguard Remote Agents do not apply.
+func TestARemoteStartNamesItsProjectInOneWordAndCarriesTheTask(t *testing.T) {
+	launch := Launch{Model: "gemini-4-neon", Permission: "auto", Prompt: "fix the picker"}
+	want := []string{"--model", "gemini-4-neon", "--remote-agent", "--project=-payments", "--prompt-interactive", "fix the picker"}
+	if got := launch.RemoteStartArgs(AgentAntigravity, "-payments"); !reflect.DeepEqual(got, want) {
+		t.Fatalf("argv = %q, want %q", got, want)
+	}
+	if got := launch.RemoteStartArgs(AgentCodex, "payments"); got != nil {
+		t.Fatalf("codex argv = %q, want none", got)
+	}
+	if got := launch.RemoteStartArgs(AgentAntigravity, ""); got != nil {
+		t.Fatalf("no project argv = %q, want none", got)
 	}
 }

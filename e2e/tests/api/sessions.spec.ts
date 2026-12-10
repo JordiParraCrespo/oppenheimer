@@ -69,7 +69,12 @@ test.describe('Sessions', () => {
     expect(session.lifecycle).toBe('starting');
     // No launch was asked for, so the level that asks before every action is
     // what was recorded — never one that escalates.
-    expect(session.launch).toEqual({ model: null, permission: 'ask', effort: null });
+    expect(session.launch).toEqual({
+      model: null,
+      permission: 'ask',
+      effort: null,
+      remoteProject: null,
+    });
 
     const listed = await api.get('/api/v1/sessions', { failOnStatusCode: false });
     expect(listed.status()).toBe(200);
@@ -163,6 +168,7 @@ test.describe('Sessions', () => {
       model: 'claude-opus-5-5',
       permission: 'auto',
       effort: 'high',
+      remoteProject: null,
     });
     // Named within the create itself: the model is asked while the host is told,
     // and the response waits for its title (or the prompt's own words) rather
@@ -179,6 +185,7 @@ test.describe('Sessions', () => {
       model: 'claude-opus-5-5',
       permission: 'auto',
       effort: 'high',
+      remoteProject: null,
     });
 
     const log = await api.get(`/api/v1/sessions/${session.id}/events`, {

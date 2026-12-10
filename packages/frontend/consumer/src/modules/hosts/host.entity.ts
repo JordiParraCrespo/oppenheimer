@@ -49,7 +49,7 @@ const NO_DETAILS: HostDetails = {
   city: null,
   asnOrg: null,
   roundTripMillis: null,
-  startsCloud: { 'claude-code': false, codex: false },
+  startsCloud: { 'claude-code': false, codex: false, antigravity: false },
   claudeAccount: null,
 };
 
@@ -133,11 +133,6 @@ export interface HostFolderEntry {
 }
 
 /**
- * One directory of a host, listed by its runner now
- * (`GET /hosts/{id}/folders`): folder names only, never files, and nothing
- * cached by the API.
- */
-/**
  * The folder picker's search: the folders under the host's home whose name
  * holds what was typed, best match first.
  */
@@ -149,6 +144,11 @@ export interface HostFolderSearch {
   truncated: boolean;
 }
 
+/**
+ * One directory of a host, listed by its runner now
+ * (`GET /hosts/{id}/folders`): folder names only, never files, and nothing
+ * cached by the API.
+ */
 export interface HostFolders {
   /** The directory listed, absolute and cleaned. */
   path: string;

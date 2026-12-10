@@ -8,11 +8,13 @@ import {
   ComposerFrame,
   ComposerRecorder,
   ComposerSendButton,
+  ONE_LINE_FIELD,
   useComposerSend,
 } from '../internal/composer-send';
 import { cn } from '../lib/utils';
 import type { DictationSlot } from './chat-composer-extras';
 import { IconButton } from './icon-button';
+import { ICON_ON_CAPS } from '../internal/icon-on-caps';
 
 type ComposerAttachment = { id: string; name: string };
 
@@ -88,8 +90,23 @@ function ComposerNoticeFrame({ notice, children }: { notice?: React.ReactNode; c
   );
 }
 
+/** What both composers take to write and send a draft. */
+type ComposerSendProps = Omit<React.ComponentProps<'div'>, 'onSubmit'> & {
+  value: string;
+  onValueChange: (value: string) => void;
+  onSubmit: (value: string) => void;
+  onStop?: () => void;
+  busy?: boolean;
+  disabled?: boolean;
+  /** Why the draft cannot be sent yet, though it can be written. Present: send is off and says this. */
+  sendBlockedReason?: string;
+  placeholder?: string;
+  attachments?: ComposerAttachment[];
+  onRemoveAttachment?: (id: string) => void;
+};
+
 /**
- * Composer — the prompt box: an 18px-radius field holding a growing textarea,
+ * Composer — the prompt box: a 12px-radius field holding a growing textarea,
  * then a foot row with the tools. Focus takes the blue border and ring. Enter
  * submits, Shift+Enter inserts a newline; while `busy` the send button becomes
  * a stop button in the same corner.
@@ -110,7 +127,7 @@ function ComposerNoticeFrame({ notice, children }: { notice?: React.ReactNode; c
  *
  * `scope` is New session's tabbed form: the scope chips (`ChipSelectTrigger`,
  * `tab` variant) sit in a grey band fused to the top of the field (control
- * fill, 18px top radii, inset 18px each side). With a band the field is the
+ * fill, 12px top radii, inset 18px each side). With a band the field is the
  * taller one, 128px at 15px, because the sentence above has already said where
  * the work happens.
  *
@@ -144,24 +161,13 @@ function Composer({
   labels,
   className,
   ...props
-}: Omit<React.ComponentProps<'div'>, 'onSubmit'> & {
-  value: string;
-  onValueChange: (value: string) => void;
-  onSubmit: (value: string) => void;
-  onStop?: () => void;
-  busy?: boolean;
-  disabled?: boolean;
-  /** Why the draft cannot be sent yet, though it can be written. Present: send is off and says this. */
-  sendBlockedReason?: string;
+}: ComposerSendProps & {
   /**
    * Send with nothing written: what is sent needs no text (a blank terminal).
    * Holds only while no file is attached: a file rides a written task, so the
    * text is required again as soon as one is.
    */
   allowEmpty?: boolean;
-  placeholder?: string;
-  attachments?: ComposerAttachment[];
-  onRemoveAttachment?: (id: string) => void;
   /** Present: shows the attach button. */
   onAttach?: () => void;
   /** An emoji button, after the attach button. */
@@ -297,7 +303,7 @@ function Composer({
 }
 
 /**
- * ComposerPill — New session's prompt: one 28px-radius box holding a line that
+ * ComposerPill — New session's prompt: one 16px-radius box holding a line that
  * grows, with Add files (+) at its start and the mic and the round send at its
  * end, so the box reads as a sentence to finish rather than a form to fill. It
  * stands as tall as a session chat's `ChatComposer` (`inline`), 46px for one
@@ -331,20 +337,9 @@ function ComposerPill({
   labels,
   className,
   ...props
-}: Omit<React.ComponentProps<'div'>, 'onSubmit'> & {
-  value: string;
-  onValueChange: (value: string) => void;
-  onSubmit: (value: string) => void;
-  onStop?: () => void;
-  busy?: boolean;
-  disabled?: boolean;
-  /** Why the draft cannot be sent yet, though it can be written. Present: send is off and says this. */
-  sendBlockedReason?: string;
+}: ComposerSendProps & {
   /** Send with nothing written, while no file rides along (a blank terminal). */
   allowEmpty?: boolean;
-  placeholder?: string;
-  attachments?: ComposerAttachment[];
-  onRemoveAttachment?: (id: string) => void;
   /** Present: shows Add files at the line's start. */
   onAttach?: () => void;
   /** An emoji button, after Add files at the line's start. */
@@ -408,7 +403,9 @@ function ComposerPill({
                   <PlusIcon className="size-4.25" />
                 </IconButton>
               ) : null}
-              {emoji}
+              {/* A phone's keyboard has its own emojis: there the line keeps
+                  the room for the placeholder. */}
+              {emoji ? <span className="contents max-sm:hidden">{emoji}</span> : null}
             </span>
           ) : null}
           <textarea
@@ -421,7 +418,11 @@ function ComposerPill({
             disabled={disabled}
             rows={1}
             className={cn(
-              'field-sizing-content max-h-52 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-[15px] leading-[1.55] tracking-[-0.011em] text-fg outline-none placeholder:text-field-placeholder',
+              // The placeholder keeps to one line, cut with an ellipsis, as in
+              // `ChatComposer`: a browser without `field-sizing` (iOS Safari)
+              // holds the field at one line and would clip a wrapped one.
+              'field-sizing-content max-h-52 min-w-0 flex-1 resize-none bg-transparent text-fg outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-field-placeholder',
+              ONE_LINE_FIELD,
               onAttach || emoji ? 'pl-1' : 'pl-4.5',
             )}
           />
@@ -451,11 +452,14 @@ function ComposerPill({
  * quiet 28px choices that read left to right as where it runs and what it may
  * touch (`children`: the place, the repositories and branch, the permission
  * level), then, pushed to the right, who drives it (`engine`: the agent and
- * model, the effort). It is always one line: when it runs out of room the
- * choices on the left give way, each truncating its label, and the engine
- * keeps its full width at the right edge. On a row 672px or wider each
- * choice keeps 72px, so a short label is not cut first; narrower, they
- * shrink to their icons. The row's own width decides, not the viewport's,
+ * model, the effort). From 576px it is one line: when it runs out of room
+ * the choices on the left give way, each truncating its label, and the
+ * engine keeps its full width at the right edge. On a row 672px or wider
+ * each choice keeps 72px, so a short label is not cut first. Narrower than
+ * 576px (a phone, a pane beside the sidebar), a label cut to its icon says
+ * nothing, so the row wraps instead: each choice keeps its label, and the
+ * engine takes a line of its own, still at the right, when the choices
+ * leave it no room. The row's own width decides, not the viewport's,
  * because the pane beside an open sidebar is narrower than the window.
  */
 function ComposerChoices({
@@ -465,22 +469,25 @@ function ComposerChoices({
   ...props
 }: React.ComponentProps<'div'> & { engine?: React.ReactNode }) {
   return (
-    <div
-      data-slot="composer-choices"
-      className={cn('@container flex min-h-8.5 items-center gap-0.5 px-0.5', className)}
-      {...props}
-    >
-      <span className="flex min-w-0 flex-1 items-center gap-0.5 [&_button]:min-w-0 [&_button]:shrink @2xl:[&_button]:min-w-18">
-        {children}
-      </span>
-      {engine ? <span className="flex shrink-0 items-center gap-0.5">{engine}</span> : null}
+    <div data-slot="composer-choices" className={cn('@container px-0.5', className)} {...props}>
+      <div className="flex min-h-8.5 flex-wrap items-center gap-x-0.5 gap-y-1 @xl:flex-nowrap">
+        <span className="contents [&_button]:max-w-full @xl:flex @xl:min-w-0 @xl:flex-1 @xl:items-center @xl:gap-0.5 @xl:[&_button]:min-w-0 @xl:[&_button]:shrink @2xl:[&_button]:min-w-18">
+          {children}
+        </span>
+        {engine ? (
+          <span className="ml-auto flex max-w-full shrink-0 items-center gap-0.5 [&_button]:max-w-full">
+            {engine}
+          </span>
+        ) : null}
+      </div>
     </div>
   );
 }
 
 /**
  * ComposerToolButton — the 28px text trigger in the composer's foot row: an
- * optional 14px leading mark, the label, a 12px chevron when it opens a menu.
+ * optional 14px leading mark set on the label's capitals (`ICON_ON_CAPS`),
+ * the label, a 12px chevron when it opens a menu.
  * Transparent at rest, the hover wash on hover and while its menu is open.
  * `tone="muted"` for a setting (permission level, effort) so the model, which
  * is the engine, reads darkest; `tone="warning"` for the one setting that
@@ -508,7 +515,7 @@ function ComposerToolButton({
       data-popup-open={open ? '' : undefined}
       aria-expanded={open}
       className={cn(
-        'flex h-(--control-h-sm) shrink-0 items-center gap-[7px] rounded-sm px-2.5 text-sm tracking-[-0.006em] whitespace-nowrap outline-none transition-colors duration-fast ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-hover-surface data-popup-open:bg-hover-surface disabled:pointer-events-none disabled:opacity-40 [&_svg]:shrink-0',
+        'flex h-(--control-h-sm) shrink-0 items-center gap-1.5 rounded-sm px-2 text-sm tracking-[-0.006em] whitespace-nowrap outline-none transition-colors duration-fast ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-hover-surface data-popup-open:bg-hover-surface disabled:pointer-events-none disabled:opacity-40 [&_svg]:shrink-0',
         tone === 'default' && 'text-fg',
         tone === 'muted' && 'text-fg-muted',
         tone === 'warning' && 'text-warning',
@@ -516,12 +523,14 @@ function ComposerToolButton({
       )}
       {...props}
     >
-      {icon ? (
-        <span className="flex [&_svg:not([class*=size-])]:size-3.5 [&>[data-slot=agent-mark]]:text-inherit">
-          {icon}
-        </span>
-      ) : null}
-      <span className="truncate">{children}</span>
+      <span className="truncate">
+        {icon ? (
+          <span className={cn(ICON_ON_CAPS, 'mr-1.5 [&>[data-slot=agent-mark]]:text-inherit')}>
+            {icon}
+          </span>
+        ) : null}
+        {children}
+      </span>
       {chevron ? (
         <ChevronDownIcon className="size-3 opacity-60" strokeWidth={2.2} aria-hidden />
       ) : null}

@@ -3,7 +3,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
-import { LISTED_RUN_STATUSES } from '@oppenheimer/shared/automations';
+import {
+  type AutomationRunStatus,
+  type AutomationSkipReason,
+  LISTED_RUN_STATUSES,
+} from '@oppenheimer/shared/automations';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository } from 'typeorm';
 import { AutomationRunMapper } from '../automation-run.mapper';
@@ -17,8 +21,10 @@ import type {
 import type { AutomationRunEntity } from '../domain/automation-run.entity';
 import { AutomationRunOrmEntity } from './automation-run.orm-entity';
 import type {
+  AutomationRunDayCount,
   AutomationRunRepositoryPort,
   LiveRun,
+  RunDayRange,
   RunFilters,
 } from './automation-run.repository.port';
 
@@ -55,13 +61,17 @@ const LIVE_WHERE = `(ws."stoppedAt" IS NULL AND (turn."state" IN ${LIVE_TURN}
  * A run's status, derived once, here: the firing's own outcome until it
  * is dispatched, then the session's first turn — and, for a session whose turn
  * has not been folded yet, the session's lifecycle. A bot routine's run is its
- * bot turn's status, which names the same five states.
+ * bot turn's status, which names the same five states: once the turn ended,
+ * as the bots' ledger kept it (`bot_turn_time`), since clearing the bot's chat
+ * deletes the turn and nulls `botTurnId`, which would read as running; while
+ * it is queued or running, the live turn's.
  */
 const STATUS_SQL = `
   CASE
     WHEN run."outcome" = 'pending' THEN 'queued'
     WHEN run."outcome" = 'skipped' THEN 'skipped'
     WHEN run."outcome" = 'expired' THEN 'expired'
+    WHEN btt."status" IS NOT NULL THEN btt."status"
     WHEN run."botTurnId" IS NOT NULL THEN bt."status"
     WHEN turn."state" IS NULL THEN
       CASE ws."state" WHEN 'failed' THEN 'failed' WHEN 'resolved' THEN 'completed' ELSE 'running' END
@@ -69,6 +79,40 @@ const STATUS_SQL = `
     WHEN turn."state" IN ('in_progress', 'requires_action') THEN 'running'
     ELSE turn."state"
   END`;
+
+/** The rows `STATUS_SQL` reads a run's status from, joined onto `run`. */
+const STATUS_JOINS = `
+  LEFT JOIN "work_session" ws ON ws."id" = run."sessionId"
+  LEFT JOIN "session_turn" turn ON turn."sessionId" = run."sessionId" AND turn."seq" = 1
+  LEFT JOIN "bot_turn" bt ON bt."id" = run."botTurnId"
+  LEFT JOIN LATERAL (
+    SELECT t."status" FROM "bot_turn_time" t
+     WHERE t."organizationId" = run."organizationId" AND t."automationRunId" = run."id"
+     ORDER BY t."endedAt" DESC LIMIT 1
+  ) btt ON true`;
+
+/**
+ * What a routine run's bot turn kept, for its report (`routine-run-report.policy`):
+ * whether it left words, and whether a `notify` call was stored or refused. It
+ * reads only the turn's own messages (`IDX_bot_message_turn`) and the name and
+ * error flag of each call, never what was written. Null for a session's run.
+ * It reads every call's stored output, so it is joined only onto rows already
+ * cut to what is shown (`digests`' last six), never onto a whole window.
+ */
+const ROUTINE_TRACE_JOIN = `
+  LEFT JOIN "bot_turn" bt ON bt."id" = ranked."botTurnId"
+  LEFT JOIN LATERAL (
+    SELECT
+      COALESCE(bool_or(m."role" = 'assistant' AND m."content" <> ''), false) AS "said",
+      COALESCE(bool_or(s.step->>'name' = 'notify' AND s.step->>'isError' = 'false'
+        AND s.step->>'output' IS NOT NULL), false) AS "noticeSent",
+      COALESCE(bool_or(s.step->>'name' = 'notify' AND s.step->>'isError' = 'true'), false) AS "noticeFailed"
+    FROM "bot_message" m
+    LEFT JOIN LATERAL jsonb_array_elements(
+      CASE WHEN m."role" = 'activity' AND jsonb_typeof(m."steps") = 'array' THEN m."steps" ELSE '[]'::jsonb END
+    ) AS s(step) ON true
+    WHERE m."organizationId" = bt."organizationId" AND m."turnId" = bt."id"
+  ) trace ON bt."id" IS NOT NULL`;
 
 /**
  * The read model's one select. It names three tables of the sessions module —
@@ -90,13 +134,11 @@ const READ_MODEL_SQL = `
     turn."exitCode" AS "turnExitCode", turn."result" AS "turnResult",
     turn."failureDetail" AS "turnFailureDetail", turn."costUsd" AS "turnCostUsd",
     turn."permissionDenials" AS "turnPermissionDenials", turn."prompt" AS "turnPrompt",
-    ${STATUS_SQL} AS "status"
+    run."botTurnId", ${STATUS_SQL} AS "status"
   FROM "automation_run" run
   JOIN "automation" a ON a."id" = run."automationId"
   JOIN "automation_revision" rev ON rev."id" = run."revisionId"
-  LEFT JOIN "work_session" ws ON ws."id" = run."sessionId"
-  LEFT JOIN "session_turn" turn ON turn."sessionId" = run."sessionId" AND turn."seq" = 1
-  LEFT JOIN "bot_turn" bt ON bt."id" = run."botTurnId"`;
+  ${STATUS_JOINS}`;
 
 /** Insert a firing and, when it is pending, stage its dispatch — inside the caller's transaction. */
 export async function insertRunWithin(
@@ -625,26 +667,74 @@ export class AutomationRunRepository
     return rows.length > 0 ? Some(this.mapper.readModelOf(rows[0])) : None;
   }
 
+  /**
+   * Through `IDX_automation_run_organization_created`, from the local midnight
+   * that starts `from` to the one after `to`; the status is the read model's,
+   * so a bot run's outcome is its ledger's, past a cleared chat.
+   */
+  async countsByDay(scope: AccessScope, range: RunDayRange): Promise<AutomationRunDayCount[]> {
+    if (range.from > range.to) return [];
+    const values: unknown[] = [range.timeZone, range.from, range.to];
+    const where = [
+      `run."createdAt" >= ($2::date)::timestamp AT TIME ZONE $1`,
+      `run."createdAt" < ($3::date + 1)::timestamp AT TIME ZONE $1`,
+    ];
+    const tenant = runTenantPredicate(scope, values.length + 1);
+    if (tenant) {
+      values.push(...tenant.values);
+      where.push(tenant.clause);
+    }
+    const rows: Record<string, unknown>[] = await this.dataSource.query(
+      `SELECT to_char((run."createdAt" AT TIME ZONE $1)::date, 'YYYY-MM-DD') AS "day",
+              run."automationId", a."name" AS "automationName", a."runTarget", a."botId",
+              a."deletedAt" IS NOT NULL AS "deleted", ${STATUS_SQL} AS "status",
+              run."skipReason", count(*) AS "runs"
+         FROM "automation_run" run
+         JOIN "automation" a ON a."id" = run."automationId"
+         ${STATUS_JOINS}
+        WHERE ${where.join(' AND ')}
+        GROUP BY 1, 2, 3, 4, 5, 6, 7, 8
+        ORDER BY 1, 2`,
+      values,
+    );
+    return rows.map((row) => ({
+      day: String(row.day),
+      automationId: String(row.automationId),
+      automationName: String(row.automationName),
+      runTarget: row.runTarget === 'bot' ? 'bot' : 'session',
+      botId: row.botId ? String(row.botId) : null,
+      deleted: Boolean(row.deleted),
+      status: String(row.status) as AutomationRunStatus,
+      skipReason: row.skipReason ? (String(row.skipReason) as AutomationSkipReason) : null,
+      runs: Number(row.runs),
+    }));
+  }
+
   async digests(
     scope: AccessScope,
     automationIds: readonly string[],
     since: Date,
+    statuses: readonly AutomationRunStatus[] = LISTED_RUN_STATUSES,
   ): Promise<Map<string, AutomationRunDigest>> {
     const digests = new Map<string, AutomationRunDigest>();
     if (automationIds.length === 0) return digests;
     const { cte, values } = this.scopedRuns(scope, { since }, 'any');
     const rows: Record<string, unknown>[] = await this.dataSource.query(
       `${cte}
-       SELECT * FROM (
+       SELECT ranked.*, trace."said" AS "turnSaid", trace."noticeSent" AS "turnNoticeSent",
+              trace."noticeFailed" AS "turnNoticeFailed"
+         FROM (
          SELECT runs.*,
                 row_number() OVER (PARTITION BY "automationId" ORDER BY "createdAt" DESC, "id" DESC) AS "rank",
                 count(*) OVER (PARTITION BY "automationId") AS "runCount",
                 bool_or("status" IN ('queued', 'running')) OVER (PARTITION BY "automationId") AS "running"
            FROM runs
           WHERE "automationId" = ANY($${values.length + 1}) AND "status" = ANY($${values.length + 2})
-       ) ranked WHERE "rank" <= 6
-       ORDER BY "automationId", "rank"`,
-      [...values, [...automationIds], [...LISTED_RUN_STATUSES]],
+       ) ranked
+       ${ROUTINE_TRACE_JOIN}
+       WHERE ranked."rank" <= 6
+       ORDER BY ranked."automationId", ranked."rank"`,
+      [...values, [...automationIds], [...statuses]],
     );
     for (const row of rows) {
       const automationId = String(row.automationId);

@@ -37,7 +37,7 @@ export function ProjectsScreen() {
           size="display"
           title={t('projects.list.title')}
           actions={
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <ProjectSearchField
                 label={t('common.search.projects')}
                 value={query}

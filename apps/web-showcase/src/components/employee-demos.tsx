@@ -16,8 +16,16 @@ import { BotFaceItem, BotFaces } from '@oppenheimer/design-system-web/bot-faces'
 import { BotItem, BotList } from '@oppenheimer/design-system-web/bot-item';
 import { Button } from '@oppenheimer/design-system-web/button';
 import { IconButton } from '@oppenheimer/design-system-web/icon-button';
-import { ChevronLeftIcon, ClockIcon, EllipsisIcon, LockIcon, PencilIcon, PlusIcon, WebhookIcon, XIcon } from '@oppenheimer/design-system-web/icons';
+import { ChevronLeftIcon, CircleCheckIcon, ClockIcon, EllipsisIcon, EyeIcon, GitMergeIcon, LockIcon, PencilIcon, PlusIcon, WebhookIcon, XIcon, ZapIcon } from '@oppenheimer/design-system-web/icons';
 import { Input } from '@oppenheimer/design-system-web/input';
+import {
+  ActivityFeed,
+  ActivityFeedRow,
+  ActivityPanel,
+  ActivityPanelRow,
+  ActivityPanelSection,
+  ActivityPanelText,
+} from '@oppenheimer/design-system-web/activity-panel';
 import { RoutineCard } from '@oppenheimer/design-system-web/routine-card';
 import { PillTab, PillTabs } from '@oppenheimer/design-system-web/pill-tabs';
 import { SegmentedControl, SegmentedControlItem } from '@oppenheimer/design-system-web/segmented-control';
@@ -33,13 +41,14 @@ import {
   SidebarProjectGroup,
   SidebarProjectHeader,
 } from '@oppenheimer/design-system-web/sidebar';
-import { SidebarFoldLabel } from '@oppenheimer/design-system-web/sidebar-fold-label';
+import { SidebarFoldLabel, SidebarFoldPanel } from '@oppenheimer/design-system-web/sidebar-fold-label';
+import { StatusDot } from '@oppenheimer/design-system-web/status-dot';
 import { Switch } from '@oppenheimer/design-system-web/switch';
 import { Textarea } from '@oppenheimer/design-system-web/textarea';
 
 import { GroupHead, Spec } from './page-shell';
 
-/* ── BotItem ─────────────────────────────────────────────────────────────── */
+// BotItem
 
 const BUILT_IN = [
   { id: 'plan', name: 'Plan Bot', initials: 'PB', color: 'lilac', preview: 'Friday’s milestone has two tasks left.' },
@@ -113,7 +122,7 @@ export function BotItemsDemo() {
   );
 }
 
-/* ── BotFaces ────────────────────────────────────────────────────────────── */
+// BotFaces
 
 const FOLDED = [
   { id: 'deploy', name: 'Deploy Bot', initials: 'DB', color: 'sky', preview: 'Tag v0.9.0 and push it?', needsInput: true },
@@ -159,13 +168,13 @@ function FoldedBots({ width, count }: { width: string; count: number }) {
           <PlusIcon />
         </IconButton>
       </SidebarListHead>
-      {open ? (
-        <BotList className="mx-1.5">
+      <SidebarFoldPanel open={open}>
+        <BotList className="mx-3">
           {bots.map(({ color, ...bot }) => (
             <BotItem key={bot.id} {...bot} face={{ color, seed: bot.id }} active={bot.id === active} onClick={() => setActive(bot.id)} />
           ))}
         </BotList>
-      ) : null}
+      </SidebarFoldPanel>
     </div>
   );
 }
@@ -179,7 +188,7 @@ export function BotFacesDemo() {
   );
 }
 
-/* ── AvatarPicker ────────────────────────────────────────────────────────── */
+// AvatarPicker
 
 const PHOTOS: AvatarOption[] = Array.from({ length: 9 }, (_, i) => ({
   id: `p${i + 1}`,
@@ -273,7 +282,7 @@ export function AvatarColorPickerDemo() {
   );
 }
 
-/* ── RoutineCard ─────────────────────────────────────────────────────────── */
+// RoutineCard
 
 export function RoutineCardsDemo() {
   const [on, setOn] = React.useState({ digest: true, triage: false });
@@ -292,6 +301,22 @@ export function RoutineCardsDemo() {
         onRun={() => {}}
         onEdit={() => {}}
         onDelete={() => {}}
+        details={
+          <>
+            <StatusDot state="blocked" density="compact" meta="Could not be read since 08:52; it is tried again every minute.">
+              Gmail · Work
+            </StatusDot>
+            <StatusDot state="completed" density="compact">
+              Ran, nothing to tell you
+            </StatusDot>
+            <StatusDot state="idle" density="compact">
+              Skipped: the workspace’s hourly limit
+            </StatusDot>
+            <StatusDot state="failed" density="compact">
+              Ran and wrote in the chat · Inbox notice not delivered
+            </StatusDot>
+          </>
+        }
       />
       <RoutineCard
         name="Triage new issues"
@@ -329,7 +354,7 @@ export function RoutineCardsDemo() {
   );
 }
 
-/* ── SettingsListRow · SettingsAddRow ────────────────────────────────────── */
+// SettingsListRow · SettingsAddRow
 
 export function SettingsListDemo() {
   const [facts, setFacts] = React.useState([
@@ -421,7 +446,7 @@ export function SettingsListDemo() {
   );
 }
 
-/* ── SettingsTopBar ──────────────────────────────────────────────────────── */
+// SettingsTopBar
 
 export function SettingsTopBarDemo() {
   return (
@@ -472,7 +497,7 @@ export function EmployeesSection() {
         id="botfaces"
         title="BotFaces · BotFaceItem"
         meta="bot-faces.tsx"
-        desc="A folded Bots heading keeps its bots: SidebarListHead's summary holds a row of 20px faces, 4px apart, in the list's order. Each face opens the bot's chat; the state its row would show rides on its corner as a 7px dot cut out of the sidebar (amber when it needs you, blue when unread), and a working bot's face breathes. The open chat's face is ringed in ink. The tooltip is the name over the last message. When the faces do not all fit, the last place is a +N chip that unfolds the list."
+        desc="A folded Bots heading keeps its bots: SidebarListHead's summary holds a row of 20px faces, 4px apart, in the list's order. Each face opens the bot's chat; the state its row would show rides on its corner as a 7px dot cut out of the sidebar (amber when it needs you, blue when unread), and a working bot's face breathes. The open chat's face is ringed in ink. The tooltip is the name over the last message. When the faces do not all fit, the last place is a +N chip that unfolds the list. The list folds on its own height in a SidebarFoldPanel, fading as it goes, and the faces rise into the heading one after another; reduced motion keeps the jump."
         code={`<SidebarListHead label={fold} summary={<BotFaces moreLabel={more} onMore={unfold}><BotFaceItem name="Deploy Bot" label="Deploy Bot, needs you" initials="DB" needsInput render={<Link … />} /></BotFaces>}>{plus}</SidebarListHead>`}
       >
         <BotFacesDemo />
@@ -506,6 +531,55 @@ export function EmployeesSection() {
         code={`<BotFacePicker value={bot.avatarFace} onValueChange={save} color={bot.avatarColor} seed={bot.id} labels={labels} optionNames={names} />`}
       >
         <BotFacePickerDemo />
+      </Spec>
+
+      <Spec
+        id="activitypanel"
+        title="ActivityPanel · ActivityFeed"
+        meta="activity-panel.tsx"
+        desc="What a bot is doing and what happened under the hood, beside its chat, so the chat holds only the conversation. A full-height 320px column at the chat's right, after Claude Code on the web's environment panel: sections, each a label over a row or two (icon, words, a value at the right); a section with nothing to say is left out. A row that sums up a list opens it, with a chevron. The list is an ActivityFeed: one row per thing that reached the bot, what came of it as a compact StatusDot, and a way to open the thing."
+        code={`<ActivityPanel><ActivityPanelSection label="Now"><ActivityPanelRow icon={<ZapIcon />} detail="2">Updates after you're done</ActivityPanelRow></ActivityPanelSection>…</ActivityPanel>`}
+      >
+        <div className="flex flex-wrap items-start gap-6">
+          <ActivityPanel className="h-auto rounded-lg border">
+            <ActivityPanelSection label="Now">
+              <ActivityPanelRow icon={<ZapIcon />} detail="2">
+                Updates after you're done
+              </ActivityPanelRow>
+            </ActivityPanelSection>
+            <ActivityPanelSection label="Activity · last day">
+              <ActivityPanelRow icon={<GitMergeIcon />} onClick={() => {}}>
+                PR #1156 merged · 3 sessions done
+              </ActivityPanelRow>
+            </ActivityPanelSection>
+            <ActivityPanelSection label="Watching">
+              <ActivityPanelRow icon={<EyeIcon />} detail="in 20 min">
+                Release v0.9.4 downloads
+              </ActivityPanelRow>
+            </ActivityPanelSection>
+            <ActivityPanelSection label="Routines">
+              <ActivityPanelRow icon={<ClockIcon />} detail="08:31">
+                Morning brief
+              </ActivityPanelRow>
+            </ActivityPanelSection>
+            <ActivityPanelSection label="Recap">
+              <ActivityPanelText>The Gmail fix is merged. AMM-07 is still running. Nothing waits on you.</ActivityPanelText>
+            </ActivityPanelSection>
+          </ActivityPanel>
+          <div className="w-90 rounded-lg border border-border-subtle bg-card">
+            <ActivityFeed>
+              <ActivityFeedRow icon={<CircleCheckIcon />} time="12:54" outcome={<StatusDot state="waiting" density="compact">After you're done</StatusDot>}>
+                Session “AMM-07” finished
+              </ActivityFeedRow>
+              <ActivityFeedRow icon={<GitMergeIcon />} time="12:37" outcome={<StatusDot state="completed" density="compact">Told you</StatusDot>}>
+                Pull request #1153 merged
+              </ActivityFeedRow>
+              <ActivityFeedRow icon={<EyeIcon />} time="12:20" outcome={<StatusDot state="idle" density="compact">Nothing new</StatusDot>}>
+                Checked back on PR #1154
+              </ActivityFeedRow>
+            </ActivityFeed>
+          </div>
+        </div>
       </Spec>
 
       <Spec

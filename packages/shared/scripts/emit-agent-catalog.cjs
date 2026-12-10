@@ -160,7 +160,7 @@ function render() {
     '// levels its models offer: the argument vectors a structured launch becomes.',
     '// `<model>`, `<prompt>`, `<conversation>` and `<teleport>` are substituted',
     '// whole; an effort spelling has `<effort>` and `<model>` replaced inside',
-    '// each word.',
+    "// each word, and `<project>` inside the remote form's word.",
     'var launchCatalog = map[string]launchMap{',
   ];
   for (const id of CODING_AGENT_IDS) {
@@ -172,12 +172,16 @@ function render() {
     const fields = [['command', JSON.stringify(agent.command)]];
     if (launch.always) fields.push(['always', goStrings(launch.always)]);
     if (launch.model) fields.push(['model', goStrings(launch.model)]);
+    if (launch.modelFile) fields.push(['modelFile', JSON.stringify(launch.modelFile)]);
     const defaultModel = agent.models.find((model) => model.default);
     if (defaultModel) fields.push(['defaultModel', JSON.stringify(defaultModel.id)]);
     if (launch.permission) fields.push(['permission', goLevels(launch.permission)]);
     if (launch.effort) {
       fields.push(['effort', `launchLevel${goLevel(launch.effort)}`]);
       if (launch.effort.unset) fields.push(['effortUnset', JSON.stringify(launch.effort.unset)]);
+      fields.push(['effortLevels', goEffortLevels(agent.models)]);
+    } else if (launch.modelFile && agent.models.some((model) => model.effort)) {
+      // The levels go in the settings file with the model, not on argv.
       fields.push(['effortLevels', goEffortLevels(agent.models)]);
     }
     if (launch.prompt) fields.push(['prompt', goStrings(launch.prompt)]);
@@ -196,6 +200,7 @@ function render() {
       fields.push(['teleportStart', goStrings(launch.teleport.start)]);
       fields.push(['teleportResume', goStrings(launch.teleport.resume)]);
     }
+    if (launch.remote) fields.push(['remote', goStrings(launch.remote)]);
     lines.push(...fieldLines(fields, '\t\t'));
     lines.push('\t},');
   }

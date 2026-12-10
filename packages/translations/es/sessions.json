@@ -37,6 +37,7 @@
       "agent": {
         "label": "Iniciar {{agent}}",
         "doing": "Lanzando en tmux…",
+        "doingCloud": "Iniciando en la nube…",
         "done": "Listo",
         "shell": "Iniciar shell"
       }
@@ -77,7 +78,7 @@
       },
       "cloud": {
         "label": "Nube",
-        "description": "Inicia la tarea en la nube de Claude Code o de Codex desde este host · el motor dice cuál"
+        "description": "Inicia la tarea en la nube de Claude Code, de Codex o de Antigravity desde este host · el motor dice cuál"
       },
       "claudeCloud": {
         "label": "Claude Code",
@@ -90,6 +91,14 @@
       "codexCloud": {
         "label": "Codex",
         "place": "Nube de Codex",
+        "from": "Desde {{host}}",
+        "noHost": "Necesita un host",
+        "startFrom": "Empezar desde",
+        "cannot": "Este runner no puede iniciarla"
+      },
+      "antigravityCloud": {
+        "label": "Antigravity",
+        "place": "Nube de Antigravity",
         "from": "Desde {{host}}",
         "noHost": "Necesita un host",
         "startFrom": "Empezar desde",
@@ -136,79 +145,8 @@
       "use": "Usar {{id}}",
       "hint": "Pega un id de los ajustes de Codex Cloud"
     },
-    "branch": {
-      "label": "Rama",
-      "placeholder": "Rama",
-      "search": "Buscar ramas…",
-      "empty": "Ninguna rama coincide.",
-      "loading": "Cargando ramas…",
-      "default": "Por defecto"
-    },
-    "folder": {
-      "label": "Carpeta",
-      "placeholder": "Carpeta",
-      "input": "Ruta de la carpeta",
-      "inputPlaceholder": "~/ruta/a/la/carpeta",
-      "homeHint": "~ = {{home}}",
-      "loading": "Listando carpetas…",
-      "recent": "Recientes en {{host}}",
-      "up": "Carpeta superior",
-      "crumbs": "Ruta",
-      "emptyMissing": "No hay ninguna carpeta en {{dir}} en {{host}}.",
-      "emptyFiltered": "Ninguna carpeta de {{dir}} tiene “{{fragment}}” en el nombre.",
-      "emptyNone": "No hay subcarpetas. Usa esta o vuelve atrás.",
-      "searchHeading": "Encontradas en ~",
-      "searching": "Buscando en ~…",
-      "searchTruncated": "Solo se muestran las coincidencias más cercanas. Escribe más del nombre para acotar.",
-      "searchFailed": "No se han podido buscar las carpetas de este host.",
-      "footMissing": "Elige una carpeta que exista. No se crea nada.",
-      "footRepository": "Repositorio git en {{branch}}. Se abre tal como está, sin rama nueva.",
-      "footFolder": "Se abre tal como está. No se clona nada.",
-      "use": "Usar {{name}}",
-      "useNone": "Usar carpeta",
-      "noHost": "Elige primero un host y luego una de sus carpetas.",
-      "failed": "No se han podido listar las carpetas de este host."
-    },
     "agent": {
-      "label": "Agente y modelo",
-      "search": "Buscar modelos…",
-      "empty": "Ningún modelo coincide con «{{query}}».",
-      "favourites": "Favoritos",
-      "favouritesEmpty": "Marca un modelo con la estrella para tenerlo aquí.",
-      "moreModels": "Más modelos",
-      "configure": "Elegir agentes",
-      "addFavourite": "Añadir {{model}} a favoritos",
-      "removeFavourite": "Quitar {{model}} de favoritos",
       "auto": "Auto"
-    },
-    "permission": {
-      "label": "Nivel de permisos",
-      "ask": {
-        "label": "Pedir aprobación",
-        "description": "El agente pregunta antes de ejecutar nada."
-      },
-      "auto": {
-        "label": "Aprobar por mí",
-        "description": "Las ediciones y los comandos seguros se ejecutan; el resto sigue preguntando."
-      },
-      "full": {
-        "label": "Acceso total",
-        "description": "No pregunta nada. Puede cambiar esta máquina sin supervisión."
-      }
-    },
-    "effort": {
-      "label": "Esfuerzo",
-      "none": "Desactivado",
-      "minimal": "Mínimo",
-      "low": "Bajo",
-      "medium": "Medio",
-      "high": "Alto",
-      "xhigh": "Muy alto",
-      "max": "Máximo",
-      "ultra": "Ultra",
-      "faster": "Más rápido",
-      "smarter": "Más inteligente",
-      "hint": "Cuánto puede pensar el agente antes de responder. Más esfuerzo cuesta más y tarda más."
     },
     "composer": {
       "placeholder": "Describe una tarea o haz una pregunta",
@@ -241,6 +179,10 @@
       "remove": "Quitar imagen",
       "unreadable": "No se ha podido usar esa imagen. Prueba con un JPEG, PNG o WebP.",
       "unsaved": "Tu navegador no ha guardado este fondo, así que desaparecerá al recargar."
+    },
+    "name": {
+      "label": "Nombre de la sesión",
+      "placeholder": "Nombre (opcional)"
     }
   },
   "session": {
@@ -331,7 +273,6 @@
     "mute": "Silenciar notificaciones",
     "unmute": "Activar notificaciones",
     "mutedLabel": "Notificaciones silenciadas",
-    "notifyTitle": "Notificaciones y lectura",
     "hide": "Ocultar",
     "show": "Mostrar",
     "hidden": "Oculta",
@@ -342,7 +283,7 @@
     "move": "Mover a un proyecto…",
     "moveTitle": "Mover a un proyecto",
     "moveCurrent": "Actual",
-    "moveNone": "Ningún otro proyecto contiene el repositorio de esta sesión.",
+    "moveNone": "Ningún otro proyecto tiene este repositorio",
     "delete": "Eliminar",
     "writeFailed": "Ese cambio no se aplicó. Inténtalo de nuevo.",
     "loadFailed": "No se han podido cargar tus sesiones.",
@@ -382,6 +323,12 @@
     "delete": "Eliminar las seleccionadas",
     "clear": "Quitar la selección"
   },
+  "group": {
+    "actions": "Acciones de {{name}}",
+    "hideAll": "Ocultar todas las sesiones",
+    "showAll": "Mostrar todas las sesiones",
+    "deleteAll": "Eliminar todas las sesiones…"
+  },
   "deleteSessions": {
     "title_one": "¿Eliminar {{count}} sesión?",
     "title_many": "¿Eliminar {{count}} de sesiones?",
@@ -416,6 +363,8 @@
     "showAll": "Mostrar todos los proyectos",
     "pinnedOnly": "Solo fijadas",
     "showHidden": "Mostrar sesiones ocultas",
+    "unattended": "Aviso de inactividad",
+    "unattendedAfter": "{{count}} min",
     "newProject": "Nuevo proyecto…",
     "allStatuses": "Todos los estados",
     "statuses": {
@@ -432,24 +381,20 @@
   },
   "share": {
     "title": "Compartir sesión",
-    "managing": "Compartida",
     "on": "en {{host}}",
     "thisHost": "este host",
     "loadFailed": "No se pudo cargar cómo se comparte esta sesión.",
-    "who": "Con quién",
     "audiences": {
-      "people": "Personas concretas",
+      "people": "Solo personas invitadas",
       "link": "Cualquiera con el enlace"
     },
-    "peoplePlaceholder": "Nombre o correo",
+    "peoplePlaceholder": "Añade personas por email",
     "peopleLabel": "Personas con quien compartir",
     "invite": "Invitar a {{email}}",
     "inviteHint": "Fuera de este espacio · inician sesión para abrirla",
     "inviteEmpty": "Escribe un correo completo para invitar a alguien de fuera del espacio.",
     "outside": "fuera del espacio",
     "removePerson": "Quitar a {{name}}",
-    "peopleRequired": "Añade al menos una persona.",
-    "linkHint": "Quien abra el enlace e inicie sesión podrá mirar. El acceso por enlace es siempre de solo lectura.",
     "permission": "Permiso",
     "access": {
       "read": {
@@ -461,37 +406,28 @@
         "hint": "Envía prompts y comandos. Se ejecutan como tú."
       }
     },
-    "writeLocked": "El acceso de escritura necesita personas concretas. Cambia a «Personas concretas» para darlo.",
-    "writeWarningTitle": "{{who}} actuará como tú en {{host}}",
+    "writeLocked": "Un enlace solo permite ver. Invita a personas para que puedan escribir.",
+    "writeWarningTitle": "{{who}} actuará como tú en {{host}}.",
     "writeWarningCount_one": "{{count}} persona",
     "writeWarningCount_other": "{{count}} personas",
     "writeWarningCount_many": "{{count}} personas",
     "writeWarningBody": "Todo lo que envíen se ejecuta con tus credenciales y tu token de GitHub. Pueden hacer push, borrar archivos y gastar tu cuota.",
-    "writeAck": "Entiendo que actúan como yo en este host",
-    "ackRequired": "Confirma que lo entiendes antes de dar acceso de escritura.",
-    "duration": "Durante cuánto tiempo",
+    "writeAck": "Lo entiendo",
     "lifetimes": {
       "1h": "1 hora",
       "8h": "8 horas",
       "24h": "24 horas",
       "7d": "7 días",
-      "never": "No caduca"
+      "never": "Nunca"
     },
-    "endsRead": "Termina el {{date}}. Puedes dejar de compartir cuando quieras.",
-    "endsWrite": "Termina el {{date}}. El acceso de escritura dura 24 horas como máximo.",
-    "neverHint": "No caduca. El acceso sigue hasta que dejes de compartir.",
     "submit": {
-      "people": "Compartir",
       "link": "Crear enlace",
       "write": "Dar acceso de escritura"
     },
     "submitting": "Compartiendo…",
     "failed": "No se pudo compartir la sesión.",
-    "link": "Enlace",
     "copyLink": "Copiar enlace",
     "copied": "Copiado",
-    "linkHintLink": "Quien inicie sesión puede mirar. Nunca muestra controles de escritura.",
-    "linkHintPeople": "Solo las personas de abajo pueden abrirla. El resto ve «No tienes acceso».",
     "whoHasAccess": "Quién tiene acceso",
     "you": "{{email}} · tú",
     "roles": {
@@ -502,15 +438,9 @@
     "anyoneRow": "Cualquiera con el enlace",
     "anyoneRowHint": "Debe iniciar sesión para abrirla",
     "removeAccess": "Quitar acceso",
-    "expired": "terminado",
-    "never": "nunca",
+    "expired": "Terminado",
     "stop": "Dejar de compartir",
     "stopping": "Dejando de compartir…",
-    "addPeople": "Añadir personas",
-    "addTitle": "Añadir personas",
-    "addSubmit": "Añadir",
-    "addHint": "Tendrán el mismo acceso que quienes ya están: {{role}}, hasta que termine.",
-    "done": "Hecho",
     "updateFailed": "Ese cambio no se aplicó. Inténtalo de nuevo.",
     "status": {
       "share": "Compartir",
@@ -518,15 +448,38 @@
       "write": "Compartida · puede escribir",
       "link": "enlace"
     },
-    "statusTitle": "Compartir esta sesión"
+    "statusTitle": "Compartir esta sesión",
+    "inviteSubmit": "Invitar",
+    "inviting": "Invitando…",
+    "inviteNarrows": "Invitar a alguien limita el enlace a las personas que invites.",
+    "live": "Compartida",
+    "generalAccess": "Acceso general",
+    "audiencesShort": {
+      "people": "Solo invitados",
+      "link": "Con el enlace"
+    },
+    "audienceHints": {
+      "people": "Solo las personas que invites pueden abrirla",
+      "peopleFromLink": "Invita a alguien arriba para limitar el enlace a esas personas",
+      "link": "Cualquiera con el enlace puede verla"
+    },
+    "expires": "Caduca",
+    "expiresRead": "Puedes dejar de compartir cuando quieras",
+    "expiresWrite": "El acceso de escritura dura un día como máximo",
+    "writeWarningAnyone": "Quien invites actuará como tú en {{host}}.",
+    "notShared": "Solo tú puedes ver esta sesión.",
+    "accessHints": {
+      "read": "Ve en directo, no puede escribir",
+      "write": "Escribe en ella como tú"
+    }
   },
   "shared": {
+    "historyFailed": "No se pudo cargar el historial del terminal.",
     "viewOnly": "Solo ver",
     "canWrite": "Puede editar",
     "endsIn": "Termina en {{time}}",
     "leave": "Salir",
     "sharedBy": "Compartida por {{name}}",
-    "viewOnlyBy": "Solo ver · compartida por {{name}}",
     "state": {
       "live": "En marcha",
       "stopped": "Parada"
@@ -561,7 +514,8 @@
     "stopped": {
       "title": "Esta sesión está parada",
       "body": "Su terminal no está en marcha. Quien la compartió puede reiniciarla, y esta página la volverá a abrir."
-    }
+    },
+    "home": "Inicio de Oppenheimer"
   },
   "screen": {
     "loadFailed": "No se ha podido actualizar esta sesión."
@@ -915,6 +869,12 @@
       "statusSource": "Este estado llega del host que la inició, que pregunta a Codex por sus tareas cada minuto mientras está en línea.",
       "open": "Abrir en ChatGPT",
       "teleport": "Para traer sus cambios a una terminal, ejecuta esto en una copia del repositorio:"
+    },
+    "antigravity": {
+      "eyebrow": "Nube de Antigravity",
+      "statusSource": "Se ejecuta en los Remote Agents de Google. Este estado solo muestra si empezó.",
+      "open": "Abrir Antigravity",
+      "teleport": "Para seguirla en una terminal, ejecuta esto en el host que la inició:"
     }
   },
   "cloudChat": {
@@ -974,6 +934,26 @@
   "tabs": {
     "label": "Sesiones abiertas",
     "new": "Nueva sesión",
-    "close": "Cerrar {{name}}"
+    "close": "Cerrar {{name}}",
+    "menu": {
+      "close": "Cerrar pestaña",
+      "closeOthers": "Cerrar las demás pestañas",
+      "closeLeft": "Cerrar pestañas a la izquierda",
+      "closeRight": "Cerrar pestañas a la derecha",
+      "closeAll": "Cerrar todas las pestañas"
+    }
+  },
+  "agentMissing": {
+    "title": "{{agent}} no está instalado en {{host}}",
+    "description": "Tu sesión está lista y esperando. Instala {{agent}} en el host y se iniciará aquí solo, con tus ajustes y tu primera tarea.",
+    "descriptionManual": "Tu sesión está lista y esperando. Instala {{agent}} en el host como indica su propia documentación, y se iniciará aquí solo, con tus ajustes y tu primera tarea.",
+    "install": "Instalar {{agent}}",
+    "openTerminal": "Abrir terminal",
+    "lead": "O ejecuta esto en cualquier terminal del host:",
+    "copy": "Copiar comando",
+    "copied": "Copiado",
+    "waiting": "Esperando a {{agent}}. Se iniciará aquí en cuanto esté instalado.",
+    "installing": "Instalando en la terminal de al lado. {{agent}} se iniciará aquí cuando termine.",
+    "openFailed": "No se abrió la terminal para instalar"
   }
 }

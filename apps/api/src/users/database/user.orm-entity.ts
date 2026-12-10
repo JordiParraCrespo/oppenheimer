@@ -67,7 +67,7 @@ export class UserOrmEntity {
   @Column({ type: 'boolean', default: true })
   isActive!: boolean;
 
-  // --- Better Auth admin plugin (super-admin / moderation) ---
+  // Better Auth admin plugin (super-admin / moderation)
 
   @Column({ type: 'boolean', default: false })
   banned!: boolean;

@@ -21,6 +21,7 @@ export const SCOPE_RESOURCES = [
   'tokens',
   'hosts',
   'host-desktops',
+  'claude-app',
   'projects',
   'sessions',
   'cloud-chat',
@@ -38,6 +39,7 @@ export const SCOPE_RESOURCES = [
   'flags',
   'inbox',
   'inbox-reports',
+  'artifacts',
 ] as const;
 export type ScopeResource = (typeof SCOPE_RESOURCES)[number];
 
@@ -332,6 +334,30 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
         scope: 'host-desktops:write',
         label: 'Edit',
         description: "Open a host's desktop, watch it, and take control of its mouse and keyboard.",
+        policies: [{ action: 'update', subject: 'Host' }],
+      },
+    },
+  },
+  {
+    resource: 'claude-app',
+    label: 'Claude app',
+    description:
+      "Whether the credential owner's hosts start Claude Code sessions with Remote Control, so they also open, and can be driven, in the Claude app.",
+    // Turning it on lets the claude.ai account each host's `claude` is signed
+    // in as drive every Claude Code session there. Apart from `hosts`, so a
+    // credential that manages hosts never hands their sessions over.
+    sensitive: true,
+    levels: {
+      read: {
+        scope: 'claude-app:read',
+        label: 'Read',
+        description: 'Nothing on its own: the switch is read with the profile’s settings.',
+        policies: [{ action: 'read', subject: 'Host' }],
+      },
+      write: {
+        scope: 'claude-app:write',
+        label: 'Edit',
+        description: 'Turn Show sessions in the Claude app on or off for every host.',
         policies: [{ action: 'update', subject: 'Host' }],
       },
     },
@@ -750,6 +776,29 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
         label: 'Edit',
         description: "Send a report with pictures to the workspace's Inbox",
         policies: [],
+      },
+    },
+  },
+  {
+    resource: 'artifacts',
+    label: 'Artifacts',
+    description:
+      'Pages the workspace’s bots built (reports, tables, write-ups), kept in the console’s Artifacts.',
+    // An artifact is a bot's work, so it is held to the bots' rules: whoever
+    // may read the bots may read what they published, and only whoever may
+    // change the bots may share or delete it. A token can grant no more.
+    levels: {
+      read: {
+        scope: 'artifacts:read',
+        label: 'Read',
+        description: 'List the workspace’s artifacts and read their pages',
+        policies: [{ action: 'read', subject: 'Bot' }],
+      },
+      write: {
+        scope: 'artifacts:write',
+        label: 'Edit',
+        description: 'Share artifacts by public link, stop sharing them, and delete them',
+        policies: [{ action: 'update', subject: 'Bot' }],
       },
     },
   },

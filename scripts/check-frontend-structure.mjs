@@ -110,20 +110,18 @@ const kitBasenames = (kit) => {
   return names;
 };
 
-/**
- * One render-topology check: a query belongs where its result is drawn. The
- * mistake it catches (subscribe on the page, thread the result down) is a
- * placement mistake wearing a hook, and placement is what this script reads.
- *
- * What a component *costs* is not checked here: a line cap per kind pushes
- * people to shard files rather than name the jobs. The `*-render.spec.tsx`
- * files, with the React Compiler off, are the check for cost.
- *
- * The scan is deliberately narrow: it reads named imports from a product
- * package's React entrypoint and a single local JSX consumer, so a default
- * import, a hook re-exported by the kit or a `Map` that arrived as a prop all
- * pass it. It is a tripwire on the shape that actually recurred, not a proof.
- */
+// One render-topology check: a query belongs where its result is drawn. The
+// mistake it catches (subscribe on the page, thread the result down) is a
+// placement mistake wearing a hook, and placement is what this script reads.
+//
+// What a component *costs* is not checked here: a line cap per kind pushes
+// people to shard files rather than name the jobs. The `*-render.spec.tsx`
+// files, with the React Compiler off, are the check for cost.
+//
+// The scan is deliberately narrow: it reads named imports from a product
+// package's React entrypoint and a single local JSX consumer, so a default
+// import, a hook re-exported by the kit or a `Map` that arrived as a prop all
+// pass it. It is a tripwire on the shape that actually recurred, not a proof.
 
 /** What a React Query result exposes. Reading any of these makes a value derived from it. */
 const QUERY_FIELDS = ['data', 'isLoading', 'isFetching', 'isPending', 'isError', 'error', 'status'];

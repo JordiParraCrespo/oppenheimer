@@ -30,6 +30,9 @@ export class WhatsappAccountMapper
     record.ownerCodeHash = entity.ownerCodeHash;
     record.ownerCodeExpiresAt = entity.ownerCodeExpiresAt;
     record.ownerCodeAttempts = entity.ownerCodeAttempts;
+    record.ownerConfirmedAt = entity.ownerConfirmedAt;
+    record.ownerMovedAt = entity.ownerMovedAt;
+    record.ownerMovedToldAt = entity.ownerMovedToldAt;
     return record;
   }
 
@@ -55,6 +58,9 @@ export class WhatsappAccountMapper
         ownerCodeHash: record.ownerCodeHash,
         ownerCodeExpiresAt: record.ownerCodeExpiresAt,
         ownerCodeAttempts: record.ownerCodeAttempts,
+        ownerConfirmedAt: record.ownerConfirmedAt,
+        ownerMovedAt: record.ownerMovedAt,
+        ownerMovedToldAt: record.ownerMovedToldAt,
       },
     });
   }
@@ -88,6 +94,7 @@ export class WhatsappAccountMapper
     dto.ownerNumber = whatsappNumberOf(entity.ownerPhone);
     dto.ownerPendingNumber = whatsappNumberOf(entity.ownerPendingPhone);
     dto.ownerCodeExpiresAt = entity.ownerCodeExpiresAt?.toISOString() ?? null;
+    dto.ownerMovedAt = entity.isOwnerHeld ? (entity.ownerMovedAt?.toISOString() ?? null) : null;
     dto.linkedAt = entity.createdAt.toISOString();
     return dto;
   }

@@ -1,21 +1,16 @@
 import type { TapMessage } from '@/content/tap-message';
-import { createTranslator, reasonText } from '@/i18n/translator';
-import { CLAUDE_ORIGIN, sessionUrl } from '@/sessions/links';
+import { createTranslator } from '@/i18n/translator';
+import { eventsPage, idPlaceholder, pagesNewestFirst } from '@/sessions/chat';
+import { createChatBridge } from '@/sessions/chat-bridge';
+import { deadline } from '@/sessions/deadline';
+import { CLAUDE_ORIGIN } from '@/sessions/links';
 import { sendReport } from '@/sessions/report';
-import {
-  fetchRunnerSessions,
-  newWaits,
-  type RunnerWait,
-  runnerWaits,
-  sessionPageUrl,
-  waitingCount,
-} from '@/sessions/runner';
+import { fetchRunnerSessions, waitingCount } from '@/sessions/runner';
 import {
   type CloudSessionRecord,
   isSessionRecord,
   nextCursor,
   sessionList,
-  type TrackedSession,
 } from '@/sessions/session';
 import {
   disconnectOppenheimer,
@@ -27,10 +22,11 @@ import {
   writeState,
 } from '@/sessions/store';
 import { ingest, needsYouCount } from '@/sessions/tracker';
+import { postFromClaudeTab } from './claude-tab';
 
 /**
  * The service worker: keeps the list of your Claude Code cloud sessions,
- * works out which need you, and says so on the badge and in a notification.
+ * works out which need you, and says so on the badge.
  * Once Oppenheimer is connected it does the same for the sessions on your own
  * hosts, read from that API after every check (`sessions/runner.ts`).
  *
@@ -46,10 +42,8 @@ import { ingest, needsYouCount } from '@/sessions/tracker';
 
 const POLL_ALARM = 'poll';
 
-// The badge's and the notifications' words, in the language Chrome runs in.
+// The badge's words, in the language Chrome runs in.
 const i18n = createTranslator(navigator.language);
-const NOTIFICATION_PREFIX = 'session:';
-const RUNNER_PREFIX = 'runner:';
 
 // Tried in order, before the page has taught us the endpoint. They are what
 // the Claude Code CLI calls on api.anthropic.com; claude.ai serves its app the same.
@@ -66,7 +60,11 @@ chrome.runtime.onInstalled.addListener(() => void start());
 chrome.runtime.onStartup.addListener(() => void start());
 
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === POLL_ALARM) void serial(check);
+  if (alarm.name !== POLL_ALARM) return;
+  void serial(check);
+  // The worker may have been stopped since the last minute: the chat loop
+  // starts again with it.
+  runChats();
 });
 
 chrome.runtime.onMessage.addListener((message: unknown, _sender, reply) => {
@@ -76,6 +74,7 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, reply) => {
   }
   if ((message as { type?: string })?.type === 'refresh') {
     void serial(check).then(() => reply(true));
+    runChats();
     return true;
   }
   if (isConnect(message)) {
@@ -89,20 +88,33 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, reply) => {
   return false;
 });
 
-chrome.notifications.onClicked.addListener((id) => {
-  if (id.startsWith(RUNNER_PREFIX)) {
-    void openRunnerSession(id.slice(RUNNER_PREFIX.length).split('|')[0] ?? '');
-    void chrome.notifications.clear(id);
-    return;
-  }
-  if (!id.startsWith(NOTIFICATION_PREFIX)) return;
-  void chrome.tabs.create({ url: sessionUrl(id.slice(NOTIFICATION_PREFIX.length)) });
-  void chrome.notifications.clear(id);
-});
-
 async function start() {
   await chrome.alarms.create(POLL_ALARM, { periodInMinutes: 1 });
   await serial(check);
+  runChats();
+}
+
+/**
+ * The chat bridge (`sessions/chat-bridge.ts`): carries the cloud sessions'
+ * chats to Oppenheimer and the replies back, while it is connected. The
+ * worker only starts it: at start-up, on the minute's alarm (Chrome may have
+ * stopped the worker), on Check now and once Oppenheimer is connected.
+ */
+const chats = createChatBridge({ claudeHeaders, serial, postToClaude: postFromClaudeTab });
+
+function runChats() {
+  chats.run();
+}
+
+/** The headers claude.ai's app asks with: its version and beta, the organization, what the page taught. */
+async function claudeHeaders(): Promise<Record<string, string>> {
+  const { endpoint } = await readState();
+  const organization = await organizationId();
+  return {
+    ...BASE_HEADERS,
+    ...(organization ? { 'x-organization-uuid': organization } : {}),
+    ...endpoint?.headers,
+  };
 }
 
 /**
@@ -116,21 +128,17 @@ async function check() {
 }
 
 /**
- * Reads the runner sessions from the connected API, tells each new wait
- * once, and counts them on the badge. A failed read never passes for an
+ * Reads the runner sessions from the connected API and counts the ones that
+ * wait on the person on the badge. A failed read never passes for an
  * answer: their share leaves the badge, which counts only what it knows, and
- * the popup says why it cannot read them; what was already told stays
- * remembered, so the next good read tells only what is new.
+ * the popup says why it cannot read them.
  */
 async function watchRunner() {
-  const { oppenheimer, runnerSeen, sessions } = await readState();
+  const { oppenheimer, sessions } = await readState();
   if (!oppenheimer) return;
-  let waits: RunnerWait[];
-  let complete: boolean;
+  let runnerWaiting: number;
   try {
-    const read = await fetchRunnerSessions(oppenheimer);
-    waits = runnerWaits(read.rows);
-    complete = read.complete;
+    runnerWaiting = waitingCount(await fetchRunnerSessions(oppenheimer));
   } catch (error) {
     await writeState({
       runnerWaiting: 0,
@@ -139,11 +147,8 @@ async function watchRunner() {
     await drawBadge(needsYouCount(sessions), 0);
     return;
   }
-  const { fresh, seen } = newWaits(runnerSeen ?? null, waits, complete);
-  const runnerWaiting = waitingCount(waits);
-  await writeState({ runnerSeen: seen, runnerWaiting });
+  await writeState({ runnerWaiting });
   await chrome.storage.local.remove('runnerProblem');
-  for (const wait of fresh) notifyRunner(wait);
   await drawBadge(needsYouCount(sessions), runnerWaiting);
 }
 
@@ -152,12 +157,6 @@ async function disconnect() {
   await disconnectOppenheimer();
   const { sessions } = await readState();
   await drawBadge(needsYouCount(sessions), 0);
-}
-
-async function openRunnerSession(sessionId: string) {
-  const { oppenheimer } = await readState();
-  if (!oppenheimer || !sessionId) return;
-  await chrome.tabs.create({ url: sessionPageUrl(oppenheimer, sessionId) });
 }
 
 async function poll() {
@@ -178,7 +177,7 @@ async function poll() {
   for (const url of urls) {
     const path = new URL(url).pathname;
     try {
-      const first = await fetch(url, { credentials: 'include', headers });
+      const first = await fetch(url, { credentials: 'include', headers, signal: deadline() });
       if (first.status === 401 || first.status === 403) {
         failure = { problem: 'signed-out', detail: `${path} answered ${first.status}` };
         continue;
@@ -223,7 +222,11 @@ async function remainingPages(
   for (let page = 1; next && page < MAX_PAGES; page++) {
     const paged = new URL(url);
     paged.searchParams.set('cursor', next);
-    const response = await fetch(paged, { credentials: 'include', headers }).catch(() => null);
+    const response = await fetch(paged, {
+      credentials: 'include',
+      headers,
+      signal: deadline(),
+    }).catch(() => null);
     const body: unknown = response?.ok ? await response.json() : null;
     const list = sessionList(body);
     if (!list) return { records: all, complete: false };
@@ -233,7 +236,26 @@ async function remainingPages(
   return { records: all, complete: next === null };
 }
 
+/** A session's event log in a URL claude.ai's page fetched. */
+const EVENTS_PATH = /(\/sessions\/)([^/?]+)(\/(?:teleport-)?events)$/;
+
 async function fromPage({ url, headers, body }: TapMessage) {
+  const events = new URL(url);
+  if (EVENTS_PATH.test(events.pathname)) {
+    // The page read a session's log: that route, with any session's id in
+    // it, is where the chat is read from next.
+    // Only a route that reads oldest first is worth learning (`chat.ts`).
+    const page = eventsPage(body);
+    if (!page || page.newestFirst || pagesNewestFirst(url)) return;
+    events.pathname = events.pathname.replace(
+      EVENTS_PATH,
+      (_, head: string, pageId: string, tail: string) =>
+        `${head}${idPlaceholder(decodeURIComponent(pageId))}${tail}`,
+    );
+    for (const key of ['cursor', 'after_id', 'before_id']) events.searchParams.delete(key);
+    await writeState({ eventsEndpoint: decodeURI(events.href) });
+    return;
+  }
   const list = sessionList(body);
   if (list) {
     const learned = new URL(url);
@@ -251,12 +273,8 @@ async function fromPage({ url, headers, body }: TapMessage) {
 
 async function record(records: CloudSessionRecord[], complete: boolean) {
   const state = await readState();
-  const { sessions, moved } = ingest(state.sessions, records, {
-    complete,
-    baseline: !state.seeded,
-  });
-  await writeState({ sessions, seeded: true, status: { ok: true, at: now() } });
-  for (const session of moved) notify(session);
+  const sessions = ingest(state.sessions, records, complete);
+  await writeState({ sessions, status: { ok: true, at: now() } });
   await drawBadge(needsYouCount(sessions), state.runnerWaiting ?? 0);
   await report();
 }
@@ -290,6 +308,7 @@ async function connect(
   try {
     const matched = await sendReport(connection, sessions);
     await writeState({ oppenheimer: connection, report: { ok: true, at: now(), matched } });
+    runChats();
     return { ok: true };
   } catch (error) {
     return { ok: false, detail: String((error as Error).message ?? error) };
@@ -306,30 +325,6 @@ async function drawBadge(cloud: number, runner: number) {
   await chrome.action.setBadgeBackgroundColor({ color: '#d93025' });
   await chrome.action.setBadgeText({ text: count > 0 ? String(count) : '' });
   await chrome.action.setTitle({ title: lines.length ? lines.join('\n') : i18n.t('badge.none') });
-}
-
-function notify(session: TrackedSession) {
-  void chrome.notifications.create(`${NOTIFICATION_PREFIX}${session.id}`, {
-    type: 'basic',
-    iconUrl: chrome.runtime.getURL('icons/icon-128.png'),
-    title: `${i18n.t(`state.${session.state}`)}: ${session.title}`,
-    message:
-      [reasonText(i18n.t, session.reason), session.repo].filter(Boolean).join(' · ') ||
-      i18n.t('notification.open'),
-    priority: session.state === 'done' ? 0 : 2,
-  });
-}
-
-function notifyRunner(wait: RunnerWait) {
-  // The key makes each occurrence its own notification; a newer one on the
-  // same session does not replace the one before it.
-  void chrome.notifications.create(`${RUNNER_PREFIX}${wait.sessionId}|${wait.key}`, {
-    type: 'basic',
-    iconUrl: chrome.runtime.getURL('icons/icon-128.png'),
-    title: i18n.t(`runner.${wait.kind}`, { name: wait.name }),
-    message: wait.text ?? i18n.t('runner.open'),
-    priority: 2,
-  });
 }
 
 /** claude.ai remembers the organization last used in this cookie. Its value is an id, not a secret. */

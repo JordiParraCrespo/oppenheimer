@@ -69,8 +69,10 @@ import {
   ChatTab,
   ChatTabStrip,
   ChatTrayButton,
+  SortableChatTab,
   ThreadFindBar,
 } from '@oppenheimer/design-system-web/chat-header';
+import { DragProvider, SortableGroup, useSortableGroups } from '@oppenheimer/design-system-web/drag';
 import {
   ChatErrorAction,
   ChatErrorBanner,
@@ -176,7 +178,7 @@ const icon = (Icon: React.ComponentType<{ className?: string }>, label: string) 
   </IconButton>
 );
 
-/* ── Transcript ──────────────────────────────────────────────────────────── */
+// Transcript
 
 function ChatTranscriptBody() {
   const [open, setOpen] = React.useState(true);
@@ -254,7 +256,7 @@ function ChatTranscriptBody() {
   );
 }
 
-/* ── Work and tools ──────────────────────────────────────────────────────── */
+// Work and tools
 
 function ChatWorkBody() {
   return (
@@ -340,7 +342,7 @@ function ChatWorkBody() {
   );
 }
 
-/* ── AI elements ─────────────────────────────────────────────────────────── */
+// AI elements
 
 /** A screenshot's stand-in: a gradient, so the tile shows a picture without an asset. */
 const SAMPLE_IMAGE = `data:image/svg+xml;utf8,${encodeURIComponent(
@@ -454,7 +456,6 @@ function ChatElementsBody() {
         }
       />
       <ChatComposer
-        layout="inline"
         value="Why does the import fail on these?"
         onValueChange={() => {}}
         onSubmit={() => {}}
@@ -480,7 +481,7 @@ function ChatElementsBody() {
   );
 }
 
-/* ── Cards ───────────────────────────────────────────────────────────────── */
+// Cards
 
 function ChatCardsBody() {
   return (
@@ -664,7 +665,7 @@ function ProposedInstructions() {
   );
 }
 
-/* ── Dividers and status ─────────────────────────────────────────────────── */
+// Dividers and status
 
 function ChatStatusBody() {
   return (
@@ -748,7 +749,7 @@ function ChatStatusBody() {
   );
 }
 
-/* ── Above the composer ──────────────────────────────────────────────────── */
+// Above the composer
 
 function FakeField({ placeholder, stop }: { placeholder: string; stop?: boolean }) {
   return (
@@ -849,7 +850,7 @@ function ChatStackBody() {
   );
 }
 
-/* ── Decisions ───────────────────────────────────────────────────────────── */
+// Decisions
 
 const APPROVAL_CHOICES = [
   { label: 'Yes', description: 'Run it once', tone: 'primary' as const },
@@ -970,7 +971,7 @@ function ComposerApprovalDemo() {
   );
 }
 
-/* ── Composer extras ─────────────────────────────────────────────────────── */
+// Composer extras
 
 const LEVELS = [0.2, 0.35, 0.5, 0.3, 0.7, 0.9, 0.6, 0.4, 0.75, 0.55, 0.3, 0.45, 0.8, 0.65, 0.35, 0.5, 0.9, 0.7, 0.4, 0.25, 0.6, 0.85, 0.5, 0.3];
 
@@ -1070,24 +1071,54 @@ function ChatComposerExtrasBody() {
   );
 }
 
-/* ── Header, find and empty state ────────────────────────────────────────── */
+// Header, find and empty state
+
+const DEMO_TABS = {
+  cancel: { agent: 'claude-code', attention: 'needs-you', working: false, name: 'Wire run cancel through the agent gateway' },
+  quota: { agent: 'claude-code', attention: undefined, working: true, name: 'Quota warning at 90%' },
+  retry: { agent: 'codex', attention: 'unread', working: false, name: 'Retry policy' },
+} as const;
+type DemoTabId = keyof typeof DEMO_TABS;
+
+/** The strip with its tabs in a sortable group: drag one into another place. */
+function DemoTabStrip() {
+  const [order, setOrder] = React.useState<readonly string[]>(['cancel', 'quota', 'retry']);
+  const drag = useSortableGroups({ tabs: order }, (next) => setOrder(next.tabs ?? []));
+  const tab = (id: string) => {
+    const one = DEMO_TABS[id as DemoTabId];
+    return (
+      <ChatTab
+        active={id === 'cancel'}
+        icon={<AgentMark agent={one.agent} />}
+        attention={one.attention}
+        working={one.working}
+        onClose={() => {}}
+      >
+        {one.name}
+      </ChatTab>
+    );
+  };
+  return (
+    <ChatTabStrip onNew={() => {}} label="Open sessions" className="px-1.5">
+      <DragProvider {...drag} overlay={(active) => tab(active.id)}>
+        <SortableGroup id="tabs" items={order} orientation="horizontal" accepts={['chat-tab']} className="contents">
+          {order.map((id) => (
+            <SortableChatTab key={id} id={id} label={DEMO_TABS[id as DemoTabId].name}>
+              {tab(id)}
+            </SortableChatTab>
+          ))}
+        </SortableGroup>
+      </DragProvider>
+    </ChatTabStrip>
+  );
+}
 
 function ChatChromeBody() {
   const [query, setQuery] = React.useState('abort');
   return (
     <div className="flex w-full flex-col gap-6">
       <div className="overflow-hidden rounded-lg border border-border-subtle">
-        <ChatTabStrip onNew={() => {}} label="Open sessions" className="px-1.5">
-          <ChatTab active icon={<AgentMark agent="claude-code" />} attention="needs-you" onClose={() => {}}>
-            Wire run cancel through the agent gateway
-          </ChatTab>
-          <ChatTab icon={<AgentMark agent="claude-code" />} working onClose={() => {}}>
-            Quota warning at 90%
-          </ChatTab>
-          <ChatTab icon={<AgentMark agent="codex" />} attention="unread" onClose={() => {}}>
-            Retry policy
-          </ChatTab>
-        </ChatTabStrip>
+        <DemoTabStrip />
         <ChatHeader
           title="Wire run cancel through the agent gateway"
           meta={<ChatHeaderTag icon={<GitBranchIcon />}>acme/cancel-path</ChatHeaderTag>}
@@ -1244,7 +1275,7 @@ export function ChatSection() {
         id="chatelements"
         title="AI elements"
         meta="chat-elements.tsx · json-tree.tsx · chat-composer.tsx · chat-image.tsx"
-        desc="The bot chat's smaller parts. ChatSources are the pages a search found, numbered pills that open each one. ChatMarker is a note between turns, muted with its glyph and a mono figure: context compacted, a model switched for the next turn; a day boundary is a TranscriptDivider. ChatSuggestions are next steps as 34px pills on a hairline, one tap filling the composer. ChatCodeBlock is a fenced block in a reply on the chat's wash at the 10px radius: the language in small mono over the code, Copy at its end, and Wrap beside it when a line is wider than the block. A fence that parses as JSON is a ChatJsonBlock on the same wash: it opens on the code as written, Raw / Tree on its band, and Tree shows a JsonTree (json-tree.tsx), keys in the attribute yellow, objects and arrays folding with their size in mono, a muted note after a leaf such as a time in words, the path on hover; Copy keeps the text as written. A bot's composer is ChatComposer (chat-composer.tsx), the 28px card that grows from two lines to eight, sharing Composer's send rules and send button; its paperclip opens the image picker, and the images a message carries are ChatImage tiles over the text, 56px with a round cross, breathing while they upload and ringed in red when refused; on the sent turn they are 160px tiles above the bubble. A session read as a chat takes ChatComposer inline: one row, a round + before the field and an ink send at its end (its stop in the action blue while the agent works), and the files a message carries as ComposerFile chips over it, since they are as often a PDF or a log as a picture. FloatingChip round takes the reader back to the latest turn."
+        desc="The bot chat's smaller parts. ChatSources are the pages a search found, numbered pills that open each one. ChatMarker is a note between turns, muted with its glyph and a mono figure: context compacted, a model switched for the next turn; a day boundary is a TranscriptDivider. ChatSuggestions are next steps as 34px pills on a hairline, one tap filling the composer. ChatCodeBlock is a fenced block in a reply on the chat's wash at the 10px radius: the language in small mono over the code, Copy at its end, and Wrap beside it when a line is wider than the block. A fence that parses as JSON is a ChatJsonBlock on the same wash: it opens on the code as written, Raw / Tree on its band, and Tree shows a JsonTree (json-tree.tsx), keys in the attribute yellow, objects and arrays folding with their size in mono, a muted note after a leaf such as a time in words, the path on hover; Copy keeps the text as written. The chat's composer is ChatComposer (chat-composer.tsx), one row in a 16px-radius card growing from one line to eight, sharing Composer's send rules and send button: a round + before the field opens the picker, the mic and an ink send at its end, send appearing only once there is something to send, and while the agent works a bare square Stop before the mic. The images a bot's message carries are ChatImage tiles over the text, 56px with a round cross, breathing while they upload and ringed in red when refused; on the sent turn they are 160px tiles above the bubble. A session's files are ComposerFile chips over the text, since they are as often a PDF or a log as a picture. FloatingChip round takes the reader back to the latest turn."
         code={`<ChatMarker icon={<CpuIcon />}>Switched to <strong>GPT-5.2 Codex</strong></ChatMarker><ChatSuggestions><ChatSuggestion onClick={fill}>Show the diff</ChatSuggestion></ChatSuggestions><ChatCodeBlock code={code} language="ts">{highlighted}</ChatCodeBlock>`}
       >
         <ChatElementsDemo />
@@ -1254,7 +1285,7 @@ export function ChatSection() {
         id="chatcards"
         title="Cards"
         meta="chat-cards.tsx"
-        desc="What a turn leaves in the transcript. ChangedFilesCard closes a turn that edited files: one file is its row alone, several sit under a head with the total, each row opening its diff. BotExchange is what one bot said to another and the reply, the arrow pointing the way the words went. ProposedFile is the instructions a bot proposes for itself: the added lines in green, quiet ProposedFileActions and Accept while it waits, the outcome once decided. ProposedPlanCard is plan mode's answer on the 28px card, folding past ten lines, with Refine and the split Implement. SubagentRunCard lists the subagents a turn launched, live or finished, with Stop all. QuestionsPill folds questions asked without stopping; AnsweredQuestions keeps the record. ContextCard is an object made or given, one row that opens it."
+        desc="What a turn leaves in the transcript. ChangedFilesCard closes a turn that edited files: one file is its row alone, several sit under a head with the total, each row opening its diff. BotExchange is what one bot said to another and the reply, the arrow pointing the way the words went. ProposedFile is the instructions a bot proposes for itself: the added lines in green, quiet ProposedFileActions and Accept while it waits, the outcome once decided. ProposedPlanCard is plan mode's answer on the 16px-radius card, folding past ten lines, with Refine and the split Implement. SubagentRunCard lists the subagents a turn launched, live or finished, with Stop all. QuestionsPill folds questions asked without stopping; AnsweredQuestions keeps the record. ContextCard is an object made or given, one row that opens it."
         code={`<ChangedFilesCard title="3 files changed" additions={80} deletions={12} actions={…}><ChangedFileRow path="runner/step.ts" additions={42} deletions={8} /></ChangedFilesCard>`}
       >
         <ChatCardsDemo />

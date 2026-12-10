@@ -5,8 +5,20 @@ import {
   SortableGroup,
   SortableRoutineItem,
 } from '@oppenheimer/design-system-web';
-import { CalendarDays, CircleCheck, Folder, Sun } from '@oppenheimer/design-system-web/icons';
-import { useMilestones, useProjects, useTasks } from '@oppenheimer/frontend-consumer/react';
+import {
+  CalendarDays,
+  CircleCheck,
+  FileStack,
+  Folder,
+  Sun,
+} from '@oppenheimer/design-system-web/icons';
+import {
+  useArtifacts,
+  useMilestones,
+  useProjects,
+  useTasks,
+} from '@oppenheimer/frontend-consumer/react';
+import { useFeatureFlag } from '@oppenheimer/frontend-core/react';
 import { useDragLabels } from '@oppenheimer/frontend-web';
 import { Link, useMatchRoute } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -15,7 +27,7 @@ import { PLAN_NAV_GROUP, usePlanNavOrder } from '../hooks/use-plan-nav-order';
 import { useToday } from '../hooks/use-today';
 import { useTodayEventCount } from '../hooks/use-today-event-count';
 import { useTodoCounts } from '../hooks/use-todo-counts';
-import { isPlanNavId, PLAN_VIEW_PATHS, type PlanNavId } from '../lib/plan-nav-order';
+import { isPlanNavId, PLAN_VIEW_PATHS, type PlanNavId, planViewShown } from '../lib/plan-nav-order';
 
 /**
  * Each view's name and glyph, for its row and the copy a drag lifts, and
@@ -48,17 +60,23 @@ const VIEWS = {
     icon: <Folder />,
     route: { to: PLAN_VIEW_PATHS.projects, fuzzy: true },
   },
+  artifacts: {
+    labelKey: 'tasks.nav.artifacts',
+    icon: <FileStack />,
+    route: { to: PLAN_VIEW_PATHS.artifacts, fuzzy: true },
+  },
 } as const satisfies Record<
   PlanNavId,
   { labelKey: string; icon: ReactNode; route: { to: string; fuzzy: boolean } }
 >;
 
 /**
- * The head of Plan's sidebar (the `Tasks` frame): Tasks with the open count, TODO with
- * what is left on today's list (what is with agents is not), Milestones
- * with how many there are, Calendar with today's events, and Projects with
- * how many the workspace holds. The calendar puts its layers and accounts
- * under it.
+ * The head of Plan's sidebar: Tasks with the open count, TODO with
+ * what is left on today's list (an agent's tasks are not), Milestones
+ * with how many there are, Calendar with today's events, Projects with
+ * how many the workspace holds, and Artifacts with the pages the bots
+ * published, left out while its flag is off. The calendar puts its layers
+ * and accounts under it.
  *
  * The reader drags the views into their own order, as the rail's items do;
  * a press still opens the view, and the order is kept on this device
@@ -72,6 +90,11 @@ export function PlanNav() {
   const { data: milestones } = useMilestones({ select: (rows) => rows.length });
   const todayEvents = useTodayEventCount();
   const { data: projects } = useProjects({ select: (rows) => rows.length });
+  const artifactsOn = useFeatureFlag('artifacts');
+  const { data: artifacts } = useArtifacts({
+    select: (rows) => rows.length,
+    enabled: artifactsOn,
+  });
   const matchRoute = useMatchRoute();
   const dragLabels = useDragLabels();
   const { order, handlers } = usePlanNavOrder();
@@ -81,6 +104,7 @@ export function PlanNav() {
     milestones,
     calendar: todayEvents,
     projects,
+    artifacts,
   };
 
   return (
@@ -101,6 +125,7 @@ export function PlanNav() {
           className="flex flex-col gap-0.5"
         >
           {order.map((id) => {
+            if (!planViewShown(id, { artifactsOn })) return null;
             const { labelKey, icon, route } = VIEWS[id];
             const count = counts[id];
             return (

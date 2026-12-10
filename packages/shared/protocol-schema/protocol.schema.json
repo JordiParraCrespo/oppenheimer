@@ -425,6 +425,19 @@
             "teleport": {
               "type": "string",
               "pattern": "^session_[A-Za-z0-9]{8,64}$"
+            },
+            "remote": {
+              "type": "object",
+              "properties": {
+                "project": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "project"
+              ]
             }
           }
         },
@@ -1470,6 +1483,54 @@
             "maxLength": 1024,
             "pattern": "^\\S+$"
           }
+        },
+        "idleStop": {
+          "type": "string",
+          "maxLength": 8,
+          "pattern": "^(default|off|[1-9][0-9]{0,3}[mh])$"
+        },
+        "agentUpdates": {
+          "type": "string",
+          "enum": [
+            "default",
+            "on",
+            "off"
+          ]
+        },
+        "whatsapp": {
+          "type": "string",
+          "enum": [
+            "default",
+            "on",
+            "off"
+          ]
+        },
+        "telegram": {
+          "type": "string",
+          "enum": [
+            "default",
+            "on",
+            "off"
+          ]
+        },
+        "deviceScreenWidth": {
+          "type": "string",
+          "maxLength": 8,
+          "pattern": "^(default|full|[1-9][0-9]{2,3})$"
+        },
+        "releaseChannel": {
+          "type": "string",
+          "enum": [
+            "stable",
+            "beta"
+          ]
+        },
+        "remoteControl": {
+          "type": "string",
+          "enum": [
+            "on",
+            "off"
+          ]
         }
       },
       "required": [
@@ -1516,6 +1577,84 @@
             "type": "string",
             "maxLength": 65536
           }
+        },
+        "preferences": {
+          "type": "object",
+          "properties": {
+            "idleStop": {
+              "type": "string",
+              "maxLength": 16
+            },
+            "agentUpdates": {
+              "type": "string",
+              "enum": [
+                "default",
+                "on",
+                "off"
+              ]
+            },
+            "whatsapp": {
+              "type": "string",
+              "enum": [
+                "default",
+                "on",
+                "off"
+              ]
+            },
+            "telegram": {
+              "type": "string",
+              "enum": [
+                "default",
+                "on",
+                "off"
+              ]
+            },
+            "deviceScreenWidth": {
+              "type": "string",
+              "maxLength": 16
+            },
+            "releaseChannel": {
+              "type": "string",
+              "enum": [
+                "stable",
+                "beta"
+              ]
+            },
+            "pinned": {
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "idleStop",
+                  "agentUpdates",
+                  "whatsapp",
+                  "telegram",
+                  "deviceScreenWidth"
+                ]
+              }
+            },
+            "restarting": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "idleStop",
+            "agentUpdates",
+            "whatsapp",
+            "telegram",
+            "deviceScreenWidth",
+            "releaseChannel",
+            "pinned",
+            "restarting"
+          ]
+        },
+        "remoteControl": {
+          "type": "string",
+          "enum": [
+            "on",
+            "off"
+          ]
         }
       },
       "required": [
@@ -1777,7 +1916,9 @@
             "scroll",
             "back",
             "wait",
-            "close"
+            "close",
+            "handoff",
+            "submit"
           ]
         },
         "url": {
@@ -1825,6 +1966,30 @@
         },
         "picture": {
           "type": "boolean"
+        },
+        "snapshot": {
+          "type": "string",
+          "pattern": "^p[1-9][0-9]{0,8}$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "details": {
+          "minItems": 1,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "confirm": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
         }
       },
       "required": [
@@ -1873,6 +2038,9 @@
               "value": {
                 "type": "string",
                 "maxLength": 200
+              },
+              "consequential": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -1897,6 +2065,20 @@
         },
         "closed": {
           "type": "boolean"
+        },
+        "snapshot": {
+          "type": "string",
+          "pattern": "^p[1-9][0-9]{0,8}$"
+        },
+        "handedOff": {
+          "type": "boolean"
+        },
+        "submitted": {
+          "type": "string",
+          "enum": [
+            "confirmed",
+            "unconfirmed"
+          ]
         }
       },
       "required": [
@@ -2101,6 +2283,55 @@
         "type",
         "attachmentId",
         "before"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "attachment.history"
+        },
+        "attachmentId": {
+          "$ref": "#/$defs/attachmentId"
+        },
+        "lines": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 5000
+        }
+      },
+      "required": [
+        "type",
+        "attachmentId",
+        "lines"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "attachment.history.page"
+        },
+        "attachmentId": {
+          "$ref": "#/$defs/attachmentId"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 393216
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "failed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "attachmentId",
+        "text"
       ]
     },
     {
@@ -2840,6 +3071,42 @@
       "properties": {
         "type": {
           "type": "string",
+          "const": "whatsapp.identities"
+        },
+        "changes": {
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "phone": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 128
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              }
+            },
+            "required": [
+              "phone",
+              "at"
+            ]
+          }
+        }
+      },
+      "required": [
+        "type",
+        "changes"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
           "const": "whatsapp.ack"
         },
         "keys": {
@@ -3488,6 +3755,154 @@
         "next",
         "atEnd"
       ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "session.changes.read"
+        },
+        "commandId": {
+          "$ref": "#/$defs/commandId"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/sessionId"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "base",
+            "uncommitted"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "commandId",
+        "sessionId",
+        "scope"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "session.changes"
+        },
+        "commandId": {
+          "$ref": "#/$defs/commandId"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/sessionId"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "base",
+            "uncommitted"
+          ]
+        },
+        "checkouts": {
+          "maxItems": 16,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "repo": {
+                "$ref": "#/$defs/gitRef"
+              },
+              "checkoutId": {
+                "$ref": "#/$defs/checkoutId"
+              },
+              "baseBranch": {
+                "$ref": "#/$defs/gitRef"
+              },
+              "base": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+              },
+              "approximate": {
+                "type": "boolean"
+              },
+              "files": {
+                "maxItems": 500,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    "oldPath": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "added",
+                        "modified",
+                        "deleted",
+                        "renamed",
+                        "copied",
+                        "type_changed",
+                        "untracked"
+                      ]
+                    },
+                    "additions": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "deletions": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "binary": {
+                      "type": "boolean"
+                    },
+                    "patch": {
+                      "type": "string",
+                      "maxLength": 65536
+                    },
+                    "patchOmitted": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "status",
+                    "additions",
+                    "deletions"
+                  ]
+                }
+              },
+              "omittedFiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "repo",
+              "files"
+            ]
+          }
+        }
+      },
+      "required": [
+        "type",
+        "commandId",
+        "sessionId",
+        "scope",
+        "checkouts"
+      ]
     }
   ],
   "$defs": {
@@ -3749,6 +4164,15 @@
         "name": {
           "type": "string",
           "maxLength": 200
+        },
+        "agentMissing": {
+          "type": "object",
+          "properties": {
+            "install": {
+              "type": "string",
+              "maxLength": 256
+            }
+          }
         }
       },
       "required": [
@@ -3851,6 +4275,7 @@
       "fs.find",
       "attachment.chat",
       "attachment.chat.older",
+      "attachment.history",
       "device.screen",
       "port.forward",
       "desktop.stream",
@@ -3859,6 +4284,7 @@
       "session.cloud.codex",
       "session.cloud.reply",
       "session.teleport",
+      "session.cloud.antigravity",
       "session.watch",
       "whatsapp",
       "whatsapp.voice",
@@ -3872,9 +4298,13 @@
       "terminal.drive",
       "computer.use",
       "browser.use",
+      "browser.verified",
       "session.windows.list",
+      "session.changes.read",
       "session.window.agent",
-      "host.settings"
+      "host.settings",
+      "host.preferences",
+      "host.remote-control"
     ],
     "helloCapabilitiesMax": 256,
     "maxEventPayloadBytes": 8192,
@@ -3883,7 +4313,11 @@
     "chatCommandsMax": 200,
     "execOutputMaxBytes": 32768,
     "terminalScreenMaxBytes": 32768,
+    "attachmentHistoryMaxBytes": 393216,
     "computerScreenMaxEdge": 1280,
-    "computerScreenshotMaxBytes": 262144
+    "computerScreenshotMaxBytes": 262144,
+    "sessionChangesMaxFiles": 500,
+    "sessionChangesFilePatchMaxBytes": 65536,
+    "sessionChangesPatchMaxBytes": 262144
   }
 }

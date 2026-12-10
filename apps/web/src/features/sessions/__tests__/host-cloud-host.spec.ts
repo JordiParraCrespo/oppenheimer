@@ -13,6 +13,7 @@ function host(
   online: boolean,
   startsCloud: boolean | null,
   startsCodexCloud: boolean | null = false,
+  startsAntigravityCloud: boolean | null = false,
 ): HostEntity {
   return new HostEntity(id, id, online, null, null, null, null, null, new Date(0), {
     status: online ? 'idle' : 'offline',
@@ -25,7 +26,11 @@ function host(
     city: null,
     asnOrg: null,
     roundTripMillis: null,
-    startsCloud: { 'claude-code': startsCloud, codex: startsCodexCloud },
+    startsCloud: {
+      'claude-code': startsCloud,
+      codex: startsCodexCloud,
+      antigravity: startsAntigravityCloud,
+    },
     claudeAccount: null,
   });
 }
@@ -55,6 +60,13 @@ describe('hostCloudHost', () => {
     const hosts = [host('claude-only', true, true, false), host('both', true, true, true)];
     expect(hostCloudHost(hosts, 'claude-only', 'claude-code')?.id).toBe('claude-only');
     expect(hostCloudHost(hosts, 'claude-only', 'codex')?.id).toBe('both');
+  });
+
+  // A host with `agy` on a runner that predates Antigravity's cloud would
+  // refuse the start: the one whose runner takes it is picked instead.
+  it('moves an Antigravity cloud session to a host whose runner starts it', () => {
+    const hosts = [host('old', true, true, true, false), host('agy', true, false, false, true)];
+    expect(hostCloudHost(hosts, 'old', 'antigravity')?.id).toBe('agy');
   });
 
   it('offers no host when every one is offline or cannot', () => {

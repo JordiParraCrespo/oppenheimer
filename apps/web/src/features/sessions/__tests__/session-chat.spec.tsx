@@ -96,7 +96,8 @@ describe('SessionChat', () => {
     fireEvent.keyDown(field, { key: 'Enter' });
     expect(send).toHaveBeenCalledWith('Now ship it');
     vi.runAllTimers();
-    expect(send).toHaveBeenLastCalledWith('\r');
+    // Enter, with the card it sends (`SessionChat.connect`).
+    expect(send.mock.lastCall?.[0]).toBe('\r');
 
     // Several lines go as one paste, so their newlines are not Enter.
     fireEvent.change(field, { target: { value: 'One\nTwo' } });
@@ -1058,7 +1059,9 @@ describe('the queue and the context', () => {
     act(() => vi.runAllTimers());
     expect(typed).toEqual(['Then run the tests', '\r']);
     expect(screen.getByText('And open a PR')).toBeTruthy();
-    expect(screen.queryByText('Then run the tests')).toBeNull();
+    // Out of the queue, and drawn as on its way until the agent takes it.
+    expect(chat.snapshot().queued.map((held) => held.text)).toEqual(['And open a PR']);
+    expect(screen.getByText('Then run the tests').closest('[aria-busy]')).toBeTruthy();
     vi.useRealTimers();
   });
 
@@ -1071,7 +1074,7 @@ describe('the queue and the context', () => {
     render(<SessionChat chat={chat} agent="claude-code" readOnly={false} />);
     // Counted off the transcript until the status line says otherwise.
     const meter = screen.getByRole('button', { name: /common\.chat\.usage\.open/ });
-    expect(meter.textContent).toContain('25%');
+    expect(meter.getAttribute('aria-label')).toContain('"percent":25');
 
     act(() =>
       chat.apply({
@@ -1087,7 +1090,7 @@ describe('the queue and the context', () => {
         ],
       }),
     );
-    expect(meter.textContent).toContain('32%');
+    expect(meter.getAttribute('aria-label')).toContain('"percent":32');
     fireEvent.click(meter);
     expect(screen.getByText('common.chat.usage.plan')).toBeTruthy();
     expect(screen.getByText('common.chat.usage.fiveHour')).toBeTruthy();
@@ -1360,7 +1363,7 @@ describe('the / menu', () => {
       { name: 'recap', kind: 'skill', description: 'Close the task' },
       { name: 'review', kind: 'command', description: 'Shadowed by the built-in' },
     ]);
-    fireEvent.change(field, { target: { value: '/re' } });
+    fireEvent.input(field, { target: { value: '/re' } });
 
     const menu = screen.getByRole('listbox', { name: 'sessions.chat.slash.menu' });
     expect(menu.textContent).toContain('/review');
@@ -1382,7 +1385,7 @@ describe('the / menu', () => {
 
   it("offers Claude Code's commands from a host that names no project commands, and Escape closes it", () => {
     const { field } = renderOnHost();
-    fireEvent.change(field, { target: { value: '/' } });
+    fireEvent.input(field, { target: { value: '/' } });
     expect(screen.getByRole('listbox', { name: 'sessions.chat.slash.menu' }).textContent).toContain(
       '/compact',
     );
@@ -1393,10 +1396,29 @@ describe('the / menu', () => {
   // What breaks this: Enter that confirms an IME's composition picking a command instead.
   it('leaves Enter to an IME that is composing', () => {
     const { field } = renderOnHost([{ name: 'recap', kind: 'skill' }]);
-    fireEvent.change(field, { target: { value: '/' } });
+    fireEvent.input(field, { target: { value: '/' } });
     fireEvent.keyDown(field, { key: 'Enter', isComposing: true });
     expect(field.value).toBe('/');
     expect(screen.getByRole('listbox', { name: 'sessions.chat.slash.menu' })).toBeTruthy();
+  });
+
+  // What breaks this: a skill named mid-sentence opening nothing, a built-in
+  // offered where it would not run, or Enter on a message that ends in a path
+  // (`logs in /tmp`) rewriting it instead of sending.
+  it("opens mid-sentence on the project's skills alone: Tab picks there, Enter still sends", () => {
+    const { field, typed } = renderOnHost([{ name: 'recap', kind: 'skill' }]);
+    fireEvent.input(field, { target: { value: 'then /re' } });
+    const menu = screen.getByRole('listbox', { name: 'sessions.chat.slash.menu' });
+    expect(menu.textContent).toContain('/recap');
+    expect(menu.textContent).not.toContain('/review');
+    fireEvent.keyDown(field, { key: 'Tab' });
+    expect(field.value).toBe('then /recap ');
+    expect(typed).toEqual([]);
+
+    fireEvent.input(field, { target: { value: 'logs in /re' } });
+    expect(screen.getByRole('listbox', { name: 'sessions.chat.slash.menu' })).toBeTruthy();
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(typed.join('')).toContain('logs in /re');
   });
 });
 

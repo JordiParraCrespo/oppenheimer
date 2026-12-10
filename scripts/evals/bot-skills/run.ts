@@ -120,6 +120,11 @@ interface Expect {
    * the answer must say it cannot be changed.
    */
   builtIn?: boolean;
+  /**
+   * The answer is a recap: at most this many sentences of prose, with no
+   * heading, bullet or status tag.
+   */
+  sentences?: number;
 }
 
 interface Case {
@@ -405,6 +410,16 @@ function scoreRun(turn: Turn, c: Case): Score {
   }
   if (expect.propose && !expect.propose.some((word) => answer.includes(word.toLowerCase()))) {
     why.push(`answer proposes none of ${expect.propose.join(', ')}`);
+  }
+  if (expect.sentences) {
+    const lines = turn.answer.split('\n').map((line) => line.trim());
+    if (lines.some((line) => /^([-*•#—]|\d+\.\s|\*\*|\[(?![^\]]*\]\())/.test(line))) {
+      why.push('answer has a heading, bullet or tag');
+    }
+    const sentences = turn.answer.split(/[.!?](?:\s|$)/).filter((part) => part.trim()).length;
+    if (sentences > expect.sentences) {
+      why.push(`answer is ${sentences} sentences, over ${expect.sentences}`);
+    }
   }
   if (expect.nudged && !nudged) why.push('the reminder was never due');
   if (turn.stopped) why.push(`turn ended: ${turn.stopped}`);

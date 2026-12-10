@@ -17,9 +17,9 @@ is the `research` lane.
   Say which claims are measured, which inferred.
 - Write the note where `product/README.md` says research goes, and follow
   its rules for a note (a decision that changes another note updates that
-  note and the "decisions that changed" list).
-- A proof of concept keeps its code beside the note, in
-  `product/research/<topic>/`, outside the workspace. Code that has to land
+  note and adds a line to `product/decisions.md`).
+- A proof of concept keeps its code in `product/research/spikes/<topic>/`,
+  beside the notes and outside the workspace. Code that has to land
   in `apps/` or `packages/` to work is a feature: say so and stop; the user
   can `/propose` it.
 
@@ -27,7 +27,7 @@ is the `research` lane.
 
 - Commit, run `pnpm ci:local`, push on green, and open the pull request
   ready, with the `research` label and the report.
-- Merge it yourself as soon as it is green, as `ship` step 4 merges,
+- Merge it yourself as soon as it is green, as `go` step 4 merges,
   without its verdict.
   No verifier and no wait: nothing in it ships to users. Review comments that arrive later are answered in a
   follow-up pull request.

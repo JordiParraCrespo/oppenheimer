@@ -61,6 +61,14 @@ export type UserSettingsResponseDto = {
     density: 'comfortable' | 'compact';
     weeklyDigest: boolean;
     productUpdates: boolean;
+    /**
+     * Show sessions in the Claude app: the account's hosts start Claude Code with Remote Control
+     */
+    claudeRemoteControl: boolean;
+    /**
+     * Seconds without input after which the console stops counting time on a session as attended (15 to 600)
+     */
+    attentionIdleSeconds: number;
     createdAt: string;
     updatedAt: string;
 };
@@ -71,6 +79,14 @@ export type UpdateUserSettingsRequest = {
     density: 'comfortable' | 'compact';
     weeklyDigest: boolean;
     productUpdates: boolean;
+};
+
+export type SetClaudeRemoteControlRequest = {
+    enabled: boolean;
+};
+
+export type SetAttentionIdleRequest = {
+    seconds: number;
 };
 
 export type ProfileResponseDto = {
@@ -278,11 +294,11 @@ export type CurrentCredentialResponseDto = {
     /**
      * Scopes the credential carries. Null for a browser session, which is not scope-restricted.
      */
-    grantedScopes: Array<'profile:read' | 'profile:write' | 'users:read' | 'users:write' | 'admin:read' | 'admin:write' | 'roles:read' | 'roles:write' | 'organizations:read' | 'organizations:write' | 'members:read' | 'members:write' | 'invitations:read' | 'invitations:write' | 'workspaces:read' | 'workspaces:write' | 'tokens:read' | 'tokens:write' | 'hosts:read' | 'hosts:write' | 'host-desktops:read' | 'host-desktops:write' | 'projects:read' | 'projects:write' | 'sessions:read' | 'sessions:write' | 'cloud-chat:read' | 'cloud-chat:write' | 'automations:read' | 'automations:write' | 'bots:read' | 'bots:write' | 'tasks:read' | 'tasks:write' | 'calendar:read' | 'calendar:write' | 'mail:read' | 'mail:write' | 'whatsapp:read' | 'whatsapp:write' | 'telegram:read' | 'telegram:write' | 'slack:read' | 'slack:write' | 'cloud-agents:read' | 'cloud-agents:write' | 'pulls:read' | 'pulls:write' | 'repositories:read' | 'repositories:write' | 'flags:read' | 'flags:write' | 'inbox:read' | 'inbox:write' | 'inbox-reports:read' | 'inbox-reports:write'> | null;
+    grantedScopes: Array<'profile:read' | 'profile:write' | 'users:read' | 'users:write' | 'admin:read' | 'admin:write' | 'roles:read' | 'roles:write' | 'organizations:read' | 'organizations:write' | 'members:read' | 'members:write' | 'invitations:read' | 'invitations:write' | 'workspaces:read' | 'workspaces:write' | 'tokens:read' | 'tokens:write' | 'hosts:read' | 'hosts:write' | 'host-desktops:read' | 'host-desktops:write' | 'claude-app:read' | 'claude-app:write' | 'projects:read' | 'projects:write' | 'sessions:read' | 'sessions:write' | 'cloud-chat:read' | 'cloud-chat:write' | 'automations:read' | 'automations:write' | 'bots:read' | 'bots:write' | 'tasks:read' | 'tasks:write' | 'calendar:read' | 'calendar:write' | 'mail:read' | 'mail:write' | 'whatsapp:read' | 'whatsapp:write' | 'telegram:read' | 'telegram:write' | 'slack:read' | 'slack:write' | 'cloud-agents:read' | 'cloud-agents:write' | 'pulls:read' | 'pulls:write' | 'repositories:read' | 'repositories:write' | 'flags:read' | 'flags:write' | 'inbox:read' | 'inbox:write' | 'inbox-reports:read' | 'inbox-reports:write' | 'artifacts:read' | 'artifacts:write'> | null;
     /**
      * What the credential can actually do: its scopes intersected with the owner’s current roles.
      */
-    effectiveScopes: Array<'profile:read' | 'profile:write' | 'users:read' | 'users:write' | 'admin:read' | 'admin:write' | 'roles:read' | 'roles:write' | 'organizations:read' | 'organizations:write' | 'members:read' | 'members:write' | 'invitations:read' | 'invitations:write' | 'workspaces:read' | 'workspaces:write' | 'tokens:read' | 'tokens:write' | 'hosts:read' | 'hosts:write' | 'host-desktops:read' | 'host-desktops:write' | 'projects:read' | 'projects:write' | 'sessions:read' | 'sessions:write' | 'cloud-chat:read' | 'cloud-chat:write' | 'automations:read' | 'automations:write' | 'bots:read' | 'bots:write' | 'tasks:read' | 'tasks:write' | 'calendar:read' | 'calendar:write' | 'mail:read' | 'mail:write' | 'whatsapp:read' | 'whatsapp:write' | 'telegram:read' | 'telegram:write' | 'slack:read' | 'slack:write' | 'cloud-agents:read' | 'cloud-agents:write' | 'pulls:read' | 'pulls:write' | 'repositories:read' | 'repositories:write' | 'flags:read' | 'flags:write' | 'inbox:read' | 'inbox:write' | 'inbox-reports:read' | 'inbox-reports:write'>;
+    effectiveScopes: Array<'profile:read' | 'profile:write' | 'users:read' | 'users:write' | 'admin:read' | 'admin:write' | 'roles:read' | 'roles:write' | 'organizations:read' | 'organizations:write' | 'members:read' | 'members:write' | 'invitations:read' | 'invitations:write' | 'workspaces:read' | 'workspaces:write' | 'tokens:read' | 'tokens:write' | 'hosts:read' | 'hosts:write' | 'host-desktops:read' | 'host-desktops:write' | 'claude-app:read' | 'claude-app:write' | 'projects:read' | 'projects:write' | 'sessions:read' | 'sessions:write' | 'cloud-chat:read' | 'cloud-chat:write' | 'automations:read' | 'automations:write' | 'bots:read' | 'bots:write' | 'tasks:read' | 'tasks:write' | 'calendar:read' | 'calendar:write' | 'mail:read' | 'mail:write' | 'whatsapp:read' | 'whatsapp:write' | 'telegram:read' | 'telegram:write' | 'slack:read' | 'slack:write' | 'cloud-agents:read' | 'cloud-agents:write' | 'pulls:read' | 'pulls:write' | 'repositories:read' | 'repositories:write' | 'flags:read' | 'flags:write' | 'inbox:read' | 'inbox:write' | 'inbox-reports:read' | 'inbox-reports:write' | 'artifacts:read' | 'artifacts:write'>;
     /**
      * Organizations the credential is restricted to, or null when unrestricted.
      */
@@ -300,7 +316,7 @@ export type ApiTokenResponseDto = {
     /**
      * Granted permissions.
      */
-    scopes: Array<'profile:read' | 'profile:write' | 'users:read' | 'users:write' | 'admin:read' | 'admin:write' | 'roles:read' | 'roles:write' | 'organizations:read' | 'organizations:write' | 'members:read' | 'members:write' | 'invitations:read' | 'invitations:write' | 'workspaces:read' | 'workspaces:write' | 'tokens:read' | 'tokens:write' | 'hosts:read' | 'hosts:write' | 'host-desktops:read' | 'host-desktops:write' | 'projects:read' | 'projects:write' | 'sessions:read' | 'sessions:write' | 'cloud-chat:read' | 'cloud-chat:write' | 'automations:read' | 'automations:write' | 'bots:read' | 'bots:write' | 'tasks:read' | 'tasks:write' | 'calendar:read' | 'calendar:write' | 'mail:read' | 'mail:write' | 'whatsapp:read' | 'whatsapp:write' | 'telegram:read' | 'telegram:write' | 'slack:read' | 'slack:write' | 'cloud-agents:read' | 'cloud-agents:write' | 'pulls:read' | 'pulls:write' | 'repositories:read' | 'repositories:write' | 'flags:read' | 'flags:write' | 'inbox:read' | 'inbox:write' | 'inbox-reports:read' | 'inbox-reports:write'>;
+    scopes: Array<'profile:read' | 'profile:write' | 'users:read' | 'users:write' | 'admin:read' | 'admin:write' | 'roles:read' | 'roles:write' | 'organizations:read' | 'organizations:write' | 'members:read' | 'members:write' | 'invitations:read' | 'invitations:write' | 'workspaces:read' | 'workspaces:write' | 'tokens:read' | 'tokens:write' | 'hosts:read' | 'hosts:write' | 'host-desktops:read' | 'host-desktops:write' | 'claude-app:read' | 'claude-app:write' | 'projects:read' | 'projects:write' | 'sessions:read' | 'sessions:write' | 'cloud-chat:read' | 'cloud-chat:write' | 'automations:read' | 'automations:write' | 'bots:read' | 'bots:write' | 'tasks:read' | 'tasks:write' | 'calendar:read' | 'calendar:write' | 'mail:read' | 'mail:write' | 'whatsapp:read' | 'whatsapp:write' | 'telegram:read' | 'telegram:write' | 'slack:read' | 'slack:write' | 'cloud-agents:read' | 'cloud-agents:write' | 'pulls:read' | 'pulls:write' | 'repositories:read' | 'repositories:write' | 'flags:read' | 'flags:write' | 'inbox:read' | 'inbox:write' | 'inbox-reports:read' | 'inbox-reports:write' | 'artifacts:read' | 'artifacts:write'>;
     /**
      * Organizations this token is restricted to. Null means it follows the owner’s memberships.
      */
@@ -321,7 +337,7 @@ export type ScopePolicyDto = {
 };
 
 export type ScopeLevelDto = {
-    scope: 'profile:read' | 'profile:write' | 'users:read' | 'users:write' | 'admin:read' | 'admin:write' | 'roles:read' | 'roles:write' | 'organizations:read' | 'organizations:write' | 'members:read' | 'members:write' | 'invitations:read' | 'invitations:write' | 'workspaces:read' | 'workspaces:write' | 'tokens:read' | 'tokens:write' | 'hosts:read' | 'hosts:write' | 'host-desktops:read' | 'host-desktops:write' | 'projects:read' | 'projects:write' | 'sessions:read' | 'sessions:write' | 'cloud-chat:read' | 'cloud-chat:write' | 'automations:read' | 'automations:write' | 'bots:read' | 'bots:write' | 'tasks:read' | 'tasks:write' | 'calendar:read' | 'calendar:write' | 'mail:read' | 'mail:write' | 'whatsapp:read' | 'whatsapp:write' | 'telegram:read' | 'telegram:write' | 'slack:read' | 'slack:write' | 'cloud-agents:read' | 'cloud-agents:write' | 'pulls:read' | 'pulls:write' | 'repositories:read' | 'repositories:write' | 'flags:read' | 'flags:write' | 'inbox:read' | 'inbox:write' | 'inbox-reports:read' | 'inbox-reports:write';
+    scope: 'profile:read' | 'profile:write' | 'users:read' | 'users:write' | 'admin:read' | 'admin:write' | 'roles:read' | 'roles:write' | 'organizations:read' | 'organizations:write' | 'members:read' | 'members:write' | 'invitations:read' | 'invitations:write' | 'workspaces:read' | 'workspaces:write' | 'tokens:read' | 'tokens:write' | 'hosts:read' | 'hosts:write' | 'host-desktops:read' | 'host-desktops:write' | 'claude-app:read' | 'claude-app:write' | 'projects:read' | 'projects:write' | 'sessions:read' | 'sessions:write' | 'cloud-chat:read' | 'cloud-chat:write' | 'automations:read' | 'automations:write' | 'bots:read' | 'bots:write' | 'tasks:read' | 'tasks:write' | 'calendar:read' | 'calendar:write' | 'mail:read' | 'mail:write' | 'whatsapp:read' | 'whatsapp:write' | 'telegram:read' | 'telegram:write' | 'slack:read' | 'slack:write' | 'cloud-agents:read' | 'cloud-agents:write' | 'pulls:read' | 'pulls:write' | 'repositories:read' | 'repositories:write' | 'flags:read' | 'flags:write' | 'inbox:read' | 'inbox:write' | 'inbox-reports:read' | 'inbox-reports:write' | 'artifacts:read' | 'artifacts:write';
     label: string;
     description: string;
     /**
@@ -336,7 +352,7 @@ export type ScopeLevelsDto = {
 };
 
 export type PermissionGroupDto = {
-    resource: 'profile' | 'users' | 'admin' | 'roles' | 'organizations' | 'members' | 'invitations' | 'workspaces' | 'tokens' | 'hosts' | 'host-desktops' | 'projects' | 'sessions' | 'cloud-chat' | 'automations' | 'bots' | 'tasks' | 'calendar' | 'mail' | 'whatsapp' | 'telegram' | 'slack' | 'cloud-agents' | 'pulls' | 'repositories' | 'flags' | 'inbox' | 'inbox-reports';
+    resource: 'profile' | 'users' | 'admin' | 'roles' | 'organizations' | 'members' | 'invitations' | 'workspaces' | 'tokens' | 'hosts' | 'host-desktops' | 'claude-app' | 'projects' | 'sessions' | 'cloud-chat' | 'automations' | 'bots' | 'tasks' | 'calendar' | 'mail' | 'whatsapp' | 'telegram' | 'slack' | 'cloud-agents' | 'pulls' | 'repositories' | 'flags' | 'inbox' | 'inbox-reports' | 'artifacts';
     label: string;
     description: string;
     /**
@@ -354,12 +370,12 @@ export type PermissionCatalogResponseDto = {
     /**
      * Scopes the caller may put on a token. Anything outside this list is refused at creation.
      */
-    grantable: Array<'profile:read' | 'profile:write' | 'users:read' | 'users:write' | 'admin:read' | 'admin:write' | 'roles:read' | 'roles:write' | 'organizations:read' | 'organizations:write' | 'members:read' | 'members:write' | 'invitations:read' | 'invitations:write' | 'workspaces:read' | 'workspaces:write' | 'tokens:read' | 'tokens:write' | 'hosts:read' | 'hosts:write' | 'host-desktops:read' | 'host-desktops:write' | 'projects:read' | 'projects:write' | 'sessions:read' | 'sessions:write' | 'cloud-chat:read' | 'cloud-chat:write' | 'automations:read' | 'automations:write' | 'bots:read' | 'bots:write' | 'tasks:read' | 'tasks:write' | 'calendar:read' | 'calendar:write' | 'mail:read' | 'mail:write' | 'whatsapp:read' | 'whatsapp:write' | 'telegram:read' | 'telegram:write' | 'slack:read' | 'slack:write' | 'cloud-agents:read' | 'cloud-agents:write' | 'pulls:read' | 'pulls:write' | 'repositories:read' | 'repositories:write' | 'flags:read' | 'flags:write' | 'inbox:read' | 'inbox:write' | 'inbox-reports:read' | 'inbox-reports:write'>;
+    grantable: Array<'profile:read' | 'profile:write' | 'users:read' | 'users:write' | 'admin:read' | 'admin:write' | 'roles:read' | 'roles:write' | 'organizations:read' | 'organizations:write' | 'members:read' | 'members:write' | 'invitations:read' | 'invitations:write' | 'workspaces:read' | 'workspaces:write' | 'tokens:read' | 'tokens:write' | 'hosts:read' | 'hosts:write' | 'host-desktops:read' | 'host-desktops:write' | 'claude-app:read' | 'claude-app:write' | 'projects:read' | 'projects:write' | 'sessions:read' | 'sessions:write' | 'cloud-chat:read' | 'cloud-chat:write' | 'automations:read' | 'automations:write' | 'bots:read' | 'bots:write' | 'tasks:read' | 'tasks:write' | 'calendar:read' | 'calendar:write' | 'mail:read' | 'mail:write' | 'whatsapp:read' | 'whatsapp:write' | 'telegram:read' | 'telegram:write' | 'slack:read' | 'slack:write' | 'cloud-agents:read' | 'cloud-agents:write' | 'pulls:read' | 'pulls:write' | 'repositories:read' | 'repositories:write' | 'flags:read' | 'flags:write' | 'inbox:read' | 'inbox:write' | 'inbox-reports:read' | 'inbox-reports:write' | 'artifacts:read' | 'artifacts:write'>;
 };
 
 export type CreateApiTokenRequest = {
     name: string;
-    scopes: Array<'profile:read' | 'profile:write' | 'users:read' | 'users:write' | 'admin:read' | 'admin:write' | 'roles:read' | 'roles:write' | 'organizations:read' | 'organizations:write' | 'members:read' | 'members:write' | 'invitations:read' | 'invitations:write' | 'workspaces:read' | 'workspaces:write' | 'tokens:read' | 'tokens:write' | 'hosts:read' | 'hosts:write' | 'host-desktops:read' | 'host-desktops:write' | 'projects:read' | 'projects:write' | 'sessions:read' | 'sessions:write' | 'cloud-chat:read' | 'cloud-chat:write' | 'automations:read' | 'automations:write' | 'bots:read' | 'bots:write' | 'tasks:read' | 'tasks:write' | 'calendar:read' | 'calendar:write' | 'mail:read' | 'mail:write' | 'whatsapp:read' | 'whatsapp:write' | 'telegram:read' | 'telegram:write' | 'slack:read' | 'slack:write' | 'cloud-agents:read' | 'cloud-agents:write' | 'pulls:read' | 'pulls:write' | 'repositories:read' | 'repositories:write' | 'flags:read' | 'flags:write' | 'inbox:read' | 'inbox:write' | 'inbox-reports:read' | 'inbox-reports:write'>;
+    scopes: Array<'profile:read' | 'profile:write' | 'users:read' | 'users:write' | 'admin:read' | 'admin:write' | 'roles:read' | 'roles:write' | 'organizations:read' | 'organizations:write' | 'members:read' | 'members:write' | 'invitations:read' | 'invitations:write' | 'workspaces:read' | 'workspaces:write' | 'tokens:read' | 'tokens:write' | 'hosts:read' | 'hosts:write' | 'host-desktops:read' | 'host-desktops:write' | 'claude-app:read' | 'claude-app:write' | 'projects:read' | 'projects:write' | 'sessions:read' | 'sessions:write' | 'cloud-chat:read' | 'cloud-chat:write' | 'automations:read' | 'automations:write' | 'bots:read' | 'bots:write' | 'tasks:read' | 'tasks:write' | 'calendar:read' | 'calendar:write' | 'mail:read' | 'mail:write' | 'whatsapp:read' | 'whatsapp:write' | 'telegram:read' | 'telegram:write' | 'slack:read' | 'slack:write' | 'cloud-agents:read' | 'cloud-agents:write' | 'pulls:read' | 'pulls:write' | 'repositories:read' | 'repositories:write' | 'flags:read' | 'flags:write' | 'inbox:read' | 'inbox:write' | 'inbox-reports:read' | 'inbox-reports:write' | 'artifacts:read' | 'artifacts:write'>;
     organizationIds?: Array<string>;
     expiresInDays?: number | null;
     ipAllowlist?: Array<string>;
@@ -375,7 +391,7 @@ export type CreatedApiTokenResponseDto = {
     /**
      * Granted permissions.
      */
-    scopes: Array<'profile:read' | 'profile:write' | 'users:read' | 'users:write' | 'admin:read' | 'admin:write' | 'roles:read' | 'roles:write' | 'organizations:read' | 'organizations:write' | 'members:read' | 'members:write' | 'invitations:read' | 'invitations:write' | 'workspaces:read' | 'workspaces:write' | 'tokens:read' | 'tokens:write' | 'hosts:read' | 'hosts:write' | 'host-desktops:read' | 'host-desktops:write' | 'projects:read' | 'projects:write' | 'sessions:read' | 'sessions:write' | 'cloud-chat:read' | 'cloud-chat:write' | 'automations:read' | 'automations:write' | 'bots:read' | 'bots:write' | 'tasks:read' | 'tasks:write' | 'calendar:read' | 'calendar:write' | 'mail:read' | 'mail:write' | 'whatsapp:read' | 'whatsapp:write' | 'telegram:read' | 'telegram:write' | 'slack:read' | 'slack:write' | 'cloud-agents:read' | 'cloud-agents:write' | 'pulls:read' | 'pulls:write' | 'repositories:read' | 'repositories:write' | 'flags:read' | 'flags:write' | 'inbox:read' | 'inbox:write' | 'inbox-reports:read' | 'inbox-reports:write'>;
+    scopes: Array<'profile:read' | 'profile:write' | 'users:read' | 'users:write' | 'admin:read' | 'admin:write' | 'roles:read' | 'roles:write' | 'organizations:read' | 'organizations:write' | 'members:read' | 'members:write' | 'invitations:read' | 'invitations:write' | 'workspaces:read' | 'workspaces:write' | 'tokens:read' | 'tokens:write' | 'hosts:read' | 'hosts:write' | 'host-desktops:read' | 'host-desktops:write' | 'claude-app:read' | 'claude-app:write' | 'projects:read' | 'projects:write' | 'sessions:read' | 'sessions:write' | 'cloud-chat:read' | 'cloud-chat:write' | 'automations:read' | 'automations:write' | 'bots:read' | 'bots:write' | 'tasks:read' | 'tasks:write' | 'calendar:read' | 'calendar:write' | 'mail:read' | 'mail:write' | 'whatsapp:read' | 'whatsapp:write' | 'telegram:read' | 'telegram:write' | 'slack:read' | 'slack:write' | 'cloud-agents:read' | 'cloud-agents:write' | 'pulls:read' | 'pulls:write' | 'repositories:read' | 'repositories:write' | 'flags:read' | 'flags:write' | 'inbox:read' | 'inbox:write' | 'inbox-reports:read' | 'inbox-reports:write' | 'artifacts:read' | 'artifacts:write'>;
     /**
      * Organizations this token is restricted to. Null means it follows the owner’s memberships.
      */
@@ -875,6 +891,10 @@ export type HostResponseDto = {
      * Whether the host can start a Codex cloud task now: online, its runner takes `session.cloud.codex`, and `codex` is installed. Null when online but not known on the replica that answered.
      */
     startsCodexCloudSessions?: boolean | null;
+    /**
+     * Whether the host can open an Antigravity conversation in Google’s Remote Agents now: online, its runner takes `session.cloud.antigravity`, and `agy` is installed. Null when online but not known on the replica that answered.
+     */
+    startsAntigravityCloudSessions?: boolean | null;
     /**
      * The claude.ai account (email) the host’s `claude` is signed in as: the account a Claude Code cloud session started there runs on. Null when it is not signed in, or its runner does not report it.
      */
@@ -1556,6 +1576,10 @@ export type SessionLaunchResponseDto = {
      * How hard the agent may think. Null leaves the agent its own default.
      */
     effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | null;
+    /**
+     * The Remote Agents project an Antigravity cloud session opened its conversation in (`agy --remote-agent --project`): the session's project's name when it was created. Null for every other session.
+     */
+    remoteProject: string | null;
 };
 
 export type SessionCheckoutResponseDto = {
@@ -1614,6 +1638,32 @@ export type SessionCloudRunResponseDto = {
      * When the vendor was last asked.
      */
     syncedAt: string;
+};
+
+export type SessionLastReportResponseDto = {
+    /**
+     * The turn, named as `unreadReport` names it.
+     */
+    hash: string;
+    /**
+     * When the turn ended: the agent came back to its prompt.
+     */
+    at: string;
+};
+
+export type SessionUnattendedResponseDto = {
+    /**
+     * Occurrence key for this quiet period (`unattended:<id>:turn:<seq>` or `unattended:<id>:act:<seq>`), so Inbox marks stay scoped to it.
+     */
+    key: string;
+    /**
+     * When this quiet period began (last conversation activity).
+     */
+    since: string;
+    /**
+     * The deployment's unattended threshold in minutes (`SESSION_UNATTENDED_AFTER_MINUTES`, 10 by default), which this session has crossed.
+     */
+    afterMinutes: number;
 };
 
 export type SessionCloseRequestResponseDto = {
@@ -1700,7 +1750,7 @@ export type SessionResponseDto = {
      */
     agent: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell' | 'cursor';
     /**
-     * Where the session runs: `worktree`, a checkout the runner made for each repository, `folder`, a folder already on the host, where nothing is cloned or written (`product/versions/mvp/24-session-places.md`), or `cloud`, a vendor's cloud: Claude Code's, started from the host and living on claude.ai/code, or one the control plane launched with no host (Cursor's, with `cloud` set).
+     * Where the session runs: `worktree`, a checkout the runner made for each repository, `folder`, a folder already on the host, where nothing is cloned or written (`product/design/sessions/session-places.md`), or `cloud`, a vendor's cloud: Claude Code's, started from the host and living on claude.ai/code, or one the control plane launched with no host (Cursor's, with `cloud` set).
      */
     place: 'worktree' | 'folder' | 'cloud';
     /**
@@ -1713,7 +1763,7 @@ export type SessionResponseDto = {
     cloudSessionId?: string | null;
     launch: SessionLaunchResponseDto;
     /**
-     * The derived group the sidebar dot shows, computed from the row by `sessionGroup` (`product/versions/mvp/03-control-plane.md`).
+     * The derived group the sidebar dot shows, computed from the row by `sessionGroup` (`product/design/foundations/control-plane.md`).
      */
     state: 'working' | 'waiting-on-you' | 'ready-for-review' | 'landing' | 'idle' | 'resolved';
     /**
@@ -1727,7 +1777,7 @@ export type SessionResponseDto = {
     agentSessionId?: string | null;
     lastEventAt?: string | null;
     /**
-     * When the agent entered the state it was last observed in (`blocked`, `working`…); null until a second report of that state is recorded. A blocked wait is named by it (the Inbox, `product/versions/mvp/29-inbox.md` §3).
+     * When the agent entered the state it was last observed in (`blocked`, `working`…); null until a second report of that state is recorded. A blocked wait is named by it (the Inbox, `product/design/console/inbox.md` §3).
      */
     observedSince?: string | null;
     /**
@@ -1747,6 +1797,30 @@ export type SessionResponseDto = {
      * Hidden from the console’s sidebar until the person shows hidden sessions (`PUT /sessions/{id}/visibility`, or `hidden` at create). Display only: a hidden session runs like any other.
      */
     hidden: boolean;
+    /**
+     * The bot that started this session, so a task it is linked to can name who works it and open that bot’s chat. Null for a session a person, a script or an automation started, for a bot session from before this was kept, and once that bot is deleted.
+     */
+    botId: string | null;
+    /**
+     * The finished turn nobody has read yet (`ready-for-review`, the console’s blue dot), named the same while it stays unread, whatever else the log records: what `POST /sessions/{id}/report/acknowledge` reads. Null when there is none or it was read.
+     */
+    unreadReport: string | null;
+    /**
+     * The last finished turn, whether or not anybody read it. Null before any turn has ended.
+     */
+    lastReport: SessionLastReportResponseDto | null;
+    /**
+     * When conversation activity last occurred on this session (start, restart, prompt, interaction, or turn end). Metadata writes never move it.
+     */
+    lastActivityAt: string | null;
+    /**
+     * Whether the caller muted this session (`PUT /sessions/{id}/mute`). A muted session is never unattended for them and raises none of their notifications. Per person, kept on the server.
+     */
+    muted: boolean;
+    /**
+     * Set once an open session has sat quiet past the deployment's unattended threshold (10 minutes by default), whatever its state (idle, blocked, stopped, failed, a launch never ready), unless its agent is working, it is being closed or the caller muted it. Computed by the backend so every client agrees.
+     */
+    unattended: SessionUnattendedResponseDto | null;
     /**
      * What the control plane could not do for this request. Empty on a read; `host_offline` means the command was recorded but no link to the host exists, so the work is owed.
      */
@@ -1949,6 +2023,10 @@ export type SessionTranscriptPageResponseDto = {
      */
     nextCursor: string | null;
     /**
+     * Pass as `cursor` to read this page again from its first entry. Null when nothing could be read.
+     */
+    startCursor: string | null;
+    /**
      * The agent has written nothing after this page yet.
      */
     atEnd: boolean;
@@ -2091,6 +2169,68 @@ export type AppendedCloudTranscriptResponseDto = {
     accepted: number;
 };
 
+export type RecordCloudEventsRequest = {
+    cloudSessionId: string;
+    title?: string;
+    events: Array<{
+        id: string;
+        line: string;
+    }>;
+    from: number;
+};
+
+export type RecordedCloudEventsResponseDto = {
+    /**
+     * The session the events are kept under; null for one closed in the console.
+     */
+    sessionId?: string | null;
+    /**
+     * How many of the events were new; one already held is not.
+     */
+    accepted: number;
+};
+
+export type ClaimCloudRepliesRequest = {
+    wait?: number;
+};
+
+export type ClaimedCloudReplyResponseDto = {
+    id: string;
+    /**
+     * The claude.ai session to post it to (`session_…`).
+     */
+    cloudSessionId: string;
+    /**
+     * What the person typed, to post as their message.
+     */
+    text: string;
+};
+
+export type ClaimedCloudRepliesResponseDto = {
+    /**
+     * Oldest first.
+     */
+    replies: Array<ClaimedCloudReplyResponseDto>;
+};
+
+export type ReleaseCloudReplyRequest = {
+    reason?: string;
+};
+
+export type ReleasedCloudReplyResponseDto = {
+    /**
+     * Whether it was the caller’s claim, now handed back.
+     */
+    released: boolean;
+};
+
+export type ConfirmedCloudReplyResponseDto = {
+    /**
+     * Whether it was the caller’s claim, still held, now final.
+     */
+    delivered: boolean;
+};
+
 export type TakeCloudReplyRequest = {
     cloudSessionId: string;
     wait?: number;
@@ -2124,9 +2264,9 @@ export type CloudChatReplyResponseDto = {
      */
     collectedAt?: string | null;
     /**
-     * How it reached the agent: `hook`, the session’s Stop hook took it at the end of a turn; `host`, a host signed in to the session’s claude.ai account sent it, which wakes an idle session. Null while it waits.
+     * How it reached the agent: `hook`, the session’s Stop hook took it at the end of a turn; `host`, a host signed in to the session’s claude.ai account sent it, which wakes an idle session; `browser`, the browser extension posted it on claude.ai as its author, which the session runs at once. Null while it waits.
      */
-    deliveredVia?: 'hook' | 'host';
+    deliveredVia?: 'hook' | 'host' | 'browser';
 };
 
 export type CloudChatResponseDto = {
@@ -2138,6 +2278,14 @@ export type CloudChatResponseDto = {
      * The number to ask from next.
      */
     next: number;
+    /**
+     * How many lines the copy holds before `next`. A reader that has read fewer since it read with no `from` missed lines that landed below what it read (a stretch of the log sent after a newer one): read again with no `from`.
+     */
+    held: number;
+    /**
+     * Where the lines come from: `hook`, the transcript the session’s hook sends; `browser`, the session’s log on claude.ai, which the browser extension reads. When it changes, the lines are numbered anew: read again from 0.
+     */
+    source: 'hook' | 'browser';
     /**
      * The replies typed here, oldest first.
      */
@@ -2168,6 +2316,18 @@ export type AddCheckoutRequest = {
 
 export type RenameSessionRequest = {
     name: string;
+};
+
+export type SetSessionMuteRequest = {
+    muted: boolean;
+};
+
+export type RecordSessionAttentionRequest = {
+    buckets: Array<{
+        hourStart: string;
+        openSeconds: number;
+        attendedSeconds: number;
+    }>;
 };
 
 export type SetSessionVisibilityRequest = {
@@ -2232,6 +2392,38 @@ export type HostFoldersResponseDto = {
     recent: Array<HostRecentFolderResponseDto>;
 };
 
+export type HostPreferencesResponseDto = {
+    /**
+     * `default`, `off`, or minutes or hours (`90m`, `4h`).
+     */
+    idleStop: string;
+    agentUpdates: 'default' | 'on' | 'off';
+    whatsapp: 'default' | 'on' | 'off';
+    telegram: 'default' | 'on' | 'off';
+    /**
+     * `default`, `full`, or pixels from 160 to 4096.
+     */
+    deviceScreenWidth: string;
+    releaseChannel: 'stable' | 'beta';
+    /**
+     * Set by the runner’s environment on the host; this API cannot change them.
+     */
+    pinned: Array<'idleStop' | 'agentUpdates' | 'whatsapp' | 'telegram' | 'deviceScreenWidth'>;
+    /**
+     * Whether the runner is restarting to apply the change this answers.
+     */
+    restarting: boolean;
+};
+
+export type UpdateHostPreferencesRequest = {
+    idleStop?: string;
+    agentUpdates?: 'default' | 'on' | 'off';
+    whatsapp?: 'default' | 'on' | 'off';
+    telegram?: 'default' | 'on' | 'off';
+    deviceScreenWidth?: string;
+    releaseChannel?: 'stable' | 'beta';
+};
+
 export type HostFoundFolderResponseDto = {
     /**
      * Its absolute path on the host.
@@ -2278,6 +2470,13 @@ export type SessionPortsResponseDto = {
     ports: Array<SessionPortDto>;
 };
 
+export type SessionWindowAgentMissingDto = {
+    /**
+     * The command that installs the agent from a terminal on the host; absent when the runner installs none.
+     */
+    install?: string;
+};
+
 export type SessionTerminalWindowDto = {
     /**
      * The tmux window index: what an attach ticket's `window` names.
@@ -2291,6 +2490,10 @@ export type SessionTerminalWindowDto = {
      * Window 0, the session’s agent, whose state the session shows; the rest are plain shells or a second agent.
      */
     agent: boolean;
+    /**
+     * Present when the window’s agent is not installed on the host: the window starts it once it is, and takes no prompt meanwhile.
+     */
+    agentMissing?: SessionWindowAgentMissingDto;
 };
 
 export type SessionWindowsResponseDto = {
@@ -2302,6 +2505,83 @@ export type SessionWindowsResponseDto = {
      * The session’s tmux windows, in index order.
      */
     windows: Array<SessionTerminalWindowDto>;
+};
+
+export type SessionChangedFileDto = {
+    /**
+     * Relative to the checkout’s root, `/`-separated.
+     */
+    path: string;
+    /**
+     * Where a renamed or copied file came from.
+     */
+    oldPath: string | null;
+    /**
+     * `untracked` is new and never added to git.
+     */
+    status: 'added' | 'modified' | 'deleted' | 'renamed' | 'copied' | 'type_changed' | 'untracked';
+    /**
+     * Lines added; 0 for a binary file.
+     */
+    additions: number;
+    /**
+     * Lines removed; 0 for a binary file.
+     */
+    deletions: number;
+    binary: boolean;
+    /**
+     * The file’s unified diff from its `diff --git` line; null when binary or left out.
+     */
+    patch: string | null;
+    /**
+     * The patch was left out: too long for one read, or not read in time.
+     */
+    patchOmitted: boolean;
+};
+
+export type SessionCheckoutChangesDto = {
+    /**
+     * `owner/name`.
+     */
+    repository: string;
+    checkoutId: string | null;
+    /**
+     * What the session’s branch was cut from.
+     */
+    baseBranch: string | null;
+    /**
+     * The commit compared with; null when the branch has no commit yet.
+     */
+    base: string | null;
+    /**
+     * The branch’s history did not reach its base yet (the host is still fetching it), so the base branch’s tip stood in: what the base gained since shows reversed.
+     */
+    approximate: boolean;
+    files: Array<SessionChangedFileDto>;
+    /**
+     * Files past the bound of one read, counted and left out.
+     */
+    omittedFiles: number;
+    /**
+     * Lines added across `files`.
+     */
+    additions: number;
+    /**
+     * Lines removed across `files`.
+     */
+    deletions: number;
+};
+
+export type SessionChangesResponseDto = {
+    /**
+     * `listed`: `checkouts` is what the host read now. `host_offline`: the host has no link. `not_supported`: its runner cannot read changes, or the session is not on it.
+     */
+    state: 'listed' | 'host_offline' | 'not_supported';
+    scope: 'base' | 'uncommitted';
+    /**
+     * One entry per checkout, the first checkout first; none for a folder session.
+     */
+    checkouts: Array<SessionCheckoutChangesDto>;
 };
 
 export type OpenSessionWindowRequest = {
@@ -2328,1872 +2608,6 @@ export type ClosedSessionWindowResponseDto = {
      * The session’s tmux windows left, in index order.
      */
     windows: Array<SessionTerminalWindowDto>;
-};
-
-export type CloudAgentProviderStatusDto = {
-    id: 'cursor';
-    label: string;
-    /**
-     * Whether the caller stored a key for it.
-     */
-    connected: boolean;
-    /**
-     * The name the key has at the vendor.
-     */
-    keyName: string | null;
-    /**
-     * The key’s last four characters.
-     */
-    keyHint: string | null;
-    /**
-     * The vendor account it is.
-     */
-    accountEmail: string | null;
-    connectedAt: string | null;
-};
-
-export type CloudAgentStatusResponseDto = {
-    /**
-     * Whether this server can keep a vendor key at all (`CLOUD_AGENTS_KEY`). False: connecting answers CLOUD_AGENTS_003.
-     */
-    configured: boolean;
-    /**
-     * Whether the caller can launch on at least one vendor.
-     */
-    available: boolean;
-    /**
-     * Every vendor, in order.
-     */
-    providers: Array<CloudAgentProviderStatusDto>;
-};
-
-export type PutCloudAgentCredentialRequest = {
-    apiKey: string;
-};
-
-export type CloudAgentModelResponseDto = {
-    id: string;
-    label: string;
-};
-
-export type CloudAgentRepositoryResponseDto = {
-    url: string;
-};
-
-export type AutomationRepositoryResponseDto = {
-    /**
-     * The installation its tokens are minted through.
-     */
-    installationId: string;
-    /**
-     * GitHub’s repository id, as a string (a bigint).
-     */
-    githubRepoId: string;
-    /**
-     * `owner/repo`, as it was when the revision was saved.
-     */
-    fullName: string;
-};
-
-export type AutomationRevisionResponseDto = {
-    id: string;
-    /**
-     * Numbered from 1; each save that changes what a run executes adds one.
-     */
-    number: number;
-    /**
-     * Where each run’s session runs: on the host, in Claude Code’s cloud started from the host, or at a vendor with no host
-     */
-    place: 'host' | 'claude-cloud' | 'cursor';
-    /**
-     * The host a run starts on or from; null at a vendor
-     */
-    hostId: string | null;
-    agent: string;
-    model?: string | null;
-    permission: 'auto' | 'full';
-    effort?: string | null;
-    /**
-     * The instructions every run is given.
-     */
-    prompt: string;
-    repositories: Array<AutomationRepositoryResponseDto>;
-    createdAt: string;
-};
-
-export type ScheduleResponseDto = {
-    frequency: 'once' | 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'cron';
-    hour: number;
-    minute: number;
-    /**
-     * Weekly: 0 = Sunday … 6 = Saturday.
-     */
-    days?: Array<number>;
-    dayOfMonth?: number;
-    /**
-     * Once: the local date, `YYYY-MM-DD`.
-     */
-    date?: string;
-    /**
-     * Cron: five fields (minute hour day-of-month month day-of-week) read in `timezone`, with `L`, `LW`, `d#n` and `dL`. A bot routine only.
-     */
-    expression?: string;
-    /**
-     * The IANA zone the wall time is in.
-     */
-    timezone: string;
-};
-
-export type TriggerFilterResponseDto = {
-    op: 'any' | 'equals';
-    /**
-     * The branch or label, when `op` is `equals`.
-     */
-    value?: string;
-};
-
-export type AutomationTriggerResponseDto = {
-    id: string;
-    /**
-     * The card’s place in the editor, from 0.
-     */
-    position: number;
-    source: 'schedule' | 'github' | 'gmail' | 'webhook';
-    /**
-     * `schedule`, `webhook_received`, or the catalog event (`pr_opened`, `push`, `mail_received`, …).
-     */
-    event: 'schedule' | 'pr_opened' | 'pr_draft' | 'pr_sync' | 'pr_merged' | 'comment' | 'push' | 'issue_labeled' | 'check_failed' | 'issue_opened' | 'mention' | 'release' | 'check_passed' | 'review' | 'mail_received' | 'webhook_received';
-    schedule?: ScheduleResponseDto;
-    /**
-     * GitHub: the repositories it listens on.
-     */
-    repositories?: Array<string>;
-    filter?: TriggerFilterResponseDto;
-    /**
-     * Gmail: the connected account it watches.
-     */
-    connectionId?: string;
-    /**
-     * Gmail: the query a new message must match; null for every new message.
-     */
-    query?: string | null;
-    /**
-     * Schedule: the next slot, UTC.
-     */
-    nextFireAt?: string | null;
-};
-
-export type AutomationRunSummaryResponseDto = {
-    id: string;
-    /**
-     * The name the agent gave the session, or the automation’s name and cause.
-     */
-    title: string;
-    status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'skipped' | 'expired';
-    /**
-     * The session the run started — the run view — or null while queued or skipped.
-     */
-    sessionId: string | null;
-    createdAt: string;
-};
-
-export type AutomationResponseDto = {
-    id: string;
-    organizationId: string;
-    projectId: string;
-    /**
-     * Whose runs these are: every run acts as this person.
-     */
-    ownerUserId: string;
-    /**
-     * Whether the caller owns it.
-     */
-    ownedByMe: boolean;
-    name: string;
-    /**
-     * `running` while any run is live, else `active` or `paused`.
-     */
-    status: 'active' | 'paused' | 'running';
-    pausedAt?: string | null;
-    pausedReason?: 'user' | 'project_archived' | 'host_unpaired' | 'owner_lost_access' | 'bot_provider_missing' | 'cloud_key_missing' | null;
-    /**
-     * The earliest next slot of its schedule triggers. Null when paused or event-only.
-     */
-    nextRunAt?: string | null;
-    revision: AutomationRevisionResponseDto;
-    triggers: Array<AutomationTriggerResponseDto>;
-    overlap?: 'skip' | 'queue' | null;
-    maxRunsPerHour?: number | null;
-    /**
-     * Send it back on a save; a stale one is refused (`AUTOMATIONS_003`).
-     */
-    version: number;
-    /**
-     * Runs that became sessions, over the listed window.
-     */
-    runCount: number;
-    /**
-     * The last six, newest first.
-     */
-    lastRuns: Array<AutomationRunSummaryResponseDto>;
-    createdAt: string;
-    updatedAt: string;
-};
-
-export type RoutineWebhookResponseDto = {
-    /**
-     * The start of the URL’s token.
-     */
-    tokenPrefix: string;
-    /**
-     * Whether a request must carry a signature.
-     */
-    signed: boolean;
-    /**
-     * When the current URL was issued.
-     */
-    issuedAt: string;
-    lastReceivedAt?: string | null;
-};
-
-export type BotRoutineResponseDto = {
-    id: string;
-    /**
-     * The bot that runs it.
-     */
-    botId: string;
-    name: string;
-    /**
-     * What the bot is told each time it runs.
-     */
-    prompt: string;
-    /**
-     * `running` while a run is queued or its turn runs, else `active` or `paused`.
-     */
-    status: 'active' | 'paused' | 'running';
-    pausedReason?: 'user' | 'project_archived' | 'host_unpaired' | 'owner_lost_access' | 'bot_provider_missing' | 'cloud_key_missing' | null;
-    /**
-     * The earliest next slot of its schedules. Null when paused or event-only.
-     */
-    nextRunAt?: string | null;
-    triggers: Array<AutomationTriggerResponseDto>;
-    /**
-     * Its latest run over the listed window; null when it has none.
-     */
-    lastRun?: AutomationRunSummaryResponseDto | null;
-    /**
-     * Its webhook URL, once one is issued; null without one. Only a routine with a webhook trigger can have one.
-     */
-    webhook?: RoutineWebhookResponseDto | null;
-    createdAt: string;
-    updatedAt: string;
-};
-
-export type CreateAutomationRequest = {
-    projectId: string;
-    repositories: Array<{
-        installationId: string;
-        githubRepoId: number;
-    }>;
-    place?: 'host' | 'claude-cloud' | 'cursor';
-    hostId: string | null;
-    name: string;
-    triggers: Array<{
-        source: 'schedule';
-        frequency: 'once' | 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'cron';
-        hour: number;
-        minute: number;
-        days?: Array<number>;
-        dayOfMonth?: number;
-        date?: string;
-        expression?: string;
-        timezone: string;
-    } | {
-        source: 'github';
-        event: 'pr_opened' | 'pr_draft' | 'pr_sync' | 'pr_merged' | 'comment' | 'push' | 'issue_labeled' | 'check_failed' | 'issue_opened' | 'mention' | 'release' | 'check_passed' | 'review';
-        repositories: Array<number>;
-        filter: {
-            op: 'any';
-        } | {
-            op: 'equals';
-            value: string;
-        };
-    } | {
-        source: 'gmail';
-        event: 'mail_received';
-        connectionId: string;
-        query?: string | null;
-    } | {
-        source: 'webhook';
-        event?: 'webhook_received';
-    }>;
-    prompt: string;
-    agent: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell' | 'cursor';
-    launch?: {
-        model?: string;
-        permission?: 'auto' | 'full';
-        effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra';
-    };
-    active?: boolean;
-    overlap?: 'skip' | 'queue' | null;
-    maxRunsPerHour?: number | null;
-};
-
-export type PreviewTriggerRequest = {
-    source: 'github';
-    event: 'pr_opened' | 'pr_draft' | 'pr_sync' | 'pr_merged' | 'comment' | 'push' | 'issue_labeled' | 'check_failed' | 'issue_opened' | 'mention' | 'release' | 'check_passed' | 'review';
-    repositories: Array<number>;
-    filter: {
-        op: 'any';
-    } | {
-        op: 'equals';
-        value: string;
-    };
-    days?: number;
-};
-
-export type TriggerPreviewMatchResponseDto = {
-    repository: string;
-    ref?: string;
-    title?: string;
-    actor?: string;
-    url?: string;
-    occurredAt: string;
-};
-
-export type TriggerPreviewResponseDto = {
-    /**
-     * How many stored events the card matches in the window.
-     */
-    count: number;
-    days: number;
-    /**
-     * The two most recent.
-     */
-    matches: Array<TriggerPreviewMatchResponseDto>;
-};
-
-export type UpdateAutomationRequest = {
-    projectId?: string;
-    repositories?: Array<{
-        installationId: string;
-        githubRepoId: number;
-    }>;
-    place?: 'host' | 'claude-cloud' | 'cursor';
-    hostId?: string | null;
-    name?: string;
-    triggers?: Array<{
-        source: 'schedule';
-        frequency: 'once' | 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'cron';
-        hour: number;
-        minute: number;
-        days?: Array<number>;
-        dayOfMonth?: number;
-        date?: string;
-        expression?: string;
-        timezone: string;
-    } | {
-        source: 'github';
-        event: 'pr_opened' | 'pr_draft' | 'pr_sync' | 'pr_merged' | 'comment' | 'push' | 'issue_labeled' | 'check_failed' | 'issue_opened' | 'mention' | 'release' | 'check_passed' | 'review';
-        repositories: Array<number>;
-        filter: {
-            op: 'any';
-        } | {
-            op: 'equals';
-            value: string;
-        };
-    } | {
-        source: 'gmail';
-        event: 'mail_received';
-        connectionId: string;
-        query?: string | null;
-    } | {
-        source: 'webhook';
-        event?: 'webhook_received';
-    }>;
-    prompt?: string;
-    agent?: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell' | 'cursor';
-    launch?: {
-        model?: string;
-        permission?: 'auto' | 'full';
-        effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra';
-    };
-    overlap?: 'skip' | 'queue' | null;
-    maxRunsPerHour?: number | null;
-    version: number;
-};
-
-export type RunCauseResponseDto = {
-    label: string;
-    text: string;
-    ref?: string;
-    actor?: string;
-    url?: string;
-    /**
-     * The catalog event, or `schedule` / `manual`.
-     */
-    eventType: string;
-};
-
-export type RunTurnResponseDto = {
-    state: 'queued' | 'in_progress' | 'requires_action' | 'completed' | 'failed' | 'cancelled' | 'expired';
-    exitCode?: number | null;
-    /**
-     * The agent’s final message.
-     */
-    result?: string | null;
-    failureDetail?: string | null;
-    /**
-     * The agent’s own estimate.
-     */
-    costUsd?: number | null;
-    permissionDenials: number;
-    /**
-     * The prompt the agent was given.
-     */
-    prompt?: string | null;
-};
-
-export type AutomationRunResponseDto = {
-    id: string;
-    automationId: string;
-    /**
-     * The automation’s name, kept when it is deleted.
-     */
-    automationName: string;
-    /**
-     * The automation was deleted; the list reads “Deleted automation”.
-     */
-    automationDeleted: boolean;
-    /**
-     * Null for a bot routine’s run, which belongs to no project.
-     */
-    projectId: string | null;
-    status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'skipped' | 'expired';
-    /**
-     * What became of the firing before a session.
-     */
-    outcome: 'pending' | 'skipped' | 'expired' | 'dispatched';
-    skipReason?: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | null;
-    cause: 'schedule' | 'event' | 'manual';
-    causeSummary: RunCauseResponseDto;
-    title: string;
-    sessionId?: string | null;
-    /**
-     * The session’s working branch.
-     */
-    branch?: string | null;
-    revisionNumber: number;
-    /**
-     * Null for a bot routine’s run: the bot’s own provider runs it.
-     */
-    agent: string | null;
-    model?: string | null;
-    /**
-     * Null for a bot routine’s run, which starts no session.
-     */
-    hostId: string | null;
-    createdAt: string;
-    scheduledFor?: string | null;
-    dispatchedAt?: string | null;
-    startedAt?: string | null;
-    endedAt?: string | null;
-    /**
-     * Milliseconds, once ended.
-     */
-    durationMs?: number | null;
-    turn?: RunTurnResponseDto | null;
-};
-
-export type RunStatusCountsResponseDto = {
-    all: number;
-    completed: number;
-    failed: number;
-    /**
-     * Queued and running together, as the Running tab shows them.
-     */
-    running: number;
-};
-
-export type AutomationRunPageResponseDto = {
-    items: Array<AutomationRunResponseDto>;
-    total: number;
-    page: number;
-    limit: number;
-    /**
-     * Per status tab, under the same facets but not the status filter.
-     */
-    counts: RunStatusCountsResponseDto;
-};
-
-export type RunHistoryDayResponseDto = {
-    /**
-     * The local calendar day, `YYYY-MM-DD`.
-     */
-    date: string;
-    /**
-     * Runs that did not fail, running ones included, as the chart counts them.
-     */
-    succeeded: number;
-    failed: number;
-};
-
-export type RunHistoryResponseDto = {
-    /**
-     * Oldest first, today last.
-     */
-    days: Array<RunHistoryDayResponseDto>;
-    succeeded: number;
-    failed: number;
-    total: number;
-    timezone: string;
-};
-
-export type AutomationSettingsResponseDto = {
-    maxRunsPerAutomationHour: number;
-    maxRunsPerWorkspaceHour: number;
-    liveRunsPerHost: number;
-    overlap: 'skip' | 'queue';
-    staleTtlSeconds: number;
-    missedGraceSeconds: number;
-    maxRunSeconds: number;
-};
-
-export type UpdateAutomationSettingsRequest = {
-    maxRunsPerAutomationHour?: number | null;
-    maxRunsPerWorkspaceHour?: number | null;
-    liveRunsPerHost?: number | null;
-    overlap?: 'skip' | 'queue' | null;
-    staleTtlSeconds?: number | null;
-    missedGraceSeconds?: number | null;
-    maxRunSeconds?: number | null;
-};
-
-export type UpdateBotRoutineRequest = {
-    name?: string;
-    prompt?: string;
-    enabled?: boolean;
-};
-
-export type IssueRoutineWebhookRequest = {
-    signed?: boolean;
-};
-
-export type IssuedRoutineWebhookResponseDto = {
-    /**
-     * The start of the URL’s token.
-     */
-    tokenPrefix: string;
-    /**
-     * Whether a request must carry a signature.
-     */
-    signed: boolean;
-    /**
-     * When the current URL was issued.
-     */
-    issuedAt: string;
-    lastReceivedAt?: string | null;
-    url: string;
-    /**
-     * The signing secret, when one was asked for. Not shown again.
-     */
-    signingSecret?: string | null;
-};
-
-export type RoutineWebhookReceivedResponseDto = {
-    runId: string;
-    /**
-     * `queued`: the bot will run. `skipped`: an hourly cap turned it away, recorded on the run. `duplicate`: an earlier POST with this `Idempotency-Key` made the run.
-     */
-    status: 'queued' | 'skipped' | 'duplicate';
-    skipReason?: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | null;
-};
-
-export type TaskSessionLinkResponseDto = {
-    sessionId: string;
-    /**
-     * `started` from this task, or `linked` to it afterwards.
-     */
-    origin: 'started' | 'linked';
-    linkedAt: string;
-};
-
-export type TaskResponseDto = {
-    id: string;
-    /**
-     * Always set: a task with no project is filed under the Unassigned one.
-     */
-    projectId: string;
-    milestoneId?: string | null;
-    status: 'todo' | 'doing' | 'review' | 'done';
-    /**
-     * Its place in the column. Compare byte by byte (not with a locale): the board is ordered by it.
-     */
-    rank: string;
-    title: string;
-    /**
-     * Free text; empty when there are none.
-     */
-    notes: string;
-    /**
-     * A calendar day, read in the viewer’s timezone.
-     */
-    dueDate?: string | null;
-    dueTime?: string | null;
-    /**
-     * The day the person means to work on it, apart from when it is due. To do lists it that day and every later one until it is done.
-     */
-    focusDate?: string | null;
-    /**
-     * Taken off To do by its person: on no day’s list, whatever its due date, until it gets a TODO day again or its due date changes.
-     */
-    offTodo: boolean;
-    /**
-     * How much it matters, most first: urgent, high, medium or low; null when it has none. It never changes the order of a column.
-     */
-    priority?: 'urgent' | 'high' | 'medium' | 'low' | null;
-    completedAt?: string | null;
-    /**
-     * Why the task waits on a person; null when it does not. Done clears it.
-     */
-    blockedReason?: string | null;
-    blockedAt?: string | null;
-    /**
-     * Goes up on every write. Send it back as `expectedVersion` to write only if nobody else has.
-     */
-    version: number;
-    /**
-     * Who made it: `person` in the console, `agent` from a bot or a call on an API token or an OAuth grant (the MCP server, the CLI).
-     */
-    origin: 'person' | 'agent';
-    /**
-     * When its person took it up: made it, gave it a TODO day, started or linked a session on it, or dismissed it from the Inbox. Null while a task an agent made waits in the Inbox.
-     */
-    triagedAt?: string | null;
-    /**
-     * Oldest first.
-     */
-    sessions: Array<TaskSessionLinkResponseDto>;
-    createdAt: string;
-    updatedAt: string;
-};
-
-export type CreateTaskRequest = {
-    title: string;
-    notes?: string;
-    status?: 'todo' | 'doing' | 'review' | 'done';
-    projectId?: string;
-    milestoneId?: string | null;
-    dueDate?: string | null;
-    dueTime?: string | null;
-    focusDate?: string | null;
-    priority?: 'urgent' | 'high' | 'medium' | 'low' | null;
-};
-
-export type UpdateTaskRequest = {
-    title?: string;
-    notes?: string;
-    projectId?: string;
-    milestoneId?: string | null;
-    dueDate?: string | null;
-    dueTime?: string | null;
-    focusDate?: string | null;
-    offTodo?: boolean;
-    priority?: 'urgent' | 'high' | 'medium' | 'low' | null;
-    blockedReason?: string | null;
-    expectedVersion?: number;
-};
-
-export type MoveTaskRequest = {
-    status: 'todo' | 'doing' | 'review' | 'done';
-    afterTaskId: string | null;
-    expectedVersion?: number;
-};
-
-export type StartTaskSessionRequest = {
-    session: {
-        hostId: string;
-        agent: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell';
-        projectId?: string;
-        name?: string;
-        checkouts?: Array<{
-            installationId: string;
-            githubRepoId: number;
-            baseBranch?: string;
-        }>;
-        folder?: string;
-        cloud?: boolean;
-        /**
-         * Codex cloud only: an environment id from ChatGPT Settings → Codex Cloud. Omitted, the task starts in Codex's default environment with the repository.
-         */
-        codexEnvironment?: string;
-        teleport?: string;
-        cwdGithubRepoId?: number;
-        launch?: {
-            model?: string;
-            permission?: 'ask' | 'auto' | 'full';
-            effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra';
-        };
-        prompt?: string;
-        attachmentIds?: Array<string>;
-        hidden?: boolean;
-    };
-    seenStatus: 'todo' | 'doing' | 'review' | 'done';
-};
-
-export type StartTaskSessionResponseDto = {
-    task: TaskResponseDto;
-    sessionId: string;
-    /**
-     * What the control plane could not do just now: `host_offline` when the session waits for its host.
-     */
-    hints: Array<string>;
-};
-
-export type StartTaskCloudSessionRequest = {
-    cloud: {
-        provider: 'cursor';
-        name?: string;
-        checkout: {
-            installationId: string;
-            githubRepoId: number;
-            baseBranch?: string;
-        };
-        prompt: string;
-        model?: string;
-        hidden?: boolean;
-    };
-    seenStatus: 'todo' | 'doing' | 'review' | 'done';
-};
-
-export type LinkTaskSessionRequest = {
-    seenStatus: 'todo' | 'doing' | 'review' | 'done';
-};
-
-export type MilestoneResponseDto = {
-    id: string;
-    projectId: string;
-    name: string;
-    targetDate?: string | null;
-    /**
-     * Its tasks that are Done.
-     */
-    doneCount: number;
-    /**
-     * All its tasks.
-     */
-    totalCount: number;
-    /**
-     * Goes up on every write. Send it back as `expectedVersion` to write only if nobody else has.
-     */
-    version: number;
-    createdAt: string;
-};
-
-export type CreateMilestoneRequest = {
-    name: string;
-    projectId: string;
-    targetDate?: string | null;
-};
-
-export type UpdateMilestoneRequest = {
-    name?: string;
-    projectId?: string;
-    targetDate?: string | null;
-    expectedVersion?: number;
-};
-
-export type PlanStatsModelTokensDto = {
-    /**
-     * The model the turns ran on; null when the agent did not say.
-     */
-    model?: string | null;
-    /**
-     * Input plus output tokens over the period.
-     */
-    total: number;
-    /**
-     * Per week, in the order of `weeks`.
-     */
-    byWeek: Array<number>;
-};
-
-export type PlanStatsPeriodDto = {
-    tasksCompleted: number;
-    tasksCreated: number;
-    /**
-     * Input plus output tokens of the turns that reported usage; null when none did.
-     */
-    tokens?: number | null;
-    /**
-     * What the agents reported the turns cost, in US dollars; null when none did.
-     */
-    costUsd?: number | null;
-    /**
-     * Pull requests merged; null while pull requests are not counted on Plan.
-     */
-    pullRequestsMerged?: number | null;
-    completedByWeek: Array<number>;
-    createdByWeek: Array<number>;
-    tokensByModel?: Array<PlanStatsModelTokensDto> | null;
-    costByWeek?: Array<number> | null;
-};
-
-export type PlanStatsTotalsDto = {
-    tasksCompleted: number;
-    tasksCreated: number;
-    /**
-     * Input plus output tokens of the turns that reported usage; null when none did.
-     */
-    tokens?: number | null;
-    /**
-     * What the agents reported the turns cost, in US dollars; null when none did.
-     */
-    costUsd?: number | null;
-    /**
-     * Pull requests merged; null while pull requests are not counted on Plan.
-     */
-    pullRequestsMerged?: number | null;
-};
-
-export type PlanStatsProjectDto = {
-    projectId: string;
-    tasksCompleted: number;
-    tokens?: number | null;
-    costUsd?: number | null;
-    pullRequestsMerged?: number | null;
-};
-
-export type PlanStatsResponseDto = {
-    from: string;
-    to: string;
-    timeZone: string;
-    /**
-     * The Mondays of the weeks the period touches, oldest first; every series follows them.
-     */
-    weeks: Array<string>;
-    current: PlanStatsPeriodDto;
-    /**
-     * The period of the same length just before `from`; null without `compare`.
-     */
-    previous?: PlanStatsTotalsDto | null;
-    previousFrom?: string | null;
-    previousTo?: string | null;
-    /**
-     * Projects with any activity in the period.
-     */
-    projects: Array<PlanStatsProjectDto>;
-    /**
-     * `headless`: tokens and cost count the turns that report usage (headless ones); interactive turns in a terminal report none yet.
-     */
-    tokensMeasured: 'headless' | 'none';
-};
-
-export type CalendarEventResponseDto = {
-    /**
-     * Ours a uuid; Google’s its own id, with the day for an all-day event spanning several.
-     */
-    id: string;
-    source: 'personal' | 'google';
-    title: string;
-    /**
-     * Empty for Google’s events, which are read-only here.
-     */
-    notes: string;
-    date: string;
-    allDay: boolean;
-    startTime?: string | null;
-    endTime?: string | null;
-    /**
-     * Busy, or free time drawn muted.
-     */
-    busy: boolean;
-    /**
-     * Where a Google event opens in Google Calendar; null for a personal one.
-     */
-    url?: string | null;
-    /**
-     * Where to join a Google event’s video meeting (Meet, Zoom, Teams, Webex), from its conference or a join link written in its location or description; null when it has none, and for a personal one.
-     */
-    meetingUrl?: string | null;
-};
-
-export type CreateCalendarEventRequest = {
-    title: string;
-    notes?: string;
-    date: string;
-    allDay: boolean;
-    startTime?: string | null;
-    endTime?: string | null;
-    busy?: boolean;
-};
-
-export type UpdateCalendarEventRequest = {
-    title?: string;
-    notes?: string;
-    date?: string;
-    allDay?: boolean;
-    startTime?: string | null;
-    endTime?: string | null;
-    busy?: boolean;
-};
-
-export type GoogleCalendarConnectionResponseDto = {
-    id: string;
-    accountEmail: string;
-    /**
-     * `revoked` when Google dropped the grant: the account offers Reconnect.
-     */
-    status: 'active' | 'revoked';
-    /**
-     * The account’s colour on the month: the lowest free one when it was connected, never reassigned.
-     */
-    colorIndex: number;
-    /**
-     * When it was first connected.
-     */
-    connectedAt: string;
-};
-
-export type StartGoogleCalendarConnectionRequest = {
-    connectionId?: string;
-};
-
-export type GoogleCalendarConnectStartResponseDto = {
-    /**
-     * Google’s consent page, carrying the single-use state.
-     */
-    url: string;
-    expiresAt: string;
-};
-
-export type ConnectGoogleCalendarRequest = {
-    code: string;
-    state: string;
-};
-
-export type GoogleCalendarEventResponseDto = {
-    /**
-     * Ours a uuid; Google’s its own id, with the day for an all-day event spanning several.
-     */
-    id: string;
-    source: 'personal' | 'google';
-    title: string;
-    /**
-     * Empty for Google’s events, which are read-only here.
-     */
-    notes: string;
-    date: string;
-    allDay: boolean;
-    startTime?: string | null;
-    endTime?: string | null;
-    /**
-     * Busy, or free time drawn muted.
-     */
-    busy: boolean;
-    /**
-     * Where a Google event opens in Google Calendar; null for a personal one.
-     */
-    url?: string | null;
-    /**
-     * Where to join a Google event’s video meeting (Meet, Zoom, Teams, Webex), from its conference or a join link written in its location or description; null when it has none, and for a personal one.
-     */
-    meetingUrl?: string | null;
-    /**
-     * The connection it was read from; the first one read when two accounts share it.
-     */
-    connectionId: string;
-};
-
-export type GoogleCalendarAccountReadResponseDto = {
-    /**
-     * The connection.
-     */
-    id: string;
-    /**
-     * `revoked`: Google dropped the grant, reconnect it. `error`: Google did not answer for it this time.
-     */
-    status: 'ok' | 'revoked' | 'error';
-};
-
-export type GoogleCalendarEventsResponseDto = {
-    events: Array<GoogleCalendarEventResponseDto>;
-    /**
-     * One per connection: one account failing marks only itself.
-     */
-    accounts: Array<GoogleCalendarAccountReadResponseDto>;
-};
-
-export type GmailConnectionResponseDto = {
-    id: string;
-    accountEmail: string;
-    /**
-     * What the person and their bots call the account.
-     */
-    label: string;
-    /**
-     * `revoked` when Google dropped the grant: the account offers Reconnect.
-     */
-    status: 'active' | 'revoked';
-    /**
-     * When it was first connected.
-     */
-    connectedAt: string;
-};
-
-export type StartGmailConnectionRequest = {
-    connectionId?: string;
-};
-
-export type GmailConnectStartResponseDto = {
-    /**
-     * Google’s consent page, carrying the single-use state.
-     */
-    url: string;
-    expiresAt: string;
-};
-
-export type ConnectGmailRequest = {
-    code: string;
-    state: string;
-};
-
-export type UpdateGmailConnectionRequest = {
-    label: string;
-};
-
-export type ScheduledMailResponseDto = {
-    id: string;
-    /**
-     * The account it goes from.
-     */
-    accountEmail: string;
-    /**
-     * To, cc and bcc, as the card showed them.
-     */
-    recipients: Array<string>;
-    subject: string;
-    /**
-     * When it goes.
-     */
-    scheduledFor: string;
-    /**
-     * The bot that scheduled it; null once that bot is deleted.
-     */
-    botId: string | null;
-};
-
-export type WhatsappAccountResponseDto = {
-    id: string;
-    /**
-     * The host whose runner holds the linked device.
-     */
-    hostId: string;
-    /**
-     * What the person and their bots call the number.
-     */
-    label: string;
-    /**
-     * The device as its host last reported it: `pairing` shows a QR code to scan, `connected` is online, `logged_out` and `unlinked` offer Pair again.
-     */
-    status: 'pairing' | 'connecting' | 'connected' | 'logged_out' | 'unlinked';
-    /**
-     * Whether the host’s runner is connected now; nothing moves while it is not.
-     */
-    hostOnline: boolean;
-    /**
-     * The paired number’s JID, once paired.
-     */
-    phone: string | null;
-    /**
-     * The paired account’s own WhatsApp name.
-     */
-    displayName: string | null;
-    /**
-     * While pairing, the QR code’s text, to draw and scan from the phone’s Linked devices.
-     */
-    qr: string | null;
-    qrExpiresAt: string | null;
-    /**
-     * Why the device is logged out or unlinked, in the host’s words.
-     */
-    statusReason: string | null;
-    /**
-     * The caller’s Oppenheimer bot that answers them on this number by default; null while none does. "Name: …" in the chat switches to another of their bots.
-     */
-    answeringBotId: string | null;
-    /**
-     * The owner’s own number, confirmed by the code it received; the only number this one answers. Null until confirmed.
-     */
-    ownerNumber: string | null;
-    /**
-     * The number a code was sent to, waiting for the code to be entered.
-     */
-    ownerPendingNumber: string | null;
-    /**
-     * When the waiting code stops working.
-     */
-    ownerCodeExpiresAt: string | null;
-    /**
-     * When it was first linked.
-     */
-    linkedAt: string;
-};
-
-export type LinkWhatsappRequest = {
-    hostId: string;
-    label?: string;
-};
-
-export type UpdateWhatsappAccountRequest = {
-    answeringBotId: string | null;
-};
-
-export type RequestWhatsappOwnerRequest = {
-    phone: string;
-};
-
-export type ConfirmWhatsappOwnerRequest = {
-    code: string;
-};
-
-export type WhatsappChatGrantResponseDto = {
-    id: string;
-    /**
-     * The linked number the chat is on.
-     */
-    accountId: string;
-    /**
-     * The chat’s WhatsApp id: a group’s, or a person’s number.
-     */
-    chatId: string;
-    chatKind: 'direct' | 'group';
-    /**
-     * The group’s or person’s name as the number last saw it.
-     */
-    chatName: string | null;
-    /**
-     * The bot that answers in this chat; null for the number’s default bot.
-     */
-    botId: string | null;
-    /**
-     * The bot whose tool allowed the chat, in the owner’s own chat with it; null when allowed in Settings.
-     */
-    grantedByBotId: string | null;
-    grantedAt: string;
-};
-
-export type WhatsappChatRouteResponseDto = {
-    /**
-     * The chat’s WhatsApp id: a group’s, or a person’s number.
-     */
-    chatId: string;
-    chatKind: 'direct' | 'group';
-    /**
-     * The group’s or person’s name as the number last saw it.
-     */
-    chatName: string | null;
-    /**
-     * How many of its messages the number keeps.
-     */
-    messageCount: number;
-    /**
-     * When the number last saw a message in it; null for a chat allowed before any.
-     */
-    lastAt: string | null;
-    /**
-     * Its grant: the chat is answered, by `botId` (null: the number’s default bot). Null when no one answers it.
-     */
-    grant: WhatsappChatGrantResponseDto | null;
-};
-
-export type RouteWhatsappChatsRequest = {
-    chatIds: Array<string>;
-    route: 'none' | 'default' | 'bot';
-    botId?: string;
-};
-
-export type AllowWhatsappChatRequest = {
-    chat: string;
-    botId?: string | null;
-};
-
-export type UpdateWhatsappChatGrantRequest = {
-    botId: string | null;
-};
-
-export type TelegramAccountResponseDto = {
-    id: string;
-    /**
-     * The host whose runner holds the token and polls.
-     */
-    hostId: string;
-    /**
-     * What the person and their bots call it.
-     */
-    label: string;
-    /**
-     * The bot as its host last reported it: `connecting` while the host checks the token or reconnects, `connected` is polling, `revoked` and `unlinked` offer Connect again with a token.
-     */
-    status: 'connecting' | 'connected' | 'revoked' | 'unlinked';
-    /**
-     * Whether the host’s runner is connected now; nothing moves while it is not.
-     */
-    hostOnline: boolean;
-    /**
-     * The Telegram bot’s own user id, once its token was checked.
-     */
-    botId: string | null;
-    /**
-     * The Telegram bot’s `@username`, without the `@`.
-     */
-    username: string | null;
-    /**
-     * The Telegram bot’s name, as @BotFather has it.
-     */
-    displayName: string | null;
-    /**
-     * Why the bot is revoked or unlinked, in the host’s words.
-     */
-    statusReason: string | null;
-    /**
-     * The Oppenheimer bot that answers the owner here; null while none does.
-     */
-    answeringBotId: string | null;
-    /**
-     * Whether the owner’s Telegram account is recorded, by the one-time `start` link.
-     */
-    ownerLinked: boolean;
-    /**
-     * When it was first connected.
-     */
-    linkedAt: string;
-};
-
-export type LinkTelegramRequest = {
-    hostId: string;
-    token: string;
-    label?: string;
-};
-
-export type TelegramOwnerLinkResponseDto = {
-    /**
-     * Opens the bot in Telegram and sends it `/start` with the one-time code.
-     */
-    url: string;
-    /**
-     * When the link stops working: ten minutes after it was made.
-     */
-    expiresAt: string;
-};
-
-export type UpdateTelegramAccountRequest = {
-    answeringBotId: string | null;
-};
-
-export type SlackAccountResponseDto = {
-    id: string;
-    /**
-     * The Oppenheimer bot the app is.
-     */
-    botId: string;
-    /**
-     * `connected` answers; `revoked` is a token Slack refused (the app was uninstalled, or the token rotated), until it is connected again.
-     */
-    status: 'connected' | 'revoked';
-    /**
-     * Why it is revoked, in Slack’s words.
-     */
-    statusReason: string | null;
-    /**
-     * The Slack workspace the app is installed in.
-     */
-    teamId: string;
-    teamName: string;
-    /**
-     * The app’s bot user.
-     */
-    botUserId: string;
-    botName: string;
-    /**
-     * The bot token’s last characters.
-     */
-    tokenHint: string;
-    /**
-     * Whether the owner’s Slack user is recorded, by the one-time `link` code.
-     */
-    ownerLinked: boolean;
-    /**
-     * When it was first connected.
-     */
-    linkedAt: string;
-};
-
-export type SlackAppSetupResponseDto = {
-    /**
-     * The address Slack sends the app’s events to: this bot’s.
-     */
-    eventsUrl: string;
-    /**
-     * Opens Slack’s "Create an app" with the manifest below filled in.
-     */
-    createUrl: string;
-    /**
-     * The app’s manifest, as JSON: its name, scopes and events.
-     */
-    manifest: string;
-};
-
-export type ConnectSlackRequest = {
-    botId: string;
-    botToken: string;
-    signingSecret: string;
-};
-
-export type SlackOwnerLinkResponseDto = {
-    /**
-     * What to send the app in its DM.
-     */
-    message: string;
-    /**
-     * Opens the app’s direct messages in Slack.
-     */
-    url: string;
-    /**
-     * When the code stops working: ten minutes after it was made.
-     */
-    expiresAt: string;
-};
-
-export type PullRequestLaneReasonDto = {
-    code: 'risky_path' | 'large_change' | 'docs_tests_config' | 'small_change' | 'medium_change' | 'files_unread';
-    /**
-     * The risky directory, for `risky_path`.
-     */
-    path?: string;
-    /**
-     * Changed lines, additions and deletions together.
-     */
-    lines?: number;
-    files?: number;
-};
-
-export type PullRequestRowDto = {
-    /**
-     * The installation that reaches the repository; null for one read through your own GitHub tokens.
-     */
-    installationId: string | null;
-    githubRepoId: number;
-    repository: string;
-    number: number;
-    title: string;
-    /**
-     * A GitHub login.
-     */
-    author: string;
-    /**
-     * A session’s when its branch is one a session pushed.
-     */
-    authorKind: 'session' | 'person';
-    headRef: string;
-    /**
-     * The head commit this read saw. A merge that names it is refused once newer commits land; a new push is a new wait in the Inbox.
-     */
-    headSha: string;
-    scope: 'mine' | 'requested' | 'watching';
-    lane: 'deep' | 'medium' | 'quick';
-    laneReason: PullRequestLaneReasonDto;
-    additions: number;
-    deletions: number;
-    /**
-     * `unavailable`: GitHub would not show them, and `checksRefusal` says why.
-     */
-    checks: 'passing' | 'failing' | 'running' | 'none' | 'unavailable';
-    /**
-     * Why `checks` is `unavailable`; null when GitHub showed them.
-     */
-    checksRefusal: 'forbidden' | 'not_found' | 'rate_limited' | 'failed';
-    /**
-     * What GitHub did not give on this read: unread files make the lane size-only, unread reviews leave the review gate pending.
-     */
-    unread: Array<'files' | 'reviews'>;
-    /**
-     * False on a conflict with the base; true while GitHub is still computing it.
-     */
-    mergeable: boolean;
-    /**
-     * What holds it, or null when it can merge.
-     */
-    blocker?: 'draft' | 'conflicts' | 'checks_failing' | 'checks_running' | 'checks_unavailable' | 'changes_requested' | 'behind' | 'approval_required';
-    /**
-     * Seconds since it was opened.
-     */
-    waitingSeconds: number;
-    draft: boolean;
-    htmlUrl: string;
-};
-
-export type PullRequestScopeCountsDto = {
-    /**
-     * Every open pull request, whatever its scope.
-     */
-    all: number;
-    mine: number;
-    requested: number;
-    watching: number;
-};
-
-export type PullRequestLaneCountsDto = {
-    deep: number;
-    medium: number;
-    quick: number;
-};
-
-export type UnreadableRepositoryDto = {
-    /**
-     * `repository`: its pull requests could not be listed; `pull_requests`: some could not be read; the rest: that part of some of them.
-     */
-    what: 'repository' | 'pull_requests' | 'files' | 'checks' | 'reviews';
-    /**
-     * The refusal GitHub gave: no access, gone, wait, or no answer.
-     */
-    refusal: 'forbidden' | 'not_found' | 'rate_limited' | 'failed';
-};
-
-export type PullRequestQueueResponseDto = {
-    /**
-     * Longest wait first.
-     */
-    items: Array<PullRequestRowDto>;
-    scopes: PullRequestScopeCountsDto;
-    /**
-     * Within the scope asked for.
-     */
-    lanes: PullRequestLaneCountsDto;
-    /**
-     * In the scope asked for, nothing holds them.
-     */
-    readyToMerge: number;
-    withConflicts: number;
-    oldestWaitingSeconds?: number | null;
-    /**
-     * The caller’s GitHub login; null until they connect GitHub, and nothing is done in their name.
-     */
-    viewerLogin?: string | null;
-    /**
-     * Watched repositories this read could not fully answer.
-     */
-    unreadable: Array<UnreadableRepositoryDto>;
-    /**
-     * Some rows still have parts nobody has read: the next read fills more. Ask again while this is true.
-     */
-    filling: boolean;
-};
-
-export type AnalyticsFigureDto = {
-    value: number;
-    previous: number;
-};
-
-export type AnalyticsMedianDto = {
-    value?: number | null;
-    previous?: number | null;
-};
-
-export type AnalyticsDayDto = {
-    date: string;
-    created: number;
-    merged: number;
-};
-
-export type AnalyticsLaneDto = {
-    lane: 'deep' | 'medium' | 'quick';
-    value: number;
-    previous: number;
-};
-
-export type AnalyticsWaitingDto = {
-    reason: 'draft' | 'conflicts' | 'checks_failing' | 'checks_running' | 'checks_unavailable' | 'changes_requested' | 'behind' | 'approval_required';
-    /**
-     * Open pull requests held by it now.
-     */
-    value: number;
-    /**
-     * Median hours they have been open.
-     */
-    medianHours?: number | null;
-};
-
-export type PullRequestAnalyticsResponseDto = {
-    range: 'week' | 'month' | 'quarter';
-    from: string;
-    to: string;
-    created: AnalyticsFigureDto;
-    merged: AnalyticsFigureDto;
-    /**
-     * Pull requests the caller reviewed.
-     */
-    reviewedByYou: AnalyticsFigureDto;
-    /**
-     * Opened to first review by someone else, in hours.
-     */
-    waitForReview: AnalyticsMedianDto;
-    /**
-     * Same, for pull requests sessions opened.
-     */
-    waitForReviewAgents: AnalyticsMedianDto;
-    /**
-     * Same, for pull requests people opened.
-     */
-    waitForReviewPeople: AnalyticsMedianDto;
-    /**
-     * Opened to merged, in hours.
-     */
-    timeToMerge: AnalyticsMedianDto;
-    days: Array<AnalyticsDayDto>;
-    /**
-     * What one entry of `days` covers: a day, or — over a quarter — the week it starts, as the artboard draws it.
-     */
-    bucket: 'day' | 'week';
-    /**
-     * Merged pull requests by lane.
-     */
-    lanes: Array<AnalyticsLaneDto>;
-    /**
-     * What holds the open pull requests now.
-     */
-    waiting: Array<AnalyticsWaitingDto>;
-    /**
-     * False when more pull requests closed in the window than one read takes in full; the figures then count the most recently closed.
-     */
-    complete: boolean;
-    unreadable: Array<UnreadableRepositoryDto>;
-};
-
-export type WatchedRepositoryDto = {
-    /**
-     * The installation that reaches the repository; null for one read through your own GitHub tokens.
-     */
-    installationId: string | null;
-    githubRepoId: number;
-    fullName: string;
-    private: boolean;
-    /**
-     * Not watched until the caller switches it on.
-     */
-    watching: boolean;
-};
-
-export type ReviewSessionDto = {
-    sessionId: string;
-    /**
-     * The installation that reaches the repository.
-     */
-    installationId: string;
-    githubRepoId: number;
-    number: number;
-    /**
-     * As it was when the session started.
-     */
-    repository: string;
-    /**
-     * The pull request’s title when the session started.
-     */
-    title: string;
-    headRef: string;
-    hostId: string;
-    /**
-     * The session’s stored lifecycle.
-     */
-    state: 'starting' | 'open' | 'failed';
-    createdAt: string;
-};
-
-export type SetRepositoryWatchRequest = {
-    watching: boolean;
-};
-
-export type PullRequestFailingCheckDto = {
-    /**
-     * The check run’s name, or the commit status’s context.
-     */
-    name: string;
-    /**
-     * Where its log or details are.
-     */
-    url: string | null;
-    /**
-     * Its one-line result.
-     */
-    title: string | null;
-    /**
-     * The start of its summary.
-     */
-    summary: string | null;
-};
-
-export type PullRequestChecksDto = {
-    state: 'passing' | 'failing' | 'running' | 'none' | 'unavailable';
-    total: number;
-    passed: number;
-    failed: number;
-    pending: number;
-    /**
-     * The checks that failed on the head; empty when none did or they were not read.
-     */
-    failing: Array<PullRequestFailingCheckDto>;
-};
-
-export type CiFindingResponseDto = {
-    id: string;
-    /**
-     * The check, as GitHub names it.
-     */
-    check: string;
-    /**
-     * The head commit it failed on.
-     */
-    headSha: string;
-    /**
-     * Why it failed.
-     */
-    rootCause: string;
-    /**
-     * `this_change`: the pull request caused it; `unrelated`: it fails without it.
-     */
-    relation: 'this_change' | 'unrelated' | 'unclear';
-    flake: 'flake' | 'real' | 'unsure';
-    action: 'fix_here' | 'rerun' | 'fix_elsewhere' | 'ask';
-    /**
-     * The action in words.
-     */
-    next: string;
-    confidence: 'high' | 'medium' | 'low';
-    /**
-     * What it rests on: log lines, files, runs.
-     */
-    evidence: Array<string>;
-    /**
-     * The bot that recorded it; null when a person did, or the bot is gone.
-     */
-    recordedByBotId: string | null;
-    updatedAt: string;
-};
-
-export type PullRequestGateDto = {
-    id: 'checks' | 'conflicts' | 'merge';
-    state: 'done' | 'failed' | 'pending';
-};
-
-export type PullRequestReviewerDto = {
-    login: string;
-    state: 'approved' | 'changes_requested' | 'commented' | 'requested';
-};
-
-export type PullRequestDetailResponseDto = {
-    /**
-     * The installation that reaches the repository; null for one read through your own GitHub tokens.
-     */
-    installationId: string | null;
-    githubRepoId: number;
-    repository: string;
-    number: number;
-    title: string;
-    /**
-     * A GitHub login.
-     */
-    author: string;
-    /**
-     * A session’s when its branch is one a session pushed.
-     */
-    authorKind: 'session' | 'person';
-    headRef: string;
-    /**
-     * The head commit this read saw. A merge that names it is refused once newer commits land; a new push is a new wait in the Inbox.
-     */
-    headSha: string;
-    scope: 'mine' | 'requested' | 'watching';
-    lane: 'deep' | 'medium' | 'quick';
-    laneReason: PullRequestLaneReasonDto;
-    additions: number;
-    deletions: number;
-    /**
-     * `unavailable`: GitHub would not show them, and `checksRefusal` says why.
-     */
-    checks: 'passing' | 'failing' | 'running' | 'none' | 'unavailable';
-    /**
-     * Why `checks` is `unavailable`; null when GitHub showed them.
-     */
-    checksRefusal: 'forbidden' | 'not_found' | 'rate_limited' | 'failed';
-    /**
-     * What GitHub did not give on this read: unread files make the lane size-only, unread reviews leave the review gate pending.
-     */
-    unread: Array<'files' | 'reviews'>;
-    /**
-     * False on a conflict with the base; true while GitHub is still computing it.
-     */
-    mergeable: boolean;
-    /**
-     * What holds it, or null when it can merge.
-     */
-    blocker?: 'draft' | 'conflicts' | 'checks_failing' | 'checks_running' | 'checks_unavailable' | 'changes_requested' | 'behind' | 'approval_required';
-    /**
-     * Seconds since it was opened.
-     */
-    waitingSeconds: number;
-    draft: boolean;
-    htmlUrl: string;
-    /**
-     * The description, as written (Markdown).
-     */
-    body: string;
-    baseRef: string;
-    /**
-     * Whether the head branch is in another repository (a fork), which a session cannot check out yet.
-     */
-    fromFork: boolean;
-    state: 'open' | 'merged' | 'closed';
-    changedFiles: number;
-    /**
-     * The top-level directories it touches, most files first.
-     */
-    folders: Array<string>;
-    checkCounts: PullRequestChecksDto;
-    /**
-     * What the failing checks on the head came to, one per check that was looked into; empty when none was.
-     */
-    ciFindings: Array<CiFindingResponseDto>;
-    gates: Array<PullRequestGateDto>;
-    reviewers: Array<PullRequestReviewerDto>;
-    viewerLogin?: string | null;
-};
-
-export type PullRequestFileDto = {
-    path: string;
-    previousPath?: string | null;
-    status: string;
-    additions: number;
-    deletions: number;
-    /**
-     * The unified diff; null for a binary file or one GitHub will not show.
-     */
-    patch?: string | null;
-};
-
-export type PullRequestBriefImageDto = {
-    /**
-     * The picture’s `https` address, as the description wrote it.
-     */
-    url: string;
-    /**
-     * Its alternative text; empty when the author gave none.
-     */
-    alt: string;
-};
-
-export type PullRequestBriefResponseDto = {
-    /**
-     * The head commit the brief was written for.
-     */
-    headSha: string;
-    /**
-     * `model`: written by the deployment’s language model from the description and the diff. `description`: taken from the author’s own description, when no model is configured or it did not answer.
-     */
-    source: 'model' | 'description';
-    /**
-     * One sentence: what the pull request changes.
-     */
-    headline: string;
-    points: Array<string>;
-    /**
-     * The riskiest part, or where to start reading; null when nothing stands out.
-     */
-    lookFirst: string | null;
-    /**
-     * The pictures in the description, in the order written.
-     */
-    images: Array<PullRequestBriefImageDto>;
-};
-
-export type PullRequestCommentDto = {
-    id: number;
-    path: string;
-    line?: number | null;
-    side: 'LEFT' | 'RIGHT';
-    body: string;
-    author: string;
-    /**
-     * Whether the author is the repository’s owner, a member or a collaborator (false: anyone else); null when GitHub did not say.
-     */
-    authorIsInsider?: boolean | null;
-    createdAt: string;
-};
-
-export type PullRequestActivityItemDto = {
-    id: string;
-    kind: 'comment' | 'commit' | 'review' | 'event';
-    /**
-     * A GitHub login; a commit’s author name.
-     */
-    author: string;
-    /**
-     * For a comment or a review: whether its author is the repository’s owner, a member or a collaborator (false: anyone else); null when GitHub did not say or for a commit or event.
-     */
-    authorIsInsider?: boolean | null;
-    at: string;
-    /**
-     * Markdown, or a commit message.
-     */
-    body?: string | null;
-    state?: 'approved' | 'changes_requested' | 'commented' | 'dismissed';
-    sha?: string | null;
-    event?: 'review_requested' | 'merged' | 'closed' | 'reopened' | 'ready_for_review' | 'convert_to_draft' | 'head_ref_force_pushed';
-    subject?: string | null;
-};
-
-export type SubmitPullRequestReviewRequest = {
-    verdict: 'comment' | 'approve' | 'approve_and_merge' | 'request_changes';
-    body?: string;
-    comments?: Array<{
-        path: string;
-        line: number;
-        side?: 'LEFT' | 'RIGHT';
-        body: string;
-    }>;
-};
-
-export type ReviewSubmittedResponseDto = {
-    /**
-     * Merged now; false for a comment, a change request, an approval alone, or an approve-and-merge GitHub would not merge yet.
-     */
-    merged: boolean;
-    /**
-     * Approve and merge only: GitHub will merge it once its required checks pass. False when the repository does not allow auto-merge, so it waits.
-     */
-    autoMerge: boolean;
-};
-
-export type AddPullRequestCommentRequest = {
-    path: string;
-    line: number;
-    side?: 'LEFT' | 'RIGHT';
-    body: string;
-};
-
-export type MergePullRequestRequest = {
-    method?: 'squash' | 'merge' | 'rebase';
-};
-
-export type StartReviewSessionRequest = {
-    hostId: string;
-};
-
-export type ReviewSessionStartedResponseDto = {
-    sessionId: string;
-    /**
-     * What the control plane could not do just now: `host_offline` when the session waits for its host.
-     */
-    hints: Array<string>;
 };
 
 export type BotFaceDto = {
@@ -4229,19 +2643,19 @@ export type BotResponseDto = {
     /**
      * Who answers it, and so which engine runs.
      */
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini';
     /**
      * A model id the provider offers; null runs the provider's default.
      */
     model: string | null;
     /**
-     * The effort level; null runs the model at its own default.
+     * The effort level; null is Auto: turns run at medium on a model whose own default is lower, else at its own default.
      */
     effort: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | null;
     /**
      * How far a turn may go without asking.
      */
-    permission: 'auto' | 'full';
+    permission: 'ask' | 'auto' | 'full';
     /**
      * The bot that created it (`create_bot`); null when it was made in the console, or once that bot is deleted.
      */
@@ -4250,6 +2664,10 @@ export type BotResponseDto = {
      * Whether what it decides to remember is saved without asking.
      */
     learnAutomatically: boolean;
+    /**
+     * Where its urgent notices also go, in the owner’s own chat there (only where this bot answers them); null for the Inbox alone.
+     */
+    urgentNoticesTo: 'telegram' | 'whatsapp' | 'slack';
     /**
      * The console sections whose sidebar lists it beside Employees, in catalog order; empty shows it in Employees only.
      */
@@ -4276,7 +2694,7 @@ export type CreateBotRequest = {
     avatarColor?: 'mint' | 'tangerine' | 'snow' | 'sky' | 'lilac' | 'lemon' | 'coral' | 'moss';
     groupId?: string | null;
     homeHostId?: string | null;
-    provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai';
+    provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini';
     sections?: Array<'sessions' | 'automations' | 'plan' | 'pulls'>;
 };
 
@@ -4292,11 +2710,12 @@ export type UpdateBotRequest = {
     groupId?: string | null;
     position?: number;
     homeHostId?: string | null;
-    provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai';
+    provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini';
     model?: string | null;
     effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | null;
-    permission?: 'auto' | 'full';
+    permission?: 'ask' | 'auto' | 'full';
     learnAutomatically?: boolean;
+    urgentNoticesTo?: 'telegram' | 'whatsapp' | 'slack' | null;
     sections?: Array<'sessions' | 'automations' | 'plan' | 'pulls'>;
 };
 
@@ -4469,16 +2888,33 @@ export type UpdateBotGroupRequest = {
     position?: number;
 };
 
+export type ModelProviderKeyResponseDto = {
+    id: string;
+    /**
+     * The key's last four characters, so a person can tell which one it is.
+     */
+    keyHint: string;
+    /**
+     * When a call on it was refused because the account behind it is out of credit or quota; null while it is not known to be spent. Calls move on to the next key, and come back to a spent one only once every key is spent.
+     */
+    spentAt: string | null;
+    updatedAt: string;
+};
+
 export type ModelProviderCredentialResponseDto = {
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'groq' | 'elevenlabs';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'groq' | 'elevenlabs' | 'google_places';
     /**
      * Whether the workspace has a key for this provider.
      */
     configured: boolean;
     /**
-     * The key's last four characters, so a person can tell which one is stored.
+     * The first key's last four characters, so a person can tell which one is stored.
      */
     keyHint: string | null;
+    /**
+     * Every key stored for the provider, in the order a call tries them while none is spent. A sign-in is one.
+     */
+    keys: Array<ModelProviderKeyResponseDto>;
     updatedAt: string | null;
     /**
      * Whether a new bot starts on this provider: the one the workspace marked, else the key it stored first, else Anthropic. Exactly one row is.
@@ -4486,7 +2922,33 @@ export type ModelProviderCredentialResponseDto = {
     isDefault: boolean;
 };
 
+export type UtilityModelResponseDto = {
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'off';
+    model: string | null;
+    /**
+     * The bot providers the workspace holds a credential for.
+     */
+    available: Array<'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini'>;
+    /**
+     * Whether the server has a model of its own: what automatic runs on.
+     */
+    server: boolean;
+};
+
+export type UpdateUtilityModelRequest = {
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'off' | null;
+    model: string | null;
+};
+
 export type PutModelProviderCredentialRequest = {
+    apiKey: string;
+};
+
+export type AddModelProviderKeyRequest = {
+    apiKey: string;
+};
+
+export type ReplaceModelProviderKeyRequest = {
     apiKey: string;
 };
 
@@ -4519,6 +2981,2145 @@ export type PollChatgptLoginRequest = {
 
 export type ChatgptLoginStatusResponseDto = {
     status: 'pending' | 'connected';
+};
+
+export type CloudAgentProviderStatusDto = {
+    id: 'cursor';
+    label: string;
+    /**
+     * Whether the caller stored a key for it.
+     */
+    connected: boolean;
+    /**
+     * The name the key has at the vendor.
+     */
+    keyName: string | null;
+    /**
+     * The key’s last four characters.
+     */
+    keyHint: string | null;
+    /**
+     * The vendor account it is.
+     */
+    accountEmail: string | null;
+    connectedAt: string | null;
+};
+
+export type CloudAgentStatusResponseDto = {
+    /**
+     * Whether this server can keep a vendor key at all (`CLOUD_AGENTS_KEY`). False: connecting answers CLOUD_AGENTS_003.
+     */
+    configured: boolean;
+    /**
+     * Whether the caller can launch on at least one vendor.
+     */
+    available: boolean;
+    /**
+     * Every vendor, in order.
+     */
+    providers: Array<CloudAgentProviderStatusDto>;
+};
+
+export type PutCloudAgentCredentialRequest = {
+    apiKey: string;
+};
+
+export type CloudAgentModelResponseDto = {
+    id: string;
+    label: string;
+};
+
+export type CloudAgentRepositoryResponseDto = {
+    url: string;
+};
+
+export type AutomationRepositoryResponseDto = {
+    /**
+     * The installation its tokens are minted through.
+     */
+    installationId: string;
+    /**
+     * GitHub’s repository id, as a string (a bigint).
+     */
+    githubRepoId: string;
+    /**
+     * `owner/repo`, as it was when the revision was saved.
+     */
+    fullName: string;
+};
+
+export type AutomationRevisionResponseDto = {
+    id: string;
+    /**
+     * Numbered from 1; each save that changes what a run executes adds one.
+     */
+    number: number;
+    /**
+     * Where each run’s session runs: on the host, in Claude Code’s cloud started from the host, or at a vendor with no host
+     */
+    place: 'host' | 'claude-cloud' | 'cursor';
+    /**
+     * The host a run starts on or from; null at a vendor
+     */
+    hostId: string | null;
+    agent: string;
+    model?: string | null;
+    permission: 'auto' | 'full';
+    effort?: string | null;
+    /**
+     * The instructions every run is given.
+     */
+    prompt: string;
+    repositories: Array<AutomationRepositoryResponseDto>;
+    createdAt: string;
+};
+
+export type ScheduleResponseDto = {
+    frequency: 'once' | 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'cron';
+    hour: number;
+    minute: number;
+    /**
+     * Weekly: 0 = Sunday … 6 = Saturday.
+     */
+    days?: Array<number>;
+    dayOfMonth?: number;
+    /**
+     * Once: the local date, `YYYY-MM-DD`.
+     */
+    date?: string;
+    /**
+     * Cron: five fields (minute hour day-of-month month day-of-week) read in `timezone`, with `L`, `LW`, `d#n` and `dL`. A bot routine only.
+     */
+    expression?: string;
+    /**
+     * The IANA zone the wall time is in.
+     */
+    timezone: string;
+};
+
+export type TriggerFilterResponseDto = {
+    op: 'any' | 'equals';
+    /**
+     * The branch or label, when `op` is `equals`.
+     */
+    value?: string;
+};
+
+export type GmailTrackResponseDto = {
+    /**
+     * The words right before an item’s id in a mail.
+     */
+    keyAfter: string;
+    /**
+     * The states an item can be in, most advanced first.
+     */
+    states: Array<string>;
+    /**
+     * How many days back a catch-up reads.
+     */
+    reconcileDays: number;
+};
+
+export type AutomationTriggerResponseDto = {
+    id: string;
+    /**
+     * The card’s place in the editor, from 0.
+     */
+    position: number;
+    source: 'schedule' | 'github' | 'gmail' | 'webhook' | 'slack';
+    /**
+     * `schedule`, `webhook_received`, or the catalog event (`pr_opened`, `push`, `mail_received`, `channel_message`, …).
+     */
+    event: 'schedule' | 'pr_opened' | 'pr_draft' | 'pr_sync' | 'pr_merged' | 'comment' | 'push' | 'issue_labeled' | 'check_failed' | 'issue_opened' | 'mention' | 'release' | 'check_passed' | 'review' | 'mail_received' | 'webhook_received' | 'channel_message';
+    schedule?: ScheduleResponseDto;
+    /**
+     * GitHub: the repositories it listens on.
+     */
+    repositories?: Array<string>;
+    filter?: TriggerFilterResponseDto;
+    /**
+     * Gmail: the connected account it watches.
+     */
+    connectionId?: string;
+    /**
+     * Gmail: the query a new message must match; null for every new message.
+     */
+    query?: string | null;
+    /**
+     * Gmail: the items it follows by state; null wakes on each new mail.
+     */
+    track?: GmailTrackResponseDto | null;
+    /**
+     * Slack: the channel ids it watches, in its bot’s Slack app.
+     */
+    channels?: Array<string>;
+    /**
+     * Slack: the one person (a Slack user id) whose messages fire it; null for anyone’s.
+     */
+    author?: string | null;
+    /**
+     * Slack: whether a reply in a thread fires it too.
+     */
+    threadReplies?: boolean;
+    /**
+     * Schedule: the next slot, UTC.
+     */
+    nextFireAt?: string | null;
+};
+
+export type AutomationRunSummaryResponseDto = {
+    id: string;
+    /**
+     * The name the agent gave the session, or the automation’s name and cause.
+     */
+    title: string;
+    status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'skipped' | 'expired';
+    /**
+     * The session the run started — the run view — or null while queued or skipped.
+     */
+    sessionId: string | null;
+    createdAt: string;
+};
+
+export type AutomationResponseDto = {
+    id: string;
+    organizationId: string;
+    projectId: string;
+    /**
+     * Whose runs these are: every run acts as this person.
+     */
+    ownerUserId: string;
+    /**
+     * Whether the caller owns it.
+     */
+    ownedByMe: boolean;
+    name: string;
+    /**
+     * `running` while any run is live, else `active` or `paused`.
+     */
+    status: 'active' | 'paused' | 'running';
+    pausedAt?: string | null;
+    pausedReason?: 'user' | 'project_archived' | 'host_unpaired' | 'owner_lost_access' | 'bot_provider_missing' | 'cloud_key_missing' | 'slack_access_lost' | null;
+    /**
+     * The earliest next slot of its schedule triggers. Null when paused or event-only.
+     */
+    nextRunAt?: string | null;
+    revision: AutomationRevisionResponseDto;
+    triggers: Array<AutomationTriggerResponseDto>;
+    overlap?: 'skip' | 'queue' | null;
+    maxRunsPerHour?: number | null;
+    /**
+     * Send it back on a save; a stale one is refused (`AUTOMATIONS_003`).
+     */
+    version: number;
+    /**
+     * Runs that became sessions, over the listed window.
+     */
+    runCount: number;
+    /**
+     * The last six, newest first.
+     */
+    lastRuns: Array<AutomationRunSummaryResponseDto>;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type BotRoutineRunResponseDto = {
+    id: string;
+    status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'skipped' | 'expired';
+    skipReason?: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | 'slack_access' | null;
+    cause: 'schedule' | 'event' | 'manual';
+    /**
+     * A completed turn: `replied` when it wrote in the chat, `quiet` when it wrote nothing. Null otherwise.
+     */
+    report?: 'quiet' | 'replied' | null;
+    /**
+     * `sent` once an Inbox notice was stored, `failed` when every one it tried was refused; null when it sent none.
+     */
+    notice?: 'sent' | 'failed' | null;
+    createdAt: string;
+};
+
+export type RoutineWebhookResponseDto = {
+    /**
+     * The start of the URL’s token.
+     */
+    tokenPrefix: string;
+    /**
+     * Whether a request must carry a signature.
+     */
+    signed: boolean;
+    /**
+     * When the current URL was issued.
+     */
+    issuedAt: string;
+    lastReceivedAt?: string | null;
+};
+
+export type BotRoutineResponseDto = {
+    id: string;
+    /**
+     * The bot that runs it.
+     */
+    botId: string;
+    name: string;
+    /**
+     * What the bot is told each time it runs.
+     */
+    prompt: string;
+    /**
+     * `running` while a run is queued or its turn runs, else `active` or `paused`.
+     */
+    status: 'active' | 'paused' | 'running';
+    pausedReason?: 'user' | 'project_archived' | 'host_unpaired' | 'owner_lost_access' | 'bot_provider_missing' | 'cloud_key_missing' | 'slack_access_lost' | null;
+    /**
+     * The earliest next slot of its schedules. Null when paused or event-only.
+     */
+    nextRunAt?: string | null;
+    triggers: Array<AutomationTriggerResponseDto>;
+    /**
+     * Its latest run over the listed window; null when it has none.
+     */
+    lastRun?: AutomationRunSummaryResponseDto | null;
+    /**
+     * Its latest runs over the listed window, newest first, at most six: skipped and expired ones included.
+     */
+    recentRuns: Array<BotRoutineRunResponseDto>;
+    /**
+     * Its webhook URL, once one is issued; null without one. Only a routine with a webhook trigger can have one.
+     */
+    webhook?: RoutineWebhookResponseDto | null;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type CreateAutomationRequest = {
+    projectId: string;
+    repositories: Array<{
+        installationId: string;
+        githubRepoId: number;
+    }>;
+    place?: 'host' | 'claude-cloud' | 'cursor';
+    hostId: string | null;
+    name: string;
+    triggers: Array<{
+        source: 'schedule';
+        frequency: 'once' | 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'cron';
+        hour: number;
+        minute: number;
+        days?: Array<number>;
+        dayOfMonth?: number;
+        date?: string;
+        expression?: string;
+        timezone: string;
+    } | {
+        source: 'github';
+        event: 'pr_opened' | 'pr_draft' | 'pr_sync' | 'pr_merged' | 'comment' | 'push' | 'issue_labeled' | 'check_failed' | 'issue_opened' | 'mention' | 'release' | 'check_passed' | 'review';
+        repositories: Array<number>;
+        filter: {
+            op: 'any';
+        } | {
+            op: 'equals';
+            value: string;
+        };
+    } | {
+        source: 'gmail';
+        event: 'mail_received';
+        connectionId: string;
+        query?: string | null;
+        track?: {
+            keyAfter: string;
+            states: Array<string>;
+            reconcileDays?: number;
+        } | null;
+    } | {
+        source: 'webhook';
+        event?: 'webhook_received';
+    } | {
+        source: 'slack';
+        event?: 'channel_message';
+        channels: Array<string>;
+        author?: string | null;
+        threadReplies?: boolean;
+    }>;
+    prompt: string;
+    agent: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell' | 'cursor';
+    launch?: {
+        model?: string;
+        permission?: 'auto' | 'full';
+        effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra';
+    };
+    active?: boolean;
+    overlap?: 'skip' | 'queue' | null;
+    maxRunsPerHour?: number | null;
+};
+
+export type PreviewTriggerRequest = {
+    source: 'github';
+    event: 'pr_opened' | 'pr_draft' | 'pr_sync' | 'pr_merged' | 'comment' | 'push' | 'issue_labeled' | 'check_failed' | 'issue_opened' | 'mention' | 'release' | 'check_passed' | 'review';
+    repositories: Array<number>;
+    filter: {
+        op: 'any';
+    } | {
+        op: 'equals';
+        value: string;
+    };
+    days?: number;
+};
+
+export type TriggerPreviewMatchResponseDto = {
+    repository: string;
+    ref?: string;
+    title?: string;
+    actor?: string;
+    url?: string;
+    occurredAt: string;
+};
+
+export type TriggerPreviewResponseDto = {
+    /**
+     * How many stored events the card matches in the window.
+     */
+    count: number;
+    days: number;
+    /**
+     * The two most recent.
+     */
+    matches: Array<TriggerPreviewMatchResponseDto>;
+};
+
+export type UpdateAutomationRequest = {
+    projectId?: string;
+    repositories?: Array<{
+        installationId: string;
+        githubRepoId: number;
+    }>;
+    place?: 'host' | 'claude-cloud' | 'cursor';
+    hostId?: string | null;
+    name?: string;
+    triggers?: Array<{
+        source: 'schedule';
+        frequency: 'once' | 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'cron';
+        hour: number;
+        minute: number;
+        days?: Array<number>;
+        dayOfMonth?: number;
+        date?: string;
+        expression?: string;
+        timezone: string;
+    } | {
+        source: 'github';
+        event: 'pr_opened' | 'pr_draft' | 'pr_sync' | 'pr_merged' | 'comment' | 'push' | 'issue_labeled' | 'check_failed' | 'issue_opened' | 'mention' | 'release' | 'check_passed' | 'review';
+        repositories: Array<number>;
+        filter: {
+            op: 'any';
+        } | {
+            op: 'equals';
+            value: string;
+        };
+    } | {
+        source: 'gmail';
+        event: 'mail_received';
+        connectionId: string;
+        query?: string | null;
+        track?: {
+            keyAfter: string;
+            states: Array<string>;
+            reconcileDays?: number;
+        } | null;
+    } | {
+        source: 'webhook';
+        event?: 'webhook_received';
+    } | {
+        source: 'slack';
+        event?: 'channel_message';
+        channels: Array<string>;
+        author?: string | null;
+        threadReplies?: boolean;
+    }>;
+    prompt?: string;
+    agent?: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell' | 'cursor';
+    launch?: {
+        model?: string;
+        permission?: 'auto' | 'full';
+        effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra';
+    };
+    overlap?: 'skip' | 'queue' | null;
+    maxRunsPerHour?: number | null;
+    version: number;
+};
+
+export type RunCauseResponseDto = {
+    label: string;
+    text: string;
+    ref?: string;
+    actor?: string;
+    url?: string;
+    /**
+     * The catalog event, or `schedule` / `manual`.
+     */
+    eventType: string;
+};
+
+export type RunTurnResponseDto = {
+    state: 'queued' | 'in_progress' | 'requires_action' | 'completed' | 'failed' | 'cancelled' | 'expired';
+    exitCode?: number | null;
+    /**
+     * The agent’s final message.
+     */
+    result?: string | null;
+    failureDetail?: string | null;
+    /**
+     * The agent’s own estimate.
+     */
+    costUsd?: number | null;
+    permissionDenials: number;
+    /**
+     * The prompt the agent was given.
+     */
+    prompt?: string | null;
+};
+
+export type AutomationRunResponseDto = {
+    id: string;
+    automationId: string;
+    /**
+     * The automation’s name, kept when it is deleted.
+     */
+    automationName: string;
+    /**
+     * The automation was deleted; the list reads “Deleted automation”.
+     */
+    automationDeleted: boolean;
+    /**
+     * Null for a bot routine’s run, which belongs to no project.
+     */
+    projectId: string | null;
+    status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'skipped' | 'expired';
+    /**
+     * What became of the firing before a session.
+     */
+    outcome: 'pending' | 'skipped' | 'expired' | 'dispatched';
+    skipReason?: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | 'slack_access' | null;
+    cause: 'schedule' | 'event' | 'manual';
+    causeSummary: RunCauseResponseDto;
+    title: string;
+    sessionId?: string | null;
+    /**
+     * The session’s working branch.
+     */
+    branch?: string | null;
+    revisionNumber: number;
+    /**
+     * Null for a bot routine’s run: the bot’s own provider runs it.
+     */
+    agent: string | null;
+    model?: string | null;
+    /**
+     * Null for a bot routine’s run, which starts no session.
+     */
+    hostId: string | null;
+    createdAt: string;
+    scheduledFor?: string | null;
+    dispatchedAt?: string | null;
+    startedAt?: string | null;
+    endedAt?: string | null;
+    /**
+     * Milliseconds, once ended.
+     */
+    durationMs?: number | null;
+    turn?: RunTurnResponseDto | null;
+};
+
+export type RunStatusCountsResponseDto = {
+    all: number;
+    completed: number;
+    failed: number;
+    /**
+     * Queued and running together, as the Running tab shows them.
+     */
+    running: number;
+};
+
+export type AutomationRunPageResponseDto = {
+    items: Array<AutomationRunResponseDto>;
+    total: number;
+    page: number;
+    limit: number;
+    /**
+     * Per status tab, under the same facets but not the status filter.
+     */
+    counts: RunStatusCountsResponseDto;
+};
+
+export type RunHistoryDayResponseDto = {
+    /**
+     * The local calendar day, `YYYY-MM-DD`.
+     */
+    date: string;
+    /**
+     * Runs that did not fail, running ones included, as the chart counts them.
+     */
+    succeeded: number;
+    failed: number;
+};
+
+export type RunHistoryResponseDto = {
+    /**
+     * Oldest first, today last.
+     */
+    days: Array<RunHistoryDayResponseDto>;
+    succeeded: number;
+    failed: number;
+    total: number;
+    timezone: string;
+};
+
+export type AutomationSettingsResponseDto = {
+    maxRunsPerAutomationHour: number;
+    maxRunsPerWorkspaceHour: number;
+    liveRunsPerHost: number;
+    overlap: 'skip' | 'queue';
+    staleTtlSeconds: number;
+    missedGraceSeconds: number;
+    maxRunSeconds: number;
+};
+
+export type UpdateAutomationSettingsRequest = {
+    maxRunsPerAutomationHour?: number | null;
+    maxRunsPerWorkspaceHour?: number | null;
+    liveRunsPerHost?: number | null;
+    overlap?: 'skip' | 'queue' | null;
+    staleTtlSeconds?: number | null;
+    missedGraceSeconds?: number | null;
+    maxRunSeconds?: number | null;
+};
+
+export type UpdateBotRoutineRequest = {
+    name?: string;
+    prompt?: string;
+    enabled?: boolean;
+};
+
+export type IssueRoutineWebhookRequest = {
+    signed?: boolean;
+};
+
+export type IssuedRoutineWebhookResponseDto = {
+    /**
+     * The start of the URL’s token.
+     */
+    tokenPrefix: string;
+    /**
+     * Whether a request must carry a signature.
+     */
+    signed: boolean;
+    /**
+     * When the current URL was issued.
+     */
+    issuedAt: string;
+    lastReceivedAt?: string | null;
+    url: string;
+    /**
+     * The signing secret, when one was asked for. Not shown again.
+     */
+    signingSecret?: string | null;
+};
+
+export type RoutineWebhookReceivedResponseDto = {
+    runId: string;
+    /**
+     * `queued`: the bot will run. `skipped`: an hourly cap turned it away, recorded on the run. `duplicate`: an earlier POST with this `Idempotency-Key` made the run.
+     */
+    status: 'queued' | 'skipped' | 'duplicate';
+    skipReason?: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | 'slack_access' | null;
+};
+
+export type TaskSessionLinkResponseDto = {
+    sessionId: string;
+    /**
+     * `started` from this task, or `linked` to it afterwards.
+     */
+    origin: 'started' | 'linked';
+    linkedAt: string;
+};
+
+export type TaskResponseDto = {
+    id: string;
+    /**
+     * Always set: a task with no project is filed under the Unassigned one.
+     */
+    projectId: string;
+    milestoneId?: string | null;
+    status: 'todo' | 'doing' | 'review' | 'done';
+    /**
+     * Its place in the column. Compare byte by byte (not with a locale): the board is ordered by it.
+     */
+    rank: string;
+    title: string;
+    /**
+     * Free text; empty when there are none.
+     */
+    notes: string;
+    /**
+     * A calendar day, read in the viewer’s timezone.
+     */
+    dueDate?: string | null;
+    dueTime?: string | null;
+    /**
+     * The day the person means to work on it, apart from when it is due. To do lists it that day and every later one until it is done.
+     */
+    focusDate?: string | null;
+    /**
+     * Taken off To do by its person: on no day’s list, whatever its due date, until it gets a TODO day again or its due date changes.
+     */
+    offTodo: boolean;
+    /**
+     * How much it matters, most first: urgent, high, medium or low; null when it has none. It never changes the order of a column.
+     */
+    priority?: 'urgent' | 'high' | 'medium' | 'low' | null;
+    completedAt?: string | null;
+    /**
+     * Why the task waits on a person; null when it does not. Done clears it.
+     */
+    blockedReason?: string | null;
+    blockedAt?: string | null;
+    /**
+     * Goes up on every write. Send it back as `expectedVersion` to write only if nobody else has.
+     */
+    version: number;
+    /**
+     * Who made it: `person` in the console, `agent` from a bot or a call on an API token or an OAuth grant (the MCP server, the CLI).
+     */
+    origin: 'person' | 'agent';
+    /**
+     * When its person took it up: made it, gave it a TODO day, started or linked a session on it, or dismissed it from the Inbox. Null while a task an agent made waits in the Inbox.
+     */
+    triagedAt?: string | null;
+    /**
+     * Oldest first.
+     */
+    sessions: Array<TaskSessionLinkResponseDto>;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type CreateTaskRequest = {
+    title: string;
+    notes?: string;
+    status?: 'todo' | 'doing' | 'review' | 'done';
+    projectId?: string;
+    milestoneId?: string | null;
+    dueDate?: string | null;
+    dueTime?: string | null;
+    focusDate?: string | null;
+    priority?: 'urgent' | 'high' | 'medium' | 'low' | null;
+};
+
+export type UpdateTaskRequest = {
+    title?: string;
+    notes?: string;
+    projectId?: string;
+    milestoneId?: string | null;
+    dueDate?: string | null;
+    dueTime?: string | null;
+    focusDate?: string | null;
+    offTodo?: boolean;
+    priority?: 'urgent' | 'high' | 'medium' | 'low' | null;
+    blockedReason?: string | null;
+    expectedVersion?: number;
+};
+
+export type MoveTaskRequest = {
+    status: 'todo' | 'doing' | 'review' | 'done';
+    afterTaskId: string | null;
+    expectedVersion?: number;
+};
+
+export type StartTaskSessionRequest = {
+    session: {
+        hostId: string;
+        agent: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell';
+        projectId?: string;
+        name?: string;
+        checkouts?: Array<{
+            installationId: string;
+            githubRepoId: number;
+            baseBranch?: string;
+        }>;
+        folder?: string;
+        cloud?: boolean;
+        /**
+         * Codex cloud only: an environment id from ChatGPT Settings → Codex Cloud. Omitted, the task starts in Codex's default environment with the repository.
+         */
+        codexEnvironment?: string;
+        teleport?: string;
+        cwdGithubRepoId?: number;
+        launch?: {
+            model?: string;
+            permission?: 'ask' | 'auto' | 'full';
+            effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra';
+        };
+        prompt?: string;
+        attachmentIds?: Array<string>;
+        hidden?: boolean;
+    };
+    seenStatus: 'todo' | 'doing' | 'review' | 'done';
+};
+
+export type StartTaskSessionResponseDto = {
+    task: TaskResponseDto;
+    sessionId: string;
+    /**
+     * What the control plane could not do just now: `host_offline` when the session waits for its host.
+     */
+    hints: Array<string>;
+};
+
+export type StartTaskCloudSessionRequest = {
+    cloud: {
+        provider: 'cursor';
+        name?: string;
+        checkout: {
+            installationId: string;
+            githubRepoId: number;
+            baseBranch?: string;
+        };
+        prompt: string;
+        model?: string;
+        hidden?: boolean;
+    };
+    seenStatus: 'todo' | 'doing' | 'review' | 'done';
+};
+
+export type LinkTaskSessionRequest = {
+    seenStatus: 'todo' | 'doing' | 'review' | 'done';
+};
+
+export type MilestoneResponseDto = {
+    id: string;
+    projectId: string;
+    name: string;
+    /**
+     * The day it starts; on or before `targetDate` when both are set.
+     */
+    startDate?: string | null;
+    /**
+     * The day it ends.
+     */
+    targetDate?: string | null;
+    /**
+     * Its tasks that are Done.
+     */
+    doneCount: number;
+    /**
+     * All its tasks.
+     */
+    totalCount: number;
+    /**
+     * Goes up on every write. Send it back as `expectedVersion` to write only if nobody else has.
+     */
+    version: number;
+    createdAt: string;
+};
+
+export type CreateMilestoneRequest = {
+    name: string;
+    projectId: string;
+    startDate?: string | null;
+    targetDate?: string | null;
+};
+
+export type UpdateMilestoneRequest = {
+    name?: string;
+    projectId?: string;
+    startDate?: string | null;
+    targetDate?: string | null;
+    expectedVersion?: number;
+};
+
+export type PlanStatsModelTokensDto = {
+    /**
+     * The model the turns ran on; null when the agent did not say.
+     */
+    model?: string | null;
+    /**
+     * Input plus output tokens over the period.
+     */
+    total: number;
+    /**
+     * Per week, in the order of `weeks`.
+     */
+    byWeek: Array<number>;
+};
+
+export type PlanStatsPeriodDto = {
+    tasksCompleted: number;
+    tasksCreated: number;
+    /**
+     * Input plus output tokens of the turns that reported usage; null when none did.
+     */
+    tokens?: number | null;
+    /**
+     * What the turns cost, in US dollars: the agent’s own figure where it reported one, else the price table’s at API list prices; null when no turn reported usage.
+     */
+    costUsd?: number | null;
+    /**
+     * Pull requests merged; null while pull requests are not counted on Plan.
+     */
+    pullRequestsMerged?: number | null;
+    completedByWeek: Array<number>;
+    createdByWeek: Array<number>;
+    tokensByModel?: Array<PlanStatsModelTokensDto> | null;
+    costByWeek?: Array<number> | null;
+};
+
+export type PlanStatsTotalsDto = {
+    tasksCompleted: number;
+    tasksCreated: number;
+    /**
+     * Input plus output tokens of the turns that reported usage; null when none did.
+     */
+    tokens?: number | null;
+    /**
+     * What the turns cost, in US dollars: the agent’s own figure where it reported one, else the price table’s at API list prices; null when no turn reported usage.
+     */
+    costUsd?: number | null;
+    /**
+     * Pull requests merged; null while pull requests are not counted on Plan.
+     */
+    pullRequestsMerged?: number | null;
+};
+
+export type PlanStatsProjectDto = {
+    projectId: string;
+    tasksCompleted: number;
+    tokens?: number | null;
+    costUsd?: number | null;
+    pullRequestsMerged?: number | null;
+};
+
+export type PlanStatsResponseDto = {
+    from: string;
+    to: string;
+    timeZone: string;
+    /**
+     * The Mondays of the weeks the period touches, oldest first; every series follows them.
+     */
+    weeks: Array<string>;
+    current: PlanStatsPeriodDto;
+    /**
+     * The period of the same length just before `from`; null without `compare`.
+     */
+    previous?: PlanStatsTotalsDto | null;
+    previousFrom?: string | null;
+    previousTo?: string | null;
+    /**
+     * Projects with any activity in the period.
+     */
+    projects: Array<PlanStatsProjectDto>;
+    /**
+     * `headless`: tokens and cost count the turns that report usage (headless ones); interactive turns in a terminal report none yet.
+     */
+    tokensMeasured: 'headless' | 'none';
+};
+
+export type WorkDurationDto = {
+    medianHours?: number | null;
+    p75Hours?: number | null;
+    /**
+     * How many durations the figures are of.
+     */
+    count: number;
+};
+
+export type WorkOnTimeDto = {
+    /**
+     * Completed on or before the due date they had then.
+     */
+    onTime: number;
+    /**
+     * Completed tasks that had a due date.
+     */
+    withDueDate: number;
+};
+
+export type WorkCostPerCompletedDto = {
+    /**
+     * The range’s cost at API prices of the sessions on the tasks it completed, per task completed.
+     */
+    costUsd?: number | null;
+    /**
+     * Why there is no figure: nothing completed, no session on them reported tokens, or none of their models has a price.
+     */
+    reason?: 'none_completed' | 'not_measured' | 'no_price';
+};
+
+export type WorkTilesDto = {
+    completed: number;
+    created: number;
+    /**
+     * From creation to completion.
+     */
+    cycleTime: WorkDurationDto;
+    reopened: number;
+    /**
+     * Open tasks blocked now, whatever the range.
+     */
+    blockedNow: number;
+    onTime: WorkOnTimeDto;
+    /**
+     * Completions an agent made.
+     */
+    doneByAgents: number;
+    costPerCompleted: WorkCostPerCompletedDto;
+};
+
+export type WorkStageWeekDto = {
+    /**
+     * The Monday the week starts on, `YYYY-MM-DD`.
+     */
+    weekStart: string;
+    /**
+     * Median hours in To do of the tasks that left it that week.
+     */
+    todo?: number | null;
+    doing?: number | null;
+    review?: number | null;
+    /**
+     * How many moves out of a column the week’s medians are of.
+     */
+    moves: number;
+};
+
+export type WorkMilestoneDto = {
+    milestoneId: string;
+    name: string;
+    projectId: string;
+    done: number;
+    total: number;
+    targetDate?: string | null;
+    /**
+     * When it reaches 100% at the last four weeks’ pace; null with no pace.
+     */
+    projectedDate?: string | null;
+    /**
+     * Projected past its target, or its target passed with work left.
+     */
+    late: boolean;
+    /**
+     * Tasks completed per week over the last four weeks.
+     */
+    pacePerWeek: number;
+};
+
+export type WorkTodoDayDto = {
+    day: string;
+    /**
+     * Tasks planned for the day or due that day; null before TODO days were logged.
+     */
+    planned?: number | null;
+    /**
+     * Of those, done that day.
+     */
+    done?: number | null;
+};
+
+export type WorkRowDto = {
+    /**
+     * The project’s or the milestone’s id.
+     */
+    id: string;
+    /**
+     * A milestone’s name; null for a project, and for a milestone since deleted.
+     */
+    name?: string | null;
+    /**
+     * A milestone’s project; null for a project row.
+     */
+    projectId?: string | null;
+    completed: number;
+    cycleTime: WorkDurationDto;
+    reopened: number;
+    /**
+     * Due dates moved later or off, and milestone targets moved.
+     */
+    slipped: number;
+    /**
+     * Your attended time on its sessions over the range, in seconds.
+     */
+    attendedSeconds: number;
+    /**
+     * Its sessions’ tokens over the range.
+     */
+    tokens: number;
+    /**
+     * Its sessions’ cost at API prices; null when no tokens had a price.
+     */
+    costUsd?: number | null;
+    costPerCompletedUsd?: number | null;
+};
+
+export type WorkAnalyticsResponseDto = {
+    from: string;
+    to: string;
+    timeZone: string;
+    projectId?: string | null;
+    /**
+     * Every day of the range, oldest first.
+     */
+    days: Array<string>;
+    /**
+     * The Mondays of the weeks the range touches.
+     */
+    weeks: Array<string>;
+    /**
+     * More tasks qualified than one read follows; the figures are of the first ones only.
+     */
+    truncated: boolean;
+    tiles: WorkTilesDto;
+    /**
+     * Per day, in the order of `days`.
+     */
+    createdByDay: Array<number>;
+    completedByPersonByDay: Array<number>;
+    completedByAgentByDay: Array<number>;
+    /**
+     * Per week, in the order of `weeks`.
+     */
+    stages: Array<WorkStageWeekDto>;
+    /**
+     * Open milestones, late ones first.
+     */
+    milestones: Array<WorkMilestoneDto>;
+    milestonesTruncated: boolean;
+    /**
+     * The first day TODO days were logged in the workspace; null for none yet.
+     */
+    todoMeasuredFrom?: string | null;
+    todo: Array<WorkTodoDayDto>;
+    projects: Array<WorkRowDto>;
+    milestoneRows: Array<WorkRowDto>;
+};
+
+export type AnalyticsTotalsDto = {
+    /**
+     * Seconds the tab was in front, focused, with input within your idle threshold.
+     */
+    attendedSeconds: number;
+    /**
+     * Seconds a session’s tab was in front.
+     */
+    openSeconds: number;
+    /**
+     * Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`).
+     */
+    tokens: number;
+    /**
+     * What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price.
+     */
+    costUsd?: number | null;
+    /**
+     * Input plus output tokens of models the price table has no row for.
+     */
+    unpricedTokens: number;
+    /**
+     * Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits.
+     */
+    fiveHourPercent?: number | null;
+    /**
+     * Percentage points of the weekly plan window spent; null when no account behind the row reports its limits.
+     */
+    sevenDayPercent?: number | null;
+    /**
+     * Tool calls the agents made, and on the range’s totals the bots’.
+     */
+    toolCalls: number;
+};
+
+export type AnalyticsSourceFiguresDto = {
+    /**
+     * Input plus output.
+     */
+    tokens: number;
+    /**
+     * Fresh input: cache reads and writes are apart.
+     */
+    inputTokens: number;
+    outputTokens: number;
+    cacheReadTokens: number;
+    cacheWriteTokens: number;
+    /**
+     * At API list prices; null when there were tokens and none had a price.
+     */
+    costUsd?: number | null;
+    /**
+     * Input plus output of models with no price.
+     */
+    unpricedTokens: number;
+    /**
+     * A session’s model responses, or a bot’s assistant messages in its chat: the two are not the same unit, so they are drawn apart.
+     */
+    messages: number;
+    toolCalls: number;
+    /**
+     * Input plus output per day, in the order of `days`.
+     */
+    tokensByDay: Array<number>;
+    /**
+     * Priced tokens only, per day.
+     */
+    costByDay: Array<number>;
+};
+
+export type AnalyticsBySourceDto = {
+    /**
+     * The agents in sessions.
+     */
+    sessions: AnalyticsSourceFiguresDto;
+    /**
+     * The bots, from their ledger; null when a project is picked, since bots have none.
+     */
+    bots?: AnalyticsSourceFiguresDto | null;
+};
+
+export type AnalyticsModelSourceDto = {
+    /**
+     * Input plus output.
+     */
+    tokens: number;
+    costUsd?: number | null;
+    /**
+     * Model responses for sessions; assistant messages for bots.
+     */
+    messages: number;
+};
+
+export type AnalyticsModelSourcesDto = {
+    sessions: AnalyticsModelSourceDto;
+    bots: AnalyticsModelSourceDto;
+};
+
+export type AnalyticsModelDto = {
+    /**
+     * As the agent wrote it.
+     */
+    model: string;
+    /**
+     * Input not read from the cache.
+     */
+    inputTokens: number;
+    outputTokens: number;
+    cacheReadTokens: number;
+    cacheWriteTokens: number;
+    /**
+     * Input plus output.
+     */
+    tokens: number;
+    /**
+     * Input plus output per day, in the order of `days`.
+     */
+    tokensByDay: Array<number>;
+    /**
+     * Priced tokens per day, in the order of `days`.
+     */
+    costByDay: Array<number>;
+    /**
+     * Cache reads as a share of all input (fresh, cache read and cache write) per day, 0 to 1; null on a day with no input.
+     */
+    cacheHitByDay: Array<number | null>;
+    /**
+     * Messages the model wrote in sessions; the bots’ are in `sources.bots`.
+     */
+    messages: number;
+    /**
+     * Sessions that used it.
+     */
+    sessions: number;
+    /**
+     * The session agents that ran it.
+     */
+    agents: Array<string>;
+    /**
+     * Bots that ran it.
+     */
+    bots: number;
+    sources: AnalyticsModelSourcesDto;
+    /**
+     * At API list prices; null when the price table has no row for it.
+     */
+    costUsd?: number | null;
+};
+
+export type AnalyticsToolDto = {
+    /**
+     * Whose tool: an agent’s in a session, or a bot’s own.
+     */
+    source: 'sessions' | 'bots';
+    /**
+     * As the agent calls it; an MCP tool keeps `mcp__server__tool`.
+     */
+    tool: string;
+    /**
+     * The MCP server of an MCP tool.
+     */
+    server?: string | null;
+    calls: number;
+    /**
+     * Calls whose result was an error; null when the agent did not say.
+     */
+    errors?: number | null;
+    /**
+     * Calls in the range before; null without `compare=true`.
+     */
+    previousCalls?: number | null;
+};
+
+export type AnalyticsSessionDto = {
+    /**
+     * Seconds the tab was in front, focused, with input within your idle threshold.
+     */
+    attendedSeconds: number;
+    /**
+     * Seconds a session’s tab was in front.
+     */
+    openSeconds: number;
+    /**
+     * Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`).
+     */
+    tokens: number;
+    /**
+     * What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price.
+     */
+    costUsd?: number | null;
+    /**
+     * Input plus output tokens of models the price table has no row for.
+     */
+    unpricedTokens: number;
+    /**
+     * Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits.
+     */
+    fiveHourPercent?: number | null;
+    /**
+     * Percentage points of the weekly plan window spent; null when no account behind the row reports its limits.
+     */
+    sevenDayPercent?: number | null;
+    /**
+     * Tool calls the agents made, and on the range’s totals the bots’.
+     */
+    toolCalls: number;
+    sessionId: string;
+    name: string;
+    projectId: string;
+    agent: string;
+    /**
+     * The tasks that hold the session.
+     */
+    taskIds: Array<string>;
+};
+
+export type AnalyticsProjectDto = {
+    /**
+     * Seconds the tab was in front, focused, with input within your idle threshold.
+     */
+    attendedSeconds: number;
+    /**
+     * Seconds a session’s tab was in front.
+     */
+    openSeconds: number;
+    /**
+     * Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`).
+     */
+    tokens: number;
+    /**
+     * What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price.
+     */
+    costUsd?: number | null;
+    /**
+     * Input plus output tokens of models the price table has no row for.
+     */
+    unpricedTokens: number;
+    /**
+     * Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits.
+     */
+    fiveHourPercent?: number | null;
+    /**
+     * Percentage points of the weekly plan window spent; null when no account behind the row reports its limits.
+     */
+    sevenDayPercent?: number | null;
+    /**
+     * Tool calls the agents made, and on the range’s totals the bots’.
+     */
+    toolCalls: number;
+    projectId: string;
+    /**
+     * Sessions counted.
+     */
+    sessions: number;
+};
+
+export type AnalyticsTaskDto = {
+    /**
+     * Seconds the tab was in front, focused, with input within your idle threshold.
+     */
+    attendedSeconds: number;
+    /**
+     * Seconds a session’s tab was in front.
+     */
+    openSeconds: number;
+    /**
+     * Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`).
+     */
+    tokens: number;
+    /**
+     * What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price.
+     */
+    costUsd?: number | null;
+    /**
+     * Input plus output tokens of models the price table has no row for.
+     */
+    unpricedTokens: number;
+    /**
+     * Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits.
+     */
+    fiveHourPercent?: number | null;
+    /**
+     * Percentage points of the weekly plan window spent; null when no account behind the row reports its limits.
+     */
+    sevenDayPercent?: number | null;
+    /**
+     * Tool calls the agents made, and on the range’s totals the bots’.
+     */
+    toolCalls: number;
+    taskId: string;
+    title: string;
+    /**
+     * Sessions counted.
+     */
+    sessions: number;
+};
+
+export type AnalyticsResponseDto = {
+    from: string;
+    to: string;
+    timeZone: string;
+    projectId?: string | null;
+    /**
+     * Every day of the range, `YYYY-MM-DD`; every `…ByDay` follows it.
+     */
+    days: Array<string>;
+    /**
+     * Sessions and bots together; attended and open time and the plan’s share are the sessions’ alone.
+     */
+    totals: AnalyticsTotalsDto;
+    bySource: AnalyticsBySourceDto;
+    /**
+     * Whether the bots were left out because a project is picked: a bot has no project.
+     */
+    botsLeftOut: boolean;
+    openByDay: Array<number>;
+    attendedByDay: Array<number>;
+    tokensByDay: Array<number>;
+    /**
+     * Priced tokens only.
+     */
+    costByDay: Array<number>;
+    /**
+     * The sessions' messages by the clock hour they were written in: 24 entries, 0 to 23, in the range's timezone.
+     */
+    messagesByHour: Array<number>;
+    /**
+     * Models whose tokens have no price, for the price table to learn.
+     */
+    unpricedModels: Array<string>;
+    /**
+     * Most tokens first.
+     */
+    models: Array<AnalyticsModelDto>;
+    /**
+     * Most calls first.
+     */
+    tools: Array<AnalyticsToolDto>;
+    /**
+     * Most attended first, then most expensive; at most 500.
+     */
+    sessions: Array<AnalyticsSessionDto>;
+    /**
+     * Whether more sessions counted than `sessions` lists.
+     */
+    sessionsTruncated: boolean;
+    /**
+     * Most attended first.
+     */
+    projects: Array<AnalyticsProjectDto>;
+    /**
+     * Most attended first.
+     */
+    tasks: Array<AnalyticsTaskDto>;
+    /**
+     * The range before; null without `compare=true`.
+     */
+    previous?: AnalyticsTotalsDto | null;
+    previousFrom?: string | null;
+    previousTo?: string | null;
+};
+
+export type SessionAnalyticsTotalsDto = {
+    /**
+     * Sessions that lived in the range: requested in it, active in it, or still running through it.
+     */
+    sessions: number;
+    /**
+     * Sessions requested in the range.
+     */
+    started: number;
+    /**
+     * Starts that failed before the agent ran.
+     */
+    failedStarts: number;
+    /**
+     * Times an agent was started again in the same session (`session.restarted`).
+     */
+    restarts: number;
+    /**
+     * Sessions whose agent reported a state in the range; the time figures cover these.
+     */
+    measuredSessions: number;
+    /**
+     * Seconds the agents were working; null when no agent reported a state.
+     */
+    workingSeconds?: number | null;
+    /**
+     * Seconds the agents were blocked on you: a question or a permission.
+     */
+    blockedSeconds?: number | null;
+    /**
+     * Seconds the agents sat at their prompt, idle or done.
+     */
+    idleSeconds?: number | null;
+    /**
+     * Waits that began in the range and ended with the agent working again.
+     */
+    answers: number;
+    /**
+     * Median seconds from an agent becoming blocked to it working again.
+     */
+    answerMedianSeconds?: number | null;
+    /**
+     * The 75th percentile of the same.
+     */
+    answerP75Seconds?: number | null;
+    /**
+     * Sessions per task, over the tasks holding any of these sessions; null when none does.
+     */
+    sessionsPerTask?: number | null;
+    /**
+     * Tasks holding any of these sessions.
+     */
+    tasks: number;
+    /**
+     * Distinct pull requests the agents began following in the range (`pull.watched`).
+     */
+    pullsFollowed: number;
+};
+
+export type SessionWaitingDayDto = {
+    medianSeconds?: number | null;
+    p75Seconds?: number | null;
+    /**
+     * Answered waits that began that day.
+     */
+    answers: number;
+};
+
+export type SessionSlowestHourDto = {
+    /**
+     * The clock hour the waits began in, in `timeZone`.
+     */
+    hour: number;
+    medianSeconds: number;
+    answers: number;
+};
+
+export type SessionStartsByDayDto = {
+    /**
+     * Started by you.
+     */
+    person: Array<number>;
+    automation: Array<number>;
+    review: Array<number>;
+    bot: Array<number>;
+    /**
+     * Starts that failed, by the day they failed.
+     */
+    failed: Array<number>;
+};
+
+export type SessionAgentStartsDto = {
+    agent: string;
+    started: number;
+    failed: number;
+};
+
+export type SessionPlaceCountDto = {
+    place: 'worktree' | 'folder' | 'cloud';
+    sessions: number;
+};
+
+export type SessionHostCountDto = {
+    hostId: string;
+    sessions: number;
+    workingSeconds: number;
+};
+
+export type SessionAnalyticsSessionDto = {
+    /**
+     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
+     */
+    durationSeconds: number;
+    /**
+     * Null when not measured.
+     */
+    workingSeconds?: number | null;
+    /**
+     * Null when not measured.
+     */
+    blockedSeconds?: number | null;
+    restarts: number;
+    pullsFollowed: number;
+    /**
+     * Your attended seconds on it.
+     */
+    attendedSeconds: number;
+    /**
+     * At API list prices, US dollars; null when no tokens were reported or none has a price.
+     */
+    costUsd?: number | null;
+    sessionId: string;
+    name: string;
+    projectId: string;
+    hostId?: string | null;
+    agent: string;
+    place: 'worktree' | 'folder' | 'cloud';
+    origin: 'person' | 'automation' | 'review' | 'bot';
+    taskIds: Array<string>;
+    failedStarts: number;
+};
+
+export type SessionAnalyticsProjectDto = {
+    /**
+     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
+     */
+    durationSeconds: number;
+    /**
+     * Null when not measured.
+     */
+    workingSeconds?: number | null;
+    /**
+     * Null when not measured.
+     */
+    blockedSeconds?: number | null;
+    restarts: number;
+    pullsFollowed: number;
+    /**
+     * Your attended seconds on it.
+     */
+    attendedSeconds: number;
+    /**
+     * At API list prices, US dollars; null when no tokens were reported or none has a price.
+     */
+    costUsd?: number | null;
+    projectId: string;
+    sessions: number;
+};
+
+export type SessionAnalyticsTaskDto = {
+    /**
+     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
+     */
+    durationSeconds: number;
+    /**
+     * Null when not measured.
+     */
+    workingSeconds?: number | null;
+    /**
+     * Null when not measured.
+     */
+    blockedSeconds?: number | null;
+    restarts: number;
+    pullsFollowed: number;
+    /**
+     * Your attended seconds on it.
+     */
+    attendedSeconds: number;
+    /**
+     * At API list prices, US dollars; null when no tokens were reported or none has a price.
+     */
+    costUsd?: number | null;
+    taskId: string;
+    title: string;
+    sessions: number;
+};
+
+export type SessionAnalyticsResponseDto = {
+    from: string;
+    to: string;
+    timeZone: string;
+    projectId?: string | null;
+    /**
+     * Every day of the range, `YYYY-MM-DD`; every `…ByDay` follows it.
+     */
+    days: Array<string>;
+    /**
+     * More sessions lived in the range than one read takes; the figures cover the most recently active.
+     */
+    truncated: boolean;
+    totals: SessionAnalyticsTotalsDto;
+    /**
+     * Seconds working per day.
+     */
+    workingByDay: Array<number>;
+    /**
+     * Seconds blocked on you per day.
+     */
+    blockedByDay: Array<number>;
+    /**
+     * Seconds at the prompt per day.
+     */
+    idleByDay: Array<number>;
+    /**
+     * Answer times of the waits that began each day.
+     */
+    waitingByDay: Array<SessionWaitingDayDto>;
+    /**
+     * Null with too few answers in any hour.
+     */
+    slowestHour?: SessionSlowestHourDto | null;
+    startsByDay: SessionStartsByDayDto;
+    agents: Array<SessionAgentStartsDto>;
+    places: Array<SessionPlaceCountDto>;
+    /**
+     * Cloud sessions run on no host and are not here.
+     */
+    hosts: Array<SessionHostCountDto>;
+    sessions: Array<SessionAnalyticsSessionDto>;
+    projects: Array<SessionAnalyticsProjectDto>;
+    tasks: Array<SessionAnalyticsTaskDto>;
+};
+
+export type ToolAnalyticsTotalsDto = {
+    calls: number;
+    /**
+     * Calls whose result was an error; null when no agent behind them said.
+     */
+    errors?: number | null;
+    /**
+     * Calls whose agent said whether they failed: what a failure rate divides by.
+     */
+    measuredCalls: number;
+    /**
+     * Tools called.
+     */
+    tools: number;
+    /**
+     * Tools called in the range and not in the one before.
+     */
+    newTools: number;
+    /**
+     * Calls in the range before.
+     */
+    previousCalls: number;
+};
+
+export type ToolCallsDto = {
+    calls: number;
+    /**
+     * Calls whose result was an error; null when no agent behind them said.
+     */
+    errors?: number | null;
+    /**
+     * Calls whose agent said whether they failed: what a failure rate divides by.
+     */
+    measuredCalls: number;
+};
+
+export type ToolCallsBySourceDto = {
+    sessions: ToolCallsDto;
+    /**
+     * Null when a project is picked: a bot has no project.
+     */
+    bots?: ToolCallsDto | null;
+};
+
+export type ToolCallsByDayDto = {
+    sessions: Array<number>;
+    bots?: Array<number> | null;
+};
+
+export type ToolAnalyticsToolDto = {
+    calls: number;
+    /**
+     * Calls whose result was an error; null when no agent behind them said.
+     */
+    errors?: number | null;
+    /**
+     * Calls whose agent said whether they failed: what a failure rate divides by.
+     */
+    measuredCalls: number;
+    /**
+     * An agent’s tool in a session, or a bot’s own.
+     */
+    source: 'sessions' | 'bots';
+    /**
+     * As called; an agent’s MCP tool keeps `mcp__server__tool`.
+     */
+    tool: string;
+    /**
+     * The MCP server of an agent’s MCP tool; null for an agent’s own tools and every bot’s.
+     */
+    server?: string | null;
+    /**
+     * In the order of `days`.
+     */
+    callsByDay: Array<number>;
+    /**
+     * Reported failures, in the order of `days`.
+     */
+    errorsByDay: Array<number>;
+    /**
+     * Calls in the range before; 0 for a tool that appeared.
+     */
+    previousCalls: number;
+};
+
+export type ToolAnalyticsServerDto = {
+    calls: number;
+    /**
+     * Calls whose result was an error; null when no agent behind them said.
+     */
+    errors?: number | null;
+    /**
+     * Calls whose agent said whether they failed: what a failure rate divides by.
+     */
+    measuredCalls: number;
+    server: string;
+    /**
+     * Its tools called.
+     */
+    tools: number;
+    callsByDay: Array<number>;
+};
+
+export type ToolAnalyticsResponseDto = {
+    from: string;
+    to: string;
+    timeZone: string;
+    projectId?: string | null;
+    /**
+     * The range before starts here.
+     */
+    previousFrom: string;
+    previousTo: string;
+    /**
+     * Whether the bots were left out because a project is picked.
+     */
+    botsLeftOut: boolean;
+    /**
+     * Every day of the range, `YYYY-MM-DD`.
+     */
+    days: Array<string>;
+    totals: ToolAnalyticsTotalsDto;
+    bySource: ToolCallsBySourceDto;
+    callsByDay: ToolCallsByDayDto;
+    /**
+     * Reported failures per day, both sources.
+     */
+    errorsByDay: Array<number>;
+    /**
+     * Most calls first.
+     */
+    tools: Array<ToolAnalyticsToolDto>;
+    /**
+     * Most calls first.
+     */
+    servers: Array<ToolAnalyticsServerDto>;
+};
+
+export type LimitSeriesDto = {
+    /**
+     * The host the agent ran on: an account, until accounts exist.
+     */
+    hostId: string;
+    agent: string;
+    window: 'five_hour' | 'seven_day';
+    /**
+     * Percent used per bucket of `buckets`: the highest reading in it, or the level carried while the window lasts, 0 once it reset with nothing read since; null before the first reading and after now.
+     */
+    values: Array<number | null>;
+    /**
+     * When a window reset in the range, epoch milliseconds.
+     */
+    resets: Array<number>;
+    /**
+     * Windows live in the range.
+     */
+    windows: number;
+    /**
+     * Of them, those that reached 100%.
+     */
+    windowsFull: number;
+    /**
+     * Epoch milliseconds the curve is measured from; null with no reading.
+     */
+    measuredFrom?: number | null;
+};
+
+export type LimitPaceDto = {
+    hostId: string;
+    agent: string;
+    status: 'runsOut' | 'doesNotRunOut' | 'ranOut' | 'notMeasured';
+    /**
+     * Why there is no pace: no reading, no reset time from the agent, the window ended after its last reading, or under an hour into it.
+     */
+    gap?: 'noReading' | 'noReset' | 'windowEnded' | 'tooEarly' | 'stale';
+    usedPercent?: number | null;
+    /**
+     * Epoch milliseconds.
+     */
+    observedAt?: number | null;
+    /**
+     * Epoch milliseconds.
+     */
+    windowStartsAt?: number | null;
+    /**
+     * Epoch milliseconds.
+     */
+    resetsAt?: number | null;
+    /**
+     * Percentage points a day.
+     */
+    perDay?: number | null;
+    /**
+     * The use at the reset at this pace.
+     */
+    projectedPercent?: number | null;
+    /**
+     * When it reaches 100% at this pace, or when it did; epoch milliseconds.
+     */
+    runsOutAt?: number | null;
+};
+
+export type LimitAnalyticsResponseDto = {
+    from: string;
+    to: string;
+    timeZone: string;
+    days: Array<string>;
+    /**
+     * When it was read, epoch milliseconds.
+     */
+    now: number;
+    /**
+     * Each bucket’s start, epoch milliseconds.
+     */
+    buckets: Array<number>;
+    /**
+     * The 5-hour windows first, then the weekly.
+     */
+    series: Array<LimitSeriesDto>;
+    /**
+     * One per account reporting a weekly window.
+     */
+    pace: Array<LimitPaceDto>;
+};
+
+export type BotAnalyticsTotalsDto = {
+    /**
+     * Bot turns that ended in the range, however they ended.
+     */
+    turns: number;
+    completed: number;
+    cancelled: number;
+    failed: number;
+    /**
+     * Completed turns over every turn that ended, 0 to 1; null when none ended.
+     */
+    endedWell?: number | null;
+    /**
+     * Tokens the bots spent, in turns and outside them: input, output and cache.
+     */
+    tokens: number;
+    /**
+     * What those tokens cost at API prices; null when none of them has a price.
+     */
+    costUsd?: number | null;
+    /**
+     * Tokens of models with no price, left out of the cost.
+     */
+    unpricedTokens: number;
+    unpricedModels: Array<string>;
+    toolCalls: number;
+    /**
+     * Tool calls that answered with an error.
+     */
+    toolErrors: number;
+    /**
+     * Permission cards the bots put to you.
+     */
+    approvalsAsked: number;
+    /**
+     * Of those, approved (a call approved that then failed included).
+     */
+    approvalsApproved: number;
+    /**
+     * Cards of questions and forms the bots put to you.
+     */
+    questionsAsked: number;
+    /**
+     * Cards you answered: neither expired nor cleared with the chat.
+     */
+    decided: number;
+    /**
+     * Median milliseconds from a card asked to your answer; null when none decided.
+     */
+    decideMedianMs?: number | null;
+    /**
+     * The 75th percentile.
+     */
+    decideP75Ms?: number | null;
+    /**
+     * Goals that ended in the range, however they ended.
+     */
+    goalsEnded: number;
+    goalsMet: number;
+    /**
+     * Runs of every automation, bots’ and sessions’, that fired.
+     */
+    automationRuns: number;
+    automationRunsSkipped: number;
+    automationRunsFailed: number;
+    /**
+     * Artifacts made in the range that the workspace still keeps.
+     */
+    artifactsKept: number;
+};
+
+export type BotAnalyticsWokeDto = {
+    origin: 'message' | 'approval' | 'question' | 'routine' | 'subscription' | 'goal' | 'loop' | 'telegram' | 'whatsapp' | 'slack' | 'github' | 'check_back';
+    /**
+     * Turns per day of `days`.
+     */
+    turns: Array<number>;
+};
+
+export type BotAnalyticsEndingDto = {
+    status: 'completed' | 'cancelled' | 'failed';
+    failure?: 'rate_limit' | 'usage_limit' | 'credential' | 'refused' | 'unavailable' | 'context' | 'time_limit' | 'step_limit' | 'stalled' | 'loop' | 'interrupted' | 'storage' | 'other';
+    turns: number;
+};
+
+export type BotAnalyticsWaitingDto = {
+    botId: string;
+    botName?: string | null;
+    kind: 'approval' | 'question' | 'form';
+    /**
+     * The tool that asked; a card of questions or a form is its own.
+     */
+    tool: string;
+    asked: number;
+    approved: number;
+    decided: number;
+    medianDecideMs?: number | null;
+    p75DecideMs?: number | null;
+    /**
+     * A permission approved every time, often enough to be a candidate for "auto", of a tool the person can allow (never one decided call by call).
+     */
+    alwaysApproved: boolean;
+};
+
+export type BotAnalyticsRunsByDayDto = {
+    dispatched: Array<number>;
+    skipped: Array<number>;
+    failed: Array<number>;
+};
+
+export type BotAnalyticsSkipDto = {
+    reason: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | 'slack_access' | 'expired';
+    runs: number;
+};
+
+export type BotAnalyticsAutomationDto = {
+    automationId: string;
+    name: string;
+    target: 'bot' | 'session';
+    botId?: string | null;
+    deleted: boolean;
+    dispatched: number;
+    skipped: number;
+    failed: number;
+    /**
+     * Why its runs were skipped, most first.
+     */
+    skips: Array<BotAnalyticsSkipDto>;
+};
+
+export type BotAnalyticsRowDto = {
+    botId: string;
+    /**
+     * Null for a bot the workspace no longer has.
+     */
+    name?: string | null;
+    turns: number;
+    completed: number;
+    endedWell?: number | null;
+    tokens: number;
+    costUsd?: number | null;
+    unpricedTokens: number;
+    toolCalls: number;
+    /**
+     * Cards it put to you: permissions, questions and forms.
+     */
+    asked: number;
+    /**
+     * Median milliseconds its turns ran; null when none ran.
+     */
+    turnMedianMs?: number | null;
+    turnP75Ms?: number | null;
+};
+
+export type BotAnalyticsResponseDto = {
+    from: string;
+    to: string;
+    timeZone: string;
+    /**
+     * Every day of the range; every `…ByDay` follows it.
+     */
+    days: Array<string>;
+    /**
+     * Bots the workspace has now.
+     */
+    bots: number;
+    totals: BotAnalyticsTotalsDto;
+    /**
+     * Turns per day by what woke the bot; an origin with no turn is left out.
+     */
+    wokeByDay: Array<BotAnalyticsWokeDto>;
+    /**
+     * Completed, cancelled, then failed by reason, most first.
+     */
+    endings: Array<BotAnalyticsEndingDto>;
+    /**
+     * Each bot’s cards by tool, most asked first.
+     */
+    waiting: Array<BotAnalyticsWaitingDto>;
+    runsByDay: BotAnalyticsRunsByDayDto;
+    /**
+     * Most runs first.
+     */
+    automations: Array<BotAnalyticsAutomationDto>;
+    /**
+     * Each bot with turns, most first.
+     */
+    rows: Array<BotAnalyticsRowDto>;
 };
 
 export type BotApprovalEventResponseDto = {
@@ -4821,7 +5422,7 @@ export type BotLoopEventResponseDto = {
 export type BotCheckBackEventResponseDto = {
     kind: 'check_back';
     /**
-     * The looks at one thing: the id of the turn that set the chain's first look.
+     * The looks at one thing: the follow-up's id, or for a look set before follow-ups were kept, the id of the turn that set the chain's first look.
      */
     chainId: string;
     /**
@@ -4836,6 +5437,10 @@ export type BotCheckBackEventResponseDto = {
      * What the bot is waiting on and what to look at, in its own words.
      */
     about: string;
+    /**
+     * Set on the turn that tells the person a follow-up expired; absent on a look.
+     */
+    ended?: 'expired';
 };
 
 export type BotDreamEventResponseDto = {
@@ -5021,7 +5626,7 @@ export type BotTurnPlanLimitsDto = {
 export type BotTurnResponseDto = {
     id: string;
     status: 'queued' | 'running' | 'completed' | 'cancelled' | 'failed';
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini';
     /**
      * Sent as a steer: while it waits, the running turn takes its message at its next tool call. One the running turn never reached runs as its own turn.
      */
@@ -5091,6 +5696,52 @@ export type SendBotMessageRequest = {
     attachmentIds?: Array<string>;
     timeZone?: string;
     steer?: boolean;
+};
+
+export type BotFollowUpResponseDto = {
+    id: string;
+    /**
+     * What the bot looks at, in its words.
+     */
+    target: string;
+    /**
+     * What counts as done; null when the bot named none.
+     */
+    condition: string | null;
+    /**
+     * When the person hears: at every verified change and the end, at the end only, or only on success.
+     */
+    notify: 'changes' | 'outcome' | 'success';
+    status: 'active' | 'completed' | 'cancelled' | 'expired';
+    /**
+     * How many timed checks ran.
+     */
+    looks: number;
+    /**
+     * When the next check, or the expiry, is due; null once it ended.
+     */
+    nextCheckAt: string | null;
+    deadlineAt: string;
+    lastCheckedAt: string | null;
+    /**
+     * What the newest check found; `unverified` when it could not read the source.
+     */
+    lastOutcome: 'unchanged' | 'changed' | 'done' | 'unverified';
+    /**
+     * The newest state a check verified; a check that could not verify leaves it. Null while none could.
+     */
+    lastVerifiedState: string | null;
+    lastVerifiedAt: string | null;
+    /**
+     * What the check that found it done saw.
+     */
+    evidence: string | null;
+    createdAt: string;
+    endedAt: string | null;
+};
+
+export type BotFollowUpListResponseDto = {
+    items: Array<BotFollowUpResponseDto>;
 };
 
 export type BotGoalPauseReason = 'blocked' | 'usage_limit' | 'no_progress' | 'budget' | 'stopped' | 'failed';
@@ -5202,7 +5853,7 @@ export type BotUsageModelResponseDto = {
      * How much of the input was written to the prompt cache.
      */
     cacheWriteTokens: number;
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini';
     model: string;
     /**
      * The turns that ran on this model.
@@ -5227,7 +5878,7 @@ export type BotUsageBackgroundResponseDto = {
     /**
      * Why the bot called its model outside a turn: a goal's review, the conversation's summary, a review of the owner's rules, or a dream of its memory.
      */
-    purpose: 'goal_review' | 'summary' | 'rule_review' | 'dream' | 'suggestion';
+    purpose: 'goal_review' | 'summary' | 'rule_review' | 'dream' | 'suggestion' | 'auto_review';
     calls: number;
 };
 
@@ -5249,6 +5900,33 @@ export type BotUsageResponseDto = {
      */
     models: Array<BotUsageModelResponseDto>;
     background: Array<BotUsageBackgroundResponseDto>;
+};
+
+export type PlacesSkuUsageResponseDto = {
+    /**
+     * What Google bills the call as: a search (Text Search Pro), a place without hours (Place Details Pro), a place with hours (Place Details Enterprise).
+     */
+    sku: 'text_search_pro' | 'place_details_pro' | 'place_details_enterprise';
+    /**
+     * Calls made this month.
+     */
+    used: number;
+    /**
+     * Calls free a month: the most Oppenheimer makes.
+     */
+    free: number;
+};
+
+export type PlacesUsageResponseDto = {
+    /**
+     * The billing month, on Pacific time.
+     */
+    month: string;
+    /**
+     * When the next month's free calls start.
+     */
+    resetsAt: string;
+    skus: Array<PlacesSkuUsageResponseDto>;
 };
 
 export type BotMemoryDreamResponseDto = {
@@ -5617,7 +6295,7 @@ export type BotToolPermissionDto = {
      */
     description: string;
     /**
-     * It reaches outside Oppenheimer: asking is its default under Approve for me.
+     * It reaches outside Oppenheimer: asking is its default under Auto.
      */
     asks: boolean;
     /**
@@ -5659,7 +6337,7 @@ export type BotPermissionsResponseDto = {
     /**
      * The preset every tool with no setting follows.
      */
-    preset: 'auto' | 'full';
+    preset: 'ask' | 'auto' | 'full';
     tools: Array<BotToolPermissionDto>;
     /**
      * Newest first.
@@ -5678,6 +6356,1261 @@ export type SetBotToolDecisionRequest = {
 export type CreateBotPermissionRuleRequest = {
     effect: 'allow' | 'ask';
     text: string;
+};
+
+export type ArtifactSummaryResponseDto = {
+    id: string;
+    /**
+     * The bot that published it; null once that bot is deleted.
+     */
+    botId: string | null;
+    title: string;
+    format: 'html' | 'markdown';
+    /**
+     * The page’s length, in characters.
+     */
+    length: number;
+    /**
+     * The public link’s address: the page opens to anyone at `/a/<shareSlug>` on the console. Null while it is not shared.
+     */
+    shareSlug: string | null;
+    sharedAt: string | null;
+    createdAt: string;
+    /**
+     * Its last publish or revision.
+     */
+    updatedAt: string;
+};
+
+export type ArtifactResponseDto = {
+    id: string;
+    /**
+     * The bot that published it; null once that bot is deleted.
+     */
+    botId: string | null;
+    title: string;
+    format: 'html' | 'markdown';
+    /**
+     * The page’s length, in characters.
+     */
+    length: number;
+    /**
+     * The public link’s address: the page opens to anyone at `/a/<shareSlug>` on the console. Null while it is not shared.
+     */
+    shareSlug: string | null;
+    sharedAt: string | null;
+    createdAt: string;
+    /**
+     * Its last publish or revision.
+     */
+    updatedAt: string;
+    /**
+     * The bot’s HTML or Markdown, as it wrote it. Untrusted: never render it as HTML on a page with any credential; the console runs HTML only in its sandboxed visuals frame.
+     */
+    content: string;
+};
+
+export type FindSharedArtifactRequest = {
+    slug: string;
+};
+
+export type SharedArtifactResponseDto = {
+    title: string;
+    format: 'html' | 'markdown';
+    /**
+     * The bot’s HTML or Markdown. Untrusted: run HTML only in a sandboxed frame on an origin of its own.
+     */
+    content: string;
+    /**
+     * Its last publish or revision.
+     */
+    updatedAt: string;
+    /**
+     * Whether the page’s workspace runs agents’ HTML (`visual_html`). False: show an HTML page as source, never run it, whoever reads the link.
+     */
+    runsHtml: boolean;
+};
+
+export type CalendarEventResponseDto = {
+    /**
+     * Ours a uuid; Google’s its own id, with the day for an all-day event spanning several.
+     */
+    id: string;
+    source: 'personal' | 'google';
+    title: string;
+    /**
+     * Empty for Google’s events, which are read-only here.
+     */
+    notes: string;
+    date: string;
+    allDay: boolean;
+    startTime?: string | null;
+    endTime?: string | null;
+    /**
+     * Busy, or free time drawn muted.
+     */
+    busy: boolean;
+    /**
+     * Where a Google event opens in Google Calendar; null for a personal one.
+     */
+    url?: string | null;
+    /**
+     * Where to join a Google event’s video meeting (Meet, Zoom, Teams, Webex), from its conference or a join link written in its location or description; null when it has none, and for a personal one.
+     */
+    meetingUrl?: string | null;
+};
+
+export type CreateCalendarEventRequest = {
+    title: string;
+    notes?: string;
+    date: string;
+    allDay: boolean;
+    startTime?: string | null;
+    endTime?: string | null;
+    busy?: boolean;
+};
+
+export type UpdateCalendarEventRequest = {
+    title?: string;
+    notes?: string;
+    date?: string;
+    allDay?: boolean;
+    startTime?: string | null;
+    endTime?: string | null;
+    busy?: boolean;
+};
+
+export type GoogleCalendarConnectionResponseDto = {
+    id: string;
+    accountEmail: string;
+    /**
+     * `revoked` when Google dropped the grant: the account offers Reconnect.
+     */
+    status: 'active' | 'revoked';
+    /**
+     * The account’s colour on the month: the lowest free one when it was connected, never reassigned.
+     */
+    colorIndex: number;
+    /**
+     * When it was first connected.
+     */
+    connectedAt: string;
+};
+
+export type StartGoogleCalendarConnectionRequest = {
+    connectionId?: string;
+};
+
+export type GoogleCalendarConnectStartResponseDto = {
+    /**
+     * Google’s consent page, carrying the single-use state.
+     */
+    url: string;
+    expiresAt: string;
+};
+
+export type ConnectGoogleCalendarRequest = {
+    code: string;
+    state: string;
+};
+
+export type GoogleCalendarEventResponseDto = {
+    /**
+     * Ours a uuid; Google’s its own id, with the day for an all-day event spanning several.
+     */
+    id: string;
+    source: 'personal' | 'google';
+    title: string;
+    /**
+     * Empty for Google’s events, which are read-only here.
+     */
+    notes: string;
+    date: string;
+    allDay: boolean;
+    startTime?: string | null;
+    endTime?: string | null;
+    /**
+     * Busy, or free time drawn muted.
+     */
+    busy: boolean;
+    /**
+     * Where a Google event opens in Google Calendar; null for a personal one.
+     */
+    url?: string | null;
+    /**
+     * Where to join a Google event’s video meeting (Meet, Zoom, Teams, Webex), from its conference or a join link written in its location or description; null when it has none, and for a personal one.
+     */
+    meetingUrl?: string | null;
+    /**
+     * The connection it was read from; the first one read when two accounts share it.
+     */
+    connectionId: string;
+};
+
+export type GoogleCalendarAccountReadResponseDto = {
+    /**
+     * The connection.
+     */
+    id: string;
+    /**
+     * `revoked`: Google dropped the grant, reconnect it. `error`: Google did not answer for it this time.
+     */
+    status: 'ok' | 'revoked' | 'error';
+};
+
+export type GoogleCalendarEventsResponseDto = {
+    events: Array<GoogleCalendarEventResponseDto>;
+    /**
+     * One per connection: one account failing marks only itself.
+     */
+    accounts: Array<GoogleCalendarAccountReadResponseDto>;
+};
+
+export type GmailWatchResponseDto = {
+    /**
+     * `ok`, `unchecked` before any read, `disconnected` when Google dropped the grant, `failing` when the latest read failed, `history_reset` when Gmail no longer kept the history the poll stood on in the last day.
+     */
+    state: 'ok' | 'unchecked' | 'disconnected' | 'failing' | 'history_reset';
+    checkedAt?: string | null;
+    failedAt?: string | null;
+    failure?: 'disconnected' | 'rate_limited' | 'unavailable' | null;
+    /**
+     * The last time the poll had to start again from now; mail from the gap woke nothing.
+     */
+    historyResetAt?: string | null;
+};
+
+export type GmailConnectionResponseDto = {
+    id: string;
+    accountEmail: string;
+    /**
+     * What the person and their bots call the account.
+     */
+    label: string;
+    /**
+     * `revoked` when Google dropped the grant: the account offers Reconnect.
+     */
+    status: 'active' | 'revoked';
+    /**
+     * When it was first connected.
+     */
+    connectedAt: string;
+    watch: GmailWatchResponseDto;
+};
+
+export type StartGmailConnectionRequest = {
+    connectionId?: string;
+};
+
+export type GmailConnectStartResponseDto = {
+    /**
+     * Google’s consent page, carrying the single-use state.
+     */
+    url: string;
+    expiresAt: string;
+};
+
+export type ConnectGmailRequest = {
+    code: string;
+    state: string;
+};
+
+export type UpdateGmailConnectionRequest = {
+    label: string;
+};
+
+export type ScheduledMailResponseDto = {
+    id: string;
+    /**
+     * The account it goes from.
+     */
+    accountEmail: string;
+    /**
+     * To, cc and bcc, as the card showed them.
+     */
+    recipients: Array<string>;
+    subject: string;
+    /**
+     * When it goes.
+     */
+    scheduledFor: string;
+    /**
+     * The bot that scheduled it; null once that bot is deleted.
+     */
+    botId: string | null;
+};
+
+export type WhatsappAccountResponseDto = {
+    id: string;
+    /**
+     * The host whose runner holds the linked device.
+     */
+    hostId: string;
+    /**
+     * What the person and their bots call the number.
+     */
+    label: string;
+    /**
+     * The device as its host last reported it: `pairing` shows a QR code to scan, `connected` is online, `logged_out` and `unlinked` offer Pair again.
+     */
+    status: 'pairing' | 'connecting' | 'connected' | 'logged_out' | 'unlinked';
+    /**
+     * Whether the host’s runner is connected now; nothing moves while it is not.
+     */
+    hostOnline: boolean;
+    /**
+     * The paired number’s JID, once paired.
+     */
+    phone: string | null;
+    /**
+     * The paired account’s own WhatsApp name.
+     */
+    displayName: string | null;
+    /**
+     * While pairing, the QR code’s text, to draw and scan from the phone’s Linked devices.
+     */
+    qr: string | null;
+    qrExpiresAt: string | null;
+    /**
+     * Why the device is logged out or unlinked, in the host’s words.
+     */
+    statusReason: string | null;
+    /**
+     * The caller’s Oppenheimer bot that answers them on this number by default; null while none does. "Name: …" in the chat switches to another of their bots.
+     */
+    answeringBotId: string | null;
+    /**
+     * The owner’s own number, confirmed by the code it received; the only number this one answers. Null until confirmed.
+     */
+    ownerNumber: string | null;
+    /**
+     * The number a code was sent to, waiting for the code to be entered.
+     */
+    ownerPendingNumber: string | null;
+    /**
+     * When the waiting code stops working.
+     */
+    ownerCodeExpiresAt: string | null;
+    /**
+     * When WhatsApp said the owner’s number moved to another phone since they were last confirmed: their messages are held and nothing is sent to them until they confirm it is them (`POST …/owner/trust`). Null while it has not.
+     */
+    ownerMovedAt: string | null;
+    /**
+     * When it was first linked.
+     */
+    linkedAt: string;
+};
+
+export type LinkWhatsappRequest = {
+    hostId: string;
+    label?: string;
+};
+
+export type UpdateWhatsappAccountRequest = {
+    answeringBotId: string | null;
+};
+
+export type RequestWhatsappOwnerRequest = {
+    phone: string;
+};
+
+export type ConfirmWhatsappOwnerRequest = {
+    code: string;
+};
+
+export type WhatsappChatGrantResponseDto = {
+    id: string;
+    /**
+     * The linked number the chat is on.
+     */
+    accountId: string;
+    /**
+     * The chat’s WhatsApp id: a group’s, or a person’s number.
+     */
+    chatId: string;
+    chatKind: 'direct' | 'group';
+    /**
+     * The group’s or person’s name as the number last saw it.
+     */
+    chatName: string | null;
+    /**
+     * The bot that answers in this chat; null for the number’s default bot.
+     */
+    botId: string | null;
+    /**
+     * The bot whose tool allowed the chat, in the owner’s own chat with it; null when allowed in Settings.
+     */
+    grantedByBotId: string | null;
+    grantedAt: string;
+};
+
+export type WhatsappChatRouteResponseDto = {
+    /**
+     * The chat’s WhatsApp id: a group’s, or a person’s number.
+     */
+    chatId: string;
+    chatKind: 'direct' | 'group';
+    /**
+     * The group’s or person’s name as the number last saw it.
+     */
+    chatName: string | null;
+    /**
+     * How many of its messages the number keeps.
+     */
+    messageCount: number;
+    /**
+     * When the number last saw a message in it; null for a chat allowed before any.
+     */
+    lastAt: string | null;
+    /**
+     * Its grant: the chat is answered, by `botId` (null: the number’s default bot). Null when no one answers it.
+     */
+    grant: WhatsappChatGrantResponseDto | null;
+    /**
+     * How an allowed chat stands: `stopped` while the person’s request to stop holds, `unanswered` when the number’s last three messages there went unanswered, else `ok`.
+     */
+    health: 'ok' | 'unanswered' | 'stopped';
+};
+
+export type RouteWhatsappChatsRequest = {
+    chatIds: Array<string>;
+    route: 'none' | 'default' | 'bot';
+    botId?: string;
+};
+
+export type AllowWhatsappChatRequest = {
+    chat: string;
+    botId?: string | null;
+};
+
+export type UpdateWhatsappChatGrantRequest = {
+    botId: string | null;
+};
+
+export type TelegramAccountResponseDto = {
+    id: string;
+    /**
+     * The host whose runner holds the token and polls.
+     */
+    hostId: string;
+    /**
+     * What the person and their bots call it.
+     */
+    label: string;
+    /**
+     * The bot as its host last reported it: `connecting` while the host checks the token or reconnects, `connected` is polling, `revoked` and `unlinked` offer Connect again with a token.
+     */
+    status: 'connecting' | 'connected' | 'revoked' | 'unlinked';
+    /**
+     * Whether the host’s runner is connected now; nothing moves while it is not.
+     */
+    hostOnline: boolean;
+    /**
+     * The Telegram bot’s own user id, once its token was checked.
+     */
+    botId: string | null;
+    /**
+     * The Telegram bot’s `@username`, without the `@`.
+     */
+    username: string | null;
+    /**
+     * The Telegram bot’s name, as @BotFather has it.
+     */
+    displayName: string | null;
+    /**
+     * Why the bot is revoked or unlinked, in the host’s words.
+     */
+    statusReason: string | null;
+    /**
+     * The Oppenheimer bot that answers the owner here; null while none does.
+     */
+    answeringBotId: string | null;
+    /**
+     * Whether the owner’s Telegram account is recorded, by the one-time `start` link.
+     */
+    ownerLinked: boolean;
+    /**
+     * When it was first connected.
+     */
+    linkedAt: string;
+};
+
+export type LinkTelegramRequest = {
+    hostId: string;
+    token: string;
+    label?: string;
+};
+
+export type TelegramOwnerLinkResponseDto = {
+    /**
+     * Opens the bot in Telegram and sends it `/start` with the one-time code.
+     */
+    url: string;
+    /**
+     * When the link stops working: ten minutes after it was made.
+     */
+    expiresAt: string;
+};
+
+export type UpdateTelegramAccountRequest = {
+    answeringBotId: string | null;
+};
+
+export type SlackAccountResponseDto = {
+    id: string;
+    /**
+     * The Oppenheimer bot the app is.
+     */
+    botId: string;
+    /**
+     * `connected` answers; `revoked` is a token Slack refused (the app was uninstalled, or the token rotated), until it is connected again.
+     */
+    status: 'connected' | 'revoked';
+    /**
+     * Why it is revoked, in Slack’s words.
+     */
+    statusReason: string | null;
+    /**
+     * The Slack workspace the app is installed in.
+     */
+    teamId: string;
+    teamName: string;
+    /**
+     * The app’s bot user.
+     */
+    botUserId: string;
+    botName: string;
+    /**
+     * The bot token’s last characters.
+     */
+    tokenHint: string;
+    /**
+     * Whether the owner’s Slack user is recorded, by the one-time `link` code.
+     */
+    ownerLinked: boolean;
+    /**
+     * When it was first connected.
+     */
+    linkedAt: string;
+};
+
+export type SlackAppSetupResponseDto = {
+    /**
+     * The address Slack sends the app’s events to: this bot’s.
+     */
+    eventsUrl: string;
+    /**
+     * Opens Slack’s "Create an app" with the manifest below filled in.
+     */
+    createUrl: string;
+    /**
+     * The app’s manifest, as JSON: its name, scopes and events.
+     */
+    manifest: string;
+};
+
+export type ConnectSlackRequest = {
+    botId: string;
+    botToken: string;
+    signingSecret: string;
+};
+
+export type SlackOwnerLinkResponseDto = {
+    /**
+     * What to send the app in its DM.
+     */
+    message: string;
+    /**
+     * Opens the app’s direct messages in Slack.
+     */
+    url: string;
+    /**
+     * When the code stops working: ten minutes after it was made.
+     */
+    expiresAt: string;
+};
+
+export type PullRequestLaneReasonDto = {
+    code: 'risky_path' | 'large_change' | 'docs_tests_config' | 'small_change' | 'medium_change' | 'files_unread';
+    /**
+     * The risky directory, for `risky_path`.
+     */
+    path?: string;
+    /**
+     * Changed lines, additions and deletions together.
+     */
+    lines?: number;
+    files?: number;
+};
+
+export type PullRequestRowDto = {
+    /**
+     * The installation that reaches the repository; null for one read through your own GitHub tokens.
+     */
+    installationId: string | null;
+    githubRepoId: number;
+    repository: string;
+    number: number;
+    title: string;
+    /**
+     * A GitHub login.
+     */
+    author: string;
+    /**
+     * A session’s when its branch is one a session pushed.
+     */
+    authorKind: 'session' | 'person';
+    headRef: string;
+    /**
+     * The head commit this read saw. A merge that names it is refused once newer commits land; a new push is a new wait in the Inbox.
+     */
+    headSha: string;
+    scope: 'mine' | 'requested' | 'watching';
+    lane: 'deep' | 'medium' | 'quick';
+    laneReason: PullRequestLaneReasonDto;
+    additions: number;
+    deletions: number;
+    /**
+     * `unavailable`: GitHub would not show them, and `checksRefusal` says why.
+     */
+    checks: 'passing' | 'failing' | 'running' | 'none' | 'unavailable';
+    /**
+     * Why `checks` is `unavailable`; null when GitHub showed them.
+     */
+    checksRefusal: 'forbidden' | 'not_found' | 'rate_limited' | 'failed';
+    /**
+     * What GitHub did not give on this read: unread files make the lane size-only, unread reviews leave the review gate pending.
+     */
+    unread: Array<'files' | 'reviews'>;
+    /**
+     * False on a conflict with the base; true while GitHub is still computing it.
+     */
+    mergeable: boolean;
+    /**
+     * What holds it, or null when it can merge.
+     */
+    blocker?: 'draft' | 'conflicts' | 'checks_failing' | 'checks_running' | 'checks_unavailable' | 'changes_requested' | 'behind' | 'approval_required';
+    /**
+     * Seconds since it was opened.
+     */
+    waitingSeconds: number;
+    draft: boolean;
+    htmlUrl: string;
+};
+
+export type PullRequestScopeCountsDto = {
+    /**
+     * Every open pull request, whatever its scope.
+     */
+    all: number;
+    mine: number;
+    requested: number;
+    watching: number;
+};
+
+export type PullRequestLaneCountsDto = {
+    deep: number;
+    medium: number;
+    quick: number;
+};
+
+export type UnreadableRepositoryDto = {
+    /**
+     * `repository`: its pull requests could not be listed; `pull_requests`: some could not be read; the rest: that part of some of them.
+     */
+    what: 'repository' | 'pull_requests' | 'files' | 'checks' | 'reviews';
+    /**
+     * The refusal GitHub gave: no access, gone, wait, or no answer.
+     */
+    refusal: 'forbidden' | 'not_found' | 'rate_limited' | 'failed';
+};
+
+export type PullRequestQueueResponseDto = {
+    /**
+     * Longest wait first.
+     */
+    items: Array<PullRequestRowDto>;
+    scopes: PullRequestScopeCountsDto;
+    /**
+     * Within the scope asked for.
+     */
+    lanes: PullRequestLaneCountsDto;
+    /**
+     * In the scope asked for, nothing holds them.
+     */
+    readyToMerge: number;
+    withConflicts: number;
+    oldestWaitingSeconds?: number | null;
+    /**
+     * The caller’s GitHub login; null until they connect GitHub, and nothing is done in their name.
+     */
+    viewerLogin?: string | null;
+    /**
+     * Watched repositories this read could not fully answer.
+     */
+    unreadable: Array<UnreadableRepositoryDto>;
+    /**
+     * Some rows still have parts nobody has read: the next read fills more. Ask again while this is true.
+     */
+    filling: boolean;
+};
+
+export type AnalyticsFigureDto = {
+    value: number;
+    previous: number;
+};
+
+export type AnalyticsMedianDto = {
+    value?: number | null;
+    previous?: number | null;
+};
+
+export type AnalyticsDayDto = {
+    date: string;
+    created: number;
+    merged: number;
+};
+
+export type AnalyticsLaneDto = {
+    lane: 'deep' | 'medium' | 'quick';
+    value: number;
+    previous: number;
+};
+
+export type AnalyticsWaitingDto = {
+    reason: 'draft' | 'conflicts' | 'checks_failing' | 'checks_running' | 'checks_unavailable' | 'changes_requested' | 'behind' | 'approval_required';
+    /**
+     * Open pull requests held by it now.
+     */
+    value: number;
+    /**
+     * Median hours they have been open.
+     */
+    medianHours?: number | null;
+};
+
+export type PullRequestAnalyticsProjectDto = {
+    /**
+     * The repositories the project holds.
+     */
+    repositories: number;
+    /**
+     * Of those, the ones the caller watches: the only ones counted. Zero answers an empty period.
+     */
+    watched: number;
+};
+
+export type AnalyticsCiCheckDto = {
+    check: string;
+    diagnosed: number;
+    /**
+     * Of those, the ones diagnosed as a flake.
+     */
+    flaky: number;
+};
+
+export type AnalyticsCiRelationDto = {
+    relation: 'this_change' | 'unrelated' | 'unclear';
+    value: number;
+};
+
+export type AnalyticsCiFindingDto = {
+    /**
+     * The installation that reaches the repository; null for one only a token opens.
+     */
+    installationId: string | null;
+    githubRepoId: number;
+    repository: string;
+    number: number;
+    check: string;
+    /**
+     * Why it failed, in a sentence or two.
+     */
+    rootCause: string;
+    flake: 'flake' | 'real' | 'unsure';
+    relation: 'this_change' | 'unrelated' | 'unclear';
+    createdAt: string;
+};
+
+export type AnalyticsCiDto = {
+    /**
+     * Diagnoses first made in the period.
+     */
+    diagnosed: number;
+    /**
+     * Of those, the ones diagnosed as a flake.
+     */
+    flaky: number;
+    /**
+     * Flaky over diagnosed, 0 to 1; null when nothing was diagnosed.
+     */
+    flakyShare?: number | null;
+    /**
+     * The most diagnosed checks first, at most eight.
+     */
+    checks: Array<AnalyticsCiCheckDto>;
+    /**
+     * How many checks were diagnosed in all.
+     */
+    checkCount: number;
+    /**
+     * Whether the change caused them: every relation, zero included.
+     */
+    relations: Array<AnalyticsCiRelationDto>;
+    /**
+     * The newest ten, with their causes.
+     */
+    latest: Array<AnalyticsCiFindingDto>;
+};
+
+export type AnalyticsAgentFunnelDto = {
+    /**
+     * Pull requests a session asked to follow in the period.
+     */
+    followed: number;
+    merged: number;
+    /**
+     * Closed without merging.
+     */
+    closed: number;
+    /**
+     * Not among the closed pull requests read: open, or past what a capped read took (`complete`).
+     */
+    notClosed: number;
+    /**
+     * Merged over followed, 0 to 1; null when no session followed one.
+     */
+    mergedShare?: number | null;
+};
+
+export type AnalyticsReviewSessionDto = {
+    sessionId: string;
+    installationId: string;
+    githubRepoId: number;
+    number: number;
+    /**
+     * As it was when it started.
+     */
+    repository: string;
+    /**
+     * The pull request’s title when it started.
+     */
+    title: string;
+    createdAt: string;
+    /**
+     * Hours to its first stop or close; null while it has neither.
+     */
+    hours?: number | null;
+};
+
+export type AnalyticsReviewSessionsDto = {
+    /**
+     * Review sessions started in the period.
+     */
+    started: number;
+    /**
+     * Of those, the ones that stopped or closed: the ones measured.
+     */
+    finished: number;
+    /**
+     * Still open: counted, never measured.
+     */
+    open: number;
+    /**
+     * In hours.
+     */
+    medianHours?: number | null;
+    /**
+     * In hours.
+     */
+    p75Hours?: number | null;
+    /**
+     * False when more started than one read takes; the figures count the newest.
+     */
+    complete: boolean;
+    /**
+     * The newest ten.
+     */
+    latest: Array<AnalyticsReviewSessionDto>;
+};
+
+export type PullRequestAnalyticsResponseDto = {
+    range: 'today' | 'week' | 'month' | 'quarter';
+    from: string;
+    to: string;
+    created: AnalyticsFigureDto;
+    merged: AnalyticsFigureDto;
+    /**
+     * Pull requests the caller reviewed.
+     */
+    reviewedByYou: AnalyticsFigureDto;
+    /**
+     * Opened to first review by someone else, in hours.
+     */
+    waitForReview: AnalyticsMedianDto;
+    /**
+     * Same, for pull requests sessions opened.
+     */
+    waitForReviewAgents: AnalyticsMedianDto;
+    /**
+     * Same, for pull requests people opened.
+     */
+    waitForReviewPeople: AnalyticsMedianDto;
+    /**
+     * Opened to merged, in hours.
+     */
+    timeToMerge: AnalyticsMedianDto;
+    days: Array<AnalyticsDayDto>;
+    /**
+     * What one entry of `days` covers: a day, or — over a quarter — the week it starts, as the artboard draws it.
+     */
+    bucket: 'day' | 'week';
+    /**
+     * Merged pull requests by lane.
+     */
+    lanes: Array<AnalyticsLaneDto>;
+    /**
+     * What holds the open pull requests now.
+     */
+    waiting: Array<AnalyticsWaitingDto>;
+    /**
+     * False when more pull requests closed in the window than one read takes in full; the figures then count the most recently closed.
+     */
+    complete: boolean;
+    unreadable: Array<UnreadableRepositoryDto>;
+    /**
+     * Set when `projectId` narrowed the read; null for every watched repository.
+     */
+    project?: PullRequestAnalyticsProjectDto | null;
+    ci: AnalyticsCiDto;
+    agentFunnel: AnalyticsAgentFunnelDto;
+    reviewSessions: AnalyticsReviewSessionsDto;
+};
+
+export type WatchedRepositoryDto = {
+    /**
+     * The installation that reaches the repository; null for one read through your own GitHub tokens.
+     */
+    installationId: string | null;
+    githubRepoId: number;
+    fullName: string;
+    private: boolean;
+    /**
+     * Not watched until the caller switches it on.
+     */
+    watching: boolean;
+};
+
+export type ReviewSessionDto = {
+    sessionId: string;
+    /**
+     * The installation that reaches the repository.
+     */
+    installationId: string;
+    githubRepoId: number;
+    number: number;
+    /**
+     * As it was when the session started.
+     */
+    repository: string;
+    /**
+     * The pull request’s title when the session started.
+     */
+    title: string;
+    headRef: string;
+    hostId: string;
+    /**
+     * The session’s stored lifecycle.
+     */
+    state: 'starting' | 'open' | 'failed';
+    createdAt: string;
+};
+
+export type SetRepositoryWatchRequest = {
+    watching: boolean;
+};
+
+export type PullRequestFailingCheckDto = {
+    /**
+     * The check run’s name, or the commit status’s context.
+     */
+    name: string;
+    /**
+     * Where its log or details are.
+     */
+    url: string | null;
+    /**
+     * Its one-line result.
+     */
+    title: string | null;
+    /**
+     * The start of its summary.
+     */
+    summary: string | null;
+};
+
+export type PullRequestChecksDto = {
+    state: 'passing' | 'failing' | 'running' | 'none' | 'unavailable';
+    total: number;
+    passed: number;
+    failed: number;
+    pending: number;
+    /**
+     * The checks that failed on the head; empty when none did or they were not read.
+     */
+    failing: Array<PullRequestFailingCheckDto>;
+};
+
+export type CiFindingResponseDto = {
+    id: string;
+    /**
+     * The check, as GitHub names it.
+     */
+    check: string;
+    /**
+     * The head commit it failed on.
+     */
+    headSha: string;
+    /**
+     * Why it failed.
+     */
+    rootCause: string;
+    /**
+     * `this_change`: the pull request caused it; `unrelated`: it fails without it.
+     */
+    relation: 'this_change' | 'unrelated' | 'unclear';
+    flake: 'flake' | 'real' | 'unsure';
+    action: 'fix_here' | 'rerun' | 'fix_elsewhere' | 'ask';
+    /**
+     * The action in words.
+     */
+    next: string;
+    confidence: 'high' | 'medium' | 'low';
+    /**
+     * What it rests on: log lines, files, runs.
+     */
+    evidence: Array<string>;
+    /**
+     * The bot that recorded it; null when a person did, or the bot is gone.
+     */
+    recordedByBotId: string | null;
+    updatedAt: string;
+};
+
+export type PullRequestGateDto = {
+    id: 'checks' | 'conflicts' | 'merge';
+    state: 'done' | 'failed' | 'pending';
+};
+
+export type PullRequestReviewerDto = {
+    login: string;
+    state: 'approved' | 'changes_requested' | 'commented' | 'requested';
+};
+
+export type PullRequestDetailResponseDto = {
+    /**
+     * The installation that reaches the repository; null for one read through your own GitHub tokens.
+     */
+    installationId: string | null;
+    githubRepoId: number;
+    repository: string;
+    number: number;
+    title: string;
+    /**
+     * A GitHub login.
+     */
+    author: string;
+    /**
+     * A session’s when its branch is one a session pushed.
+     */
+    authorKind: 'session' | 'person';
+    headRef: string;
+    /**
+     * The head commit this read saw. A merge that names it is refused once newer commits land; a new push is a new wait in the Inbox.
+     */
+    headSha: string;
+    scope: 'mine' | 'requested' | 'watching';
+    lane: 'deep' | 'medium' | 'quick';
+    laneReason: PullRequestLaneReasonDto;
+    additions: number;
+    deletions: number;
+    /**
+     * `unavailable`: GitHub would not show them, and `checksRefusal` says why.
+     */
+    checks: 'passing' | 'failing' | 'running' | 'none' | 'unavailable';
+    /**
+     * Why `checks` is `unavailable`; null when GitHub showed them.
+     */
+    checksRefusal: 'forbidden' | 'not_found' | 'rate_limited' | 'failed';
+    /**
+     * What GitHub did not give on this read: unread files make the lane size-only, unread reviews leave the review gate pending.
+     */
+    unread: Array<'files' | 'reviews'>;
+    /**
+     * False on a conflict with the base; true while GitHub is still computing it.
+     */
+    mergeable: boolean;
+    /**
+     * What holds it, or null when it can merge.
+     */
+    blocker?: 'draft' | 'conflicts' | 'checks_failing' | 'checks_running' | 'checks_unavailable' | 'changes_requested' | 'behind' | 'approval_required';
+    /**
+     * Seconds since it was opened.
+     */
+    waitingSeconds: number;
+    draft: boolean;
+    htmlUrl: string;
+    /**
+     * The description, as written (Markdown).
+     */
+    body: string;
+    baseRef: string;
+    /**
+     * Whether the head branch is in another repository (a fork), which a session cannot check out yet.
+     */
+    fromFork: boolean;
+    state: 'open' | 'merged' | 'closed';
+    changedFiles: number;
+    /**
+     * The top-level directories it touches, most files first.
+     */
+    folders: Array<string>;
+    checkCounts: PullRequestChecksDto;
+    /**
+     * What the failing checks on the head came to, one per check that was looked into; empty when none was.
+     */
+    ciFindings: Array<CiFindingResponseDto>;
+    gates: Array<PullRequestGateDto>;
+    reviewers: Array<PullRequestReviewerDto>;
+    viewerLogin?: string | null;
+};
+
+export type PullRequestFileDto = {
+    path: string;
+    previousPath?: string | null;
+    status: string;
+    additions: number;
+    deletions: number;
+    /**
+     * The unified diff; null for a binary file or one GitHub will not show.
+     */
+    patch?: string | null;
+};
+
+export type PullRequestBriefImageDto = {
+    /**
+     * The picture’s `https` address, as the description wrote it.
+     */
+    url: string;
+    /**
+     * Its alternative text; empty when the author gave none.
+     */
+    alt: string;
+};
+
+export type PullRequestBriefResponseDto = {
+    /**
+     * The head commit the brief was written for.
+     */
+    headSha: string;
+    /**
+     * `model`: written by the deployment’s language model from the description and the diff. `description`: taken from the author’s own description, when no model is configured or it did not answer.
+     */
+    source: 'model' | 'description';
+    /**
+     * One sentence: what the pull request changes.
+     */
+    headline: string;
+    points: Array<string>;
+    /**
+     * The riskiest part, or where to start reading; null when nothing stands out.
+     */
+    lookFirst: string | null;
+    /**
+     * The pictures in the description, in the order written.
+     */
+    images: Array<PullRequestBriefImageDto>;
+};
+
+export type PullRequestCommentDto = {
+    id: number;
+    path: string;
+    line?: number | null;
+    side: 'LEFT' | 'RIGHT';
+    body: string;
+    author: string;
+    /**
+     * Whether the author is the repository’s owner, a member or a collaborator (false: anyone else); null when GitHub did not say.
+     */
+    authorIsInsider?: boolean | null;
+    createdAt: string;
+};
+
+export type PullRequestActivityItemDto = {
+    id: string;
+    kind: 'comment' | 'commit' | 'review' | 'event';
+    /**
+     * A GitHub login; a commit’s author name.
+     */
+    author: string;
+    /**
+     * For a comment or a review: whether its author is the repository’s owner, a member or a collaborator (false: anyone else); null when GitHub did not say or for a commit or event.
+     */
+    authorIsInsider?: boolean | null;
+    at: string;
+    /**
+     * Markdown, or a commit message.
+     */
+    body?: string | null;
+    state?: 'approved' | 'changes_requested' | 'commented' | 'dismissed';
+    sha?: string | null;
+    event?: 'review_requested' | 'merged' | 'closed' | 'reopened' | 'ready_for_review' | 'convert_to_draft' | 'head_ref_force_pushed';
+    subject?: string | null;
+};
+
+export type SubmitPullRequestReviewRequest = {
+    verdict: 'comment' | 'approve' | 'approve_and_merge' | 'request_changes';
+    body?: string;
+    comments?: Array<{
+        path: string;
+        line: number;
+        side?: 'LEFT' | 'RIGHT';
+        body: string;
+    }>;
+};
+
+export type ReviewSubmittedResponseDto = {
+    /**
+     * Merged now; false for a comment, a change request, an approval alone, or an approve-and-merge GitHub would not merge yet.
+     */
+    merged: boolean;
+    /**
+     * Approve and merge only: GitHub will merge it once its required checks pass. False when the repository does not allow auto-merge, so it waits.
+     */
+    autoMerge: boolean;
+};
+
+export type AddPullRequestCommentRequest = {
+    path: string;
+    line: number;
+    side?: 'LEFT' | 'RIGHT';
+    body: string;
+};
+
+export type MergePullRequestRequest = {
+    method?: 'squash' | 'merge' | 'rebase';
+};
+
+export type StartReviewSessionRequest = {
+    hostId: string;
+};
+
+export type ReviewSessionStartedResponseDto = {
+    sessionId: string;
+    /**
+     * What the control plane could not do just now: `host_offline` when the session waits for its host.
+     */
+    hints: Array<string>;
 };
 
 export type VoiceTranscriptionResponseDto = {
@@ -5713,7 +7646,7 @@ export type VoiceStatusResponseDto = {
 export type VoiceSettingsAvailableDto = {
     transcription: Array<'chatgpt' | 'openai' | 'groq' | 'elevenlabs' | 'speech_key'>;
     synthesis: Array<'openai' | 'elevenlabs' | 'speech_key'>;
-    polish: Array<'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai'>;
+    polish: Array<'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini'>;
 };
 
 export type VoiceSettingsResponseDto = {
@@ -5722,7 +7655,7 @@ export type VoiceSettingsResponseDto = {
     synthesisProvider: 'openai' | 'elevenlabs' | 'speech_key';
     synthesisModel: string | null;
     synthesisVoice: string | null;
-    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'off';
+    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'off';
     polishModel: string | null;
     available: VoiceSettingsAvailableDto;
 };
@@ -5733,7 +7666,7 @@ export type UpdateVoiceSettingsRequest = {
     synthesisProvider: 'openai' | 'elevenlabs' | 'speech_key' | null;
     synthesisModel: string | null;
     synthesisVoice: string | null;
-    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'off' | null;
+    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'off' | null;
     polishModel: string | null;
 };
 
@@ -5854,6 +7787,10 @@ export type CapabilitiesResponseDto = {
      * The page a visual's HTML runs in, on an origin of its own under the preview domain; the console frames it. `null` when no preview domain is configured.
      */
     visual_frame_url: string | null;
+    /**
+     * How many minutes a live session sits quiet before the Inbox lists it as unattended (`SESSION_UNATTENDED_AFTER_MINUTES`, 10 by default).
+     */
+    session_unattended_after_minutes: number;
 };
 
 export type DependencyStatusDto = {
@@ -5944,6 +7881,58 @@ export type UpdateUserSettingsResponses = {
 };
 
 export type UpdateUserSettingsResponse = UpdateUserSettingsResponses[keyof UpdateUserSettingsResponses];
+
+export type SetClaudeRemoteControlData = {
+    body: SetClaudeRemoteControlRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/profile/claude-remote-control';
+};
+
+export type SetClaudeRemoteControlErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type SetClaudeRemoteControlError = SetClaudeRemoteControlErrors[keyof SetClaudeRemoteControlErrors];
+
+export type SetClaudeRemoteControlResponses = {
+    200: UserSettingsResponseDto;
+};
+
+export type SetClaudeRemoteControlResponse = SetClaudeRemoteControlResponses[keyof SetClaudeRemoteControlResponses];
+
+export type SetAttentionIdleData = {
+    body: SetAttentionIdleRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/profile/attention-idle';
+};
+
+export type SetAttentionIdleErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type SetAttentionIdleError = SetAttentionIdleErrors[keyof SetAttentionIdleErrors];
+
+export type SetAttentionIdleResponses = {
+    200: UserSettingsResponseDto;
+};
+
+export type SetAttentionIdleResponse = SetAttentionIdleResponses[keyof SetAttentionIdleResponses];
 
 export type DeleteAvatarData = {
     body?: never;
@@ -6660,7 +8649,7 @@ export type CreateApiTokenErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * TOKEN_002 / TOKEN_008 — Requested scopes exceed the caller’s own permissions, or the caller is not a member of a requested organization
+     * TOKEN_010 / TOKEN_002 / TOKEN_008 — The caller’s email address is not verified, requested scopes exceed the caller’s own permissions, or the caller is not a member of a requested organization
      *
      * FLAG_003 — The "api_token_creation" feature is switched off for the caller
      */
@@ -8260,7 +10249,7 @@ export type ConnectInstallationErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * GITHUB_004 — GitHub does not list that installation for the authorizing account
+     * GITHUB_004 — The authorizing account is not the installation’s account or an owner of its organization, or GitHub does not list the installation for it
      */
     403: ProblemDetailsDto;
     /**
@@ -8838,7 +10827,7 @@ export type MintPairingTokenErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     * TOKEN_010 — The caller’s email address is not verified
      */
     403: ProblemDetailsDto;
     /**
@@ -10654,7 +12643,7 @@ export type CreateSessionErrors = {
     /**
      * SESSIONS_017 — The host’s runner takes no images
      *
-     * SESSIONS_011 / SESSIONS_025 / SESSIONS_048 — The host's runner predates the agent, folder sessions or cloud teleports
+     * SESSIONS_011 / SESSIONS_025 / SESSIONS_048 — The host's runner predates the agent or a launch option it asks for
      *
      * SESSIONS_006 — That project is archived
      */
@@ -11382,6 +13371,126 @@ export type AppendCloudTranscriptResponses = {
 
 export type AppendCloudTranscriptResponse = AppendCloudTranscriptResponses[keyof AppendCloudTranscriptResponses];
 
+export type RecordCloudEventsData = {
+    body: RecordCloudEventsRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sessions/cloud-events';
+};
+
+export type RecordCloudEventsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * SESSIONS_054 — The session with that id is not a Claude Code cloud session
+     */
+    409: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
+};
+
+export type RecordCloudEventsError = RecordCloudEventsErrors[keyof RecordCloudEventsErrors];
+
+export type RecordCloudEventsResponses = {
+    200: RecordedCloudEventsResponseDto;
+};
+
+export type RecordCloudEventsResponse = RecordCloudEventsResponses[keyof RecordCloudEventsResponses];
+
+export type ClaimCloudRepliesData = {
+    body: ClaimCloudRepliesRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sessions/cloud-replies/claim';
+};
+
+export type ClaimCloudRepliesErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
+};
+
+export type ClaimCloudRepliesError = ClaimCloudRepliesErrors[keyof ClaimCloudRepliesErrors];
+
+export type ClaimCloudRepliesResponses = {
+    200: ClaimedCloudRepliesResponseDto;
+};
+
+export type ClaimCloudRepliesResponse = ClaimCloudRepliesResponses[keyof ClaimCloudRepliesResponses];
+
+export type ReleaseCloudReplyData = {
+    body: ReleaseCloudReplyRequest;
+    path: {
+        replyId: string;
+    };
+    query?: never;
+    url: '/api/v1/sessions/cloud-replies/{replyId}/release';
+};
+
+export type ReleaseCloudReplyErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type ReleaseCloudReplyError = ReleaseCloudReplyErrors[keyof ReleaseCloudReplyErrors];
+
+export type ReleaseCloudReplyResponses = {
+    200: ReleasedCloudReplyResponseDto;
+};
+
+export type ReleaseCloudReplyResponse = ReleaseCloudReplyResponses[keyof ReleaseCloudReplyResponses];
+
+export type ConfirmCloudReplyData = {
+    body?: never;
+    path: {
+        replyId: string;
+    };
+    query?: never;
+    url: '/api/v1/sessions/cloud-replies/{replyId}/delivered';
+};
+
+export type ConfirmCloudReplyErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type ConfirmCloudReplyError = ConfirmCloudReplyErrors[keyof ConfirmCloudReplyErrors];
+
+export type ConfirmCloudReplyResponses = {
+    200: ConfirmedCloudReplyResponseDto;
+};
+
+export type ConfirmCloudReplyResponse = ConfirmCloudReplyResponses[keyof ConfirmCloudReplyResponses];
+
 export type CollectCloudReplyData = {
     body: TakeCloudReplyRequest;
     path?: never;
@@ -11469,7 +13578,7 @@ export type FindCloudChatData = {
          */
         limit?: number;
         /**
-         * The number of the first line to read: a read’s `next`, or 0
+         * The number of the first line to read: a read’s `next`; absent, the copy’s first line (`start`)
          */
         from?: number;
     };
@@ -11813,6 +13922,74 @@ export type RenameSessionResponses = {
 
 export type RenameSessionResponse = RenameSessionResponses[keyof RenameSessionResponses];
 
+export type SetSessionMuteData = {
+    body: SetSessionMuteRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/sessions/{id}/mute';
+};
+
+export type SetSessionMuteErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * SESSIONS_001 — Session not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type SetSessionMuteError = SetSessionMuteErrors[keyof SetSessionMuteErrors];
+
+export type SetSessionMuteResponses = {
+    200: SessionResponseDto;
+};
+
+export type SetSessionMuteResponse = SetSessionMuteResponses[keyof SetSessionMuteResponses];
+
+export type RecordSessionAttentionData = {
+    body: RecordSessionAttentionRequest;
+    path: {
+        id: string;
+        spanId: string;
+    };
+    query?: never;
+    url: '/api/v1/sessions/{id}/attention/{spanId}';
+};
+
+export type RecordSessionAttentionErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * SESSIONS_001 — Session not found, or the span is another person’s
+     */
+    404: ProblemDetailsDto;
+};
+
+export type RecordSessionAttentionError = RecordSessionAttentionErrors[keyof RecordSessionAttentionErrors];
+
+export type RecordSessionAttentionResponses = {
+    /**
+     * Recorded
+     */
+    204: void;
+};
+
+export type RecordSessionAttentionResponse = RecordSessionAttentionResponses[keyof RecordSessionAttentionResponses];
+
 export type SetSessionVisibilityData = {
     body: SetSessionVisibilityRequest;
     path: {
@@ -11967,6 +14144,102 @@ export type FindHostFoldersResponses = {
 };
 
 export type FindHostFoldersResponse = FindHostFoldersResponses[keyof FindHostFoldersResponses];
+
+export type FindHostPreferencesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/hosts/{id}/preferences';
+};
+
+export type FindHostPreferencesErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SESSIONS_062 — Runner too old
+     */
+    409: ProblemDetailsDto;
+    /**
+     * SESSIONS_064 — The host refused
+     */
+    422: ProblemDetailsDto;
+    /**
+     * SESSIONS_061 — The host is offline
+     */
+    503: ProblemDetailsDto;
+    /**
+     * SESSIONS_063 — No answer in time
+     */
+    504: ProblemDetailsDto;
+};
+
+export type FindHostPreferencesError = FindHostPreferencesErrors[keyof FindHostPreferencesErrors];
+
+export type FindHostPreferencesResponses = {
+    200: HostPreferencesResponseDto;
+};
+
+export type FindHostPreferencesResponse = FindHostPreferencesResponses[keyof FindHostPreferencesResponses];
+
+export type UpdateHostPreferencesData = {
+    body: UpdateHostPreferencesRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/hosts/{id}/preferences';
+};
+
+export type UpdateHostPreferencesErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SESSIONS_062 — Runner too old
+     */
+    409: ProblemDetailsDto;
+    /**
+     * SESSIONS_064 — The host refused
+     */
+    422: ProblemDetailsDto;
+    /**
+     * SESSIONS_061 — The host is offline
+     */
+    503: ProblemDetailsDto;
+    /**
+     * SESSIONS_063 — No answer in time
+     */
+    504: ProblemDetailsDto;
+};
+
+export type UpdateHostPreferencesError = UpdateHostPreferencesErrors[keyof UpdateHostPreferencesErrors];
+
+export type UpdateHostPreferencesResponses = {
+    200: HostPreferencesResponseDto;
+};
+
+export type UpdateHostPreferencesResponse = UpdateHostPreferencesResponses[keyof UpdateHostPreferencesResponses];
 
 export type SearchHostFoldersData = {
     body?: never;
@@ -12157,6 +14430,53 @@ export type OpenSessionWindowResponses = {
 
 export type OpenSessionWindowResponse = OpenSessionWindowResponses[keyof OpenSessionWindowResponses];
 
+export type FindSessionChangesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * What to compare with; `base` when absent
+         */
+        scope?: 'base' | 'uncommitted';
+    };
+    url: '/api/v1/sessions/{id}/changes';
+};
+
+export type FindSessionChangesErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     *
+     * SESSIONS_001 — Session not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SESSIONS_005 — That session is closed
+     */
+    409: ProblemDetailsDto;
+    /**
+     * SESSIONS_031 — No answer in time
+     */
+    504: ProblemDetailsDto;
+};
+
+export type FindSessionChangesError = FindSessionChangesErrors[keyof FindSessionChangesErrors];
+
+export type FindSessionChangesResponses = {
+    200: SessionChangesResponseDto;
+};
+
+export type FindSessionChangesResponse = FindSessionChangesResponses[keyof FindSessionChangesResponses];
+
 export type CloseSessionWindowData = {
     body?: never;
     path: {
@@ -12218,3882 +14538,6 @@ export type CloseSessionWindowResponses = {
 };
 
 export type CloseSessionWindowResponse = CloseSessionWindowResponses[keyof CloseSessionWindowResponses];
-
-export type FindCloudAgentStatusData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/cloud-agents/status';
-};
-
-export type FindCloudAgentStatusErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindCloudAgentStatusError = FindCloudAgentStatusErrors[keyof FindCloudAgentStatusErrors];
-
-export type FindCloudAgentStatusResponses = {
-    200: CloudAgentStatusResponseDto;
-};
-
-export type FindCloudAgentStatusResponse = FindCloudAgentStatusResponses[keyof FindCloudAgentStatusResponses];
-
-export type RemoveCloudAgentCredentialData = {
-    body?: never;
-    path: {
-        provider: 'cursor';
-    };
-    query?: never;
-    url: '/api/v1/cloud-agents/providers/{provider}/credential';
-};
-
-export type RemoveCloudAgentCredentialErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * CLOUD_AGENTS_011 — No such provider
-     */
-    404: ProblemDetailsDto;
-};
-
-export type RemoveCloudAgentCredentialError = RemoveCloudAgentCredentialErrors[keyof RemoveCloudAgentCredentialErrors];
-
-export type RemoveCloudAgentCredentialResponses = {
-    204: void;
-};
-
-export type RemoveCloudAgentCredentialResponse = RemoveCloudAgentCredentialResponses[keyof RemoveCloudAgentCredentialResponses];
-
-export type PutCloudAgentCredentialData = {
-    body: PutCloudAgentCredentialRequest;
-    path: {
-        provider: 'cursor';
-    };
-    query?: never;
-    url: '/api/v1/cloud-agents/providers/{provider}/credential';
-};
-
-export type PutCloudAgentCredentialErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * CLOUD_AGENTS_011 — No such provider
-     */
-    404: ProblemDetailsDto;
-    /**
-     * CLOUD_AGENTS_005 — The vendor refused the key
-     */
-    422: ProblemDetailsDto;
-    /**
-     * CLOUD_AGENTS_007 — The vendor's rate limit was reached; try again after Retry-After
-     */
-    429: ProblemDetailsDto;
-    /**
-     * CLOUD_AGENTS_006 — The vendor did not answer
-     */
-    502: ProblemDetailsDto;
-    /**
-     * CLOUD_AGENTS_003 — Cloud agents are not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type PutCloudAgentCredentialError = PutCloudAgentCredentialErrors[keyof PutCloudAgentCredentialErrors];
-
-export type PutCloudAgentCredentialResponses = {
-    200: CloudAgentStatusResponseDto;
-};
-
-export type PutCloudAgentCredentialResponse = PutCloudAgentCredentialResponses[keyof PutCloudAgentCredentialResponses];
-
-export type FindCloudAgentModelsData = {
-    body?: never;
-    path: {
-        provider: 'cursor';
-    };
-    query?: never;
-    url: '/api/v1/cloud-agents/providers/{provider}/models';
-};
-
-export type FindCloudAgentModelsErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * CLOUD_AGENTS_011 — No such provider
-     */
-    404: ProblemDetailsDto;
-    /**
-     * CLOUD_AGENTS_004 — The caller has no key stored for that provider
-     */
-    409: ProblemDetailsDto;
-    /**
-     * CLOUD_AGENTS_005 / CLOUD_AGENTS_010 — The provider refused the stored key, or the request as asked
-     */
-    422: ProblemDetailsDto;
-    /**
-     * CLOUD_AGENTS_007 — The provider's rate limit was reached; try again after Retry-After
-     */
-    429: ProblemDetailsDto;
-    /**
-     * CLOUD_AGENTS_006 — The provider did not answer
-     */
-    502: ProblemDetailsDto;
-};
-
-export type FindCloudAgentModelsError = FindCloudAgentModelsErrors[keyof FindCloudAgentModelsErrors];
-
-export type FindCloudAgentModelsResponses = {
-    200: Array<CloudAgentModelResponseDto>;
-};
-
-export type FindCloudAgentModelsResponse = FindCloudAgentModelsResponses[keyof FindCloudAgentModelsResponses];
-
-export type FindCloudAgentRepositoriesData = {
-    body?: never;
-    path: {
-        provider: 'cursor';
-    };
-    query?: never;
-    url: '/api/v1/cloud-agents/providers/{provider}/repositories';
-};
-
-export type FindCloudAgentRepositoriesErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * CLOUD_AGENTS_011 — No such provider
-     */
-    404: ProblemDetailsDto;
-    /**
-     * CLOUD_AGENTS_004 — The caller has no key stored for that provider
-     */
-    409: ProblemDetailsDto;
-    /**
-     * CLOUD_AGENTS_005 / CLOUD_AGENTS_010 — The provider refused the stored key, or the request as asked
-     */
-    422: ProblemDetailsDto;
-    /**
-     * CLOUD_AGENTS_007 — The provider's rate limit was reached; try again after Retry-After
-     */
-    429: ProblemDetailsDto;
-    /**
-     * CLOUD_AGENTS_006 — The provider did not answer
-     */
-    502: ProblemDetailsDto;
-};
-
-export type FindCloudAgentRepositoriesError = FindCloudAgentRepositoriesErrors[keyof FindCloudAgentRepositoriesErrors];
-
-export type FindCloudAgentRepositoriesResponses = {
-    200: Array<CloudAgentRepositoryResponseDto>;
-};
-
-export type FindCloudAgentRepositoriesResponse = FindCloudAgentRepositoriesResponses[keyof FindCloudAgentRepositoriesResponses];
-
-export type FindAutomationsData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * One project’s automations
-         */
-        projectId?: string;
-    };
-    url: '/api/v1/automations';
-};
-
-export type FindAutomationsErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindAutomationsError = FindAutomationsErrors[keyof FindAutomationsErrors];
-
-export type FindAutomationsResponses = {
-    200: Array<AutomationResponseDto>;
-};
-
-export type FindAutomationsResponse = FindAutomationsResponses[keyof FindAutomationsResponses];
-
-export type CreateAutomationData = {
-    body: CreateAutomationRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/automations';
-};
-
-export type CreateAutomationErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * HOSTS_001 — Host not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * AUTOMATIONS_006 — A trigger would never fire
-     *
-     * AUTOMATIONS_005 — That agent cannot run an automation
-     *
-     * AUTOMATIONS_007 — That project cannot hold automations
-     */
-    422: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     */
-    429: ProblemDetailsDto;
-};
-
-export type CreateAutomationError = CreateAutomationErrors[keyof CreateAutomationErrors];
-
-export type CreateAutomationResponses = {
-    201: AutomationResponseDto;
-};
-
-export type CreateAutomationResponse = CreateAutomationResponses[keyof CreateAutomationResponses];
-
-export type FindRoutinesData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/automations/routines';
-};
-
-export type FindRoutinesErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindRoutinesError = FindRoutinesErrors[keyof FindRoutinesErrors];
-
-export type FindRoutinesResponses = {
-    200: Array<BotRoutineResponseDto>;
-};
-
-export type FindRoutinesResponse = FindRoutinesResponses[keyof FindRoutinesResponses];
-
-export type PreviewTriggerData = {
-    body: PreviewTriggerRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/automations/trigger-preview';
-};
-
-export type PreviewTriggerErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type PreviewTriggerError = PreviewTriggerErrors[keyof PreviewTriggerErrors];
-
-export type PreviewTriggerResponses = {
-    200: TriggerPreviewResponseDto;
-};
-
-export type PreviewTriggerResponse = PreviewTriggerResponses[keyof PreviewTriggerResponses];
-
-export type DeleteAutomationData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/automations/{id}';
-};
-
-export type DeleteAutomationErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * AUTOMATIONS_001 — Automation not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type DeleteAutomationError = DeleteAutomationErrors[keyof DeleteAutomationErrors];
-
-export type DeleteAutomationResponses = {
-    204: void;
-};
-
-export type DeleteAutomationResponse = DeleteAutomationResponses[keyof DeleteAutomationResponses];
-
-export type FindAutomationData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/automations/{id}';
-};
-
-export type FindAutomationErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * AUTOMATIONS_001 — Automation not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type FindAutomationError = FindAutomationErrors[keyof FindAutomationErrors];
-
-export type FindAutomationResponses = {
-    200: AutomationResponseDto;
-};
-
-export type FindAutomationResponse = FindAutomationResponses[keyof FindAutomationResponses];
-
-export type UpdateAutomationData = {
-    body: UpdateAutomationRequest;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/automations/{id}';
-};
-
-export type UpdateAutomationErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * AUTOMATIONS_001 — Automation not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * AUTOMATIONS_003 — The automation was changed by someone else
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     */
-    429: ProblemDetailsDto;
-};
-
-export type UpdateAutomationError = UpdateAutomationErrors[keyof UpdateAutomationErrors];
-
-export type UpdateAutomationResponses = {
-    200: AutomationResponseDto;
-};
-
-export type UpdateAutomationResponse = UpdateAutomationResponses[keyof UpdateAutomationResponses];
-
-export type PauseAutomationData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/automations/{id}/pause';
-};
-
-export type PauseAutomationErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * AUTOMATIONS_001 — Automation not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type PauseAutomationError = PauseAutomationErrors[keyof PauseAutomationErrors];
-
-export type PauseAutomationResponses = {
-    200: AutomationResponseDto;
-};
-
-export type PauseAutomationResponse = PauseAutomationResponses[keyof PauseAutomationResponses];
-
-export type ResumeAutomationData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/automations/{id}/resume';
-};
-
-export type ResumeAutomationErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * AUTOMATIONS_001 — Automation not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type ResumeAutomationError = ResumeAutomationErrors[keyof ResumeAutomationErrors];
-
-export type ResumeAutomationResponses = {
-    200: AutomationResponseDto;
-};
-
-export type ResumeAutomationResponse = ResumeAutomationResponses[keyof ResumeAutomationResponses];
-
-export type DuplicateAutomationData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/automations/{id}/duplicate';
-};
-
-export type DuplicateAutomationErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * AUTOMATIONS_001 — Automation not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type DuplicateAutomationError = DuplicateAutomationErrors[keyof DuplicateAutomationErrors];
-
-export type DuplicateAutomationResponses = {
-    201: AutomationResponseDto;
-};
-
-export type DuplicateAutomationResponse = DuplicateAutomationResponses[keyof DuplicateAutomationResponses];
-
-export type RunAutomationData = {
-    body?: never;
-    headers?: {
-        /**
-         * A retried Run now is the same run.
-         */
-        'Idempotency-Key'?: string;
-    };
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/automations/{id}/run';
-};
-
-export type RunAutomationErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * AUTOMATIONS_001 — Automation not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type RunAutomationError = RunAutomationErrors[keyof RunAutomationErrors];
-
-export type RunAutomationResponses = {
-    201: AutomationRunResponseDto;
-};
-
-export type RunAutomationResponse = RunAutomationResponses[keyof RunAutomationResponses];
-
-export type FindAutomationRunsData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * Default 10
-         */
-        limit?: number;
-        /**
-         * From 1
-         */
-        page?: number;
-        /**
-         * Default `30d`
-         */
-        window?: '24h' | '7d' | '30d';
-        /**
-         * Comma-separated, any of queued, running, completed, failed, cancelled, skipped, expired. Default: every status but skipped and expired
-         */
-        status?: string;
-        /**
-         * One project’s runs
-         */
-        projectId?: string;
-        /**
-         * One automation’s runs
-         */
-        automationId?: string;
-    };
-    url: '/api/v1/automation-runs';
-};
-
-export type FindAutomationRunsErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindAutomationRunsError = FindAutomationRunsErrors[keyof FindAutomationRunsErrors];
-
-export type FindAutomationRunsResponses = {
-    200: AutomationRunPageResponseDto;
-};
-
-export type FindAutomationRunsResponse = FindAutomationRunsResponses[keyof FindAutomationRunsResponses];
-
-export type FindRunHistoryData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * The viewer’s IANA zone, whose midnights split the days. Default `UTC`
-         */
-        timezone?: string;
-        /**
-         * Default 30
-         */
-        days?: number;
-        /**
-         * One project’s runs
-         */
-        projectId?: string;
-        /**
-         * One automation’s runs
-         */
-        automationId?: string;
-    };
-    url: '/api/v1/automation-runs/history';
-};
-
-export type FindRunHistoryErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindRunHistoryError = FindRunHistoryErrors[keyof FindRunHistoryErrors];
-
-export type FindRunHistoryResponses = {
-    200: RunHistoryResponseDto;
-};
-
-export type FindRunHistoryResponse = FindRunHistoryResponses[keyof FindRunHistoryResponses];
-
-export type FindAutomationRunData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/automation-runs/{id}';
-};
-
-export type FindAutomationRunErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * AUTOMATIONS_008 — Run not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type FindAutomationRunError = FindAutomationRunErrors[keyof FindAutomationRunErrors];
-
-export type FindAutomationRunResponses = {
-    200: AutomationRunResponseDto;
-};
-
-export type FindAutomationRunResponse = FindAutomationRunResponses[keyof FindAutomationRunResponses];
-
-export type FindAutomationSettingsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/automation-settings';
-};
-
-export type FindAutomationSettingsErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindAutomationSettingsError = FindAutomationSettingsErrors[keyof FindAutomationSettingsErrors];
-
-export type FindAutomationSettingsResponses = {
-    200: AutomationSettingsResponseDto;
-};
-
-export type FindAutomationSettingsResponse = FindAutomationSettingsResponses[keyof FindAutomationSettingsResponses];
-
-export type UpdateAutomationSettingsData = {
-    body: UpdateAutomationSettingsRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/automation-settings';
-};
-
-export type UpdateAutomationSettingsErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type UpdateAutomationSettingsError = UpdateAutomationSettingsErrors[keyof UpdateAutomationSettingsErrors];
-
-export type UpdateAutomationSettingsResponses = {
-    200: AutomationSettingsResponseDto;
-};
-
-export type UpdateAutomationSettingsResponse = UpdateAutomationSettingsResponses[keyof UpdateAutomationSettingsResponses];
-
-export type FindBotRoutinesData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}/routines';
-};
-
-export type FindBotRoutinesErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindBotRoutinesError = FindBotRoutinesErrors[keyof FindBotRoutinesErrors];
-
-export type FindBotRoutinesResponses = {
-    200: Array<BotRoutineResponseDto>;
-};
-
-export type FindBotRoutinesResponse = FindBotRoutinesResponses[keyof FindBotRoutinesResponses];
-
-export type DeleteBotRoutineData = {
-    body?: never;
-    path: {
-        id: string;
-        routineId: string;
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}/routines/{routineId}';
-};
-
-export type DeleteBotRoutineErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * AUTOMATIONS_001 — Routine not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type DeleteBotRoutineError = DeleteBotRoutineErrors[keyof DeleteBotRoutineErrors];
-
-export type DeleteBotRoutineResponses = {
-    204: void;
-};
-
-export type DeleteBotRoutineResponse = DeleteBotRoutineResponses[keyof DeleteBotRoutineResponses];
-
-export type UpdateBotRoutineData = {
-    body: UpdateBotRoutineRequest;
-    path: {
-        id: string;
-        routineId: string;
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}/routines/{routineId}';
-};
-
-export type UpdateBotRoutineErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * AUTOMATIONS_001 — Routine not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * AUTOMATIONS_003 — The routine changed meanwhile
-     */
-    409: ProblemDetailsDto;
-};
-
-export type UpdateBotRoutineError = UpdateBotRoutineErrors[keyof UpdateBotRoutineErrors];
-
-export type UpdateBotRoutineResponses = {
-    204: void;
-};
-
-export type UpdateBotRoutineResponse = UpdateBotRoutineResponses[keyof UpdateBotRoutineResponses];
-
-export type RunBotRoutineData = {
-    body?: never;
-    headers?: {
-        /**
-         * A retried Run now is the same run.
-         */
-        'Idempotency-Key'?: string;
-    };
-    path: {
-        id: string;
-        routineId: string;
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}/routines/{routineId}/run';
-};
-
-export type RunBotRoutineErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * AUTOMATIONS_001 — Routine not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type RunBotRoutineError = RunBotRoutineErrors[keyof RunBotRoutineErrors];
-
-export type RunBotRoutineResponses = {
-    202: unknown;
-};
-
-export type RevokeRoutineWebhookData = {
-    body?: never;
-    path: {
-        id: string;
-        routineId: string;
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}/routines/{routineId}/webhook';
-};
-
-export type RevokeRoutineWebhookErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * AUTOMATIONS_001 — Routine not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type RevokeRoutineWebhookError = RevokeRoutineWebhookErrors[keyof RevokeRoutineWebhookErrors];
-
-export type RevokeRoutineWebhookResponses = {
-    204: void;
-};
-
-export type RevokeRoutineWebhookResponse = RevokeRoutineWebhookResponses[keyof RevokeRoutineWebhookResponses];
-
-export type IssueRoutineWebhookData = {
-    body: IssueRoutineWebhookRequest;
-    path: {
-        id: string;
-        routineId: string;
-    };
-    query?: never;
-    url: '/api/v1/bots/{id}/routines/{routineId}/webhook';
-};
-
-export type IssueRoutineWebhookErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * AUTOMATIONS_001 — Routine not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * AUTOMATIONS_014 — The routine has no webhook trigger
-     */
-    422: ProblemDetailsDto;
-    /**
-     * AUTOMATIONS_015 — Signing is not configured
-     */
-    503: ProblemDetailsDto;
-};
-
-export type IssueRoutineWebhookError = IssueRoutineWebhookErrors[keyof IssueRoutineWebhookErrors];
-
-export type IssueRoutineWebhookResponses = {
-    201: IssuedRoutineWebhookResponseDto;
-};
-
-export type IssueRoutineWebhookResponse = IssueRoutineWebhookResponses[keyof IssueRoutineWebhookResponses];
-
-export type ReceiveRoutineWebhookData = {
-    body?: never;
-    headers?: {
-        /**
-         * A retried POST with the same key is the same run.
-         */
-        'Idempotency-Key'?: string;
-        'x-oppenheimer-signature'?: string;
-    };
-    path: {
-        /**
-         * The token the Routines tab issued, `owh_…`.
-         */
-        token: string;
-    };
-    query?: never;
-    url: '/api/v1/routine-webhooks/{token}';
-};
-
-export type ReceiveRoutineWebhookErrors = {
-    /**
-     * AUTOMATIONS_011 — Bad signature
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTOMATIONS_010 — No such webhook
-     */
-    404: ProblemDetailsDto;
-    /**
-     * AUTOMATIONS_013 — Routine paused
-     */
-    409: ProblemDetailsDto;
-    /**
-     * AUTOMATIONS_012 — Body too large
-     */
-    413: ProblemDetailsDto;
-};
-
-export type ReceiveRoutineWebhookError = ReceiveRoutineWebhookErrors[keyof ReceiveRoutineWebhookErrors];
-
-export type ReceiveRoutineWebhookResponses = {
-    202: RoutineWebhookReceivedResponseDto;
-};
-
-export type ReceiveRoutineWebhookResponse = ReceiveRoutineWebhookResponses[keyof ReceiveRoutineWebhookResponses];
-
-export type StreamWorkspaceEventsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/events';
-};
-
-export type StreamWorkspaceEventsErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * FLAG_003 — The "workspace_event_stream" feature is switched off for the caller
-     */
-    403: ProblemDetailsDto;
-};
-
-export type StreamWorkspaceEventsError = StreamWorkspaceEventsErrors[keyof StreamWorkspaceEventsErrors];
-
-export type StreamWorkspaceEventsResponses = {
-    /**
-     * The event stream
-     */
-    200: unknown;
-};
-
-export type FindTasksData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * Due on or before this day.
-         */
-        dueTo?: string;
-        /**
-         * Due on or after this day.
-         */
-        dueFrom?: string;
-        /**
-         * Only the tasks this session is on.
-         */
-        sessionId?: string;
-        /**
-         * Only this milestone’s tasks.
-         */
-        milestoneId?: string;
-        /**
-         * Only this project’s tasks.
-         */
-        projectId?: string;
-    };
-    url: '/api/v1/tasks';
-};
-
-export type FindTasksErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindTasksError = FindTasksErrors[keyof FindTasksErrors];
-
-export type FindTasksResponses = {
-    200: Array<TaskResponseDto>;
-};
-
-export type FindTasksResponse = FindTasksResponses[keyof FindTasksResponses];
-
-export type CreateTaskData = {
-    body: CreateTaskRequest;
-    headers?: {
-        /**
-         * Up to 128 characters. A retried request with the same key answers the row the first one made.
-         */
-        'Idempotency-Key'?: string;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v1/tasks';
-};
-
-export type CreateTaskErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * TASKS_002 — Milestone not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * TASKS_007 — Milestone of another project
-     *
-     * TASKS_004 — Project archived or missing
-     */
-    409: ProblemDetailsDto;
-};
-
-export type CreateTaskError = CreateTaskErrors[keyof CreateTaskErrors];
-
-export type CreateTaskResponses = {
-    201: TaskResponseDto;
-};
-
-export type CreateTaskResponse = CreateTaskResponses[keyof CreateTaskResponses];
-
-export type DeleteTaskData = {
-    body?: never;
-    headers?: {
-        /**
-         * The version you read; the delete is refused (`TASKS_008`) when it is no longer current.
-         */
-        'If-Match'?: string;
-    };
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/tasks/{id}';
-};
-
-export type DeleteTaskErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * TASKS_001 — Task not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * TASKS_008 — Changed since it was read
-     */
-    409: ProblemDetailsDto;
-};
-
-export type DeleteTaskError = DeleteTaskErrors[keyof DeleteTaskErrors];
-
-export type DeleteTaskResponses = {
-    204: void;
-};
-
-export type DeleteTaskResponse = DeleteTaskResponses[keyof DeleteTaskResponses];
-
-export type FindTaskData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/tasks/{id}';
-};
-
-export type FindTaskErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * TASKS_001 — Task not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type FindTaskError = FindTaskErrors[keyof FindTaskErrors];
-
-export type FindTaskResponses = {
-    200: TaskResponseDto;
-};
-
-export type FindTaskResponse = FindTaskResponses[keyof FindTaskResponses];
-
-export type UpdateTaskData = {
-    body: UpdateTaskRequest;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/tasks/{id}';
-};
-
-export type UpdateTaskErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * TASKS_002 — Milestone not found
-     *
-     * TASKS_001 — Task not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * TASKS_008 — Changed since it was read
-     *
-     * TASKS_007 — Milestone of another project
-     *
-     * TASKS_004 — Project archived or missing
-     */
-    409: ProblemDetailsDto;
-};
-
-export type UpdateTaskError = UpdateTaskErrors[keyof UpdateTaskErrors];
-
-export type UpdateTaskResponses = {
-    200: TaskResponseDto;
-};
-
-export type UpdateTaskResponse = UpdateTaskResponses[keyof UpdateTaskResponses];
-
-export type TriageTaskData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/tasks/{id}/triage';
-};
-
-export type TriageTaskErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * TASKS_001 — Task not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type TriageTaskError = TriageTaskErrors[keyof TriageTaskErrors];
-
-export type TriageTaskResponses = {
-    200: TaskResponseDto;
-};
-
-export type TriageTaskResponse = TriageTaskResponses[keyof TriageTaskResponses];
-
-export type MoveTaskData = {
-    body: MoveTaskRequest;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/tasks/{id}/move';
-};
-
-export type MoveTaskErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * TASKS_001 — Task not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * TASKS_008 — Changed since it was read
-     *
-     * TASKS_006 — Stale position
-     */
-    409: ProblemDetailsDto;
-};
-
-export type MoveTaskError = MoveTaskErrors[keyof MoveTaskErrors];
-
-export type MoveTaskResponses = {
-    200: TaskResponseDto;
-};
-
-export type MoveTaskResponse = MoveTaskResponses[keyof MoveTaskResponses];
-
-export type StartTaskSessionData = {
-    body: StartTaskSessionRequest;
-    headers?: {
-        /**
-         * A retry with the same key returns the session already started.
-         */
-        'Idempotency-Key'?: string;
-    };
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/tasks/{id}/sessions';
-};
-
-export type StartTaskSessionErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * HOSTS_001 — Host not found
-     *
-     * TASKS_001 — Task not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * SESSIONS_006 — Project archived
-     */
-    409: ProblemDetailsDto;
-    /**
-     * RATE_001 — Rate limit reached
-     */
-    429: ProblemDetailsDto;
-};
-
-export type StartTaskSessionError = StartTaskSessionErrors[keyof StartTaskSessionErrors];
-
-export type StartTaskSessionResponses = {
-    201: StartTaskSessionResponseDto;
-};
-
-export type StartTaskSessionResponse = StartTaskSessionResponses[keyof StartTaskSessionResponses];
-
-export type StartTaskCloudSessionData = {
-    body: StartTaskCloudSessionRequest;
-    headers?: {
-        /**
-         * A retry with the same key returns the session already started.
-         */
-        'Idempotency-Key'?: string;
-    };
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/tasks/{id}/sessions/cloud';
-};
-
-export type StartTaskCloudSessionErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * TASKS_001 / GITHUB_010 — Task not found, or a repository its GitHub installation does not cover
-     */
-    404: ProblemDetailsDto;
-    /**
-     * SESSIONS_006 / CLOUD_AGENTS_004 — Project archived, or no key stored for that provider
-     */
-    409: ProblemDetailsDto;
-    /**
-     * CLOUD_AGENTS_005 / CLOUD_AGENTS_010 — The provider refused the stored key, or the launch as asked
-     */
-    422: ProblemDetailsDto;
-    /**
-     * RATE_001 / CLOUD_AGENTS_007 — Rate limit
-     */
-    429: ProblemDetailsDto;
-    /**
-     * CLOUD_AGENTS_006 — No answer
-     */
-    502: ProblemDetailsDto;
-};
-
-export type StartTaskCloudSessionError = StartTaskCloudSessionErrors[keyof StartTaskCloudSessionErrors];
-
-export type StartTaskCloudSessionResponses = {
-    201: StartTaskSessionResponseDto;
-};
-
-export type StartTaskCloudSessionResponse = StartTaskCloudSessionResponses[keyof StartTaskCloudSessionResponses];
-
-export type UnlinkTaskSessionData = {
-    body?: never;
-    path: {
-        id: string;
-        sessionId: string;
-    };
-    query?: never;
-    url: '/api/v1/tasks/{id}/sessions/{sessionId}';
-};
-
-export type UnlinkTaskSessionErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * TASKS_001 — Task not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type UnlinkTaskSessionError = UnlinkTaskSessionErrors[keyof UnlinkTaskSessionErrors];
-
-export type UnlinkTaskSessionResponses = {
-    200: TaskResponseDto;
-};
-
-export type UnlinkTaskSessionResponse = UnlinkTaskSessionResponses[keyof UnlinkTaskSessionResponses];
-
-export type LinkTaskSessionData = {
-    body: LinkTaskSessionRequest;
-    path: {
-        id: string;
-        sessionId: string;
-    };
-    query?: never;
-    url: '/api/v1/tasks/{id}/sessions/{sessionId}';
-};
-
-export type LinkTaskSessionErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * TASKS_005 — Session not found
-     *
-     * TASKS_001 — Task not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type LinkTaskSessionError = LinkTaskSessionErrors[keyof LinkTaskSessionErrors];
-
-export type LinkTaskSessionResponses = {
-    200: TaskResponseDto;
-};
-
-export type LinkTaskSessionResponse = LinkTaskSessionResponses[keyof LinkTaskSessionResponses];
-
-export type FindMilestonesData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * Only this project’s milestones.
-         */
-        projectId?: string;
-    };
-    url: '/api/v1/milestones';
-};
-
-export type FindMilestonesErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindMilestonesError = FindMilestonesErrors[keyof FindMilestonesErrors];
-
-export type FindMilestonesResponses = {
-    200: Array<MilestoneResponseDto>;
-};
-
-export type FindMilestonesResponse = FindMilestonesResponses[keyof FindMilestonesResponses];
-
-export type CreateMilestoneData = {
-    body: CreateMilestoneRequest;
-    headers?: {
-        /**
-         * Up to 128 characters. A retried request with the same key answers the row the first one made.
-         */
-        'Idempotency-Key'?: string;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v1/milestones';
-};
-
-export type CreateMilestoneErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * TASKS_004 — Project archived or missing
-     */
-    409: ProblemDetailsDto;
-};
-
-export type CreateMilestoneError = CreateMilestoneErrors[keyof CreateMilestoneErrors];
-
-export type CreateMilestoneResponses = {
-    201: MilestoneResponseDto;
-};
-
-export type CreateMilestoneResponse = CreateMilestoneResponses[keyof CreateMilestoneResponses];
-
-export type DeleteMilestoneData = {
-    body?: never;
-    headers?: {
-        /**
-         * The version you read; the delete is refused (`TASKS_008`) when it is no longer current.
-         */
-        'If-Match'?: string;
-    };
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/milestones/{id}';
-};
-
-export type DeleteMilestoneErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * TASKS_002 — Milestone not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * TASKS_008 — Changed since it was read
-     */
-    409: ProblemDetailsDto;
-};
-
-export type DeleteMilestoneError = DeleteMilestoneErrors[keyof DeleteMilestoneErrors];
-
-export type DeleteMilestoneResponses = {
-    204: void;
-};
-
-export type DeleteMilestoneResponse = DeleteMilestoneResponses[keyof DeleteMilestoneResponses];
-
-export type UpdateMilestoneData = {
-    body: UpdateMilestoneRequest;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/milestones/{id}';
-};
-
-export type UpdateMilestoneErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * TASKS_002 — Milestone not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * TASKS_008 — Changed since it was read
-     *
-     * TASKS_004 — Project archived or missing
-     */
-    409: ProblemDetailsDto;
-};
-
-export type UpdateMilestoneError = UpdateMilestoneErrors[keyof UpdateMilestoneErrors];
-
-export type UpdateMilestoneResponses = {
-    200: MilestoneResponseDto;
-};
-
-export type UpdateMilestoneResponse = UpdateMilestoneResponses[keyof UpdateMilestoneResponses];
-
-export type FindPlanStatsData = {
-    body?: never;
-    path?: never;
-    query: {
-        compare?: 'true' | 'false';
-        projectId?: string;
-        timeZone: string;
-        to: string;
-        from: string;
-    };
-    url: '/api/v1/plan/stats';
-};
-
-export type FindPlanStatsErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindPlanStatsError = FindPlanStatsErrors[keyof FindPlanStatsErrors];
-
-export type FindPlanStatsResponses = {
-    200: PlanStatsResponseDto;
-};
-
-export type FindPlanStatsResponse = FindPlanStatsResponses[keyof FindPlanStatsResponses];
-
-export type FindCalendarEventsData = {
-    body?: never;
-    path?: never;
-    query: {
-        /**
-         * The last day, included.
-         */
-        to: string;
-        /**
-         * The first day.
-         */
-        from: string;
-    };
-    url: '/api/v1/calendar/events';
-};
-
-export type FindCalendarEventsErrors = {
-    /**
-     * CALENDAR_003 — Range too wide
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindCalendarEventsError = FindCalendarEventsErrors[keyof FindCalendarEventsErrors];
-
-export type FindCalendarEventsResponses = {
-    200: Array<CalendarEventResponseDto>;
-};
-
-export type FindCalendarEventsResponse = FindCalendarEventsResponses[keyof FindCalendarEventsResponses];
-
-export type CreateCalendarEventData = {
-    body: CreateCalendarEventRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/calendar/events';
-};
-
-export type CreateCalendarEventErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type CreateCalendarEventError = CreateCalendarEventErrors[keyof CreateCalendarEventErrors];
-
-export type CreateCalendarEventResponses = {
-    201: CalendarEventResponseDto;
-};
-
-export type CreateCalendarEventResponse = CreateCalendarEventResponses[keyof CreateCalendarEventResponses];
-
-export type DeleteCalendarEventData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/calendar/events/{id}';
-};
-
-export type DeleteCalendarEventErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * CALENDAR_001 — Event not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type DeleteCalendarEventError = DeleteCalendarEventErrors[keyof DeleteCalendarEventErrors];
-
-export type DeleteCalendarEventResponses = {
-    204: void;
-};
-
-export type DeleteCalendarEventResponse = DeleteCalendarEventResponses[keyof DeleteCalendarEventResponses];
-
-export type UpdateCalendarEventData = {
-    body: UpdateCalendarEventRequest;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/calendar/events/{id}';
-};
-
-export type UpdateCalendarEventErrors = {
-    /**
-     * CALENDAR_009 — Times do not fit the day
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * CALENDAR_001 — Event not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type UpdateCalendarEventError = UpdateCalendarEventErrors[keyof UpdateCalendarEventErrors];
-
-export type UpdateCalendarEventResponses = {
-    200: CalendarEventResponseDto;
-};
-
-export type UpdateCalendarEventResponse = UpdateCalendarEventResponses[keyof UpdateCalendarEventResponses];
-
-export type FindGoogleCalendarConnectionsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/calendar/google/connections';
-};
-
-export type FindGoogleCalendarConnectionsErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindGoogleCalendarConnectionsError = FindGoogleCalendarConnectionsErrors[keyof FindGoogleCalendarConnectionsErrors];
-
-export type FindGoogleCalendarConnectionsResponses = {
-    200: Array<GoogleCalendarConnectionResponseDto>;
-};
-
-export type FindGoogleCalendarConnectionsResponse = FindGoogleCalendarConnectionsResponses[keyof FindGoogleCalendarConnectionsResponses];
-
-export type StartGoogleCalendarConnectionData = {
-    body: StartGoogleCalendarConnectionRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/calendar/google/connections';
-};
-
-export type StartGoogleCalendarConnectionErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * CALENDAR_011 / CALENDAR_007 — Five accounts already connected, or no such connection of the caller’s to reconnect
-     */
-    409: ProblemDetailsDto;
-    /**
-     * CALENDAR_004 — Not configured
-     */
-    503: ProblemDetailsDto;
-};
-
-export type StartGoogleCalendarConnectionError = StartGoogleCalendarConnectionErrors[keyof StartGoogleCalendarConnectionErrors];
-
-export type StartGoogleCalendarConnectionResponses = {
-    200: GoogleCalendarConnectStartResponseDto;
-};
-
-export type StartGoogleCalendarConnectionResponse = StartGoogleCalendarConnectionResponses[keyof StartGoogleCalendarConnectionResponses];
-
-export type ConnectGoogleCalendarData = {
-    body: ConnectGoogleCalendarRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/calendar/google/connection';
-};
-
-export type ConnectGoogleCalendarErrors = {
-    /**
-     * CALENDAR_006 — Google refused
-     *
-     * CALENDAR_005 — State rejected
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * CALENDAR_011 — Five accounts already connected
-     */
-    409: ProblemDetailsDto;
-    /**
-     * CALENDAR_010 — Google Calendar's rate limit was reached; try again after Retry-After
-     */
-    429: ProblemDetailsDto;
-    /**
-     * CALENDAR_004 — Not configured
-     */
-    503: ProblemDetailsDto;
-};
-
-export type ConnectGoogleCalendarError = ConnectGoogleCalendarErrors[keyof ConnectGoogleCalendarErrors];
-
-export type ConnectGoogleCalendarResponses = {
-    201: GoogleCalendarConnectionResponseDto;
-};
-
-export type ConnectGoogleCalendarResponse = ConnectGoogleCalendarResponses[keyof ConnectGoogleCalendarResponses];
-
-export type RemoveGoogleCalendarConnectionData = {
-    body?: never;
-    path: {
-        /**
-         * The connection.
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/calendar/google/connections/{id}';
-};
-
-export type RemoveGoogleCalendarConnectionErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type RemoveGoogleCalendarConnectionError = RemoveGoogleCalendarConnectionErrors[keyof RemoveGoogleCalendarConnectionErrors];
-
-export type RemoveGoogleCalendarConnectionResponses = {
-    204: void;
-};
-
-export type RemoveGoogleCalendarConnectionResponse = RemoveGoogleCalendarConnectionResponses[keyof RemoveGoogleCalendarConnectionResponses];
-
-export type FindGoogleCalendarEventsData = {
-    body?: never;
-    path?: never;
-    query: {
-        /**
-         * The IANA zone to read Google’s times in.
-         */
-        timeZone: string;
-        /**
-         * The last day, included.
-         */
-        to: string;
-        /**
-         * The first day.
-         */
-        from: string;
-    };
-    url: '/api/v1/calendar/google/events';
-};
-
-export type FindGoogleCalendarEventsErrors = {
-    /**
-     * CALENDAR_003 — Range too wide
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * CALENDAR_010 — Google Calendar's rate limit stopped every account; try again after Retry-After
-     */
-    429: ProblemDetailsDto;
-    /**
-     * CALENDAR_004 — Not configured
-     */
-    503: ProblemDetailsDto;
-};
-
-export type FindGoogleCalendarEventsError = FindGoogleCalendarEventsErrors[keyof FindGoogleCalendarEventsErrors];
-
-export type FindGoogleCalendarEventsResponses = {
-    200: GoogleCalendarEventsResponseDto;
-};
-
-export type FindGoogleCalendarEventsResponse = FindGoogleCalendarEventsResponses[keyof FindGoogleCalendarEventsResponses];
-
-export type FindGmailConnectionsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/mail/gmail/connections';
-};
-
-export type FindGmailConnectionsErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindGmailConnectionsError = FindGmailConnectionsErrors[keyof FindGmailConnectionsErrors];
-
-export type FindGmailConnectionsResponses = {
-    200: Array<GmailConnectionResponseDto>;
-};
-
-export type FindGmailConnectionsResponse = FindGmailConnectionsResponses[keyof FindGmailConnectionsResponses];
-
-export type StartGmailConnectionData = {
-    body: StartGmailConnectionRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/mail/gmail/connections';
-};
-
-export type StartGmailConnectionErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * MAIL_003 / MAIL_001 — Five accounts already connected, or no such connection of the caller’s to reconnect
-     */
-    409: ProblemDetailsDto;
-    /**
-     * MAIL_004 — Not configured
-     */
-    503: ProblemDetailsDto;
-};
-
-export type StartGmailConnectionError = StartGmailConnectionErrors[keyof StartGmailConnectionErrors];
-
-export type StartGmailConnectionResponses = {
-    200: GmailConnectStartResponseDto;
-};
-
-export type StartGmailConnectionResponse = StartGmailConnectionResponses[keyof StartGmailConnectionResponses];
-
-export type ConnectGmailData = {
-    body: ConnectGmailRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/mail/gmail/connection';
-};
-
-export type ConnectGmailErrors = {
-    /**
-     * MAIL_006 — Google refused
-     *
-     * MAIL_005 — State rejected
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * MAIL_003 — Five accounts already connected
-     */
-    409: ProblemDetailsDto;
-    /**
-     * MAIL_008 — Gmail's rate limit was reached; try again after Retry-After
-     */
-    429: ProblemDetailsDto;
-    /**
-     * MAIL_004 — Not configured
-     */
-    503: ProblemDetailsDto;
-};
-
-export type ConnectGmailError = ConnectGmailErrors[keyof ConnectGmailErrors];
-
-export type ConnectGmailResponses = {
-    201: GmailConnectionResponseDto;
-};
-
-export type ConnectGmailResponse = ConnectGmailResponses[keyof ConnectGmailResponses];
-
-export type RemoveGmailConnectionData = {
-    body?: never;
-    path: {
-        /**
-         * The connection.
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/mail/gmail/connections/{id}';
-};
-
-export type RemoveGmailConnectionErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type RemoveGmailConnectionError = RemoveGmailConnectionErrors[keyof RemoveGmailConnectionErrors];
-
-export type RemoveGmailConnectionResponses = {
-    204: void;
-};
-
-export type RemoveGmailConnectionResponse = RemoveGmailConnectionResponses[keyof RemoveGmailConnectionResponses];
-
-export type UpdateGmailConnectionData = {
-    body: UpdateGmailConnectionRequest;
-    path: {
-        /**
-         * The connection.
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/mail/gmail/connections/{id}';
-};
-
-export type UpdateGmailConnectionErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * MAIL_001 — No such connection of the caller’s
-     */
-    409: ProblemDetailsDto;
-};
-
-export type UpdateGmailConnectionError = UpdateGmailConnectionErrors[keyof UpdateGmailConnectionErrors];
-
-export type UpdateGmailConnectionResponses = {
-    200: GmailConnectionResponseDto;
-};
-
-export type UpdateGmailConnectionResponse = UpdateGmailConnectionResponses[keyof UpdateGmailConnectionResponses];
-
-export type FindScheduledMailData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/mail/scheduled';
-};
-
-export type FindScheduledMailErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindScheduledMailError = FindScheduledMailErrors[keyof FindScheduledMailErrors];
-
-export type FindScheduledMailResponses = {
-    200: Array<ScheduledMailResponseDto>;
-};
-
-export type FindScheduledMailResponse = FindScheduledMailResponses[keyof FindScheduledMailResponses];
-
-export type CancelScheduledMailData = {
-    body?: never;
-    path: {
-        /**
-         * The scheduled send.
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/mail/scheduled/{id}/cancel';
-};
-
-export type CancelScheduledMailErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * MAIL_017 — Not waiting any more
-     */
-    404: ProblemDetailsDto;
-};
-
-export type CancelScheduledMailError = CancelScheduledMailErrors[keyof CancelScheduledMailErrors];
-
-export type CancelScheduledMailResponses = {
-    204: void;
-};
-
-export type CancelScheduledMailResponse = CancelScheduledMailResponses[keyof CancelScheduledMailResponses];
-
-export type FindWhatsappAccountsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/whatsapp/accounts';
-};
-
-export type FindWhatsappAccountsErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindWhatsappAccountsError = FindWhatsappAccountsErrors[keyof FindWhatsappAccountsErrors];
-
-export type FindWhatsappAccountsResponses = {
-    200: Array<WhatsappAccountResponseDto>;
-};
-
-export type FindWhatsappAccountsResponse = FindWhatsappAccountsResponses[keyof FindWhatsappAccountsResponses];
-
-export type LinkWhatsappData = {
-    body: LinkWhatsappRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/whatsapp/accounts';
-};
-
-export type LinkWhatsappErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * HOSTS_001 — No such host of the caller’s
-     */
-    404: ProblemDetailsDto;
-    /**
-     * WHATSAPP_003 — As many numbers as one person links
-     *
-     * WHATSAPP_006 — Another person’s number is on that host
-     *
-     * WHATSAPP_005 — The host’s runner holds no WhatsApp
-     *
-     * WHATSAPP_004 — The host is offline
-     */
-    409: ProblemDetailsDto;
-};
-
-export type LinkWhatsappError = LinkWhatsappErrors[keyof LinkWhatsappErrors];
-
-export type LinkWhatsappResponses = {
-    201: WhatsappAccountResponseDto;
-};
-
-export type LinkWhatsappResponse = LinkWhatsappResponses[keyof LinkWhatsappResponses];
-
-export type RemoveWhatsappAccountData = {
-    body?: never;
-    path: {
-        /**
-         * The linked number.
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/whatsapp/accounts/{id}';
-};
-
-export type RemoveWhatsappAccountErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type RemoveWhatsappAccountError = RemoveWhatsappAccountErrors[keyof RemoveWhatsappAccountErrors];
-
-export type RemoveWhatsappAccountResponses = {
-    204: void;
-};
-
-export type RemoveWhatsappAccountResponse = RemoveWhatsappAccountResponses[keyof RemoveWhatsappAccountResponses];
-
-export type UpdateWhatsappAccountData = {
-    body: UpdateWhatsappAccountRequest;
-    path: {
-        /**
-         * The linked number.
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/whatsapp/accounts/{id}';
-};
-
-export type UpdateWhatsappAccountErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_001 — No such bot of the caller’s
-     *
-     * WHATSAPP_001 — No such linked number
-     */
-    404: ProblemDetailsDto;
-};
-
-export type UpdateWhatsappAccountError = UpdateWhatsappAccountErrors[keyof UpdateWhatsappAccountErrors];
-
-export type UpdateWhatsappAccountResponses = {
-    200: WhatsappAccountResponseDto;
-};
-
-export type UpdateWhatsappAccountResponse = UpdateWhatsappAccountResponses[keyof UpdateWhatsappAccountResponses];
-
-export type RequestWhatsappOwnerData = {
-    body: RequestWhatsappOwnerRequest;
-    path: {
-        /**
-         * The linked number.
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/whatsapp/accounts/{id}/owner';
-};
-
-export type RequestWhatsappOwnerErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * WHATSAPP_001 — No such linked number
-     */
-    404: ProblemDetailsDto;
-    /**
-     * WHATSAPP_004 / WHATSAPP_005 / WHATSAPP_007 — The host, older or offline, or the number, not connected, cannot send the code
-     */
-    409: ProblemDetailsDto;
-    /**
-     * WHATSAPP_013 — Not a phone number, or the linked number itself
-     */
-    422: ProblemDetailsDto;
-    /**
-     * WHATSAPP_009 — The host’s send budget is spent
-     */
-    429: ProblemDetailsDto;
-    /**
-     * WHATSAPP_008 — WhatsApp did not take the code
-     */
-    502: ProblemDetailsDto;
-};
-
-export type RequestWhatsappOwnerError = RequestWhatsappOwnerErrors[keyof RequestWhatsappOwnerErrors];
-
-export type RequestWhatsappOwnerResponses = {
-    202: WhatsappAccountResponseDto;
-};
-
-export type RequestWhatsappOwnerResponse = RequestWhatsappOwnerResponses[keyof RequestWhatsappOwnerResponses];
-
-export type ConfirmWhatsappOwnerData = {
-    body: ConfirmWhatsappOwnerRequest;
-    path: {
-        /**
-         * The linked number.
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/whatsapp/accounts/{id}/owner/confirm';
-};
-
-export type ConfirmWhatsappOwnerErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * WHATSAPP_001 — No such linked number
-     */
-    404: ProblemDetailsDto;
-    /**
-     * WHATSAPP_012 — No number is waiting for its code
-     */
-    409: ProblemDetailsDto;
-    /**
-     * WHATSAPP_011 — The code is wrong or has expired
-     */
-    422: ProblemDetailsDto;
-    /**
-     * WHATSAPP_014 — Too many wrong codes: ask for a new one
-     */
-    429: ProblemDetailsDto;
-};
-
-export type ConfirmWhatsappOwnerError = ConfirmWhatsappOwnerErrors[keyof ConfirmWhatsappOwnerErrors];
-
-export type ConfirmWhatsappOwnerResponses = {
-    200: WhatsappAccountResponseDto;
-};
-
-export type ConfirmWhatsappOwnerResponse = ConfirmWhatsappOwnerResponses[keyof ConfirmWhatsappOwnerResponses];
-
-export type FindWhatsappChatGrantsData = {
-    body?: never;
-    path: {
-        /**
-         * The linked number.
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/whatsapp/accounts/{id}/grants';
-};
-
-export type FindWhatsappChatGrantsErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * WHATSAPP_001 — No such linked number
-     */
-    404: ProblemDetailsDto;
-};
-
-export type FindWhatsappChatGrantsError = FindWhatsappChatGrantsErrors[keyof FindWhatsappChatGrantsErrors];
-
-export type FindWhatsappChatGrantsResponses = {
-    200: Array<WhatsappChatGrantResponseDto>;
-};
-
-export type FindWhatsappChatGrantsResponse = FindWhatsappChatGrantsResponses[keyof FindWhatsappChatGrantsResponses];
-
-export type AllowWhatsappChatData = {
-    body: AllowWhatsappChatRequest;
-    path: {
-        /**
-         * The linked number.
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/whatsapp/accounts/{id}/grants';
-};
-
-export type AllowWhatsappChatErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_001 — No such bot of the caller’s
-     *
-     * WHATSAPP_010 — No such chat
-     *
-     * WHATSAPP_001 — No such linked number
-     */
-    404: ProblemDetailsDto;
-    /**
-     * WHATSAPP_018 — Too many allowed chats
-     *
-     * WHATSAPP_015 — The owner’s number is not confirmed
-     */
-    409: ProblemDetailsDto;
-    /**
-     * WHATSAPP_017 — The owner’s own chat, or the number itself
-     */
-    422: ProblemDetailsDto;
-};
-
-export type AllowWhatsappChatError = AllowWhatsappChatErrors[keyof AllowWhatsappChatErrors];
-
-export type AllowWhatsappChatResponses = {
-    201: WhatsappChatGrantResponseDto;
-};
-
-export type AllowWhatsappChatResponse = AllowWhatsappChatResponses[keyof AllowWhatsappChatResponses];
-
-export type FindWhatsappChatRoutesData = {
-    body?: never;
-    path: {
-        /**
-         * The linked number.
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/whatsapp/accounts/{id}/chats';
-};
-
-export type FindWhatsappChatRoutesErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * WHATSAPP_001 — No such linked number
-     */
-    404: ProblemDetailsDto;
-};
-
-export type FindWhatsappChatRoutesError = FindWhatsappChatRoutesErrors[keyof FindWhatsappChatRoutesErrors];
-
-export type FindWhatsappChatRoutesResponses = {
-    200: Array<WhatsappChatRouteResponseDto>;
-};
-
-export type FindWhatsappChatRoutesResponse = FindWhatsappChatRoutesResponses[keyof FindWhatsappChatRoutesResponses];
-
-export type RouteWhatsappChatsData = {
-    body: RouteWhatsappChatsRequest;
-    path: {
-        /**
-         * The linked number.
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/whatsapp/accounts/{id}/routes';
-};
-
-export type RouteWhatsappChatsErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_001 — No such bot of the caller’s
-     *
-     * WHATSAPP_010 — A chat the number has not seen
-     *
-     * WHATSAPP_001 — No such linked number
-     */
-    404: ProblemDetailsDto;
-    /**
-     * WHATSAPP_018 — Past the chats one number allows
-     *
-     * WHATSAPP_015 — The owner’s number is not confirmed
-     */
-    409: ProblemDetailsDto;
-    /**
-     * WHATSAPP_017 — The owner’s own chat, or the number’s
-     */
-    422: ProblemDetailsDto;
-};
-
-export type RouteWhatsappChatsError = RouteWhatsappChatsErrors[keyof RouteWhatsappChatsErrors];
-
-export type RouteWhatsappChatsResponses = {
-    200: Array<WhatsappChatRouteResponseDto>;
-};
-
-export type RouteWhatsappChatsResponse = RouteWhatsappChatsResponses[keyof RouteWhatsappChatsResponses];
-
-export type RevokeWhatsappChatData = {
-    body?: never;
-    path: {
-        /**
-         * The linked number.
-         */
-        id: string;
-        /**
-         * The allowed chat.
-         */
-        grantId: string;
-    };
-    query?: never;
-    url: '/api/v1/whatsapp/accounts/{id}/grants/{grantId}';
-};
-
-export type RevokeWhatsappChatErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * WHATSAPP_016 — No such allowed chat
-     *
-     * WHATSAPP_001 — No such linked number
-     */
-    404: ProblemDetailsDto;
-};
-
-export type RevokeWhatsappChatError = RevokeWhatsappChatErrors[keyof RevokeWhatsappChatErrors];
-
-export type RevokeWhatsappChatResponses = {
-    204: void;
-};
-
-export type RevokeWhatsappChatResponse = RevokeWhatsappChatResponses[keyof RevokeWhatsappChatResponses];
-
-export type UpdateWhatsappChatGrantData = {
-    body: UpdateWhatsappChatGrantRequest;
-    path: {
-        /**
-         * The linked number.
-         */
-        id: string;
-        /**
-         * The allowed chat.
-         */
-        grantId: string;
-    };
-    query?: never;
-    url: '/api/v1/whatsapp/accounts/{id}/grants/{grantId}';
-};
-
-export type UpdateWhatsappChatGrantErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_001 — No such bot of the caller’s
-     *
-     * WHATSAPP_016 — No such allowed chat
-     *
-     * WHATSAPP_001 — No such linked number
-     */
-    404: ProblemDetailsDto;
-};
-
-export type UpdateWhatsappChatGrantError = UpdateWhatsappChatGrantErrors[keyof UpdateWhatsappChatGrantErrors];
-
-export type UpdateWhatsappChatGrantResponses = {
-    200: WhatsappChatGrantResponseDto;
-};
-
-export type UpdateWhatsappChatGrantResponse = UpdateWhatsappChatGrantResponses[keyof UpdateWhatsappChatGrantResponses];
-
-export type FindTelegramAccountsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/telegram/accounts';
-};
-
-export type FindTelegramAccountsErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindTelegramAccountsError = FindTelegramAccountsErrors[keyof FindTelegramAccountsErrors];
-
-export type FindTelegramAccountsResponses = {
-    200: Array<TelegramAccountResponseDto>;
-};
-
-export type FindTelegramAccountsResponse = FindTelegramAccountsResponses[keyof FindTelegramAccountsResponses];
-
-export type LinkTelegramData = {
-    body: LinkTelegramRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/telegram/accounts';
-};
-
-export type LinkTelegramErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * HOSTS_001 — No such host of the caller’s
-     */
-    404: ProblemDetailsDto;
-    /**
-     * TELEGRAM_003 — As many Telegram bots as one person connects
-     *
-     * TELEGRAM_006 — Another person’s Telegram bot is on that host
-     *
-     * TELEGRAM_005 — The host’s runner holds no Telegram bots
-     *
-     * TELEGRAM_004 — The host is offline
-     */
-    409: ProblemDetailsDto;
-};
-
-export type LinkTelegramError = LinkTelegramErrors[keyof LinkTelegramErrors];
-
-export type LinkTelegramResponses = {
-    201: TelegramAccountResponseDto;
-};
-
-export type LinkTelegramResponse = LinkTelegramResponses[keyof LinkTelegramResponses];
-
-export type OpenTelegramOwnerLinkData = {
-    body?: never;
-    path: {
-        /**
-         * The connected Telegram bot.
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/telegram/accounts/{id}/owner-link';
-};
-
-export type OpenTelegramOwnerLinkErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * TELEGRAM_001 — No such Telegram bot
-     */
-    404: ProblemDetailsDto;
-    /**
-     * TELEGRAM_007 — The host has not checked the bot yet
-     */
-    409: ProblemDetailsDto;
-};
-
-export type OpenTelegramOwnerLinkError = OpenTelegramOwnerLinkErrors[keyof OpenTelegramOwnerLinkErrors];
-
-export type OpenTelegramOwnerLinkResponses = {
-    201: TelegramOwnerLinkResponseDto;
-};
-
-export type OpenTelegramOwnerLinkResponse = OpenTelegramOwnerLinkResponses[keyof OpenTelegramOwnerLinkResponses];
-
-export type RemoveTelegramAccountData = {
-    body?: never;
-    path: {
-        /**
-         * The connected Telegram bot.
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/telegram/accounts/{id}';
-};
-
-export type RemoveTelegramAccountErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type RemoveTelegramAccountError = RemoveTelegramAccountErrors[keyof RemoveTelegramAccountErrors];
-
-export type RemoveTelegramAccountResponses = {
-    204: void;
-};
-
-export type RemoveTelegramAccountResponse = RemoveTelegramAccountResponses[keyof RemoveTelegramAccountResponses];
-
-export type UpdateTelegramAccountData = {
-    body: UpdateTelegramAccountRequest;
-    path: {
-        /**
-         * The connected Telegram bot.
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/telegram/accounts/{id}';
-};
-
-export type UpdateTelegramAccountErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_001 — No such bot of the caller’s
-     *
-     * TELEGRAM_001 — No such Telegram bot
-     */
-    404: ProblemDetailsDto;
-};
-
-export type UpdateTelegramAccountError = UpdateTelegramAccountErrors[keyof UpdateTelegramAccountErrors];
-
-export type UpdateTelegramAccountResponses = {
-    200: TelegramAccountResponseDto;
-};
-
-export type UpdateTelegramAccountResponse = UpdateTelegramAccountResponses[keyof UpdateTelegramAccountResponses];
-
-export type FindSlackAccountsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/slack/accounts';
-};
-
-export type FindSlackAccountsErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindSlackAccountsError = FindSlackAccountsErrors[keyof FindSlackAccountsErrors];
-
-export type FindSlackAccountsResponses = {
-    200: Array<SlackAccountResponseDto>;
-};
-
-export type FindSlackAccountsResponse = FindSlackAccountsResponses[keyof FindSlackAccountsResponses];
-
-export type ConnectSlackData = {
-    body: ConnectSlackRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/slack/accounts';
-};
-
-export type ConnectSlackErrors = {
-    /**
-     * SLACK_002 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_001 — No such bot of yours
-     */
-    404: ProblemDetailsDto;
-    /**
-     * SLACK_005 — That Slack app already answers as another bot
-     */
-    409: ProblemDetailsDto;
-    /**
-     * SLACK_004 — Slack refused the bot token
-     */
-    422: ProblemDetailsDto;
-    /**
-     * SLACK_007 — Slack's rate limit was reached; try again after Retry-After
-     */
-    429: ProblemDetailsDto;
-    /**
-     * SLACK_006 — Slack did not answer
-     */
-    502: ProblemDetailsDto;
-    /**
-     * SLACK_003 — Slack is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type ConnectSlackError = ConnectSlackErrors[keyof ConnectSlackErrors];
-
-export type ConnectSlackResponses = {
-    201: SlackAccountResponseDto;
-};
-
-export type ConnectSlackResponse = ConnectSlackResponses[keyof ConnectSlackResponses];
-
-export type FindSlackAppSetupData = {
-    body?: never;
-    path: {
-        /**
-         * One of the caller’s bots.
-         */
-        botId: string;
-    };
-    query?: never;
-    url: '/api/v1/slack/bots/{botId}/app';
-};
-
-export type FindSlackAppSetupErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * BOTS_001 — No such bot of yours
-     */
-    404: ProblemDetailsDto;
-    /**
-     * SLACK_003 — Slack is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type FindSlackAppSetupError = FindSlackAppSetupErrors[keyof FindSlackAppSetupErrors];
-
-export type FindSlackAppSetupResponses = {
-    200: SlackAppSetupResponseDto;
-};
-
-export type FindSlackAppSetupResponse = FindSlackAppSetupResponses[keyof FindSlackAppSetupResponses];
-
-export type OpenSlackOwnerLinkData = {
-    body?: never;
-    path: {
-        /**
-         * The connected Slack app.
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/slack/accounts/{id}/owner-link';
-};
-
-export type OpenSlackOwnerLinkErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * SLACK_001 — No such Slack app
-     */
-    404: ProblemDetailsDto;
-};
-
-export type OpenSlackOwnerLinkError = OpenSlackOwnerLinkErrors[keyof OpenSlackOwnerLinkErrors];
-
-export type OpenSlackOwnerLinkResponses = {
-    201: SlackOwnerLinkResponseDto;
-};
-
-export type OpenSlackOwnerLinkResponse = OpenSlackOwnerLinkResponses[keyof OpenSlackOwnerLinkResponses];
-
-export type RemoveSlackAccountData = {
-    body?: never;
-    path: {
-        /**
-         * The connected Slack app.
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/slack/accounts/{id}';
-};
-
-export type RemoveSlackAccountErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type RemoveSlackAccountError = RemoveSlackAccountErrors[keyof RemoveSlackAccountErrors];
-
-export type RemoveSlackAccountResponses = {
-    204: void;
-};
-
-export type RemoveSlackAccountResponse = RemoveSlackAccountResponses[keyof RemoveSlackAccountResponses];
-
-export type FindPullRequestsData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * Whose queue, or `all`; default `all`
-         */
-        scope?: 'all' | 'mine' | 'requested' | 'watching';
-    };
-    url: '/api/v1/pulls';
-};
-
-export type FindPullRequestsErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
-     */
-    404: ProblemDetailsDto;
-    /**
-     * GITHUB_008 — The installation is suspended or no longer installed
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     *
-     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * GITHUB_002 — The GitHub App is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type FindPullRequestsError = FindPullRequestsErrors[keyof FindPullRequestsErrors];
-
-export type FindPullRequestsResponses = {
-    200: PullRequestQueueResponseDto;
-};
-
-export type FindPullRequestsResponse = FindPullRequestsResponses[keyof FindPullRequestsResponses];
-
-export type FindPullRequestAnalyticsData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * Default `month`
-         */
-        range?: 'week' | 'month' | 'quarter';
-    };
-    url: '/api/v1/pulls/analytics';
-};
-
-export type FindPullRequestAnalyticsErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
-     */
-    404: ProblemDetailsDto;
-    /**
-     * GITHUB_008 — The installation is suspended or no longer installed
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     *
-     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * GITHUB_002 — The GitHub App is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type FindPullRequestAnalyticsError = FindPullRequestAnalyticsErrors[keyof FindPullRequestAnalyticsErrors];
-
-export type FindPullRequestAnalyticsResponses = {
-    200: PullRequestAnalyticsResponseDto;
-};
-
-export type FindPullRequestAnalyticsResponse = FindPullRequestAnalyticsResponses[keyof FindPullRequestAnalyticsResponses];
-
-export type FindWatchedRepositoriesData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/pulls/repositories';
-};
-
-export type FindWatchedRepositoriesErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
-     */
-    404: ProblemDetailsDto;
-    /**
-     * GITHUB_008 — The installation is suspended or no longer installed
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     *
-     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * GITHUB_002 — The GitHub App is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type FindWatchedRepositoriesError = FindWatchedRepositoriesErrors[keyof FindWatchedRepositoriesErrors];
-
-export type FindWatchedRepositoriesResponses = {
-    200: Array<WatchedRepositoryDto>;
-};
-
-export type FindWatchedRepositoriesResponse = FindWatchedRepositoriesResponses[keyof FindWatchedRepositoriesResponses];
-
-export type FindReviewSessionsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/pulls/review-sessions';
-};
-
-export type FindReviewSessionsErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
-     */
-    404: ProblemDetailsDto;
-    /**
-     * GITHUB_008 — The installation is suspended or no longer installed
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     *
-     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * GITHUB_002 — The GitHub App is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type FindReviewSessionsError = FindReviewSessionsErrors[keyof FindReviewSessionsErrors];
-
-export type FindReviewSessionsResponses = {
-    200: Array<ReviewSessionDto>;
-};
-
-export type FindReviewSessionsResponse = FindReviewSessionsResponses[keyof FindReviewSessionsResponses];
-
-export type SetRepositoryWatchData = {
-    body: SetRepositoryWatchRequest;
-    path: {
-        githubRepoId: number;
-        /**
-         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
-         */
-        installationId: string;
-    };
-    query?: never;
-    url: '/api/v1/pulls/repositories/{installationId}/{githubRepoId}';
-};
-
-export type SetRepositoryWatchErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
-     */
-    404: ProblemDetailsDto;
-    /**
-     * GITHUB_008 — The installation is suspended or no longer installed
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     *
-     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * GITHUB_002 — The GitHub App is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type SetRepositoryWatchError = SetRepositoryWatchErrors[keyof SetRepositoryWatchErrors];
-
-export type SetRepositoryWatchResponses = {
-    204: void;
-};
-
-export type SetRepositoryWatchResponse = SetRepositoryWatchResponses[keyof SetRepositoryWatchResponses];
-
-export type FindPullRequestData = {
-    body?: never;
-    path: {
-        githubRepoId: number;
-        number: number;
-        /**
-         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
-         */
-        installationId: string;
-    };
-    query?: never;
-    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}';
-};
-
-export type FindPullRequestErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
-     */
-    404: ProblemDetailsDto;
-    /**
-     * GITHUB_008 — The installation is suspended or no longer installed
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     *
-     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * GITHUB_002 — The GitHub App is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type FindPullRequestError = FindPullRequestErrors[keyof FindPullRequestErrors];
-
-export type FindPullRequestResponses = {
-    200: PullRequestDetailResponseDto;
-};
-
-export type FindPullRequestResponse = FindPullRequestResponses[keyof FindPullRequestResponses];
-
-export type FindPullRequestFilesData = {
-    body?: never;
-    path: {
-        githubRepoId: number;
-        number: number;
-        /**
-         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
-         */
-        installationId: string;
-    };
-    query?: never;
-    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/files';
-};
-
-export type FindPullRequestFilesErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
-     */
-    404: ProblemDetailsDto;
-    /**
-     * GITHUB_008 — The installation is suspended or no longer installed
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     *
-     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * GITHUB_002 — The GitHub App is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type FindPullRequestFilesError = FindPullRequestFilesErrors[keyof FindPullRequestFilesErrors];
-
-export type FindPullRequestFilesResponses = {
-    200: Array<PullRequestFileDto>;
-};
-
-export type FindPullRequestFilesResponse = FindPullRequestFilesResponses[keyof FindPullRequestFilesResponses];
-
-export type FindPullRequestBriefData = {
-    body?: never;
-    path: {
-        githubRepoId: number;
-        number: number;
-        /**
-         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
-         */
-        installationId: string;
-    };
-    query?: never;
-    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/brief';
-};
-
-export type FindPullRequestBriefErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
-     */
-    404: ProblemDetailsDto;
-    /**
-     * GITHUB_008 — The installation is suspended or no longer installed
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     *
-     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * GITHUB_002 — The GitHub App is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type FindPullRequestBriefError = FindPullRequestBriefErrors[keyof FindPullRequestBriefErrors];
-
-export type FindPullRequestBriefResponses = {
-    200: PullRequestBriefResponseDto;
-};
-
-export type FindPullRequestBriefResponse = FindPullRequestBriefResponses[keyof FindPullRequestBriefResponses];
-
-export type FindPullRequestCommentsData = {
-    body?: never;
-    path: {
-        githubRepoId: number;
-        number: number;
-        /**
-         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
-         */
-        installationId: string;
-    };
-    query?: never;
-    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/comments';
-};
-
-export type FindPullRequestCommentsErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
-     */
-    404: ProblemDetailsDto;
-    /**
-     * GITHUB_008 — The installation is suspended or no longer installed
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     *
-     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * GITHUB_002 — The GitHub App is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type FindPullRequestCommentsError = FindPullRequestCommentsErrors[keyof FindPullRequestCommentsErrors];
-
-export type FindPullRequestCommentsResponses = {
-    200: Array<PullRequestCommentDto>;
-};
-
-export type FindPullRequestCommentsResponse = FindPullRequestCommentsResponses[keyof FindPullRequestCommentsResponses];
-
-export type AddPullRequestCommentData = {
-    body: AddPullRequestCommentRequest;
-    path: {
-        githubRepoId: number;
-        number: number;
-        /**
-         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
-         */
-        installationId: string;
-    };
-    query?: never;
-    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/comments';
-};
-
-export type AddPullRequestCommentErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
-     */
-    404: ProblemDetailsDto;
-    /**
-     * GITHUB_012 / GITHUB_014 / GITHUB_022 — No GitHub user token to act with, GitHub would not merge yet, or the repository is read through your own token
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     *
-     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * GITHUB_002 — The GitHub App is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type AddPullRequestCommentError = AddPullRequestCommentErrors[keyof AddPullRequestCommentErrors];
-
-export type AddPullRequestCommentResponses = {
-    204: void;
-};
-
-export type AddPullRequestCommentResponse = AddPullRequestCommentResponses[keyof AddPullRequestCommentResponses];
-
-export type FindPullRequestActivityData = {
-    body?: never;
-    path: {
-        githubRepoId: number;
-        number: number;
-        /**
-         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
-         */
-        installationId: string;
-    };
-    query?: never;
-    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/activity';
-};
-
-export type FindPullRequestActivityErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
-     */
-    404: ProblemDetailsDto;
-    /**
-     * GITHUB_008 — The installation is suspended or no longer installed
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     *
-     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * GITHUB_002 — The GitHub App is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type FindPullRequestActivityError = FindPullRequestActivityErrors[keyof FindPullRequestActivityErrors];
-
-export type FindPullRequestActivityResponses = {
-    200: Array<PullRequestActivityItemDto>;
-};
-
-export type FindPullRequestActivityResponse = FindPullRequestActivityResponses[keyof FindPullRequestActivityResponses];
-
-export type SubmitPullRequestReviewData = {
-    body: SubmitPullRequestReviewRequest;
-    path: {
-        githubRepoId: number;
-        number: number;
-        /**
-         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
-         */
-        installationId: string;
-    };
-    query?: never;
-    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/reviews';
-};
-
-export type SubmitPullRequestReviewErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
-     */
-    404: ProblemDetailsDto;
-    /**
-     * GITHUB_012 / GITHUB_014 / GITHUB_022 — No GitHub user token to act with, GitHub would not merge yet, or the repository is read through your own token
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     *
-     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * GITHUB_002 — The GitHub App is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type SubmitPullRequestReviewError = SubmitPullRequestReviewErrors[keyof SubmitPullRequestReviewErrors];
-
-export type SubmitPullRequestReviewResponses = {
-    200: ReviewSubmittedResponseDto;
-};
-
-export type SubmitPullRequestReviewResponse = SubmitPullRequestReviewResponses[keyof SubmitPullRequestReviewResponses];
-
-export type MergePullRequestData = {
-    body: MergePullRequestRequest;
-    path: {
-        githubRepoId: number;
-        number: number;
-        /**
-         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
-         */
-        installationId: string;
-    };
-    query?: never;
-    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/merge';
-};
-
-export type MergePullRequestErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
-     */
-    404: ProblemDetailsDto;
-    /**
-     * GITHUB_012 / GITHUB_014 / GITHUB_022 — No GitHub user token to act with, GitHub would not merge yet, or the repository is read through your own token
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     *
-     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * GITHUB_002 — The GitHub App is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type MergePullRequestError = MergePullRequestErrors[keyof MergePullRequestErrors];
-
-export type MergePullRequestResponses = {
-    204: void;
-};
-
-export type MergePullRequestResponse = MergePullRequestResponses[keyof MergePullRequestResponses];
-
-export type StartReviewSessionData = {
-    body: StartReviewSessionRequest;
-    headers?: {
-        /**
-         * Send one. A retry after a lost response returns the session already started.
-         */
-        'Idempotency-Key'?: string;
-    };
-    path: {
-        githubRepoId: number;
-        number: number;
-        /**
-         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
-         */
-        installationId: string;
-    };
-    query?: never;
-    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/review-session';
-};
-
-export type StartReviewSessionErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * HOSTS_001 — Host not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * PULLS_002 / GITHUB_022 — The pull request comes from a fork, or its repository is read through your own token
-     */
-    409: ProblemDetailsDto;
-    /**
-     * RATE_001 / GITHUB_015 — Rate limit
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * SESSIONS_016 — The host is offline
-     */
-    503: ProblemDetailsDto;
-};
-
-export type StartReviewSessionError = StartReviewSessionErrors[keyof StartReviewSessionErrors];
-
-export type StartReviewSessionResponses = {
-    201: ReviewSessionStartedResponseDto;
-};
-
-export type StartReviewSessionResponse = StartReviewSessionResponses[keyof StartReviewSessionResponses];
 
 export type FindBotsData = {
     body?: never;
@@ -16967,6 +15411,66 @@ export type FindModelProviderCredentialsResponses = {
 
 export type FindModelProviderCredentialsResponse = FindModelProviderCredentialsResponses[keyof FindModelProviderCredentialsResponses];
 
+export type FindUtilityModelData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/utility-model';
+};
+
+export type FindUtilityModelErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindUtilityModelError = FindUtilityModelErrors[keyof FindUtilityModelErrors];
+
+export type FindUtilityModelResponses = {
+    200: UtilityModelResponseDto;
+};
+
+export type FindUtilityModelResponse = FindUtilityModelResponses[keyof FindUtilityModelResponses];
+
+export type UpdateUtilityModelData = {
+    body: UpdateUtilityModelRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/utility-model';
+};
+
+export type UpdateUtilityModelErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type UpdateUtilityModelError = UpdateUtilityModelErrors[keyof UpdateUtilityModelErrors];
+
+export type UpdateUtilityModelResponses = {
+    204: void;
+};
+
+export type UpdateUtilityModelResponse = UpdateUtilityModelResponses[keyof UpdateUtilityModelResponses];
+
 export type DeleteModelProviderCredentialData = {
     body?: never;
     path: {
@@ -17042,6 +15546,134 @@ export type PutModelProviderCredentialResponses = {
 };
 
 export type PutModelProviderCredentialResponse = PutModelProviderCredentialResponses[keyof PutModelProviderCredentialResponses];
+
+export type AddModelProviderKeyData = {
+    body: AddModelProviderKeyRequest;
+    path: {
+        provider: string;
+    };
+    query?: never;
+    url: '/api/v1/model-providers/{provider}/keys';
+};
+
+export type AddModelProviderKeyErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_012 — No such model provider
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_049 — The provider holds as many keys as it can
+     */
+    409: ProblemDetailsDto;
+    /**
+     * BOTS_017 — ChatGPT connects by signing in, not with a key
+     */
+    422: ProblemDetailsDto;
+    /**
+     * BOTS_011 — Model providers are not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type AddModelProviderKeyError = AddModelProviderKeyErrors[keyof AddModelProviderKeyErrors];
+
+export type AddModelProviderKeyResponses = {
+    204: void;
+};
+
+export type AddModelProviderKeyResponse = AddModelProviderKeyResponses[keyof AddModelProviderKeyResponses];
+
+export type DeleteModelProviderKeyData = {
+    body?: never;
+    path: {
+        provider: string;
+        keyId: string;
+    };
+    query?: never;
+    url: '/api/v1/model-providers/{provider}/keys/{keyId}';
+};
+
+export type DeleteModelProviderKeyErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_012 — No such model provider
+     */
+    404: ProblemDetailsDto;
+};
+
+export type DeleteModelProviderKeyError = DeleteModelProviderKeyErrors[keyof DeleteModelProviderKeyErrors];
+
+export type DeleteModelProviderKeyResponses = {
+    204: void;
+};
+
+export type DeleteModelProviderKeyResponse = DeleteModelProviderKeyResponses[keyof DeleteModelProviderKeyResponses];
+
+export type ReplaceModelProviderKeyData = {
+    body: ReplaceModelProviderKeyRequest;
+    path: {
+        provider: string;
+        keyId: string;
+    };
+    query?: never;
+    url: '/api/v1/model-providers/{provider}/keys/{keyId}';
+};
+
+export type ReplaceModelProviderKeyErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_050 — Provider key not found
+     *
+     * BOTS_012 — No such model provider
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_017 — ChatGPT connects by signing in, not with a key
+     */
+    422: ProblemDetailsDto;
+    /**
+     * BOTS_011 — Model providers are not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type ReplaceModelProviderKeyError = ReplaceModelProviderKeyErrors[keyof ReplaceModelProviderKeyErrors];
+
+export type ReplaceModelProviderKeyResponses = {
+    204: void;
+};
+
+export type ReplaceModelProviderKeyResponse = ReplaceModelProviderKeyResponses[keyof ReplaceModelProviderKeyResponses];
 
 export type SetDefaultModelProviderData = {
     body?: never;
@@ -17170,6 +15802,1896 @@ export type PollChatgptLoginResponses = {
 };
 
 export type PollChatgptLoginResponse = PollChatgptLoginResponses[keyof PollChatgptLoginResponses];
+
+export type FindCloudAgentStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/cloud-agents/status';
+};
+
+export type FindCloudAgentStatusErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindCloudAgentStatusError = FindCloudAgentStatusErrors[keyof FindCloudAgentStatusErrors];
+
+export type FindCloudAgentStatusResponses = {
+    200: CloudAgentStatusResponseDto;
+};
+
+export type FindCloudAgentStatusResponse = FindCloudAgentStatusResponses[keyof FindCloudAgentStatusResponses];
+
+export type RemoveCloudAgentCredentialData = {
+    body?: never;
+    path: {
+        provider: 'cursor';
+    };
+    query?: never;
+    url: '/api/v1/cloud-agents/providers/{provider}/credential';
+};
+
+export type RemoveCloudAgentCredentialErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_011 — No such provider
+     */
+    404: ProblemDetailsDto;
+};
+
+export type RemoveCloudAgentCredentialError = RemoveCloudAgentCredentialErrors[keyof RemoveCloudAgentCredentialErrors];
+
+export type RemoveCloudAgentCredentialResponses = {
+    204: void;
+};
+
+export type RemoveCloudAgentCredentialResponse = RemoveCloudAgentCredentialResponses[keyof RemoveCloudAgentCredentialResponses];
+
+export type PutCloudAgentCredentialData = {
+    body: PutCloudAgentCredentialRequest;
+    path: {
+        provider: 'cursor';
+    };
+    query?: never;
+    url: '/api/v1/cloud-agents/providers/{provider}/credential';
+};
+
+export type PutCloudAgentCredentialErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_011 — No such provider
+     */
+    404: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_005 — The vendor refused the key
+     */
+    422: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_007 — The vendor's rate limit was reached; try again after Retry-After
+     */
+    429: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_006 — The vendor did not answer
+     */
+    502: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_003 — Cloud agents are not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type PutCloudAgentCredentialError = PutCloudAgentCredentialErrors[keyof PutCloudAgentCredentialErrors];
+
+export type PutCloudAgentCredentialResponses = {
+    200: CloudAgentStatusResponseDto;
+};
+
+export type PutCloudAgentCredentialResponse = PutCloudAgentCredentialResponses[keyof PutCloudAgentCredentialResponses];
+
+export type FindCloudAgentModelsData = {
+    body?: never;
+    path: {
+        provider: 'cursor';
+    };
+    query?: never;
+    url: '/api/v1/cloud-agents/providers/{provider}/models';
+};
+
+export type FindCloudAgentModelsErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_011 — No such provider
+     */
+    404: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_004 — The caller has no key stored for that provider
+     */
+    409: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_005 / CLOUD_AGENTS_010 — The provider refused the stored key, or the request as asked
+     */
+    422: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_007 — The provider's rate limit was reached; try again after Retry-After
+     */
+    429: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_006 — The provider did not answer
+     */
+    502: ProblemDetailsDto;
+};
+
+export type FindCloudAgentModelsError = FindCloudAgentModelsErrors[keyof FindCloudAgentModelsErrors];
+
+export type FindCloudAgentModelsResponses = {
+    200: Array<CloudAgentModelResponseDto>;
+};
+
+export type FindCloudAgentModelsResponse = FindCloudAgentModelsResponses[keyof FindCloudAgentModelsResponses];
+
+export type FindCloudAgentRepositoriesData = {
+    body?: never;
+    path: {
+        provider: 'cursor';
+    };
+    query?: never;
+    url: '/api/v1/cloud-agents/providers/{provider}/repositories';
+};
+
+export type FindCloudAgentRepositoriesErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_011 — No such provider
+     */
+    404: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_004 — The caller has no key stored for that provider
+     */
+    409: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_005 / CLOUD_AGENTS_010 — The provider refused the stored key, or the request as asked
+     */
+    422: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_007 — The provider's rate limit was reached; try again after Retry-After
+     */
+    429: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_006 — The provider did not answer
+     */
+    502: ProblemDetailsDto;
+};
+
+export type FindCloudAgentRepositoriesError = FindCloudAgentRepositoriesErrors[keyof FindCloudAgentRepositoriesErrors];
+
+export type FindCloudAgentRepositoriesResponses = {
+    200: Array<CloudAgentRepositoryResponseDto>;
+};
+
+export type FindCloudAgentRepositoriesResponse = FindCloudAgentRepositoriesResponses[keyof FindCloudAgentRepositoriesResponses];
+
+export type FindAutomationsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * One project’s automations
+         */
+        projectId?: string;
+    };
+    url: '/api/v1/automations';
+};
+
+export type FindAutomationsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindAutomationsError = FindAutomationsErrors[keyof FindAutomationsErrors];
+
+export type FindAutomationsResponses = {
+    200: Array<AutomationResponseDto>;
+};
+
+export type FindAutomationsResponse = FindAutomationsResponses[keyof FindAutomationsResponses];
+
+export type CreateAutomationData = {
+    body: CreateAutomationRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/automations';
+};
+
+export type CreateAutomationErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_006 — A trigger would never fire
+     *
+     * AUTOMATIONS_005 — That agent cannot run an automation
+     *
+     * AUTOMATIONS_007 — That project cannot hold automations
+     */
+    422: ProblemDetailsDto;
+    /**
+     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
+     */
+    429: ProblemDetailsDto;
+};
+
+export type CreateAutomationError = CreateAutomationErrors[keyof CreateAutomationErrors];
+
+export type CreateAutomationResponses = {
+    201: AutomationResponseDto;
+};
+
+export type CreateAutomationResponse = CreateAutomationResponses[keyof CreateAutomationResponses];
+
+export type FindRoutinesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/automations/routines';
+};
+
+export type FindRoutinesErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindRoutinesError = FindRoutinesErrors[keyof FindRoutinesErrors];
+
+export type FindRoutinesResponses = {
+    200: Array<BotRoutineResponseDto>;
+};
+
+export type FindRoutinesResponse = FindRoutinesResponses[keyof FindRoutinesResponses];
+
+export type PreviewTriggerData = {
+    body: PreviewTriggerRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/automations/trigger-preview';
+};
+
+export type PreviewTriggerErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type PreviewTriggerError = PreviewTriggerErrors[keyof PreviewTriggerErrors];
+
+export type PreviewTriggerResponses = {
+    200: TriggerPreviewResponseDto;
+};
+
+export type PreviewTriggerResponse = PreviewTriggerResponses[keyof PreviewTriggerResponses];
+
+export type DeleteAutomationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/automations/{id}';
+};
+
+export type DeleteAutomationErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_001 — Automation not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type DeleteAutomationError = DeleteAutomationErrors[keyof DeleteAutomationErrors];
+
+export type DeleteAutomationResponses = {
+    204: void;
+};
+
+export type DeleteAutomationResponse = DeleteAutomationResponses[keyof DeleteAutomationResponses];
+
+export type FindAutomationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/automations/{id}';
+};
+
+export type FindAutomationErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_001 — Automation not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindAutomationError = FindAutomationErrors[keyof FindAutomationErrors];
+
+export type FindAutomationResponses = {
+    200: AutomationResponseDto;
+};
+
+export type FindAutomationResponse = FindAutomationResponses[keyof FindAutomationResponses];
+
+export type UpdateAutomationData = {
+    body: UpdateAutomationRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/automations/{id}';
+};
+
+export type UpdateAutomationErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_001 — Automation not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_003 — The automation was changed by someone else
+     */
+    409: ProblemDetailsDto;
+    /**
+     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
+     */
+    429: ProblemDetailsDto;
+};
+
+export type UpdateAutomationError = UpdateAutomationErrors[keyof UpdateAutomationErrors];
+
+export type UpdateAutomationResponses = {
+    200: AutomationResponseDto;
+};
+
+export type UpdateAutomationResponse = UpdateAutomationResponses[keyof UpdateAutomationResponses];
+
+export type PauseAutomationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/automations/{id}/pause';
+};
+
+export type PauseAutomationErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_001 — Automation not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type PauseAutomationError = PauseAutomationErrors[keyof PauseAutomationErrors];
+
+export type PauseAutomationResponses = {
+    200: AutomationResponseDto;
+};
+
+export type PauseAutomationResponse = PauseAutomationResponses[keyof PauseAutomationResponses];
+
+export type ResumeAutomationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/automations/{id}/resume';
+};
+
+export type ResumeAutomationErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_001 — Automation not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_016 — A routine on Slack channels its bot’s Slack app can no longer read stays paused
+     */
+    422: ProblemDetailsDto;
+};
+
+export type ResumeAutomationError = ResumeAutomationErrors[keyof ResumeAutomationErrors];
+
+export type ResumeAutomationResponses = {
+    200: AutomationResponseDto;
+};
+
+export type ResumeAutomationResponse = ResumeAutomationResponses[keyof ResumeAutomationResponses];
+
+export type DuplicateAutomationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/automations/{id}/duplicate';
+};
+
+export type DuplicateAutomationErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_001 — Automation not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type DuplicateAutomationError = DuplicateAutomationErrors[keyof DuplicateAutomationErrors];
+
+export type DuplicateAutomationResponses = {
+    201: AutomationResponseDto;
+};
+
+export type DuplicateAutomationResponse = DuplicateAutomationResponses[keyof DuplicateAutomationResponses];
+
+export type RunAutomationData = {
+    body?: never;
+    headers?: {
+        /**
+         * A retried Run now is the same run.
+         */
+        'Idempotency-Key'?: string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/automations/{id}/run';
+};
+
+export type RunAutomationErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_001 — Automation not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type RunAutomationError = RunAutomationErrors[keyof RunAutomationErrors];
+
+export type RunAutomationResponses = {
+    201: AutomationRunResponseDto;
+};
+
+export type RunAutomationResponse = RunAutomationResponses[keyof RunAutomationResponses];
+
+export type FindAutomationRunsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Default 10
+         */
+        limit?: number;
+        /**
+         * From 1
+         */
+        page?: number;
+        /**
+         * Default `30d`
+         */
+        window?: '24h' | '7d' | '30d';
+        /**
+         * Comma-separated, any of queued, running, completed, failed, cancelled, skipped, expired. Default: every status but skipped and expired
+         */
+        status?: string;
+        /**
+         * One project’s runs
+         */
+        projectId?: string;
+        /**
+         * One automation’s runs
+         */
+        automationId?: string;
+    };
+    url: '/api/v1/automation-runs';
+};
+
+export type FindAutomationRunsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindAutomationRunsError = FindAutomationRunsErrors[keyof FindAutomationRunsErrors];
+
+export type FindAutomationRunsResponses = {
+    200: AutomationRunPageResponseDto;
+};
+
+export type FindAutomationRunsResponse = FindAutomationRunsResponses[keyof FindAutomationRunsResponses];
+
+export type FindRunHistoryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The viewer’s IANA zone, whose midnights split the days. Default `UTC`
+         */
+        timezone?: string;
+        /**
+         * Default 30
+         */
+        days?: number;
+        /**
+         * One project’s runs
+         */
+        projectId?: string;
+        /**
+         * One automation’s runs
+         */
+        automationId?: string;
+    };
+    url: '/api/v1/automation-runs/history';
+};
+
+export type FindRunHistoryErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindRunHistoryError = FindRunHistoryErrors[keyof FindRunHistoryErrors];
+
+export type FindRunHistoryResponses = {
+    200: RunHistoryResponseDto;
+};
+
+export type FindRunHistoryResponse = FindRunHistoryResponses[keyof FindRunHistoryResponses];
+
+export type FindAutomationRunData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/automation-runs/{id}';
+};
+
+export type FindAutomationRunErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_008 — Run not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindAutomationRunError = FindAutomationRunErrors[keyof FindAutomationRunErrors];
+
+export type FindAutomationRunResponses = {
+    200: AutomationRunResponseDto;
+};
+
+export type FindAutomationRunResponse = FindAutomationRunResponses[keyof FindAutomationRunResponses];
+
+export type FindAutomationSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/automation-settings';
+};
+
+export type FindAutomationSettingsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindAutomationSettingsError = FindAutomationSettingsErrors[keyof FindAutomationSettingsErrors];
+
+export type FindAutomationSettingsResponses = {
+    200: AutomationSettingsResponseDto;
+};
+
+export type FindAutomationSettingsResponse = FindAutomationSettingsResponses[keyof FindAutomationSettingsResponses];
+
+export type UpdateAutomationSettingsData = {
+    body: UpdateAutomationSettingsRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/automation-settings';
+};
+
+export type UpdateAutomationSettingsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type UpdateAutomationSettingsError = UpdateAutomationSettingsErrors[keyof UpdateAutomationSettingsErrors];
+
+export type UpdateAutomationSettingsResponses = {
+    200: AutomationSettingsResponseDto;
+};
+
+export type UpdateAutomationSettingsResponse = UpdateAutomationSettingsResponses[keyof UpdateAutomationSettingsResponses];
+
+export type FindBotRoutinesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/routines';
+};
+
+export type FindBotRoutinesErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindBotRoutinesError = FindBotRoutinesErrors[keyof FindBotRoutinesErrors];
+
+export type FindBotRoutinesResponses = {
+    200: Array<BotRoutineResponseDto>;
+};
+
+export type FindBotRoutinesResponse = FindBotRoutinesResponses[keyof FindBotRoutinesResponses];
+
+export type DeleteBotRoutineData = {
+    body?: never;
+    path: {
+        id: string;
+        routineId: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/routines/{routineId}';
+};
+
+export type DeleteBotRoutineErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_001 — Routine not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type DeleteBotRoutineError = DeleteBotRoutineErrors[keyof DeleteBotRoutineErrors];
+
+export type DeleteBotRoutineResponses = {
+    204: void;
+};
+
+export type DeleteBotRoutineResponse = DeleteBotRoutineResponses[keyof DeleteBotRoutineResponses];
+
+export type UpdateBotRoutineData = {
+    body: UpdateBotRoutineRequest;
+    path: {
+        id: string;
+        routineId: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/routines/{routineId}';
+};
+
+export type UpdateBotRoutineErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_001 — Routine not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_003 — The routine changed meanwhile
+     */
+    409: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_016 — A routine on Slack channels its bot’s Slack app can no longer read stays paused
+     */
+    422: ProblemDetailsDto;
+};
+
+export type UpdateBotRoutineError = UpdateBotRoutineErrors[keyof UpdateBotRoutineErrors];
+
+export type UpdateBotRoutineResponses = {
+    204: void;
+};
+
+export type UpdateBotRoutineResponse = UpdateBotRoutineResponses[keyof UpdateBotRoutineResponses];
+
+export type RunBotRoutineData = {
+    body?: never;
+    headers?: {
+        /**
+         * A retried Run now is the same run.
+         */
+        'Idempotency-Key'?: string;
+    };
+    path: {
+        id: string;
+        routineId: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/routines/{routineId}/run';
+};
+
+export type RunBotRoutineErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_001 — Routine not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type RunBotRoutineError = RunBotRoutineErrors[keyof RunBotRoutineErrors];
+
+export type RunBotRoutineResponses = {
+    202: unknown;
+};
+
+export type RevokeRoutineWebhookData = {
+    body?: never;
+    path: {
+        id: string;
+        routineId: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/routines/{routineId}/webhook';
+};
+
+export type RevokeRoutineWebhookErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_001 — Routine not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type RevokeRoutineWebhookError = RevokeRoutineWebhookErrors[keyof RevokeRoutineWebhookErrors];
+
+export type RevokeRoutineWebhookResponses = {
+    204: void;
+};
+
+export type RevokeRoutineWebhookResponse = RevokeRoutineWebhookResponses[keyof RevokeRoutineWebhookResponses];
+
+export type IssueRoutineWebhookData = {
+    body: IssueRoutineWebhookRequest;
+    path: {
+        id: string;
+        routineId: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/routines/{routineId}/webhook';
+};
+
+export type IssueRoutineWebhookErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * TOKEN_010 — The caller’s email address is not verified
+     */
+    403: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_001 — Routine not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_014 — The routine has no webhook trigger
+     */
+    422: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_015 — Signing is not configured
+     */
+    503: ProblemDetailsDto;
+};
+
+export type IssueRoutineWebhookError = IssueRoutineWebhookErrors[keyof IssueRoutineWebhookErrors];
+
+export type IssueRoutineWebhookResponses = {
+    201: IssuedRoutineWebhookResponseDto;
+};
+
+export type IssueRoutineWebhookResponse = IssueRoutineWebhookResponses[keyof IssueRoutineWebhookResponses];
+
+export type ReceiveRoutineWebhookData = {
+    body?: never;
+    headers?: {
+        /**
+         * A retried POST with the same key is the same run.
+         */
+        'Idempotency-Key'?: string;
+        'x-oppenheimer-signature'?: string;
+    };
+    path: {
+        /**
+         * The token the Routines tab issued, `owh_…`.
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/api/v1/routine-webhooks/{token}';
+};
+
+export type ReceiveRoutineWebhookErrors = {
+    /**
+     * AUTOMATIONS_011 — Bad signature
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_010 — No such webhook
+     */
+    404: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_013 — Routine paused
+     */
+    409: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_012 — Body too large
+     */
+    413: ProblemDetailsDto;
+};
+
+export type ReceiveRoutineWebhookError = ReceiveRoutineWebhookErrors[keyof ReceiveRoutineWebhookErrors];
+
+export type ReceiveRoutineWebhookResponses = {
+    202: RoutineWebhookReceivedResponseDto;
+};
+
+export type ReceiveRoutineWebhookResponse = ReceiveRoutineWebhookResponses[keyof ReceiveRoutineWebhookResponses];
+
+export type StreamWorkspaceEventsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/events';
+};
+
+export type StreamWorkspaceEventsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * FLAG_003 — The "workspace_event_stream" feature is switched off for the caller
+     */
+    403: ProblemDetailsDto;
+};
+
+export type StreamWorkspaceEventsError = StreamWorkspaceEventsErrors[keyof StreamWorkspaceEventsErrors];
+
+export type StreamWorkspaceEventsResponses = {
+    /**
+     * The event stream
+     */
+    200: unknown;
+};
+
+export type FindTasksData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Due on or before this day.
+         */
+        dueTo?: string;
+        /**
+         * Due on or after this day.
+         */
+        dueFrom?: string;
+        /**
+         * Only the tasks this session is on.
+         */
+        sessionId?: string;
+        /**
+         * Only this milestone’s tasks.
+         */
+        milestoneId?: string;
+        /**
+         * Only this project’s tasks.
+         */
+        projectId?: string;
+    };
+    url: '/api/v1/tasks';
+};
+
+export type FindTasksErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindTasksError = FindTasksErrors[keyof FindTasksErrors];
+
+export type FindTasksResponses = {
+    200: Array<TaskResponseDto>;
+};
+
+export type FindTasksResponse = FindTasksResponses[keyof FindTasksResponses];
+
+export type CreateTaskData = {
+    body: CreateTaskRequest;
+    headers?: {
+        /**
+         * Up to 128 characters. A retried request with the same key answers the row the first one made.
+         */
+        'Idempotency-Key'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/tasks';
+};
+
+export type CreateTaskErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * TASKS_002 — Milestone not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * TASKS_007 — Milestone of another project
+     *
+     * TASKS_004 — Project archived or missing
+     */
+    409: ProblemDetailsDto;
+};
+
+export type CreateTaskError = CreateTaskErrors[keyof CreateTaskErrors];
+
+export type CreateTaskResponses = {
+    201: TaskResponseDto;
+};
+
+export type CreateTaskResponse = CreateTaskResponses[keyof CreateTaskResponses];
+
+export type DeleteTaskData = {
+    body?: never;
+    headers?: {
+        /**
+         * The version you read; the delete is refused (`TASKS_008`) when it is no longer current.
+         */
+        'If-Match'?: string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/{id}';
+};
+
+export type DeleteTaskErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * TASKS_001 — Task not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * TASKS_008 — Changed since it was read
+     */
+    409: ProblemDetailsDto;
+};
+
+export type DeleteTaskError = DeleteTaskErrors[keyof DeleteTaskErrors];
+
+export type DeleteTaskResponses = {
+    204: void;
+};
+
+export type DeleteTaskResponse = DeleteTaskResponses[keyof DeleteTaskResponses];
+
+export type FindTaskData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/{id}';
+};
+
+export type FindTaskErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * TASKS_001 — Task not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindTaskError = FindTaskErrors[keyof FindTaskErrors];
+
+export type FindTaskResponses = {
+    200: TaskResponseDto;
+};
+
+export type FindTaskResponse = FindTaskResponses[keyof FindTaskResponses];
+
+export type UpdateTaskData = {
+    body: UpdateTaskRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/{id}';
+};
+
+export type UpdateTaskErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * TASKS_002 — Milestone not found
+     *
+     * TASKS_001 — Task not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * TASKS_008 — Changed since it was read
+     *
+     * TASKS_007 — Milestone of another project
+     *
+     * TASKS_004 — Project archived or missing
+     */
+    409: ProblemDetailsDto;
+};
+
+export type UpdateTaskError = UpdateTaskErrors[keyof UpdateTaskErrors];
+
+export type UpdateTaskResponses = {
+    200: TaskResponseDto;
+};
+
+export type UpdateTaskResponse = UpdateTaskResponses[keyof UpdateTaskResponses];
+
+export type TriageTaskData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/{id}/triage';
+};
+
+export type TriageTaskErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * TASKS_001 — Task not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type TriageTaskError = TriageTaskErrors[keyof TriageTaskErrors];
+
+export type TriageTaskResponses = {
+    200: TaskResponseDto;
+};
+
+export type TriageTaskResponse = TriageTaskResponses[keyof TriageTaskResponses];
+
+export type MoveTaskData = {
+    body: MoveTaskRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/{id}/move';
+};
+
+export type MoveTaskErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * TASKS_001 — Task not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * TASKS_008 — Changed since it was read
+     *
+     * TASKS_006 — Stale position
+     */
+    409: ProblemDetailsDto;
+};
+
+export type MoveTaskError = MoveTaskErrors[keyof MoveTaskErrors];
+
+export type MoveTaskResponses = {
+    200: TaskResponseDto;
+};
+
+export type MoveTaskResponse = MoveTaskResponses[keyof MoveTaskResponses];
+
+export type StartTaskSessionData = {
+    body: StartTaskSessionRequest;
+    headers?: {
+        /**
+         * A retry with the same key returns the session already started.
+         */
+        'Idempotency-Key'?: string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/{id}/sessions';
+};
+
+export type StartTaskSessionErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     *
+     * TASKS_001 — Task not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SESSIONS_006 — Project archived
+     */
+    409: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
+};
+
+export type StartTaskSessionError = StartTaskSessionErrors[keyof StartTaskSessionErrors];
+
+export type StartTaskSessionResponses = {
+    201: StartTaskSessionResponseDto;
+};
+
+export type StartTaskSessionResponse = StartTaskSessionResponses[keyof StartTaskSessionResponses];
+
+export type StartTaskCloudSessionData = {
+    body: StartTaskCloudSessionRequest;
+    headers?: {
+        /**
+         * A retry with the same key returns the session already started.
+         */
+        'Idempotency-Key'?: string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/{id}/sessions/cloud';
+};
+
+export type StartTaskCloudSessionErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * TASKS_001 / GITHUB_010 — Task not found, or a repository its GitHub installation does not cover
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SESSIONS_006 / CLOUD_AGENTS_004 — Project archived, or no key stored for that provider
+     */
+    409: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_005 / CLOUD_AGENTS_010 — The provider refused the stored key, or the launch as asked
+     */
+    422: ProblemDetailsDto;
+    /**
+     * RATE_001 / CLOUD_AGENTS_007 — Rate limit
+     */
+    429: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_006 — No answer
+     */
+    502: ProblemDetailsDto;
+};
+
+export type StartTaskCloudSessionError = StartTaskCloudSessionErrors[keyof StartTaskCloudSessionErrors];
+
+export type StartTaskCloudSessionResponses = {
+    201: StartTaskSessionResponseDto;
+};
+
+export type StartTaskCloudSessionResponse = StartTaskCloudSessionResponses[keyof StartTaskCloudSessionResponses];
+
+export type UnlinkTaskSessionData = {
+    body?: never;
+    path: {
+        id: string;
+        sessionId: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/{id}/sessions/{sessionId}';
+};
+
+export type UnlinkTaskSessionErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * TASKS_001 — Task not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type UnlinkTaskSessionError = UnlinkTaskSessionErrors[keyof UnlinkTaskSessionErrors];
+
+export type UnlinkTaskSessionResponses = {
+    200: TaskResponseDto;
+};
+
+export type UnlinkTaskSessionResponse = UnlinkTaskSessionResponses[keyof UnlinkTaskSessionResponses];
+
+export type LinkTaskSessionData = {
+    body: LinkTaskSessionRequest;
+    path: {
+        id: string;
+        sessionId: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/{id}/sessions/{sessionId}';
+};
+
+export type LinkTaskSessionErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * TASKS_005 — Session not found
+     *
+     * TASKS_001 — Task not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type LinkTaskSessionError = LinkTaskSessionErrors[keyof LinkTaskSessionErrors];
+
+export type LinkTaskSessionResponses = {
+    200: TaskResponseDto;
+};
+
+export type LinkTaskSessionResponse = LinkTaskSessionResponses[keyof LinkTaskSessionResponses];
+
+export type FindMilestonesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only this project’s milestones.
+         */
+        projectId?: string;
+    };
+    url: '/api/v1/milestones';
+};
+
+export type FindMilestonesErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindMilestonesError = FindMilestonesErrors[keyof FindMilestonesErrors];
+
+export type FindMilestonesResponses = {
+    200: Array<MilestoneResponseDto>;
+};
+
+export type FindMilestonesResponse = FindMilestonesResponses[keyof FindMilestonesResponses];
+
+export type CreateMilestoneData = {
+    body: CreateMilestoneRequest;
+    headers?: {
+        /**
+         * Up to 128 characters. A retried request with the same key answers the row the first one made.
+         */
+        'Idempotency-Key'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/milestones';
+};
+
+export type CreateMilestoneErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * TASKS_004 — Project archived or missing
+     */
+    409: ProblemDetailsDto;
+};
+
+export type CreateMilestoneError = CreateMilestoneErrors[keyof CreateMilestoneErrors];
+
+export type CreateMilestoneResponses = {
+    201: MilestoneResponseDto;
+};
+
+export type CreateMilestoneResponse = CreateMilestoneResponses[keyof CreateMilestoneResponses];
+
+export type DeleteMilestoneData = {
+    body?: never;
+    headers?: {
+        /**
+         * The version you read; the delete is refused (`TASKS_008`) when it is no longer current.
+         */
+        'If-Match'?: string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/milestones/{id}';
+};
+
+export type DeleteMilestoneErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * TASKS_002 — Milestone not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * TASKS_008 — Changed since it was read
+     */
+    409: ProblemDetailsDto;
+};
+
+export type DeleteMilestoneError = DeleteMilestoneErrors[keyof DeleteMilestoneErrors];
+
+export type DeleteMilestoneResponses = {
+    204: void;
+};
+
+export type DeleteMilestoneResponse = DeleteMilestoneResponses[keyof DeleteMilestoneResponses];
+
+export type UpdateMilestoneData = {
+    body: UpdateMilestoneRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/milestones/{id}';
+};
+
+export type UpdateMilestoneErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * TASKS_002 — Milestone not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * TASKS_008 — Changed since it was read
+     *
+     * TASKS_004 — Project archived or missing
+     */
+    409: ProblemDetailsDto;
+};
+
+export type UpdateMilestoneError = UpdateMilestoneErrors[keyof UpdateMilestoneErrors];
+
+export type UpdateMilestoneResponses = {
+    200: MilestoneResponseDto;
+};
+
+export type UpdateMilestoneResponse = UpdateMilestoneResponses[keyof UpdateMilestoneResponses];
+
+export type FindPlanStatsData = {
+    body?: never;
+    path?: never;
+    query: {
+        compare?: 'true' | 'false';
+        projectId?: string;
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/plan/stats';
+};
+
+export type FindPlanStatsErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindPlanStatsError = FindPlanStatsErrors[keyof FindPlanStatsErrors];
+
+export type FindPlanStatsResponses = {
+    200: PlanStatsResponseDto;
+};
+
+export type FindPlanStatsResponse = FindPlanStatsResponses[keyof FindPlanStatsResponses];
+
+export type FindWorkAnalyticsData = {
+    body?: never;
+    path?: never;
+    query: {
+        projectId?: string;
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/plan/analytics';
+};
+
+export type FindWorkAnalyticsErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindWorkAnalyticsError = FindWorkAnalyticsErrors[keyof FindWorkAnalyticsErrors];
+
+export type FindWorkAnalyticsResponses = {
+    200: WorkAnalyticsResponseDto;
+};
+
+export type FindWorkAnalyticsResponse = FindWorkAnalyticsResponses[keyof FindWorkAnalyticsResponses];
+
+export type FindAnalyticsData = {
+    body?: never;
+    path?: never;
+    query: {
+        compare?: 'true' | 'false';
+        projectId?: string;
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/analytics';
+};
+
+export type FindAnalyticsErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindAnalyticsError = FindAnalyticsErrors[keyof FindAnalyticsErrors];
+
+export type FindAnalyticsResponses = {
+    200: AnalyticsResponseDto;
+};
+
+export type FindAnalyticsResponse = FindAnalyticsResponses[keyof FindAnalyticsResponses];
+
+export type FindSessionAnalyticsData = {
+    body?: never;
+    path?: never;
+    query: {
+        projectId?: string;
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/analytics/sessions';
+};
+
+export type FindSessionAnalyticsErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindSessionAnalyticsError = FindSessionAnalyticsErrors[keyof FindSessionAnalyticsErrors];
+
+export type FindSessionAnalyticsResponses = {
+    200: SessionAnalyticsResponseDto;
+};
+
+export type FindSessionAnalyticsResponse = FindSessionAnalyticsResponses[keyof FindSessionAnalyticsResponses];
+
+export type FindToolAnalyticsData = {
+    body?: never;
+    path?: never;
+    query: {
+        projectId?: string;
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/analytics/tools';
+};
+
+export type FindToolAnalyticsErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindToolAnalyticsError = FindToolAnalyticsErrors[keyof FindToolAnalyticsErrors];
+
+export type FindToolAnalyticsResponses = {
+    200: ToolAnalyticsResponseDto;
+};
+
+export type FindToolAnalyticsResponse = FindToolAnalyticsResponses[keyof FindToolAnalyticsResponses];
+
+export type FindLimitAnalyticsData = {
+    body?: never;
+    path?: never;
+    query: {
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/analytics/limits';
+};
+
+export type FindLimitAnalyticsErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindLimitAnalyticsError = FindLimitAnalyticsErrors[keyof FindLimitAnalyticsErrors];
+
+export type FindLimitAnalyticsResponses = {
+    200: LimitAnalyticsResponseDto;
+};
+
+export type FindLimitAnalyticsResponse = FindLimitAnalyticsResponses[keyof FindLimitAnalyticsResponses];
+
+export type FindBotAnalyticsData = {
+    body?: never;
+    path?: never;
+    query: {
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/analytics/bots';
+};
+
+export type FindBotAnalyticsErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindBotAnalyticsError = FindBotAnalyticsErrors[keyof FindBotAnalyticsErrors];
+
+export type FindBotAnalyticsResponses = {
+    200: BotAnalyticsResponseDto;
+};
+
+export type FindBotAnalyticsResponse = FindBotAnalyticsResponses[keyof FindBotAnalyticsResponses];
 
 export type ExportBotConversationData = {
     body?: never;
@@ -17448,6 +17970,44 @@ export type CancelBotTurnResponses = {
 
 export type CancelBotTurnResponse = CancelBotTurnResponses[keyof CancelBotTurnResponses];
 
+export type CancelBotFollowUpData = {
+    body?: never;
+    path: {
+        id: string;
+        followUpId: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/follow-ups/{followUpId}/cancel';
+};
+
+export type CancelBotFollowUpErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_051 — Follow-up not found
+     *
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type CancelBotFollowUpError = CancelBotFollowUpErrors[keyof CancelBotFollowUpErrors];
+
+export type CancelBotFollowUpResponses = {
+    /**
+     * The follow-up has ended.
+     */
+    204: void;
+};
+
+export type CancelBotFollowUpResponse = CancelBotFollowUpResponses[keyof CancelBotFollowUpResponses];
+
 export type ClearBotGoalData = {
     body?: never;
     path: {
@@ -17549,6 +18109,38 @@ export type ResumeBotGoalResponses = {
 };
 
 export type ResumeBotGoalResponse = ResumeBotGoalResponses[keyof ResumeBotGoalResponses];
+
+export type FindBotFollowUpsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/follow-ups';
+};
+
+export type FindBotFollowUpsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindBotFollowUpsError = FindBotFollowUpsErrors[keyof FindBotFollowUpsErrors];
+
+export type FindBotFollowUpsResponses = {
+    200: BotFollowUpListResponseDto;
+};
+
+export type FindBotFollowUpsResponse = FindBotFollowUpsResponses[keyof FindBotFollowUpsResponses];
 
 export type ClearBotLoopData = {
     body?: never;
@@ -17680,6 +18272,36 @@ export type FindBotUsageResponses = {
 };
 
 export type FindBotUsageResponse = FindBotUsageResponses[keyof FindBotUsageResponses];
+
+export type FindPlacesUsageData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/places-usage';
+};
+
+export type FindPlacesUsageErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindPlacesUsageError = FindPlacesUsageErrors[keyof FindPlacesUsageErrors];
+
+export type FindPlacesUsageResponses = {
+    200: PlacesUsageResponseDto;
+};
+
+export type FindPlacesUsageResponse = FindPlacesUsageResponses[keyof FindPlacesUsageResponses];
 
 export type FindBotMemoryDreamData = {
     body?: never;
@@ -18410,6 +19032,2466 @@ export type DeleteBotToolGrantResponses = {
 };
 
 export type DeleteBotToolGrantResponse = DeleteBotToolGrantResponses[keyof DeleteBotToolGrantResponses];
+
+export type FindArtifactsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/artifacts';
+};
+
+export type FindArtifactsErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * FLAG_003 — The "artifacts" feature is switched off for the caller
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindArtifactsError = FindArtifactsErrors[keyof FindArtifactsErrors];
+
+export type FindArtifactsResponses = {
+    200: Array<ArtifactSummaryResponseDto>;
+};
+
+export type FindArtifactsResponse = FindArtifactsResponses[keyof FindArtifactsResponses];
+
+export type DeleteArtifactData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/artifacts/{id}';
+};
+
+export type DeleteArtifactErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * FLAG_003 — The "artifacts" feature is switched off for the caller
+     */
+    403: ProblemDetailsDto;
+    /**
+     * ARTIFACTS_001 — Artifact not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type DeleteArtifactError = DeleteArtifactErrors[keyof DeleteArtifactErrors];
+
+export type DeleteArtifactResponses = {
+    /**
+     * The artifact is gone.
+     */
+    204: void;
+};
+
+export type DeleteArtifactResponse = DeleteArtifactResponses[keyof DeleteArtifactResponses];
+
+export type FindArtifactData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/artifacts/{id}';
+};
+
+export type FindArtifactErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * FLAG_003 — The "artifacts" feature is switched off for the caller
+     */
+    403: ProblemDetailsDto;
+    /**
+     * ARTIFACTS_001 — Artifact not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindArtifactError = FindArtifactErrors[keyof FindArtifactErrors];
+
+export type FindArtifactResponses = {
+    200: ArtifactResponseDto;
+};
+
+export type FindArtifactResponse = FindArtifactResponses[keyof FindArtifactResponses];
+
+export type UnshareArtifactData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/artifacts/{id}/share';
+};
+
+export type UnshareArtifactErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * FLAG_003 — The "artifacts" feature is switched off for the caller
+     */
+    403: ProblemDetailsDto;
+    /**
+     * ARTIFACTS_001 — Artifact not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type UnshareArtifactError = UnshareArtifactErrors[keyof UnshareArtifactErrors];
+
+export type UnshareArtifactResponses = {
+    /**
+     * The page has no public link.
+     */
+    204: void;
+};
+
+export type UnshareArtifactResponse = UnshareArtifactResponses[keyof UnshareArtifactResponses];
+
+export type ShareArtifactData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/artifacts/{id}/share';
+};
+
+export type ShareArtifactErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * FLAG_003 — The "artifact_sharing" feature is switched off for the caller
+     */
+    403: ProblemDetailsDto;
+    /**
+     * ARTIFACTS_001 — Artifact not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * ARTIFACTS_004 — The page changed meanwhile
+     */
+    409: ProblemDetailsDto;
+};
+
+export type ShareArtifactError = ShareArtifactErrors[keyof ShareArtifactErrors];
+
+export type ShareArtifactResponses = {
+    200: ArtifactResponseDto;
+};
+
+export type ShareArtifactResponse = ShareArtifactResponses[keyof ShareArtifactResponses];
+
+export type FindSharedArtifactData = {
+    body: FindSharedArtifactRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/shared-artifacts/lookup';
+};
+
+export type FindSharedArtifactErrors = {
+    /**
+     * ARTIFACTS_003 — This link opens nothing
+     */
+    404: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
+};
+
+export type FindSharedArtifactError = FindSharedArtifactErrors[keyof FindSharedArtifactErrors];
+
+export type FindSharedArtifactResponses = {
+    200: SharedArtifactResponseDto;
+};
+
+export type FindSharedArtifactResponse = FindSharedArtifactResponses[keyof FindSharedArtifactResponses];
+
+export type FindCalendarEventsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * The last day, included.
+         */
+        to: string;
+        /**
+         * The first day.
+         */
+        from: string;
+    };
+    url: '/api/v1/calendar/events';
+};
+
+export type FindCalendarEventsErrors = {
+    /**
+     * CALENDAR_003 — Range too wide
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindCalendarEventsError = FindCalendarEventsErrors[keyof FindCalendarEventsErrors];
+
+export type FindCalendarEventsResponses = {
+    200: Array<CalendarEventResponseDto>;
+};
+
+export type FindCalendarEventsResponse = FindCalendarEventsResponses[keyof FindCalendarEventsResponses];
+
+export type CreateCalendarEventData = {
+    body: CreateCalendarEventRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/calendar/events';
+};
+
+export type CreateCalendarEventErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type CreateCalendarEventError = CreateCalendarEventErrors[keyof CreateCalendarEventErrors];
+
+export type CreateCalendarEventResponses = {
+    201: CalendarEventResponseDto;
+};
+
+export type CreateCalendarEventResponse = CreateCalendarEventResponses[keyof CreateCalendarEventResponses];
+
+export type DeleteCalendarEventData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/calendar/events/{id}';
+};
+
+export type DeleteCalendarEventErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * CALENDAR_001 — Event not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type DeleteCalendarEventError = DeleteCalendarEventErrors[keyof DeleteCalendarEventErrors];
+
+export type DeleteCalendarEventResponses = {
+    204: void;
+};
+
+export type DeleteCalendarEventResponse = DeleteCalendarEventResponses[keyof DeleteCalendarEventResponses];
+
+export type UpdateCalendarEventData = {
+    body: UpdateCalendarEventRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/calendar/events/{id}';
+};
+
+export type UpdateCalendarEventErrors = {
+    /**
+     * CALENDAR_009 — Times do not fit the day
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * CALENDAR_001 — Event not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type UpdateCalendarEventError = UpdateCalendarEventErrors[keyof UpdateCalendarEventErrors];
+
+export type UpdateCalendarEventResponses = {
+    200: CalendarEventResponseDto;
+};
+
+export type UpdateCalendarEventResponse = UpdateCalendarEventResponses[keyof UpdateCalendarEventResponses];
+
+export type FindGoogleCalendarConnectionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/calendar/google/connections';
+};
+
+export type FindGoogleCalendarConnectionsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindGoogleCalendarConnectionsError = FindGoogleCalendarConnectionsErrors[keyof FindGoogleCalendarConnectionsErrors];
+
+export type FindGoogleCalendarConnectionsResponses = {
+    200: Array<GoogleCalendarConnectionResponseDto>;
+};
+
+export type FindGoogleCalendarConnectionsResponse = FindGoogleCalendarConnectionsResponses[keyof FindGoogleCalendarConnectionsResponses];
+
+export type StartGoogleCalendarConnectionData = {
+    body: StartGoogleCalendarConnectionRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/calendar/google/connections';
+};
+
+export type StartGoogleCalendarConnectionErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * CALENDAR_011 / CALENDAR_007 — Five accounts already connected, or no such connection of the caller’s to reconnect
+     */
+    409: ProblemDetailsDto;
+    /**
+     * CALENDAR_004 — Not configured
+     */
+    503: ProblemDetailsDto;
+};
+
+export type StartGoogleCalendarConnectionError = StartGoogleCalendarConnectionErrors[keyof StartGoogleCalendarConnectionErrors];
+
+export type StartGoogleCalendarConnectionResponses = {
+    200: GoogleCalendarConnectStartResponseDto;
+};
+
+export type StartGoogleCalendarConnectionResponse = StartGoogleCalendarConnectionResponses[keyof StartGoogleCalendarConnectionResponses];
+
+export type ConnectGoogleCalendarData = {
+    body: ConnectGoogleCalendarRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/calendar/google/connection';
+};
+
+export type ConnectGoogleCalendarErrors = {
+    /**
+     * CALENDAR_006 — Google refused
+     *
+     * CALENDAR_005 — State rejected
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * CALENDAR_011 — Five accounts already connected
+     */
+    409: ProblemDetailsDto;
+    /**
+     * CALENDAR_010 — Google Calendar's rate limit was reached; try again after Retry-After
+     */
+    429: ProblemDetailsDto;
+    /**
+     * CALENDAR_004 — Not configured
+     */
+    503: ProblemDetailsDto;
+};
+
+export type ConnectGoogleCalendarError = ConnectGoogleCalendarErrors[keyof ConnectGoogleCalendarErrors];
+
+export type ConnectGoogleCalendarResponses = {
+    201: GoogleCalendarConnectionResponseDto;
+};
+
+export type ConnectGoogleCalendarResponse = ConnectGoogleCalendarResponses[keyof ConnectGoogleCalendarResponses];
+
+export type RemoveGoogleCalendarConnectionData = {
+    body?: never;
+    path: {
+        /**
+         * The connection.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/calendar/google/connections/{id}';
+};
+
+export type RemoveGoogleCalendarConnectionErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type RemoveGoogleCalendarConnectionError = RemoveGoogleCalendarConnectionErrors[keyof RemoveGoogleCalendarConnectionErrors];
+
+export type RemoveGoogleCalendarConnectionResponses = {
+    204: void;
+};
+
+export type RemoveGoogleCalendarConnectionResponse = RemoveGoogleCalendarConnectionResponses[keyof RemoveGoogleCalendarConnectionResponses];
+
+export type FindGoogleCalendarEventsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * The IANA zone to read Google’s times in.
+         */
+        timeZone: string;
+        /**
+         * The last day, included.
+         */
+        to: string;
+        /**
+         * The first day.
+         */
+        from: string;
+    };
+    url: '/api/v1/calendar/google/events';
+};
+
+export type FindGoogleCalendarEventsErrors = {
+    /**
+     * CALENDAR_003 — Range too wide
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * CALENDAR_010 — Google Calendar's rate limit stopped every account; try again after Retry-After
+     */
+    429: ProblemDetailsDto;
+    /**
+     * CALENDAR_004 — Not configured
+     */
+    503: ProblemDetailsDto;
+};
+
+export type FindGoogleCalendarEventsError = FindGoogleCalendarEventsErrors[keyof FindGoogleCalendarEventsErrors];
+
+export type FindGoogleCalendarEventsResponses = {
+    200: GoogleCalendarEventsResponseDto;
+};
+
+export type FindGoogleCalendarEventsResponse = FindGoogleCalendarEventsResponses[keyof FindGoogleCalendarEventsResponses];
+
+export type FindGmailConnectionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/mail/gmail/connections';
+};
+
+export type FindGmailConnectionsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindGmailConnectionsError = FindGmailConnectionsErrors[keyof FindGmailConnectionsErrors];
+
+export type FindGmailConnectionsResponses = {
+    200: Array<GmailConnectionResponseDto>;
+};
+
+export type FindGmailConnectionsResponse = FindGmailConnectionsResponses[keyof FindGmailConnectionsResponses];
+
+export type StartGmailConnectionData = {
+    body: StartGmailConnectionRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/mail/gmail/connections';
+};
+
+export type StartGmailConnectionErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * MAIL_003 / MAIL_001 — Five accounts already connected, or no such connection of the caller’s to reconnect
+     */
+    409: ProblemDetailsDto;
+    /**
+     * MAIL_004 — Not configured
+     */
+    503: ProblemDetailsDto;
+};
+
+export type StartGmailConnectionError = StartGmailConnectionErrors[keyof StartGmailConnectionErrors];
+
+export type StartGmailConnectionResponses = {
+    200: GmailConnectStartResponseDto;
+};
+
+export type StartGmailConnectionResponse = StartGmailConnectionResponses[keyof StartGmailConnectionResponses];
+
+export type ConnectGmailData = {
+    body: ConnectGmailRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/mail/gmail/connection';
+};
+
+export type ConnectGmailErrors = {
+    /**
+     * MAIL_006 — Google refused
+     *
+     * MAIL_005 — State rejected
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * MAIL_003 — Five accounts already connected
+     */
+    409: ProblemDetailsDto;
+    /**
+     * MAIL_008 — Gmail's rate limit was reached; try again after Retry-After
+     */
+    429: ProblemDetailsDto;
+    /**
+     * MAIL_004 — Not configured
+     */
+    503: ProblemDetailsDto;
+};
+
+export type ConnectGmailError = ConnectGmailErrors[keyof ConnectGmailErrors];
+
+export type ConnectGmailResponses = {
+    201: GmailConnectionResponseDto;
+};
+
+export type ConnectGmailResponse = ConnectGmailResponses[keyof ConnectGmailResponses];
+
+export type RemoveGmailConnectionData = {
+    body?: never;
+    path: {
+        /**
+         * The connection.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/mail/gmail/connections/{id}';
+};
+
+export type RemoveGmailConnectionErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type RemoveGmailConnectionError = RemoveGmailConnectionErrors[keyof RemoveGmailConnectionErrors];
+
+export type RemoveGmailConnectionResponses = {
+    204: void;
+};
+
+export type RemoveGmailConnectionResponse = RemoveGmailConnectionResponses[keyof RemoveGmailConnectionResponses];
+
+export type UpdateGmailConnectionData = {
+    body: UpdateGmailConnectionRequest;
+    path: {
+        /**
+         * The connection.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/mail/gmail/connections/{id}';
+};
+
+export type UpdateGmailConnectionErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * MAIL_001 — No such connection of the caller’s
+     */
+    409: ProblemDetailsDto;
+};
+
+export type UpdateGmailConnectionError = UpdateGmailConnectionErrors[keyof UpdateGmailConnectionErrors];
+
+export type UpdateGmailConnectionResponses = {
+    200: GmailConnectionResponseDto;
+};
+
+export type UpdateGmailConnectionResponse = UpdateGmailConnectionResponses[keyof UpdateGmailConnectionResponses];
+
+export type FindScheduledMailData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/mail/scheduled';
+};
+
+export type FindScheduledMailErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindScheduledMailError = FindScheduledMailErrors[keyof FindScheduledMailErrors];
+
+export type FindScheduledMailResponses = {
+    200: Array<ScheduledMailResponseDto>;
+};
+
+export type FindScheduledMailResponse = FindScheduledMailResponses[keyof FindScheduledMailResponses];
+
+export type CancelScheduledMailData = {
+    body?: never;
+    path: {
+        /**
+         * The scheduled send.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/mail/scheduled/{id}/cancel';
+};
+
+export type CancelScheduledMailErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * MAIL_017 — Not waiting any more
+     */
+    404: ProblemDetailsDto;
+};
+
+export type CancelScheduledMailError = CancelScheduledMailErrors[keyof CancelScheduledMailErrors];
+
+export type CancelScheduledMailResponses = {
+    204: void;
+};
+
+export type CancelScheduledMailResponse = CancelScheduledMailResponses[keyof CancelScheduledMailResponses];
+
+export type FindWhatsappAccountsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/whatsapp/accounts';
+};
+
+export type FindWhatsappAccountsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindWhatsappAccountsError = FindWhatsappAccountsErrors[keyof FindWhatsappAccountsErrors];
+
+export type FindWhatsappAccountsResponses = {
+    200: Array<WhatsappAccountResponseDto>;
+};
+
+export type FindWhatsappAccountsResponse = FindWhatsappAccountsResponses[keyof FindWhatsappAccountsResponses];
+
+export type LinkWhatsappData = {
+    body: LinkWhatsappRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/whatsapp/accounts';
+};
+
+export type LinkWhatsappErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — No such host of the caller’s
+     */
+    404: ProblemDetailsDto;
+    /**
+     * WHATSAPP_003 — As many numbers as one person links
+     *
+     * WHATSAPP_006 — Another person’s number is on that host
+     *
+     * WHATSAPP_005 — The host’s runner holds no WhatsApp
+     *
+     * WHATSAPP_004 — The host is offline
+     */
+    409: ProblemDetailsDto;
+};
+
+export type LinkWhatsappError = LinkWhatsappErrors[keyof LinkWhatsappErrors];
+
+export type LinkWhatsappResponses = {
+    201: WhatsappAccountResponseDto;
+};
+
+export type LinkWhatsappResponse = LinkWhatsappResponses[keyof LinkWhatsappResponses];
+
+export type RemoveWhatsappAccountData = {
+    body?: never;
+    path: {
+        /**
+         * The linked number.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/whatsapp/accounts/{id}';
+};
+
+export type RemoveWhatsappAccountErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type RemoveWhatsappAccountError = RemoveWhatsappAccountErrors[keyof RemoveWhatsappAccountErrors];
+
+export type RemoveWhatsappAccountResponses = {
+    204: void;
+};
+
+export type RemoveWhatsappAccountResponse = RemoveWhatsappAccountResponses[keyof RemoveWhatsappAccountResponses];
+
+export type UpdateWhatsappAccountData = {
+    body: UpdateWhatsappAccountRequest;
+    path: {
+        /**
+         * The linked number.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/whatsapp/accounts/{id}';
+};
+
+export type UpdateWhatsappAccountErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — No such bot of the caller’s
+     *
+     * WHATSAPP_001 — No such linked number
+     */
+    404: ProblemDetailsDto;
+};
+
+export type UpdateWhatsappAccountError = UpdateWhatsappAccountErrors[keyof UpdateWhatsappAccountErrors];
+
+export type UpdateWhatsappAccountResponses = {
+    200: WhatsappAccountResponseDto;
+};
+
+export type UpdateWhatsappAccountResponse = UpdateWhatsappAccountResponses[keyof UpdateWhatsappAccountResponses];
+
+export type RequestWhatsappOwnerData = {
+    body: RequestWhatsappOwnerRequest;
+    path: {
+        /**
+         * The linked number.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/whatsapp/accounts/{id}/owner';
+};
+
+export type RequestWhatsappOwnerErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * WHATSAPP_001 — No such linked number
+     */
+    404: ProblemDetailsDto;
+    /**
+     * WHATSAPP_004 / WHATSAPP_005 / WHATSAPP_007 — The host, older or offline, or the number, not connected, cannot send the code
+     */
+    409: ProblemDetailsDto;
+    /**
+     * WHATSAPP_013 — Not a phone number, or the linked number itself
+     */
+    422: ProblemDetailsDto;
+    /**
+     * WHATSAPP_009 — The host’s send budget is spent
+     */
+    429: ProblemDetailsDto;
+    /**
+     * WHATSAPP_008 — WhatsApp did not take the code
+     */
+    502: ProblemDetailsDto;
+};
+
+export type RequestWhatsappOwnerError = RequestWhatsappOwnerErrors[keyof RequestWhatsappOwnerErrors];
+
+export type RequestWhatsappOwnerResponses = {
+    202: WhatsappAccountResponseDto;
+};
+
+export type RequestWhatsappOwnerResponse = RequestWhatsappOwnerResponses[keyof RequestWhatsappOwnerResponses];
+
+export type ConfirmWhatsappOwnerData = {
+    body: ConfirmWhatsappOwnerRequest;
+    path: {
+        /**
+         * The linked number.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/whatsapp/accounts/{id}/owner/confirm';
+};
+
+export type ConfirmWhatsappOwnerErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * WHATSAPP_001 — No such linked number
+     */
+    404: ProblemDetailsDto;
+    /**
+     * WHATSAPP_012 — No number is waiting for its code
+     */
+    409: ProblemDetailsDto;
+    /**
+     * WHATSAPP_011 — The code is wrong or has expired
+     */
+    422: ProblemDetailsDto;
+    /**
+     * WHATSAPP_014 — Too many wrong codes: ask for a new one
+     */
+    429: ProblemDetailsDto;
+};
+
+export type ConfirmWhatsappOwnerError = ConfirmWhatsappOwnerErrors[keyof ConfirmWhatsappOwnerErrors];
+
+export type ConfirmWhatsappOwnerResponses = {
+    200: WhatsappAccountResponseDto;
+};
+
+export type ConfirmWhatsappOwnerResponse = ConfirmWhatsappOwnerResponses[keyof ConfirmWhatsappOwnerResponses];
+
+export type TrustWhatsappOwnerData = {
+    body?: never;
+    path: {
+        /**
+         * The linked number.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/whatsapp/accounts/{id}/owner/trust';
+};
+
+export type TrustWhatsappOwnerErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * WHATSAPP_001 — No such linked number
+     */
+    404: ProblemDetailsDto;
+    /**
+     * WHATSAPP_015 — No owner is confirmed on this number
+     */
+    409: ProblemDetailsDto;
+};
+
+export type TrustWhatsappOwnerError = TrustWhatsappOwnerErrors[keyof TrustWhatsappOwnerErrors];
+
+export type TrustWhatsappOwnerResponses = {
+    200: WhatsappAccountResponseDto;
+};
+
+export type TrustWhatsappOwnerResponse = TrustWhatsappOwnerResponses[keyof TrustWhatsappOwnerResponses];
+
+export type FindWhatsappChatGrantsData = {
+    body?: never;
+    path: {
+        /**
+         * The linked number.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/whatsapp/accounts/{id}/grants';
+};
+
+export type FindWhatsappChatGrantsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * WHATSAPP_001 — No such linked number
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindWhatsappChatGrantsError = FindWhatsappChatGrantsErrors[keyof FindWhatsappChatGrantsErrors];
+
+export type FindWhatsappChatGrantsResponses = {
+    200: Array<WhatsappChatGrantResponseDto>;
+};
+
+export type FindWhatsappChatGrantsResponse = FindWhatsappChatGrantsResponses[keyof FindWhatsappChatGrantsResponses];
+
+export type AllowWhatsappChatData = {
+    body: AllowWhatsappChatRequest;
+    path: {
+        /**
+         * The linked number.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/whatsapp/accounts/{id}/grants';
+};
+
+export type AllowWhatsappChatErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — No such bot of the caller’s
+     *
+     * WHATSAPP_010 — No such chat
+     *
+     * WHATSAPP_001 — No such linked number
+     */
+    404: ProblemDetailsDto;
+    /**
+     * WHATSAPP_018 — Too many allowed chats
+     *
+     * WHATSAPP_015 — The owner’s number is not confirmed
+     */
+    409: ProblemDetailsDto;
+    /**
+     * WHATSAPP_017 — The owner’s own chat, or the number itself
+     */
+    422: ProblemDetailsDto;
+};
+
+export type AllowWhatsappChatError = AllowWhatsappChatErrors[keyof AllowWhatsappChatErrors];
+
+export type AllowWhatsappChatResponses = {
+    201: WhatsappChatGrantResponseDto;
+};
+
+export type AllowWhatsappChatResponse = AllowWhatsappChatResponses[keyof AllowWhatsappChatResponses];
+
+export type FindWhatsappChatRoutesData = {
+    body?: never;
+    path: {
+        /**
+         * The linked number.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/whatsapp/accounts/{id}/chats';
+};
+
+export type FindWhatsappChatRoutesErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * WHATSAPP_001 — No such linked number
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindWhatsappChatRoutesError = FindWhatsappChatRoutesErrors[keyof FindWhatsappChatRoutesErrors];
+
+export type FindWhatsappChatRoutesResponses = {
+    200: Array<WhatsappChatRouteResponseDto>;
+};
+
+export type FindWhatsappChatRoutesResponse = FindWhatsappChatRoutesResponses[keyof FindWhatsappChatRoutesResponses];
+
+export type RouteWhatsappChatsData = {
+    body: RouteWhatsappChatsRequest;
+    path: {
+        /**
+         * The linked number.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/whatsapp/accounts/{id}/routes';
+};
+
+export type RouteWhatsappChatsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — No such bot of the caller’s
+     *
+     * WHATSAPP_010 — A chat the number has not seen
+     *
+     * WHATSAPP_001 — No such linked number
+     */
+    404: ProblemDetailsDto;
+    /**
+     * WHATSAPP_018 — Past the chats one number allows
+     *
+     * WHATSAPP_015 — The owner’s number is not confirmed
+     */
+    409: ProblemDetailsDto;
+    /**
+     * WHATSAPP_017 — The owner’s own chat, or the number’s
+     */
+    422: ProblemDetailsDto;
+};
+
+export type RouteWhatsappChatsError = RouteWhatsappChatsErrors[keyof RouteWhatsappChatsErrors];
+
+export type RouteWhatsappChatsResponses = {
+    200: Array<WhatsappChatRouteResponseDto>;
+};
+
+export type RouteWhatsappChatsResponse = RouteWhatsappChatsResponses[keyof RouteWhatsappChatsResponses];
+
+export type RevokeWhatsappChatData = {
+    body?: never;
+    path: {
+        /**
+         * The linked number.
+         */
+        id: string;
+        /**
+         * The allowed chat.
+         */
+        grantId: string;
+    };
+    query?: never;
+    url: '/api/v1/whatsapp/accounts/{id}/grants/{grantId}';
+};
+
+export type RevokeWhatsappChatErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * WHATSAPP_016 — No such allowed chat
+     *
+     * WHATSAPP_001 — No such linked number
+     */
+    404: ProblemDetailsDto;
+};
+
+export type RevokeWhatsappChatError = RevokeWhatsappChatErrors[keyof RevokeWhatsappChatErrors];
+
+export type RevokeWhatsappChatResponses = {
+    204: void;
+};
+
+export type RevokeWhatsappChatResponse = RevokeWhatsappChatResponses[keyof RevokeWhatsappChatResponses];
+
+export type UpdateWhatsappChatGrantData = {
+    body: UpdateWhatsappChatGrantRequest;
+    path: {
+        /**
+         * The linked number.
+         */
+        id: string;
+        /**
+         * The allowed chat.
+         */
+        grantId: string;
+    };
+    query?: never;
+    url: '/api/v1/whatsapp/accounts/{id}/grants/{grantId}';
+};
+
+export type UpdateWhatsappChatGrantErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — No such bot of the caller’s
+     *
+     * WHATSAPP_016 — No such allowed chat
+     *
+     * WHATSAPP_001 — No such linked number
+     */
+    404: ProblemDetailsDto;
+};
+
+export type UpdateWhatsappChatGrantError = UpdateWhatsappChatGrantErrors[keyof UpdateWhatsappChatGrantErrors];
+
+export type UpdateWhatsappChatGrantResponses = {
+    200: WhatsappChatGrantResponseDto;
+};
+
+export type UpdateWhatsappChatGrantResponse = UpdateWhatsappChatGrantResponses[keyof UpdateWhatsappChatGrantResponses];
+
+export type FindTelegramAccountsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/telegram/accounts';
+};
+
+export type FindTelegramAccountsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindTelegramAccountsError = FindTelegramAccountsErrors[keyof FindTelegramAccountsErrors];
+
+export type FindTelegramAccountsResponses = {
+    200: Array<TelegramAccountResponseDto>;
+};
+
+export type FindTelegramAccountsResponse = FindTelegramAccountsResponses[keyof FindTelegramAccountsResponses];
+
+export type LinkTelegramData = {
+    body: LinkTelegramRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/telegram/accounts';
+};
+
+export type LinkTelegramErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — No such host of the caller’s
+     */
+    404: ProblemDetailsDto;
+    /**
+     * TELEGRAM_003 — As many Telegram bots as one person connects
+     *
+     * TELEGRAM_006 — Another person’s Telegram bot is on that host
+     *
+     * TELEGRAM_005 — The host’s runner holds no Telegram bots
+     *
+     * TELEGRAM_004 — The host is offline
+     */
+    409: ProblemDetailsDto;
+};
+
+export type LinkTelegramError = LinkTelegramErrors[keyof LinkTelegramErrors];
+
+export type LinkTelegramResponses = {
+    201: TelegramAccountResponseDto;
+};
+
+export type LinkTelegramResponse = LinkTelegramResponses[keyof LinkTelegramResponses];
+
+export type OpenTelegramOwnerLinkData = {
+    body?: never;
+    path: {
+        /**
+         * The connected Telegram bot.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/telegram/accounts/{id}/owner-link';
+};
+
+export type OpenTelegramOwnerLinkErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * TELEGRAM_001 — No such Telegram bot
+     */
+    404: ProblemDetailsDto;
+    /**
+     * TELEGRAM_007 — The host has not checked the bot yet
+     */
+    409: ProblemDetailsDto;
+};
+
+export type OpenTelegramOwnerLinkError = OpenTelegramOwnerLinkErrors[keyof OpenTelegramOwnerLinkErrors];
+
+export type OpenTelegramOwnerLinkResponses = {
+    201: TelegramOwnerLinkResponseDto;
+};
+
+export type OpenTelegramOwnerLinkResponse = OpenTelegramOwnerLinkResponses[keyof OpenTelegramOwnerLinkResponses];
+
+export type RemoveTelegramAccountData = {
+    body?: never;
+    path: {
+        /**
+         * The connected Telegram bot.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/telegram/accounts/{id}';
+};
+
+export type RemoveTelegramAccountErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type RemoveTelegramAccountError = RemoveTelegramAccountErrors[keyof RemoveTelegramAccountErrors];
+
+export type RemoveTelegramAccountResponses = {
+    204: void;
+};
+
+export type RemoveTelegramAccountResponse = RemoveTelegramAccountResponses[keyof RemoveTelegramAccountResponses];
+
+export type UpdateTelegramAccountData = {
+    body: UpdateTelegramAccountRequest;
+    path: {
+        /**
+         * The connected Telegram bot.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/telegram/accounts/{id}';
+};
+
+export type UpdateTelegramAccountErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — No such bot of the caller’s
+     *
+     * TELEGRAM_001 — No such Telegram bot
+     */
+    404: ProblemDetailsDto;
+};
+
+export type UpdateTelegramAccountError = UpdateTelegramAccountErrors[keyof UpdateTelegramAccountErrors];
+
+export type UpdateTelegramAccountResponses = {
+    200: TelegramAccountResponseDto;
+};
+
+export type UpdateTelegramAccountResponse = UpdateTelegramAccountResponses[keyof UpdateTelegramAccountResponses];
+
+export type FindSlackAccountsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/slack/accounts';
+};
+
+export type FindSlackAccountsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindSlackAccountsError = FindSlackAccountsErrors[keyof FindSlackAccountsErrors];
+
+export type FindSlackAccountsResponses = {
+    200: Array<SlackAccountResponseDto>;
+};
+
+export type FindSlackAccountsResponse = FindSlackAccountsResponses[keyof FindSlackAccountsResponses];
+
+export type ConnectSlackData = {
+    body: ConnectSlackRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/slack/accounts';
+};
+
+export type ConnectSlackErrors = {
+    /**
+     * SLACK_002 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — No such bot of yours
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SLACK_005 — That Slack app already answers as another bot
+     */
+    409: ProblemDetailsDto;
+    /**
+     * SLACK_004 — Slack refused the bot token
+     */
+    422: ProblemDetailsDto;
+    /**
+     * SLACK_007 — Slack's rate limit was reached; try again after Retry-After
+     */
+    429: ProblemDetailsDto;
+    /**
+     * SLACK_006 — Slack did not answer
+     */
+    502: ProblemDetailsDto;
+    /**
+     * SLACK_003 — Slack is not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type ConnectSlackError = ConnectSlackErrors[keyof ConnectSlackErrors];
+
+export type ConnectSlackResponses = {
+    201: SlackAccountResponseDto;
+};
+
+export type ConnectSlackResponse = ConnectSlackResponses[keyof ConnectSlackResponses];
+
+export type FindSlackAppSetupData = {
+    body?: never;
+    path: {
+        /**
+         * One of the caller’s bots.
+         */
+        botId: string;
+    };
+    query?: never;
+    url: '/api/v1/slack/bots/{botId}/app';
+};
+
+export type FindSlackAppSetupErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — No such bot of yours
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SLACK_003 — Slack is not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type FindSlackAppSetupError = FindSlackAppSetupErrors[keyof FindSlackAppSetupErrors];
+
+export type FindSlackAppSetupResponses = {
+    200: SlackAppSetupResponseDto;
+};
+
+export type FindSlackAppSetupResponse = FindSlackAppSetupResponses[keyof FindSlackAppSetupResponses];
+
+export type OpenSlackOwnerLinkData = {
+    body?: never;
+    path: {
+        /**
+         * The connected Slack app.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/slack/accounts/{id}/owner-link';
+};
+
+export type OpenSlackOwnerLinkErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * SLACK_001 — No such Slack app
+     */
+    404: ProblemDetailsDto;
+};
+
+export type OpenSlackOwnerLinkError = OpenSlackOwnerLinkErrors[keyof OpenSlackOwnerLinkErrors];
+
+export type OpenSlackOwnerLinkResponses = {
+    201: SlackOwnerLinkResponseDto;
+};
+
+export type OpenSlackOwnerLinkResponse = OpenSlackOwnerLinkResponses[keyof OpenSlackOwnerLinkResponses];
+
+export type RemoveSlackAccountData = {
+    body?: never;
+    path: {
+        /**
+         * The connected Slack app.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/slack/accounts/{id}';
+};
+
+export type RemoveSlackAccountErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type RemoveSlackAccountError = RemoveSlackAccountErrors[keyof RemoveSlackAccountErrors];
+
+export type RemoveSlackAccountResponses = {
+    204: void;
+};
+
+export type RemoveSlackAccountResponse = RemoveSlackAccountResponses[keyof RemoveSlackAccountResponses];
+
+export type FindPullRequestsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Whose queue, or `all`; default `all`
+         */
+        scope?: 'all' | 'mine' | 'requested' | 'watching';
+    };
+    url: '/api/v1/pulls';
+};
+
+export type FindPullRequestsErrors = {
+    /**
+     * PULLS_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
+     */
+    404: ProblemDetailsDto;
+    /**
+     * GITHUB_008 — The installation is suspended or no longer installed
+     */
+    409: ProblemDetailsDto;
+    /**
+     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
+     *
+     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
+     */
+    429: ProblemDetailsDto;
+    /**
+     * GITHUB_009 — GitHub could not be reached or rejected the request
+     */
+    502: ProblemDetailsDto;
+    /**
+     * GITHUB_002 — The GitHub App is not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type FindPullRequestsError = FindPullRequestsErrors[keyof FindPullRequestsErrors];
+
+export type FindPullRequestsResponses = {
+    200: PullRequestQueueResponseDto;
+};
+
+export type FindPullRequestsResponse = FindPullRequestsResponses[keyof FindPullRequestsResponses];
+
+export type FindPullRequestAnalyticsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only the watched repositories this project holds. A project the caller cannot see (missing, archived, another workspace’s) is `PROJECTS_001`.
+         */
+        projectId?: string;
+        /**
+         * The reader’s IANA zone, default `UTC`: `today` runs from its midnight to now, against the whole day before, and is drawn as that one local day.
+         */
+        timeZone?: string;
+        /**
+         * Default `month`
+         */
+        range?: 'today' | 'week' | 'month' | 'quarter';
+    };
+    url: '/api/v1/pulls/analytics';
+};
+
+export type FindPullRequestAnalyticsErrors = {
+    /**
+     * PULLS_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
+     */
+    404: ProblemDetailsDto;
+    /**
+     * GITHUB_008 — The installation is suspended or no longer installed
+     */
+    409: ProblemDetailsDto;
+    /**
+     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
+     *
+     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
+     */
+    429: ProblemDetailsDto;
+    /**
+     * GITHUB_009 — GitHub could not be reached or rejected the request
+     */
+    502: ProblemDetailsDto;
+    /**
+     * GITHUB_002 — The GitHub App is not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type FindPullRequestAnalyticsError = FindPullRequestAnalyticsErrors[keyof FindPullRequestAnalyticsErrors];
+
+export type FindPullRequestAnalyticsResponses = {
+    200: PullRequestAnalyticsResponseDto;
+};
+
+export type FindPullRequestAnalyticsResponse = FindPullRequestAnalyticsResponses[keyof FindPullRequestAnalyticsResponses];
+
+export type FindWatchedRepositoriesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/pulls/repositories';
+};
+
+export type FindWatchedRepositoriesErrors = {
+    /**
+     * PULLS_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
+     */
+    404: ProblemDetailsDto;
+    /**
+     * GITHUB_008 — The installation is suspended or no longer installed
+     */
+    409: ProblemDetailsDto;
+    /**
+     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
+     *
+     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
+     */
+    429: ProblemDetailsDto;
+    /**
+     * GITHUB_009 — GitHub could not be reached or rejected the request
+     */
+    502: ProblemDetailsDto;
+    /**
+     * GITHUB_002 — The GitHub App is not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type FindWatchedRepositoriesError = FindWatchedRepositoriesErrors[keyof FindWatchedRepositoriesErrors];
+
+export type FindWatchedRepositoriesResponses = {
+    200: Array<WatchedRepositoryDto>;
+};
+
+export type FindWatchedRepositoriesResponse = FindWatchedRepositoriesResponses[keyof FindWatchedRepositoriesResponses];
+
+export type FindReviewSessionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/pulls/review-sessions';
+};
+
+export type FindReviewSessionsErrors = {
+    /**
+     * PULLS_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
+     */
+    404: ProblemDetailsDto;
+    /**
+     * GITHUB_008 — The installation is suspended or no longer installed
+     */
+    409: ProblemDetailsDto;
+    /**
+     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
+     *
+     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
+     */
+    429: ProblemDetailsDto;
+    /**
+     * GITHUB_009 — GitHub could not be reached or rejected the request
+     */
+    502: ProblemDetailsDto;
+    /**
+     * GITHUB_002 — The GitHub App is not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type FindReviewSessionsError = FindReviewSessionsErrors[keyof FindReviewSessionsErrors];
+
+export type FindReviewSessionsResponses = {
+    200: Array<ReviewSessionDto>;
+};
+
+export type FindReviewSessionsResponse = FindReviewSessionsResponses[keyof FindReviewSessionsResponses];
+
+export type SetRepositoryWatchData = {
+    body: SetRepositoryWatchRequest;
+    path: {
+        githubRepoId: number;
+        /**
+         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
+         */
+        installationId: string;
+    };
+    query?: never;
+    url: '/api/v1/pulls/repositories/{installationId}/{githubRepoId}';
+};
+
+export type SetRepositoryWatchErrors = {
+    /**
+     * PULLS_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
+     */
+    404: ProblemDetailsDto;
+    /**
+     * GITHUB_008 — The installation is suspended or no longer installed
+     */
+    409: ProblemDetailsDto;
+    /**
+     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
+     *
+     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
+     */
+    429: ProblemDetailsDto;
+    /**
+     * GITHUB_009 — GitHub could not be reached or rejected the request
+     */
+    502: ProblemDetailsDto;
+    /**
+     * GITHUB_002 — The GitHub App is not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type SetRepositoryWatchError = SetRepositoryWatchErrors[keyof SetRepositoryWatchErrors];
+
+export type SetRepositoryWatchResponses = {
+    204: void;
+};
+
+export type SetRepositoryWatchResponse = SetRepositoryWatchResponses[keyof SetRepositoryWatchResponses];
+
+export type FindPullRequestData = {
+    body?: never;
+    path: {
+        githubRepoId: number;
+        number: number;
+        /**
+         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
+         */
+        installationId: string;
+    };
+    query?: never;
+    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}';
+};
+
+export type FindPullRequestErrors = {
+    /**
+     * PULLS_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
+     */
+    404: ProblemDetailsDto;
+    /**
+     * GITHUB_008 — The installation is suspended or no longer installed
+     */
+    409: ProblemDetailsDto;
+    /**
+     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
+     *
+     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
+     */
+    429: ProblemDetailsDto;
+    /**
+     * GITHUB_009 — GitHub could not be reached or rejected the request
+     */
+    502: ProblemDetailsDto;
+    /**
+     * GITHUB_002 — The GitHub App is not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type FindPullRequestError = FindPullRequestErrors[keyof FindPullRequestErrors];
+
+export type FindPullRequestResponses = {
+    200: PullRequestDetailResponseDto;
+};
+
+export type FindPullRequestResponse = FindPullRequestResponses[keyof FindPullRequestResponses];
+
+export type FindPullRequestFilesData = {
+    body?: never;
+    path: {
+        githubRepoId: number;
+        number: number;
+        /**
+         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
+         */
+        installationId: string;
+    };
+    query?: never;
+    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/files';
+};
+
+export type FindPullRequestFilesErrors = {
+    /**
+     * PULLS_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
+     */
+    404: ProblemDetailsDto;
+    /**
+     * GITHUB_008 — The installation is suspended or no longer installed
+     */
+    409: ProblemDetailsDto;
+    /**
+     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
+     *
+     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
+     */
+    429: ProblemDetailsDto;
+    /**
+     * GITHUB_009 — GitHub could not be reached or rejected the request
+     */
+    502: ProblemDetailsDto;
+    /**
+     * GITHUB_002 — The GitHub App is not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type FindPullRequestFilesError = FindPullRequestFilesErrors[keyof FindPullRequestFilesErrors];
+
+export type FindPullRequestFilesResponses = {
+    200: Array<PullRequestFileDto>;
+};
+
+export type FindPullRequestFilesResponse = FindPullRequestFilesResponses[keyof FindPullRequestFilesResponses];
+
+export type FindPullRequestBriefData = {
+    body?: never;
+    path: {
+        githubRepoId: number;
+        number: number;
+        /**
+         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
+         */
+        installationId: string;
+    };
+    query?: never;
+    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/brief';
+};
+
+export type FindPullRequestBriefErrors = {
+    /**
+     * PULLS_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
+     */
+    404: ProblemDetailsDto;
+    /**
+     * GITHUB_008 — The installation is suspended or no longer installed
+     */
+    409: ProblemDetailsDto;
+    /**
+     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
+     *
+     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
+     */
+    429: ProblemDetailsDto;
+    /**
+     * GITHUB_009 — GitHub could not be reached or rejected the request
+     */
+    502: ProblemDetailsDto;
+    /**
+     * GITHUB_002 — The GitHub App is not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type FindPullRequestBriefError = FindPullRequestBriefErrors[keyof FindPullRequestBriefErrors];
+
+export type FindPullRequestBriefResponses = {
+    200: PullRequestBriefResponseDto;
+};
+
+export type FindPullRequestBriefResponse = FindPullRequestBriefResponses[keyof FindPullRequestBriefResponses];
+
+export type FindPullRequestCommentsData = {
+    body?: never;
+    path: {
+        githubRepoId: number;
+        number: number;
+        /**
+         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
+         */
+        installationId: string;
+    };
+    query?: never;
+    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/comments';
+};
+
+export type FindPullRequestCommentsErrors = {
+    /**
+     * PULLS_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
+     */
+    404: ProblemDetailsDto;
+    /**
+     * GITHUB_008 — The installation is suspended or no longer installed
+     */
+    409: ProblemDetailsDto;
+    /**
+     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
+     *
+     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
+     */
+    429: ProblemDetailsDto;
+    /**
+     * GITHUB_009 — GitHub could not be reached or rejected the request
+     */
+    502: ProblemDetailsDto;
+    /**
+     * GITHUB_002 — The GitHub App is not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type FindPullRequestCommentsError = FindPullRequestCommentsErrors[keyof FindPullRequestCommentsErrors];
+
+export type FindPullRequestCommentsResponses = {
+    200: Array<PullRequestCommentDto>;
+};
+
+export type FindPullRequestCommentsResponse = FindPullRequestCommentsResponses[keyof FindPullRequestCommentsResponses];
+
+export type AddPullRequestCommentData = {
+    body: AddPullRequestCommentRequest;
+    path: {
+        githubRepoId: number;
+        number: number;
+        /**
+         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
+         */
+        installationId: string;
+    };
+    query?: never;
+    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/comments';
+};
+
+export type AddPullRequestCommentErrors = {
+    /**
+     * PULLS_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
+     */
+    404: ProblemDetailsDto;
+    /**
+     * GITHUB_012 / GITHUB_014 / GITHUB_022 — No GitHub user token to act with, GitHub would not merge yet, or the repository is read through your own token
+     */
+    409: ProblemDetailsDto;
+    /**
+     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
+     *
+     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
+     */
+    429: ProblemDetailsDto;
+    /**
+     * GITHUB_009 — GitHub could not be reached or rejected the request
+     */
+    502: ProblemDetailsDto;
+    /**
+     * GITHUB_002 — The GitHub App is not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type AddPullRequestCommentError = AddPullRequestCommentErrors[keyof AddPullRequestCommentErrors];
+
+export type AddPullRequestCommentResponses = {
+    204: void;
+};
+
+export type AddPullRequestCommentResponse = AddPullRequestCommentResponses[keyof AddPullRequestCommentResponses];
+
+export type FindPullRequestActivityData = {
+    body?: never;
+    path: {
+        githubRepoId: number;
+        number: number;
+        /**
+         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
+         */
+        installationId: string;
+    };
+    query?: never;
+    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/activity';
+};
+
+export type FindPullRequestActivityErrors = {
+    /**
+     * PULLS_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
+     */
+    404: ProblemDetailsDto;
+    /**
+     * GITHUB_008 — The installation is suspended or no longer installed
+     */
+    409: ProblemDetailsDto;
+    /**
+     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
+     *
+     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
+     */
+    429: ProblemDetailsDto;
+    /**
+     * GITHUB_009 — GitHub could not be reached or rejected the request
+     */
+    502: ProblemDetailsDto;
+    /**
+     * GITHUB_002 — The GitHub App is not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type FindPullRequestActivityError = FindPullRequestActivityErrors[keyof FindPullRequestActivityErrors];
+
+export type FindPullRequestActivityResponses = {
+    200: Array<PullRequestActivityItemDto>;
+};
+
+export type FindPullRequestActivityResponse = FindPullRequestActivityResponses[keyof FindPullRequestActivityResponses];
+
+export type SubmitPullRequestReviewData = {
+    body: SubmitPullRequestReviewRequest;
+    path: {
+        githubRepoId: number;
+        number: number;
+        /**
+         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
+         */
+        installationId: string;
+    };
+    query?: never;
+    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/reviews';
+};
+
+export type SubmitPullRequestReviewErrors = {
+    /**
+     * PULLS_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
+     */
+    404: ProblemDetailsDto;
+    /**
+     * GITHUB_012 / GITHUB_014 / GITHUB_022 — No GitHub user token to act with, GitHub would not merge yet, or the repository is read through your own token
+     */
+    409: ProblemDetailsDto;
+    /**
+     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
+     *
+     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
+     */
+    429: ProblemDetailsDto;
+    /**
+     * GITHUB_009 — GitHub could not be reached or rejected the request
+     */
+    502: ProblemDetailsDto;
+    /**
+     * GITHUB_002 — The GitHub App is not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type SubmitPullRequestReviewError = SubmitPullRequestReviewErrors[keyof SubmitPullRequestReviewErrors];
+
+export type SubmitPullRequestReviewResponses = {
+    200: ReviewSubmittedResponseDto;
+};
+
+export type SubmitPullRequestReviewResponse = SubmitPullRequestReviewResponses[keyof SubmitPullRequestReviewResponses];
+
+export type MergePullRequestData = {
+    body: MergePullRequestRequest;
+    path: {
+        githubRepoId: number;
+        number: number;
+        /**
+         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
+         */
+        installationId: string;
+    };
+    query?: never;
+    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/merge';
+};
+
+export type MergePullRequestErrors = {
+    /**
+     * PULLS_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
+     */
+    404: ProblemDetailsDto;
+    /**
+     * GITHUB_012 / GITHUB_014 / GITHUB_022 — No GitHub user token to act with, GitHub would not merge yet, or the repository is read through your own token
+     */
+    409: ProblemDetailsDto;
+    /**
+     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
+     *
+     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
+     */
+    429: ProblemDetailsDto;
+    /**
+     * GITHUB_009 — GitHub could not be reached or rejected the request
+     */
+    502: ProblemDetailsDto;
+    /**
+     * GITHUB_002 — The GitHub App is not configured on this server
+     */
+    503: ProblemDetailsDto;
+};
+
+export type MergePullRequestError = MergePullRequestErrors[keyof MergePullRequestErrors];
+
+export type MergePullRequestResponses = {
+    204: void;
+};
+
+export type MergePullRequestResponse = MergePullRequestResponses[keyof MergePullRequestResponses];
+
+export type StartReviewSessionData = {
+    body: StartReviewSessionRequest;
+    headers?: {
+        /**
+         * Send one. A retry after a lost response returns the session already started.
+         */
+        'Idempotency-Key'?: string;
+    };
+    path: {
+        githubRepoId: number;
+        number: number;
+        /**
+         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
+         */
+        installationId: string;
+    };
+    query?: never;
+    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/review-session';
+};
+
+export type StartReviewSessionErrors = {
+    /**
+     * PULLS_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * PULLS_002 / GITHUB_022 — The pull request comes from a fork, or its repository is read through your own token
+     */
+    409: ProblemDetailsDto;
+    /**
+     * RATE_001 / GITHUB_015 — Rate limit
+     */
+    429: ProblemDetailsDto;
+    /**
+     * GITHUB_009 — GitHub could not be reached or rejected the request
+     */
+    502: ProblemDetailsDto;
+    /**
+     * SESSIONS_016 — The host is offline
+     */
+    503: ProblemDetailsDto;
+};
+
+export type StartReviewSessionError = StartReviewSessionErrors[keyof StartReviewSessionErrors];
+
+export type StartReviewSessionResponses = {
+    201: ReviewSessionStartedResponseDto;
+};
+
+export type StartReviewSessionResponse = StartReviewSessionResponses[keyof StartReviewSessionResponses];
 
 export type TranscribeVoiceData = {
     body: {

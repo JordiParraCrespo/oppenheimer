@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"slices"
 	"testing"
 
 	desktopapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/app"
@@ -8,7 +9,10 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/direct"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	portsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/app"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/terminal"
+	tglink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/adapters/linkhandler"
 	tgapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/app"
+	walink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/adapters/linkhandler"
 	waapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/app"
 )
 
@@ -31,17 +35,38 @@ func TestTheHelloWithEveryFeatureOnFitsTheControlPlanesCap(t *testing.T) {
 		}
 		seen[capability] = true
 	}
+	// The whole list, in no order: a capability moved from the fixed list to
+	// the route that serves it (or dropped on the way) is still named. A
+	// regression is a feature the relay never asks this host for.
+	want := []string{
+		link.CapabilitySessionImage, link.CapabilitySessionCreateImages, link.CapabilitySessionFiles,
+		link.CapabilityRepositoryPrepare, link.CapabilitySessionFolder, link.CapabilityFsList, link.CapabilityFsFind,
+		link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory,
+		link.CapabilitySessionCloud, link.CapabilitySessionCloudCodexThreads, link.CapabilitySessionCloudReply,
+		link.CapabilitySessionWatch, link.CapabilitySessionTeleport, link.CapabilitySessionCloudAntigravity,
+		link.CapabilitySharedPreview, link.CapabilityTranscriptRead, link.CapabilityHostExec, link.CapabilityTerminalDrive,
+		link.CapabilityComputerUse, link.CapabilityBrowserUse, link.CapabilityBrowserVerified,
+		link.CapabilityHostSettings, link.CapabilityHostRemoteControl, link.CapabilityHostPreferences,
+		link.CapabilitySessionWindowsList, link.CapabilitySessionWindowAgent, link.CapabilitySessionChangesRead,
+		link.CapabilityAttachmentDirect, link.CapabilityAttachmentDirectProof,
+		link.CapabilityWhatsapp, link.CapabilityWhatsappVoice, link.CapabilityWhatsappVoiceSend,
+		link.CapabilityWhatsappImage, link.CapabilityWhatsappReact, link.CapabilityTelegram,
+	}
+	if got := slices.Sorted(slices.Values(named)); !slices.Equal(got, slices.Sorted(slices.Values(want))) {
+		t.Fatalf("the hello names\n%v\nwant\n%v", got, slices.Sorted(slices.Values(want)))
+	}
 }
 
 // everyFeatureOn is a handler holding every optional service the hello names
 // a capability for. capabilities() reads only whether each is there.
 func everyFeatureOn() *linkHandler {
-	return &linkHandler{
-		direct:   new(direct.Answerer),
-		devices:  new(devapp.Service),
-		ports:    new(portsapp.Service),
-		desktop:  new(desktopapp.Service),
-		whatsapp: new(waapp.Service),
-		telegram: new(tgapp.Service),
+	h := &linkHandler{
+		devices: new(devapp.Service),
+		ports:   new(portsapp.Service),
+		desktop: new(desktopapp.Service),
 	}
+	h.route(terminal.New(terminal.Options{Answerer: new(direct.Answerer)}, linkPort{h}))
+	h.route(walink.New(new(waapp.Service), linkPort{h}))
+	h.route(tglink.New(new(tgapp.Service), linkPort{h}))
+	return h
 }

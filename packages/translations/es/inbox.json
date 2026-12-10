@@ -38,8 +38,6 @@
     "any": "Cualquiera",
     "showDone": "Mostrar hechos",
     "showPulls": "Mostrar pull requests",
-    "alerts": "Avisarme en este navegador",
-    "alertsBlocked": "Este navegador bloquea las notificaciones",
     "clear": "Quitar filtros",
     "remove": "Quitar filtro",
     "typeChip": "Tipo: {{value}}",
@@ -155,6 +153,21 @@
     "cleared_other": "Has despejado {{count}} elementos en esta visita.",
     "cleared_many": "Has despejado {{count}} elementos en esta visita."
   },
+  "unattended": {
+    "short": "{{name}} espera para seguir adelante",
+    "title_one": "{{name}} lleva más de {{count}} minuto inactiva",
+    "title_other": "{{name}} lleva más de {{count}} minutos inactiva",
+    "title_many": "{{name}} lleva más de {{count}} minutos inactiva",
+    "body_one": "Su turno terminó hace más de {{count}} minuto y espera desde entonces. Responde aquí para ver lo que hizo y darle el siguiente paso, o abre la sesión.",
+    "body_other": "Su turno terminó hace más de {{count}} minutos y espera desde entonces. Responde aquí para ver lo que hizo y darle el siguiente paso, o abre la sesión.",
+    "body_many": "Su turno terminó hace más de {{count}} minutos y espera desde entonces. Responde aquí para ver lo que hizo y darle el siguiente paso, o abre la sesión.",
+    "reply": "Responder aquí",
+    "hideReply": "Ocultar respuesta",
+    "mute": "Silenciar sesión",
+    "muteFailed": "“{{name}}” no se ha silenciado. Vuelve a silenciarla desde su tarjeta o su menú en la barra lateral.",
+    "unmuteFailed": "“{{name}}” sigue silenciada. Quita el silencio desde su menú en la barra lateral.",
+    "chat": "{{name}}, en directo"
+  },
   "notice": {
     "title": "{{name}} tiene novedades para ti"
   },
@@ -197,12 +210,10 @@
     "label": "Moverse por la bandeja",
     "previous": "Anterior",
     "next": "Siguiente",
-    "done": "Hecho"
-  },
-  "alert": {
-    "doneTitle": "{{name}} terminó su turno",
-    "doneBody": "Abre la sesión para ver qué hizo.",
-    "staleTitle": "{{name}} lleva 30 minutos esperando",
-    "staleBody": "Todavía te necesita. Abre la sesión para retomarla."
+    "done": "Hecho",
+    "stillWaiting": {
+      "session": "Hecho solo oculta esta tarjeta. El agente sigue esperando tu respuesta en su sesión.",
+      "approval": "Hecho solo oculta esta tarjeta. El bot sigue esperando tu decisión en su chat."
+    }
   }
 }

@@ -125,7 +125,6 @@ export { hostPathSchema };
  * checkout, each beside a clone of its repository on the host, so every one costs
  * disk and a fetch before the agent starts; and the composer's repository picker
  * has to stay readable. Five covers a service and its neighbours without either.
- * It was one from 2026-09-23 (#56) until runners made several (2026-10-26).
  */
 export const MAX_SESSION_CHECKOUTS = 5;
 
@@ -248,8 +247,8 @@ export const createSessionSchema = createSessionFields
     path: ['attachmentIds'],
   })
   /**
-   * A cloud session is Claude Code or Codex, started from one repository with
-   * a task. Its files never reach the host: the API keeps them and the task
+   * A cloud session is Claude Code, Codex or Antigravity, started from one
+   * repository with a task. Its files never reach the host: the API keeps them and the task
    * carries a link to each, which the cloud's agent downloads.
    */
   .refine(
@@ -379,6 +378,49 @@ export const setSessionVisibilitySchema = z.object({
 });
 
 export type SetSessionVisibilityDto = z.infer<typeof setSessionVisibilitySchema>;
+
+/**
+ * `PUT /sessions/{id}/mute`: the caller mutes a session, or unmutes it. A
+ * muted session is never unattended for them and raises none of their
+ * notifications; it is kept per person, on the server, so every client agrees.
+ */
+export const setSessionMuteSchema = z.object({
+  muted: z.boolean(),
+});
+
+export type SetSessionMuteDto = z.infer<typeof setSessionMuteSchema>;
+
+/** The seconds in an hour: no bucket of time on a session holds more. */
+export const SECONDS_PER_HOUR = 3600;
+/** The most hours one drawing of a pane reports at once: two days of an open tab. */
+export const ATTENTION_SPAN_MAX_HOURS = 48;
+
+/**
+ * One hour of a pane's time: seconds the tab was visible (`openSeconds`) and,
+ * of those, seconds the person was at it (`attendedSeconds`).
+ */
+export const attentionBucketSchema = z
+  .object({
+    hourStart: z.string().datetime(),
+    openSeconds: z.number().int().min(0).max(SECONDS_PER_HOUR),
+    attendedSeconds: z.number().int().min(0).max(SECONDS_PER_HOUR),
+  })
+  .refine((bucket) => bucket.attendedSeconds <= bucket.openSeconds, {
+    message: 'attendedSeconds cannot exceed openSeconds',
+    path: ['attendedSeconds'],
+  });
+
+/**
+ * `PUT /sessions/{id}/attention/{spanId}`: one drawing of a session's pane,
+ * its totals per hour so far. Sent again as they grow; each total is kept at
+ * the greatest value sent, so a retry never counts twice.
+ */
+export const recordSessionAttentionSchema = z.object({
+  buckets: z.array(attentionBucketSchema).min(1).max(ATTENTION_SPAN_MAX_HOURS),
+});
+
+export type AttentionBucketDto = z.infer<typeof attentionBucketSchema>;
+export type RecordSessionAttentionDto = z.infer<typeof recordSessionAttentionSchema>;
 
 /**
  * `POST /sessions/{id}/prompt`: a follow-up typed into a running session's

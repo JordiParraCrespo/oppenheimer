@@ -123,4 +123,64 @@ describe('CI findings (integration)', () => {
       ),
     ).rejects.toThrow(/CHK_pull_request_ci_finding_flake/);
   });
+
+  // The GitHub tab's CI panel counts a diagnosis in the period it was first
+  // made, on the repositories the tab reads, in the caller's workspace alone.
+  describe('over a period', () => {
+    const setCreated = (check: string, headSha: string, at: string) =>
+      dataSource.query(
+        `UPDATE pull_request_ci_finding SET "createdAt" = $1
+          WHERE "organizationId" = $2 AND "check" = $3 AND "headSha" = $4`,
+        [at, organizationId, check, headSha],
+      );
+    const window = {
+      from: new Date('2026-12-01T00:00:00Z'),
+      to: new Date('2026-12-07T00:00:00Z'),
+      githubRepoIds: ['42'],
+    };
+
+    beforeEach(async () => {
+      await findings.record([
+        finding(),
+        finding({ headSha: 'def456' }),
+        finding({ check: 'e2e', flake: 'flake', relation: 'unrelated' }),
+        finding({ check: 'e2e', headSha: 'old' }),
+        finding({ check: 'e2e', githubRepoId: 77 }),
+      ]);
+      await setCreated('unit', 'abc123', '2026-12-02T10:00:00Z');
+      await setCreated('unit', 'def456', '2026-12-03T10:00:00Z');
+      await setCreated('e2e', 'abc123', '2026-12-04T10:00:00Z');
+      await setCreated('e2e', 'old', '2026-11-20T10:00:00Z');
+    });
+
+    it('counts the period’s diagnoses by check, verdict and relation', async () => {
+      const tallies = await findings.tallyIn(scopeOf(organizationId), window);
+      expect(
+        tallies
+          .map((row) => [row.check, row.flake, row.relation, row.count])
+          .sort((a, b) => String(a).localeCompare(String(b))),
+      ).toEqual([
+        ['e2e', 'flake', 'unrelated', 1],
+        ['unit', 'real', 'this_change', 2],
+      ]);
+      expect(await findings.tallyIn(scopeOf(await insertOrganization()), window)).toEqual([]);
+    });
+
+    // A second look keeps the first one's time, so a diagnosis does not move to the period it was revisited in.
+    it('keeps a revisited diagnosis in the period it was first made', async () => {
+      await findings.record([
+        finding({ check: 'e2e', headSha: 'old', rootCause: 'Looked again.' }),
+      ]);
+      const tallies = await findings.tallyIn(scopeOf(organizationId), window);
+      expect(tallies.reduce((sum, row) => sum + row.count, 0)).toBe(3);
+    });
+
+    it('lists the newest diagnoses first, as many as asked', async () => {
+      const latest = await findings.latestIn(scopeOf(organizationId), window, 2);
+      expect(latest.map((row) => [row.check, row.headSha])).toEqual([
+        ['e2e', 'abc123'],
+        ['unit', 'def456'],
+      ]);
+    });
+  });
 });

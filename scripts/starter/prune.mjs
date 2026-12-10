@@ -64,17 +64,13 @@ const CHECK_SKIP = [
   /^\.changeset\//,
   /\.spec\.ts$/,
   /\.test\.ts$/,
-  // The design exports are a design record, not code the starter prunes.
-  /^product\/versions\/[^/]+\/design\//,
   // The user guide's pages (`apps/docs/docs/guide/*.md`, prose) as a string
   // for the bots; /starter-init rewrites the pages and regenerates it.
   /^packages\/shared\/src\/guide\/guide-pages\.gen\.ts$/,
 ];
 const COMMENT_LINE_RE = /^\s*(?:#|\/\/|\/\*|\*|<!--|--|;)/;
 
-// ---------------------------------------------------------------------------
 // Manifest
-// ---------------------------------------------------------------------------
 
 function loadManifest() {
   const manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8'));
@@ -130,9 +126,7 @@ export function resolveRemoval(manifest, removed) {
   return { features: [...set], shared };
 }
 
-// ---------------------------------------------------------------------------
 // Files and markers
-// ---------------------------------------------------------------------------
 
 function trackedFiles({ untracked = true } = {}) {
   const out = execFileSync(
@@ -199,9 +193,7 @@ export function identifierRegex(identifier) {
   return new RegExp(`(?<![\\w@/-])${escaped}${tail}`);
 }
 
-// ---------------------------------------------------------------------------
 // --check
-// ---------------------------------------------------------------------------
 
 function check(manifest) {
   const problems = [];
@@ -317,9 +309,7 @@ function check(manifest) {
   return problems;
 }
 
-// ---------------------------------------------------------------------------
 // prune
-// ---------------------------------------------------------------------------
 
 /** Files rewritten by the current prune, formatted at the end. */
 const edited = [];
@@ -548,6 +538,17 @@ function prune(manifest, removedIds, options) {
     }
   }
 
+  // The duplication budget is a share of every line, so a removed app that
+  // held few copies leaves a higher share behind: set it to what is left.
+  try {
+    execFileSync('node', ['scripts/check-duplication.mjs', '--rebaseline'], {
+      cwd: ROOT,
+      stdio: 'inherit',
+    });
+  } catch {
+    // A project that pruned the check itself has no budget to set.
+  }
+
   // 5. What is left for a human (or the skill) to reconcile by hand.
   const identifiers = [
     ...features.flatMap((id) => manifest.features[id].identifiers),
@@ -587,9 +588,7 @@ function collapseBlankRuns(text) {
   return text.replace(/\n{3,}/g, '\n\n');
 }
 
-// ---------------------------------------------------------------------------
 // CLI
-// ---------------------------------------------------------------------------
 
 function fail(message) {
   console.error(`error: ${message}`);

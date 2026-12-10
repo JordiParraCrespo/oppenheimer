@@ -10,7 +10,22 @@ export class MilestoneResponseDto {
   @ApiProperty({ example: 'Ship XRP Mobile 2.0 to TestFlight' })
   name!: string;
 
-  @ApiPropertyOptional({ nullable: true, type: String, format: 'date', example: '2026-11-01' })
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    format: 'date',
+    example: '2026-10-01',
+    description: 'The day it starts; on or before `targetDate` when both are set.',
+  })
+  startDate!: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    format: 'date',
+    example: '2026-11-01',
+    description: 'The day it ends.',
+  })
   targetDate!: string | null;
 
   @ApiProperty({ description: 'Its tasks that are Done.' })

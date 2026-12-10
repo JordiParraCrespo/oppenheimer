@@ -32,6 +32,10 @@ You may approve its permissions and answer its questions yourself, with care: yo
 
 Session {{id}} was not started by a bot (it is {{article}} {{origin}} session), so you cannot close it. Tell the person; they can close it from the console.
 
+<!-- fragment: close-another-bots-session -->
+
+Session {{id}} was started by another bot, which may still come back to it, so you cannot close it. Leave it; tell the person if it is in the way.
+
 <!-- fragment: read-budget-spent -->
 
 Refused: this turn has already read about {{sessionReadCharsPerTurn}} characters of your sessions' logs and conversations, the per-turn limit; reading more would overflow your own context and lose the turn. Stop reading and answer from what you have. If you must look further, do it in a new turn, or read a narrower slice: a smaller limit, a cursor or after_seq to read on from where you were, or search_sessions to go straight to the one session that matters.
@@ -131,7 +135,7 @@ Start it hidden from the person's sidebar in the console (default false): for wo
 
 <!-- fragment: start-session -->
 
-Starts a coding agent (Claude Code by default) on a host with a task: in a new worktree of one of a project's repositories, or in a folder already on the host. Use it for work that needs a shell or a checkout, as "Working on code through sessions" says; it returns at once with the session's id, and the agent works on its own. If the host is offline the answer says the session is queued: report it as queued, not running. You are subscribed to it unless watch is false. The host defaults to the project's default host, then your home host.
+Starts a coding agent (Claude Code by default) on a host with a task: in a new worktree of one of a project's repositories, or in a folder already on the host. Use it for work that needs a shell or a checkout, as "Working on code through sessions" says; it returns at once with the session's id, and the agent works on its own. If the host is offline the answer says the session is queued: report it as queued, not running. You are subscribed to it unless watch is false. The host defaults to the project's default host, then your home host. Say where to work in one of two ways: project_id (and optionally repository) for a worktree of a project's repository, or folder for a path already on the host. A call with neither starts nothing and is refused at once, before any card, so you can call again in the same turn.
 
 <!-- fragment: start-session-task-message -->
 
@@ -143,7 +147,7 @@ What the agent should do: it starts with only this. At most {{maxBytes}} bytes, 
 
 <!-- fragment: start-session-project-id -->
 
-The project whose repository to work in (from list_projects).
+The project whose repository to work in: the id create_project or list_projects answered, carried over as written. Required unless folder is given; repository alone does not name a project.
 
 <!-- fragment: start-session-repository -->
 
@@ -171,7 +175,7 @@ How hard the model thinks, as the CLI names it (low, medium, high, xhigh, max; C
 
 <!-- fragment: start-session-permission -->
 
-What the agent may do without asking: auto (default; approve for me, still checking each action), full (no checks at all, only when the person asks for it; the person always approves such a session on its own card), or ask (it stops at every approval, which the person or answer_session must answer).
+What the agent may do without asking: auto (default; Auto, still checking each action), full (no checks at all, only when the person asks for it; the person always approves such a session on its own card), or ask (it stops at every approval, which the person or answer_session must answer).
 
 <!-- fragment: start-session-base-branch -->
 
@@ -227,7 +231,19 @@ codex only: a Codex cloud environment id (from ChatGPT Settings → Codex Cloud)
 
 <!-- fragment: start-cloud-session-model -->
 
-cursor only: one of Cursor's models; Cursor's own pick when omitted.
+claude-code or cursor. For claude-code, a model of Claude Code's catalog, by id, name or family ({{modelChoices}}); for cursor, one of Cursor's models. The cloud's own default when omitted.
+
+<!-- fragment: start-cloud-session-effort -->
+
+claude-code only: how hard the model thinks (low, medium, high, xhigh, max), a level its model offers; the cloud's own default when omitted.
+
+<!-- fragment: start-cloud-session-permission -->
+
+claude-code only: the cloud session's permission mode. auto (it works without stopping, still checking each action) or ask (the cloud's own default, the same as omitting it: it asks at claude.ai). There is no full access in the cloud: Claude Code refuses a cloud session that bypasses permissions, so for that the person needs start_session on a host. Omit it unless the person named a mode.
+
+<!-- fragment: start-cloud-session-base-branch -->
+
+The branch the cloud session starts from; the repository's default branch when omitted.
 
 <!-- fragment: start-cloud-session-watch -->
 
@@ -236,6 +252,50 @@ Be woken when its task needs input, ends or fails (default true).
 <!-- fragment: start-cloud-session-wait-seconds -->
 
 How long to wait for the session's link at its vendor before answering without it.
+
+<!-- fragment: start-cloud-sessions -->
+
+Starts several cloud sessions at once, each with its own task, on one Needs input card: what start_cloud_session does, for {{min}} to {{max}} sessions. Use it whenever the person asks for more than one cloud session in one go (a batch, one session per module, the same brief on several repositories), rather than calling start_cloud_session once per session: the person answers one card, not one per session, and every start runs at the same time, so the whole batch takes about as long as one start. Each entry takes start_cloud_session's fields, model, effort, permission and base_branch included, so a batch launches exactly what single starts would. Every entry is checked before the card is raised: one that cannot start refuses the whole call, naming it, and nothing starts. The answer has one line per session, in the order given, with its link at the vendor or why it has none; one that failed does not stop the others, and one created whose link was not read in time is said to be created, not failed. You are subscribed to each one unless watch is false.
+
+<!-- fragment: start-cloud-sessions-sessions -->
+
+The sessions to start, {{min}} to {{max}}, each as start_cloud_session takes it.
+
+<!-- fragment: start-cloud-sessions-refused -->
+
+Entry {{number}} ({{label}}) cannot start: {{refusal}} Nothing was started; fix that entry and call again.
+
+<!-- fragment: start-cloud-sessions-header -->
+
+{{count}} cloud session starts ran side by side. Each line says how one went, in the order you gave them: give the person each link, and say which did not start and why.
+
+<!-- fragment: start-cloud-sessions-failed -->
+
+did not start: {{reason}}
+
+<!-- fragment: start-cloud-sessions-line-started -->
+
+{{link}} (session {{sessionId}})
+
+<!-- fragment: start-cloud-sessions-line-starting -->
+
+still starting, its link not named yet (session {{sessionId}}); it exists, do not start it again: get_session shows the link
+
+<!-- fragment: start-cloud-sessions-line-offline -->
+
+waits for its host to come back online (session {{sessionId}}); get_session shows the link once it starts
+
+<!-- fragment: start-cloud-sessions-line-failed -->
+
+could not start, now {{state}} (session {{sessionId}}); read_session says why
+
+<!-- fragment: start-cloud-sessions-not-reached -->
+
+not started: the call was stopped before this one began. Nothing exists for it.
+
+<!-- fragment: start-cloud-sessions-created -->
+
+Created session {{sessionId}}, whose {{label}} cloud session was still starting when the call stopped waiting. It exists: do not start it again. get_session shows its {{site}} link once it has one.
 
 <!-- fragment: send-to-session -->
 
@@ -339,7 +399,7 @@ Session {{id}} runs in its vendor's cloud, not on a host: there is nothing here 
 
 <!-- fragment: close-session -->
 
-Closes a session you started (a bot's session), most often one that failed or that you no longer need, so it leaves the person's sidebar: its agent ends, each branch is pushed and the worktree is removed. A session the person, an automation or a review started is refused: tell the person instead. Work never pushed is kept, and the close refused by the host, unless accept_unpushed_work is true; only set it when the person said the work can go. A failed session that never started has nothing to lose. It closes once its host hears it: get_session shows when it has.
+Closes a session you started (a bot's session) once you no longer need it: one whose work is done and reported (a read-only look, or work merged or pushed), or one that failed, so it leaves the person's sidebar: its agent ends, each branch is pushed and the worktree is removed. A session the person, an automation, a review or another bot started is refused: tell the person instead. Work never pushed is kept, and the close refused by the host, unless accept_unpushed_work is true; only set it when the person said the work can go. A failed session that never started has nothing to lose. It closes once its host hears it: get_session shows when it has.
 
 <!-- fragment: close-session-session-id -->
 
@@ -351,7 +411,11 @@ Remove the worktree even with work never pushed (default false).
 
 <!-- fragment: plan-session-refusal-give-project-id -->
 
-Give a project_id (to work in one of its repositories) or a folder on the host.
+Nothing was started: start_session needs where to work, and this call named neither a project_id (to work in one of its repositories) nor a folder on the host. Call start_session again in this turn with the same task and one of them. If create_project or list_projects already answered the project's id in this conversation, pass that id as project_id. Otherwise call list_projects and use the id of the project the person named; if more than one could fit, or none does, ask the person which they mean rather than picking one.
+
+<!-- fragment: plan-session-refusal-repository-needs-project -->
+
+Nothing was started: repository {{repository}} was given without a project_id, and start_session finds a repository only through the project that holds it. Call start_session again in this turn with the same task, the same repository and that project's id as project_id. If create_project or list_projects already answered it in this conversation, pass that id; otherwise call list_projects and use the project whose repositories include {{repository}}. If more than one holds it, or none does, ask the person which they mean rather than picking one.
 
 <!-- fragment: launch-no-host -->
 

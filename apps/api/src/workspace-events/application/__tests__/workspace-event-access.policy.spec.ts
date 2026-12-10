@@ -35,6 +35,7 @@ describe('readableTypes', () => {
       'botTurn.changed',
       'inboxMark.changed',
       'inboxReport.changed',
+      'artifact.changed',
     ]);
   });
 

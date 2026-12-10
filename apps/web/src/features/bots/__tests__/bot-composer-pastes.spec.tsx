@@ -34,6 +34,7 @@ vi.mock('@oppenheimer/frontend-core/react', () => ({
 const state = vi.hoisted(() => ({ send: vi.fn() }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
+  useBots: () => ({ data: undefined }),
   useBotActiveTurn: () => null,
   useBotSuggestion: () => null,
   useBotWaitingMessages: () => [],
@@ -129,7 +130,7 @@ describe('BotComposer long pastes', () => {
 
     expect(field.value).toBe('');
     fireEvent.keyDown(field, { key: 'Enter' });
-    fireEvent.click(sendButton());
+    expect(screen.queryByRole('button', { name: 'bots.chat.send' })).toBeNull();
     expect(state.send).not.toHaveBeenCalled();
   });
 

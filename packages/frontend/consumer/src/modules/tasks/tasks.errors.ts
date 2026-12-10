@@ -12,4 +12,5 @@ export const TasksErrors = {
   SAVE_MILESTONE_FAILED: { code: 'TASKS_CLIENT_008', message: 'Failed to save the milestone' },
   DELETE_MILESTONE_FAILED: { code: 'TASKS_CLIENT_009', message: 'Failed to delete the milestone' },
   FETCH_STATS_FAILED: { code: 'TASKS_CLIENT_010', message: 'Failed to load the statistics' },
+  FETCH_WORK_FAILED: { code: 'TASKS_CLIENT_011', message: 'Failed to load the work analytics' },
 } as const satisfies Record<string, ErrorDefinition>;

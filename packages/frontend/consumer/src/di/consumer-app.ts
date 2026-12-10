@@ -1,4 +1,8 @@
 import type { OppenheimerApp } from '@oppenheimer/frontend-core';
+import type { AnalyticsRepository } from '../modules/analytics';
+import { AnalyticsModule } from '../modules/analytics';
+import type { ArtifactsRepository } from '../modules/artifacts';
+import { ArtifactsModule } from '../modules/artifacts';
 import type { AutomationsRepository } from '../modules/automations';
 import { AutomationsModule } from '../modules/automations';
 import type { BotsRepository } from '../modules/bots';
@@ -51,6 +55,7 @@ export const consumerModules = [
   PullRequestsModule,
   TasksModule,
   CalendarModule,
+  AnalyticsModule,
   CloudAgentsModule,
   MailModule,
   WhatsappModule,
@@ -58,6 +63,7 @@ export const consumerModules = [
   SlackModule,
   HostsModule,
   InboxModule,
+  ArtifactsModule,
   InstallationsModule,
   PermissionsModule,
   OrganizationsModule,
@@ -131,9 +137,19 @@ export class ConsumerApp {
     return this.kernel.container.get(TOKENS.TasksRepository);
   }
 
+  /** Analytics: the reader's time on sessions, and the agents' tokens, cost, plan share, models and tools. */
+  get analytics(): AnalyticsRepository {
+    return this.kernel.container.get(TOKENS.AnalyticsRepository);
+  }
+
   /** Plan's calendar: the workspace's events and the viewer's Google Calendar. */
   get calendar(): CalendarRepository {
     return this.kernel.container.get(TOKENS.CalendarRepository);
+  }
+
+  /** The pages the workspace's bots published to Artifacts. */
+  get artifacts(): ArtifactsRepository {
+    return this.kernel.container.get(TOKENS.ArtifactsRepository);
   }
 
   /** Coding agents in a vendor's cloud, on the reader's own key for the vendor. */

@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/netip"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -62,16 +63,22 @@ func echoServer(t *testing.T) int {
 
 func portsHandler(t *testing.T, listeners sessionListeners) (*linkHandler, *capturedLink) {
 	t.Helper()
+	return portsHandlerOver(t, portsapp.New(portsapp.Options{Listeners: listeners}))
+}
+
+// portsHandlerOver is a linked handler whose ports route reads ports.
+func portsHandlerOver(t *testing.T, ports *portsapp.Service) (*linkHandler, *capturedLink) {
+	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	sent := &capturedLink{}
 	h := &linkHandler{
 		app: &App{}, logger: logger, client: sent, reporter: link.NewReporter("run-test", sent, logger),
-		attachments: map[uint32]*attachment{}, decided: map[string]bool{},
-		life: context.Background(), lanes: newLanes(),
-		ports: portsapp.New(portsapp.Options{Listeners: listeners}), tunnels: map[uint32]*tunnel{},
-		opening: map[uint32]bool{},
+		decided: map[string]bool{},
+		life:    context.Background(), lanes: newLanes(),
+		ports: ports,
 	}
 	t.Cleanup(func() { h.lanes.close(time.Second) })
+	h.startPorts()
 	h.Connected(context.Background(), 1)
 	return h, sent
 }
@@ -208,8 +215,7 @@ func TestPortCloseWhileDiallingClosesWhatTheDialOpens(t *testing.T) {
 	}()
 	port := ln.Addr().(*net.TCPAddr).Port
 	gate := make(chan struct{})
-	h, sent := portsHandler(t, sessionListeners{})
-	h.ports = portsapp.New(portsapp.Options{Listeners: gatedListeners{sessionListeners{portsSession: {port}}, gate}})
+	h, sent := portsHandlerOver(t, portsapp.New(portsapp.Options{Listeners: gatedListeners{sessionListeners{portsSession: {port}}, gate}}))
 
 	h.Message(context.Background(), message(t, link.TypePortOpen, map[string]any{
 		"commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e", "sessionId": portsSession,
@@ -232,5 +238,34 @@ func TestPortCloseWhileDiallingClosesWhatTheDialOpens(t *testing.T) {
 		if opened, ok := m.(link.PortOpened); ok && opened.AttachmentID == 14 {
 			t.Fatal("port.opened was sent for an attachment the relay hung up")
 		}
+	}
+}
+
+// tunnelByID is the tunnel open under id, or nil.
+func (h *linkHandler) tunnelByID(id uint32) *link.Tunnel {
+	t, _ := h.streams.Get(id).(*link.Tunnel)
+	return t
+}
+
+// creditedStream records the credit the relay gives it.
+type creditedStream struct{ credited atomic.Int64 }
+
+func (s *creditedStream) Credit(bytes int) { s.credited.Add(int64(bytes)) }
+func (s *creditedStream) Stop()            {}
+
+// The relay's credit paces every stream in the table, not only terminals:
+// a port's tunnel is credited on a host that never started the terminal
+// route. Handing attachment.credit to that route would leave this one stalled.
+func TestCreditReachesAStreamWithoutTheTerminalRoute(t *testing.T) {
+	h, _ := portsHandler(t, sessionListeners{})
+	st := &creditedStream{}
+	if _, _, ok := h.streams.Add(21, h.streams.Epoch(), st); !ok {
+		t.Fatal("the stream was refused")
+	}
+
+	h.Message(context.Background(), message(t, link.TypeAttachmentCredit, map[string]any{"attachmentId": 21, "bytes": 4096}))
+
+	if got := st.credited.Load(); got != 4096 {
+		t.Fatalf("the stream was credited %d bytes, want 4096", got)
 	}
 }

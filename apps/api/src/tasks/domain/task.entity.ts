@@ -6,6 +6,7 @@ import {
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd';
 import {
+  type PlanFocusedPayload,
   type PlanTaskEventKind,
   TASK_BLOCKED_REASON_MAX,
   TASK_NOTES_MAX,
@@ -158,6 +159,9 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
     task.validate();
     task.actingAs(props.actor);
     task.record('created', {});
+    if (task.props.focusDate !== null) {
+      task.recordFocus({ focusDate: null, offTodo: false });
+    }
     if (props.status === 'done') task.record('completed', {});
     task.touched('created');
     return task;
@@ -202,18 +206,22 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
    * it logs and nothing it replaced.
    */
   activityEvents(): TaskActivityLoggedDomainEvent[] {
-    return this.changes.map((change) => {
+    // A TODO day is the person's own planning: no follower is woken by it.
+    return this.changes.flatMap((change) => {
+      if (change.kind === 'focused') return [];
       const activity = taskActivityOf(change, this.props.status);
-      return new TaskActivityLoggedDomainEvent({
-        aggregateId: this.id,
-        organizationId: this.props.organizationId,
-        projectId: change.projectId,
-        milestoneId: change.milestoneId,
-        title: this.props.title,
-        actor: change.actor,
-        ...activity,
-        reason: `A task was ${activity.kind.replace('_', ' ')}; owed to those following its project`,
-      });
+      return [
+        new TaskActivityLoggedDomainEvent({
+          aggregateId: this.id,
+          organizationId: this.props.organizationId,
+          projectId: change.projectId,
+          milestoneId: change.milestoneId,
+          title: this.props.title,
+          actor: change.actor,
+          ...activity,
+          reason: `A task was ${activity.kind.replace('_', ' ')}; owed to those following its project`,
+        }),
+      ];
     });
   }
 
@@ -297,6 +305,7 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
 
   edit(changes: TaskEdit): void {
     const due = { dueDate: this.props.dueDate, dueTime: this.props.dueTime };
+    const focus = { focusDate: this.props.focusDate, offTodo: this.props.offTodo };
     if (changes.title !== undefined) this.props.title = changes.title.trim();
     if (changes.notes !== undefined) this.props.notes = changes.notes;
     if (changes.dueDate !== undefined) {
@@ -322,6 +331,9 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
         from: due,
         to: { dueDate: this.props.dueDate, dueTime: this.props.dueTime },
       });
+    }
+    if (focus.focusDate !== this.props.focusDate || focus.offTodo !== this.props.offTodo) {
+      this.recordFocus(focus);
     }
     this.touched('updated');
   }
@@ -407,6 +419,20 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
     return this.domainEvents.some(
       (event) => event instanceof TaskChangedDomainEvent && event.change === 'created',
     );
+  }
+
+  /**
+   * Its TODO day or its place on To do moved, from `before`: what lets a past
+   * day's list be rebuilt, since the row keeps only the latest.
+   */
+  private recordFocus(before: { focusDate: string | null; offTodo: boolean }): void {
+    const payload: PlanFocusedPayload = {
+      from: before.focusDate,
+      to: this.props.focusDate,
+      wasOffTodo: before.offTodo,
+      offTodo: this.props.offTodo,
+    };
+    this.record('focused', { ...payload });
   }
 
   private record(kind: PlanTaskEventKind, payload: Record<string, unknown>): void {

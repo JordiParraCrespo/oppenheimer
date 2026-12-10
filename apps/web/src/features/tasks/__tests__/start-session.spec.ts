@@ -3,11 +3,14 @@ import { HOST_HOME } from '@oppenheimer/frontend-consumer/react';
 import { DEFAULT_SESSION_PERMISSION } from '@oppenheimer/shared/agents';
 import { describe, expect, it } from 'vitest';
 import {
+  parseWhere,
   repositoriesStatusOf,
   type StartSessionValues,
   startReadiness,
   startRepositories,
   toStartSession,
+  whereChipOptions,
+  whereValue,
 } from '../lib/start-session';
 
 /**
@@ -46,6 +49,10 @@ function values(overrides: Partial<StartSessionValues> = {}): StartSessionValues
     hostId: 'h-1',
     agent: 'codex',
     model: null,
+    permission: 'auto',
+    effort: null,
+    branch: null,
+    folder: null,
     ...overrides,
   };
 }
@@ -65,6 +72,38 @@ describe('the body Start session sends', () => {
         prompt: 'Fix the login',
       },
     });
+  });
+
+  it('sends the permission level, effort and branch picked, as New session does', () => {
+    const body = toStartSession(
+      values({
+        agent: 'claude-code',
+        model: 'claude-opus-5-5',
+        permission: 'ask',
+        effort: 'high',
+        branch: 'release/2.1',
+      }),
+      repositories,
+    );
+    expect(body).toMatchObject({
+      session: {
+        checkouts: [{ ...checkout, baseBranch: 'release/2.1' }],
+        launch: { model: 'claude-opus-5-5', permission: 'ask', effort: 'high' },
+      },
+    });
+  });
+
+  it('never sends an effort the model lacks, nor a permission level to an agent that takes none', () => {
+    // Haiku under Claude Code takes no effort; a pick left from Opus is dropped.
+    expect(
+      toStartSession(
+        values({ agent: 'claude-code', model: 'claude-haiku-4-5', effort: 'high' }),
+        repositories,
+      ),
+    ).not.toHaveProperty('session.launch.effort');
+    expect(
+      toStartSession(values({ agent: 'shell', permission: 'full' }), repositories),
+    ).not.toHaveProperty('session.launch.permission');
   });
 
   it('starts Claude Code in its cloud from the host, with no permission level', () => {
@@ -100,6 +139,12 @@ describe('the body Start session sends', () => {
     });
     expect(toStartSession({ ...none, place: 'claude-cloud' }, repositories)).toBeNull();
     expect(toStartSession({ ...none, place: 'cursor' }, repositories)).toBeNull();
+  });
+
+  it('opens a session with no repository in the folder picked on the host', () => {
+    expect(
+      toStartSession(values({ repository: null, folder: '/home/me/code/atlas' }), repositories),
+    ).toMatchObject({ session: { hostId: 'h-1', folder: '/home/me/code/atlas' } });
   });
 });
 
@@ -178,6 +223,10 @@ describe('whether Start session can start', () => {
       queues: false,
     });
     expect(startReadiness({ ...ready, noRepository: true })).toEqual({ hold: null, queues: false });
+    // A folder picked needs no word from the host about home: it is queued.
+    expect(
+      startReadiness({ ...ready, hostOnline: false, noRepository: true, folderPicked: true }),
+    ).toEqual({ hold: null, queues: true });
   });
 
   it('holds a cloud start without a task or a repository, and any start with no host to run it', () => {
@@ -187,5 +236,41 @@ describe('whether Start session can start', () => {
     );
     expect(startReadiness({ ...ready, hasHosts: false }).hold).toBe('host');
     expect(startReadiness({ ...ready, place: 'cursor', hasHosts: false }).hold).toBeNull();
+  });
+});
+
+describe('the place chip', () => {
+  const places = [
+    { value: 'host', label: 'On a host' },
+    { value: 'claude-cloud', label: 'Claude Code cloud' },
+    { value: 'cursor', label: 'Cursor', disabled: true },
+  ];
+  const hosts = [
+    { value: 'h-1', label: 'Mac-Studio', description: 'macOS' },
+    { value: 'h-2', label: 'Pop-os', description: 'Offline' },
+  ];
+  const cloudHosts = [
+    { value: 'h-1', label: 'Mac-Studio', description: 'me@acme.dev' },
+    { value: 'h-2', label: 'Pop-os', disabled: true },
+  ];
+
+  it('offers a row per host for each place that needs one, and one row for a place that needs none', () => {
+    const rows = whereChipOptions({ places, hosts, cloudHosts });
+    expect(rows.map((row) => [row.value, row.label, Boolean(row.disabled)])).toEqual([
+      ['host:h-1', 'Mac-Studio', false],
+      ['host:h-2', 'Pop-os', false],
+      ['claude-cloud:h-1', 'Mac-Studio · Claude Code cloud', false],
+      // The host cannot start Claude Code's cloud, and Cursor has no key yet.
+      ['claude-cloud:h-2', 'Pop-os · Claude Code cloud', true],
+      ['cursor', 'Cursor', true],
+    ]);
+  });
+
+  it('reads back the place and host a row names, and names none for a stray value', () => {
+    expect(parseWhere(whereValue('host', 'h-1'))).toEqual({ place: 'host', hostId: 'h-1' });
+    // Cursor's cloud runs with no host, whatever host the draft still holds.
+    expect(whereValue('cursor', 'h-1')).toBe('cursor');
+    expect(parseWhere('cursor')).toEqual({ place: 'cursor', hostId: null });
+    expect(parseWhere('elsewhere:h-1')).toBeNull();
   });
 });

@@ -7,8 +7,7 @@ import { HOST_COMPUTER } from '../../sessions.di-tokens';
 import { UseHostComputerCommand } from './use-host-computer.command';
 
 /**
- * A bot's action on a host's screen (`product/versions/mvp/25-bots.md` §4.2,
- * "Using a computer"). The host is checked with the same check a session's
+ * A bot's action on a host's screen. The host is checked with the same check a session's
  * create makes, so a bot reaches only the hosts its owner may start work on,
  * and a host they cannot use is the same not-found. Whether the host then
  * lets its screen be used is its own setting: an outcome, not an error,

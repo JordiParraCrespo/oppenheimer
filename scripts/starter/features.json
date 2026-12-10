@@ -16,6 +16,7 @@
         ".agents/skills/shadcn/evals/evals.json",
         "scripts/evals/query-keys",
         "scripts/evals/frontend-audit",
+        "scripts/evals/interface-design",
         "scripts/evals/autoreview/cases.web.json",
         "scripts/evals/autoreview/cases/draft-lost-on-error",
         "scripts/evals/autoreview/cases/enter-during-ime",
@@ -37,7 +38,6 @@
       "identifiers": ["apps/web-showcase", "@oppenheimer/web-showcase"],
       "paths": [
         "apps/web-showcase",
-        ".agents/skills/design-export-port",
         ".agents/skills/next-best-practices",
         ".agents/skills/next-cache-components",
         ".agents/skills/next-upgrade",
@@ -236,6 +236,10 @@
     },
     ".agents/skills/control-height-campaign": {
       "identifiers": [".agents/skills/control-height-campaign", "/control-height-campaign"],
+      "neededBy": ["web"]
+    },
+    ".agents/skills/description-campaign": {
+      "identifiers": [".agents/skills/description-campaign", "/description-campaign"],
       "neededBy": ["web"]
     },
     "scripts/check-react-compiler.mjs": {

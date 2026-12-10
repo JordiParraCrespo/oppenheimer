@@ -61,8 +61,14 @@ type Identity struct {
 	// WorkspacesPath is where sessions' checkouts live when the user chose a
 	// directory other than the default at install. Empty means the default.
 	// It is a local setting, so a fresh registration keeps it.
-	WorkspacesPath string    `json:"workspacesPath,omitempty"`
-	RegisteredAt   time.Time `json:"registeredAt"`
+	WorkspacesPath string `json:"workspacesPath,omitempty"`
+	// Preferences are the host's settings chosen from the console, each under
+	// the name of the environment variable that would set it
+	// (`RUNNER_IDLE_STOP`) and in that variable's form (`4h`). The variable,
+	// when the runner's environment has it, wins. Like WorkspacesPath, a local
+	// setting a fresh registration keeps.
+	Preferences  map[string]string `json:"preferences,omitempty"`
+	RegisteredAt time.Time         `json:"registeredAt"`
 	// RevokedAt is when the control plane refused this host as unpaired. The
 	// identity is kept, so `status` can say what happened and `uninstall` can
 	// still sign its call; the daemon stops dialling, and a fresh registration

@@ -7,7 +7,7 @@
 // the owner's own chat sends what the bot writes before a tool call as the
 // call begins, a message sent meanwhile reaches the running turn with its
 // next tool result, and the turn's end sends only what came after its last
-// call (`product/next-steps/answering-on-telegram-and-whatsapp.md` §4).
+// call.
 //
 // Each case is one message from the owner on a channel. The runner builds
 // the bot's real system prompt and turn context (the channel's line and
@@ -39,6 +39,7 @@ import type { ConfigService } from '@nestjs/config';
 import type { CommandBus } from '@nestjs/cqrs';
 import { BotChannelAsItGoesFactory } from '../../../apps/api/src/bots-chat/application/bot-channel-as-it-goes.factory';
 import { BotChannelReplyResolver } from '../../../apps/api/src/bots-chat/application/bot-channel-reply.resolver';
+import { BotHeldReplyResolver } from '../../../apps/api/src/bots-chat/application/bot-held-reply.resolver';
 import type { BotVoiceReplyResolver } from '../../../apps/api/src/bots-chat/application/bot-voice-reply.resolver';
 import {
   type TranscriptWrite,
@@ -278,8 +279,10 @@ async function phoneOf(turn: Turn, c: Case): Promise<PhoneLine[]> {
       role: message.role as ChannelTurnLine['role'],
       content: message.content,
     }));
+  // One message per case: nothing came in after it, so no answer is held back.
   const turns = {
     findForRun: async () => ({ isNone: () => false, unwrap: () => entity }),
+    findHeldFor: async () => null,
   } as unknown as BotTurnRepositoryPort;
   const messages = { findTurnLines: async () => lines } as unknown as BotMessageRepositoryPort;
   // No approval card waits in these cases, so the reply carries no link to one.
@@ -294,9 +297,8 @@ async function phoneOf(turn: Turn, c: Case): Promise<PhoneLine[]> {
   await new DeliverChannelReplyCommandHandler(
     turns,
     messages,
-    approvals,
     channel,
-    config,
+    new BotHeldReplyResolver(turns, messages, approvals, config),
     voiceReplies,
   ).execute(new DeliverChannelReplyCommand({ turnId: entity.id }));
   return phone;

@@ -21,7 +21,7 @@ import { ChevronRight } from '@oppenheimer/design-system-web/icons';
 import type { CodingAgentId, HostCloudAgentId } from '@oppenheimer/shared/agents';
 import type { CloudAgentProviderId } from '@oppenheimer/shared/schemas/cloud-agent';
 import { SESSION_PLACES, type SessionPlace } from '@oppenheimer/shared/schemas/session';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -85,7 +85,9 @@ type Tab = 'hosts' | 'cloud';
  *
  * Each pane is one list under one search: the tab's hosts or clouds, a host's
  * places, or the hosts to start from. The arrows move through it and Enter
- * takes the row, as in `ChipSelect`.
+ * takes the row, as in `ChipSelect`; → opens a row with a pane behind it,
+ * ← or Backspace in an empty search steps back (the combobox's keys), and
+ * Tab / Shift+Tab move between the tabs before they move the focus on.
  *
  * A list that has not arrived is `loading`, not `disabled`: a greyed chip
  * reads as one this workspace may not use.
@@ -240,6 +242,26 @@ export function PlaceSelect({
     setTab(next);
   }
 
+  /** A step back, by the pane's back row or the keys: Environments to Start from, any other to the root. */
+  function back() {
+    if (pane.kind === 'environments') show({ pane: { kind: 'start-from', cloud: pane.cloud } });
+    else if (pane.kind !== 'root') show({ pane: ROOT });
+  }
+
+  /**
+   * Tab walks Hosts → Cloud and Shift+Tab back; past either end it moves the
+   * focus as it always does, so Add host… stays in reach. → and ← between the
+   * panes are the combobox's (`drills`, `onBack`).
+   */
+  function onSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== 'Tab' || pane.kind !== 'root') return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const next = event.shiftKey ? 'hosts' : 'cloud';
+    if (tab === next) return;
+    event.preventDefault();
+    pickTab(next);
+  }
+
   /** A place on a host, from its pane. */
   function pickPlace(target: string, next: SessionPlace) {
     if (target !== hostId) onHostChange(target);
@@ -358,6 +380,7 @@ export function PlaceSelect({
       <ChipSelectItem
         key={option.value}
         selected={chosen}
+        drills={!vendor}
         aria-label={option.label}
         leading={
           vendor ? (
@@ -387,7 +410,7 @@ export function PlaceSelect({
       case 'host':
         return (
           <>
-            <ChipSelectBack onClick={() => show({ pane: ROOT })}>
+            <ChipSelectBack onClick={back}>
               <span className="flex items-center gap-2">
                 <span className={dotVariants({ state: pane.host.online ? 'running' : 'idle' })} />
                 {pane.host.label}
@@ -400,10 +423,10 @@ export function PlaceSelect({
           </>
         );
       case 'start-from':
-        return <StartFromHead agent={pane.cloud.agent} onBack={() => show({ pane: ROOT })} />;
+        return <StartFromHead agent={pane.cloud.agent} onBack={back} />;
       case 'environments':
         return (
-          <ChipSelectBack onClick={() => show({ pane: { kind: 'start-from', cloud: pane.cloud } })}>
+          <ChipSelectBack onClick={back}>
             <span className="flex items-center gap-2">
               <AgentMark agent={pane.cloud.agent} />
               {pane.host.label}
@@ -465,11 +488,16 @@ export function PlaceSelect({
           resetOn={pane.kind === 'root' ? `root-${tab}` : pane.kind}
           query={query}
           onQueryChange={(next) => show({ query: next })}
+          onBack={pane.kind === 'root' ? undefined : back}
           // The environments pane's search can be an id to use as typed, which
           // Enter would trade for the first row if one were lit.
           autoHighlight={pane.kind === 'environments' ? false : 'always'}
         >
-          <ChipSelectSearch placeholder={list.search} aria-label={list.search} />
+          <ChipSelectSearch
+            placeholder={list.search}
+            aria-label={list.search}
+            onKeyDown={onSearchKeyDown}
+          />
           {paneHead()}
           {pane.kind === 'environments' && environments ? (
             environments({

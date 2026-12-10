@@ -25,7 +25,7 @@ Built-in commands work for every bot:
 | Command | Does |
 | --- | --- |
 | `/goal <condition>` | Keep working across turns, with no limit, until the condition holds. When the bot says it is met, a reviewer on the bot's model checks what it showed. The goal pauses, and keeps its place, when a turn of it fails or is stopped (a provider's usage limit whose end is known is waited out, and the goal goes on by itself), after 3 turns that call no tool, when it spends its token budget (if the bot set one) or when the bot says it needs you; **Resume** above the composer or `/goal resume` runs it again. Stop or `/goal clear` ends it. |
-| `/usage` | A card with this chat's turns, tokens, cache hits, and plan limits where reported. No prices. |
+| `/usage` | A card with this chat's turns, tokens, cache hits, and plan limits where reported. No prices. Every bot over a range, priced, is Analytics' [Bots tab](./analytics.md#bots). |
 | `/loop [interval] [prompt]` | Run a prompt now and every 1 minute to 1 day, or when the bot chooses. One per bot; ends after 3 days, on `/loop stop`, or when the bot ends it. |
 | `/schedule <request>` | Save a routine from your words (what and when). `/schedule` alone opens Routines. |
 

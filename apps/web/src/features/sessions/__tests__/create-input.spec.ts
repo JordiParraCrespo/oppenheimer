@@ -25,6 +25,28 @@ const draft: NewSessionDraft = {
 
 const extras = { prompt: 'Fix it', attachmentIds: [] };
 
+/**
+ * A name typed beside the project is the person's, sent trimmed; an empty or
+ * blank one is not sent, so the session is named from its conversation.
+ */
+describe('the session name', () => {
+  it('sends a typed name, trimmed, on a host session and a vendor’s cloud session', () => {
+    expect(toCreateInput(draft, { ...extras, name: '  Checkout on Safari ' })).toMatchObject({
+      name: 'Checkout on Safari',
+    });
+    expect(
+      toStartCloudInput({ ...draft, cloudProvider: 'cursor' }, 'Fix it', 'Checkout on Safari'),
+    ).toMatchObject({ name: 'Checkout on Safari' });
+  });
+
+  it('sends no name when none was typed, so the conversation names the session', () => {
+    expect(toCreateInput(draft, { ...extras, name: '   ' })).not.toHaveProperty('name');
+    expect(toStartCloudInput({ ...draft, cloudProvider: 'cursor' }, 'Fix it')).not.toHaveProperty(
+      'name',
+    );
+  });
+});
+
 describe('toCreateInput', () => {
   // Codex's cloud runs the task in the environment picked on this host, or
   // in Codex's default environment when none was.
@@ -107,6 +129,24 @@ describe('toCreateInput', () => {
       attachmentIds: ['file-1'],
     });
     expect(input).not.toHaveProperty('folder');
+  });
+
+  // Google's cloud asks as the account's Remote Agents settings say: a level
+  // sent for it would be recorded as a safeguard that is not there. The same
+  // agent on the host keeps the level picked.
+  it('sends an Antigravity cloud session with no permission, and a host one with it', () => {
+    const cloud = toCreateInput(
+      { ...draft, where: 'cloud', agent: 'antigravity', model: null, permission: 'auto' },
+      { prompt: 'Fix it', attachmentIds: [] },
+    );
+    expect(cloud).toMatchObject({ agent: 'antigravity', cloud: true });
+    expect(cloud?.launch).not.toHaveProperty('permission');
+
+    const host = toCreateInput(
+      { ...draft, agent: 'antigravity', model: null, permission: 'auto' },
+      { prompt: 'Fix it', attachmentIds: [] },
+    );
+    expect(host?.launch).toMatchObject({ permission: 'auto' });
   });
 
   it('sends no cloud session without a task: the cloud starts from one', () => {

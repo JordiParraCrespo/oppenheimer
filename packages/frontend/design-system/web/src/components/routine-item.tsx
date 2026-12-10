@@ -17,14 +17,16 @@ import { useSortableControl } from './drag';
  * its name. `lastRun` puts a 6px dot before the meta for how the last run
  * ended (red failed, green running, grey otherwise), named on hover.
  *
+ * The glyph sits in a 14px box, centred, so a narrower one (`MilestoneGlyph`)
+ * keeps the names on one column.
+ *
  * `action` is the row's ellipsis, as on a `SessionItem`: the trigger of a
  * `DropdownMenu` with Run now, Edit, Pause, Duplicate and Delete, shown on
  * hover, focus or while open (`menuOpen`), hiding the meta while it shows.
  *
  * `RoutineRun` rows list a routine's last runs under it: a state dot, the
- * run's title, and its age. The 2026-10-03 frames stop expanding them in the
- * sidebar (the dot and the menu took their place); they stay while the
- * console still draws them.
+ * run's title, and its age. The sidebar no longer expands them (the dot and
+ * the menu took their place); they stay while the console still draws them.
  */
 function RoutineItem({
   name,
@@ -65,7 +67,7 @@ function RoutineItem({
       role={withAction ? undefined : 'listitem'}
       aria-current={active ? 'true' : undefined}
       className={cn(
-        'group/routine flex h-[30px] w-full items-center gap-[9px] rounded-nav px-2.5 text-left text-fg outline-none transition-colors duration-fast ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring data-active:bg-active-surface [&_svg]:size-3.5 [&_svg]:shrink-0',
+        'group/routine flex h-[30px] w-full items-center gap-[9px] rounded-nav px-2.5 text-left text-fg outline-none transition-colors duration-fast ease-standard hover:bg-hover-surface focus-visible:ring-2 focus-visible:ring-ring data-active:bg-active-surface [&_svg]:size-3.5 [&_svg]:shrink-0',
         withAction && ROW_BUTTON_WITH_ACTION,
         className,
       )}
@@ -76,7 +78,7 @@ function RoutineItem({
       <span
         aria-hidden
         className={cn(
-          'flex shrink-0',
+          'flex size-3.5 shrink-0 items-center justify-center',
           running
             ? 'text-success'
             : 'text-fg-subtle [&_[data-brand=github]]:text-fg [&_[data-brand=github]]:opacity-80',
@@ -196,7 +198,7 @@ function RoutineRun({
       data-active={active || undefined}
       role="listitem"
       className={cn(
-        'flex h-7 w-full items-center gap-2 rounded-nav pr-2.5 pl-8 text-left text-[12.5px] text-fg-muted outline-none transition-colors duration-fast hover:bg-hover-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-ring data-active:bg-selected-surface data-active:text-fg',
+        'flex h-7 w-full items-center gap-2 rounded-nav pr-2.5 pl-8 text-left text-[12.5px] text-fg-muted outline-none transition-colors duration-fast hover:bg-hover-surface hover:text-fg focus-visible:ring-2 focus-visible:ring-ring data-active:bg-selected-surface data-active:text-fg',
         // A run with no session has nothing to open. Left to itself the row
         // looked exactly like one that does and answered a click with
         // nothing, so the disabled state has to be visible: it stops

@@ -4,7 +4,7 @@ import type {
   BotToolStep,
   BotTurnEntity,
 } from '@oppenheimer/frontend-consumer';
-import type { BotMessageEvent } from '@oppenheimer/shared/schemas/bot';
+import type { BotMessageEvent, BotSubagentProgress } from '@oppenheimer/shared/schemas/bot';
 import { routineNeedsOwner } from './routine-event';
 
 /**
@@ -120,24 +120,68 @@ export function turnPhase(turn: BotTurnEntity, wrote: boolean): TurnPhase {
 }
 
 /**
- * What a finished turn's trail carries: `full` (its model, time and tokens,
- * Copy, Retry), `retry` (Retry alone), or `none`. While the chat hides its
- * tool calls, a completed turn that did nothing but run tools has said
- * nothing to trail, and only the newest keeps Retry; a stopped or empty turn
- * keeps all of it.
+ * What a finished turn's trail draws: which words it says (`meta`), and
+ * whether its actions (Copy, React, Retry) stand there or wait for a hover
+ * or a focus, as they do under your bubble; `null` for no trail.
+ */
+export interface TrailView {
+  /** `full`: Stopped, how long it worked, its model and tokens. `stopped`: Stopped alone. */
+  meta: 'full' | 'stopped' | 'none';
+  actions: 'always' | 'onHover';
+}
+
+/**
+ * The one decision of what a finished turn trails, in each of the chat's
+ * two views. With the tool calls shown, all of it, always. Hidden, the chat
+ * reads like a messenger: no time, model or tokens, the actions on hover;
+ * a stopped turn keeps Stopped, standing with its actions, since that is the
+ * one thing it has to say. A completed turn that did nothing but run tools
+ * has said nothing to trail: only the newest keeps one, for its Retry.
  */
 export function turnTrail(
   block: ChatTurnBlock,
   phase: TurnPhase | null,
   toolCallsShown: boolean,
   retryable: boolean,
-): 'full' | 'retry' | 'none' {
+): TrailView | null {
+  if (toolCallsShown) return { meta: 'full', actions: 'always' };
+  if (phase === 'cancelled') return { meta: 'stopped', actions: 'always' };
   const onlyRanTools =
     phase === 'completed' &&
     block.answer.length > 0 &&
     block.answer.every((message) => message.role === 'activity');
-  if (toolCallsShown || !onlyRanTools) return 'full';
-  return retryable ? 'retry' : 'none';
+  if (onlyRanTools && !retryable) return null;
+  return { meta: 'none', actions: 'onHover' };
+}
+
+/**
+ * The one decision of what a running turn's live line shows (`BotTurnLive`),
+ * or `null` for none. With the tool calls shown: the running call, its
+ * subagents and the turn's clock. Hidden, a messenger's "typing": the
+ * thinking word alone, with no call named, no subagents and no clock, gone
+ * once the bot's words stream in.
+ */
+export function liveLineFor(
+  toolCallsShown: boolean,
+  turn: {
+    step: BotToolStep | undefined;
+    subagents: Readonly<Record<string, readonly BotSubagentProgress[]>>;
+    startedAt: Date | null;
+    writing: boolean;
+  },
+): {
+  step: BotToolStep | undefined;
+  subagents: readonly BotSubagentProgress[] | undefined;
+  since: Date | null;
+} | null {
+  if (!toolCallsShown) {
+    return turn.writing ? null : { step: undefined, subagents: undefined, since: null };
+  }
+  return {
+    step: turn.step,
+    subagents: turn.step ? turn.subagents[turn.step.callId] : undefined,
+    since: turn.startedAt,
+  };
 }
 
 /**
@@ -169,18 +213,37 @@ function stepShowsWithToolsHidden(step: BotToolStep): boolean {
 }
 
 /**
- * The kinds of event the chat draws only while its tool calls are shown: a
- * task on a project or milestone the bot follows changing is the bot's own
- * plumbing, read by the bot rather than the reader. Hidden, its turn is
- * opened unseen, as a routine's run is, so a wake the bot answered with
- * nothing to say leaves no gap and one it replied to reads as the bot
- * writing to you.
+ * The kinds of event the chat draws only while its tool calls are shown: what
+ * woke the bot under the hood (a followed session, pull request or task
+ * moving, a look it asked for with `check_back`, a dream of its memory). The
+ * bot reads them; the reader reads what the bot says of them, and finds the
+ * events themselves in the activity panel beside the chat
+ * (`product/design/bots/quiet-wakes.md`). Hidden, its turn is opened
+ * unseen, as a routine's run is, so a wake the bot answered with nothing to
+ * say leaves no gap and one it replied to reads as the bot writing to you.
  */
-const TOOL_EVENT_KINDS = ['task'] as const satisfies readonly BotMessageEvent['kind'][];
+const WAKE_EVENT_KINDS = [
+  'task',
+  'session',
+  'pull_request',
+  'check_back',
+  'dream',
+] as const satisfies readonly BotMessageEvent['kind'][];
+
+/**
+ * An event that woke the bot under the hood: one of `WAKE_EVENT_KINDS`, a
+ * run of its loop or a continuation of its goal. A loop or a goal that
+ * stopped, ran out or paused is not: it comes outside any turn and needs the
+ * reader, so it keeps its line.
+ */
+export function isWakeEvent(event: BotMessageEvent): boolean {
+  if (event.kind === 'loop') return event.activity === 'ran';
+  if (event.kind === 'goal') return event.activity === 'continued';
+  return (WAKE_EVENT_KINDS as readonly string[]).includes(event.kind);
+}
 
 function isToolEvent(message: BotMessageEntity): boolean {
-  const kind = message.event?.kind;
-  return kind !== undefined && (TOOL_EVENT_KINDS as readonly string[]).includes(kind);
+  return message.event ? isWakeEvent(message.event) : false;
 }
 
 /** The block as it reads while tool calls are hidden: without the lines only they show. */
@@ -192,7 +255,7 @@ function withoutToolEvents(block: ChatTurnBlock): ChatTurnBlock {
 
 /**
  * The blocks the chat draws. While the tool calls are hidden, without the
- * events only they show (`TOOL_EVENT_KINDS`), and without a quiet run, a
+ * events only they show (`isWakeEvent`), and without a quiet run, a
  * routine's or a wake's. The day and model markers are read between these,
  * so a change that happened on a hidden run shows on the next drawn turn.
  */
@@ -201,7 +264,29 @@ export function visibleTurns(
   toolCallsShown: boolean,
 ): ChatTurnBlock[] {
   if (toolCallsShown) return [...blocks];
-  return blocks.map(withoutToolEvents).filter((block) => !isQuietRoutineRun(block, false));
+  return blocks
+    .map(withoutToolEvents)
+    .filter((block) => !isQuietRoutineRun(block, false) && !isEmptyLine(block));
+}
+
+/**
+ * A line outside any turn whose only event the quiet chat hides (a dream,
+ * which runs overnight): nothing is left to draw, and a block with nothing
+ * in it has no time, so the day marker before the next turn would be lost
+ * and a chat of only such lines would read as blank, not empty.
+ */
+function isEmptyLine(block: ChatTurnBlock): boolean {
+  return block.turnId === null && block.asked.length === 0 && block.answer.length === 0;
+}
+
+/**
+ * Whether the chat greets instead of drawing a transcript: nothing it would
+ * draw, and nothing older to scroll up to. Read on the blocks it draws, so a
+ * chat of only lines the quiet chat hides (an overnight dream) greets
+ * rather than reading blank.
+ */
+export function greets(blocks: readonly ChatTurnBlock[], hasOlder: boolean): boolean {
+  return blocks.length === 0 && !hasOlder;
 }
 
 /** What the bot said in a turn, as one text to copy: its replies, a blank line apart. */
@@ -250,11 +335,14 @@ function askedAt(block: ChatTurnBlock): Date | undefined {
 /**
  * The markers before a turn (AI Elements' Marker): the day, when it is not
  * the day the turn before was asked on; the model, when the turn runs on
- * another than the turn before. The first turn has neither.
+ * another than the turn before and the tool calls are shown (the quiet
+ * chat names no model, as it names none in a trail). The first turn has
+ * neither.
  */
 export function markersBefore(
   blocks: readonly ChatTurnBlock[],
   index: number,
+  toolCallsShown: boolean,
 ): { day: Date | null; model: BotTurnEntity | null } {
   const block = blocks[index];
   const previous = index > 0 ? blocks[index - 1] : undefined;
@@ -265,7 +353,12 @@ export function markersBefore(
   const { turn } = block;
   const prior = previous.turn;
   const model =
-    turn && prior && (turn.model !== prior.model || turn.provider !== prior.provider) ? turn : null;
+    toolCallsShown &&
+    turn &&
+    prior &&
+    (turn.model !== prior.model || turn.provider !== prior.provider)
+      ? turn
+      : null;
   return { day, model };
 }
 

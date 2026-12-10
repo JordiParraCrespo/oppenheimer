@@ -19,11 +19,11 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { SessionResponseFactory } from '../../application/session-response.factory';
 import type { SessionCommandResult } from '../../domain/session-command.types';
 import type { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SessionResponseDto } from '../../dtos/session.response.dto';
 import { FindSessionQuery } from '../../queries/find-session/find-session.query';
-import { WorkSessionMapper } from '../../work-session.mapper';
 import { CreateSessionCommand } from './create-session.command';
 import { CreateSessionRequest } from './create-session.request.dto';
 
@@ -37,7 +37,7 @@ export class CreateSessionHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: WorkSessionMapper,
+    private readonly responses: SessionResponseFactory,
   ) {}
 
   @Post()
@@ -50,7 +50,7 @@ export class CreateSessionHttpController {
   @ApiOperation({
     summary: 'Start a session',
     description:
-      'A new worktree: repositories, each with the branch its checkout is created from; the agent is launched in the first unless `cwdGithubRepoId` says otherwise. There is no branch field: the control plane names the working branch (`sessionBranchName`) and each checkout on the response carries it. Or a folder already on the host (`folder`, an absolute path, never with `checkouts`), where nothing is cloned or written (`product/versions/mvp/24-session-places.md`). Without a `projectId` the session lands in the workspace’s Unassigned project (`product/versions/mvp/03-control-plane.md`). With `teleport`, a Claude Code cloud session’s id, the agent continues that cloud session in the new worktree (`claude --teleport`) instead of starting a conversation; it takes one checkout and no `prompt`.',
+      'A new worktree: repositories, each with the branch its checkout is created from; the agent is launched in the first unless `cwdGithubRepoId` says otherwise. There is no branch field: the control plane names the working branch (`sessionBranchName`) and each checkout on the response carries it. Or a folder already on the host (`folder`, an absolute path, never with `checkouts`), where nothing is cloned or written (`product/design/sessions/session-places.md`). Without a `projectId` the session lands in the workspace’s Unassigned project (`product/design/foundations/control-plane.md`). With `teleport`, a Claude Code cloud session’s id, the agent continues that cloud session in the new worktree (`claude --teleport`) instead of starting a conversation; it takes one checkout and no `prompt`.',
   })
   @ApiHeader({
     name: 'Idempotency-Key',
@@ -72,7 +72,7 @@ export class CreateSessionHttpController {
   })
   @ApiProblemResponse({
     status: 409,
-    description: "The host's runner predates the agent, folder sessions or cloud teleports",
+    description: "The host's runner predates the agent or a launch option it asks for",
     code: ['SESSIONS_011', 'SESSIONS_025', 'SESSIONS_048'],
   })
   @ApiProblemResponse({ status: 503, description: 'The host is offline', code: 'SESSIONS_016' })
@@ -104,6 +104,6 @@ export class CreateSessionHttpController {
     const session = await this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
       new FindSessionQuery({ scope, sessionId }),
     );
-    return this.mapper.toResponse(session, { hints });
+    return this.responses.toResponse(scope, session, { hints });
   }
 }

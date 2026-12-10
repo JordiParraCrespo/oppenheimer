@@ -14,7 +14,9 @@ export interface MilestoneProps {
   /** A milestone is what one project is aiming for; it always has one. */
   projectId: string;
   name: string;
-  /** A calendar day, `YYYY-MM-DD`. */
+  /** The day it starts, `YYYY-MM-DD`; on or before `targetDate` when both are set. */
+  startDate: string | null;
+  /** The day it ends, `YYYY-MM-DD`. */
   targetDate: string | null;
   createdByUserId: string | null;
   /** Goes up on every write; this is the one it was read at. */
@@ -26,6 +28,7 @@ export interface CreateMilestoneProps {
   organizationId: string;
   projectId: string;
   name: string;
+  startDate: string | null;
   targetDate: string | null;
   createdByUserId: string;
   actor: PlanActor;
@@ -35,6 +38,7 @@ export interface CreateMilestoneProps {
 export interface MilestoneEdit {
   name?: string;
   projectId?: string;
+  startDate?: string | null;
   targetDate?: string | null;
 }
 
@@ -60,6 +64,7 @@ export class MilestoneEntity extends AggregateRoot<MilestoneProps> {
         organizationId: props.organizationId,
         projectId: props.projectId,
         name: props.name.trim(),
+        startDate: props.startDate,
         targetDate: props.targetDate,
         createdByUserId: props.createdByUserId,
         version: 1,
@@ -111,6 +116,9 @@ export class MilestoneEntity extends AggregateRoot<MilestoneProps> {
   get name(): string {
     return this.props.name;
   }
+  get startDate(): string | null {
+    return this.props.startDate;
+  }
   get targetDate(): string | null {
     return this.props.targetDate;
   }
@@ -128,6 +136,7 @@ export class MilestoneEntity extends AggregateRoot<MilestoneProps> {
     const before = { ...this.props };
     if (changes.name !== undefined) this.props.name = changes.name.trim();
     if (changes.projectId !== undefined) this.props.projectId = changes.projectId;
+    if (changes.startDate !== undefined) this.props.startDate = changes.startDate;
     if (changes.targetDate !== undefined) this.props.targetDate = changes.targetDate;
     this.setUpdatedAt(new Date());
     this.validate();
@@ -183,6 +192,10 @@ export class MilestoneEntity extends AggregateRoot<MilestoneProps> {
       throw new ArgumentInvalidException(
         `A milestone's name is 1 to ${MILESTONE_NAME_MAX} characters`,
       );
+    }
+    const { startDate, targetDate } = this.props;
+    if (startDate && targetDate && startDate > targetDate) {
+      throw new ArgumentInvalidException("A milestone's start is on or before its end");
     }
   }
 }

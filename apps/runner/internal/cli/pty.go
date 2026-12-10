@@ -83,6 +83,18 @@ func sessionTools(paths Paths, session string) []string {
 	return []string{filepath.Join(paths.Commands(), "runner"), "mcp", "--session", session, "--socket", paths.Socket()}
 }
 
+// stableRunner is the runner's own link, which names whichever version is
+// current, or this binary when there is no link (a runner started by hand).
+// A command a session runs later, such as the window that waits for its
+// agent, could outlive this binary's file: an update prunes older versions.
+func stableRunner(paths Paths) string {
+	link := filepath.Join(paths.Commands(), "runner")
+	if _, err := os.Stat(link); err == nil {
+		return link
+	}
+	return runnerExecutable()
+}
+
 // runnerExecutable is this binary, for the commands a session runs back
 // into it; empty when it cannot name itself.
 func runnerExecutable() string {

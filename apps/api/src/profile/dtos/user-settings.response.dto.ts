@@ -24,6 +24,18 @@ export class UserSettingsResponseDto {
   @ApiProperty()
   productUpdates!: boolean;
 
+  @ApiProperty({
+    description:
+      "Show sessions in the Claude app: the account's hosts start Claude Code with Remote Control",
+  })
+  claudeRemoteControl!: boolean;
+
+  @ApiProperty({
+    description:
+      'Seconds without input after which the console stops counting time on a session as attended (15 to 600)',
+  })
+  attentionIdleSeconds!: number;
+
   @ApiProperty()
   createdAt!: Date;
 

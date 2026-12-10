@@ -1,12 +1,12 @@
 {
-  "backToTask": "Volver a la tarea",
   "nav": {
     "label": "Plan",
     "tasks": "Tareas",
     "calendar": "Calendario",
     "milestones": "Hitos",
     "projects": "Proyectos",
-    "todo": "TODO"
+    "todo": "TODO",
+    "artifacts": "Artefactos"
   },
   "sidebar": {
     "unassigned": "Sin asignar"
@@ -68,7 +68,7 @@
     "label": "Hitos",
     "title": "Hitos",
     "new": "Nuevo hito",
-    "empty": "Los hitos dividen un proyecto en etapas con una fecha objetivo. El progreso es la parte de sus tareas que está hecha.",
+    "empty": "Los hitos dividen un proyecto en etapas que van de una fecha de inicio a una de fin. El progreso es la parte de sus tareas que está hecha.",
     "noTarget": "Sin fecha",
     "progress": "{{done}} / {{total}} tareas",
     "edit": "Editar {{name}}",
@@ -87,7 +87,8 @@
     "editTitle": "Editar hito",
     "name": "Hito",
     "namePlaceholder": "¿Qué quieres conseguir?",
-    "target": "Fecha",
+    "start": "Inicio",
+    "target": "Fin",
     "add": "Añadir hito",
     "delete": "Eliminar hito",
     "deleteTitle": "¿Eliminar «{{name}}»?",
@@ -110,6 +111,11 @@
     "milestone": "Hito",
     "none": "Ninguno",
     "due": "Vence",
+    "workedBy": "Trabaja en ella",
+    "openChat": "Abrir chat",
+    "openChatWith": "Abrir el chat con {{name}}",
+    "workedByFailed": "No se ha podido cargar quién trabaja en esta tarea.",
+    "startedBy": "Iniciada por {{name}}",
     "sessions": "Sesiones",
     "startSession": "Iniciar sesión de trabajo",
     "linkExisting": "Vincular existente",
@@ -142,8 +148,8 @@
     "prompt": "Instrucciones",
     "repository": "Repositorio",
     "repositoryPlaceholder": "Elige un repositorio",
-    "noRepository": "Sin repositorio",
-    "noRepositoryDesc": "Se abre en la carpeta personal del host",
+    "noRepository": "Carpeta del host",
+    "noRepositoryDesc": "Abre un directorio existente tal como está · no se clona nada",
     "repositorySearch": "Buscar repositorios",
     "noRepositories": "No hay repositorios. Da acceso a uno a la app de GitHub.",
     "repositoriesLoading": "Cargando los repositorios del espacio de trabajo…",
@@ -165,13 +171,8 @@
     "cloudAccountUnknown": "{{host}} aún no ha dicho con qué cuenta de claude.ai ha iniciado sesión su Claude Code.",
     "accountUnknown": "Cuenta aún no informada",
     "cannotStartCloud": "Este runner no puede iniciarla",
-    "host": "Host",
     "hostPlaceholder": "Elige un host",
-    "hostSearch": "Buscar hosts",
     "noHosts": "Aún no hay hosts. Añade uno en Ajustes → Hosts.",
-    "agent": "Agente y modelo",
-    "agentSearch": "Buscar modelos",
-    "agentEmpty": "Ningún modelo coincide con «{{query}}».",
     "offlineShort": "Desconectado",
     "offline": "{{host}} está desconectado. La sesión espera en cola y empieza cuando su runner se vuelva a conectar.",
     "offlineSince": "{{host}} lleva desconectado desde {{when}}. La sesión espera en cola y empieza cuando su runner se vuelva a conectar.",
@@ -228,7 +229,6 @@
       "searchStatuses": "Buscar estados"
     },
     "reorder": "Reordenar {{title}}",
-    "withAgents": "Con agentes",
     "mark": {
       "waiting": "te espera",
       "failed": "falló",

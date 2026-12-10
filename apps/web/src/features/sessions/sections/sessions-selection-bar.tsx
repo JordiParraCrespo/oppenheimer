@@ -6,19 +6,25 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   IconButton,
-  SearchList,
   SidebarListHead,
 } from '@oppenheimer/design-system-web';
 import { FolderInput, Pin, PinOff, Trash2, X } from '@oppenheimer/design-system-web/icons';
-import type { ProjectEntity, SessionEntity } from '@oppenheimer/frontend-consumer';
-import { useMoveSession } from '@oppenheimer/frontend-consumer/react';
+import { type ProjectEntity, type SessionEntity, settleEach } from '@oppenheimer/frontend-consumer';
+import { useMoveSession, useSetSessionsMuted } from '@oppenheimer/frontend-consumer/react';
 import { notifySuccess } from '@oppenheimer/frontend-web';
 import { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { MoveProjectList } from '../components/move-project-list';
+import { SessionsSelectionMenu } from '../components/sessions-selection-menu';
 import { SessionPinsContext } from '../hooks/use-session-pins';
-import { useSelectedSessionIds, useSessionSelectionActions } from '../hooks/use-session-selection';
+import {
+  useSelectedSessionIds,
+  useSelectionMenuAt,
+  useSessionSelectionActions,
+} from '../hooks/use-session-selection';
+import { useAllUnread } from '../hooks/use-session-unread';
 import { currentProjectOf, moveProjectOptions } from '../lib/session-groups';
-import { settleEach } from '../lib/session-selection';
+import { sessionUnread } from '../lib/session-unread';
 
 /**
  * The sidebar's head while rows are picked, in the Projects line's place: how
@@ -30,7 +36,11 @@ import { settleEach } from '../lib/session-selection';
  * Move searches every project, as a row's own menu does; when the picked rows
  * share one, it is ticked and not choosable. Pin and Move land at once, so the selection clears with them; a move that
  * fails for some rows keeps those picked and says so above the list. Delete
- * asks first, in its dialog, which the sidebar holds.
+ * asks first, in its dialog, which the sidebar holds. The reader's own marks
+ * (read, muted) are set for every picked row from the selection's menu only,
+ * which keeps the head to its four buttons. A right-click on a row
+ * while selecting opens the same actions as a menu at the pointer
+ * (`SessionsSelectionMenu`), which the bar draws since it holds them.
  */
 export function SessionsSelectionBar({
   sessions,
@@ -46,12 +56,19 @@ export function SessionsSelectionBar({
 }) {
   const { t } = useTranslation();
   const ids = useSelectedSessionIds();
-  const { keep, clear } = useSessionSelectionActions();
+  const { keep, clear, closeMenu } = useSessionSelectionActions();
+  const menuAt = useSelectionMenuAt();
   const pins = useContext(SessionPinsContext);
   const move = useMoveSession();
   const picked = sessions.filter((session) => ids.includes(session.id));
   const allPinned = picked.length > 0 && picked.every((session) => pins.pins.includes(session.id));
   const current = currentProjectOf(picked);
+  const allUnread = useAllUnread(picked.map((session) => session.id));
+  const setMuted = useSetSessionsMuted({
+    onSuccess: ({ reason }) => onWrite(reason),
+    onError: onWrite,
+  });
+  const allMuted = picked.length > 0 && picked.every((session) => session.muted);
   const [moveOpen, setMoveOpen] = useState(false);
 
   function togglePins() {
@@ -61,12 +78,24 @@ export function SessionsSelectionBar({
     clear();
   }
 
+  // A read or mute mark moves no row, but the menu that set it has closed on
+  // the pick: the selection clears with it, as it does after Pin.
+  function markUnread(unread: boolean) {
+    for (const session of picked) sessionUnread.set(session.id, unread);
+    clear();
+  }
+
+  function mute(muted: boolean) {
+    setMuted.mutate({ ids: picked.map((session) => session.id), muted });
+    clear();
+  }
+
   async function moveTo(project: ProjectEntity) {
     const moving = picked.filter((session) => session.projectId !== project.id);
     const { failed, reason } = await settleEach(moving, (session) =>
       move.mutateAsync({ id: session.id, projectId: project.id }),
     );
-    onWrite(reason ? (reason as Error) : null);
+    onWrite(reason);
     keep(failed.map((session) => session.id));
     const moved = moving.length - failed.length;
     if (moved === 0) return;
@@ -77,6 +106,12 @@ export function SessionsSelectionBar({
     } else {
       notifySuccess('sessionsMoved', { n: String(moved), project: name });
     }
+  }
+
+  const moveOptions = moveProjectOptions(t, projects, current);
+  function moveToId(projectId: string) {
+    const project = projects.find((each) => each.id === projectId);
+    if (project) void moveTo(project);
   }
 
   return (
@@ -108,18 +143,13 @@ export function SessionsSelectionBar({
             <DropdownMenuLabel>{t('sessions.sidebar.moveTitle')}</DropdownMenuLabel>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
-          <SearchList
-            className="-mx-1 -mb-1"
-            aria-label={t('sessions.sidebar.moveTitle')}
-            options={moveProjectOptions(t, projects, current)}
+          <MoveProjectList
+            options={moveOptions}
             value={current}
-            onPick={(option) => {
-              const project = projects.find((each) => each.id === option.value);
+            onPick={(projectId) => {
               setMoveOpen(false);
-              if (project) void moveTo(project);
+              moveToId(projectId);
             }}
-            searchPlaceholder={t('common.search.projects')}
-            emptyText={(query) => t('common.search.noMatch', { query })}
           />
         </DropdownMenuContent>
       </DropdownMenu>
@@ -140,6 +170,23 @@ export function SessionsSelectionBar({
       >
         <X />
       </IconButton>
+      <SessionsSelectionMenu
+        at={menuAt}
+        onClose={closeMenu}
+        count={picked.length}
+        allPinned={allPinned}
+        onPinToggle={togglePins}
+        allUnread={allUnread}
+        onUnreadChange={markUnread}
+        allMuted={allMuted}
+        onMutedChange={mute}
+        moveOptions={moveOptions}
+        currentProjectId={current}
+        onMove={moveToId}
+        moveDisabled={move.isPending}
+        onDelete={() => onDelete(picked)}
+        onClear={clear}
+      />
     </SidebarListHead>
   );
 }

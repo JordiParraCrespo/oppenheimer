@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import {
-  BROWSER_ACTIONS,
   BROWSER_REF_PATTERN,
+  BROWSER_SNAPSHOT_PATTERN,
+  BROWSER_SUBMIT_DETAILS_MAX,
+  BROWSER_SUBMIT_TEXT_MAX,
   BROWSER_URL_MAX,
   BROWSER_VIEWPORT_HEIGHT,
   BROWSER_VIEWPORT_WIDTH,
@@ -23,6 +25,8 @@ import {
   browserCommandIdOf,
   browserSummary,
   describeBrowser,
+  describeSubmit,
+  USE_BROWSER_ACTIONS,
 } from './bot-browser.policy';
 import { BotHostTargetResolver } from './bot-host-target.resolver';
 import {
@@ -33,12 +37,15 @@ import {
   defineBotTool,
 } from './bot-tool.factory';
 
+/** A page state, as `browser.page` names it and a later act gives it back. */
+const snapshotField = z.string().regex(BROWSER_SNAPSHOT_PATTERN);
+
 /**
- * Using a browser (`25-bots.md` §4.2, "Using a browser"): a bot drives a
+ * Using a browser: a bot drives a
  * browser of its own on one of the owner's hosts. It reads a page as a list
  * of what can be acted on, each with a ref, acts on a ref, and gets a picture
  * of the page when its model reads images. It reaches outside Oppenheimer,
- * so under Approve for me it asks first, once per host when the owner
+ * so under Auto it asks first, once per host when the owner
  * answers "always"; and whatever the bot's permissions say, the host acts
  * only when the person on it ran `runner browser on`.
  */
@@ -53,7 +60,7 @@ export class BotBrowserToolsFactory implements BotToolArea {
   ) {}
 
   definitions(): readonly BotToolDefinition[] {
-    return [this.useBrowser()];
+    return [this.useBrowser(), this.submitInBrowser()];
   }
 
   private useBrowser(): BotToolDefinition {
@@ -63,7 +70,9 @@ export class BotBrowserToolsFactory implements BotToolArea {
       asks: true,
       description: promptText('browser/tools.use-browser'),
       input: z.object({
-        action: z.enum(BROWSER_ACTIONS).describe(promptText('browser/tools.use-browser-action')),
+        action: z
+          .enum(USE_BROWSER_ACTIONS)
+          .describe(promptText('browser/tools.use-browser-action')),
         url: z
           .string()
           .min(1)
@@ -75,6 +84,9 @@ export class BotBrowserToolsFactory implements BotToolArea {
           .regex(BROWSER_REF_PATTERN)
           .optional()
           .describe(promptText('browser/tools.use-browser-ref')),
+        snapshot: snapshotField
+          .optional()
+          .describe(promptText('browser/tools.use-browser-snapshot')),
         x: z.number().int().min(0).max(BROWSER_VIEWPORT_WIDTH).optional(),
         y: z.number().int().min(0).max(BROWSER_VIEWPORT_HEIGHT).optional(),
         scroll_y: z
@@ -132,25 +144,89 @@ export class BotBrowserToolsFactory implements BotToolArea {
         // A picture only where a model reads it: not for a model without
         // image input, and not for an approved call carried out after its turn.
         const picture = context.seesImages === true && !approved;
-        const outcome = await this.commandBus.execute<UseHostBrowserCommand, HostBrowserOutcome>(
-          new UseHostBrowserCommand({
-            scope: context.owner,
-            hostId,
-            ...(context.approvalId ? { commandId: browserCommandIdOf(context.approvalId) } : {}),
-            request: toHostBrowserRequest(input, context.botId.toLowerCase(), picture),
-          }),
-        );
+        const outcome = await this.act(input, context, hostId, picture);
         const image = outcome.kind === 'page' ? outcome.page.image : undefined;
-        const content = describeBrowser(
-          outcome,
-          await this.hosts.name(context, hostId),
-          image !== undefined,
-        );
+        const host = await this.hosts.name(context, hostId);
+        const content = describeBrowser(outcome, host, image !== undefined, input.action);
         return image
           ? { content, modelImages: [{ mimeType: 'image/jpeg', data: image }] }
           : content;
       },
     });
+  }
+
+  /**
+   * Submitting in the browser: what pays, books, sends or posts. Kept apart
+   * from `use_browser`, so being let to browse a host is never being let to
+   * submit there: every call is a card of its own, under every preset, Full
+   * access included, and no "always" makes the next one run. The card shows
+   * the control and the details it commits to, and the host presses it only
+   * while the page still shows them, on the page state the bot read.
+   */
+  private submitInBrowser(): BotToolDefinition {
+    const text = z.string().trim().min(1).max(BROWSER_SUBMIT_TEXT_MAX);
+    return defineBotTool({
+      name: 'submit_in_browser',
+      scope: 'sessions:write',
+      asks: 'card',
+      perCallOnly: true,
+      description: promptText('browser/tools.submit-in-browser'),
+      input: z.object({
+        ref: z
+          .string()
+          .regex(BROWSER_REF_PATTERN)
+          .describe(promptText('browser/tools.submit-in-browser-ref')),
+        snapshot: snapshotField.describe(promptText('browser/tools.submit-in-browser-snapshot')),
+        label: text.describe(promptText('browser/tools.submit-in-browser-label')),
+        details: z
+          .array(text)
+          .min(1)
+          .max(BROWSER_SUBMIT_DETAILS_MAX)
+          .describe(promptText('browser/tools.submit-in-browser-details')),
+        confirm: text.describe(promptText('browser/tools.submit-in-browser-confirm')),
+        host_id: z.uuid().optional().describe(promptText('browser/tools.use-browser-host-id')),
+      }),
+      normalize: async (input, context) => ({
+        ...input,
+        host_id: await this.hosts.usable(input, context),
+      }),
+      summarize: async (input, context) =>
+        browserSummary(
+          { action: 'submit', ...input },
+          await this.hosts.name(context, this.hosts.idOf(input, context)),
+        ),
+      run: async (input, context) => {
+        // Only a yes on its card carries a submit out, never the tool on its own.
+        if (!context.approvalId) {
+          throw new BotToolRefusal(promptText('browser/tools.submit-needs-card'));
+        }
+        const call: BrowserCall = { action: 'submit', ...input };
+        const hostId = this.hosts.idOf(input, context);
+        const outcome = await this.act(call, context, hostId, false);
+        return describeSubmit(outcome, await this.hosts.name(context, hostId), call);
+      },
+    });
+  }
+
+  /**
+   * One action on the host. An approved call names its command after the
+   * approval, so a retried job gets the page the host left instead of a
+   * second action (a second press of a submit included).
+   */
+  private act(
+    call: BrowserCall,
+    context: BotToolCallContext & { approvalId?: string },
+    hostId: string,
+    picture: boolean,
+  ): Promise<HostBrowserOutcome> {
+    return this.commandBus.execute<UseHostBrowserCommand, HostBrowserOutcome>(
+      new UseHostBrowserCommand({
+        scope: context.owner,
+        hostId,
+        ...(context.approvalId ? { commandId: browserCommandIdOf(context.approvalId) } : {}),
+        request: toHostBrowserRequest(call, context.botId.toLowerCase(), picture),
+      }),
+    );
   }
 
   /** Refuses before any card: an action missing a part, or a picture nobody could read. */

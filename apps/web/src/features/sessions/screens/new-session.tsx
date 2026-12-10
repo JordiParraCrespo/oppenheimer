@@ -6,6 +6,7 @@ import { NewSessionBackgroundMenu } from '../components/new-session-background-m
 import { useDrawnTabs } from '../hooks/use-drawn-tabs';
 import { useNewSessionBackground } from '../hooks/use-new-session-background';
 import { NewSessionDropContext, useNewSessionDrop } from '../hooks/use-new-session-drop';
+import { useNewSessionTab } from '../hooks/use-new-session-tab';
 import { NewSessionForm } from '../sections/new-session-form';
 
 /**
@@ -35,6 +36,8 @@ export function NewSessionScreen({ tabs }: { tabs: ReactNode }) {
   const background = useNewSessionBackground();
 
   const hasTabs = useDrawnTabs(null).drawn.length > 0;
+  // Opens New session's tab here, where it is kept even when no strip is drawn.
+  useNewSessionTab(true);
   const menu = (
     <NewSessionBackgroundMenu
       hasImage={background.image !== null}
@@ -62,7 +65,7 @@ export function NewSessionScreen({ tabs }: { tabs: ReactNode }) {
         ) : null}
         <NewSessionForm
           heading={
-            <h1 className="mb-3.5 ml-1 font-display text-h2 font-semibold text-fg">
+            <h1 className="mb-3.5 ml-1 font-display text-h3 font-semibold text-fg sm:text-h2">
               {t('sessions.new.heading')}
             </h1>
           }

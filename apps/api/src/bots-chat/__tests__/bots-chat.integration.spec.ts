@@ -26,7 +26,6 @@ import { ModelProviderCredentialRepository } from '../../bots/database/model-pro
 import type { PersonMemoryRepositoryPort } from '../../bots/database/person-memory.repository.port';
 import { BotEntity } from '../../bots/domain/bot.entity';
 import { userActor } from '../../bots/domain/bot.types';
-import { BotDocumentEntity } from '../../bots/domain/bot-document.entity';
 import { BotMemoryFactEntity } from '../../bots/domain/bot-memory-fact.entity';
 import { BotSkillEntity } from '../../bots/domain/bot-skill.entity';
 import { ModelProviderCredentialEntity } from '../../bots/domain/model-provider-credential.entity';
@@ -34,7 +33,9 @@ import type { ProviderKeySealerPort } from '../../bots/infrastructure/provider-k
 import { ModelProviderCredentialMapper } from '../../bots/model-provider-credential.mapper';
 import type { BotApprovalRequestFactory } from '../application/bot-approval-request.factory';
 import { BotApprovalStartedPolicy } from '../application/bot-approval-started.policy';
+import type { BotAutoReviewerFactory } from '../application/bot-auto-reviewer.factory';
 import { BotChannelWakeResolver } from '../application/bot-channel-wake.resolver';
+import type { BotHeldReplyResolver } from '../application/bot-held-reply.resolver';
 import { BotModelAccessResolver } from '../application/bot-model-access.resolver';
 import { BotOpeningMediaResolver } from '../application/bot-opening-media.resolver';
 import type { BotOwnerPermissionsResolver } from '../application/bot-owner-permissions.resolver';
@@ -121,6 +122,13 @@ import { OutboxBotStallChecksAdapter } from '../infrastructure/outbox-bot-stall-
 import type { OwnerHostsPort } from '../infrastructure/owner-hosts.port';
 import { FindBotTurnQuery } from '../queries/find-bot-turn/find-bot-turn.query';
 import { FindBotTurnQueryHandler } from '../queries/find-bot-turn/find-bot-turn.query-handler';
+import {
+  botTurnRepository,
+  insertBot,
+  insertUser,
+  insertOrganization as insertWorkspace,
+  sentTurn,
+} from './bot-rows.spec-support';
 
 /**
  * A bot's chat against a real Postgres: one running turn per bot and the next
@@ -227,15 +235,7 @@ describe('bots chat (integration)', () => {
       dataSource.getRepository(ModelProviderCredentialOrmEntity),
       new ModelProviderCredentialMapper(),
     );
-    turns = new BotTurnRepository(
-      dataSource.getRepository(BotTurnOrmEntity),
-      new OutboxService(dataSource),
-      new BotTurnMapper(),
-      new BotMessageMapper(),
-      new BotConversationRepository(dataSource, new BotConversationMapper()),
-      new BotGoalMapper(),
-      new BotLoopMapper(),
-    );
+    turns = botTurnRepository(dataSource, new OutboxService(dataSource));
     messages = new BotMessageRepository(
       dataSource.getRepository(BotMessageOrmEntity),
       dataSource,
@@ -297,46 +297,18 @@ describe('bots chat (integration)', () => {
 
   beforeEach(async () => {
     organizationId = await insertOrganization();
-    userId = randomUUID();
-    await dataSource.query(
-      `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
-       VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
-      [userId, `${userId}@example.com`],
-    );
+    userId = await insertUser(dataSource);
   });
 
-  async function insertOrganization(): Promise<string> {
-    const id = randomUUID();
-    await dataSource.query(
-      `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
-      [id, `acme-${id.slice(0, 8)}`],
-    );
-    return id;
-  }
+  const insertOrganization = () => insertWorkspace(dataSource);
 
-  async function create(name: string, options: { organization?: string } = {}): Promise<BotEntity> {
-    const bot = BotEntity.createNew({
+  const create = (name: string, options: { organization?: string } = {}): Promise<BotEntity> =>
+    insertBot(bots, {
       organizationId: options.organization ?? organizationId,
-      createdByUserId: userId,
+      userId,
       name,
-      description: '',
-      avatarColor: 'mint',
-      groupId: null,
-      homeHostId: null,
-      provider: 'anthropic',
+      soul: `You are ${name}.`,
     });
-    const docs = (['soul', 'instructions'] as const).map((documentName) =>
-      BotDocumentEntity.initial({
-        organizationId: bot.organizationId,
-        botId: bot.id,
-        name: documentName,
-        content: documentName === 'soul' ? `You are ${name}.` : '',
-        actor: userActor(userId),
-      }),
-    );
-    expect(await bots.insert(bot, docs)).toBe('saved');
-    return bot;
-  }
 
   function credential(key: string, organization = organizationId) {
     return ModelProviderCredentialEntity.createNew({
@@ -348,27 +320,8 @@ describe('bots chat (integration)', () => {
     });
   }
 
-  function sent(bot: BotEntity, content: string, options: { steer?: boolean } = {}) {
-    const turn = BotTurnEntity.queue({
-      organizationId: bot.organizationId,
-      botId: bot.id,
-      requestedByUserId: userId,
-      provider: 'glm',
-      model: 'glm-5.3',
-      effort: null,
-      steer: options.steer ?? false,
-    });
-    const message = BotMessageEntity.createNew({
-      organizationId: bot.organizationId,
-      botId: bot.id,
-      turnId: turn.id,
-      role: 'user',
-      content,
-      steps: [],
-      position: 0,
-    });
-    return { turn, message };
-  }
+  const sent = (bot: BotEntity, content: string, options: { steer?: boolean } = {}) =>
+    sentTurn(bot, userId, content, options);
 
   async function stagedTurns(): Promise<string[]> {
     const rows: { payload: { turnId: string } }[] = await dataSource.query(
@@ -974,6 +927,7 @@ describe('bots chat (integration)', () => {
           conversationStartsAt: '0',
           command: 'message',
           text: `Message ${messageId}`,
+          repliesTo: null,
           metadata: { correlationId: randomUUID() },
           ...overrides,
         }),
@@ -1373,6 +1327,57 @@ describe('bots chat (integration)', () => {
     });
     const claimed = await attachments.findForMessage(organizationId, opening.id);
     expect(claimed.map((stored) => stored.id)).toEqual([image.id]);
+  });
+
+  // What breaks this: `view_image` loading an image of another conversation,
+  // another bot or another workspace, or an upload no message carries yet.
+  it('finds an image to look at again only in the conversation whose message carries it', async () => {
+    const bot = await create('Viewing Bot');
+    const photo = sent(bot, '[image]');
+    const pending = BotMessageEntity.create({
+      id: photo.message.id,
+      props: { ...photo.message.getProps(), pendingMedia: { kind: 'whatsapp_image' } },
+    });
+    await turns.enqueue(photo.turn, pending, null);
+    const opening = (await messages.findOpening(organizationId, photo.turn.id)) as BotMessageEntity;
+    const upload = (name: string) =>
+      BotAttachmentEntity.upload(
+        {
+          organizationId: bot.organizationId,
+          botId: bot.id,
+          uploadedByUserId: null,
+          mimeType: 'image/png',
+          sizeBytes: 2048,
+          name,
+        },
+        'png',
+      );
+    const carried = upload('image.png');
+    const unsent = upload('draft.png');
+    await attachments.insert(carried);
+    await attachments.insert(unsent);
+    opening.read('', [carried.toMessageAttachment()]);
+    await messages.saveReading(opening);
+    const other = await create('Other Viewing Bot');
+
+    const found = await attachments.findInConversation(
+      organizationId,
+      bot.id,
+      opening.conversationId,
+      carried.id,
+    );
+    expect(found.unwrap().id).toBe(carried.id);
+    const none = [
+      [organizationId, bot.id, randomUUID(), carried.id],
+      [organizationId, other.id, opening.conversationId, carried.id],
+      [randomUUID(), bot.id, opening.conversationId, carried.id],
+      [organizationId, bot.id, opening.conversationId, unsent.id],
+    ] as const;
+    for (const [org, botId, conversationId, id] of none) {
+      expect((await attachments.findInConversation(org, botId, conversationId, id)).isNone()).toBe(
+        true,
+      );
+    }
   });
 
   // What breaks this: a voice note's words read but lost, so the next turn's history reads
@@ -1785,10 +1790,17 @@ describe('bots chat (integration)', () => {
       {
         create: () => ({ review: async () => ({ effect: 'none' }) }),
       } as unknown as BotRuleReviewerFactory,
+      {
+        create: () => ({ review: async () => ({ outcome: 'ask', reason: 'unused' }) }),
+      } as unknown as BotAutoReviewerFactory,
       new BotApprovalStartedPolicy(approvals),
-      new BotTurnHoldPolicy(turns),
+      new BotTurnHoldPolicy(turns, {
+        keyLeftAfter: async () => false,
+      } as unknown as TurnCredentialsPort),
       // No turn here is a contact's on WhatsApp, so none is offered a voice reply.
       { maxChars: async () => null } as unknown as BotVoiceReplyResolver,
+      // No turn here is on a channel, so none has an answer held before it.
+      { before: async () => null } as unknown as BotHeldReplyResolver,
     );
   }
 
@@ -2775,7 +2787,13 @@ describe('bots chat (integration)', () => {
   });
 
   /** A turn `asking` queues on `target` through `message_bot` or `ask_bot`. */
-  function fromBot(asking: BotTurnEntity, target: BotEntity, sender: BotEntity, ask = true) {
+  function fromBot(
+    asking: BotTurnEntity,
+    target: BotEntity,
+    sender: BotEntity,
+    ask = true,
+    attachments: BotAttachmentEntity[] = [],
+  ) {
     const turn = BotTurnEntity.queueFromBot(asking, {
       botId: target.id,
       provider: 'glm',
@@ -2791,6 +2809,7 @@ describe('bots chat (integration)', () => {
       content: 'Which task is PR 412?',
       steps: [],
       position: 0,
+      attachments: attachments.map((image) => image.toMessageAttachment()),
       event: {
         kind: 'bot_message',
         fromBotId: sender.id,
@@ -2982,6 +3001,30 @@ describe('bots chat (integration)', () => {
     expect(count).toBe(1);
   });
 
+  it('claims the images another bot sent with its message, copied as the receiving bot’s own, and never a person’s upload', async () => {
+    const ada = await create('Ada');
+    const grace = await create('Grace');
+    const asking = await runningTurn(ada);
+    const copy = BotAttachmentEntity.upload(
+      {
+        organizationId: grace.organizationId,
+        botId: grace.id,
+        uploadedByUserId: null,
+        mimeType: 'image/png',
+        sizeBytes: 2048,
+        name: 'screenshot.png',
+      },
+      'png',
+    );
+    await attachments.insert(copy);
+    const persons = await uploaded(grace);
+    const ask = fromBot(asking, grace, ada, true, [copy, persons]);
+    expect((await turns.enqueueFromBot(ask.turn, ask.message, null, allow)).outcome).toBe('staged');
+
+    const claimed = await attachments.findForMessage(organizationId, ask.message.id);
+    expect(claimed.map((image) => image.id)).toEqual([copy.id]);
+  });
+
   it('keeps a turn another bot asked for when that bot is deleted, losing only the link', async () => {
     const ada = await create('Ada');
     const grace = await create('Grace');
@@ -3152,7 +3195,7 @@ describe('bots chat (integration)', () => {
     expect(lastMessagePreview).toBe('Show me a chart');
   });
 
-  describe('subscriptions (27-bot-subscriptions.md)', () => {
+  describe('subscriptions (bot-subscriptions.md)', () => {
     const SESSION = '7b1c4f9e-0000-4000-8000-0000000000aa';
 
     function watching(
@@ -3540,7 +3583,7 @@ describe('bots chat (integration)', () => {
   // What breaks this: a turn's cache tokens lost on the way to the row; a
   // queued turn that never ran counted; a sum read as a string; what a goal
   // review spent missing from /usage, or outliving the chat it was for.
-  describe('usage (25-bots.md §4.1, /usage)', () => {
+  describe('usage (bots.md §4.1, /usage)', () => {
     it('sums the turns that ran by model, and the calls outside them by purpose', async () => {
       const bot = await create('Spender');
       const ran = await runningTurn(bot);
@@ -3628,7 +3671,7 @@ describe('bots chat (integration)', () => {
     });
   });
 
-  describe('goals (25-bots.md §4.1)', () => {
+  describe('goals (bots.md §4.1)', () => {
     function goalFor(bot: BotEntity, originTurnId: string, objective = 'Ship it') {
       return BotGoalEntity.set({
         organizationId: bot.organizationId,
@@ -3772,7 +3815,7 @@ describe('bots chat (integration)', () => {
       const goal = goalFor(bot, turn.id);
       await goals.set(goal);
       const loaded = (await goals.findForBot(bot.organizationId, bot.id)) as BotGoalEntity;
-      await goals.end(goal, null);
+      await goals.end(goal, 'met', null);
       const next = continuation(bot, loaded);
       expect(await turns.enqueueContinuation(next.turn, next.opening, null, loaded)).toBe('lost');
       const queued: unknown[] = await dataSource.query(
@@ -3905,8 +3948,8 @@ describe('bots chat (integration)', () => {
       const turn = await runningTurn(bot);
       const goal = goalFor(bot, turn.id);
       await goals.set(goal);
-      expect(await goals.end(goal, goalEndLine(goal, 'cleared', null))).toBe(true);
-      expect(await goals.end(goal, goalEndLine(goal, 'cleared', null))).toBe(false);
+      expect(await goals.end(goal, 'cleared', goalEndLine(goal, 'cleared', null))).toBe(true);
+      expect(await goals.end(goal, 'cleared', goalEndLine(goal, 'cleared', null))).toBe(false);
       const lines: { turnId: string | null }[] = await dataSource.query(
         `SELECT "turnId" FROM bot_message WHERE "botId" = $1 AND event->>'kind' = 'goal'`,
         [bot.id],
@@ -4056,7 +4099,7 @@ describe('bots chat (integration)', () => {
       expect(await goals.findForBot(bot.organizationId, bot.id)).toBeNull();
     });
   });
-  describe('loops (25-bots.md §4.1, /loop)', () => {
+  describe('loops (bots.md §4.1, /loop)', () => {
     function loopFor(bot: BotEntity, originTurnId: string, intervalMinutes: number | null = 5) {
       return BotLoopEntity.set(
         {

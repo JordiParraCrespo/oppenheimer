@@ -60,8 +60,18 @@ export function MilestoneDialog({
   const remove = useDeleteMilestone({ onSuccess: (_data, id) => onDeleted(id) });
   const failure = create.error ?? update.error;
   const values: MilestoneFormValues = milestone
-    ? { name: milestone.name, projectId: milestone.projectId, targetDate: milestone.targetDate }
-    : { name: '', projectId: projectId ?? projects?.[0]?.id ?? '', targetDate: null };
+    ? {
+        name: milestone.name,
+        projectId: milestone.projectId,
+        startDate: milestone.startDate,
+        targetDate: milestone.targetDate,
+      }
+    : {
+        name: '',
+        projectId: projectId ?? projects?.[0]?.id ?? '',
+        startDate: null,
+        targetDate: null,
+      };
 
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>

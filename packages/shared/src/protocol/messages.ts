@@ -21,7 +21,20 @@ import {
   deviceSelectSchema,
 } from './devices.js';
 import { hintSchema } from './hint.js';
-import { CHAT_BATCH_MAX_ENTRIES, CHAT_COMMANDS_MAX, CHAT_ENTRY_MAX_BYTES } from './link.js';
+import {
+  HOST_DEVICE_SCREEN_WIDTH_PATTERN,
+  HOST_IDLE_STOP_PATTERN,
+  HOST_PREFERENCE_NAMES,
+  HOST_PREFERENCE_SWITCHES,
+  HOST_RELEASE_CHANNELS,
+} from './host-preferences.js';
+import {
+  ATTACHMENT_HISTORY_MAX_BYTES,
+  ATTACHMENT_HISTORY_MAX_LINES,
+  CHAT_BATCH_MAX_ENTRIES,
+  CHAT_COMMANDS_MAX,
+  CHAT_ENTRY_MAX_BYTES,
+} from './link.js';
 import {
   portCloseSchema,
   portListingSchema,
@@ -48,6 +61,7 @@ import {
   windowAgentSchema,
   windowIndexSchema,
 } from './primitives.js';
+import { sessionChangesReadSchema, sessionChangesSchema } from './session-changes.js';
 import {
   attachedFilesAreValid,
   SESSION_CREATE_MAX_FILES,
@@ -67,6 +81,7 @@ import { transcriptPageSchema, transcriptReadSchema } from './transcript.js';
 import {
   whatsappAckSchema,
   whatsappChatsSchema,
+  whatsappIdentitiesSchema,
   whatsappLinkSchema,
   whatsappMediaGetSchema,
   whatsappMediaSchema,
@@ -90,7 +105,7 @@ import {
  * JSON wrapping and no base64 — and nothing in this file describes them.
  */
 
-/* ------------------------------------------------------------------ runner → control plane, and the ack */
+// runner → control plane, and the ack
 
 /**
  * The most capabilities one `hello` may name. Far above what any runner names
@@ -149,6 +164,12 @@ export const RUNNER_CAPABILITIES = [
    */
   'attachment.chat.older',
   /**
+   * Answers `attachment.history` with `attachment.history.page`: the pane's
+   * scrollback and screen as tmux holds them, for a watcher to scroll through
+   * in the console without moving the pane anyone else is looking at.
+   */
+  'attachment.history',
+  /**
    * Answers `device.attach`: the session has a simulator or emulator of its
    * own on this host, whose screen streams as JPEG frames and which takes
    * `device.input`.
@@ -201,6 +222,13 @@ export const RUNNER_CAPABILITIES = [
    * new worktree, and a restart reopens that conversation with `--continue`.
    */
   'session.teleport',
+  /**
+   * Takes a `session.create` with `cloud` for Antigravity: the runner starts a
+   * conversation in Google's Remote Agents with the host's own `agy`
+   * (`agy --remote-agent --project <launch.remote.project>`), reports its id
+   * and leaves it running there.
+   */
+  'session.cloud.antigravity',
   /**
    * Takes `session.watch` and `session.unwatch`: it scans a live session's
    * screen for a pattern on every pass it already makes, and reports a match
@@ -268,16 +296,23 @@ export const RUNNER_CAPABILITIES = [
   /**
    * Answers `computer.act` with `computer.screen`: a bot looks at this host's
    * screen and uses its mouse and keyboard, when the person on the host turned
-   * that on with `runner computer on` (`product/versions/mvp/25-bots.md` §4.2,
-   * "Using a computer").
+   * that on with `runner computer on`.
    */
   'computer.use',
   /**
    * Answers `browser.act` with `browser.page`: a bot drives a browser of its
    * own on this host, when the person on the host turned that on with `runner
-   * browser on` (`product/versions/mvp/25-bots.md` §4.2, "Using a browser").
+   * browser on`.
    */
   'browser.use',
+  /**
+   * Takes `browser.act`'s `handoff` and `submit` and its `snapshot`: the page
+   * answers with the snapshot its refs belong to and which controls submit
+   * something consequential, a ref from another snapshot or one whose control
+   * changed is refused, a plain click on a consequential control is refused,
+   * and a submit clicks only once the page still shows what was approved.
+   */
+  'browser.verified',
   /**
    * Answers `session.windows.list`, `session.window.open` and
    * `session.window.close` with `session.windows`: the session's windows
@@ -287,6 +322,13 @@ export const RUNNER_CAPABILITIES = [
    */
   'session.windows.list',
   /**
+   * Answers `session.changes.read` with `session.changes`: the files a
+   * session's checkouts changed since the branch left its base, or not
+   * committed yet, with their counts and patches, read with git on the host
+   * for the console's Review. A runner without it is never asked.
+   */
+  'session.changes.read',
+  /**
    * Takes `agent` on `session.window.open`: the new window starts that coding
    * agent in the session's worktree, beside the session's own in window 0. A
    * runner without it would open a plain shell and ignore the field, so the
@@ -295,10 +337,24 @@ export const RUNNER_CAPABILITIES = [
   'session.window.agent',
   /**
    * Answers `host.settings.set` with `host.settings`: a bot turns this host's
-   * browser, screen or exec policy on or off when the person asked it to
-   * (`product/versions/mvp/25-bots.md` §4.2, "The host's switches").
+   * browser, screen or exec policy on or off when the person asked it to.
    */
   'host.settings',
+  /**
+   * Takes the preference fields on `host.settings.set` and answers
+   * `host.settings` with `preferences`: what idle stop, agent updates,
+   * WhatsApp, Telegram, the device screen width and the release channel are
+   * on this host, set from the console (`product/design/runner/runner.md`,
+   * "A host's preferences"). A runner without it is sent none of them.
+   */
+  'host.preferences',
+  /**
+   * Takes `remoteControl` on `host.settings.set`: the account's "Show sessions
+   * in the Claude app" switch, sent at each hello and whenever it changes
+   * (`product/design/sessions/cloud-agents.md`, "Remote Control for host
+   * sessions"). A runner without it is never sent the field.
+   */
+  'host.remote-control',
 ] as const;
 export type RunnerCapability = (typeof RUNNER_CAPABILITIES)[number];
 
@@ -310,6 +366,7 @@ export type RunnerCapability = (typeof RUNNER_CAPABILITIES)[number];
 export const HOST_CLOUD_CAPABILITIES = {
   'claude-code': 'session.cloud',
   codex: 'session.cloud.codex.threads',
+  antigravity: 'session.cloud.antigravity',
 } as const satisfies Record<HostCloudAgentId, RunnerCapability>;
 
 /**
@@ -344,9 +401,9 @@ export const helloSchema = z.object({
    * version does. The control plane sends one of these only to a runner that
    * named it, so an older runner is refused up front instead of logging a
    * frame it does not know while the console waits for a paste that never
-   * comes. Absent is none.
+   * comes. Absent is none. Open-ended on purpose; read through
+   * `knownCapabilities`.
    */
-  /** Open-ended on purpose; read through `knownCapabilities`. */
   capabilities: z.array(z.string().min(1).max(64)).max(HELLO_CAPABILITIES_MAX).default([]),
 });
 
@@ -468,7 +525,7 @@ export const eventsAckSchema = z.object({
 
 export type EventsAckMessage = z.infer<typeof eventsAckSchema>;
 
-/* ------------------------------------------------------------------ control plane → runner */
+// control plane → runner
 
 /**
  * Launch a session: the directories to make, the repositories to check out, and
@@ -1085,8 +1142,8 @@ export const HOST_EXEC_ALLOW_MAX = 32;
 const hostExecAllowEntrySchema = z.string().min(1).max(1_024).regex(/^\S+$/);
 
 /**
- * Change what this host lets bots do, when the person asked a bot to
- * (`product/versions/mvp/25-bots.md` §4.2, "The host's switches"): the same
+ * Change what this host lets bots do, when the person asked a bot to:
+ * the same
  * files `runner browser`, `runner computer` and `runner exec` write. Each
  * field is optional and only a field that is given changes: `browser` and
  * `computer` turn those `on` or `off`, `execMode` sets the exec mode, and
@@ -1106,6 +1163,28 @@ export const hostSettingsSetSchema = z.object({
   computer: z.enum(HOST_SWITCH_STATES).optional(),
   execMode: z.enum(HOST_EXEC_MODES).optional(),
   execAllow: z.array(hostExecAllowEntrySchema).min(1).max(HOST_EXEC_ALLOW_MAX).optional(),
+  /**
+   * The host's preferences, from the console; sent only to a runner whose
+   * `hello` named `host.preferences`. Each one given replaces the host's
+   * saved choice (`default` clears it); one the host's own environment sets
+   * is left as it is and named in the answer's `pinned`. The release channel
+   * takes effect on the next update check, the rest when the runner restarts,
+   * which it does on its own after answering when one of them changed.
+   */
+  idleStop: z.string().max(8).regex(HOST_IDLE_STOP_PATTERN).optional(),
+  agentUpdates: z.enum(HOST_PREFERENCE_SWITCHES).optional(),
+  whatsapp: z.enum(HOST_PREFERENCE_SWITCHES).optional(),
+  telegram: z.enum(HOST_PREFERENCE_SWITCHES).optional(),
+  deviceScreenWidth: z.string().max(8).regex(HOST_DEVICE_SCREEN_WIDTH_PATTERN).optional(),
+  releaseChannel: z.enum(HOST_RELEASE_CHANNELS).optional(),
+  /**
+   * The account's "Show sessions in the Claude app": `on` starts this host's
+   * Claude Code sessions with Remote Control from their next start or
+   * restart. Sent only to a runner whose `hello` named `host.remote-control`;
+   * `on` is refused with `REMOTE_001` when this host's `claude` has no
+   * `--remote-control`, and nothing is written.
+   */
+  remoteControl: z.enum(HOST_SWITCH_STATES).optional(),
 });
 
 export type HostSettingsSetMessage = z.infer<typeof hostSettingsSetSchema>;
@@ -1123,6 +1202,27 @@ export const hostSettingsSchema = z.object({
    * here below what that file can carry, or a saved change would read as lost.
    */
   execAllow: z.array(z.string().max(65_536)).max(65_536),
+  /**
+   * What the host's preferences are now, each as it is in effect (the
+   * environment's, else the saved choice, else `default`), from a runner
+   * that named `host.preferences`.
+   */
+  preferences: z
+    .object({
+      idleStop: z.string().max(16),
+      agentUpdates: z.enum(HOST_PREFERENCE_SWITCHES),
+      whatsapp: z.enum(HOST_PREFERENCE_SWITCHES),
+      telegram: z.enum(HOST_PREFERENCE_SWITCHES),
+      deviceScreenWidth: z.string().max(16),
+      releaseChannel: z.enum(HOST_RELEASE_CHANNELS),
+      /** The ones set by the runner's environment on the host, which the console cannot change. */
+      pinned: z.array(z.enum(HOST_PREFERENCE_NAMES)).max(HOST_PREFERENCE_NAMES.length),
+      /** Whether the runner restarts now to apply a change this message answers. */
+      restarting: z.boolean(),
+    })
+    .optional(),
+  /** Whether this host starts Claude Code with Remote Control; from a runner that named `host.remote-control`. */
+  remoteControl: z.enum(HOST_SWITCH_STATES).optional(),
 });
 
 export type HostSettingsMessage = z.infer<typeof hostSettingsSchema>;
@@ -1265,8 +1365,8 @@ const computerCoordinate = () => z.number().int().min(0).max(COMPUTER_SCREEN_MAX
 const computerScroll = () => z.number().int().min(-COMPUTER_SCROLL_MAX).max(COMPUTER_SCROLL_MAX);
 
 /**
- * Use this host's screen, mouse and keyboard, for a bot
- * (`product/versions/mvp/25-bots.md` §4.2, "Using a computer"). The runner
+ * Use this host's screen, mouse and keyboard, for a bot.
+ * The runner
  * does `action`, lets the screen settle, and answers with what the screen
  * shows:
  *
@@ -1335,8 +1435,25 @@ export const BROWSER_ACTIONS = [
   'back',
   'wait',
   'close',
+  'handoff',
+  'submit',
 ] as const;
 export type BrowserAction = (typeof BROWSER_ACTIONS)[number];
+
+/**
+ * The actions a runner that did not name `browser.verified` is still sent:
+ * the ones that press, type and go back nothing. It makes none of the checks
+ * the rest need (the page state, the consequential controls), so a click
+ * there could buy or send unchecked.
+ */
+export const BROWSER_UNVERIFIED_ACTIONS = [
+  'open',
+  'read',
+  'screenshot',
+  'scroll',
+  'wait',
+  'close',
+] as const satisfies readonly BrowserAction[];
 
 /** The longest address `browser.act` opens. */
 export const BROWSER_URL_MAX = 2_048;
@@ -1354,9 +1471,22 @@ export const BROWSER_TEXT_MAX_BYTES = 24_576;
 /** An element's ref in `browser.page`, as a later `browser.act` names it. */
 export const BROWSER_REF_PATTERN = /^e[1-9][0-9]{0,3}$/;
 
+/** The page state a `browser.page`'s refs belong to, as a later `browser.act` names it. */
+export const BROWSER_SNAPSHOT_PATTERN = /^p[1-9][0-9]{0,8}$/;
+
+/** The most details a `submit` names, each a piece of text the page must still show. */
+export const BROWSER_SUBMIT_DETAILS_MAX = 8;
+
+/** The longest detail, button label or confirmation a `submit` names. */
+export const BROWSER_SUBMIT_TEXT_MAX = 200;
+
+/** How a `submit` came out: the confirmation shown, or no evidence either way. */
+export const BROWSER_SUBMIT_OUTCOMES = ['confirmed', 'unconfirmed'] as const;
+export type BrowserSubmitOutcome = (typeof BROWSER_SUBMIT_OUTCOMES)[number];
+
 /**
- * Drive a browser of the bot's own on this host
- * (`product/versions/mvp/25-bots.md` §4.2, "Using a browser"). `browser`
+ * Drive a browser of the bot's own on this host.
+ * `browser`
  * names it: one per bot, started on its first `open` with a profile of its
  * own under the runner home, never the person's. The runner does `action`
  * and answers with the page:
@@ -1370,6 +1500,24 @@ export const BROWSER_REF_PATTERN = /^e[1-9][0-9]{0,3}$/;
  * - `type` types `text` into the element `ref` names, or where the focus is;
  *   `key` presses each of `keys`, in `COMPUTER_KEY_PATTERN`'s grammar.
  * - `scroll` turns the wheel `scrollY` notches down (negative is up).
+ * - `handoff` gives the browser to the person on the host to sign in: the
+ *   runner shows the same profile, at the same page, in a window there, and
+ *   refuses every later action with `BROWSER_008` until they close it; the
+ *   next action then carries on, headless again, at the page they left.
+ *   Nothing they type reaches the link. `BROWSER_009` when the host has no
+ *   screen to show it on.
+ * - `submit` clicks the consequential control `ref` names, labelled
+ *   `label`, only when the page still shows each of `details` (else
+ *   `BROWSER_007`, nothing clicked), then waits for `confirm` to show and
+ *   answers `submitted`: `confirmed` when it did, `unconfirmed` when it did
+ *   not or the page did not settle. It is never retried.
+ *
+ * `snapshot` names the `browser.page` a `ref` was read from: a ref from
+ * another one, or one whose control is no longer the one listed, is refused
+ * with `BROWSER_007` and nothing is done. A `click` or `key` that would
+ * submit a consequential control is refused with `BROWSER_006`: that is
+ * `submit`'s. `handoff`, `submit` and `snapshot` are sent only to a runner
+ * whose `hello` named `browser.verified`.
  *
  * `picture` asks for a JPEG of the page with the answer. The host decides:
  * it acts only when the person there ran `runner browser on`, and only where
@@ -1394,6 +1542,14 @@ export const browserActSchema = z.object({
   keys: z.array(z.string().regex(COMPUTER_KEY_PATTERN)).min(1).max(COMPUTER_KEYS_MAX).optional(),
   seconds: z.number().int().min(0).max(COMPUTER_WAIT_MAX_SECONDS).optional(),
   picture: z.boolean().optional(),
+  snapshot: z.string().regex(BROWSER_SNAPSHOT_PATTERN).optional(),
+  label: z.string().min(1).max(BROWSER_SUBMIT_TEXT_MAX).optional(),
+  details: z
+    .array(z.string().min(1).max(BROWSER_SUBMIT_TEXT_MAX))
+    .min(1)
+    .max(BROWSER_SUBMIT_DETAILS_MAX)
+    .optional(),
+  confirm: z.string().min(1).max(BROWSER_SUBMIT_TEXT_MAX).optional(),
 });
 
 export type BrowserActMessage = z.infer<typeof browserActSchema>;
@@ -1407,6 +1563,8 @@ export const browserElementSchema = z.object({
   name: z.string().max(200),
   /** What a field holds now, when it holds something. */
   value: z.string().max(200).optional(),
+  /** It submits something consequential (pays, books, sends, posts): only `submit` clicks it. */
+  consequential: z.boolean().optional(),
 });
 
 /**
@@ -1432,6 +1590,12 @@ export const browserPageSchema = z.object({
     .max(Math.ceil(COMPUTER_SCREENSHOT_MAX_BYTES / 3) * 4)
     .optional(),
   closed: z.boolean().optional(),
+  /** The page state `elements`' refs belong to, from a runner that named `browser.verified`. */
+  snapshot: z.string().regex(BROWSER_SNAPSHOT_PATTERN).optional(),
+  /** After `handoff`: the person on the host has the browser. */
+  handedOff: z.boolean().optional(),
+  /** After `submit`: whether the page then showed the confirmation. */
+  submitted: z.enum(BROWSER_SUBMIT_OUTCOMES).optional(),
 });
 
 export type BrowserPageMessage = z.infer<typeof browserPageSchema>;
@@ -1551,7 +1715,7 @@ export const credentialsRevokeSchema = z.object({
 
 export type CredentialsRevokeMessage = z.infer<typeof credentialsRevokeSchema>;
 
-/* ------------------------------------------------------------------ handshake and outcomes */
+// handshake and outcomes
 
 /**
  * The control plane's answer to `hello`, and the first thing the runner reads
@@ -1621,7 +1785,7 @@ export const attachmentClosedSchema = z.object({
 
 export type AttachmentClosedMessage = z.infer<typeof attachmentClosedSchema>;
 
-/* ------------------------------------------------------------------ the direct path (22) */
+// the direct path
 
 /**
  * An SDP blob, offer or answer, with every ICE candidate in it (no trickle).
@@ -1685,7 +1849,7 @@ export const attachmentPathSchema = z.object({
 
 export type AttachmentPathMessage = z.infer<typeof attachmentPathSchema>;
 
-/* ------------------------------------------------------------------ the chat view (0.7) */
+// the chat view (0.7)
 
 /**
  * A slash command the session's agent takes, for the chat composer's `/`
@@ -1768,7 +1932,39 @@ export const attachmentChatOlderSchema = z.object({
 
 export type AttachmentChatOlderMessage = z.infer<typeof attachmentChatOlderSchema>;
 
-/* ------------------------------------------------------------------ the union */
+/**
+ * Asks for up to `lines` lines of an attachment's scrollback, above its
+ * screen: a watcher on a read-only share scrolled up. Its wheel never reaches
+ * tmux (a read-only client), and tmux's copy mode is the pane's, so scrolling
+ * it there would move every reader's view; the console shows this page
+ * instead. Answered with `attachment.history.page`. Sent only to a runner
+ * that named `attachment.history`.
+ */
+export const attachmentHistorySchema = z.object({
+  type: z.literal('attachment.history'),
+  attachmentId: attachmentIdSchema,
+  lines: z.number().int().positive().max(ATTACHMENT_HISTORY_MAX_LINES),
+});
+
+export type AttachmentHistoryMessage = z.infer<typeof attachmentHistorySchema>;
+
+/**
+ * An attachment's scrollback and screen, as `capture-pane -e` reads them:
+ * lines with their colours, the screen's last. `truncated` says the text was
+ * cut at its start to `ATTACHMENT_HISTORY_MAX_BYTES`. `failed` says the host
+ * could not read or send it, so an empty text is not an empty scrollback.
+ */
+export const attachmentHistoryPageSchema = z.object({
+  type: z.literal('attachment.history.page'),
+  attachmentId: attachmentIdSchema,
+  text: z.string().max(ATTACHMENT_HISTORY_MAX_BYTES),
+  truncated: z.boolean().optional(),
+  failed: z.boolean().optional(),
+});
+
+export type AttachmentHistoryPageMessage = z.infer<typeof attachmentHistoryPageSchema>;
+
+// the union
 
 /**
  * Every control message on the link, discriminated by `type`.
@@ -1828,6 +2024,8 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   attachmentPathSchema,
   attachmentChatSchema,
   attachmentChatOlderSchema,
+  attachmentHistorySchema,
+  attachmentHistoryPageSchema,
   deviceAttachSchema,
   deviceInfoSchema,
   deviceInputSchema,
@@ -1850,6 +2048,7 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   whatsappStateSchema,
   whatsappMessagesSchema,
   whatsappChatsSchema,
+  whatsappIdentitiesSchema,
   whatsappAckSchema,
   whatsappSendSchema,
   whatsappSendVoiceSchema,
@@ -1868,6 +2067,8 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   sharedPreviewSchema,
   transcriptReadSchema,
   transcriptPageSchema,
+  sessionChangesReadSchema,
+  sessionChangesSchema,
 ]);
 
 export type ProtocolMessage = z.infer<typeof protocolMessageSchema>;

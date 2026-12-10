@@ -6,10 +6,16 @@ import {
   type SessionEffort,
   type SessionPermission,
 } from '../agents/catalog.js';
-import { GROK_4_5_LEVELS, GROK_LEVELS, levels } from '../agents/effort-levels.js';
+import {
+  GEMINI_API_LEVELS,
+  GEMINI_API_XHIGH_LEVELS,
+  GROK_4_5_LEVELS,
+  GROK_LEVELS,
+  levels,
+} from '../agents/effort-levels.js';
 import type { GithubEventType } from '../automations/catalog.js';
 import { isValidTimeZone } from '../automations/schedule.js';
-import { PLAN_TASK_EVENT_KINDS, type PlanTaskEventKind, type TaskStatus } from './task.schema.js';
+import { PLAN_TASK_CHANGE_KINDS, type PlanTaskEventKind, type TaskStatus } from './task.schema.js';
 
 /**
  * Bot shapes: a bot, the sidebar groups it sits in, its two documents with
@@ -53,10 +59,16 @@ export const BOT_DOCUMENT_NAMES = ['soul', 'instructions'] as const;
 export type BotDocumentName = (typeof BOT_DOCUMENT_NAMES)[number];
 
 /**
- * How far a bot's turns may go without asking. `ask` is left out: a headless
- * turn with no prompt tool would refuse every tool.
+ * How far a bot's turns may go without asking, strictest first, the sessions'
+ * three levels: `ask` (Ask for approval: what reaches outside Oppenheimer
+ * raises a card), `auto` (Auto: a reviewer reads each such call
+ * first and lets it run or raises the card), `full` (Full access: no card).
  */
-export const BOT_PERMISSIONS = ['auto', 'full'] as const satisfies readonly SessionPermission[];
+export const BOT_PERMISSIONS = [
+  'ask',
+  'auto',
+  'full',
+] as const satisfies readonly SessionPermission[];
 export type BotPermission = (typeof BOT_PERMISSIONS)[number];
 
 /**
@@ -187,23 +199,25 @@ export function botSoulFor(name: string): string {
 
 /**
  * Who answers a bot: the provider picks the engine, Anthropic and GLM the
- * Claude Agent SDK, OpenAI, ChatGPT and xAI the OpenAI Agents SDK. Each runs on
- * the workspace's own key for it; ChatGPT's is a sign-in to a ChatGPT
- * subscription rather than an API key.
+ * Claude Agent SDK, OpenAI, ChatGPT, xAI and Gemini the OpenAI Agents SDK.
+ * Each runs on the workspace's own key for it; ChatGPT's is a sign-in to a
+ * ChatGPT subscription rather than an API key.
  */
-export const BOT_PROVIDERS = ['anthropic', 'glm', 'openai', 'chatgpt', 'xai'] as const;
+export const BOT_PROVIDERS = ['anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini'] as const;
 export type BotProvider = (typeof BOT_PROVIDERS)[number];
 
 /**
  * The order a bot falls back through when its provider has no key, or a new
- * bot names none: Anthropic, then ChatGPT and OpenAI, then xAI, GLM last. It
- * is not the catalog order, which is how the model button lists them.
+ * bot names none: Anthropic, then ChatGPT and OpenAI, then xAI and Gemini,
+ * GLM last. It is not the catalog order, which is how the model button lists
+ * them.
  */
 export const BOT_PROVIDER_PREFERENCE: readonly BotProvider[] = Object.freeze([
   'anthropic',
   'chatgpt',
   'openai',
   'xai',
+  'gemini',
   'glm',
 ]);
 
@@ -255,10 +269,20 @@ const GROK_EFFORT = levels(GROK_LEVELS, 'high');
 const GROK_4_5_EFFORT = levels(GROK_4_5_LEVELS, 'high');
 
 /**
+ * Gemini's thinking levels through the Gemini API's OpenAI-compatible
+ * endpoint, defaulting to `medium` as Antigravity does for the same models.
+ */
+const GEMINI_EFFORT = levels(GEMINI_API_LEVELS, 'medium');
+const GEMINI_XHIGH_EFFORT = levels(GEMINI_API_XHIGH_LEVELS, 'medium');
+
+/**
  * The models each provider offers a bot. Anthropic's and OpenAI's are the rows
  * the coding agents already list (Claude Code's, Codex's), so a model offered to
  * a session and to a bot is one row; GLM's are z.ai's, reached through its
- * Anthropic-compatible endpoint; xAI's are Grok's, through its Responses API.
+ * Anthropic-compatible endpoint; xAI's are Grok's, through its Responses API;
+ * Gemini's are the text models a paid Gemini API key reaches, Neon first.
+ * Gemini 4 Argon is left out: Google retires it on 2026-12-15 and sends its
+ * requests to Carbon at Carbon's price.
  */
 export const BOT_PROVIDER_CATALOG: Readonly<Record<BotProvider, BotProviderDefinition>> =
   Object.freeze({
@@ -276,11 +300,12 @@ export const BOT_PROVIDER_CATALOG: Readonly<Record<BotProvider, BotProviderDefin
       label: 'GLM',
       models: Object.freeze([
         Object.freeze({
-          id: 'glm-5.3',
-          label: 'GLM-5.3',
+          id: 'glm-5.4',
+          label: 'GLM-5.4',
           default: true as const,
           effort: GLM_LEVELS,
         }),
+        Object.freeze({ id: 'glm-5.3', label: 'GLM-5.3', effort: GLM_LEVELS }),
       ]),
     }),
     openai: Object.freeze({
@@ -314,6 +339,27 @@ export const BOT_PROVIDER_CATALOG: Readonly<Record<BotProvider, BotProviderDefin
         Object.freeze({ id: 'grok-build-0.1', label: 'Grok Build 0.1' }),
       ]),
     }),
+    gemini: Object.freeze({
+      id: 'gemini',
+      images: true,
+      auth: 'api_key',
+      label: 'Gemini',
+      models: Object.freeze([
+        Object.freeze({
+          id: 'gemini-4-neon',
+          label: 'Gemini 4 Neon',
+          default: true as const,
+          effort: GEMINI_XHIGH_EFFORT,
+        }),
+        Object.freeze({ id: 'gemini-4-carbon', label: 'Gemini 4 Carbon', effort: GEMINI_EFFORT }),
+        Object.freeze({
+          id: 'gemini-4-hydrogen',
+          label: 'Gemini 4 Hydrogen',
+          effort: GEMINI_XHIGH_EFFORT,
+        }),
+        Object.freeze({ id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', effort: GEMINI_EFFORT }),
+      ]),
+    }),
   });
 
 /** Whether a bot on `provider` can be sent images. */
@@ -334,8 +380,35 @@ export function botModelOf(provider: BotProvider, model: string | null): BotMode
 }
 
 /**
+ * The context window, in tokens a request may send, of the bot models whose
+ * engine cannot say it: the OpenAI engine (OpenAI, ChatGPT, Grok, Gemini)
+ * reports none, and Claude Code does not know GLM's. Keyed by provider, since
+ * one model id can have two windows: GPT-6.2 Sol takes 922,000 on OpenAI's
+ * API and 500,000 on a ChatGPT sign-in, Codex's default there. A model not
+ * listed compacts against the smallest window a provider offers. Each is the
+ * provider's published figure as of 2026-12-03 (Sol's on Google Cloud's model
+ * card and ChatGPT's models page, Grok 4.7's on Oracle's, GLM's in z.ai's
+ * guides, Gemini's on its model pages); Anthropic's are Claude Code's to know.
+ */
+const BOT_MODEL_CONTEXT_WINDOWS: Readonly<
+  Partial<Record<BotProvider, Readonly<Record<string, number>>>>
+> = Object.freeze({
+  openai: Object.freeze({ 'gpt-6.2-sol': 922_000 }),
+  chatgpt: Object.freeze({ 'gpt-6.2-sol': 500_000 }),
+  xai: Object.freeze({ 'grok-4.7': 500_000 }),
+  glm: Object.freeze({ 'glm-5.4': 1_000_000, 'glm-5.3': 1_000_000 }),
+  gemini: Object.freeze({ 'gemini-4-neon': 1_048_576, 'gemini-3.8-flash': 1_048_576 }),
+});
+
+/** The context window of `model` on `provider` when the catalog knows it; `null` is the provider's default. */
+export function botModelContextWindow(provider: BotProvider, model: string | null): number | null {
+  const id = botModelOf(provider, model)?.id;
+  return (id && BOT_MODEL_CONTEXT_WINDOWS[provider]?.[id]) || null;
+}
+
+/**
  * The effort a bot on `provider` and `model` records for `requested`: the level
- * when that model offers it, else none (the model's own default).
+ * when that model offers it, else none (Auto, which `botTurnEffort` resolves).
  */
 export function botEffortLevelFor(
   provider: BotProvider,
@@ -345,6 +418,32 @@ export function botEffortLevelFor(
   if (!SESSION_EFFORTS.includes(requested as SessionEffort)) return null;
   const level = requested as SessionEffort;
   return botModelOf(provider, model)?.effort?.levels.includes(level) ? level : null;
+}
+
+/**
+ * The least effort a bot's turn runs at when its owner left effort on Auto.
+ * Several models default to `low` (GPT-6.2 Sol, Oppie's), where a bot barely
+ * reasons before it acts; OpenClaw and Hermes both land on `medium` too.
+ */
+export const BOT_EFFORT_FLOOR: SessionEffort = 'medium';
+
+/**
+ * The effort a bot's turn runs at: the one its owner chose, or on Auto (null)
+ * `BOT_EFFORT_FLOOR` when the model's own default is below it and the model
+ * offers it, else null, the model's own default, which is then the floor or
+ * above (and Claude's adaptive thinking is left to decide).
+ */
+export function botTurnEffort(
+  provider: BotProvider,
+  model: string | null,
+  effort: SessionEffort | null,
+): SessionEffort | null {
+  if (effort !== null) return effort;
+  const offered = botModelOf(provider, model)?.effort;
+  if (!offered) return null;
+  const floor = offered.levels.indexOf(BOT_EFFORT_FLOOR);
+  const fallback = offered.levels.indexOf(offered.default);
+  return floor >= 0 && fallback >= 0 && fallback < floor ? BOT_EFFORT_FLOOR : null;
 }
 
 /** A provider key's length bounds: wide enough for every provider's format. */
@@ -358,6 +457,12 @@ export const putModelProviderCredentialSchema = z.object({
   apiKey: z.string().trim().min(BOT_PROVIDER_KEY_MIN).max(BOT_PROVIDER_KEY_MAX),
 });
 export type PutModelProviderCredentialDto = z.infer<typeof putModelProviderCredentialSchema>;
+
+/**
+ * How many keys a workspace may hold for one provider: a turn whose key runs
+ * out of credit moves to the next, so a handful covers every real need.
+ */
+export const MODEL_PROVIDER_KEYS_MAX = 10;
 
 /** A ChatGPT sign-in in progress, as the API hands it out: opaque, sealed, a few KB at most. */
 export const CHATGPT_LOGIN_FLOW_MAX = 4096;
@@ -416,6 +521,13 @@ export const createBotSchema = z.object({
 export type CreateBotDto = z.infer<typeof createBotSchema>;
 
 /**
+ * The channels a bot's urgent notice can also go to, in its owner's own chat
+ * there: only where this bot answers them.
+ */
+export const BOT_URGENT_CHANNELS = ['telegram', 'whatsapp', 'slack'] as const;
+export type BotUrgentChannel = (typeof BOT_URGENT_CHANNELS)[number];
+
+/**
  * `PATCH /bots/:id`. A field left out is unchanged; `null` clears what can be
  * cleared. A `position` places the bot at that index inside its group (the new
  * one when `groupId` moves it), and the others close up around it; a move with
@@ -438,6 +550,8 @@ export const updateBotSchema = z.object({
   effort: z.enum(SESSION_EFFORTS).nullable().optional(),
   permission: botPermissionSchema.optional(),
   learnAutomatically: z.boolean().optional(),
+  /** Where its urgent notices also go, beside the Inbox; `null` for the Inbox alone. */
+  urgentNoticesTo: z.enum(BOT_URGENT_CHANNELS).nullable().optional(),
   /** The whole set of sections it shows in; `[]` shows it in Employees only. */
   sections: botSectionsSchema.optional(),
 });
@@ -507,6 +621,9 @@ export type UpdateBotMemoryFactDto = z.infer<typeof updateBotMemoryFactSchema>;
 export const BOT_TURN_STATUSES = ['queued', 'running', 'completed', 'cancelled', 'failed'] as const;
 export type BotTurnStatus = (typeof BOT_TURN_STATUSES)[number];
 
+/** How long a turn's model may send nothing, while none of its tools runs, before the turn fails `stalled`. */
+export const BOT_TURN_IDLE_LIMIT_MS = 5 * 60_000;
+
 /**
  * Why a failed turn failed, as a kind the chat can act on: whether sending it
  * again can help, and what to do instead when it cannot. From Grok Bot's
@@ -523,8 +640,8 @@ export type BotTurnStatus = (typeof BOT_TURN_STATUSES)[number];
  *   (a tool output or file too large for the window); the provider refused
  *   nothing, and the same request fills it the same way.
  * - `time_limit`, `step_limit`: the turn ran past its time or its model
- *   round trips. Turns have had neither bound since 2026-11-09; older turns
- *   still carry them.
+ *   round trips. Turns have neither bound now, so a task can run for hours;
+ *   older turns still carry them.
  * - `stalled`: the model sent nothing for `BOT_TURN_IDLE_LIMIT_MS` while no
  *   tool ran; it usually passes.
  * - `loop`: the turn kept making calls that changed nothing, past what its
@@ -534,9 +651,6 @@ export type BotTurnStatus = (typeof BOT_TURN_STATUSES)[number];
  *   refused); ours, not the provider's, and sending it again may pass.
  * - `other`: none of these, or not known.
  */
-/** How long a turn's model may send nothing, while none of its tools runs, before the turn fails `stalled`. */
-export const BOT_TURN_IDLE_LIMIT_MS = 5 * 60_000;
-
 export const BOT_TURN_FAILURES = [
   'rate_limit',
   'usage_limit',
@@ -817,11 +931,13 @@ export interface BotGithubAskEvent {
 
 /**
  * What a bot following a project, or one milestone of it, can be woken by: the
- * changes Plan logs for a task. The bot names the ones it wants;
+ * changes Plan logs for a task, but its TODO days (`focused`), which are the
+ * person's own planning and would wake it every morning. The bot names the ones it wants;
  * `BOT_TASK_WAKE_DEFAULT` is what it follows when it names none, where the task
  * stands rather than its words or its dates.
  */
-export const BOT_TASK_WAKE_EVENTS = PLAN_TASK_EVENT_KINDS;
+export const BOT_TASK_WAKE_EVENTS = PLAN_TASK_CHANGE_KINDS;
+export type BotTaskWakeEvent = (typeof BOT_TASK_WAKE_EVENTS)[number];
 export const BOT_TASK_WAKE_DEFAULT = [
   'created',
   'status_changed',
@@ -851,7 +967,7 @@ export interface BotTaskEvent {
   taskId: string;
   /** The task's title at the change. */
   title: string;
-  event: PlanTaskEventKind;
+  event: BotTaskWakeEvent;
   /** The column it left, for a move, a completion or a reopening; otherwise null. */
   from: TaskStatus | null;
   /** The column it is in after the change; null once it is deleted. */
@@ -923,7 +1039,7 @@ export interface BotGoalEvent {
   objective: string;
   /** For `continued`, which continuation this is; otherwise how many ran. */
   step: number;
-  /** The goal's limit of continuations; null for a goal with none (every goal since 2026-11-09). */
+  /** The goal's limit of continuations; null for a goal with none (every new goal: it runs until the bot says it is done). */
   limit: number | null;
   /**
    * Why: for `continued`, `met` and `impossible` the reviewer's reason in its
@@ -962,10 +1078,43 @@ export interface BotLoopEvent {
 export const BOT_CHECK_BACK_ABOUT_MAX = 300;
 
 /**
+ * Where a follow-up a bot promised with `check_back` stands: `active` while its
+ * checks go on; `completed` once a check verified the condition; `cancelled`
+ * by the person, the bot, or its owner losing access; `expired` when its
+ * deadline passed without a verified success.
+ */
+export const BOT_FOLLOW_UP_STATUSES = ['active', 'completed', 'cancelled', 'expired'] as const;
+export type BotFollowUpStatus = (typeof BOT_FOLLOW_UP_STATUSES)[number];
+
+/**
+ * What one timed check of a follow-up found: nothing moved, something moved,
+ * the condition holds (with evidence), or the source could not be read. A
+ * source that could not be read is never taken as a negative result.
+ */
+export const BOT_FOLLOW_UP_OUTCOMES = ['unchanged', 'changed', 'done', 'unverified'] as const;
+export type BotFollowUpOutcome = (typeof BOT_FOLLOW_UP_OUTCOMES)[number];
+
+/**
+ * When a follow-up tells the person: `changes`, at every change it verifies
+ * and at its end; `outcome`, only at its end (done or expired); `success`,
+ * only when the condition holds.
+ */
+export const BOT_FOLLOW_UP_NOTIFY = ['changes', 'outcome', 'success'] as const;
+export type BotFollowUpNotify = (typeof BOT_FOLLOW_UP_NOTIFY)[number];
+
+/** The longest success condition a follow-up holds. */
+export const BOT_FOLLOW_UP_CONDITION_MAX = 300;
+/** The longest state a check records as verified. */
+export const BOT_FOLLOW_UP_STATE_MAX = 300;
+/** The longest evidence a check that found the condition met records. */
+export const BOT_FOLLOW_UP_EVIDENCE_MAX = 500;
+
+/**
  * A bot checking back on something it delegated or waits on, from its own
- * `check_back` call (`27-bot-subscriptions.md` §7.3): one line opening the
- * turn of each look. A chain is the looks at one thing, step 0 first, each
- * look's call setting the next while the thing is still pending.
+ * `check_back` call: one line opening the
+ * turn of each look. A chain is the looks at one follow-up, step 0 first,
+ * named by the follow-up's id; a look staged before follow-ups were
+ * rows is named by the turn that set it.
  */
 export interface BotCheckBackEvent {
   kind: 'check_back';
@@ -977,6 +1126,11 @@ export interface BotCheckBackEvent {
   chainStartedAt: string;
   /** What the bot is waiting on and what to look at, in its own words. */
   about: string;
+  /**
+   * Set on the turn that tells the person a follow-up ended without its
+   * condition met (`expired`); absent on a look.
+   */
+  ended?: 'expired';
 }
 
 /** A bot's loop as the console reads it: `GET /bots/:id/loop`. */
@@ -1006,6 +1160,7 @@ export const BOT_MODEL_CALL_PURPOSES = [
   'rule_review',
   'dream',
   'suggestion',
+  'auto_review',
 ] as const;
 export type BotModelCallPurpose = (typeof BOT_MODEL_CALL_PURPOSES)[number];
 
@@ -1046,7 +1201,7 @@ export interface BotGoal {
   id: string;
   objective: string;
   continuations: number;
-  /** Its limit of continuations; null when it has none (every goal since 2026-11-09). */
+  /** Its limit of continuations; null when it has none (every new goal: it runs until the bot says it is done). */
   limit: number | null;
   /** The tokens its turns have spent, and its budget; null when it has none. */
   tokensUsed: number;
@@ -1082,6 +1237,43 @@ export const BOT_TURN_ORIGINS = [
   'check_back',
 ] as const;
 export type BotTurnOrigin = (typeof BOT_TURN_ORIGINS)[number];
+
+/**
+ * What the bots' ledger counts spend under: a turn's origin, or `background`
+ * for a model call the bot made outside its turns (a goal's review, a
+ * summary, a dream). The ledger outlives a cleared chat; it goes with the bot.
+ */
+export const BOT_LEDGER_ORIGINS = [...BOT_TURN_ORIGINS, 'background'] as const;
+export type BotLedgerOrigin = (typeof BOT_LEDGER_ORIGINS)[number];
+
+/** The cards a bot puts to its owner, as the ledger keeps their outcome. */
+export const BOT_DECISION_KINDS = ['approval', 'question', 'form'] as const;
+export type BotDecisionKind = (typeof BOT_DECISION_KINDS)[number];
+
+/**
+ * How a card ended: its own final status (an approval's, a card of
+ * questions', a form's), or `cleared` when the chat was cleared while it waited.
+ */
+export const BOT_DECISION_OUTCOMES = [
+  'approved',
+  'denied',
+  'expired',
+  'failed',
+  'answered',
+  'dismissed',
+  'submitted',
+  'cleared',
+] as const;
+export type BotDecisionOutcome = (typeof BOT_DECISION_OUTCOMES)[number];
+
+/**
+ * How a goal ended: the bot met it (or said so from another turn), it
+ * stopped on its own (access lost), the owner stopped it or cleared the chat
+ * (`cleared`), it ran out of continuations, or a new goal replaced it. A
+ * reviewer's "impossible" pauses a goal; it does not end it.
+ */
+export const BOT_GOAL_ENDINGS = ['met', 'stopped', 'cleared', 'exhausted', 'replaced'] as const;
+export type BotGoalEnding = (typeof BOT_GOAL_ENDINGS)[number];
 
 /**
  * The turns a person is waiting on: one they started by writing (in the
@@ -1373,9 +1565,11 @@ export type UpdateBotRoutineDto = z.infer<typeof updateBotRoutineSchema>;
 
 /**
  * A new URL for a routine's webhook, from its Routines tab: `signed` also
- * issues a signing secret every request must then be signed with.
+ * issues a signing secret every request must then be signed with. Left out,
+ * the URL is signed whenever the deployment can keep the secret
+ * (`BOTS_PROVIDER_KEY`). URLs already issued keep what they were issued with.
  */
-export const issueRoutineWebhookSchema = z.object({ signed: z.boolean().default(false) });
+export const issueRoutineWebhookSchema = z.object({ signed: z.boolean().optional() });
 export type IssueRoutineWebhookDto = z.infer<typeof issueRoutineWebhookSchema>;
 
 /**

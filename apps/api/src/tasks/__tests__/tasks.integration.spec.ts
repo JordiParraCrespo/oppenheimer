@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  ArgumentInvalidException,
+  OutboxMessageSchema,
+  OutboxService,
+} from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { MilestoneOrmEntity } from '../database/milestone.orm-entity';
@@ -10,9 +14,12 @@ import { PlanEventRepository } from '../database/plan-event.repository';
 import { TaskOrmEntity } from '../database/task.orm-entity';
 import { TaskRepository } from '../database/task.repository';
 import { TaskSessionOrmEntity } from '../database/task-session.orm-entity';
+import { TaskSessionRepository } from '../database/task-session.repository';
+import { WorkAnalyticsRepository } from '../database/work-analytics.repository';
 import { MilestoneEntity } from '../domain/milestone.entity';
 import { type PlanActor, userActor } from '../domain/plan-change.types';
 import { TaskEntity } from '../domain/task.entity';
+import { todoDays, workReport } from '../domain/work-analytics.policy';
 import { MilestoneMapper } from '../milestone.mapper';
 import { PlanEventMapper } from '../plan-event.mapper';
 import { TaskMapper } from '../task.mapper';
@@ -27,6 +34,7 @@ describe('tasks: the board (integration)', () => {
   let tasks: TaskRepository;
   let milestones: MilestoneRepository;
   let planEvents: PlanEventRepository;
+  let taskSessions: TaskSessionRepository;
   let organizationId: string;
   let userId: string;
   let projectId: string;
@@ -71,6 +79,7 @@ describe('tasks: the board (integration)', () => {
       outbox,
     );
     planEvents = new PlanEventRepository(dataSource.getRepository(PlanEventOrmEntity));
+    taskSessions = new TaskSessionRepository(dataSource.getRepository(TaskSessionOrmEntity));
   }, 180000);
 
   afterAll(async () => {
@@ -203,6 +212,7 @@ describe('tasks: the board (integration)', () => {
       organizationId,
       projectId,
       name: 'Ship 2.0',
+      startDate: null,
       targetDate: null,
       createdByUserId: userId,
       actor: userActor(userId),
@@ -329,7 +339,7 @@ describe('tasks: the board (integration)', () => {
     expect((await reload(a.id)).blockedReason).toBeNull();
   });
 
-  it('keeps a focus date apart from the due date, clears it with null, and logs nothing for it', async () => {
+  it('keeps a focus date apart from the due date, clears it with null, and logs each move of it', async () => {
     const a = await add('a');
     const due = await reload(a.id);
     due.edit({ dueDate: '2026-11-20' });
@@ -344,8 +354,157 @@ describe('tasks: the board (integration)', () => {
     dropped.edit({ focusDate: null });
     await tasks.saveFields(dropped);
     expect(await reload(a.id)).toMatchObject({ focusDate: null, dueDate: '2026-11-20' });
-    // Planning a day is not a change Plan's log records; the due date is.
-    expect((await eventsOf(a.id)).map((e) => e.kind)).toEqual(['created', 'rescheduled']);
+
+    const same = await reload(a.id);
+    same.edit({ focusDate: null, title: 'a, renamed' });
+    await tasks.saveFields(same);
+    // Each move of the TODO day is logged, so a past day's To do can be rebuilt; an edit that keeps it logs none.
+    expect((await eventsOf(a.id)).map((e) => [e.kind, e.payload])).toEqual([
+      ['created', {}],
+      ['rescheduled', expect.anything()],
+      ['focused', { from: null, to: '2026-11-09', wasOffTodo: false, offTodo: false }],
+      ['focused', { from: '2026-11-09', to: null, wasOffTodo: false, offTodo: false }],
+    ]);
+  });
+
+  it('reads back the To do of a past day from the log after the task moved to another day', async () => {
+    const a = await add('a');
+    const planned = await reload(a.id);
+    planned.edit({ focusDate: '2026-11-09' });
+    await tasks.saveFields(planned);
+    const moved = await reload(a.id);
+    moved.edit({ focusDate: '2026-11-12' });
+    await tasks.saveFields(moved);
+    await dataSource.query(
+      `UPDATE plan_event SET "occurredAt" = CASE
+         WHEN kind = 'created' THEN timestamptz '2026-11-08 09:00:00+00'
+         WHEN payload->>'to' = '2026-11-09' THEN timestamptz '2026-11-08 10:00:00+00'
+         ELSE timestamptz '2026-11-10 10:00:00+00' END
+       WHERE "subjectId" = $1`,
+      [a.id],
+    );
+    const reader = new WorkAnalyticsRepository(dataSource.getRepository(PlanEventOrmEntity));
+    const range = {
+      organizationId,
+      projectId: null,
+      from: '2026-11-09',
+      to: '2026-11-12',
+      timeZone: 'Europe/Madrid',
+    };
+    const { rows, followed } = await reader.taskEvents(range, 10);
+    expect(followed).toBe(1);
+    const log = rows.map((row) => ({ ...row, at: row.occurredAt.getTime() }));
+    const days = todoDays(
+      new Map([[a.id, log]]),
+      new Map((await reader.tasks(organizationId, [a.id])).map((task) => [task.id, task])),
+      ['2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12'],
+      await reader.focusLoggedSince(organizationId, 'Europe/Madrid'),
+      null,
+    );
+    expect(days.map((day) => day.planned)).toEqual([1, 0, 0, 1]);
+  });
+
+  // The Work tab attributes a measured session through every task it is on, with the milestone each is on now.
+  it('finds the tasks of the sessions measured, with their milestones, and none for another workspace', async () => {
+    const milestone = MilestoneEntity.createNew({
+      organizationId,
+      projectId,
+      name: 'Beta',
+      startDate: null,
+      targetDate: null,
+      createdByUserId: userId,
+      actor: userActor(userId),
+    });
+    await milestones.insert(milestone);
+    const onMilestone = await add('on the milestone', 'todo', milestone.id);
+    const loose = await add('loose');
+    const sessionId = await insertSession();
+    const link = {
+      sessionId,
+      origin: 'started' as const,
+      linkedByUserId: userId,
+      linkedAt: new Date(),
+    };
+    await tasks.attach(onMilestone, link, 'todo');
+    await tasks.attach(loose, link, 'todo');
+
+    const reader = new WorkAnalyticsRepository(dataSource.getRepository(PlanEventOrmEntity));
+    expect(await reader.tasksOfSessions(organizationId, [sessionId, randomUUID()])).toEqual(
+      expect.arrayContaining([
+        { taskId: onMilestone.id, sessionId, milestoneId: milestone.id },
+        { taskId: loose.id, sessionId, milestoneId: null },
+      ]),
+    );
+    expect(await reader.tasksOfSessions(organizationId, [sessionId])).toHaveLength(2);
+    expect(await reader.tasksOfSessions(randomUUID(), [sessionId])).toEqual([]);
+  });
+
+  // Reading only up to the range's end left a field changed after it to today's row: a completion due on the 6th read as on time once moved to the 8th.
+  it('reads the due date a task had in a past range from a reschedule after it, for on time and To do', async () => {
+    // Created due on the 6th, which logs no reschedule: only the later one says what it was.
+    const a = TaskEntity.createNew({
+      organizationId,
+      projectId,
+      milestoneId: null,
+      status: 'todo',
+      title: 'a',
+      dueDate: '2026-12-06',
+      createdByUserId: userId,
+      actor: userActor(userId),
+      origin: 'person',
+    });
+    await tasks.insert(a, { status: 'todo', after: { kind: 'last' } });
+    await tasks.move(await reload(a.id), { status: 'done', after: { kind: 'first' } });
+    const later = await reload(a.id);
+    later.edit({ dueDate: '2026-12-08' });
+    await tasks.saveFields(later);
+    await dataSource.query(
+      `UPDATE plan_event SET "occurredAt" = CASE
+         WHEN kind = 'created' THEN timestamptz '2026-12-01 09:00:00+00'
+         WHEN kind = 'completed' THEN timestamptz '2026-12-07 10:00:00+00'
+         ELSE timestamptz '2026-12-08 10:00:00+00' END
+       WHERE "subjectId" = $1`,
+      [a.id],
+    );
+    const reader = new WorkAnalyticsRepository(dataSource.getRepository(PlanEventOrmEntity));
+    const range = {
+      organizationId,
+      projectId: null,
+      from: '2026-12-01',
+      to: '2026-12-07',
+      timeZone: 'UTC',
+    };
+    const { rows } = await reader.taskEvents(range, 10);
+    const log = rows.map((row) => ({ ...row, at: row.occurredAt.getTime() }));
+    const [task] = await reader.tasks(organizationId, [a.id]);
+    const report = workReport({
+      ...range,
+      days: [
+        '2026-12-01',
+        '2026-12-02',
+        '2026-12-03',
+        '2026-12-04',
+        '2026-12-05',
+        '2026-12-06',
+        '2026-12-07',
+      ],
+      weeks: ['2026-11-30', '2026-12-07'],
+      events: new Map([[a.id, log]]),
+      tasks: new Map(task ? [[a.id, task]] : []),
+      retargets: [],
+      milestones: [],
+      pace: new Map(),
+      sessions: new Map(),
+      sessionLinks: [],
+      measuredFrom: '2026-12-01',
+      blockedNow: 0,
+    });
+    expect(report.onTime).toEqual({ onTime: 0, withDueDate: 1 });
+    // And it was on the 6th's To do, due that day, not on the 8th's it was moved to after.
+    expect(report.todo.find((day) => day.day === '2026-12-06')?.planned).toBe(1);
+    // The later change helps read the range; it is not activity in it.
+    expect(report.completed).toBe(1);
+    expect(report.projects.map((row) => row.slipped)).toEqual([0]);
   });
 
   it('keeps a priority without moving the task in its column, clears it with null, and refuses a level it does not know', async () => {
@@ -487,6 +646,7 @@ describe('tasks: the board (integration)', () => {
       organizationId,
       projectId,
       name: 'Beta',
+      startDate: null,
       targetDate: null,
       createdByUserId: userId,
       actor: userActor(userId),
@@ -495,8 +655,15 @@ describe('tasks: the board (integration)', () => {
     const read = async () =>
       (await milestones.findOneById(scope(), milestone.id)).unwrap().actingAs(userActor(userId));
     const edited = await read();
-    edited.edit({ name: 'Public beta', targetDate: '2026-12-01', projectId: otherProjectId });
+    edited.edit({
+      name: 'Public beta',
+      startDate: '2026-11-02',
+      targetDate: '2026-12-01',
+      projectId: otherProjectId,
+    });
     expect(await milestones.save(edited)).toBe('saved');
+    const saved = await read();
+    expect([saved.startDate, saved.targetDate]).toEqual(['2026-11-02', '2026-12-01']);
     expect(await milestones.save((await read()).expectVersion(1))).toBe('version-conflict');
     expect(await milestones.delete((await read()).expectVersion(2))).toBe('saved');
     expect((await eventsOf(milestone.id)).map((e) => e.kind).sort()).toEqual([
@@ -506,6 +673,28 @@ describe('tasks: the board (integration)', () => {
       'milestone_renamed',
       'milestone_retargeted',
     ]);
+  });
+
+  it('refuses a milestone that ends before it starts, in the table as in the aggregate', async () => {
+    const milestone = MilestoneEntity.createNew({
+      organizationId,
+      projectId,
+      name: 'Backwards',
+      startDate: '2026-11-02',
+      targetDate: '2026-11-02',
+      createdByUserId: userId,
+      actor: userActor(userId),
+    });
+    await milestones.insert(milestone);
+    const read = (await milestones.findOneById(scope(), milestone.id)).unwrap();
+    expect(() => read.actingAs(userActor(userId)).edit({ targetDate: '2026-11-01' })).toThrow(
+      ArgumentInvalidException,
+    );
+    await expect(
+      dataSource.query(`UPDATE milestone SET "targetDate" = '2026-11-01' WHERE id = $1`, [
+        milestone.id,
+      ]),
+    ).rejects.toThrow(/CHK_milestone_dates/);
   });
 
   it('counts tasks created and completed per week in the viewer’s zone, past a deletion', async () => {
@@ -563,5 +752,32 @@ describe('tasks: the board (integration)', () => {
     );
     expect(rows.map((row) => row.payload.change)).toEqual(['created', 'updated', 'deleted']);
     expect(rows.every((row) => row.payload.organizationId === organizationId)).toBe(true);
+  });
+
+  // Analytics rolls a session's figures up into every task that holds it, and
+  // a workspace reads only its own links.
+  it('names the tasks that hold each session, and none for another workspace', async () => {
+    const first = await add('first');
+    const second = await add('second');
+    const shared = await insertSession();
+    const alone = await insertSession();
+    const link = (sessionId: string) => ({
+      sessionId,
+      origin: 'started' as const,
+      linkedByUserId: userId,
+      linkedAt: new Date(),
+    });
+    await tasks.attach(first, link(shared), 'todo');
+    await tasks.attach(second, link(shared), 'todo');
+
+    const held = await taskSessions.tasksOfSessions(organizationId, [shared, alone]);
+    expect(held.map(({ taskId, title, sessionId }) => ({ taskId, title, sessionId }))).toEqual(
+      expect.arrayContaining([
+        { taskId: first.id, title: 'first', sessionId: shared },
+        { taskId: second.id, title: 'second', sessionId: shared },
+      ]),
+    );
+    expect(held).toHaveLength(2);
+    await expect(taskSessions.tasksOfSessions(randomUUID(), [shared])).resolves.toEqual([]);
   });
 });

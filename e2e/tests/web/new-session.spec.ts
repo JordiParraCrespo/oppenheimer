@@ -103,10 +103,8 @@ test.describe('New session', () => {
 
     // ── The foot row: what the agent may do, and how hard it thinks ──────────
     await page.getByRole('button', { name: 'Permission level' }).click();
-    await page.getByRole('menuitemradio', { name: /Approve for me/ }).click();
-    await expect(page.getByRole('button', { name: 'Permission level' })).toContainText(
-      'Approve for me',
-    );
+    await page.getByRole('menuitemradio', { name: /^Auto/ }).click();
+    await expect(page.getByRole('button', { name: 'Permission level' })).toContainText('Auto');
 
     // ── The first task ───────────────────────────────────────────────────────
     const task = 'fix the wallet list empty state on mobile';
@@ -170,6 +168,47 @@ test.describe('New session', () => {
         { timeout: 15_000 },
       )
       .not.toBe(session.slug);
+
+    await owner.api.dispose();
+  });
+
+  test('a name typed beside the project names the session, and the first prompt does not', async ({
+    page,
+  }) => {
+    test.slow();
+    const owner = await provisionedUser('namedsession');
+    await pairHost(owner.api, 'Named box');
+    await connectInstallation(owner.api);
+
+    await signInAs(page, owner.user);
+    await page.goto('/sessions/new');
+
+    await page.getByRole('button', { name: 'Host' }).click();
+    await page.getByRole('option', { name: /Named box/ }).click();
+    await page.getByRole('option', { name: /New worktree/ }).click();
+    await page.getByRole('button', { name: 'Repositories' }).click();
+    await page.getByRole('option', { name: new RegExp(STUB_REPOSITORIES.mobile.name) }).click();
+    await page.keyboard.press('Escape');
+
+    const name = page.getByRole('textbox', { name: 'Session name' });
+    await expect(name).toHaveAttribute('placeholder', 'Name (optional)');
+    await name.fill('  Release blockers  ');
+    await page
+      .getByRole('textbox', { name: /Describe a task/ })
+      .fill('fix the wallet list empty state on mobile');
+    await page.getByRole('button', { name: /send/i }).click();
+
+    await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+    const sessionId = page.url().split('/').pop() as string;
+
+    // Breaks if the field is not sent, is sent untrimmed, or if the namer,
+    // which runs on the first prompt within the create, replaces it.
+    const read = async () =>
+      ((await (await owner.api.get(`/api/v1/sessions/${sessionId}`)).json()) as { name: string })
+        .name;
+    expect(await read()).toBe('Release blockers');
+    await page.waitForTimeout(2_000);
+    expect(await read()).toBe('Release blockers');
 
     await owner.api.dispose();
   });

@@ -194,6 +194,12 @@ export const SESSION_EVENT_KINDS = {
    */
   FILE_SHARED: FILE_SHARED_EVENT_KIND,
   /**
+   * The person interacted with the session (typed into its terminal, sent a
+   * cloud reply, or new cloud chat messages arrived). Payload `{ source }`.
+   * Resets the idle clock without moving lifecycle or report state.
+   */
+  INTERACTED: 'session.interacted',
+  /**
    * The agent left a report. Payload `{ hash }` — never the report itself. A
    * turn that ends publishes one of its own off `agent.observed` (`turn:<seq>`).
    */
@@ -227,6 +233,12 @@ export interface SessionLaunchFold {
    * null is a conversation of its own.
    */
   teleport: string | null;
+  /**
+   * The vendor's remote project the agent runs its conversations in, with the
+   * session's terminal their client (Antigravity's Remote Agents): the
+   * session's project's name when it was created. Null runs it on the host.
+   */
+  remoteProject: string | null;
 }
 
 export interface SessionLogEntry {
@@ -283,9 +295,13 @@ function nameSourceRank(source: SessionNameSource | null): number {
   return source === null ? 0 : NAME_SOURCE_RANK[source];
 }
 
-/** A name the namer chose and may still replace: from the first prompt, by a model or its words. */
-export function isFirstPromptName(source: SessionNameSource | null): boolean {
-  return source === 'model' || source === 'prompt';
+/**
+ * A name nobody typed: the first prompt's (by a model or its own words), or a
+ * title the conversation was given. The namer may write it again as the
+ * conversation goes on; a person's name it never touches.
+ */
+export function isDerivedName(source: SessionNameSource | null): boolean {
+  return source === 'model' || source === 'prompt' || source === 'conversation';
 }
 
 /**
@@ -317,7 +333,18 @@ export interface SessionFold {
   observedSince: Date | null;
   /** The agent's last report, and the last one somebody read. Equal means "seen". */
   reportHash: string | null;
+  /** When that report was left: the turn's end. Kept once read, so the Inbox can time it. */
+  reportAt: Date | null;
   ackedReportHash: string | null;
+  /**
+   * When conversation activity last occurred on this session (requested,
+   * started/restarted, prompt sent, terminal or cloud interaction, the agent
+   * entering or leaving work, or the session first stopping or failing). Unlike
+   * `lastEventAt`, metadata changes (rename, move, read) never move it.
+   */
+  lastActivityAt: Date | null;
+  /** The log `seq` of the event that set `lastActivityAt`: the idle period's identity. */
+  lastActivitySeq: number | null;
   launch: SessionLaunchFold;
   /**
    * The project the session is listed under, once a move has said so. Null in a
@@ -381,8 +408,18 @@ export const INITIAL_SESSION_FOLD: SessionFold = {
   lastObservedState: null,
   observedSince: null,
   reportHash: null,
+  reportAt: null,
   ackedReportHash: null,
-  launch: { model: null, permission: 'ask', effort: null, environment: null, teleport: null },
+  lastActivityAt: null,
+  lastActivitySeq: null,
+  launch: {
+    model: null,
+    permission: 'ask',
+    effort: null,
+    environment: null,
+    teleport: null,
+    remoteProject: null,
+  },
   projectId: null,
   closeRequest: null,
   closeRefusal: null,
@@ -403,12 +440,19 @@ export const INITIAL_SESSION_FOLD: SessionFold = {
  * null, whatever was asked, so a level cannot ride along from the last agent
  * the composer had picked. An agent this build does not know is treated as one
  * with approvals: `ask` is the safe reading of a session it cannot explain.
+ *
+ * An Antigravity conversation in Google's cloud (one with a remote project)
+ * records none either: it runs in the CLI's default mode and asks as the
+ * account's remote agent settings say, which no flag sets, so a level shown
+ * for it would claim a safeguard that is not there.
  */
 export function launchPermissionFor(
   agent: string | null,
   requested: string | null | undefined,
+  remoteProject?: string | null,
 ): SessionPermissionDto | null {
   if (agent && isCodingAgentId(agent) && !CODING_AGENTS[agent].launch.permission) return null;
+  if (agent === 'antigravity' && remoteProject) return null;
   // A vendor's agent runs under the vendor's rules: there is no level to record.
   if ((CLOUD_AGENT_IDS as readonly (string | null)[]).includes(agent)) return null;
   return SESSION_PERMISSIONS.includes(requested as SessionPermissionDto)
@@ -446,12 +490,17 @@ function launchOf(payload: unknown): SessionLaunchFold | null {
   const model = stringField(launch, 'model');
   return {
     model,
-    permission: launchPermissionFor(agent, stringField(launch, 'permission')),
+    permission: launchPermissionFor(
+      agent,
+      stringField(launch, 'permission'),
+      stringField(launch, 'remoteProject'),
+    ),
     // The same rule the create applied (`effortLevelFor`), so a replay of the
     // log records exactly what the create did.
     effort: effortLevelFor(agent, model, stringField(launch, 'effort')),
     environment: stringField(launch, 'environment'),
     teleport: stringField(launch, 'teleport'),
+    remoteProject: stringField(launch, 'remoteProject'),
   };
 }
 
@@ -532,11 +581,6 @@ function observedStateOf(payload: unknown): AgentObservedState | null {
 }
 
 /**
- * Apply one event. Pure, total, and order-dependent only through the columns it
- * moves — an event the fold does not recognise still moves `lastEventAt`, because
- * "when did anything last happen here" is true of every entry.
- */
-/**
  * Whether a session's start can be tried again (`session.retry_requested`):
  * the one rule, which the retry asks before it writes and again under the
  * row's lock. Only a start that failed; and not a cloud task its vendor took
@@ -550,6 +594,11 @@ export function startCanBeRetried(
   return fold.state === 'failed' && !(place === 'cloud' && fold.agentSessionId);
 }
 
+/**
+ * Apply one event. Pure, total, and order-dependent only through the columns it
+ * moves — an event the fold does not recognise still moves `lastEventAt`, because
+ * "when did anything last happen here" is true of every entry.
+ */
 export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): SessionFold {
   const next: SessionFold = { ...fold, lastEventAt: event.occurredAt };
 
@@ -559,7 +608,9 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
       // takes it. A payload without one folds to `ask` with no model, which is
       // what every session created before this field existed was launched with.
       next.launch = launchOf(event.payload) ?? next.launch;
-      return transition(next, 'starting');
+      // The quiet clock starts at the request, so a launch that never becomes
+      // ready is reminded like any other open session.
+      return markActivity(transition(next, 'starting'), event);
     case SESSION_EVENT_KINDS.STARTED: {
       // A start after a failure is a late event, not a recovery: the runner that
       // sends it has not heard about the failure. Only an explicit restart reopens
@@ -571,13 +622,22 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
       if (next.state === 'resolved') return next;
       return opened(next, event);
     }
-    case SESSION_EVENT_KINDS.FAILED:
-      return transition(withoutAgentFacts(next), 'failed');
+    case SESSION_EVENT_KINDS.FAILED: {
+      // A failure starts the quiet clock once: a repeated report of the same
+      // failure is not news, and would reopen a reminder the person put away.
+      const failed = transition(withoutAgentFacts(next), 'failed');
+      return failed.state === 'failed' && fold.state !== 'failed'
+        ? markActivity(failed, event)
+        : failed;
+    }
     case SESSION_EVENT_KINDS.STOPPED:
       if (next.state === 'resolved') return next;
       // Stopping ends the processes and leaves the worktrees, so the work is
       // exactly as unfinished as it was: the lifecycle does not move, and
       // `stoppedAt` is the whole of what changed. Nothing waits on an answer.
+      // The stop starts the quiet clock, once: a stopped session still open is
+      // reminded from then, and a stop reported again moves nothing.
+      if (next.stoppedAt === null) markActivity(next, event);
       next.stoppedAt = event.occurredAt;
       return withoutAgentFacts(next);
     case SESSION_EVENT_KINDS.CLOSE_REQUESTED:
@@ -594,7 +654,7 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
       // Only a failed start is tried again; on any other state the entry is a
       // replay that already moved it.
       if (next.state !== 'failed') return next;
-      return transition(next, 'starting');
+      return markActivity(transition(next, 'starting'), event);
     case SESSION_EVENT_KINDS.RESTART_REQUESTED:
       // Restarting is keeping the session: the person changed their mind, so a
       // close still owed is no longer wanted and a refusal no longer matters.
@@ -665,6 +725,13 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
       if (checkoutId && next.cwdCheckoutId === checkoutId) next.cwdCheckoutId = null;
       return next;
     }
+    case SESSION_EVENT_KINDS.PROMPT_FIRST:
+    case SESSION_EVENT_KINDS.PROMPT_SENT:
+      if (next.state === 'resolved' || next.stoppedAt !== null) return next;
+      return markActivity(next, event);
+    case SESSION_EVENT_KINDS.INTERACTED:
+      if (next.state === 'resolved' || next.stoppedAt !== null) return next;
+      return markActivity(next, event);
     case SESSION_EVENT_KINDS.AGENT_OBSERVED: {
       const state = observedStateOf(event.payload);
       if (!state) return next;
@@ -677,7 +744,17 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
         next.observedSince = next.observedSince ?? event.occurredAt;
         return next;
       }
-      next.reportHash = turnEndReport(next.lastObservedState, state, event.seq) ?? next.reportHash;
+      const previous = next.lastObservedState;
+      const ended = turnEndReport(previous, state, event.seq);
+      if (ended) {
+        next.reportHash = ended;
+        next.reportAt = event.occurredAt;
+      }
+      const enteringActive = state === 'working' || state === 'blocked';
+      const leavingActive = previous === 'working' || previous === 'blocked';
+      if (enteringActive || leavingActive || next.lastActivityAt === null) {
+        markActivity(next, event);
+      }
       // The first report of a state records the transition but claims no duration
       // yet — one report cannot be evidence of having been stuck.
       next.lastObservedState = state;
@@ -696,6 +773,9 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
       // is still pending.
       if (next.pendingDecision?.id === stringField(event.payload, 'id')) {
         next.pendingDecision = null;
+      }
+      if (next.state !== 'resolved' && next.stoppedAt === null) {
+        markActivity(next, event);
       }
       return next;
     case SESSION_EVENT_KINDS.AGENT_NOTIFIED: {
@@ -732,9 +812,15 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
     // No writer today: a turn's end is the only report, and `agent.observed`
     // derives it ({@link turnEndReport}). Kept for a report the agent leaves
     // itself, which would replace the turn's by the same comparison.
-    case SESSION_EVENT_KINDS.REPORT_PUBLISHED:
-      next.reportHash = stringField(event.payload, 'hash') ?? next.reportHash;
+    case SESSION_EVENT_KINDS.REPORT_PUBLISHED: {
+      const hash = stringField(event.payload, 'hash');
+      if (hash) {
+        next.reportHash = hash;
+        next.reportAt = event.occurredAt;
+        markActivity(next, event);
+      }
       return next;
+    }
     case SESSION_EVENT_KINDS.REPORT_ACKNOWLEDGED:
       next.ackedReportHash = stringField(event.payload, 'hash') ?? next.ackedReportHash;
       return next;
@@ -782,6 +868,13 @@ function withoutAgentFacts(fold: SessionFold): SessionFold {
   return fold;
 }
 
+/** Stamps conversation activity onto the fold: when the quiet clock begins. */
+function markActivity(fold: SessionFold, event: SessionLogEntry): SessionFold {
+  fold.lastActivityAt = event.occurredAt;
+  fold.lastActivitySeq = event.seq;
+  return fold;
+}
+
 /** A session that is running again: open, not stopped, and carrying the agent's id. */
 function opened(fold: SessionFold, event: SessionLogEntry): SessionFold {
   const next = transition(fold, 'open');
@@ -789,7 +882,7 @@ function opened(fold: SessionFold, event: SessionLogEntry): SessionFold {
   // A fresh agent waits on nothing the last one asked, and has said nothing yet.
   withoutAgentFacts(next);
   next.agentSessionId = stringField(event.payload, 'agentSessionId') ?? next.agentSessionId;
-  return next;
+  return markActivity(next, event);
 }
 
 /**

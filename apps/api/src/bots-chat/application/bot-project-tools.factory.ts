@@ -78,7 +78,7 @@ const allowSameNameInput = z
  * repositories come from a connected installation, an archived project takes
  * nothing new, a project another workspace owns is not found. Making, changing,
  * restoring and moving stay inside Oppenheimer and can be put back, so they run
- * under Approve for me; archiving stops work from being started and pauses
+ * under Auto; archiving stops work from being started and pauses
  * automations that a restore leaves paused, so it asks every time, under every
  * preset.
  */
@@ -120,7 +120,8 @@ export class BotProjectToolsFactory implements BotToolArea {
         const project = await this.commandBus.execute<CreateProjectCommand, ProjectEntity>(
           new CreateProjectCommand({ scope: context.owner, input: dto }),
         );
-        return `Created project ${project.id} "${project.name}".\n${describeProjectInFull(project, context)}`;
+        const next = promptText('plan/tools-projects.create-project-next', { id: project.id });
+        return `Created project ${project.id} "${project.name}".\n${describeProjectInFull(project, context)}\n${next}`;
       },
     });
   }

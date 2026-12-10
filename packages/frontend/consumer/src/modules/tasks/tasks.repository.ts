@@ -4,6 +4,9 @@ import {
   type PlanStatsResponseDto,
   type PlanStatsTotalsDto,
   type TaskResponseDto,
+  type WorkAnalyticsResponseDto,
+  type WorkDurationDto,
+  type WorkRowDto,
 } from '@oppenheimer/api-client';
 import { callApi } from '@oppenheimer/frontend-core';
 import type { TaskStatus } from '@oppenheimer/shared/schemas/task';
@@ -24,6 +27,7 @@ import {
   type TaskMove,
 } from './task.entity';
 import { TasksErrors } from './tasks.errors';
+import type { WorkAnalytics, WorkAnalyticsQuery, WorkDuration, WorkRow } from './work-analytics';
 
 /** A period's totals, with what was not measured as `null` whether the API left it out or sent it. */
 function toTotals(data: PlanStatsTotalsDto): PlanStatsTotals {
@@ -82,6 +86,7 @@ function toMilestone(data: MilestoneResponseDto): MilestoneEntity {
     data.id,
     data.projectId,
     data.name,
+    data.startDate ?? null,
     data.targetDate ?? null,
     data.doneCount,
     data.totalCount,
@@ -206,6 +211,13 @@ export class TasksRepository {
     });
   }
 
+  findWorkAnalytics(query: WorkAnalyticsQuery): Promise<WorkAnalytics> {
+    return callApi(TasksErrors.FETCH_WORK_FAILED, async (api) => {
+      const data = await api.body(heyApiSdk.findWorkAnalytics({ query }));
+      return toWorkAnalytics(data);
+    });
+  }
+
   findMilestones(): Promise<MilestoneEntity[]> {
     return callApi(TasksErrors.FETCH_MILESTONES_FAILED, async (api) => {
       const data = await api.body(heyApiSdk.findMilestones());
@@ -232,4 +244,66 @@ export class TasksRepository {
       await api.result(heyApiSdk.deleteMilestone({ path: { id } }));
     });
   }
+}
+
+/** What was not measured, as `null` whether the API left it out or sent it. */
+function toDuration(data: WorkDurationDto): WorkDuration {
+  return {
+    medianHours: data.medianHours ?? null,
+    p75Hours: data.p75Hours ?? null,
+    count: data.count,
+  };
+}
+
+function toWorkRow(data: WorkRowDto): WorkRow {
+  return {
+    ...data,
+    name: data.name ?? null,
+    projectId: data.projectId ?? null,
+    cycleTime: toDuration(data.cycleTime),
+    costUsd: data.costUsd ?? null,
+    costPerCompletedUsd: data.costPerCompletedUsd ?? null,
+  };
+}
+
+function toWorkAnalytics(data: WorkAnalyticsResponseDto): WorkAnalytics {
+  const { tiles } = data;
+  return {
+    from: data.from,
+    to: data.to,
+    days: data.days,
+    weeks: data.weeks,
+    truncated: data.truncated,
+    tiles: {
+      ...tiles,
+      cycleTime: toDuration(tiles.cycleTime),
+      costPerCompleted: {
+        costUsd: tiles.costPerCompleted.costUsd ?? null,
+        reason: tiles.costPerCompleted.reason ?? null,
+      },
+    },
+    createdByDay: data.createdByDay,
+    completedByPersonByDay: data.completedByPersonByDay,
+    completedByAgentByDay: data.completedByAgentByDay,
+    stages: data.stages.map((week) => ({
+      ...week,
+      todo: week.todo ?? null,
+      doing: week.doing ?? null,
+      review: week.review ?? null,
+    })),
+    milestones: data.milestones.map((milestone) => ({
+      ...milestone,
+      targetDate: milestone.targetDate ?? null,
+      projectedDate: milestone.projectedDate ?? null,
+    })),
+    milestonesTruncated: data.milestonesTruncated,
+    todoMeasuredFrom: data.todoMeasuredFrom ?? null,
+    todo: data.todo.map((day) => ({
+      day: day.day,
+      planned: day.planned ?? null,
+      done: day.done ?? null,
+    })),
+    projects: data.projects.map(toWorkRow),
+    milestoneRows: data.milestoneRows.map(toWorkRow),
+  };
 }

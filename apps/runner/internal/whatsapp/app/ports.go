@@ -58,6 +58,9 @@ type Events interface {
 	// Chats is every chat the device can be reached in, read again on
 	// connect and whenever its groups or contacts change.
 	Chats([]domain.KnownChat)
+	// Identities is every kept move of a number to another phone, newest
+	// first: on connect and whenever one comes.
+	Identities([]domain.IdentityChange)
 	Connected(phone, name string)
 	Disconnected()
 	LoggedOut(reason string)
@@ -84,6 +87,8 @@ type Publisher interface {
 	Messages([]domain.Inbound) bool
 	// Chats hands it the chats the number can be reached in, one frame's worth.
 	Chats([]domain.KnownChat)
+	// Identities hands it the numbers that moved to another phone, newest first.
+	Identities([]domain.IdentityChange)
 }
 
 // KeptMedia keeps what fetching each voice note and image takes (never the

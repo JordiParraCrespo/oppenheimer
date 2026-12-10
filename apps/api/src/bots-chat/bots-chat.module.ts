@@ -12,17 +12,22 @@ import { QueueModule } from '../queue/queue.module';
 import { BotApprovalRequestFactory } from './application/bot-approval-request.factory';
 import { BotApprovalStartedPolicy } from './application/bot-approval-started.policy';
 import { BotApprovedCallResolver } from './application/bot-approved-call.resolver';
+import { BotArtifactToolsFactory } from './application/bot-artifact-tools.factory';
+import { BotAutoReviewerFactory } from './application/bot-auto-reviewer.factory';
 import { BotAutomationToolsFactory } from './application/bot-automation-tools.factory';
 import { BotPeerToolsFactory } from './application/bot-bots-tools.factory';
 import { BotBrowserToolsFactory } from './application/bot-browser-tools.factory';
 import { BotChannelAsItGoesFactory } from './application/bot-channel-as-it-goes.factory';
 import { BotChannelReplyResolver } from './application/bot-channel-reply.resolver';
 import { BotChannelWakeResolver } from './application/bot-channel-wake.resolver';
+import { BotChatImageResolver } from './application/bot-chat-image.resolver';
 import { BotCheckBackToolsFactory } from './application/bot-check-back-tools.factory';
 import { BotCompletionResolver } from './application/bot-completion.resolver';
 import { BotComputerToolsFactory } from './application/bot-computer-tools.factory';
 import { BotDreamResolver } from './application/bot-dream.resolver';
 import { BotDreamTriggerPolicy } from './application/bot-dream-trigger.policy';
+import { BotEffectToolsFactory } from './application/bot-effect-tools.factory';
+import { BotFollowUpResolver } from './application/bot-follow-up.resolver';
 import { BotFormDecisionResolver } from './application/bot-form-decision.resolver';
 import { BotFormToolsFactory } from './application/bot-form-tools.factory';
 import { BotGithubAskResolver } from './application/bot-github-ask.resolver';
@@ -31,10 +36,12 @@ import { BotGoalResolver } from './application/bot-goal.resolver';
 import { BotGoalReviewResolver } from './application/bot-goal-review.resolver';
 import { BotGoalToolsFactory } from './application/bot-goal-tools.factory';
 import { BotGuideToolsFactory } from './application/bot-guide-tools.factory';
+import { BotHeldReplyResolver } from './application/bot-held-reply.resolver';
 import { BotHostCommandToolsFactory } from './application/bot-host-command-tools.factory';
 import { BotHostSettingsToolsFactory } from './application/bot-host-settings-tools.factory';
 import { BotHostTargetResolver } from './application/bot-host-target.resolver';
 import { BotHostToolsFactory } from './application/bot-host-tools.factory';
+import { BotImageToolsFactory } from './application/bot-image-tools.factory';
 import { BotIssueToolsFactory } from './application/bot-issue-tools.factory';
 import { BotLoopResolver } from './application/bot-loop.resolver';
 import { BotLoopToolsFactory } from './application/bot-loop-tools.factory';
@@ -49,10 +56,13 @@ import { BotNoticeToolsFactory } from './application/bot-notice-tools.factory';
 import { BotOpeningMediaResolver } from './application/bot-opening-media.resolver';
 import { BotOwnerPermissionsResolver } from './application/bot-owner-permissions.resolver';
 import { BotOwnerScopeResolver } from './application/bot-owner-scope.resolver';
+import { BotPeerImagesResolver } from './application/bot-peer-images.resolver';
 import { BotPermissionsResolver } from './application/bot-permissions.resolver';
+import { BotPlacesToolsFactory } from './application/bot-places-tools.factory';
 import { BotPlanToolsFactory } from './application/bot-plan-tools.factory';
 import { BotPlanWatchResolver } from './application/bot-plan-watch.resolver';
 import { BotPlanWatchToolsFactory } from './application/bot-plan-watch-tools.factory';
+import { BotProductToolsFactory } from './application/bot-product-tools.factory';
 import { BotProjectToolsFactory } from './application/bot-project-tools.factory';
 import { BotPullRequestToolsFactory } from './application/bot-pull-request-tools.factory';
 import { BotPullRequestWatchResolver } from './application/bot-pull-request-watch.resolver';
@@ -84,11 +94,14 @@ import { BotTurnChannelPolicy } from './application/bot-turn-channel.policy';
 import { BotTurnContextResolver } from './application/bot-turn-context.resolver';
 import { BotTurnFailureReportPolicy } from './application/bot-turn-failure-report.policy';
 import { BotTurnHoldPolicy } from './application/bot-turn-hold.policy';
+import { BotTurnKeyFailoverResolver } from './application/bot-turn-key-failover.resolver';
 import { BotTurnOpeningResolver } from './application/bot-turn-opening.resolver';
+import { BotUrgentNoticeResolver } from './application/bot-urgent-notice.resolver';
 import { BotVisualToolsFactory } from './application/bot-visual-tools.factory';
 import { BotVoiceReplyResolver } from './application/bot-voice-reply.resolver';
 import { BotWaitingCardResolver } from './application/bot-waiting-card.resolver';
 import { BotWatchToolsFactory } from './application/bot-watch-tools.factory';
+import { BotWeatherToolsFactory } from './application/bot-weather-tools.factory';
 import { BotWebToolsFactory } from './application/bot-web-tools.factory';
 import { BotWhatsappAccountsResolver } from './application/bot-whatsapp-accounts.resolver';
 import { BotWhatsappGrantToolsFactory } from './application/bot-whatsapp-grant-tools.factory';
@@ -111,6 +124,7 @@ import { BotApprovalMapper } from './bot-approval.mapper';
 import { BotAttachmentMapper } from './bot-attachment.mapper';
 import { BotConversationMapper } from './bot-conversation.mapper';
 import { BotConversationSummaryMapper } from './bot-conversation-summary.mapper';
+import { BotFollowUpMapper } from './bot-follow-up.mapper';
 import { BotFormMapper } from './bot-form.mapper';
 import { BotGoalMapper } from './bot-goal.mapper';
 import { BotLoopMapper } from './bot-loop.mapper';
@@ -127,12 +141,13 @@ import {
   BOT_APPROVAL_REPOSITORY,
   BOT_ATTACHMENT_FILES,
   BOT_ATTACHMENT_REPOSITORY,
-  BOT_CHECK_BACKS,
   BOT_CONVERSATION_REPOSITORY,
   BOT_CONVERSATION_SUMMARY_REPOSITORY,
   BOT_ENGINE,
+  BOT_FOLLOW_UP_REPOSITORY,
   BOT_FORM_REPOSITORY,
   BOT_GOAL_REPOSITORY,
+  BOT_LEDGER_READER,
   BOT_LOOP_REPOSITORY,
   BOT_MEMORY_DREAM_REPOSITORY,
   BOT_MESSAGE_REPOSITORY,
@@ -143,14 +158,22 @@ import {
   BOT_STALL_CHECKS,
   BOT_STREAM,
   BOT_SUBSCRIPTION_REPOSITORY,
+  BOT_TOOL_CATALOG,
   BOT_TOOL_PERMISSION_REPOSITORY,
   BOT_TURN_REPOSITORY,
   BOT_USAGE_REPOSITORY,
   OWNER_HOSTS,
+  PLACES,
+  PLACES_USAGE_REPOSITORY,
+  WEATHER_FORECAST,
+  WEATHER_LOCATOR,
   WEB_PAGE,
+  WORLD_WEATHER_FORECAST,
 } from './bots-chat.di-tokens';
 import { AnswerBotQuestionCommandHandler } from './commands/answer-bot-question/answer-bot-question.command-handler';
 import { AnswerBotQuestionHttpController } from './commands/answer-bot-question/answer-bot-question.http.controller';
+import { CancelBotFollowUpCommandHandler } from './commands/cancel-bot-follow-up/cancel-bot-follow-up.command-handler';
+import { CancelBotFollowUpHttpController } from './commands/cancel-bot-follow-up/cancel-bot-follow-up.http.controller';
 import { CancelBotTurnCommandHandler } from './commands/cancel-bot-turn/cancel-bot-turn.command-handler';
 import { CancelBotTurnHttpController } from './commands/cancel-bot-turn/cancel-bot-turn.http.controller';
 import { CheckStalledSessionCommandHandler } from './commands/check-stalled-session/check-stalled-session.command-handler';
@@ -202,6 +225,7 @@ import { UploadBotAttachmentCommandHandler } from './commands/upload-bot-attachm
 import { UploadBotAttachmentHttpController } from './commands/upload-bot-attachment/upload-bot-attachment.http.controller';
 import { WakeOnAgentNoticeCommandHandler } from './commands/wake-on-agent-notice/wake-on-agent-notice.command-handler';
 import { WakeOnCheckBackCommandHandler } from './commands/wake-on-check-back/wake-on-check-back.command-handler';
+import { WakeOnFollowUpCommandHandler } from './commands/wake-on-follow-up/wake-on-follow-up.command-handler';
 import { WakeOnGithubAskCommandHandler } from './commands/wake-on-github-ask/wake-on-github-ask.command-handler';
 import { WakeOnPullRequestCommandHandler } from './commands/wake-on-pull-request/wake-on-pull-request.command-handler';
 import { WakeOnSlackCommandHandler } from './commands/wake-on-slack/wake-on-slack.command-handler';
@@ -219,10 +243,15 @@ import { BotConversationOrmEntity } from './database/bot-conversation.orm-entity
 import { BotConversationRepository } from './database/bot-conversation.repository';
 import { BotConversationSummaryOrmEntity } from './database/bot-conversation-summary.orm-entity';
 import { BotConversationSummaryRepository } from './database/bot-conversation-summary.repository';
+import { BotDecisionOrmEntity } from './database/bot-decision.orm-entity';
+import { BotFollowUpOrmEntity } from './database/bot-follow-up.orm-entity';
+import { BotFollowUpRepository } from './database/bot-follow-up.repository';
 import { BotFormOrmEntity } from './database/bot-form.orm-entity';
 import { BotFormRepository } from './database/bot-form.repository';
 import { BotGoalOrmEntity } from './database/bot-goal.orm-entity';
 import { BotGoalRepository } from './database/bot-goal.repository';
+import { BotGoalEndOrmEntity } from './database/bot-goal-end.orm-entity';
+import { BotLedgerRepository } from './database/bot-ledger.repository';
 import { BotLoopOrmEntity } from './database/bot-loop.orm-entity';
 import { BotLoopRepository } from './database/bot-loop.repository';
 import { BotMemoryDreamOrmEntity } from './database/bot-memory-dream.orm-entity';
@@ -240,9 +269,15 @@ import { BotSubscriptionOrmEntity } from './database/bot-subscription.orm-entity
 import { BotSubscriptionRepository } from './database/bot-subscription.repository';
 import { BotToolPermissionOrmEntity } from './database/bot-tool-permission.orm-entity';
 import { BotToolPermissionRepository } from './database/bot-tool-permission.repository';
+import { BotToolUsageOrmEntity } from './database/bot-tool-usage.orm-entity';
 import { BotTurnOrmEntity } from './database/bot-turn.orm-entity';
 import { BotTurnRepository } from './database/bot-turn.repository';
+import { BotTurnTimeOrmEntity } from './database/bot-turn-time.orm-entity';
+import { BotUsageOrmEntity } from './database/bot-usage.orm-entity';
 import { BotUsageRepository } from './database/bot-usage.repository';
+import { PlacesUsageOrmEntity } from './database/places-usage.orm-entity';
+import { PlacesUsageRepository } from './database/places-usage.repository';
+import { AemetWeatherGateway } from './infrastructure/aemet-weather.gateway';
 import { BotApprovalsProcessor } from './infrastructure/bot-approvals.processor';
 import { BotAttachmentRetentionProcessor } from './infrastructure/bot-attachment-retention.processor';
 import { BotBackgroundTurnsProcessor } from './infrastructure/bot-background-turns.processor';
@@ -252,17 +287,19 @@ import { BotRoutineTarget } from './infrastructure/bot-routine-target.adapter';
 import { BotStallChecksProcessor } from './infrastructure/bot-stall-checks.processor';
 import { BotSummariesProcessor } from './infrastructure/bot-summaries.processor';
 import { BotTurnsProcessor } from './infrastructure/bot-turns.processor';
+import { GooglePlacesGateway } from './infrastructure/google-places.gateway';
 import { GuardedWebPageAdapter } from './infrastructure/guarded-web-page.adapter';
 import {
   BotEngineMetrics,
   INNER_BOT_ENGINE,
   MeteredBotEngine,
 } from './infrastructure/metered-bot-engine.adapter';
-import { OutboxBotCheckBacksAdapter } from './infrastructure/outbox-bot-check-backs.adapter';
 import { OutboxBotStallChecksAdapter } from './infrastructure/outbox-bot-stall-checks.adapter';
 import { QueryBusOwnerHostsAdapter } from './infrastructure/query-bus-owner-hosts.adapter';
 import { RedisBotStreamAdapter } from './infrastructure/redis-bot-stream.adapter';
 import { StorageBotAttachmentFilesAdapter } from './infrastructure/storage-bot-attachment-files.adapter';
+import { WorldWeatherGateway } from './infrastructure/world-weather.gateway';
+import { PlacesUsageMapper } from './places-usage.mapper';
 import { ExportBotConversationHttpController } from './queries/export-bot-conversation/export-bot-conversation.http.controller';
 import { ExportBotConversationQueryHandler } from './queries/export-bot-conversation/export-bot-conversation.query-handler';
 import { FindBotActivityHttpController } from './queries/find-bot-activity/find-bot-activity.http.controller';
@@ -273,6 +310,8 @@ import { FindBotApprovalsQueryHandler } from './queries/find-bot-approvals/find-
 import { FindBotAttachmentQueryHandler } from './queries/find-bot-attachment/find-bot-attachment.query-handler';
 import { FindBotConversationHttpController } from './queries/find-bot-conversation/find-bot-conversation.http.controller';
 import { FindBotConversationQueryHandler } from './queries/find-bot-conversation/find-bot-conversation.query-handler';
+import { FindBotFollowUpsHttpController } from './queries/find-bot-follow-ups/find-bot-follow-ups.http.controller';
+import { FindBotFollowUpsQueryHandler } from './queries/find-bot-follow-ups/find-bot-follow-ups.query-handler';
 import { FindBotFormQueryHandler } from './queries/find-bot-form/find-bot-form.query-handler';
 import { FindBotGoalHttpController } from './queries/find-bot-goal/find-bot-goal.http.controller';
 import { FindBotGoalQueryHandler } from './queries/find-bot-goal/find-bot-goal.query-handler';
@@ -292,6 +331,8 @@ import { FindPendingBotFormHttpController } from './queries/find-pending-bot-for
 import { FindPendingBotFormQueryHandler } from './queries/find-pending-bot-form/find-pending-bot-form.query-handler';
 import { FindPendingBotQuestionHttpController } from './queries/find-pending-bot-question/find-pending-bot-question.http.controller';
 import { FindPendingBotQuestionQueryHandler } from './queries/find-pending-bot-question/find-pending-bot-question.query-handler';
+import { FindPlacesUsageHttpController } from './queries/find-places-usage/find-places-usage.http.controller';
+import { FindPlacesUsageQueryHandler } from './queries/find-places-usage/find-places-usage.query-handler';
 import { FindWorkspaceBotApprovalsHttpController } from './queries/find-workspace-bot-approvals/find-workspace-bot-approvals.http.controller';
 import { FindWorkspaceBotApprovalsQueryHandler } from './queries/find-workspace-bot-approvals/find-workspace-bot-approvals.query-handler';
 import { FindWorkspaceBotNoticesHttpController } from './queries/find-workspace-bot-notices/find-workspace-bot-notices.http.controller';
@@ -310,13 +351,16 @@ const httpControllers = [
   UploadBotAttachmentHttpController,
   ReadBotAttachmentHttpController,
   CancelBotTurnHttpController,
+  CancelBotFollowUpHttpController,
   ClearBotGoalHttpController,
   ResumeBotGoalHttpController,
+  FindBotFollowUpsHttpController,
   FindBotGoalHttpController,
   ClearBotLoopHttpController,
   FindBotLoopHttpController,
   FindBotSuggestionHttpController,
   FindBotUsageHttpController,
+  FindPlacesUsageHttpController,
   FindBotMemoryDreamHttpController,
   RequestBotMemoryDreamHttpController,
   UndoBotMemoryDreamHttpController,
@@ -365,6 +409,7 @@ const commandHandlers: Provider[] = [
   WakeSubscribedBotCommandHandler,
   CheckStalledSessionCommandHandler,
   WakeOnCheckBackCommandHandler,
+  WakeOnFollowUpCommandHandler,
   WakeOnAgentNoticeCommandHandler,
   WakeOnTerminalMatchCommandHandler,
   WakeOnGithubAskCommandHandler,
@@ -375,8 +420,10 @@ const commandHandlers: Provider[] = [
   WakeOnWhatsappCommandHandler,
   WakeOnWhatsappContactCommandHandler,
   ContinueBotGoalCommandHandler,
+  CancelBotFollowUpCommandHandler,
   ClearBotGoalCommandHandler,
   ResumeBotGoalCommandHandler,
+  FindBotFollowUpsQueryHandler,
   FindBotGoalQueryHandler,
   RunBotLoopCommandHandler,
   FinishBotLoopRunCommandHandler,
@@ -384,6 +431,7 @@ const commandHandlers: Provider[] = [
   FindBotLoopQueryHandler,
   FindBotSuggestionQueryHandler,
   FindBotUsageQueryHandler,
+  FindPlacesUsageQueryHandler,
   SetBotToolDecisionCommandHandler,
   CreateBotPermissionRuleCommandHandler,
   DeleteBotPermissionRuleCommandHandler,
@@ -441,8 +489,15 @@ const queryHandlers: Provider[] = [
       BotAttachmentOrmEntity,
       BotSubscriptionOrmEntity,
       BotGoalOrmEntity,
+      BotFollowUpOrmEntity,
       BotLoopOrmEntity,
       BotModelCallOrmEntity,
+      BotUsageOrmEntity,
+      BotToolUsageOrmEntity,
+      BotTurnTimeOrmEntity,
+      BotDecisionOrmEntity,
+      BotGoalEndOrmEntity,
+      PlacesUsageOrmEntity,
       BotToolPermissionOrmEntity,
       BotPermissionRuleOrmEntity,
     ]),
@@ -477,9 +532,12 @@ const queryHandlers: Provider[] = [
     BotAttachmentMapper,
     BotSubscriptionMapper,
     BotGoalMapper,
+    BotFollowUpMapper,
     BotLoopMapper,
     BotUsageMapper,
+    PlacesUsageMapper,
     BotTurnContextResolver,
+    BotTurnKeyFailoverResolver,
     BotVoiceReplyResolver,
     BotTurnOpeningResolver,
     BotOpeningMediaResolver,
@@ -508,6 +566,7 @@ const queryHandlers: Provider[] = [
     BotTurnChannelPolicy,
     BotChannelReplyResolver,
     BotChannelAsItGoesFactory,
+    BotHeldReplyResolver,
     BotTurnHoldPolicy,
     BotChannelWakeResolver,
     BotGithubAskResolver,
@@ -519,6 +578,7 @@ const queryHandlers: Provider[] = [
     BotOwnerScopeResolver,
     BotPermissionsResolver,
     BotRuleReviewerFactory,
+    BotAutoReviewerFactory,
     BotOwnerPermissionsResolver,
     BotToolboxFactory,
     BotHostToolsFactory,
@@ -544,6 +604,8 @@ const queryHandlers: Provider[] = [
     BotQuestionToolsFactory,
     BotFormToolsFactory,
     BotNoticeToolsFactory,
+    BotUrgentNoticeResolver,
+    BotFollowUpResolver,
     BotGoalResolver,
     BotLoopResolver,
     BotSentTurnResolver,
@@ -564,7 +626,12 @@ const queryHandlers: Provider[] = [
     BotRoutineToolsFactory,
     BotPeerToolsFactory,
     BotWebToolsFactory,
+    BotPlacesToolsFactory,
+    BotProductToolsFactory,
     BotVisualToolsFactory,
+    BotEffectToolsFactory,
+    BotArtifactToolsFactory,
+    BotImageToolsFactory,
     BotMailToolsFactory,
     BotWhatsappToolsFactory,
     BotWhatsappGrantToolsFactory,
@@ -574,9 +641,18 @@ const queryHandlers: Provider[] = [
     BotMailOrganizeToolsFactory,
     BotMailAccountsResolver,
     BotMailChatFilesResolver,
+    BotPeerImagesResolver,
+    BotChatImageResolver,
     BotSubagentToolsFactory,
     BotSubagentRunnerFactory,
     { provide: WEB_PAGE, useClass: GuardedWebPageAdapter },
+    BotWeatherToolsFactory,
+    { provide: WEATHER_FORECAST, useClass: AemetWeatherGateway },
+    WorldWeatherGateway,
+    { provide: WORLD_WEATHER_FORECAST, useExisting: WorldWeatherGateway },
+    { provide: WEATHER_LOCATOR, useExisting: WorldWeatherGateway },
+    { provide: PLACES, useClass: GooglePlacesGateway },
+    { provide: PLACES_USAGE_REPOSITORY, useClass: PlacesUsageRepository },
     ...AutomationsModule.contributeRunTargets([BotRoutineTarget]),
     BotRoutineActivityDomainEventHandler,
     BotSessionWakeDomainEventHandler,
@@ -610,10 +686,12 @@ const queryHandlers: Provider[] = [
     { provide: BOT_ATTACHMENT_REPOSITORY, useClass: BotAttachmentRepository },
     { provide: BOT_SUBSCRIPTION_REPOSITORY, useClass: BotSubscriptionRepository },
     { provide: BOT_STALL_CHECKS, useClass: OutboxBotStallChecksAdapter },
-    { provide: BOT_CHECK_BACKS, useClass: OutboxBotCheckBacksAdapter },
+    { provide: BOT_FOLLOW_UP_REPOSITORY, useClass: BotFollowUpRepository },
     { provide: BOT_GOAL_REPOSITORY, useClass: BotGoalRepository },
     { provide: BOT_LOOP_REPOSITORY, useClass: BotLoopRepository },
     { provide: BOT_USAGE_REPOSITORY, useClass: BotUsageRepository },
+    { provide: BOT_LEDGER_READER, useClass: BotLedgerRepository },
+    { provide: BOT_TOOL_CATALOG, useExisting: BotToolboxFactory },
     { provide: BOT_TOOL_PERMISSION_REPOSITORY, useClass: BotToolPermissionRepository },
     { provide: BOT_PERMISSION_RULE_REPOSITORY, useClass: BotPermissionRuleRepository },
     { provide: BOT_ATTACHMENT_FILES, useClass: StorageBotAttachmentFilesAdapter },
@@ -625,5 +703,7 @@ const queryHandlers: Provider[] = [
     ...createMetricsProvider(BotEngineMetrics),
     { provide: BOT_ENGINE, useClass: MeteredBotEngine },
   ],
+  // For Analytics: the bots' ledger, read over a range, and which tools a person can allow.
+  exports: [BOT_LEDGER_READER, BOT_TOOL_CATALOG],
 })
 export class BotsChatModule {}

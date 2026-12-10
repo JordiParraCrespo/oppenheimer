@@ -10,6 +10,8 @@
  * one of those lists needs the same scrutiny as deleting the rule.
  */
 
+const { agentSdksLiveInAgents } = require('@oppenheimer/tsconfig/depcruise/backend-package.cjs');
+
 /**
  * A spec asserts on the thing it tests, and some of them (the route-policy and
  * error-catalog sweeps) deliberately enumerate every controller in the app.
@@ -172,6 +174,7 @@ module.exports = {
         ],
       },
     },
+    agentSdksLiveInAgents({ path: '^src/' }),
     {
       name: 'auth-is-a-kernel',
       comment:

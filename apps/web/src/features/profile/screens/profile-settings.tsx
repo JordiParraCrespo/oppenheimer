@@ -5,11 +5,12 @@ import { AccountSection } from '../sections/account';
 import { DevicesSection } from '../sections/devices';
 import { ProfileDetailsSection } from '../sections/profile-details';
 import { SignInSection } from '../sections/sign-in';
+import { TimeTrackingSection } from '../sections/time-tracking';
 
 /**
  * Settings → Profile: the title, the account's facts — picture, email,
- * name, username — then how it signs in and the devices that have, and the
- * one destructive setting last.
+ * name, username — then how it signs in and the devices that have, how its
+ * time on sessions is counted, and the one destructive setting last.
  *
  * The screen fetches nothing: each section subscribes to what it draws, so
  * saving the name does not redraw the device list.
@@ -25,6 +26,7 @@ export function ProfileSettingsScreen() {
       <ProfileDetailsSection />
       <SignInSection />
       <DevicesSection />
+      <TimeTrackingSection />
       <AccountSection />
     </>
   );

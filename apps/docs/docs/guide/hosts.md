@@ -22,7 +22,7 @@ Sessions are capped at 20 per host by default.
 
 ## Adding a host
 
-Open **Add host** from **Settings → Hosts**, from the host picker in New session (Add host…), or during first-run. Each opens a **one-hour, single-use registration token**. You can hold at most five unspent tokens; **New token** replaces the one on screen and the old one stops working at once.
+Open **Add host** from **Settings → Hosts**, from the host picker in New session (Add host…), or during first-run. Each opens a **one-hour, single-use registration token**. You can hold at most five unspent tokens; **New token** replaces the one on screen and the old one stops working at once. On a deployment that sends email, a registration token needs a verified email address: until you open the link in the verification email, it is refused with "Verify your email address first" and a **Resend verification email** button, for when the first link has expired (after an hour) or never arrived.
 
 There are two ways to use it:
 
@@ -83,13 +83,17 @@ When the desktop cannot open, it says why: the host does not share its desktop (
 
 Each agent runs from the host's own installation and its own login. You sign in once per host by starting a session with that agent and following its sign-in in the terminal; a sign-in link the agent prints becomes a button. Oppenheimer never stores an agent's credentials.
 
-From the host you can install more later: `oppenheimer-runner agents install claude` (or `codex`, `opencode`, `grok`, `pi`, `omp`, `antigravity`, `muse`, `qwen`), and `oppenheimer-runner tools install gh`. These install in your home directory without sudo. `git` and `tmux` stay with your package manager. The runner updates installed agent CLIs on its own about hourly unless `RUNNER_AGENT_UPDATES=off` is set before install, except Qwen Code: the runner does not update it, and `agents install qwen` leaves one already installed alone, so update it on the host with `npm install --global --prefix ~/.local @qwen-code/qwen-code@latest`. `oppenheimer-runner tools` lists what is installed.
+From the host you can install more later: `oppenheimer-runner agents install claude` (or `codex`, `opencode`, `grok`, `pi`, `omp`, `antigravity`, `muse`, `qwen`), and `oppenheimer-runner tools install gh`. These install in your home directory without sudo. `git` and `tmux` stay with your package manager. The runner updates installed agent CLIs on its own about hourly unless you turn that off in the host's **Settings…**, except Qwen Code: the runner does not update it, and `agents install qwen` leaves one already installed alone, so update it on the host with `npm install --global --prefix ~/.local @qwen-code/qwen-code@latest`. `oppenheimer-runner tools` lists what is installed.
 
 ## Letting bots use the screen
 
 A bot can look at a host's screen and use its mouse and keyboard once it is turned on: ask the bot to turn it on, or run `runner computer on` on that host. The same goes for what a bot may run there (`runner exec`): ask the bot, and it changes it for you. What it needs on a Mac and on Linux, and how a bot uses it, is [Bots using a computer](./computer-use.md).
 
 A bot can also drive a browser of its own on a host, once you ask it to turn that on or run `runner browser on` there: [Bots using a browser](./browser-use.md).
+
+## Reaching sessions from the Claude app
+
+Turn on **Show sessions in the Claude app** in Settings, Agents, Claude Code, and every host's Claude Code sessions also open in the Claude app, under the claude.ai account its `claude` is signed in as, from their next start or restart. It needs a claude.ai login, not an API key.
 
 ## Updates
 

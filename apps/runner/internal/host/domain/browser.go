@@ -5,11 +5,12 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"strings"
 	"time"
 )
 
 // BrowserPolicy is whether this host lets bots drive a browser of their own
-// on it (`browser.act`, 25 §4.2). Like ComputerPolicy it is the host's own
+// on it (`browser.act`). Like ComputerPolicy it is the host's own
 // setting, in a file `runner browser` writes, or a bot when the person asked
 // it to (`host.settings.set`): a browser here reaches whatever this machine reaches, its local network included.
 type BrowserPolicy struct {
@@ -31,6 +32,24 @@ const (
 	BrowserBack       BrowserAction = "back"
 	BrowserWait       BrowserAction = "wait"
 	BrowserClose      BrowserAction = "close"
+	// BrowserHandoff gives the browser to the person on the host to sign in.
+	BrowserHandoff BrowserAction = "handoff"
+	// BrowserSubmit clicks a consequential control, once, after checking the
+	// page still shows what was approved.
+	BrowserSubmit BrowserAction = "submit"
+)
+
+// The outcomes of a submit.
+const (
+	SubmitConfirmed   = "confirmed"
+	SubmitUnconfirmed = "unconfirmed"
+)
+
+// The most details a submit names, and the longest of each, as the link's
+// browserActSchema states them.
+const (
+	SubmitDetailsMax = 8
+	SubmitTextMax    = 200
 )
 
 // BrowserRequest is one action on the browser Browser names.
@@ -48,6 +67,15 @@ type BrowserRequest struct {
 	Text    string
 	Keys    []string
 	Wait    time.Duration
+	// Snapshot names the page state Ref was read from; a ref from another
+	// one is refused.
+	Snapshot string
+	// Label, Details and Confirm are a submit's: the control's name as it
+	// was approved, the text the page must still show, and the text that
+	// confirms it went through.
+	Label   string
+	Details []string
+	Confirm string
 	// Picture asks for a JPEG of the page with the answer, at most
 	// PictureMaxBytes.
 	Picture         bool
@@ -63,6 +91,9 @@ type BrowserElement struct {
 	Role  string
 	Name  string
 	Value string
+	// Consequential is a control that submits something (pays, books,
+	// sends): only a submit clicks it.
+	Consequential bool
 }
 
 // BrowserPage is the page after an action.
@@ -77,6 +108,12 @@ type BrowserPage struct {
 	JPEG []byte
 	// Closed is set, alone, after BrowserClose.
 	Closed bool
+	// Snapshot names this page state: the refs listed are good for it only.
+	Snapshot string
+	// HandedOff is set after BrowserHandoff: the person has the browser.
+	HandedOff bool
+	// Submitted is a submit's outcome, SubmitConfirmed or SubmitUnconfirmed.
+	Submitted string
 }
 
 // The reasons an action is refused, or a browser cannot be used.
@@ -90,11 +127,24 @@ var (
 	ErrBrowserNotOpen = errors.New("the browser has no page open")
 	// ErrNoBrowser is a host with no Chrome or Chromium the runner can start.
 	ErrNoBrowser = errors.New("no browser to start")
+	// ErrBrowserStale is a ref from another page state, a control that is
+	// not the one listed under it any more, or a page that no longer shows
+	// what a submit was approved with. Nothing was done.
+	ErrBrowserStale = errors.New("the page changed since it was read")
+	// ErrBrowserConsequential is a click or key that would submit a
+	// consequential control outside a submit.
+	ErrBrowserConsequential = errors.New("that would submit something consequential")
+	// ErrBrowserHeld is an action while the person has the browser.
+	ErrBrowserHeld = errors.New("the person on the host has the browser")
+	// ErrBrowserNoScreen is a handoff where no window can be shown.
+	ErrBrowserNoScreen = errors.New("no screen to show the browser on")
 )
 
 var (
 	browserIDPattern  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 	browserRefPattern = regexp.MustCompile(`^e[1-9][0-9]{0,3}$`)
+	// BrowserSnapshotPattern is a page state's name, as the link's schema states it.
+	BrowserSnapshotPattern = regexp.MustCompile(`^p[1-9][0-9]{0,8}$`)
 )
 
 // Validate checks the request: the action is known, it has what it needs,
@@ -106,9 +156,14 @@ func (r BrowserRequest) Validate() error {
 	if r.Ref != "" && !browserRefPattern.MatchString(r.Ref) {
 		return fmt.Errorf("%w: %q is not a ref", ErrBrowserActionShape, r.Ref)
 	}
+	if r.Snapshot != "" && !BrowserSnapshotPattern.MatchString(r.Snapshot) {
+		return fmt.Errorf("%w: %q is not a snapshot", ErrBrowserActionShape, r.Snapshot)
+	}
 	switch r.Action {
-	case BrowserRead, BrowserScreenshot, BrowserBack, BrowserWait, BrowserClose:
+	case BrowserRead, BrowserScreenshot, BrowserBack, BrowserWait, BrowserClose, BrowserHandoff:
 		return nil
+	case BrowserSubmit:
+		return r.validSubmit()
 	case BrowserOpen:
 		return validBrowserURL(r.URL)
 	case BrowserClick:
@@ -138,6 +193,27 @@ func (r BrowserRequest) Validate() error {
 		return nil
 	}
 	return fmt.Errorf("%w %q", ErrBrowserActionUnknown, r.Action)
+}
+
+// validSubmit holds a submit to what makes it checkable: the control by ref
+// and snapshot, its label, at least one detail the page must still show, and
+// the text that confirms it.
+func (r BrowserRequest) validSubmit() error {
+	if r.Ref == "" || r.Snapshot == "" {
+		return fmt.Errorf("%w: submit needs a ref and the snapshot it was read from", ErrBrowserActionShape)
+	}
+	if r.Label == "" || r.Confirm == "" || len(r.Details) == 0 {
+		return fmt.Errorf("%w: submit needs label, details and confirm", ErrBrowserActionShape)
+	}
+	if len(r.Details) > SubmitDetailsMax {
+		return fmt.Errorf("%w: at most %d details", ErrBrowserActionShape, SubmitDetailsMax)
+	}
+	for _, text := range append([]string{r.Label, r.Confirm}, r.Details...) {
+		if strings.TrimSpace(text) == "" || len([]rune(text)) > SubmitTextMax {
+			return fmt.Errorf("%w: a label, detail or confirmation is empty or longer than %d", ErrBrowserActionShape, SubmitTextMax)
+		}
+	}
+	return nil
 }
 
 // validBrowserURL lets a bot open web pages only: never a file on the host,

@@ -65,6 +65,38 @@ describe('WhatsappLinkProcessor', () => {
     ]);
   });
 
+  // Breaks if a reconnect's waiting owner message is classified before the
+  // owner's move to another phone that came ahead of it is recorded.
+  it('records a move to another phone before the messages that came after it', async () => {
+    const order: string[] = [];
+    let releaseMove: () => void = () => {};
+    const execute = vi.fn((command: { changes?: unknown; messages?: WhatsappInbound[] }) => {
+      if (command.changes) {
+        return new Promise<void>((resolve) => {
+          releaseMove = () => {
+            order.push('move');
+            resolve();
+          };
+        });
+      }
+      order.push('messages');
+      return Promise.resolve((command.messages ?? []).map((m) => m.key));
+    });
+    const link = { hostId: 'host-1', send: vi.fn() } as unknown as RunnerLink;
+    const processor = new WhatsappLinkProcessor({ execute } as unknown as CommandBus);
+    const moved = processor.onIdentities(link, {
+      type: 'whatsapp.identities',
+      changes: [{ phone: '34600999888@s.whatsapp.net', at: '2026-11-29T00:00:00Z' }],
+    });
+    const stored = processor.onMessages(link, frame(1));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(order).toEqual([]);
+    releaseMove();
+    await moved;
+    await stored;
+    expect(order).toEqual(['move', 'messages']);
+  });
+
   it('drops a frame past the backlog, unacked', async () => {
     const { execute, link, processor } = harness();
     for (let index = 0; index < WHATSAPP_INTAKE_QUEUE_MAX + 1; index += 1) {

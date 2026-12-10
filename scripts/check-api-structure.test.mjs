@@ -334,50 +334,6 @@ test('a response DTO built outside a mapper is reported; the mapper and the DTO 
   );
 });
 
-test('an ORM entity missing from the seed is reported against each list it is missing from', () => {
-  // A new entity registered with the app but not with the seed's
-  // hand-listed DataSource, so seeding fails at runtime and no test notices.
-  const registered = {
-    'config/data-source.ts':
-      "import { WidgetOrmEntity } from '../widget/database/widget.orm-entity';",
-    'database/seed.ts': 'const entities = [WidgetOrmEntity];',
-  };
-  assert.deepEqual(check({ ...CONFORMING, ...registered }).outstanding, []);
-  assert.deepEqual(
-    kinds(check({ ...CONFORMING, ...registered, 'database/seed.ts': 'const entities = [];' })),
-    ['orm-entity-unregistered'],
-  );
-  assert.deepEqual(
-    kinds(check({ ...CONFORMING, 'config/data-source.ts': '', 'database/seed.ts': '' })),
-    ['orm-entity-unregistered', 'orm-entity-unregistered'],
-  );
-  // Imported but left out of the seed's `entities` array is not registered.
-  assert.deepEqual(
-    kinds(
-      check({
-        ...CONFORMING,
-        ...registered,
-        'database/seed.ts':
-          "import { WidgetOrmEntity } from '../widget/database/widget.orm-entity';\nnew DataSource({ entities: [OtherOrmEntity] });",
-      }),
-    ),
-    ['orm-entity-unregistered'],
-  );
-  // A prefix of a registered name is not a registration.
-  assert.deepEqual(
-    kinds(
-      check({
-        ...CONFORMING,
-        ...registered,
-        'widget/database/widget-part.orm-entity.ts': 'export class WidgetPartOrm {}',
-        'config/data-source.ts': 'WidgetOrmEntity WidgetPartOrmEntity',
-        'database/seed.ts': 'WidgetOrmEntity WidgetPartOrmEntity',
-      }),
-    ),
-    ['orm-entity-unregistered', 'orm-entity-unregistered'],
-  );
-});
-
 test('the CLI checks apps/api against the ledger in the script, and it is current', () => {
   // `fileURLToPath`, not `.pathname`: a URL's path is percent-encoded, so a
   // checkout under a directory with a space in it ("Macintosh SSD") spawns

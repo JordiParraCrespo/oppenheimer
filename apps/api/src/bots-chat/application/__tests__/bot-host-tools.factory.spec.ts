@@ -2,10 +2,13 @@ import type { ConfigService } from '@nestjs/config';
 import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { SESSION_TRANSCRIPT_PAGE_MAX } from '@oppenheimer/shared';
+import { Some } from 'oxide.ts';
 import { UpdateHostRunnerCommand } from '../../../hosts/commands/update-host-runner/update-host-runner.command';
 import { FindHostQuery } from '../../../hosts/queries/find-host/find-host.query';
 import { FindHostsQuery } from '../../../hosts/queries/find-hosts/find-hosts.query';
 import { FindProjectsQuery } from '../../../projects/queries/find-projects/find-projects.query';
+import { SessionLoaderResolver } from '../../../sessions/application/session-loader.resolver';
 import { SESSION_EVENT_KINDS } from '../../../sessions/domain/session-state.policy';
 import { WorkSessionEntity } from '../../../sessions/domain/work-session.entity';
 import { WorkSessionEventEntity } from '../../../sessions/domain/work-session-event.entity';
@@ -13,6 +16,7 @@ import { FindLatestSessionEventsQuery } from '../../../sessions/queries/find-lat
 import { FindSessionQuery } from '../../../sessions/queries/find-session/find-session.query';
 import { FindSessionEventsQuery } from '../../../sessions/queries/find-session-events/find-session-events.query';
 import { FindSessionTranscriptQuery } from '../../../sessions/queries/find-session-transcript/find-session-transcript.query';
+import { FindSessionTranscriptQueryHandler } from '../../../sessions/queries/find-session-transcript/find-session-transcript.query-handler';
 import { FindSessionsQuery } from '../../../sessions/queries/find-sessions/find-sessions.query';
 import { SearchSessionsQuery } from '../../../sessions/queries/search-sessions/search-sessions.query';
 import {
@@ -20,6 +24,7 @@ import {
   SESSION_READ_CHARS_PER_TURN,
 } from '../../domain/bot-session-read-budget.policy';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
+import { BOT_TOOL_OUTPUT_MAX } from '../../domain/bot-tool-text.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
 import { BotHostToolsFactory } from '../bot-host-tools.factory';
 import { BotSessionLinkResolver } from '../bot-session-link.resolver';
@@ -165,7 +170,7 @@ describe('BotHostToolsFactory', () => {
     const named = (query: unknown) =>
       query instanceof FindHostQuery ? { host: { name: 'pop-os' }, online: true } : [];
 
-    it('asks first under Approve for me, the card naming the host, and sends nothing', async () => {
+    it('asks first under Auto, the card naming the host, and sends nothing', async () => {
       const { commandBus, approvals, call } = setup(named);
       await call('update_host_runner', { host_id: POP_OS });
       expect(approvals.request.mock.calls[0][0]).toMatchObject({
@@ -582,11 +587,111 @@ describe('BotHostToolsFactory', () => {
       expect(queries.at(-1)).toMatchObject({ from: 'start', cursor: undefined });
     });
 
+    /**
+     * A reply far over what one answer holds, read the way a bot reads it:
+     * off a host that sends it in pieces (`claude_page.go`), joined and
+     * redacted by the sessions module's own handler, then answer after answer
+     * on the resume cursor each one gives. The regression: each part was
+     * quoted to 1,500 characters and a page past 12,000 lost its middle, so a
+     * bot never saw the end of a long reply and the person had to ask the
+     * agent for a shorter one.
+     */
+    it('reads a long reply whole across answers, none over the limit, nothing lost or repeated', async () => {
+      const secret = `ghp_${'Z'.repeat(36)}`;
+      const reply = [
+        'Informe: ',
+        'el niño comió piña 🍍 y 日本語のテキスト 🧪🚀; ',
+        `token ${secret} `,
+        'això és tot ✓ '.repeat(10),
+      ]
+        .join('')
+        .repeat(300);
+      const bytes = Buffer.from(reply, 'utf8');
+      const cuts = [0, 24_000, 48_000, 72_000].filter((at) => at < bytes.length);
+      // Each cut at a character's start, as the runner makes them.
+      const starts = cuts.map((at) => {
+        let start = at;
+        while (start > 0 && ((bytes[start] as number) & 0xc0) === 0x80) start -= 1;
+        return start;
+      });
+      const line = (content: unknown[], uuid: string, role = 'assistant') =>
+        JSON.stringify({ type: role, uuid, message: { role, content } });
+      const hostEntries = [
+        line([{ type: 'text', text: 'Write the full report' }], 'p0', 'user'),
+        ...starts.map((start, i) =>
+          line(
+            [
+              {
+                type: 'text',
+                text: bytes.subarray(start, starts[i + 1] ?? bytes.length).toString('utf8'),
+                ...(i < starts.length - 1 ? { truncated: true } : {}),
+                ...(start > 0 ? { continues: start } : {}),
+              },
+            ],
+            'a0',
+          ),
+        ),
+        line([{ type: 'text', text: 'Done.' }], 'a1'),
+      ];
+      const port = {
+        read: vi.fn(async () => ({
+          kind: 'page' as const,
+          page: {
+            conversation: 'c4b1e09a7f2d3e65',
+            entries: hostEntries,
+            from: 512,
+            next: 90_000,
+            atEnd: false,
+          },
+        })),
+      };
+      const sessions = new FindSessionTranscriptQueryHandler(
+        new SessionLoaderResolver({ findOneById: async () => Some(work) } as never),
+        port,
+      );
+      const { call } = setup((query) =>
+        query instanceof FindSessionTranscriptQuery ? sessions.execute(query) : work,
+      );
+
+      const bodies: string[] = [];
+      let cursor: string | undefined;
+      let last = '';
+      for (let read = 0; read < 40; read++) {
+        const result = await call('read_session_transcript', { session_id: work.id, cursor });
+        last = result.content;
+        expect(last.length).toBeLessThanOrEqual(BOT_TOOL_OUTPUT_MAX);
+        expect(last).not.toMatch(
+          /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/,
+        );
+        bodies.push(
+          /<session_transcript>\n([\s\S]*)\n<\/session_transcript>/.exec(last)?.[1] ?? '',
+        );
+        const resume = /with cursor "(r1\.[^"]+)" reads on/.exec(last)?.[1];
+        if (!resume) break;
+        cursor = resume;
+      }
+
+      const joined = bodies.reduce(
+        (text, body) =>
+          text.replace(/ \[continues\]$/, '') + body.replace(/^assistant: \[continued\] /, ''),
+        '',
+      );
+      const redacted = reply.replaceAll(secret, '[redacted]');
+      expect(joined).toBe(`user: Write the full report\nassistant: ${redacted}\nassistant: Done.`);
+      expect(bodies.length).toBeGreaterThan(4);
+      expect(last).toContain('More follows: read_session_transcript with cursor "');
+      expect(port.read).toHaveBeenLastCalledWith(work.hostId, work.id, {
+        limit: SESSION_TRANSCRIPT_PAGE_MAX,
+        conversation: 'c4b1e09a7f2d3e65',
+        after: 512,
+      });
+    });
+
     it('marks a partial page and counts what was redacted', async () => {
       const { call } = setup(answer(page({ status: 'partial', dropped: 2, redactions: 3 })));
       const result = await call('read_session_transcript', { session_id: work.id });
       expect(result.content).toContain('This page is partial');
-      expect(result.content).toContain('2 entries were left out');
+      expect(result.content).toContain('2 entries, or pieces of a long one, were left out');
       expect(result.content).toContain('3 secrets were replaced');
     });
   });

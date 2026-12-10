@@ -169,6 +169,26 @@ export function useSuspenseBotRevisions(id: string, name: BotDocumentName) {
   });
 }
 
+/**
+ * A bot's two documents and its memory, fetched side by side, for Profile's
+ * soul and memory cards. `error` is the first refetch that failed over data
+ * already drawn.
+ */
+export function useSuspenseBotDocumentsAndMemory(id: string) {
+  const app = useConsumerApp();
+  const [documents, memory] = useSuspenseQueries({
+    queries: [
+      { queryKey: botsKeys.documentList(id), queryFn: () => app.bots.findDocuments(id) },
+      { queryKey: botsKeys.memoryList(id), queryFn: () => app.bots.findMemory(id) },
+    ],
+  });
+  return {
+    documents: documents.data,
+    facts: memory.data,
+    error: documents.error ?? memory.error,
+  };
+}
+
 /** What a bot remembers, oldest first, under a Suspense `QueryState`. */
 export function useSuspenseBotMemory(id: string) {
   const app = useConsumerApp();
@@ -278,8 +298,10 @@ function isSharedFact(queryClient: QueryClient, id: string, factId: string): boo
   return person?.facts.some((row) => row.id === factId) ?? false;
 }
 
-/** A blank bot (a physicist's name such as "Feynman"), ungrouped. Open its chat with the answer. */
-/** A blank bot; the variables are the sections it shows in, none when left out. */
+/**
+ * A blank bot (a physicist's name such as "Feynman"); the variables are the
+ * sections it shows in, none when left out. Open its chat with the answer.
+ */
 export const useCreateBot = mutation<BotEntity, BotSection[] | undefined>({
   run: (app, sections) => app.bots.create(sections),
   update: (queryClient, added) => settleBot(queryClient, added, true),

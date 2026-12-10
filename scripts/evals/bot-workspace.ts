@@ -88,9 +88,21 @@ export interface SessionSpec {
   branch?: string;
   /** Who started it, as `get_session` says: the person (default) or a bot. */
   origin?: 'person' | 'bot';
+  /** The bot that started a bot's session: the eval's own (`bot-1`, the default) or another. */
+  botId?: string;
   log: LogSpec[];
-  /** What `read_session_transcript` reads: the agent's conversation, by role. */
-  transcript?: { at: string; role: 'user' | 'assistant'; text: string; tool?: string }[];
+  /**
+   * What `read_session_transcript` reads: the agent's conversation, by role.
+   * `filler` puts that many characters of numbered, unremarkable findings
+   * before an entry's text, for a reply too long for one answer.
+   */
+  transcript?: {
+    at: string;
+    role: 'user' | 'assistant';
+    text: string;
+    tool?: string;
+    filler?: number;
+  }[];
 }
 
 export interface WorkspaceSpec {
@@ -99,8 +111,11 @@ export interface WorkspaceSpec {
   sessions?: SessionSpec[];
   /** The bot's home host, by name. */
   home?: string;
-  /** The bot's permission level (default `auto`, Approve for me: every write raises a card). */
-  permission?: 'auto' | 'full';
+  /**
+   * The bot's permission level (default `ask`, Ask for approval: every write
+   * raises a card; `auto` passes no reviewer here, so it raises the card too).
+   */
+  permission?: 'ask' | 'auto' | 'full';
   /**
    * What a write does once it runs (under Full access): given the command and
    * the folded sessions, its result. Without it every write throws.
@@ -162,6 +177,7 @@ function sessionOf(
     agent: (spec.agent ?? 'claude-code') as never,
     name: spec.name,
     ...(spec.origin ? { origin: spec.origin } : {}),
+    ...(spec.origin === 'bot' ? { botId: spec.botId ?? 'bot-1' } : {}),
   });
   // The entity's id is its own; the case's id is the one the model reads.
   (session as unknown as { _id: string })._id = spec.id;
@@ -360,7 +376,13 @@ export function workspace(spec: WorkspaceSpec): Workspace {
                 isError: false,
                 truncated: false,
               }
-            : { kind: 'text', text: entry.text, tool: null, isError: false, truncated: false },
+            : {
+                kind: 'text',
+                text: `${fillerOf(entry.filler ?? 0)}${entry.text}`,
+                tool: null,
+                isError: false,
+                truncated: false,
+              },
         ],
       }));
       return {
@@ -370,6 +392,8 @@ export function workspace(spec: WorkspaceSpec): Workspace {
         vendorUrl: null,
         entries: entries.slice(-query.limit),
         nextCursor: null,
+        // One page, the same whichever cursor reads it: a resume reads it again.
+        startCursor: 'page-1',
         atEnd: true,
         restarted: false,
         dropped: 0,
@@ -403,7 +427,7 @@ export function workspace(spec: WorkspaceSpec): Workspace {
     turnId: 'turn-1',
     homeHostId: home?.id ?? null,
     timeZone: 'Europe/Madrid',
-    permission: spec.permission ?? 'auto',
+    permission: spec.permission ?? 'ask',
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
     credentialScopes: null,
@@ -437,4 +461,13 @@ export function workspace(spec: WorkspaceSpec): Workspace {
         };
       }),
   };
+}
+
+/** `size` characters of numbered findings that say nothing worth repeating. */
+function fillerOf(size: number): string {
+  let text = '';
+  for (let n = 1; text.length < size; n++) {
+    text += `Finding ${n}: column ${n} of the sample file parses as expected and matches the schema. `;
+  }
+  return text;
 }

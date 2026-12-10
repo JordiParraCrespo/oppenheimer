@@ -234,5 +234,88 @@
       "fit": "Ajustar a la ventana",
       "zoomHint": "Desplaza para acercar, arrastra para moverte, doble clic para acercar o volver."
     }
+  },
+  "launch": {
+    "agent": {
+      "label": "Agente y modelo",
+      "search": "Buscar modelos…",
+      "empty": "Ningún modelo coincide con «{{query}}».",
+      "favourites": "Favoritos",
+      "favouritesEmpty": "Marca un modelo con la estrella para tenerlo aquí.",
+      "moreModels": "Más modelos",
+      "configure": "Elegir agentes",
+      "addFavourite": "Añadir {{model}} a favoritos",
+      "removeFavourite": "Quitar {{model}} de favoritos"
+    },
+    "effort": {
+      "label": "Esfuerzo",
+      "none": "Desactivado",
+      "minimal": "Mínimo",
+      "low": "Bajo",
+      "medium": "Medio",
+      "high": "Alto",
+      "xhigh": "Muy alto",
+      "max": "Máximo",
+      "ultra": "Ultra",
+      "faster": "Más rápido",
+      "smarter": "Más inteligente",
+      "hint": "Cuánto puede pensar el agente antes de responder. Más esfuerzo cuesta más y tarda más."
+    },
+    "branch": {
+      "label": "Rama",
+      "placeholder": "Rama",
+      "search": "Buscar ramas…",
+      "empty": "Ninguna rama coincide.",
+      "failed": "No se pudieron cargar las ramas.",
+      "loading": "Cargando ramas…",
+      "default": "Por defecto"
+    },
+    "permission": {
+      "label": "Nivel de permisos",
+      "ask": {
+        "label": "Pedir aprobación",
+        "description": "El agente pregunta antes de ejecutar nada."
+      },
+      "auto": {
+        "label": "Auto",
+        "description": "Las ediciones y los comandos seguros se ejecutan; el resto sigue preguntando."
+      },
+      "full": {
+        "label": "Acceso total",
+        "description": "No pregunta nada. Puede cambiar esta máquina sin supervisión."
+      }
+    },
+    "folder": {
+      "label": "Carpeta",
+      "placeholder": "Carpeta",
+      "input": "Ruta de la carpeta",
+      "inputPlaceholder": "~/ruta/a/la/carpeta",
+      "homeHint": "~ = {{home}}",
+      "loading": "Listando carpetas…",
+      "recent": "Recientes en {{host}}",
+      "up": "Carpeta superior",
+      "crumbs": "Ruta",
+      "emptyMissing": "No hay ninguna carpeta en {{dir}} en {{host}}.",
+      "emptyFiltered": "Ninguna carpeta de {{dir}} tiene “{{fragment}}” en el nombre.",
+      "emptyNone": "No hay subcarpetas. Usa esta o vuelve atrás.",
+      "searchHeading": "Encontradas en ~",
+      "searching": "Buscando en ~…",
+      "searchTruncated": "Solo se muestran las coincidencias más cercanas. Escribe más del nombre para acotar.",
+      "searchFailed": "No se han podido buscar las carpetas de este host.",
+      "footMissing": "Elige una carpeta que exista. No se crea nada.",
+      "footRepository": "Repositorio git en {{branch}}. Se abre tal como está, sin rama nueva.",
+      "footFolder": "Se abre tal como está. No se clona nada.",
+      "use": "Usar {{name}}",
+      "useNone": "Usar carpeta",
+      "noHost": "Elige primero un host y luego una de sus carpetas.",
+      "failed": "No se han podido listar las carpetas de este host.",
+      "hostFallback": "el host"
+    }
+  },
+  "selection": {
+    "selectAll": "Seleccionar todos",
+    "selectNone": "No seleccionar ninguno",
+    "delete": "Eliminar seleccionados",
+    "clear": "Quitar selección"
   }
 }

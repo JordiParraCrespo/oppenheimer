@@ -48,13 +48,15 @@ declare module '@tanstack/react-router' {
      * sidebar.
      */
     sidebar?: 'none';
+    /**
+     * `hidden`: on a phone the rail's floating tab bar is not drawn and the
+     * screen takes its room (a session, whose prompt sits at the foot). From
+     * 768px the rail is the column and stays. Absent, the tab bar is drawn.
+     */
+    tabBar?: 'hidden';
   }
 }
 
-/**
- * The innermost match that declares a pane wins, so a layout route can set one
- * for its whole subtree and a single screen can still override it.
- */
 /** Whether a route in the chain goes without the sidebar, so the shell draws none. */
 export function screenHasNoSidebar(
   matches: readonly { staticData: { sidebar?: 'none' } }[],
@@ -62,11 +64,22 @@ export function screenHasNoSidebar(
   return matches.some((match) => match.staticData.sidebar === 'none');
 }
 
+/** Whether a route in the chain hides the phone's tab bar, so the shell draws the rail only from 768px. */
+export function screenHidesTabBar(
+  matches: readonly { staticData: { tabBar?: 'hidden' } }[],
+): boolean {
+  return matches.some((match) => match.staticData.tabBar === 'hidden');
+}
+
 /** Whether a route in the chain draws its own bar, so the shell draws none. */
 export function screenOwnsBar(matches: readonly { staticData: { bar?: 'own' } }[]): boolean {
   return matches.some((match) => match.staticData.bar === 'own');
 }
 
+/**
+ * The innermost match that declares a pane wins, so a layout route can set one
+ * for its whole subtree and a single screen can still override it.
+ */
 export function resolveContentPane(
   matches: readonly { staticData: { pane?: PaneDeclaration }; search?: unknown }[],
 ): ContentPane {

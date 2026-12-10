@@ -18,13 +18,23 @@ export interface HostPairingTokenProps {
   prefix: string;
   /** SHA-256 of the secret, hex. The secret itself is never stored. */
   tokenHash: string;
-  /** Where it was minted from, and where it was spent (F5). */
+  /** Where it was minted from, and where it was spent, both shown to the owner. */
   createdFromIp: string | null;
   redeemedFromIp: string | null;
   expiresAt: Date;
   revokedAt: Date | null;
   redeemedAt: Date | null;
   redeemedHostId: string | null;
+  /**
+   * Whether the owner's email was verified at the mint
+   * (`CredentialIssuance.ownerEmailVerified`); the host it pairs inherits it.
+   * Recorded here rather than at registration because the mint is the step
+   * a person takes, behind `CREDENTIAL_ISSUANCE`: registration is the
+   * machine's, proven by the secret alone, and by then the account may have
+   * been recovered by its real owner, whose verified address would otherwise
+   * vouch for a machine the squatter set up.
+   */
+  issuedVerified: boolean;
 }
 
 export interface MintHostPairingTokenProps {
@@ -34,6 +44,7 @@ export interface MintHostPairingTokenProps {
   tokenHash: string;
   createdFromIp?: string | null;
   expiresAt: Date;
+  issuedVerified: boolean;
 }
 
 /**
@@ -41,7 +52,8 @@ export interface MintHostPairingTokenProps {
  *
  * A row, not a column, as `verification` is a table in Better Auth: a token minted
  * before its subject cannot hang off it, and most never become a host. Persisting is
- * also what lets F5's "revocable, expiring, with the source IP shown" be true.
+ * also what lets a token be revoked, expire, and show the source IPs it was minted
+ * and spent from.
  *
  * Whether it may be spent is one atomic statement in the repository, since check then
  * write is a race two machines can both win (`HostRepositoryPort.redeemAndRegister`).
@@ -67,6 +79,7 @@ export class HostPairingTokenEntity extends AggregateRoot<HostPairingTokenProps>
         revokedAt: null,
         redeemedAt: null,
         redeemedHostId: null,
+        issuedVerified: props.issuedVerified,
       },
     });
   }
@@ -109,6 +122,10 @@ export class HostPairingTokenEntity extends AggregateRoot<HostPairingTokenProps>
 
   get redeemedHostId(): string | null {
     return this.props.redeemedHostId;
+  }
+
+  get issuedVerified(): boolean {
+    return this.props.issuedVerified;
   }
 
   /**

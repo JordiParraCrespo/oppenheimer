@@ -5,6 +5,7 @@ import type * as React from 'react';
 
 import { FoldChevron } from '../internal/fold';
 import { cn } from '../lib/utils';
+import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
 
 /**
  * The agent chat's transcript (Chat Components, Transcript): a 46rem column
@@ -13,8 +14,10 @@ import { cn } from '../lib/utils';
  *
  * - `ChatTranscript`: the column; turns 20px apart.
  * - `ChatUserMessage`: the person's turn, a bubble at 80% of the column with
- *   the 14px radius at 15px, its line breaks kept (Bots); attachments sit
- *   above it, the time and its actions (copy, edit) under it, on hover.
+ *   the 10px radius at 15px, its line breaks kept (Bots); attachments sit
+ *   above it, the time and its actions (copy, edit) under it, on hover;
+ *   on a message still on its way (`aria-busy`) the time line, which says
+ *   so, stays shown.
  * - `ChatAttachment`: a file on a turn, a 44px card with the type's glyph
  *   on a 32px tile, the name over its size in mono; `icon` alone is the
  *   preview tile.
@@ -59,9 +62,9 @@ function ChatUserMessage({
   attachments?: React.ReactNode;
   /**
    * The bubble's fill, chosen by the ground it stands on: `card` lifts off a
-   * bot's recessed chat; `wash` (the chat's grey wash, a code block's) is
-   * for a chat on a card-coloured ground, a session's, where a card would
-   * vanish; `accent` is the selected blue wash.
+   * recessed ground; `wash` (the chat's grey wash, a code block's) is for a
+   * chat on a card-coloured ground, a session's or a bot's, where a card
+   * would vanish; `accent` is the selected blue wash.
    */
   tone?: 'card' | 'wash' | 'accent';
   /** A `ChatReaction`, on the bubble's lower edge, the way a reaction sits on a message. */
@@ -91,7 +94,7 @@ function ChatUserMessage({
         </span>
       ) : null}
       {time || actions ? (
-        <div data-slot="chat-user-message-trail" className="flex items-center gap-0.5 text-fg-subtle opacity-0 transition-opacity duration-fast group-hover/turn:opacity-100 group-focus-within/turn:opacity-100">
+        <div data-slot="chat-user-message-trail" className="flex items-center gap-0.5 text-fg-subtle opacity-0 transition-opacity duration-fast group-hover/turn:opacity-100 group-focus-within/turn:opacity-100 group-aria-busy/turn:opacity-100">
           {time ? <span className="figures pr-1 font-mono text-[11px]">{time}</span> : null}
           {actions}
         </div>
@@ -120,13 +123,39 @@ function ChatCommand({ className, ...props }: React.ComponentProps<'span'>) {
  * Text that may open on a `/command`: the command marked (`ChatCommand`) and
  * the rest as it is, or the text alone when `command` is not its prefix.
  * What counts as a command is the caller's; the mark is drawn here, for a
- * sent message and for the composer's field alike.
+ * sent message and for the composer's field alike. With a `description` (what
+ * the command does, as the `/` menu says it), the mark shows it in a tooltip
+ * on hover and on focus.
  */
-function ChatCommandText({ text, command }: { text: string; command?: string | null }) {
+function ChatCommandText({
+  text,
+  command,
+  description,
+}: {
+  text: string;
+  command?: string | null;
+  description?: string;
+}) {
   if (!command || !text.startsWith(command)) return text;
   return (
     <>
-      <ChatCommand>{command}</ChatCommand>
+      {description ? (
+        <Tooltip>
+          <TooltipTrigger render={
+              <span
+                tabIndex={0}
+                className="cursor-help rounded-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            }>
+            <ChatCommand>{command}</ChatCommand>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" align="start">
+            {description}
+          </TooltipContent>
+        </Tooltip>
+      ) : (
+        <ChatCommand>{command}</ChatCommand>
+      )}
       {text.slice(command.length)}
     </>
   );

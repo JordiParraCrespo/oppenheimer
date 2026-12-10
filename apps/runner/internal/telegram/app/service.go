@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 const (
@@ -182,7 +183,7 @@ func (s *Service) Link(ctx context.Context, token string) error {
 		}
 		var refused *domain.Refused
 		if errors.As(err, &refused) {
-			return domain.ErrTokenRefused.WithDetail("%s", domain.Fit(refused.Description, 200))
+			return domain.ErrTokenRefused.WithDetail("%s", wiretext.Fit(refused.Description, 200))
 		}
 		// Not a verdict on the token: Telegram did not answer.
 		return domain.ErrNotConnected.WithDetail("Telegram could not be reached to check the token: %v", err)
@@ -250,7 +251,7 @@ func (s *Service) Send(ctx context.Context, chatID, text, replyToID string) (str
 		case errors.Is(err, domain.ErrUnauthorized):
 			s.on(domain.TokenRefused)
 		}
-		return "", time.Time{}, domain.ErrSendRefused.WithDetail("%s", domain.Fit(err.Error(), 300))
+		return "", time.Time{}, domain.ErrSendRefused.WithDetail("%s", wiretext.Fit(err.Error(), 300))
 	}
 	return id, at.UTC(), nil
 }
@@ -306,7 +307,7 @@ func (s *Service) Flush(ctx context.Context) {
 	}
 }
 
-/* ---------------------------------------------------------------- polling */
+// polling
 
 // startPoll runs a poller for the held token until stopPolling. fresh drops
 // a backlog older than domain.MaxAge on its first poll: a bot new to this host.

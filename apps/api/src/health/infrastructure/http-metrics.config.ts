@@ -29,6 +29,7 @@ export const apiHttpMetricsOptions: HttpMetricsOptions = {
     { templatePrefix: '/v1/sessions', group: 'sessions' },
     { templatePrefix: '/v1/shared-sessions', group: 'sessions' },
     { templatePrefix: '/v1/cloud-files', group: 'sessions' },
+    { templatePrefix: '/v1/analytics', group: 'sessions' },
     { templatePrefix: '/v1/hosts', group: 'hosts' },
     { templatePrefix: '/v1/projects', group: 'projects' },
     { templatePrefix: '/v1/automations', group: 'automations' },
@@ -41,8 +42,12 @@ export const apiHttpMetricsOptions: HttpMetricsOptions = {
     { templatePrefix: '/v1/bot-activity', group: 'bots' },
     { templatePrefix: '/v1/bot-memory', group: 'bots' },
     { templatePrefix: '/v1/model-providers', group: 'bots' },
+    { templatePrefix: '/v1/places-usage', group: 'bots' },
+    { templatePrefix: '/v1/utility-model', group: 'bots' },
     { templatePrefix: '/v1/voice', group: 'voice' },
     { templatePrefix: '/v1/inbox', group: 'inbox' },
+    { templatePrefix: '/v1/artifacts', group: 'bots' },
+    { templatePrefix: '/v1/shared-artifacts', group: 'bots' },
     { templatePrefix: '/v1/tasks', group: 'tasks' },
     { templatePrefix: '/v1/milestones', group: 'tasks' },
     { templatePrefix: '/v1/plan', group: 'tasks' },
@@ -50,7 +55,7 @@ export const apiHttpMetricsOptions: HttpMetricsOptions = {
     { templatePrefix: '/v1/mail', group: 'mail' },
     // The messengers the bots work (WhatsApp, Telegram, a bot's Slack app): one area, the same
     // handful of account routes each, in the budget's last free group. This
-    // renamed WhatsApp's own `whatsapp` group (2026-11-08), safe only because
+    // renamed WhatsApp's own `whatsapp` group, safe only because
     // no dashboard or alert in deploy/ or docker/ named it. Debt: a third
     // messenger joins this group too, and anything needing a group of its own
     // means raising the budget or merging two other groups first.

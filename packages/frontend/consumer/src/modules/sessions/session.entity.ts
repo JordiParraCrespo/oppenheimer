@@ -127,11 +127,20 @@ export class SessionCheckoutEntity {
   }
 }
 
-/**
- * A single-use pass to one window of a session's terminal, as
- * `POST /sessions/{id}/attach-ticket` mints it. It travels in
- * `Sec-WebSocket-Protocol` and is redeemed by opening `url` on the API's origin.
- */
+/** A session's last finished turn: which one, and when it ended. */
+export interface SessionLastReport {
+  hash: string;
+  at: Date;
+}
+
+/** A live session that has sat quiet past the deployment's threshold, computed by the backend. */
+export interface SessionUnattended {
+  key: string;
+  since: Date;
+  /** The threshold it crossed, in minutes: the number the Inbox card says. */
+  afterMinutes: number;
+}
+
 /** One port a session's processes listen on, which its Browser tab can open. */
 export interface SessionPort {
   port: number;
@@ -186,6 +195,11 @@ export interface SessionPreview {
   expiresAt: Date;
 }
 
+/**
+ * A single-use pass to one window of a session's terminal, as
+ * `POST /sessions/{id}/attach-ticket` mints it. It travels in
+ * `Sec-WebSocket-Protocol` and is redeemed by opening `url` on the API's origin.
+ */
 export interface AttachTicket {
   ticket: string;
   /** A path on the API's own origin, e.g. `/api/v1/relay/attach`. */
@@ -257,6 +271,12 @@ export type SessionEntityProps = Pick<
       | 'cloud'
       | 'cloudSessionId'
       | 'hidden'
+      | 'botId'
+      | 'unreadReport'
+      | 'lastReport'
+      | 'lastActivityAt'
+      | 'muted'
+      | 'unattended'
     >
   >;
 
@@ -333,6 +353,27 @@ export class SessionEntity {
    * a script or the reader hid. Kept by the API, so every device agrees.
    */
   readonly hidden: boolean = false;
+  /** The bot that started it; null for one a person, a script or an automation started. */
+  readonly botId: string | null = null;
+  /**
+   * The finished turn nobody has read yet (`turn:<seq>`), the same while it
+   * stays unread whatever else the log records; null once read or with none.
+   */
+  readonly unreadReport: string | null = null;
+  /** The last finished turn, read or not; null before any turn ended. */
+  readonly lastReport: SessionLastReport | null = null;
+  /** When conversation activity last occurred on this session. */
+  readonly lastActivityAt: Date | null = null;
+  /**
+   * Whether the reader muted it from its row: never unattended for them. Kept
+   * by the API per person, so every browser, device and client agrees.
+   */
+  readonly muted: boolean = false;
+  /**
+   * Non-null once this open session has sat quiet past the deployment's
+   * threshold, unless it is moving, closing or muted (backend truth).
+   */
+  readonly unattended: SessionUnattended | null = null;
 
   constructor(props: SessionEntityProps) {
     assignProps(this, props);
@@ -361,10 +402,12 @@ export class SessionEntity {
 
   /**
    * The cloud session's page at its vendor, once it has one: claude.ai/code
-   * for Claude Code's; for Codex, its legacy task page or current cloud thread.
+   * for Claude Code's; for Codex, its legacy task page or current cloud thread;
+   * for Antigravity, its app on the web, which names no page per conversation.
    */
   get cloudUrl(): string | null {
     if (!this.cloudSessionId) return null;
+    if (this.agent === 'antigravity') return 'https://antigravity.google.com';
     const id = encodeURIComponent(this.cloudSessionId);
     if (this.agent !== 'codex') return `https://claude.ai/code/${id}`;
     return this.cloudSessionId.startsWith('task_')
@@ -375,11 +418,15 @@ export class SessionEntity {
   /**
    * The command that brings the cloud session's work into a terminal: Claude
    * Code's branch and conversation (`claude --teleport`), or a legacy Codex
-   * task's diff, applied to the checkout it runs in (`codex apply`). Null for
-   * a thread on Codex's current cloud, which no command brings here.
+   * task's diff, applied to the checkout it runs in (`codex apply`), or
+   * Antigravity's conversation, opened in a terminal with `agy`. Null for a
+   * thread on Codex's current cloud, which no command brings here.
    */
   get teleportCommand(): string | null {
     if (!this.cloudSessionId) return null;
+    if (this.agent === 'antigravity') {
+      return `agy --remote-agent --conversation=${this.cloudSessionId}`;
+    }
     if (this.agent !== 'codex') return `claude --teleport ${this.cloudSessionId}`;
     // `codex apply` takes a legacy task (`task_…`); a thread on Codex's
     // current cloud has no command that brings it to a checkout.
@@ -533,6 +580,8 @@ interface CreateSessionCommon {
 export interface StartCloudSessionInput {
   provider: CloudAgentProviderId;
   projectId?: string;
+  /** The person's name for the session; absent, it is named from its conversation. */
+  name?: string;
   checkout: CreateSessionCheckout;
   prompt: string;
   /** Absent is the vendor's own default. */

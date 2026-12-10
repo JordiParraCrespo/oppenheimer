@@ -10,18 +10,27 @@ import { BotMessageText } from '@/features/bots/components/bot-message-text';
  * took it: after the tool call whose result carried it, inside the bot's
  * answer, your bubble under a quiet line that says it went in mid-turn.
  */
-export function BotSteerMessage({ message, time }: { message: BotMessageEntity; time: string }) {
+export function BotSteerMessage({
+  message,
+  time,
+  describeCommand,
+}: {
+  message: BotMessageEntity;
+  time: string;
+  describeCommand?: (command: string) => string | undefined;
+}) {
   const { t } = useTranslation();
   return (
     <div data-slot="bot-steer" className="flex flex-col items-end">
       <ChatMarker icon={<CornerDownRight aria-hidden />}>{t('bots.chat.steered')}</ChatMarker>
       <ChatUserMessage
+        tone="wash"
         data-message-id={message.id}
         className="w-full"
         time={time}
         actions={<CopyTextButton text={message.content} label={t('bots.chat.copyMessage')} />}
       >
-        <BotMessageText text={message.content} />
+        <BotMessageText text={message.content} describeCommand={describeCommand} />
       </ChatUserMessage>
     </div>
   );

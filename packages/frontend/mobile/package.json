@@ -27,11 +27,11 @@
     "arch": "depcruise src --config .dependency-cruiser.cjs"
   },
   "dependencies": {
+    "@hookform/resolvers": "^5.7.1",
     "@oppenheimer/design-system-mobile": "workspace:*",
     "@oppenheimer/frontend-core": "workspace:*",
     "@oppenheimer/shared": "workspace:*",
     "@oppenheimer/translations": "workspace:*",
-    "@hookform/resolvers": "^5.7.1",
     "intl-pluralrules": "2.0.1",
     "react-native-nitro-fetch": "1.7.0",
     "react-native-sse": "1.2.1",
@@ -52,6 +52,7 @@
     "react-hook-form": "^7.0.0",
     "react-i18next": "^17.0.0",
     "react-native": ">=0.81.0",
+    "react-native-drawer-layout": ">=4.0.0",
     "react-native-mmkv": "*",
     "react-native-safe-area-context": ">=5.0.0",
     "react-native-svg": ">=15.0.0",
@@ -74,6 +75,7 @@
     "react-hook-form": "^7.84.0",
     "react-i18next": "^17.0.14",
     "react-native": "0.86.3",
+    "react-native-drawer-layout": "~4.2.13",
     "react-native-mmkv": "4.3.2",
     "react-native-safe-area-context": "5.7.0",
     "react-native-svg": "15.15.4",

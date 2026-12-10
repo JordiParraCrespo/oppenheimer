@@ -182,6 +182,14 @@
     --chart-3: var(--op-violet-500);
     --chart-4: var(--op-green-500);
     --chart-5: var(--op-amber-500);
+    /* A tone as words (a KPI tile's label): the 500s fall under 4.5:1 at 14px
+       on the white card, so each is taken toward the text until it reads (5:1
+       or more). On the dark card the tones read as they are. */
+    --chart-1-ink: color-mix(in oklab, var(--chart-1) 72%, var(--fg));
+    --chart-2-ink: color-mix(in oklab, var(--chart-2) 72%, var(--fg));
+    --chart-3-ink: color-mix(in oklab, var(--chart-3) 72%, var(--fg));
+    --chart-4-ink: color-mix(in oklab, var(--chart-4) 72%, var(--fg));
+    --chart-5-ink: color-mix(in oklab, var(--chart-5) 72%, var(--fg));
     --chart-grid: var(--op-gray-200);
     --chart-axis: var(--op-gray-500);
 
@@ -197,6 +205,10 @@
     /* What an open tab's dot is cut out of: the ground its strip stands on. A bar
        of tabs on another ground (the chrome) points it there. */
     --chat-tab-ground: var(--canvas);
+    /* The shown tab's card: the lit card on a recessed ground. A bar on a
+       card-coloured ground (the console's tab bar, on the terminal's) points
+       it a step up, `--card-active`, so the shown tab still stands out. */
+    --chat-tab-lit: var(--card);
     --term-fg: var(--op-gray-900);
     --term-dim: var(--op-gray-600);
     --term-border: #e6e6ea;
@@ -437,6 +449,12 @@
        the owner's call on 2026-11-24, a calm band around the 28px tabs and
        controls it holds rather than the 48px page bar. */
     --tab-bar-h: 45px;
+    /* The room the end of a bar of tabs keeps, whatever the page puts there:
+       the widest set any page draws, a session's Terminal / Chat pill, the
+       divider, the side pane and Share, about five small controls. The tabs
+       size against what is left, so they keep their widths moving between a
+       session and a bot, and while a page's controls load. */
+    --tab-bar-end: calc(var(--control-h-sm) * 5);
     --control-pad-sm: 12px;
     --control-pad-md: 16px;
     --control-pad-lg: 22px;
@@ -449,13 +467,13 @@
     --term-status-h: 36px;
 
     /* =====================================================================
-       Radii — six, and no others: type into a 10, press a pill, read in an 18
+       Radii — six, and no others: type into a 10, press a pill, read in a 12
        ================================================================== */
     --radius-xs: 6px; /* swatches, tag dots, inline code */
     --radius-sm: 10px; /* inputs, menu items, small controls */
-    --radius-md: 14px; /* popovers, menus, nested panels */
-    --radius-lg: 18px; /* cards */
-    --radius-xl: 28px; /* modals, hero surfaces, large media */
+    --radius-md: 10px; /* popovers, menus, nested panels */
+    --radius-lg: 12px; /* cards */
+    --radius-xl: 16px; /* modals, hero surfaces, large media */
     --radius-pill: 980px; /* every button, chip, badge, person avatar, tab (a bot avatar is a rounded square) */
     /* The navigation column (every sidebar, the settings nav): its rows, heads,
        search and row actions, whatever their height, so it reads as one list. */
@@ -472,6 +490,13 @@
     --dur-fast: 140ms; /* menus, tooltips */
     --dur-base: 220ms; /* dialogs, sidebar collapse, theme change */
     --dur-slow: 400ms; /* progress and chart fills */
+    /* How long a loading placeholder waits before it shows: a read that lands
+       sooner never flashes one. Not motion, so reduced motion keeps it. */
+    --delay-placeholder: 300ms;
+    /* A bot face's idle beats; `BotFace` starts each face part-way through them. */
+    --bot-blink-beat: 5.2s;
+    --bot-hat-beat: 7s;
+    --bot-glance-beat: 9s;
     /* A dragged item picked up: tilted and a touch larger, as a card off a table. */
     --drag-lift: rotate(1.6deg) scale(1.025);
     --transition-control:
@@ -650,6 +675,11 @@
     --chart-3: #9473ff; /* with --chart-1 and --chart-2, the validated categorical three on the dark card */
     --chart-4: var(--op-green-400);
     --chart-5: var(--op-amber-400);
+    --chart-1-ink: var(--chart-1);
+    --chart-2-ink: var(--chart-2);
+    --chart-3-ink: var(--chart-3);
+    --chart-4-ink: var(--chart-4);
+    --chart-5-ink: var(--chart-5);
     --chart-grid: #2a2a2d;
     --chart-axis: var(--op-gray-500);
     --brand-glyph-filter: invert(1);
@@ -714,6 +744,17 @@
       --dur-fast: 0ms;
       --dur-base: 0ms;
       --dur-slow: 0ms;
+    }
+  }
+}
+
+/* The rail's phone tab bar (`Rail`): under 768px, inside a rail that is not
+   the column at every width. Its items' tab-bar look is written once under
+   this variant, so the breakpoint and the layout it keys on live here. */
+@custom-variant rail-bar {
+  @media (width < 48rem) {
+    [data-slot="rail"][data-layout="responsive"] & {
+      @slot;
     }
   }
 }
@@ -863,6 +904,11 @@
   --animate-agent-glyph: op-agent-glyph 1.2s linear infinite;
   --animate-verb-shimmer: op-verb-shimmer 2.4s linear infinite;
   --animate-caret: op-caret 1s steps(2) infinite;
+  /* A bot's drawn face, idling: it blinks now and then, and its hat sways
+     on a longer beat. Behind `motion-safe:` like the chat's. */
+  --animate-bot-blink: op-bot-blink var(--bot-blink-beat) ease-in-out infinite;
+  --animate-bot-hat: op-bot-hat var(--bot-hat-beat) ease-in-out infinite;
+  --animate-bot-glance: op-bot-glance var(--bot-glance-beat) ease-in-out infinite;
   --ease-out: var(--ease-out);
   --ease-in: var(--ease-in);
   /* `duration-*` reads Tailwind's `--transition-duration-*` namespace. */
@@ -958,6 +1004,11 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-chart-1-ink: var(--chart-1-ink);
+  --color-chart-2-ink: var(--chart-2-ink);
+  --color-chart-3-ink: var(--chart-3-ink);
+  --color-chart-4-ink: var(--chart-4-ink);
+  --color-chart-5-ink: var(--chart-5-ink);
   --color-avatar-mint: var(--avatar-mint);
   --color-avatar-tangerine: var(--avatar-tangerine);
   --color-avatar-snow: var(--avatar-snow);
@@ -1220,9 +1271,66 @@
   }
 }
 
+/* A blink is the last 4% of the beat: the eyes close to a line and open. */
+@keyframes op-bot-blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+
+/* The hat lifts a hair and tips one way, then settles and tips the other. */
+@keyframes op-bot-hat {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-1px) rotate(-4deg);
+  }
+  50% {
+    transform: translateY(0) rotate(0deg);
+  }
+  75% {
+    transform: translateY(-0.5px) rotate(3deg);
+  }
+}
+
+/* The eyes look one way, back, the other way, back, holding each look. */
+@keyframes op-bot-glance {
+  0%,
+  22%,
+  48%,
+  72%,
+  100% {
+    transform: translate(0, 0);
+  }
+  27%,
+  43% {
+    transform: translate(-2.5px, 0.5px);
+  }
+  77%,
+  93% {
+    transform: translate(2.5px, -0.5px);
+  }
+}
+
 @keyframes op-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+/* `reveal-late`: hidden, then shown at once when the delay runs out. */
+@keyframes op-reveal {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
   }
 }
 @keyframes op-fade-in {
@@ -1328,6 +1436,15 @@
   color: var(--fg-subtle);
 }
 
+/* A loading placeholder that waits `--delay-placeholder` before it shows,
+   keeping its space meanwhile so nothing moves when it appears
+   (`QueryState.Pending`). It draws no box of its own: the hidden state is
+   inherited by what it holds. */
+@utility reveal-late {
+  display: contents;
+  animation: op-reveal 0s linear var(--delay-placeholder) both;
+}
+
 /* Glass — the one translucent surface, for a control floating over media.
    Never decorative. */
 @utility glass {
@@ -1369,6 +1486,46 @@
     color-mix(in srgb, var(--canvas-recessed) 1.3%, transparent) 96%,
     color-mix(in srgb, var(--canvas-recessed) 0%, transparent) 100%
   );
+}
+
+/* Keepsake: the cover of something a bot keeps about itself (its soul, its
+   memory), a card that reads as an object rather than a panel. The system's
+   one sanctioned two-hue gradient, asked for by the user: soft light folds
+   over a deep ground, with a film grain so the ramp never bands. The same in
+   both themes, since the card is its own picture and carries its own ink;
+   `--keepsake-*` are its two grounds and nothing else reads them. */
+@utility keepsake {
+  --keepsake-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fff;
+  background-color: var(--keepsake-ground);
+  background-image:
+    var(--keepsake-grain),
+    radial-gradient(120% 90% at 105% 115%, var(--keepsake-fold) 0%, transparent 55%),
+    radial-gradient(90% 120% at 70% -20%, var(--keepsake-light) 0%, transparent 60%),
+    linear-gradient(135deg, var(--keepsake-from) 0%, var(--keepsake-ground) 55%, var(--keepsake-to) 100%);
+  background-size: 160px 160px, auto, auto, auto;
+  background-blend-mode: overlay, normal, normal, normal;
+}
+
+/* Warm: dusk rose into sand, for what the bot is. */
+@utility keepsake-clay {
+  --keepsake-from: #6e5552;
+  --keepsake-ground: #8c7a63;
+  --keepsake-to: #a28c80;
+  --keepsake-light: rgba(214, 196, 160, 0.55);
+  --keepsake-fold: rgba(120, 96, 92, 0.6);
+}
+
+/* Cool: deep tide into shallow water, for what the bot remembers. */
+@utility keepsake-tide {
+  --keepsake-from: #2d5f86;
+  --keepsake-ground: #1d3f61;
+  --keepsake-to: #3f86a8;
+  --keepsake-light: rgba(92, 160, 196, 0.55);
+  --keepsake-fold: rgba(70, 140, 176, 0.75);
 }
 
 /* Kept for the assistant rail of the previous system; no new use. */
@@ -1419,6 +1576,23 @@
   }
   &::-webkit-scrollbar-thumb {
     border-width: 2px;
+  }
+}
+
+/* The baseline bar in a stronger ink and a longer thumb, for a long reading
+   column on the terminal's ground (a session's chat): there the subtle thumb
+   is a short faint sliver at the far edge of a wide pane, hard to find. */
+@utility scrollbar-strong {
+  &::-webkit-scrollbar-thumb {
+    background-color: var(--fg-muted);
+    min-height: 48px;
+  }
+  &::-webkit-scrollbar-thumb:hover,
+  &::-webkit-scrollbar-thumb:active {
+    background-color: var(--fg);
+  }
+  @supports not selector(::-webkit-scrollbar-thumb) {
+    scrollbar-color: var(--fg-muted) transparent;
   }
 }
 
@@ -1509,5 +1683,19 @@
   }
   [data-slot='inbox-question-option']::before {
     grid-row: 1 / span 2;
+  }
+}
+
+/* iOS zooms the page into any field it focuses whose text is under 16px (a
+   picker's search opening with focus, the composer, a terminal's input), and
+   stays zoomed after. On iOS alone, a field's text is at least 16px; outside
+   every layer, so it holds over a `text-sm` on the field. Other browsers keep
+   the sizes as drawn. */
+@supports (-webkit-touch-callout: none) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+  textarea,
+  select,
+  [contenteditable]:not([contenteditable='false']) {
+    font-size: max(16px, 1em);
   }
 }

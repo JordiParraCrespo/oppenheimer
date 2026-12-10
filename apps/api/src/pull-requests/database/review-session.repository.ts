@@ -8,6 +8,7 @@ import type {
   ReviewSessionLink,
   ReviewSessionRepositoryPort,
   ReviewSessionRow,
+  ReviewSessionStart,
 } from './review-session.repository.port';
 
 /** How many review sessions the For review list holds: a person's open ones, never a page of them. */
@@ -89,6 +90,37 @@ export class ReviewSessionRepository
       hostId: String(row.hostId),
       state: String(row.state),
       createdAt: new Date(row.createdAt as string | Date),
+    }));
+  }
+
+  async startedIn(
+    scope: AccessScope,
+    window: { from: Date; to: Date; githubRepoIds: readonly string[] },
+    limit: number,
+  ): Promise<ReviewSessionStart[]> {
+    if (window.githubRepoIds.length === 0) return [];
+    const rows = await this.scopedQuery(scope)
+      .andWhere('review.userId = :userId', { userId: scope.userId })
+      .andWhere('review.createdAt >= :from AND review.createdAt <= :to', {
+        from: window.from,
+        to: window.to,
+      })
+      .andWhere('review.githubRepoId IN (:...githubRepoIds)', {
+        githubRepoIds: [...window.githubRepoIds],
+      })
+      .orderBy('review.createdAt', 'DESC')
+      .addOrderBy('review.sessionId', 'ASC')
+      .take(limit)
+      .getMany();
+    return rows.map((row) => ({
+      sessionId: row.sessionId,
+      installationId: row.installationId,
+      githubRepoId: Number(row.githubRepoId),
+      number: row.number,
+      repository: row.repository,
+      title: row.title,
+      headRef: row.headRef,
+      createdAt: row.createdAt,
     }));
   }
 }

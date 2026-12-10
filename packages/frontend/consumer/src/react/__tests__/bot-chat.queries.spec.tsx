@@ -23,6 +23,7 @@ const CONVERSATION = ['bots', 'detail', 'bot-1', 'conversation'];
 const APPROVALS = ['bots', 'detail', 'bot-1', 'approvals'];
 const GOAL = ['bots', 'detail', 'bot-1', 'goal'];
 const LOOP = ['bots', 'detail', 'bot-1', 'loop'];
+const FOLLOW_UPS = ['bots', 'detail', 'bot-1', 'follow-ups'];
 const at = new Date('2026-10-01T10:00:00Z');
 
 /** The conversation as a read returns it: turn `t1` in `status`, with these stored replies. */
@@ -142,7 +143,7 @@ describe('useBotLive', () => {
     expect(chat.stream.dispose).toHaveBeenCalled();
   });
 
-  it('reads the conversation, the goal, the loop and the card again each time the stream comes up', async () => {
+  it('reads the conversation, the goal, the loop, the follow-ups and the card again each time the stream comes up', async () => {
     const chat = setup();
     renderHook(() => useBotLive('bot-1'), { wrapper: chat.wrapper });
     await chat.status('live');
@@ -152,10 +153,12 @@ describe('useBotLive', () => {
       CONVERSATION,
       GOAL,
       LOOP,
+      FOLLOW_UPS,
       APPROVALS,
       CONVERSATION,
       GOAL,
       LOOP,
+      FOLLOW_UPS,
       APPROVALS,
     ]);
   });
@@ -186,7 +189,7 @@ describe('useBotLive', () => {
     await chat.send(text('First.', 1, 0));
     await chat.send({ type: 'message', turnId: 't1', messageId: 'm0' });
     await chat.send(text(' Second', 2, 1));
-    expect(chat.invalidated).toEqual([CONVERSATION, GOAL, LOOP]);
+    expect(chat.invalidated).toEqual([CONVERSATION, GOAL, LOOP, FOLLOW_UPS]);
     expect(result.current.text).toEqual({ t1: 'First.\n\nSecond' });
     await chat.land(read('running', 'First.'));
     expect(result.current.text).toEqual({ t1: 'Second' });

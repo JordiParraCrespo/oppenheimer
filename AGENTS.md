@@ -26,22 +26,24 @@ lifecycle from the host. `apps/runner/README.md` says what works today.
 
 All research and decisions live in `product/`; start with `product/README.md`.
 
-- The MVP scope is `product/versions/mvp/00-scope.md`, its in-depth design one
-  document per area in `product/versions/mvp/` (decision log in its README);
-  what comes after is `product/next-steps/`. `product/07-mvp.md` is
-  superseded, kept for history.
+- How the product works is `product/design/`, one folder per area (its
+  README is the index); the MVP's scope is
+  `product/design/foundations/scope.md`. What comes next is
+  `product/roadmap.md`. `product/archive/` holds the pre-MVP planning notes,
+  superseded and kept for history; `product/research/` decides nothing.
 - Workspaces are personal: the Better Auth `organization` row is the one
   workspace, created at sign-up with the account as its single owner. No
-  roster, invitations or teams in the console (`product/versions/mvp/08-auth.md`;
+  roster, invitations or teams in the console (`product/design/foundations/auth.md`;
   `AUTHORIZATION.md` is the starter's kernel design, kept as history).
-- When a decision changes, update the note that made it and add a line to
-  the "decisions that changed" list in `product/README.md`. Do not silently
+- When a decision changes, update the note that made it and add a dated
+  line to `product/decisions.md`. Do not silently
   rewrite history in earlier notes. `product/brief.html` is regenerated from
   the notes; keep it in sync when a note changes. `scripts/check-product-sync.mjs`
   fails a branch whose notes changed without both; an edit that changes no
   decision says so in a commit trailer, `Product-Sync: <why>`.
-- The runner is `product/versions/mvp/02-runner.md` and
-  `…/09-runner-install-and-update.md`; the wire is `…/01-protocol.md`.
+- The runner is `product/design/runner/runner.md` and
+  `…/runner-install-and-update.md`; the wire is
+  `product/design/foundations/protocol.md`.
 
 ## Monorepo map
 
@@ -101,7 +103,7 @@ When you add a file that mentions an optional app (CI, compose,
   `.github/workflows/ci.yml` runs `pnpm ci:local --all` on `main` on a
   schedule; a red run opens a `main-red` issue, which comes before new work.
   Driving a pull request, and the order of its steps, is the `/steward` skill.
-  Every agent pull request is `/ship` (a fix, merged on its own once a fresh
+  Every agent pull request is `/go` (a fix, merged on its own once a fresh
   agent verifies it), `/propose` (merged once the user accepts) or
   `/research` (merged once green), and carries that label. **Every task that
   changes the repository starts with `/cook`**, typed or not: it picks the
@@ -172,7 +174,8 @@ frontmatter; this is the index.
 | writing Go (`apps/runner`, `packages/go`) | `go.md`, `apps/runner/ARCHITECTURE.md`, `packages/go/README.md` |
 | adding a coding agent a session can run, or changing how one launches, is typed into or reads in the chat | `/add-coding-agent` |
 | placing frontend code | `frontend-architecture.md`, `packages/frontend/ARCHITECTURE.md`, `apps/web/ARCHITECTURE.md`; a new screen is `/scaffold-feature`, a review is `/frontend-audit` |
-| writing markup or styles | `frontend-ui.md` and the design system's `AGENTS.md`; a design export is `/design-export-port` |
+| writing markup or styles | `frontend-ui.md` and the design system's `AGENTS.md` |
+| deciding what a screen shows, says and how it answers (hierarchy, states, feedback, keyboard, copy that reads as generated) | the `/interface-design` skill; the standard is `interface-design.md` |
 | building a form | `forms.md` |
 | adding or changing a route in `apps/web` | `/tanstack-routing` |
 | checking a change end to end | `/local-stack`; the e2e suites are `e2e/README.md` |
@@ -209,6 +212,7 @@ pnpm check                # Biome lint + format
 pnpm arch                 # Architecture boundaries (dependency-cruiser), API and frontend
 pnpm check:structure      # Frontend layout contract
 pnpm check:flags          # Feature flags: none past expiry, none declared but unread
+pnpm check:duplication    # Copied code under its budget (scripts/duplication-budget.json)
 # oppenheimer:begin web
 pnpm check:singletons     # One installed copy of each React singleton for apps/web (pnpm-lock.yaml)
 # oppenheimer:end web

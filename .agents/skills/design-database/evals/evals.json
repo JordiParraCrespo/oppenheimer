@@ -65,7 +65,7 @@
         "Every timestamp column is timestamptz / TIMESTAMP WITH TIME ZONE, with createdAt on both tables and updatedAt on board",
         "The design addresses tenancy on the member table: it carries organizationId or otherwise prevents/justifies members being added across organizations",
         "New tables use snake_case singular names and camelCase quoted column names consistent with the repo",
-        "The ORM entities are declared with timestamptz column types and are registered in data-source.ts (or the output says to register them)",
+        "The ORM entities are declared with timestamptz column types, live in the module's database/*.orm-entity.ts and are registered in its TypeOrmModule.forFeature",
         "The ORM entities mirror the migration: every CHECK, unique and partial-index predicate in the SQL is declared on the entity (or the index is marked synchronize: false), and no index uses DESC that the entity cannot express",
         "Altering Better Auth's member table (if the design adds a unique to it) first checks for existing duplicate rows or documents the failure mode and the lock taken",
         "The migration applies cleanly on Postgres 16 against the repo schema with seeded rows (up in one transaction, then down, then up again), as checked by running it",

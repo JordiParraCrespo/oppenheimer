@@ -10,7 +10,8 @@ Oppenheimer reaches your code through the **Oppenheimer GitHub App**. Signing in
 
 - During first-run, **Connect GitHub** installs the App on your account or on an organization. On GitHub's own page you choose **all repositories** or **selected** ones.
 - Later, every repository picker (New session's Repositories chip, a project's repositories) ends in **Manage repository access**, which opens the App's installation page on GitHub to add or remove repositories or install it on another account.
-- For an organization you do not own, the install becomes a request: an owner of the organization approves it on GitHub, then you choose Connect GitHub again and pick that organization.
+- For an organization you do not own, the install becomes a request: an owner of the organization approves it on GitHub. Connecting it to a workspace then needs an owner of the organization: only an active owner can connect an organization's installation, and only you can connect one on your personal account. Anyone else, an outside collaborator or a plain member, is refused, and nothing is connected.
+- Connecting an organization needs the App's **Members: read** organization permission accepted on the installation. Without it every organization connect is refused, even an owner's, with the same message as any other refused connect, which says the App may be missing that permission (personal accounts still connect); an owner of the organization accepts the new permission on GitHub, then connects it again with Connect GitHub.
 
 Only repositories an installation covers appear in the pickers. Archived repositories are marked.
 
@@ -24,7 +25,7 @@ Only repositories an installation covers appear in the pickers. Archived reposit
 
 ## Pull requests
 
-The **Pull requests** rail item has three views in its sidebar, **PR queue**, **Review** and **Analytics**, and **For review** listing your review sessions by repository.
+The **Pull requests** rail item has two views in its sidebar, **PR queue** and **Review**, a link to **Analytics** (the GitHub tab of the Analytics rail item), and **For review** listing your review sessions by repository.
 
 ### The PR queue
 
@@ -59,12 +60,20 @@ The queue reads the open pull requests of the repositories you watch.
 
 ### Analytics
 
-Your review over a week, month or quarter on watched repositories: pull requests created and merged per day, how many you reviewed, the median wait for review and time to merge, agent sessions against people, the lane mix, and what holds open pull requests now.
+The **GitHub** tab of **Analytics** (the sidebar's Analytics opens it; the old `/pulls/analytics` address lands there too). It shares the range picked at the top of Analytics (today, 7, 30 or 90 days) and shows your review on watched repositories: pull requests created and merged per day, how many you reviewed, the median wait for review and time to merge, agent sessions against people, the lane mix, and what holds open pull requests now.
+
+Below those, the same repositories and period from what Oppenheimer keeps:
+
+- **CI failures diagnosed**: the failing checks you or a bot looked into (one per check and head commit, not every red run), the share diagnosed as flaky, which checks fail most, whether the change caused them, and the latest diagnoses with their cause, each opening its pull request. A period nobody looked into says so rather than showing a clean record.
+- **Pull requests your sessions followed**: the ones an agent asked to follow (`runner sessions watch-pr`), how many merged or closed, and the share merged. A followed pull request that is still open, or that closed past what one read takes, is counted apart; when the read is capped the share reads "at least".
+- **Review sessions**: the pull requests you reviewed in a session, and how long each review took, from its start to the session's first stop or close (a restart does not move it). The median and p75 count the finished ones; a review still running is counted as open, never as a time.
+
+Beside the range, a **Project** picker narrows Analytics to one project (it is shown on every tab that has projects; the AI tab narrows to that project's sessions, its year of activity included). On the GitHub tab it counts only the pull requests of the project's repositories among the ones you watch. A project with no repositories says so and links to the project; a project whose repositories you do not watch says so and links to **Watched repositories**. A link to a project that was archived or deleted opens on **All projects**. The pick lives in the address with the range, so it survives a reload and switching tabs.
 
 ## GitHub in the rest of Oppenheimer
 
 - **Automations** start on GitHub events such as a pull request opened, a check failed or a mention ([Automations](./automations.md)).
-- **Bots** list repositories and pull requests, read them, comment, review, merge (asking first under Approve for me, one call at a time and pinned to the commit the card showed; under Full access it merges without asking unless you set merging to Ask in Settings → Permissions), start review sessions, read and open issues, and follow a pull request with a watch ([Bots](./bots.md), [Routines and watches](./routines-and-watches.md)). Issue tools need the App's Issues permission accepted on the installation.
+- **Bots** list repositories and pull requests, read them, comment, review, merge (asking first under Ask for approval, one call at a time and pinned to the commit the card showed; under Auto the reviewer may let a merge you asked for run; under Full access it merges without asking unless you set merging to Ask in Settings → Permissions), start review sessions, read and open issues, and follow a pull request with a watch ([Bots](./bots.md), [Routines and watches](./routines-and-watches.md)). Issue tools need the App's Issues permission accepted on the installation.
 - The **Inbox** lists review requests and your pull requests that are ready to merge.
 
 ## Asking a bot

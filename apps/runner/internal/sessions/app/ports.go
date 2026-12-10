@@ -49,8 +49,10 @@ type Terminals interface {
 	// (`Enter`, `C-c`): what a person presses that is not text.
 	PressKeys(ctx context.Context, target string, keys []string) error
 	// CaptureHistory is CaptureBody with up to lines lines of scrollback
-	// above the visible screen.
-	CaptureHistory(ctx context.Context, target string, lines int) (string, error)
+	// above the visible screen. With colours, each line keeps its colours
+	// and attributes as escape sequences, for a reader who scrolls back
+	// through it as the terminal drew it.
+	CaptureHistory(ctx context.Context, target string, lines int, colours bool) (string, error)
 	// Launch replaces the program in a window with command, run in dir: the
 	// program becomes the pane's own process on a fresh screen, and nothing
 	// is typed to start it. An empty command is a plain shell.
@@ -126,6 +128,15 @@ type Worktrees interface {
 	Exists(path string) bool
 	// Dirty reports uncommitted changes in a worktree.
 	Dirty(ctx context.Context, path string) (bool, error)
+	// Changes lists the files a worktree changed against where its branch
+	// meets origin/<baseBranch>, or with uncommitted against its last
+	// commit, untracked files included, without their patches. An untracked
+	// file is counted only while fewer than counted files are named.
+	Changes(ctx context.Context, path, baseBranch string, uncommitted bool, counted int) (domain.CheckoutChanges, error)
+	// Patch reads one changed file's unified diff against base, and reports
+	// false when it is longer than limit bytes: it is then not returned at
+	// all, never cut.
+	Patch(ctx context.Context, path, base string, file domain.ChangedFile, limit int) (patch string, ok bool, err error)
 	// Push publishes the branch, and reports whether there was anything to
 	// push at all.
 	Push(ctx context.Context, path, branch string) (pushed bool, err error)
@@ -229,6 +240,25 @@ type FileSharer interface {
 // Optional, like Notifier.
 type PullWatcher interface {
 	PullWatched(sessionID string, watch domain.PullWatch)
+}
+
+// UsageReporter is the part of a Publisher that carries a session's usage
+// to the control plane, as `usage.reported`: tokens per model, calls per
+// tool and the plan's limits, as running totals. reported is called once
+// the control plane has the payload. Optional, like Notifier.
+type UsageReporter interface {
+	UsageReported(sessionID string, payload domain.UsageReportedPayload, reported func())
+}
+
+// UsageReader is the part of Transcripts that measures what a session's
+// agent did, off its own files: counts, model ids, tool names and the
+// plan's limits, never what was said. Optional: a reader that measures
+// nothing reports nothing.
+type UsageReader interface {
+	// Usage is the session's running totals so far.
+	Usage(session domain.Session) domain.UsageTotals
+	// PruneUsage forgets every session keep does not name.
+	PruneUsage(keep map[string]bool)
 }
 
 // Listener hears each session the service saw move, after the change is
@@ -441,6 +471,14 @@ type Trust interface {
 	Trust(agent domain.Agent, dir string) error
 }
 
+// ModelSettings writes a launch's model, and its effort level, in the
+// settings file of an agent that takes neither on its command line, just
+// before the agent starts (domain.Launch.ModelSetting). Best-effort, as Trust
+// is: a file it cannot edit leaves the agent on the model it had.
+type ModelSettings interface {
+	SetModel(agent domain.Agent, setting domain.ModelSetting) error
+}
+
 // OwnInstructions reads what the person told an agent running in dir, in
 // its own config, that a launch would otherwise replace: Codex's
 // `developer_instructions`, which the runner's `-c` override of the same key
@@ -448,4 +486,19 @@ type Trust interface {
 // no such key.
 type OwnInstructions interface {
 	OwnInstructions(agent domain.Agent, dir string) string
+}
+
+// AgentHandoffs are the files a missing agent's window writes when it starts
+// its agent (domain.MissingAgentCommandLine): until then it drops what is
+// typed, whether or not the agent is on the host yet.
+type AgentHandoffs interface {
+	// Marker is the file window `window` of session writes as it hands off,
+	// cleared of any earlier launch's.
+	Marker(session string, window int) string
+	// Started says whether that window has handed off since its last
+	// launch. It keeps saying so until the next launch: a read never takes
+	// the answer away.
+	Started(session string, window int) bool
+	// Forget drops every handoff of a session that has ended.
+	Forget(session string)
 }

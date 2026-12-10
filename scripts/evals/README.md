@@ -37,20 +37,37 @@ recording), and add a `pnpm eval:<name>` script.
 | Change touches | Run |
 | --- | --- |
 | Memory: `remember`, the memory sections, `bot-memory.policy.ts` | `pnpm eval:bot-memory` |
+| Whether and at what scope a correction is saved, and the dream (`core/system-how-a-turn-goes`'s save-as-you-go, `memory/tools`, `memory/job-dream`) | `pnpm eval:bot-memory-scope` |
 | Skills: saving, fixing, reading them, `bot-skill-tools.factory.ts` | `pnpm eval:bot-skills`, `pnpm eval:bot-capability-skills` |
 | Starting a session: `start_session`, its model, host, repository | `node scripts/evals/bot-session-launch/run.mjs` (its README) |
+| Starting several cloud sessions at once: `start_cloud_sessions`, and one staying `start_cloud_session` | `pnpm eval:bot-cloud-batch` |
+| Closing the sessions a bot started once done (`sessions/wake.md`'s `ask-completed`, "Clean up after yourself"), `close_session` | `pnpm eval:bot-session-housekeeping` |
 | Following, searching and unblocking sessions | `pnpm eval:bot-session-follow`, `eval:bot-session-search`, `eval:bot-session-unblock` |
 | Check-backs, loops, waiting on async work | `pnpm eval:bot-check-back` |
 | A routine's run meeting a blocker | `pnpm eval:bot-blocked-run` |
+| A routine on Slack channels: the routine tool's Slack trigger, a channel message's run (`routines/tools.slack-trigger*`) | `pnpm eval:bot-slack-watch` |
+| Work of several steps: merging a repository's ready pull requests in order past traps | `pnpm eval:bot-merge-train` |
+| Doing what was asked and nothing more (the scope bullet in "How a turn goes") | `pnpm eval:bot-scope` |
 | Channels (Telegram, WhatsApp): answer first, then the work | `pnpm eval:bot-channel-ack` |
+| A WhatsApp group: who a line is for, answering or keeping out (`core/turn-context.contact-group*`, `contactReplyOf`) | `pnpm eval:bot-group-chat` |
+| Local businesses: `places_search`, `place_details`, `web/tools-places.md`, `place-hours.policy.ts` | `pnpm eval:bot-places` |
+| An answer held back when the owner writes again before it went (`core/turn-context.held-reply`, `[replaces]`, `BotHeldReplyResolver`) | `pnpm eval:bot-held-reply` |
 | Getting started, a new bot's first reply | `pnpm eval:bot-first-chat` |
+| Product lookup: `product_lookup`, `web/tools-product-lookup.md`, `bot-product-lookup.policy.ts` | `pnpm eval:bot-product-lookup` |
+| Reactions: `react`, the reaction line of how a turn goes | `pnpm eval:bot-react` |
+| Chat effects: `play_effect`, `core/tools-effects` | `pnpm eval:bot-effect` |
+| Artifacts: `publish_artifact`, `share_artifact`, `unshare_artifact`, `core/tools-artifacts` | `pnpm eval:bot-artifacts` |
+| Earlier images: `view_image`, the history's image notes (`core/turn-images`, `core/tools-images`), and images sent to another bot (`image_ids`, `bots/tools.peer-message-image-ids`) | `pnpm eval:bot-earlier-image` |
+| Research on the web: `web_fetch` and its `find`, `web/system`, `web/tools`, `web-page-find.policy.ts`, `web-page-text.policy.ts` | `pnpm eval:bot-web-research` (and `--baseline` to compare) |
 | The composer's suggested next message | `pnpm eval:bot-suggestion` |
+| Weather: `weather_forecast`, `weather/tools` | `pnpm eval:bot-weather` |
+| Auto's reviewer: `bot-auto-review.policy.ts`, `core/job-auto-review.md` | `pnpm eval:bot-auto-review` |
 | The core system prompt, the toolbox, the agent engines | the bot evals nearest the change, `--runs 1` each; the whole set before a large change |
 | Session titles: `session-name.policy.ts`, `prompts/system/title.md` | `pnpm eval:session-title` |
 | The voice polish | `node scripts/evals/voice/run.mjs` (needs recorded clips; its README) |
 
-The evals for the agents' own skills (`autoreview`, `frontend-audit`,
-`feature-flags`, `pr-screenshots`, `query-keys`) measure this repository's
+The evals for the agents' own skills and rules (`autoreview`, `frontend-audit`,
+`feature-flags`, `interface-design`, `pr-screenshots`, `query-keys`) measure this repository's
 instructions, not the product, and the guard does not ask for them.
 
 ## Running them
@@ -62,4 +79,10 @@ pnpm eval:bot-memory --case name --runs 1
 
 A bot eval runs on the Messages API with `ANTHROPIC_API_KEY`, else through
 the Claude Agent SDK on the machine's Claude Code login, which works in a
-cloud session as it is. Each README says its cases, flags and results so far.
+cloud session as it is. On the Claude Code login any bot eval also runs
+under another set-up, to compare them on the same cases:
+`BOT_EVAL_EFFORT=high`, `BOT_EVAL_ADVISOR=claude-opus-5-5` (with
+`BOT_EVAL_ADVISOR_NUDGE=1`, a line telling the bot to consult it), each
+ending with what every model spent; a turn that grades another
+(`grading: true`) keeps the eval's own set-up
+(`product/research/bot-advisor.md`). Each README says its cases, flags and results so far.

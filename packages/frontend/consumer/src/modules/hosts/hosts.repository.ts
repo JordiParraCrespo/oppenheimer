@@ -1,5 +1,9 @@
 import { type HostResponseDto, heyApiSdk } from '@oppenheimer/api-client';
 import { callApi } from '@oppenheimer/frontend-core';
+import type {
+  HostPreferencesChangeDto,
+  HostPreferencesDto,
+} from '@oppenheimer/shared/schemas/host';
 import { injectable } from 'inversify';
 import {
   HostEntity,
@@ -38,6 +42,7 @@ function toEntity(data: HostDto): HostEntity {
       startsCloud: {
         'claude-code': data.startsCloudSessions ?? null,
         codex: data.startsCodexCloudSessions ?? null,
+        antigravity: data.startsAntigravityCloudSessions ?? null,
       },
       claudeAccount: data.claudeAccount ?? null,
     },
@@ -139,6 +144,43 @@ export class HostsRepository {
         home: data.home,
         entries: data.entries.map((entry) => ({ path: entry.path, branch: entry.branch ?? null })),
         truncated: data.truncated,
+      };
+    });
+  }
+
+  /**
+   * The host's settings as its runner has them in effect, asked of it now:
+   * `SESSIONS_061` offline, `SESSIONS_062` a runner too old to say.
+   */
+  preferences(id: string): Promise<HostPreferencesDto> {
+    return callApi(HostsErrors.FETCH_PREFERENCES_FAILED, async (api) => {
+      const data = await api.body(heyApiSdk.findHostPreferences({ path: { id } }));
+      return {
+        idleStop: data.idleStop,
+        agentUpdates: data.agentUpdates,
+        whatsapp: data.whatsapp,
+        telegram: data.telegram,
+        deviceScreenWidth: data.deviceScreenWidth,
+        releaseChannel: data.releaseChannel,
+        pinned: data.pinned,
+        restarting: data.restarting,
+      };
+    });
+  }
+
+  /** Changes the host's settings; the answer is what its runner saved, and whether it restarts. */
+  updatePreferences(id: string, change: HostPreferencesChangeDto): Promise<HostPreferencesDto> {
+    return callApi(HostsErrors.SAVE_PREFERENCES_FAILED, async (api) => {
+      const data = await api.body(heyApiSdk.updateHostPreferences({ path: { id }, body: change }));
+      return {
+        idleStop: data.idleStop,
+        agentUpdates: data.agentUpdates,
+        whatsapp: data.whatsapp,
+        telegram: data.telegram,
+        deviceScreenWidth: data.deviceScreenWidth,
+        releaseChannel: data.releaseChannel,
+        pinned: data.pinned,
+        restarting: data.restarting,
       };
     });
   }

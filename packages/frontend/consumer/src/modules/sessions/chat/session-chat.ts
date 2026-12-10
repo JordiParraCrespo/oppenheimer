@@ -40,9 +40,16 @@ import {
   withSharedFiles,
 } from './session-chat-files';
 import { FirstLoad, linesToCome, Quiet } from './session-chat-history';
-import { typedPrompt, withoutReminders } from './session-chat-prompt';
+import { isHostWake, typedPrompt, withoutReminders } from './session-chat-prompt';
 import { type ChatSending, SentMessages } from './session-chat-sending';
 import { Subagents } from './session-chat-subagents';
+import {
+  type ChatTaskChange,
+  ChatTaskLedger,
+  foldTasks,
+  ledgerOf,
+  taskChangeOf,
+} from './session-chat-tasks';
 
 export type { ChatSending } from './session-chat-sending';
 
@@ -101,7 +108,14 @@ export interface ChatToolCall {
   edits: ChatFileEdit[] | null;
   /** The host cut the call's input, so `edits` is not the whole change (`truncated` is also a cut result). */
   editsTruncated: boolean;
+  /**
+   * The task list as this call left it: `TodoWrite`'s own list, or, for a
+   * `TaskCreate`, `TaskUpdate`, `TaskList` or `TaskGet`, the list every task
+   * call up to it made (`session-chat-tasks.ts`).
+   */
   todos: ChatTodo[] | null;
+  /** What a `TaskCreate`, `TaskUpdate`, `TaskList` or `TaskGet` did to the task list. */
+  task: ChatTaskChange | null;
   /** The plan text `ExitPlanMode` proposes. */
   plan: string | null;
   /** What `AskUserQuestion` asks, in order. */
@@ -213,6 +227,12 @@ export interface ChatTurn {
   contextTokens: number | null;
   startedAt: Date | null;
   lastAt: Date | null;
+  /**
+   * How long the turn sat settled before the host woke its agent again, in
+   * milliseconds, added up over its wakes: not time the agent worked, so a
+   * clock of the turn's work leaves it out. Absent for none.
+   */
+  idleMs?: number;
   /** The last turn, while the agent has not answered in words or a call is open. */
   working: boolean;
 }
@@ -415,12 +435,12 @@ class Transcript {
   /** A tail whose first line was not among those held: the conversation is drawn from the tail. */
   private restarted = false;
 
-  /** A replay has not yet sent again every line held. */
   /** Nothing of the conversation is held yet. */
   get empty(): boolean {
     return this.lines.length === 0;
   }
 
+  /** A replay has not yet sent again every line held. */
   get replaying(): boolean {
     return this.replayed !== null;
   }
@@ -499,8 +519,12 @@ class Transcript {
     return true;
   }
 
-  /** The turns: the closed ones as they were, the rest built from the lines. */
-  turns(): ChatTurn[] {
+  /**
+   * The turns: the closed ones as they were, the rest built from the lines.
+   * `whole` says the lines start at the conversation's first, which a task
+   * list needs to be drawn (`session-chat-tasks.ts`).
+   */
+  turns(whole: boolean): ChatTurn[] {
     let answered = Number.POSITIVE_INFINITY;
     for (let index = this.unread; index < this.lines.length; index += 1) {
       answered = Math.min(answered, this.closedAnswered(this.lines[index]?.entry, index));
@@ -513,6 +537,7 @@ class Transcript {
       this.openFrom,
       false,
       lastModel(this.closed),
+      ledgerOf(this.closed, whole),
     );
     const open = turns.length - 1;
     for (const [index, turn] of turns.slice(0, Math.max(0, open)).entries()) {
@@ -610,7 +635,7 @@ export class SessionChat {
   private readonly subagents = new Subagents(sidechainTurns);
   /** A first load's history, held until it has all come (`ChatState.loading`). */
   private readonly firstLoad = new FirstLoad();
-  private type: ((data: string) => void) | null = null;
+  private type: ((data: string, sending?: string) => void) | null = null;
   /** How the agent's prompt is emptied before a message; null for an agent that needs nothing. */
   private clear: CodingAgentClear | null = null;
   /** Asks the host for the turns before an offset, lent with the input (`connect`). */
@@ -804,7 +829,11 @@ export class SessionChat {
 
   /** The conversation's turns, with the shared files and visuals placed in them. */
   private turnsOf(files: readonly ChatSharedFile[]): ChatTurn[] {
-    return withSharedFiles(this.subagents.place(this.transcript.turns()), files, this.visuals);
+    return withSharedFiles(
+      this.subagents.place(this.transcript.turns(this.heldFrom <= 0)),
+      files,
+      this.visuals,
+    );
   }
 
   /** A first load is still arriving. */
@@ -818,6 +847,7 @@ export class SessionChat {
         ? this.sent.landed(state.sending, state.turns)
         : state.sending;
     this.state = sending === state.sending ? state : { ...state, sending };
+    if (this.state.sending.length > 0) this.sent.pace(this.busy());
     for (const listener of this.listeners) listener();
   }
 
@@ -925,13 +955,15 @@ export class SessionChat {
 
   /**
    * Lends the chat a way to type into the session's PTY, and to ask its host
-   * for older turns; the function returned takes them back. `interruptible:
+   * for older turns; the function returned takes them back. The Enter that
+   * sends a message carries the id of its card (`ChatSending`), for a source
+   * that learns the message did not arrive (`unsend`). `interruptible:
    * false` says the source cannot stop a turn (`ChatState.interruptible`).
    * `clear` empties the agent's prompt before a message (`clearOf`, ZCode's
    * Ctrl+U).
    */
   connect(
-    type: (data: string) => void,
+    type: (data: string, sending?: string) => void,
     askOlder?: (before: number) => void,
     { interruptible = true, clear }: { interruptible?: boolean; clear?: CodingAgentClear } = {},
   ): () => void {
@@ -954,17 +986,19 @@ export class SessionChat {
    * terminal: a line as it is, several lines as one paste, then Enter. The
    * chat never reaches the agent any way the terminal could not.
    *
-   * `withFiles` says the message's files are already in the prompt (their
-   * paths, pasted by the host), so the words may be empty: Enter alone sends
+   * `files` says how many of the message's files are already in the prompt
+   * (their paths, pasted by the host), so the words may be empty: Enter alone sends
    * the files. Waiting for those paths is the caller's, who sent them.
    */
-  send(message: string, { withFiles = false }: { withFiles?: boolean } = {}): void {
+  send(message: string, { files = 0 }: { files?: number } = {}): void {
     const type = this.type;
     const empty = message.trim() === '';
+    const withFiles = files > 0;
     if (!type || (empty && !withFiles)) return;
+    const sent = this.startSending(empty ? '' : message, files);
     const typeMessage = () => {
       if (!empty) type(message.includes('\n') ? `${PASTE_START}${message}${PASTE_END}` : message);
-      setTimeout(() => type('\r'), SUBMIT_AFTER_TEXT_MS);
+      setTimeout(() => type('\r', sent), SUBMIT_AFTER_TEXT_MS);
     };
     // A prompt can hold text nobody left there (ZCode recalls its last one on
     // an Up arrow), which the message would be sent joined to: the clear keys
@@ -977,15 +1011,27 @@ export class SessionChat {
     } else {
       typeMessage();
     }
-    // A source that cannot stop the turn says itself what waits with it, and
-    // one taken into the turn under way opens no prompt to replace it.
-    if (!empty && this.state.interruptible && !this.busy()) this.startSending(message);
   }
 
-  /** Draws a message just typed until its prompt is in the transcript (`SentMessages`). */
-  private startSending(text: string): void {
-    const sent = this.sent.start(text, this.state.turns.at(-1)?.id ?? null);
+  /** Stops drawing a message as on its way: what it went through says it never arrived. */
+  unsend(id: string): void {
+    if (!this.state.sending.some((held) => held.id === id)) return;
+    this.sent.forget(id);
+    this.publish({ ...this.state, sending: this.state.sending.filter((held) => held.id !== id) });
+  }
+
+  /**
+   * Draws a message just typed until its prompt is in the transcript
+   * (`SentMessages`). One typed into a terminal's turn under way goes into
+   * that turn, at the agent's next call, so the turn going on lets it go; a
+   * source that cannot stop the turn holds it for a prompt of its own.
+   */
+  private startSending(text: string, files: number): string {
+    const last = this.state.turns.at(-1);
+    const into = last && this.busy() && this.state.interruptible ? last.steps.length : null;
+    const sent = this.sent.start(text, last?.id ?? null, { files, into });
     this.publish({ ...this.state, sending: [...this.state.sending, sent] });
+    return sent.id;
   }
 
   /**
@@ -1147,6 +1193,11 @@ type Reading =
    * opened, and is a step of it when it printed something.
    */
   | { kind: 'answered'; at: Date | null; output: ChatStep | null }
+  /**
+   * The host woke the agent (`isHostWake`): nothing to show, but the agent is
+   * at work again from here, as after a prompt.
+   */
+  | { kind: 'woken'; at: Date | null }
   | null;
 
 interface ChatResult {
@@ -1223,6 +1274,7 @@ export function classify(value: unknown, index: number, sidechain = false): Read
   );
   const system = systemSteps(said, id, at);
   if (system) return { kind: 'steps', id, steps: system, model: null, at };
+  if (isHostWake(said)) return { kind: 'woken', at };
   const typed = typedPrompt(said);
   if (typed === null) return null;
   const files = blocks.filter(
@@ -1353,12 +1405,16 @@ function buildTurns(
   sidechain = false,
   /** The model the agent last answered on before `from`, so a change across a build is still seen. */
   before: string | null = null,
+  /** The task list the turns before `from` left. */
+  tasks: ChatTaskLedger = new ChatTaskLedger(),
 ): { turns: ChatTurn[]; starts: number[] } {
   let model = before;
   const turns: ChatTurn[] = [];
   const starts: number[] = [];
   const calls = new Map<string, ChatToolCall>();
   const answered = new Set<ChatTurn>();
+  /** How many steps a turn held when the host last woke its agent. */
+  const woken = new Map<ChatTurn, number>();
   const current = (id: string, at: Date | null, index: number): ChatTurn => {
     const last = turns.at(-1);
     if (last) return last;
@@ -1397,6 +1453,22 @@ function buildTurns(
         }
         continue;
       }
+      case 'woken': {
+        const turn = turns.at(-1);
+        if (turn) {
+          // Settled since its last step: the wait until this wake was nobody's work.
+          // A wake before the agent wrote since the last one finds it at work.
+          const fresh = woken.get(turn) === turn.steps.length;
+          const settled = !fresh && (!isWorking(turn) || answered.has(turn));
+          if (settled && reading.at && turn.lastAt && reading.at > turn.lastAt) {
+            turn.idleMs = (turn.idleMs ?? 0) + (reading.at.getTime() - turn.lastAt.getTime());
+          }
+          answered.delete(turn);
+          woken.set(turn, turn.steps.length);
+          if (reading.at) turn.lastAt = reading.at;
+        }
+        continue;
+      }
       case 'answered': {
         const turn = turns.at(-1);
         if (turn) {
@@ -1422,7 +1494,12 @@ function buildTurns(
   }
 
   const last = turns.at(-1);
-  if (last) last.working = !answered.has(last) && isWorking(last);
+  if (last) {
+    // Woken and nothing written since: the agent is on it, as after a prompt.
+    const fresh = woken.get(last) === last.steps.length;
+    last.working = !answered.has(last) && (fresh || isWorking(last));
+  }
+  foldTasks(turns, tasks);
   return { turns, starts };
 }
 
@@ -1475,6 +1552,7 @@ function toolCall(block: Loose): ChatToolCall {
   const input = record(block.input) ?? {};
   const { kind, label, target, opensPage } = classifyTool(name, input, 'agent');
   const edits = kind === 'edit' || kind === 'write' ? editsOf(name, input) : null;
+  const task = taskChangeOf(name, input);
   return {
     id: text(block.id) ?? name,
     name,
@@ -1488,7 +1566,8 @@ function toolCall(block: Loose): ChatToolCall {
     diff: edits ? diffOf(edits) : null,
     edits,
     editsTruncated: block.truncated === true,
-    todos: kind === 'todo' ? todosOf(input.todos) : null,
+    todos: task ? [] : kind === 'todo' ? todosOf(input.todos) : null,
+    task,
     plan: kind === 'plan' ? fieldOf(input, ['plan']) : null,
     questions: kind === 'question' ? questionsOf(input.questions) : null,
     answers: null,

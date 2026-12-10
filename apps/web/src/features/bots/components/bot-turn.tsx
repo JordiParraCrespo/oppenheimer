@@ -13,7 +13,6 @@ import {
   useLocale,
 } from '@oppenheimer/frontend-web';
 import {
-  BOT_PROVIDER_CATALOG,
   type BotAttachment,
   type BotSubagentProgress,
   botModelOf,
@@ -26,7 +25,7 @@ import { BotMessageText } from '@/features/bots/components/bot-message-text';
 import { BotReply } from '@/features/bots/components/bot-reply';
 import { BotSteerMessage } from '@/features/bots/components/bot-steer-message';
 import { BotTurnFailure } from '@/features/bots/components/bot-turn-failure';
-import { BotTurnLive } from '@/features/bots/components/bot-turn-live';
+import { BotTurnLiveLine } from '@/features/bots/components/bot-turn-live-line';
 import { useToolCallsShownInChat } from '@/features/bots/hooks/use-tool-calls-shown';
 import {
   type ChatTurnBlock,
@@ -36,7 +35,6 @@ import {
   turnPhase,
   turnTrail,
 } from '@/features/bots/lib/chat-turns';
-import { runningStep } from '@/features/bots/lib/tool-activity';
 
 /**
  * One turn of the chat: your message as a bubble on the right, its time and
@@ -58,6 +56,12 @@ import { runningStep } from '@/features/bots/lib/tool-activity';
  * one live line at a time; a turn that never reached its model has no trail,
  * and neither does one that only ran tools while the chat hides them.
  *
+ * Hidden tool calls (the default) make the chat read like a messenger: no
+ * trace, a live line that only says the bot is thinking (no call named, no
+ * clock, no subagents) and goes once its words stream in, and a trail of
+ * actions with no time, model or tokens. What each view draws is decided
+ * once, in `turnTrail` and `liveLineFor`.
+ *
  * You react to your message from its actions, and to the bot's answer from
  * its trail, which reacts to its last words (`onReact`): a pill of quick
  * reactions, "+" for every emoji. A reaction sits on your bubble's lower
@@ -77,12 +81,14 @@ export function BotTurn({
   retrying = false,
   onOpenProviders,
   onReact,
+  describeCommand,
 }: {
   block: ChatTurnBlock;
   live: string | undefined;
   /**
-   * Whether this is the turn the bot is on (the running one, else the oldest
-   * queued): only that one draws its live line.
+   * Whether this turn draws the live line: the turn the bot is on (the running
+   * one, else the oldest queued), unless turns queue under it, when the
+   * transcript draws the line below them (`BotTurnLiveLine`).
    */
   current: boolean;
   /**
@@ -103,6 +109,8 @@ export function BotTurn({
   onOpenProviders?: () => void;
   /** Sets your reaction to a message of yours or the bot's words; null takes it back. */
   onReact?: (messageId: string, emoji: string | null) => void;
+  /** What a `/command` your message starts with does, shown on its mark. */
+  describeCommand?: (command: string) => string | undefined;
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -111,13 +119,13 @@ export function BotTurn({
   const phase = turn ? turnPhase(turn, block.answer.length > 0 || Boolean(live)) : null;
   const active = turn?.isActive ?? false;
   const text = replyText(block);
-  const step = active ? runningStep(block.answer) : undefined;
   // Queued behind the turn the bot is on: the chat draws one live line, that turn's.
   const behind = active && !current;
   // A turn that ended without a word or a token never reached its model: nothing to trail.
   const tokens = turn ? turn.inputTokens + turn.outputTokens : 0;
   const silent = phase === 'completed' && block.answer.length === 0 && tokens === 0;
-  const trail = turnTrail(block, phase, useToolCallsShownInChat(), Boolean(onRetry));
+  const toolCallsShown = useToolCallsShownInChat();
+  const trail = turnTrail(block, phase, toolCallsShown, Boolean(onRetry));
   const ran = turn ? turnDurationMs(turn) : null;
   // The trail's reaction is to the bot's last words in the turn.
   const lastWords = [...block.answer]
@@ -151,6 +159,7 @@ export function BotTurn({
         ) : (
           <ChatUserMessage
             key={message.id}
+            tone="wash"
             data-message-id={message.id}
             time={time.format(message.createdAt)}
             actions={
@@ -183,11 +192,17 @@ export function BotTurn({
             }
             attachments={message.attachments.length > 0 ? images(message.attachments) : undefined}
           >
-            {message.content ? <BotMessageText text={message.content} /> : null}
+            {message.content ? (
+              <BotMessageText text={message.content} describeCommand={describeCommand} />
+            ) : null}
           </ChatUserMessage>
         ),
       )}
-      <div data-slot="bot-turn" data-phase={phase ?? undefined} className="flex flex-col gap-3">
+      <div
+        data-slot="bot-turn"
+        data-phase={phase ?? undefined}
+        className="group/turn flex flex-col gap-3"
+      >
         {block.answer.map((message) =>
           message.role === 'activity' ? (
             <BotActivity key={message.id} steps={message.steps} live={active} />
@@ -198,6 +213,7 @@ export function BotTurn({
               key={message.id}
               message={message}
               time={time.format(message.createdAt)}
+              describeCommand={describeCommand}
             />
           ) : message.attachments.length > 0 || message.reaction ? (
             <div key={message.id} className="flex flex-col gap-3">
@@ -212,20 +228,15 @@ export function BotTurn({
           ),
         )}
         {live ? <BotReply content={live} streaming /> : null}
-        {behind
-          ? null
-          : (working ??
-            (turn && active ? (
-              <BotTurnLive
-                queued={turn.status === 'queued'}
-                step={step}
-                subagents={step ? subagents[step.callId] : undefined}
-                writing={Boolean(live)}
-                waitingOn={waitingOn}
-                provider={BOT_PROVIDER_CATALOG[turn.provider].label}
-                since={turn.startedAt}
-              />
-            ) : null))}
+        {behind ? null : (
+          <BotTurnLiveLine
+            block={block}
+            live={live}
+            working={working}
+            waitingOn={waitingOn}
+            subagents={subagents}
+          />
+        )}
         {turn && phase === 'failed' ? (
           <BotTurnFailure
             turn={turn}
@@ -234,8 +245,9 @@ export function BotTurn({
             onOpenProviders={onOpenProviders}
           />
         ) : null}
-        {turn && !active && !silent && trail !== 'none' ? (
+        {turn && !active && !silent && trail ? (
           <MessageTrail
+            className={trail.actions === 'onHover' ? ON_HOVER : undefined}
             actions={
               <>
                 {lastWords && onReact ? (
@@ -260,10 +272,20 @@ export function BotTurn({
                 ) : null}
               </>
             }
-            meta={trail === 'full' ? meta : undefined}
+            meta={
+              trail.meta === 'full'
+                ? meta
+                : trail.meta === 'stopped'
+                  ? t('bots.chat.turn.stopped')
+                  : undefined
+            }
           />
         ) : null}
       </div>
     </div>
   );
 }
+
+/** A trail shown only while the turn is hovered or holds focus (`TrailView`'s `onHover`). */
+const ON_HOVER =
+  'opacity-0 transition-opacity duration-fast group-hover/turn:opacity-100 group-focus-within/turn:opacity-100';

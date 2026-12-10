@@ -1,6 +1,6 @@
 ---
 title: Projects and tasks
-description: Projects (repositories, default host and agent, the Unassigned project, making, editing and deleting them in Plan → Projects) and the rest of Plan as built, the Tasks board, starting a session from a task, Milestones, and the Calendar with Google Calendar.
+description: Projects (repositories, default host and agent, the Unassigned project, making, editing and deleting them in Plan → Projects) and the rest of Plan as built, the Tasks board, starting a session from a task, Milestones, Analytics' Work tab, and the Calendar with Google Calendar.
 sidebar_position: 4
 ---
 
@@ -47,29 +47,35 @@ A task ticked done stays on the day it was done. The dashed row at the foot adds
 
 A row's calendar button moves its TODO day: **Tomorrow**, or any day picked on the month it opens. A task due on the day shown, or overdue while Include overdue is on, has no such button: its deadline keeps it on the list whatever its TODO day, so change its due date in its dialog instead.
 
-**With agents**: a task on the list that an agent is working on (one of its sessions running or queued) moves to the **With agents** section under the list, with its session's state; it stays there even when it is due or overdue. Other tasks with sessions stay on the list with a mark saying why they need you, the most urgent first:
+**Agents**: a task an agent is working on (one of its sessions running or queued) stays in its place on the list and shows its session's state. Other tasks with sessions show a mark saying why they need you, the most urgent first:
 
 - **waiting on you**: one of its sessions is waiting on your answer;
 - **failed**: one of its sessions failed;
 - **ready to review**: the task is in the board's In review column;
 - **agent stopped**: its sessions have stopped (idle or finished) and the task is still In progress.
 
-A session finishing does not finish the task or move it to In review; only you do that. The count in the header and beside TODO in the sidebar is what is left on today's list, not counting the tasks with agents.
+A session finishing does not finish the task or move it to In review; only you do that. The count in the header and beside TODO in the sidebar is what is left on today's list, not counting the tasks an agent is working on.
+
+The list keeps its order: a row stays where it was first drawn until you drag it by its grip. Ticking a task, an agent starting or stopping, or a change on the board never moves it, and a task new to the day joins at the foot. The order is kept on this device, per day.
 
 ## Tasks and sessions
 
 A task is where work is asked for; a session is where it is done.
 
-- **Start session** (on a card with no session, or in the dialog's Sessions row) opens a dialog with a prompt prefilled from the title and notes, the **Repository** (the project's), **Where it runs** (on a host, Claude Code cloud from a host, or Cursor's cloud), the **Host**, and the **Agent and model**. The session starts at the Approve for me permission level. If the host is offline the button reads **Queue session** and the session starts when the host is back.
+- **Start session** (on a card with no session, or in the dialog's Sessions row) opens a dialog with a prompt prefilled from the title and notes, and under it New session's row of pickers: **Where it runs** (a host, Claude Code cloud from a host, or Cursor's cloud, as one chip), the **Repository** (the project's) and the **Branch** to start from, or **Folder on host** and the **Folder** to open as it is (your home until you pick one), the **Permission** level, and at the right the **Agent and model** with its **Effort**. The session starts at the Auto permission level unless you pick another. If the host is offline the button reads **Queue session** and the session starts when the host is back.
 - **Link existing** links sessions you already have; a session can be linked to several tasks.
 - Starting or linking a session moves a task that is in Not started to **In progress**. No other move is automatic.
-- The card's session line shows the linked session that most needs attention (Needs input first). Inside that session, a **Back to task** chip returns to the task.
+- The card's session line shows the linked session that most needs attention (Needs input first).
 
 Deleting a task leaves its sessions as they are.
 
 ## Milestones
 
 A milestone splits a project into stages with a target date (End of month and In 3 months are shortcuts). **Plan → Milestones** shows a project's milestones on a timeline, each with its progress: the share of its tasks that are done. A milestone without a target date has no place on the timeline but is still a filter on the board and a choice in the task dialog. Deleting a milestone keeps its tasks, without a milestone.
+
+## Analytics: the Work tab
+
+How tasks, milestones and the To do list moved over a range is **Analytics → Work**, described under [Analytics](./analytics.md#work). A project's **Stats** links to it with **Open in Analytics**.
 
 ## Calendar
 

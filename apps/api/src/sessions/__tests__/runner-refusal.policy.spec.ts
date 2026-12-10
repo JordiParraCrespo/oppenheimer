@@ -83,6 +83,20 @@ describe('runnerRefusal', () => {
     expect(runnerRefusal({ ...launch, launch: { teleport: null } }, online([]))).toBeNull();
   });
 
+  // An older runner does not know Antigravity's cloud: it would refuse the
+  // create, or open a terminal on the host instead.
+  it('refuses an Antigravity cloud session on a runner that did not name session.cloud.antigravity', () => {
+    const launch = { agent: 'antigravity', place: 'cloud' as const };
+    const runner = (capabilities: Parameters<typeof runnerTakesPlace>[1]) => ({
+      probedTools: ['agy'],
+      capabilities,
+    });
+    expect(runnerRefusal(launch, runner(['session.cloud', 'session.cloud.codex']))?.code).toBe(
+      'SESSIONS_037',
+    );
+    expect(runnerRefusal(launch, runner(['session.cloud.antigravity']))).toBeNull();
+  });
+
   it('refuses a cloud session on a live runner that did not name session.cloud', () => {
     const launch = { agent: 'claude-code', place: 'cloud' as const };
     expect(runnerRefusal(launch, online(['session.folder']))?.code).toBe('SESSIONS_037');

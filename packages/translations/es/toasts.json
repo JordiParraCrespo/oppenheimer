@@ -12,7 +12,11 @@
   "sessionMoved": "«{{name}}» se ha movido a {{project}}.",
   "sessionHidden": "«{{name}}» ocultada. Muestra las sesiones ocultas desde el menú de filtros.",
   "sessionShown": "«{{name}}» visible de nuevo.",
+  "sessionsHidden": "{{n}} sesiones ocultas. Muestra las sesiones ocultas desde el menú de filtros.",
+  "sessionsShown": "{{n}} sesiones mostradas.",
   "sessionsMoved": "{{n}} sesiones se han movido a {{project}}.",
+  "sessionMuted": "“{{name}}” silenciada. La bandeja de entrada ya no la muestra cuando está inactiva.",
+  "undoMute": "Deshacer",
   "projectCreated": "Se ha creado «{{name}}».",
   "projectSaved": "Se ha guardado «{{name}}».",
   "projectDeleted": "Se ha eliminado «{{name}}».",
@@ -42,5 +46,9 @@
   "reviewCommentPosted": "Comentario publicado.",
   "reviewApproved": "Aprobada.",
   "reviewApprovedAutoMerge": "Aprobada. Se hará merge cuando pasen los checks obligatorios.",
-  "botDeleted": "Se ha eliminado «{{name}}»."
+  "botDeleted": "Se ha eliminado «{{name}}».",
+  "inboxStillWaiting": "Marcado como hecho. El agente sigue esperando tu respuesta.",
+  "inboxStillWaitingSome": "Marcado como hecho. {{count}} agentes siguen esperando tu respuesta.",
+  "artifactDeleted": "Se ha eliminado «{{name}}».",
+  "artifactsDeleted": "{{n}} artefactos eliminados."
 }

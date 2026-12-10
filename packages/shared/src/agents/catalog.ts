@@ -87,7 +87,7 @@ export interface CodingAgentTranscriptLocation {
  * words rather than any one CLI's.
  *
  * The console draws these three and only these: a hand for "Ask for approval",
- * a shield for "Approve for me", an alert ring for "Full access" — the last in
+ * a shield for "Auto", an alert ring for "Full access" — the last in
  * a warning tone, because it is the one that changes a machine unattended.
  */
 export const SESSION_PERMISSIONS = ['ask', 'auto', 'full'] as const;
@@ -95,7 +95,7 @@ export const SESSION_PERMISSIONS = ['ask', 'auto', 'full'] as const;
 export type SessionPermission = (typeof SESSION_PERMISSIONS)[number];
 
 /**
- * The level a session starts at when nobody picked one: "Approve for me",
+ * The level a session starts at when nobody picked one: "Auto",
  * never "Full access", so no start path bypasses the agent's own checks.
  */
 export const DEFAULT_SESSION_PERMISSION: SessionPermission = 'auto';
@@ -210,14 +210,32 @@ export interface CodingAgentLaunchLevel {
  * its own row's.
  */
 export interface CodingAgentLaunch {
-  /** Absent: this agent takes no model. */
   /**
    * Flags every launch of this agent carries, before anything a caller chose.
    * They are how the session is run rather than what it is asked to do, so
    * they are not a level and nothing in the console offers them.
    */
   readonly always?: readonly string[];
+  /** Absent: this agent takes no model. */
   readonly model?: readonly string[];
+  /**
+   * The model and its effort level go in a settings file of the agent's own,
+   * which the runner edits before each launch, rather than on its command
+   * line: for a CLI with no `--model`. The value names the file and how it is
+   * edited, which is the runner's code (`sessions/adapters/agentmodel`).
+   *
+   * `zcode`: `defaultModelSelection` in `~/.zcode/v2/provider_config.json`,
+   * which every new ZCode starts from. The provider saved there is kept,
+   * since which plan serves a model is the person's sign-in and not the
+   * catalog's, and only the model and its `reasoningLevel` change. With none
+   * saved yet, or when ZCode's own catalog on the host does not list the
+   * model under that provider (the Start plan has no GLM-5.3), nothing is
+   * written and ZCode starts on the model it had.
+   *
+   * The file is the host's, so the choice outlives the session: the next
+   * `zcode` the person starts by hand opens on it too.
+   */
+  readonly modelFile?: 'zcode';
   /**
    * How the agent's own conversation is named and reopened, with
    * `<conversation>` substituted whole.
@@ -267,6 +285,17 @@ export interface CodingAgentLaunch {
     readonly start: readonly string[];
     readonly resume: readonly string[];
   };
+  /**
+   * How a host starts the agent's conversation in its vendor's cloud, for a
+   * cloud session (`HOST_CLOUD_AGENT_IDS`): Antigravity's Remote Agents,
+   * `agy --remote-agent`, with `<project>` replaced inside its word by the
+   * name of the vendor's remote project the session's project maps to. The
+   * first task follows as the catalog's `prompt` form; the cloud keeps the
+   * conversation, and the host's CLI only starts it.
+   *
+   * Absent: the agent's cloud is not started from this form.
+   */
+  readonly remote?: readonly string[];
   /**
    * Absent: this agent has no notion of approvals (a plain shell). The console
    * hides the permission chip and sends no level, and the session records none.
@@ -724,7 +753,7 @@ export const CODING_AGENTS: Readonly<Record<CodingAgentId, CodingAgentDefinition
       // another name.
       //
       // Ask asks before edits, commands and anything that reaches the
-      // internet; Approve for me lets edits through and still asks for the
+      // internet; Auto lets edits through and still asks for the
       // rest, as Claude Code's `acceptEdits` does. Reads keep OpenCode's own
       // rules, which ask before an `.env` file.
       permission: Object.freeze({
@@ -899,6 +928,7 @@ export function clearOf(agent: string): CodingAgentClear | undefined {
 export const HOST_CLOUD_AGENT_IDS = [
   'claude-code',
   'codex',
+  'antigravity',
 ] as const satisfies readonly CodingAgentId[];
 
 export type HostCloudAgentId = (typeof HOST_CLOUD_AGENT_IDS)[number];

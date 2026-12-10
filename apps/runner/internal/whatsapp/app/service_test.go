@@ -177,7 +177,20 @@ type recorder struct {
 	states  []domain.Status
 	batches [][]domain.Inbound
 	chats   [][]domain.KnownChat
+	ids     [][]domain.IdentityChange
 	refuse  bool
+}
+
+func (r *recorder) Identities(changes []domain.IdentityChange) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.ids = append(r.ids, append([]domain.IdentityChange(nil), changes...))
+}
+
+func (r *recorder) identityFrames() [][]domain.IdentityChange {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([][]domain.IdentityChange(nil), r.ids...)
 }
 
 func (r *recorder) Chats(batch []domain.KnownChat) {
@@ -628,5 +641,22 @@ func TestReactSpendsTheSendBudget(t *testing.T) {
 	}
 	if _, _, err := svc.React(context.Background(), chat, "3EB0", chat, ""); codeOf(err) != "WA_004" {
 		t.Fatalf("a second reaction past the budget: %v", err)
+	}
+}
+
+// The numbers that moved to another phone go to the link when they change and
+// again to every new link, since the control plane holds the owner's messages
+// on them. Breaks if a change heard while the link was down never reaches it.
+func TestIdentitiesGoToTheLinkAndAgainOnLinkUp(t *testing.T) {
+	device := &fakeDevice{}
+	svc, _, pub := started(t, device, nil)
+	moved := []domain.IdentityChange{{Phone: "34600999888@s.whatsapp.net", At: time.Unix(1_700_000_000, 0)}}
+	svc.Identities(moved)
+	if got := pub.identityFrames(); len(got) != 1 || got[0][0].Phone != moved[0].Phone {
+		t.Fatalf("frames %v", got)
+	}
+	svc.LinkUp(context.Background())
+	if got := pub.identityFrames(); len(got) != 2 {
+		t.Fatalf("a new link heard %d frames", len(got))
 	}
 }

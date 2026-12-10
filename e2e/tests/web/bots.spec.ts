@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { query } from '../../support/db';
 import { pairHost } from '../../support/sessions';
 import { provisionedUser, reloadFromServer, signInAs } from '../../support/web';
 
@@ -33,10 +34,11 @@ test('a bot from New bot to Delete bot', async ({ page }) => {
   await expect(page).toHaveURL(/\/bots\/[0-9a-f-]{36}$/);
   const chatUrl = page.url();
   const botId = chatUrl.split('/').pop() as string;
-  // Its name is a physicist's, picked at random (`BOT_FIRST_NAMES`).
-  const ready = page.getByRole('heading', { name: / is ready\. Tell it what job to do\.$/ });
+  // Its name is a physicist's, picked at random (`BOT_FIRST_NAMES`); the
+  // empty chat greets the reader with it.
+  const ready = page.getByText(/^Ask .+ anything\. It can read your sessions and act on them\.$/);
   await expect(ready).toBeVisible();
-  const name = ((await ready.textContent()) ?? '').replace(/ is ready\..*$/, '');
+  const name = ((await ready.textContent()) ?? '').replace(/^Ask (.+) anything\..*$/, '$1');
   await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible();
   // With a bot, Employees opens its chat rather than the greeting.
   await page.getByRole('link', { name: 'Employees', exact: true }).click();
@@ -89,7 +91,8 @@ test('a bot from New bot to Delete bot', async ({ page }) => {
   await row.hover();
   await row.getByRole('button', { name: 'Bot options' }).click();
   await page.getByRole('menuitem', { name: 'Move to group' }).click();
-  await page.getByRole('menuitem', { name: 'Engineering' }).click();
+  // The groups are a searchable list in the menu's Move to pane.
+  await page.getByRole('option', { name: 'Engineering' }).click();
   await expect(engineering).toContainText('1');
   await expect(
     page.locator('[data-slot="sidebar-project-header"]').filter({ hasText: 'Ungrouped' }),
@@ -165,6 +168,53 @@ async function getBot(
   return (await response.json()) as { avatarColor: string; homeHostId: string | null };
 }
 
+test("a provider's second key, each on its own row, the one out of credit marked", async ({
+  page,
+}) => {
+  const owner = await provisionedUser('botkeys2');
+  await signInAs(page, owner.user);
+  await page.goto('/settings/model-providers');
+  const anthropic = page.getByTestId('model-provider').filter({ hasText: 'Anthropic' });
+
+  await anthropic.getByRole('button', { name: 'Add key' }).click();
+  const first = page.getByRole('dialog', { name: 'Anthropic key' });
+  await first.getByLabel('API key').fill('sk-ant-e2e-first-1111');
+  await first.getByRole('button', { name: 'Save key' }).click();
+  await expect(first).toBeHidden();
+
+  await anthropic.getByRole('button', { name: 'Add another Anthropic key' }).click();
+  const second = page.getByRole('dialog', { name: 'Another Anthropic key' });
+  await second.getByLabel('API key').fill('sk-ant-e2e-second-2222');
+  await second.getByRole('button', { name: 'Save key' }).click();
+  await expect(second).toBeHidden();
+  await expect(anthropic).toContainText('2 keys');
+  const keys = page.getByTestId('model-provider-key');
+  // Folded under the provider's chevron until it is opened.
+  await expect(keys).toHaveCount(0);
+  await anthropic.getByRole('button', { name: 'Show the Anthropic keys' }).click();
+  await expect(keys).toHaveCount(2);
+  await expect(keys.nth(0)).toContainText('Key ending in 1111');
+  await expect(keys.nth(1)).toContainText('Key ending in 2222');
+
+  // A turn refused for credit marks the key; the console says so on its row.
+  await query(
+    `UPDATE model_provider_credential SET "spentAt" = now() WHERE "organizationId" = $1 AND "keyHint" = '1111'`,
+    [owner.organizationId],
+  );
+  await page.reload();
+  await anthropic.getByRole('button', { name: 'Show the Anthropic keys' }).click();
+  await expect(keys.nth(0)).toContainText('Key ending in 1111 · out of credit');
+  await expect(anthropic).toContainText('2 keys · 1 out of credit');
+
+  // Removing one leaves the other as the provider's only key, back on one row.
+  await keys
+    .nth(0)
+    .getByRole('button', { name: 'Remove the Anthropic key ending in 1111' })
+    .click();
+  await expect(keys).toHaveCount(0);
+  await expect(anthropic).toContainText('Key ending in 2222');
+});
+
 test('a model provider key from Settings, and a bot with no key moved onto it', async ({
   page,
 }) => {
@@ -196,7 +246,7 @@ test('a model provider key from Settings, and a bot with no key moved onto it', 
   });
   const botId = ((await created.json()) as { id: string }).id;
   await page.goto(`/bots/${botId}`);
-  await expect(page.getByRole('button', { name: 'Model' })).toContainText('GLM-5.3');
+  await expect(page.getByRole('button', { name: 'Model', exact: true })).toContainText('GLM-5.4');
   await expect
     .poll(
       async () =>
@@ -208,9 +258,10 @@ test('a model provider key from Settings, and a bot with no key moved onto it', 
     )
     .toBe('glm');
   await expect(page.getByText('Add a key')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Model' }).click();
-  await expect(page.getByRole('menuitem', { name: 'GLM' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Anthropic' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Model', exact: true }).click();
+  // The picker has a tab per provider it offers: GLM, and no Anthropic.
+  await expect(page.getByRole('tab', { name: 'GLM' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Anthropic' })).toHaveCount(0);
   await page.keyboard.press('Escape');
 
   // Remove forgets it.

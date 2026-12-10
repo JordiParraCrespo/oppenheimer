@@ -82,6 +82,19 @@
     "failed": "No se han podido cargar los dispositivos.",
     "revokeFailed": "No se ha podido cerrar la sesión en ese dispositivo."
   },
+  "timeTracking": {
+    "heading": "Registro de tiempo",
+    "idle": "Dejar de contar tras",
+    "idleHint": "Cuánto tiempo puedes pasar sin escribir, hacer clic ni desplazarte antes de que tu tiempo en una sesión deje de contar como atendido. El tiempo abierto cuenta siempre que la pestaña esté delante.",
+    "seconds_one": "{{count}} s",
+    "seconds_other": "{{count}} s",
+    "seconds_many": "{{count}} s",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "minutes_many": "{{count}} min",
+    "loadFailed": "No hemos podido cargar tu ajuste de registro de tiempo.",
+    "saveFailed": "No hemos podido guardar el tiempo de inactividad. Sigue como estaba."
+  },
   "account": {
     "heading": "Cuenta",
     "delete": "Eliminar cuenta",
@@ -89,7 +102,6 @@
   },
   "memory": {
     "title": "Memoria",
-    "description": "Lo que tus bots saben de ti. Todos los bots que crees lo leen, en cada chat.",
     "aboutTitle": "Sobre ti",
     "aboutHint": "Con tus palabras: quién eres, cómo trabajas, qué deben tener siempre presente tus bots. Tus bots lo leen y nunca lo cambian.",
     "aboutLabel": "Sobre ti",
@@ -120,27 +132,41 @@
   },
   "hosts": {
     "title": "Hosts",
-    "description": "Servidores donde se ejecutan tus sesiones. Nada del host queda expuesto a internet.",
     "add": "Añadir host",
     "empty": "Todavía no hay hosts",
     "emptyHint": "Los equipos que conectes aparecen aquí con sus sesiones en curso. Las sesiones no pueden empezar hasta que uno esté en línea.",
     "failed": "No se pudieron cargar los hosts."
   },
   "repositories": {
-    "title": "Repositorios observados",
-    "description": "Las pull requests abiertas de estos repositorios aparecen en la pestaña Observando de la cola de PR, aunque nadie haya pedido tu revisión."
+    "title": "Repositorios observados"
   },
   "modelProviders": {
     "title": "Proveedores de modelos",
-    "description": "Las claves con las que funcionan tus bots y la voz. Cada bot usa la clave de su proveedor; Groq y ElevenLabs sirven solo para la voz. Una clave se guarda cifrada y no se vuelve a mostrar. Los bots nuevos empiezan con el proveedor predeterminado.",
     "tabs": {
       "label": "Vistas de proveedores de modelos",
       "providers": "Proveedores",
-      "voice": "Voz"
+      "voice": "Voz",
+      "utility": "Títulos y resúmenes"
     },
     "unavailable": "Este servidor aún no está preparado para guardar claves de proveedores (BOTS_PROVIDER_KEY), así que los bots no pueden responder.",
     "loadFailed": "No se pudieron cargar los proveedores de modelos.",
     "keyEnding": "Clave que termina en {{hint}}",
+    "keyEndingSpent": "Clave que termina en {{hint}} · sin saldo",
+    "keys_one": "{{count}} clave",
+    "keys_other": "{{count}} claves",
+    "keys_many": "{{count}} claves",
+    "keysSpent_one": "{{count}} clave · {{spent}} sin saldo",
+    "keysSpent_other": "{{count}} claves · {{spent}} sin saldo",
+    "keysSpent_many": "{{count}} claves · {{spent}} sin saldo",
+    "keyNumber": "Clave {{number}}",
+    "keyFirst": "En uso.",
+    "keyNext": "Se usa cuando las claves de arriba se quedan sin saldo.",
+    "keySpentNote": "Sin saldo. Se vuelve a probar cuando todas lo estén.",
+    "showKeys": "Mostrar las claves de {{provider}}",
+    "hideKeys": "Ocultar las claves de {{provider}}",
+    "addKeyLabel": "Añadir otra clave de {{provider}}",
+    "removeKeyLabel": "Quitar la clave de {{provider}} que termina en {{hint}}",
+    "replaceKeyLabel": "Reemplazar la clave de {{provider}} que termina en {{hint}}",
     "noKey": "Sin clave",
     "add": "Añadir clave",
     "replace": "Reemplazar",
@@ -161,16 +187,23 @@
       "openai": "Modelos GPT, a través de la API de OpenAI.",
       "chatgpt": "Modelos GPT, con tu suscripción de ChatGPT en lugar de una clave de API.",
       "xai": "Modelos Grok, a través de la API de xAI.",
+      "gemini": "Modelos Gemini, a través de la API de Gemini, con una clave de Google AI Studio; los créditos de API mensuales de un plan Google AI Pro o Ultra la pagan.",
       "groq": "Transcripción con Whisper, rápida, a través de la API de Groq.",
-      "elevenlabs": "Transcripción y voces naturales, a través de la API de ElevenLabs."
+      "elevenlabs": "Transcripción y voces naturales, a través de la API de ElevenLabs.",
+      "google_places": "Comercios locales, sus sucursales y horarios, para los bots, a través de la API de Places de Google en tu propio proyecto de Google Cloud; Oppenheimer no hace más llamadas de las que Google da gratis cada mes."
     },
+    "placesUsageFailed": "No se pudo cargar el uso de Google Places de este mes.",
+    "placesUsage": "Este mes: {{searches}} de {{searchesFree}} búsquedas gratuitas, {{hours}} de {{hoursFree}} consultas de horarios gratuitas. Oppenheimer se detiene en las llamadas gratuitas de Google; cualquier otro uso de esta clave o de su cuenta de facturación también cuenta. Vuelven el {{resetsOn}}.",
     "dialog": {
       "title": "Clave de {{provider}}",
       "description": "Pega la clave de la API. Sustituye a la guardada y los bots de {{provider}} la usan desde su siguiente mensaje.",
       "label": "Clave de la API",
       "save": "Guardar clave",
       "saving": "Guardando…",
-      "failed": "No se pudo guardar la clave."
+      "failed": "No se pudo guardar la clave.",
+      "addTitle": "Otra clave de {{provider}}",
+      "addDescription": "Pega otra clave de API. Los bots de {{provider}} pasan a ella cuando las claves anteriores se quedan sin saldo.",
+      "replaceDescription": "Pega la clave de API que reemplaza la que termina en {{hint}}. Los bots de {{provider}} la usan desde su próximo mensaje."
     },
     "signedIn": "Sesión iniciada · {{hint}}",
     "notConnected": "Sin conectar",
@@ -231,11 +264,22 @@
         "save": "Usar esta voz",
         "saving": "Guardando…"
       }
+    },
+    "utility": {
+      "description": "El modelo que pone nombre a tus sesiones a partir de sus primeros mensajes y escribe el resumen de cada pull request en la revisión. Automático usa el modelo de este servidor. Uno de tus propios proveedores funciona con tu clave, así que tus mensajes y tu código solo van a ese proveedor. Desactivado no envía nada: las sesiones se nombran con las palabras de su mensaje y un pull request muestra su descripción.",
+      "title": "Títulos y resúmenes",
+      "meta": "Pone nombre a una sesión a partir de lo que escribiste y resume un pull request a partir de su título, su descripción y sus cambios.",
+      "providerLabel": "Proveedor de títulos y resúmenes",
+      "modelLabel": "Modelo de títulos y resúmenes",
+      "automatic": "Automático: el modelo de este servidor",
+      "automaticNone": "Automático: este servidor no tiene",
+      "off": "Desactivado: no enviar nada",
+      "saveFailed": "No se pudo guardar con qué se hacen los títulos y resúmenes.",
+      "loadFailed": "No se pudo cargar con qué se hacen los títulos y resúmenes."
     }
   },
   "cloudAgents": {
     "title": "Agentes en la nube",
-    "description": "Ejecuta una sesión en la nube de un proveedor, con tu propia clave: elígela en Nube, donde se ejecuta una sesión nueva. Se cobra en tu plan con el proveedor.",
     "unavailable": "Este servidor no puede guardar claves de agentes en la nube. Pide a quien lo administra que configure CLOUD_AGENTS_KEY.",
     "loadFailed": "No se pudieron cargar tus proveedores de agentes en la nube.",
     "providers": {
@@ -260,7 +304,6 @@
   },
   "mail": {
     "title": "Correo",
-    "description": "Conecta tus propias cuentas de Gmail para que tus bots puedan buscar y leer tu correo, escribir borradores, y enviar o programar correo cuando lo apruebes. Solo las usan tus bots, y solo para ti.",
     "unavailable": "Este servidor no puede conectar Gmail. Pide a quien lo administra que configure el cliente de Google y MAIL_TOKEN_KEY.",
     "loadFailed": "No se pudieron cargar tus cuentas de Gmail.",
     "emptyTitle": "Ninguna cuenta de Gmail conectada",
@@ -302,7 +345,6 @@
   },
   "whatsapp": {
     "title": "WhatsApp",
-    "description": "Vincula un número tuyo como dispositivo vinculado de WhatsApp en uno de tus hosts, como se vincula WhatsApp Web. Tus bots podrán leer sus chats y enviar mensajes en tu nombre, preguntándote antes. Las claves del dispositivo se quedan en tu host.",
     "risk": "Usa un número de repuesto. WhatsApp no permite clientes no oficiales y puede bloquear un número que los use.",
     "loadFailed": "No se pudieron cargar tus números de WhatsApp.",
     "emptyTitle": "Ningún número de WhatsApp vinculado",
@@ -360,6 +402,9 @@
       "failed": "No se ha guardado. Inténtalo de nuevo."
     },
     "owner": {
+      "moved": "WhatsApp dice que {{number}} pasó a un teléfono nuevo. Hasta que confirmes que sigues siendo tú, sus mensajes no se responden y no se le envía nada.",
+      "itsMe": "Soy yo",
+      "trustFailed": "No se pudo confirmar que eres tú. Inténtalo de nuevo.",
       "title": "Tu número",
       "none": "Solo se responde a tu propio número. Este número le envía un código, y tú lo introduces aquí.",
       "codeSent": "Hemos enviado un código a {{number}} desde este número. Introdúcelo aquí. Vale hasta las {{time}}.",
@@ -386,7 +431,6 @@
       "manage": "Gestionar chats",
       "manageLabel": "Gestionar los chats de {{label}}",
       "pageTitle": "Número de WhatsApp",
-      "pageDescription": "Quién responde en este número: su bot por defecto, y cada grupo y persona que conoce.",
       "goneTitle": "Este número ya no está vinculado.",
       "back": "Volver a WhatsApp",
       "ownerFirst": "Confirma primero tu propio número. Después podrás elegir quién responde a cada grupo y persona aquí.",
@@ -412,6 +456,10 @@
       "group": "Grupo",
       "person": "Persona",
       "you": "Tú",
+      "health": {
+        "unanswered": "Sin respuesta",
+        "stopped": "Pidió que paremos"
+      },
       "noMessages": "Aún sin mensajes",
       "justNow": "Ahora mismo",
       "answerLabel": "Quién responde a {{chat}}",
@@ -438,7 +486,6 @@
   },
   "telegram": {
     "title": "Telegram",
-    "description": "Conecta un bot de Telegram que hayas creado con @BotFather, gestionado por el runner de uno de tus hosts. Tus bots podrán leer los chats que la gente tenga con él y responderlos, preguntándote antes. El token del bot se queda en tu host.",
     "privacy": "En los grupos, Telegram solo muestra a un bot los comandos, las menciones y las respuestas a él. Para que tus bots lean grupos enteros, envía /setprivacy a @BotFather y desactiva el modo privacidad de ese bot.",
     "loadFailed": "No se han podido cargar tus bots de Telegram.",
     "emptyTitle": "Ningún bot de Telegram conectado",
@@ -513,9 +560,17 @@
   },
   "agents": {
     "title": "Agentes",
+    "tabs": {
+      "label": "Vistas de agentes",
+      "new-session": "Nueva sesión",
+      "claude-code": "Claude Code"
+    },
     "hint": "Qué agentes ofrece Nueva sesión en este dispositivo. Una sesión que ya usa uno que ocultes lo conserva.",
     "show": "Mostrar {{agent}} en Nueva sesión",
-    "lastShown": "Nueva sesión necesita al menos un agente que ofrecer."
+    "lastShown": "Nueva sesión necesita al menos un agente que ofrecer.",
+    "remoteControl": "Mostrar las sesiones en la app de Claude",
+    "remoteControlHint": "Tus hosts inician las sesiones de Claude Code con Remote Control, así que también se abren en la app de Claude y en claude.ai/code. Una sesión lo toma en su próximo inicio o reinicio. Necesita Claude Code con sesión iniciada en claude.ai en el host.",
+    "remoteControlFailed": "No se ha podido cambiar Mostrar las sesiones en la app de Claude."
   },
   "about": {
     "title": "Acerca de",

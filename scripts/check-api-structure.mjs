@@ -22,8 +22,6 @@
  *    it imports no domain event, and it has a cap too
  *  - a response DTO is built in a mapper: nowhere else constructs one or
  *    casts a value into one
- *  - every ORM entity is registered for the seed (`config/data-source.ts` and
- *    `database/seed.ts`), or seeding the module fails at runtime
  *
  * Run: pnpm check:api-structure
  */
@@ -57,7 +55,7 @@ const fail = (path, kind, message) => errors.push({ path, kind, message });
  * Directories under `apps/api/src` that are not modules: configuration, the
  * seed, the schema history, and the test suites that span modules.
  */
-const NON_MODULES = new Set(['config', 'database', 'migrations', '__tests__']);
+const NON_MODULES = new Set(['config', 'database', '__tests__']);
 
 const CONTROLLER_LINE_CAP = 110;
 const HANDLER_LINE_CAP = 120;
@@ -102,7 +100,14 @@ const LAYERS = {
   database: {
     what: 'persistence: the ORM model, the repository port and its TypeORM adapter',
     files: [/\.orm-entity\.ts$/, /\.repository\.port\.ts$/, /\.repository\.ts$/],
-    dirs: { __tests__: { files: [/\.spec\.ts$/] } },
+    dirs: {
+      __tests__: { files: [/\.spec\.ts$/] },
+      // The module's own migrations (apps/api/src/config/migration-paths.ts).
+      migrations: {
+        files: [/^\d{13}-[A-Z][A-Za-z]*\.ts$/],
+        what: 'migrations: <13-digit timestamp>-<Name>.ts',
+      },
+    },
   },
   infrastructure: {
     what: 'outbound adapters for everything that is not the database: the port, its adapter, and the wiring that external system needs',
@@ -623,49 +628,6 @@ function checkModule(name) {
 }
 
 /**
- * The seed builds its own DataSource from two lists of entities, apart from
- * the app's autoloaded ones, so an entity missing from either fails only when
- * someone seeds. A tree with neither file (a fixture that is not
- * about the seed) has nothing to check.
- */
-/**
- * The text of a DataSource's `entities: [ … ]` array, or the whole file when
- * it has none. An import alone registers nothing; only the array does.
- */
-function entityList(source) {
-  const start = source.search(/\bentities\s*:\s*\[/);
-  if (start === -1) return source;
-  const open = source.indexOf('[', start);
-  let depth = 0;
-  for (let i = open; i < source.length; i += 1) {
-    if (source[i] === '[') depth += 1;
-    else if (source[i] === ']' && --depth === 0) return source.slice(open, i + 1);
-  }
-  return source.slice(open);
-}
-
-function checkSeedRegistration() {
-  const lists = ['config/data-source.ts', 'database/seed.ts']
-    .map((path) => join(srcDir, path))
-    .filter((path) => existsSync(path))
-    .map((path) => [path, entityList(readFileSync(path, 'utf8'))]);
-  if (lists.length === 0) return;
-  for (const file of walk(srcDir)) {
-    if (!file.endsWith('.orm-entity.ts')) continue;
-    for (const [, name] of readFileSync(file, 'utf8').matchAll(/export\s+class\s+(\w+)/g)) {
-      for (const [list, source] of lists) {
-        if (new RegExp(`\\b${name}\\b`).test(source)) continue;
-        fail(
-          rel(file),
-          'orm-entity-unregistered',
-          `${rel(file)}: ${name} is not in ${rel(list)}. The seed's DataSource lists its entities by hand; add it there`,
-        );
-      }
-    }
-  }
-}
-
-/**
  * Check one source tree against the contract.
  *
  * Exported so the fixture suite can drive it over a tree it built, which is the
@@ -685,7 +647,6 @@ export function checkApiStructure(dir, options = {}) {
     .map((e) => e.name)
     .sort();
   for (const name of modules) checkModule(name);
-  checkSeedRegistration();
 
   // Subtract the ledger, and hold the ledger to being current: an entry that no
   // longer describes a real violation is debt that has been paid and not

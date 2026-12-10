@@ -201,22 +201,42 @@ export const listTasksQuerySchema = z.object({
 
 export type ListTasksQueryDto = z.infer<typeof listTasksQuerySchema>;
 
+/**
+ * A milestone runs from `startDate` to `targetDate`, its end. Either may be
+ * empty; when both are set the start is on or before the end.
+ */
+function milestoneDatesInOrder(value: { startDate?: string | null; targetDate?: string | null }) {
+  return !value.startDate || !value.targetDate || value.startDate <= value.targetDate;
+}
+
 /** `POST /milestones`. A milestone always has a project: it is what the project is aiming for. */
-export const createMilestoneSchema = z.object({
-  name: milestoneNameSchema,
-  projectId: z.string().uuid(),
-  targetDate: calendarDateSchema.nullable().optional(),
-});
+export const createMilestoneSchema = z
+  .object({
+    name: milestoneNameSchema,
+    projectId: z.string().uuid(),
+    startDate: calendarDateSchema.nullable().optional(),
+    targetDate: calendarDateSchema.nullable().optional(),
+  })
+  .refine(milestoneDatesInOrder, {
+    path: ['targetDate'],
+    params: { i18nKey: 'validation.endBeforeStart' },
+  });
 
 export type CreateMilestoneDto = z.infer<typeof createMilestoneSchema>;
 
 /** `PATCH /milestones/{id}`. Moving a milestone to another project moves its tasks with it. */
-export const updateMilestoneSchema = z.object({
-  name: milestoneNameSchema.optional(),
-  projectId: z.string().uuid().optional(),
-  targetDate: calendarDateSchema.nullable().optional(),
-  expectedVersion: expectedVersionSchema.optional(),
-});
+export const updateMilestoneSchema = z
+  .object({
+    name: milestoneNameSchema.optional(),
+    projectId: z.string().uuid().optional(),
+    startDate: calendarDateSchema.nullable().optional(),
+    targetDate: calendarDateSchema.nullable().optional(),
+    expectedVersion: expectedVersionSchema.optional(),
+  })
+  .refine(milestoneDatesInOrder, {
+    path: ['targetDate'],
+    params: { i18nKey: 'validation.endBeforeStart' },
+  });
 
 export type UpdateMilestoneDto = z.infer<typeof updateMilestoneSchema>;
 
@@ -227,12 +247,8 @@ export const listMilestonesQuerySchema = z.object({
 
 export type ListMilestonesQueryDto = z.infer<typeof listMilestonesQuerySchema>;
 
-/**
- * What Plan's event log records, and nothing else. A reorder
- * within a column and edits to a title, notes or a milestone's description
- * write nothing; a new kind needs a reader first.
- */
-export const PLAN_TASK_EVENT_KINDS = [
+/** The task events that change the task itself: all of them but `focused`, a move of its TODO day. */
+export const PLAN_TASK_CHANGE_KINDS = [
   'created',
   'deleted',
   'completed',
@@ -244,6 +260,12 @@ export const PLAN_TASK_EVENT_KINDS = [
   'unblocked',
   'session_linked',
 ] as const;
+/**
+ * What Plan's event log records, and nothing else. A reorder
+ * within a column and edits to a title, notes or a milestone's description
+ * write nothing; a new kind needs a reader first.
+ */
+export const PLAN_TASK_EVENT_KINDS = [...PLAN_TASK_CHANGE_KINDS, 'focused'] as const;
 export const PLAN_MILESTONE_EVENT_KINDS = [
   'milestone_created',
   'milestone_deleted',
@@ -254,3 +276,15 @@ export const PLAN_MILESTONE_EVENT_KINDS = [
 export type PlanTaskEventKind = (typeof PLAN_TASK_EVENT_KINDS)[number];
 export type PlanMilestoneEventKind = (typeof PLAN_MILESTONE_EVENT_KINDS)[number];
 export type PlanEventKind = PlanTaskEventKind | PlanMilestoneEventKind;
+
+/**
+ * A `focused` change: the task's TODO day and whether it is off To do, before
+ * and after. Written whenever either moves, so the To do list of a past day can
+ * be rebuilt.
+ */
+export interface PlanFocusedPayload {
+  from: string | null;
+  to: string | null;
+  wasOffTodo: boolean;
+  offTodo: boolean;
+}

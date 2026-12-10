@@ -42,12 +42,10 @@ export const FIELD_BOUNDS = {
 export const PRINTABLE_PATTERN = /^[^\p{Cc}]+$/u;
 
 /**
- * A control-plane row is a UUID we minted; GitHub's own ids are numbers it
- * minted. A connect-then-create flow touches both within a minute, so they are
- * never both called `installationId`.
+ * `github_installation.id` — our row, a UUID we minted; GitHub's own ids are
+ * numbers it minted. A connect-then-create flow touches both within a minute,
+ * so they are never both called `installationId`.
  */
-
-/** `github_installation.id` — our row. */
 export const installationIdSchema = z.string().uuid();
 
 /** GitHub's installation id, as it arrives on the App redirect. */

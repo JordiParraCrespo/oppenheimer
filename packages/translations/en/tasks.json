@@ -1,12 +1,12 @@
 {
-  "backToTask": "Back to task",
   "nav": {
     "label": "Plan",
     "tasks": "Tasks",
     "calendar": "Calendar",
     "milestones": "Milestones",
     "projects": "Projects",
-    "todo": "TODO"
+    "todo": "TODO",
+    "artifacts": "Artifacts"
   },
   "sidebar": {
     "unassigned": "Unassigned"
@@ -67,7 +67,7 @@
     "label": "Milestones",
     "title": "Milestones",
     "new": "New milestone",
-    "empty": "Milestones split a project into stages with a target date. Progress is the share of their tasks that are done.",
+    "empty": "Milestones split a project into stages that run from a start to an end date. Progress is the share of their tasks that are done.",
     "noTarget": "No target",
     "progress": "{{done}} / {{total}} tasks",
     "edit": "Edit {{name}}",
@@ -85,7 +85,8 @@
     "editTitle": "Edit milestone",
     "name": "Milestone",
     "namePlaceholder": "What are you aiming for?",
-    "target": "Target",
+    "start": "Start",
+    "target": "End",
     "add": "Add milestone",
     "delete": "Delete milestone",
     "deleteTitle": "Delete “{{name}}”?",
@@ -108,6 +109,11 @@
     "milestone": "Milestone",
     "none": "None",
     "due": "Due",
+    "workedBy": "Worked by",
+    "openChat": "Open chat",
+    "openChatWith": "Open chat with {{name}}",
+    "workedByFailed": "Couldn’t load who is working on this task.",
+    "startedBy": "Started by {{name}}",
     "sessions": "Sessions",
     "startSession": "Start session",
     "linkExisting": "Link existing",
@@ -140,8 +146,8 @@
     "prompt": "Prompt",
     "repository": "Repository",
     "repositoryPlaceholder": "Pick a repository",
-    "noRepository": "No repository",
-    "noRepositoryDesc": "Opens in the host’s home folder",
+    "noRepository": "Folder on host",
+    "noRepositoryDesc": "Open an existing directory as it is · nothing is cloned",
     "repositorySearch": "Search repositories",
     "noRepositories": "No repositories. Give the GitHub app access to one.",
     "repositoriesLoading": "Loading the workspace’s repositories…",
@@ -163,13 +169,8 @@
     "cloudAccountUnknown": "{{host}} hasn’t said which claude.ai account its Claude Code is signed in to.",
     "accountUnknown": "Account not reported yet",
     "cannotStartCloud": "This runner can’t start it",
-    "host": "Host",
     "hostPlaceholder": "Pick a host",
-    "hostSearch": "Search hosts",
     "noHosts": "No hosts yet. Add one in Settings → Hosts.",
-    "agent": "Agent and model",
-    "agentSearch": "Search models",
-    "agentEmpty": "No model matches “{{query}}”.",
     "offlineShort": "Offline",
     "offline": "{{host}} is offline. The session waits as Queued and starts when its runner reconnects.",
     "offlineSince": "{{host}} has been offline since {{when}}. The session waits as Queued and starts when its runner reconnects.",
@@ -226,7 +227,6 @@
       "searchStatuses": "Search statuses"
     },
     "reorder": "Reorder {{title}}",
-    "withAgents": "With agents",
     "mark": {
       "waiting": "waiting on you",
       "failed": "failed",

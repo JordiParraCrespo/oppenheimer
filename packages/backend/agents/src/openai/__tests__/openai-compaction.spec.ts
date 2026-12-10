@@ -22,12 +22,13 @@ function result(id: string, text = 'ok'): CompactableItem {
 }
 
 describe('compactionThreshold', () => {
-  // What breaks this: a turn on a large-window model compacting only near
-  // its whole window, so every call of a long turn carries up to a million tokens.
-  it('takes 70% of the model window, capped at the bot window', () => {
-    expect(compactionThreshold(1_000_000)).toBe(89_600);
-    expect(compactionThreshold(null)).toBe(89_600);
-    expect(compactionThreshold(100_000)).toBe(70_000);
+  // What breaks this: a turn on a 1M model folding at 9% of its window
+  // (losing detail on every long turn), or one running every call near a
+  // million tokens, or one on an unknown model running past a small window.
+  it('takes 70% of the model window, up to 400,000, and 70% of the smallest window when unknown', () => {
+    expect(compactionThreshold(1_000_000)).toBe(400_000);
+    expect(compactionThreshold(500_000)).toBe(350_000);
+    expect(compactionThreshold(null)).toBe(140_000);
   });
 });
 

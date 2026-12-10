@@ -25,6 +25,7 @@ import {
   FieldRow,
 } from '@oppenheimer/design-system-web/field';
 import { IconButton } from '@oppenheimer/design-system-web/icon-button';
+import { KeepsakeCard, KeepsakeCardGrid } from '@oppenheimer/design-system-web/keepsake-card';
 import { Input } from '@oppenheimer/design-system-web/input';
 import { Kbd } from '@oppenheimer/design-system-web/kbd';
 import { Link } from '@oppenheimer/design-system-web/link';
@@ -42,6 +43,8 @@ import {
   ArrowUpIcon,
   CheckIcon,
   CopyIcon,
+  HeartIcon,
+  MessageCircleIcon,
   MicIcon,
   PaperclipIcon,
   PlusIcon,
@@ -55,9 +58,10 @@ import {
   DropZoneTerminalDemo,
   TerminalHostLinkDemo,
 } from '../components/host-link-demos';
-import { AgendaCalendarDemo, DatePickerDemo, MonthCalendarDemo, TodoListDemo } from '../components/calendar-demos';
+import { AgendaCalendarDemo, CalendarRailDemo, DatePickerDemo, MonthCalendarDemo, TodoListDemo } from '../components/calendar-demos';
 import { DiffDemo } from '../components/diff-demos';
 import { ProjectCardsDemo } from '../components/project-demos';
+import { ArtifactCardsDemo } from '../components/artifact-demos';
 import { ChatSection } from '../components/chat-demos';
 import { EmployeesSection } from '../components/employee-demos';
 import { InboxSpec } from '../components/inbox-demos';
@@ -70,6 +74,8 @@ import {
 } from '../components/plan-stats-demos';
 import { ShareSection } from '../components/share-demos';
 import { NumberStepperDemo, PillGroupDemo, SwitchDemo } from '../components/control-demos';
+import { FigureTableDemo } from '../components/figure-table-demos';
+import { KpiTileDemo } from '../components/kpi-tile-demos';
 import { PullRequestAnalyticsDemo } from '../components/pr-analytics-demos';
 import { PullRequestDescriptionDemo, PullRequestQueueDemo } from '../components/pull-request-demos';
 import { DragPrimitivesDemo } from '../components/drag-demos';
@@ -199,7 +205,7 @@ export default function Page() {
         id="radius"
         title="Radii"
         meta="rounded-xs · sm · md · lg · xl · pill"
-        desc="Six radii and no others. The rule reads: type into a 10, press a pill, read inside an 18. If a value is not in this list, it is wrong."
+        desc="Six radii and no others. The rule reads: type into a 10, press a pill, read inside a 12. If a value is not in this list, it is wrong."
       >
         <Radii />
       </Spec>
@@ -570,7 +576,7 @@ export default function Page() {
         id="cards"
         title="Card"
         meta="card.tsx"
-        desc="The content container: 18px radius, a subtle hairline, the lit surface on the canvas, no shadow. Header, content and footer carry the 24px padding; padded puts it on the card for a single block."
+        desc="The content container: 12px radius, a subtle hairline, the lit surface on the canvas, no shadow. Header, content and footer carry the 24px padding; padded puts it on the card for a single block."
         code={`<Card><CardHeader><CardTitle>…</CardTitle><CardDescription>…</CardDescription></CardHeader><CardContent>…</CardContent></Card>`}
       >
         <Card className="w-full max-w-90">
@@ -915,7 +921,7 @@ export default function Page() {
         id="textarea"
         title="Textarea"
         meta="textarea.tsx"
-        desc="The multi-line field at the 10px radius, sized to its content from 88px. The code variant is a file edited in place (a bot's SOUL.md and INSTRUCTIONS.md): mono at 13px, the 18px reading radius, at least 320px tall."
+        desc="The multi-line field at the 10px radius, sized to its content from 88px. The code variant is a file edited in place (a bot's SOUL.md and INSTRUCTIONS.md): mono at 13px, the 12px reading radius, at least 320px tall."
         code={`<Textarea placeholder="Session name" />
 <Textarea variant="code" aria-label="INSTRUCTIONS.md" defaultValue={file} />`}
       >
@@ -958,11 +964,11 @@ export default function Page() {
         id="composer"
         title="Composer"
         meta="composer.tsx"
-        desc="The prompt box: an 18px field with a growing textarea, then the foot row, which reads left to right as scope of action, then engine. Bottom left is what the run may touch: attachments and the permission level. Bottom right is who drives it and how hard it thinks: the agent and model, the effort, then mic and the round primary send. Enter submits, Shift+Enter breaks a line; while busy the send button becomes stop. On New session the composer is tabbed: the scope chips sit in a grey band fused to the top of the field, each a borderless ChipSelectTrigger in its tab variant, so host, repositories and branch read as one sentence over the box, which grows to 128px at 15px. New session itself now opens on ComposerPill: one 28px-radius box, Add files at the start of a line that grows, the mic and send at its end, and under it a ComposerChoices row — where it runs and what it may touch on the left, the agent and effort pushed right."
+        desc="The prompt box: a 12px-radius field with a growing textarea, then the foot row, which reads left to right as scope of action, then engine. Bottom left is what the run may touch: attachments and the permission level. Bottom right is who drives it and how hard it thinks: the agent and model, the effort, then mic and the round primary send. Enter submits, Shift+Enter breaks a line; while busy the send button becomes stop. On New session the composer is tabbed: the scope chips sit in a grey band fused to the top of the field, each a borderless ChipSelectTrigger in its tab variant, so host, repositories and branch read as one sentence over the box, which grows to 128px at 15px. New session itself now opens on ComposerPill: one 16px-radius box, Add files at the start of a line that grows, the mic and send at its end, and under it a ComposerChoices row — where it runs and what it may touch on the left, the agent and effort pushed right."
         code={`<Composer value={v} onValueChange={setV} onSubmit={start} onAttach={pick}
   scope={<><ChipSelect variant="tab" … /><RepositorySelect variant="tab" … /></>}
   tools={<PermissionMenu options={levels} value={level} onValueChange={setLevel} />}
-  engine={<><AgentModelSelect agents={harnesses} value={engine} onValueChange={setEngine} /><EffortPicker stops={levels} value={effort} onValueChange={setEffort} /></>} />`}
+  engine={<AgentModelSelect agents={harnesses} value={engine} onValueChange={setEngine} effort={{ stops: levels, value: effort, onValueChange: setEffort }} />} />`}
       >
         <ComposerDemo />
         <ComposerDemo full />
@@ -1034,7 +1040,7 @@ export default function Page() {
         desc="What the agent may do on the host without asking: a muted tool button and three two-line options with their glyphs. Full access is the one level that can change a machine unattended, so it is the only one allowed the warning tone, on the button and on its row."
         code={`<PermissionMenu options={levels} value={level} onValueChange={setLevel} />`}
       >
-        <Swatch label="approve for me">
+        <Swatch label="auto">
           <PermissionDemo />
         </Swatch>
         <Swatch label="full access">
@@ -1082,7 +1088,7 @@ export default function Page() {
         id="dialog"
         title="Dialog"
         meta="dialog.tsx"
-        desc="The one modal surface: 440px by default, 28px radius, the modal shadow, a blurred scrim, a 4px rise. The console's forms are dialogs over it: New project and Project settings at 540px, Add a host at 520px, the automation editor at 640px. Add a host opens from the composer's host chip: one sentence, the agent prompt in a card with Copy prompt and its text behind a fold, the token line with Install manually instead across from it, and Connection rows that resolve in place. Destructive copy states the cost and the button says exactly what it does."
+        desc="The one modal surface: 440px by default, 16px radius, the modal shadow, a blurred scrim, a 4px rise. The console's forms are dialogs over it: New project and Project settings at 540px, Add a host at 520px, the automation editor at 640px. Add a host opens from the composer's host chip: one sentence, the agent prompt in a card with Copy prompt and its text behind a fold, the token line with Install manually instead across from it, and Connection rows that resolve in place. Destructive copy states the cost and the button says exactly what it does."
         code={`<Dialog><DialogTrigger render={<Button />}>Add a host…</DialogTrigger><DialogContent><DialogHeader><DialogTitle>Add a host</DialogTitle>…`}
       >
         <AddHostDialogDemo />
@@ -1093,7 +1099,7 @@ export default function Page() {
         id="dropdown"
         title="DropdownMenu"
         meta="dropdown-menu.tsx"
-        desc="The popover tier: 14px radius, 14px rows, submenus for the filter facets. The console's menus share every part: filters with values; the account menu with its e-mail header, Appearance and Language as pane rows that slide the same menu to their options behind a back row, and a destructive Log out; the permission menu with icon rows and a warning tone."
+        desc="The popover tier: 10px radius, 14px rows, submenus for the filter facets. The console's menus share every part: filters with values; the account menu with its e-mail header, Appearance and Language as pane rows that slide the same menu to their options behind a back row, and a destructive Log out; the permission menu with icon rows and a warning tone."
         code={`<DropdownMenuPaneItem value="Match system" onClick={() => setPane('theme')}><MoonIcon /> Appearance</DropdownMenuPaneItem>
 <DropdownMenuBack onClick={() => setPane('root')}>Appearance</DropdownMenuBack>`}
       >
@@ -1366,7 +1372,7 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
         id="taskboard"
         title="TaskBoard · MilestoneCard"
         meta="task-board.tsx · milestone-card.tsx · page-header.tsx"
-        desc="Plan's tasks by status, on the drag layer. A column is a SortableGroup with its head (the status on StatusDot, the count in mono, a + to add) over an 18px tray on the hover wash that tints toward the selected wash while a card would land in it; its foot is Add task or the composer. A card has a round Checkbox (green when done, the title struck), the title, two lines of notes, the project and milestone, the due date in mono (red when overdue, full ink when due within a day), the linked session as a chip that opens it, and Start session on hover. A selected card (⌘/Ctrl- or Shift-clicked, to act on with others) takes the selected wash and a ring, and TaskSelectionBar floats at the viewport's foot with how many and what they can do together. The board is one row of however many columns it is given, as wide as its parent. A task's status reads on the run-state dots (TASK_STATUS_STATE: Not started idle, In progress running, In review pending, Done completed). Milestones sit above the board: a 4px bar of the share done, full ink and green at 100%, and the milestone's name is a toggle that narrows the board, its menu beside it. The page opens on PageHeaderRow at its display size. Drag cards within and across columns, check one off, add one, pick a milestone."
+        desc="Plan's tasks by status, on the drag layer. A column is a SortableGroup with its head (the status on StatusDot, the count in mono, a + to add) over a 12px tray on the hover wash that tints toward the selected wash while a card would land in it; its foot is Add task or the composer. A card has a round Checkbox (green when done, the title struck), the title, two lines of notes, the project and milestone, the due date in mono (red when overdue, full ink when due within a day), the linked session as a chip that opens it, and Start session on hover. A selected card (⌘/Ctrl- or Shift-clicked, to act on with others) takes the selected wash and a ring, and TaskSelectionBar floats at the viewport's foot with how many and what they can do together. The board is one row of however many columns it is given, as wide as its parent. A task's status reads on the run-state dots (TASK_STATUS_STATE: Not started idle, In progress running, In review pending, Done completed). Milestones sit above the board: a 4px bar of the share done, full ink and green at 100%, and the milestone's name is a toggle that narrows the board, its menu beside it. The page opens on PageHeaderRow at its display size. Drag cards within and across columns, check one off, add one, pick a milestone."
         code={`<DragProvider {...useSortableGroups(groups, setGroups, save)} overlay={(a) => <TaskCard title={titleOf(a.id)} />}>
   <TaskBoard>
     <TaskColumn id="todo" status="todo" label="Not started" count={4} items={groups.todo} onAdd={add} foot={<TaskColumnAdd onClick={add}>Add task</TaskColumnAdd>}>
@@ -1407,13 +1413,24 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
         id="agenda"
         title="AgendaCalendar"
         meta="agenda-calendar.tsx"
-        desc="Plan's Day and Week: a column per day headed by its weekday and number (today filled, the head opens that day), an All day row, then 07:00 to 22:00 ruled every hour. A timed entry is a block from its time to its end; entries that overlap share the column side by side. A busy event sits on the control wash, a task on the card with a border and its check, an automation run and a free event on the card, muted; a done task fades and is struck. Today's column carries a line at now. Drag an event or a task onto another half hour or into All day: each half hour is a target whose id is <date>T<HH:MM>, the All day cell the bare date, and agendaSlot reads one back. Clicking an empty half hour is onAddSlot."
+        desc="Plan's Day and Week: a column per day headed by its weekday and number (today in the primary blue, the head opens that day; Saturday and Sunday on a quieter ground), an All day row, then 07:00 to 22:00 ruled every hour. A timed entry is a block from its time to its end; entries that overlap share the column side by side. A busy event sits on the control wash, a task on the card with a border and its check, an automation run and a free event on the card, muted; a done task fades and is struck. Today's column carries a blue line at now, and what has ended fades. A block tall enough reads its title over its times. Drag an event or a task onto another half hour or into All day: each half hour is a target whose id is <date>T<HH:MM>, the All day cell the bare date, and agendaSlot reads one back. Clicking an empty half hour is onAddSlot."
         code={`<DragProvider overlay={(a) => <CalendarEntry entry={byId(a.id)} lifted />} onDragEnd={({ active, over }) => over && move(active.id, agendaSlot(over.id))}>
   <AgendaCalendar days={week} entries={entries} today={today} now="11:20" onOpenEntry={open} onOpenDay={openDay} onAddSlot={add} />
 </DragProvider>`}
         bare
       >
         <AgendaCalendarDemo />
+      </Spec>
+
+      <Spec
+        id="calendarrail"
+        title="CalendarMiniMonth · CalendarUpNext"
+        meta="calendar-rail.tsx"
+        desc="The calendar's right rail, beside Day and Week. CalendarMiniMonth is the month with previous and next: today filled blue as the week's head marks it, the days the page shows on a band, a dot under each day with something on it; a day opens it. CalendarUpNext is the next few things, a card each with a bar of its colour, the title, when and where it comes from; with nothing ahead it says so in one quiet line."
+        code={`<CalendarMiniMonth year={2026} month={9} today={today} shown={{ from, to }} marked={days} onMonthChange={setMonth} onPickDay={open} />
+<CalendarUpNext entries={next} onOpen={openEntry} />`}
+      >
+        <CalendarRailDemo />
       </Spec>
 
       <Spec
@@ -1461,6 +1478,19 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
         bare
       >
         <ProjectCardsDemo />
+      </Spec>
+
+      <Spec
+        id="artifactcards"
+        title="ArtifactCard"
+        meta="artifact-card.tsx"
+        desc="Artifacts' gallery: the pages a bot published. Each card is a flat cover with the page's kind (a code glyph for an HTML page, a document for Markdown), never a preview, since a bot's page runs only in its sandboxed viewer; under it the title over two lines at most and a meta line naming the bot and the page's age, with Shared when it has a public link. The whole card opens the page; it renders a button and takes render for a link. Cards fill rows at 240px or more, and ArtifactCardSkeleton holds a card's place while they load."
+        code={`<ArtifactCardGrid>
+  <ArtifactCard kind="html" title="Signups this week" meta="Ledger · 2h" render={<Link to="/artifacts/$artifactId" params={{ artifactId }} />} />
+</ArtifactCardGrid>`}
+        bare
+      >
+        <ArtifactCardsDemo />
       </Spec>
 
       <Spec
@@ -1563,7 +1593,7 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
         id="pranalytics"
         title="Charts"
         meta="charts.tsx"
-        desc="The review analytics, in HTML and SVG on the chart tokens: blue, teal and violet, validated as a categorical order for colour-blind separation in both themes. ChartHero is a series' headline figure at 40px mono with its StatDelta. BarChart groups a day's columns (16px at most, 3px apart), labels the days in mono with the month under its first day, and on hover lifts the day, fades the rest and reads its values out above. LineChart draws two series with a crosshair, a dot per series and ticks on the right. RingChart shows shares of a whole with rounded, gapped arcs and the total inside; ChartRow is its legend row. BarList ranks reasons on a share bar with the previous value. Values sit in text ink, never the series colour, and every multi-series chart has a ChartLegend."
+        desc="The review analytics, in HTML and SVG on the chart tokens: blue, teal and violet, validated as a categorical order for colour-blind separation in both themes. ChartHero is a series' headline figure at 40px mono with its StatDelta. BarChart groups a day's columns (16px at most, 3px apart), labels the days in mono with the month under its first day, and on hover lifts the day, fades the rest and reads its values out above. LineChart draws two series with a crosshair, a dot per series and ticks on the right. RingChart shows shares of a whole with rounded, gapped arcs and the total inside; ChartRow is its legend row. BarList ranks reasons on a share bar with the previous value. ActivityGrid draws a year of days as dots, a column per week, shaded in four steps of the first tone by where each day falls among the active days, and opens on the newest weeks on a narrow screen. WeekBars fills one rounded bar per week to its share of the busiest. HourDial lays the 24 hours on an arc from midnight to 11 PM, each dot sized by its value, with the busiest hour in the middle; pointing at a dot reads its hour and value there instead. Values sit in text ink, never the series colour, and every multi-series chart has a ChartLegend."
         code={`<BarChart series={[{ key: 'created', label: 'Created', tone: 'chart-1' }, { key: 'merged', label: 'Merged', tone: 'chart-2' }]} data={days} aria-label="Pull requests per day" />
 <LineChart series={series} points={weeks} ticks={[0, 1, 2, 3, 4]} format={(h) => \`\${h}h\`} aria-label="Median wait" />
 <RingChart label="Merged" value={214} segments={[{ key: 'quick', label: 'Quick', value: 118, tone: 'chart-1' }, …]} />`}
@@ -1572,14 +1602,51 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
         <PullRequestAnalyticsDemo />
       </Spec>
 
+      <Spec
+        id="kpitiles"
+        title="KpiTile · Sparkline"
+        meta="kpi-tile.tsx · charts.tsx"
+        desc="Analytics' headline figures, a tile each, two a row on a phone and four on a wide screen. The head is a 16px icon and the label in the tile's accent, one chart tone per family of figure (time, spend, activity, outcomes, the plan's limits), drawn in the tone's ink so it reads in light and dark. Under it the figure in mono with a short muted unit, and on its right a Sparkline of its values over the range: a thin monotone line over a wash of the tone that fades out at the foot, a gap where a day was not measured, a dot for a value alone, a flat line on the floor for a range of zeros. Where the tile is too narrow for both, the sparkline drops under the figure. A figure nothing measured says so and draws no sparkline. KpiTileSkeleton holds the tile's head and its sparkline's place while the figures load."
+        code={`<KpiGrid>
+  <KpiTile family="time" icon={<Clock />} label="Attended" value="42h 10m" unit="total" series={attendedByDay} />
+  <KpiTile family="spend" icon={<DollarSign />} label="Cost" value="No price" detail="No model has a price." />
+</KpiGrid>`}
+      >
+        <KpiTileDemo />
+      </Spec>
+
+      <Spec
+        id="figuretable"
+        title="FigureTable"
+        meta="figure-table.tsx"
+        desc="A list of things with figures beside each, in the Runs list's shape: a 36px head of column names in subtle ink, a 44px row per thing, and RunsListFoot under the rows when the list is paged. The label takes the room left and truncates; each figure sits right-aligned in mono at one width, so a column of numbers lines up. A figure that matters less shows from a container width (from), so the table holds in a narrow panel as on a phone. It sits inside a Panel, the panel being the card. FigureTableRowSkeleton is a row before its figures land, its bars showing from the same widths as their columns."
+        code={`<Panel title="Sessions">
+  <FigureTable>
+    <FigureTableHead>
+      <FigureTableLabel>Session</FigureTableLabel>
+      <FigureTableCell>Waited</FigureTableCell>
+      <FigureTableCell from="xl">Open</FigureTableCell>
+    </FigureTableHead>
+    <FigureTableRow>
+      <FigureTableLabel>{name}</FigureTableLabel>
+      <FigureTableCell>53h 41m</FigureTableCell>
+      <FigureTableCell from="xl">161h 24m</FigureTableCell>
+    </FigureTableRow>
+    <RunsListFoot range="1–10 of 23" onNext={next} />
+  </FigureTable>
+</Panel>`}
+      >
+        <FigureTableDemo />
+      </Spec>
+
       <GroupHead>Settings</GroupHead>
 
       <Spec
         id="settingsshell"
         title="SettingsShell"
         meta="settings-shell.tsx"
-        desc="The Settings pages' frame and nothing in it. SettingsShell is the row: SettingsNav on the left, SettingsMain the column on the canvas that scrolls on its own, SettingsContent the measured column inside it with its sections spaced, SettingsTitle how a section opens — the h2 stop, a muted line, one action on the right. The console mounts the frame once from the /settings layout route and each section fills the column."
-        code={`<SettingsShell><SettingsNav>…</SettingsNav><SettingsMain><SettingsContent><SettingsTitle title="Hosts" description="…" action={<Button>Add host</Button>} />…</SettingsContent></SettingsMain></SettingsShell>`}
+        desc="The Settings pages' frame and nothing in it. SettingsShell is the row: SettingsNav on the left, SettingsMain the column on the canvas that scrolls on its own, SettingsContent the measured column inside it with its sections spaced, SettingsTitle how a section opens — the h2 stop and one action on the right. The console mounts the frame once from the /settings layout route and each section fills the column."
+        code={`<SettingsShell><SettingsNav>…</SettingsNav><SettingsMain><SettingsContent><SettingsTitle title="Hosts" action={<Button>Add host</Button>} />…</SettingsContent></SettingsMain></SettingsShell>`}
       >
         <SettingsShellDemo />
       </Spec>
@@ -1602,6 +1669,19 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
         code={`<SettingsGroup><SettingsRow label="Full name"><Input … /></SettingsRow><SettingsSaveRow><Button variant="ghost" size="sm">Discard</Button><Button size="sm">Save changes</Button></SettingsSaveRow></SettingsGroup>`}
       >
         <SettingsGroupDemo />
+      </Spec>
+
+      <Spec
+        id="keepsakecard"
+        title="KeepsakeCard"
+        meta="keepsake-card.tsx"
+        desc="The cover of something a bot keeps about itself: its soul (clay) and its memory (tide). A toned ground with soft folds and a film grain, the system's one two-hue gradient, the same in both themes. The name, a spaced mono caption, and at the foot the date it last changed and a filled glyph. The whole card opens the page it stands for."
+        code={`<KeepsakeCardGrid><KeepsakeCard tone="clay" title="Soul" caption="Who it is" date="07.12.26" icon={<HeartIcon />} /><KeepsakeCard tone="tide" title="Memory" caption="24 facts" date="08.12.26" icon={<MessageCircleIcon />} /></KeepsakeCardGrid>`}
+      >
+        <KeepsakeCardGrid className="max-w-[460px]">
+          <KeepsakeCard tone="clay" title="Soul" caption="Who it is" date="07.12.26" icon={<HeartIcon />} />
+          <KeepsakeCard tone="tide" title="Memory" caption="24 facts" date="08.12.26" icon={<MessageCircleIcon />} />
+        </KeepsakeCardGrid>
       </Spec>
 
       <Spec

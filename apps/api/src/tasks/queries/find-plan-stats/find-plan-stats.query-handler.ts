@@ -2,6 +2,7 @@ import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
 import { planStatsWeeks, previousPlanStatsPeriod } from '@oppenheimer/shared';
+import { costOf } from '@oppenheimer/shared/pricing';
 import type { SessionUsageReader } from '../../../sessions/database/session-usage.repository.port';
 import { SESSION_USAGE_READER } from '../../../sessions/sessions.di-tokens';
 import type {
@@ -57,9 +58,19 @@ export class FindPlanStatsQueryHandler
     });
   }
 
-  /** Tokens and cost reported by the turns that ended in the range (headless ones report them). */
+  /**
+   * Tokens and cost of the turns that ended in the range. A turn's cost is
+   * what its agent reported (headless turns do), or else the price table's for
+   * its tokens (`costOf`), so Stats and Analytics price a turn alike; tokens of
+   * a model with no price add nothing.
+   */
   private async usage(range: PlanEventRangeInput): Promise<PlanUsageWeek[]> {
     const weeks = await this.sessionUsage.weeklyUsage(range);
-    return weeks.filter((week) => week.inputTokens + week.outputTokens > 0 || week.costUsd > 0);
+    return weeks
+      .filter((week) => week.inputTokens + week.outputTokens > 0 || week.costUsd > 0)
+      .map(({ unreported, ...week }) => ({
+        ...week,
+        costUsd: week.costUsd + (costOf({ model: week.model, tokens: unreported }) ?? 0),
+      }));
   }
 }

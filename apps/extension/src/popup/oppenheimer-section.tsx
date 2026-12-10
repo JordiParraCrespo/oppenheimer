@@ -1,93 +1,129 @@
-import { Button, Callout, Input, SidebarListHead } from '@oppenheimer/design-system-web';
+import {
+  Button,
+  Callout,
+  Disclosure,
+  DisclosurePanel,
+  DisclosureTrigger,
+  Input,
+  SidebarListHead,
+  StatusDot,
+  type StatusState,
+} from '@oppenheimer/design-system-web';
+import type { TFunction } from 'i18next';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { OppenheimerConnection, ReportStatus } from '@/sessions/store';
 import { useConnection } from './hooks/use-connection';
 
 /**
+ * Oppenheimer's own 403, as the extension words it (`403 <title>`, alone or
+ * after a session's id): the token lacks a scope. claude.ai's refusals are
+ * worded apart (`claude.ai refused a reply (403)`) and never match.
+ */
+const OPPENHEIMER_REFUSED_TOKEN = /(^|: )403 /;
+
+/**
  * Oppenheimer: where the statuses go. Connected, the worker reports what the
  * cloud sessions are doing after every check, and the console draws the
  * ones its workspace launched. The token is a personal API token from the
  * console's settings, with `sessions:write`. The same connection reads the
- * sessions on the person's hosts that wait on them; the console's URL is
- * where a notification about one opens, worked out from the API's when left
- * empty.
+ * sessions on the person's hosts that wait on them, for the badge.
  */
 export function OppenheimerSection({
   connection,
   report,
   runnerProblem,
+  chatProblem,
 }: {
   connection: OppenheimerConnection | undefined;
   report: ReportStatus | undefined;
   /** Why the sessions on the person's hosts could not be read, while they cannot. */
   runnerProblem: { detail: string } | undefined;
+  /** Why the chats stopped reaching Oppenheimer, while they cannot. */
+  chatProblem: { detail: string } | undefined;
 }) {
   const { t } = useTranslation();
   const { connect, disconnect, pending, problem } = useConnection();
   const [apiUrl, setApiUrl] = useState('http://localhost:3001');
   const [token, setToken] = useState('');
-  const [consoleUrl, setConsoleUrl] = useState('');
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    void connect({ apiUrl, token, consoleUrl });
+    void connect({ apiUrl, token });
   }
+
+  const line = connection ? reportLine(t, report, new URL(connection.apiUrl).host) : null;
 
   return (
     <section aria-label={t('oppenheimer.label')} className="flex flex-col gap-2">
       <SidebarListHead label={t('oppenheimer.label')} />
-      {connection ? (
-        <div className="flex items-center justify-between gap-2 px-2.5 text-fg-muted text-sm">
-          <span className="min-w-0 truncate">
-            {report?.ok === false
-              ? t('oppenheimer.notReporting', { detail: report.detail })
-              : report?.ok
-                ? t('oppenheimer.launched', {
-                    host: new URL(connection.apiUrl).host,
-                    count: report.matched,
-                  })
-                : t('oppenheimer.reportingTo', { host: new URL(connection.apiUrl).host })}
-          </span>
-          <Button size="xs" variant="ghost" onClick={() => void disconnect()}>
-            {t('oppenheimer.disconnect')}
-          </Button>
+      {line ? (
+        <>
+          <div className="flex items-center gap-2 pl-2.5">
+            <StatusDot density="compact" className="min-w-0 flex-1" state={line.state}>
+              {line.text}
+            </StatusDot>
+            <Button size="xs" variant="ghost" onClick={() => void disconnect()}>
+              {t('oppenheimer.disconnect')}
+            </Button>
+          </div>
+          {runnerProblem ? (
+            <Callout tone="warning">
+              {t('oppenheimer.runnerUnread', { detail: runnerProblem.detail })}
+            </Callout>
+          ) : null}
+          {chatProblem ? (
+            <Callout tone="warning">
+              {/* Oppenheimer refusing the token is the one cause the person can fix here: it lacks the chat's scope. */}
+              {OPPENHEIMER_REFUSED_TOKEN.test(chatProblem.detail)
+                ? t('oppenheimer.chatScope')
+                : t('oppenheimer.chatUnsent', { detail: chatProblem.detail })}
+            </Callout>
+          ) : null}
+        </>
+      ) : (
+        <div className="px-2.5">
+          <Disclosure>
+            <DisclosureTrigger tone="muted">{t('oppenheimer.connectTitle')}</DisclosureTrigger>
+            <DisclosurePanel className="-mx-2.5 mt-2.5">
+              <form className="flex flex-col gap-2" onSubmit={onSubmit}>
+                <p className="px-2.5 text-fg-subtle text-xs">{t('oppenheimer.connectHint')}</p>
+                <Input
+                  size="sm"
+                  aria-label={t('oppenheimer.apiUrl')}
+                  value={apiUrl}
+                  onChange={(event) => setApiUrl(event.target.value)}
+                />
+                <Input
+                  size="sm"
+                  type="password"
+                  aria-label={t('oppenheimer.token')}
+                  placeholder="oppenheimer_pat_…"
+                  value={token}
+                  onChange={(event) => setToken(event.target.value)}
+                />
+                {problem ? <Callout tone="warning">{problem}</Callout> : null}
+                <Button size="sm" type="submit" disabled={pending || token.trim() === ''}>
+                  {t('oppenheimer.connect')}
+                </Button>
+              </form>
+            </DisclosurePanel>
+          </Disclosure>
         </div>
-      ) : null}
-      {connection && runnerProblem ? (
-        <Callout tone="warning" className="mx-2.5">
-          {t('oppenheimer.runnerUnread', { detail: runnerProblem.detail })}
-        </Callout>
-      ) : null}
-      {connection ? null : (
-        <form className="flex flex-col gap-2 px-2.5" onSubmit={onSubmit}>
-          <Input
-            size="sm"
-            aria-label={t('oppenheimer.apiUrl')}
-            value={apiUrl}
-            onChange={(event) => setApiUrl(event.target.value)}
-          />
-          <Input
-            size="sm"
-            aria-label={t('oppenheimer.consoleUrl')}
-            placeholder={t('oppenheimer.consoleUrl')}
-            value={consoleUrl}
-            onChange={(event) => setConsoleUrl(event.target.value)}
-          />
-          <Input
-            size="sm"
-            type="password"
-            aria-label={t('oppenheimer.token')}
-            placeholder="oppenheimer_pat_…"
-            value={token}
-            onChange={(event) => setToken(event.target.value)}
-          />
-          {problem ? <Callout tone="warning">{problem}</Callout> : null}
-          <Button size="sm" type="submit" disabled={pending || token.trim() === ''}>
-            {t('oppenheimer.connect')}
-          </Button>
-        </form>
       )}
     </section>
   );
+}
+
+/** How the last report went, as a dot and its words: none yet, delivered, or refused. */
+function reportLine(
+  t: TFunction,
+  report: ReportStatus | undefined,
+  host: string,
+): { state: StatusState; text: string } {
+  if (!report) return { state: 'pending', text: t('oppenheimer.reportingTo', { host }) };
+  if (!report.ok) {
+    return { state: 'failed', text: t('oppenheimer.notReporting', { detail: report.detail }) };
+  }
+  return { state: 'running', text: t('oppenheimer.launched', { host, count: report.matched }) };
 }

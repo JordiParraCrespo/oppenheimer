@@ -31,6 +31,7 @@ import type { ClipboardEvent, KeyboardEvent, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BotComposerImage } from '@/features/bots/components/bot-composer-image';
+import { BotMentionMenu } from '@/features/bots/components/bot-mention-menu';
 import { BotPaneDrop } from '@/features/bots/components/bot-pane-drop';
 import { BotSlashMenu } from '@/features/bots/components/bot-slash-menu';
 import { useBotDraft } from '@/features/bots/hooks/use-bot-draft';
@@ -40,6 +41,7 @@ import { useBuiltInCommand } from '@/features/bots/hooks/use-built-in-command';
 import { useComposerFocus } from '@/features/bots/hooks/use-composer-focus';
 import { useComposerSuggestion } from '@/features/bots/hooks/use-composer-suggestion';
 import { useEscapeToStop } from '@/features/bots/hooks/use-escape-to-stop';
+import { useMentionMenu } from '@/features/bots/hooks/use-mention-menu';
 import { useSentHistory } from '@/features/bots/hooks/use-sent-history';
 import { useSlashMenu } from '@/features/bots/hooks/use-slash-menu';
 import {
@@ -77,7 +79,10 @@ import { BotComposerTop } from '@/features/bots/sections/bot-composer-top';
  * sent. A draft that is a `/` command being typed opens the menu of the
  * skills it can run over the box (`useSlashMenu`); picking one writes
  * `/<name> ` for its input to follow, and a draft that starts with a command
- * shows it marked, as the sent message will. With the menu shut, Up at the start of
+ * shows it marked, as the sent message will. An `@` being typed at the end of
+ * the draft opens the menu of the workspace's other bots (`useMentionMenu`);
+ * picking one writes `@<name> `, so the bot knows which one to message or
+ * ask. With the menu shut, Up at the start of
  * the field brings back what you sent before and Down walks back to your
  * draft (`useSentHistory`); while it does, the box's caption says which
  * one ("History 1/2").
@@ -130,6 +135,7 @@ export function BotComposer({
   const [roll] = useState(Math.random);
   const field = useComposerFocus(botId);
   const slash = useSlashMenu(botId, draft, (next) => fillBotDraft(botId, next));
+  const mention = useMentionMenu(botId, draft, (next) => fillBotDraft(botId, next));
   const recall = useSentHistory(botId, draft, setDraft);
   const pastes = useBotPastes(botId, draft, setDraft);
   const active = useBotActiveTurn(botId);
@@ -227,12 +233,15 @@ export function BotComposer({
   }
 
   // A long paste's label is taken out whole first, then Tab takes the
-  // suggestion; the rest of the keys belong to the `/` menu while it is open,
-  // else to the walk through what you sent.
+  // suggestion; the rest of the keys belong to the `/` or `@` menu while one
+  // is open, else to the walk through what you sent. Only keys typed in the
+  // field drive a menu: Enter on the recorder's Stop stays the recorder's.
   function onKeyDownCapture(event: KeyboardEvent<HTMLDivElement>) {
     if (pastes.onKeyDownCapture(event)) return;
     if (suggested.onKeyDownCapture(event)) return;
+    if (!(event.target instanceof HTMLTextAreaElement)) return;
     if (slash.open) slash.onKeyDownCapture(event);
+    else if (mention.open) mention.onKeyDownCapture(event);
     else recall.onKeyDownCapture(event);
   }
 
@@ -284,10 +293,16 @@ export function BotComposer({
             onPick={slash.pick}
           />
         ) : null}
+        {mention.groups ? (
+          <BotMentionMenu
+            bots={mention.groups.bots}
+            highlighted={mention.highlighted}
+            onPick={mention.pick}
+          />
+        ) : null}
         {dropsOn === 'pane' ? <BotPaneDrop onFiles={images.hold} /> : null}
         <DropZone onFiles={images.hold} disabled={dropsOn === 'pane'}>
           <ChatComposer
-            layout="inline"
             onKeyDownCapture={onKeyDownCapture}
             value={draft}
             command={leadingCommand(draft) ?? undefined}

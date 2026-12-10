@@ -82,6 +82,17 @@
     "failed": "The devices could not be loaded.",
     "revokeFailed": "That device could not be signed out."
   },
+  "timeTracking": {
+    "heading": "Time tracking",
+    "idle": "Stop counting after",
+    "idleHint": "How long you can go without typing, clicking or scrolling before your time on a session stops counting as attended. Open time counts whenever the tab is in front.",
+    "seconds_one": "{{count}} s",
+    "seconds_other": "{{count}} s",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "loadFailed": "We could not load your time tracking setting.",
+    "saveFailed": "We could not save the idle time. It is as it was."
+  },
   "account": {
     "heading": "Account",
     "delete": "Delete account",
@@ -89,7 +100,6 @@
   },
   "memory": {
     "title": "Memory",
-    "description": "What your bots know about you. Every bot you make reads it, in every chat.",
     "aboutTitle": "About you",
     "aboutHint": "In your own words: who you are, how you work, what your bots should always keep in mind. Your bots read it and never change it.",
     "aboutLabel": "About you",
@@ -119,27 +129,39 @@
   },
   "hosts": {
     "title": "Hosts",
-    "description": "Servers your sessions run on. Nothing on a host is exposed to the internet.",
     "add": "Add host",
     "empty": "No hosts yet",
     "emptyHint": "Hosts you connect appear here with their live session count. Sessions cannot start until one is online.",
     "failed": "The hosts could not be loaded."
   },
   "repositories": {
-    "title": "Watched repositories",
-    "description": "Open pull requests from these repositories show up in the Watching tab of the PR queue, even when nobody asked for your review."
+    "title": "Watched repositories"
   },
   "modelProviders": {
     "title": "Model providers",
-    "description": "The keys your bots and voice run on. Each bot uses its provider’s key; Groq and ElevenLabs serve voice only. A key is stored encrypted and never shown again. New bots start on the default provider.",
     "tabs": {
       "label": "Model providers views",
       "providers": "Providers",
-      "voice": "Voice"
+      "voice": "Voice",
+      "utility": "Titles & briefs"
     },
     "unavailable": "This server isn’t set up to store provider keys yet (BOTS_PROVIDER_KEY), so bots can’t answer.",
     "loadFailed": "Couldn’t load the model providers.",
     "keyEnding": "Key ending in {{hint}}",
+    "keyEndingSpent": "Key ending in {{hint}} · out of credit",
+    "keys_one": "{{count}} key",
+    "keys_other": "{{count}} keys",
+    "keysSpent_one": "{{count}} key · {{spent}} out of credit",
+    "keysSpent_other": "{{count}} keys · {{spent}} out of credit",
+    "keyNumber": "Key {{number}}",
+    "keyFirst": "Used now.",
+    "keyNext": "Used when the keys above run out of credit.",
+    "keySpentNote": "Out of credit. Tried again once every key is.",
+    "showKeys": "Show the {{provider}} keys",
+    "hideKeys": "Hide the {{provider}} keys",
+    "addKeyLabel": "Add another {{provider}} key",
+    "removeKeyLabel": "Remove the {{provider}} key ending in {{hint}}",
+    "replaceKeyLabel": "Replace the {{provider}} key ending in {{hint}}",
     "noKey": "No key",
     "add": "Add key",
     "replace": "Replace",
@@ -160,16 +182,23 @@
       "openai": "GPT models, through OpenAI’s API.",
       "chatgpt": "GPT models, on your ChatGPT subscription instead of an API key.",
       "xai": "Grok models, through xAI’s API.",
+      "gemini": "Gemini models, through the Gemini API, on a key from Google AI Studio; a Google AI Pro or Ultra plan’s monthly API credits pay for it.",
       "groq": "Whisper transcription, fast, through Groq’s API.",
-      "elevenlabs": "Transcription and lifelike voices, through ElevenLabs’ API."
+      "elevenlabs": "Transcription and lifelike voices, through ElevenLabs’ API.",
+      "google_places": "Local businesses, their branches and opening hours, for bots, through Google’s Places API on your own Google Cloud project; Oppenheimer makes no more calls than Google gives free each month."
     },
+    "placesUsageFailed": "Couldn’t load this month’s Google Places usage.",
+    "placesUsage": "This month: {{searches}} of {{searchesFree}} free searches, {{hours}} of {{hoursFree}} free lookups with hours. Oppenheimer stops at Google’s free calls; other use of this key or its billing account counts against them too. They come back on {{resetsOn}}.",
     "dialog": {
       "title": "{{provider}} key",
       "description": "Paste the API key. It replaces the one stored, and bots on {{provider}} use it from their next message.",
       "label": "API key",
       "save": "Save key",
       "saving": "Saving…",
-      "failed": "Couldn’t save the key."
+      "failed": "Couldn’t save the key.",
+      "addTitle": "Another {{provider}} key",
+      "addDescription": "Paste another API key. Bots on {{provider}} move to it when the keys before it run out of credit.",
+      "replaceDescription": "Paste the API key that replaces the one ending in {{hint}}. Bots on {{provider}} use it from their next message."
     },
     "signedIn": "Signed in · {{hint}}",
     "notConnected": "Not connected",
@@ -230,11 +259,22 @@
         "save": "Use this voice",
         "saving": "Saving…"
       }
+    },
+    "utility": {
+      "description": "The model that names your sessions from their first prompts and writes the brief of each pull request on the review deck. Automatic uses this server’s model. One of your own providers runs on your key, so your prompts and code go only to that provider. Off sends nothing: sessions are named from their prompt’s words, and a pull request shows its description.",
+      "title": "Titles and briefs",
+      "meta": "Names a session from what you typed, and briefs a pull request from its title, description and changes.",
+      "providerLabel": "Titles and briefs provider",
+      "modelLabel": "Titles and briefs model",
+      "automatic": "Automatic: this server’s model",
+      "automaticNone": "Automatic: none on this server",
+      "off": "Off: send nothing",
+      "saveFailed": "Couldn’t save what titles and briefs run on.",
+      "loadFailed": "Couldn’t load what titles and briefs run on."
     }
   },
   "cloudAgents": {
     "title": "Cloud agents",
-    "description": "Run a session in a vendor’s cloud, on your own key: pick it under Cloud where a new session runs. It bills your plan with the vendor.",
     "unavailable": "This server can’t keep a cloud agent key. Ask whoever runs it to set CLOUD_AGENTS_KEY.",
     "loadFailed": "Couldn’t load your cloud agent providers.",
     "providers": {
@@ -259,7 +299,6 @@
   },
   "mail": {
     "title": "Mail",
-    "description": "Connect your own Gmail accounts so your bots can search and read your mail, write drafts, and send or schedule mail when you approve. Only your bots use them, and only for you.",
     "unavailable": "This server can’t connect Gmail. Ask whoever runs it to set the Google client and MAIL_TOKEN_KEY.",
     "loadFailed": "Couldn’t load your Gmail accounts.",
     "emptyTitle": "No Gmail account connected",
@@ -300,7 +339,6 @@
   },
   "whatsapp": {
     "title": "WhatsApp",
-    "description": "Link a number you own as a WhatsApp linked device on one of your hosts, the way WhatsApp Web links. Your bots can then read its chats and send messages as you, asking you first. The device’s keys stay on your host.",
     "risk": "Use a spare number. WhatsApp doesn’t allow unofficial clients and can ban a number that uses one.",
     "loadFailed": "Couldn’t load your WhatsApp numbers.",
     "emptyTitle": "No WhatsApp number linked",
@@ -357,6 +395,9 @@
       "failed": "That did not save. Try again."
     },
     "owner": {
+      "moved": "WhatsApp says {{number}} moved to a new phone. Until you confirm it is still you, its messages are not answered and nothing is sent to it.",
+      "itsMe": "It's me",
+      "trustFailed": "Could not confirm it is you. Try again.",
       "title": "Your number",
       "none": "Only your own number is answered. This number sends it a code, and you enter the code here.",
       "codeSent": "We sent a code to {{number}} from this number. Enter it here. It works until {{time}}.",
@@ -383,7 +424,6 @@
       "manage": "Manage chats",
       "manageLabel": "Manage the chats on {{label}}",
       "pageTitle": "WhatsApp number",
-      "pageDescription": "Who answers on this number: its default bot, and each group and person it knows.",
       "goneTitle": "This number is no longer linked.",
       "back": "Back to WhatsApp",
       "ownerFirst": "Confirm your own number first. Then you can choose who answers each group and person here.",
@@ -408,6 +448,10 @@
       "group": "Group",
       "person": "Person",
       "you": "You",
+      "health": {
+        "unanswered": "Not answering",
+        "stopped": "Asked to stop"
+      },
       "noMessages": "No message yet",
       "justNow": "Just now",
       "answerLabel": "Who answers {{chat}}",
@@ -432,7 +476,6 @@
   },
   "telegram": {
     "title": "Telegram",
-    "description": "Connect a Telegram bot you made with @BotFather, held by the runner on one of your hosts. Your bots can then read the chats people have with it and answer them, asking you first. The bot’s token stays on your host.",
     "privacy": "In groups, Telegram shows a bot only commands, mentions and replies to it. To let your bots read whole groups, send /setprivacy to @BotFather and turn privacy mode off for that bot.",
     "loadFailed": "Couldn’t load your Telegram bots.",
     "emptyTitle": "No Telegram bot connected",
@@ -506,9 +549,17 @@
   },
   "agents": {
     "title": "Agents",
+    "tabs": {
+      "label": "Agents views",
+      "new-session": "New session",
+      "claude-code": "Claude Code"
+    },
     "hint": "Which agents New session offers on this device. A session that already runs one you hide keeps it.",
     "show": "Show {{agent}} in New session",
-    "lastShown": "New session needs one agent to offer."
+    "lastShown": "New session needs one agent to offer.",
+    "remoteControl": "Show sessions in the Claude app",
+    "remoteControlHint": "Your hosts start Claude Code sessions with Remote Control, so they also open in the Claude app and on claude.ai/code. A session takes it at its next start or restart. Needs Claude Code signed in to claude.ai on the host.",
+    "remoteControlFailed": "Show sessions in the Claude app could not be changed."
   },
   "about": {
     "title": "About",

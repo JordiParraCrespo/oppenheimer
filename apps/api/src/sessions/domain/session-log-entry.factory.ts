@@ -80,6 +80,8 @@ export function requestEntries(props: {
   images?: readonly SessionLaunchFile[];
   checkouts: number;
   cwdCheckoutId: string | null;
+  /** The session's project's name: the Remote Agents project an Antigravity cloud create opens in. */
+  remoteProject?: string;
 }): NewSessionEvent[] {
   const { input } = props;
   const key = (kind: string) => WorkSessionEntity.apiIdempotencyKey(props.commandId, kind);
@@ -95,7 +97,13 @@ export function requestEntries(props: {
         place: placeOfCreate(input),
         ...(input.folder ? { folder: input.folder } : {}),
         requestedByUserId: props.userId,
-        launch: launchOf(input.agent, input.launch, input.codexEnvironment, input.teleport),
+        launch: launchOf(
+          input.agent,
+          input.launch,
+          input.codexEnvironment,
+          input.teleport,
+          input.cloud ? props.remoteProject : undefined,
+        ),
       },
     },
   ];
@@ -120,6 +128,55 @@ export function requestEntries(props: {
     });
   }
   return events;
+}
+
+/**
+ * The first entries of a Claude Code cloud session started on claude.ai that
+ * the browser extension brought here: the request, as a cloud session's says
+ * it, marked `adopted`, and the start, which records its claude.ai id the way
+ * a runner's `session.started` does for one a host started. Keyed on the
+ * claude.ai id, so two batches adopting it at once write them once.
+ */
+export function adoptedCloudEntries(props: {
+  userId: string;
+  cloudSessionId: string;
+}): NewSessionEvent[] {
+  const key = (kind: string) =>
+    WorkSessionEntity.apiIdempotencyKey(`adopt:${props.cloudSessionId}`, kind);
+  return [
+    {
+      idempotencyKey: key(SESSION_EVENT_KINDS.REQUESTED),
+      source: 'api',
+      kind: SESSION_EVENT_KINDS.REQUESTED,
+      payload: {
+        agent: 'claude-code',
+        place: 'cloud',
+        adopted: true,
+        requestedByUserId: props.userId,
+        launch: launchOf('claude-code', undefined),
+      },
+    },
+    {
+      idempotencyKey: key(SESSION_EVENT_KINDS.STARTED),
+      source: 'api',
+      kind: SESSION_EVENT_KINDS.STARTED,
+      payload: {
+        agentSessionId: props.cloudSessionId,
+        cloudUrl: claudeCodeSessionUrl(props.cloudSessionId),
+        checkouts: [],
+      },
+    },
+  ];
+}
+
+/** Where a Claude Code cloud session is open on claude.ai. */
+function claudeCodeSessionUrl(cloudSessionId: string): string {
+  return `https://claude.ai/code/${cloudSessionId}`;
+}
+
+/** The idempotency key that adopts a claude.ai session once per workspace. */
+export function adoptionKey(cloudSessionId: string): string {
+  return `claude-cloud:${cloudSessionId}`;
 }
 
 /**
@@ -174,6 +231,26 @@ export function visibilityEntry(commandId: string, hidden: boolean): NewSessionE
   };
 }
 
+/** What kind of human or chat activity moved a session's quiet clock. */
+export type SessionInteractionSource =
+  | 'terminal'
+  | 'cloud-reply'
+  | 'cloud-events'
+  | 'cloud-transcript';
+
+/** Records conversation activity so the idle timer resets. */
+export function interactedEntry(
+  idempotencyKey: string,
+  source: SessionInteractionSource,
+): NewSessionEvent {
+  return {
+    idempotencyKey,
+    source: 'api',
+    kind: SESSION_EVENT_KINDS.INTERACTED,
+    payload: { source },
+  };
+}
+
 /** The person read the report `hash` names: the session's blue dot clears. */
 export function reportAcknowledgedEntry(commandId: string, hash: string): NewSessionEvent {
   return {
@@ -214,13 +291,16 @@ export function launchOf(
   launch: CreateSessionDto['launch'],
   environment?: string,
   teleport?: string,
+  remoteProject?: string,
 ): SessionLaunchFold {
+  const project = agent === 'antigravity' && remoteProject ? remoteProject : null;
   return {
     model: launch?.model ?? null,
-    permission: launchPermissionFor(agent, launch?.permission),
+    permission: launchPermissionFor(agent, launch?.permission, project),
     effort: effortLevelFor(agent, launch?.model ?? null, launch?.effort),
     environment: environment ?? null,
     teleport: teleport ?? null,
+    remoteProject: project,
   };
 }
 

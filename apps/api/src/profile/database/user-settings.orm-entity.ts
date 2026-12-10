@@ -1,9 +1,10 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
 import type { Locale, TableDensity, Theme } from '@oppenheimer/shared';
-import { Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
+import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
 /** The primary key is the user's id: one settings row per user, no surrogate. */
 @Entity('user_settings')
+@Check('CHK_user_settings_attention_idle', `"attentionIdleSeconds" BETWEEN 15 AND 600`)
 export class UserSettingsOrmEntity {
   @PrimaryColumn({ type: 'uuid' })
   userId!: string;
@@ -22,6 +23,14 @@ export class UserSettingsOrmEntity {
 
   @Column({ type: 'boolean', default: false })
   productUpdates!: boolean;
+
+  /** "Show sessions in the Claude app": the account's hosts start Claude Code with Remote Control. */
+  @Column({ type: 'boolean', default: false })
+  claudeRemoteControl!: boolean;
+
+  /** Seconds without input after which the console stops counting attended time. */
+  @Column({ type: 'integer', default: 60 })
+  attentionIdleSeconds!: number;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

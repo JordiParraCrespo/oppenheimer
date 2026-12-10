@@ -10,10 +10,10 @@ import { cloudProviderLabel, type SessionEntity } from '@oppenheimer/frontend-co
 import {
   useAcknowledgeSessionReport,
   useMoveSession,
-  useMutedSessionAlerts,
   useProjectsSnapshot,
   useRenameSession,
   useSetSessionHidden,
+  useSetSessionsMuted,
 } from '@oppenheimer/frontend-consumer/react';
 import { compactAge, notifySuccess } from '@oppenheimer/frontend-web';
 import { Link, useRouterState } from '@tanstack/react-router';
@@ -44,6 +44,26 @@ const ATTENTION_LABEL = {
 } as const;
 
 /**
+ * What the row says in its age's place, first match wins: a delete the host
+ * refused, a delete under way, the eye of a hidden session, then the bell of
+ * one whose notifications the reader muted. A deleted row back in the list is
+ * never back as it was (`useCloseSession`).
+ */
+function rowStatus(session: SessionEntity, muted: boolean, t: TFunction): ReactNode {
+  if (session.closeRefusal) return t('sessions.sidebar.notDeleted');
+  if (session.isClosing) return t('sessions.sidebar.deleting');
+  if (session.hidden) {
+    return <EyeOff role="img" aria-label={t('sessions.sidebar.hidden')} className="size-3.5" />;
+  }
+  if (muted) {
+    return (
+      <BellOff role="img" aria-label={t('sessions.sidebar.mutedLabel')} className="size-3.5" />
+    );
+  }
+  return undefined;
+}
+
+/**
  * The age is derived on render: `compactAge` returns unit and count, the words
  * are ours to translate, and `null` ("less than a minute") stays blank as in
  * the artboard.
@@ -69,29 +89,11 @@ const ATTENTION_LABEL = {
  * Its pick is the sidebar's selection (`SessionSelectionContext`): a click with
  * ⌘, Ctrl or Shift picks the row instead of opening it, and so does any click
  * while something is picked. While the list is selecting, the row draws its
- * box, does not drag and hides its menu, since what it acts on is the bar's.
- * Otherwise a right-click opens the row's menu at its ellipsis.
+ * box, does not drag and hides its menu, since what it acts on is the bar's;
+ * a right-click then opens the bar's actions at the pointer, picking this row
+ * first if it was not. Otherwise a right-click opens the row's menu at its
+ * ellipsis.
  */
-/**
- * What the row says in its age's place, first match wins: a delete the host
- * refused, a delete under way, the eye of a hidden session, then the bell of
- * one whose notifications the reader muted. A deleted row back in the list is
- * never back as it was (`useCloseSession`).
- */
-function rowStatus(session: SessionEntity, muted: boolean, t: TFunction): ReactNode {
-  if (session.closeRefusal) return t('sessions.sidebar.notDeleted');
-  if (session.isClosing) return t('sessions.sidebar.deleting');
-  if (session.hidden) {
-    return <EyeOff role="img" aria-label={t('sessions.sidebar.hidden')} className="size-3.5" />;
-  }
-  if (muted) {
-    return (
-      <BellOff role="img" aria-label={t('sessions.sidebar.mutedLabel')} className="size-3.5" />
-    );
-  }
-  return undefined;
-}
-
 export function SessionRow({
   session,
   now,
@@ -115,8 +117,11 @@ export function SessionRow({
   });
   const pin = useSessionPin(session.id);
   const unread = useSessionUnread(session.id);
-  const [mutedSessions, setSessionMuted] = useMutedSessionAlerts();
-  const muted = mutedSessions.has(session.id);
+  const muted = session.muted;
+  const mute = useSetSessionsMuted({
+    onSuccess: ({ reason }) => onWrite(reason),
+    onError: onWrite,
+  });
   const selection = useSessionSelected(session.id);
   const [draft, setDraft] = useState<string | null>(null);
   // The projects are read, not subscribed to: the move pane is the one thing
@@ -225,8 +230,17 @@ export function SessionRow({
         if (attention === 'done') acknowledge.mutate(session.id);
         if (unread.unread) unread.setUnread(false);
       }}
-      // A right-click opens the row's own menu, not the browser's.
-      onContextMenu={menu.onContextMenu}
+      // A right-click opens the row's own menu, not the browser's; while the
+      // list is selecting, the picked rows' menu, this row picked with them.
+      onContextMenu={
+        selection.selecting
+          ? (event) => {
+              event.preventDefault();
+              if (!selection.selected) selection.pick('toggle');
+              selection.openMenu({ x: event.clientX, y: event.clientY });
+            }
+          : menu.onContextMenu
+      }
       selected={selection.selecting ? selection.selected : undefined}
       selectedLabel={t('sessions.sidebar.selected')}
       menuOpen={menu.open}
@@ -241,7 +255,7 @@ export function SessionRow({
             unread={unread.unread}
             onUnreadChange={unread.setUnread}
             muted={muted}
-            onMutedChange={(next) => setSessionMuted(session.id, next)}
+            onMutedChange={(next) => mute.mutate({ ids: [session.id], muted: next })}
             hidden={session.hidden}
             onHiddenChange={(hidden) => visibility.mutate({ id: session.id, hidden })}
             onSelect={() => selection.pick('toggle')}

@@ -2,6 +2,7 @@
 
 import { AgendaCalendar, type AgendaEntryData, agendaSlot } from '@oppenheimer/design-system-web/agenda-calendar';
 import { Button } from '@oppenheimer/design-system-web/button';
+import { CalendarMiniMonth, CalendarUpNext } from '@oppenheimer/design-system-web/calendar-rail';
 import { CalendarLayerItem } from '@oppenheimer/design-system-web/calendar-source';
 import { DatePicker } from '@oppenheimer/design-system-web/date-picker';
 import { DragProvider } from '@oppenheimer/design-system-web/drag';
@@ -32,7 +33,7 @@ import * as React from 'react';
 
 import { TODAY } from './plan-fixtures';
 
-/* ------------------------------------------------------------------ the calendar */
+// the calendar
 
 const ENTRIES: CalendarEntryData[] = [
   { id: 'e1', date: '2026-10-01', kind: 'automation', title: 'Monthly cost report', time: '08:00', draggable: false },
@@ -133,7 +134,7 @@ export function MonthCalendarDemo() {
   );
 }
 
-/* ------------------------------------------------------------------ day and week */
+// day and week
 
 const WEEK = ['2026-10-05', '2026-10-06', '2026-10-07', '2026-10-08', '2026-10-09', '2026-10-10', '2026-10-11'];
 
@@ -195,7 +196,31 @@ export function AgendaCalendarDemo() {
   );
 }
 
-/* ------------------------------------------------------------------ to do */
+/** The calendar's rail: the month with the shown week on its band, and what comes next. */
+export function CalendarRailDemo() {
+  const [shown, setShown] = React.useState({ year: 2026, month: 9 });
+  return (
+    <div className="flex w-72 flex-col gap-6">
+      <CalendarMiniMonth
+        year={shown.year}
+        month={shown.month}
+        today={TODAY}
+        shown={{ from: WEEK[0] ?? TODAY, to: WEEK[WEEK.length - 1] ?? TODAY }}
+        marked={new Set(AGENDA.map((e) => e.date))}
+        onMonthChange={setShown}
+      />
+      <CalendarUpNext
+        entries={[
+          { id: 'u1', kind: 'event', title: 'Quarterly business review', when: 'Today · 14:00', source: 'me@acme.dev', accent: 'chart-2' },
+          { id: 'u2', kind: 'event', title: 'Contract extension meeting', when: 'Wed, Oct 7 · 10:20' },
+          { id: 'u3', kind: 'task', title: 'Rotate API keys', when: 'Thu, Oct 8 · 09:00', source: 'Client sites' },
+        ]}
+      />
+    </div>
+  );
+}
+
+// to do
 
 const TODOS = [
   { id: 'd1', title: 'Address review comments on PR #121', detail: 'Wallet 2.0 · in progress', time: '10:00', tag: 'XRP Mobile', done: false },
@@ -253,7 +278,7 @@ export function TodoListDemo() {
   );
 }
 
-/* ------------------------------------------------------------------ the date picker */
+// the date picker
 
 export function DatePickerDemo() {
   const [due, setDue] = React.useState<string | null>('2026-10-10');

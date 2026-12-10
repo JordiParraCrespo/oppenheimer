@@ -1,3 +1,5 @@
+import analytics from './en/analytics.json';
+import artifacts from './en/artifacts.json';
 import auth from './en/auth.json';
 import automations from './en/automations.json';
 import bots from './en/bots.json';
@@ -41,6 +43,8 @@ const en = {
   calendar,
   hosts,
   inbox,
+  analytics,
+  artifacts,
   settings,
   theme,
   toasts,

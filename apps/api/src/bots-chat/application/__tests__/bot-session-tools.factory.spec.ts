@@ -1,6 +1,7 @@
 import type { ConfigService } from '@nestjs/config';
 import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { AppError } from '@oppenheimer/backend-core';
 import { FIELD_BOUNDS } from '@oppenheimer/shared';
 import { FindHostQuery } from '../../../hosts/queries/find-host/find-host.query';
 import { AnswerSessionDecisionCommand } from '../../../sessions/commands/answer-session-decision/answer-session-decision.command';
@@ -15,6 +16,7 @@ import { SESSION_EVENT_KINDS } from '../../../sessions/domain/session-state.poli
 import type { SessionTurnFold } from '../../../sessions/domain/session-turn.policy';
 import { WorkSessionEntity } from '../../../sessions/domain/work-session.entity';
 import { FindSessionQuery } from '../../../sessions/queries/find-session/find-session.query';
+import { BOT_APPROVAL_RESULT_MAX } from '../../domain/bot-approval.entity';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
@@ -27,7 +29,7 @@ import type { BotToolContext } from '../bot-tool.factory';
 /**
  * Starting, prompting, answering and stopping sessions reach the owner's
  * machines, so they ask:
- * under Approve for me nothing is dispatched, a card is raised that names the
+ * under Auto nothing is dispatched, a card is raised that names the
  * agent, the host, the repository and the task, and the model is told;
  * under Full access the sessions' own commands run in the owner's scope,
  * the session marked as the bot's, and the same call in the same turn
@@ -128,8 +130,8 @@ function destructiveSession(): WorkSessionEntity {
   return session;
 }
 
-/** A session a bot started whose host could not start it. */
-function failedBotSession(): WorkSessionEntity {
+/** A session a bot started whose host could not start it: this bot (`bot-1`) by default. */
+function failedBotSession(botId = 'bot-1'): WorkSessionEntity {
   const session = WorkSessionEntity.request({
     organizationId: 'org-1',
     projectId: PROJECT,
@@ -139,6 +141,7 @@ function failedBotSession(): WorkSessionEntity {
     agent: 'claude-code',
     name: 'Bump deps',
     origin: 'bot',
+    botId,
   });
   session.recordEvent({
     seq: 1,
@@ -194,6 +197,7 @@ function cloudSession(
     agent,
     place: 'cloud',
     origin,
+    ...(origin === 'bot' ? { botId: 'bot-1' } : {}),
   });
   if (cloudSessionId) {
     session.recordEvent({
@@ -251,11 +255,16 @@ function setup(permission: BotToolContext['permission'], conversationId = 'bot-1
       .bind(context(permission, approvals, conversationId))
       .run(input, { signal: new AbortController().signal });
   };
-  return { queryBus, commandBus, approvals, watches, call, session };
+  const definitions = (name: string) => {
+    const definition = factory.definitions().find((candidate) => candidate.name === name);
+    if (!definition) throw new Error(`no tool ${name}`);
+    return definition;
+  };
+  return { queryBus, commandBus, approvals, watches, call, session, definitions };
 }
 
 describe('BotSessionToolsFactory', () => {
-  it('asks first under Approve for me: a card naming the agent, host, repository and task, nothing started', async () => {
+  it('asks first under Auto: a card naming the agent, host, repository and task, nothing started', async () => {
     const { commandBus, approvals, call } = setup('auto');
     const result = await call('start_session', { task: 'Fix the test', project_id: PROJECT });
     expect(approvals.request).toHaveBeenCalledWith({
@@ -360,6 +369,70 @@ describe('BotSessionToolsFactory', () => {
     expect(first).toBe(second);
   });
 
+  // The regression: a bot that had just created a project called start_session
+  // for its repository without project_id. The refusal came only after the
+  // owner approved the card, in another turn, with no way forward in its words.
+  describe('a call that names nowhere to work', () => {
+    it('is refused in the same turn under Auto, before any card, starting nothing and picking no project', async () => {
+      const { queryBus, commandBus, approvals, call } = setup('auto');
+      const result = await call('start_session', { task: 'Fix the test' });
+      expect(result.isError).toBe(true);
+      expect(result.content).toContain('Nothing was started');
+      expect(result.content).toContain('Call start_session again in this turn');
+      expect(result.content).toContain('ask the person which they mean rather than picking one');
+      expect(approvals.request).not.toHaveBeenCalled();
+      expect(commandBus.execute).not.toHaveBeenCalled();
+      // No project is looked up, so none can be chosen for the bot.
+      expect(queryBus.execute).not.toHaveBeenCalled();
+    });
+
+    it('names the repository it was given and asks for the project that holds it, picking none', async () => {
+      const { queryBus, commandBus, approvals, call } = setup('auto');
+      const result = await call('start_session', {
+        task: 'Fix the test',
+        repository: 'acme/xrp-mobile',
+      });
+      expect(result.isError).toBe(true);
+      expect(result.content).toContain('repository acme/xrp-mobile was given without a project_id');
+      expect(approvals.request).not.toHaveBeenCalled();
+      expect(commandBus.execute).not.toHaveBeenCalled();
+      expect(queryBus.execute).not.toHaveBeenCalled();
+    });
+
+    it('is refused under Full access too, and the retry with the project starts exactly one session', async () => {
+      const { commandBus, call } = setup('full');
+      const refused = await call('start_session', {
+        task: 'Fix the test',
+        repository: 'acme/xrp-mobile',
+      });
+      expect(refused.isError).toBe(true);
+      expect(commandBus.execute).not.toHaveBeenCalled();
+      const started = await call('start_session', {
+        task: 'Fix the test',
+        repository: 'acme/xrp-mobile',
+        project_id: PROJECT,
+      });
+      expect(started.isError).toBeFalsy();
+      expect(started.content).toContain('Started session session-1');
+      expect(commandBus.execute).toHaveBeenCalledTimes(1);
+      expect((commandBus.execute.mock.calls[0][0] as CreateSessionCommand).input).toMatchObject({
+        projectId: PROJECT,
+        checkouts: [{ githubRepoId: 42 }],
+      });
+    });
+
+    it('lets the retry with the project raise its card in the same turn under Auto', async () => {
+      const { approvals, call } = setup('auto');
+      await call('start_session', { task: 'Fix the test' });
+      await call('start_session', { task: 'Fix the test', project_id: PROJECT });
+      expect(approvals.request).toHaveBeenCalledTimes(1);
+      expect(approvals.request.mock.calls[0][0].input).toEqual({
+        task: 'Fix the test',
+        project_id: PROJECT,
+      });
+    });
+  });
+
   it('refuses a repository the project does not hold, as an error naming the ones it does, starting nothing', async () => {
     const { commandBus, call } = setup('full');
     const result = await call('start_session', {
@@ -406,15 +479,22 @@ describe('BotSessionToolsFactory', () => {
     });
   });
 
-  // What breaks this: a grant given for sessions at approve for me, or the
+  // What breaks this: a grant given for sessions at Auto, or the
   // Full access preset, starting an agent with every check off unseen.
-  it('asks for a session at full access on a card of its own, offering only this call, under Full access too', async () => {
-    const { commandBus, approvals, call } = setup('full');
+  it('asks for a session at full access on a card of its own, offering only this call, under Auto', async () => {
+    const { commandBus, approvals, call } = setup('auto');
     await call('start_session', { task: 'x', project_id: PROJECT, permission: 'full' });
     expect(approvals.request).toHaveBeenCalledWith(
       expect.objectContaining({ tool: 'start_session', perCallOnly: true }),
     );
     expect(commandBus.execute).not.toHaveBeenCalled();
+  });
+
+  it('starts a session at full access without a card under Full access, which raises none', async () => {
+    const { commandBus, approvals, call } = setup('full');
+    await call('start_session', { task: 'x', project_id: PROJECT, permission: 'full' });
+    expect(approvals.request).not.toHaveBeenCalled();
+    expect(commandBus.execute).toHaveBeenCalled();
   });
 
   it('refuses a model the agent does not have before any card, naming the ones it has', async () => {
@@ -478,7 +558,7 @@ describe('BotSessionToolsFactory', () => {
       });
     }
 
-    it('asks first under Approve for me, the card naming the cloud, the host, the repository and the task', async () => {
+    it('asks first under Auto, the card naming the cloud, the host, the repository and the task', async () => {
       const { commandBus, approvals, call } = setup('auto');
       await call('start_cloud_session', { task: 'Fix the test', project_id: PROJECT });
       expect(approvals.request.mock.calls[0][0]).toMatchObject({
@@ -547,6 +627,23 @@ describe('BotSessionToolsFactory', () => {
       expect(result.isError).toBeFalsy();
       expect(result.content).toContain('has not named it yet');
       expect(result.content).not.toContain('claude.ai/code/');
+    });
+
+    // What breaks this: the wait for the link cut short (an approved call's
+    // minute) read back as a failure, so the bot starts the session again.
+    it('says the session is created when its wait is cut short, never that it failed', async () => {
+      const { queryBus, definitions, approvals } = setup('full');
+      readsBack(queryBus, cloudSession(null));
+      const stop = new AbortController();
+      const running = definitions('start_cloud_session')
+        .bind(context('full', approvals))
+        .run({ task: 'x', project_id: PROJECT, wait_seconds: 30 }, { signal: stop.signal });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      stop.abort();
+      const result = await running;
+      expect(result.isError).toBeFalsy();
+      expect(result.content).toContain('Created session session-1');
+      expect(result.data).toEqual({ sessionId: 'session-1' });
     });
 
     it('does not wait on a host that is offline', async () => {
@@ -685,7 +782,7 @@ describe('BotSessionToolsFactory', () => {
       expect(commandBus.execute).not.toHaveBeenCalled();
     });
 
-    it('refuses a model for a cloud a host starts, starting nothing', async () => {
+    it('refuses a model Claude Code does not have, naming the ones it has, starting nothing', async () => {
       const { commandBus, call } = setup('full');
       const result = await call('start_cloud_session', {
         task: 'x',
@@ -693,7 +790,290 @@ describe('BotSessionToolsFactory', () => {
         model: 'grok-4.7',
       });
       expect(result.isError).toBe(true);
-      expect(result.content).toContain('model is only for cursor; leave it out for claude-code.');
+      expect(result.content).toContain('Claude Code has no model "grok-4.7"');
+      expect(commandBus.execute).not.toHaveBeenCalled();
+    });
+
+    // What breaks this: a model, effort, permission mode or base branch the
+    // person asked for dropped on the way, so the cloud session runs at the
+    // defaults whatever they said.
+    it('starts a Claude Code cloud session with the model, effort, permission and branch it was given, and says so on the card', async () => {
+      const asked = setup('auto');
+      const input = {
+        task: 'Fix the test',
+        project_id: PROJECT,
+        model: 'opus',
+        effort: 'high',
+        permission: 'auto',
+        base_branch: 'develop',
+      };
+      await asked.call('start_cloud_session', input);
+      expect(asked.approvals.request.mock.calls[0][0].summary).toBe(
+        'Start a Claude Code cloud session from build-02 in acme/xrp-mobile (Opus 5.5, high effort, auto), branch develop: Fix the test',
+      );
+
+      const { commandBus, queryBus, call } = setup('full');
+      readsBack(queryBus, cloudSession(CLOUD_ID));
+      await call('start_cloud_session', input);
+      expect((commandBus.execute.mock.calls[0][0] as CreateSessionCommand).input).toMatchObject({
+        cloud: true,
+        launch: { model: 'claude-opus-5-5', effort: 'high', permission: 'auto' },
+        checkouts: [{ installationId: INSTALLATION, githubRepoId: 42, baseBranch: 'develop' }],
+      });
+    });
+
+    // What breaks this: a cloud start that names no mode sent at `auto` (or
+    // `ask`) behind the person's back, where it always ran at the cloud's own default.
+    it('sends no launch when none was chosen, so the cloud keeps its own defaults', async () => {
+      const { commandBus, queryBus, call } = setup('full');
+      readsBack(queryBus, cloudSession(CLOUD_ID));
+      await call('start_cloud_session', { task: 'x', project_id: PROJECT });
+      const body = (commandBus.execute.mock.calls[0][0] as CreateSessionCommand).input;
+      expect(body.launch).toBeUndefined();
+    });
+
+    // What breaks this: a card the owner approves for a start Claude Code then
+    // refuses ("a cloud session cannot bypass permissions").
+    it('refuses full access for a cloud session before any card, starting nothing', async () => {
+      const { commandBus, approvals, call } = setup('auto');
+      const result = await call('start_cloud_session', {
+        task: 'x',
+        project_id: PROJECT,
+        permission: 'full',
+      });
+      expect(result.isError).toBe(true);
+      expect(approvals.request).not.toHaveBeenCalled();
+      expect(commandBus.execute).not.toHaveBeenCalled();
+    });
+
+    it('refuses a permission mode for Codex cloud, which takes none, before any card', async () => {
+      const { commandBus, approvals, call } = setup('auto');
+      const result = await call('start_cloud_session', {
+        task: 'x',
+        project_id: PROJECT,
+        agent: 'codex',
+        permission: 'auto',
+      });
+      expect(result.isError).toBe(true);
+      expect(result.content).toContain(
+        'permission is only for claude-code; leave it out for codex.',
+      );
+      expect(approvals.request).not.toHaveBeenCalled();
+      expect(commandBus.execute).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('start_cloud_sessions', () => {
+    const batch = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        task: `Review module ${index + 2}`,
+        project_id: PROJECT,
+        name: `Payments-0${index + 2}`,
+      }));
+
+    /** Each create answers its own session, which reads back with its own claude.ai id. */
+    function startsEach(setupResult: ReturnType<typeof setup>, failing?: number) {
+      let made = 0;
+      const running = { now: 0, most: 0 };
+      setupResult.commandBus.execute.mockImplementation(async () => {
+        const number = ++made;
+        running.now += 1;
+        running.most = Math.max(running.most, running.now);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        running.now -= 1;
+        if (number === failing) throw new Error('Host build-02 refused the checkout');
+        return { sessionId: `session-${number}`, hints: [] as string[], seq: 0 };
+      });
+      setupResult.queryBus.execute.mockImplementation(async (query: unknown) => {
+        if (query instanceof FindHostQuery) return { host: { name: 'build-02' }, online: true };
+        if (query instanceof FindSessionQuery) {
+          return cloudSession(`session_cloud_${query.sessionId}`);
+        }
+        return project;
+      });
+      return running;
+    }
+
+    // What breaks this: a batch that raises one card per session again, so
+    // the person approves seven cards to start seven sessions.
+    it('asks once under Auto, one card naming every session, and starts nothing', async () => {
+      const { commandBus, approvals, call } = setup('auto');
+      await call('start_cloud_sessions', { sessions: batch(3) });
+      expect(approvals.request).toHaveBeenCalledTimes(1);
+      expect(approvals.request.mock.calls[0][0]).toMatchObject({
+        tool: 'start_cloud_sessions',
+        summary:
+          'Start 3 Claude Code cloud sessions from build-02 in acme/xrp-mobile: 1. Payments-02; 2. Payments-03; 3. Payments-04',
+        subject: { kind: 'project', key: PROJECT, label: 'XRP Mobile' },
+      });
+      expect(commandBus.execute).not.toHaveBeenCalled();
+    });
+
+    // What breaks this: the batch taking fewer launch fields than the single
+    // start, so a batch at auto has to be started one call at a time.
+    it('starts each entry with its own launch', async () => {
+      const sessions = [
+        { ...batch(1)[0], permission: 'auto', model: 'sonnet', base_branch: 'develop' },
+        { ...batch(2)[1], effort: 'max' },
+      ];
+      const started = setup('full');
+      startsEach(started);
+      await started.call('start_cloud_sessions', { sessions });
+      const bodies = started.commandBus.execute.mock.calls.map(
+        ([command]) => (command as CreateSessionCommand).input,
+      );
+      expect(bodies).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            launch: { model: 'claude-sonnet-5-5', permission: 'auto' },
+            checkouts: [expect.objectContaining({ baseBranch: 'develop' })],
+          }),
+          expect.objectContaining({ launch: { effort: 'max' } }),
+        ]),
+      );
+    });
+
+    // What breaks this: the batch waiting on each start before the next, so
+    // seven starts take seven waits rather than one.
+    it('starts every session side by side and answers one line each, in order, with its link', async () => {
+      const started = setup('full');
+      const running = startsEach(started);
+      const result = await started.call('start_cloud_sessions', { sessions: batch(3) });
+      expect(running.most).toBe(3);
+      const lines = result.content.split('\n');
+      expect(lines[0]).toContain('3 cloud session starts ran side by side');
+      expect(lines.slice(1)).toEqual([
+        expect.stringMatching(
+          /^1\. Payments-02: https:\/\/claude\.ai\/code\/session_cloud_session-\d \(session session-\d\)$/,
+        ),
+        expect.stringMatching(/^2\. Payments-03: https:\/\/claude\.ai\/code\//),
+        expect.stringMatching(/^3\. Payments-04: https:\/\/claude\.ai\/code\//),
+        // Every watch said the same: once, after the lines.
+        'You are subscribed to it.',
+      ]);
+      expect(started.watches.follow).toHaveBeenCalledTimes(3);
+    });
+
+    it('refuses the whole call before any card when one entry cannot start, naming it', async () => {
+      const { commandBus, approvals, call } = setup('auto');
+      const sessions = batch(3);
+      sessions[1] = { ...sessions[1], repository: 'acme/other' } as (typeof sessions)[number];
+      const result = await call('start_cloud_sessions', { sessions });
+      expect(result.isError).toBe(true);
+      expect(result.content).toContain('Entry 2 (Payments-03) cannot start');
+      expect(approvals.request).not.toHaveBeenCalled();
+      expect(commandBus.execute).not.toHaveBeenCalled();
+    });
+
+    it('keeps going when one start fails, that line saying why', async () => {
+      const started = setup('full');
+      startsEach(started, 2);
+      const result = await started.call('start_cloud_sessions', { sessions: batch(3) });
+      expect(result.isError).toBeFalsy();
+      expect(result.content).toContain('2. Payments-03: did not start:');
+      // An error outside our catalog is never passed through as its own text.
+      expect(result.content).not.toContain('Host build-02 refused');
+      expect(result.content).toMatch(/1\. Payments-02: .*claude\.ai/);
+      expect(result.content).toMatch(/3\. Payments-04: .*claude\.ai/);
+    });
+
+    // What breaks this: every entry of an approved batch keyed by the one
+    // approval, so the second start is read as a retry of the first and
+    // only one session starts.
+    it('keys each entry of an approved batch on its own, so identical entries start two sessions', async () => {
+      const started = setup('full');
+      startsEach(started);
+      const definition = started.definitions('start_cloud_sessions');
+      const same = { task: 'Same brief', project_id: PROJECT };
+      await definition.runApproved(
+        { sessions: [same, same], wait_seconds: 0 },
+        { ...context('auto', started.approvals), approvalId: 'approval-9' },
+        new AbortController().signal,
+      );
+      const keys = started.commandBus.execute.mock.calls.map(
+        (each) => (each[0] as CreateSessionCommand).idempotencyKey,
+      );
+      expect(keys).toEqual(['bot:approval:approval-9:0', 'bot:approval:approval-9:1']);
+    });
+
+    // What breaks this: a session created, then reported as not started
+    // because the call stopped while it waited for its link, so the bot
+    // starts it again.
+    it('says a session it created is created when the call stops before its link is read', async () => {
+      const started = setup('full');
+      startsEach(started);
+      started.queryBus.execute.mockImplementation(async (query: unknown) => {
+        if (query instanceof FindHostQuery) return { host: { name: 'build-02' }, online: true };
+        if (query instanceof FindSessionQuery) return cloudSession(null);
+        return project;
+      });
+      const stop = new AbortController();
+      const definition = started.definitions('start_cloud_sessions');
+      const running = definition
+        .bind(context('full', started.approvals))
+        .run({ sessions: batch(2), wait_seconds: 30 }, { signal: stop.signal });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      stop.abort();
+      const result = await running;
+      expect(started.commandBus.execute).toHaveBeenCalledTimes(2);
+      expect(result.content).toMatch(/1\. Payments-02: still starting, .*\(session session-\d\)/);
+      expect(result.content).toContain('it exists, do not start it again');
+      expect(result.content).not.toContain(': did not start');
+    });
+
+    it('starts nothing once the call is stopped before it begins', async () => {
+      const started = setup('full');
+      startsEach(started);
+      const stop = new AbortController();
+      stop.abort();
+      const result = await started
+        .definitions('start_cloud_sessions')
+        .bind(context('full', started.approvals))
+        .run({ sessions: batch(2) }, { signal: stop.signal });
+      expect(started.commandBus.execute).not.toHaveBeenCalled();
+      expect(result.content).toContain('1. Payments-02: not started: the call was stopped');
+    });
+
+    it('tells a failed start by its catalog code and detail, not a bare title', async () => {
+      const started = setup('full');
+      startsEach(started);
+      started.commandBus.execute.mockRejectedValueOnce(
+        new AppError(
+          { code: 'CLOUD_AGENTS_004', message: 'No cloud agent key', httpStatus: 409 },
+          { detail: 'Add a Cursor key in Settings → Cloud agents.' },
+        ),
+      );
+      const result = await started.call('start_cloud_sessions', { sessions: batch(2) });
+      expect(result.content).toMatch(
+        /\d\. Payments-0\d: did not start: CLOUD_AGENTS_004: No cloud agent key\. Add a Cursor key/,
+      );
+    });
+
+    // What breaks this: a batch's answer longer than an approved call's stored
+    // result (BOT_APPROVAL_RESULT_MAX), so the later sessions never reach the bot.
+    it('answers ten long-named sessions within what an approved call stores', async () => {
+      const started = setup('full');
+      startsEach(started);
+      const sessions = Array.from({ length: 10 }, (_, index) => ({
+        task: 'x',
+        project_id: PROJECT,
+        name: `${'A very long session name '.repeat(3)}${index}`,
+      }));
+      const result = await started.call('start_cloud_sessions', { sessions });
+      expect(Array.from(result.content).length).toBeLessThanOrEqual(BOT_APPROVAL_RESULT_MAX);
+      const lines = result.content.split('\n');
+      for (let number = 1; number <= 10; number++) {
+        expect(
+          lines.some((line) => line.startsWith(`${number}. `) && line.includes('claude.ai/code/')),
+        ).toBe(true);
+      }
+      expect(result.content.match(/You are subscribed to it\./g)).toHaveLength(1);
+    });
+
+    it('takes at most the batch cap, so the card stays readable', async () => {
+      const { commandBus, call } = setup('full');
+      const result = await call('start_cloud_sessions', { sessions: batch(11) });
+      expect(result.isError).toBe(true);
       expect(commandBus.execute).not.toHaveBeenCalled();
     });
   });
@@ -882,7 +1262,7 @@ describe('BotSessionToolsFactory', () => {
   // me the person, on a card of its own past every grant; under Full access
   // the bot. What breaks this: a grant given for answering tests letting a
   // recursive delete through unseen, or a card stopping a Full access bot.
-  it('under Approve for me, puts letting a destructive dialog through on a card offering only this call', async () => {
+  it('under Auto, puts letting a destructive dialog through on a card offering only this call', async () => {
     const { queryBus, commandBus, approvals, call } = setup('auto');
     const destructive = destructiveSession();
     queryBus.execute.mockResolvedValue(destructive);
@@ -915,9 +1295,9 @@ describe('BotSessionToolsFactory', () => {
     });
   });
 
-  // What breaks this: under Approve for me, a lookup that fails here and
+  // What breaks this: under Auto, a lookup that fails here and
   // succeeds in the command lets a destructive approval through on a grant.
-  it('under Approve for me, puts an answer whose decision it cannot read on a card of its own', async () => {
+  it('under Auto, puts an answer whose decision it cannot read on a card of its own', async () => {
     const { queryBus, commandBus, approvals, call, session } = setup('auto');
     queryBus.execute.mockRejectedValueOnce(new Error('connection reset'));
     await call('answer_session', { session_id: session.id, decision_id: 'perm-1', option: 0 });
@@ -965,6 +1345,21 @@ describe('BotSessionToolsFactory', () => {
       queryBus.execute.mockResolvedValue(cloud);
       const result = await call('close_session', { session_id: cloud.id });
       expect(result.content).toBe(`Session ${cloud.id} is closed.`);
+    });
+
+    // What breaks this: a bot woken by a finished session it only followed
+    // closed it, though another bot had started it and meant to come back.
+    it('refuses a session another bot started, under either permission, closing nothing', async () => {
+      for (const permission of ['auto', 'full'] as const) {
+        const { queryBus, commandBus, approvals, call } = setup(permission);
+        const theirs = failedBotSession('bot-2');
+        queryBus.execute.mockResolvedValue(theirs);
+        const result = await call('close_session', { session_id: theirs.id });
+        expect(result.isError).toBe(true);
+        expect(result.content).toContain('was started by another bot');
+        expect(approvals.request).not.toHaveBeenCalled();
+        expect(commandBus.execute).not.toHaveBeenCalled();
+      }
     });
 
     it('refuses a session the person started, under either permission, closing nothing', async () => {

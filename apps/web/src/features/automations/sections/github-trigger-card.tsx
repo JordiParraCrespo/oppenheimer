@@ -27,6 +27,7 @@ const FILTER_WORD = {
   branch: 'automations.editor.on',
   label: 'automations.editor.labeled',
   query: 'automations.editor.matching',
+  author: 'automations.editor.from',
 } as const;
 
 /**

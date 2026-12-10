@@ -3,12 +3,15 @@ import type { ConfigService } from '@nestjs/config';
 import type { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { OutboxService } from '@oppenheimer/backend-ddd';
+import { AUTOMATION_RUN_STATUSES, type AutomationRunStatus } from '@oppenheimer/shared/automations';
 import { Some } from 'oxide.ts';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import type { InboundEventLookupPort } from '../../inbound-events/application/inbound-event-lookup.port';
+import type { WorkspaceLookupPort } from '../../organizations/application/workspace-lookup.port';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
 import { BranchSessionBotsResolver } from '../application/branch-session-bots.resolver';
+import { PasswordResetRevokesWebhooksDomainEventHandler } from '../application/event-handlers/password-reset.domain-event-handler';
 import { AutomationMapper } from '../automation.mapper';
 import { AutomationRunMapper } from '../automation-run.mapper';
 import { FireDueSchedulesCommand } from '../commands/fire-due-schedules/fire-due-schedules.command';
@@ -29,6 +32,7 @@ import { AutomationWebhookRepository } from '../database/automation-webhook.repo
 import { AutomationEntity, type RevisionInput } from '../domain/automation.entity';
 import type { AutomationTriggerProps } from '../domain/automation.types';
 import { AutomationRunEntity } from '../domain/automation-run.entity';
+import { routineRunReportOf } from '../domain/routine-run-report.policy';
 import { triggerFromInput } from '../domain/trigger-config.policy';
 import { FindAutomationRunQuery } from '../queries/find-automation-run/find-automation-run.query';
 import { FindAutomationRunQueryHandler } from '../queries/find-automation-run/find-automation-run.query-handler';
@@ -283,7 +287,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         subjectRef: '101',
         externalId,
         actorIsOwnApp: false,
-        attributes: { baseBranch: 'main' },
+        attributes: { baseBranch: 'main', authorAssociation: 'OWNER' },
       }),
     );
   }
@@ -435,6 +439,44 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       expect(byProject.items.every((item) => item.automationId === second.id)).toBe(true);
     });
 
+    // Analytics' Automations chart. What breaks it: a run counted on UTC's day
+    // rather than the reader's, a skipped run without its reason, or another
+    // workspace's runs counted in.
+    it("counts each day's runs by status and skip reason, on the reader's calendar day", async () => {
+      const mine = await createAutomation([hourly(0)]);
+      const foreign = await createAutomation([hourly(0)], {
+        org: otherOrganizationId,
+        project: otherProjectId,
+      });
+      await everyStatus(mine, 0);
+      await everyStatus(foreign, 0);
+      await dataSource.query(
+        `UPDATE automation_run SET "createdAt" = '2026-11-30T20:00:00Z' WHERE "automationId" = ANY($1)`,
+        [[mine.id, foreign.id]],
+      );
+      const counted = (from: string, to: string, timeZone: string) =>
+        runs.countsByDay(scope(), { from, to, timeZone });
+
+      expect(await counted('2026-11-30', '2026-11-30', 'Asia/Tokyo')).toEqual([]);
+      const tokyo = await counted('2026-12-01', '2026-12-01', 'Asia/Tokyo');
+      expect(tokyo.every((row) => row.day === '2026-12-01' && row.automationId === mine.id)).toBe(
+        true,
+      );
+      expect(
+        Object.fromEntries(tokyo.map((row) => [`${row.status}:${row.skipReason ?? ''}`, row.runs])),
+      ).toEqual({
+        'queued:': 2,
+        'running:': 2,
+        'completed:': 1,
+        'failed:': 1,
+        'cancelled:': 1,
+        'skipped:workspace_rate_limited': 1,
+        'expired:': 1,
+      });
+      expect(tokyo[0]).toMatchObject({ runTarget: 'session', botId: null, deleted: false });
+      expect(await counted('2026-11-30', '2026-11-30', 'UTC')).toHaveLength(7);
+    });
+
     it('a bypass scope reaches every workspace, and a scope with none reaches nothing', async () => {
       const mine = await createAutomation([hourly(0)]);
       const foreign = await createAutomation([hourly(0)], {
@@ -499,6 +541,50 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         [id, org],
       );
       return id;
+    }
+
+    /** A routine of a new bot, stored, with the bot's console chat every turn but a channel's runs in. */
+    async function insertBotRoutine(name: string, prompt: string, minute: number) {
+      const botId = await insertBot();
+      const routine = AutomationEntity.createRoutine({
+        organizationId,
+        ownerUserId: userId,
+        botId,
+        name,
+        prompt,
+        triggers: [hourly(minute)],
+        active: true,
+        credentialScopes: null,
+        now: new Date(),
+      });
+      await automations.insert(routine);
+      await dataSource.query(
+        `INSERT INTO bot_conversation (id, "organizationId", "botId", kind)
+         VALUES ($2, $1, $2, 'console') ON CONFLICT (id) DO NOTHING`,
+        [organizationId, botId],
+      );
+      return { botId, routine };
+    }
+
+    /** A run of `routine` fired by hand at `at`, stored as firing. */
+    async function fireByHand(routine: AutomationEntity, at: Date) {
+      const run = AutomationRunEntity.fire(
+        {
+          organizationId,
+          automationId: routine.id,
+          revisionId: routine.revision.id,
+          triggerId: routine.triggers[0].id,
+          cause: 'manual',
+          causeKey: `manual:${randomUUID()}`,
+          causeSummary: { label: 'Run now', text: '', eventType: 'manual' },
+          inboundEventId: null,
+          scheduledFor: at,
+          requestedByUserId: userId,
+        },
+        at,
+      );
+      await runs.insertFiring(run, 'correlation');
+      return run;
     }
 
     it("stores a routine with no project and no host, and reads it back as its bot's", async () => {
@@ -583,6 +669,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         tokenHash: 'a'.repeat(64),
         tokenPrefix: 'owh_aaaaaa',
         signingSecretSealed: null,
+        issuedVerified: true,
       });
       const views = () => webhooks.findViews(organizationId, [routine.id]);
 
@@ -596,6 +683,68 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       dropped.change({ triggers: [hourly(5)] }, new Date());
       expect(await automations.save(dropped, dropped.version)).toBe('saved');
       expect((await views()).has(routine.id)).toBe(false);
+    });
+
+    // Pre-account squatting on a deployment that delivered no email when the
+    // URL was issued: the squatter's URL starts runs with no sign-in.
+    // Regression: it survived the real owner's password reset.
+    it('loses on a password reset the URLs issued from an unverified address, up to the reset', async () => {
+      const botId = await insertBot();
+      const routineWith = async (name: string) => {
+        const routine = AutomationEntity.createRoutine({
+          organizationId,
+          ownerUserId: userId,
+          botId,
+          name,
+          prompt: 'Say whether it failed.',
+          triggers: [triggerFromInput({ source: 'webhook', event: 'webhook_received' }, 0)],
+          active: true,
+          credentialScopes: null,
+          now: new Date(),
+        });
+        await automations.insert(routine);
+        return routine.id;
+      };
+      const webhooks = new AutomationWebhookRepository(
+        dataSource.getRepository(AutomationWebhookOrmEntity),
+      );
+      const issue = (automationId: string, hash: string, issuedVerified: boolean) =>
+        webhooks.issue({
+          organizationId,
+          automationId,
+          tokenHash: hash.repeat(64),
+          tokenPrefix: `owh_${hash.repeat(6)}`,
+          signingSecretSealed: null,
+          issuedVerified,
+        });
+      const squatted = await routineWith('Squatted watch');
+      const proven = await routineWith('Proven watch');
+      const later = await routineWith('Issued after the reset');
+      await issue(squatted, 'b', false);
+      await issue(proven, 'c', true);
+      // A re-issue records the address as it is at the re-issue.
+      await issue(proven, 'd', true);
+      const resetAt = new Date();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await issue(later, 'e', false);
+      const handler = new PasswordResetRevokesWebhooksDomainEventHandler(
+        { ownedBy: async () => [organizationId] } as unknown as WorkspaceLookupPort,
+        webhooks,
+      );
+      await handler.handle({ userId, resetAt: resetAt.toISOString() });
+
+      const left = await webhooks.findViews(organizationId, [squatted, proven, later]);
+      expect([...left.keys()].sort()).toEqual([proven, later].sort());
+      // Delivered again, it takes nothing more.
+      await handler.handle({ userId, resetAt: resetAt.toISOString() });
+      expect((await webhooks.findViews(organizationId, [proven, later])).size).toBe(2);
+      // A workspace the account does not own is not touched.
+      const none = new PasswordResetRevokesWebhooksDomainEventHandler(
+        { ownedBy: async () => [] } as unknown as WorkspaceLookupPort,
+        webhooks,
+      );
+      await none.handle({ userId, resetAt: new Date().toISOString() });
+      expect((await webhooks.findViews(organizationId, [later])).size).toBe(1);
     });
 
     it('takes the scopes of the credential behind an edit, and keeps them through a pause', async () => {
@@ -634,7 +783,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       const connectionId = randomUUID();
       const mail = (query: string | null, position: number) =>
         triggerFromInput(
-          { source: 'gmail', event: 'mail_received', connectionId, query },
+          { source: 'gmail', event: 'mail_received', connectionId, query, track: null },
           position,
         );
       const routine = (name: string, query: string | null) =>
@@ -687,43 +836,87 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       expect(await fire(`${connectionId}:m3`, ['from:billing@client.test'], false)).toBe(1);
     });
 
-    it("records the bot turn its run became, and reads the run's status from it", async () => {
+    // A tracked watch woken by plain mail would tell a reminder as news; one
+    // listed among the plain filters would be read twice.
+    it('lists a tracked mail watch apart, and fires it only on events addressed to it', async () => {
       const botId = await insertBot();
-      const routine = AutomationEntity.createRoutine({
-        organizationId,
-        ownerUserId: userId,
-        botId,
-        name: 'Stand-up',
-        prompt: 'Post the stand-up.',
-        triggers: [hourly(11)],
-        active: true,
-        credentialScopes: null,
-        now: new Date(),
-      });
-      await automations.insert(routine);
-      const now = new Date();
-      const run = AutomationRunEntity.fire(
-        {
+      const connectionId = randomUUID();
+      const track = { keyAfter: 'Shipment', states: ['delivered', 'shipped'], reconcileDays: 5 };
+      const routine = (name: string, tracked: typeof track | null) =>
+        AutomationEntity.createRoutine({
           organizationId,
-          automationId: routine.id,
-          revisionId: routine.revision.id,
-          triggerId: routine.triggers[0].id,
-          cause: 'manual',
-          causeKey: `manual:${randomUUID()}`,
-          causeSummary: { label: 'Run now', text: '', eventType: 'manual' },
-          inboundEventId: null,
-          scheduledFor: now,
-          requestedByUserId: userId,
-        },
-        now,
+          ownerUserId: userId,
+          botId,
+          name,
+          prompt: 'Tell me about parcels.',
+          triggers: [
+            triggerFromInput(
+              {
+                source: 'gmail',
+                event: 'mail_received',
+                connectionId,
+                query: 'from:carrier.test',
+                track: tracked,
+              },
+              0,
+            ),
+          ],
+          active: true,
+          credentialScopes: null,
+          now: new Date(),
+        });
+      const plain = routine('Carrier mail', null);
+      const parcels = routine('Parcels', track);
+      for (const each of [plain, parcels]) await automations.insert(each);
+      const trackedTrigger = parcels.triggers[0].id;
+
+      const [mine] = (await automations.findWatchedSubjects('gmail')).filter(
+        (subject) => subject.subjectRef === connectionId,
       );
-      await runs.insertFiring(run, 'correlation');
-      // The bot's console chat, which every turn but a channel's runs in.
-      await dataSource.query(
-        `INSERT INTO bot_conversation (id, "organizationId", "botId", kind)
-         VALUES ($2, $1, $2, 'console') ON CONFLICT (id) DO NOTHING`,
-        [organizationId, botId],
+      expect(mine.filters).toEqual(['from:carrier.test']);
+      expect(mine.tracked).toEqual([
+        { triggerId: trackedTrigger, query: 'from:carrier.test', track },
+      ]);
+
+      const fire = async (externalId: string, attributes: Record<string, unknown>) => {
+        const [row]: { id: string }[] = await dataSource.query(
+          `INSERT INTO "inbound_event"
+             ("organizationId", "source", "externalId", "eventType", "subjectKind", "subjectRef", "occurredAt")
+           VALUES ($1, 'gmail', $2, 'mail_received', 'gmail_connection', $3, now()) RETURNING "id"`,
+          [organizationId, externalId, connectionId],
+        );
+        return events.execute(
+          new FireEventTriggersCommand({
+            organizationId,
+            inboundEventId: row.id,
+            source: 'gmail',
+            eventType: 'mail_received',
+            subjectRef: connectionId,
+            externalId,
+            actorIsOwnApp: false,
+            attributes: { inbox: true, ...attributes },
+          }),
+        );
+      };
+      expect(await fire(`${connectionId}:m1`, { query: ['from:carrier.test'] })).toBe(1);
+      expect(
+        await fire(`${connectionId}:track:${trackedTrigger}:c1`, {
+          query: ['from:carrier.test'],
+          forTrigger: trackedTrigger,
+          catchUp: true,
+        }),
+      ).toBe(1);
+      const runs: { automationId: string }[] = await dataSource.query(
+        `SELECT "automationId" FROM automation_run WHERE "organizationId" = $1`,
+        [organizationId],
       );
+      expect(runs.map((run) => run.automationId).sort()).toEqual([plain.id, parcels.id].sort());
+    });
+
+    it("records the bot turn its run became, and reads the run's status from it", async () => {
+      const { botId, routine } = await insertBotRoutine('Stand-up', 'Post the stand-up.', 11);
+      const now = new Date();
+      const run = await fireByHand(routine, now);
       const [turn]: { id: string }[] = await dataSource.query(
         `INSERT INTO bot_turn ("organizationId", "botId", "conversationId", status, origin, provider, model)
          VALUES ($1, $2, $2, 'running', 'routine', 'glm', 'glm-5.3') RETURNING id`,
@@ -747,6 +940,146 @@ describe('automations: firing under the caps, and the runs list (integration)', 
           new FindAutomationRunQuery({ scope: scope(), runId: run.id }),
         ),
       ).resolves.toMatchObject({ status: 'running', projectId: null, agent: null, hostId: null });
+    });
+
+    // What breaks it: reading a bot run's outcome from its live turn alone.
+    // Clearing the bot's chat deletes the turn and nulls `botTurnId`, and a
+    // run that failed then read as running, in the routine's card and the run
+    // page, for as long as the run is kept.
+    it("reads a routine run's outcome from the bots' ledger once a cleared chat took its turn", async () => {
+      const { botId, routine } = await insertBotRoutine('Nightly check', 'Check the build.', 3);
+      const now = new Date();
+      const run = await fireByHand(routine, now);
+      const [turn]: { id: string }[] = await dataSource.query(
+        `INSERT INTO bot_turn ("organizationId", "botId", "conversationId", status, origin, provider, model,
+                               failure, "startedAt", "endedAt")
+         VALUES ($1, $2, $2, 'failed', 'routine', 'glm', 'glm-5.3', 'credential', now(), now()) RETURNING id`,
+        [organizationId, botId],
+      );
+      run.dispatched({ kind: 'bot_turn', turnId: turn.id }, routine.revision.id, now);
+      await runs.save(run, 'correlation');
+      // What the turn's end wrote to the ledger, keyed by the run.
+      await dataSource.query(
+        `INSERT INTO bot_turn_time ("turnId", "organizationId", "botId", "automationRunId", origin, status,
+                                    failure, "startedAt", "endedAt", "activeMs")
+         VALUES ($1, $2, $3, $4, 'routine', 'failed', 'credential', now(), now(), 1200)`,
+        [turn.id, organizationId, botId, run.id],
+      );
+
+      // The chat is cleared: the turn goes, and the run keeps no link to it.
+      await dataSource.query(`DELETE FROM bot_turn WHERE id = $1`, [turn.id]);
+      const [stored] = await dataSource.query(
+        `SELECT "botTurnId" FROM automation_run WHERE id = $1`,
+        [run.id],
+      );
+      expect(stored.botTurnId).toBeNull();
+
+      expect((await runs.findOne(scope(), run.id)).unwrap()).toMatchObject({ status: 'failed' });
+      const digest = (await runs.digests(scope(), [routine.id], new Date(Date.now() - DAY))).get(
+        routine.id,
+      );
+      expect(digest).toMatchObject({ running: false, runCount: 1 });
+      expect(digest?.lastRuns.map((last) => last.status)).toEqual(['failed']);
+    });
+
+    // What a routine's card says of each run. What breaks it: a
+    // quiet turn read as a reply, a refused notice read as sent, or a skip
+    // missing from the card, so a routine that did not run looks like one that
+    // ran and found nothing.
+    it("reads each run's report and notice from its turn, and lists skipped runs for the Routines tab", async () => {
+      const { botId, routine } = await insertBotRoutine(
+        'Shipment watch',
+        'Tell me when the shipment moves.',
+        13,
+      );
+      const step = (name: string, isError: boolean) => ({
+        callId: randomUUID(),
+        name,
+        input: {},
+        output: isError ? 'refused' : 'ok',
+        isError,
+      });
+      let minute = 0;
+      const runOf = async (
+        turn: {
+          status: string;
+          messages: { role: string; content: string; steps?: unknown[] }[];
+        } | null,
+      ) => {
+        minute += 1;
+        const at = new Date(Date.now() - (60 - minute) * 60_000);
+        const run = await fireByHand(routine, at);
+        if (!turn) {
+          run.skip('workspace_rate_limited');
+          await runs.save(run, 'correlation');
+          return run.id;
+        }
+        const [row]: { id: string }[] = await dataSource.query(
+          `INSERT INTO bot_turn ("organizationId", "botId", "conversationId", status, origin, provider, model)
+           VALUES ($1, $2, $2, $3, 'routine', 'glm', 'glm-5.3') RETURNING id`,
+          [organizationId, botId, turn.status],
+        );
+        for (const [position, message] of turn.messages.entries()) {
+          await dataSource.query(
+            `INSERT INTO bot_message ("organizationId", "botId", "conversationId", "turnId", role, content, steps, position)
+             VALUES ($1, $2, $2, $3, $4, $5, $6::jsonb, $7)`,
+            [
+              organizationId,
+              botId,
+              row.id,
+              message.role,
+              message.content,
+              JSON.stringify(message.steps ?? []),
+              position,
+            ],
+          );
+        }
+        run.dispatched({ kind: 'bot_turn', turnId: row.id }, routine.revision.id, at);
+        await runs.save(run, 'correlation');
+        return run.id;
+      };
+
+      const quiet = await runOf({
+        status: 'completed',
+        messages: [{ role: 'activity', content: '', steps: [step('nothing_to_report', false)] }],
+      });
+      const notified = await runOf({
+        status: 'completed',
+        messages: [{ role: 'activity', content: '', steps: [step('notify', false)] }],
+      });
+      const refused = await runOf({
+        status: 'completed',
+        messages: [
+          { role: 'activity', content: '', steps: [step('notify', true)] },
+          { role: 'assistant', content: 'It moved to Lyon.' },
+        ],
+      });
+      const skipped = await runOf(null);
+
+      const read = async (statuses?: readonly AutomationRunStatus[]) =>
+        (await runs.digests(scope(), [routine.id], new Date(Date.now() - DAY), statuses))
+          .get(routine.id)
+          ?.lastRuns.map((run) => ({
+            id: run.id,
+            status: run.status,
+            skipReason: run.skipReason,
+            ...routineRunReportOf(run.status, run.routineTrace),
+          }));
+
+      expect(await read(AUTOMATION_RUN_STATUSES)).toEqual([
+        {
+          id: skipped,
+          status: 'skipped',
+          skipReason: 'workspace_rate_limited',
+          report: null,
+          notice: null,
+        },
+        { id: refused, status: 'completed', skipReason: null, report: 'replied', notice: 'failed' },
+        { id: notified, status: 'completed', skipReason: null, report: 'quiet', notice: 'sent' },
+        { id: quiet, status: 'completed', skipReason: null, report: 'quiet', notice: null },
+      ]);
+      // The lists that read the runs that became turns still leave the skip out.
+      expect((await read())?.map((run) => run.id)).toEqual([refused, notified, quiet]);
     });
   });
 

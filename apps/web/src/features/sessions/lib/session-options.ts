@@ -1,7 +1,6 @@
 import type {
   AgentOption,
   ChipSelectOption,
-  EffortStop,
   RepositoryOption,
   RepositoryScope,
 } from '@oppenheimer/design-system-web';
@@ -19,15 +18,14 @@ import {
   type StartCloudSessionInput,
   shortName,
 } from '@oppenheimer/frontend-consumer';
+import { effortChoiceFor } from '@oppenheimer/frontend-web';
 import {
   CODING_AGENT_IDS,
   CODING_AGENTS,
   type CodingAgentId,
-  effortFor,
   HOST_CLOUD_AGENT_IDS,
   type HostCloudAgentId,
   isHostCloudAgent,
-  type SessionEffort,
   type SessionPermission,
 } from '@oppenheimer/shared/agents';
 import {
@@ -43,11 +41,9 @@ import type { NewSessionDraft } from './new-session-draft';
 // package; re-exported so the chips beside this file read one vocabulary.
 export { parseRepositoryKey, repositoryKey } from '@oppenheimer/frontend-consumer';
 
-/**
- * Entities in, option shapes out. Nothing here renders, and nothing here
- * fetches: this is the one place that knows both the console's vocabulary and
- * the design system's, so a picker cannot drift from what the API answered.
- */
+// Entities in, option shapes out. Nothing here renders, and nothing here
+// fetches: this is the one place that knows both the console's vocabulary and
+// the design system's, so a picker cannot drift from what the API answered.
 
 /**
  * The rows a picker's search leaves: the label, the second line and the hidden
@@ -167,7 +163,7 @@ export function toHostOptions(
 const DEFAULT_HOST_CLOUD_AGENT = HOST_CLOUD_AGENT_IDS[0];
 
 /** A host cloud's words in New session, under `sessions.new.where.<key>`. */
-function whereCopy<K extends 'claudeCloud' | 'codexCloud'>(key: K) {
+function whereCopy<K extends 'claudeCloud' | 'codexCloud' | 'antigravityCloud'>(key: K) {
   return {
     /** Its row under Cloud, and its Start from pane's way back. */
     label: `sessions.new.where.${key}.label`,
@@ -205,6 +201,15 @@ const HOST_CLOUDS = {
       statusSource: 'sessions.cloud.codex.statusSource',
       open: 'sessions.cloud.codex.open',
       teleport: 'sessions.cloud.codex.teleport',
+    },
+  },
+  antigravity: {
+    where: whereCopy('antigravityCloud'),
+    pane: {
+      eyebrow: 'sessions.cloud.antigravity.eyebrow',
+      statusSource: 'sessions.cloud.antigravity.statusSource',
+      open: 'sessions.cloud.antigravity.open',
+      teleport: 'sessions.cloud.antigravity.teleport',
     },
   },
 } as const satisfies Record<
@@ -335,17 +340,6 @@ export function toRepositoryOptions(
   }));
 }
 
-export function toBranchOptions(
-  branches: readonly BranchEntity[],
-  labels: { default: string },
-): ChipSelectOption[] {
-  return branches.map((branch) => ({
-    value: branch.name,
-    label: branch.name,
-    description: branch.isDefault ? labels.default : undefined,
-  }));
-}
-
 /**
  * The agents, as the engine button's two panes.
  *
@@ -403,33 +397,20 @@ export function launchControlsFor(agent: CodingAgentId): LaunchControls {
 export type EffortPicks = Partial<Record<CodingAgentId, string>>;
 
 /**
- * What the effort slider draws for a draft, and whether it is sent.
- *
- * `levels` are the model's, in its own order. `value` is the pick for this
- * agent when the model offers it, and `chosen` says it is sent. Otherwise —
- * nothing picked, or a pick this model does not have (`ultra` on Sol, then a
- * switch to Luna) — the knob shows the model's own default and nothing is
- * sent: the CLI runs as it would unasked, and the pick stays as it was for a
- * model that has it. Null when the model takes no effort, and the slider is
- * hidden.
+ * Whether the draft's session is launched at a permission level the person
+ * picks. The blank terminal takes none, nor does a vendor's cloud agent, which
+ * runs under the vendor's rules, nor Antigravity in Google's cloud: a remote
+ * conversation asks as the account's Remote Agents settings say, and no flag
+ * sets them.
  */
-export interface EffortChoice {
-  levels: readonly SessionEffort[];
-  value: SessionEffort;
-  chosen: boolean;
-}
-
-export function effortChoiceFor(
-  agent: CodingAgentId,
-  model: string | null,
-  picked: string | undefined,
-): EffortChoice | null {
-  const effort = effortFor(agent, model);
-  if (!effort) return null;
-  const offered = effort.levels.find((level) => level === picked);
-  return offered
-    ? { levels: effort.levels, value: offered, chosen: true }
-    : { levels: effort.levels, value: effort.default, chosen: false };
+export function takesPermission(draft: {
+  where?: SessionPlace;
+  cloudProvider?: CloudAgentProviderId | null;
+  agent: CodingAgentId;
+}): boolean {
+  if (draft.cloudProvider) return false;
+  if (draft.where === 'cloud' && draft.agent === 'antigravity') return false;
+  return launchControlsFor(draft.agent).permission;
 }
 
 /**
@@ -439,25 +420,19 @@ export function effortChoiceFor(
  * effort nobody picked is left to the CLI.
  */
 export function toLaunchInput(draft: {
+  where?: SessionPlace;
+  cloudProvider?: CloudAgentProviderId | null;
   agent: CodingAgentId;
   model: string | null;
   permission: SessionPermission;
   efforts: EffortPicks;
 }): CreateSessionInput['launch'] {
-  const controls = launchControlsFor(draft.agent);
   const effort = effortChoiceFor(draft.agent, draft.model, draft.efforts[draft.agent]);
   return {
     model: draft.model,
-    ...(controls.permission ? { permission: draft.permission } : {}),
+    ...(takesPermission(draft) ? { permission: draft.permission } : {}),
     ...(effort?.chosen ? { effort: effort.value } : {}),
   };
-}
-
-export function toEffortStops(
-  levels: readonly SessionEffort[],
-  labels: Record<SessionEffort, string>,
-): EffortStop<SessionEffort>[] {
-  return levels.map((level) => ({ value: level, label: labels[level] }));
 }
 
 /**
@@ -489,6 +464,8 @@ export function hasPlace(draft: Pick<NewSessionDraft, 'where' | 'scope' | 'folde
 export function toStartCloudInput(
   draft: Pick<NewSessionDraft, 'cloudProvider' | 'cloudModel' | 'projectId' | 'scope'>,
   prompt: string,
+  /** The person's name for the session, trimmed; empty sends none. */
+  name = '',
 ): StartCloudSessionInput | null {
   if (!draft.cloudProvider || !prompt.trim()) return null;
   const [checkout] = toCheckouts(draft.scope);
@@ -498,6 +475,7 @@ export function toStartCloudInput(
     checkout,
     prompt,
     ...(draft.projectId ? { projectId: draft.projectId } : {}),
+    ...(name.trim() ? { name: name.trim() } : {}),
     ...(draft.cloudModel ? { model: draft.cloudModel } : {}),
   };
 }
@@ -525,7 +503,7 @@ export function toCreateInput(
     | 'efforts'
     | 'codexEnvironment'
   >,
-  extras: { prompt: string; attachmentIds: readonly string[] },
+  extras: { prompt: string; attachmentIds: readonly string[]; name?: string },
 ): CreateSessionInput | null {
   // A vendor's cloud is launched by `POST /sessions/cloud`, with no host.
   if (!draft.hostId || draft.cloudProvider) return null;
@@ -533,6 +511,7 @@ export function toCreateInput(
     hostId: draft.hostId,
     agent: draft.agent,
     ...(draft.projectId ? { projectId: draft.projectId } : {}),
+    ...(extras.name?.trim() ? { name: extras.name.trim() } : {}),
     launch: toLaunchInput(draft),
     ...(extras.prompt ? { prompt: extras.prompt } : {}),
     ...(extras.attachmentIds.length > 0 ? { attachmentIds: [...extras.attachmentIds] } : {}),
@@ -550,6 +529,7 @@ export function toCreateInput(
     return {
       ...common,
       agent,
+      launch: toLaunchInput({ ...draft, agent }),
       checkouts: [first],
       cloud: true,
       ...(environment ? { codexEnvironment: environment } : {}),

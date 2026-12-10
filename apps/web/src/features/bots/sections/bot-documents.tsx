@@ -16,10 +16,16 @@ import { BotRevisions } from './bot-revisions';
  * revert or a reload after a conflict opens it afresh on what the server
  * holds; until then a draft is the editor's own.
  */
-export function BotDocuments({ botId }: { botId: string }) {
+export function BotDocuments({
+  botId,
+  initialFile = 'instructions',
+}: {
+  botId: string;
+  initialFile?: BotDocumentName;
+}) {
   const { t } = useTranslation();
   const { data: documents, error } = useSuspenseBotDocuments(botId);
-  const [file, setFile] = useState<BotDocumentName>('instructions');
+  const [file, setFile] = useState<BotDocumentName>(initialFile);
   const document = documents.find((row) => row.name === file);
 
   return (

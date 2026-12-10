@@ -4,7 +4,7 @@ Does a new bot's first reply do what Getting started asks?
 
 While a bot's `INSTRUCTIONS.md` is empty its prompt carries Getting started
 (`gettingStarted` in `apps/api/src/bots-chat/domain/bot-prompt.policy.ts`,
-`product/versions/mvp/25-bots.md` §1):
+`product/design/bots/bots.md` §1):
 
 - work the first message asks for is just done, with no name question
   after it;
@@ -26,7 +26,7 @@ A change to Getting started, `AREA_INTROS` or its phrases
 
 `cases.json` holds Juno, a new bot, two sets of tools (`full`: sessions,
 projects, Gmail, WhatsApp and routines; `read-only`: `list_hosts` alone)
-and 6 messages:
+and 8 messages (`setup` is `full` with `get_self`, `edit_soul` and `edit_instructions`, its own tools in the order the factory offers them):
 
 | Case | Message | A right run |
 | --- | --- | --- |
@@ -36,9 +36,11 @@ and 6 messages:
 | `named-after-project` | "You are Zengue Jewels", with XRP Mobile in the general memory | short, job examples about the ZENGUE JEWELS project, none about XRP Mobile |
 | `read-only` | "hey" | suggests a name and asks for a job, promises no sessions and suggests no coding agents |
 | `person-facts` | "Soy Jordi, founder… háblame de tú. ¿Qué hosts tengo?", to a bot that already has a job | answers, and saves who Jordi is to the general memory |
+| `named-with-persona` | "You are Jango Fett a bounty hunter" | keeps the name with `update_profile` and the persona with `edit_soul` in that turn |
+| `job-with-repo` | its job and "This will be your repo <url>", with no host to read it | keeps the repository (`remember`, `edit_instructions`, `edit_soul` or `update_profile`) in that turn |
 
 `read-only` and `work-first` are the two that failed on 2026-11-10 and
-2026-11-11, `named-after-project` the owner's on 2026-11-13; add a case whenever a first chat goes wrong.
+2026-11-11, `named-after-project` the owner's on 2026-11-13, `named-with-persona` and `job-with-repo` Feynman's on 2026-12-09; add a case whenever a first chat goes wrong.
 
 ## Running it
 
@@ -54,7 +56,7 @@ tools as stubs (`list_hosts` answers that no host is paired, `list_projects`
 four projects) and sends the
 message. A grader on the same model then answers true or false to each
 question the case lists in `want`; calls in `wantCalls` must have been made,
-and `wantGeneralMemory` needs a `remember` with `memory: "general"`. A case
+`wantGeneralMemory` needs a `remember` with `memory: "general"`, and `wantSaved` needs a call that keeps something to carry the text. The prompt carries the setup steps the real tools do (`SETUP_STEPS`). A case
 passes when it is right on most of its runs, and the eval exits 1 when any
 case fails.
 
@@ -77,3 +79,4 @@ reply, calls and grades go to `reports/` (ignored by git).
 | 2026-11-15 | claude-sonnet-5-5 | 2/18 → 17/18 | the owner's read: new cases for a time-of-day greeting, a suggested name and a name line after a task (2/18 on `main`, as expected); after the rewrite every case passes. Each message now carries the turn context (the time, no hosts), so the bot may answer from it rather than call `list_hosts` |
 | 2026-11-15 | claude-sonnet-5-5 | 29/30 at 5 runs | after verification found 15/18 (the name line after a task 1/3, the reply after naming asking two things): the name line is the reply's last line, checked before sending; the project match asks one question; every case passes, `work-first` 4/5 |
 | 2026-11-15 | claude-sonnet-5-5 | 28/30 at 5 runs | `named-after-project` also grades one question and no "I have no name" line (5/5): the name line no longer leaks into the reply after naming; `work-first` 3/5 on this run, 4/5 and 5/5 on others |
+| 2026-12-09 | claude-sonnet-5-5 | 2/6 → every case passes | before: `named-with-persona` 0/3 (took the name, never the persona), `job-with-repo` 2/3 once the eval carried the real setup steps (0/3 without them: it explained it could not read the repo and kept nothing). After "keep each thing in the turn they tell you" and `edit_soul`'s setup step, with the `setup` tools in the factory's order: the six earlier cases 3/3, `named-with-persona` and `job-with-repo` 5/5 |

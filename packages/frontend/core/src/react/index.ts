@@ -13,6 +13,7 @@ export {
   useLogin,
   useLogout,
   useResetPassword,
+  useSendVerificationEmail,
   useSessionRestore,
   useSocialLogin,
 } from './auth.queries';
@@ -51,7 +52,11 @@ export {
 } from './query-client';
 export { useSuspenseApiVersion } from './release.queries';
 export { shareEntities } from './share-entities';
-export { useUserSettings } from './user-settings.queries';
+export {
+  useSetAttentionIdle,
+  useSetClaudeRemoteControl,
+  useUserSettings,
+} from './user-settings.queries';
 export {
   useMyPermissions,
   useProfile,

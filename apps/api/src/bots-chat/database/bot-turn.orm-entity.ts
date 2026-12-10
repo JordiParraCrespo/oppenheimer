@@ -12,16 +12,16 @@ import {
 } from 'typeorm';
 import { BOT_TURN_ERROR_MAX } from '../domain/bot-turn.entity';
 
-/**
- * One message of yours and the bot's answer (`1791001800000-AddBotTurns`), or
- * one another bot sent it (`1791002600000-AddBotPeerMessages`).
- */
 /** `"planLimits"` as stored: each window's share used and its reset, ISO 8601. */
 export interface BotTurnPlanLimitsRecord {
   fiveHour: { usedPercent: number; resetsAt: string | null } | null;
   sevenDay: { usedPercent: number; resetsAt: string | null } | null;
 }
 
+/**
+ * One message of yours and the bot's answer (`1791001800000-AddBotTurns`), or
+ * one another bot sent it (`1791002600000-AddBotPeerMessages`).
+ */
 @Entity('bot_turn')
 @Unique('UQ_bot_turn_organization_id', ['organizationId', 'id'])
 @Index('IDX_bot_turn_bot', ['organizationId', 'botId', 'createdAt', 'id'])
@@ -44,7 +44,10 @@ export interface BotTurnPlanLimitsRecord {
   'CHK_bot_turn_status',
   `"status" IN ('queued', 'running', 'completed', 'cancelled', 'failed')`,
 )
-@Check('CHK_bot_turn_provider', `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai')`)
+@Check(
+  'CHK_bot_turn_provider',
+  `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini')`,
+)
 @Check(
   'CHK_bot_turn_origin',
   `"origin" IN ('message', 'approval', 'question', 'routine', 'subscription', 'goal', 'loop', 'telegram', 'whatsapp', 'slack', 'github', 'check_back')`,
@@ -62,6 +65,10 @@ export interface BotTurnPlanLimitsRecord {
 @Check('CHK_bot_turn_lane', `"lane" IN ('owner', 'bots', 'background')`)
 @Check('CHK_bot_turn_chain_depth', `"chainDepth" >= 0`)
 @Index('IDX_bot_turn_chain', ['organizationId', 'chainId'], { where: '"chainId" IS NOT NULL' })
+@Index('UQ_bot_turn_held_for', ['organizationId', 'heldForTurnId'], {
+  unique: true,
+  where: '"heldForTurnId" IS NOT NULL',
+})
 @Index('UQ_bot_turn_answers', ['organizationId', 'answersTurnId'], {
   unique: true,
   where: '"answersTurnId" IS NOT NULL',
@@ -190,6 +197,13 @@ export class BotTurnOrmEntity {
   /** On an answer's turn: the turn it answers. */
   @Column({ type: 'uuid', nullable: true })
   answersTurnId!: string | null;
+
+  /**
+   * On an owner's channel turn whose answer is held back: the turn the
+   * person's next message opened. Written by `finish` alone.
+   */
+  @Column({ type: 'uuid', nullable: true })
+  heldForTurnId!: string | null;
 
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
   cancelRequestedAt!: Date | null;

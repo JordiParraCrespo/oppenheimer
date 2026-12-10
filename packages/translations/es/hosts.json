@@ -125,5 +125,39 @@
     "pageTitle": "Escritorio",
     "pageLead": "La pantalla de {{name}}, en directo. Miras hasta que tomas el control; entonces tus clics y teclas le llegan, la misma pantalla en la que trabajan sus agentes.",
     "back": "Hosts"
+  },
+  "preferences": {
+    "menu": "Ajustes…",
+    "title": "Ajustes de {{name}}",
+    "description": "Los cambios se guardan en el host y se aplican cuando su runner se reinicia. Las sesiones siguen en marcha.",
+    "loadFailed": "No se pudieron leer los ajustes del host.",
+    "saveFailed": "No se pudieron cambiar los ajustes del host.",
+    "restarting": "El runner se está reiniciando para aplicarlo.",
+    "pinned": "Fijado en el host por {{variable}}",
+    "groups": {
+      "sessions": "Sesiones",
+      "runner": "Runner",
+      "bots": "Bots"
+    },
+    "values": {
+      "never": "Nunca",
+      "full": "Tamaño completo",
+      "stable": "Estable",
+      "beta": "Beta",
+      "minutes": "{{count}} min",
+      "hours_one": "{{count}} hora",
+      "hours_other": "{{count}} horas",
+      "hours_many": "{{count}} horas",
+      "pixels": "{{count}} px",
+      "withDefault": "{{value}} (predeterminado)"
+    },
+    "idleStop": "Detener sesiones inactivas tras",
+    "agentUpdates": "Mantener al día los agentes de código",
+    "releaseChannel": "Canal de versiones",
+    "deviceScreenWidth": "Ancho de la pantalla del dispositivo",
+    "whatsapp": "WhatsApp",
+    "telegram": "Telegram",
+    "search": "Buscar",
+    "noMatch": "Nada coincide con «{{query}}»."
   }
 }

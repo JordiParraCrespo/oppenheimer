@@ -1,19 +1,13 @@
-import {
-  Button,
-  DropZone,
-  EmptyState,
-  HostLinkChrome,
-  Terminal,
-} from '@oppenheimer/design-system-web';
+import { DropZone, EmptyState, Terminal } from '@oppenheimer/design-system-web';
 import { useSessionStream } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { TimeAway } from '../components/time-away';
+import { TerminalFailure } from '../components/terminal-failure';
 import { useFilePaste } from '../hooks/use-file-paste';
 import { useTerminal } from '../hooks/use-terminal';
 import { hostLinkLabels } from '../lib/host-link-labels';
 import { hostLinkPhaseOf } from '../lib/host-link-phase';
-import { HostLinkFix } from './host-link-fix';
+import { TerminalHostLink } from './terminal-host-link';
 
 /**
  * One of the session's shells in the side pane: tmux window `window` (1 and
@@ -38,6 +32,7 @@ export function SideTerminal({
     onFiles: upload.send,
     hostId,
     snapshotKey: `${sessionId}:${window}`,
+    requests: { sessionId, window },
   });
   const { containerRef, status, ended, retryNow, awaySince } = terminal;
   const phase = hostLinkPhaseOf({
@@ -72,16 +67,11 @@ export function SideTerminal({
           <div ref={containerRef} className="isolate size-full" />
         </div>
         {ended === 'forbidden' || ended === 'refused' ? (
-          <div className="px-3 pb-3">
-            <ErrorAlert
-              message={t(`sessions.session.ended.${ended}`)}
-              action={
-                <Button variant="ghost" size="sm" onClick={retryNow}>
-                  {t('sessions.session.retry')}
-                </Button>
-              }
-            />
-          </div>
+          <TerminalFailure
+            message={t(`sessions.session.ended.${ended}`)}
+            onRetry={retryNow}
+            className="px-3 pb-3"
+          />
         ) : null}
         {upload.failure ? (
           <div className="px-3 pb-3">
@@ -94,21 +84,13 @@ export function SideTerminal({
           </div>
         ) : null}
         {phase ? (
-          <HostLinkChrome
-            elapsed={
-              phase === 'offline' && awaySince !== null ? (
-                <TimeAway since={new Date(awaySince)} />
-              ) : undefined
-            }
-            fix={<HostLinkFix host={host} />}
+          <TerminalHostLink
+            phase={phase}
+            awaySince={awaySince}
+            host={host}
             showLive={false}
-          >
-            {phase === 'reconnecting' ? (
-              <Button variant="ghost" size="xs" onClick={retryNow}>
-                {t('sessions.session.retryNow')}
-              </Button>
-            ) : null}
-          </HostLinkChrome>
+            onRetryNow={retryNow}
+          />
         ) : null}
       </Terminal>
     </DropZone>

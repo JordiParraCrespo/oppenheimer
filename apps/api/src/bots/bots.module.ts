@@ -1,6 +1,7 @@
 import { Module, type Provider } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { createBotEngine } from '@oppenheimer/backend-agents';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { configKeySealer } from '@oppenheimer/backend-core';
 import { botsProviderKeyOf } from '../config/bots.config';
@@ -10,6 +11,7 @@ import { ChatgptCredentialResolver } from './application/chatgpt-credential.reso
 import { ModelProviderResolver } from './application/model-provider.resolver';
 import { NewBotProviderResolver } from './application/new-bot-provider.resolver';
 import { TurnCredentialsResolver } from './application/turn-credentials.resolver';
+import { UtilityLlmResolver } from './application/utility-llm.resolver';
 import { BotMapper } from './bot.mapper';
 import { BotDocumentMapper } from './bot-document.mapper';
 import { BotGroupMapper } from './bot-group.mapper';
@@ -27,11 +29,16 @@ import {
   PERSON_MEMORY_REPOSITORY,
   PROVIDER_KEY_SEALER,
   TURN_CREDENTIALS,
+  UTILITY_ENGINE,
+  UTILITY_LLM,
+  UTILITY_MODEL_SETTINGS_REPOSITORY,
 } from './bots.di-tokens';
 import { BotResource } from './bots.resource';
 import { ChatgptSignInMapper } from './chatgpt-sign-in.mapper';
 import { AcknowledgeBotCommandHandler } from './commands/acknowledge-bot/acknowledge-bot.command-handler';
 import { AcknowledgeBotHttpController } from './commands/acknowledge-bot/acknowledge-bot.http.controller';
+import { AddModelProviderKeyCommandHandler } from './commands/add-model-provider-key/add-model-provider-key.command-handler';
+import { AddModelProviderKeyHttpController } from './commands/add-model-provider-key/add-model-provider-key.http.controller';
 import { ClearBotMemoryCommandHandler } from './commands/clear-bot-memory/clear-bot-memory.command-handler';
 import { ClearBotMemoryHttpController } from './commands/clear-bot-memory/clear-bot-memory.http.controller';
 import { CreateBotCommandHandler } from './commands/create-bot/create-bot.command-handler';
@@ -52,10 +59,14 @@ import { DeleteBotSkillCommandHandler } from './commands/delete-bot-skill/delete
 import { DeleteBotSkillHttpController } from './commands/delete-bot-skill/delete-bot-skill.http.controller';
 import { DeleteModelProviderCredentialCommandHandler } from './commands/delete-model-provider-credential/delete-model-provider-credential.command-handler';
 import { DeleteModelProviderCredentialHttpController } from './commands/delete-model-provider-credential/delete-model-provider-credential.http.controller';
+import { DeleteModelProviderKeyCommandHandler } from './commands/delete-model-provider-key/delete-model-provider-key.command-handler';
+import { DeleteModelProviderKeyHttpController } from './commands/delete-model-provider-key/delete-model-provider-key.http.controller';
 import { PollChatgptLoginCommandHandler } from './commands/poll-chatgpt-login/poll-chatgpt-login.command-handler';
 import { PollChatgptLoginHttpController } from './commands/poll-chatgpt-login/poll-chatgpt-login.http.controller';
 import { PutModelProviderCredentialCommandHandler } from './commands/put-model-provider-credential/put-model-provider-credential.command-handler';
 import { PutModelProviderCredentialHttpController } from './commands/put-model-provider-credential/put-model-provider-credential.http.controller';
+import { ReplaceModelProviderKeyCommandHandler } from './commands/replace-model-provider-key/replace-model-provider-key.command-handler';
+import { ReplaceModelProviderKeyHttpController } from './commands/replace-model-provider-key/replace-model-provider-key.http.controller';
 import { RevertBotDocumentCommandHandler } from './commands/revert-bot-document/revert-bot-document.command-handler';
 import { RevertBotDocumentHttpController } from './commands/revert-bot-document/revert-bot-document.http.controller';
 import { SetDefaultModelProviderCommandHandler } from './commands/set-default-model-provider/set-default-model-provider.command-handler';
@@ -74,6 +85,8 @@ import { UpdateBotSkillCommandHandler } from './commands/update-bot-skill/update
 import { UpdateBotSkillHttpController } from './commands/update-bot-skill/update-bot-skill.http.controller';
 import { UpdatePersonAboutCommandHandler } from './commands/update-person-about/update-person-about.command-handler';
 import { UpdatePersonAboutHttpController } from './commands/update-person-about/update-person-about.http.controller';
+import { UpdateUtilityModelCommandHandler } from './commands/update-utility-model/update-utility-model.command-handler';
+import { UpdateUtilityModelHttpController } from './commands/update-utility-model/update-utility-model.http.controller';
 import { BotOrmEntity } from './database/bot.orm-entity';
 import { BotRepository } from './database/bot.repository';
 import { BotDocumentOrmEntity } from './database/bot-document.orm-entity';
@@ -89,6 +102,8 @@ import { ModelProviderCredentialOrmEntity } from './database/model-provider-cred
 import { ModelProviderCredentialRepository } from './database/model-provider-credential.repository';
 import { PersonMemoryOrmEntity } from './database/person-memory.orm-entity';
 import { PersonMemoryRepository } from './database/person-memory.repository';
+import { UtilityModelSettingsOrmEntity } from './database/utility-model-settings.orm-entity';
+import { UtilityModelSettingsRepository } from './database/utility-model-settings.repository';
 import { OpenAiChatgptAuthAdapter } from './infrastructure/openai-chatgpt-auth.adapter';
 import { ModelProviderCredentialMapper } from './model-provider-credential.mapper';
 import { PersonMemoryMapper } from './person-memory.mapper';
@@ -114,6 +129,8 @@ import { FindModelProviderCredentialsHttpController } from './queries/find-model
 import { FindModelProviderCredentialsQueryHandler } from './queries/find-model-provider-credentials/find-model-provider-credentials.query-handler';
 import { FindPersonMemoryHttpController } from './queries/find-person-memory/find-person-memory.http.controller';
 import { FindPersonMemoryQueryHandler } from './queries/find-person-memory/find-person-memory.query-handler';
+import { FindUtilityModelHttpController } from './queries/find-utility-model/find-utility-model.http.controller';
+import { FindUtilityModelQueryHandler } from './queries/find-utility-model/find-utility-model.query-handler';
 
 const httpControllers = [
   FindBotsHttpController,
@@ -142,8 +159,13 @@ const httpControllers = [
   UpdateBotGroupHttpController,
   DeleteBotGroupHttpController,
   FindModelProviderCredentialsHttpController,
+  FindUtilityModelHttpController,
+  UpdateUtilityModelHttpController,
   PutModelProviderCredentialHttpController,
   DeleteModelProviderCredentialHttpController,
+  AddModelProviderKeyHttpController,
+  ReplaceModelProviderKeyHttpController,
+  DeleteModelProviderKeyHttpController,
   SetDefaultModelProviderHttpController,
   StartChatgptLoginHttpController,
   PollChatgptLoginHttpController,
@@ -169,6 +191,9 @@ const commandHandlers: Provider[] = [
   DeleteBotSkillCommandHandler,
   PutModelProviderCredentialCommandHandler,
   DeleteModelProviderCredentialCommandHandler,
+  AddModelProviderKeyCommandHandler,
+  ReplaceModelProviderKeyCommandHandler,
+  DeleteModelProviderKeyCommandHandler,
   SetDefaultModelProviderCommandHandler,
   StartChatgptLoginCommandHandler,
   PollChatgptLoginCommandHandler,
@@ -188,6 +213,8 @@ const queryHandlers: Provider[] = [
   FindBotSkillsQueryHandler,
   FindBotSkillQueryHandler,
   FindModelProviderCredentialsQueryHandler,
+  FindUtilityModelQueryHandler,
+  UpdateUtilityModelCommandHandler,
 ];
 
 /**
@@ -207,6 +234,7 @@ const queryHandlers: Provider[] = [
       PersonMemoryOrmEntity,
       BotSkillOrmEntity,
       ModelProviderCredentialOrmEntity,
+      UtilityModelSettingsOrmEntity,
     ]),
     AuthzKernelModule.forFeature([BotResource]),
     // A home host is one the caller may use, asked through the hosts module's port.
@@ -235,6 +263,10 @@ const queryHandlers: Provider[] = [
     }),
     { provide: CHATGPT_AUTH, useClass: OpenAiChatgptAuthAdapter },
     TurnCredentialsResolver,
+    UtilityLlmResolver,
+    { provide: UTILITY_MODEL_SETTINGS_REPOSITORY, useClass: UtilityModelSettingsRepository },
+    { provide: UTILITY_ENGINE, useFactory: () => createBotEngine() },
+    { provide: UTILITY_LLM, useExisting: UtilityLlmResolver },
     { provide: TURN_CREDENTIALS, useExisting: TurnCredentialsResolver },
     {
       provide: MODEL_PROVIDER_CREDENTIAL_REPOSITORY,
@@ -259,6 +291,8 @@ const queryHandlers: Provider[] = [
     MODEL_PROVIDER_CREDENTIAL_REPOSITORY,
     PROVIDER_KEY_SEALER,
     TURN_CREDENTIALS,
+    // What a session's title and a pull request's brief run on.
+    UTILITY_LLM,
   ],
 })
 export class BotsModule {}

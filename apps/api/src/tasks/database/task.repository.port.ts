@@ -16,7 +16,7 @@ export interface TaskPlacement {
 export interface TaskListFilter {
   projectId?: string;
   milestoneId?: string;
-  /** The tasks a session is on: the session header's "Back to task". */
+  /** The tasks a session is on. */
   sessionId?: string;
   dueFrom?: string;
   dueTo?: string;

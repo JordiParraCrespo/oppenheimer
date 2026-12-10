@@ -63,6 +63,12 @@ export type BotPendingMediaKind = (typeof BOT_PENDING_MEDIA_KINDS)[number];
 
 export interface BotPendingMedia {
   kind: BotPendingMediaKind;
+  /**
+   * The words of the earlier message it was sent as a reply to: reading the
+   * media replaces the opening, so the quote waits here and goes back before
+   * what the media says (`withQuote`). Absent for none.
+   */
+  quote?: string;
 }
 
 export interface BotMessageProps {
@@ -210,8 +216,10 @@ export class BotMessageEntity extends AggregateRoot<BotMessageProps> {
       throw new ArgumentInvalidException('An event says what happened, and only an event does');
     }
     const attachments = props.attachments ?? [];
-    if (attachments.length > 0 && props.role !== 'user' && props.role !== 'assistant') {
-      throw new ArgumentInvalidException('Only a message of yours or the bot’s carries images');
+    if (attachments.length > 0 && !carriesImages(props)) {
+      throw new ArgumentInvalidException(
+        'Only a message of yours, the bot’s or another bot’s carries images',
+      );
     }
     if (attachments.length > BOT_MESSAGE_IMAGES_MAX) {
       throw new ArgumentInvalidException('A message carries at most BOT_MESSAGE_IMAGES_MAX images');
@@ -238,4 +246,14 @@ export class BotMessageEntity extends AggregateRoot<BotMessageProps> {
       throw new ArgumentInvalidException('A message says something');
     }
   }
+}
+
+/**
+ * Whether a message may carry images: yours, the bot's (`show_image`), or
+ * another bot's message to this one (`message_bot`/`ask_bot` with
+ * `image_ids`), whose copies are the receiving bot's own.
+ */
+function carriesImages(props: BotMessageProps): boolean {
+  if (props.role === 'user' || props.role === 'assistant') return true;
+  return props.role === 'event' && props.event?.kind === 'bot_message';
 }

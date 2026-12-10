@@ -18,11 +18,13 @@ import { useInboxDeck } from '@/features/inbox/hooks/use-inbox-deck';
 import { useInboxKeys } from '@/features/inbox/hooks/use-inbox-keys';
 import { useInboxListing } from '@/features/inbox/hooks/use-inbox-listing';
 import { useInboxMarks } from '@/features/inbox/hooks/use-inbox-marks';
+import { useInboxMuteFailure } from '@/features/inbox/hooks/use-inbox-mute-failure';
 import { useMarkRead } from '@/features/inbox/hooks/use-inbox-read';
 import { useFollowNext } from '@/features/inbox/hooks/use-inbox-visit';
 import { inboxCardKey } from '@/features/inbox/lib/inbox-card-key';
 import { inboxCopy, inboxFrom } from '@/features/inbox/lib/inbox-copy';
-import { canPutAway } from '@/features/inbox/lib/inbox-put-away';
+import { inboxMuteFailure } from '@/features/inbox/lib/inbox-mute-failure';
+import { waitsOnAnswer } from '@/features/inbox/lib/inbox-pending';
 import { InboxItemMessage } from '@/features/inbox/sections/inbox-item-message';
 
 /**
@@ -34,8 +36,9 @@ import { InboxItemMessage } from '@/features/inbox/sections/inbox-item-message';
  *
  * Done (the dock, E, a swipe right) sends the card off and moves on to the
  * item after it; answering it on the card does too, once the answer lands
- * (`currentItem` follows `following`). A card that waits on an answer has no
- * Done (`canPutAway`). Previous and Next (K and J, the arrows, a swipe left)
+ * (`currentItem` follows `following`). Every card has Done, and Done only
+ * marks this occurrence: on a card whose source waits on an answer
+ * (`waitsOnAnswer`) the dock says the agent keeps waiting. Previous and Next (K and J, the arrows, a swipe left)
  * go through the stack without putting anything away, and 1–9 press the
  * card's numbered answers.
  */
@@ -44,6 +47,7 @@ export function InboxCurrent() {
   const now = useNow(60_000);
   const { inbox, search, open, visit, current: item } = useInboxListing(now);
   const marks = useInboxMarks();
+  const muteFailure = useInboxMuteFailure();
   const { data: running } = useSessions({
     select: (rows) => rows.filter((session) => session.isLive).length,
   });
@@ -58,9 +62,9 @@ export function InboxCurrent() {
   const copy = item ? inboxCopy(item, t) : null;
   useMarkRead(item?.key ?? null, search.item !== null);
 
-  const doneable = item ? canPutAway(item) : false;
+  const pending = item ? waitsOnAnswer(item) : null;
   const done = () => {
-    if (!item || !doneable) return;
+    if (!item) return;
     putAway(item.key, 'right', () => {
       // At the end of the stack the address keeps naming the item: on a phone
       // the deck stays open, to say it is clear or show a write that failed.
@@ -121,6 +125,17 @@ export function InboxCurrent() {
           className="mx-8 mt-6"
         />
       ) : null}
+      {muteFailure ? (
+        <ErrorAlert
+          error={muteFailure.error}
+          fallback={t(
+            muteFailure.muted ? 'inbox.unattended.muteFailed' : 'inbox.unattended.unmuteFailed',
+            { name: muteFailure.name },
+          )}
+          onDismiss={inboxMuteFailure.clear}
+          className="mx-8 mt-6"
+        />
+      ) : null}
     </>
   );
 
@@ -173,7 +188,7 @@ export function InboxCurrent() {
           leaving={leaving}
           onSwipe={(direction) => (direction === 'right' ? done() : swipeNext())}
           swipeLabels={{
-            right: doneable ? t('inbox.dock.done') : undefined,
+            right: t('inbox.dock.done'),
             left: several ? t('inbox.dock.next') : undefined,
           }}
         >
@@ -188,11 +203,8 @@ export function InboxCurrent() {
             disabled: !several,
           }}
           next={{ label: t('inbox.dock.next'), keyHint: 'J', onClick: toNext, disabled: !several }}
-          done={
-            doneable
-              ? { label: t('inbox.dock.done'), keyHint: 'E', onClick: done, disabled: !!leaving }
-              : undefined
-          }
+          done={{ label: t('inbox.dock.done'), keyHint: 'E', onClick: done, disabled: !!leaving }}
+          note={pending ? t(`inbox.dock.stillWaiting.${pending}`) : undefined}
         />
       </div>
     </>

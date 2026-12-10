@@ -1,3 +1,4 @@
+import type { BotGoalEnding } from '@oppenheimer/shared';
 import type { BotGoalEntity } from '../domain/bot-goal.entity';
 import type { BotMessageEntity } from '../domain/bot-message.entity';
 
@@ -7,10 +8,11 @@ export interface BotGoalRepositoryPort {
   /** Sets the bot's goal in place of the one it had; answers the one replaced. */
   set(goal: BotGoalEntity): Promise<BotGoalEntity | null>;
   /**
-   * Ends the goal and writes the line that says how, in one transaction;
-   * false, and no line, when it had already ended.
+   * Ends the goal, writes how it ended to the ledger (`bot_goal_end`) and the
+   * line that says it, in one transaction; false, and nothing written, when it
+   * had already ended.
    */
-  end(goal: BotGoalEntity, line: BotMessageEntity | null): Promise<boolean>;
+  end(goal: BotGoalEntity, ending: BotGoalEnding, line: BotMessageEntity | null): Promise<boolean>;
   /**
    * Pauses the goal and writes the line that says why, in one transaction, on
    * the count it was loaded at while it ran; false, and no line, when another

@@ -4,6 +4,7 @@ import {
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd';
 import {
+  ATTENTION_IDLE_SECONDS,
   DEFAULT_USER_SETTINGS,
   LOCALES,
   type Locale,
@@ -12,6 +13,7 @@ import {
   THEMES,
   type Theme,
 } from '@oppenheimer/shared';
+import { ClaudeRemoteControlChangedDomainEvent } from './events/claude-remote-control-changed.domain-event';
 
 export interface UserSettingsProps {
   theme: Theme;
@@ -19,7 +21,20 @@ export interface UserSettingsProps {
   density: TableDensity;
   weeklyDigest: boolean;
   productUpdates: boolean;
+  /**
+   * "Show sessions in the Claude app": the account's hosts start Claude Code
+   * with Remote Control. Off until the person turns it on.
+   */
+  claudeRemoteControl: boolean;
+  /** Seconds without input after which the console stops counting attended time. */
+  attentionIdleSeconds: number;
 }
+
+/** The preferences the settings pane replaces wholesale; the two above have their own routes. */
+export type ReplaceableUserSettings = Omit<
+  UserSettingsProps,
+  'claudeRemoteControl' | 'attentionIdleSeconds'
+>;
 
 /**
  * A user's workspace preferences. The aggregate is keyed by the user's own id
@@ -44,7 +59,11 @@ export class UserSettingsEntity extends AggregateRoot<UserSettingsProps> {
   static createDefault(userId: string): UserSettingsEntity {
     return new UserSettingsEntity({
       id: userId,
-      props: { ...DEFAULT_USER_SETTINGS },
+      props: {
+        ...DEFAULT_USER_SETTINGS,
+        claudeRemoteControl: false,
+        attentionIdleSeconds: ATTENTION_IDLE_SECONDS.default,
+      },
     });
   }
 
@@ -72,12 +91,48 @@ export class UserSettingsEntity extends AggregateRoot<UserSettingsProps> {
     return this.props.productUpdates;
   }
 
-  update(props: UserSettingsProps): void {
+  get claudeRemoteControl(): boolean {
+    return this.props.claudeRemoteControl;
+  }
+
+  get attentionIdleSeconds(): number {
+    return this.props.attentionIdleSeconds;
+  }
+
+  /** Leaves "Show sessions in the Claude app" as it is: that switch has its own route. */
+  update(props: ReplaceableUserSettings): void {
     this.props.theme = props.theme;
     this.props.locale = props.locale;
     this.props.density = props.density;
     this.props.weeklyDigest = props.weeklyDigest;
     this.props.productUpdates = props.productUpdates;
+    this.setUpdatedAt(new Date());
+    this.validate();
+  }
+
+  /**
+   * Turns "Show sessions in the Claude app" on or off. A change is raised for
+   * the hosts to follow; saving the value it already has raises nothing.
+   */
+  setClaudeRemoteControl(enabled: boolean): void {
+    if (this.props.claudeRemoteControl === enabled) return;
+    this.props.claudeRemoteControl = enabled;
+    this.setUpdatedAt(new Date());
+    this.addEvent(
+      new ClaudeRemoteControlChangedDomainEvent({
+        aggregateId: this.id,
+        enabled,
+        reason: enabled
+          ? 'The account turned on Show sessions in the Claude app'
+          : 'The account turned off Show sessions in the Claude app',
+      }),
+    );
+  }
+
+  /** Sets the attended-time idle threshold, in seconds. */
+  setAttentionIdleSeconds(seconds: number): void {
+    if (this.props.attentionIdleSeconds === seconds) return;
+    this.props.attentionIdleSeconds = seconds;
     this.setUpdatedAt(new Date());
     this.validate();
   }
@@ -91,6 +146,14 @@ export class UserSettingsEntity extends AggregateRoot<UserSettingsProps> {
     }
     if (!TABLE_DENSITIES.includes(this.props.density)) {
       throw new ArgumentInvalidException(`Unknown table density: ${this.props.density}`);
+    }
+    const idle = this.props.attentionIdleSeconds;
+    if (
+      !Number.isInteger(idle) ||
+      idle < ATTENTION_IDLE_SECONDS.min ||
+      idle > ATTENTION_IDLE_SECONDS.max
+    ) {
+      throw new ArgumentInvalidException(`Idle threshold out of range: ${idle}`);
     }
   }
 }

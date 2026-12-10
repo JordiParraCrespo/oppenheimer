@@ -1,4 +1,22 @@
 export {
+  useSuspenseAnalytics,
+  useSuspenseBotAnalytics,
+  useSuspenseLimitAnalytics,
+  useSuspenseSessionAnalytics,
+  useSuspenseToolAnalytics,
+} from './analytics.queries';
+export {
+  useArtifacts,
+  useDeleteArtifact,
+  useDeleteArtifactInBatch,
+  useRefreshArtifacts,
+  useShareArtifact,
+  useSuspenseArtifact,
+  useSuspenseArtifacts,
+  useSuspenseSharedArtifact,
+  useUnshareArtifact,
+} from './artifacts.queries';
+export {
   type PauseAutomationVariables,
   type RunAutomationVariables,
   type UpdateAutomationVariables,
@@ -34,6 +52,7 @@ export {
   type ExportBotConversationVariables,
   type SendBotMessageVariables,
   useBotActiveTurn,
+  useBotConversation,
   useBotImages,
   useBotLive,
   useBotRoomLeft,
@@ -53,6 +72,7 @@ export {
   useRequestBotMemoryDream,
   useUndoBotMemoryDream,
 } from './bot-dream.queries';
+export { useBotFollowUps } from './bot-follow-ups.queries';
 export {
   type SubmitBotFormVariables,
   useBotPendingForm,
@@ -84,6 +104,7 @@ export {
   type RunBotRoutineVariables,
   type SetBotRoutineEnabledVariables,
   type UpdateBotRoutineVariables,
+  useBotRoutines,
   useDeleteBotRoutine,
   useIssueBotRoutineWebhook,
   useRevokeBotRoutineWebhook,
@@ -136,6 +157,7 @@ export {
   useSuspenseBot,
   useSuspenseBotAndHosts,
   useSuspenseBotDocuments,
+  useSuspenseBotDocumentsAndMemory,
   useSuspenseBotMemory,
   useSuspenseBotRevisions,
   useSuspenseBotsAndGroups,
@@ -171,17 +193,19 @@ export {
   useSuspenseCloudAgentStatus,
 } from './cloud-agents.queries';
 export { useHostDesktop } from './hosts.desktop';
+export { type HostFolderPicker, useHostFolderPicker } from './hosts.folder-picker';
 export { type HostPairingFlow, useHostPairing } from './hosts.pairing';
 export {
-  useHostFolderSearch,
   useHostFolders,
   useHostPresence,
   useHosts,
   useHostsSnapshot,
   useRemoveHost,
   useRenameHost,
+  useSuspenseHostPreferences,
   useSuspenseHostPresence,
   useSuspenseHosts,
+  useUpdateHostPreferences,
   useUpdateHostRunner,
 } from './hosts.queries';
 export {
@@ -190,15 +214,14 @@ export {
   type PutInboxMarkVariables,
   useAnswerInboxReport,
   useDeleteInboxMark,
-  useInboxAlertsOn,
   useInboxCount,
   useInboxPullsShown,
   useInboxReportImages,
-  useMutedSessionAlerts,
   usePutInboxMark,
   usePutInboxMarks,
   useRefreshInbox,
   useSuspenseInbox,
+  useUnattendedSessionsShown,
 } from './inbox.queries';
 export {
   type ConnectInstallationVariables,
@@ -215,17 +238,24 @@ export {
   useCancelScheduledMail,
   useConnectGmail,
   useDisconnectGmail,
+  useGmailConnections,
   useRenameGmailConnection,
   useStartGmailConnection,
   useSuspenseGmailConnections,
   useSuspenseScheduledMail,
 } from './mail.queries';
 export {
+  useAddModelProviderKey,
   useModelProviders,
+  usePlacesUsage,
   usePutModelProviderKey,
   useRemoveModelProviderKey,
+  useRemoveModelProviderKeyById,
+  useReplaceModelProviderKey,
   useSetDefaultModelProvider,
   useSuspenseModelProviders,
+  useSuspenseUtilityModel,
+  useUpdateUtilityModel,
 } from './model-providers.queries';
 export {
   type ClaimPersonalWorkspaceVariables,
@@ -287,6 +317,12 @@ export {
   useWatchedRepositories,
 } from './pull-requests.queries';
 export { useRegister } from './register.queries';
+export { useRecordSessionAttention } from './session-attention.queries';
+export {
+  type SetSessionsMutedVariables,
+  useAdoptDeviceMutes,
+  useSetSessionsMuted,
+} from './session-mutes.queries';
 export {
   type CloseSessionVariables,
   type CreateSessionVariables,
@@ -294,8 +330,11 @@ export {
   type OpenSessionWindowVariables,
   type PutSessionShareVariables,
   type RenameSessionVariables,
+  type SessionAgentMissing,
+  type SessionsWriteResult,
   type SetSessionHiddenVariables,
   type SetSessionSharePeopleVariables,
+  type SetSessionsHiddenVariables,
   type StopSessionShareVariables,
   useAcknowledgeSessionReport,
   useAnswerSessionDecision,
@@ -314,13 +353,16 @@ export {
   useRestartSession,
   useRetrySession,
   useSession,
+  useSessionAgentMissing,
   useSessionOpening,
   useSessionShare,
   useSessionStartProgress,
   useSessions,
+  useSessionsById,
   useSessionWindows,
   useSetSessionHidden,
   useSetSessionSharePeople,
+  useSetSessionsHidden,
   useStartCloudSession,
   useStopSessionShare,
   useSuspenseSession,
@@ -360,12 +402,12 @@ export {
   useMilestones,
   useMoveTask,
   useMoveTasks,
-  useSessionTasks,
   useStartTaskSession,
   useSuspensePlan,
   useSuspensePlanStats,
   useSuspenseStartSession,
   useSuspenseTaskBoard,
+  useSuspenseWorkAnalytics,
   useTasks,
   useTriageTask,
   useUnlinkTaskSession,
@@ -393,6 +435,7 @@ export {
   useRouteWhatsappChats,
   useSuspenseWhatsappChats,
   useSuspenseWhatsappSettings,
+  useTrustWhatsappOwner,
   useUnlinkWhatsapp,
 } from './whatsapp.queries';
 export { useWorkspaceEvents } from './workspace-events';

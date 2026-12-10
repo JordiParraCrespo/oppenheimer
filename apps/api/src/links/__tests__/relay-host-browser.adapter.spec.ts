@@ -33,7 +33,7 @@ describe('RelayHostBrowserAdapter', () => {
   });
 
   it('sends a browser.act and answers with the page that names it', async () => {
-    const { adapter, link, replies } = harness();
+    const { adapter, link, replies } = harness(['browser.use', 'browser.verified']);
     const pending = adapter.act(HOST, { browser: 'juno', action: 'click', ref: 'e3' });
     const sent = browserActSchema.strict().parse(vi.mocked(link.send).mock.calls[0]?.[0]);
     expect(sent).toMatchObject({ browser: 'juno', action: 'click', ref: 'e3' });
@@ -84,5 +84,42 @@ describe('RelayHostBrowserAdapter', () => {
       kind: 'not_supported',
     });
     expect(old.link.send).not.toHaveBeenCalled();
+  });
+
+  // What presses or types needs the checks only a newer runner makes (the
+  // page state, the consequential controls): an older runner would click a
+  // buy button under the browsing grant alone, so it is sent nothing of it.
+  // Reading still works there.
+  it('sends what presses or types only to a runner that checks it', async () => {
+    const old = harness(['browser.use']);
+    for (const action of ['click', 'type', 'key', 'back', 'handoff', 'submit'] as const) {
+      await expect(old.adapter.act(HOST, { browser: 'juno', action })).resolves.toEqual({
+        kind: 'not_supported',
+      });
+    }
+    expect(old.link.send).not.toHaveBeenCalled();
+    void old.adapter.act(HOST, { browser: 'juno', action: 'read' });
+    expect(old.link.send).toHaveBeenCalledTimes(1);
+
+    const current = harness(['browser.use', 'browser.verified']);
+    void current.adapter.act(HOST, {
+      browser: 'juno',
+      action: 'submit',
+      ref: 'e4',
+      snapshot: 'p7',
+      label: 'Place order',
+      details: ['Total: 49.00 EUR'],
+      confirm: 'Order confirmed',
+    });
+    expect(
+      browserActSchema.strict().parse(vi.mocked(current.link.send).mock.calls[0]?.[0]),
+    ).toMatchObject({ action: 'submit', ref: 'e4', snapshot: 'p7', label: 'Place order' });
+  });
+
+  // An older runner names no page state, so a snapshot is not its to read.
+  it('leaves the snapshot off for a runner that names none', async () => {
+    const { adapter, link } = harness(['browser.use']);
+    void adapter.act(HOST, { browser: 'juno', action: 'read', snapshot: 'p2' });
+    expect(vi.mocked(link.send).mock.calls[0]?.[0]).not.toHaveProperty('snapshot');
   });
 });

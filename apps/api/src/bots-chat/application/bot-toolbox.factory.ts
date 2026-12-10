@@ -18,11 +18,13 @@ import {
   opensWithSkill,
 } from '../domain/bot-skill-learning.policy';
 import { type BotPermissions, toolDecision } from '../domain/bot-tool-permission.policy';
+import { BotArtifactToolsFactory } from './bot-artifact-tools.factory';
 import { BotAutomationToolsFactory } from './bot-automation-tools.factory';
 import { BotPeerToolsFactory } from './bot-bots-tools.factory';
 import { BotBrowserToolsFactory } from './bot-browser-tools.factory';
 import { BotCheckBackToolsFactory } from './bot-check-back-tools.factory';
 import { BotComputerToolsFactory } from './bot-computer-tools.factory';
+import { BotEffectToolsFactory } from './bot-effect-tools.factory';
 import { BotFormToolsFactory } from './bot-form-tools.factory';
 import { BotGithubToolsFactory } from './bot-github-tools.factory';
 import { BotGoalToolsFactory } from './bot-goal-tools.factory';
@@ -30,14 +32,17 @@ import { BotGuideToolsFactory } from './bot-guide-tools.factory';
 import { BotHostCommandToolsFactory } from './bot-host-command-tools.factory';
 import { BotHostSettingsToolsFactory } from './bot-host-settings-tools.factory';
 import { BotHostToolsFactory } from './bot-host-tools.factory';
+import { BotImageToolsFactory } from './bot-image-tools.factory';
 import { BotIssueToolsFactory } from './bot-issue-tools.factory';
 import { BotLoopToolsFactory } from './bot-loop-tools.factory';
 import { BotMailOrganizeToolsFactory } from './bot-mail-organize-tools.factory';
 import { BotMailToolsFactory } from './bot-mail-tools.factory';
 import { BotMailWriteToolsFactory } from './bot-mail-write-tools.factory';
 import { BotNoticeToolsFactory } from './bot-notice-tools.factory';
+import { BotPlacesToolsFactory } from './bot-places-tools.factory';
 import { BotPlanToolsFactory } from './bot-plan-tools.factory';
 import { BotPlanWatchToolsFactory } from './bot-plan-watch-tools.factory';
+import { BotProductToolsFactory } from './bot-product-tools.factory';
 import { BotProjectToolsFactory } from './bot-project-tools.factory';
 import { BotPullRequestToolsFactory } from './bot-pull-request-tools.factory';
 import { BotPullRequestWatchToolsFactory } from './bot-pull-request-watch-tools.factory';
@@ -59,8 +64,10 @@ import {
   ownersOwnTurn,
   raisedCard,
 } from './bot-tool.factory';
+import type { BotToolCatalog } from './bot-tool-catalog.port';
 import { BotVisualToolsFactory } from './bot-visual-tools.factory';
 import { BotWatchToolsFactory } from './bot-watch-tools.factory';
+import { BotWeatherToolsFactory } from './bot-weather-tools.factory';
 import { BotWebToolsFactory } from './bot-web-tools.factory';
 import { BotWhatsappGrantToolsFactory } from './bot-whatsapp-grant-tools.factory';
 import { BotWhatsappToolsFactory } from './bot-whatsapp-tools.factory';
@@ -71,7 +78,7 @@ import { BotWhatsappToolsFactory } from './bot-whatsapp-tools.factory';
  * from the same definitions, so the two never disagree.
  */
 @Injectable()
-export class BotToolboxFactory {
+export class BotToolboxFactory implements BotToolCatalog {
   private readonly areas: readonly BotToolArea[];
 
   constructor(
@@ -103,6 +110,9 @@ export class BotToolboxFactory {
     telegram: BotTelegramToolsFactory,
     peers: BotPeerToolsFactory,
     web: BotWebToolsFactory,
+    weather: BotWeatherToolsFactory,
+    places: BotPlacesToolsFactory,
+    products: BotProductToolsFactory,
     visuals: BotVisualToolsFactory,
     subagents: BotSubagentToolsFactory,
     goals: BotGoalToolsFactory,
@@ -112,6 +122,9 @@ export class BotToolboxFactory {
     notices: BotNoticeToolsFactory,
     planWatches: BotPlanWatchToolsFactory,
     checkBacks: BotCheckBackToolsFactory,
+    images: BotImageToolsFactory,
+    artifacts: BotArtifactToolsFactory,
+    effects: BotEffectToolsFactory,
   ) {
     this.areas = [
       self,
@@ -149,7 +162,13 @@ export class BotToolboxFactory {
       telegram,
       peers,
       web,
+      weather,
+      places,
+      products,
       visuals,
+      effects,
+      artifacts,
+      images,
       subagents,
     ];
   }
@@ -292,6 +311,14 @@ export class BotToolboxFactory {
     );
   }
 
+  allowable(): ReadonlySet<string> {
+    return new Set(
+      this.listed().flatMap(({ definition }) =>
+        definition.traits.perCallOnly ? [] : [definition.name],
+      ),
+    );
+  }
+
   /** The tools a turn may be offered: its credential's, less the ones the owner turned Off. */
   private offered(granted: readonly Scope[] | null, standing: BotStanding): BotToolDefinition[] {
     const { origin } = standing;
@@ -332,7 +359,7 @@ function nudging(tools: readonly BotEngineTool[], nudge: BotSkillNudge): BotEngi
 }
 
 /**
- * The tools never left waiting behind the tool search (2026-11-23): the
+ * The tools never left waiting behind the tool search: the
  * bot's own (memory, skills, questions, notices), which it reaches for
  * unprompted, and every tool a built-in skill's steps call. An eval found a
  * bot that read `watch-inbox` and skipped its first step, the check with

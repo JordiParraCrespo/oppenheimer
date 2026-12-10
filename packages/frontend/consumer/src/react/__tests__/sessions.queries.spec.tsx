@@ -15,10 +15,13 @@ import {
   useOpenSessionWindow,
   useRenameSession,
   useRestartSession,
+  useSessionAgentMissing,
   useSessionOpening,
   useSessionStartProgress,
   useSessions,
+  useSessionsById,
   useSessionWindows,
+  useSetSessionsHidden,
   useSuspenseSession,
   watchSessionStart,
 } from '../sessions.queries';
@@ -48,6 +51,7 @@ function setup(
     listWindows?: unknown;
     openWindow?: unknown;
     closeWindow?: unknown;
+    setHidden?: unknown;
   },
   // The console's own defaults, for the specs whose rule is its stale window.
   defaultOptions: ConstructorParameters<typeof QueryClient>[0] = {
@@ -677,4 +681,144 @@ describe("a session's terminal windows", () => {
     renderHook(() => useSessionWindows(undefined), { wrapper });
     expect(listWindows).not.toHaveBeenCalled();
   });
+});
+
+/**
+ * A sidebar group's Hide all is one batch: a few writes in flight at once,
+ * and the list read again once at the end. One re-read per row walked every
+ * page of the list once per session and spent the API's per-minute
+ * allowance; a burst of writes crossed it outright.
+ */
+describe('useSetSessionsHidden', () => {
+  it('keeps at most four writes in flight and reads the list once', async () => {
+    let inFlight = 0;
+    let most = 0;
+    const setHidden = vi.fn(async (id: string, hidden: boolean) => {
+      inFlight += 1;
+      most = Math.max(most, inFlight);
+      await pause(5);
+      inFlight -= 1;
+      return sessionEntity({ id, hidden });
+    });
+    const findAll = vi.fn().mockResolvedValue([]);
+    const { wrapper, queryClient } = setup({ setHidden, findAll });
+    renderHook(() => useSessions(), { wrapper });
+    await waitFor(() => expect(findAll).toHaveBeenCalledTimes(1));
+    const { result } = renderHook(() => useSetSessionsHidden(), { wrapper });
+
+    const ids = Array.from({ length: 10 }, (_, index) => `s-${index}`);
+    const outcome = await result.current.mutateAsync({ ids, hidden: true });
+
+    expect(setHidden).toHaveBeenCalledTimes(10);
+    expect(most).toBe(4);
+    expect(outcome.changed.map((session) => session.id).sort()).toEqual([...ids].sort());
+    expect(queryClient.getQueryData(sessionsKeys.detail('s-3'))).toMatchObject({ hidden: true });
+    await waitFor(() => expect(findAll).toHaveBeenCalledTimes(2));
+    await pause(50);
+    expect(findAll).toHaveBeenCalledTimes(2);
+  });
+
+  it('writes the rest when one is refused, and names the refused one', async () => {
+    const refusal = new Error('refused');
+    const setHidden = vi.fn(async (id: string, hidden: boolean) => {
+      if (id === 's-1') throw refusal;
+      return sessionEntity({ id, hidden });
+    });
+    const { wrapper } = setup({ setHidden, findAll: vi.fn().mockResolvedValue([]) });
+    const { result } = renderHook(() => useSetSessionsHidden(), { wrapper });
+
+    const outcome = await result.current.mutateAsync({ ids: ['s-0', 's-1', 's-2'], hidden: true });
+
+    expect(outcome.failed).toEqual(['s-1']);
+    expect(outcome.reason).toBe(refusal);
+    expect(outcome.changed.map((session) => session.id).sort()).toEqual(['s-0', 's-2']);
+  });
+});
+
+describe('useSessionsById', () => {
+  it('reads a closed session the live list leaves out, by its id', async () => {
+    // Regression: Plan's Worked by read the live list, which asks for
+    // `resolved=false`, so a bot whose session was closed vanished from its task.
+    const closed = { id: 's-closed', isLive: false, isResolved: true } as SessionEntity;
+    const findById = vi.fn().mockResolvedValue(closed);
+    const { wrapper } = setup({ findById });
+    const { result } = renderHook(() => useSessionsById(['s-closed']), { wrapper });
+    await waitFor(() => expect(result.current.sessions.get('s-closed')).toBe(closed));
+    expect(findById).toHaveBeenCalledWith('s-closed');
+    expect(result.current.error).toBeNull();
+  });
+
+  it('reports a read that failed, and asks again on refetch', async () => {
+    // A failure drawn as "no session" would read as "no bot works this task".
+    const failure = new Error('offline');
+    const found = { id: 's-1', isLive: true, isResolved: false } as SessionEntity;
+    const findById = vi.fn().mockRejectedValueOnce(failure).mockResolvedValue(found);
+    const { wrapper } = setup({ findById });
+    const { result } = renderHook(() => useSessionsById(['s-1']), { wrapper });
+    await waitFor(() => expect(result.current.error).toBe(failure));
+    expect(result.current.sessions.size).toBe(0);
+    result.current.refetch();
+    await waitFor(() => expect(result.current.sessions.get('s-1')).toBe(found));
+    expect(result.current.error).toBeNull();
+  });
+});
+
+describe('useSessionAgentMissing', () => {
+  const shell = { index: 1, name: 'bash', agent: false };
+  const waiting = {
+    state: 'listed' as const,
+    windows: [
+      {
+        index: 0,
+        name: 'bash',
+        agent: true,
+        agentMissing: { install: 'install-pi --now' },
+      },
+      shell,
+    ],
+  };
+  const started = {
+    state: 'listed' as const,
+    windows: [{ index: 0, name: 'pi', agent: true }, shell],
+  };
+
+  // The pane that says how to install the agent gives way to it soon after
+  // the install: it reads the host again while the agent is missing, and
+  // stops once the agent is there, so a session that never missed one is
+  // read once.
+  it('reads the host again while the agent is missing, and stops once it is there', async () => {
+    const listWindows = vi.fn().mockResolvedValueOnce(waiting).mockResolvedValue(started);
+    const { wrapper } = setup({ listWindows });
+    const { result } = renderHook(() => useSessionAgentMissing('s-1'), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current.data).toEqual({
+        install: 'install-pi --now',
+        windows: waiting.windows,
+      }),
+    );
+    await waitFor(() => expect(result.current.data).toBeNull(), { timeout: 5_000 });
+    await pause(3_500);
+    expect(listWindows).toHaveBeenCalledTimes(2);
+  }, 15_000);
+
+  // A runner restart or a network blip answers `host_offline` for a moment.
+  // The regression: that answer stopped the poll, so the pane never came back
+  // with the host and never gave way to the agent once it was installed.
+  it('keeps reading through a host that drops off while the agent is missing', async () => {
+    const offline = { state: 'host_offline' as const, windows: [] };
+    const listWindows = vi
+      .fn()
+      .mockResolvedValueOnce(waiting)
+      .mockResolvedValueOnce(offline)
+      .mockResolvedValue(waiting);
+    const { wrapper } = setup({ listWindows });
+    const { result } = renderHook(() => useSessionAgentMissing('s-1'), { wrapper });
+
+    await waitFor(() => expect(listWindows).toHaveBeenCalledTimes(2), { timeout: 5_000 });
+    expect(result.current.data).toBeNull();
+    await waitFor(() => expect(result.current.data?.install).toBe('install-pi --now'), {
+      timeout: 5_000,
+    });
+  }, 15_000);
 });

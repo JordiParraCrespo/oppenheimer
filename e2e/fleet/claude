@@ -15,6 +15,15 @@
 # ~/claude-cloud-refuse file makes it refuse instead, as the real one does for a
 # session its account does not have, and logs the refusal in
 # ~/claude-cloud-refused.log.
+# `claude --help` lists `--remote-control`, as Claude Code 2.1 does: the runner
+# asks before it turns on "Show sessions in the Claude app". A ~/claude-old
+# file makes it answer like a release from before the flag.
+if [ "$1" = "--help" ]; then
+  echo 'Usage: claude [options] [command] [prompt]'
+  echo '  -p, --print                  Print response and exit'
+  [ -e "$HOME/claude-old" ] || echo '  --remote-control [name]      Start with Remote Control'
+  exit 0
+fi
 if [ "$1" = "-p" ] && [ "$2" = "--cloud" ]; then
   id="$3"
   shift 6
@@ -38,16 +47,52 @@ if [ "$1" = "--cloud" ]; then
 fi
 # The runner hands Claude Code JSON as single words (`--settings {…}` with its
 # status line, `--mcp-config={…}` with its MCP server). They are shortened on
-# screen, or their wrapped lines push this marker off the top of the pane a
-# test attaches to; ~/claude-argv.log keeps every word whole.
+# screen; ~/claude-argv.log keeps every word whole.
+#
+# No line on screen is wider than 80 columns, under the console's 760px
+# terminal (90 columns). A wider line wraps again when the console resizes the
+# pane, and tmux keeps the cursor's row by pushing the rows above it into the
+# history, which the attach socket does not replay: the marker would be gone
+# from the screen a test reads. A flag stays on the line of the value after it.
 printf '%s\n' "$*" >> "$HOME/claude-argv.log"
-shown=''
+width=80
+line='CLAUDE-SHIM argv='
+sep=''
+emit() {
+  if [ "${#line}" -eq 0 ] || [ $((${#line} + ${#sep} + ${#1})) -le "$width" ]; then
+    line="$line$sep$1"
+  else
+    printf '%s\n' "$line"
+    line="$1"
+  fi
+  sep=' '
+  if [ "${#line}" -gt "$width" ]; then
+    printf '%s\n' "$line" | fold -s -w "$width"
+    line=''
+    sep=''
+  fi
+}
+flag=''
 for word in "$@"; do
   case "$word" in
     '{'*) word='{…}' ;;
     --mcp-config=*) word='--mcp-config=…' ;;
   esac
-  shown="$shown${shown:+ }$word"
+  case "$word" in
+    -*)
+      [ -n "$flag" ] && emit "$flag"
+      flag="$word"
+      ;;
+    *)
+      if [ -n "$flag" ]; then
+        emit "$flag $word"
+        flag=''
+      else
+        emit "$word"
+      fi
+      ;;
+  esac
 done
-printf 'CLAUDE-SHIM argv=%s\n' "$shown"
+[ -n "$flag" ] && emit "$flag"
+[ -n "$line" ] && printf '%s\n' "$line"
 exec sh -i

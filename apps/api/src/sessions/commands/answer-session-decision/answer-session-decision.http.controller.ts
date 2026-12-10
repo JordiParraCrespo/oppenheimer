@@ -21,11 +21,11 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { SessionResponseFactory } from '../../application/session-response.factory';
 import type { SessionCommandResult } from '../../domain/session-command.types';
 import type { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SessionResponseDto } from '../../dtos/session.response.dto';
 import { FindSessionQuery } from '../../queries/find-session/find-session.query';
-import { WorkSessionMapper } from '../../work-session.mapper';
 import { AnswerSessionDecisionCommand } from './answer-session-decision.command';
 import { AnswerSessionDecisionRequest } from './answer-session-decision.request.dto';
 
@@ -39,7 +39,7 @@ export class AnswerSessionDecisionHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: WorkSessionMapper,
+    private readonly responses: SessionResponseFactory,
   ) {}
 
   @Post(':id/decision')
@@ -78,6 +78,6 @@ export class AnswerSessionDecisionHttpController {
     const session = await this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
       new FindSessionQuery({ scope, sessionId }),
     );
-    return this.mapper.toResponse(session);
+    return this.responses.toResponse(scope, session);
   }
 }

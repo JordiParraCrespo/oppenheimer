@@ -71,7 +71,36 @@ const gmailTrigger = z.object({
     .max(500)
     .optional()
     .describe(promptText('routines/tools.gmail-trigger-query')),
+  track: z
+    .object({
+      key_after: z.string().trim().min(1).max(60),
+      states: z.array(z.string().trim().min(1).max(60)).min(1).max(8),
+      reconcile_days: z.number().int().min(1).max(14).optional(),
+    })
+    .optional()
+    .describe(promptText('routines/tools.gmail-trigger-track')),
 });
+
+const slackTrigger = z
+  .object({
+    source: z.literal('slack'),
+    channels: z
+      .array(z.string().trim().min(1).max(32))
+      .min(1)
+      .max(20)
+      .describe(promptText('routines/tools.slack-trigger-channels')),
+    author: z
+      .string()
+      .trim()
+      .max(32)
+      .optional()
+      .describe(promptText('routines/tools.slack-trigger-author')),
+    thread_replies: z
+      .boolean()
+      .optional()
+      .describe(promptText('routines/tools.slack-trigger-thread-replies')),
+  })
+  .describe(promptText('routines/tools.slack-trigger'));
 
 const webhookTrigger = z
   .object({ source: z.literal('webhook') })
@@ -89,7 +118,7 @@ const routineInput = z.object({
     .optional()
     .describe(promptText('routines/tools.routine-prompt')),
   triggers: z
-    .array(z.union([scheduleTrigger, githubTrigger, gmailTrigger, webhookTrigger]))
+    .array(z.union([scheduleTrigger, githubTrigger, gmailTrigger, slackTrigger, webhookTrigger]))
     .min(1)
     .max(TRIGGERS_MAX)
     .optional()
@@ -343,13 +372,25 @@ function describeCall(
 ): string {
   if (trigger.source === 'gmail') {
     const account = accounts.get(trigger.account) ?? trigger.account;
-    return `new mail in ${account}${trigger.query ? ` matching "${trigger.query}"` : ''}`;
+    const watched = `${account}${trigger.query ? ` matching "${trigger.query}"` : ''}`;
+    return trigger.track
+      ? promptText('routines/tools.describe-call-gmail-track', {
+          keyAfter: trigger.track.key_after,
+          watched,
+          states: trigger.track.states.join(', '),
+        })
+      : `new mail in ${watched}`;
   }
   if (trigger.source === 'github') {
     return `GitHub ${trigger.event}${trigger.branch ? ` on ${trigger.branch}` : ''}`;
   }
   if (trigger.source === 'webhook')
     return promptText('routines/tools-automation.describe-trigger-webhook');
+  if (trigger.source === 'slack') {
+    const who = trigger.author ? ` from ${trigger.author}` : '';
+    const replies = trigger.thread_replies ? ', thread replies too' : '';
+    return `new Slack messages in ${trigger.channels.join(', ')}${who}${replies}`;
+  }
   if (trigger.frequency === 'cron') {
     // The owner approves words, never the raw fields.
     return cronToEnglish(trigger.cron ?? '') ?? 'a custom schedule';

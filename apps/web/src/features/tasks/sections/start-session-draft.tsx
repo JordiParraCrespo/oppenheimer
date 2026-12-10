@@ -15,6 +15,7 @@ import {
   notifySuccess,
   RelativeTime,
   useManageRepositoryAccess,
+  useModelFavourites,
 } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +27,8 @@ import {
   startRepositories,
   toStartSession,
 } from '../lib/start-session';
+import { StartSessionBranch } from './start-session-branch';
+import { StartSessionFolder } from './start-session-folder';
 
 /**
  * Start session's form, in `StartSessionDialog`'s `QueryState.Data`: it reads
@@ -53,6 +56,7 @@ export function StartSessionDraft({ taskId, onClose }: { taskId: string; onClose
   );
   const manageAccess = useManageRepositoryAccess(useStartInstallation(), useRefreshInstallations());
   const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const [favourites, setFavourites] = useModelFavourites();
   const voice = useVoiceDictation(() => (project ? [project.name] : []));
   const launch = useStartTaskSession({
     onSuccess: (started) => {
@@ -84,6 +88,14 @@ export function StartSessionDraft({ taskId, onClose }: { taskId: string; onClose
       <StartSessionForm
         values={startDefaults(found.task, found.project, found.hosts)}
         voice={voice}
+        branch={(repository, value, onValueChange) => (
+          <StartSessionBranch repository={repository} value={value} onValueChange={onValueChange} />
+        )}
+        folder={(hostId, value, onValueChange) => (
+          <StartSessionFolder hostId={hostId} value={value} onValueChange={onValueChange} />
+        )}
+        favourites={favourites}
+        onFavouritesChange={setFavourites}
         repositories={repositories}
         repositoriesStatus={repositoriesStatusOf([installations, reachable])}
         onManageRepositories={manageAccess.onManage}

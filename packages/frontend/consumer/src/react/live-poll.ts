@@ -122,6 +122,30 @@ export const LIVE_POLL = {
    * keeps running while the stream is live. Not in the background.
    */
   botActivity: { interval: 15_000, inBackground: false, streamCanCover: true },
+  /**
+   * The health of the Gmail accounts a routine's card shows, while it shows
+   * them: the API's poll reads each watched account once a minute and records
+   * how it went, so a disconnect, a failing read or a recovery lands on the
+   * card within that minute. Not in the background, and the workspace stream
+   * carries no mail health, so it never stands this poll down.
+   */
+  gmailWatch: { interval: 60_000, inBackground: false },
+  /**
+   * Analytics while it is open: a runner reports tokens and tool calls as an
+   * agent works, and another tab records attended time, so the range on
+   * screen, which always ends today, keeps filling in. A minute, the pace the
+   * time is recorded at. Not in the background, and the workspace stream
+   * announces none of those measurements.
+   */
+  analytics: { interval: 60_000, inBackground: false },
+  /**
+   * A session's windows while its agent is not installed on its host, so the
+   * pane that says how to install it gives way to the agent within seconds
+   * of an install. Each read asks the host, which looks the agent up. In the
+   * background too: a reader installs in another window and comes back. The
+   * workspace stream carries no window, so it never stands this poll down.
+   */
+  agentInstall: { interval: 3000, inBackground: true },
 } as const;
 
 export type LivePollKind = keyof typeof LIVE_POLL;

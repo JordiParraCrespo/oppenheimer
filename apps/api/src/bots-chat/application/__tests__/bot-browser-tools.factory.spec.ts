@@ -22,7 +22,11 @@ const PAGE = {
   image: 'cGFnZQ==',
 };
 
-function setup(overrides: Partial<BotToolContext> = {}, outcome?: unknown) {
+function setup(
+  overrides: Partial<BotToolContext> = {},
+  outcome?: unknown,
+  name: 'use_browser' | 'submit_in_browser' = 'use_browser',
+) {
   const request = vi.fn().mockResolvedValue({ status: 'requested', approvalId: 'a-1' });
   const context: BotToolContext = {
     owner: emptyScope('owner-1', 'org-1'),
@@ -57,8 +61,10 @@ function setup(overrides: Partial<BotToolContext> = {}, outcome?: unknown) {
   const tool = new BotBrowserToolsFactory(
     commandBus as unknown as CommandBus,
     new BotHostTargetResolver(queryBus as unknown as QueryBus),
-  ).definitions()[0];
-  if (!tool) throw new Error('no use_browser');
+  )
+    .definitions()
+    .find((definition) => definition.name === name);
+  if (!tool) throw new Error(`no ${name}`);
   const call = (input: unknown) =>
     tool.bind(context).run(input, { signal: new AbortController().signal });
   return { tool, call, request, commandBus, context };
@@ -113,7 +119,7 @@ describe('use_browser', () => {
   });
 
   // One card per host, not per click: "always" on it must cover the next step.
-  it('asks under Approve for me, once for its browser on the host', async () => {
+  it('asks under Auto, once for its browser on the host', async () => {
     const { call, request, commandBus } = setup({ permission: 'auto' });
     await call({ action: 'open', url: 'https://shop.example/cart' });
     const asked = request.mock.calls[0]?.[0];
@@ -157,5 +163,165 @@ describe('use_browser', () => {
     expect(result.content).toContain('Nothing was done.');
     expect(result.content).toContain('set_host_settings');
     expect(result.content).not.toContain('only they can');
+  });
+
+  // A purchase is never a click here: the action is not offered, and the
+  // host is not asked.
+  it('offers no submit, so browsing a host never submits on it', async () => {
+    const { call, commandBus } = setup();
+    const result = await call({ action: 'submit', ref: 'e2', snapshot: 'p3' });
+    expect(result.isError).toBe(true);
+    expect(commandBus.execute).not.toHaveBeenCalled();
+  });
+
+  // The model reads the page state its refs belong to and which controls
+  // only a submit presses, and the ref goes back with its state.
+  it('names the page state and the controls that submit, and sends the state back', async () => {
+    const { call, commandBus } = setup(
+      {},
+      {
+        kind: 'page',
+        page: {
+          url: 'https://shop.example/checkout',
+          title: 'Checkout',
+          snapshot: 'p4',
+          elements: [{ ref: 'e2', role: 'button', name: 'Place order', consequential: true }],
+        },
+      },
+    );
+    const result = await call({ action: 'click', ref: 'e1', snapshot: 'p3' });
+    expect(commandBus.execute.mock.calls[0]?.[0].request).toMatchObject({
+      ref: 'e1',
+      snapshot: 'p3',
+    });
+    expect(result.content).toContain('Page state: p4');
+    expect(result.content).toContain('e2 button "Place order" (submits: only submit_in_browser');
+  });
+
+  // Signing in is the person's: the bot is told to wait for them and never
+  // to ask for what they type.
+  it('answers a handoff with the person to wait for, and no credential to ask for', async () => {
+    const { call } = setup(
+      {},
+      {
+        kind: 'page',
+        page: { url: 'https://shop.example/login', title: '', handedOff: true },
+      },
+    );
+    const { content } = await call({ action: 'handoff' });
+    expect(content).toContain('a window there shows https://shop.example/login');
+    expect(content).toContain('close that window');
+    expect(content).toContain('Never ask for their password');
+  });
+
+  // An older runner makes none of the checks, so a click there is not sent,
+  // and the bot is told why rather than "too old to drive a browser".
+  it.each(['handoff', 'click'] as const)(
+    'tells a bot on an older runner it cannot %s safely there',
+    async (action) => {
+      const { call } = setup({}, { kind: 'not_supported' });
+      const { content } = await call({ action, ref: 'e1', snapshot: 'p1' });
+      expect(content).toContain('too old to click, type, hand its browser over or submit');
+      expect(content).toContain('can still open and read pages');
+    },
+  );
+});
+
+describe('submit_in_browser', () => {
+  const SUBMIT = {
+    ref: 'e2',
+    snapshot: 'p4',
+    label: 'Place order',
+    details: ['Total: 49.00 EUR', 'Blue mug x 2'],
+    confirm: 'Order confirmed',
+  };
+
+  function approved(outcome?: unknown) {
+    const { tool, commandBus, context } = setup({}, outcome, 'submit_in_browser');
+    const { approvals: _approvals, permissions: _permissions, ...rest } = context;
+    return {
+      commandBus,
+      run: () =>
+        tool.runApproved(
+          { ...SUBMIT, host_id: HOST },
+          { ...rest, approvalId: 'approval-7' },
+          new AbortController().signal,
+        ),
+    };
+  }
+
+  // Browsing permission is not submit permission: even at Full access a
+  // submit is a card of its own, showing what it commits to, and the host is
+  // not asked until the person says yes.
+  it('asks on a card of its own under every preset, with what it commits to', async () => {
+    for (const permission of ['full', 'auto'] as const) {
+      const { call, request, commandBus } = setup({ permission }, undefined, 'submit_in_browser');
+      await call(SUBMIT);
+      expect(request.mock.calls[0]?.[0].summary).toBe(
+        'Press "Place order" in its browser on studio, committing to: Total: 49.00 EUR · Blue mug x 2. Done only when the page then shows "Order confirmed".',
+      );
+      expect(commandBus.execute).not.toHaveBeenCalled();
+    }
+  });
+
+  // What the person approved is what the host checks before it presses:
+  // the ref, its page state, its label and every detail, under the
+  // approval's own command id so a retried job never presses twice.
+  it('sends the approved submit whole, once, by the approval’s id', async () => {
+    const { run, commandBus } = approved({
+      kind: 'page',
+      page: { url: 'https://shop.example/receipt', title: 'Receipt', submitted: 'confirmed' },
+    });
+    const result = await run();
+    const command = commandBus.execute.mock.calls[0]?.[0];
+    expect(command?.commandId).toBe(browserCommandIdOf('approval-7'));
+    expect(command?.request).toEqual({ browser: BOT.toLowerCase(), action: 'submit', ...SUBMIT });
+    expect(result.content).toContain(
+      'Submitted once on studio: the page now shows "Order confirmed"',
+    );
+  });
+
+  // Success is said only with its evidence. A press with no confirmation, a
+  // host that went quiet and a browser that failed mid-way are all "unknown,
+  // do not submit again"; none is a success.
+  it.each([
+    [
+      'no confirmation',
+      {
+        kind: 'page',
+        page: { url: 'https://shop.example/checkout', title: 'Checkout', submitted: 'unconfirmed' },
+      },
+    ],
+    ['a timeout', { kind: 'timed_out' }],
+    ['a failed browser', { kind: 'failed', code: 'BROWSER_004', detail: 'the page crashed' }],
+  ])('reports %s as unconfirmed, never as done, and not to retry', async (_case, outcome) => {
+    const { content } = await approved(outcome).run();
+    expect(content).toContain('unknown');
+    expect(content).toContain('Do not submit again');
+    expect(content).not.toContain('Submitted once');
+  });
+
+  // A page that changed after the approval places nothing: the bot is told
+  // so, and that a new approval is needed.
+  it('reports a changed page as nothing submitted', async () => {
+    const { content } = await approved({
+      kind: 'failed',
+      code: 'BROWSER_007',
+      detail: 'the page no longer shows "Total: 49.00 EUR"; nothing was submitted',
+    }).run();
+    expect(content).toContain('Nothing was submitted on studio (BROWSER_007');
+    expect(content).toContain('Read the page again');
+  });
+
+  it('refuses to submit without a yes on its card', async () => {
+    const { tool, commandBus, context } = setup({}, undefined, 'submit_in_browser');
+    const { approvals: _approvals, permissions: _permissions, ...rest } = context;
+    const result = await tool.runApproved(
+      { ...SUBMIT, host_id: HOST },
+      rest,
+      new AbortController().signal,
+    );
+    expect(result.isError).toBe(true);
+    expect(commandBus.execute).not.toHaveBeenCalled();
   });
 });

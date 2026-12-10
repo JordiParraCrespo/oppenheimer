@@ -3,10 +3,12 @@ export {
   BotDocumentEntity,
   BotDocumentRevisionEntity,
   BotEntity,
+  type BotFollowUp,
   BotGroupEntity,
   BotMemoryFactEntity,
   BotRoutineEntity,
   type BotRoutineLastRun,
+  type BotRoutineRun,
   type BotRoutineWebhook,
   BotSkillEntity,
   type ChatgptLoginEntity,
@@ -35,7 +37,7 @@ export {
   type WorkspaceBotApprovalEntity,
   type WorkspaceBotNoticeEntity,
 } from './bot-conversation.entity';
-export { type BotGroupSection, botGroupSections } from './bot-group-sections';
+export { type BotGroupSection, botGroupSections, botMatchesQuery } from './bot-group-sections';
 export type {
   BotPermissionRule,
   BotPermissionsEntity,

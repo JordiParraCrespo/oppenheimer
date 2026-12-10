@@ -29,8 +29,8 @@ export interface AreaIntro {
 }
 
 /**
- * One thing a bot can do, and everything the prompt says about it
- * (2026-11-23): the prompt's core (who the bot is, how a turn goes, the
+ * One thing a bot can do, and everything the prompt says about it: the
+ * prompt's core (who the bot is, how a turn goes, the
  * rules) names no capability; it reads this list. A capability's words are
  * the folder of its `name` under `prompts/`, and a new one is a row here and
  * a folder there.
@@ -56,7 +56,7 @@ export interface BotCapability {
  * not run it. Listed only to a turn offering every tool in `needsTools`.
  */
 function capabilitySkill(
-  name: 'watch-inbox' | 'use-a-computer' | 'use-a-browser',
+  name: 'watch-inbox' | 'use-a-computer' | 'use-a-browser' | 'artifact-design',
   words: { description: string; body: string },
   needsTools: readonly string[],
 ): BotBuiltInSkill {
@@ -93,6 +93,16 @@ export const USE_A_BROWSER_SKILL = capabilitySkill(
   ['use_browser'],
 );
 
+/** Designing a page for Artifacts, read before the first `publish_artifact`, as Claude Code reads its design guide before an artifact. */
+export const ARTIFACT_DESIGN_SKILL = capabilitySkill(
+  'artifact-design',
+  {
+    description: promptText('artifacts/skill-artifact-design.description'),
+    body: promptText('artifacts/skill-artifact-design.body'),
+  },
+  ['publish_artifact'],
+);
+
 /**
  * Every capability, in the order the prompt lists them: "What you can do"
  * lists their tool groups in it (after the bot's own, `self`), the sections
@@ -105,7 +115,7 @@ export const BOT_CAPABILITIES: readonly BotCapability[] = [
     intros: [
       {
         does: 'sessions/system-intro.hosts-does',
-        doneBy: ['start_session', 'start_cloud_session'],
+        doneBy: ['start_session', 'start_cloud_session', 'start_cloud_sessions'],
         connects: 'sessions/system-intro.hosts-connects',
         example: 'sessions/system-intro.hosts-example',
       },
@@ -136,6 +146,12 @@ export const BOT_CAPABILITIES: readonly BotCapability[] = [
         offered.includes('use_browser') ? usingABrowser(offered.includes('use_computer')) : null,
     ],
     skills: [USE_A_BROWSER_SKILL],
+  },
+  {
+    name: 'artifacts',
+    intros: [],
+    sections: [],
+    skills: [ARTIFACT_DESIGN_SKILL],
   },
   {
     name: 'plan',
@@ -232,6 +248,15 @@ export const BOT_CAPABILITIES: readonly BotCapability[] = [
     intros: [
       { does: 'web/system-intro.does', doneBy: ['web_fetch'], example: 'web/system-intro.example' },
     ],
+    sections: [
+      ({ offered }) => (offered.includes('web_fetch') ? promptText('web/system.body') : null),
+    ],
+    skills: [],
+  },
+  {
+    // `weather_forecast` is listed with the web's tools (its group); this row is its words' folder.
+    name: 'weather',
+    intros: [],
     sections: [],
     skills: [],
   },

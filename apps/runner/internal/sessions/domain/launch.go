@@ -69,6 +69,11 @@ type Launch struct {
 	// (the context, the plan's usage) for the chat. It is this host's, so it
 	// is set at each launch and never saved.
 	StatusLine string `json:"-"`
+	// RemoteControl is the name Claude Code registers the session under with
+	// Remote Control, so the Claude app and claude.ai/code reach it as well
+	// as the console; "" registers none. It is the host's switch (`runner
+	// remote-control`), read at each launch and never saved.
+	RemoteControl string `json:"-"`
 	// Wrap is what the agent's command line runs under: the runner's `pty`
 	// wrapper, which answers the agent's OSC 7501 probe and keeps what it
 	// reports. It names this host's binary, so it is set at each launch and
@@ -184,6 +189,9 @@ type launchMap struct {
 	// how the session is run rather than what it is asked to do.
 	always []string
 	model  []string
+	// modelFile names the settings file of the agent's own the model goes
+	// in, for an agent with no flag for one: `zcode`. ModelSetting reads it.
+	modelFile string
 	// defaultModel is the model a launch that names none runs, which is the
 	// one whose effort levels apply.
 	defaultModel string
@@ -216,6 +224,9 @@ type launchMap struct {
 	// the conversation that left is reopened. Neither names a conversation.
 	teleportStart  []string
 	teleportResume []string
+	// remote starts the agent's conversation in its vendor's cloud for a
+	// cloud session (RemoteStartArgs), `<project>` the remote project's name.
+	remote []string
 }
 
 // launchLevel is one permission or effort level: the argv appended to the
@@ -255,6 +266,11 @@ func (l Launch) Args(agent Agent) []string {
 	if l.StatusLine != "" && agent == AgentClaude {
 		args = append(args, "--settings", statusLineSettings(l.StatusLine))
 	}
+	if l.RemoteControl != "" && agent == AgentClaude {
+		// The name is always given: `--remote-control` takes an optional
+		// one, and with none it would take the next word, the first task.
+		args = append(args, "--remote-control", l.RemoteControl)
+	}
 	if l.Server != nil && agent.ServesConversation() {
 		args = append(args, "--port", strconv.Itoa(l.Server.Port), "--hostname", "127.0.0.1")
 	}
@@ -270,6 +286,58 @@ func (l Launch) Args(agent Agent) []string {
 	}
 	args = append(args, open.argv...)
 	if open.prompt && l.Prompt != "" && m.prompt != nil {
+		args = append(args, substituteWithin(m.prompt, "<prompt>", l.Prompt)...)
+	}
+	return args
+}
+
+// CloudArgs is the part of the launch a start in the agent's cloud carries
+// (`claude --cloud`): the model, the permission level and the effort level, as
+// the catalog spells each for a launch on the host. Nothing of how the host
+// runs the agent (a status line, a briefing, a conversation) goes to a session
+// that runs elsewhere.
+//
+// Only "auto" is sent. "Ask" is what a launch naming no level arrives as too,
+// and a cloud start that named none has always run at the cloud's own default,
+// where the person answers its questions anyway. "Full" is never sent: Claude
+// Code refuses to create a cloud session that bypasses permissions ("a cloud
+// session cannot bypass permissions"), so sending it would fail a start that
+// ran at the cloud's default before. A choice the catalog does not spell is
+// dropped, as on the host.
+func (l Launch) CloudArgs(agent Agent) []string {
+	m, ok := launchCatalog[agent.CatalogID()]
+	if !ok {
+		return nil
+	}
+	var args []string
+	if l.Model != "" && m.model != nil {
+		args = append(args, substitute(m.model, "<model>", l.Model)...)
+	}
+	if l.Permission == "auto" {
+		args = append(args, m.permission[l.Permission].argv...)
+	}
+	return append(args, l.effortLevel(m).argv...)
+}
+
+// RemoteStartArgs is the argv that starts a cloud session's conversation in
+// the agent's vendor cloud from this host (Antigravity's Remote Agents:
+// `agy --remote-agent --project=<project>`): what CloudArgs carries but the
+// permission, the catalog's remote form with project inside its word, so a
+// name that starts with a dash is never read as a flag, and the first task as
+// the catalog's prompt form. Nil when the catalog has no remote form for agent.
+//
+// No permission mode: a remote conversation always runs in the CLI's default
+// mode and asks as the account's remote agent settings say, which no flag
+// sets, so a mode sent would claim a safeguard that is not there.
+func (l Launch) RemoteStartArgs(agent Agent, project string) []string {
+	m, ok := launchCatalog[agent.CatalogID()]
+	if !ok || m.remote == nil || project == "" {
+		return nil
+	}
+	local := l
+	local.Permission = ""
+	args := append(local.CloudArgs(agent), substituteWithin(m.remote, "<project>", project)...)
+	if l.Prompt != "" && m.prompt != nil {
 		args = append(args, substituteWithin(m.prompt, "<prompt>", l.Prompt)...)
 	}
 	return args
@@ -357,6 +425,41 @@ func (l Launch) conversation(m launchMap) conversationArgs {
 	default:
 		return conversationArgs{prompt: true}
 	}
+}
+
+// ModelSetting is a launch's model as it goes in the agent's own settings
+// file, for an agent that takes no model on its command line
+// (launchMap.modelFile).
+type ModelSetting struct {
+	// File names the file and how it is edited: `zcode`.
+	File  string
+	Model string
+	// Level is the effort level chosen, "" when none was or the model does
+	// not offer it; Levels are the ones the model offers, in the catalog's
+	// order from faster to smarter.
+	Level  string
+	Levels []string
+}
+
+// ModelSetting is what the launch writes in agent's settings file before
+// it starts, and false when there is nothing to write: an agent that takes
+// its model on argv, a launch that names no model (the host's saved choice
+// stands), or a model the catalog does not list, since its id is then a
+// caller's and not catalog data.
+func (l Launch) ModelSetting(agent Agent) (ModelSetting, bool) {
+	m, ok := launchCatalog[agent.CatalogID()]
+	if !ok || m.modelFile == "" || l.Model == "" {
+		return ModelSetting{}, false
+	}
+	levels, listed := m.effortLevels[l.Model]
+	if !listed && l.Model != m.defaultModel {
+		return ModelSetting{}, false
+	}
+	setting := ModelSetting{File: m.modelFile, Model: l.Model, Levels: slices.Clone(levels)}
+	if l.EffortIsLevel && slices.Contains(levels, l.Effort) {
+		setting.Level = l.Effort
+	}
+	return setting, true
 }
 
 // effortLevel is the chosen effort level, spelled for the model this launch
@@ -509,6 +612,83 @@ func (l Launch) CommandLine(agent Agent) string {
 		quoted[i] = shellQuote(word)
 	}
 	return strings.Join(quoted, " ")
+}
+
+// MissingAgentCommandLine is what a window runs in place of line when the
+// agent's executable, command, is not on this host. Launched as it is, the
+// pane would exit at once and take the whole session with it. Instead the
+// window says the agent is missing and how to install it (install, the
+// command to run, or "" when the runner installs nothing for it) from the
+// terminal beside it, then waits: once ready, the runner's own answer, says
+// the agent is there and nothing is installing or updating it, line runs,
+// with everything the launch carried, the first task included. ready prints
+// where the agent is, which goes first on PATH: the person's shell may have
+// found it where the runner's PATH does not reach. With no ready, the window
+// asks sh, which cannot tell an install still being written from a finished
+// one.
+//
+// started, when given, is a file the window writes the moment it stops
+// dropping what is typed, just before line runs: the runner reads it as the
+// handoff, since the agent on PATH alone does not mean the window has
+// started it (it may still wait on an install's lock, or on its next look).
+//
+// The window never runs a shell itself. Prompts, a bot's messages and a
+// child's report are typed into the agent's window; a shell there would run
+// them as commands, outside the agent's permission mode. While it waits, the
+// window reads and drops whatever is typed, unechoed and byte by byte, so
+// nothing sent meanwhile reaches the agent later as a stale task; the
+// terminal's settings are put back before the agent starts. Ctrl-C ends a
+// wait, not the window: the trap is a handler, not an ignore, so the agent
+// does not inherit it, and the reader runs in the background, where sh
+// ignores the interrupt.
+//
+// tmux hands the result to the person's own shell, which may not be POSIX:
+// fish reads `\'` inside single quotes as an escape, so line, already quoted
+// for sh, cannot be quoted a second time. The script is sh's, sent as base64
+// down a pipe, which every shell spells the same way and which leaves no
+// quote for any of them to read. The pipe is sh's stdin, so the agent takes
+// its own from the terminal.
+func MissingAgentCommandLine(command, install string, ready []string, line, started string) string {
+	how := "Install it from the terminal beside this one, the way its own documentation says."
+	if install != "" {
+		how = "Install it from the terminal beside this one: " + install
+	}
+	notice := []string{
+		"",
+		"`" + command + "` is not installed on this host.",
+		how,
+		"This window starts it as soon as it is installed.",
+		"",
+	}
+	quoted := make([]string, len(notice))
+	for i, text := range notice {
+		quoted[i] = shellQuote(text)
+	}
+	ask := "command -v " + shellQuote(command)
+	if len(ready) > 0 {
+		words := make([]string, len(ready))
+		for i, word := range ready {
+			words[i] = shellQuote(word)
+		}
+		ask = strings.Join(words, " ")
+	}
+	handoff := ""
+	if started != "" {
+		handoff = ": >" + shellQuote(started) + " 2>/dev/null\n"
+	}
+	script := "trap true INT\n" +
+		"printf '%s\\n' " + strings.Join(quoted, " ") + "\n" +
+		"saved=$(stty -g </dev/tty 2>/dev/null)\n" +
+		"stty -echo -icanon min 1 </dev/tty 2>/dev/null\n" +
+		"cat </dev/tty >/dev/null &\n" +
+		"drop=$!\n" +
+		"until found=$(" + ask + " 2>/dev/null) && [ -n \"$found\" ]; do sleep 2; done\n" +
+		"kill \"$drop\" 2>/dev/null\n" +
+		`[ -n "$saved" ] && stty "$saved" </dev/tty 2>/dev/null` + "\n" +
+		`PATH="${found%/*}:$PATH"` + "\n" +
+		handoff +
+		"exec " + line + " </dev/tty\n"
+	return "echo " + base64.StdEncoding.EncodeToString([]byte(script)) + " | base64 --decode | sh"
 }
 
 // shellQuote single-quotes a word for sh. The only character a single-quoted

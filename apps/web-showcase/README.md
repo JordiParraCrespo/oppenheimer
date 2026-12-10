@@ -28,8 +28,7 @@ src/
 ```
 
 The design system itself lives in `packages/frontend/design-system/web`; a component is
-added there and then given a page here. The `/design-export-port` skill
-rebuilds this gallery from a design export.
+added there and then given a page here.
 
 ## Depends on / used by
 

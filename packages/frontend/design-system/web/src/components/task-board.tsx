@@ -26,7 +26,7 @@ import { variedWidth } from '../internal/varied-width';
  *   edge.
  * - `TaskColumn`: the head (the status on `StatusDot`, the count in mono, a
  *   + to add)
- *   over a tray on the hover wash, 18px round, that tints toward the
+ *   over a tray on the hover wash, 12px round, that tints toward the
  *   selected wash while a card would land in it. Its `foot` is the
  *   `TaskColumnAdd` button or a `TaskComposer`, and under it, in a column
  *   that folds some of its cards away (Done's older ones), `TaskColumnMore`.
@@ -53,8 +53,8 @@ type TaskStatus = 'todo' | 'doing' | 'review' | 'done';
 
 /**
  * A task's status on the run-state vocabulary, so a task reads with the
- * same dot as everything else: Not started idle, In progress amber (`waiting`, as
- * the 2026-10-13 frame draws it: work under way, not yet settled), In review
+ * same dot as everything else: Not started idle, In progress amber (`waiting`:
+ * work under way, not yet settled), In review
  * pending (the work is in, waiting on someone to look), and Done completed
  * (the check, since a done task is finished).
  */

@@ -36,6 +36,8 @@ vi.mock('@oppenheimer/frontend-core/react', () => ({
   shareEntities: (data: unknown) => data,
 }));
 
+vi.mock('../hooks/use-session-attention', () => ({ useSessionAttention: () => {} }));
+
 vi.mock('../hooks/use-session-chat', () => ({
   useSessionChat: () => ({}),
   useChatReading: () => ({ offered: false }),
@@ -84,6 +86,14 @@ vi.mock('@oppenheimer/frontend-consumer/react', async () => {
       error: null,
     }),
     useSessionOpening: () => false,
+    // A session whose agent is on its host: no install pane over the terminal.
+    useSessionAgentMissing: () => ({ data: null }),
+    useOpenSessionWindow: () => ({
+      mutate: () => {},
+      isPending: false,
+      error: null,
+      reset: () => {},
+    }),
     useAcknowledgeSessionReport: () => ({ mutate: () => {} }),
     useRestartSession: () => ({
       mutate,

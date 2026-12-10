@@ -227,7 +227,7 @@ export class BotMailWriteToolsFactory implements BotToolArea {
   private scheduleMail(): BotToolDefinition {
     return defineBotTool({
       name: 'schedule_mail',
-      asks: 'always',
+      asks: 'card',
       perCallOnly: true,
       scope: 'mail:write',
       description: promptText('mail/tools-write.schedule-mail', {
@@ -327,7 +327,7 @@ export class BotMailWriteToolsFactory implements BotToolArea {
   }): BotToolDefinition {
     return defineBotTool({
       name: tool.name,
-      asks: 'always',
+      asks: 'card',
       perCallOnly: true,
       scope: 'mail:write',
       description: tool.description,
@@ -436,7 +436,6 @@ function requestOf(input: MessageInput): Omit<MailRequest, 'localFiles'> {
   };
 }
 
-/** The plan the card stored; a call carried out without one is refused, never planned anew. */
 /**
  * The approval a mail write carries out: a yes on its card, or a refusal. A
  * write that always asks runs only from its card, never on its own.
@@ -452,6 +451,7 @@ function approvedCard(
   return context.approvalId;
 }
 
+/** The plan the card stored; a call carried out without one is refused, never planned anew. */
 function storedPlan(stored: unknown): MailPlan {
   const parsed = mailPlanSchema.safeParse(stored);
   if (!parsed.success) {

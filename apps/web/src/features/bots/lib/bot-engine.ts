@@ -5,13 +5,15 @@ import {
   BOT_PROVIDERS,
   type BotProvider,
   botModelOf,
+  botTurnEffort,
   preferredKeyedProvider,
 } from '@oppenheimer/shared/schemas/bot';
 
 /**
  * The mark each provider is drawn with: the coding agent whose maker it is, so
- * Anthropic carries Claude Code's mark, OpenAI Codex's and xAI Grok Build's;
- * GLM has no agent of its own and is drawn with Z.ai's mark. ChatGPT wears
+ * Anthropic carries Claude Code's mark, OpenAI Codex's, xAI Grok Build's and
+ * Gemini Antigravity's, Google's agent; GLM has no agent of its own and is
+ * drawn with Z.ai's mark. ChatGPT wears
  * OpenAI's mark too, under an id of its own so it stays a group apart from
  * OpenAI's in the model button.
  */
@@ -21,6 +23,7 @@ const BOT_PROVIDER_MARKS: Readonly<Record<BotProvider, AgentId>> = {
   openai: 'codex',
   chatgpt: 'chatgpt',
   xai: 'grok',
+  gemini: 'antigravity',
 };
 
 /** The mark `provider` is drawn with, as in the model button. */
@@ -94,20 +97,25 @@ export function botModel(provider: BotProvider, model: string | null): string | 
 
 /**
  * What the effort slider draws for a bot's model: its levels and the bot's
- * level when the model offers it, the model's default otherwise. `null` when
- * the model takes no effort, and the slider is not drawn.
+ * level when the model offers it; on Auto the level its turns run at, the
+ * bot floor on a model whose own default is below it (`botTurnEffort`), the
+ * model's default otherwise. `null` when the model takes no effort, and the
+ * slider is not drawn.
  */
 export function botEffort(
   provider: BotProvider,
   model: string | null,
-  /** Null runs the model at its own default. */
+  /** Null is Auto. */
   effort: SessionEffort | null,
 ): { levels: readonly SessionEffort[]; value: SessionEffort } | null {
   const offered = botModelOf(provider, model)?.effort;
   if (!offered) return null;
   return {
     levels: offered.levels,
-    value: effort !== null && offered.levels.includes(effort) ? effort : offered.default,
+    value:
+      effort !== null && offered.levels.includes(effort)
+        ? effort
+        : (botTurnEffort(provider, model, null) ?? offered.default),
   };
 }
 

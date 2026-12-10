@@ -33,27 +33,18 @@ const todo = getRouteApi('/_authenticated/plan/todo');
 const REMOVE_FROM_TODO = { focusDate: null, offTodo: true } as const;
 
 /**
- * The day's tasks (the 2026-11-08 `Tasks` frame), each a `TodoRow`: its
- * milestone, since when it has been carried and when it is due under the
- * title, its status (the board's dot and column), the time it is due at
- * when that is the day shown, its project. Ticking one moves it to Done (or back to To do) as the board's
- * tick does, in its place on the list; its title opens it here, in the task dialog; its play button opens Start
- * session for it on this screen (`?start=`), on any task not done; its grip
- * drags it into the reader's own order for the day, kept on this device
- * (`useTodoOrder`). Its Move button puts it on another TODO day, Tomorrow
- * or one picked on a month, unless its deadline holds it on the day shown
- * (`heldByDeadline`), where moving its TODO day would change nothing on screen.
- * Its Remove button takes it off To do altogether: off every day, its due
- * date included, until Add tasks puts it on a day again or its due date
- * changes (`offTodo`).
+ * The day's tasks, one list of `TodoRow`s. A tick moves a task to Done (or
+ * back) in its place; the title opens the task dialog; play opens Start
+ * session (`?start=`); the grip drags it into the reader's order for the day.
+ * Move puts it on another TODO day unless its deadline holds it on this one
+ * (`heldByDeadline`); Remove takes it off To do until Add tasks or a new due
+ * date puts it back (`offTodo`).
  *
- * A task an agent is working on (a session running or queued, none waiting
- * on the person) leaves the list for the "With agents" strip under it, its
- * session's state in place of its column; one whose agents need the person,
- * failed or stopped, or that sits In review, stays on the list with a mark
- * saying so (`todoPlaceOf`). The strip keeps the list's order and is not
- * dragged. It reads under Suspense, in the screen's `QueryState`; a refetch
- * that fails keeps the list and says so above it.
+ * A task an agent is working on keeps its row and shows its session's state
+ * in place of its column; one that needs the person shows a mark
+ * (`todoPlaceOf`). A row stays where it was drawn (`useTodoOrder`). It reads
+ * under Suspense, in the screen's `QueryState`; a refetch that fails keeps
+ * the list and says so above it.
  */
 export function TodoList() {
   const { t } = useTranslation();
@@ -81,13 +72,11 @@ export function TodoList() {
       todoPlaceOf(entry.task, taskSessionsOf(entry.task, sessions, hosts)),
     ]),
   );
-  const listed = entries.filter((entry) => places.get(entry.task.id)?.lane !== 'agents');
-  const withAgents = entries.filter((entry) => places.get(entry.task.id)?.lane === 'agents');
   const byId = new Map(entries.map((entry) => [entry.task.id, entry]));
-  const { order, handlers, hold } = useTodoOrder(
+  const { order, handlers } = useTodoOrder(
     day,
     today,
-    listed.map((entry) => entry.task.id),
+    entries.map((entry) => entry.task.id),
   );
 
   // Where the task stands (`todoStatusOf`): the session its place names, as a
@@ -117,7 +106,6 @@ export function TodoList() {
 
   const toggle = (entry: TodoEntry) => {
     const { task } = entry;
-    hold(task.id);
     move.mutate({ id: task.id, status: task.isDone ? 'todo' : 'done', afterTaskId: null });
   };
 
@@ -157,7 +145,6 @@ export function TodoList() {
     );
   };
 
-  // What a row does, the same in the list and in the strip.
   const handlersOf = (entry: TodoEntry) => ({
     onToggle: () => toggle(entry),
     onOpen: () => navigate({ search: (previous) => ({ ...previous, task: entry.task.id }) }),
@@ -198,7 +185,7 @@ export function TodoList() {
         fallback={t('tasks.todo.removeFailed')}
         onDismiss={remove.reset}
       />
-      {listed.length === 0 && withAgents.length === 0 ? (
+      {entries.length === 0 ? (
         <EmptyState className="rounded-lg bg-card">
           {dayHasAny ? (
             <EmptyState.Header>
@@ -247,16 +234,6 @@ export function TodoList() {
           </SortableGroup>
         </DragProvider>
       )}
-      {withAgents.length > 0 ? (
-        <section aria-labelledby="todo-with-agents" className="mt-5 flex flex-col gap-2">
-          <h2 id="todo-with-agents" className="eyebrow">
-            {t('tasks.todo.withAgents')}
-          </h2>
-          {withAgents.map((entry) => (
-            <TodoRow key={entry.task.id} {...rowOf(entry)} {...handlersOf(entry)} />
-          ))}
-        </section>
-      ) : null}
     </>
   );
 }

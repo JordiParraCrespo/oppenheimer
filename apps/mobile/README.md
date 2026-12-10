@@ -1,12 +1,13 @@
 # @oppenheimer/mobile
 
-Oppenheimer on a phone (0.5, `product/next-steps/0.5-mobile.md`), drawn from
+Oppenheimer on a phone (0.5, `product/design/clients/mobile.md`), drawn from
 the version-1 export's `Mobile.dc.html`. Today it is the shell: the welcome
 screen (a social provider through a deep link, or email), email sign-in,
-password reset, and the signed-in app's five sections in the console rail's
-order (Sessions, Plan, Employees, Automations, Pull requests) in the system's
-tab bar, with Account a sheet from the avatar on every tab. Account is real (who is signed in, light or dark, language, sign out);
-The five sections say they are coming.
+password reset, and the signed-in app: Plan, Sessions and Employees in the
+system's tab bar, and Automations and Pull requests in a menu drawer that
+slides in from the left (the menu button on every tab), with Account a sheet
+from the avatar at the drawer's foot. Account is real (who is signed in,
+light or dark, language, sign out); Pull requests says it is coming.
 Signing up works here too: Create account, then the workspace step and
 Ready (`app/onboarding/`); GitHub and the first host are added from the
 console on the computer.
@@ -80,7 +81,7 @@ app/                   # expo-router routes: a default export that mounts a scre
 ├── _layout.tsx        # providers, theme vars, error boundaries, AuthGate
 ├── (auth)/            # welcome, login (email), register, forgot-password, reset-password
 ├── onboarding/        # workspace (name it, claim its address), ready
-└── (app)/             # (tabs)/: index (sessions), plan, employees, automations, pull-requests; account (a sheet)
+└── (app)/             # (tabs)/: plan, index (sessions), employees; automations/, pull-requests (from the menu drawer); account (a sheet)
 features/              # <module>/{screens,sections,dialogs,forms,components,hooks,lib,__tests__}
 lib/                   # configuration only: oppenheimer.ts, auth-client.ts, query.ts
 app.config.ts          # Expo config — the source of truth for native

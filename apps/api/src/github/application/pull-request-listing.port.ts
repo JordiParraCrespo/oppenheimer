@@ -1,7 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { GithubPullRequestSummary } from '../infrastructure/github-pulls.port';
 import type {
   ClosedPullRequestSnapshot,
+  CountedPullRequest,
   ReadBudget,
   RepositoryPulls,
   WorkspaceRepository,
@@ -40,7 +40,7 @@ export interface PullRequestListingPort {
   ): Promise<{
     pulls: RepositoryPulls<ClosedPullRequestSnapshot>[];
     /** Every pull request in the window as its listing gave it, filled or not: what the figures count. */
-    counted: GithubPullRequestSummary[];
+    counted: CountedPullRequest[];
     complete: boolean;
   }>;
 }

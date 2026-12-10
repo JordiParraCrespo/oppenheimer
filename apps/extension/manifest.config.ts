@@ -5,11 +5,13 @@
  * person installing it, so each one is here for one reason:
  *
  * - `https://claude.ai/*` — to read your session list with the claude.ai
- *   sign-in already in Chrome, and to watch claude.ai/code load it.
+ *   sign-in already in Chrome, and to watch claude.ai/code load it; and,
+ *   connected to Oppenheimer, to post a reply you typed there from a claude.ai
+ *   tab (claude.ai takes a write only from its own pages), opening one in the
+ *   background when none is open and closing it a minute later.
  * - `cookies` — to read one cookie, `lastActiveOrg`: which organization's
  *   sessions to ask for. Never the session cookie.
  * - `alarms` — the check every minute.
- * - `notifications` — "Needs you", "Failed", "Finished".
  * - `storage` — the list, between the worker and the popup.
  * - Optional, asked for when the person connects Oppenheimer and only for
  *   the API they name: the host the statuses are reported to.
@@ -37,7 +39,7 @@ export function defineManifest({ version }: { version: string }): chrome.runtime
       default_icon: icons,
     },
     background: { service_worker: 'background.js', type: 'module' },
-    permissions: ['alarms', 'cookies', 'notifications', 'storage'],
+    permissions: ['alarms', 'cookies', 'storage'],
     host_permissions: ['https://claude.ai/*'],
     optional_host_permissions: ['https://*/*', 'http://localhost/*', 'http://127.0.0.1/*'],
     content_scripts: [

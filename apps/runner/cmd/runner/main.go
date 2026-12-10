@@ -100,6 +100,8 @@ func dispatch(ctx context.Context, args []string) (int, error) {
 		return computerPolicy(ctx, args)
 	case "browser":
 		return browserPolicy(ctx, args)
+	case "remote-control":
+		return remoteControlPolicy(ctx, args)
 	case "desktop":
 		return desktopSharing(ctx, args)
 	case "credential-helper":
@@ -327,9 +329,13 @@ func agents(ctx context.Context, args []string) (int, error) {
 		return withApp(ctx, func(ctx context.Context, app *cli.App) error {
 			return app.InstallTool(ctx, os.Stdout, hostdomain.InstallAgent, args[1])
 		})
+	case len(args) == 2 && args[0] == "ready":
+		// A session's window asks this while it waits for a missing agent;
+		// light, without the whole app, since it asks every two seconds.
+		return cli.AgentReady(ctx, args[1], os.Stdout)
 	}
 	usage(os.Stderr)
-	return cli.ExitUsage, errors.New("usage: runner agents update | runner agents install <" +
+	return cli.ExitUsage, errors.New("usage: runner agents update | runner agents ready <command> | runner agents install <" +
 		strings.Join(hostdomain.Installable(hostdomain.InstallAgent), "|") + ">")
 }
 
@@ -365,6 +371,20 @@ func browserPolicy(ctx context.Context, args []string) (int, error) {
 	}
 	usage(os.Stderr)
 	return cli.ExitUsage, errors.New("usage: runner browser [status] | runner browser on | runner browser off")
+}
+
+// remoteControlPolicy dispatches `runner remote-control`: whether Claude
+// Code sessions here also open in the Claude app. The switch is the
+// account's, in the console; this only shows what the host was last sent.
+func remoteControlPolicy(ctx context.Context, args []string) (int, error) {
+	switch {
+	case len(args) == 0 || (len(args) == 1 && args[0] == "status"):
+		return withApp(ctx, func(_ context.Context, app *cli.App) error { return app.RemoteControlShow(os.Stdout) })
+	case len(args) == 1 && (args[0] == "on" || args[0] == "off"):
+		return cli.ExitUsage, errors.New("remote control is set for your account in the console (Settings, Agents, Show sessions in the Claude app); every host follows it")
+	}
+	usage(os.Stderr)
+	return cli.ExitUsage, errors.New("usage: runner remote-control [status]")
 }
 
 // computerPolicy dispatches `runner computer`: whether bots may use this
@@ -729,6 +749,7 @@ var commandSections = []struct {
 	}},
 	{"Agents and tools", []commandEntry{
 		{"runner agents update", "bring every installed agent CLI to its latest release\n(run does it on its own unless RUNNER_AGENT_UPDATES=off)"},
+		{"runner agents ready <command>", "print where an agent CLI is and exit 0 once nothing installs\nor updates it (what a session waiting for it asks)"},
 		{"runner agents install <name>", "install an agent CLI (" + strings.Join(hostdomain.Installable(hostdomain.InstallAgent), ", ") + ") as you,\nfrom a checksum-verified release or npm; no sudo"},
 		{"runner tools [ls]", "git, tmux, gh and the agents: versions, and how to get what is missing"},
 		{"runner tools install gh", "install GitHub's CLI into ~/.local/bin (git and tmux: the package\nmanager's command is printed, the runner never uses sudo)"},
@@ -743,6 +764,7 @@ var commandSections = []struct {
 		{"runner exec deny <entry>...", "add or remove programs on the allowlist; bots run them with argv\n(no shell) in ~/oppenheimer/bots/<bot> unless they name a folder"},
 		{"runner browser [status]", "whether bots may drive a browser of their own on this host (off\nunless you say so), and the browser they would get"},
 		{"runner browser on|off", "turn it on or off; each bot gets its own profile, never yours"},
+		{"runner remote-control [status]", "whether Claude Code sessions here also open in the Claude app, under the\nclaude.ai account claude is signed in as; set in the console (Settings,\nAgents), sessions take it at their next start or restart"},
 		{"runner computer [status]", "whether bots may see this host's screen and use its mouse and\nkeyboard (off unless you say so), and the screen they would use"},
 		{"runner computer on|off", "turn it on or off; on a Mac, also allow the runner under Screen\nRecording and Accessibility in System Settings"},
 	}},

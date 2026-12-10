@@ -36,10 +36,12 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/adapters/systemd"
 	svcapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/app"
 	svcdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/domain"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agentmodel"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agenttrust"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
 	filestore "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/files"
 	gitadapter "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/git"
+	sessionslink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/manifest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/slashcommands"
 	sessionstate "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/state"
@@ -66,6 +68,9 @@ type App struct {
 	Host    *hostapp.Service
 	Pairing *pairapp.Service
 	Service *svcapp.Service
+	// Preferences are the host's settings chosen from the console, as saved
+	// in config.json when New ran (preferences.go); setting reads them.
+	Preferences map[string]string
 	// Sessions is the worktree-plus-tmux lifecycle.
 	Sessions *sessionsapp.Service
 	// Conversations reads a session's conversation off its agent's
@@ -91,13 +96,17 @@ type App struct {
 	// `claude` (link_cloud.go); nil is the real CLI.
 	Cloud CloudStarter
 	// CloudReplies sends a reply to a Claude Code cloud session with the
-	// host's own `claude -p … --cloud <id>` (link_cloud_reply.go); nil is the
+	// host's own `claude -p … --cloud <id>` (sessions/adapters/linkhandler); nil is the
 	// real CLI.
-	CloudReplies CloudReplier
+	CloudReplies sessionslink.CloudReplier
 	// CodexCloud starts threads in Codex cloud with the host's own ChatGPT
 	// sign-in and reads their status (link_cloud_codex.go); nil is Codex
 	// cloud itself.
 	CodexCloud CodexCloud
+	// AntigravityCloud opens conversations in Google's Remote Agents with the
+	// host's own `agy --remote-agent` (link_cloud_antigravity.go); nil is the
+	// real CLI.
+	AntigravityCloud AntigravityCloud
 	// WorkFolder is the work folder's own bookkeeping: its layout file and
 	// the markers of the folders the runner makes there.
 	WorkFolder *workfolder.Folder
@@ -114,11 +123,11 @@ type App struct {
 	// Desktop is the host's own screen, through the screen-sharing server
 	// on its loopback, when its owner shares it (`runner desktop`).
 	Desktop *desktopapp.Service
-	// WhatsApp is the host's WhatsApp linked device (link_whatsapp.go),
+	// WhatsApp is the host's WhatsApp linked device (whatsapp/adapters/linkhandler),
 	// built by the daemon's link; nil is a host that offers none
 	// (RUNNER_WHATSAPP=off), or a subcommand that holds no link.
 	WhatsApp *waapp.Service
-	// Telegram is the host's Telegram bot (link_telegram.go), built by the
+	// Telegram is the host's Telegram bot (telegram/adapters/linkhandler), built by the
 	// daemon's link; nil is a host that offers none (RUNNER_TELEGRAM=off), or
 	// a subcommand that holds no link.
 	Telegram *tgapp.Service
@@ -165,12 +174,16 @@ func New(version string) (*App, error) {
 		Installer:     lockedInstaller{paths: paths, next: system.Installer{}},
 		Directories:   folders.Disk{},
 		WorkspaceRoot: paths.Workspaces, Version: version,
-		ClaudeAccount:    func() string { return system.ClaudeAccount(claudeConfigPath(paths)) },
-		ExecPolicies:     execpolicy.File{Path: paths.ExecPolicy()},
-		Executor:         system.Executor{},
-		ComputerPolicies: policyfile.Computer{Path: paths.ComputerPolicy()},
-		BrowserPolicies:  policyfile.Browser{Path: paths.BrowserPolicy()},
-		Browsers:         chrome.New(chrome.Options{Dir: paths.Browsers()}),
+		ClaudeAccount:         func() string { return system.ClaudeAccount(claudeConfigPath(paths)) },
+		ExecPolicies:          execpolicy.File{Path: paths.ExecPolicy()},
+		Executor:              system.Executor{},
+		ComputerPolicies:      policyfile.Computer{Path: paths.ComputerPolicy()},
+		BrowserPolicies:       policyfile.Browser{Path: paths.BrowserPolicy()},
+		RemoteControlPolicies: policyfile.RemoteControl{Path: paths.RemoteControlPolicy()},
+		ClaudeHelp:            system.ClaudeHelp,
+		Browsers: chrome.New(chrome.Options{
+			Dir: paths.Browsers(), Display: os.Getenv("DISPLAY"), Wayland: os.Getenv("WAYLAND_DISPLAY"),
+		}),
 		Desktop: hostdesktop.New(hostdesktop.Options{
 			Display: os.Getenv("DISPLAY"), Home: paths.UserHome,
 			Wayland: hostdesktop.WaylandSession(os.Getenv("XDG_SESSION_TYPE"), os.Getenv("WAYLAND_DISPLAY"), os.Getenv("XDG_RUNTIME_DIR")),
@@ -194,6 +207,9 @@ func New(version string) (*App, error) {
 	if manager != nil {
 		app.UnitPath = manager.Path()
 	}
+	if identity, _, err := store.Load(); err == nil {
+		app.Preferences = identity.Preferences
+	}
 
 	terminals, err := tmux.New(tmux.Options{ConfigPath: filepath.Join(paths.Home, "tmux.conf")})
 	if err != nil {
@@ -208,27 +224,30 @@ func New(version string) (*App, error) {
 		// the next one behind.
 		Spares: true,
 	})
-	devices, err := hostDevices(false)
+	devices, err := hostDevices(false, app.setting(EnvDeviceScreenWidth))
 	if err != nil {
 		return nil, err
 	}
 	app.Devices = devices
 	app.Ports = ports.New()
 	app.Desktop = desktop.New(paths.Desktop())
-	programStatus := statuspty.New(statuspty.Options{Executable: runnerExecutable(), Dir: programStatusDir(paths)})
+	programStatus := statuspty.New(statuspty.Options{Executable: stableRunner(paths), Dir: programStatusDir(paths)})
 	trust := agenttrust.New(agenttrust.Options{
 		ClaudeConfig: claudeConfigPath(paths), ClaudeProjects: claudeProjectsPath(paths),
-		CodexConfig: agentHomeFile(paths, "CODEX_HOME", ".codex", "config.toml"),
+		CodexConfig:         agentHomeFile(paths, "CODEX_HOME", ".codex", "config.toml"),
+		AntigravitySettings: antigravitySettings(paths),
 	})
+	models := agentmodel.New(agentmodel.Options{ZCodeProviders: zcodeProvidersPath(paths)})
 	transcripts := transcript.New(transcript.Options{
-		ClaudeProjects: claudeProjectsPath(paths),
-		StatusDir:      StatusDir(paths),
-		FilesDir:       paths.Files(),
-		CodexSessions:  agentSessionsPath(paths, "CODEX_HOME", ".codex"),
-		GrokSessions:   agentSessionsPath(paths, "GROK_HOME", ".grok"),
-		QwenProjects:   agentHomeFile(paths, "QWEN_HOME", ".qwen", "projects"),
-		ZCodeDatabase:  zcodeDatabase(paths),
-		HermesState:    agentHomeFile(paths, "HERMES_HOME", ".hermes", "state.db"),
+		ClaudeProjects:  claudeProjectsPath(paths),
+		StatusDir:       StatusDir(paths),
+		FilesDir:        paths.Files(),
+		CodexSessions:   agentSessionsPath(paths, "CODEX_HOME", ".codex"),
+		GrokSessions:    agentSessionsPath(paths, "GROK_HOME", ".grok"),
+		QwenProjects:    agentHomeFile(paths, "QWEN_HOME", ".qwen", "projects"),
+		ZCodeDatabase:   zcodeDatabase(paths),
+		HermesState:     agentHomeFile(paths, "HERMES_HOME", ".hermes", "state.db"),
+		AntigravityHome: antigravityHome(paths),
 	})
 	sessions, err := sessionsapp.New(sessionsapp.Options{
 		Terminals:  terminals,
@@ -251,15 +270,40 @@ func New(version string) (*App, error) {
 		},
 		// A session never starts an agent CLI its updater is replacing.
 		Gate: agentGate{paths: paths},
+		// An agent missing from this host opens a shell that says how to
+		// install it, rather than a pane that exits and ends the session.
+		AgentOnHost: func(command string) (bool, string) {
+			return agentOnHost(context.Background(), system.New().Platform, command)
+		},
+		// The window that waits for it asks this runner when to start it.
+		AgentReady: func(command string) []string {
+			if executable := stableRunner(paths); executable != "" {
+				return []string{executable, "agents", "ready", command}
+			}
+			return nil
+		},
+		// It says when it has started the agent, and takes typed text only
+		// from then on.
+		AgentStarted: agentHandoffs{dir: filepath.Join(paths.Run(), "handoffs")},
 		// A session nobody is asked to approve starts in a folder already
 		// trusted, rather than on a question in an empty terminal.
 		Trust: trust,
+		// ZCode takes no `--model`: the model a session picked goes in its
+		// own settings just before it starts.
+		ModelSettings: models,
 		// A session launched with no task is named from the first message
 		// typed into its agent, read off the agent's own transcript.
 		Transcripts: transcripts,
 		// Claude Code hands its status line the context and the plan's usage,
 		// which the chat shows; the runner's own takes them on the way.
 		StatusLine: statusLineCommand,
+		// Claude Code sessions are reachable from the Claude app too when the
+		// host says so; a setting that cannot be read is off, never a failed
+		// launch.
+		RemoteControl: func() bool {
+			policy, err := hostSvc.RemoteControlPolicy()
+			return err == nil && policy.Enabled
+		},
 		// Each agent is handed the runner's MCP server (`runner mcp`), the
 		// same commands as `runner sessions …` as tools. The session and
 		// the socket are its arguments, not its environment, which Codex
@@ -614,6 +658,24 @@ func zcodeDatabase(paths Paths) string {
 	return filepath.Join(paths.UserHome, ".zcode", "cli", "db", "db.sqlite")
 }
 
+// antigravityHome is where Antigravity (`agy`) keeps its conversations and
+// workspace map, under the person's home; "" when there is no home to look in.
+func antigravityHome(paths Paths) string {
+	if paths.UserHome == "" {
+		return ""
+	}
+	return filepath.Join(paths.UserHome, ".gemini", "antigravity-cli")
+}
+
+// antigravitySettings is agy's settings.json, where it keeps the folders it
+// was told to trust; "" when there is no home to find it in.
+func antigravitySettings(paths Paths) string {
+	if home := antigravityHome(paths); home != "" {
+		return filepath.Join(home, "settings.json")
+	}
+	return ""
+}
+
 // agentHomeFile is name inside an agent CLI's home: `$<homeEnv>` when that is
 // set, `~/<folder>` otherwise; "" when there is no home to look in.
 func agentHomeFile(paths Paths, homeEnv, folder, name string) string {
@@ -624,6 +686,21 @@ func agentHomeFile(paths Paths, homeEnv, folder, name string) string {
 		return ""
 	}
 	return filepath.Join(paths.UserHome, folder, name)
+}
+
+// zcodeProvidersPath is ZCode's personal provider file, whose
+// `defaultModelSelection` a new ZCode starts from: under the folder
+// `ZCODE_DATA_BASE_DIR` names, else the home (`provider-runtime-env.ts`,
+// ZCode 4.0.0). "" when there is no home to find it in.
+func zcodeProvidersPath(paths Paths) string {
+	base := os.Getenv("ZCODE_DATA_BASE_DIR")
+	if base == "" {
+		base = paths.UserHome
+	}
+	if base == "" {
+		return ""
+	}
+	return filepath.Join(base, ".zcode", "v2", "provider_config.json")
 }
 
 // freeLoopbackPort is a port on 127.0.0.1 nothing listens on now, which the

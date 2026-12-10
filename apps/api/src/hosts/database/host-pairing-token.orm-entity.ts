@@ -38,8 +38,8 @@ export class HostPairingTokenOrmEntity {
   tokenHash!: string;
 
   /**
-   * F5's "source IP shown" is two columns, not one: where the token was minted
-   * and where it was spent are different facts, and a mismatch is the
+   * The source IP the owner is shown is two columns, not one: where the token
+   * was minted and where it was spent are different facts, and a mismatch is the
    * interesting one. `inet` rather than text so Postgres validates them.
    */
   @Column({ type: 'inet', nullable: true })
@@ -50,6 +50,13 @@ export class HostPairingTokenOrmEntity {
 
   @Column({ type: TIMESTAMP_COLUMN_TYPE })
   expiresAt!: Date;
+
+  /**
+   * Whether the owner's email was verified at the mint; the host it pairs
+   * inherits it. A password reset revokes the unspent ones that say `false`.
+   */
+  @Column({ type: 'boolean', default: false })
+  issuedVerified!: boolean;
 
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
   revokedAt!: Date | null;

@@ -98,18 +98,15 @@
     },
     "otherModels": "Other models",
     "headlessOnly": "headless turns",
-    "measuredHeadless": "Measured on headless turns"
+    "measuredHeadless": "Measured on headless turns",
+    "openWork": "Open in Analytics"
   },
   "unassigned": "Unassigned",
   "selection": {
     "label": "Selected projects",
     "count_one": "{{count}} selected",
     "count_other": "{{count}} selected",
-    "selectOne": "Select {{name}}",
-    "selectAll": "Select all",
-    "selectNone": "Select none",
-    "delete": "Delete selected",
-    "clear": "Clear selection"
+    "selectOne": "Select {{name}}"
   },
   "deleteProjects": {
     "title_one": "Delete {{count}} project?",

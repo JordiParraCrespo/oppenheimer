@@ -13,6 +13,7 @@ import {
   GMAIL_EVENT_TYPES,
   SCHEDULE_FREQUENCIES,
   type ScheduleFrequency,
+  SLACK_EVENT_TYPES,
   TRIGGER_SOURCES,
   type TriggerSource,
   WEBHOOK_EVENT_TYPES,
@@ -89,6 +90,20 @@ export class TriggerFilterResponseDto {
   value?: string;
 }
 
+export class GmailTrackResponseDto {
+  @ApiProperty({ description: 'The words right before an item’s id in a mail.' })
+  keyAfter!: string;
+
+  @ApiProperty({
+    type: [String],
+    description: 'The states an item can be in, most advanced first.',
+  })
+  states!: string[];
+
+  @ApiProperty({ description: 'How many days back a catch-up reads.' })
+  reconcileDays!: number;
+}
+
 export class ScheduleResponseDto {
   @ApiProperty({ enum: SCHEDULE_FREQUENCIES })
   frequency!: ScheduleFrequency;
@@ -132,9 +147,15 @@ export class AutomationTriggerResponseDto {
   // The enum is the contract: a trigger is written only through the catalog
   // (`externalEventDefinition`), so a stored event is always one of these.
   @ApiProperty({
-    enum: ['schedule', ...GITHUB_EVENT_TYPES, ...GMAIL_EVENT_TYPES, ...WEBHOOK_EVENT_TYPES],
+    enum: [
+      'schedule',
+      ...GITHUB_EVENT_TYPES,
+      ...GMAIL_EVENT_TYPES,
+      ...WEBHOOK_EVENT_TYPES,
+      ...SLACK_EVENT_TYPES,
+    ],
     description:
-      '`schedule`, `webhook_received`, or the catalog event (`pr_opened`, `push`, `mail_received`, …).',
+      '`schedule`, `webhook_received`, or the catalog event (`pr_opened`, `push`, `mail_received`, `channel_message`, …).',
   })
   event!: string;
 
@@ -156,6 +177,30 @@ export class AutomationTriggerResponseDto {
     description: 'Gmail: the query a new message must match; null for every new message.',
   })
   query?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: GmailTrackResponseDto,
+    description: 'Gmail: the items it follows by state; null wakes on each new mail.',
+  })
+  track?: GmailTrackResponseDto | null;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Slack: the channel ids it watches, in its bot’s Slack app.',
+  })
+  channels?: string[];
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description:
+      'Slack: the one person (a Slack user id) whose messages fire it; null for anyone’s.',
+  })
+  author?: string | null;
+
+  @ApiPropertyOptional({ description: 'Slack: whether a reply in a thread fires it too.' })
+  threadReplies?: boolean;
 
   @ApiPropertyOptional({ nullable: true, type: Date, description: 'Schedule: the next slot, UTC.' })
   nextFireAt!: Date | null;

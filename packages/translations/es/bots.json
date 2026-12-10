@@ -213,13 +213,17 @@
     "noModel": "Ningún modelo coincide con «{{query}}».",
     "permission": {
       "label": "Nivel de aprobación",
+      "ask": {
+        "label": "Pedir aprobación",
+        "description": "Te pregunta antes de todo lo que sale de Oppenheimer."
+      },
       "auto": {
-        "label": "Aprobar por mí",
-        "description": "Edita archivos y ejecuta comandos sin preguntar."
+        "label": "Auto",
+        "description": "Un revisor deja ejecutarse lo que pediste; lo arriesgado sigue preguntando."
       },
       "full": {
         "label": "Acceso total",
-        "description": "Todo, sin supervisión, en la máquina principal del bot."
+        "description": "Nunca pregunta. Todo se ejecuta, sin supervisión."
       }
     },
     "saveFailed": "No se ha podido cambiar el bot.",
@@ -366,11 +370,12 @@
       "bot_provider_missing": "el proveedor de modelos del bot no tiene clave ni sesión",
       "owner_lost_access": "su propietario ya no puede ejecutarla",
       "unattended": "no estabas; vuelve a funcionar ahora que has vuelto",
+      "slack_access_lost": "su app de Slack ya no puede leer un canal que vigila",
       "unknown": "algo salió mal"
     },
     "openSession": "Abrir sesión",
-    "hideToolCalls": "Ocultar llamadas a herramientas, rutinas y cambios de tareas",
-    "showToolCalls": "Mostrar llamadas a herramientas, rutinas y cambios de tareas",
+    "hideToolCalls": "Ocultar el trabajo del bot: herramientas, rutinas, modelo y tiempo",
+    "showToolCalls": "Mostrar el trabajo del bot: herramientas, rutinas, modelo y tiempo",
     "goal": {
       "title": "Objetivo: {{objective}}",
       "progress": "{{step}} de {{limit}} continuaciones",
@@ -428,6 +433,11 @@
         "schedule": "Guarda una rutina programada. /schedule solo abre las rutinas."
       }
     },
+    "mention": {
+      "label": "Bots",
+      "menu": "Bots que puedes mencionar",
+      "pick": "Mencionar a {{name}}"
+    },
     "usage": {
       "title": "Uso",
       "copy": "Copiar uso",
@@ -455,6 +465,9 @@
         "ruleReview_one": "{{count}} revisión de reglas",
         "ruleReview_other": "{{count}} revisiones de reglas",
         "ruleReview_many": "{{count}} revisiones de reglas",
+        "autoReview_one": "{{count}} revisión automática",
+        "autoReview_other": "{{count}} revisiones automáticas",
+        "autoReview_many": "{{count}} revisiones automáticas",
         "dream_one": "{{count}} orden de memoria",
         "dream_other": "{{count}} órdenes de memoria",
         "dream_many": "{{count}} órdenes de memoria",
@@ -465,7 +478,63 @@
       "empty": "Este chat aún no ha gastado nada.",
       "loadFailed": "No se pudo cargar el uso. Inténtalo de nuevo."
     },
-    "botReacted": "El bot reaccionó con {{emoji}}"
+    "botReacted": "El bot reaccionó con {{emoji}}",
+    "panel": {
+      "show": "Mostrar actividad",
+      "hide": "Ocultar actividad",
+      "label": "Actividad",
+      "now": "Ahora",
+      "working": "Revisando una novedad",
+      "waiting_one": "{{count}} novedad, cuando termines",
+      "waiting_other": "{{count}} novedades, cuando termines",
+      "waiting_many": "{{count}} novedades, cuando termines",
+      "activity": "Actividad · último día",
+      "nothingToday": "Nada en el último día",
+      "merged_one": "{{count}} pull request fusionada",
+      "merged_other": "{{count}} pull requests fusionadas",
+      "merged_many": "{{count}} pull requests fusionadas",
+      "pullRequests_one": "{{count}} novedad de pull request",
+      "pullRequests_other": "{{count}} novedades de pull requests",
+      "pullRequests_many": "{{count}} novedades de pull requests",
+      "sessionsDone_one": "{{count}} sesión terminada",
+      "sessionsDone_other": "{{count}} sesiones terminadas",
+      "sessionsDone_many": "{{count}} sesiones terminadas",
+      "sessionsNeedInput_one": "{{count}} sesión te necesita",
+      "sessionsNeedInput_other": "{{count}} sesiones te necesitan",
+      "sessionsNeedInput_many": "{{count}} sesiones te necesitan",
+      "checkBacks_one": "{{count}} revisión",
+      "checkBacks_other": "{{count}} revisiones",
+      "checkBacks_many": "{{count}} revisiones",
+      "routineRuns_one": "{{count}} ejecución de rutina",
+      "routineRuns_other": "{{count}} ejecuciones de rutinas",
+      "routineRuns_many": "{{count}} ejecuciones de rutinas",
+      "other_one": "{{count}} otra novedad",
+      "other_other": "{{count}} otras novedades",
+      "other_many": "{{count}} otras novedades",
+      "watching": "Siguiendo",
+      "routines": "Rutinas",
+      "paused": "En pausa",
+      "feed": {
+        "title": "Actividad",
+        "close": "Cerrar actividad",
+        "empty": "Todavía no le ha llegado nada al bot.",
+        "olderNote": "La actividad anterior aparece al subir por el chat.",
+        "outcome": {
+          "waiting": "Cuando termines",
+          "working": "Revisándolo",
+          "told": "Te lo dijo",
+          "quiet": "Nada nuevo",
+          "failed": "Falló",
+          "stopped": "Detenido",
+          "noted": "Hecho"
+        },
+        "routine": "La rutina «{{name}}» se ejecutó",
+        "task": "La tarea «{{title}}» cambió",
+        "loop": "Ejecución {{run}} del bucle",
+        "goal": "Objetivo: continuación {{step}}"
+      },
+      "loadFailed": "No se pudo cargar lo que sigue el bot ni cuándo se ejecutan sus rutinas."
+    }
   },
   "settings": {
     "back": "Volver al chat",
@@ -484,7 +553,6 @@
     },
     "profile": {
       "title": "Perfil",
-      "subtitle": "Quién es el bot y dónde aparece en la barra lateral.",
       "name": "Nombre",
       "description": "Descripción",
       "descriptionPlaceholder": "Qué hace, en una línea",
@@ -554,11 +622,20 @@
       "failed": "No se ha podido guardar el bot.",
       "showsIn": "Aparece en",
       "showsInHint": "Barras laterales que lo muestran, además de Empleados",
-      "showsInFailed": "No se pudo guardar dónde aparece el bot."
+      "showsInFailed": "No se pudo guardar dónde aparece el bot.",
+      "keepsakes": {
+        "soul": "Alma",
+        "memory": "Memoria",
+        "soulCaption": "Quién es",
+        "memoryCaption_one": "{{count}} dato",
+        "memoryCaption_other": "{{count}} datos",
+        "memoryCaption_many": "{{count}} datos",
+        "blank": "Nada aún",
+        "loadFailed": "No se pudieron cargar el alma y la memoria."
+      }
     },
     "instructions": {
       "title": "Instrucciones",
-      "subtitle": "Los dos archivos que el bot lee antes de cada mensaje.",
       "file": "Archivo",
       "soulHint": "Personalidad y tono",
       "instructionsHint": "Reglas que sigue en cada tarea",
@@ -587,7 +664,6 @@
     },
     "memory": {
       "title": "Memoria",
-      "subtitle": "Lo que el bot recuerda entre chats.",
       "learn": "Aprender automáticamente",
       "learnHint": "Guarda lo que aprende en el chat sin preguntar",
       "learnFailed": "No se ha podido cambiar cómo aprende el bot.",
@@ -646,7 +722,6 @@
     },
     "skills": {
       "title": "Habilidades",
-      "subtitle": "Formas guardadas de hacer una tarea. Ejecuta una escribiendo / y su nombre en el chat; el bot usa una por su cuenta cuando una petición encaja.",
       "count_one": "Habilidades · {{count}}",
       "count_other": "Habilidades · {{count}}",
       "count_many": "Habilidades · {{count}}",
@@ -693,13 +768,13 @@
     },
     "routines": {
       "title": "Rutinas",
-      "subtitle": "Trabajo que el bot hace según un horario o cuando pasa algo.",
       "empty": "Las rutinas son tareas que este bot ejecuta según un horario o cuando pasa algo. Pídele en el chat que configure una.",
       "askInChat": "Pedir en el chat",
       "schedule": "Horario · {{when}}",
       "github": "GitHub · {{when}}",
       "gmail": "Gmail · {{when}}",
       "webhook": "Webhook · {{when}}",
+      "slack": "Slack · {{when}}",
       "last": "Última",
       "next": "Próxima",
       "more": "Mostrar más",
@@ -757,11 +832,41 @@
         "signHow": "Envía x-oppenheimer-signature: t=<segundos unix>,v1=<HMAC-SHA256 en hex de «<t>.<cuerpo>» con este secreto>. Se rechazan las peticiones de hace más de cinco minutos.",
         "done": "Listo",
         "failed": "No se pudo crear la URL."
+      },
+      "recent": "Ejecuciones recientes",
+      "outcome": {
+        "queued": "En cola",
+        "running": "En curso",
+        "quiet": "Se ejecutó, nada que contarte",
+        "replied": "Se ejecutó y escribió en el chat",
+        "notified": "Se ejecutó y te envió un aviso a la bandeja",
+        "completed": "Se ejecutó",
+        "failed": "Falló",
+        "cancelled": "Detenida",
+        "expired": "Caducó antes de ejecutarse"
+      },
+      "notice": {
+        "sent": "Aviso enviado a la bandeja",
+        "failed": "El aviso no llegó a la bandeja"
+      },
+      "health": {
+        "gmail": "Gmail",
+        "account": "Gmail · {{account}}",
+        "ok": "Revisado {{when}}",
+        "unchecked": "Aún sin revisar",
+        "disconnected": "Desconectada: vuelve a conectarla en Ajustes → Correo. No se está revisando el correo.",
+        "failing": {
+          "disconnected": "No se puede leer desde {{when}}: vuelve a conectarla en Ajustes → Correo.",
+          "rate_limited": "Se alcanzó el límite de Gmail a las {{when}}; el correo nuevo espera a la próxima revisión.",
+          "unavailable": "No se puede leer desde {{when}}; se reintenta cada minuto."
+        },
+        "historyReset": "Revisado {{when}}. Gmail perdió su historial a las {{reset}}, así que el correo anterior no se revisó.",
+        "missing": "Esta cuenta de Gmail ya no está conectada. Pídele al bot en el chat que vigile otra.",
+        "loadFailed": "No se pudo leer cómo está la cuenta de Gmail de esta rutina."
       }
     },
     "homeHost": {
       "title": "Máquina principal",
-      "subtitle": "Tu bot siempre se ejecuta en Oppenheimer. Cuando inicia una sesión de código y no has indicado una máquina, la sesión se ejecuta aquí.",
       "machines": "Máquinas",
       "none": "Sin máquina principal",
       "noneHint": "El bot pregunta qué máquina usar cada vez que inicia una sesión.",
@@ -779,7 +884,6 @@
     },
     "permissions": {
       "title": "Permisos",
-      "subtitle": "Lo que el bot hace por su cuenta y lo que te pregunta antes.",
       "loadFailed": "No se pudieron cargar los permisos del bot.",
       "saveFailed": "No se pudo cambiar el permiso.",
       "tools": "Herramientas",
@@ -813,8 +917,9 @@
         "changed_many": "{{count}} cambiadas por ti"
       },
       "preset": {
-        "auto": "Las herramientas que dejas en su valor por defecto siguen Aprobar por mí: todo lo que sale de Oppenheimer pregunta antes.",
-        "full": "Las herramientas que dejas en su valor por defecto siguen Acceso total: se ejecutan sin preguntar."
+        "ask": "Las herramientas que dejas en su valor por defecto siguen Pedir aprobación: todo lo que sale de Oppenheimer pregunta antes.",
+        "auto": "Las herramientas que dejas en su valor por defecto siguen Auto: todo lo que sale de Oppenheimer pasa antes por un revisor, que deja ejecutarse lo que pediste y te deja el resto a ti. Una herramienta que pones en Preguntar siempre pregunta.",
+        "full": "Las herramientas que dejas en su valor por defecto siguen Acceso total: se ejecutan sin preguntar, también las que siempre preguntan. Enviar correo, y lo que pones en Preguntar o pide una regla, siguen esperando tu sí."
       },
       "decisions": {
         "allow": "Permitir",
@@ -858,8 +963,16 @@
       }
     },
     "gateways": {
+      "urgent": {
+        "label": "Avisos urgentes",
+        "hint": "Dónde llega también un aviso que marque como urgente, además de tu bandeja: tu propio chat con él allí. Solo envía algo un canal donde te responda.",
+        "inbox": "Solo la bandeja",
+        "telegram": "Telegram",
+        "whatsapp": "WhatsApp",
+        "slack": "Slack",
+        "failed": "No se pudo guardar dónde llegan los avisos urgentes."
+      },
       "title": "Canales",
-      "subtitle": "Dónde la gente habla con este bot: los chats de WhatsApp que responde, los bots de Telegram en los que responde y su propia app de Slack.",
       "whatsappFailed": "No se pudieron cargar tus números de WhatsApp.",
       "telegramFailed": "No se pudieron cargar tus bots de Telegram.",
       "chatsFailed": "No se pudieron cargar los chats de este número.",
@@ -968,6 +1081,7 @@
     "manage": "Bots en {{section}}",
     "checkedHint": "Los bots marcados aparecen en {{section}}.",
     "manageAll": "Gestionar en {{employees}}",
+    "addBot": "Añadir {{name}} a {{section}}",
     "hide": "Ocultar de {{section}}",
     "faceWaiting": "{{name}}, te necesita",
     "faceUnread": "{{name}}, sin leer",

@@ -15,6 +15,10 @@ import { Check, Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 @Entity('plan_event')
 @Index('IDX_plan_event_occurred', ['organizationId', 'occurredAt'])
 @Index('IDX_plan_event_project_occurred', ['organizationId', 'projectId', 'occurredAt'])
+@Index('IDX_plan_event_subject_occurred', ['organizationId', 'subjectId', 'occurredAt'])
+@Index('IDX_plan_event_focused_occurred', ['organizationId', 'occurredAt'], {
+  where: `"kind" = 'focused'`,
+})
 @Index('IDX_plan_event_actor_user', ['actorUserId'], { where: '"actorUserId" IS NOT NULL' })
 @Check(
   'CHK_plan_event_kind',

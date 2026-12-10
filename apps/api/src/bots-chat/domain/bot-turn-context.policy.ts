@@ -26,11 +26,6 @@ export interface TurnContextInput {
    */
   lastContext: { tokens: number; window: number | null } | null;
   /**
-   * The bot's newest `log` facts, oldest first, and how many older facts it
-   * keeps only for `recall` (`memoryInMind`). Here rather than in the system
-   * prompt: a bot saves as it goes, and each save would change the prompt.
-   */
-  /**
    * Where the person is writing from when it is not the console (Telegram,
    * WhatsApp): the turn's last words are sent to their chat there.
    */
@@ -41,6 +36,13 @@ export interface TurnContextInput {
    * work, and told that what the person writes meanwhile reaches it.
    */
   asItGoes?: boolean;
+  /**
+   * The answer to the person's previous message on that chat, held back
+   * because this message came in before it went (`BotHeldReplyResolver`):
+   * the turn says whether its own answer replaces it. Null or absent when
+   * nothing was held.
+   */
+  heldReply?: string | null;
   /**
    * A contact's turn (`BotTurnEntity.contact`): someone who is not the owner,
    * in a direct chat or a group. Told who it is answering, and nothing of the
@@ -53,6 +55,11 @@ export interface TurnContextInput {
    * absent everywhere else, where replies are text.
    */
   voiceReplyMaxChars?: number | null;
+  /**
+   * The bot's newest `log` facts, oldest first, and how many older facts it
+   * keeps only for `recall` (`memoryInMind`). Here rather than in the system
+   * prompt: a bot saves as it goes, and each save would change the prompt.
+   */
   memory?: {
     log: readonly { content: string; createdAt: Date; scope: BotMemoryScope }[];
     toRecall: number;
@@ -108,6 +115,8 @@ const CONTACT_LINES: readonly ContextLine[] = [
         : 'core/turn-context.contact-direct',
     ),
   ({ input }) =>
+    input.contact === 'group' ? promptText('core/turn-context.contact-group-who') : null,
+  ({ input }) =>
     input.voiceReplyMaxChars
       ? promptText('core/turn-context.contact-voice-reply', {
           speechTextMaxChars: String(input.voiceReplyMaxChars),
@@ -129,6 +138,10 @@ const CONTEXT_LINES: readonly ContextLine[] = [
   ({ input }) => (input.channel ? promptText('core/turn-context.on-a-phone') : null),
   ({ input }) =>
     input.channel && input.asItGoes ? promptText('core/turn-context.as-it-goes') : null,
+  ({ input }) =>
+    input.channel && input.heldReply
+      ? promptText('core/turn-context.held-reply', { answer: asHeldAnswer(input.heldReply) })
+      : null,
   ({ input }) => describeRoom(input.lastContext),
   ({ input, zone }) => describeLog(input.memory?.log ?? [], zone),
   ({ input }) => describeOlderFacts(input.memory?.toRecall ?? 0),
@@ -192,6 +205,11 @@ function asOneLogLine(content: string): string {
   return content
     .replace(/\s+/g, ' ')
     .replace(new RegExp(`</?${TURN_CONTEXT_TAG}>`, 'g'), (tag) => tag.replace('<', '&lt;'));
+}
+
+/** A held answer inside its block: words that cannot close it. */
+function asHeldAnswer(answer: string): string {
+  return answer.replace(/<\/?held_answer>/g, (tag) => tag.replace('<', '&lt;'));
 }
 
 /** This turn's message as the model is sent it: the turn context, then what the turn is asked. */

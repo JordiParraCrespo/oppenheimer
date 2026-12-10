@@ -10,9 +10,11 @@ package**, one per platform:
 
 ## The system
 
-The source is the Claude Design export in `product/versions/mvp/design/`:
-`_ds/…/tokens/*.css` for the tokens and `readme.md` for the rationale, and
-the `version1/` artboards for what the screens actually do. Its one sentence:
+The system started from a Claude Design export, removed from the repository
+on 2026-11-28 once the console had moved past it (it is in git history at
+`76f39e946`, under `product/mockups/`). The source now is the code: the tokens in
+`web/src/styles/globals.css` and the components beside them. The export's one
+sentence still holds:
 **the product is the work, and the design system is the silence around it.**
 
 - **Colour is rationed.** One blue for actions (`--primary`), one for links
@@ -45,13 +47,13 @@ the `version1/` artboards for what the screens actually do. Its one sentence:
   height. The three share one size map (`internal/control-size.ts`).
   A smaller or larger field is a `size` the caller asks for, never a height
   of the component's own.
-- **Six radii and no others**: 6 · 10 · 14 · 18 · 28 · pill. Type into a 10,
-  press a pill, read inside an 18. The navigation column (every sidebar
+- **Six radii and no others**: 6 · 10 · 10 · 12 · 16 · pill (xs, sm, md, lg, xl). Type into a 10,
+  press a pill, read inside a 12. The navigation column (every sidebar
   and the settings nav) is one radius, `--radius-nav` (`rounded-nav`, the
   6): its rows, group heads, search and row actions, whatever their
   height, so the column reads as one list. A surface there takes
-  `rounded-nav`, never a rung by name. A menu item stays 10, concentric
-  with its 14 popover.
+  `rounded-nav`, never a rung by name. A menu item stays 10, the same
+  `--radius-md` (10) as its popover.
 - **Surfaces never cast shadows.** Depth is tonal. Only popovers, modals and
   glass carry one.
 - **Motion** is 80 / 140 / 220 / 400ms, eased, never bouncy; a 4px rise plus
@@ -95,7 +97,8 @@ the `version1/` artboards for what the screens actually do. Its one sentence:
   for agent, model and effort (a tab per agent and one of starred
   Favourites, a search across every agent, the effort slider at its foot;
   picking a model picks its agent, so the pair is always valid), mic, send.
-  `EffortPicker` stays for a surface with no engine button (a bot's chat).
+  A bot's chat uses the same button; `EffortPicker` is for a surface with no
+  engine button.
   All of them hang from `ComposerToolButton`. Full access is the one setting
   allowed the warning tone, because it can change a machine unattended. New
   session is `ComposerPill` (2026-10-25 export): one line with Add files,
@@ -198,6 +201,11 @@ the `version1/` artboards for what the screens actually do. Its one sentence:
   tone is an identity outside a chart: it wears its calendar's or its
   kind's (`internal/calendar-tone.ts`) as a wash and an edge, and an
   automation run, which is not a commitment, stays in subtle ink.
+  Today on the calendar wears the selection blue (`--primary`): the day's
+  number in `AgendaCalendar`'s head and `CalendarMiniMonth`, and the line
+  at now. Never red, which is run state.
+  Beside Day and Week, `CalendarMiniMonth` and `CalendarUpNext` make the
+  rail.
 - **A gate is a status, not a new vocabulary.** Whether something may go
   ahead (checks, conflicts, a merge step) is a `StatusDot` gate state
   (`passing`, `blocked`, `waiting`), worded by the caller; a run's state
@@ -325,7 +333,9 @@ the `version1/` artboards for what the screens actually do. Its one sentence:
   Between turns a `ChatMarker` notes a model switch and a
   `TranscriptDivider` a new day. Next steps are `ChatSuggestion` pills;
   the way back to the latest turn is `FloatingChip variant="round"`; the
-  box is `ChatComposer`, a 28px card growing from two lines to eight, which
+  box is `ChatComposer`, one row in a 16px-radius card growing from one line to
+  eight (send appears once there is something to send; Stop is a bare square
+  before the mic; it has no other layout), which
   shares `Composer`'s send rules and send button (`internal/composer-send`)
   rather than branching inside it. The trace lives in `chat-trace.tsx`,
   apart from the agent's tool-call groups in `chat-work.tsx`.

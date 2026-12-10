@@ -35,6 +35,7 @@ vi.mock('@oppenheimer/frontend-core/react', () => ({
 }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
+  useBots: () => ({ data: undefined }),
   useBotActiveTurn: () => state.active,
   useBotGoal: () => ({ data: null }),
   useBotLoop: () => ({ data: null }),

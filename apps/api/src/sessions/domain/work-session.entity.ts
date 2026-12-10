@@ -19,6 +19,7 @@ import type {
 import { agentNotifiedPayloadSchema, wakeRequestedPayloadSchema } from '@oppenheimer/shared';
 import { SessionAgentNotifiedDomainEvent } from './events/session-agent-notified.domain-event';
 import { SessionCreatedDomainEvent } from './events/session-created.domain-event';
+import { SessionIdleCheckScheduledDomainEvent } from './events/session-idle-check-scheduled.domain-event';
 import { SessionStateChangedDomainEvent } from './events/session-state-changed.domain-event';
 import { SessionTerminalMatchedDomainEvent } from './events/session-terminal-matched.domain-event';
 import { SessionTurnChangedDomainEvent } from './events/session-turn-changed.domain-event';
@@ -48,6 +49,11 @@ import {
   type SessionTurnFold,
   sameTurn,
 } from './session-turn.policy';
+import {
+  type SessionUnattended,
+  sessionQuietPeriod,
+  sessionUnattended,
+} from './session-unattended.policy';
 import { SessionErrors } from './sessions.errors';
 import type { WorkSessionEventEntity } from './work-session-event.entity';
 
@@ -134,14 +140,23 @@ export interface CreateWorkSessionProps {
 export interface CreateCloudSessionProps {
   /** Chosen before the vendor is asked, so the vendor's agent can carry it. */
   id: string;
-  /** What the vendor started under that id. */
-  cloudRun: SessionCloudRunEntity;
+  /**
+   * What the vendor started under that id; null for a Claude Code session
+   * started on claude.ai that the browser extension brought here, which no
+   * vendor run of ours describes.
+   */
+  cloudRun: SessionCloudRunEntity | null;
   organizationId: string;
   projectId: string;
   createdByUserId: string;
   slug: string;
   agent: SessionAgent;
   name?: string;
+  /**
+   * Who chose `name`: the person (the default), or a model elsewhere (an
+   * adopted session's claude.ai title), which the namer may replace.
+   */
+  nameSource?: 'user' | 'model';
   idempotencyKey?: string | null;
   origin?: SessionOrigin;
   botId?: string | null;
@@ -237,7 +252,8 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
    * A requested cloud session: the row, its slug and its first entry, with
    * the id the vendor's agent was started under. No host is owed a job, so it
    * raises nothing: what the vendor says next is written to its log by
-   * whoever reads it (`CloudSessionSyncResolver`).
+   * whoever reads it (`CloudSessionSyncResolver`). An adopted Claude Code
+   * session (`adoptedCloudEntries`) is one too, with no vendor run.
    */
   static requestCloud(props: CreateCloudSessionProps): WorkSessionEntity {
     return new WorkSessionEntity({
@@ -260,7 +276,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
         botId: botIdOf(props),
         latestTurn: null,
         name: props.name ?? props.slug,
-        nameSource: props.name ? 'user' : null,
+        nameSource: props.name ? (props.nameSource ?? 'user') : null,
       },
     });
   }
@@ -357,8 +373,8 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
   /**
    * The cloud session's id at its vendor, once the host has started it:
    * Claude Code's (`session_…`, what claude.ai/code and `claude --teleport`
-   * name it by) or Codex's cloud thread (an older session's is a task,
-   * `task_…`). Null otherwise.
+   * name it by), Codex's cloud thread (an older session's is a task,
+   * `task_…`) or Antigravity's Remote Agents conversation. Null otherwise.
    */
   get cloudSessionId(): string | null {
     return this.place === 'cloud' ? this.props.agentSessionId : null;
@@ -367,7 +383,8 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
   /**
    * Where a cloud session is read and followed at its vendor: Claude Code's
    * on claude.ai/code; Codex's on chatgpt.com/codex (an older session's task
-   * at its own page, a thread's web address not being known); or the page a
+   * at its own page, a thread's web address not being known); Antigravity's
+   * in its app on the web, which names no page for a conversation; or the page a
    * launching vendor gave (Cursor's). Null for a host session, and for a
    * cloud session that has none yet.
    */
@@ -375,6 +392,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     const id = this.cloudSessionId;
     if (id) {
       const encoded = encodeURIComponent(id);
+      if (this.agent === 'antigravity') return 'https://antigravity.google.com';
       if (this.agent !== 'codex') return `https://claude.ai/code/${encoded}`;
       return id.startsWith('task_')
         ? `https://chatgpt.com/codex/tasks/${encoded}`
@@ -480,16 +498,27 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     return reportHash && reportHash !== ackedReportHash ? reportHash : null;
   }
 
+  /** The last turn's end, read or not. */
+  get lastReport(): { hash: string; at: Date } | null {
+    const { reportHash, reportAt } = this.props;
+    return reportHash && reportAt ? { hash: reportHash, at: reportAt } : null;
+  }
+
+  /** When conversation activity last occurred on this session: what the idle timer counts from. */
+  get lastActivityAt(): Date | null {
+    return this.props.lastActivityAt;
+  }
+
+  /** The log seq of the event that set `lastActivityAt`. */
+  get lastActivitySeq(): number | null {
+    return this.props.lastActivitySeq;
+  }
+
   /** Left out of the console's sidebar until the person shows hidden sessions. */
   get hidden(): boolean {
     return this.props.hidden;
   }
 
-  /**
-   * Why this session cannot take input right now — typed keys, a pasted
-   * image — or `null` when it can. Closed is final and stopped has no window
-   * to type into; both are facts about the session, whatever the input is.
-   */
   /**
    * Whether closing it is the control plane's alone to record. A cloud session
    * keeps nothing on its host — no worktree, no branch of ours, no terminal —
@@ -500,6 +529,11 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     return this.place === 'cloud';
   }
 
+  /**
+   * Why this session cannot take input right now — typed keys, a pasted
+   * image — or `null` when it can. Closed is final and stopped has no window
+   * to type into; both are facts about the session, whatever the input is.
+   */
   get inputRefusal(): ErrorDefinition | null {
     if (this.isResolved) return SessionErrors.ALREADY_RESOLVED;
     // A session no host started has no terminal anywhere of ours.
@@ -530,6 +564,11 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     return sessionGroup(this.fold, now);
   }
 
+  /** Whether this live session has sat quiet for `afterMinutes` and should appear in the Inbox. */
+  unattended(afterMinutes: number, now: Date = new Date()): SessionUnattended | null {
+    return sessionUnattended(this.id, this.fold, afterMinutes, now);
+  }
+
   /** The fold as a value, for a policy or a mapper that wants it without the aggregate. */
   get fold(): SessionFold {
     return {
@@ -544,7 +583,10 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
       lastObservedState: this.props.lastObservedState,
       observedSince: this.props.observedSince,
       reportHash: this.props.reportHash,
+      reportAt: this.props.reportAt,
       ackedReportHash: this.props.ackedReportHash,
+      lastActivityAt: this.props.lastActivityAt,
+      lastActivitySeq: this.props.lastActivitySeq,
       launch: this.props.launch,
       projectId: this.props.projectId,
       closeRequest: this.props.closeRequest,
@@ -579,7 +621,10 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     this.props.lastObservedState = fold.lastObservedState;
     this.props.observedSince = fold.observedSince;
     this.props.reportHash = fold.reportHash;
+    this.props.reportAt = fold.reportAt;
     this.props.ackedReportHash = fold.ackedReportHash;
+    this.props.lastActivityAt = fold.lastActivityAt;
+    this.props.lastActivitySeq = fold.lastActivitySeq;
     this.props.launch = fold.launch;
     this.props.projectId = fold.projectId ?? this.props.projectId;
     this.props.closeRequest = fold.closeRequest;
@@ -593,13 +638,49 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
   }
 
   /**
-   * Apply one log entry: the aggregate's only mutator of the fold.
-   *
-   * It runs the pure fold, advances the projection, raises `SessionUpdated`
-   * once per write, and `SessionStateChanged` only on a real transition — a
-   * heartbeat that moves nothing but `lastEventAt` owes nobody that one.
+   * Apply one log entry: delegates to {@link recordEvents} so single-entry and
+   * batch appends share the exact same domain event emission rules.
    */
   recordEvent(entry: SessionLogEntry): void {
+    this.recordEvents([entry]);
+  }
+
+  /**
+   * Apply a batch of committed log entries in order. Asks for at most one
+   * unattended check per batch when the final folded state enters or advances
+   * a live quiet period; the handler times it from the deployment's setting.
+   */
+  recordEvents(entries: readonly (SessionLogEntry | WorkSessionEventEntity)[]): void {
+    if (entries.length === 0) return;
+    const beforeQuiet = sessionQuietPeriod(this.fold);
+    for (const entry of entries) {
+      this.applyEvent({
+        seq: entry.seq,
+        kind: entry.kind,
+        payload: entry.payload,
+        occurredAt: entry.occurredAt,
+      });
+    }
+    const afterQuiet = sessionQuietPeriod(this.fold);
+    if (
+      afterQuiet !== null &&
+      (beforeQuiet === null ||
+        beforeQuiet.activitySeq !== afterQuiet.activitySeq ||
+        beforeQuiet.since.getTime() !== afterQuiet.since.getTime())
+    ) {
+      this.addEvent(
+        new SessionIdleCheckScheduledDomainEvent({
+          aggregateId: this.id,
+          reason: `session quiet since activity #${afterQuiet.activitySeq} at ${afterQuiet.since.toISOString()}`,
+          organizationId: this.props.organizationId,
+          activitySeq: afterQuiet.activitySeq,
+          quietSince: afterQuiet.since.toISOString(),
+        }),
+      );
+    }
+  }
+
+  private applyEvent(entry: SessionLogEntry): void {
     const before = this.props.state;
     this.reseatFold(foldSessionEvent(this.fold, entry));
     if (entry.kind === SESSION_EVENT_KINDS.CHECKOUT_REMOVED) {
@@ -683,17 +764,6 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
           stateSeq: folded.stateSeq,
         }),
       );
-    }
-  }
-
-  recordEvents(entries: readonly (SessionLogEntry | WorkSessionEventEntity)[]): void {
-    for (const entry of entries) {
-      this.recordEvent({
-        seq: entry.seq,
-        kind: entry.kind,
-        payload: entry.payload,
-        occurredAt: entry.occurredAt,
-      });
     }
   }
 

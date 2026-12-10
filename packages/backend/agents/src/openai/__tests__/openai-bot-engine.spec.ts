@@ -7,6 +7,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import type { BotEngineEvent, BotEngineTool, BotTurnRequest } from '../../bot-engine';
+import { GeminiBotEngine } from '../gemini-bot-engine';
 import { OpenAiBotEngine } from '../openai-bot-engine';
 import type { OpenAiStreamEvent } from '../openai-events';
 import { XaiBotEngine } from '../xai-bot-engine';
@@ -26,7 +27,12 @@ interface ToolOptions {
 
 /** What the adapter handed the SDK for one run. */
 interface Seen {
-  provider: { apiKey?: string; baseURL?: string };
+  provider: {
+    apiKey?: string;
+    baseURL?: string;
+    useResponses?: boolean;
+    openAIClient?: { apiKey: string; baseURL: string };
+  };
   runner: { tracingDisabled?: boolean };
   agent: {
     instructions: string;
@@ -76,6 +82,19 @@ const sdk = vi.hoisted(() => {
   return { state, module: { OpenAIProvider, Agent, Runner, tool } };
 });
 vi.mock('@openai/agents', () => sdk.module);
+// The client a turn that rewrites its requests (Gemini's) hands the SDK. The
+// real package would load here cold, which the real SDK has done already in
+// production; under a loaded machine that import alone outran the timeout.
+vi.mock('openai', () => ({
+  default: class OpenAI {
+    readonly apiKey: string;
+    readonly baseURL: string;
+    constructor(options: { apiKey: string; baseURL: string }) {
+      this.apiKey = options.apiKey;
+      this.baseURL = options.baseURL;
+    }
+  },
+}));
 
 const KEY = 'sk-openai-secret-0123456789';
 
@@ -321,6 +340,37 @@ describe('OpenAiBotEngine', () => {
     });
   });
 
+  // An earlier image a tool loads again (`view_image`), or a screenshot, must
+  // reach the model as an image: as words alone, the model cannot see it.
+  it('hands the model the images a tool answers with, after its words, as data URLs', async () => {
+    const view: BotEngineTool = {
+      name: 'view_image',
+      description: 'Looks at an earlier image',
+      inputSchema: { type: 'object', properties: {} },
+      run: async () => ({
+        content: 'The image "image.png".',
+        images: [{ mimeType: 'image/png', data: 'cG5n' }],
+      }),
+    };
+    let modelRead: unknown;
+    scripted(async function* (seen) {
+      yield toolCalled('call_1', 'view_image', '{}');
+      modelRead = await execute(seen.agent.tools[0], {}, 'call_1');
+      yield toolOutput('call_1', 'view_image', 'The image "image.png".');
+      yield message('Oro del Sur olive oil.');
+    });
+
+    const events = await collect(new OpenAiBotEngine().run(request({ tools: [view] })));
+
+    expect(modelRead).toEqual([
+      { type: 'text', text: 'The image "image.png".' },
+      { type: 'image', image: 'data:image/png;base64,cG5n' },
+    ]);
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'tool.finished', isError: false }),
+    );
+  });
+
   it('sends the key, endpoint, history as native input items, then this message', async () => {
     const run = scripted(async function* () {});
 
@@ -539,5 +589,32 @@ describe('OpenAiBotEngine', () => {
       new XaiBotEngine().run(request({ provider: 'xai', baseUrl: 'https://example.test/v1' })),
     );
     expect(run.seen?.provider.baseURL).toBe('https://example.test/v1');
+  });
+
+  // The Gemini API's OpenAI-compatible endpoint serves Chat Completions and
+  // no Responses API: a turn sent in Responses mode would answer 404, and a
+  // `prompt_cache_key` it does not document could be refused.
+  it('sends a Gemini turn to the Gemini API’s Chat Completions with its effort and no cache key', async () => {
+    const run = scripted(async function* () {});
+
+    await collect(
+      new GeminiBotEngine().run(
+        request({ provider: 'gemini', effort: 'medium', cacheKey: 'conversation-placeholder' }),
+      ),
+    );
+    expect(run.seen).toMatchObject({
+      provider: {
+        openAIClient: {
+          apiKey: KEY,
+          baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+        },
+        useResponses: false,
+      },
+      agent: { modelSettings: { reasoning: { effort: 'medium' } } },
+    });
+    expect(run.seen?.agent.modelSettings.providerData).toBeUndefined();
+
+    await collect(new OpenAiBotEngine().run(request()));
+    expect(run.seen?.provider.useResponses).toBeUndefined();
   });
 });

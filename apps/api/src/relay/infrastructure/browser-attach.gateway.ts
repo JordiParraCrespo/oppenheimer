@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { canAccessRow, SCOPE_RESOLVER, type ScopeResolverPort } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
@@ -9,6 +9,7 @@ import { AppError } from '@oppenheimer/backend-core';
 import {
   ATTACH_CLOSE_CODES,
   type AttachmentChatMessage,
+  type AttachmentHistoryPageMessage,
   type AttachServerMessage,
   attachClientMessageSchema,
 } from '@oppenheimer/shared/protocol';
@@ -43,12 +44,13 @@ import type {
 import { LINK_REGISTRY } from '../../links/links.di-tokens';
 import type { WorkspaceLookupPort } from '../../organizations/application/workspace-lookup.port';
 import { WORKSPACE_LOOKUP } from '../../organizations/organizations.di-tokens';
+import type { SessionInteractionPort } from '../../sessions/application/session-interaction.port';
 import {
   ATTACH_TICKET_PREFIX,
   type AttachTicket,
   type SessionLookupPort,
 } from '../../sessions/application/session-lookup.port';
-import { SESSION_LOOKUP } from '../../sessions/sessions.di-tokens';
+import { SESSION_INTERACTION, SESSION_LOOKUP } from '../../sessions/sessions.di-tokens';
 import {
   attachmentCreditSender,
   CoalescingSender,
@@ -57,6 +59,7 @@ import {
 } from './coalescing-sender.util';
 import { DeviceAttachment } from './device-attachment.util';
 import { type DirectPathOffer, DirectPathSignalling } from './direct-path-signalling.util';
+import { classifyTerminalInput } from './terminal-interaction.util';
 import { type EarlyFrame, endSocket, TicketSocket, tellSocket } from './ticket-socket.util';
 
 /** The path the console opens, the one `POST /sessions/{id}/attach-ticket` names. */
@@ -72,6 +75,12 @@ const MAX_INPUT_BYTES = 64 * 1024;
 
 /** The socket a browser may leave unread before its attachment is dropped. */
 const BROWSER_MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
+
+/**
+ * How long a watcher's scrollback ask holds the next one back while its page
+ * has not come: longer than the host takes to read and send one.
+ */
+const HISTORY_ASK_WAIT_MS = 15_000;
 
 /**
  * How often an open attachment is judged again, the way its ticket was. What
@@ -94,8 +103,8 @@ export const REAUTHORIZE_INTERVAL_MS = 60_000;
 export const ATTACH_PING_INTERVAL_MS = 15_000;
 
 /**
- * What a runner names to be invited to a direct path (22): it answers offers,
- * and it proves itself on the channel (31). The console refuses a channel
+ * What a runner names to be invited to a direct path (`product/design/runner/direct-terminal-path.md`): it answers offers,
+ * and it proves itself on the channel (`product/design/runner/peer-to-peer-and-the-host-proof.md`). The console refuses a channel
  * whose host has not signed it, so a runner without the proof would only cost
  * the reader a negotiation that ends on the relay anyway.
  */
@@ -155,6 +164,9 @@ export class BrowserAttachGateway {
     private readonly abilities: AbilityPort,
     @Inject(FLAG_EVALUATOR)
     private readonly flags: FlagEvaluatorPort,
+    @Optional()
+    @Inject(SESSION_INTERACTION)
+    private readonly interaction?: SessionInteractionPort,
   ) {}
 
   handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
@@ -163,7 +175,9 @@ export class BrowserAttachGateway {
 
   private async judge(ws: WebSocket, ticket: string, early: EarlyFrame[]): Promise<void> {
     const claim = await this.cache.take<AttachTicket>(`${ATTACH_TICKET_PREFIX}${ticket}`);
-    if (!claim) {
+    // A preview ticket shares this key space but buys one port through the
+    // preview proxy, and it travels in a URL; it never opens a terminal here.
+    if (!claim || (claim.target !== undefined && claim.target !== 'device')) {
       endSocket(ws, 'unauthorized', ATTACH_CLOSE_CODES.UNAUTHORIZED);
       return;
     }
@@ -197,6 +211,21 @@ export class BrowserAttachGateway {
       },
       this.directPathFor(claim, link),
       this.chatFor(claim),
+      this.interaction
+        ? (bytes) => {
+            const input = classifyTerminalInput(bytes);
+            if (!input.human) return;
+            void this.interaction
+              ?.recordTerminalInput(claim.sessionId, input.submitted)
+              .catch((error) =>
+                this.logger.debug({
+                  message: 'Failed to record terminal interaction',
+                  sessionId: claim.sessionId,
+                  error: String(error),
+                }),
+              );
+          }
+        : undefined,
     ).start([...early]);
   }
 
@@ -249,12 +278,12 @@ export class BrowserAttachGateway {
   }
 
   /**
-   * Whether this attachment may move to a direct path (22), the ICE servers
-   * it gathers with and the host the browser pins the key of (31) if so.
+   * Whether this attachment may move to a direct path (`product/design/runner/direct-terminal-path.md`), the ICE servers
+   * it gathers with and the host the browser pins the key of (`product/design/runner/peer-to-peer-and-the-host-proof.md`) if so.
    * Only for a runner that can answer and prove itself, for a
    * person the `terminal_direct_path` flag is on for, and not through a share
    * link: its audience may be anyone, and a host's upload is somebody's home
-   * connection (22, "Several browsers"). `null` keeps the attachment on the
+   * connection (`product/design/runner/direct-terminal-path.md`, "Several browsers"). `null` keeps the attachment on the
    * relay, and the browser is never told it could have been otherwise.
    */
   private directPathFor(claim: AttachTicket, link: RunnerLink): DirectPathOffer | null {
@@ -372,6 +401,8 @@ class BrowserAttachment implements AttachmentSink {
   private recheckTimer: NodeJS.Timeout | null = null;
   private rechecking = false;
   private attached = false;
+  /** When the scrollback ask now in flight was sent; null while none is. */
+  private historyAskedAt: number | null = null;
   private finished = false;
   /** A read-only share's attachment: no input, and the host told so. */
   private readonly readOnly: boolean;
@@ -395,6 +426,8 @@ class BrowserAttachment implements AttachmentSink {
     direct: DirectPathOffer | null = null,
     /** Whether the runner's transcript entries reach this browser (`chatFor`). */
     private readonly chatView = false,
+    /** Called after keystrokes are forwarded to the runner, to refresh the idle clock. */
+    private readonly onInput?: (bytes: Buffer) => void,
   ) {
     this.readOnly = claim.share?.readOnly ?? false;
     this.directPath = new DirectPathSignalling(direct, link, (message) => this.tell(message));
@@ -460,14 +493,7 @@ class BrowserAttachment implements AttachmentSink {
   }
 
   deliver(bytes: Uint8Array): void {
-    if (this.ws.readyState !== this.ws.OPEN) return;
-    if (this.ws.bufferedAmount > BROWSER_MAX_BUFFERED_BYTES) {
-      // A client that cannot keep up is disconnected, never allowed to stall
-      // the relay.
-      this.ws.close(1008, 'slow consumer');
-      return;
-    }
-    this.ws.send(bytes, { binary: true });
+    if (this.keepsUp()) this.ws.send(bytes, { binary: true });
   }
 
   closed(reason: AttachmentClosedReason, detail?: string): void {
@@ -486,11 +512,7 @@ class BrowserAttachment implements AttachmentSink {
   }
 
   chat(message: AttachmentChatMessage): void {
-    if (!this.chatView || this.finished || this.ws.readyState !== this.ws.OPEN) return;
-    if (this.ws.bufferedAmount > BROWSER_MAX_BUFFERED_BYTES) {
-      this.ws.close(1008, 'slow consumer');
-      return;
-    }
+    if (!this.chatView || this.finished || !this.keepsUp()) return;
     this.tell({
       type: 'chat',
       ...(message.reset ? { reset: true } : {}),
@@ -500,6 +522,29 @@ class BrowserAttachment implements AttachmentSink {
       entries: message.entries,
       ...(message.commands ? { commands: message.commands } : {}),
     });
+  }
+
+  history(message: AttachmentHistoryPageMessage): void {
+    this.historyAskedAt = null;
+    if (this.finished || !this.keepsUp()) return;
+    this.tell({
+      type: 'history',
+      text: message.text,
+      ...(message.truncated ? { truncated: true } : {}),
+      ...(message.failed ? { failed: true } : {}),
+    });
+  }
+
+  /**
+   * Whether the browser can take more: the socket is open and not too far
+   * behind. A client that cannot keep up is disconnected, never allowed to
+   * stall the relay.
+   */
+  private keepsUp(): boolean {
+    if (this.ws.readyState !== this.ws.OPEN) return false;
+    if (this.ws.bufferedAmount <= BROWSER_MAX_BUFFERED_BYTES) return true;
+    this.ws.close(1008, 'slow consumer');
+    return false;
   }
 
   refused(code: string, detail?: string): void {
@@ -545,7 +590,33 @@ class BrowserAttachment implements AttachmentSink {
       case 'chat.older':
         this.chatOlder(message.data.before);
         return;
+      case 'history.ask':
+        this.historyAsk(message.data.lines);
+        return;
     }
+  }
+
+  /** Whether the host reads a watcher's scrollback (`attachment.history`). */
+  private answersHistory(): boolean {
+    return this.link.capabilities.includes('attachment.history');
+  }
+
+  /**
+   * The reader scrolled back through the terminal and asks for its
+   * scrollback: a watcher, whose wheel never reaches tmux. It reads what the
+   * attachment already shows, so a share that lets someone watch lets them
+   * scroll back too. A runner that does not answer is asked nothing.
+   */
+  private historyAsk(lines: number): void {
+    if (!this.attached || this.attachmentId === null) return;
+    if (!this.answersHistory()) return;
+    // One ask in flight: a page is up to a frame and rides the host's link
+    // ahead of its PTY frames, so a guest asking in a loop would starve the
+    // owner's terminals. A page that never came frees the next ask in time.
+    const now = Date.now();
+    if (this.historyAskedAt !== null && now - this.historyAskedAt < HISTORY_ASK_WAIT_MS) return;
+    this.historyAskedAt = now;
+    this.link.send({ type: 'attachment.history', attachmentId: this.attachmentId, lines });
   }
 
   /**
@@ -582,6 +653,7 @@ class BrowserAttachment implements AttachmentSink {
     // never sees a keystroke from it.
     if (this.readOnly) return;
     this.link.sendBinary(this.attachmentId, bytes);
+    this.onInput?.(bytes);
   }
 
   private attach(viewport: { cols: number; rows: number; chatTail?: boolean }): void {
@@ -607,6 +679,7 @@ class BrowserAttachment implements AttachmentSink {
       type: 'attached',
       window: this.claim.window,
       ...this.directPath.invitation(),
+      ...(this.answersHistory() ? { history: true as const } : {}),
     });
   }
 

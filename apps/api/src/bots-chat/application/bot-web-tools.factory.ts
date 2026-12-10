@@ -11,7 +11,11 @@ import type { BotAttachmentRepositoryPort } from '../database/bot-attachment.rep
 import { BotAttachmentEntity, isBotImageMimeType } from '../domain/bot-attachment.entity';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { SHOWN_IMAGES_PER_TURN, shownImageName } from '../domain/bot-shown-image.policy';
-import { fenceUntrusted, startOf } from '../domain/bot-tool-text.policy';
+import {
+  PAGE_FIND_MAX,
+  PAGE_FIND_PASSAGES_MAX,
+  webFetchAnswer,
+} from '../domain/web-page-find.policy';
 import type { BotAttachmentFilesPort } from '../infrastructure/bot-attachment-files.port';
 import type { WebPagePort } from '../infrastructure/web-page.port';
 import {
@@ -23,9 +27,6 @@ import {
 
 /** Pages one turn may fetch. */
 export const WEB_FETCHES_PER_TURN = 10;
-/** The most of a page's text the model is handed. */
-const PAGE_TEXT_MAX = 20_000;
-
 /** One image `show_image` is asked to show. */
 const shownImageInput = z.object({
   url: z.url().max(2_000).describe(promptText('web/tools.shown-image-url')),
@@ -61,6 +62,17 @@ export class BotWebToolsFactory implements BotToolArea {
         }),
         input: z.object({
           url: z.url().max(2_000).describe(promptText('web/tools.web-fetch-url')),
+          find: z
+            .string()
+            .trim()
+            .min(1)
+            .max(PAGE_FIND_MAX)
+            .optional()
+            .describe(
+              promptText('web/tools.web-fetch-find', {
+                passagesMax: String(PAGE_FIND_PASSAGES_MAX),
+              }),
+            ),
         }),
         run: async (input, context, signal) => {
           if (!context.budget.take('web_fetch', WEB_FETCHES_PER_TURN)) {
@@ -73,16 +85,10 @@ export class BotWebToolsFactory implements BotToolArea {
             return `${result.kind === 'refused' ? 'Refused' : 'Failed'}: ${result.reason}`;
           }
           const { page } = result;
-          const cut = page.text.length > PAGE_TEXT_MAX || page.truncated;
-          const text = startOf(page.text, PAGE_TEXT_MAX);
           return [
             `Fetched ${page.url} (status ${page.status}, ${page.contentType})${page.title ? `: "${page.title}"` : ''}.`,
-            promptText('web/tools.web-fetch-page-below-data'),
-            fenceUntrusted('web_page', text),
-            cut ? promptText('web/tools.web-fetch-page-longer-only') : '',
-          ]
-            .filter(Boolean)
-            .join('\n');
+            ...webFetchAnswer(page, input.find),
+          ].join('\n');
         },
       }),
       defineBotTool({

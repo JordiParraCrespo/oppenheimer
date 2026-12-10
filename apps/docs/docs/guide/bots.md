@@ -17,7 +17,7 @@ The Employees sidebar holds your bots in groups (New group, Move to group) in an
 - Each message starts a **turn**; one runs at a time per bot, and closing the tab does not stop it. **Stop** cancels it. While it runs, **Enter steers** it and **Alt+Enter queues** your message for after.
 - After an answer, the empty box suggests your next message; **Tab** writes it in.
 - The chat shows the bot's text, an activity line per run of tool calls, cards for what needs you, and a line for every change it makes to itself.
-- You can send images (PNG, JPEG, GIF, WebP; up to 5 MB, four a message), except to GLM models. No other file types.
+- You can send images (PNG, JPEG, GIF, WebP; up to 5 MB, four a message), not to GLM; a bot can look at one again later. No other file types.
 - The composer picks the provider, model and effort, and its meter shows context use and, on a ChatGPT sign-in, the plan's limits.
 
 ## Settings
@@ -36,30 +36,31 @@ Open a bot's settings from its menu. Every page saves with **Save**.
 
 ## Model providers
 
-Keys live in **Settings → Model providers**, one per provider for the workspace, stored encrypted and never shown again.
+Keys live in **Settings → Model providers**, encrypted, never shown again; up to ten per provider, used in turn as credit runs out.
 
 | Provider | Models | How |
 | --- | --- | --- |
 | Anthropic | Claude | API key |
-| ChatGPT | GPT | **Connect ChatGPT**: sign in with a one-time code; runs on your ChatGPT subscription, not API billing |
+| ChatGPT | GPT | **Connect ChatGPT** with a one-time code; billed to your ChatGPT subscription, not the API |
 | OpenAI | GPT | API key |
 | xAI | Grok | API key |
-| GLM | GLM, through z.ai | API key |
+| Gemini | Gemini | API key (Google AI Studio) |
+| GLM | GLM (z.ai) | API key |
 
-**Make default** picks the provider new bots start on. Without one, a bot uses the first provider that has a key, in the order Anthropic, ChatGPT, OpenAI, Grok, GLM. A bot whose provider has no key cannot answer until one is added.
+**Make default** picks the provider new bots start on; without one, the first provider with a key, in the order Anthropic, ChatGPT, OpenAI, Grok, Gemini, GLM. A bot whose provider has no key cannot answer.
 
 Groq and ElevenLabs keys serve voice only ([Voice](./voice.md)).
 
 ## How a bot works on code
 
-A bot answers what its own tools, web search and web fetch can answer. When the work needs a shell or a checkout (tests, a build, a fix) it starts a session: a coding agent on a host, in a known project's repository or a folder it was given, on the host you named, else the project's default, else its home host. Name a model, effort, permission level or base branch ("on Opus 5.5 at high effort, from develop") and it uses them; the rest is the CLI's default, at Approve for me. Full access is approved session by session. It follows that session, is woken when the agent needs input, finishes, fails or looks stuck, looks in every few minutes while the agent works, and reports what the session shows. When something fails, it looks for another way to the same end before it reports: if a session it started fails because of the host it picked (the agent there is not signed in or not installed), it starts the same task on another of your hosts that can run it, asking first under Approve for me; it never moves work off a host you named, and asks you instead. It follows a session it prompted or unblocked the same way, and any other it says it will come back to (`watch_session`), at a time it names if it said one.
+A bot answers what its own tools, web search and web fetch can answer. When the work needs a shell or a checkout (tests, a build, a fix) it starts a session: a coding agent on a host, in a known project's repository or a folder it was given, on the host you named, else the project's default, else its home host. Name a model, effort, permission level or base branch ("on Opus 5.5 at high effort, from develop") and it uses them; the rest is the CLI's default, at Auto. Full access is approved session by session, unless the bot is on Full access. It follows that session, is woken when the agent needs input, finishes, fails or looks stuck, looks in every few minutes while the agent works, and reports what the session shows. When something fails, it looks for another way to the same end before it reports: if a session it started fails because of the host it picked (the agent there is not signed in or not installed), it starts the same task on another of your hosts that can run it, asking first unless your level lets it run; it never moves work off a host you named, and asks you instead. It follows a session it prompted or unblocked the same way, and any other it says it will come back to (`watch_session`), at a time it names if it said one.
 
-It can also prompt a session whose agent waits at its prompt, answer an agent's question or permission dialog, stop a session or restart a stopped one, close a session a bot started, such as one that failed (`close_session`), read a session's log and conversation, and start cloud sessions. When a session it follows stops on a question or a permission, the bot answers it itself so the work carries on, and says why. On **Full access** it decides even a dialog that would let something destructive run (a recursive delete, a forced push, `sudo`); on **Approve for me** it asks you first, and such a dialog gets a card of its own, whatever you allowed before. To find a session, it searches every session of your workspace, closed ones included, for words in its name and log: tasks, prompts, results, notes, questions and failures (`search_sessions`), not the agents' own conversations, which stay on the host.
+It can also prompt a session whose agent waits at its prompt, answer an agent's question or permission dialog, stop a session or restart a stopped one, close a session a bot started, such as one that failed (`close_session`), read a session's log and conversation, and start cloud sessions. When a session it follows stops on a question or a permission, the bot answers it itself so the work carries on, and says why. On **Full access** it decides even a dialog that would let something destructive run (a recursive delete, a forced push, `sudo`); on **Ask for approval** and **Auto** it asks you first, and such a dialog gets a card of its own, whatever you allowed before. To find a session, it searches every session of your workspace, closed ones included, for words in its name and log: tasks, prompts, results, notes, questions and failures (`search_sessions`), not the agents' own conversations, which stay on the host.
 
 ## What else it can do
 
 - **Itself**: edit SOUL.md, INSTRUCTIONS.md, name and description; remember, forget, recall; search its chat.
-- **Hosts**: list your hosts with their runner version, and update a host's runner (`update_host_runner`, the same as **Update runner** in the host's menu; it asks first under Approve for me, and only reaches an online host). When a session's conversation, a shared file or a terminal watch needs a newer runner, the bot can offer to update it.
+- **Hosts**: list your hosts with their runner version, and update a host's runner (`update_host_runner`, the same as **Update runner** in the host's menu; it asks first unless your level lets it run, and only reaches an online host). When a session's conversation, a shared file or a terminal watch needs a newer runner, the bot can offer to update it.
 - **Plan**: read projects and tasks; create, edit and move tasks; create and edit projects; move sessions; archive or restore a project.
 - **GitHub**: read repositories, pull requests and issues; comment, review, merge, start review sessions, open issues, record CI findings, all in your name.
 - **Automations**: list them and their runs. It cannot create or change yours; it manages only its own routines.
@@ -73,12 +74,18 @@ A bot keeps **skills**, saved ways of doing one task, which you run by typing `/
 
 ## Permissions and approvals
 
-The composer's **approval level** is a preset: **Approve for me** (what stays inside Oppenheimer runs; what reaches outside asks: starting or prompting sessions, GitHub writes, creating bots, sends) or **Full access** (everything runs without asking, except the few calls below that always ask). **Settings → Permissions** overrides any tool with **Allow**, **Ask** or **Off** (Off hides it from the bot).
+The composer's **approval level** is a preset, as for sessions:
 
-When a tool asks, the turn ends on a **Needs input** card in the chat and in the Inbox. The card offers what fits the call: **Approve once**, **Always allow for** the repository, project, session or chat it acts on, **Always allow**, **Deny** (the bot is told and carries on), or **Deny and stop**. Writing to the bot instead dismisses the card. Some calls always ask, under Full access too: sending, scheduling or trashing mail, and archiving a project. Merging a pull request is approved one call at a time (no **Always allow**, and setting it to Allow does not stop it asking under Approve for me), but under **Full access** a bot merges without asking unless you set merging to **Ask** in **Settings → Permissions**. Rules ("Ask me first when…", "Go ahead without asking when…") are checked before an asking call; an ask rule wins.
+- **Ask for approval**: what reaches outside Oppenheimer asks (sessions, GitHub writes, creating bots, sends).
+- **Auto** (the default): a reviewer reads each call that would ask against your own messages and instructions, never what the bot read. What you asked for runs ("Auto-approved: …"); anything risky or unasked asks, with its reason. A tool set to **Ask**, an ask rule, or a call that always asks or escalates still asks.
+- **Full access**: nothing asks but sending mail, a tool set to **Ask** and an ask rule.
+
+**Settings → Permissions** overrides any tool with **Allow**, **Ask** or **Off** (Off hides it from the bot).
+
+When a tool asks, the turn ends on a **Needs input** card in the chat and in the Inbox. The card offers what fits the call: **Approve once**, **Always allow for** the repository, project, session or chat it acts on, **Always allow**, **Deny** (the bot is told and carries on), or **Deny and stop**. Writing to the bot instead dismisses the card. Trashing mail and archiving a project always ask but under Full access. Merging is approved one call at a time (no **Always allow**). Rules ("Ask me first when…", "Go ahead without asking when…") are checked before an asking call; an ask rule wins.
 
 ## Limits
 
-- A turn has no step or time limit: it runs until the bot answers. When it has read about 90,000 tokens it summarises what came before and carries on, and the chat shows a line where it did. It stops if the model sends nothing for 5 minutes while no tool runs, or if it keeps repeating calls that change nothing. Older history is summarised for the model; the chat keeps every message.
+- A turn has no step or time limit: it runs until the bot answers. When it has filled 70% of its model's context window (at most 400,000 tokens) it summarises what came before and carries on. It stops if the model sends nothing for 5 minutes while no tool runs, or if it keeps repeating calls that change nothing. Older history is summarised for the model; the chat keeps every message.
 - A bot cannot pair or remove hosts, connect GitHub, Google or Gmail, share sessions, manage API tokens, or delete bots.
 - Not available: calendar tools, files other than images, group chats, bot templates, and writing to a bot from mail.

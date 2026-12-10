@@ -2,8 +2,10 @@
 
 The engines a bot's turn runs on: one `BotEngine` port over the Claude Agent
 SDK (`anthropic`, `glm`) and the OpenAI Agents SDK (`openai`, and `chatgpt`,
-the same engine pointed at ChatGPT's Codex backend on a subscription sign-in). Designed in
-`product/versions/mvp/25-bots.md` §2.
+the same engine pointed at ChatGPT's Codex backend on a subscription sign-in,
+`xai` at xAI's Responses API, and `gemini` at the Gemini API's
+OpenAI-compatible Chat Completions). Designed in
+`product/design/bots/bots.md` §2.
 
 > Read the root [`CLAUDE.md`](../../../CLAUDE.md) and
 > [`.agents/rules/backend-packages.md`](../../../.agents/rules/backend-packages.md).
@@ -48,7 +50,9 @@ src/
   adapter specs `vi.mock` the SDK module (`@anthropic-ai/claude-agent-sdk`,
   `@openai/agents`), which also catches the lazy `import()`, and script the
   stream through the mock. `openai-responses.spec.ts` runs the real Agents
-  SDK against a local Responses API server and must stay unmocked.
+  SDK against a local Responses API server, and
+  `gemini-chat-completions.spec.ts` against a local Chat Completions one;
+  both must stay unmocked.
 - **Tool output is redacted in `runTool`.** The request's key is replaced
   in every tool result before the model or `tool.finished` sees it, the way
   `guardTurn` does for `done.error`.

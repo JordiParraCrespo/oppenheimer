@@ -1,0 +1,101 @@
+{
+  "title": "Artefactos",
+  "list": {
+    "emptyTitle": "Aún no hay artefactos",
+    "empty": "Pide a un bot un informe o una página para guardar y aparecerá aquí.",
+    "failed": "No se han podido cargar los artefactos.",
+    "byBot": "{{bot}}",
+    "deletedBot": "Un bot eliminado",
+    "html": "Página",
+    "markdown": "Documento",
+    "shared": "Compartida",
+    "deleteOne": "Eliminar «{{title}}»"
+  },
+  "page": {
+    "back": "Artefactos",
+    "failed": "No se ha podido cargar esta página.",
+    "notFoundTitle": "Esta página ya no está",
+    "notFound": "Se ha eliminado, o nunca estuvo en este espacio de trabajo.",
+    "updated": "Actualizada {{when}}",
+    "updatedNow": "Actualizada ahora mismo",
+    "delete": "Eliminar",
+    "deleteTitle": "¿Eliminar «{{title}}»?",
+    "deleteBody": "La página se quita de Artefactos. No se puede recuperar; el bot puede volver a publicarla.",
+    "deleteConfirm": "Eliminar página",
+    "deleting": "Eliminando…",
+    "sandboxNote": "La ha creado un bot. Se ejecuta aislada, sin acceso a tu cuenta ni a la red.",
+    "share": "Compartir",
+    "sharedSince": "Compartida {{when}}",
+    "download": "Descargar",
+    "more": "Más"
+  },
+  "shared": {
+    "home": "Oppenheimer",
+    "byline": "Compartida desde Oppenheimer · creada por un bot",
+    "notFoundTitle": "Este enlace no abre nada",
+    "notFound": "Puede que se haya dejado de compartir o que la página se haya borrado.",
+    "updated": "Actualizada {{when}}"
+  },
+  "share": {
+    "peopleWithAccess": "Personas con acceso",
+    "owner": "Propietario",
+    "generalAccess": "Acceso general",
+    "generalAccessIs": "Acceso general: {{value}}",
+    "access": {
+      "private": {
+        "label": "Solo tú",
+        "hint": "Solo tú puedes abrirla, con la sesión iniciada en este espacio de trabajo.",
+        "footer": "Solo tú puedes abrir este enlace"
+      },
+      "link": {
+        "label": "Cualquiera con el enlace",
+        "hint": "Cualquiera con el enlace puede verla, sin cuenta. Su HTML se ejecuta aislado, sin red.",
+        "footer": "Cualquiera con el enlace puede verla"
+      }
+    },
+    "sharingOff": "Los enlaces públicos están desactivados en este espacio de trabajo.",
+    "copyLink": "Copiar enlace",
+    "copyPrivateLink": "Copiar enlace privado",
+    "copied": "Copiado",
+    "failed": "No se ha podido crear el enlace. Inténtalo de nuevo.",
+    "stopFailed": "No se ha podido dejar de compartir. Inténtalo de nuevo.",
+    "youMark": "(tú)"
+  },
+  "filters": {
+    "search": "Buscar artefactos",
+    "bot": "Bot",
+    "allBots": "Todos los bots",
+    "kind": "Tipo",
+    "allKinds": "Todos los tipos",
+    "pages": "Páginas",
+    "documents": "Documentos",
+    "sharing": "Compartir",
+    "anySharing": "Compartidos o no",
+    "shared": "Compartidos",
+    "private": "Solo tú",
+    "clear": "Quitar filtros",
+    "noMatchTitle": "Ningún artefacto coincide",
+    "noMatch": "Nada encaja con estos filtros. Quítalos para ver todos los artefactos."
+  },
+  "selection": {
+    "label": "Artefactos seleccionados",
+    "count_one": "{{count}} seleccionado",
+    "count_other": "{{count}} seleccionados",
+    "count_many": "{{count}} seleccionados",
+    "selectOne": "Seleccionar «{{title}}»"
+  },
+  "deleteMany": {
+    "title_one": "¿Eliminar {{count}} artefacto?",
+    "title_other": "¿Eliminar {{count}} artefactos?",
+    "title_many": "¿Eliminar {{count}} artefactos?",
+    "description_one": "La página se quita de Artefactos. No se puede recuperar; su bot puede volver a publicarla.",
+    "description_other": "Las páginas se quitan de Artefactos. No se pueden recuperar; sus bots pueden volver a publicarlas.",
+    "description_many": "Las páginas se quitan de Artefactos. No se pueden recuperar; sus bots pueden volver a publicarlas.",
+    "confirm_one": "Eliminar artefacto",
+    "confirm_other": "Eliminar {{count}} artefactos",
+    "confirm_many": "Eliminar {{count}} artefactos",
+    "partial_one": "{{count}} artefacto no se ha eliminado",
+    "partial_other": "{{count}} artefactos no se han eliminado",
+    "partial_many": "{{count}} artefactos no se han eliminado"
+  }
+}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   closeTab,
   type KeptSideItem,
@@ -8,6 +8,7 @@ import {
   sideItemKey,
   storedSidePane,
 } from '../lib/side-pane';
+import { onTerminalRequest } from '../lib/terminal-requests';
 
 /**
  * What this device keeps open in one session's side pane, and which tab
@@ -20,6 +21,15 @@ import {
  */
 export function useSidePane(sessionId: string) {
   const [kept, setKept] = useState(() => storedSidePane(sessionId));
+  // A terminal asked for from outside the pane (`requestTerminal`), which
+  // wrote the tab it shows to this device's store: read it back.
+  useEffect(
+    () =>
+      onTerminalRequest((asked) => {
+        if (asked === sessionId) setKept(storedSidePane(sessionId));
+      }),
+    [sessionId],
+  );
   const update = (change: (pane: KeptSidePane) => KeptSidePane) =>
     setKept((pane) => {
       const next = change(pane);

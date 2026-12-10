@@ -4,7 +4,8 @@ import {
   ArgumentInvalidException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd';
-import { GMAIL_LABEL_MAX } from '@oppenheimer/shared';
+import { GMAIL_LABEL_MAX, type GmailWatchState } from '@oppenheimer/shared';
+import { type GmailWatchCheck, watchStateOf } from './mail-watch.policy';
 
 export type GmailConnectionStatus = 'active' | 'revoked';
 
@@ -27,6 +28,8 @@ export interface GmailConnectionProps {
    * the poll, never by a save.
    */
   historyId?: string | null;
+  /** How the poll last went for it, when it was read with it; null before any read. */
+  watchCheck?: GmailWatchCheck | null;
 }
 
 /** What a fresh grant from Google says about the account it is for. */
@@ -81,6 +84,15 @@ export class GmailConnectionEntity extends AggregateRoot<GmailConnectionProps> {
   get historyId(): string | null {
     return this.props.historyId ?? null;
   }
+  get watchCheck(): GmailWatchCheck | null {
+    return this.props.watchCheck ?? null;
+  }
+
+  /** How it stands for the routines watching it, as of `now` (`watchStateOf`). */
+  watchStateAt(now: Date): GmailWatchState {
+    return watchStateOf(this.props.status, this.watchCheck, now);
+  }
+
   get isActive(): boolean {
     return this.props.status === 'active';
   }

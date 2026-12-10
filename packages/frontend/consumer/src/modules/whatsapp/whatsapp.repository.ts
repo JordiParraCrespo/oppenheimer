@@ -29,6 +29,7 @@ function toAccount(data: WhatsappAccountResponseDto): WhatsappAccountEntity {
     data.ownerNumber ?? null,
     data.ownerPendingNumber ?? null,
     data.ownerCodeExpiresAt ? new Date(data.ownerCodeExpiresAt) : null,
+    data.ownerMovedAt ? new Date(data.ownerMovedAt) : null,
   );
 }
 
@@ -57,6 +58,7 @@ function toChatRoute(
     data.messageCount,
     data.lastAt ? new Date(data.lastAt) : null,
     data.grant ? toGrant(data.grant) : null,
+    data.health,
   );
 }
 
@@ -121,6 +123,17 @@ export class WhatsappRepository {
     });
   }
 
+  /**
+   * Says the reader's own number that moved to another phone is still them:
+   * its messages are answered again. No owner confirmed is WHATSAPP_015.
+   */
+  trustOwner(id: string): Promise<WhatsappAccountEntity> {
+    return callApi(WhatsappErrors.OWNER_TRUST_FAILED, async (api) => {
+      const data = await api.body(heyApiSdk.trustWhatsappOwner({ path: { id } }));
+      return toAccount(data);
+    });
+  }
+
   /** Every chat a number has seen, newest first, then any it allows with no message kept. */
   findChats(accountId: string): Promise<WhatsappChatRouteEntity[]> {
     return callApi(WhatsappErrors.FETCH_CHATS_FAILED, async (api) => {
@@ -130,12 +143,8 @@ export class WhatsappRepository {
   }
 
   /**
-   * Who answers up to 200 of a number's chats from now on: no one, the
-   * number's default, or one of the reader's bots. Answers every chat as it
-   * is now.
-   */
-  /**
-   * Who answers `chatIds` from now on. The API takes `WHATSAPP_ROUTE_CHATS_MAX`
+   * Who answers `chatIds` from now on: no one, the number's default, or one
+   * of the reader's bots. The API takes `WHATSAPP_ROUTE_CHATS_MAX`
    * chats a call, so a longer selection goes in turns of that many, and the
    * last answer, every chat of the number, is the one returned.
    */

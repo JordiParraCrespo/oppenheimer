@@ -38,4 +38,12 @@ export const HostsErrors = {
     code: 'HOSTS_CLIENT_009',
     message: "Failed to open the host's desktop",
   },
+  FETCH_PREFERENCES_FAILED: {
+    code: 'HOSTS_CLIENT_010',
+    message: "Failed to read the host's settings",
+  },
+  SAVE_PREFERENCES_FAILED: {
+    code: 'HOSTS_CLIENT_011',
+    message: "Failed to change the host's settings",
+  },
 } as const satisfies Record<string, ErrorDefinition>;

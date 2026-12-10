@@ -19,7 +19,7 @@ import { IconButton } from './icon-button';
  * instructions it proposes for itself.
  */
 
-/* ── Changed files ───────────────────────────────────────────────────────── */
+// Changed files
 
 /**
  * ChangedFilesCard — what a turn changed, as Claude's app draws a file it
@@ -133,7 +133,7 @@ function ChangedFileRow({
   );
 }
 
-/* ── Proposed plan ───────────────────────────────────────────────────────── */
+// Proposed plan
 
 type ProposedPlanLabels = {
   badge: string;
@@ -154,7 +154,7 @@ const PLAN_LABELS: ProposedPlanLabels = {
 };
 
 /**
- * ProposedPlanCard — what plan mode hands back: on the 28px hero card, a
+ * ProposedPlanCard — what plan mode hands back: on the 16px hero card, a
  * Plan pill and the title with the plan's own actions (copy, download), the
  * steps at 15px, then the foot: the fold toggle for a long plan, Refine,
  * and Implement, the turn's one primary action, split with its options
@@ -237,7 +237,7 @@ function ProposedPlanCard({
   );
 }
 
-/* ── Subagent run ────────────────────────────────────────────────────────── */
+// Subagent run
 
 /**
  * SubagentRunCard — where a turn launched subagents, unboxed: a 28px line
@@ -384,7 +384,7 @@ function SubagentRow({
   );
 }
 
-/* ── Questions ───────────────────────────────────────────────────────────── */
+// Questions
 
 /**
  * QuestionsPill — questions the agent asked without stopping, folded into a
@@ -441,7 +441,7 @@ function AnsweredQuestions({
   );
 }
 
-/* ── Bot to bot ──────────────────────────────────────────────────────────── */
+// Bot to bot
 
 /**
  * BotExchange — what one bot said to another, in the transcript: a hairline
@@ -554,11 +554,11 @@ function BotExchangeFoldTurn({
   );
 }
 
-/* ── Proposed instructions ───────────────────────────────────────────────── */
+// Proposed instructions
 
 /**
  * ProposedFile — a file a bot proposes for itself (its INSTRUCTIONS.md), on
- * an 18px card: the file's glyph and mono name, a "Proposed by" pill, the
+ * a 12px card: the file's glyph and mono name, a "Proposed by" pill, the
  * added lines in green mono, then what can be done about it. While it waits
  * that is `actions`: quiet `ProposedFileAction`s (Review in settings,
  * Reject) and the caller's Accept. Once decided it is `outcome`, in muted
@@ -639,7 +639,7 @@ function ProposedFileLine({ added = false, children }: { added?: boolean; childr
   );
 }
 
-/* ── Context cards ───────────────────────────────────────────────────────── */
+// Context cards
 
 /**
  * ContextCard — an object the agent created or was handed (a pull request,

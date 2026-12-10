@@ -13,11 +13,11 @@ Open **Sessions → New session**. The page is one box ("What should we work on?
 | Choice | Options |
 | --- | --- |
 | Project | Any project, or Unassigned. New project… at the foot. |
-| Where it runs (one chip with the host, e.g. "mac-studio · New worktree") | **New worktree**: clone a repository onto a fresh branch. **Folder on host**: open a directory already on the host as it is; nothing is cloned. **Cloud**: Claude Code's or Codex's cloud started from a host, or Cursor's cloud (below). |
+| Where it runs (one chip with the host, e.g. "mac-studio · New worktree") | **New worktree**: clone a repository onto a fresh branch. **Folder on host**: open a directory already on the host as it is; nothing is cloned. **Cloud**: Claude Code's, Codex's or Antigravity's cloud from a host, or Cursor's (below). |
 | Host | Your hosts with their online state. An offline host is allowed: the session waits as Queued. |
 | Repositories | For a new worktree, one to five repositories, each on its own base branch. The agent starts in the first. "Manage repository access" opens the GitHub App's settings. |
-| Agent and model | Claude Code, Codex, OpenCode, Grok, Pi, Oh My Pi, Antigravity, ZCode, fx, Hermes, Muse, Qwen Code, or **Blank terminal** (a login shell, nothing launched). Muse takes no task at launch: type the first one in its terminal. Each agent lists its models; older ones are under More models. Star a model to keep it under Favourites. Hermes lists none: it runs the model you set with `hermes model` on the host, and `/model` switches it in the session. Hermes is off until you switch it on in Settings → Agents, and so is Qwen Code, which takes no effort level and whose models are the ones the provider you connected with `/auth` on the host offers. |
-| Permission level | **Ask for approval** (the agent asks before it runs anything), **Approve for me** (edits and safe commands run, the rest asks; the default), **Full access** (nothing is asked; it can change the machine unattended). Hidden for a blank terminal and Hermes, which runs as its own configuration says. |
+| Agent and model | Claude Code, Codex, OpenCode, Grok, Pi, Oh My Pi, Antigravity, ZCode, fx, Hermes, Muse, Qwen Code, or **Blank terminal** (a login shell, nothing launched). Muse takes no task at launch: type the first one in its terminal. Each agent lists its models; older ones are under More models. Star a model to keep it under Favourites. Hermes lists none: it runs the model you set with `hermes model` on the host; `/model` switches it. ZCode saves your pick on the host if your plan has it. Hermes and Qwen Code are off until you switch them on in Settings → Agents; Qwen Code takes no effort level and lists the models of the provider you connected with `/auth` on the host. |
+| Permission level | **Ask for approval** (the agent asks before it runs anything), **Auto** (edits and safe commands run, the rest asks; the default), **Full access** (nothing is asked; it can change the machine unattended). Hidden for a blank terminal and Hermes, which runs as its own configuration says. |
 | Effort | How long the agent may think, where the model supports levels. |
 
 Write the first task and press Send. You can attach files to the first task (images, PDFs, text files, up to 5 MB each). For a blank terminal the text only names the session.
@@ -30,7 +30,7 @@ A **folder session** works in your own folder, on whatever branch it is on, with
 
 ## The sidebar
 
-The Sessions sidebar lists sessions under their projects, with **Pinned** at the top, a search, filters (project, repository, agent, host) and a sort. The repository and host filters each take several values at once: the repository filter lists a session that checks out any of the picked repositories, the host filter a session on any of the picked hosts, and each pick shows as its own chip. A session is named from its first task, and named once more after the agent has answered your second prompt, when the conversation says more about what it is for. Renaming it yourself keeps your name for good. A row's menu has **Rename**, **Hide**, **Move to project…**, **Pin**, **Share…** and **Delete**; Select acts on several rows at once.
+The Sessions sidebar lists sessions under their projects, with **Pinned** at the top, a search by name, project or repository, filters (project, repository, agent, host) and a sort. The repository and host filters each take several values at once, a session matching any pick, and each pick shows as its own chip. A session is named from its first task, and named once more after the agent has answered your second prompt, when the conversation says more about what it is for. Renaming it yourself keeps your name for good. A row's menu has **Rename**, **Hide**, **Move to project…**, **Pin**, **Share…** and **Delete**; Select acts on several rows at once.
 
 ### Hidden sessions
 
@@ -56,7 +56,7 @@ Sessions that need input, failed, or have not started after a minute also appear
 The session pane has a bar with the name, the state, **Terminal / Chat**, the preview toggle and **Share**.
 
 - **Terminal** (the default) is the agent's real terminal. Type into it as you would locally. A plain drag selects and copies text. Paste or drop files onto it and their paths land in the agent's prompt.
-- **Chat** shows the same conversation read from the agent's transcript on the host: your messages, the agent's replies, its tool calls grouped ("read 3 files, ran 2 commands"), images it read, and files it shared. You can write to the agent and attach files from the chat's composer. After a turn, when Claude Code suggests your next message in its own input box, the chat's empty composer shows that suggestion; press **Tab** to put it in the composer, then edit it or send it. Chat works for Claude Code, Codex, OpenCode, Grok, ZCode, Hermes (read from Hermes' own database, `~/.hermes/state.db`) and Qwen Code (from its conversation files, `~/.qwen/projects/`); Pi, Oh My Pi and Antigravity are terminal only for now, and a blank terminal has none.
+- **Chat** shows the same conversation read from the agent's transcript on the host: your messages, the agent's replies, its tool calls grouped ("read 3 files, ran 2 commands"), images it read, and files it shared. You can write to the agent and attach files from the chat's composer. After a turn, when Claude Code suggests your next message in its own input box, the chat's empty composer shows that suggestion; press **Tab** to put it in the composer, then edit it or send it. Chat works for Claude Code, Codex, OpenCode, Grok, ZCode, Hermes (read from Hermes' own database, `~/.hermes/state.db`), Qwen Code (from its conversation files, `~/.qwen/projects/`) and Antigravity (from its conversation transcripts, `~/.gemini/antigravity-cli/brain/`); Pi and Oh My Pi are terminal only for now, and a blank terminal has none.
 
 The console shows window 0, the agent's window. Extra shell windows can be made from the host with `runner sessions window`, but the console has no tab strip for them yet.
 
@@ -69,12 +69,12 @@ The preview toggle opens a pane beside the terminal:
 
 ## Sharing a session
 
-**Share** (in the session bar or the row's menu) gives one address per session, `/s/…`.
+**Share** (the session bar's people icon, or the row's menu) gives one address per session, `/s/…`; guests must sign in.
 
-- **Who**: specific people by email, or anyone with the link; either way they must sign in to Oppenheimer.
-- **Can view**: watch live, for 1 hour up to 7 days, or until you stop.
-- **Can write**: type and send prompts as you, with your credentials. Named people only, at most 24 hours, after you confirm "I understand they act as me on this host".
-- Guests see the terminal and the chat. **Stop sharing** ends access at once.
+- **Invite** people by email, or set **General access** to anyone with the link.
+- **Can view** watches live, for 1 hour up to 7 days, or never expires.
+- **Can write** types as you, with your credentials: invited people only, 24 hours at most, after you confirm "I understand".
+- On a live share each change applies at once and the address stays. **Stop sharing** ends access at once.
 
 ## Stopping, restarting, deleting
 

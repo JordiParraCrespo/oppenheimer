@@ -5,6 +5,7 @@ import {
   BOT_AVATAR_COLORS,
   BOT_DESCRIPTION_MAX,
   BOT_DOCUMENT_MAX,
+  BOT_MESSAGE_IMAGES_MAX,
   BOT_MESSAGE_MAX,
   BOT_NAME_MAX,
   BOT_PERMISSIONS,
@@ -36,6 +37,7 @@ import {
   SendBotPeerMessageCommand,
   type SendBotPeerMessageResult,
 } from '../commands/send-bot-peer-message/send-bot-peer-message.command';
+import { describeBotEffort } from '../domain/bot-effort.policy';
 import { NOT_ON_A_GITHUB_ASK } from '../domain/bot-github-ask.policy';
 import { BOT_PEER_MESSAGES_PER_TURN } from '../domain/bot-peer-message.policy';
 import { promptText } from '../domain/bot-prompt-text.policy';
@@ -63,7 +65,7 @@ import {
  * `ask_bot`, which hand another bot a message as a queued turn of its own
  * (the answer to an ask comes back the same way, never by waiting); and
  * `create_bot`, which makes the person a new bot, and `update_bot`, which
- * changes existing ones, several at once (both ask under Approve for me).
+ * changes existing ones, several at once (both ask under Auto).
  */
 @Injectable()
 export class BotPeerToolsFactory implements BotToolArea {
@@ -135,6 +137,7 @@ export class BotPeerToolsFactory implements BotToolArea {
         fromBotId: context.botId,
         toBotId: input.bot_id,
         content: input.message,
+        imageIds: input.image_ids ?? [],
         expectsReply,
       }),
     );
@@ -445,7 +448,7 @@ export class BotPeerToolsFactory implements BotToolArea {
           engineLabel: engineLabelOf(bot.provider, bot.model),
           provider: bot.provider,
           model: bot.model ?? 'default',
-          effort: bot.effort ?? 'default',
+          effort: describeBotEffort(bot),
           permission: BOT_PERMISSION_LABELS[bot.permission],
           permission2: bot.permission,
           groupLabel: groupLabelOf(bot, groups),
@@ -468,6 +471,11 @@ const peerMessageInput = z.strictObject({
     .min(1)
     .max(BOT_MESSAGE_MAX)
     .describe(promptText('bots/tools.peer-message-message')),
+  image_ids: z
+    .array(z.uuid())
+    .max(BOT_MESSAGE_IMAGES_MAX)
+    .optional()
+    .describe(promptText('bots/tools.peer-message-image-ids')),
 });
 
 function summarizeBot(

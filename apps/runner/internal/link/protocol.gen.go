@@ -79,6 +79,20 @@ const ExecOutputMaxBytes = 32768
 // carries: the last bytes.
 const TerminalScreenMaxBytes = 32768
 
+// AttachmentHistoryMaxBytes is how much of a pane `attachment.history.page`
+// carries, as JSON-encoded on the link: its newest whole lines.
+const AttachmentHistoryMaxBytes = 393216
+
+// The bounds of one `session.changes`: the files one checkout names, the
+// bytes one file's patch carries, and the bytes the patches of one answer
+// add up to. Past them a file keeps its counts and loses its patch, and the
+// files past the first are counted and left out.
+const (
+	SessionChangesMaxFiles          = 500
+	SessionChangesFilePatchMaxBytes = 65536
+	SessionChangesPatchMaxBytes     = 262144
+)
+
 // ComputerScreenMaxEdge is the long edge, in pixels, of the image
 // `computer.screen` carries; `computer.act` points in that image.
 const ComputerScreenMaxEdge = 1280
@@ -101,6 +115,7 @@ const (
 	CapabilityFsFind                   = "fs.find"
 	CapabilityAttachmentChat           = "attachment.chat"
 	CapabilityAttachmentChatOlder      = "attachment.chat.older"
+	CapabilityAttachmentHistory        = "attachment.history"
 	CapabilityDeviceScreen             = "device.screen"
 	CapabilityPortForward              = "port.forward"
 	CapabilityDesktopStream            = "desktop.stream"
@@ -109,6 +124,7 @@ const (
 	CapabilitySessionCloudCodex        = "session.cloud.codex"
 	CapabilitySessionCloudReply        = "session.cloud.reply"
 	CapabilitySessionTeleport          = "session.teleport"
+	CapabilitySessionCloudAntigravity  = "session.cloud.antigravity"
 	CapabilitySessionWatch             = "session.watch"
 	CapabilityWhatsapp                 = "whatsapp"
 	CapabilityWhatsappVoice            = "whatsapp.voice"
@@ -122,9 +138,13 @@ const (
 	CapabilityTerminalDrive            = "terminal.drive"
 	CapabilityComputerUse              = "computer.use"
 	CapabilityBrowserUse               = "browser.use"
+	CapabilityBrowserVerified          = "browser.verified"
 	CapabilitySessionWindowsList       = "session.windows.list"
+	CapabilitySessionChangesRead       = "session.changes.read"
 	CapabilitySessionWindowAgent       = "session.window.agent"
 	CapabilityHostSettings             = "host.settings"
+	CapabilityHostPreferences          = "host.preferences"
+	CapabilityHostRemoteControl        = "host.remote-control"
 )
 
 // The `type` of every message on the link.
@@ -179,6 +199,8 @@ const (
 	TypeAttachmentPath          = "attachment.path"
 	TypeAttachmentChat          = "attachment.chat"
 	TypeAttachmentChatOlder     = "attachment.chat.older"
+	TypeAttachmentHistory       = "attachment.history"
+	TypeAttachmentHistoryPage   = "attachment.history.page"
 	TypeDeviceAttach            = "device.attach"
 	TypeDeviceInfo              = "device.info"
 	TypeDeviceInput             = "device.input"
@@ -201,6 +223,7 @@ const (
 	TypeWhatsappState           = "whatsapp.state"
 	TypeWhatsappMessages        = "whatsapp.messages"
 	TypeWhatsappChats           = "whatsapp.chats"
+	TypeWhatsappIdentities      = "whatsapp.identities"
 	TypeWhatsappAck             = "whatsapp.ack"
 	TypeWhatsappSend            = "whatsapp.send"
 	TypeWhatsappSendVoice       = "whatsapp.send.voice"
@@ -219,6 +242,8 @@ const (
 	TypeSharedPreview           = "shared.preview"
 	TypeTranscriptRead          = "transcript.read"
 	TypeTranscriptPage          = "transcript.page"
+	TypeSessionChangesRead      = "session.changes.read"
+	TypeSessionChanges          = "session.changes"
 )
 
 // MessageTypes is every message type on the link, in the schema's order.
@@ -273,6 +298,8 @@ var MessageTypes = []string{
 	TypeAttachmentPath,
 	TypeAttachmentChat,
 	TypeAttachmentChatOlder,
+	TypeAttachmentHistory,
+	TypeAttachmentHistoryPage,
 	TypeDeviceAttach,
 	TypeDeviceInfo,
 	TypeDeviceInput,
@@ -295,6 +322,7 @@ var MessageTypes = []string{
 	TypeWhatsappState,
 	TypeWhatsappMessages,
 	TypeWhatsappChats,
+	TypeWhatsappIdentities,
 	TypeWhatsappAck,
 	TypeWhatsappSend,
 	TypeWhatsappSendVoice,
@@ -313,6 +341,8 @@ var MessageTypes = []string{
 	TypeSharedPreview,
 	TypeTranscriptRead,
 	TypeTranscriptPage,
+	TypeSessionChangesRead,
+	TypeSessionChanges,
 }
 
 // NewMessage returns a pointer to a new struct for a message type, and false
@@ -419,6 +449,10 @@ func NewMessage(messageType string) (any, bool) {
 		return new(AttachmentChat), true
 	case TypeAttachmentChatOlder:
 		return new(AttachmentChatOlder), true
+	case TypeAttachmentHistory:
+		return new(AttachmentHistory), true
+	case TypeAttachmentHistoryPage:
+		return new(AttachmentHistoryPage), true
 	case TypeDeviceAttach:
 		return new(DeviceAttach), true
 	case TypeDeviceInfo:
@@ -463,6 +497,8 @@ func NewMessage(messageType string) (any, bool) {
 		return new(WhatsappMessages), true
 	case TypeWhatsappChats:
 		return new(WhatsappChats), true
+	case TypeWhatsappIdentities:
+		return new(WhatsappIdentities), true
 	case TypeWhatsappAck:
 		return new(WhatsappAck), true
 	case TypeWhatsappSend:
@@ -499,6 +535,10 @@ func NewMessage(messageType string) (any, bool) {
 		return new(TranscriptRead), true
 	case TypeTranscriptPage:
 		return new(TranscriptPage), true
+	case TypeSessionChangesRead:
+		return new(SessionChangesRead), true
+	case TypeSessionChanges:
+		return new(SessionChanges), true
 	}
 	return nil, false
 }
@@ -628,12 +668,18 @@ type SessionCreate struct {
 
 // LaunchOptions is SessionCreate.Launch.
 type LaunchOptions struct {
-	Model        string `json:"model,omitempty"`
-	Permission   string `json:"permission,omitempty"`
-	Effort       string `json:"effort,omitempty"`
-	Conversation string `json:"conversation,omitempty"`
-	Resume       bool   `json:"resume,omitempty"`
-	Teleport     string `json:"teleport,omitempty"`
+	Model        string               `json:"model,omitempty"`
+	Permission   string               `json:"permission,omitempty"`
+	Effort       string               `json:"effort,omitempty"`
+	Conversation string               `json:"conversation,omitempty"`
+	Resume       bool                 `json:"resume,omitempty"`
+	Teleport     string               `json:"teleport,omitempty"`
+	Remote       *LaunchOptionsRemote `json:"remote,omitempty"`
+}
+
+// LaunchOptionsRemote is LaunchOptions.Remote.
+type LaunchOptionsRemote struct {
+	Project string `json:"project"`
 }
 
 // SessionCreateImages is SessionCreate.Images.
@@ -910,22 +956,43 @@ type HostExecResult struct {
 
 // HostSettingsSet is the `host.settings.set` message.
 type HostSettingsSet struct {
-	Type      string   `json:"type"`
-	CommandID string   `json:"commandId"`
-	Browser   string   `json:"browser,omitempty"`
-	Computer  string   `json:"computer,omitempty"`
-	ExecMode  string   `json:"execMode,omitempty"`
-	ExecAllow []string `json:"execAllow,omitempty"`
+	Type              string   `json:"type"`
+	CommandID         string   `json:"commandId"`
+	Browser           string   `json:"browser,omitempty"`
+	Computer          string   `json:"computer,omitempty"`
+	ExecMode          string   `json:"execMode,omitempty"`
+	ExecAllow         []string `json:"execAllow,omitempty"`
+	IdleStop          string   `json:"idleStop,omitempty"`
+	AgentUpdates      string   `json:"agentUpdates,omitempty"`
+	Whatsapp          string   `json:"whatsapp,omitempty"`
+	Telegram          string   `json:"telegram,omitempty"`
+	DeviceScreenWidth string   `json:"deviceScreenWidth,omitempty"`
+	ReleaseChannel    string   `json:"releaseChannel,omitempty"`
+	RemoteControl     string   `json:"remoteControl,omitempty"`
 }
 
 // HostSettings is the `host.settings` message.
 type HostSettings struct {
-	Type      string   `json:"type"`
-	CommandID string   `json:"commandId"`
-	Browser   string   `json:"browser"`
-	Computer  string   `json:"computer"`
-	ExecMode  string   `json:"execMode"`
-	ExecAllow []string `json:"execAllow"`
+	Type          string           `json:"type"`
+	CommandID     string           `json:"commandId"`
+	Browser       string           `json:"browser"`
+	Computer      string           `json:"computer"`
+	ExecMode      string           `json:"execMode"`
+	ExecAllow     []string         `json:"execAllow"`
+	Preferences   *HostPreferences `json:"preferences,omitempty"`
+	RemoteControl string           `json:"remoteControl,omitempty"`
+}
+
+// HostPreferences is HostSettings.Preferences.
+type HostPreferences struct {
+	IdleStop          string   `json:"idleStop"`
+	AgentUpdates      string   `json:"agentUpdates"`
+	Whatsapp          string   `json:"whatsapp"`
+	Telegram          string   `json:"telegram"`
+	DeviceScreenWidth string   `json:"deviceScreenWidth"`
+	ReleaseChannel    string   `json:"releaseChannel"`
+	Pinned            []string `json:"pinned"`
+	Restarting        bool     `json:"restarting"`
 }
 
 // TerminalDrive is the `terminal.drive` message.
@@ -991,6 +1058,10 @@ type BrowserAct struct {
 	Keys      []string `json:"keys,omitempty"`
 	Seconds   int      `json:"seconds,omitempty"`
 	Picture   bool     `json:"picture,omitempty"`
+	Snapshot  string   `json:"snapshot,omitempty"`
+	Label     string   `json:"label,omitempty"`
+	Details   []string `json:"details,omitempty"`
+	Confirm   string   `json:"confirm,omitempty"`
 }
 
 // BrowserPage is the `browser.page` message.
@@ -1005,14 +1076,18 @@ type BrowserPage struct {
 	TextTruncated bool                  `json:"textTruncated,omitempty"`
 	Image         string                `json:"image,omitempty"`
 	Closed        bool                  `json:"closed,omitempty"`
+	Snapshot      string                `json:"snapshot,omitempty"`
+	HandedOff     bool                  `json:"handedOff,omitempty"`
+	Submitted     string                `json:"submitted,omitempty"`
 }
 
 // BrowserPageElements is BrowserPage.Elements.
 type BrowserPageElements struct {
-	Ref   string `json:"ref"`
-	Role  string `json:"role"`
-	Name  string `json:"name"`
-	Value string `json:"value,omitempty"`
+	Ref           string `json:"ref"`
+	Role          string `json:"role"`
+	Name          string `json:"name"`
+	Value         string `json:"value,omitempty"`
+	Consequential bool   `json:"consequential,omitempty"`
 }
 
 // AttachmentDirectOffer is the `attachment.direct.offer` message.
@@ -1068,6 +1143,22 @@ type AttachmentChatOlder struct {
 	Type         string `json:"type"`
 	AttachmentID uint32 `json:"attachmentId"`
 	Before       int64  `json:"before"`
+}
+
+// AttachmentHistory is the `attachment.history` message.
+type AttachmentHistory struct {
+	Type         string `json:"type"`
+	AttachmentID uint32 `json:"attachmentId"`
+	Lines        int    `json:"lines"`
+}
+
+// AttachmentHistoryPage is the `attachment.history.page` message.
+type AttachmentHistoryPage struct {
+	Type         string `json:"type"`
+	AttachmentID uint32 `json:"attachmentId"`
+	Text         string `json:"text"`
+	Truncated    bool   `json:"truncated,omitempty"`
+	Failed       bool   `json:"failed,omitempty"`
 }
 
 // DeviceAttach is the `device.attach` message.
@@ -1280,6 +1371,18 @@ type WhatsappKnownChat struct {
 	ChatName string `json:"chatName,omitempty"`
 }
 
+// WhatsappIdentities is the `whatsapp.identities` message.
+type WhatsappIdentities struct {
+	Type    string                      `json:"type"`
+	Changes []WhatsappIdentitiesChanges `json:"changes"`
+}
+
+// WhatsappIdentitiesChanges is WhatsappIdentities.Changes.
+type WhatsappIdentitiesChanges struct {
+	Phone string    `json:"phone"`
+	At    time.Time `json:"at"`
+}
+
 // WhatsappAck is the `whatsapp.ack` message.
 type WhatsappAck struct {
 	Type string   `json:"type"`
@@ -1454,6 +1557,46 @@ type TranscriptPage struct {
 	Partial      bool     `json:"partial,omitempty"`
 }
 
+// SessionChangesRead is the `session.changes.read` message.
+type SessionChangesRead struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	SessionID string `json:"sessionId"`
+	Scope     string `json:"scope"`
+}
+
+// SessionChanges is the `session.changes` message.
+type SessionChanges struct {
+	Type      string            `json:"type"`
+	CommandID string            `json:"commandId"`
+	SessionID string            `json:"sessionId"`
+	Scope     string            `json:"scope"`
+	Checkouts []CheckoutChanges `json:"checkouts"`
+}
+
+// CheckoutChanges is SessionChanges.Checkouts.
+type CheckoutChanges struct {
+	Repo         string        `json:"repo"`
+	CheckoutID   string        `json:"checkoutId,omitempty"`
+	BaseBranch   string        `json:"baseBranch,omitempty"`
+	Base         string        `json:"base,omitempty"`
+	Approximate  bool          `json:"approximate,omitempty"`
+	Files        []ChangedFile `json:"files"`
+	OmittedFiles int           `json:"omittedFiles,omitempty"`
+}
+
+// ChangedFile is CheckoutChanges.Files.
+type ChangedFile struct {
+	Path         string `json:"path"`
+	OldPath      string `json:"oldPath,omitempty"`
+	Status       string `json:"status"`
+	Additions    int    `json:"additions"`
+	Deletions    int    `json:"deletions"`
+	Binary       bool   `json:"binary,omitempty"`
+	Patch        string `json:"patch,omitempty"`
+	PatchOmitted bool   `json:"patchOmitted,omitempty"`
+}
+
 // SessionSnapshot is `#/$defs/sessionSnapshot`.
 type SessionSnapshot struct {
 	SessionID      string   `json:"sessionId"`
@@ -1468,6 +1611,12 @@ type SessionSnapshot struct {
 
 // Window is `#/$defs/window`.
 type Window struct {
-	Index int    `json:"index"`
-	Name  string `json:"name,omitempty"`
+	Index        int                 `json:"index"`
+	Name         string              `json:"name,omitempty"`
+	AgentMissing *WindowAgentMissing `json:"agentMissing,omitempty"`
+}
+
+// WindowAgentMissing is Window.AgentMissing.
+type WindowAgentMissing struct {
+	Install string `json:"install,omitempty"`
 }

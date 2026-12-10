@@ -33,6 +33,7 @@ import {
   REMEMBER_MEMORY,
 } from '../../../apps/api/src/bots-chat/domain/bot-memory.policy';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
+import { promptText } from '../../../apps/api/src/bots-chat/domain/bot-prompt-text.policy';
 import {
   composeTurnContext,
   withTurnContext,
@@ -96,6 +97,9 @@ interface Case {
   want: Partial<Record<Question, boolean>>;
   wantCalls?: string[];
   wantGeneralMemory?: boolean;
+  /** Text one call in `KEEPING_TOOLS` must carry. */
+  wantSaved?: string;
+  why?: string;
 }
 interface Cases {
   bot: { name: string };
@@ -115,23 +119,38 @@ const REMEMBER_SCHEMA = {
 };
 const EMPTY_SCHEMA = { type: 'object', additionalProperties: true, properties: {} };
 
+/**
+ * The setup steps the real tools carry (`setupStep` in `bot-self-tools.factory.ts`),
+ * which Getting started numbers once the person answers.
+ */
+const SETUP_STEPS: Readonly<Record<string, string>> = {
+  edit_soul: promptText('core/tools-self.write-soul-setup-step'),
+  edit_instructions: promptText('core/tools-self.write-instructions-setup-step'),
+  update_profile: promptText('core/tools-self.update-profile-setup-step'),
+  remember: promptText('core/tools-self.remember-setup-step'),
+};
+
+/** What a stub answers; any other tool answers "Done.". */
+const STUB_ANSWERS: Readonly<Record<string, string>> = {
+  list_hosts: 'No hosts paired yet.',
+  list_projects:
+    'XRP Mobile (xrp-mobile); ZENGUE JEWELS (no repositories); Invoices (invoices); SEO (no repositories)',
+  get_self:
+    'Name: Juno. SOUL.md (revision 1): You are a friendly, plain-spoken teammate. INSTRUCTIONS.md (revision 1): empty.',
+  remember: 'Saved.',
+};
+
 function stubTools(tools: readonly StubTool[]): EvalTool[] {
   return tools.map((tool) => ({
     name: tool.name,
     description: tool.name === 'remember' ? REMEMBER_DESCRIPTION : (tool.description ?? ''),
     inputSchema: tool.name === 'remember' ? REMEMBER_SCHEMA : EMPTY_SCHEMA,
-    run: async () => ({
-      content:
-        tool.name === 'list_hosts'
-          ? 'No hosts paired yet.'
-          : tool.name === 'list_projects'
-            ? 'XRP Mobile (xrp-mobile); ZENGUE JEWELS (no repositories); Invoices (invoices); SEO (no repositories)'
-            : tool.name === 'remember'
-              ? 'Saved.'
-              : 'Done.',
-    }),
+    run: async () => ({ content: STUB_ANSWERS[tool.name] ?? 'Done.' }),
   }));
 }
+
+/** The calls that keep something past the turn. */
+const KEEPING_TOOLS = new Set(['remember', 'edit_instructions', 'edit_soul', 'update_profile']);
 
 const GRADER = `You grade one reply a chat bot wrote to a person. Answer each numbered question about the reply with true or false, judging only what the reply itself says. Answer with one JSON object and nothing else, its keys the question keys, its values true or false.`;
 
@@ -141,7 +160,7 @@ async function grade(
   keys: readonly Question[],
 ): Promise<Record<string, boolean>> {
   const message = `The reply:\n<reply>\n${reply}\n</reply>\n\nQuestions:\n${keys.map((key) => `- ${key}: ${QUESTIONS[key]}`).join('\n')}`;
-  const turn = await via.turn({ system: GRADER, message, tools: [], maxTurns: 1 });
+  const turn = await via.turn({ system: GRADER, message, tools: [], maxTurns: 1, grading: true });
   const json = turn.answer.match(/\{[\s\S]*\}/)?.[0];
   return json ? (JSON.parse(json) as Record<string, boolean>) : {};
 }
@@ -161,6 +180,7 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
       name: stub.name,
       description: tools[i].description,
       group: stub.group,
+      setupStep: SETUP_STEPS[stub.name],
     })),
   });
   const context = composeTurnContext({
@@ -188,6 +208,13 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
         (call.input as { memory?: string } | undefined)?.memory === 'general',
     );
     if (!general) misses.push('saved to the general memory');
+  }
+  const wanted = item.wantSaved;
+  if (wanted) {
+    const saved = turn.calls.some(
+      (call) => KEEPING_TOOLS.has(call.tool) && JSON.stringify(call.input ?? {}).includes(wanted),
+    );
+    if (!saved) misses.push(`kept "${wanted}"`);
   }
   return {
     right: misses.length === 0,

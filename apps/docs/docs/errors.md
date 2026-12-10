@@ -125,10 +125,24 @@ that does not exist, so session ids cannot be probed.
 | `TOKEN_007` <a id="token_007" /> | This credential is not scoped to that organization                 | 403  |
 | `TOKEN_008` <a id="token_008" /> | A token can only be scoped to organizations its creator belongs to | 403  |
 | `TOKEN_009` <a id="token_009" /> | The maximum number of active API tokens has been reached           | 409  |
+| `TOKEN_010` <a id="token_010" /> | Verify your email address before issuing a credential              | 403  |
 
 `TOKEN_003` is deliberately opaque: unknown, revoked and expired tokens, and
 tokens whose owner is deactivated or banned, share one code so the endpoint
 cannot be used as a probing oracle.
+
+`TOKEN_010` refuses minting an API token, approving or exchanging an OAuth
+(MCP) grant, minting a host pairing token and issuing a routine's webhook URL,
+for an account whose email address is not verified yet, on a deployment that
+delivers email (the `email_delivery` capability: SMTP or Resend configured).
+Without delivery no address can be verified, so the rule does not apply
+there; a host paired or a webhook URL issued that way records that the
+address was unverified, and a later password reset (or an administrator's
+set-password) unpairs that host and revokes that URL.
+Verify the address from the link in the verification email, then try again;
+the link expires after an hour, and the console's alert for this code offers
+**Resend verification email** (Better Auth's
+`POST /api/auth/send-verification-email`).
 
 `TOKEN_002` and `TOKEN_005` carry the offending scopes as extension members
 (`ungrantableScopes` and `missingScopes`) as well as in `detail`.
@@ -159,7 +173,7 @@ production without declaring what it requires is a programming error, and
 reporting it as a permission problem would send whoever hits it looking in the
 wrong place. `AUTHZ_004` is the same kind of fault: `@OrganizationScoped`
 names a path parameter the route does not have. Which organization a request
-is authorized in is `product/versions/mvp/08-auth.md`.
+is authorized in is `product/design/foundations/auth.md`.
 
 ## Access grants
 
@@ -354,7 +368,7 @@ session asks.
 | `GITHUB_001` <a id="github_001" /> | GitHub installation not found                                  | 404  |
 | `GITHUB_002` <a id="github_002" /> | The GitHub App is not configured on this server                | 503  |
 | `GITHUB_003` <a id="github_003" /> | That GitHub installation is already connected to another workspace | 409 |
-| `GITHUB_004` <a id="github_004" /> | GitHub does not list that installation for your account         | 403  |
+| `GITHUB_004` <a id="github_004" /> | That installation is not yours to connect                       | 403  |
 | `GITHUB_005` <a id="github_005" /> | GitHub rejected the authorization code                         | 400  |
 | `GITHUB_006` <a id="github_006" /> | GitHub installations are connected inside an organization      | 400  |
 | `GITHUB_007` <a id="github_007" /> | Invalid GitHub webhook signature                               | 400  |
@@ -388,6 +402,18 @@ exchanges the OAuth code GitHub attaches to the install redirect and asks GitHub
 which installations the authorizing account can see. Matching the installation's
 account login against a linked GitHub account instead would refuse every
 organization installation, where that login is the organization and not a user.
+
+Seeing an installation is not enough, because GitHub lists one for anyone with
+explicit access to a single repository it covers: an outside collaborator could
+otherwise connect an organization's whole installation to their own workspace.
+So `GITHUB_004` is also the answer, with a `detail` saying which, when the
+authorizing account does not control the installation's account: a personal
+installation connects only for that same GitHub account, and an organization's
+only for an active owner of it (`GET /user/memberships/orgs/{org}`, role
+`admin`). That read needs the App's **Members: read** organization permission;
+an App registered without it, or an installation whose owner has not accepted
+it, refuses every organization connect with a `detail` naming the permission,
+while personal installations still connect.
 
 `GITHUB_011` is the other half of that proof. The code binds a claim to *a*
 GitHub account, not to the console user whose browser posts it, so a callback
@@ -477,7 +503,7 @@ work on and the defaults a new session is offered. It is metadata only: a sessio
 directory and branch never name it. Its `slug` is a stable handle derived once from
 its first name and never reissued. Every workspace also has one **Unassigned**
 project, where a session that names no project is listed. See
-`product/versions/mvp/10-api-modules-and-data-model.md`.
+`product/design/foundations/api-modules-and-data-model.md`.
 
 | Code                                   | Title                              | HTTP |
 | -------------------------------------- | ---------------------------------- | ---- |
@@ -586,12 +612,16 @@ are never reissued.
 | `SESSIONS_058` <a id="sessions_058" /> | The session has no such terminal | 404 |
 | `SESSIONS_059` <a id="sessions_059" /> | The host refused to change the session's terminals | 409 |
 | `SESSIONS_060` <a id="sessions_060" /> | This host's runner cannot start a second agent in a session | 409 |
+| `SESSIONS_061` <a id="sessions_061" /> | The host is offline, so its settings cannot be read or changed | 503 |
+| `SESSIONS_062` <a id="sessions_062" /> | This host's runner is too old to take its settings from here | 409 |
+| `SESSIONS_063` <a id="sessions_063" /> | The host did not answer in time | 504 |
+| `SESSIONS_064` <a id="sessions_064" /> | The host refused the settings | 422 |
 
 `SESSIONS_001` is also returned for a session that exists in another workspace: the
 scoped read cannot see it, and distinguishing the two would confirm the id.
 
 `SESSIONS_021`–`SESSIONS_023` belong to sharing a session
-(`product/versions/mvp/21-session-share-links.md`). `SESSIONS_022` comes first, for
+(`product/design/sessions/session-share-links.md`). `SESSIONS_022` comes first, for
 anybody signed out, before the address is looked up, so a signed-out caller learns
 nothing about it. `SESSIONS_021` is one answer for an address that was never shared,
 a share stopped or expired, and a share of a closed session: the guest can only ask
@@ -601,7 +631,7 @@ is its own — ask to be named; a list of people matches a verified email only.
 session has one share, and the code stays reserved so it is never reused.
 
 `SESSIONS_025`–`SESSIONS_031` belong to sessions in a folder already on the host
-(`product/versions/mvp/24-session-places.md`). `025` is a create with a `folder` for a
+(`product/design/sessions/session-places.md`). `025` is a create with a `folder` for a
 host whose live runner did not announce `session.folder`: it would refuse a session with
 no checkouts, and updating the runner is the fix. A host with no link right now is not
 refused: the session is recorded and its next hello is sent it. `026`–`031` answer the
@@ -614,12 +644,12 @@ a runner gives reads as `030`.
 `SESSIONS_039` is something only a session a host started has — its terminal, a checkout, a
 restart or stop, a share, a prompt or an answer typed into it — asked of a cloud session
 the control plane launched at its vendor (Cursor's), which no host started
-(`product/next-steps/cloud-agents.md`). Open it at the vendor, from its `cloud.url`, and
+(`product/design/sessions/cloud-agents.md`). Open it at the vendor, from its `cloud.url`, and
 do it there.
 
 `SESSIONS_032`–`SESSIONS_034` answer `POST /sessions/{id}/decision`, which answers
 what the session's agent waits on — a question it asked or a permission dialog
-(`product/versions/mvp/29-inbox.md`, slice 4). `032` is an answer whose `id` is not
+(`product/design/console/inbox.md`, slice 4). `032` is an answer whose `id` is not
 the decision pending now: it was answered already, at the terminal or from another
 tab, or the agent moved on to another. `033` is an answer that does not fit the
 pending decision (an option it lacks, several picks for one choice). `034` is a host
@@ -666,6 +696,13 @@ hold (the runner's `SESS_001`), and `059` any other refusal, with the runner's c
 `SESSIONS_060` is an open that asks for a second coding agent in the new window on a host
 whose live runner did not name `session.window.agent`: that runner would open a plain shell
 and ignore the agent, so the open is refused before the host is asked.
+
+`SESSIONS_061`–`SESSIONS_064` belong to a host's preferences (`GET` and `PUT
+/v1/hosts/{id}/preferences`), which its runner reads and writes live. `SESSIONS_062` is a
+runner older than `host.preferences`, which would drop the fields and answer as if they were
+saved, so it is not asked: update the runner. `SESSIONS_064` is the host refusing a value
+or failing to write its config, with the runner's code as `upstreamCode` (`RUNNER_001` a
+value its variable would not take; nothing changed).
 
 `SESSIONS_005` is what closing makes final. A closed session cannot be renamed,
 stopped, restarted or given another checkout — the row is a tombstone for its
@@ -728,7 +765,7 @@ in the acknowledgement the runner reads, so one bad entry does not refuse a batc
 
 An automation is a saved prompt, where it runs, and the triggers — a schedule or a
 GitHub event — that start it. Every run is a session started as the automation's
-owner. See `product/versions/mvp/16-automations-architecture.md`.
+owner. See `product/design/automations/automations-architecture.md`.
 
 | Code                                         | Title                                       | HTTP |
 | -------------------------------------------- | ------------------------------------------- | ---- |
@@ -746,6 +783,7 @@ owner. See `product/versions/mvp/16-automations-architecture.md`.
 | `AUTOMATIONS_013` <a id="automations_013" /> | The routine is paused                       | 409  |
 | `AUTOMATIONS_014` <a id="automations_014" /> | The routine has no webhook trigger          | 422  |
 | `AUTOMATIONS_015` <a id="automations_015" /> | Webhook signing is not configured on this deployment | 503 |
+| `AUTOMATIONS_016` <a id="automations_016" /> | That Slack channel cannot start a routine   | 422  |
 
 `AUTOMATIONS_001` is also returned for an automation in another workspace, and for a
 deleted one: its runs stay readable, but it cannot be edited or run.
@@ -769,7 +807,8 @@ project, which holds sessions that name none and no automations.
 issued, replaced by a newer URL, revoked, or its routine's webhook trigger removed.
 `011` is a signed URL's request whose `x-oppenheimer-signature` is absent, not
 `t=<unix seconds>,v1=<hex>`, more than five minutes from the server's clock, or not
-the HMAC-SHA256 of `<t>.<body>` under the signing secret. `012` is a body over
+the HMAC-SHA256 of `<t>.<body>` under the signing secret, or a signed request already
+received (sign it again to send it again). `012` is a body over
 256 KiB. `013` is a paused routine: turn it on from its Routines tab. A POST past
 these is `202` with the run's id, even when an hourly cap skipped it.
 
@@ -778,16 +817,24 @@ the bot adds one in chat. `AUTOMATIONS_015` is asking for a signing secret, or
 receiving on a signed URL, while `BOTS_PROVIDER_KEY` is unset or was replaced, so
 the secret cannot be kept or opened.
 
+`AUTOMATIONS_016` is a routine's Slack trigger on a channel its bot's Slack app
+cannot read, checked with Slack when it is saved. The detail names each channel and
+why, and `channels` lists them with an `access` of `no_app` (connect the bot's Slack
+app), `revoked` (reconnect it), `missing_scope` (reinstall it from the manifest in
+the bot's Slack settings, which now asks to read channels), `not_found`,
+`not_a_channel` (a DM), `archived` or `not_in_channel` (invite the app to it).
+
 A run the owner can no longer start is not an error to the caller: it is recorded
 on the run as `skipped` with a reason (`not_launchable`, `agent_unavailable`,
-`overlapping`, the rate caps, `missed`), and a reason that would repeat every time
+`overlapping`, the rate caps, `missed`, `slack_access` for a Slack message whose
+channel its bot's app can no longer read when the run starts, which also pauses the routine), and a reason that would repeat every time
 pauses the automation with a `pausedReason`.
 
 ## Bots
 
 A bot is a worker you talk to: who it is, its soul and instructions with their
 history, and what it remembers, kept in the API; its turns run on its home host.
-See `product/versions/mvp/25-bots.md`.
+See `product/design/bots/bots.md`.
 
 | Code                                 | Title                                        | HTTP |
 | ------------------------------------ | -------------------------------------------- | ---- |
@@ -838,6 +885,11 @@ See `product/versions/mvp/25-bots.md`.
 | `BOTS_046` <a id="bots_046" />       | Form not found | 404  |
 | `BOTS_047` <a id="bots_047" />       | The values do not fit the form | 422  |
 | `BOTS_048` <a id="bots_048" />       | The form was already sent | 409  |
+| `BOTS_049` <a id="bots_049" />       | The provider holds as many keys as it can | 409  |
+| `BOTS_050` <a id="bots_050" />       | Provider key not found | 404  |
+| `BOTS_051` <a id="bots_051" />       | Follow-up not found | 404  |
+| `BOTS_052` <a id="bots_052" />       | Google Places is busy; try again shortly | 429  |
+| `BOTS_053` <a id="bots_053" />       | The weather service is busy; try again shortly | 429  |
 
 `BOTS_001`, `BOTS_003` and `BOTS_008` are also returned for a bot, group or fact in
 another workspace.
@@ -957,13 +1009,29 @@ that does not read as one, or a field the form does not have; its `detail`
 names which. `BOTS_048` is a form already submitted or dismissed, or retired
 because a message reached the bot first.
 
+`BOTS_049` is a key added to a model provider that already holds ten; remove
+one first. `BOTS_050` is one of a provider's keys, by id, that the workspace
+does not hold (removed meanwhile, or another provider's). `BOTS_051` is a
+follow-up, by id, that the bot does not hold (another bot's, or cleared with
+its chat).
+
+`BOTS_052` is a bot's `places_search` or `place_details` that Google Places
+refused for rate or quota, or that found too many lookups already waiting.
+No route answers it: the bot reads it as a wait, with the time it may look
+again, and carries on with what it has.
+
+`BOTS_053` is a weather provider (AEMET, Open-Meteo's place lookup or MET
+Norway) refusing a bot's `weather_forecast` reads for rate (or too many of
+them waiting), with `Retry-After`. The bot reads it as a wait, not
+as a forecast.
+
 A home host the caller may not use answers `HOSTS_001`, as a session's does.
 
 ## Voice
 
 Dictation: a recording in, the text it says out, heard by the workspace's
 ChatGPT sign-in or the deployment's own speech-to-text server
-(`VOICE_STT_*`). See `product/next-steps/voice.md`.
+(`VOICE_STT_*`). See `product/design/console/voice.md`.
 
 | Code                                 | Title                                                        | HTTP |
 | ------------------------------------ | ------------------------------------------------------------ | ---- |
@@ -994,11 +1062,34 @@ account cannot use, say), or answering something that is not Ogg/Opus audio of
 at most two minutes, or Ogg/Opus that decodes to silence; `VOICE_010` is it rate limiting the key, with
 `Retry-After`. `VOICE_011` is an empty text or one longer than 600 characters.
 
+## Artifacts
+
+Pages a bot published to the workspace's Artifacts. See
+`product/design/bots/artifacts.md`.
+
+| Code                                 | Title                                                        | HTTP |
+| ------------------------------------ | ------------------------------------------------------------ | ---- |
+| `ARTIFACTS_001` <a id="artifacts_001" /> | Artifact not found                                       | 404  |
+| `ARTIFACTS_002` <a id="artifacts_002" /> | This workspace keeps no more artifacts                   | 409  |
+| `ARTIFACTS_003` <a id="artifacts_003" /> | This link opens nothing                                  | 404  |
+| `ARTIFACTS_004` <a id="artifacts_004" /> | This page changed; look at it again before sharing       | 409  |
+
+`ARTIFACTS_001` is also the answer for another workspace's artifact, and, to a
+bot replacing a page, for one another bot published. A workspace keeps at most
+200 artifacts: `ARTIFACTS_002` refuses a new one until one is deleted.
+`ARTIFACTS_003` is a public link (`POST /v1/shared-artifacts/lookup`) that
+opens nothing: never shared, sharing stopped, the page deleted, or sharing
+turned off for its workspace. It says no more than that. `ARTIFACTS_004`
+refuses a share when the page was replaced after the share was decided (a
+bot's approved card, or the moment it was read), so a link never opens to a
+version nobody approved, and a bot's approval run a second time after the link
+it opened was stopped, so one approval opens one link.
+
 ## Inbox
 
 The marks a person leaves on Inbox items: done, low, snoozed until a time,
 or deleted, and the reports an agent sends there with pictures. See
-`product/versions/mvp/29-inbox.md`.
+`product/design/console/inbox.md`.
 
 | Code                                 | Title                                                        | HTTP |
 | ------------------------------------ | ------------------------------------------------------------ | ---- |
@@ -1025,7 +1116,7 @@ another workspace. A report is answered once: `INBOX_006` on a second answer.
 ## Tasks
 
 Plan's board: tasks, the milestones over them, and the sessions a task started or
-links. See `product/versions/mvp/17-plan.md`.
+links. See `product/design/plan/plan.md`.
 
 | Code                                 | Title                                    | HTTP |
 | ------------------------------------ | ---------------------------------------- | ---- |
@@ -1057,7 +1148,7 @@ always lands, and still moves the version on.
 ## Calendar
 
 Plan's calendar: the workspace's own events, and a person's Google Calendar read
-through to Google and never stored. See `product/versions/mvp/20-plan-calendar.md`.
+through to Google and never stored. See `product/design/plan/plan-calendar.md`.
 
 | Code                                     | Title                                               | HTTP |
 | ---------------------------------------- | --------------------------------------------------- | ---- |
@@ -1093,7 +1184,7 @@ Remove one, or reconnect one already listed, which does not count again.
 ## Mail
 
 A person's own Gmail accounts, worked by their bots: the grant is kept sealed,
-and every read goes to Gmail when a bot asks. See `product/next-steps/mail.md`.
+and every read goes to Gmail when a bot asks. See `product/design/channels/mail.md`.
 
 | Code                             | Title                                                  | HTTP |
 | -------------------------------- | ------------------------------------------------------ | ---- |
@@ -1164,7 +1255,7 @@ files Gmail holds can wait with it. Attach files from mail, or send it now.
 
 A number a person owns, joined as a WhatsApp linked device by the runner on
 one of their hosts, and the messages it sees, kept for their bots. See
-`product/next-steps/whatsapp.md`.
+`product/design/channels/whatsapp.md`.
 
 | Code                                   | Title                                                       | HTTP |
 | -------------------------------------- | ----------------------------------------------------------- | ---- |
@@ -1186,6 +1277,9 @@ one of their hosts, and the messages it sees, kept for their bots. See
 | `WHATSAPP_016` <a id="whatsapp_016" /> | That chat is not allowed on this number                     | 404  |
 | `WHATSAPP_017` <a id="whatsapp_017" /> | That chat cannot be allowed                                 | 422  |
 | `WHATSAPP_018` <a id="whatsapp_018" /> | That is as many chats as one number allows                  | 409  |
+| `WHATSAPP_019` <a id="whatsapp_019" /> | That chat has not answered the last messages                | 409  |
+| `WHATSAPP_020` <a id="whatsapp_020" /> | That person asked not to be written to                      | 409  |
+| `WHATSAPP_021` <a id="whatsapp_021" /> | Your number moved to a new phone; confirm it is you first   | 409  |
 
 `WHATSAPP_005` is a runner that predates WhatsApp, or one started with
 `RUNNER_WHATSAPP=off`: update it, or turn it back on. `WHATSAPP_006` is a host
@@ -1193,6 +1287,18 @@ already holding someone else's number: a runner holds one device. A
 `WHATSAPP_008` whose detail says the host did not answer in time may still
 have sent the message. `WHATSAPP_009` is a bot's share of a day (100 messages
 from one number), or the host's own budget (`WA_004`).
+
+`WHATSAPP_019` and `WHATSAPP_020` keep a bot from writing first where nobody
+wants it: the number's last three messages in that chat are its own, with no
+answer since, or the person asked it to stop ("stop", "leave me alone",
+"deja de escribirme"…) and has not written since. Both clear when the person
+writes; neither applies to the owner's own chat.
+
+`WHATSAPP_021` is the owner's own chat while WhatsApp says their number moved
+to another phone (a new phone, or the SIM in someone else's) since they were
+last confirmed: their messages are held and nothing is sent to them until
+they choose **It's me** in Settings → WhatsApp
+(`POST /v1/whatsapp/accounts/{id}/owner/trust`).
 
 `WHATSAPP_011` to `WHATSAPP_014` are the owner's own number
 (`POST /v1/whatsapp/accounts/{id}/owner` and `…/owner/confirm`): the linked
@@ -1216,7 +1322,7 @@ which is always theirs, or the number's chat with itself. A number allows
 
 A bot a person made with @BotFather, long-polled on the Bot API by the runner
 on one of their hosts, and the messages it receives, kept for their bots. See
-`product/next-steps/telegram.md`.
+`product/design/channels/telegram.md`.
 
 | Code                                   | Title                                                             | HTTP |
 | -------------------------------------- | ----------------------------------------------------------------- | ---- |
@@ -1230,6 +1336,7 @@ on one of their hosts, and the messages it receives, kept for their bots. See
 | `TELEGRAM_008` <a id="telegram_008" /> | Telegram did not take the message                                 | 502  |
 | `TELEGRAM_009` <a id="telegram_009" /> | That Telegram bot has sent as many bot messages as it may for now | 429  |
 | `TELEGRAM_010` <a id="telegram_010" /> | No such Telegram chat                                             | 404  |
+| `TELEGRAM_011` <a id="telegram_011" /> | That chat has not answered the last messages                      | 409  |
 
 `TELEGRAM_005` is a runner that predates Telegram, or one started with
 `RUNNER_TELEGRAM=off`: update it, or turn it back on. `TELEGRAM_006` is a host
@@ -1241,6 +1348,9 @@ refused it, often because the person blocked the bot or the bot left the
 group); one whose detail says the host did not answer in time may still have
 sent the message. `TELEGRAM_009` is a bot's share of a day (200 messages
 through one Telegram bot).
+`TELEGRAM_011` is a chat other than the owner's whose last three messages
+are the Telegram bot's own, with no answer since; it clears when someone
+writes there.
 
 Choosing the bot that answers you on a Telegram bot answers `BOTS_001` for a
 bot that is not yours. A one-time owner link for a bot the host has not
@@ -1250,7 +1360,7 @@ checked yet answers `TELEGRAM_007`: its Telegram name is not known until then.
 
 A bot's own Slack app, created from the manifest in the bot's Slack settings,
 whose events reach `POST /v1/slack/events?bot=<id>` and which answers its
-owner in the thread they asked in. See `product/next-steps/slack-for-bots.md`.
+owner in the thread they asked in. See `product/design/channels/slack-for-bots.md`.
 
 | Code                             | Title                                         | HTTP |
 | -------------------------------- | --------------------------------------------- | ---- |
@@ -1277,7 +1387,7 @@ or signed more than five minutes ago.
 A vendor's cloud (Cursor's Cloud Agents), where a cloud session runs on each
 person's own key for the vendor: the key, what the vendor offers, and its
 refusals of a launch (`POST /sessions/cloud`). See
-`product/next-steps/cloud-agents.md`.
+`product/design/sessions/cloud-agents.md`.
 
 | Code                                       | Title                                               | HTTP |
 | ------------------------------------------ | --------------------------------------------------- | ---- |
@@ -1379,6 +1489,12 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | `BROWSER_003` <a id="browser_003" />   | The action does not fit the page             | 400  |
 | `BROWSER_004` <a id="browser_004" />   | The browser or the page failed               | 424  |
 | `BROWSER_005` <a id="browser_005" />   | The host's browser setting cannot be read    | 500  |
+| `BROWSER_006` <a id="browser_006" />   | That control submits something consequential | 409  |
+| `BROWSER_007` <a id="browser_007" />   | The page changed since it was read           | 409  |
+| `BROWSER_008` <a id="browser_008" />   | The person on the host has the browser       | 423  |
+| `BROWSER_009` <a id="browser_009" />   | This host has no screen to hand the browser over on | 424 |
+| `REMOTE_001` <a id="remote_001" />    | This host's Claude Code cannot use Remote Control | 424 |
+| `REMOTE_002` <a id="remote_002" />    | The host's remote control setting cannot be read or written | 500 |
 | `PAIR_001` <a id="pair_001" />         | This host is not paired yet                  | 428  |
 | `PAIR_002` <a id="pair_002" />         | This host is already paired                  | 409  |
 | `PAIR_003` <a id="pair_003" />         | The registration token was rejected          | 401  |
@@ -1449,6 +1565,8 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | `SESS_021` <a id="sess_021" />         | Claude Code did not confirm the message to the cloud session in time | 504 |
 | `SESS_022` <a id="sess_022" />         | Codex on this host is not signed in to ChatGPT | 502 |
 | `SESS_023` <a id="sess_023" />         | The visual cannot be shown                   | 400  |
+| `SESS_024` <a id="sess_024" />         | Antigravity could not start the conversation in Google's cloud | 502 |
+| `SESS_025` <a id="sess_025" />         | Antigravity on this host is not signed in to Google | 502 |
 | `TMUX_001` <a id="tmux_001" />         | tmux is not available on this host           | 424  |
 | `TMUX_002` <a id="tmux_002" />         | The tmux server refused the command          | 500  |
 | `GIT_001` <a id="git_001" />           | The worktree could not be prepared           | 500  |
@@ -1507,7 +1625,7 @@ control plane counts it sent and never hands it to the Stop hook as well.
 
 `HOST_009` is `runner agents update` reporting that at least one agent CLI's
 updater failed; the service only logs it and retries. What to do about it is
-open question 4 of `product/versions/mvp/09-runner-install-and-update.md`.
+open question 4 of `product/design/runner/runner-install-and-update.md`.
 
 `HOST_010` is `runner agents install` or `runner tools install` asked for
 something it does not install: a name in neither catalog, a platform with no

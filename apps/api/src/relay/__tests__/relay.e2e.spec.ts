@@ -20,6 +20,7 @@ import type { HostAccessPort } from '../../hosts/application/host-access.port';
 import { HostAssertionResolver } from '../../hosts/application/host-assertion.resolver';
 import type { HostKeyPort } from '../../hosts/application/host-key.port';
 import type { HostPresencePort } from '../../hosts/application/host-presence.port';
+import type { HostRemoteControlPort } from '../../hosts/application/host-remote-control.port';
 import type { HostRepositoryPort } from '../../hosts/database/host.repository.port';
 import { HostEntity } from '../../hosts/domain/host.entity';
 import { keyFingerprint } from '../../hosts/infrastructure/host-assertion.util';
@@ -44,6 +45,12 @@ import { DesktopAttachGateway } from '../infrastructure/desktop-attach.gateway';
 import { RelayEventsProcessor } from '../infrastructure/relay-events.processor';
 import { RelayUpgradeGateway } from '../infrastructure/relay-upgrade.gateway';
 import { RunnerLinkGateway } from '../infrastructure/runner-link.gateway';
+
+/** The owner's remote control switch, sent at each hello; nothing here reads what it sends. */
+const remoteControl: HostRemoteControlPort = {
+  sendToHost: async () => {},
+  sendToOwner: async () => {},
+};
 
 /**
  * The real runner binary against the real relay, minus Postgres and Redis. Real: the
@@ -143,6 +150,7 @@ async function boot(): Promise<World> {
       publicKeyFingerprint: keyFingerprint(keys.publicBase64) as string,
       lastSeenAt: null,
       unpairedAt: null,
+      issuedVerified: true,
     },
   });
   const hosts = {
@@ -209,7 +217,7 @@ async function boot(): Promise<World> {
   const runners = new RunnerLinkGateway(
     assertions,
     registry,
-    new RelayEventsProcessor(events, presence, reconciliation),
+    new RelayEventsProcessor(events, presence, reconciliation, remoteControl),
     new CredentialsProcessor(
       lookup,
       { mintRepositoryToken: vi.fn() } as unknown as RepositoryAccessPort,
@@ -229,7 +237,7 @@ async function boot(): Promise<World> {
     { assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) } as HostAccessPort,
     owners,
     { forRequest: vi.fn() } as unknown as AbilityPort,
-    // The direct path (22) stays off here: this suite proves the relay's.
+    // The direct path (`product/design/runner/direct-terminal-path.md`) stays off here: this suite proves the relay's.
     { isEnabled: () => false } as unknown as FlagEvaluatorPort,
   );
   const desktops = new DesktopAttachGateway(
@@ -472,7 +480,7 @@ describe('the runner and the relay, end to end', () => {
   }, 30_000);
 
   // A bot's computer use, from the API's port to a real screen and back
-  // (`25-bots.md` §4.2): the host refuses until its own switch is on, then a
+  // (`product/design/bots/bots.md` §4.2): the host refuses until its own switch is on, then a
   // click moves the real pointer and the answer is a picture of that screen.
   // The screen is the virtual one the runner starts where there is none, so
   // it needs xdotool, Xvfb, xauth and ImageMagick's import on this machine.
@@ -513,7 +521,7 @@ describe('the runner and the relay, end to end', () => {
   );
 
   // A bot's browser, from the API's port to a real Chrome on the host and
-  // back (`25-bots.md` §4.2): refused until the host's own switch is on, then
+  // back (`product/design/bots/bots.md` §4.2): refused until the host's own switch is on, then
   // a page read as refs, a click on a ref that changes it, and the browser
   // closed. It needs Chrome or Chromium on this machine.
   it.skipIf(!['google-chrome', 'chromium', 'chromium-browser'].some(onPath))(
@@ -556,7 +564,12 @@ describe('the runner and the relay, end to end', () => {
         expect(image.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
         expect(image.length).toBeLessThanOrEqual(256 * 1024);
 
-        await browser.act(HOST, { browser: 'juno', action: 'click', ref: button?.ref });
+        await browser.act(HOST, {
+          browser: 'juno',
+          action: 'click',
+          ref: button?.ref,
+          snapshot: opened.page.snapshot,
+        });
         const read = await browser.act(HOST, { browser: 'juno', action: 'read' });
         if (read.kind !== 'page') throw new Error(`no page: ${JSON.stringify(read)}`);
         expect(read.page.text).toContain('clicked 1 time');
@@ -564,6 +577,74 @@ describe('the runner and the relay, end to end', () => {
         await expect(
           browser.act(HOST, { browser: 'juno', action: 'close' }),
         ).resolves.toMatchObject({ kind: 'page', page: { closed: true } });
+      } finally {
+        await new Promise<void>((r) => site.close(() => r()));
+      }
+    },
+    90_000,
+  );
+
+  // A submit over the real link (`product/design/bots/bots.md` §4.2, "Signing
+  // in and submitting"): the page names its state and the control that
+  // orders, a plain click on it is refused, a submit on a total the page no
+  // longer shows places nothing, and one on the page as it is places one
+  // order, confirmed by the receipt. A made-up shop on loopback.
+  it.skipIf(!['google-chrome', 'chromium', 'chromium-browser'].some(onPath))(
+    'submits in the bot’s browser only what the page still shows, once, with its confirmation',
+    async () => {
+      await until('the runner link', () => w.registry.find(HOST), 30_000);
+      let orders = 0;
+      const site = createServer((request, response) => {
+        response.setHeader('content-type', 'text/html');
+        if (request.method === 'POST') {
+          orders += 1;
+          response.end(
+            `<!doctype html><title>Receipt</title><h1>Order confirmed</h1><p>R-${orders}</p>`,
+          );
+          return;
+        }
+        response.end(
+          '<!doctype html><title>Checkout</title><p>Total: 49.00 EUR</p>' +
+            '<form method="post" action="/order"><button>Place order</button></form>',
+        );
+      });
+      await new Promise<void>((r) => site.listen(0, '127.0.0.1', () => r()));
+      const url = `http://127.0.0.1:${(site.address() as AddressInfo).port}/`;
+      const browser = new RelayHostBrowserAdapter(w.registry, w.replies);
+      try {
+        writeFileSync(join(w.home, 'browser.json'), '{"enabled":true}\n', { mode: 0o600 });
+        const opened = await browser.act(HOST, { browser: 'juno', action: 'open', url });
+        if (opened.kind !== 'page') throw new Error(`no page: ${JSON.stringify(opened)}`);
+        const place = opened.page.elements?.find((element) => element.name === 'Place order');
+        expect(place).toMatchObject({ role: 'button', consequential: true });
+        expect(opened.page.snapshot).toMatch(/^p\d+$/);
+        const ref = place?.ref ?? '';
+        const snapshot = opened.page.snapshot ?? '';
+
+        await expect(
+          browser.act(HOST, { browser: 'juno', action: 'click', ref, snapshot }),
+        ).resolves.toMatchObject({ kind: 'failed', code: 'BROWSER_006' });
+        const submit = {
+          browser: 'juno',
+          action: 'submit' as const,
+          ref,
+          snapshot,
+          label: 'Place order',
+          confirm: 'Order confirmed',
+        };
+        await expect(
+          browser.act(HOST, { ...submit, details: ['Total: 42.00 EUR'] }),
+        ).resolves.toMatchObject({ kind: 'failed', code: 'BROWSER_007' });
+        expect(orders).toBe(0);
+
+        await expect(
+          browser.act(HOST, { ...submit, details: ['Total: 49.00 EUR'] }),
+        ).resolves.toMatchObject({
+          kind: 'page',
+          page: { title: 'Receipt', submitted: 'confirmed' },
+        });
+        expect(orders).toBe(1);
+        await browser.act(HOST, { browser: 'juno', action: 'close' });
       } finally {
         await new Promise<void>((r) => site.close(() => r()));
       }

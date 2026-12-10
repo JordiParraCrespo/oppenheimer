@@ -26,8 +26,12 @@ to `SKILL.md`.
 - **Docs lie; the parser does not.** Guides and blog posts were wrong or stale
   more than once; every entry's values come from the argument parser and the
   TUI source at a named version.
-- **No `--model` means no models.** A strict parser exits on an unknown flag,
-  so a model the CLI cannot take must never reach argv (ZCode).
+- **No `--model` means no models on argv.** A strict parser exits on an
+  unknown flag, so a model the CLI cannot take must never reach argv (ZCode).
+  A CLI that starts from a model saved in its own settings can still be given
+  one there: `launch.modelFile`, written by the runner just before the launch,
+  keeping what only the person's sign-in knows (ZCode's plan provider). The
+  model ids came from the CLI's built-in catalog, not its docs.
 - **Send Ask even when the CLI defaults to permissive.** omp runs yolo by
   default; the console's Ask still means ask (`3b5d38192`). Pi has no
   approvals by design, so its entry has no `permission`.
@@ -211,6 +215,12 @@ to `SKILL.md`.
 - **The next version moves fields.** Codex 0.167 moved what the reader read
   (`c18fdf18d`): test on samples a real session wrote, and say in the reader
   when the shape is undocumented.
+- **`--prompt-interactive` can leave a DB index empty.** Antigravity (`agy`
+  1.5.20) leaves `workspace_uris` empty in `conversation_summaries.db` when a
+  conversation starts from `--prompt-interactive`, even though interactive
+  conversations populate it; `cache/last_conversations.json` maps the workspace
+  directory to the active conversation ID in both cases, so reading that map
+  first (with the DB as fallback) covers every launch mode.
 - **One version, two screens.** Claude Code 2.1.331 draws a running shell
   call's last output lines under it on its inline renderer and only "(8s ·
   9 lines)" on its fullscreen one (`CLAUDE_CODE_NO_FLICKER` picks); a

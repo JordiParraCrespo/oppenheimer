@@ -49,6 +49,7 @@ export {
   SessionChat,
 } from './chat/session-chat';
 export type { ChatSharedFile } from './chat/session-chat-files';
+export { latestTodos } from './chat/session-chat-tasks';
 export {
   type AttachTicket,
   type CreateSessionCheckout,
@@ -64,6 +65,7 @@ export {
   type SessionCloudRun,
   SessionEntity,
   type SessionGroup,
+  type SessionLastReport,
   type SessionLaunch,
   type SessionNotice,
   type SessionPort,
@@ -77,6 +79,11 @@ export {
   type StartCloudSessionInput,
   sessionAgentLabel,
 } from './session.entity';
+export {
+  type AttentionBucket,
+  AttentionClock,
+  type AttentionState,
+} from './session-attention';
 export { groupByProject, matchesQuery, type ProjectGroup } from './session-groups';
 export { isSessionNotFound } from './session-not-found';
 export { type SessionStateWord, stateWordFor } from './session-state-word';
@@ -88,6 +95,7 @@ export type {
 } from './session-steps';
 export { localTerminalsModule, SessionsModule } from './sessions.module';
 export { SessionsService } from './sessions.service';
+export { settleEach } from './settle-each';
 export type {
   DeviceChoice,
   DeviceInfo,

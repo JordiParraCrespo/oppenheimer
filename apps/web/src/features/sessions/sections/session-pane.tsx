@@ -2,6 +2,7 @@ import type { SessionEntity } from '@oppenheimer/frontend-consumer';
 import { useSessionOpening, useSuspenseSession } from '@oppenheimer/frontend-consumer/react';
 import { useDeploymentCapabilities, useFeatureFlag } from '@oppenheimer/frontend-core/react';
 import { ErrorAlert, PageBar } from '@oppenheimer/frontend-web';
+import { isCodingAgentId } from '@oppenheimer/shared/agents';
 import { Link } from '@tanstack/react-router';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,11 +15,13 @@ import { SessionClosed } from '../components/session-closed';
 import { usePreviewPane } from '../hooks/use-preview-pane';
 import { useReadOnOpen } from '../hooks/use-read-on-open';
 import { useRestartOnOpen } from '../hooks/use-restart-on-open';
+import { useSessionAttention } from '../hooks/use-session-attention';
 import { useChatReading, useSessionChat } from '../hooks/use-session-chat';
 import { useClearUnreadOnOpen } from '../hooks/use-session-unread';
 import { DEFAULT_SESSION_VIEW, type PaneReading, type SessionView } from '../lib/chat-blocks';
 import { createFileHandOff } from '../lib/file-hand-off';
 import type { PreviewTab } from '../lib/preview-open';
+import { SessionAgentMissing } from './session-agent-missing';
 import { SessionBar } from './session-bar';
 import { SessionChat } from './session-chat';
 import { SessionCloud } from './session-cloud';
@@ -52,6 +55,7 @@ const SessionSidePane = lazy(() =>
 export function SessionPane({
   sessionId,
   restartOnOpen = false,
+  readOnOpen = true,
   closed,
   bar,
   terminal,
@@ -66,6 +70,12 @@ export function SessionPane({
    */
   restartOnOpen?: boolean;
   /**
+   * Whether drawing the pane reads the session's finished turn (its blue
+   * dot goes). On by default; off where that unread turn is what the pane is
+   * shown for (an Inbox card), so opening it does not take the card away.
+   */
+  readOnOpen?: boolean;
+  /**
    * The live terminal, once the session has one: the screen composes it, with
    * whatever its status bar carries. `reading` is the session's chat and how
    * the pane reads it, held here because the chat is a view of its own, beside the terminal rather than inside it:
@@ -75,10 +85,10 @@ export function SessionPane({
    */
   terminal: (session: SessionEntity, reading: PaneReading, status: ReactNode) => ReactNode;
   /**
-   * Present: the pane draws the session's bar, led by `back` ("Back to task"),
-   * with the open tabs (`open`) for its title under Sessions.
+   * Present: the pane draws the session's bar, with the open tabs (`open`)
+   * for its title under Sessions.
    */
-  bar?: { back?: ReactNode; open?: ReactNode };
+  bar?: { open?: ReactNode };
   /**
    * What the side pane draws for another session and for a bot's chat, from
    * the screen: the first is this pane, which cannot import itself, the second
@@ -122,8 +132,11 @@ export function SessionPane({
   const [files] = useState(createFileHandOff);
   const { data: session, error } = useSuspenseSession(sessionId);
   // Opening a session reads what its last turn left: its blue dot goes.
-  useReadOnOpen(session);
-  useClearUnreadOnOpen(sessionId);
+  useReadOnOpen(session, readOnOpen);
+  // Nor the reader's own Mark as unread, where the turn is kept unread.
+  useClearUnreadOnOpen(sessionId, readOnOpen);
+  // The reader's time on it, open and attended, for Analytics.
+  useSessionAttention(sessionId, readOnOpen);
   const previewTabs: PreviewTab[] = [
     ...(browserOffered ? (['browser'] as const) : []),
     ...(simulatorOffered ? (['simulator'] as const) : []),
@@ -163,7 +176,6 @@ export function SessionPane({
         head: (
           <SessionBar
             session={session}
-            back={bar.back}
             open={bar.open}
             tabs={
               session.isLive && chatOffered ? (
@@ -289,8 +301,8 @@ export function SessionPane({
   }
 
   return (
-    /* The terminal runs from the bar to the pane's foot with no frame around
-       it (the 2026-10-25 export dropped the 14px of canvas). Its grid stands
+    /* The terminal runs from the bar to the pane's foot with no frame or
+       canvas around it, so it reads as the pane itself. Its grid stands
        in the session's 760px `TerminalColumn` so mono output keeps a readable
        measure on a wide display; the ground either side is the terminal's
        colour, so column and pane read as one surface. Read as a chat it is
@@ -303,8 +315,19 @@ export function SessionPane({
           (`SessionsConsole.dc.html`): a row, so the terminal keeps the width
           the pane leaves it. */}
       <div className="flex min-h-0 flex-1">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-term-bg">
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-term-bg">
           {terminal(session, reading, statusItems)}
+          {/* The agent's terminal says, in plain text, that its agent is not
+              on the host and waits for it; this says it over the terminal,
+              with Install, until the agent starts. */}
+          {session.hostId && isCodingAgentId(session.agent) && session.agent !== 'shell' ? (
+            <SessionAgentMissing
+              sessionId={session.id}
+              hostId={session.hostId}
+              agent={session.agent}
+              {...(sideOffered ? { onShowSide: () => preview.toggle(true) } : {})}
+            />
+          ) : null}
         </div>
         {sideOffered && side ? (
           <PreviewFrame phase={preview.phase} onTransitionEnd={preview.onTransitionEnd}>

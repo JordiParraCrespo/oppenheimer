@@ -21,6 +21,7 @@ import type {
   SharedSession,
   StartCloudSessionInput,
 } from './session.entity';
+import type { AttentionBucket } from './session-attention';
 import { deriveSessionStartProgress, type SessionStartProgress } from './session-steps';
 import type { SessionsRepository } from './sessions.repository';
 import type { DeviceStream } from './stream/device-stream';
@@ -76,6 +77,19 @@ export class SessionsService {
     return this.repository.setHidden(id, hidden);
   }
 
+  setMuted(id: string, muted: boolean): Promise<SessionEntity> {
+    return this.repository.setMuted(id, muted);
+  }
+
+  recordAttention(
+    id: string,
+    spanId: string,
+    buckets: AttentionBucket[],
+    keepalive?: boolean,
+  ): Promise<void> {
+    return this.repository.recordAttention(id, spanId, buckets, keepalive);
+  }
+
   acknowledgeReport(id: string): Promise<SessionEntity> {
     return this.repository.acknowledgeReport(id);
   }
@@ -121,7 +135,7 @@ export class SessionsService {
     // Loaded with the first cloud chat opened, not with the console.
     const { CloudChatFeed } = await import('./chat/cloud-chat-feed');
     const source = {
-      read: (from: number) => this.repository.findCloudChat(id, from),
+      read: (from: number | null) => this.repository.findCloudChat(id, from),
       reply: (text: string) => this.repository.sendCloudReply(id, text),
     };
     return new CloudChatFeed(source, chat, {

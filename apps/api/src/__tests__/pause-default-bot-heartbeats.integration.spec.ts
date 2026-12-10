@@ -1,12 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { DataSource, type QueryRunner } from 'typeorm';
-import { PauseDefaultBotHeartbeats1794775608906 } from '../migrations/1794775608906-PauseDefaultBotHeartbeats';
+import { PauseDefaultBotHeartbeats1794775608906 } from '../automations/database/migrations/1794775608906-PauseDefaultBotHeartbeats';
 import { createTestDatabase } from './integration-services';
 import { loadMigrations } from './run-migrations';
 
 /**
  * Migration `PauseDefaultBotHeartbeats` on rows it meets in a deployment
- * (`26-bot-routines.md` §6, "Changed 2026-11-15"). What breaks this: a
+ * (`product/design/bots/bot-routines.md` §6, "Changed 2026-11-15"). What breaks this: a
  * heartbeat left running every hour, one moved to twice a day in the wrong
  * zone (another bot's, or none when the owner wrote with one), a heartbeat
  * whose owner chose its times (even only its minute) rewritten, another

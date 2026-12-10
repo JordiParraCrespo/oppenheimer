@@ -2,16 +2,13 @@ import {
   Button,
   Checkbox,
   EmptyState,
-  IconButton,
   ProjectCard,
   ProjectCardGrid,
   StatusDot,
-  TaskSelectionBar,
 } from '@oppenheimer/design-system-web';
-import { Trash2, X } from '@oppenheimer/design-system-web/icons';
 import type { ProjectEntity } from '@oppenheimer/frontend-consumer';
 import { useSuspenseSessionsSidebar } from '@oppenheimer/frontend-consumer/react';
-import { ErrorAlert, useMultiSelection } from '@oppenheimer/frontend-web';
+import { BulkDeleteBar, ErrorAlert, useMultiSelection } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -119,54 +116,25 @@ export function ProjectsList({ query = '', onNew }: { query?: string; onNew: () 
                   <Checkbox
                     checked={picked}
                     onCheckedChange={(on, details) =>
-                      selection.toggle(
-                        project.id,
-                        on,
-                        details.event instanceof MouseEvent && details.event.shiftKey,
-                      )
+                      selection.check(project.id, on, details.event)
                     }
                     aria-label={t('projects.selection.selectOne', { name })}
                   />
                 ) : undefined
               }
-              onClick={(event) => {
-                if (!selection.any) return;
-                event.preventDefault();
-                if (canPick) selection.toggle(project.id, !picked, event.shiftKey);
-              }}
+              // An unpickable card is not in the selection's keys, so it stays unpicked.
+              onClick={(event) => selection.clickCard(project.id, event)}
               render={<Link to="/plan/projects/$projectId" params={{ projectId: project.id }} />}
             />
           );
         })}
       </ProjectCardGrid>
-      {selection.any ? (
-        <TaskSelectionBar
-          aria-label={t('projects.selection.label')}
-          count={t('projects.selection.count', { count: selection.keys.length })}
-        >
-          <Button size="sm" variant="ghost" onClick={selection.toggleAll}>
-            {selection.all ? t('projects.selection.selectNone') : t('projects.selection.selectAll')}
-          </Button>
-          <IconButton
-            size="sm"
-            variant="quiet"
-            aria-label={t('projects.selection.delete')}
-            title={t('projects.selection.delete')}
-            onClick={() => setDeleting(projects.filter((project) => selection.has(project.id)))}
-          >
-            <Trash2 />
-          </IconButton>
-          <IconButton
-            size="sm"
-            variant="quiet"
-            aria-label={t('projects.selection.clear')}
-            title={t('projects.selection.clear')}
-            onClick={selection.clear}
-          >
-            <X />
-          </IconButton>
-        </TaskSelectionBar>
-      ) : null}
+      <BulkDeleteBar
+        selection={selection}
+        label={t('projects.selection.label')}
+        count={t('projects.selection.count', { count: selection.keys.length })}
+        onDelete={() => setDeleting(projects.filter((project) => selection.has(project.id)))}
+      />
       {deleting ? (
         <DeleteProjectsDialog
           projects={deleting}

@@ -5,6 +5,7 @@ import {
   type GmailDeliveryPayload,
   toGmailDelivery,
 } from '../infrastructure/gmail-event-normalizer.util';
+import type { GmailNewMail } from '../infrastructure/gmail-provider.port';
 import { GmailCallResolver } from './gmail-call.resolver';
 
 /** The most new messages one account's read takes; the rest wait for the next minute. */
@@ -17,6 +18,10 @@ export interface MailWatchRead {
   to: string;
   /** The new messages some trigger takes; null when none does. */
   delivery: GmailDeliveryPayload | null;
+  /** What arrived since `from`, for the tracked watches; null when the account started again from now. */
+  arrived: Pick<GmailNewMail, 'messageIds' | 'inboxIds'> | null;
+  /** Gmail no longer kept the history `from` pointed at: the read started again from now. */
+  historyReset: boolean;
 }
 
 /**
@@ -41,7 +46,10 @@ export class MailWatchResolver {
     return this.gmail.call(connection, async (provider, grant) => {
       const from = connection.historyId;
       const mail = from ? await provider.newMessages(grant, from, NEW_MAIL_PER_READ) : null;
-      if (!mail) return { from, to: await provider.currentHistoryId(grant), delivery: null };
+      if (!mail) {
+        const to = await provider.currentHistoryId(grant);
+        return { from, to, delivery: null, arrived: null, historyReset: from !== null };
+      }
       const queries = mail.messageIds.length > 0 ? filters.filter((f) => f !== null) : [];
       const matches = new Map(
         await Promise.all(
@@ -62,6 +70,8 @@ export class MailWatchResolver {
         from,
         to: mail.historyId,
         delivery: summaries.length > 0 ? toGmailDelivery(connection, summaries, taken) : null,
+        arrived: { messageIds: mail.messageIds, inboxIds: mail.inboxIds },
+        historyReset: false,
       };
     });
   }

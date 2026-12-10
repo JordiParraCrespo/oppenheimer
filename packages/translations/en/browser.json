@@ -232,6 +232,89 @@
         "fit": "Fit to the window",
         "zoomHint": "Scroll to zoom, drag to move around, double-click to zoom in or back out."
       }
+    },
+    "launch": {
+      "agent": {
+        "label": "Agent and model",
+        "search": "Search models…",
+        "empty": "No model matches “{{query}}”.",
+        "favourites": "Favourites",
+        "favouritesEmpty": "Star a model to keep it here.",
+        "moreModels": "More models",
+        "configure": "Choose agents",
+        "addFavourite": "Add {{model}} to favourites",
+        "removeFavourite": "Remove {{model}} from favourites"
+      },
+      "effort": {
+        "label": "Effort",
+        "none": "Off",
+        "minimal": "Minimal",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "xhigh": "Extra high",
+        "max": "Max",
+        "ultra": "Ultra",
+        "faster": "Faster",
+        "smarter": "Smarter",
+        "hint": "How long the agent may think before it answers. Higher effort costs more and takes longer."
+      },
+      "branch": {
+        "label": "Branch",
+        "placeholder": "Branch",
+        "search": "Search branches…",
+        "empty": "No branch matches.",
+        "failed": "Could not load the branches.",
+        "loading": "Loading branches…",
+        "default": "Default"
+      },
+      "permission": {
+        "label": "Permission level",
+        "ask": {
+          "label": "Ask for approval",
+          "description": "The agent asks before it runs anything."
+        },
+        "auto": {
+          "label": "Auto",
+          "description": "Edits and safe commands run; the rest still asks."
+        },
+        "full": {
+          "label": "Full access",
+          "description": "Nothing is asked. It can change this machine unattended."
+        }
+      },
+      "folder": {
+        "label": "Folder",
+        "placeholder": "Folder",
+        "input": "Folder path",
+        "inputPlaceholder": "~/path/to/folder",
+        "homeHint": "~ = {{home}}",
+        "loading": "Listing folders…",
+        "recent": "Recent on {{host}}",
+        "up": "Parent folder",
+        "crumbs": "Path",
+        "emptyMissing": "No folder at {{dir}} on {{host}}.",
+        "emptyFiltered": "No folder in {{dir}} has “{{fragment}}” in its name.",
+        "emptyNone": "No subfolders. Use this one, or go back up.",
+        "searchHeading": "Found under ~",
+        "searching": "Searching under ~…",
+        "searchTruncated": "Only the closest matches are shown. Type more of the name to narrow it.",
+        "searchFailed": "Could not search the folders on this host.",
+        "footMissing": "Pick an existing folder. Nothing is created.",
+        "footRepository": "Git repository on {{branch}}. Opened as it is, no new branch.",
+        "footFolder": "Opened as it is. Nothing is cloned.",
+        "use": "Use {{name}}",
+        "useNone": "Use folder",
+        "noHost": "Pick a host first, then one of its folders.",
+        "failed": "Could not list the folders on this host.",
+        "hostFallback": "the host"
+      }
+    },
+    "selection": {
+      "selectAll": "Select all",
+      "selectNone": "Select none",
+      "delete": "Delete selected",
+      "clear": "Clear selection"
     }
   },
   "validation": {
@@ -249,6 +332,7 @@
     "min": "Must be at least {{min}}",
     "max": "Must be at most {{max}}",
     "multipleOf": "Must be a multiple of {{step}}",
+    "endBeforeStart": "The end is before the start",
     "tooLong": "This is too long"
   },
   "errors": {
@@ -271,6 +355,7 @@
       "TOKEN_007": "That token is not scoped to this organization.",
       "TOKEN_008": "A token can only be scoped to organizations you belong to.",
       "TOKEN_009": "You have reached the maximum number of active API tokens.",
+      "TOKEN_010": "Verify your email address first: open the link we sent you, then try again.",
       "ROLE_001": "That role could not be found.",
       "ROLE_002": "A role with that name already exists.",
       "ROLE_003": "System roles cannot be deleted or renamed.",
@@ -328,7 +413,7 @@
       "GITHUB_001": "We could not find that GitHub installation.",
       "GITHUB_002": "GitHub is not configured on this server.",
       "GITHUB_003": "Another workspace has already connected that GitHub installation.",
-      "GITHUB_004": "GitHub does not show that installation for your account.",
+      "GITHUB_004": "Only the account an installation is on, or an owner of its organization, can connect it here, and GitHub must list it for you. If you are an owner, the GitHub App may be missing the Members: read permission.",
       "GITHUB_005": "That GitHub link has expired. Start the installation again.",
       "GITHUB_006": "Choose a workspace before connecting GitHub.",
       "GITHUB_007": "That GitHub webhook could not be verified.",
@@ -391,6 +476,8 @@
       "PROFILE_CLIENT_011": "That image is too large. Pick one under 2 MB.",
       "PROFILE_CLIENT_012": "We could not send the confirmation to that address.",
       "PROFILE_CLIENT_013": "We could not delete your account. Nothing was removed.",
+      "PROFILE_CLIENT_014": "We could not change Show sessions in the Claude app. It is as it was.",
+      "PROFILE_CLIENT_015": "We could not change the idle threshold. It is as it was.",
       "FLAG_001": "That feature flag does not exist.",
       "FLAG_002": "Those targeting rules are not valid for this flag.",
       "FLAG_003": "This feature is not available right now.",
@@ -410,6 +497,10 @@
       "HOSTS_008": "The host is not connected, so its runner cannot be updated now. It checks for updates itself when it reconnects.",
       "HOSTS_009": "Someone else changed this host while you were saving. Reload it and try again.",
       "HOSTS_010": "The desktop could not be opened just now. Try again in a moment.",
+      "ARTIFACTS_001": "That artifact is not here any more. Reload Artifacts.",
+      "ARTIFACTS_002": "This workspace keeps 200 artifacts. Delete one to make room.",
+      "ARTIFACTS_003": "This link doesn’t open anything. It may have been stopped or the page deleted.",
+      "ARTIFACTS_004": "This page changed since. Look at it again, then share.",
       "INBOX_002": "That Inbox item can’t be marked. Reload the Inbox and try again.",
       "INBOX_003": "A snooze has to end in the future. Pick a later time.",
       "INBOX_004": "That item has no mark any more. Reload the Inbox.",
@@ -432,6 +523,7 @@
       "AUTOMATIONS_013": "The routine is paused. Turn it back on from the Routines tab.",
       "AUTOMATIONS_014": "This routine has no webhook trigger. Ask the bot to add one first.",
       "AUTOMATIONS_015": "Webhook signing isn't set up on this deployment.",
+      "AUTOMATIONS_016": "The bot's Slack app can't read that channel. Check it's connected and invited to the channel.",
       "TASKS_001": "That task doesn't exist, or it was deleted.",
       "TASKS_002": "That milestone doesn't exist, or it was deleted.",
       "TASKS_004": "That project can't take tasks. It may have been archived.",
@@ -511,6 +603,9 @@
       "WHATSAPP_016": "That chat isn’t allowed on this number any more.",
       "WHATSAPP_017": "Your own chat with the number is always yours, and the number can’t talk to itself.",
       "WHATSAPP_018": "This number allows as many chats as it can. Remove one first.",
+      "WHATSAPP_019": "That chat hasn't answered the last messages. Wait until someone writes there.",
+      "WHATSAPP_020": "That person asked not to be written to. Wait until they write again.",
+      "WHATSAPP_021": "Your number moved to a new phone. Confirm it's still you in Settings → WhatsApp first.",
       "TELEGRAM_001": "That Telegram bot isn't connected any more.",
       "TELEGRAM_002": "Telegram belongs to a workspace. Open one and try again.",
       "TELEGRAM_003": "You've connected three Telegram bots, the most one person connects. Disconnect one to add another.",
@@ -521,6 +616,7 @@
       "TELEGRAM_008": "Telegram didn't take the message. Try again in a moment.",
       "TELEGRAM_009": "That Telegram bot has sent as many bot messages as it may for now. Try again later.",
       "TELEGRAM_010": "There's no such Telegram chat on that bot.",
+      "TELEGRAM_011": "That chat hasn't answered the last messages. Wait until someone writes there.",
       "SLACK_001": "That Slack app isn't connected any more.",
       "SLACK_002": "Slack belongs to a workspace. Open one and try again.",
       "SLACK_003": "This server can't keep a Slack token. Ask whoever runs it to set SLACK_TOKEN_KEY.",
@@ -613,11 +709,20 @@
       "SESSIONS_058": "That terminal is no longer open.",
       "SESSIONS_059": "The host refused to change the session's terminals.",
       "SESSIONS_060": "This host's runner can't start a second agent. Update the runner on the host.",
+      "SESSIONS_061": "The host is offline, so its settings can't be read or changed. Start the runner on it and try again.",
+      "SESSIONS_062": "This host's runner is too old to take its settings from here. Update the runner on the host.",
+      "SESSIONS_063": "The host didn't answer in time. Try again.",
+      "SESSIONS_064": "The host refused the settings.",
       "BOTS_044": "That message is no longer in this chat.",
       "BOTS_045": "Only your messages and the bot's words take a reaction.",
       "BOTS_046": "That form is no longer here.",
       "BOTS_047": "Some values do not fit the form.",
-      "BOTS_048": "That form was already sent, or the bot moved on."
+      "BOTS_048": "That form was already sent, or the bot moved on.",
+      "BOTS_049": "That provider already holds ten keys. Remove one before adding another.",
+      "BOTS_050": "That key is gone. Refresh to see the provider's keys.",
+      "BOTS_051": "That follow-up is gone. Refresh to see the bot's follow-ups.",
+      "BOTS_052": "Google Places is busy. Try again in a moment.",
+      "BOTS_053": "The weather service is busy. Try again in a moment."
     },
     "notFound": {
       "title": "That page does not exist",
@@ -634,7 +739,9 @@
         "SESS_002": "This host makes sessions with one repository.",
         "SESS_010": "The Codex environment picked isn’t on this ChatGPT account.",
         "SESS_019": "Not signed in to claude.ai. Run claude auth login on the host.",
-        "SESS_022": "Not signed in to ChatGPT. Run codex login on the host."
+        "SESS_022": "Not signed in to ChatGPT. Run codex login on the host.",
+        "SESS_024": "Antigravity couldn’t start the conversation in Google’s cloud. Run agy on the host to see why, then try again.",
+        "SESS_025": "Antigravity isn’t signed in to Google. Run agy on the host and sign in with a Google AI Pro or Ultra account."
       },
       "help": {
         "SESS_010": {
@@ -759,7 +866,13 @@
     },
     "showPassword": "Show password",
     "legal": "By continuing you agree to our <terms>Terms</terms> and <privacy>Privacy Policy</privacy>.",
-    "passwordsDoNotMatch": "Passwords do not match"
+    "passwordsDoNotMatch": "Passwords do not match",
+    "verifyEmail": {
+      "resend": "Resend verification email",
+      "sending": "Sending…",
+      "sent": "Sent to {{email}}. Open the link in it, then try again.",
+      "failed": "Could not send the email. Try again in a moment."
+    }
   },
   "projects": {
     "dialog": {
@@ -861,18 +974,15 @@
       },
       "otherModels": "Other models",
       "headlessOnly": "headless turns",
-      "measuredHeadless": "Measured on headless turns"
+      "measuredHeadless": "Measured on headless turns",
+      "openWork": "Open in Analytics"
     },
     "unassigned": "Unassigned",
     "selection": {
       "label": "Selected projects",
       "count_one": "{{count}} selected",
       "count_other": "{{count}} selected",
-      "selectOne": "Select {{name}}",
-      "selectAll": "Select all",
-      "selectNone": "Select none",
-      "delete": "Delete selected",
-      "clear": "Clear selection"
+      "selectOne": "Select {{name}}"
     },
     "deleteProjects": {
       "title_one": "Delete {{count}} project?",
@@ -923,6 +1033,7 @@
         "agent": {
           "label": "Start {{agent}}",
           "doing": "Launching in tmux…",
+          "doingCloud": "Starting in the cloud…",
           "done": "Ready",
           "shell": "Start shell"
         }
@@ -963,7 +1074,7 @@
         },
         "cloud": {
           "label": "Cloud",
-          "description": "Start the task in Claude Code’s or Codex’s cloud from this host · the engine says whose"
+          "description": "Start the task in Claude Code’s, Codex’s or Antigravity’s cloud from this host · the engine says whose"
         },
         "claudeCloud": {
           "label": "Claude Code",
@@ -976,6 +1087,14 @@
         "codexCloud": {
           "label": "Codex",
           "place": "Codex cloud",
+          "from": "From {{host}}",
+          "noHost": "Needs a host",
+          "startFrom": "Start from",
+          "cannot": "This runner can’t start it"
+        },
+        "antigravityCloud": {
+          "label": "Antigravity",
+          "place": "Antigravity cloud",
           "from": "From {{host}}",
           "noHost": "Needs a host",
           "startFrom": "Start from",
@@ -1022,79 +1141,8 @@
         "use": "Use {{id}}",
         "hint": "Paste an id from Codex Cloud settings"
       },
-      "branch": {
-        "label": "Branch",
-        "placeholder": "Branch",
-        "search": "Search branches…",
-        "empty": "No branch matches.",
-        "loading": "Loading branches…",
-        "default": "Default"
-      },
-      "folder": {
-        "label": "Folder",
-        "placeholder": "Folder",
-        "input": "Folder path",
-        "inputPlaceholder": "~/path/to/folder",
-        "homeHint": "~ = {{home}}",
-        "loading": "Listing folders…",
-        "recent": "Recent on {{host}}",
-        "up": "Parent folder",
-        "crumbs": "Path",
-        "emptyMissing": "No folder at {{dir}} on {{host}}.",
-        "emptyFiltered": "No folder in {{dir}} has “{{fragment}}” in its name.",
-        "emptyNone": "No subfolders. Use this one, or go back up.",
-        "searchHeading": "Found under ~",
-        "searching": "Searching under ~…",
-        "searchTruncated": "Only the closest matches are shown. Type more of the name to narrow it.",
-        "searchFailed": "Could not search the folders on this host.",
-        "footMissing": "Pick an existing folder. Nothing is created.",
-        "footRepository": "Git repository on {{branch}}. Opened as it is, no new branch.",
-        "footFolder": "Opened as it is. Nothing is cloned.",
-        "use": "Use {{name}}",
-        "useNone": "Use folder",
-        "noHost": "Pick a host first, then one of its folders.",
-        "failed": "Could not list the folders on this host."
-      },
       "agent": {
-        "label": "Agent and model",
-        "search": "Search models…",
-        "empty": "No model matches “{{query}}”.",
-        "favourites": "Favourites",
-        "favouritesEmpty": "Star a model to keep it here.",
-        "moreModels": "More models",
-        "configure": "Choose agents",
-        "addFavourite": "Add {{model}} to favourites",
-        "removeFavourite": "Remove {{model}} from favourites",
         "auto": "Auto"
-      },
-      "permission": {
-        "label": "Permission level",
-        "ask": {
-          "label": "Ask for approval",
-          "description": "The agent asks before it runs anything."
-        },
-        "auto": {
-          "label": "Approve for me",
-          "description": "Edits and safe commands run; the rest still asks."
-        },
-        "full": {
-          "label": "Full access",
-          "description": "Nothing is asked. It can change this machine unattended."
-        }
-      },
-      "effort": {
-        "label": "Effort",
-        "none": "Off",
-        "minimal": "Minimal",
-        "low": "Low",
-        "medium": "Medium",
-        "high": "High",
-        "xhigh": "Extra high",
-        "max": "Max",
-        "ultra": "Ultra",
-        "faster": "Faster",
-        "smarter": "Smarter",
-        "hint": "How long the agent may think before it answers. Higher effort costs more and takes longer."
       },
       "composer": {
         "placeholder": "Describe a task or ask a question",
@@ -1127,6 +1175,10 @@
         "remove": "Remove image",
         "unreadable": "That image could not be used. Try a JPEG, PNG or WebP.",
         "unsaved": "Your browser would not keep this background, so it will be gone after a reload."
+      },
+      "name": {
+        "label": "Session name",
+        "placeholder": "Name (optional)"
       }
     },
     "session": {
@@ -1217,7 +1269,6 @@
       "mute": "Mute notifications",
       "unmute": "Unmute notifications",
       "mutedLabel": "Notifications muted",
-      "notifyTitle": "Notifications & read",
       "hide": "Hide",
       "show": "Show",
       "hidden": "Hidden",
@@ -1228,7 +1279,7 @@
       "move": "Move to project…",
       "moveTitle": "Move to project",
       "moveCurrent": "Current",
-      "moveNone": "No other project holds this session's repository.",
+      "moveNone": "No other project has this repository",
       "delete": "Delete",
       "writeFailed": "That change did not land. Try again.",
       "loadFailed": "Could not load your sessions.",
@@ -1267,6 +1318,12 @@
       "delete": "Delete selected",
       "clear": "Clear selection"
     },
+    "group": {
+      "actions": "Actions for {{name}}",
+      "hideAll": "Hide all sessions",
+      "showAll": "Show all sessions",
+      "deleteAll": "Delete all sessions…"
+    },
     "deleteSessions": {
       "title_one": "Delete {{count}} session?",
       "title_other": "Delete {{count}} sessions?",
@@ -1298,6 +1355,8 @@
       "showAll": "Show all projects",
       "pinnedOnly": "Pinned only",
       "showHidden": "Show hidden sessions",
+      "unattended": "Idle reminder",
+      "unattendedAfter": "{{count}} min",
       "newProject": "New project…",
       "allStatuses": "All statuses",
       "statuses": {
@@ -1314,24 +1373,20 @@
     },
     "share": {
       "title": "Share session",
-      "managing": "Sharing",
       "on": "on {{host}}",
       "thisHost": "this host",
       "loadFailed": "Could not load how this session is shared.",
-      "who": "Who",
       "audiences": {
-        "people": "Specific people",
+        "people": "Only people invited",
         "link": "Anyone with the link"
       },
-      "peoplePlaceholder": "Name or email",
+      "peoplePlaceholder": "Add people by email",
       "peopleLabel": "People to share with",
       "invite": "Invite {{email}}",
       "inviteHint": "Outside this workspace · they sign in to open it",
       "inviteEmpty": "Type a full email address to invite someone outside the workspace.",
       "outside": "outside workspace",
       "removePerson": "Remove {{name}}",
-      "peopleRequired": "Add at least one person.",
-      "linkHint": "Anyone who opens the link and signs in can watch. Link access is always view only.",
       "permission": "Permission",
       "access": {
         "read": {
@@ -1343,36 +1398,27 @@
           "hint": "Send prompts and commands. They run as you."
         }
       },
-      "writeLocked": "Write access needs named people. Switch to “Specific people” to grant it.",
-      "writeWarningTitle": "{{who}} will act as you on {{host}}",
+      "writeLocked": "A link only watches. Invite people to let them write.",
+      "writeWarningTitle": "{{who}} will act as you on {{host}}.",
       "writeWarningCount_one": "{{count}} person",
       "writeWarningCount_other": "{{count}} people",
       "writeWarningBody": "Everything they send runs with your credentials and your GitHub token. They can push, delete files and spend your quota.",
-      "writeAck": "I understand they act as me on this host",
-      "ackRequired": "Confirm you understand before giving write access.",
-      "duration": "For how long",
+      "writeAck": "I understand",
       "lifetimes": {
         "1h": "1 hour",
         "8h": "8 hours",
         "24h": "24 hours",
         "7d": "7 days",
-        "never": "Never expires"
+        "never": "Never"
       },
-      "endsRead": "Ends {{date}}. You can stop sharing any time.",
-      "endsWrite": "Ends {{date}}. Write access lasts 24 hours at most.",
-      "neverHint": "Does not expire. Access stays until you stop sharing.",
       "submit": {
-        "people": "Share",
         "link": "Create link",
         "write": "Give write access"
       },
       "submitting": "Sharing…",
       "failed": "The session could not be shared.",
-      "link": "Link",
       "copyLink": "Copy link",
       "copied": "Copied",
-      "linkHintLink": "Anyone who signs in can watch. Never shows write controls.",
-      "linkHintPeople": "Only the people below can open it. Others see “You don’t have access”.",
       "whoHasAccess": "Who has access",
       "you": "{{email}} · you",
       "roles": {
@@ -1383,15 +1429,9 @@
       "anyoneRow": "Anyone with the link",
       "anyoneRowHint": "Must sign in to open",
       "removeAccess": "Remove access",
-      "expired": "ended",
-      "never": "never",
+      "expired": "Ended",
       "stop": "Stop sharing",
       "stopping": "Stopping…",
-      "addPeople": "Add people",
-      "addTitle": "Add people",
-      "addSubmit": "Add",
-      "addHint": "They get the same access as the people already on it: {{role}}, until the share ends.",
-      "done": "Done",
       "updateFailed": "That change did not land. Try again.",
       "status": {
         "share": "Share",
@@ -1399,15 +1439,38 @@
         "write": "Shared · can write",
         "link": "link"
       },
-      "statusTitle": "Share this session"
+      "statusTitle": "Share this session",
+      "inviteSubmit": "Invite",
+      "inviting": "Inviting…",
+      "inviteNarrows": "Inviting someone limits the link to the people you invite.",
+      "live": "Shared",
+      "generalAccess": "General access",
+      "audiencesShort": {
+        "people": "Invited only",
+        "link": "Anyone with link"
+      },
+      "audienceHints": {
+        "people": "Only the people you invite can open it",
+        "peopleFromLink": "Invite someone above to limit the link to them",
+        "link": "Anyone with the link can watch"
+      },
+      "expires": "Expires",
+      "expiresRead": "You can stop sharing any time",
+      "expiresWrite": "Write access lasts a day at most",
+      "writeWarningAnyone": "Whoever you invite will act as you on {{host}}.",
+      "notShared": "Only you can see this session.",
+      "accessHints": {
+        "read": "Watches live, can’t type",
+        "write": "Types into it as you"
+      }
     },
     "shared": {
+      "historyFailed": "Couldn't load the terminal's history.",
       "viewOnly": "View only",
       "canWrite": "Can edit",
       "endsIn": "Ends in {{time}}",
       "leave": "Leave",
       "sharedBy": "Shared by {{name}}",
-      "viewOnlyBy": "View only · shared by {{name}}",
       "state": {
         "live": "Running",
         "stopped": "Stopped"
@@ -1442,7 +1505,8 @@
       "stopped": {
         "title": "This session is stopped",
         "body": "Its terminal isn’t running. Whoever shared it can restart it, and this page will open it again."
-      }
+      },
+      "home": "Oppenheimer home"
     },
     "screen": {
       "loadFailed": "Couldn’t refresh this session."
@@ -1778,6 +1842,12 @@
         "statusSource": "This status comes from the host that started it, which asks Codex about its tasks once a minute while it’s online.",
         "open": "Open in ChatGPT",
         "teleport": "To bring its changes into a terminal, run this in a checkout of the repository:"
+      },
+      "antigravity": {
+        "eyebrow": "Antigravity cloud",
+        "statusSource": "Runs in Google’s Remote Agents. This status only shows whether it started.",
+        "open": "Open Antigravity",
+        "teleport": "To follow it in a terminal, run this on the host that started it:"
       }
     },
     "cloudChat": {
@@ -1834,7 +1904,27 @@
     "tabs": {
       "label": "Open sessions",
       "new": "New session",
-      "close": "Close {{name}}"
+      "close": "Close {{name}}",
+      "menu": {
+        "close": "Close tab",
+        "closeOthers": "Close other tabs",
+        "closeLeft": "Close tabs to the left",
+        "closeRight": "Close tabs to the right",
+        "closeAll": "Close all tabs"
+      }
+    },
+    "agentMissing": {
+      "title": "{{agent}} isn't installed on {{host}}",
+      "description": "Your session is ready and waiting. Install {{agent}} on the host and it starts here on its own, with your settings and first task.",
+      "descriptionManual": "Your session is ready and waiting. Install {{agent}} on the host the way its own docs say, and it starts here on its own, with your settings and first task.",
+      "install": "Install {{agent}}",
+      "openTerminal": "Open terminal",
+      "lead": "Or run this in any terminal on the host:",
+      "copy": "Copy command",
+      "copied": "Copied",
+      "waiting": "Waiting for {{agent}}. It starts here once it's installed.",
+      "installing": "Installing in the terminal beside this one. {{agent}} starts here when it's done.",
+      "openFailed": "The terminal to install in didn't open"
     }
   },
   "bots": {
@@ -2040,13 +2130,17 @@
       "noModel": "No model matches “{{query}}”.",
       "permission": {
         "label": "Approval level",
+        "ask": {
+          "label": "Ask for approval",
+          "description": "Asks you before anything that reaches outside Oppenheimer."
+        },
         "auto": {
-          "label": "Approve for me",
-          "description": "Edits files and runs commands without asking."
+          "label": "Auto",
+          "description": "A reviewer lets what you asked for run; anything risky still asks."
         },
         "full": {
           "label": "Full access",
-          "description": "Everything, unattended, on the bot’s home host."
+          "description": "Never asks. Everything runs, unattended."
         }
       },
       "saveFailed": "Could not change the bot.",
@@ -2192,11 +2286,12 @@
         "bot_provider_missing": "the bot’s model provider has no key or sign-in",
         "owner_lost_access": "its owner can no longer run it",
         "unattended": "you were away; it starts again now that you are back",
+        "slack_access_lost": "its Slack app can no longer read a channel it watches",
         "unknown": "something went wrong"
       },
       "openSession": "Open session",
-      "hideToolCalls": "Hide tool calls, routine runs and task updates",
-      "showToolCalls": "Show tool calls, routine runs and task updates",
+      "hideToolCalls": "Hide the bot’s work: tool calls, routine runs, model and time",
+      "showToolCalls": "Show the bot’s work: tool calls, routine runs, model and time",
       "goal": {
         "title": "Goal: {{objective}}",
         "progress": "{{step}} of {{limit}} continuations",
@@ -2250,6 +2345,11 @@
           "schedule": "Save a routine that runs on a schedule. /schedule alone opens the routines."
         }
       },
+      "mention": {
+        "label": "Bots",
+        "menu": "Bots you can mention",
+        "pick": "Mention {{name}}"
+      },
       "usage": {
         "title": "Usage",
         "copy": "Copy usage",
@@ -2273,6 +2373,8 @@
           "summary_other": "{{count}} summaries",
           "ruleReview_one": "{{count}} rule review",
           "ruleReview_other": "{{count}} rule reviews",
+          "autoReview_one": "{{count}} auto review",
+          "autoReview_other": "{{count}} auto reviews",
           "dream_one": "{{count}} memory tidy",
           "dream_other": "{{count}} memory tidies",
           "suggestion_one": "{{count}} suggested reply",
@@ -2281,7 +2383,55 @@
         "empty": "Nothing spent in this chat yet.",
         "loadFailed": "Could not load the usage. Try again."
       },
-      "botReacted": "The bot reacted {{emoji}}"
+      "botReacted": "The bot reacted {{emoji}}",
+      "panel": {
+        "show": "Show activity",
+        "hide": "Hide activity",
+        "label": "Activity",
+        "now": "Now",
+        "working": "Working on an update",
+        "waiting_one": "{{count}} update, after you're done",
+        "waiting_other": "{{count}} updates, after you're done",
+        "activity": "Activity · last day",
+        "nothingToday": "Nothing in the last day",
+        "merged_one": "{{count}} pull request merged",
+        "merged_other": "{{count}} pull requests merged",
+        "pullRequests_one": "{{count}} pull request update",
+        "pullRequests_other": "{{count}} pull request updates",
+        "sessionsDone_one": "{{count}} session done",
+        "sessionsDone_other": "{{count}} sessions done",
+        "sessionsNeedInput_one": "{{count}} session needs input",
+        "sessionsNeedInput_other": "{{count}} sessions need input",
+        "checkBacks_one": "{{count}} check-back",
+        "checkBacks_other": "{{count}} check-backs",
+        "routineRuns_one": "{{count}} routine run",
+        "routineRuns_other": "{{count}} routine runs",
+        "other_one": "{{count}} other update",
+        "other_other": "{{count}} other updates",
+        "watching": "Watching",
+        "routines": "Routines",
+        "paused": "Paused",
+        "feed": {
+          "title": "Activity",
+          "close": "Close activity",
+          "empty": "Nothing has reached the bot yet.",
+          "olderNote": "Older activity shows as you scroll the chat up.",
+          "outcome": {
+            "waiting": "After you're done",
+            "working": "Working on it",
+            "told": "Told you",
+            "quiet": "Nothing new",
+            "failed": "Failed",
+            "stopped": "Stopped",
+            "noted": "Done"
+          },
+          "routine": "Routine “{{name}}” ran",
+          "task": "Task “{{title}}” changed",
+          "loop": "Loop run {{run}}",
+          "goal": "Goal: continuation {{step}}"
+        },
+        "loadFailed": "Could not load what the bot watches and when its routines run."
+      }
     },
     "settings": {
       "back": "Back to the chat",
@@ -2300,7 +2450,6 @@
       },
       "profile": {
         "title": "Profile",
-        "subtitle": "Who the bot is and where it sits in the sidebar.",
         "name": "Name",
         "description": "Description",
         "descriptionPlaceholder": "What it does, in a line",
@@ -2369,11 +2518,19 @@
         "failed": "Could not save the bot.",
         "showsIn": "Shows in",
         "showsInHint": "Sidebars that list it, beside Employees",
-        "showsInFailed": "Could not save where the bot shows."
+        "showsInFailed": "Could not save where the bot shows.",
+        "keepsakes": {
+          "soul": "Soul",
+          "memory": "Memory",
+          "soulCaption": "Who it is",
+          "memoryCaption_one": "{{count}} fact",
+          "memoryCaption_other": "{{count}} facts",
+          "blank": "Nothing yet",
+          "loadFailed": "Could not load the soul and memory."
+        }
       },
       "instructions": {
         "title": "Instructions",
-        "subtitle": "The two files the bot reads before every message.",
         "file": "File",
         "soulHint": "Personality and tone",
         "instructionsHint": "Rules it follows on every task",
@@ -2402,7 +2559,6 @@
       },
       "memory": {
         "title": "Memory",
-        "subtitle": "What the bot remembers between chats.",
         "learn": "Learn automatically",
         "learnHint": "Save facts it picks up in chat without asking",
         "learnFailed": "Could not change how the bot learns.",
@@ -2459,7 +2615,6 @@
       },
       "skills": {
         "title": "Skills",
-        "subtitle": "Saved ways of doing a task. Run one by typing / and its name in the chat; the bot uses one on its own when a request fits.",
         "count_one": "Skills · {{count}}",
         "count_other": "Skills · {{count}}",
         "empty": "No skills yet. Add one, or ask the bot to save how it did something as a skill.",
@@ -2504,13 +2659,13 @@
       },
       "routines": {
         "title": "Routines",
-        "subtitle": "Work the bot does on a schedule or when something happens.",
         "empty": "Routines are tasks this bot runs on a schedule or when something happens. Ask it in chat to set one up.",
         "askInChat": "Ask in chat",
         "schedule": "Schedule · {{when}}",
         "github": "GitHub · {{when}}",
         "gmail": "Gmail · {{when}}",
         "webhook": "Webhook · {{when}}",
+        "slack": "Slack · {{when}}",
         "last": "Last",
         "next": "Next",
         "more": "Show more",
@@ -2568,11 +2723,41 @@
           "signHow": "Send x-oppenheimer-signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of “<t>.<body>” with this secret>. Requests more than five minutes old are refused.",
           "done": "Done",
           "failed": "Could not make the URL."
+        },
+        "recent": "Recent runs",
+        "outcome": {
+          "queued": "Queued",
+          "running": "Running",
+          "quiet": "Ran, nothing to tell you",
+          "replied": "Ran and wrote in the chat",
+          "notified": "Ran and sent you an Inbox notice",
+          "completed": "Ran",
+          "failed": "Failed",
+          "cancelled": "Stopped",
+          "expired": "Expired before it could run"
+        },
+        "notice": {
+          "sent": "Inbox notice sent",
+          "failed": "Inbox notice not delivered"
+        },
+        "health": {
+          "gmail": "Gmail",
+          "account": "Gmail · {{account}}",
+          "ok": "Checked {{when}}",
+          "unchecked": "Not checked yet",
+          "disconnected": "Disconnected: reconnect it in Settings → Mail. No mail is being checked.",
+          "failing": {
+            "disconnected": "Could not be read since {{when}}: reconnect it in Settings → Mail.",
+            "rate_limited": "Gmail's limit was reached at {{when}}; new mail waits for the next check.",
+            "unavailable": "Could not be read since {{when}}; it is tried again every minute."
+          },
+          "historyReset": "Checked {{when}}. Gmail dropped its history at {{reset}}, so mail from before then was not checked.",
+          "missing": "This Gmail account is no longer connected. Ask the bot in chat to watch another.",
+          "loadFailed": "Could not read how this routine's Gmail account is doing."
         }
       },
       "homeHost": {
         "title": "Home host",
-        "subtitle": "Your bot always runs in Oppenheimer. When it starts a coding session and you haven't named a machine, the session runs here.",
         "machines": "Machines",
         "none": "No home host",
         "noneHint": "The bot asks which machine to use each time it starts a session.",
@@ -2590,7 +2775,6 @@
       },
       "permissions": {
         "title": "Permissions",
-        "subtitle": "What the bot does on its own, and what it asks you first.",
         "loadFailed": "Could not load the bot’s permissions.",
         "saveFailed": "Could not change the permission.",
         "tools": "Tools",
@@ -2620,8 +2804,9 @@
           "changed_other": "{{count}} set by you"
         },
         "preset": {
-          "auto": "Tools you leave on their default follow Approve for me: anything that reaches outside Oppenheimer asks first.",
-          "full": "Tools you leave on their default follow Full access: they run without asking."
+          "ask": "Tools you leave on their default follow Ask for approval: anything that reaches outside Oppenheimer asks first.",
+          "auto": "Tools you leave on their default follow Auto: anything that reaches outside Oppenheimer goes to a reviewer first, which lets what you asked for run and leaves the rest to you. A tool you set to Ask always asks.",
+          "full": "Tools you leave on their default follow Full access: they run without asking, the ones that always ask included. Sending mail, and what you set to Ask or a rule asks for, still wait for your yes."
         },
         "decisions": {
           "allow": "Allow",
@@ -2665,8 +2850,16 @@
         }
       },
       "gateways": {
+        "urgent": {
+          "label": "Urgent notices",
+          "hint": "Where a notice it marks urgent also goes, beside your Inbox: your own chat with it there. Only a channel where it answers you sends anything.",
+          "inbox": "Inbox only",
+          "telegram": "Telegram",
+          "whatsapp": "WhatsApp",
+          "slack": "Slack",
+          "failed": "Could not save where urgent notices go."
+        },
         "title": "Gateways",
-        "subtitle": "Where people reach this bot: the WhatsApp chats it answers, the Telegram bots it answers on, and its own Slack app.",
         "whatsappFailed": "Couldn’t load your WhatsApp numbers.",
         "telegramFailed": "Couldn’t load your Telegram bots.",
         "chatsFailed": "Couldn’t load this number’s chats.",
@@ -2774,6 +2967,7 @@
       "manage": "Bots in {{section}}",
       "checkedHint": "Checked bots show in {{section}}.",
       "manageAll": "Manage in {{employees}}",
+      "addBot": "Add {{name}} to {{section}}",
       "hide": "Hide from {{section}}",
       "faceWaiting": "{{name}}, needs you",
       "faceUnread": "{{name}}, unread",
@@ -2852,7 +3046,8 @@
       "not_launchable": "Skipped: the session could not start",
       "agent_unavailable": "Skipped: the agent is not on the host",
       "unattended": "Skipped: its bot’s owner is away",
-      "idle": "Skipped: nothing new since the last heartbeat"
+      "idle": "Skipped: nothing new since the last heartbeat",
+      "slack_access": "Skipped: its bot’s Slack app can no longer read that channel"
     },
     "pausedReason": {
       "user": "Paused. Triggers are ignored until you resume it; Run now still works.",
@@ -2860,7 +3055,8 @@
       "host_unpaired": "Paused because its host was removed. Pick another host in Edit to resume it.",
       "owner_lost_access": "Paused because its owner can no longer run it.",
       "bot_provider_missing": "Paused because its bot’s model provider has no key or sign-in. Add one, then resume it.",
-      "cloud_key_missing": "Paused because its owner has no key for its cloud provider, or the provider refused it. Connect it in Settings → Cloud agents, then resume it."
+      "cloud_key_missing": "Paused because its owner has no key for its cloud provider, or the provider refused it. Connect it in Settings → Cloud agents, then resume it.",
+      "slack_access_lost": "Paused because its bot’s Slack app can no longer read a channel it watches: the app was disconnected, uninstalled or refused, or removed from the channel, or the channel was archived. Fix it on the bot’s Gateways page or invite the app back, then resume it."
     },
     "frequency": {
       "once": {
@@ -2957,6 +3153,8 @@
       "mail": "New mail matching “{{query}}”",
       "anyMail": "Any new mail",
       "webhook": "Something posted to its URL",
+      "slack_one": "New Slack message in {{count}} channel",
+      "slack_other": "New Slack messages in {{count}} channels",
       "more": "{{summary}} +{{count}}",
       "manual": "Manual only",
       "monFri": "Mon–Fri",
@@ -3089,6 +3287,7 @@
       "targeting": "targeting",
       "labeled": "labeled",
       "matching": "matching",
+      "from": "from",
       "anyBranch": "any branch",
       "anyLabel": "any label",
       "branchPlaceholder": "Branch name",
@@ -3451,19 +3650,9 @@
       "comments_many": "{{count}} comments"
     },
     "analytics": {
-      "title": "Your review {{range}}",
-      "ranges": {
-        "week": "Week",
-        "month": "Month",
-        "quarter": "Quarter"
-      },
-      "rangeWord": {
-        "week": "week",
-        "month": "month",
-        "quarter": "quarter"
-      },
-      "compared": "compared with the {{days}} days before · watched repositories",
-      "rangeLabel": "Range",
+      "compared_one": "compared with the day before · watched repositories",
+      "compared_other": "compared with the {{count}} days before · watched repositories",
+      "compared_many": "compared with the {{count}} days before · watched repositories",
       "created": "PRs created",
       "merged": "PRs merged",
       "from": "from {{value}}",
@@ -3475,7 +3664,12 @@
       "waitForReview": "Median wait for review",
       "timeToMerge": "Median time to merge",
       "waitTitle": "Median wait for review",
-      "vsPrevious": "vs the {{range}} before",
+      "vsPrevious": {
+        "today": "vs the day before",
+        "week": "vs the 7 days before",
+        "month": "vs the 30 days before",
+        "quarter": "vs the 90 days before"
+      },
       "agents": "Agent sessions",
       "people": "People",
       "laneMix": "Lane mix",
@@ -3486,9 +3680,79 @@
       "nothingWaits": "Nothing holds an open pull request right now.",
       "loadFailed": "Could not load analytics.",
       "none": "—",
-      "capped": "Counted from the most recently closed pull requests: more closed this {{range}} than one read takes.",
+      "capped": {
+        "today": "Counted from the most recently closed pull requests: more closed today than one read takes.",
+        "week": "Counted from the most recently closed pull requests: more closed in these 7 days than one read takes.",
+        "month": "Counted from the most recently closed pull requests: more closed in these 30 days than one read takes.",
+        "quarter": "Counted from the most recently closed pull requests: more closed in these 90 days than one read takes."
+      },
       "weekOf": "Week of {{date}}",
-      "hoverWeek": "Hover a week"
+      "hoverWeek": "Hover a week",
+      "ci": {
+        "title": "CI failures diagnosed",
+        "meta": "Looked into by you or a bot, not every red run",
+        "diagnosed": "Failures diagnosed",
+        "checks_one": "on {{count}} check",
+        "checks_other": "across {{count}} checks",
+        "checks_many": "across {{count}} checks",
+        "noneDiagnosed": "None in this period",
+        "flaky": "Diagnosed as flaky",
+        "flakyOf": "{{flaky}} of {{diagnosed}} diagnosed",
+        "flakyUnmeasured": "Nothing diagnosed to measure",
+        "byCheck": "By check",
+        "checkFlaky_one": "{{count}} flaky",
+        "checkFlaky_other": "{{count}} flaky",
+        "checkFlaky_many": "{{count}} flaky",
+        "moreChecks_one": "And {{count}} more check",
+        "moreChecks_other": "And {{count}} more checks",
+        "moreChecks_many": "And {{count}} more checks",
+        "relations": "Cause",
+        "relationsWord": "Diagnosed",
+        "relation": {
+          "this_change": "The change itself",
+          "unrelated": "Unrelated to the change",
+          "unclear": "Unclear"
+        },
+        "flake": {
+          "flake": "Flaky",
+          "real": "Real failure",
+          "unsure": "Not sure if flaky"
+        },
+        "latest": "Latest diagnoses",
+        "empty": "No failing check was diagnosed in this period. A diagnosis is kept when you or a bot looks into why a check failed on a pull request."
+      },
+      "funnel": {
+        "title": "Pull requests your sessions followed",
+        "meta": "Asked to follow by an agent",
+        "followed": "Followed by sessions",
+        "followedOutcome": "{{merged}} merged · {{closed}} closed unmerged",
+        "noneFollowed": "No session followed one in this period",
+        "merged": "Merged",
+        "mergedOf": "of {{count}} followed",
+        "mergedAtLeast": "at least, of {{count}} followed",
+        "mergedUnmeasured": "Nothing followed to measure",
+        "notClosed_one": "{{count}} is still open or was not among the closed pull requests read.",
+        "notClosed_other": "{{count}} are still open or were not among the closed pull requests read.",
+        "notClosed_many": "{{count}} are still open or were not among the closed pull requests read."
+      },
+      "reviews": {
+        "title": "Review sessions",
+        "meta": "From start to the session's first stop",
+        "started": "Reviewed in a session",
+        "stillOpen_one": "{{count}} still open",
+        "stillOpen_other": "{{count}} still open",
+        "stillOpen_many": "{{count}} still open",
+        "allStopped": "All stopped or closed",
+        "noneStarted": "None started in this period",
+        "median": "Median review time",
+        "p75": "p75 {{hours}}",
+        "noneStopped": "No review has stopped yet",
+        "noneToMeasure": "Nothing reviewed to measure",
+        "latest": "Latest review sessions",
+        "open": "Still open",
+        "capped": "Counted from the {{count}} newest review sessions.",
+        "empty": "No pull request was reviewed in a session in this period. Start one from a pull request's Chat tab."
+      }
     },
     "reviewSession": {
       "start": "Start review session",
@@ -3536,14 +3800,14 @@
     }
   },
   "tasks": {
-    "backToTask": "Back to task",
     "nav": {
       "label": "Plan",
       "tasks": "Tasks",
       "calendar": "Calendar",
       "milestones": "Milestones",
       "projects": "Projects",
-      "todo": "TODO"
+      "todo": "TODO",
+      "artifacts": "Artifacts"
     },
     "sidebar": {
       "unassigned": "Unassigned"
@@ -3604,7 +3868,7 @@
       "label": "Milestones",
       "title": "Milestones",
       "new": "New milestone",
-      "empty": "Milestones split a project into stages with a target date. Progress is the share of their tasks that are done.",
+      "empty": "Milestones split a project into stages that run from a start to an end date. Progress is the share of their tasks that are done.",
       "noTarget": "No target",
       "progress": "{{done}} / {{total}} tasks",
       "edit": "Edit {{name}}",
@@ -3622,7 +3886,8 @@
       "editTitle": "Edit milestone",
       "name": "Milestone",
       "namePlaceholder": "What are you aiming for?",
-      "target": "Target",
+      "start": "Start",
+      "target": "End",
       "add": "Add milestone",
       "delete": "Delete milestone",
       "deleteTitle": "Delete “{{name}}”?",
@@ -3645,6 +3910,11 @@
       "milestone": "Milestone",
       "none": "None",
       "due": "Due",
+      "workedBy": "Worked by",
+      "openChat": "Open chat",
+      "openChatWith": "Open chat with {{name}}",
+      "workedByFailed": "Couldn’t load who is working on this task.",
+      "startedBy": "Started by {{name}}",
       "sessions": "Sessions",
       "startSession": "Start session",
       "linkExisting": "Link existing",
@@ -3677,8 +3947,8 @@
       "prompt": "Prompt",
       "repository": "Repository",
       "repositoryPlaceholder": "Pick a repository",
-      "noRepository": "No repository",
-      "noRepositoryDesc": "Opens in the host’s home folder",
+      "noRepository": "Folder on host",
+      "noRepositoryDesc": "Open an existing directory as it is · nothing is cloned",
       "repositorySearch": "Search repositories",
       "noRepositories": "No repositories. Give the GitHub app access to one.",
       "repositoriesLoading": "Loading the workspace’s repositories…",
@@ -3700,13 +3970,8 @@
       "cloudAccountUnknown": "{{host}} hasn’t said which claude.ai account its Claude Code is signed in to.",
       "accountUnknown": "Account not reported yet",
       "cannotStartCloud": "This runner can’t start it",
-      "host": "Host",
       "hostPlaceholder": "Pick a host",
-      "hostSearch": "Search hosts",
       "noHosts": "No hosts yet. Add one in Settings → Hosts.",
-      "agent": "Agent and model",
-      "agentSearch": "Search models",
-      "agentEmpty": "No model matches “{{query}}”.",
       "offlineShort": "Offline",
       "offline": "{{host}} is offline. The session waits as Queued and starts when its runner reconnects.",
       "offlineSince": "{{host}} has been offline since {{when}}. The session waits as Queued and starts when its runner reconnects.",
@@ -3763,7 +4028,6 @@
         "searchStatuses": "Search statuses"
       },
       "reorder": "Reorder {{title}}",
-      "withAgents": "With agents",
       "mark": {
         "waiting": "waiting on you",
         "failed": "failed",
@@ -3855,7 +4119,9 @@
       "eventsFailed": "Couldn’t load your events.",
       "googleFailed": "Couldn’t read Google Calendar.",
       "moveFailed": "Couldn’t move that to another day.",
-      "allDay": "All day"
+      "allDay": "All day",
+      "tasksFailed": "Couldn’t load your tasks.",
+      "runsFailed": "Couldn’t load your automation runs."
     },
     "event": {
       "newTitle": "New event",
@@ -3911,6 +4177,15 @@
       "readOnly": "Read-only here: change it in Google Calendar.",
       "join": "Join meeting",
       "open": "Open in Google Calendar"
+    },
+    "rail": {
+      "label": "Coming up",
+      "upNext": "Up next",
+      "nothing": "Nothing in the next two weeks.",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month"
     }
   },
   "hosts": {
@@ -4038,6 +4313,39 @@
       "pageTitle": "Desktop",
       "pageLead": "{{name}}’s own screen, live. You watch until you take control; then your clicks and keys reach it, the same screen its agents work on.",
       "back": "Hosts"
+    },
+    "preferences": {
+      "menu": "Settings…",
+      "title": "Settings for {{name}}",
+      "description": "Changes are saved on the host and apply when its runner restarts. Sessions keep running.",
+      "loadFailed": "Couldn’t read the host’s settings.",
+      "saveFailed": "Couldn’t change the host’s settings.",
+      "restarting": "The runner is restarting to apply it.",
+      "pinned": "Set on the host by {{variable}}",
+      "groups": {
+        "sessions": "Sessions",
+        "runner": "Runner",
+        "bots": "Bots"
+      },
+      "values": {
+        "never": "Never",
+        "full": "Full size",
+        "stable": "Stable",
+        "beta": "Beta",
+        "minutes": "{{count}} min",
+        "hours_one": "{{count}} hour",
+        "hours_other": "{{count}} hours",
+        "pixels": "{{count}} px",
+        "withDefault": "{{value}} (default)"
+      },
+      "idleStop": "Stop idle sessions after",
+      "agentUpdates": "Keep coding agents up to date",
+      "releaseChannel": "Release channel",
+      "deviceScreenWidth": "Device screen width",
+      "whatsapp": "WhatsApp",
+      "telegram": "Telegram",
+      "search": "Search",
+      "noMatch": "Nothing matches “{{query}}”."
     }
   },
   "inbox": {
@@ -4079,8 +4387,6 @@
       "any": "Any",
       "showDone": "Show done",
       "showPulls": "Show pull requests",
-      "alerts": "Notify me in this browser",
-      "alertsBlocked": "Notifications are blocked in this browser",
       "clear": "Clear filters",
       "remove": "Clear filter",
       "typeChip": "Type: {{value}}",
@@ -4193,6 +4499,19 @@
       "cleared_one": "You cleared {{count}} item on this visit.",
       "cleared_other": "You cleared {{count}} items on this visit."
     },
+    "unattended": {
+      "short": "{{name}} is waiting to move forward",
+      "title_one": "{{name}} has sat idle for over {{count}} minute",
+      "title_other": "{{name}} has sat idle for over {{count}} minutes",
+      "body_one": "Its turn ended over {{count}} minute ago and it has waited at its prompt since. Reply here to see what it did and give it the next step, or open the session.",
+      "body_other": "Its turn ended over {{count}} minutes ago and it has waited at its prompt since. Reply here to see what it did and give it the next step, or open the session.",
+      "reply": "Reply here",
+      "hideReply": "Hide reply",
+      "mute": "Mute session",
+      "muteFailed": "“{{name}}” was not muted. Mute it again from its card or its menu in the sidebar.",
+      "unmuteFailed": "“{{name}}” is still muted. Unmute it from its menu in the sidebar.",
+      "chat": "{{name}}, live"
+    },
     "notice": {
       "title": "{{name}} has news for you"
     },
@@ -4235,13 +4554,716 @@
       "label": "Move through the Inbox",
       "previous": "Previous",
       "next": "Next",
-      "done": "Done"
+      "done": "Done",
+      "stillWaiting": {
+        "session": "Done hides this card only. The agent keeps waiting on your answer in its session.",
+        "approval": "Done hides this card only. The bot keeps waiting on your decision in its chat."
+      }
+    }
+  },
+  "artifacts": {
+    "title": "Artifacts",
+    "list": {
+      "emptyTitle": "No artifacts yet",
+      "empty": "Ask a bot for a report or a page to keep, and it shows up here.",
+      "failed": "Could not load Artifacts.",
+      "byBot": "{{bot}}",
+      "deletedBot": "A deleted bot",
+      "html": "Page",
+      "markdown": "Document",
+      "shared": "Shared",
+      "deleteOne": "Delete “{{title}}”"
     },
-    "alert": {
-      "doneTitle": "{{name}} finished its turn",
-      "doneBody": "Open the session to see what it did.",
-      "staleTitle": "{{name}} has waited 30 minutes",
-      "staleBody": "It still needs you. Open the session to pick it up."
+    "page": {
+      "back": "Artifacts",
+      "failed": "Could not load this page.",
+      "notFoundTitle": "This page is gone",
+      "notFound": "It was deleted, or it was never in this workspace.",
+      "updated": "Updated {{when}}",
+      "updatedNow": "Updated just now",
+      "delete": "Delete",
+      "deleteTitle": "Delete “{{title}}”?",
+      "deleteBody": "The page is removed from Artifacts. It cannot be brought back; the bot can publish it again.",
+      "deleteConfirm": "Delete page",
+      "deleting": "Deleting…",
+      "sandboxNote": "Built by a bot. It runs sandboxed, with no access to your account or the network.",
+      "share": "Share",
+      "sharedSince": "Shared {{when}}",
+      "download": "Download",
+      "more": "More"
+    },
+    "shared": {
+      "home": "Oppenheimer",
+      "byline": "Shared from Oppenheimer · built by a bot",
+      "notFoundTitle": "This link doesn’t open anything",
+      "notFound": "It may have been stopped, or the page deleted.",
+      "updated": "Updated {{when}}"
+    },
+    "share": {
+      "peopleWithAccess": "People with access",
+      "owner": "Owner",
+      "generalAccess": "General access",
+      "generalAccessIs": "General access: {{value}}",
+      "access": {
+        "private": {
+          "label": "Only you",
+          "hint": "Only you can open it, signed in to this workspace.",
+          "footer": "Only you can open this link"
+        },
+        "link": {
+          "label": "Anyone with the link",
+          "hint": "Anyone with the link can view it, no account needed. Its HTML runs sandboxed, with no network.",
+          "footer": "Anyone with the link can view"
+        }
+      },
+      "sharingOff": "Public links are turned off in this workspace.",
+      "copyLink": "Copy link",
+      "copyPrivateLink": "Copy private link",
+      "copied": "Copied",
+      "failed": "Could not make the link. Try again.",
+      "stopFailed": "Could not stop sharing. Try again.",
+      "youMark": "(you)"
+    },
+    "filters": {
+      "search": "Search artifacts",
+      "bot": "Bot",
+      "allBots": "All bots",
+      "kind": "Kind",
+      "allKinds": "All kinds",
+      "pages": "Pages",
+      "documents": "Documents",
+      "sharing": "Sharing",
+      "anySharing": "Shared or not",
+      "shared": "Shared",
+      "private": "Only you",
+      "clear": "Clear filters",
+      "noMatchTitle": "No artifacts match",
+      "noMatch": "Nothing here fits these filters. Clear them to see every artifact."
+    },
+    "selection": {
+      "label": "Selected artifacts",
+      "count_one": "{{count}} selected",
+      "count_other": "{{count}} selected",
+      "selectOne": "Select “{{title}}”"
+    },
+    "deleteMany": {
+      "title_one": "Delete {{count}} artifact?",
+      "title_other": "Delete {{count}} artifacts?",
+      "description_one": "The page is removed from Artifacts. It cannot be brought back; its bot can publish it again.",
+      "description_other": "The pages are removed from Artifacts. They cannot be brought back; their bots can publish them again.",
+      "confirm_one": "Delete artifact",
+      "confirm_other": "Delete {{count}} artifacts",
+      "partial_one": "{{count}} artifact was not deleted",
+      "partial_other": "{{count}} artifacts were not deleted"
+    }
+  },
+  "analytics": {
+    "title": "Analytics",
+    "tabs": {
+      "label": "Analytics sections",
+      "work": "Work",
+      "sessions": "Sessions",
+      "ai": "AI",
+      "github": "GitHub",
+      "bots": "Bots"
+    },
+    "rangeLabel": "Range",
+    "ranges": {
+      "today": "Today",
+      "d7": "7 days",
+      "d30": "30 days",
+      "d90": "90 days"
+    },
+    "period": "{{from}} to {{to}}, against the {{days}} days before",
+    "periodOneDay": "{{from}}, against the day before",
+    "loadFailed": "Could not load analytics.",
+    "empty": {
+      "title": "Nothing measured in this range",
+      "description": "Time counts while a session's page is open in front of you. Tokens, models and tools appear once a host's runner reports them. Pick a longer range to see earlier work."
+    },
+    "cards": {
+      "attended": "Attended",
+      "open": "Open",
+      "cost": "Cost at API prices",
+      "costNone": "No price",
+      "fiveHour": "5-hour window",
+      "sevenDay": "Weekly limit",
+      "planUnit": "points",
+      "planUnknown": "Not reported",
+      "tools": "Tool calls",
+      "tokens": "Tokens",
+      "messages": "Messages"
+    },
+    "time": {
+      "title": "Time by day",
+      "attended": "Attended",
+      "open": "Open"
+    },
+    "tokens": {
+      "title": "Tokens by day",
+      "meta": "Input and output",
+      "otherModels": "Other models"
+    },
+    "models": {
+      "messages_one": "{{count}} message",
+      "messages_other": "{{count}} messages",
+      "sessions_one": "{{count}} session",
+      "sessions_other": "{{count}} sessions",
+      "noPrice": "no price",
+      "unpriced": "No price for {{models}}. Their tokens count; their cost is left out.",
+      "none": "No tokens reported in this range.",
+      "share": "Share of tokens",
+      "ringLabel_one": "model",
+      "ringLabel_other": "models",
+      "rankDetail": "{{share}}% · {{tokens}}"
+    },
+    "tools": {
+      "title": "Tools",
+      "meta": "Calls, and the range before",
+      "server": "{{tool}} · {{server}} (MCP)",
+      "errors": "{{rate}}% failed",
+      "errorsUnknown": "Failures not reported",
+      "none": "No tool calls reported in this range."
+    },
+    "breakdown": {
+      "label": "Group by",
+      "projects": "Projects",
+      "tasks": "Tasks",
+      "sessions": "Sessions",
+      "unnamedProject": "Project not found",
+      "unnamedSession": "Unnamed session",
+      "noTasks": "No session in this range belongs to a task.",
+      "truncated": "Showing the {{count}} most attended sessions. The totals above count them all."
+    },
+    "activity": {
+      "title": "Activity",
+      "meta": "{{tokens}} tokens in the last 12 months",
+      "longest": "Longest streak",
+      "current": "Current streak",
+      "activeDays": "Active days",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "less": "Less",
+      "more": "More",
+      "gridLabel": "Tokens per day over the last 12 months, Monday to Sunday by week",
+      "dayLabel": "{{date}}: {{tokens}} tokens, {{time}} attended",
+      "weeks_one": "{{count}} active week",
+      "weeks_other": "{{count}} active weeks",
+      "weeksLabel": "Tokens per week over the last 12 months",
+      "weekLabel": "Week of {{date}}: {{tokens}} tokens",
+      "loadFailed": "Could not load the last 12 months."
+    },
+    "hours": {
+      "title": "Messages by hour",
+      "busiest": "busiest hour",
+      "none": "No messages in this range.",
+      "label": "Messages by hour of the day; the busiest is {{hour}}"
+    },
+    "sessions": {
+      "loadFailed": "Could not load the sessions' numbers.",
+      "periodNote": "Agents' time comes from the states they report.",
+      "truncated": "More than {{count}} sessions were active in this range. These numbers count the {{count}} most recently active.",
+      "notMeasured": "Not reported",
+      "empty": {
+        "title": "No sessions in this range",
+        "description": "Sessions you start, and those automations, reviews and bots start, show up here. Pick a longer range to see earlier work."
+      },
+      "emptyProject": {
+        "title": "No sessions in this project in this range",
+        "description": "Clear the project filter to see the whole workspace, or pick a longer range."
+      },
+      "cards": {
+        "started": "Sessions started",
+        "startedDetail_one": "{{count}} active in the range",
+        "startedDetail_other": "{{count}} active in the range",
+        "working": "Agent working time",
+        "waited": "Waited on you",
+        "measuredDetail": "{{measured}} of {{count}} sessions reported their state",
+        "notMeasuredDetail": "No agent reported its state",
+        "answer": "Median answer time",
+        "answerDetail_one": "p75 {{value}}, {{count}} answer",
+        "answerDetail_other": "p75 {{value}}, {{count}} answers",
+        "noAnswers": "No answers yet",
+        "noAnswersDetail": "Counted when a blocked agent works again",
+        "failedStarts": "Failed starts",
+        "restarts": "Restarts",
+        "perTask": "Sessions per task",
+        "perTaskDetail_one": "Over {{count}} task",
+        "perTaskDetail_other": "Over {{count}} tasks",
+        "perTaskNone": "No task",
+        "perTaskNoneDetail": "No session here belongs to a task",
+        "pulls": "Pull requests followed",
+        "pullsDetail": "Pushed branches are not reported yet"
+      },
+      "time": {
+        "title": "Agent time",
+        "working": "Working",
+        "blocked": "Waiting on you",
+        "idle": "Idle"
+      },
+      "waiting": {
+        "title": "Waiting on you",
+        "median": "Median",
+        "p75": "p75",
+        "slowest": "Slowest around {{hour}}: median {{value}} over {{count}} answers",
+        "slowestNone": "Too few answers yet to name your slowest hour",
+        "note": "From an agent becoming blocked to it working again. Your own prompts are not counted: the log does not record them.",
+        "none": "No answer"
+      },
+      "starts": {
+        "title": "Starts",
+        "person": "You",
+        "automation": "Automations",
+        "review": "Reviews",
+        "bot": "Bots",
+        "failed": "Failed",
+        "perDay": "Per day",
+        "perWeek": "Per week",
+        "weekOf": "Week of {{date}}",
+        "agentDetail": "{{started}} started, {{failed}} failed"
+      },
+      "places": {
+        "title": "Where they run",
+        "worktree": "Worktree",
+        "folder": "Folder",
+        "cloud": "Cloud",
+        "hosts": "Hosts",
+        "unknownHost": "Host not found",
+        "hostDetail_one": "{{count}} session, {{working}} working",
+        "hostDetail_other": "{{count}} sessions, {{working}} working",
+        "note": "Host uptime is not measured yet."
+      },
+      "breakdown": {
+        "label": "Group by",
+        "sessions": "Sessions",
+        "tasks": "Tasks",
+        "projects": "Projects",
+        "noTasks": "No session in this range belongs to a task.",
+        "unnamedSession": "Unnamed session",
+        "unnamedProject": "Project not found"
+      }
+    },
+    "project": {
+      "label": "Project",
+      "all": "All projects",
+      "none": "No project",
+      "loading": "Loading projects…",
+      "picked": "Picked project",
+      "loadFailed": "Projects could not be loaded",
+      "in": "In {{name}}",
+      "inNone": "With no project",
+      "emptyTitle": "Nothing measured in this project in this range",
+      "emptyDescription": "Only this project's sessions count here. Pick All projects or a longer range to see more.",
+      "noRepositoriesTitle": "This project has no repositories",
+      "noRepositoriesDescription": "Pull requests count by repository. Add one to the project to see its pull requests here.",
+      "openProject": "Open the project",
+      "notWatchedTitle": "You watch none of this project's repositories",
+      "notWatchedDescription_other": "Only watched repositories are read. Watch one of this project's {{count}} repositories to see its pull requests here.",
+      "notWatchedDescription_one": "Only watched repositories are read. Watch this project's repository to see its pull requests here.",
+      "watchRepositories": "Choose watched repositories",
+      "notFoundTitle": "Project not found",
+      "notFoundDescription": "It may have been archived or deleted, or the link is from another workspace.",
+      "showAll": "Show all projects"
+    },
+    "work": {
+      "loadFailed": "Could not load the work analytics. Reload the page to try again.",
+      "period": "{{from}} to {{to}}",
+      "capped": "More than {{count}} tasks moved in these days. The figures count the first {{count}}.",
+      "empty": {
+        "title": "No task moved in these days",
+        "description": "Tasks you create, move, plan and finish on Plan show here. Pick a longer range to see earlier work.",
+        "projectDescription": "No task in this project moved in these days. Pick a longer range or show every project.",
+        "allProjects": "Show every project",
+        "openPlan": "Open Plan"
+      },
+      "tiles": {
+        "completed": "Completed",
+        "created": "Created",
+        "cycleTime": "Median cycle time",
+        "cycleP75": "p75 {{value}}, from creation to done",
+        "cycleNone": "No task completed",
+        "reopened": "Reopened",
+        "blockedNow": "Blocked now",
+        "onTime": "On time",
+        "onTimeOf": "of {{count}} with a due date",
+        "onTimeNone": "No completed task had a due date",
+        "doneByAgents": "Done by agents",
+        "doneByAgentsShare": "{{share}}% of completed",
+        "costPerCompleted": "Cost per completed task",
+        "costDetail": "At API prices, its sessions in these days",
+        "costReason": {
+          "none_completed": "Nothing completed",
+          "not_measured": "Not reported",
+          "no_price": "No price"
+        },
+        "costReasonDetail": {
+          "none_completed": "No task was completed in these days",
+          "not_measured": "No session on a completed task reported tokens",
+          "no_price": "None of their models has a price"
+        }
+      },
+      "throughput": {
+        "title": "Throughput",
+        "perDay": "Per day",
+        "perWeek": "Per week",
+        "created": "Created",
+        "byYou": "Completed by you",
+        "byAgents": "Completed by agents",
+        "weekOf": "Week of {{date}}"
+      },
+      "stages": {
+        "title": "Where tasks wait",
+        "meta": "Median time in each column, by the week a task left it",
+        "todo": "To do",
+        "doing": "Doing",
+        "review": "Review",
+        "none": "No task left a column in these days. A task counts here once it moves on."
+      },
+      "milestones": {
+        "title": "Milestones",
+        "meta": "Projected at the last four weeks' pace",
+        "none": "No open milestone with tasks left.",
+        "progress": "{{done}} of {{total}}",
+        "late": "Late",
+        "projected": "Done by {{date}}",
+        "target": "target {{date}}",
+        "noTarget": "no target",
+        "noPace": "Nothing completed in the last four weeks",
+        "truncated": "Showing the first {{count}}, late ones first."
+      },
+      "todo": {
+        "title": "The To do list",
+        "planned": "Planned for the day",
+        "done": "Done that day",
+        "measuredFrom": "Measured from {{date}}",
+        "notMeasured": "Not measured yet. It counts from the first time a task is put on a day."
+      },
+      "table": {
+        "label": "Group by",
+        "projects": "Projects",
+        "milestones": "Milestones",
+        "completed_one": "{{count}} completed",
+        "completed_other": "{{count}} completed",
+        "detail": "Median {{cycle}} · {{reopened}} reopened · {{slipped}} slipped · {{attended}} attended · {{cost}}",
+        "perCompleted": "{{cost}} a task",
+        "noCost": "no cost reported",
+        "noCycle": "none completed",
+        "unnamedProject": "Project not found",
+        "deletedMilestone": "Deleted milestone",
+        "noProjects": "No project moved in these days.",
+        "noMilestones": "No milestone moved in these days."
+      }
+    },
+    "bots": {
+      "loadFailed": "Could not load the bots' numbers.",
+      "periodNote": "Counted from the bots' ledger, which clearing a chat leaves whole.",
+      "noBots": {
+        "title": "No bots yet",
+        "description": "A bot works for you on its own: it answers on Telegram, WhatsApp or Slack, runs routines while you are away and keeps goals going. What it does, what it costs and how often it needs you shows up here.",
+        "create": "New bot",
+        "creating": "Creating…",
+        "createFailed": "Could not create the bot. Try again."
+      },
+      "empty": {
+        "title": "Nothing from your bots in this range",
+        "description": "No bot turn ended, no card was asked and no automation ran. Pick a longer range to see earlier work."
+      },
+      "cards": {
+        "turns": "Turns",
+        "turnsDetail": "{{cancelled}} cancelled, {{failed}} failed",
+        "endedWell": "Ended well",
+        "endedWellDetail_one": "Completed, of {{count}} turn that ended",
+        "endedWellDetail_other": "Completed, of {{count}} turns that ended",
+        "endedWellNone": "No turn ended",
+        "cost": "Cost at API prices",
+        "costDetail": "{{tokens}} tokens",
+        "costUnpricedDetail": "{{tokens}} tokens, {{unpriced}} with no price",
+        "noPrice": "No price",
+        "approvals": "Approvals asked",
+        "approvalsDetail": "{{approved}} approved, {{questions}} questions and forms",
+        "decide": "Median time to decide",
+        "decideDetail_one": "p75 {{value}}, {{count}} card decided",
+        "decideDetail_other": "p75 {{value}}, {{count}} cards decided",
+        "decideNone": "Nothing decided",
+        "decideNoneDetail": "Counted when you answer a card",
+        "goals": "Goals met",
+        "goalsDetail_one": "Of {{count}} goal that ended",
+        "goalsDetail_other": "Of {{count}} goals that ended",
+        "goalsNone": "No goal ended",
+        "runs": "Automation runs",
+        "runsDetail": "{{skipped}} skipped, {{failed}} failed",
+        "artifacts": "Artifacts made",
+        "artifactsDetail": "Still kept; deleted ones are not counted"
+      },
+      "woke": {
+        "title": "Why bots woke",
+        "note": "Everything but your messages, decisions and channels ran without you asking in the moment.",
+        "origins": {
+          "message": "Your message",
+          "approval": "Your decision",
+          "question": "Your answer",
+          "routine": "Routine",
+          "subscription": "Subscription",
+          "goal": "Goal",
+          "loop": "Loop",
+          "telegram": "Telegram",
+          "whatsapp": "WhatsApp",
+          "slack": "Slack",
+          "github": "GitHub",
+          "check_back": "Check back"
+        },
+        "none": "No bot turn ended in this range."
+      },
+      "endings": {
+        "title": "How turns end",
+        "completed": "Completed",
+        "cancelled": "Cancelled",
+        "failedAs": "Failed: {{reason}}",
+        "turns_one": "{{count}} turn",
+        "turns_other": "{{count}} turns",
+        "reasons": {
+          "rate_limit": "rate limit",
+          "usage_limit": "usage limit",
+          "credential": "credential",
+          "refused": "refused",
+          "unavailable": "provider unavailable",
+          "context": "context full",
+          "time_limit": "time limit",
+          "step_limit": "step limit",
+          "stalled": "stalled",
+          "loop": "loop",
+          "interrupted": "interrupted",
+          "storage": "could not save",
+          "other": "other"
+        },
+        "fixes": {
+          "rate_limit": "The provider said not now. It passes; send it again later.",
+          "usage_limit": "The account is out of quota or credit. Top it up or wait for the plan to reset.",
+          "credential": "The key or sign-in was refused. Reconnect the account in the bot's settings.",
+          "refused": "The provider refused the request. Reword it or pick another model.",
+          "unavailable": "The provider was down or overloaded. It passes; send it again.",
+          "context": "The conversation outgrew the model's window. Clear the chat or send less at once.",
+          "time_limit": "The turn ran past its time. Older turns had a bound; new ones do not.",
+          "step_limit": "The turn ran past its model round trips. Older turns had a bound; new ones do not.",
+          "stalled": "The model went quiet while no tool ran. It usually passes; send it again.",
+          "loop": "The bot kept making calls that changed nothing. Narrow what you asked.",
+          "interrupted": "The worker running it stopped. Send it again.",
+          "storage": "We could not save what the turn did. Send it again.",
+          "other": "No known cause. The turn's own line in the chat says more."
+        },
+        "none": "No bot turn ended in this range."
+      },
+      "waiting": {
+        "title": "Waiting on you",
+        "meta": "Median {{median}}, p75 {{p75}}",
+        "asked_one": "{{count}} asked",
+        "asked_other": "{{count}} asked",
+        "detail": "{{approved}} approved · median {{median}}, p75 {{p75}}",
+        "answeredDetail": "{{decided}} answered · median {{median}}, p75 {{p75}}",
+        "detailUndecided": "{{approved}} approved · none decided by you",
+        "answeredUndecided": "{{decided}} answered · none decided by you",
+        "notDecided": "not decided",
+        "unnamedBot": "Bot not found",
+        "candidate": "Approved every time: a candidate for auto.",
+        "permissions": "Open its permissions",
+        "none": "No bot asked you anything in this range."
+      },
+      "runs": {
+        "title": "Automations",
+        "dispatched": "Dispatched",
+        "skipped": "Skipped",
+        "failed": "Failed",
+        "note": "Every automation's runs: those that wake a bot and those that start a session. Session runs also show on Sessions.",
+        "detail": "{{dispatched}} dispatched, {{skipped}} skipped, {{failed}} failed",
+        "botTarget": "Wakes a bot",
+        "sessionTarget": "Starts a session",
+        "deleted": "Deleted",
+        "none": "No automation ran in this range.",
+        "skips": {
+          "paused": "paused",
+          "deleted": "deleted",
+          "own_event": "our own event",
+          "own_session_event": "its own session's event",
+          "automation_rate_limited": "its hourly limit",
+          "workspace_rate_limited": "the workspace's hourly limit",
+          "overlapping": "a run still going",
+          "missed": "slot missed",
+          "not_launchable": "could not start",
+          "agent_unavailable": "agent not on the host",
+          "unattended": "owner away",
+          "idle": "nothing new",
+          "slack_access": "Slack access lost",
+          "expired": "too late to run"
+        },
+        "skipCount": "{{reason}} {{count}}"
+      },
+      "breakdown": {
+        "title": "By bot",
+        "turns_one": "{{count}} turn",
+        "turns_other": "{{count}} turns",
+        "detail": "{{endedWell}} ended well · {{tokens}} tokens · {{cost}} · {{tools}} tool calls · {{asked}} asked · median turn {{median}}, p75 {{p75}}",
+        "noEnded": "none ended",
+        "noCost": "no price",
+        "noTime": "not measured",
+        "unnamedBot": "Bot not found",
+        "none": "No bot spent anything in this range."
+      },
+      "weekOf": "Week of {{date}}"
+    },
+    "ai": {
+      "pages": {
+        "overview": "Overview",
+        "models": "Models",
+        "tools": "Tools",
+        "limits": "Limits"
+      },
+      "source": {
+        "sessions": "Sessions",
+        "bots": "Bots"
+      },
+      "split": "Sessions {{sessions}} · Bots {{bots}}",
+      "botsLeftOut": "Bots have no project: they are left out.",
+      "leftOut": "Left out",
+      "percent": "{{value}}%",
+      "botTool": "{{tool}} · bot",
+      "botMessages_one": "Bots: {{formatted}} message in their chats",
+      "botMessages_other": "Bots: {{formatted}} messages in their chats",
+      "bySource": {
+        "title": "Cost by source"
+      },
+      "efficiency": {
+        "title": "Efficiency",
+        "cacheHit": "Cache hit rate",
+        "cacheHitDetail": "Cache reads as a share of input",
+        "perMessage": "Tokens per message",
+        "perMessageDetail": "Input, cache and output per model response in sessions",
+        "botMessages": "Bot messages",
+        "botMessagesDetail": "Messages in the bots' chats. A different unit from a model response, so counted apart.",
+        "notMeasured": "Not measured"
+      },
+      "models": {
+        "loadFailed": "Could not load the models' numbers. Reload the page to try again.",
+        "emptyTitle": "No model reported tokens in this range",
+        "emptyDescription": "Claude Code, Codex and the bots report their tokens as they work. Pick a longer range to see more.",
+        "used": "Models used",
+        "top": "Most tokens",
+        "topDetail": "{{share}}% of the tokens",
+        "tokensTitle": "Tokens per model by day",
+        "costTitle": "Cost per model by day",
+        "costMeta": "At API prices",
+        "cacheTitle": "Cache hit rate by day",
+        "cacheMeta": "The three busiest models",
+        "tableTitle": "Every model",
+        "tableMeta": "Most tokens first",
+        "bots_one": "{{count}} bot",
+        "bots_other": "{{count}} bots",
+        "cacheHitRow": "{{value}}% cache hits"
+      },
+      "tools": {
+        "loadFailed": "Could not load the tools' numbers. Reload the page to try again.",
+        "emptyTitle": "No tool calls in this range",
+        "emptyDescription": "Tool calls count as the agents and the bots make them. Pick a longer range to see more.",
+        "failed": "Failed",
+        "failedRate": "{{rate}}% of calls",
+        "failedRateReported": "{{rate}}% of the {{calls}} calls reported",
+        "used": "Tools used",
+        "newTools": "New this range",
+        "against": "Against {{from}} to {{to}}",
+        "callsTitle": "Calls by day",
+        "callsTitleWeekly": "Calls by week",
+        "serversTitle": "MCP servers",
+        "serversMeta": "Agents' MCP tools. A bot's tools are its own.",
+        "serversNone": "No MCP tool was called in this range.",
+        "serverTools_one": "{{count}} tool",
+        "serverTools_other": "{{count}} tools",
+        "serverCalls": "{{calls}} calls · {{share}}%",
+        "grewTitle": "Grew or appeared",
+        "grewMeta": "Against the range before",
+        "grewNone": "No tool was called more than in the range before.",
+        "appeared": "New: not called in the range before",
+        "grewFrom": "From {{from}} to {{to}} calls",
+        "failuresTitle": "Failure rate by tool",
+        "failuresMeta_one": "Tools with {{count}} call or more and reported failures",
+        "failuresMeta_other": "Tools with {{count}} calls or more and reported failures",
+        "failuresNone": "No tool with enough calls reported a failure in this range.",
+        "failedOf": "{{errors}} of {{calls}} calls failed",
+        "tableTitle": "Every tool",
+        "failedUnknown": "Not reported",
+        "failedUnknownDetail": "The agents did not say which calls failed",
+        "weekOf": "Week of {{date}}"
+      },
+      "limits": {
+        "loadFailed": "Could not load the plan's limits. Reload the page to try again.",
+        "sessionsOnly": "Read from the sessions' agents. A bot's plan readings are not kept, so the bots are not in these numbers.",
+        "noProject": "A plan's limits are an account's, not a project's, so this page shows every account.",
+        "emptyTitle": "No plan limits reported in this range",
+        "emptyDescription": "Claude Code and Codex report their plan's windows while a session runs. Agents that do not report them leave this page empty.",
+        "weekUsed": "Weekly limit used",
+        "pace": "This week's pace",
+        "runsOut": "Runs out",
+        "windowsFull": "Weeks at 100%",
+        "asOf": "As of {{date}}",
+        "perDay": "{{points}} / day",
+        "paceDetail": "{{points}} points a day, {{value}}% by the reset on {{date}}",
+        "doesNotRunOut": "Does not run out at this pace",
+        "notThisWeek": "Not this week",
+        "runsOutDetail": "At this week's pace",
+        "ranOut": "Reached 100%",
+        "ranOutAt": "On {{date}}",
+        "fullOf": "{{full}} of {{windows}}",
+        "fiveHourFull": "5-hour windows at 100%: {{full}} of {{windows}}",
+        "gap": {
+          "noReading": "No agent reported the weekly window",
+          "noReset": "The agent gives no reset time",
+          "windowEnded": "The week reset after the last reading",
+          "tooEarly": "The week began under an hour before the last reading",
+          "stale": "No reading since the week's pace ran past its run-out date"
+        },
+        "weeklyTitle": "Weekly window",
+        "fiveHourTitle": "5-hour window",
+        "curveMeta": "Percent used; each drop to 0 is a reset",
+        "windowNone": "No account reported this window in this range.",
+        "account": "{{agent}} on {{host}}",
+        "removedHost": "a removed host",
+        "resetsNone": "No reset in this range",
+        "resetsAt_one": "Reset on {{dates}}",
+        "resetsAt_other": "Reset {{count}} times: {{dates}}",
+        "resets_one": "Reset once",
+        "resets_other": "Reset {{count}} times",
+        "fullOfWindows_one": "{{full}} of {{count}} window reached 100%",
+        "fullOfWindows_other": "{{full}} of {{count}} windows reached 100%",
+        "measuredFrom": "Measured from {{date}}"
+      }
+    },
+    "kpi": {
+      "total": "total"
+    },
+    "pager": {
+      "range": "{{from}}–{{to}} of {{total}}",
+      "previous": "Previous page",
+      "next": "Next page"
+    },
+    "table": {
+      "session": "Session",
+      "task": "Task",
+      "project": "Project",
+      "sessions": "Sessions",
+      "waited": "Waited",
+      "working": "Working",
+      "open": "Open",
+      "yours": "Yours",
+      "cost": "Cost",
+      "restarts": "Restarts",
+      "pulls": "PRs",
+      "attended": "Attended",
+      "tokens": "Tokens",
+      "weekly": "Weekly pts",
+      "toolCalls": "Tool calls",
+      "tool": "Tool",
+      "calls": "Calls",
+      "before": "Before",
+      "failed": "Failed",
+      "none": "—"
     }
   },
   "settings": {
@@ -4328,6 +5350,17 @@
       "failed": "The devices could not be loaded.",
       "revokeFailed": "That device could not be signed out."
     },
+    "timeTracking": {
+      "heading": "Time tracking",
+      "idle": "Stop counting after",
+      "idleHint": "How long you can go without typing, clicking or scrolling before your time on a session stops counting as attended. Open time counts whenever the tab is in front.",
+      "seconds_one": "{{count}} s",
+      "seconds_other": "{{count}} s",
+      "minutes_one": "{{count}} min",
+      "minutes_other": "{{count}} min",
+      "loadFailed": "We could not load your time tracking setting.",
+      "saveFailed": "We could not save the idle time. It is as it was."
+    },
     "account": {
       "heading": "Account",
       "delete": "Delete account",
@@ -4335,7 +5368,6 @@
     },
     "memory": {
       "title": "Memory",
-      "description": "What your bots know about you. Every bot you make reads it, in every chat.",
       "aboutTitle": "About you",
       "aboutHint": "In your own words: who you are, how you work, what your bots should always keep in mind. Your bots read it and never change it.",
       "aboutLabel": "About you",
@@ -4365,27 +5397,39 @@
     },
     "hosts": {
       "title": "Hosts",
-      "description": "Servers your sessions run on. Nothing on a host is exposed to the internet.",
       "add": "Add host",
       "empty": "No hosts yet",
       "emptyHint": "Hosts you connect appear here with their live session count. Sessions cannot start until one is online.",
       "failed": "The hosts could not be loaded."
     },
     "repositories": {
-      "title": "Watched repositories",
-      "description": "Open pull requests from these repositories show up in the Watching tab of the PR queue, even when nobody asked for your review."
+      "title": "Watched repositories"
     },
     "modelProviders": {
       "title": "Model providers",
-      "description": "The keys your bots and voice run on. Each bot uses its provider’s key; Groq and ElevenLabs serve voice only. A key is stored encrypted and never shown again. New bots start on the default provider.",
       "tabs": {
         "label": "Model providers views",
         "providers": "Providers",
-        "voice": "Voice"
+        "voice": "Voice",
+        "utility": "Titles & briefs"
       },
       "unavailable": "This server isn’t set up to store provider keys yet (BOTS_PROVIDER_KEY), so bots can’t answer.",
       "loadFailed": "Couldn’t load the model providers.",
       "keyEnding": "Key ending in {{hint}}",
+      "keyEndingSpent": "Key ending in {{hint}} · out of credit",
+      "keys_one": "{{count}} key",
+      "keys_other": "{{count}} keys",
+      "keysSpent_one": "{{count}} key · {{spent}} out of credit",
+      "keysSpent_other": "{{count}} keys · {{spent}} out of credit",
+      "keyNumber": "Key {{number}}",
+      "keyFirst": "Used now.",
+      "keyNext": "Used when the keys above run out of credit.",
+      "keySpentNote": "Out of credit. Tried again once every key is.",
+      "showKeys": "Show the {{provider}} keys",
+      "hideKeys": "Hide the {{provider}} keys",
+      "addKeyLabel": "Add another {{provider}} key",
+      "removeKeyLabel": "Remove the {{provider}} key ending in {{hint}}",
+      "replaceKeyLabel": "Replace the {{provider}} key ending in {{hint}}",
       "noKey": "No key",
       "add": "Add key",
       "replace": "Replace",
@@ -4406,16 +5450,23 @@
         "openai": "GPT models, through OpenAI’s API.",
         "chatgpt": "GPT models, on your ChatGPT subscription instead of an API key.",
         "xai": "Grok models, through xAI’s API.",
+        "gemini": "Gemini models, through the Gemini API, on a key from Google AI Studio; a Google AI Pro or Ultra plan’s monthly API credits pay for it.",
         "groq": "Whisper transcription, fast, through Groq’s API.",
-        "elevenlabs": "Transcription and lifelike voices, through ElevenLabs’ API."
+        "elevenlabs": "Transcription and lifelike voices, through ElevenLabs’ API.",
+        "google_places": "Local businesses, their branches and opening hours, for bots, through Google’s Places API on your own Google Cloud project; Oppenheimer makes no more calls than Google gives free each month."
       },
+      "placesUsageFailed": "Couldn’t load this month’s Google Places usage.",
+      "placesUsage": "This month: {{searches}} of {{searchesFree}} free searches, {{hours}} of {{hoursFree}} free lookups with hours. Oppenheimer stops at Google’s free calls; other use of this key or its billing account counts against them too. They come back on {{resetsOn}}.",
       "dialog": {
         "title": "{{provider}} key",
         "description": "Paste the API key. It replaces the one stored, and bots on {{provider}} use it from their next message.",
         "label": "API key",
         "save": "Save key",
         "saving": "Saving…",
-        "failed": "Couldn’t save the key."
+        "failed": "Couldn’t save the key.",
+        "addTitle": "Another {{provider}} key",
+        "addDescription": "Paste another API key. Bots on {{provider}} move to it when the keys before it run out of credit.",
+        "replaceDescription": "Paste the API key that replaces the one ending in {{hint}}. Bots on {{provider}} use it from their next message."
       },
       "signedIn": "Signed in · {{hint}}",
       "notConnected": "Not connected",
@@ -4476,11 +5527,22 @@
           "save": "Use this voice",
           "saving": "Saving…"
         }
+      },
+      "utility": {
+        "description": "The model that names your sessions from their first prompts and writes the brief of each pull request on the review deck. Automatic uses this server’s model. One of your own providers runs on your key, so your prompts and code go only to that provider. Off sends nothing: sessions are named from their prompt’s words, and a pull request shows its description.",
+        "title": "Titles and briefs",
+        "meta": "Names a session from what you typed, and briefs a pull request from its title, description and changes.",
+        "providerLabel": "Titles and briefs provider",
+        "modelLabel": "Titles and briefs model",
+        "automatic": "Automatic: this server’s model",
+        "automaticNone": "Automatic: none on this server",
+        "off": "Off: send nothing",
+        "saveFailed": "Couldn’t save what titles and briefs run on.",
+        "loadFailed": "Couldn’t load what titles and briefs run on."
       }
     },
     "cloudAgents": {
       "title": "Cloud agents",
-      "description": "Run a session in a vendor’s cloud, on your own key: pick it under Cloud where a new session runs. It bills your plan with the vendor.",
       "unavailable": "This server can’t keep a cloud agent key. Ask whoever runs it to set CLOUD_AGENTS_KEY.",
       "loadFailed": "Couldn’t load your cloud agent providers.",
       "providers": {
@@ -4505,7 +5567,6 @@
     },
     "mail": {
       "title": "Mail",
-      "description": "Connect your own Gmail accounts so your bots can search and read your mail, write drafts, and send or schedule mail when you approve. Only your bots use them, and only for you.",
       "unavailable": "This server can’t connect Gmail. Ask whoever runs it to set the Google client and MAIL_TOKEN_KEY.",
       "loadFailed": "Couldn’t load your Gmail accounts.",
       "emptyTitle": "No Gmail account connected",
@@ -4546,7 +5607,6 @@
     },
     "whatsapp": {
       "title": "WhatsApp",
-      "description": "Link a number you own as a WhatsApp linked device on one of your hosts, the way WhatsApp Web links. Your bots can then read its chats and send messages as you, asking you first. The device’s keys stay on your host.",
       "risk": "Use a spare number. WhatsApp doesn’t allow unofficial clients and can ban a number that uses one.",
       "loadFailed": "Couldn’t load your WhatsApp numbers.",
       "emptyTitle": "No WhatsApp number linked",
@@ -4603,6 +5663,9 @@
         "failed": "That did not save. Try again."
       },
       "owner": {
+        "moved": "WhatsApp says {{number}} moved to a new phone. Until you confirm it is still you, its messages are not answered and nothing is sent to it.",
+        "itsMe": "It's me",
+        "trustFailed": "Could not confirm it is you. Try again.",
         "title": "Your number",
         "none": "Only your own number is answered. This number sends it a code, and you enter the code here.",
         "codeSent": "We sent a code to {{number}} from this number. Enter it here. It works until {{time}}.",
@@ -4629,7 +5692,6 @@
         "manage": "Manage chats",
         "manageLabel": "Manage the chats on {{label}}",
         "pageTitle": "WhatsApp number",
-        "pageDescription": "Who answers on this number: its default bot, and each group and person it knows.",
         "goneTitle": "This number is no longer linked.",
         "back": "Back to WhatsApp",
         "ownerFirst": "Confirm your own number first. Then you can choose who answers each group and person here.",
@@ -4654,6 +5716,10 @@
         "group": "Group",
         "person": "Person",
         "you": "You",
+        "health": {
+          "unanswered": "Not answering",
+          "stopped": "Asked to stop"
+        },
         "noMessages": "No message yet",
         "justNow": "Just now",
         "answerLabel": "Who answers {{chat}}",
@@ -4678,7 +5744,6 @@
     },
     "telegram": {
       "title": "Telegram",
-      "description": "Connect a Telegram bot you made with @BotFather, held by the runner on one of your hosts. Your bots can then read the chats people have with it and answer them, asking you first. The bot’s token stays on your host.",
       "privacy": "In groups, Telegram shows a bot only commands, mentions and replies to it. To let your bots read whole groups, send /setprivacy to @BotFather and turn privacy mode off for that bot.",
       "loadFailed": "Couldn’t load your Telegram bots.",
       "emptyTitle": "No Telegram bot connected",
@@ -4752,9 +5817,17 @@
     },
     "agents": {
       "title": "Agents",
+      "tabs": {
+        "label": "Agents views",
+        "new-session": "New session",
+        "claude-code": "Claude Code"
+      },
       "hint": "Which agents New session offers on this device. A session that already runs one you hide keeps it.",
       "show": "Show {{agent}} in New session",
-      "lastShown": "New session needs one agent to offer."
+      "lastShown": "New session needs one agent to offer.",
+      "remoteControl": "Show sessions in the Claude app",
+      "remoteControlHint": "Your hosts start Claude Code sessions with Remote Control, so they also open in the Claude app and on claude.ai/code. A session takes it at its next start or restart. Needs Claude Code signed in to claude.ai on the host.",
+      "remoteControlFailed": "Show sessions in the Claude app could not be changed."
     },
     "about": {
       "title": "About",
@@ -4795,7 +5868,10 @@
     "employees": "Employees",
     "account": "Account",
     "pullRequestsShort": "PRs",
-    "inbox": "Inbox"
+    "inbox": "Inbox",
+    "employeesShort": "Bots",
+    "automationsShort": "Autos",
+    "analytics": "Analytics"
   },
   "language": {
     "label": "Language",
@@ -4857,7 +5933,7 @@
         "unstarted": "This GitHub link was not started here. Connect GitHub again.",
         "connectedAll": "Every repository on the account",
         "connectedPending": "Connected",
-        "requested": "Request sent. An owner of the organization has to approve the install on GitHub. Once they have, choose Connect GitHub again and pick the organization to add its repositories here."
+        "requested": "Request sent. An owner of the organization has to approve the install on GitHub, then connect it here themselves: only an owner of the organization can connect its installation."
       },
       "host": {
         "title": "Add your first host",
@@ -4952,10 +6028,10 @@
       },
       "extension": {
         "title": "4. The Chrome extension",
-        "intro": "The Oppenheimer extension for Chrome lists your Claude Code cloud sessions and tells you which ones need you. This is its only purpose.",
-        "reads": "It reads your list of sessions from claude.ai, using the sign-in already in your browser. To find that list, it watches claude.ai’s own page load it and notes the address it was asked at and the request’s anthropic-* and x-organization-* headers, which name the organization and the app’s version. It also reads one cookie, lastActiveOrg, which says whose sessions to ask for. It never reads, keeps or sends your claude.ai sign-in, any other cookie, or any claude.ai token.",
-        "stores": "It keeps, in Chrome’s storage on your computer: that list (each session’s id, title, state, repository, when it last changed and, when claude.ai gives one, its short status note, such as why it stopped); the address and headers it noted; and the last error it met. If you connect it to Oppenheimer, it also keeps the address you entered and the token you created for it.",
-        "sends": "Nothing leaves your computer unless you connect it to an Oppenheimer workspace. Once you do, after each check it sends that workspace the id and state of each session it tracks; the workspace keeps the ones it started and discards the rest. Nothing is sold, used for advertising or shared with anyone else.",
+        "intro": "The Oppenheimer extension for Chrome lists your Claude Code cloud sessions, tells you which ones need you and, once you connect it to Oppenheimer, carries each session’s conversation to your Oppenheimer console and your replies from it back to the session. This is its only purpose.",
+        "reads": "It reads your list of sessions, and the conversation of each session that is running or was active in the last day, from claude.ai, using the sign-in already in your browser. To find them, it watches claude.ai’s own page load them and notes the address it was asked at and the request’s anthropic-* and x-organization-* headers, which name the organization and the app’s version. It also reads one cookie, lastActiveOrg, which says whose sessions to ask for. It never reads, keeps or sends your claude.ai sign-in, any other cookie, or any claude.ai token.",
+        "stores": "It keeps, in Chrome’s storage on your computer: that list (each session’s id, title, state, repository, when it last changed and, when claude.ai gives one, its short status note, such as why it stopped); how many of each session’s messages it has passed on; the addresses and headers it noted; and the last error it met. It does not keep the conversations. If you connect it to Oppenheimer, it also keeps the address you entered and the token you created for it.",
+        "sends": "Nothing leaves your computer unless you connect it to an Oppenheimer workspace. Once you do, it sends that workspace the id and state of each session it tracks and the conversation of each session it reads (every message, yours and the agent’s, and what the agent’s tools did); the workspace keeps them as that session’s chat, adding a session it did not start. When you reply to a session in Oppenheimer, it posts your reply to that session on claude.ai as your message. Nothing is sold, used for advertising or shared with anyone else.",
         "removal": "Disconnect it from the popup to delete the address and token, or remove the extension to delete everything it kept."
       },
       "eyebrow": "Legal",
@@ -4964,7 +6040,7 @@
         "separateConsent": "Google Sign-In does not grant access to Gmail, Drive or any other Google service. If your organization later enables a supported Google integration, we request the relevant permissions through a separate consent screen and use that data only to provide the integration you selected.",
         "title": "3. Google Sign-In and Google user data"
       },
-      "lastUpdated": "Last updated: 24 November 2026.",
+      "lastUpdated": "Last updated: 27 November 2026.",
       "purposes": {
         "body": "We process data to provide and administer the service, authenticate users, support team collaboration, keep the service secure, respond to requests and comply with law. Depending on the context, our legal basis is performance of a contract, our legitimate interests in operating and securing the service, consent where required, or compliance with a legal obligation.",
         "title": "5. Purposes and legal bases"
@@ -5065,7 +6141,11 @@
     "sessionMoved": "“{{name}}” moved to {{project}}.",
     "sessionHidden": "“{{name}}” hidden. Show hidden sessions from the filter menu.",
     "sessionShown": "“{{name}}” shown.",
+    "sessionsHidden": "{{n}} sessions hidden. Show hidden sessions from the filter menu.",
+    "sessionsShown": "{{n}} sessions shown.",
     "sessionsMoved": "{{n}} sessions moved to {{project}}.",
+    "sessionMuted": "“{{name}}” muted. The Inbox no longer lists it when it sits idle.",
+    "undoMute": "Undo",
     "projectCreated": "“{{name}}” created.",
     "projectSaved": "“{{name}}” saved.",
     "projectDeleted": "“{{name}}” deleted.",
@@ -5095,6 +6175,10 @@
     "reviewCommentPosted": "Comment posted.",
     "reviewApproved": "Approved.",
     "reviewApprovedAutoMerge": "Approved. It merges once the required checks pass.",
-    "botDeleted": "“{{name}}” deleted."
+    "botDeleted": "“{{name}}” deleted.",
+    "inboxStillWaiting": "Marked done. The agent is still waiting on your answer.",
+    "inboxStillWaitingSome": "Marked done. {{count}} agents are still waiting on your answer.",
+    "artifactDeleted": "“{{name}}” deleted.",
+    "artifactsDeleted": "{{n}} artifacts deleted."
   }
 }

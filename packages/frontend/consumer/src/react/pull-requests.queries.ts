@@ -43,11 +43,6 @@ import { pullRequestsKeys } from './pull-requests.keys';
 import { watchSessionStart } from './sessions.queries';
 
 /**
- * One scope's queue, longest wait first, with the counts the header and the
- * scope and lane controls show. The previous scope stays on screen while the
- * next loads.
- */
-/**
  * {@link usePullRequestQueue} under a Suspense `QueryState`, polling while
  * the answer is still filling. A new scope is a new key, which suspends: the
  * table reads its scope through `useDeferredValue`, so the rows on screen stay
@@ -74,6 +69,11 @@ export function usePullRequestQueueQuery(scope: PullRequestQueueName) {
   };
 }
 
+/**
+ * One scope's queue, longest wait first, with the counts the header and the
+ * scope and lane controls show. The previous scope stays on screen while the
+ * next loads.
+ */
 export function usePullRequestQueue<TData = PullRequestQueue>(
   scope: PullRequestQueueName,
   options?: Omit<UseQueryOptions<PullRequestQueue, Error, TData>, 'queryKey' | 'queryFn'>,
@@ -221,14 +221,27 @@ function useRepositoriesQuery() {
  * The review period's numbers. The one read of this feature that is kept in
  * the browser's cache, and it says so here: the queue and the details hold
  * private repositories' code — titles, branches, file paths — while these are
- * counts, medians, a lane mix and dates that name nothing. Reading them from
- * storage is what spares the page a skeleton on every visit.
+ * counts, medians, a lane mix and dates that name nothing. A project narrows
+ * them by its id, which names nothing either, and adds two counts. Reading
+ * them from storage is what spares the page a skeleton on every visit.
  */
-export function useSuspensePullRequestAnalytics(range: PullRequestAnalyticsRange) {
+export function useSuspensePullRequestAnalytics(
+  range: PullRequestAnalyticsRange,
+  /** The reader's zone: where `today` starts. */
+  timeZone: string,
+  /**
+   * The reader's calendar day (`YYYY-MM-DD` in that zone). Every range ends
+   * on it, so a page left open past midnight asks again rather than showing
+   * yesterday's answer from the cache.
+   */
+  day: string,
+  /** Only the watched repositories this project holds; every one when absent. */
+  projectId?: string,
+) {
   const app = useConsumerApp();
   return useSuspenseQuery<PullRequestAnalytics, Error>({
-    queryKey: pullRequestsKeys.analyticsRange(range),
-    queryFn: () => app.pullRequests.analytics(range),
+    queryKey: pullRequestsKeys.analyticsRange(range, timeZone, day, projectId),
+    queryFn: () => app.pullRequests.analytics(range, timeZone, projectId),
     meta: PERSIST_META,
   });
 }

@@ -15,6 +15,9 @@ and you should read them first:
 - `.agents/rules/frontend-ui.md`: design system first, the colour vocabulary,
   dates, translations, e2e.
 
+What the screen shows and says, its states and its copy, is the
+`interface-design` skill: run its steps 1 and 3 inside this one.
+
 This skill is the process that gets you there. The rules are applied because
 of the reads and writes the feature makes, not recited from memory.
 
@@ -62,7 +65,7 @@ new feature. Before creating anything, answer these:
   that fill something in steps (New project, Add host) are `EditorPage`s under
   the `_editor` layout. The console's sidebar *is* the session list. Workspaces
   are personal: there is no roster, invitation or team UI to build, whatever
-  the API serves (`product/versions/mvp/08-auth.md`).
+  the API serves (`product/design/foundations/auth.md`).
 - **Does the API serve it?** Look for the endpoint in `apps/api/openapi.json`
   and the generated client in `packages/frontend/api-client`. If it isn't
   there, the backend comes first (`/scaffold-module`, then
@@ -85,10 +88,8 @@ new feature. Before creating anything, answer these:
   uses is dead code on the day it lands. Note it as a follow-up instead.
 
 When something here changes the design and cannot be inferred, ask. Otherwise
-state your assumption in the summary and move on. When a design export
-exists for the screen (`product/versions/mvp/design/`), it is the layout;
-port its values onto the design system (`/design-export-port`), never around
-it.
+state your assumption in the summary and move on. Build the screen from the
+design system's components and tokens, never around them.
 
 ## 2. The domain leads: the module in the product package
 
@@ -334,7 +335,7 @@ pieces from your plan, following `references/templates.md`:
 - **Data:**
   - Never ship a placeholder number or fake row. If the value isn't
     available, render nothing.
-  - A new third-party origin goes in `CSP_EXTRA_ORIGINS`.
+  - A new third-party origin goes in `CSP_CONNECT_ORIGINS`, and in `CSP_SCRIPT_ORIGINS` only if it serves script the console runs.
   - An HTTP call goes through the product package, never a `fetch` in a
     screen.
 

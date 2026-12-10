@@ -1,4 +1,4 @@
-import type { BotCheckBackEvent, BotMessageEvent } from '@oppenheimer/shared';
+import type { BotCheckBackEvent, BotFollowUpNotify, BotMessageEvent } from '@oppenheimer/shared';
 import { eventNote } from './bot-history.policy';
 import { BotMessageEntity } from './bot-message.entity';
 import { promptText } from './bot-prompt-text.policy';
@@ -6,35 +6,26 @@ import { formatToolTime } from './bot-tool-text.policy';
 import { BotTurnEntity } from './bot-turn.entity';
 
 /**
- * A bot checking back on anything it delegated or waits on (`check_back`,
- * `27-bot-subscriptions.md` §7.3), as rules: when each look of a chain is
- * due, when a chain stops, which call continues a chain and which starts
- * one, what a look is keyed on and what its turn opens with. Pure.
+ * A bot checking back on anything it delegated or waits on (`check_back`),
+ * as rules: the
+ * backoff its looks follow, what a look is keyed on and what its turn opens
+ * with. Pure. What a follow-up is, and when each of its looks is due, is
+ * `bot-follow-up.policy.ts`.
  *
- * A chain is the looks at one thing. A `check_back` call in a look's own
- * turn continues that look's chain at the next step; a call in any other
- * turn starts a chain at step 0, named by that turn's id. Since a turn is
- * one look of at most one chain, and a turn sets at most one look, the key
- * `check_back:<chain>:<step>` is the same however often a turn is retried,
- * and the look queues one turn however often its job is delivered.
- *
- * There is no table and no cap on chains a bot has pending: a chain needs a
- * call in each look to go on, so it ends the first time the bot does not
- * call, and a chain never outlives `BOT_CHECK_BACK_HORIZON_MS`. One look a
- * turn, and the backoff, bound what one chain costs (about fifteen short
- * turns in its day); a cap would need a row per chain to count.
+ * A look is one turn of a chain: the looks at one follow-up, named by the
+ * follow-up's id (before follow-ups were rows, by the id of the turn that
+ * started it). The key `check_back:<chain>:<step>` is the same however often
+ * a look's job is delivered, so it queues one turn.
  */
 
 /** The first look of a chain with no time given, in minutes. */
 export const BOT_CHECK_BACK_FIRST_MINUTES = 5;
 /** The longest wait between two looks of the standard backoff, in minutes. */
 export const BOT_CHECK_BACK_MAX_GAP_MINUTES = 120;
-/** How long a chain lasts, from its first look being set; no look is set past it. */
+/** How long a follow-up lasts at most, from the call that made it: its deadline is never later. */
 export const BOT_CHECK_BACK_HORIZON_MS = 24 * 60 * 60 * 1000;
 /** The time a call may give, in minutes from now. */
 export const BOT_CHECK_BACK_MINUTES = { min: 1, max: 240 } as const;
-
-const MINUTE_MS = 60_000;
 
 /** Where a look's turn's key begins: a look is `check_back:<chain>:<step>`. */
 export const CHECK_BACK_KEY_PREFIX = 'check_back:';
@@ -63,39 +54,9 @@ export interface CheckBackChain {
   chainStartedAt: Date;
 }
 
-/** One look to set: which chain and step, what it is about, when the chain started and when it is due. */
+/** One look's turn: its chain and step, when the chain started, and what it is about. */
 export interface CheckBackLook extends CheckBackChain {
   about: string;
-  at: Date;
-}
-
-/** What a `check_back` call comes to: the look it sets, or a chain past its day. */
-export type CheckBackPlan =
-  | { kind: 'set'; look: CheckBackLook }
-  | { kind: 'past_horizon'; chainStartedAt: Date; at: Date };
-
-/**
- * What a `check_back` call sets. `from` is the chain of the look whose turn
- * made the call (`checkBackChainOf`), null for any other turn, which starts a
- * chain of its own named by `turnId`. `minutes` given wins over the backoff;
- * the step goes on counting either way. A look due past the chain's day is
- * refused, so the bot tells the person it stopped.
- */
-export function planCheckBack(
-  call: { about: string; minutes?: number | null },
-  from: CheckBackChain | null,
-  turnId: string,
-  now: Date,
-): CheckBackPlan {
-  const chainId = from?.chainId ?? turnId;
-  const step = from ? from.step + 1 : 0;
-  const chainStartedAt = from?.chainStartedAt ?? now;
-  const minutes = call.minutes ?? checkBackDelayMinutes(step);
-  const at = new Date(now.getTime() + minutes * MINUTE_MS);
-  if (at.getTime() - chainStartedAt.getTime() > BOT_CHECK_BACK_HORIZON_MS) {
-    return { kind: 'past_horizon', chainStartedAt, at };
-  }
-  return { kind: 'set', look: { chainId, step, chainStartedAt, about: call.about, at } };
 }
 
 /** The chain a turn's opening event says it is a look of; null for a turn that is no look. */
@@ -112,19 +73,43 @@ export function checkBackSourceKey(chainId: string, step: number): string {
 }
 
 /**
+ * What a look's turn opens with, besides its chain: a look at a follow-up,
+ * with what counts as done and what was last verified; the turn that tells
+ * the person a follow-up expired; or a look staged before follow-ups were
+ * rows, which has neither.
+ */
+export type CheckBackOpening =
+  | { kind: 'legacy' }
+  | { kind: 'look' | 'expired'; followUp: CheckBackFollowUp };
+
+/** What a follow-up's look or expiry is told of it. */
+export interface CheckBackFollowUp {
+  condition: string | null;
+  notify: BotFollowUpNotify;
+  deadlineAt: Date;
+  lastVerifiedState: string | null;
+  lastVerifiedAt: Date | null;
+}
+
+/**
  * The turn a look queues and the event line that opens it: in the
  * background lane, as a subscription's wake is, with the scopes and zone of
- * the turn that set it, keyed by its chain and step.
+ * the turn that set it, keyed by its chain and step (an expiry by its
+ * follow-up, so it is told once).
  */
 export function checkBackTurn(
   props: Omit<Parameters<typeof BotTurnEntity.queue>[0], 'origin' | 'sourceKey' | 'lane'>,
-  look: Omit<CheckBackLook, 'at'>,
+  look: CheckBackLook,
+  opening: CheckBackOpening = { kind: 'legacy' },
 ): { turn: BotTurnEntity; opening: BotMessageEntity } {
   const turn = BotTurnEntity.queue({
     ...props,
     origin: 'check_back',
     lane: 'background',
-    sourceKey: checkBackSourceKey(look.chainId, look.step),
+    sourceKey:
+      opening.kind === 'expired'
+        ? `${CHECK_BACK_KEY_PREFIX}${look.chainId}:expired`
+        : checkBackSourceKey(look.chainId, look.step),
   });
   const event: BotCheckBackEvent = {
     kind: 'check_back',
@@ -132,25 +117,69 @@ export function checkBackTurn(
     step: look.step,
     chainStartedAt: look.chainStartedAt.toISOString(),
     about: look.about,
+    ...(opening.kind === 'expired' ? { ended: 'expired' as const } : {}),
   };
-  const opening = BotMessageEntity.createNew({
+  const line = BotMessageEntity.createNew({
     organizationId: props.organizationId,
     botId: props.botId,
     turnId: turn.id,
     role: 'event',
-    content: promptText('core/wake-check-back.opening', {
-      look: String(look.step + 1),
-      startedAt: formatToolTime(look.chainStartedAt, props.timeZone ?? 'UTC'),
-      about: look.about,
-    }),
+    content: checkBackOpeningText(look, opening, props.timeZone ?? 'UTC'),
     event,
     steps: [],
     position: 0,
   });
-  return { turn, opening };
+  return { turn, opening: line };
+}
+
+/** How a look is told when the person hears of it, by the follow-up's rule. */
+const NOTIFY_TEXT: Record<BotFollowUpNotify, () => string> = {
+  changes: () => promptText('core/wake-check-back.notify-changes'),
+  outcome: () => promptText('core/wake-check-back.notify-outcome'),
+  success: () => promptText('core/wake-check-back.notify-success'),
+};
+
+function checkBackOpeningText(
+  look: CheckBackLook,
+  opening: CheckBackOpening,
+  timeZone: string,
+): string {
+  const startedAt = formatToolTime(look.chainStartedAt, timeZone);
+  if (opening.kind === 'legacy') {
+    return promptText('core/wake-check-back.opening', {
+      look: String(look.step + 1),
+      startedAt,
+      about: look.about,
+    });
+  }
+  const { followUp } = opening;
+  const slots = {
+    followUpId: look.chainId,
+    startedAt,
+    deadline: formatToolTime(followUp.deadlineAt, timeZone),
+    about: look.about,
+    condition: followUp.condition ?? promptText('core/wake-check-back.no-condition'),
+    lastVerified:
+      followUp.lastVerifiedState && followUp.lastVerifiedAt
+        ? promptText('core/wake-check-back.last-verified', {
+            state: followUp.lastVerifiedState,
+            at: formatToolTime(followUp.lastVerifiedAt, timeZone),
+          })
+        : promptText('core/wake-check-back.none-verified'),
+  };
+  if (opening.kind === 'expired') {
+    return promptText('core/wake-check-back.expired-opening', slots);
+  }
+  return promptText('core/wake-check-back.follow-up-opening', {
+    ...slots,
+    look: String(look.step + 1),
+    notify: NOTIFY_TEXT[followUp.notify](),
+  });
 }
 
 /** What a look's turn is asked: the look as Oppenheimer's note, then what to do about it. */
-export function checkBackPrompt(content: string): string {
-  return `${eventNote(content)}\n\n${promptText('core/wake-check-back.ask')}`;
+export function checkBackPrompt(event: BotCheckBackEvent, content: string): string {
+  const ask =
+    event.ended === 'expired' ? 'core/wake-check-back.ask-expired' : 'core/wake-check-back.ask';
+  return `${eventNote(content)}\n\n${promptText(ask)}`;
 }

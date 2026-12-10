@@ -37,8 +37,6 @@
     "any": "Any",
     "showDone": "Show done",
     "showPulls": "Show pull requests",
-    "alerts": "Notify me in this browser",
-    "alertsBlocked": "Notifications are blocked in this browser",
     "clear": "Clear filters",
     "remove": "Clear filter",
     "typeChip": "Type: {{value}}",
@@ -151,6 +149,19 @@
     "cleared_one": "You cleared {{count}} item on this visit.",
     "cleared_other": "You cleared {{count}} items on this visit."
   },
+  "unattended": {
+    "short": "{{name}} is waiting to move forward",
+    "title_one": "{{name}} has sat idle for over {{count}} minute",
+    "title_other": "{{name}} has sat idle for over {{count}} minutes",
+    "body_one": "Its turn ended over {{count}} minute ago and it has waited at its prompt since. Reply here to see what it did and give it the next step, or open the session.",
+    "body_other": "Its turn ended over {{count}} minutes ago and it has waited at its prompt since. Reply here to see what it did and give it the next step, or open the session.",
+    "reply": "Reply here",
+    "hideReply": "Hide reply",
+    "mute": "Mute session",
+    "muteFailed": "“{{name}}” was not muted. Mute it again from its card or its menu in the sidebar.",
+    "unmuteFailed": "“{{name}}” is still muted. Unmute it from its menu in the sidebar.",
+    "chat": "{{name}}, live"
+  },
   "notice": {
     "title": "{{name}} has news for you"
   },
@@ -193,12 +204,10 @@
     "label": "Move through the Inbox",
     "previous": "Previous",
     "next": "Next",
-    "done": "Done"
-  },
-  "alert": {
-    "doneTitle": "{{name}} finished its turn",
-    "doneBody": "Open the session to see what it did.",
-    "staleTitle": "{{name}} has waited 30 minutes",
-    "staleBody": "It still needs you. Open the session to pick it up."
+    "done": "Done",
+    "stillWaiting": {
+      "session": "Done hides this card only. The agent keeps waiting on your answer in its session.",
+      "approval": "Done hides this card only. The bot keeps waiting on your decision in its chat."
+    }
   }
 }

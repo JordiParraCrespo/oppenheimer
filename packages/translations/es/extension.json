@@ -7,6 +7,10 @@
   },
   "title": "Sesiones de Claude Code",
   "checkNow": "Comprobar ahora",
+  "checked": {
+    "now": "Comprobado ahora mismo",
+    "ago": "Comprobado hace {{age}}"
+  },
   "badge": {
     "none": "Sesiones de Claude Code",
     "needsYou_one": "{{count}} sesión de Claude Code te necesita",
@@ -27,8 +31,7 @@
     "nothingRunning": "No hay nada en curso.",
     "stillRunning_one": "{{count}} sesión sigue en curso.",
     "stillRunning_other": "{{count}} sesiones siguen en curso.",
-    "stillRunning_many": "{{count}} sesiones siguen en curso.",
-    "notify": "Recibirás un aviso cuando alguna te necesite."
+    "stillRunning_many": "{{count}} sesiones siguen en curso."
   },
   "openClaude": "Abrir claude.ai/code",
   "sync": {
@@ -58,13 +61,9 @@
     "paused": "En pausa · responde para reanudar",
     "reconnecting": "Reconectando"
   },
-  "notification": {
-    "open": "Abrir la sesión"
-  },
   "oppenheimer": {
     "label": "Oppenheimer",
     "apiUrl": "URL de la API de Oppenheimer",
-    "consoleUrl": "URL de la consola (opcional)",
     "token": "Token de API",
     "connect": "Conectar",
     "disconnect": "Desconectar",
@@ -72,14 +71,12 @@
     "launched": "Informando a {{host}} · {{count}} iniciadas allí",
     "notReporting": "Sin informar: {{detail}}",
     "runnerUnread": "No se pueden leer las sesiones de tus equipos: {{detail}}",
+    "chatUnsent": "Los chats no llegan a Oppenheimer: {{detail}}",
+    "chatScope": "El chat necesita un token con sessions:write y cloud-chat:write. Crea uno en la consola y vuelve a conectar.",
     "notAUrl": "Eso no es una URL.",
     "permission": "Chrome necesita tu permiso para contactar con {{origin}}.",
-    "refused": "Oppenheimer lo rechazó: {{detail}}"
-  },
-  "runner": {
-    "waiting": "{{name}} te está esperando",
-    "failed": "{{name}} ha fallado",
-    "notice": "{{name}} tiene novedades para ti",
-    "open": "Ábrela en Oppenheimer"
+    "refused": "Oppenheimer lo rechazó: {{detail}}",
+    "connectTitle": "Conectar con Oppenheimer",
+    "connectHint": "Envía el estado de estas sesiones a tu consola y entérate de las sesiones en tus equipos."
   }
 }

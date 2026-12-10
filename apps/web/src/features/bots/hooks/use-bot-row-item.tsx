@@ -4,6 +4,9 @@ import { MarkdownLine } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { useBotUnread } from './use-bot-unread';
 
+/** The one state a bot's row shows, first match wins; null shows none. */
+export type BotRowState = 'needsInput' | 'working' | 'unread' | null;
+
 /**
  * What every sidebar row of a bot draws, wherever it is listed (Employees, a
  * section's Bots), the way a session's row reads: its name and face, its last
@@ -15,9 +18,6 @@ import { useBotUnread } from './use-bot-unread';
  * rows add their own route, menu and drag. `state` names the winner, for a
  * surface that says it in words (a face's label).
  */
-/** The one state a bot's row shows, first match wins; null shows none. */
-export type BotRowState = 'needsInput' | 'working' | 'unread' | null;
-
 export function useBotRowItem(bot: BotEntity) {
   const { t } = useTranslation();
   const waiting = useBotWaitingOnYou(bot.id);

@@ -1,24 +1,24 @@
+import { PermissionSelect } from '@oppenheimer/frontend-web';
 import { useController, useWatch } from 'react-hook-form';
-import { PermissionSelect } from '../components/permission-select';
 import { useNewSessionDraft } from '../hooks/use-new-session-form';
-import { launchControlsFor } from '../lib/session-options';
+import { takesPermission } from '../lib/session-options';
 
 /**
- * The permission menu, bound to the draft. Drawn only for an agent whose
- * catalog entry takes a permission level; the blank terminal takes none, and
- * nor does a vendor's cloud agent, which runs under the vendor's rules.
+ * The permission menu, bound to the draft. Drawn only where the person picks
+ * the level (`takesPermission`).
  */
 export function NewSessionPermission() {
   const { control } = useNewSessionDraft();
-  const agent = useWatch({ control, name: 'agent' });
-  const atVendor = useWatch({
+  // One answer from the three fields, so a pick that leaves it as it was
+  // redraws nothing here.
+  const shown = useWatch({
     control,
-    name: 'cloudProvider',
-    compute: (provider) => provider !== null,
+    name: ['agent', 'where', 'cloudProvider'],
+    compute: ([agent, where, cloudProvider]) => takesPermission({ agent, where, cloudProvider }),
   });
   const { field } = useController({ control, name: 'permission' });
 
-  if (atVendor || !launchControlsFor(agent).permission) return null;
+  if (!shown) return null;
 
   return <PermissionSelect value={field.value} onValueChange={field.onChange} />;
 }

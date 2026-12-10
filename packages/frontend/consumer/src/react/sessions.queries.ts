@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  useQueries,
   useQuery,
   useSuspenseQueries,
   useSuspenseQuery,
@@ -13,9 +14,11 @@ import {
   skipToken,
   type UseMutationOptions,
   type UseQueryOptions,
+  type UseQueryResult,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useRef } from 'react';
 import type {
   CreateSessionInput,
   OpenedSessionWindow,
@@ -35,6 +38,7 @@ import {
   deriveSessionStartProgress,
   type SessionStartProgress,
 } from '../modules/sessions/session-steps';
+import { settleEach } from '../modules/sessions/settle-each';
 import { useConsumerApp } from './context';
 import { useHostListQuery } from './hosts.queries';
 import {
@@ -241,6 +245,33 @@ export function useSuspenseSession(id: string) {
  */
 export function useSession(id: string) {
   return useQuery<SessionEntity, Error>(useSessionDetailQuery(id));
+}
+
+/**
+ * Sessions by id, closed ones included, where the live list leaves those out:
+ * the ones a task links to. Each is its own detail read, which the list
+ * already writes for every live row, so only a closed session costs a
+ * request. `error` is the first read that failed; `refetch` asks again.
+ */
+export function useSessionsById(ids: readonly string[]) {
+  const app = useConsumerApp();
+  const queryClient = useQueryClient();
+  return useQueries({
+    queries: ids.map((id) => ({
+      queryKey: sessionsKeys.detail(id),
+      queryFn: () => findSession(app, queryClient, id),
+    })),
+    combine: (results: UseQueryResult<SessionEntity, Error>[]) => ({
+      sessions: new Map(
+        results.flatMap((result) => (result.data ? [[result.data.id, result.data] as const] : [])),
+      ),
+      pending: results.some((result) => result.isPending && !result.isError),
+      error: results.find((result) => result.error)?.error ?? null,
+      refetch: () => {
+        for (const result of results) if (result.isError) void result.refetch();
+      },
+    }),
+  });
 }
 
 /**
@@ -489,6 +520,51 @@ export function useRenameSession(
   options?: UseMutationOptions<SessionEntity, Error, RenameSessionVariables>,
 ) {
   return useSessionPatch(({ sessions }, { id, name }) => sessions.rename(id, name), options);
+}
+
+export interface SetSessionsHiddenVariables {
+  ids: readonly string[];
+  hidden: boolean;
+}
+
+/** What a write to several sessions left: the rows it changed, the ids it could not, and why the first one failed. */
+export interface SessionsWriteResult {
+  changed: SessionEntity[];
+  failed: string[];
+  reason: Error | null;
+}
+
+/**
+ * Hide several sessions, or show them again (a sidebar group's Hide all).
+ * The writes are one `settleEach`, so they go out a few at a time, and the
+ * lists are re-read once, when the last has answered: one re-read per row
+ * would read every page of the list once for each session and spend the
+ * API's per-minute allowance on reads. The mutation resolves either way; the
+ * result names what landed and what did not.
+ */
+export function useSetSessionsHidden(
+  options?: UseMutationOptions<SessionsWriteResult, Error, SetSessionsHiddenVariables>,
+) {
+  const app = useConsumerApp();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ ids, hidden }: SetSessionsHiddenVariables) => {
+      const changed: SessionEntity[] = [];
+      const { failed, reason } = await settleEach(ids, async (id) => {
+        changed.push(await app.sessions.setHidden(id, hidden));
+      });
+      return { changed, failed, reason };
+    },
+    ...withCacheOnSuccess(options, (result) => {
+      for (const session of result.changed) {
+        queryClient.setQueryData(sessionsKeys.detail(session.id), session);
+      }
+      return result.changed.length > 0
+        ? queryClient.invalidateQueries({ queryKey: sessionsKeys.lists() })
+        : undefined;
+    }),
+  });
 }
 
 /** Hide a session from the sidebar, or show it again; every list takes the answered row. */
@@ -848,6 +924,51 @@ export function useSessionWindows(sessionId: string | undefined) {
     refetchOnWindowFocus: false,
     ...poll,
   });
+}
+
+/**
+ * A session's agent that is not installed on its host: window 0's
+ * `agentMissing`, with every window beside it, so the pane can point at the
+ * shell to install in. null while the agent is there, or before the host has
+ * answered. One read on mount, then a poll only while the agent is missing
+ * (`agentInstall` in `LIVE_POLL`), so the pane gives way to the agent soon
+ * after it is installed, and through a host that drops off for a moment. It shares {@link useSessionWindows}'s query, so the
+ * side pane's Terminal tabs and this agree.
+ */
+export function useSessionAgentMissing(sessionId: string) {
+  const app = useConsumerApp();
+  const queryKey = sessionsKeys.windows(sessionId);
+  // A host that drops off for a moment answers `host_offline` (or
+  // `not_supported` while its runner restarts), which says nothing of the
+  // agent: the poll keeps going through it if the last listing said missing,
+  // or the card would not come back with the host.
+  const missingWhenListed = useRef(false);
+  const poll = usePollWhile<SessionWindows>('agentInstall', queryKey, (data) => {
+    if (data && data.state !== 'listed') return missingWhenListed.current;
+    missingWhenListed.current = Boolean(agentMissingOf(data));
+    return missingWhenListed.current;
+  });
+  return useQuery<SessionWindows, Error, SessionAgentMissing | null>({
+    queryKey,
+    queryFn: () => app.sessions.listWindows(sessionId),
+    select: agentMissingOf,
+    retry: false,
+    refetchOnWindowFocus: false,
+    ...poll,
+  });
+}
+
+/** What {@link useSessionAgentMissing} reads off a session's windows. */
+export interface SessionAgentMissing {
+  /** The command that installs the agent on the host; absent when the runner installs none. */
+  install?: string;
+  windows: SessionWindows['windows'];
+}
+
+function agentMissingOf(data: SessionWindows | undefined): SessionAgentMissing | null {
+  const missing = data?.windows.find((window) => window.index === 0)?.agentMissing;
+  if (!data || !missing) return null;
+  return { ...(missing.install ? { install: missing.install } : {}), windows: data.windows };
 }
 
 /**

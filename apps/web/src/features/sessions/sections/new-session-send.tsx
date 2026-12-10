@@ -20,9 +20,10 @@ import { CloudLaunchAlert } from '../components/cloud-launch-alert';
 import { NewSessionComposer } from '../components/new-session-composer';
 import { useAutoStart } from '../hooks/use-auto-start';
 import { useNewSessionDraft } from '../hooks/use-new-session-form';
+import { useNewSessionTab } from '../hooks/use-new-session-tab';
 import { cloudLaunchFailure } from '../lib/cloud-launch-failure';
 import { dictationVocabulary } from '../lib/dictation-vocabulary';
-import { forgetSentTask } from '../lib/new-session-task';
+import { forgetSentName, forgetSentTask, newSessionName } from '../lib/new-session-task';
 import { hasPlace, toCreateInput, toStartCloudInput } from '../lib/session-options';
 
 /**
@@ -47,6 +48,8 @@ export function NewSessionSend({
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  // The session created takes the New session tab's place in the strip.
+  const newTab = useNewSessionTab();
   const search = useSearch({ from: '/_authenticated/sessions/new' });
   const { control, getValues } = useNewSessionDraft();
   const hostId = useWatch({ control, name: 'hostId' });
@@ -102,6 +105,8 @@ export function NewSessionSend({
     onSuccess: (session, { input }) => {
       attempt.current = null;
       forgetSentTask(input.prompt);
+      forgetSentName(input.name);
+      newTab.close();
       navigate({ to: '/sessions/$sessionId', params: { sessionId: session.id } });
     },
   });
@@ -109,6 +114,8 @@ export function NewSessionSend({
     onSuccess: (session, { input }) => {
       attempt.current = null;
       forgetSentTask(input.prompt);
+      forgetSentName(input.name);
+      newTab.close();
       navigate({ to: '/sessions/$sessionId', params: { sessionId: session.id } });
     },
   });
@@ -139,7 +146,7 @@ export function NewSessionSend({
   function sendToCloud(prompt: string, files: File[]) {
     const draft = getValues();
     const projectId = projects()?.find((project) => project.id === draft.projectId)?.id ?? null;
-    const input = toStartCloudInput({ ...draft, projectId }, prompt);
+    const input = toStartCloudInput({ ...draft, projectId }, prompt, newSessionName());
     setFilesRefused(files.length > 0);
     if (!input || files.length > 0) return;
     launchInCloud(input);
@@ -160,7 +167,12 @@ export function NewSessionSend({
     }
   }
 
-  async function start(prompt: string, files: File[]) {
+  /**
+   * Starts the session the draft describes. `name` is the person's name for
+   * it, the one typed beside the project, unless the start is not the
+   * person's press (below).
+   */
+  async function start(prompt: string, files: File[], name = newSessionName()) {
     if (getValues('cloudProvider')) {
       sendToCloud(prompt, files);
       return;
@@ -172,7 +184,7 @@ export function NewSessionSend({
     const attachmentIds = await attach(files);
     if (!attachmentIds) return;
     const projectId = projects()?.find((project) => project.id === draft.projectId)?.id ?? null;
-    const input = toCreateInput({ ...draft, projectId }, { prompt, attachmentIds });
+    const input = toCreateInput({ ...draft, projectId }, { prompt, attachmentIds, name });
     if (!input) return;
     const body = JSON.stringify(input);
     if (attempt.current?.body !== body) attempt.current = { key: crypto.randomUUID(), body };
@@ -182,7 +194,9 @@ export function NewSessionSend({
   useAutoStart(
     search.start === true,
     !atVendor && Boolean(hostId) && hostKnown === true && placed,
-    () => start('', []),
+    // Another screen's Open terminal starts a blank terminal through here: the
+    // name held for the session being written is not this one's, and is kept.
+    () => start('', [], ''),
   );
 
   const failure = lastFailure([upload, create, startCloud]);

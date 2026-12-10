@@ -33,6 +33,7 @@ import {
   searchWords,
   snippetAround,
 } from '../domain/bot-chat-search.policy';
+import { describeBotEffort } from '../domain/bot-effort.policy';
 import {
   describeKept,
   memoryScopeOf,
@@ -176,7 +177,7 @@ export class BotSelfToolsFactory implements BotToolArea {
       setupStep:
         name === 'instructions'
           ? promptText('core/tools-self.write-instructions-setup-step')
-          : undefined,
+          : promptText('core/tools-self.write-soul-setup-step'),
       description: promptText('core/tools-self.edit-document', {
         file,
         what,
@@ -425,11 +426,6 @@ export class BotSelfToolsFactory implements BotToolArea {
   }
 
   /**
-   * This chat's past messages, searched: a turn reads a token budget of history
-   * and a summary of the rest, so what fell out of both is found here, in the
-   * person's and the bot's own words.
-   */
-  /**
    * A reaction to the person's message, as a person leaves one: shown on
    * their bubble in the console chat, and on Slack and WhatsApp on the
    * message there (`ReactAsBotCommandHandler`). Where it cannot land, the
@@ -470,6 +466,11 @@ export class BotSelfToolsFactory implements BotToolArea {
     });
   }
 
+  /**
+   * This chat's past messages, searched: a turn reads a token budget of history
+   * and a summary of the rest, so what fell out of both is found here, in the
+   * person's and the bot's own words.
+   */
   private searchChat(): BotToolDefinition {
     return defineBotTool({
       name: 'search_chat',
@@ -532,7 +533,7 @@ function describeSelf(bot: BotEntity): string[] {
   return [
     `You: ${bot.id} "${bot.name}"`,
     `- description: ${bot.description || '(none)'}`,
-    `- provider: ${bot.provider}; model: ${model?.label ?? bot.model ?? 'default'}${bot.effort ? `; effort: ${bot.effort}` : ''}`,
+    `- provider: ${bot.provider}; model: ${model?.label ?? bot.model ?? 'default'}; effort: ${describeBotEffort(bot)}`,
     `- approval level: ${bot.permission}`,
     `- learn automatically: ${bot.learnAutomatically ? promptText('core/tools-self.describe-self-remember-saves-directly') : promptText('core/tools-self.describe-self-off-ask-before')}`,
     promptText('core/tools-self.describe-self-home-host-list', {

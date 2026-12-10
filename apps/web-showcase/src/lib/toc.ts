@@ -10,6 +10,7 @@ import {
   FileDiffIcon,
   FileTextIcon,
   GitPullRequestIcon,
+  HeartIcon,
   ChevronDownCircleIcon,
   CircleCheckIcon,
   CircleDotIcon,
@@ -75,6 +76,7 @@ import {
   UnplugIcon,
   WavesIcon,
   AlarmClockIcon,
+  ActivityIcon,
 } from '@oppenheimer/design-system-web/icons';
 
 /**
@@ -193,6 +195,7 @@ export const TOC: TocGroup[] = [
       { id: 'taskboard', label: 'TaskBoard · MilestoneCard', icon: KanbanIcon, components: ['task-board', 'milestone-card'] },
       { id: 'calendar', label: 'MonthCalendar', icon: CalendarDaysIcon, components: ['month-calendar', 'calendar-source'] },
       { id: 'agenda', label: 'AgendaCalendar', icon: CalendarDaysIcon, components: ['agenda-calendar'] },
+      { id: 'calendarrail', label: 'CalendarMiniMonth · CalendarUpNext', icon: CalendarDaysIcon, components: ['calendar-rail'] },
       { id: 'todo', label: 'TodoRow', icon: CircleCheckIcon, components: ['todo-row'] },
       { id: 'calendaraccounts', label: 'CalendarAccountList', icon: CalendarDaysIcon, components: [] },
       { id: 'projectcards', label: 'ProjectCard · ProjectOverview', icon: FolderIcon, components: ['project-card', 'project-overview'] },
@@ -210,6 +213,8 @@ export const TOC: TocGroup[] = [
       { id: 'prdescription', label: 'Description · ReviewDecision', icon: FileTextIcon, components: ['pull-request-header', 'merge-path', 'review-decision', 'prose'] },
       { id: 'diffview', label: 'DiffView · DiffFileTree', icon: FileDiffIcon, components: ['diff-view', 'diff-file-tree', 'file-icon', 'diff-stat'] },
       { id: 'pranalytics', label: 'Charts · StatCard · Panel', icon: ChartColumnIcon, components: ['charts', 'stat-card', 'panel'] },
+      { id: 'kpitiles', label: 'KpiTile · Sparkline', icon: ChartColumnIcon, components: ['kpi-tile', 'sparkline'] },
+      { id: 'figuretable', label: 'FigureTable', icon: ListIcon, components: ['figure-table'] },
     ],
   },
   {
@@ -218,6 +223,7 @@ export const TOC: TocGroup[] = [
       { id: 'settingsshell', label: 'SettingsShell', icon: PanelTopIcon, components: ['settings-shell'] },
       { id: 'settingsnav', label: 'SettingsNav', icon: PanelLeftIcon, components: ['settings-nav'] },
       { id: 'settingsgroup', label: 'SettingsGroup', icon: RowsIcon, components: ['settings-group'] },
+      { id: 'keepsakecard', label: 'KeepsakeCard', icon: HeartIcon, components: ['keepsake-card'] },
       { id: 'hostcard', label: 'HostCard', icon: CpuIcon, components: ['host-card'] },
     ],
   },
@@ -252,7 +258,9 @@ export const TOC: TocGroup[] = [
       { id: 'avatarpicker', label: 'AvatarPicker', icon: CircleUserRoundIcon, components: ['avatar-picker'] },
       { id: 'avatarcolorpicker', label: 'AvatarColorPicker', icon: CircleUserRoundIcon, components: [] },
       { id: 'botfacepicker', label: 'BotFacePicker', icon: CircleUserRoundIcon, components: ['bot-face-picker'] },
+      { id: 'activitypanel', label: 'ActivityPanel', icon: ActivityIcon, components: ['activity-panel'] },
       { id: 'routinecard', label: 'RoutineCard', icon: AlarmClockIcon, components: ['routine-card'] },
+      { id: 'artifactcards', label: 'ArtifactCard', icon: LayoutGridIcon, components: ['artifact-card'] },
       { id: 'settingslist', label: 'SettingsListRow · SettingsAddRow', icon: RowsIcon, components: [] },
       { id: 'settingstopbar', label: 'SettingsTopBar', icon: PanelTopIcon, components: [] },
     ],

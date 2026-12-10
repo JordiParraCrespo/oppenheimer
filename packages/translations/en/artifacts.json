@@ -1,0 +1,96 @@
+{
+  "title": "Artifacts",
+  "list": {
+    "emptyTitle": "No artifacts yet",
+    "empty": "Ask a bot for a report or a page to keep, and it shows up here.",
+    "failed": "Could not load Artifacts.",
+    "byBot": "{{bot}}",
+    "deletedBot": "A deleted bot",
+    "html": "Page",
+    "markdown": "Document",
+    "shared": "Shared",
+    "deleteOne": "Delete “{{title}}”"
+  },
+  "page": {
+    "back": "Artifacts",
+    "failed": "Could not load this page.",
+    "notFoundTitle": "This page is gone",
+    "notFound": "It was deleted, or it was never in this workspace.",
+    "updated": "Updated {{when}}",
+    "updatedNow": "Updated just now",
+    "delete": "Delete",
+    "deleteTitle": "Delete “{{title}}”?",
+    "deleteBody": "The page is removed from Artifacts. It cannot be brought back; the bot can publish it again.",
+    "deleteConfirm": "Delete page",
+    "deleting": "Deleting…",
+    "sandboxNote": "Built by a bot. It runs sandboxed, with no access to your account or the network.",
+    "share": "Share",
+    "sharedSince": "Shared {{when}}",
+    "download": "Download",
+    "more": "More"
+  },
+  "shared": {
+    "home": "Oppenheimer",
+    "byline": "Shared from Oppenheimer · built by a bot",
+    "notFoundTitle": "This link doesn’t open anything",
+    "notFound": "It may have been stopped, or the page deleted.",
+    "updated": "Updated {{when}}"
+  },
+  "share": {
+    "peopleWithAccess": "People with access",
+    "owner": "Owner",
+    "generalAccess": "General access",
+    "generalAccessIs": "General access: {{value}}",
+    "access": {
+      "private": {
+        "label": "Only you",
+        "hint": "Only you can open it, signed in to this workspace.",
+        "footer": "Only you can open this link"
+      },
+      "link": {
+        "label": "Anyone with the link",
+        "hint": "Anyone with the link can view it, no account needed. Its HTML runs sandboxed, with no network.",
+        "footer": "Anyone with the link can view"
+      }
+    },
+    "sharingOff": "Public links are turned off in this workspace.",
+    "copyLink": "Copy link",
+    "copyPrivateLink": "Copy private link",
+    "copied": "Copied",
+    "failed": "Could not make the link. Try again.",
+    "stopFailed": "Could not stop sharing. Try again.",
+    "youMark": "(you)"
+  },
+  "filters": {
+    "search": "Search artifacts",
+    "bot": "Bot",
+    "allBots": "All bots",
+    "kind": "Kind",
+    "allKinds": "All kinds",
+    "pages": "Pages",
+    "documents": "Documents",
+    "sharing": "Sharing",
+    "anySharing": "Shared or not",
+    "shared": "Shared",
+    "private": "Only you",
+    "clear": "Clear filters",
+    "noMatchTitle": "No artifacts match",
+    "noMatch": "Nothing here fits these filters. Clear them to see every artifact."
+  },
+  "selection": {
+    "label": "Selected artifacts",
+    "count_one": "{{count}} selected",
+    "count_other": "{{count}} selected",
+    "selectOne": "Select “{{title}}”"
+  },
+  "deleteMany": {
+    "title_one": "Delete {{count}} artifact?",
+    "title_other": "Delete {{count}} artifacts?",
+    "description_one": "The page is removed from Artifacts. It cannot be brought back; its bot can publish it again.",
+    "description_other": "The pages are removed from Artifacts. They cannot be brought back; their bots can publish them again.",
+    "confirm_one": "Delete artifact",
+    "confirm_other": "Delete {{count}} artifacts",
+    "partial_one": "{{count}} artifact was not deleted",
+    "partial_other": "{{count}} artifacts were not deleted"
+  }
+}

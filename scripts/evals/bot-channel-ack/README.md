@@ -12,7 +12,7 @@ in the owner's own chat:
   result;
 - the turn's end sends only what came after its last call.
 
-The design is `product/next-steps/answering-on-telegram-and-whatsapp.md` §4.
+The design is `product/design/channels/answering-on-telegram-and-whatsapp.md` §4.
 The unit and integration specs prove the plumbing. This eval proves the
 half only a model can: that a bot, reading its real prompt, writes the
 short line first, answers the mid-work question, and still brings the
@@ -91,6 +91,7 @@ between the two runs is that line's effect.
 | Date | Code | Model | Run | Right | Mid-work answered in its own line | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-20 | this change | claude-sonnet-5-5 | eval | 21/21 | 0/6 | Every task opened with "On it, checking your sessions." (once "Let me check your sessions.") before the first call. The mid-work question was answered every time, folded into the result: on WhatsApp the result came straight after the question; on Telegram the bot made two more lookups to answer it, then answered both at once |
+| 2026-11-29 | issue #1147: one line per message, later steps kept in the console; "what you can answer without tools gets only its answer" | claude-sonnet-5-5 | eval | 21/21 | 0/6 | Unchanged on every case. A first wording ("one quick look gets only its answer") dropped the line on the one-call checks (15/21, `blocked-whatsapp` 0/3): a sessions check is the incident's two silent minutes, so "quick" is now only what needs no tools |
 | 2026-11-20 | this change | claude-sonnet-5-5 | `--control` | 6/21 | n/a | Without the as-it-goes line, no task opened with a line: the first message came after the work, as on `main`. The 6 right runs are the two no-tool cases |
 
 On these cases, the as-it-goes line is what makes the bot answer first. A

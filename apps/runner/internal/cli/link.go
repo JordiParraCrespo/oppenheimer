@@ -19,21 +19,9 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
 	portsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/app"
-	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
-	tgapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/app"
-	waapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/app"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
-
-// ptyRead is the PTY read buffer, 32 KB: one read is one frame.
-const ptyRead = 32 * 1024
-
-// attachmentInput bounds the keystroke frames one attachment can have waiting
-// for its PTY. A PTY that has not taken 64 frames has a wedged client behind
-// it, and the attachment is closed rather than let it stall the read loop —
-// the same policy as a slow WebSocket consumer (packages/go/ws).
-const attachmentInput = 64
 
 // eventRetry is how often event batches the link refused while it stayed up —
 // a full control queue — are offered to it again.
@@ -46,10 +34,6 @@ const (
 	laneHostUpdate    = "host:update"
 	laneHostPreflight = "host:preflight"
 	laneRepoPrepare   = "repo:"
-	laneFsList        = "fs:list"
-	laneFsFind        = "fs:find"
-	lanePortList      = "port:list:"
-	laneCloudReply    = "cloud:reply:"
 )
 
 // linkSender is the slice of the link the handler writes through, so a test
@@ -60,31 +44,18 @@ type linkSender interface {
 }
 
 // linkHandler is what the link does to this host: the composition root's
-// mapping from 01's messages onto the session service. It owns the open
-// attachments — the PTYs behind the browser's terminals — because they are
-// the one thing that is neither a session (they outlive none) nor the link
-// (they outlive no epoch).
+// mapping from 01's messages onto the session service, and the routes it
+// builds for the contexts that take their own (link_routes.go). It holds the
+// link's one table of open streams, which those routes reach through their
+// link.Port.
 type linkHandler struct {
-	app *App
-	// execs answers a retried `host.exec` with the run it already made.
-	execs replays[link.HostExecResult]
-	// drives answers a retried `terminal.drive` with the screen it already
-	// left, instead of typing its text a second time.
-	drives replays[link.TerminalScreen]
-	// shots answers a retried `computer.act` with the screen it already
-	// left, instead of clicking a second time.
-	shots replays[link.ComputerScreen]
-	// pages answers a retried `browser.act` with the page it already left.
-	pages    replays[link.BrowserPage]
+	app      *App
 	identity pairdomain.Identity
 	logger   *slog.Logger
 	client   linkSender
 	reporter *link.Reporter
 
 	credentials *credentialBroker
-	// direct answers browsers' offers for a direct path (link_direct.go);
-	// nil is a host that offers none, and its hello does not name the capability.
-	direct *direct.Answerer
 	// httpClient pulls parked files; nil is a default client (link_files.go).
 	httpClient *http.Client
 	// bootToken mints the assertion a file pull carries.
@@ -102,27 +73,25 @@ type linkHandler struct {
 	// lanes orders each session's commands off the read loop.
 	lanes *lanes
 
-	// devices is the session's device context (link_devices.go); nil is a
+	// devices is the session's device context (devices/adapters/linkhandler); nil is a
 	// host that offers none, and its hello does not name the capability.
 	devices *devapp.Service
-	// ports is the session's listening ports (link_ports.go); nil is a
-	// platform the runner cannot read them on.
+	// ports is the session's listening ports (ports/adapters/linkhandler); nil
+	// is a platform the runner cannot read them on.
 	ports *portsapp.Service
-	// desktop is the host's own screen (link_desktop.go); nil is a runner
-	// built without it, whose hello does not name the capability.
+	// desktop is the host's own screen (desktop/adapters/linkhandler); nil is
+	// a runner built without it, whose hello does not name the capability.
 	desktop *desktopapp.Service
 	// desktopRecheck is how often an open desktop reads the host owner's
-	// choice again; zero is the default, `desktopRecheck` (link_desktop.go).
+	// choice again; zero is the desktop handler's default.
 	desktopRecheck time.Duration
 	// desktopPointerEvery is how often a watched desktop reads the host's
-	// pointer; zero is the default, `desktopPointerEvery` (link_desktop.go).
+	// pointer; zero is the desktop handler's default.
 	desktopPointerEvery time.Duration
-	// whatsapp is the host's WhatsApp linked device (link_whatsapp.go); nil
-	// is a host that offers none, and its hello does not name the capability.
-	whatsapp *waapp.Service
-	// telegram is the host's Telegram bot (link_telegram.go); nil is a host
-	// that offers none, and its hello does not name the capability.
-	telegram *tgapp.Service
+	// routes are the contexts that take their own messages off the link
+	// (link_routes.go), in the order their capabilities are named.
+	routes      []link.Route
+	routeByType map[string]link.Route
 	// cloudStarts holds the sessions whose cloud start (`claude --cloud`, a
 	// Codex cloud thread) is running or done (link_cloud.go), so a create sent
 	// again does not start a second.
@@ -132,64 +101,16 @@ type linkHandler struct {
 	// not send it twice.
 	codexReporting sync.Map
 
-	mu          sync.Mutex
-	attachments map[uint32]*attachment
-	// screens are the browsers watching a session's device, by attachment id.
-	screens map[uint32]*deviceAttachment
-	// tunnels are the relay's connections to sessions' ports, by attachment id.
-	tunnels map[uint32]*tunnel
-	// opening holds the port attachments still being dialled, true once the
-	// relay hung one up meanwhile: the open sees it and closes what it dialled.
-	opening map[uint32]bool
-	// earlyResize holds a viewport that arrived before its attachment was
-	// registered, by attachment id. The browser sends its size the moment the
-	// socket opens, which is while the host is still opening the PTY; applied
-	// by attach once the attachment exists, so the pane is not left at 80x24.
-	earlyResize map[uint32]link.SessionResize
-	epoch       uint64
-	// linkUp is whether epoch's link is still up. Disconnected clears it
-	// without a new epoch, so an attach finishing after the drop sees that
-	// the link it was for is gone.
-	linkUp bool
+	// streams are the open attachments (terminals, port tunnels, device
+	// screens) and the link they belong to.
+	streams link.Streams
+
+	mu sync.Mutex
 	// decided holds the sessions whose stop the control plane ordered: the
 	// API already wrote that entry, so the observation it causes is not
 	// reported a second time. A stop the host sees on its own — tmux gone
 	// after a reboot — is still its to report.
 	decided map[string]bool
-}
-
-type attachment struct {
-	id        uint32
-	sessionID string
-	window    int
-	pty       sessionsapp.Attachment
-	cancel    context.CancelFunc
-	flow      *flowWindow
-	// epoch is the link that allocated the id, for the log.
-	epoch uint64
-	// input is the keystrokes waiting for the PTY. inputPump writes them, so
-	// a PTY that stops taking them never blocks the read loop.
-	input chan []byte
-	// readOnly is a watcher's attachment: its keystrokes are dropped here,
-	// whatever reached the link, as well as by tmux and by the relay.
-	readOnly bool
-	// path is where its bytes go: the link, or a direct channel
-	// (attachment_path.go).
-	path attachmentPath
-	// chatOlder is the offset the console asked for the chat's older turns
-	// before, for the attachment's chat follower; one at a time, a second
-	// dropped while one waits. Nil unless the attach said chatTail: the
-	// chat is then sent whole, and an ask has nowhere to go.
-	chatOlder chan int64
-}
-
-// stop ends an attachment's PTY, its reads and its direct path. The caller
-// has already taken it out of the table (or is replacing the table).
-func (att *attachment) stop() {
-	att.flow.close()
-	att.cancel()
-	_ = att.pty.Close()
-	att.path.close()
 }
 
 // newRunID mints the id every event key of this process starts with.
@@ -211,14 +132,11 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 	life, endLife := context.WithCancel(ctx)
 	defer endLife()
 	handler := &linkHandler{
-		app: a, identity: identity, logger: logger, attachments: map[uint32]*attachment{}, earlyResize: map[uint32]link.SessionResize{},
+		app: a, identity: identity, logger: logger,
 		decided:   map[string]bool{},
 		bootToken: a.Pairing.BootToken, life: life, endLife: endLife, lanes: newLanes(),
-		direct: direct.NewAnswerer(direct.Options{Logger: logger, Prove: func(transcript []byte) ([]byte, []byte, error) {
-			return a.Pairing.ProveDirect(transcript)
-		}}),
-		devices: a.Devices, screens: map[uint32]*deviceAttachment{},
-		ports: a.Ports, tunnels: map[uint32]*tunnel{}, opening: map[uint32]bool{},
+		devices: a.Devices,
+		ports:   a.Ports,
 		desktop: a.Desktop,
 	}
 	client, err := link.New(link.Options{
@@ -248,6 +166,14 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 	a.Credentials = handler.credentials
 	a.Sessions.SetPublisher(handler)
 	a.Link = client
+	handler.startTerminal(direct.NewAnswerer(direct.Options{Logger: logger, Prove: func(transcript []byte) ([]byte, []byte, error) {
+		return a.Pairing.ProveDirect(transcript)
+	}}))
+	handler.startHost()
+	handler.startSessionReads()
+	handler.startDevices()
+	handler.startPorts()
+	handler.startDesktop()
 	handler.startWhatsApp(logger)
 	handler.startTelegram(logger)
 	go handler.retryEvents(life)
@@ -317,7 +243,7 @@ func (h *linkHandler) unpaired(ctx context.Context, wipe bool) {
 	}
 }
 
-/* ---------------------------------------------------------------- link.Handler */
+// link.Handler
 
 func (h *linkHandler) Hello(ctx context.Context) (link.Hello, error) {
 	facts, err := h.app.Host.Collect(ctx)
@@ -338,31 +264,14 @@ func (h *linkHandler) capabilities() []string {
 	named := []string{
 		link.CapabilitySessionImage, link.CapabilitySessionCreateImages, link.CapabilitySessionFiles,
 		link.CapabilityRepositoryPrepare, link.CapabilitySessionFolder, link.CapabilityFsList, link.CapabilityFsFind,
-		link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder,
 		link.CapabilitySessionCloud, link.CapabilitySessionCloudCodexThreads, link.CapabilitySessionCloudReply,
-		link.CapabilitySessionWatch, link.CapabilitySessionTeleport,
+		link.CapabilitySessionWatch, link.CapabilitySessionTeleport, link.CapabilitySessionCloudAntigravity,
 		link.CapabilitySharedPreview, link.CapabilityTranscriptRead, link.CapabilityHostExec, link.CapabilityTerminalDrive,
-		link.CapabilityComputerUse, link.CapabilityBrowserUse, link.CapabilityHostSettings,
-		link.CapabilitySessionWindowsList, link.CapabilitySessionWindowAgent,
+		link.CapabilityComputerUse, link.CapabilityBrowserUse, link.CapabilityBrowserVerified, link.CapabilityHostSettings, link.CapabilityHostRemoteControl, link.CapabilityHostPreferences,
+		link.CapabilitySessionWindowsList, link.CapabilitySessionWindowAgent, link.CapabilitySessionChangesRead,
 	}
-	if h.direct != nil {
-		named = append(named, link.CapabilityAttachmentDirect, link.CapabilityAttachmentDirectProof)
-	}
-	if h.devices != nil {
-		named = append(named, link.CapabilityDeviceScreen)
-	}
-	if h.ports != nil {
-		named = append(named, link.CapabilityPortForward)
-	}
-	if h.desktop != nil {
-		named = append(named, link.CapabilityDesktopStream)
-	}
-	if h.whatsapp != nil {
-		named = append(named, link.CapabilityWhatsapp, link.CapabilityWhatsappVoice, link.CapabilityWhatsappVoiceSend,
-			link.CapabilityWhatsappImage, link.CapabilityWhatsappReact)
-	}
-	if h.telegram != nil {
-		named = append(named, link.CapabilityTelegram)
+	for _, r := range h.routes {
+		named = append(named, r.Capabilities()...)
 	}
 	return named
 }
@@ -385,84 +294,30 @@ func (h *linkHandler) heartbeatFrom(facts hostdomain.Facts) link.Heartbeat {
 	}
 }
 
-// currentEpoch is the epoch of the link that is up, or of the last one.
-func (h *linkHandler) currentEpoch() uint64 {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.epoch
-}
-
-// liveEpoch reports whether epoch's link is the one up.
-func (h *linkHandler) liveEpoch(epoch uint64) bool {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.linkUp && h.epoch == epoch
-}
-
 func (h *linkHandler) Connected(_ context.Context, epoch uint64) {
-	h.mu.Lock()
-	h.epoch, h.linkUp = epoch, true
-	h.mu.Unlock()
+	h.streams.Connected(epoch)
 	// Whatever was not acked before the drop is sent again; the keys make the
 	// resend free on the other side.
 	h.reporter.Resend()
-	h.whatsAppLinkUp()
-	h.telegramLinkUp()
+	for _, r := range h.routes {
+		r.LinkUp()
+	}
 }
 
 func (h *linkHandler) Disconnected(uint64) {
 	// The control plane drained its attachment table when the socket went, so
 	// every PTY here is streaming to nobody: close them, and the browsers
 	// reattach through the next epoch with fresh ids.
-	h.mu.Lock()
-	open := h.attachments
-	h.attachments = map[uint32]*attachment{}
-	screens := h.screens
-	h.screens = map[uint32]*deviceAttachment{}
-	tunnels := h.tunnels
-	h.tunnels = map[uint32]*tunnel{}
-	h.linkUp = false
-	h.mu.Unlock()
-	for _, att := range open {
-		att.stop()
+	for _, st := range h.streams.Disconnected() {
+		st.Stop()
 	}
-	h.stopScreens(screens)
-	stopTunnels(tunnels)
 }
 
-// Frame is a browser's keystrokes for an attachment. It runs on the read
-// loop, so it only queues them: the attachment's inputPump writes them to the
-// PTY, whose write blocks once the client behind it stops reading.
+// Frame is a browser's bytes for an attachment, which the stream open under
+// its id takes: a terminal's keystrokes, a tunnel's connection.
 func (h *linkHandler) Frame(_ context.Context, attachmentID uint32, bytes []byte) {
-	if t := h.tunnelByID(attachmentID); t != nil {
-		h.tunnelFrame(t, bytes)
-		return
-	}
-	att := h.attachmentByID(attachmentID)
-	if att == nil || att.readOnly {
-		return
-	}
-	// The frame may be a view into the read buffer, which is not ours to keep.
-	att.path.linkInput(append([]byte(nil), bytes...), h.inputQueue(att))
-}
-
-// queueInput hands a keystroke frame to the attachment's inputPump, and
-// reports whether it took it. It never blocks: the read loop and the direct
-// channel both call it.
-func (h *linkHandler) queueInput(att *attachment, frame []byte) bool {
-	select {
-	case att.input <- frame:
-		return true
-	default:
-		// The PTY has not drained a full queue: the client behind it is
-		// wedged. Close this attachment rather than stall every other one on
-		// the link; the browser reattaches.
-		if h.release(att) {
-			h.logger.Warn("attachment input stalled; closing it",
-				slog.String("attachment", att.String()), slog.Uint64("epoch", att.epoch))
-			go h.closeAttachment(att, "input stalled")
-		}
-		return false
+	if sink, ok := h.streams.Get(attachmentID).(link.FrameSink); ok {
+		sink.Frame(bytes)
 	}
 }
 
@@ -496,49 +351,10 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 		if msg.Decode(&m) == nil {
 			h.lanes.run(m.SessionID, func() { h.create(h.life, m) })
 		}
-	case "session.attach":
-		var m link.SessionAttach
-		if msg.Decode(&m) == nil {
-			// An attachment id belongs to the link that allocated it; one
-			// queued past that link's end is dropped, and the browser
-			// reattaches through the next. attach checks again once its PTY
-			// is open, since the link can drop while tmux attaches.
-			// Off the lane: an attach waits on the session's pane, not on the
-			// create that is making it. Queued, it would sit behind the clone
-			// and the agent launch for work it does not need — which is the
-			// whole of what building the terminal first was meant to avoid.
-			epoch := h.currentEpoch()
-			go func() {
-				if h.liveEpoch(epoch) {
-					h.attach(h.life, m, epoch)
-				}
-			}()
-		}
-	case "session.input":
-		var m link.SessionInput
-		if msg.Decode(&m) == nil {
-			h.lanes.run(m.SessionID, func() { h.input(h.life, m) })
-		}
 	case "session.image":
 		var m link.SessionImage
 		if msg.Decode(&m) == nil {
 			h.lanes.run(m.SessionID, func() { h.file(h.life, m) })
-		}
-	case "session.resize":
-		var m link.SessionResize
-		if msg.Decode(&m) == nil {
-			// An ioctl on an open PTY, done here like a credit, so a resize
-			// never waits behind a file paste in the session's lane. One
-			// for an attachment still being opened is kept for it: the attach
-			// runs off the lane now, so there is no queue to hold its place.
-			if !h.resize(m) {
-				h.holdResize(m)
-			}
-		}
-	case "session.detach":
-		var m link.SessionDetach
-		if msg.Decode(&m) == nil {
-			h.lanes.run(m.SessionID, func() { h.detach(m.AttachmentID) })
 		}
 	case link.TypeSessionWatch:
 		var m link.SessionWatch
@@ -563,133 +379,12 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 		if m, ok := decodeLifecycle(msg); ok {
 			h.lanes.run(m.SessionID, func() { h.lifecycle(h.life, m) })
 		}
-	case link.TypeAttachmentDirectOffer:
-		var m link.AttachmentDirectOffer
-		if msg.Decode(&m) == nil {
-			// Gathering candidates takes up to seconds, and the attachment
-			// may still be opening: never on the read loop.
-			epoch := h.currentEpoch()
-			go h.directOffer(m, epoch)
-		}
-	case link.TypeAttachmentPath:
-		var m link.AttachmentPath
-		if msg.Decode(&m) == nil {
-			h.directInputOffset(m)
-		}
-	case link.TypeAttachmentChatOlder:
-		var m link.AttachmentChatOlder
-		if msg.Decode(&m) == nil {
-			// The reader scrolled to the top of the chat: its follower reads
-			// the page, never the read loop.
-			if att := h.attachmentByID(m.AttachmentID); att != nil && att.chatOlder != nil {
-				select {
-				case att.chatOlder <- m.Before:
-				default:
-				}
-			}
-		}
-	case "attachment.credit":
+	case link.TypeAttachmentCredit:
 		var m link.AttachmentCredit
 		if msg.Decode(&m) == nil {
-			if att := h.attachmentByID(m.AttachmentID); att != nil {
-				att.flow.credit(m.Bytes)
-			} else if t := h.tunnelByID(m.AttachmentID); t != nil {
-				t.credit(m.Bytes)
-			} else if screen := h.screenByID(m.AttachmentID); screen != nil {
-				screen.credit(m.Bytes)
-			}
-		}
-	case link.TypeDeviceAttach:
-		var m link.DeviceAttach
-		if msg.Decode(&m) == nil {
-			// Starting a simulator-server takes seconds: off the read loop.
-			epoch := h.currentEpoch()
-			go func() {
-				if h.liveEpoch(epoch) {
-					h.deviceAttach(m, epoch)
-				}
-			}()
-		}
-	case link.TypeDeviceInput:
-		var m link.DeviceInput
-		if msg.Decode(&m) == nil {
-			// A gesture takes a round trip to Argent. One lane per device
-			// attachment, so a tap and the text after it land in order.
-			h.lanes.run(fmt.Sprintf("device:%d", m.AttachmentID), func() { h.deviceInput(m) })
-		}
-	case link.TypeDeviceSelect:
-		var m link.DeviceSelect
-		if msg.Decode(&m) == nil {
-			// Opening the new device's screen takes seconds: off the read
-			// loop, on the attachment's lane, so a pick lands after the input
-			// sent before it and two picks never overlap.
-			h.lanes.run(fmt.Sprintf("device:%d", m.AttachmentID), func() { h.deviceSelect(m) })
-		}
-	case link.TypeDeviceDetach:
-		var m link.DeviceDetach
-		if msg.Decode(&m) == nil {
-			h.dropScreen(m.AttachmentID)
-		}
-	case link.TypeCloudReply:
-		var m link.CloudReply
-		if msg.Decode(&m) == nil {
-			// A round trip to claude.ai: off the read loop, one at a time per
-			// cloud session so two replies reach it in the order they came.
-			received := time.Now()
-			h.lanes.run(laneCloudReply+m.CloudSessionID, func() { h.cloudReply(h.life, m, received) })
-		}
-	case link.TypePortList:
-		var m link.PortList
-		if msg.Decode(&m) == nil {
-			// Reading every process's sockets takes a moment: off the read loop.
-			h.lanes.run(lanePortList+m.SessionID, func() { h.portList(h.life, m) })
-		}
-	case link.TypePortOpen:
-		var m link.PortOpen
-		if msg.Decode(&m) == nil {
-			// One per connection a page makes, so never queued behind another.
-			// Known as opening from here, so a port.close that overtakes the
-			// dial is not lost.
-			epoch := h.currentEpoch()
-			h.mu.Lock()
-			h.opening[m.AttachmentID] = false
-			h.mu.Unlock()
-			go func() {
-				if h.liveEpoch(epoch) {
-					h.portOpen(m, epoch)
-				}
-			}()
-		}
-	case link.TypePortClose:
-		var m link.PortClose
-		if msg.Decode(&m) == nil {
-			h.closePort(m.AttachmentID)
-		}
-	case link.TypeDesktopOpen:
-		var m link.DesktopOpen
-		if msg.Decode(&m) == nil {
-			// Signing in to the server is a round trip or two: off the read
-			// loop, and known as opening from here, as a port is.
-			epoch := h.currentEpoch()
-			h.mu.Lock()
-			h.opening[m.AttachmentID] = false
-			h.mu.Unlock()
-			go func() {
-				if h.liveEpoch(epoch) {
-					h.desktopOpen(m, epoch)
-				}
-			}()
-		}
-	case link.TypeDesktopControl:
-		var m link.DesktopControl
-		if msg.Decode(&m) == nil {
-			h.desktopControl(m)
-		}
-	case link.TypeDesktopClose:
-		var m link.DesktopClose
-		if msg.Decode(&m) == nil {
-			// A desktop is a tunnel with a viewer: it closes the same way.
-			h.closePort(m.AttachmentID)
+			// Credit belongs to no one context: a terminal, a port's tunnel
+			// and a device's screen are all paced by it, like Frame above.
+			h.streams.Credit(m.AttachmentID, m.Bytes)
 		}
 	case "credentials.grant":
 		var m link.CredentialsGrant
@@ -714,62 +409,10 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 			// other stores and every session go on meanwhile.
 			h.lanes.run(laneRepoPrepare+m.WorkspaceID+"/"+m.RepositoryFullName, func() { h.prepareRepository(h.life, m) })
 		}
-	case link.TypeFsList:
-		var m link.FsList
-		if msg.Decode(&m) == nil {
-			// Off the read loop like any command, on a lane of its own: a
-			// slow disk delays the next listing, never a session.
-			h.lanes.run(laneFsList, func() { h.listFolders(m) })
-		}
-	case link.TypeHostExec:
-		var m link.HostExec
-		if msg.Decode(&m) == nil {
-			// Up to its timeout, on the daemon's context like an update: a
-			// run outlives the link it was asked on and answers on the next.
-			h.lanes.run(laneExec+m.CommandID, func() { h.exec(h.life, m) })
-		}
-	case link.TypeTerminalDrive:
-		var m link.TerminalDrive
-		if msg.Decode(&m) == nil {
-			// One lane per session, so two drives of one terminal type in
-			// the order they were sent and never into each other.
-			h.lanes.run(laneTerminal+m.SessionID, func() { h.driveTerminal(h.life, m) })
-		}
-	case link.TypeComputerAct:
-		var m link.ComputerAct
-		if msg.Decode(&m) == nil {
-			// One lane for the host: there is one mouse, so actions happen in
-			// the order they were sent.
-			h.lanes.run(laneComputer, func() { h.computerAct(h.life, m) })
-		}
-	case link.TypeHostSettingsSet:
-		var m link.HostSettingsSet
-		if msg.Decode(&m) == nil {
-			h.lanes.run(laneSettings, func() { h.setSettings(m) })
-		}
-	case link.TypeBrowserAct:
-		var m link.BrowserAct
-		if msg.Decode(&m) == nil {
-			// One lane per bot's browser, so its actions keep their order
-			// and two bots never wait on each other.
-			h.lanes.run(laneBrowser+m.Browser, func() { h.browserAct(h.life, m) })
-		}
-	case link.TypeFsFind:
-		var m link.FsFind
-		if msg.Decode(&m) == nil {
-			// Its own lane, apart from listings: a search walks for up to a
-			// moment, and stepping through folders must not wait on it.
-			h.lanes.run(laneFsFind, func() { h.findFolders(m) })
-		}
 	case link.TypeSharedPreviewGet:
 		var m link.SharedPreviewGet
 		if msg.Decode(&m) == nil {
 			h.lanes.run(laneSharedPreview, func() { h.sharedPreview(m) })
-		}
-	case link.TypeTranscriptRead:
-		var m link.TranscriptRead
-		if msg.Decode(&m) == nil {
-			h.lanes.run(laneTranscriptRead, func() { h.transcriptRead(m) })
 		}
 	case "host.update":
 		var m link.HostUpdate
@@ -780,12 +423,11 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 			// between links is only logged, as a create's is.
 			h.lanes.run(laneHostUpdate, func() { h.update(h.life, m) })
 		}
-	case link.TypeWhatsappLink, link.TypeWhatsappUnlink, link.TypeWhatsappSend, link.TypeWhatsappAck,
-		link.TypeWhatsappMediaGet, link.TypeWhatsappSendVoice, link.TypeWhatsappReact:
-		h.whatsAppMessage(msg)
-	case link.TypeTelegramLink, link.TypeTelegramUnlink, link.TypeTelegramSend, link.TypeTelegramAck:
-		h.telegramMessage(msg)
 	default:
+		if r, ok := h.routeByType[msg.Type]; ok {
+			r.Handle(msg)
+			return
+		}
 		h.logger.Warn("unknown message from the control plane", slog.String("type", msg.Type))
 	}
 }
@@ -805,7 +447,7 @@ func (h *linkHandler) retryEvents(ctx context.Context) {
 	}
 }
 
-/* --------------------------------------------------------- sessions.Publisher */
+// sessions.Publisher
 
 // SessionChanged is the session service's publisher: an observed state is a
 // log entry the control plane folds the sidebar dot from.
@@ -871,6 +513,17 @@ func (h *linkHandler) Notified(sessionID string, notice sessionsdomain.Notice) {
 		return
 	}
 	h.reporter.Append(sessionID, sessionsdomain.AgentNotifiedKind, notice)
+}
+
+// UsageReported is the session service's usage reporter: `usage.reported`
+// with running totals of the session's tokens, tool calls and plan limits.
+// The reporter keeps the event until the control plane acks it, and
+// reported is called on that ack.
+func (h *linkHandler) UsageReported(sessionID string, payload sessionsdomain.UsageReportedPayload, reported func()) {
+	if h.reporter == nil {
+		return
+	}
+	h.reporter.AppendSettled(sessionID, sessionsdomain.UsageReportedKind, payload, reported)
 }
 
 // PullWatched is the session service's pull watcher: `pull.watched` with the
@@ -1009,16 +662,6 @@ func observedOf(state sessionsdomain.State) string {
 	default:
 		return "unknown"
 	}
-}
-
-func clampSize(v int) uint16 {
-	switch {
-	case v < 1:
-		return 1
-	case v > 10_000:
-		return 10_000
-	}
-	return uint16(v)
 }
 
 func truncate(s string, n int) string {

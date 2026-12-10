@@ -4,13 +4,16 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PaneBar } from './pane-bar';
 
+const FLOATING =
+  'max-md:size-(--control-h-lg) max-md:bg-popover max-md:text-fg max-md:shadow-popover max-md:hover:bg-popover max-md:[&_svg:not([class*=size-])]:size-[18px]';
+
 /**
  * The quiet panel glyph that folds the sidebar away and back (⌘B does the
  * same). The shell leads every console page's bar with it; a screen that
  * draws a toolbar of its own (`staticData.bar: 'own'`, a pull request's)
  * leads that toolbar with it.
  */
-export function SidebarToggle() {
+export function SidebarToggle({ className }: { className?: string }) {
   const { t } = useTranslation();
   const { toggleSidebar } = useSidebar();
   return (
@@ -19,6 +22,7 @@ export function SidebarToggle() {
       size="sm"
       // Over an image a screen lays under the whole pane it stands on a frosted chip.
       data-pane-chrome
+      className={className}
       aria-label={t('nav.toggleSidebar')}
       onClick={toggleSidebar}
     >
@@ -26,6 +30,33 @@ export function SidebarToggle() {
     </IconButton>
   );
 }
+
+/**
+ * The toggle a page on its own ground leads with: on a phone a 42px round
+ * button on the popover surface with its shadow, the one way to the area's
+ * list, so it reads as a button at thumb size rather than a glyph in the
+ * corner. From 768px it is the quiet glyph like everywhere else.
+ */
+export function FloatingSidebarToggle() {
+  return <SidebarToggle className={FLOATING} />;
+}
+
+/** The terminal's ground with a hairline under it (`tone="ground"`), the bar a session or a bot's chat stands under. */
+const GROUND_BAR = 'border-b border-border-subtle bg-term-bg';
+
+/**
+ * A bar of tabs (`tone="chrome"`): 45px (`--tab-bar-h`), on the terminal's
+ * ground (`--term-bg`, grey in dark, never the canvas's black) wherever it is
+ * drawn, a session, a bot's chat or New session, with a hairline at its foot,
+ * so it keeps its colour when a session is created. Its end keeps the room
+ * of the widest controls any page puts there (`--tab-bar-end`), drawn or
+ * not yet, so the tabs keep their widths from page to page. The shown tab's card is
+ * a step up from that ground (`--card-active`), so it stands out on it. A tab stands on the medium rung
+ * (the small one is pointed there on each tab, so its caller says nothing);
+ * every other control in the bar, the toggles, +, Share and the menus, stays
+ * on the small rung with its small glyph, quieter than the tabs.
+ */
+const TAB_BAR = `h-(--tab-bar-h) ${GROUND_BAR} [--chat-tab-ground:var(--term-bg)] [--chat-tab-lit:var(--card-active)] [&_[data-slot=chat-tab]]:[--control-h-sm:var(--control-h-md)] [&_[data-slot=chat-header-end]]:min-w-(--tab-bar-end) [&_[data-slot=chat-header-end]]:empty:flex`;
 
 /**
  * The page bar with something in its slots, for a route that declares
@@ -37,19 +68,6 @@ export function SidebarToggle() {
  * It renders into the shell's slot above the page (`PaneBar`), so it stays put
  * while the page scrolls, at the pane's full width.
  */
-/**
- * A bar of tabs (`tone="chrome"`): 45px (`--tab-bar-h`), with no ground of
- * its own, so it is the colour of the page under it (a session's terminal,
- * which names it in `className`, the pane on New session) and a hairline
- * marks its foot. Every control in it stands
- * on the medium rung: the small one is pointed there inside the bar, so a
- * tab, a toggle or Share grows with the bar without its caller saying so,
- * and the icon of every button in it (a menu's trigger too, whose slot is
- * the menu's) takes the medium glyph, but a tab's own close.
- */
-const TAB_BAR =
-  'h-(--tab-bar-h) border-b border-border-subtle bg-transparent [--chat-tab-ground:var(--canvas-recessed)] [--control-h-sm:var(--control-h-md)] [&_button:not([data-slot=chat-tab]_*)_svg:not([class*=size-])]:size-4';
-
 export function PageBar({
   leading,
   title,
@@ -69,9 +87,11 @@ export function PageBar({
   actions?: ReactNode;
   /**
    * `chrome`: the bar is a strip of open tabs (`ChatTabStrip`) at the tab
-   * bar's height (`--tab-bar-h`), on the page's own ground (`TAB_BAR`).
+   * bar's height (`--tab-bar-h`), on the terminal's ground (`TAB_BAR`).
+   * `ground`: the page bar on the terminal's ground with its hairline
+   * (`GROUND_BAR`), over a session or a bot's chat without tabs.
    */
-  tone?: 'page' | 'chrome';
+  tone?: 'page' | 'chrome' | 'ground';
   /** The bar's ground and edge, when the page under it is not the shell's (a session's terminal). */
   className?: string;
 }) {
@@ -80,7 +100,8 @@ export function PageBar({
       <ChatHeader
         leading={
           <>
-            <SidebarToggle />
+            {/* On the page's own ground it floats on a phone as the shell's does; over tabs or the terminal it stays quiet. */}
+            {tone === 'page' ? <FloatingSidebarToggle /> : <SidebarToggle />}
             {leading}
           </>
         }
@@ -89,7 +110,7 @@ export function PageBar({
         status={status}
         tabs={tabs}
         actions={actions}
-        className={cn(tone === 'chrome' && TAB_BAR, className)}
+        className={cn(tone === 'chrome' && TAB_BAR, tone === 'ground' && GROUND_BAR, className)}
       />
     </PaneBar>
   );

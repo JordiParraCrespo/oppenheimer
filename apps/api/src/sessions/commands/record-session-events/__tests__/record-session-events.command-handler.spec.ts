@@ -1,6 +1,7 @@
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import type { SessionNamingResolver } from '../../../application/session-naming.resolver';
+import type { SessionMeterRepositoryPort } from '../../../database/session-meter.repository.port';
 import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import type { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { RecordSessionEventsCommand } from '../record-session-events.command';
@@ -21,24 +22,30 @@ const events = [
   },
 ];
 
-function setup(appended: Awaited<ReturnType<WorkSessionRepositoryPort['appendEventsForHost']>>) {
+function setup(
+  appended: Awaited<ReturnType<WorkSessionRepositoryPort['appendEventsForHost']>>,
+  batch: typeof events = events,
+  hostHoldsSession = true,
+) {
   const sessions = {
     appendEventsForHost: vi.fn().mockResolvedValue(appended),
     findOneByIdForMachine: vi.fn(),
     appendEvents: vi.fn(),
   };
   const naming = { nameFromBatch: vi.fn().mockResolvedValue(undefined) };
+  const meter = { recordForHost: vi.fn().mockResolvedValue(hostHoldsSession) };
   const handler = new RecordSessionEventsCommandHandler(
     sessions as unknown as WorkSessionRepositoryPort,
     naming as unknown as SessionNamingResolver,
+    meter as SessionMeterRepositoryPort,
   );
   const command = new RecordSessionEventsCommand({
     batchId: 'b1',
     sessionId: 's1',
     hostId: 'h1',
-    events,
+    events: batch,
   });
-  return { sessions, naming, handler, command };
+  return { sessions, naming, meter, handler, command };
 }
 
 describe('RecordSessionEventsCommandHandler', () => {
@@ -75,5 +82,51 @@ describe('RecordSessionEventsCommandHandler', () => {
       ],
     });
     expect(naming.nameFromBatch).not.toHaveBeenCalled();
+  });
+
+  // Regression: a report a minute written into the session's log, moving its
+  // last event; or a host's report stored against a session it does not hold.
+  it('sends usage reports to the meter, through the host, and logs only the rest', async () => {
+    const usage = {
+      idempotencyKey: 'run-1:3',
+      kind: 'usage.reported',
+      payload: '{"tools":[{"source":"c","hour":3600,"tool":"Bash","calls":1}]}',
+      occurredAt: '2026-09-28T10:00:02.000Z',
+    };
+    const session = { id: 's1' } as WorkSessionEntity;
+    const outcome = { accepted: ['run-1:1'], rejected: [], appended: [] };
+    const { sessions, meter, handler, command } = setup(Some({ session, outcome }), [
+      events[0],
+      usage,
+    ]);
+
+    await expect(handler.execute(command)).resolves.toEqual({
+      batchId: 'b1',
+      accepted: ['run-1:3', 'run-1:1'],
+      rejected: [],
+    });
+    expect(meter.recordForHost).toHaveBeenCalledWith('h1', 's1', {
+      tokens: [],
+      tools: [{ source: 'c', hour: 3600, tool: 'Bash', calls: 1 }],
+      limits: [],
+    });
+    const [, , logged] = sessions.appendEventsForHost.mock.calls[0];
+    expect(logged).toEqual([expect.objectContaining({ kind: 'prompt.first' })]);
+  });
+
+  it('refuses a usage report for a session the host does not hold, without touching the log', async () => {
+    const usage = {
+      ...events[0],
+      idempotencyKey: 'run-1:3',
+      kind: 'usage.reported',
+      payload: '{}',
+    };
+    const { sessions, handler, command } = setup(None, [usage], false);
+    await expect(handler.execute(command)).resolves.toEqual({
+      batchId: 'b1',
+      accepted: [],
+      rejected: [{ idempotencyKey: 'run-1:3', reason: 'no such session on this host' }],
+    });
+    expect(sessions.appendEventsForHost).not.toHaveBeenCalled();
   });
 });

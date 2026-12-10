@@ -40,7 +40,7 @@ func (a *App) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) err
 	// The daemon is the one process that looks for the host's running
 	// devices: New offered only those RUNNER_DEVICES names (hostDevices).
 	if a.Devices == nil {
-		if a.Devices, err = hostDevices(true); err != nil {
+		if a.Devices, err = hostDevices(true, a.setting(EnvDeviceScreenWidth)); err != nil {
 			return err
 		}
 	}
@@ -122,7 +122,7 @@ func (a *App) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) err
 		defer loops.Done()
 		a.strayWrapperLoop(ctx, logger)
 	}()
-	idleAfter, idleProblem := IdleStop()
+	idleAfter, idleProblem := IdleStop(a.setting(EnvIdleStop))
 	if idleProblem != "" {
 		logger.Warn("idle stop setting ignored", slog.String("problem", idleProblem), slog.Duration("after", idleAfter))
 	}
@@ -135,7 +135,7 @@ func (a *App) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) err
 	} else {
 		logger.Info("idle sessions are never stopped", slog.String("by", EnvIdleStop))
 	}
-	if AgentUpdatesEnabled() {
+	if AgentUpdatesEnabled(a.setting(EnvAgentUpdates)) {
 		loops.Add(1)
 		go func() {
 			defer loops.Done()
@@ -335,6 +335,9 @@ func (a *App) sessionLoop(ctx context.Context, logger *slog.Logger) {
 		// A session started with no task is named from the first message
 		// typed into its agent, read off the agent's own transcript.
 		a.Sessions.ReportFirstPrompts()
+		// What each session's agent spent, read off its own transcript,
+		// once a minute, whether or not anyone is attached.
+		a.Sessions.ReportUsage()
 	}
 }
 

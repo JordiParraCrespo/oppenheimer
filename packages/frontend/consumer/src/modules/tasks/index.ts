@@ -41,3 +41,13 @@ export {
   type StartTaskSessionInput,
   TasksRepository,
 } from './tasks.repository';
+export type {
+  WorkAnalytics,
+  WorkAnalyticsQuery,
+  WorkCostReason,
+  WorkDuration,
+  WorkMilestone,
+  WorkRow,
+  WorkStageWeek,
+  WorkTodoDay,
+} from './work-analytics';

@@ -1,6 +1,8 @@
 import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render as renderBare, screen, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ConsoleDialogProvider } from '@/lib/console';
 import { SessionTabs } from '../sections/session-tabs';
 
 /**
@@ -8,8 +10,9 @@ import { SessionTabs } from '../sections/session-tabs';
  * and closing the last goes to New session; a session deleted since its tab
  * was opened is left off once the list answers without it, while the page
  * on screen keeps its tab, drawn from the session itself, whatever the list
- * holds. The sessions and bots lists
- * are the product package's, mocked here.
+ * holds. A session's tab menu offers what its sidebar row's does. The
+ * sessions and bots lists and the session writes are the product package's,
+ * mocked here.
  */
 
 vi.mock('react-i18next', () => ({
@@ -21,13 +24,16 @@ const lists = vi.hoisted(() => ({
   sessions: [] as { id: string }[],
   bots: [] as { id: string }[],
   detail: null as unknown,
+  sessionsPending: false,
 }));
 const navigate = vi.hoisted(() => vi.fn());
+const writes = vi.hoisted(() => ({ mute: vi.fn(), hide: vi.fn(), move: vi.fn() }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
-  useSessions: ({ select }: { select: (list: { id: string }[]) => unknown }) => ({
-    data: select(lists.sessions),
-  }),
+  useSessions: ({ select }: { select: (list: { id: string }[]) => unknown }) =>
+    lists.sessionsPending
+      ? { data: undefined, isPending: true }
+      : { data: select(lists.sessions), isPending: false },
   // The session on screen, as the page reads it: from the list's copy when
   // it holds one, else from what this test sets as the detail.
   useSession: (id: string) => ({
@@ -36,6 +42,10 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useBots: ({ select }: { select: (list: { id: string }[]) => unknown }) => ({
     data: select(lists.bots),
   }),
+  useSetSessionsMuted: () => ({ mutate: writes.mute }),
+  useSetSessionHidden: () => ({ mutate: writes.hide }),
+  useMoveSession: () => ({ mutate: writes.move }),
+  useProjectsSnapshot: () => () => [],
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -45,14 +55,36 @@ vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigate,
 }));
 
+beforeEach(() => {
+  // The drag layer asks whether the reader prefers reduced motion; jsdom has no media queries.
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+});
+
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
   navigate.mockReset();
   lists.detail = null;
+  lists.sessionsPending = false;
+  for (const write of Object.values(writes)) write.mockReset();
 });
 
+// The strip opens the console's dialogs (Share), mounted at the authenticated layout.
+function render(ui: ReactElement) {
+  return renderBare(<ConsoleDialogProvider>{ui}</ConsoleDialogProvider>);
+}
+
 const noBot = () => null;
+
+/** A picked item shuts the menu; the next right-click waits until it has gone. */
+async function shut() {
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+}
 
 function openFirst(...ids: string[]) {
   window.localStorage.setItem(
@@ -137,7 +169,120 @@ describe('the tabs over Sessions', () => {
     expect(screen.queryByRole('button', { name: 'sessions.tabs.new' })).toBeNull();
     expect(window.localStorage.getItem('oppenheimer.sessions.tabs')).toBe('["session:a"]');
 
-    fireEvent.click(screen.getByRole('button', { name: 'sessions.tabs.close' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'sessions.tabs.close' })[0]);
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('keeps the New session tab open, unlit, on another tab, so the strip does not reflow, until it is closed', () => {
+    lists.sessions = [sessionEntity({ id: 'a', name: 'Fix login' })];
+    openFirst('a');
+    render(<SessionTabs shown={null} bot={noBot} />);
+    cleanup();
+
+    render(<SessionTabs shown={{ kind: 'session', id: 'a' }} bot={noBot} />);
+    const links = screen.getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual(['Fix login', 'sessions.tabs.new']);
+    expect(links[1].getAttribute('aria-current')).toBeNull();
+    // The tab stands where the plus would: no plus beside it.
+    expect(screen.queryByRole('button', { name: 'sessions.tabs.new' })).toBeNull();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'sessions.tabs.close' })[1]);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['Fix login']);
+    expect(screen.getByRole('button', { name: 'sessions.tabs.new' })).toBeTruthy();
+  });
+
+  it('goes to the last tab when New session on screen is closed, and gives it no close when it is the only one', () => {
+    lists.sessions = [sessionEntity({ id: 'a', name: 'Fix login' })];
+    openFirst('a');
+    render(<SessionTabs shown={null} bot={noBot} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'sessions.tabs.close' })[1]);
+    expect(navigate).toHaveBeenLastCalledWith({
+      to: '/sessions/$sessionId',
+      params: { sessionId: 'a' },
+    });
+
+    cleanup();
+    window.localStorage.clear();
+    render(<SessionTabs shown={null} bot={noBot} />);
+    expect(screen.queryByRole('button', { name: 'sessions.tabs.close' })).toBeNull();
+  });
+
+  it('holds the place of a tab whose list is still loading, so the strip does not reflow when it lands', () => {
+    lists.detail = sessionEntity({ id: 'a', name: 'Fix login' });
+    lists.sessionsPending = true;
+    openFirst('a', 'b', 'c');
+    const { container } = render(<SessionTabs shown={{ kind: 'session', id: 'a' }} bot={noBot} />);
+
+    // The shown tab from the session itself, and one placeholder for each of the others.
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['Fix login']);
+    expect(container.querySelectorAll('[data-slot="chat-tab"]')).toHaveLength(3);
+  });
+
+  it("opens a tab's menu on a right-click, and its closes leave the strip and the screen as a browser's do", async () => {
+    lists.sessions = [
+      sessionEntity({ id: 'a', name: 'Fix login' }),
+      sessionEntity({ id: 'b', name: 'New website' }),
+      sessionEntity({ id: 'c', name: 'Retry policy' }),
+    ];
+    openFirst('a', 'b', 'c');
+    render(<SessionTabs shown={{ kind: 'session', id: 'c' }} bot={noBot} />);
+    const names = () => screen.getAllByRole('link').map((link) => link.textContent);
+
+    // The first tab has nothing to its left.
+    fireEvent.contextMenu(screen.getByRole('link', { name: 'Fix login' }));
+    const left = await screen.findByRole('menuitem', { name: 'sessions.tabs.menu.closeLeft' });
+    expect(left.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'sessions.tabs.menu.closeRight' }));
+    // The page on screen closed with them: the tab whose menu it was is shown.
+    expect(names()).toEqual(['Fix login', 'Retry policy']);
+    expect(navigate).toHaveBeenLastCalledWith({
+      to: '/sessions/$sessionId',
+      params: { sessionId: 'a' },
+    });
+  });
+
+  it('goes to New session when the menu closes every tab', async () => {
+    lists.sessions = [
+      sessionEntity({ id: 'a', name: 'Fix login' }),
+      sessionEntity({ id: 'b', name: 'New website' }),
+    ];
+    openFirst('a', 'b');
+    render(<SessionTabs shown={{ kind: 'session', id: 'a' }} bot={noBot} />);
+
+    fireEvent.contextMenu(screen.getByRole('link', { name: 'New website' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'sessions.tabs.menu.closeAll' }));
+    expect(navigate).toHaveBeenLastCalledWith({ to: '/sessions/new' });
+    expect(window.localStorage.getItem('oppenheimer.sessions.tabs')).toBe('[]');
+  });
+
+  it("offers a session tab the menu of the session's sidebar row, making the same writes", async () => {
+    lists.sessions = [
+      sessionEntity({ id: 'a', name: 'Fix login' }),
+      sessionEntity({ id: 'b', name: 'New website' }),
+    ];
+    openFirst('a', 'b');
+    render(<SessionTabs shown={{ kind: 'session', id: 'a' }} bot={noBot} />);
+
+    // A tab that is not on screen: the menu acts on its session, not the page's.
+    fireEvent.contextMenu(screen.getByRole('link', { name: 'New website' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'sessions.sidebar.mute' }));
+    expect(writes.mute).toHaveBeenCalledWith({ ids: ['b'], muted: true });
+    await shut();
+
+    fireEvent.contextMenu(screen.getByRole('link', { name: 'New website' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'sessions.sidebar.pin' }));
+    // The sidebar's pins, so its row moves under Pinned.
+    expect(window.localStorage.getItem('oppenheimer.sidebar.pins')).toBe('["b"]');
+    await shut();
+
+    fireEvent.contextMenu(screen.getByRole('link', { name: 'New website' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'sessions.sidebar.hide' }));
+    expect(writes.hide).toHaveBeenCalledWith({ id: 'b', hidden: true });
+    // Hiding it leaves its tab open: the tab is the reader's, the sidebar's list is not.
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Fix login',
+      'New website',
+    ]);
   });
 });

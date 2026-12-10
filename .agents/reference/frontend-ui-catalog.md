@@ -53,6 +53,7 @@ This page lives outside `.agents/rules/` on purpose: a file there without a
 | Plan's tasks by status | `TaskBoard`, `TaskColumn`, `TaskColumnMore` for a column's folded cards, `TaskCard`, `TaskSessionChip`, `TaskComposer`; `MilestoneCard` above | a `Card` grid, a table |
 | A month with things on its days | `MonthCalendar` (`CalendarEntry` per item) inside the page's `DragProvider` | a grid of `div`s, a calendar library |
 | A day or a week on the hours (Plan's Day and Week) | `AgendaCalendar` inside the page's `DragProvider`; `agendaSlot` reads a drop's day and time | a hand-built hour grid, a `MonthCalendar` per day |
+| The rail beside Day and Week: the month to jump through, and what comes next | `CalendarMiniMonth` (today in the primary blue, the shown days on a band, a dot per day with something on it) and `CalendarUpNext` | a `DatePicker` left open, a `MonthCalendar` shrunk, a list of `CalendarEntry` chips |
 | A task on a day's list (Plan's To do) | `SortableTodoRow` per task in a `SortableGroup` (`TodoRow` for the lifted copy), `TodoRowAdd` under them, `TodoRowSkeleton` while the day loads | a board card, a hand-built row with its own ring |
 | Picking a day | `DatePicker` | `<input type="date">`, a `ChipSelect` of dates |
 | A page that opens on its own name with a line of counts | `PageHeaderRow size="display"` + `PageHeaderStat`s in `PageHeaderMeta indent={false}` | a hand-built `h1` and a paragraph |
@@ -61,6 +62,8 @@ This page lives outside `.agents/rules/` on purpose: a file there without a
 | A pull request's opening | `PullRequestHeader` | a `Card` of `div`s |
 | Gates as one strip (the diff stat and files in `leading`, the gates, their actions) | `MergePath` | a `Card` of `div`s, a `Stepper` of gates |
 | A review period's numbers | `StatCard` (+ `StatBar`, `StatDelta`), `Panel` | a `Card` of `div`s |
+| An analytics page's headline figures (Analytics' tabs) | `KpiTile` in a `KpiGrid` (a `Sparkline` of the figure's days on it; `KpiTileSkeleton` while it loads) | a `StatCard` grid, a `Card` of `div`s, a chart of your own in a tile |
+| A list of things with figures beside each, paged or long (Analytics' Sessions, AI and Tools lists) | `FigureTable` in a `Panel`: `FigureTableHead`, a `FigureTableRow` per thing (`FigureTableLabel`, then a `FigureTableCell` per figure, `from` for one that can wait for width), `RunsListFoot` under the rows when paged; `FigureTableRowSkeleton` while it loads | a `BarList` of every row, a hand-built `<table>`, a pager of the feature's own |
 | Whether something may go ahead (checks, conflicts, a gate) | `StatusDot` with `passing` / `blocked` / `waiting` | a new state union, a coloured `Badge` |
 | One of a few described options (a review's verdict) | `RadioGroup` + `RadioGroupItem` | a list of `Button`s, a `SegmentedControl` |
 | Submitting a review | `ReviewDecision` in a `Popover` from `SubmitReviewButton` | a `Dialog`, a `DropdownMenu` of verdicts |
@@ -76,6 +79,8 @@ This page lives outside `.agents/rules/` on purpose: a file there without a
 | Who can open a shared thing, and until when | `AccessList` + `AccessRow` | a `SummaryCard`, a table |
 | One facet of a list page's filter (Plan's Project, the queue's Checks) | `FacetSelect` (`pill` or `labelled`) | a `DropdownMenu` with a hand-built trigger, `PillTabs` |
 | Plan's Projects, and a project opened from it | `ProjectCard` in a `ProjectCardGrid` (`ProjectCardSkeleton` while it loads); the opened project a `ProjectOverview` of `ProjectOverviewColumn`s of `ProjectPanel`s holding `ProjectMilestoneRow`s and `ProjectTaskRow`s, `ProjectPanelEmpty` when a panel has none, `ProjectOverviewSkeleton` while it loads | a `SettingsListRow` list, a `Card` of `div`s, a `MilestoneCard` in a panel |
+| The pages bots published (Artifacts) | `ArtifactCard` in an `ArtifactCardGrid` (`ArtifactCardSkeleton` while it loads); the page itself through the kit's `VisualPage` (HTML) or `Markdown` | a `ProjectCard`, a `Card` of `div`s, a live preview of the page in the card |
+| A bot's soul and memory as covers (Profile) | `KeepsakeCard` (`clay` for the soul, `tide` for memory) in a `KeepsakeCardGrid`, `KeepsakeCardSkeleton` while they load | a gradient of your own anywhere else, a `Card` with a background image, a third tone for another page |
 | Milestones on time | `MilestoneTimeline`; `MilestoneGlyph` for the mark elsewhere | a `MonthCalendar`, a hand-drawn diamond |
 | The period a page reports on | `DateRangePicker` | two `DatePicker`s |
 | Volume over time (tokens, cost) | `AreaChart` | `LineChart` with a fill of your own, a chart library |
@@ -83,12 +88,13 @@ This page lives outside `.agents/rules/` on purpose: a file there without a
 | An employee in the sidebar | `BotList` + `BotItem` (`SortableBotItem` to move it; `needsInput` when it waits on the reader) | a `SessionItem` with an avatar |
 | A folded list of bots that keeps them in its heading | `BotFaces` + `BotFaceItem` in `SidebarListHead`'s `summary` (each face a link to its chat, its row's state on the corner) | avatars laid in the label by hand, or hiding the bots while folded |
 | A sidebar's Pinned group above its own groups (sessions, bots) | the kit's `SidebarPinnedGroup`: the order hook's `id`, the pinned `items`, the drag kinds it `accepts`, an `emptyHint`, the rows as children | an eyebrow head, a `SortableGroup` and a drop hint put together in a feature |
-| A sidebar list head that folds its list (a section's Bots) | `SidebarFoldLabel` as the `SidebarListHead`'s `label`, the fold kept with `useStoredList` + `withFold` from the kit | a `button` and chevron of the feature's own, a fold mode on `SidebarListHead` |
+| A sidebar list head that folds its list (a section's Bots) | `SidebarFoldLabel` as the `SidebarListHead`'s `label` and the list in a `SidebarFoldPanel` given the same `open`, so it closes on its height; the fold kept with `useStoredList` + `withFold` from the kit | a `button` and chevron of the feature's own, a fold mode on `SidebarListHead`, `{open ? list : null}` (it jumps) |
 | Employees' group heads, and the list before the first bot | `SidebarProjectHeader tone="eyebrow"` (`marker` for the Built-in lock); `SidebarEmptyCard` | an uppercase `span`, a `Callout` in the sidebar |
 | A bot's photo | `AvatarPicker` (`compact` in a popover, `wide` on Profile); `BotAvatar` to draw one | a grid of `Avatar` buttons |
 | A bot's colour, and its drawn face | `AvatarColorPicker`; `BotAvatar` / `BotItem` with `face` (its colour, id and picked parts) | a row of coloured `div`s, a hex from the database |
 | A bot's face, picked part by part | `BotFacePicker` | a grid of hand-drawn faces, a free-text seed |
 | A file edited in place (a bot's SOUL.md, INSTRUCTIONS.md) | `Textarea variant="code"`; `PillTab mono` to switch files | a `Textarea` restyled to mono |
+| What a bot is doing and what happened under the hood, beside its chat, and the list one of its rows opens | `ActivityPanel` + `ActivityPanelSection` + `ActivityPanelRow` (`ActivityPanelText` for a recap); the list an `ActivityFeed` of `ActivityFeedRow`s, what came of each a compact `StatusDot` | a `Card` of `div`s, a `TranscriptDivider` per event in the chat |
 | A bot's own routine | `RoutineCard` | a `RoutineItem`, a `Card` of `div`s |
 | Records in a settings card (revisions, facts, connectors) and adding one | `SettingsListRow` + `SettingsAddRow` | a `SettingsRow` per record, an `Input` and a `Button` |
 | The bar over one thing's own settings | `SettingsTopBar` | a `PageHeader`, a hand-built header |

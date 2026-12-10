@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import type { HostSettingsSetMessage } from '@oppenheimer/shared/protocol';
+import { HOST_PREFERENCE_NAMES, type HostSettingsSetMessage } from '@oppenheimer/shared/protocol';
 import type {
   HostSettingsChange,
   HostSettingsOutcome,
@@ -27,10 +27,27 @@ export class RelayHostSettingsAdapter implements HostSettingsPort {
     private readonly replies: LinkRepliesPort,
   ) {}
 
-  async set(hostId: string, change: HostSettingsChange): Promise<HostSettingsOutcome> {
+  async set(
+    hostId: string,
+    change: HostSettingsChange,
+    options: { preferences?: boolean } = {},
+  ): Promise<HostSettingsOutcome> {
     const link = this.links.find(hostId);
     if (!link) return { kind: 'host_offline' };
     if (!link.capabilities.includes('host.settings')) return { kind: 'not_supported' };
+    // A runner without `host.preferences` would drop the fields and answer as
+    // if they had been saved, so a change or a read of them is not sent at all.
+    const preferences =
+      options.preferences ||
+      HOST_PREFERENCE_NAMES.some((name) => change[name] !== undefined) ||
+      change.releaseChannel !== undefined;
+    if (preferences && !link.capabilities.includes('host.preferences')) {
+      return { kind: 'not_supported' };
+    }
+    // An older runner would answer without having written the switch.
+    if (change.remoteControl && !link.capabilities.includes('host.remote-control')) {
+      return { kind: 'not_supported' };
+    }
 
     const message: HostSettingsSetMessage = {
       type: 'host.settings.set',

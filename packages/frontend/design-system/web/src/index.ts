@@ -1,4 +1,12 @@
 export { AccessList, AccessRow } from './components/access-list';
+export {
+  ActivityFeed,
+  ActivityFeedRow,
+  ActivityPanel,
+  ActivityPanelRow,
+  ActivityPanelSection,
+  ActivityPanelText,
+} from './components/activity-panel';
 export type { AgendaEntryData } from './components/agenda-calendar';
 export { AgendaCalendar, agendaSlot, agendaSlotId } from './components/agenda-calendar';
 export type { AgentId } from './components/agent-mark';
@@ -18,6 +26,7 @@ export {
   AlertDescription,
   AlertTitle,
 } from './components/alert';
+export { ArtifactCard, ArtifactCardGrid, ArtifactCardSkeleton } from './components/artifact-card';
 export type { AvatarGradient, AvatarRadius } from './components/avatar';
 export {
   AVATAR_GRADIENTS,
@@ -40,11 +49,12 @@ export { BotFacePicker } from './components/bot-face-picker';
 export { BotFaceItem, BotFaces } from './components/bot-faces';
 export { BotItem, BotItemSkeleton, BotList, SortableBotItem } from './components/bot-item';
 export type { BrandGlyphName } from './components/brand-glyph';
-/* ── MVP design system ──────────────────────────────────────────────────── */
 export { BrandGlyph } from './components/brand-glyph';
 export { BrandMark } from './components/brand-mark';
 export type { ButtonProps } from './components/button';
 export { Button, buttonVariants } from './components/button';
+export type { UpNextEntry } from './components/calendar-rail';
+export { CalendarMiniMonth, CalendarUpNext } from './components/calendar-rail';
 export {
   CalendarAccountAdd,
   CalendarAccountList,
@@ -62,16 +72,25 @@ export {
   CardHeader,
   CardTitle,
 } from './components/card';
-export type { BarDatum, ChartSeries, DataTone, LinePoint } from './components/charts';
+export type {
+  ActivityDay,
+  BarDatum,
+  ChartSeries,
+  DataTone,
+  LinePoint,
+} from './components/charts';
 export {
+  ActivityGrid,
   AreaChart,
   BarChart,
   BarList,
   ChartHero,
   ChartLegend,
   ChartRow,
+  HourDial,
   LineChart,
   RingChart,
+  WeekBars,
 } from './components/charts';
 export type { ProposedPlanLabels, SubagentState } from './components/chat-cards';
 export {
@@ -136,8 +155,10 @@ export {
   ChatHeader,
   ChatHeaderTag,
   ChatTab,
+  ChatTabSkeleton,
   ChatTabStrip,
   ChatTrayButton,
+  SortableChatTab,
   ThreadFindBar,
 } from './components/chat-header';
 export {
@@ -350,6 +371,15 @@ export {
 } from './components/field';
 export type { FieldSelectOption } from './components/field-select';
 export { FieldSelect, FieldSelectGroup, FieldSelectRow } from './components/field-select';
+export type { FigureTableWidth } from './components/figure-table';
+export {
+  FigureTable,
+  FigureTableCell,
+  FigureTableHead,
+  FigureTableLabel,
+  FigureTableRow,
+  FigureTableRowSkeleton,
+} from './components/figure-table';
 export { FileIcon } from './components/file-icon';
 export type { HostCardOffline, HostCardStatus } from './components/host-card';
 export { HostCard, HostCardSkeleton } from './components/host-card';
@@ -399,6 +429,9 @@ export { Input, inputVariants } from './components/input';
 export type { JsonTreeAnnotate } from './components/json-tree';
 export { JsonTree } from './components/json-tree';
 export { Kbd } from './components/kbd';
+export { KeepsakeCard, KeepsakeCardGrid, KeepsakeCardSkeleton } from './components/keepsake-card';
+export type { KpiFamily } from './components/kpi-tile';
+export { KpiGrid, KpiTile, KpiTileSkeleton } from './components/kpi-tile';
 export { Launcher, LauncherHeading, LauncherItem } from './components/launcher';
 export { Link } from './components/link';
 export { MergePath } from './components/merge-path';
@@ -578,11 +611,12 @@ export {
   sortableProjectId,
   useSidebar,
 } from './components/sidebar';
-export { SidebarFoldLabel } from './components/sidebar-fold-label';
+export { SidebarFoldLabel, SidebarFoldPanel } from './components/sidebar-fold-label';
 export { Skeleton } from './components/skeleton';
 export type { SlugStatus } from './components/slug-input';
 export { SlugInput } from './components/slug-input';
 export { Toaster, toast } from './components/sonner';
+export { Sparkline } from './components/sparkline';
 export { StatBar, StatCard, StatDelta } from './components/stat-card';
 export type { StatusState } from './components/status-dot';
 export { dotVariants, STATUS_LABEL, StatusDot } from './components/status-dot';

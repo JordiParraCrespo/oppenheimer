@@ -26,9 +26,12 @@ import es from '@oppenheimer/translations/es/index.json';
 import { AuthModule as BetterAuthModule } from '@thallesp/nestjs-better-auth';
 import type Redis from 'ioredis';
 import { AdminModule } from './admin/admin.module';
+import { AnalyticsModule } from './analytics/analytics.module';
 import { ApiTokensModule } from './api-tokens/api-tokens.module';
+import { ArtifactsModule } from './artifacts/artifacts.module';
 import { AuthModule } from './auth/auth.module';
 import { ScopesGuard } from './auth/guards/scopes.guard';
+import { withAuthClientIp } from './auth/infrastructure/auth-client-ip.util';
 import { auth } from './auth/infrastructure/better-auth.config';
 import { bindSessionStore } from './auth/infrastructure/better-auth-secondary-storage.adapter';
 import { AuthzModule } from './authz/authz.module';
@@ -65,6 +68,7 @@ import {
 import { resolveLogFile } from './config/app.config';
 import { bootDataSourceFactory } from './config/boot-migrations';
 import { type DatabaseConfig, poolOptions } from './config/database.config';
+import { migrationGlobs } from './config/migration-paths';
 import { DEFAULT_JOB_OPTIONS } from './config/queue-options.config';
 import { type RedisConfig, redisConnectionOptions } from './config/redis.config';
 import type { ThrottlingConfig } from './config/throttling.config';
@@ -168,7 +172,7 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
           extra: poolOptions(configService.get('database') as DatabaseConfig, 'api'),
           autoLoadEntities: true,
           synchronize: false,
-          migrations: isTest ? [] : [`${__dirname}/migrations/*{.ts,.js}`],
+          migrations: isTest ? [] : migrationGlobs(__dirname),
           // Never on this DataSource: its pool carries the request timeouts.
           // `bootDataSourceFactory` runs them on a connection of their own.
           migrationsRun: false,
@@ -251,10 +255,14 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
       // default refused a pasted log.
       bodyParser: { json: { limit: '512kb' } },
       // Its lines go to LOG_FILE too, so sign-ins reach Loki with the rest.
-      middleware: createAuthRouteLoggingMiddleware({
-        pretty: process.env.NODE_ENV !== 'production',
-        file: resolveLogFile(process.env.LOG_FILE),
-      }),
+      // Wrapped so Better Auth's rate limit keys on the address `TRUST_PROXY`
+      // trusts, never on a forwarded header as sent (`auth-client-ip.util.ts`).
+      middleware: withAuthClientIp(
+        createAuthRouteLoggingMiddleware({
+          pretty: process.env.NODE_ENV !== 'production',
+          file: resolveLogFile(process.env.LOG_FILE),
+        }),
+      ),
     }),
     OutboxModule,
     // The bundles are the same JSON the web app loads, so a string
@@ -288,6 +296,7 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
     // The console's change feed, published from the outbox after each commit.
     WorkspaceEventsModule,
     TasksModule,
+    AnalyticsModule,
     CalendarModule,
     MailModule,
     WhatsappModule,
@@ -299,6 +308,7 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
     BotsChatModule,
     VoiceModule,
     InboxModule,
+    ArtifactsModule,
     RelayModule,
     HealthModule,
     QueueModule,

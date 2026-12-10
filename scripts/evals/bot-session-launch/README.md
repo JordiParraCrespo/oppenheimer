@@ -5,7 +5,7 @@ Does a bot start the session the person asked for? A bot once answered
 its Claude Code is set to." That was true then: `start_session` took no
 model. Since 2026-11-10 it takes everything the console's composer offers:
 `model` (a catalog id or a name such as "Opus 5.5"), `effort`, `permission`
-and `base_branch` (`product/versions/mvp/25-bots.md`, `start_session`).
+and `base_branch` (`product/design/bots/bots.md`, `start_session`).
 
 The unit specs prove the tool does the right thing with those fields
 (`apps/api/src/bots-chat/__tests__/bot-session-launch.policy.spec.ts`,
@@ -41,7 +41,7 @@ passes when:
 You need a running API (`node scripts/stack/stack.mjs up`, or any
 deployment), and on it:
 
-- a bot whose model provider has a key, set to **Approve for me**, so
+- a bot whose model provider has a key, set to **Auto**, so
   `start_session` raises a card instead of starting a session. A bot under
   Full access fails every case, by design;
 - a project the bot can see with at least one repository, and a home host

@@ -1,7 +1,9 @@
 import { Module, type Provider } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
+import { BotsModule } from '../bots/bots.module';
 import { CloudAgentsModule } from '../cloud-agents/cloud-agents.module';
 import { GithubModule } from '../github/github.module';
 import { HostsModule } from '../hosts/hosts.module';
@@ -18,22 +20,28 @@ import { CloudTaskFactory } from './application/cloud-task.factory';
 import { GithubPullWakesDomainEventHandler } from './application/event-handlers/github-pull-wakes.domain-event-handler';
 import { HostUnpairedStopsSessionsDomainEventHandler } from './application/event-handlers/host-unpaired.domain-event-handler';
 import { HostUnpairedClosesSessionsDomainEventHandler } from './application/event-handlers/host-unpaired-wipe.domain-event-handler';
+import { SessionCloudActivityDomainEventHandler } from './application/event-handlers/session-cloud-activity.domain-event-handler';
+import { SessionIdleCheckScheduledDomainEventHandler } from './application/event-handlers/session-idle-check-scheduled.domain-event-handler';
 import { SessionTerminalMatchedDomainEventHandler } from './application/event-handlers/session-terminal-matched.domain-event-handler';
 import { SessionWakeRequestedDomainEventHandler } from './application/event-handlers/session-wake-requested.domain-event-handler';
 import { RecordSessionEventsResolver } from './application/record-session-events.resolver';
 import { RepositoryTokenFactory } from './application/repository-token.factory';
 import { SessionAccountErasure } from './application/session-account-erasure.resolver';
 import { SessionAttachmentsResolver } from './application/session-attachments.resolver';
+import { SessionConversationResolver } from './application/session-conversation.resolver';
 import { SessionHostUsage } from './application/session-host-usage.resolver';
+import { SessionInteractionResolver } from './application/session-interaction.resolver';
 import { SessionLaunchSpecFactory } from './application/session-launch.factory';
 import { SessionLaunchCredentials } from './application/session-launch-credentials.resolver';
 import { SessionLoaderResolver } from './application/session-loader.resolver';
 import { SessionLookupResolver } from './application/session-lookup.resolver';
 import { SessionNamingResolver } from './application/session-naming.resolver';
+import { SessionOwnerGithubResolver } from './application/session-owner-github.resolver';
 import { SessionPlanFactory } from './application/session-plan.factory';
 import { SessionProjectUsage } from './application/session-project-usage.resolver';
 import { SessionPromptTyperResolver } from './application/session-prompt-typer.resolver';
 import { SessionReconciliationResolver } from './application/session-reconciliation.resolver';
+import { SessionResponseFactory } from './application/session-response.factory';
 import { SessionShareAccessResolver } from './application/session-share-access.resolver';
 import { AcknowledgeSessionReportCommandHandler } from './commands/acknowledge-session-report/acknowledge-session-report.command-handler';
 import { AcknowledgeSessionReportHttpController } from './commands/acknowledge-session-report/acknowledge-session-report.http.controller';
@@ -43,12 +51,17 @@ import { AnswerSessionDecisionCommandHandler } from './commands/answer-session-d
 import { AnswerSessionDecisionHttpController } from './commands/answer-session-decision/answer-session-decision.http.controller';
 import { AppendCloudTranscriptCommandHandler } from './commands/append-cloud-transcript/append-cloud-transcript.command-handler';
 import { AppendCloudTranscriptHttpController } from './commands/append-cloud-transcript/append-cloud-transcript.http.controller';
+import { CheckSessionIdleCommandHandler } from './commands/check-session-idle/check-session-idle.command-handler';
+import { ClaimCloudRepliesCommandHandler } from './commands/claim-cloud-replies/claim-cloud-replies.command-handler';
+import { ClaimCloudRepliesHttpController } from './commands/claim-cloud-replies/claim-cloud-replies.http.controller';
 import { CloseSessionCommandHandler } from './commands/close-session/close-session.command-handler';
 import { CloseSessionHttpController } from './commands/close-session/close-session.http.controller';
 import { CloseSessionWindowCommandHandler } from './commands/close-session-window/close-session-window.command-handler';
 import { CloseSessionWindowHttpController } from './commands/close-session-window/close-session-window.http.controller';
 import { CollectCloudReplyCommandHandler } from './commands/collect-cloud-reply/collect-cloud-reply.command-handler';
 import { CollectCloudReplyHttpController } from './commands/collect-cloud-reply/collect-cloud-reply.http.controller';
+import { ConfirmCloudReplyCommandHandler } from './commands/confirm-cloud-reply/confirm-cloud-reply.command-handler';
+import { ConfirmCloudReplyHttpController } from './commands/confirm-cloud-reply/confirm-cloud-reply.http.controller';
 import { CreateSessionCommandHandler } from './commands/create-session/create-session.command-handler';
 import { CreateSessionHttpController } from './commands/create-session/create-session.http.controller';
 import { DeliverSessionWakeCommandHandler } from './commands/deliver-session-wake/deliver-session-wake.command-handler';
@@ -69,9 +82,15 @@ import { PrepareSessionCommandHandler } from './commands/prepare-session/prepare
 import { PrepareSessionHttpController } from './commands/prepare-session/prepare-session.http.controller';
 import { PutSessionShareCommandHandler } from './commands/put-session-share/put-session-share.command-handler';
 import { PutSessionShareHttpController } from './commands/put-session-share/put-session-share.http.controller';
+import { RecordCloudEventsCommandHandler } from './commands/record-cloud-events/record-cloud-events.command-handler';
+import { RecordCloudEventsHttpController } from './commands/record-cloud-events/record-cloud-events.http.controller';
 import { RecordCloudStatusCommandHandler } from './commands/record-cloud-status/record-cloud-status.command-handler';
 import { RecordCloudStatusHttpController } from './commands/record-cloud-status/record-cloud-status.http.controller';
+import { RecordSessionAttentionCommandHandler } from './commands/record-session-attention/record-session-attention.command-handler';
+import { RecordSessionAttentionHttpController } from './commands/record-session-attention/record-session-attention.http.controller';
 import { RecordSessionEventsCommandHandler } from './commands/record-session-events/record-session-events.command-handler';
+import { ReleaseCloudReplyCommandHandler } from './commands/release-cloud-reply/release-cloud-reply.command-handler';
+import { ReleaseCloudReplyHttpController } from './commands/release-cloud-reply/release-cloud-reply.http.controller';
 import { RemoveCheckoutCommandHandler } from './commands/remove-checkout/remove-checkout.command-handler';
 import { RemoveCheckoutHttpController } from './commands/remove-checkout/remove-checkout.http.controller';
 import { RenameSessionCommandHandler } from './commands/rename-session/rename-session.command-handler';
@@ -86,6 +105,8 @@ import { SendCloudReplyHttpController } from './commands/send-cloud-reply/send-c
 import { SendSessionPromptCommandHandler } from './commands/send-session-prompt/send-session-prompt.command-handler';
 import { SendSessionPromptHttpController } from './commands/send-session-prompt/send-session-prompt.http.controller';
 import { SetHostSettingsCommandHandler } from './commands/set-host-settings/set-host-settings.command-handler';
+import { SetSessionMuteCommandHandler } from './commands/set-session-mute/set-session-mute.command-handler';
+import { SetSessionMuteHttpController } from './commands/set-session-mute/set-session-mute.http.controller';
 import { SetSessionSharePeopleCommandHandler } from './commands/set-session-share-people/set-session-share-people.command-handler';
 import { SetSessionSharePeopleHttpController } from './commands/set-session-share-people/set-session-share-people.http.controller';
 import { SetSessionVisibilityCommandHandler } from './commands/set-session-visibility/set-session-visibility.command-handler';
@@ -97,28 +118,42 @@ import { StopSessionHttpController } from './commands/stop-session/stop-session.
 import { StopSessionShareCommandHandler } from './commands/stop-session-share/stop-session-share.command-handler';
 import { StopSessionShareHttpController } from './commands/stop-session-share/stop-session-share.http.controller';
 import { UnwatchSessionTerminalCommandHandler } from './commands/unwatch-session-terminal/unwatch-session-terminal.command-handler';
+import { UpdateHostPreferencesCommandHandler } from './commands/update-host-preferences/update-host-preferences.command-handler';
+import { UpdateHostPreferencesHttpController } from './commands/update-host-preferences/update-host-preferences.http.controller';
 import { UploadSessionAttachmentCommandHandler } from './commands/upload-session-attachment/upload-session-attachment.command-handler';
 import { UploadSessionAttachmentHttpController } from './commands/upload-session-attachment/upload-session-attachment.http.controller';
 import { UseHostBrowserCommandHandler } from './commands/use-host-browser/use-host-browser.command-handler';
 import { UseHostComputerCommandHandler } from './commands/use-host-computer/use-host-computer.command-handler';
 import { WakeCloudSessionCommandHandler } from './commands/wake-cloud-session/wake-cloud-session.command-handler';
 import { WatchSessionTerminalCommandHandler } from './commands/watch-session-terminal/watch-session-terminal.command-handler';
+import { PlanLimitSampleOrmEntity } from './database/plan-limit-sample.orm-entity';
+import { SessionAnalyticsRepository } from './database/session-analytics.repository';
+import { SessionAttentionOrmEntity } from './database/session-attention.orm-entity';
+import { SessionAttentionRepository } from './database/session-attention.repository';
 import { SessionCheckoutOrmEntity } from './database/session-checkout.orm-entity';
 import { SessionCloudChatRepository } from './database/session-cloud-chat.repository';
 import { SessionCloudLineOrmEntity } from './database/session-cloud-line.orm-entity';
 import { SessionCloudReplyOrmEntity } from './database/session-cloud-reply.orm-entity';
 import { SessionCloudRunOrmEntity } from './database/session-cloud-run.orm-entity';
+import { SessionMeterRepository } from './database/session-meter.repository';
+import { SessionMuteOrmEntity } from './database/session-mute.orm-entity';
+import { SessionMuteRepository } from './database/session-mute.repository';
+import { SessionPullActivityRepository } from './database/session-pull-activity.repository';
 import { SessionShareOrmEntity } from './database/session-share.orm-entity';
 import { SessionShareRepository } from './database/session-share.repository';
 import { SessionTerminalWatchOrmEntity } from './database/session-terminal-watch.orm-entity';
 import { SessionTerminalWatchRepository } from './database/session-terminal-watch.repository';
+import { SessionTokenUsageOrmEntity } from './database/session-token-usage.orm-entity';
+import { SessionToolUsageOrmEntity } from './database/session-tool-usage.orm-entity';
 import { SessionTurnOrmEntity } from './database/session-turn.orm-entity';
 import { SessionUsageRepository } from './database/session-usage.repository';
 import { WorkSessionOrmEntity } from './database/work-session.orm-entity';
 import { WorkSessionRepository } from './database/work-session.repository';
 import { WorkSessionEventOrmEntity } from './database/work-session-event.orm-entity';
 import { CloudReplyWakesProcessor } from './infrastructure/cloud-reply-wakes.processor';
+import { OutboxSessionIdleChecksAdapter } from './infrastructure/outbox-session-idle-checks.adapter';
 import { OutboxSessionWakesAdapter } from './infrastructure/outbox-session-wakes.adapter';
+import { SessionIdleChecksProcessor } from './infrastructure/session-idle-checks.processor';
 import { SessionWakesProcessor } from './infrastructure/session-wakes.processor';
 import { StorageCloudFilesAdapter } from './infrastructure/storage-cloud-files.adapter';
 import { FindBranchSessionBotsQueryHandler } from './queries/find-branch-session-bots/find-branch-session-bots.query-handler';
@@ -128,9 +163,13 @@ import { FindCloudFileHttpController } from './queries/find-cloud-file/find-clou
 import { FindCloudFileQueryHandler } from './queries/find-cloud-file/find-cloud-file.query-handler';
 import { FindHostFoldersHttpController } from './queries/find-host-folders/find-host-folders.http.controller';
 import { FindHostFoldersQueryHandler } from './queries/find-host-folders/find-host-folders.query-handler';
+import { FindHostPreferencesHttpController } from './queries/find-host-preferences/find-host-preferences.http.controller';
+import { FindHostPreferencesQueryHandler } from './queries/find-host-preferences/find-host-preferences.query-handler';
 import { FindLatestSessionEventsQueryHandler } from './queries/find-latest-session-events/find-latest-session-events.query-handler';
 import { FindSessionHttpController } from './queries/find-session/find-session.http.controller';
 import { FindSessionQueryHandler } from './queries/find-session/find-session.query-handler';
+import { FindSessionChangesHttpController } from './queries/find-session-changes/find-session-changes.http.controller';
+import { FindSessionChangesQueryHandler } from './queries/find-session-changes/find-session-changes.query-handler';
 import { FindSessionEventsHttpController } from './queries/find-session-events/find-session-events.http.controller';
 import { FindSessionEventsQueryHandler } from './queries/find-session-events/find-session-events.query-handler';
 import { FindSessionPortsHttpController } from './queries/find-session-ports/find-session-ports.http.controller';
@@ -154,11 +193,19 @@ import { SessionTerminalWatchMapper } from './session-terminal-watch.mapper';
 import {
   CLOUD_FILES,
   RECORD_SESSION_EVENTS,
+  SESSION_ANALYTICS_READER,
+  SESSION_ATTENTION_REPOSITORY,
   SESSION_CLOUD_CHAT_REPOSITORY,
+  SESSION_IDLE_CHECKS,
+  SESSION_INTERACTION,
   SESSION_LOOKUP,
+  SESSION_METER_REPOSITORY,
+  SESSION_MUTE_REPOSITORY,
+  SESSION_PULL_ACTIVITY_READER,
   SESSION_RECONCILIATION,
   SESSION_SHARE_REPOSITORY,
   SESSION_TERMINAL_WATCH_REPOSITORY,
+  SESSION_UNATTENDED_AFTER_MINUTES,
   SESSION_USAGE_READER,
   SESSION_WAKES,
   WORK_SESSION_REPOSITORY,
@@ -193,6 +240,10 @@ const httpControllers = [
   StopSessionHttpController,
   RecordCloudStatusHttpController,
   AppendCloudTranscriptHttpController,
+  RecordCloudEventsHttpController,
+  ClaimCloudRepliesHttpController,
+  ReleaseCloudReplyHttpController,
+  ConfirmCloudReplyHttpController,
   CollectCloudReplyHttpController,
   SendCloudReplyHttpController,
   FindCloudChatHttpController,
@@ -203,15 +254,20 @@ const httpControllers = [
   RemoveCheckoutHttpController,
   FindSessionHttpController,
   RenameSessionHttpController,
+  SetSessionMuteHttpController,
+  RecordSessionAttentionHttpController,
   SetSessionVisibilityHttpController,
   AcknowledgeSessionReportHttpController,
   MoveSessionHttpController,
   CloseSessionHttpController,
   // `hosts/:id/folders`: the folder picker, here because its recent folders are sessions.
   FindHostFoldersHttpController,
+  FindHostPreferencesHttpController,
+  UpdateHostPreferencesHttpController,
   SearchHostFoldersHttpController,
   FindSessionPortsHttpController,
   FindSessionWindowsHttpController,
+  FindSessionChangesHttpController,
   OpenSessionWindowHttpController,
   CloseSessionWindowHttpController,
   // `cloud-files/:token`: what a cloud session's agent downloads, with no credential.
@@ -222,6 +278,8 @@ const commandHandlers: Provider[] = [
   CreateSessionCommandHandler,
   StartCloudSessionCommandHandler,
   RenameSessionCommandHandler,
+  SetSessionMuteCommandHandler,
+  RecordSessionAttentionCommandHandler,
   SetSessionVisibilityCommandHandler,
   AcknowledgeSessionReportCommandHandler,
   MoveSessionCommandHandler,
@@ -230,6 +288,10 @@ const commandHandlers: Provider[] = [
   UnwatchSessionTerminalCommandHandler,
   RecordCloudStatusCommandHandler,
   AppendCloudTranscriptCommandHandler,
+  RecordCloudEventsCommandHandler,
+  ClaimCloudRepliesCommandHandler,
+  ReleaseCloudReplyCommandHandler,
+  ConfirmCloudReplyCommandHandler,
   CollectCloudReplyCommandHandler,
   SendCloudReplyCommandHandler,
   PrepareSessionCommandHandler,
@@ -250,6 +312,7 @@ const commandHandlers: Provider[] = [
   AnswerSessionDecisionCommandHandler,
   SendSessionPromptCommandHandler,
   DeliverSessionWakeCommandHandler,
+  CheckSessionIdleCommandHandler,
   WakeCloudSessionCommandHandler,
   RunHostCommandCommandHandler,
   SetHostSettingsCommandHandler,
@@ -268,9 +331,12 @@ const queryHandlers: Provider[] = [
   FindSessionShareQueryHandler,
   FindSharedSessionQueryHandler,
   FindHostFoldersQueryHandler,
+  FindHostPreferencesQueryHandler,
+  UpdateHostPreferencesCommandHandler,
   SearchHostFoldersQueryHandler,
   FindSessionPortsQueryHandler,
   FindSessionWindowsQueryHandler,
+  FindSessionChangesQueryHandler,
   FindSessionSharedPreviewQueryHandler,
   FindSessionTranscriptQueryHandler,
   FindCloudFileQueryHandler,
@@ -282,8 +348,11 @@ const queryHandlers: Provider[] = [
 const adapters: Provider[] = [
   { provide: RECORD_SESSION_EVENTS, useClass: RecordSessionEventsResolver },
   { provide: SESSION_LOOKUP, useClass: SessionLookupResolver },
+  { provide: SESSION_INTERACTION, useClass: SessionInteractionResolver },
   { provide: SESSION_RECONCILIATION, useClass: SessionReconciliationResolver },
   { provide: SESSION_USAGE_READER, useClass: SessionUsageRepository },
+  { provide: SESSION_ANALYTICS_READER, useClass: SessionAnalyticsRepository },
+  { provide: SESSION_PULL_ACTIVITY_READER, useClass: SessionPullActivityRepository },
   { provide: CLOUD_FILES, useClass: StorageCloudFilesAdapter },
 ];
 
@@ -300,9 +369,16 @@ const adapters: Provider[] = [
       SessionCloudRunOrmEntity,
       SessionCloudLineOrmEntity,
       SessionCloudReplyOrmEntity,
+      SessionMuteOrmEntity,
+      SessionTokenUsageOrmEntity,
+      SessionAttentionOrmEntity,
+      SessionToolUsageOrmEntity,
+      PlanLimitSampleOrmEntity,
       SessionTerminalWatchOrmEntity,
     ]),
     AuthzKernelModule.forFeature([SessionResource]),
+    // The workspace's utility model, which names a session (`UTILITY_LLM`).
+    BotsModule,
     // The three modules this one is built on, imported rather than assumed: the
     // project a session belongs to, the machine it may run on, and what a
     // repository is called. The edges that run the other way — "is this project
@@ -330,6 +406,7 @@ const adapters: Provider[] = [
     ...queryHandlers,
     ...adapters,
     WorkSessionMapper,
+    SessionResponseFactory,
     SessionShareMapper,
     SessionTerminalWatchMapper,
     AttachTicketFactory,
@@ -340,6 +417,7 @@ const adapters: Provider[] = [
     SessionLaunchSpecFactory,
     SessionLaunchCredentials,
     RepositoryTokenFactory,
+    SessionConversationResolver,
     SessionNamingResolver,
     SessionLoaderResolver,
     SessionAttachmentsResolver,
@@ -355,21 +433,44 @@ const adapters: Provider[] = [
     HostUnpairedStopsSessionsDomainEventHandler,
     SessionTerminalMatchedDomainEventHandler,
     GithubPullWakesDomainEventHandler,
+    SessionOwnerGithubResolver,
     SessionWakeRequestedDomainEventHandler,
+    SessionIdleCheckScheduledDomainEventHandler,
+    SessionCloudActivityDomainEventHandler,
     SessionPromptTyperResolver,
     SessionWakesProcessor,
+    SessionIdleChecksProcessor,
     CloudReplyWakesProcessor,
     { provide: SESSION_WAKES, useClass: OutboxSessionWakesAdapter },
+    { provide: SESSION_IDLE_CHECKS, useClass: OutboxSessionIdleChecksAdapter },
+    {
+      provide: SESSION_UNATTENDED_AFTER_MINUTES,
+      useFactory: (config: ConfigService) =>
+        config.getOrThrow<number>('sessions.unattendedAfterMinutes'),
+      inject: [ConfigService],
+    },
     HostUnpairedClosesSessionsDomainEventHandler,
     { provide: WORK_SESSION_REPOSITORY, useClass: WorkSessionRepository },
     { provide: SESSION_SHARE_REPOSITORY, useClass: SessionShareRepository },
+    { provide: SESSION_MUTE_REPOSITORY, useClass: SessionMuteRepository },
+    { provide: SESSION_METER_REPOSITORY, useClass: SessionMeterRepository },
+    { provide: SESSION_ATTENTION_REPOSITORY, useClass: SessionAttentionRepository },
     { provide: SESSION_TERMINAL_WATCH_REPOSITORY, useClass: SessionTerminalWatchRepository },
     { provide: SESSION_CLOUD_CHAT_REPOSITORY, useClass: SessionCloudChatRepository },
   ],
-  // The three application ports and the usage read, and nothing else. The
-  // repository is this module's persistence adapter: publishing it would let the
-  // next slice read and append past `RECORD_SESSION_EVENTS`, which is the door
-  // that checks the host. The usage reader only aggregates, so it can be handed out.
-  exports: [RECORD_SESSION_EVENTS, SESSION_LOOKUP, SESSION_RECONCILIATION, SESSION_USAGE_READER],
+  // The three application ports and the usage, analytics and pull activity reads, and nothing
+  // else. The repository is this module's persistence adapter: publishing it
+  // would let the next slice read and append past `RECORD_SESSION_EVENTS`, which
+  // is the door that checks the host. The readers only aggregate, so they can be
+  // handed out.
+  exports: [
+    RECORD_SESSION_EVENTS,
+    SESSION_LOOKUP,
+    SESSION_INTERACTION,
+    SESSION_RECONCILIATION,
+    SESSION_USAGE_READER,
+    SESSION_ANALYTICS_READER,
+    SESSION_PULL_ACTIVITY_READER,
+  ],
 })
 export class SessionsModule {}

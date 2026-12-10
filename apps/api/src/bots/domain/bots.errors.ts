@@ -287,4 +287,34 @@ export const BotErrors = {
     message: 'The form was already sent',
     httpStatus: 409,
   },
+  /** A key added to a provider that holds `MODEL_PROVIDER_KEYS_MAX` already. */
+  PROVIDER_KEYS_FULL: {
+    code: 'BOTS_049',
+    message: 'The provider holds as many keys as it can',
+    httpStatus: 409,
+  },
+  /** One of a provider's keys, by id, that the workspace does not have. */
+  PROVIDER_KEY_NOT_FOUND: {
+    code: 'BOTS_050',
+    message: 'Provider key not found',
+    httpStatus: 404,
+  },
+  /** A follow-up a bot promised (`check_back`), by id, that the bot does not hold. */
+  FOLLOW_UP_NOT_FOUND: {
+    code: 'BOTS_051',
+    message: 'Follow-up not found',
+    httpStatus: 404,
+  },
+  /** Google Places refused a bot's lookup for rate or quota, or too many lookups were waiting. */
+  PLACES_RATE_LIMITED: {
+    code: 'BOTS_052',
+    message: 'Google Places is busy; try again shortly',
+    httpStatus: 429,
+  },
+  /** A weather provider (AEMET, Open-Meteo, MET Norway) refusing `weather_forecast`'s reads for rate, or too many waiting. */
+  WEATHER_RATE_LIMITED: {
+    code: 'BOTS_053',
+    message: 'The weather service is busy; try again shortly',
+    httpStatus: 429,
+  },
 } as const satisfies Record<string, ErrorDefinition>;

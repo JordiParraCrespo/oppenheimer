@@ -157,6 +157,14 @@ describe('BotProjectToolsFactory', () => {
       expect(result.content).toContain(`Created project ${SEO_ID} "local SEO".`);
     });
 
+    // The regression: a bot created a project, then called start_session for
+    // its repository without project_id and was refused with no way forward.
+    it('tells the bot to carry the new id into start_session as project_id', async () => {
+      const { call } = setup({ command: () => project(SEO_ID, 'local SEO') });
+      const result = await call('create_project', { name: 'local SEO' });
+      expect(result.content).toContain(`pass project_id ${SEO_ID} to start_session`);
+    });
+
     it('refuses a name a project already has, ignoring case and spaces, and creates nothing', async () => {
       const { commandBus, call } = setup();
 
@@ -289,7 +297,7 @@ describe('BotProjectToolsFactory', () => {
       command: () => project(WEBSITE_ID, 'Website', { archivedAt: new Date() }),
     });
 
-    it.each(['auto', 'full'] as const)(
+    it.each(['ask', 'auto'] as const)(
       'asks the person first under %s, archiving nothing until they say yes',
       async (permission) => {
         const { commandBus, context, call } = setup(
@@ -310,6 +318,19 @@ describe('BotProjectToolsFactory', () => {
         expect(commandBus.execute).not.toHaveBeenCalled();
       },
     );
+
+    it('archives at once under Full access, which raises no card', async () => {
+      const { commandBus, context, call } = setup(
+        answers([session({ state: 'resolved' })]),
+        'full',
+      );
+
+      const result = await call('archive_project', { project_id: WEBSITE_ID });
+
+      expect(result.isError).toBeFalsy();
+      expect(context.approvals.request).not.toHaveBeenCalled();
+      expect(commandBus.execute).toHaveBeenCalledWith(expect.any(ArchiveProjectCommand));
+    });
 
     it('archives once the person approved, through the projects’ own command', async () => {
       const { commandBus, runApproved } = setup(answers([]));
@@ -490,7 +511,7 @@ describe('BotProjectToolsFactory', () => {
       expect(result.content).toMatch(/^SESSIONS_005: /);
     });
 
-    it('runs without asking under Approve for me: a move stays inside Oppenheimer and can be put back', async () => {
+    it('runs without asking under Auto: a move stays inside Oppenheimer and can be put back', async () => {
       const { context, call } = setup({
         query: (query) => (query instanceof FindSessionQuery ? session() : WORKSPACE),
         command: () => ({ sessionId: SESSION_ID, hints: [] }),

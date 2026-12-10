@@ -63,6 +63,11 @@ import {
   mailPlanSchema,
 } from '@oppenheimer/shared/schemas/mail';
 import type { ModelProvider } from '@oppenheimer/shared/schemas/model-provider';
+import type { PlacesUsage } from '@oppenheimer/shared/schemas/places-usage';
+import type {
+  UtilityModelSettings,
+  UtilityModelSettingsDto,
+} from '@oppenheimer/shared/schemas/utility-model';
 import { parseVisual, type Visual } from '@oppenheimer/shared/schemas/visual';
 import { inject, injectable, optional } from 'inversify';
 import { TOKENS } from '../../di/tokens';
@@ -71,6 +76,7 @@ import {
   BotDocumentEntity,
   BotDocumentRevisionEntity,
   BotEntity,
+  type BotFollowUp,
   BotGroupEntity,
   BotMemoryFactEntity,
   BotRoutineEntity,
@@ -81,6 +87,7 @@ import {
   type CreateBotSkillInput,
   type IssuedBotRoutineWebhook,
   ModelProviderEntity,
+  ModelProviderKeyEntity,
   PersonMemoryEntity,
   type SaveBotDocumentInput,
   type UpdateBotFactInput,
@@ -132,6 +139,7 @@ function toBot(dto: BotResponseDto): BotEntity {
     dto.sections,
     dto.avatarFace,
     dto.unread,
+    dto.urgentNoticesTo ?? null,
   );
 }
 
@@ -142,6 +150,10 @@ function toProvider(dto: ModelProviderCredentialResponseDto): ModelProviderEntit
     dto.keyHint,
     dto.updatedAt ? new Date(dto.updatedAt) : null,
     dto.isDefault,
+    dto.keys.map(
+      (key) =>
+        new ModelProviderKeyEntity(key.id, key.keyHint, key.spentAt ? new Date(key.spentAt) : null),
+    ),
   );
 }
 
@@ -195,6 +207,15 @@ function toRoutine(dto: BotRoutineResponseDto): BotRoutineEntity {
     dto.lastRun ? { status: dto.lastRun.status, createdAt: new Date(dto.lastRun.createdAt) } : null,
     new Date(dto.updatedAt),
     dto.webhook ? toRoutineWebhook(dto.webhook) : null,
+    dto.recentRuns.map((run) => ({
+      id: run.id,
+      status: run.status,
+      skipReason: run.skipReason ?? null,
+      report: run.report ?? null,
+      notice: run.notice ?? null,
+      createdAt: new Date(run.createdAt),
+    })),
+    dto.pausedReason ?? null,
   );
 }
 
@@ -775,6 +796,19 @@ export class BotsRepository {
     });
   }
 
+  /** What the bot promised to check back on: the active ones first, then the newest. */
+  findFollowUps(id: string): Promise<BotFollowUp[]> {
+    return callApi(BotsErrors.FETCH_FOLLOW_UPS_FAILED, async (api) => {
+      const { items } = await api.body(heyApiSdk.findBotFollowUps({ path: { id } }));
+      return items.map((row) => ({
+        id: row.id,
+        target: row.target,
+        status: row.status,
+        nextCheckAt: row.nextCheckAt ? new Date(row.nextCheckAt) : null,
+      }));
+    });
+  }
+
   /** The loop set with `/loop`: what it runs, how often, and when next; null when it has none. */
   findLoop(id: string): Promise<BotLoop | null> {
     return callApi(BotsErrors.FETCH_LOOP_FAILED, async (api) => {
@@ -796,6 +830,13 @@ export class BotsRepository {
     return callApi(BotsErrors.CLEAR_LOOP_FAILED, async (api) => {
       await api.result(heyApiSdk.clearBotLoop({ path: { id } }));
     });
+  }
+
+  /** The workspace's Google Places calls this month, each kind beside its free calls (`/places-usage`). */
+  findPlacesUsage(): Promise<PlacesUsage> {
+    return callApi(BotsErrors.FETCH_PLACES_USAGE_FAILED, (api) =>
+      api.body(heyApiSdk.findPlacesUsage()),
+    );
   }
 
   /** What the bot's chat has spent (`/usage`): its turns by model, its calls outside them by purpose. */
@@ -1297,6 +1338,49 @@ export class BotsRepository {
   setDefaultModelProvider(provider: BotProvider): Promise<void> {
     return callApi(BotsErrors.SET_DEFAULT_PROVIDER_FAILED, async (api) => {
       await api.result(heyApiSdk.setDefaultModelProvider({ path: { provider } }));
+    });
+  }
+
+  /** What the workspace's session titles and pull request briefs run on, and what it can choose from. */
+  findUtilityModel(): Promise<UtilityModelSettingsDto> {
+    return callApi(BotsErrors.FETCH_UTILITY_MODEL_FAILED, async (api) => {
+      const data = await api.body(heyApiSdk.findUtilityModel());
+      return {
+        provider: data.provider,
+        model: data.model,
+        available: data.available,
+        server: data.server,
+      };
+    });
+  }
+
+  /** Replaces the workspace's utility model choice whole. */
+  updateUtilityModel(settings: UtilityModelSettings): Promise<void> {
+    return callApi(BotsErrors.SAVE_UTILITY_MODEL_FAILED, async (api) => {
+      await api.result(heyApiSdk.updateUtilityModel({ body: settings }));
+    });
+  }
+
+  /** Stores another key for `provider`, after the ones there; calls move to it when those run out of credit. */
+  addModelProviderKey(provider: ModelProvider, apiKey: string): Promise<void> {
+    return callApi(BotsErrors.SAVE_PROVIDER_KEY_FAILED, async (api) => {
+      await api.result(heyApiSdk.addModelProviderKey({ path: { provider }, body: { apiKey } }));
+    });
+  }
+
+  /** Replaces one of `provider`'s keys in its place. */
+  replaceModelProviderKey(provider: ModelProvider, keyId: string, apiKey: string): Promise<void> {
+    return callApi(BotsErrors.SAVE_PROVIDER_KEY_FAILED, async (api) => {
+      await api.result(
+        heyApiSdk.replaceModelProviderKey({ path: { provider, keyId }, body: { apiKey } }),
+      );
+    });
+  }
+
+  /** Forgets one of `provider`'s keys; the others stay. */
+  removeModelProviderKeyById(provider: ModelProvider, keyId: string): Promise<void> {
+    return callApi(BotsErrors.DELETE_PROVIDER_KEY_FAILED, async (api) => {
+      await api.result(heyApiSdk.deleteModelProviderKey({ path: { provider, keyId } }));
     });
   }
 

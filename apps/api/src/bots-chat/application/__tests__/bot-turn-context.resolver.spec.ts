@@ -29,6 +29,8 @@ import { whatsappContactTurn } from '../../domain/bot-whatsapp-turn.policy';
 import type { OwnerHostsPort } from '../../infrastructure/owner-hosts.port';
 import type { BotApprovalRequestFactory } from '../bot-approval-request.factory';
 import { BotApprovalStartedPolicy } from '../bot-approval-started.policy';
+import type { BotAutoReviewerFactory } from '../bot-auto-reviewer.factory';
+import type { BotHeldReplyResolver } from '../bot-held-reply.resolver';
 import { BotModelAccessResolver } from '../bot-model-access.resolver';
 import type { BotOwnerPermissionsResolver } from '../bot-owner-permissions.resolver';
 import type { BotOwnerScopeResolver } from '../bot-owner-scope.resolver';
@@ -91,6 +93,8 @@ function setup(
     channelChat?: { chatId: string; kind?: 'whatsapp'; whatsappAccountId?: string };
     /** What the owner set for the bot's tools; nothing by default. */
     permissions?: BotPermissions;
+    /** The GLM model the turn runs on; one the catalog does not list by default. */
+    model?: string;
   } = {},
 ) {
   const opening = conversation.opening ?? 'Hi';
@@ -173,11 +177,16 @@ function setup(
     {
       create: () => ({ review: async () => ({ effect: 'none' }) }),
     } as unknown as BotRuleReviewerFactory,
+    {
+      create: () => ({ review: async () => ({ outcome: 'ask', reason: 'unused' }) }),
+    } as unknown as BotAutoReviewerFactory,
     new BotApprovalStartedPolicy({
       findForRun: async () =>
         Some({ running: conversation.approval !== 'ran' } as BotApprovalEntity),
     } as unknown as BotApprovalRepositoryPort),
-    new BotTurnHoldPolicy(turns),
+    new BotTurnHoldPolicy(turns, {
+      keyLeftAfter: async () => false,
+    } as unknown as TurnCredentialsPort),
     new BotVoiceReplyResolver(
       {
         findChannelChat: async () => conversation.channelChat ?? null,
@@ -187,6 +196,8 @@ function setup(
       { execute: async () => true } as unknown as QueryBus,
       {} as CommandBus,
     ),
+    // No answer is held back here (`deliver-channel-reply.command-handler.spec.ts`).
+    { before: async () => null } as unknown as BotHeldReplyResolver,
   );
   const turnFrom = (timeZone: string | null) =>
     BotTurnEntity.queue({
@@ -194,7 +205,7 @@ function setup(
       botId: 'bot-1',
       requestedByUserId: 'owner-1',
       provider: 'glm',
-      model: 'model-1',
+      model: conversation.model ?? 'model-1',
       effort: null,
       timeZone,
     });
@@ -437,6 +448,16 @@ describe('BotTurnContextResolver', () => {
     const { message, systemPrompt } = await resolve(new Date('2026-10-15T09:00:00Z'), null);
     expect(message).toContain('Your context was 60% full at the end of your last turn');
     expect(systemPrompt).not.toContain('Your context was');
+  });
+
+  // What breaks this: a GLM bot compacting within the small window Claude
+  // Code assumes for a model it does not know, while the model holds 1M.
+  it('compacts against the catalog window of its model over the one its last turn reported', async () => {
+    const lastContext = { tokens: 120_000, window: 200_000 };
+    const known = await setup(async () => [], { lastContext, model: 'glm-5.3' }).resolve();
+    expect(known.contextWindow).toBe(1_000_000);
+    const unlisted = await setup(async () => [], { lastContext }).resolve();
+    expect(unlisted.contextWindow).toBe(200_000);
   });
 
   // What breaks this: a prompt or a cache key that moves between turns, so

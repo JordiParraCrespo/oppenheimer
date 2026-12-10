@@ -8,13 +8,17 @@ import {
 } from '../../bots/bot-conversation.entity';
 import { ProjectEntity } from '../../projects/project.entity';
 import { PullRequestEntity } from '../../pull-requests/pull-request.entity';
-import { SessionEntity, type SessionGroup, type SessionState } from '../../sessions/session.entity';
+import {
+  SessionEntity,
+  type SessionGroup,
+  type SessionState,
+  type SessionUnattended,
+} from '../../sessions/session.entity';
 import { TaskEntity } from '../../tasks/task.entity';
 import {
   composeInbox,
   type InboxSources,
   inboxSubject,
-  newSessionItems,
   sessionItemKey,
   sessionItems,
 } from '../inbox-item';
@@ -39,6 +43,7 @@ function session(
     stateSeq = 1,
     projectId = 'p-app',
     decision = null,
+    unattended = null,
   }: {
     decision?: SessionDecision | null;
     state?: SessionGroup;
@@ -46,6 +51,7 @@ function session(
     observedSince?: Date | null;
     stateSeq?: number;
     projectId?: string;
+    unattended?: SessionUnattended | null;
   } = {},
 ): SessionEntity {
   return new SessionEntity({
@@ -72,6 +78,7 @@ function session(
     lastEventAt: at(5),
     stateSeq,
     decision,
+    unattended,
   });
 }
 
@@ -368,6 +375,39 @@ describe('composeInbox: marks apply to one occurrence', () => {
     expect(view.done.map((item) => item.key)).toEqual(['session:s-1:perm-a']);
   });
 
+  // Done on a card whose answer is still owed writes only its mark: the bot
+  // and the agent keep waiting, the card stays put away while they do, and
+  // their next wait is a new item.
+  it('keeps a pending approval and decision put away while they wait, and lists the next ones', () => {
+    const marks = [mark('approval:a-1', 'done'), mark('session:s-1:perm-a', 'done')];
+    const waiting = composeInbox(
+      sources({
+        approvals: [approval('a-1', 5)],
+        sessions: [session('s-1', { decision: permission('perm-a') })],
+      }),
+      marks,
+      NOW,
+    );
+    expect(waiting.open).toEqual([]);
+    expect(waiting.done.map((item) => item.key).sort()).toEqual([
+      'approval:a-1',
+      'session:s-1:perm-a',
+    ]);
+
+    const next = composeInbox(
+      sources({
+        approvals: [approval('a-1', 5), approval('a-2', 1)],
+        sessions: [session('s-1', { decision: permission('perm-b') })],
+      }),
+      marks,
+      NOW,
+    );
+    expect(next.open.map((item) => item.key).sort()).toEqual([
+      'approval:a-2',
+      'session:s-1:perm-b',
+    ]);
+  });
+
   it('names a blocked session with no decision by when it blocked, as before', () => {
     expect(sessionItemKey(session('s-1', { observedSince: at(3) }))).toBe(
       `session:s-1:${at(3).toISOString()}`,
@@ -441,6 +481,101 @@ describe('composeInbox: what an agent told you', () => {
       ),
     ).toEqual(['notice:s1:n2']);
     expect(inboxSubject('notice:s1:n2')).toBe('notice:s1');
+  });
+});
+
+describe('composeInbox: sessions the backend marks unattended', () => {
+  const quiet = (id: string, key: string, minutesAgo: number) =>
+    session(id, {
+      state: 'idle',
+      unattended: { key, since: at(minutesAgo), afterMinutes: 10 },
+    });
+
+  it('lists every session the backend reports unattended, using its key and since timestamp', () => {
+    const view = composeInbox(
+      sources({
+        sessions: [
+          quiet('s1', 'unattended:s1:act:4', 35),
+          session('s2', { state: 'idle', unattended: null }),
+        ],
+      }),
+      [],
+      NOW,
+    );
+    expect(view.open).toHaveLength(1);
+    expect(view.open[0]).toMatchObject({
+      kind: 'unattended',
+      key: 'unattended:s1:act:4',
+      since: at(35),
+      projectIds: ['p-app'],
+    });
+    expect(inboxSubject('unattended:s1:act:4')).toBe('unattended:s1');
+  });
+
+  // The regression: the reader turned the reminders off in the sidebar and the
+  // Inbox (and the rail's count) still listed them.
+  it('lists none when the reader turned them off', () => {
+    const view = composeInbox(
+      sources({ sessions: [quiet('s1', 'unattended:s1:act:4', 45)] }),
+      [],
+      NOW,
+      new Set(),
+      { unattended: false },
+    );
+    expect(view.open).toEqual([]);
+  });
+
+  // The reader muted this one session from its row: it must not remind them,
+  // while every other session still does. The API answers a muted session
+  // with no `unattended`; one muted a moment ago may still carry the last
+  // answer's, and the flag alone keeps it out.
+  it('lists none for a session the reader muted, and still the others', () => {
+    const view = composeInbox(
+      sources({
+        sessions: [
+          quiet('s1', 'unattended:s1:act:4', 45).with({ muted: true }),
+          quiet('s2', 'unattended:s2:turn:7', 45),
+        ],
+      }),
+      [],
+      NOW,
+    );
+    expect(view.open.map((item) => item.key)).toEqual(['unattended:s2:turn:7']);
+  });
+
+  // Regression: a blocked session whose "waiting on you" item was marked Done
+  // was told about nowhere. Done on the wait leaves the reminder standing.
+  it('still reminds a blocked session whose wait was marked done', () => {
+    const blocked = quiet('s1', 'unattended:s1:act:4', 480).with({
+      state: 'waiting-on-you',
+      lifecycle: 'open',
+      observedSince: at(479),
+    });
+    const waitKey = composeInbox(sources({ sessions: [blocked] }), [], NOW).open.find(
+      (item) => item.kind !== 'unattended',
+    )?.key;
+    expect(waitKey).toBeDefined();
+    const view = composeInbox(
+      sources({ sessions: [blocked] }),
+      [mark(waitKey as string, 'done')],
+      NOW,
+    );
+    expect(view.open.map((item) => item.key)).toEqual(['unattended:s1:act:4']);
+  });
+
+  it('keeps a Done mark on one quiet period and surfaces the next period under its new key', () => {
+    const done = [mark('unattended:s1:turn:7', 'done')];
+    expect(
+      composeInbox(sources({ sessions: [quiet('s1', 'unattended:s1:turn:7', 40)] }), done, NOW)
+        .open,
+    ).toEqual([]);
+    expect(
+      composeInbox(
+        sources({ sessions: [quiet('s1', 'unattended:s1:act:9', 31)] }),
+        done,
+        NOW,
+      ).open.map((item) => item.key),
+    ).toEqual(['unattended:s1:act:9']);
   });
 });
 
@@ -597,35 +732,7 @@ describe('composeInbox: a task an agent made', () => {
   });
 });
 
-/**
- * What a browser notification tells: each new wait or notice once, nothing
- * that was already waiting when the console opened, and a session that
- * blocks again after it moved on as new.
- */
-describe('the new session items since the last look', () => {
-  it('tells nothing on the first look, and remembers what was there', () => {
-    const { fresh, seen } = newSessionItems(null, sessionItems([session('a')]));
-    expect(fresh).toEqual([]);
-    expect(seen.has(sessionItemKey(session('a')))).toBe(true);
-  });
-
-  it('tells a session that comes to wait, once', () => {
-    const first = newSessionItems(null, sessionItems([session('a', { state: 'working' })]));
-    const second = newSessionItems(first.seen, sessionItems([session('a')]));
-    expect(second.fresh.map((item) => item.key)).toEqual([sessionItemKey(session('a'))]);
-    const third = newSessionItems(second.seen, sessionItems([session('a')]));
-    expect(third.fresh).toEqual([]);
-  });
-
-  it('tells a new wait on the same session as new', () => {
-    const before = newSessionItems(null, sessionItems([session('a', { observedSince: at(30) })]));
-    const after = newSessionItems(
-      before.seen,
-      sessionItems([session('a', { observedSince: at(1) })]),
-    );
-    expect(after.fresh).toHaveLength(1);
-  });
-
+describe('the session items', () => {
   it('leaves out a session that is not waiting', () => {
     expect(sessionItems([session('a', { state: 'working' })])).toEqual([]);
   });

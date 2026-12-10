@@ -40,6 +40,10 @@ const MIN_CHARS = 28;
  */
 export const LEDGER = [
   {
+    file: 'bots-chat/domain/weather-places-es.policy.ts',
+    why: "Spain's municipality names, data a place is looked up in, not words for a model",
+  },
+  {
     file: 'bots-chat/infrastructure/metered-bot-engine.adapter.ts',
     why: 'metric descriptions, read in the monitoring stack',
   },
@@ -94,6 +98,16 @@ export const LEDGER = [
   {
     file: 'bots-chat/domain/bot-rule-review.policy.ts',
     starts: 'Your rules could not be checked',
+    why: "an approval card's note, for the person",
+  },
+  {
+    file: 'bots-chat/domain/bot-auto-review.policy.ts',
+    starts: 'Auto could not review',
+    why: "an approval card's note, for the person",
+  },
+  {
+    file: 'bots-chat/domain/bot-auto-review.policy.ts',
+    starts: 'Auto cannot read all',
     why: "an approval card's note, for the person",
   },
   {

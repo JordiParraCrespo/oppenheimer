@@ -4,11 +4,14 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { AuthModule } from '../auth/auth.module';
 import { LinksModule } from '../links/links.module';
+import { ProfileModule } from '../profile/profile.module';
 import { QueueModule } from '../queue/queue.module';
 import { UsersModule } from '../users/user.module';
 import { DesktopTicketFactory } from './application/desktop-ticket.factory';
+import { ClaudeRemoteControlChangedDomainEventHandler } from './application/event-handlers/claude-remote-control-changed.domain-event-handler';
 import { HostNetworkChangedDomainEventHandler } from './application/event-handlers/host-network-changed.domain-event-handler';
 import { HostRegisteredDomainEventHandler } from './application/event-handlers/host-registered.domain-event-handler';
+import { PasswordResetUnpairsHostsDomainEventHandler } from './application/event-handlers/password-reset.domain-event-handler';
 import { HostAccessResolver } from './application/host-access.resolver';
 import { HostAccountErasure } from './application/host-account-erasure.resolver';
 import { HostAssertionResolver } from './application/host-assertion.resolver';
@@ -17,6 +20,7 @@ import { HostCredentialResolver } from './application/host-credential.resolver';
 import { HostKeyResolver } from './application/host-key.resolver';
 import { HostPresenceResolver } from './application/host-presence.resolver';
 import { HostReadResolver } from './application/host-read.resolver';
+import { HostRemoteControlResolver } from './application/host-remote-control.resolver';
 import type { HostUsagePort } from './application/host-usage.port';
 import { HostUsageRegistry } from './application/host-usage.registry';
 import { HostVitalsResolver } from './application/host-vitals.resolver';
@@ -59,6 +63,7 @@ import {
   HOST_METADATA_REPOSITORY,
   HOST_PAIRING_TOKEN_REPOSITORY,
   HOST_PRESENCE,
+  HOST_REMOTE_CONTROL,
   HOST_REPOSITORY,
   HOST_VITALS,
   IP_GEOLOCATION,
@@ -145,6 +150,7 @@ const resolvers: Provider[] = [
   { provide: HOST_PRESENCE, useClass: HostPresenceResolver },
   { provide: HOST_VITALS, useClass: HostVitalsResolver },
   { provide: HOST_KEY, useClass: HostKeyResolver },
+  { provide: HOST_REMOTE_CONTROL, useClass: HostRemoteControlResolver },
 ];
 
 /**
@@ -174,6 +180,8 @@ const resolvers: Provider[] = [
     AuthzKernelModule.forFeature([HostResource]),
     // The owner's address for the new-host and new-network notices.
     UsersModule,
+    // The owner's "Show sessions in the Claude app", sent to their hosts.
+    ProfileModule,
     // The email queue the notices go out on, and the host-retention queue of
     // the daily purge of networks and timeline past their retention.
     QueueModule,
@@ -194,6 +202,8 @@ const resolvers: Provider[] = [
     HostPrincipalGuard,
     HostRegisteredDomainEventHandler,
     HostNetworkChangedDomainEventHandler,
+    ClaudeRemoteControlChangedDomainEventHandler,
+    PasswordResetUnpairsHostsDomainEventHandler,
     HostRetentionProcessor,
   ],
   // The application ports, and nothing else. A consumer that could inject
@@ -209,6 +219,7 @@ const resolvers: Provider[] = [
     HOST_PRESENCE,
     HOST_VITALS,
     HOST_KEY,
+    HOST_REMOTE_CONTROL,
     HostUsageRegistry,
   ],
 })

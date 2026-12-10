@@ -27,6 +27,7 @@ import type { HostAccessPort } from '../../hosts/application/host-access.port';
 import type { HostAssertionPort } from '../../hosts/application/host-assertion.port';
 import type { HostKeyPort } from '../../hosts/application/host-key.port';
 import type { HostPresencePort } from '../../hosts/application/host-presence.port';
+import type { HostRemoteControlPort } from '../../hosts/application/host-remote-control.port';
 import { HostErrors } from '../../hosts/domain/hosts.errors';
 import { InProcessLinkReplies } from '../../links/infrastructure/in-process-link-replies.adapter';
 import { InProcessLinkRegistry } from '../../links/infrastructure/link-registry.adapter';
@@ -54,6 +55,12 @@ import {
   RunnerLinkGateway,
 } from '../infrastructure/runner-link.gateway';
 import { type Held, held, readByServer, settled } from './relay-sockets.spec-support';
+
+/** The owner's remote control switch, sent at each hello; nothing here reads what it sends. */
+const remoteControl: HostRemoteControlPort = {
+  sendToHost: async () => {},
+  sendToOwner: async () => {},
+};
 
 /**
  * The two sockets, end to end, minus Postgres and Redis: a runner that dials
@@ -210,7 +217,7 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
   };
   // `terminal_direct_path` off unless a test turns it on.
   const flags = { isEnabled: vi.fn().mockReturnValue(false) } as unknown as FlagEvaluatorPort;
-  const processor = new RelayEventsProcessor(events, presence, reconciliation);
+  const processor = new RelayEventsProcessor(events, presence, reconciliation, remoteControl);
   const credentials = new CredentialsProcessor(
     lookup,
     { mintRepositoryToken: vi.fn() } as unknown as RepositoryAccessPort,
@@ -643,7 +650,12 @@ describe('runner link', () => {
           };
         }),
       };
-      const processor = new RelayEventsProcessor(events, h.presence, h.reconciliation);
+      const processor = new RelayEventsProcessor(
+        events,
+        h.presence,
+        h.reconciliation,
+        remoteControl,
+      );
       const gateway = new RunnerLinkGateway(
         {} as HostAssertionPort,
         new InProcessLinkRegistry(() => 0),
@@ -993,6 +1005,32 @@ describe('browser attach socket', () => {
     expect((await why).text).toEqual({ type: 'closed', reason: 'forbidden' });
     await expect(gone).resolves.toMatchObject({ code: ATTACH_CLOSE_CODES.FORBIDDEN });
     expect(h.workspaces.isMember).toHaveBeenCalledWith(ORG, USER);
+  });
+
+  // A preview ticket travels in a URL (the preview origin's `enter` link), so
+  // it may be logged on the way; it buys a read of one port, never a shell.
+  it('refuses a preview ticket instead of opening the session’s terminal on it', async () => {
+    const runner = await runnerUp(h);
+    sockets.push(runner);
+    const ticket = `p-${Math.random().toString(36).slice(2)}`;
+    h.tickets.set(`attach:${ticket}`, {
+      sessionId: SESSION,
+      organizationId: ORG,
+      window: 0,
+      userId: USER,
+      target: 'preview',
+      port: 5173,
+    });
+    const browser = ws(h.origin, '/api/v1/relay/attach', {}, [ticket]);
+    sockets.push(browser);
+    const gone = closed(browser);
+    const why = nextMessage(browser);
+    const sentToRunner = vi.fn();
+    runner.on('message', sentToRunner);
+    await opened(browser);
+    expect((await why).text).toEqual({ type: 'closed', reason: 'unauthorized' });
+    await expect(gone).resolves.toMatchObject({ code: ATTACH_CLOSE_CODES.UNAUTHORIZED });
+    expect(sentToRunner).not.toHaveBeenCalled();
   });
 
   it('refuses a browser from an origin the API does not serve', async () => {
@@ -1528,7 +1566,7 @@ describe('browser attach socket', () => {
   });
 
   describe('the direct path', () => {
-    /** A runner that answers offers and proves itself on every channel (31). */
+    /** A runner that answers offers and proves itself on every channel (`product/design/runner/peer-to-peer-and-the-host-proof.md`). */
     const DIRECT = ['attachment.direct', 'attachment.direct.proof'];
     const OFFER = 'v=0\r\no=- 1 0 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\n';
 
@@ -1813,8 +1851,8 @@ describe('browser attach socket', () => {
       vi.mocked(h.lookup.shareAdmits).mockResolvedValue(admits);
     }
 
-    async function attachedThrough(ticket: string) {
-      const runner = await runnerUp(h);
+    async function attachedThrough(ticket: string, capabilities?: string[]) {
+      const runner = await runnerUp(h, capabilities ? { capabilities } : undefined);
       sockets.push(runner);
       const browser = ws(h.origin, '/api/v1/relay/attach', {}, [ticket]);
       sockets.push(browser);
@@ -1823,8 +1861,9 @@ describe('browser attach socket', () => {
       const attached = nextMessage(browser);
       browser.send(JSON.stringify({ type: 'resize', cols: 80, rows: 24 }));
       const message = (await attach).text;
-      expect((await attached).text).toEqual({ type: 'attached', window: 0 });
-      return { runner, browser, attach: message };
+      const said = (await attached).text;
+      expect(said).toMatchObject({ type: 'attached', window: 0 });
+      return { runner, browser, attach: message, attached: said };
     }
 
     it('never offers a direct path through a share, whatever the flag says', async () => {
@@ -1868,6 +1907,80 @@ describe('browser attach socket', () => {
       // anyone a session is shared with to watch. The resize after it is what arrives.
       const next = nextMessage(runner);
       browser.send(Buffer.from('rm -rf ~\r'), { binary: true });
+      browser.send(JSON.stringify({ type: 'resize', cols: 100, rows: 30 }));
+      expect((await next).text).toMatchObject({ type: 'session.resize', cols: 100 });
+    });
+
+    it('lets a read share scroll back: its ask reaches the runner and the page comes back', async () => {
+      // What breaks this: a watcher's terminal that cannot scroll at all, since
+      // its wheel never reaches tmux.
+      shareIs(true);
+      const { runner, browser } = await attachedThrough(shareTicket(true), ['attachment.history']);
+      const asked = nextMessage(runner);
+      browser.send(JSON.stringify({ type: 'history.ask', lines: 5000 }));
+      expect((await asked).text).toEqual({
+        type: 'attachment.history',
+        attachmentId: 1,
+        lines: 5000,
+      });
+
+      const page = nextMessage(browser);
+      runner.send(
+        JSON.stringify({
+          type: 'attachment.history.page',
+          attachmentId: 1,
+          text: '\u001b[32mok\u001b[0m\n',
+          truncated: true,
+        }),
+      );
+      expect((await page).text).toEqual({
+        type: 'history',
+        text: '\u001b[32mok\u001b[0m\n',
+        truncated: true,
+      });
+    });
+
+    it('holds a watcher to one scrollback ask in flight', async () => {
+      // What breaks this: a guest asking in a loop, each page a frame ahead
+      // of every PTY frame on the host's link, starving the owner's terminals.
+      shareIs(true);
+      const { runner, browser } = await attachedThrough(shareTicket(true), ['attachment.history']);
+      const asked = nextMessage(runner);
+      browser.send(JSON.stringify({ type: 'history.ask', lines: 5000 }));
+      expect((await asked).text).toMatchObject({ type: 'attachment.history' });
+
+      // Asked again before its page came: dropped; the resize is what arrives.
+      const next = nextMessage(runner);
+      browser.send(JSON.stringify({ type: 'history.ask', lines: 5000 }));
+      browser.send(JSON.stringify({ type: 'resize', cols: 100, rows: 30 }));
+      expect((await next).text).toMatchObject({ type: 'session.resize' });
+
+      // Its page came, a failed one, which the guest is told as such: the
+      // next ask goes through.
+      const page = nextMessage(browser);
+      runner.send(
+        JSON.stringify({
+          type: 'attachment.history.page',
+          attachmentId: 1,
+          text: '',
+          failed: true,
+        }),
+      );
+      expect((await page).text).toEqual({ type: 'history', text: '', failed: true });
+      const again = nextMessage(runner);
+      browser.send(JSON.stringify({ type: 'history.ask', lines: 5000 }));
+      expect((await again).text).toMatchObject({ type: 'attachment.history' });
+    });
+
+    it('never asks a runner that does not answer for the scrollback', async () => {
+      // What breaks this: a message the runner does not know, sent to one
+      // that predates it, or a browser not told, which waits on a page that
+      // never comes and says the read failed.
+      shareIs(true);
+      const { runner, browser, attached } = await attachedThrough(shareTicket(true));
+      expect(attached).toEqual({ type: 'attached', window: 0 });
+      const next = nextMessage(runner);
+      browser.send(JSON.stringify({ type: 'history.ask', lines: 5000 }));
       browser.send(JSON.stringify({ type: 'resize', cols: 100, rows: 30 }));
       expect((await next).text).toMatchObject({ type: 'session.resize', cols: 100 });
     });

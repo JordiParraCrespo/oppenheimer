@@ -1,6 +1,6 @@
+import { rememberedFolder } from '@oppenheimer/frontend-web';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { type UseFormReturn, useForm } from 'react-hook-form';
-import { rememberedFolder } from '../lib/folder-memory';
 import {
   type DraftSeed,
   type NewSessionDraft,

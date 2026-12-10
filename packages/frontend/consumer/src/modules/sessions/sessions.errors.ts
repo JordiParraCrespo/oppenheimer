@@ -130,4 +130,12 @@ export const SessionsErrors = {
     code: 'SESSIONS_CLIENT_030',
     message: "Failed to mark the session's last turn as read",
   },
+  MUTE_FAILED: {
+    code: 'SESSIONS_CLIENT_031',
+    message: 'Failed to mute or unmute the session',
+  },
+  ATTENTION_FAILED: {
+    code: 'SESSIONS_CLIENT_032',
+    message: 'Failed to record the time on the session',
+  },
 } as const satisfies Record<string, ErrorDefinition>;

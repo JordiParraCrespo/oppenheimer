@@ -22,12 +22,12 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { SessionResponseFactory } from '../../application/session-response.factory';
 import { CloudFollowUpProblemResponses } from '../../decorators/cloud-follow-up-problem-responses.decorator';
 import type { SessionCommandResult } from '../../domain/session-command.types';
 import type { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SentSessionPromptResponseDto } from '../../dtos/session.response.dto';
 import { FindSessionQuery } from '../../queries/find-session/find-session.query';
-import { WorkSessionMapper } from '../../work-session.mapper';
 import { SendSessionPromptCommand } from './send-session-prompt.command';
 import { SendSessionPromptRequest } from './send-session-prompt.request.dto';
 
@@ -41,7 +41,7 @@ export class SendSessionPromptHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: WorkSessionMapper,
+    private readonly responses: SessionResponseFactory,
   ) {}
 
   @Post(':id/prompt')
@@ -89,6 +89,6 @@ export class SendSessionPromptHttpController {
       new FindSessionQuery({ scope, sessionId }),
     );
     // The handler records the entry before it types, so a sent prompt always has one.
-    return { seq: seq ?? 0, session: this.mapper.toResponse(session) };
+    return { seq: seq ?? 0, session: await this.responses.toResponse(scope, session) };
   }
 }

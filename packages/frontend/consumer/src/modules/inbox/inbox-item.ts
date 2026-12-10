@@ -7,7 +7,7 @@ import type {
 } from '../bots/bot-conversation.entity';
 import type { ProjectEntity } from '../projects/project.entity';
 import type { PullRequestEntity } from '../pull-requests/pull-request.entity';
-import type { SessionEntity, SessionNotice } from '../sessions/session.entity';
+import type { SessionEntity, SessionNotice, SessionUnattended } from '../sessions/session.entity';
 import type { TaskEntity } from '../tasks/task.entity';
 import type { InboxMarkEntity } from './inbox-mark.entity';
 import type { InboxReportEntity } from './inbox-report.entity';
@@ -20,10 +20,13 @@ import type { InboxReportEntity } from './inbox-report.entity';
  * is; a `botNotice` is a bot's own line (its `notify` tool), each bot's latest;
  * a `report` is a problem an unattended agent sent with its pictures, there
  * until it is answered; a `task` is one an agent made, there until its person
- * takes it up (a TODO day, a session, or Dismiss).
+ * takes it up (a TODO day, a session, or Dismiss). An `unattended` session is
+ * a live session the backend reports has sat quiet past the deployment's threshold without
+ * conversation activity: it waits for someone to move it forward.
  */
 export type InboxItemKind =
   | 'session'
+  | 'unattended'
   | 'notice'
   | 'botNotice'
   | 'approval'
@@ -48,6 +51,7 @@ interface InboxItemBase {
 
 export type InboxItem =
   | (InboxItemBase & { kind: 'session'; session: SessionEntity })
+  | (InboxItemBase & { kind: 'unattended'; session: SessionEntity; unattended: SessionUnattended })
   | (InboxItemBase & { kind: 'notice'; session: SessionEntity; notice: SessionNotice })
   | (InboxItemBase & { kind: 'botNotice'; notice: WorkspaceBotNoticeEntity })
   | (InboxItemBase & { kind: 'approval'; approval: WorkspaceBotApprovalEntity })
@@ -75,6 +79,12 @@ export interface InboxSources {
   /** The board's tasks; those an agent made that wait for their person become items. */
   tasks: readonly TaskEntity[];
   projects: readonly ProjectEntity[];
+}
+
+/** What the Inbox lists beyond its sources, as the reader set it on this device. */
+export interface InboxOptions {
+  /** Whether sessions the backend marks unattended (quiet past its threshold) are listed. */
+  unattended: boolean;
 }
 
 export interface InboxSnoozed {
@@ -107,14 +117,20 @@ export function sessionItemKey(
 }
 
 /**
- * What an occurrence key is an occurrence of: a session (`session:<id>`), a
+ * What an occurrence key is an occurrence of: a session (`session:<id>`,
+ * `unattended:<id>`), a
  * bot's notices (`botnotice:<bot>`), a pull request (`pull:<repo>#<number>`),
  * or the approval, run or report itself, whose key names one wait already. A
  * session's next wait, a bot's next notice, or a pull request's next push, is
  * the same subject under a new key.
  */
 export function inboxSubject(key: string): string {
-  if (key.startsWith('session:') || key.startsWith('notice:') || key.startsWith('botnotice:')) {
+  if (
+    key.startsWith('session:') ||
+    key.startsWith('unattended:') ||
+    key.startsWith('notice:') ||
+    key.startsWith('botnotice:')
+  ) {
     return key.split(':', 2).join(':');
   }
   if (key.startsWith('pull:')) return key.split('@', 1)[0];
@@ -203,25 +219,37 @@ export function sessionItems(
 }
 
 /**
- * The items in `items` whose occurrence `seen` has not had yet, and `seen`
- * with all of them added: what to tell a person about since the last look.
- * A first look (`seen` null) tells nothing and only remembers, so opening the
- * console does not announce everything already waiting.
+ * The open sessions the backend reports have sat quiet past the deployment's
+ * threshold. Eligibility, the reader's mute and the occurrence key all come
+ * from the API (`session.unattended`, null for a muted session); `muted` is
+ * read too, so a mute the reader just set hides the item before the API's
+ * answer lands.
  */
-export function newSessionItems<T extends InboxItem>(
-  seen: ReadonlySet<string> | null,
-  items: readonly T[],
-): { fresh: T[]; seen: Set<string> } {
-  const keys = new Set(items.map((item) => item.key));
-  if (seen === null) return { fresh: [], seen: keys };
-  return { fresh: items.filter((item) => !seen.has(item.key)), seen: keys };
+function unattendedItems(
+  sessions: readonly SessionEntity[],
+  projectOf: (id: string | null | undefined) => string[],
+): InboxItem[] {
+  const items: InboxItem[] = [];
+  for (const session of sessions) {
+    if (session.muted || !session.unattended) continue;
+    items.push({
+      kind: 'unattended',
+      session,
+      unattended: session.unattended,
+      key: session.unattended.key,
+      since: session.unattended.since,
+      projectIds: projectOf(session.projectId),
+      low: false,
+    });
+  }
+  return items;
 }
 
 /**
  * Every item the sources say needs you, before any mark: one per occurrence,
  * each with its projects.
  */
-function inboxItems(sources: InboxSources): InboxItem[] {
+function inboxItems(sources: InboxSources, options: InboxOptions): InboxItem[] {
   const placed = new Set(
     sources.projects.filter((project) => !project.isUnassigned).map((project) => project.id),
   );
@@ -241,6 +269,9 @@ function inboxItems(sources: InboxSources): InboxItem[] {
       .map((project) => project.id);
 
   const items: InboxItem[] = sessionItems(sources.sessions, projectOf);
+  if (options.unattended) {
+    items.push(...unattendedItems(sources.sessions, projectOf));
+  }
   for (const notice of sources.botNotices) {
     items.push({
       kind: 'botNotice',
@@ -326,18 +357,21 @@ function inboxItems(sources: InboxSources): InboxItem[] {
  * Snoozed; low sorts last. A mark whose occurrence no source names is
  * never read. `answered` are occurrences answered here whose source has not
  * caught up yet: gone from every list, so each count agrees with them.
+ * `options` are the reader's own: with `unattended` off, a session left
+ * unread is never listed. A session the reader muted never is either.
  */
 export function composeInbox(
   sources: InboxSources,
   marks: readonly InboxMarkEntity[],
   now: number,
   answered: ReadonlySet<string> = new Set(),
+  options: InboxOptions = { unattended: true },
 ): InboxView {
   const byKey = new Map(
     marks.filter((mark) => mark.inForce(now)).map((mark) => [mark.itemKey, mark]),
   );
   const view: InboxView = { open: [], done: [], snoozed: [] };
-  for (const item of inboxItems(sources)) {
+  for (const item of inboxItems(sources, options)) {
     if (answered.has(item.key)) continue;
     const mark = byKey.get(item.key);
     switch (mark?.mark) {

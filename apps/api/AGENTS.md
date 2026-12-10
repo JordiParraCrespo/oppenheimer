@@ -236,9 +236,9 @@ optional schema keys (`z.string().optional()`, never a sentinel default or
 `getOrThrow`) so the app boots without those env vars; each such feature is
 declared in `src/capabilities/capabilities.module.ts`, logged at startup, and
 the client-facing subset (`CLIENT_CAPABILITIES`) is served by `GET /health/capabilities` — see `api-config.md`. The TypeORM CLI datasource
-(`src/config/data-source.ts`) and the seed (`src/database/seed.ts`) keep their
-own explicit `entities` arrays: **register every new ORM entity in both**, plus
-the module's `TypeOrmModule.forFeature`.
+(`src/config/data-source.ts`) and the seed (`src/database/seed.ts`) find every
+module's `database/*.orm-entity.ts` by path (`src/config/entity-paths.ts`), so a
+new ORM entity is registered only in its module's `TypeOrmModule.forFeature`.
 
 Integration suites sit beside the module they exercise, as
 `src/<module>/__tests__/<name>.integration.spec.ts`; the few that span modules
@@ -257,8 +257,8 @@ pnpm --filter @oppenheimer/api arch               # dependency-cruiser boundary 
 pnpm --filter @oppenheimer/api test               # unit tests
 pnpm --filter @oppenheimer/api test:integration   # needs Docker (Postgres + Redis)
 pnpm --filter @oppenheimer/api test:relay-e2e     # the real Go runner against the relay (go, tmux, git, network)
-pnpm migration:new <PascalName>                   # start a migration: src/migrations/<now>-<Name>.ts
-pnpm --filter @oppenheimer/api migration:generate -- src/migrations/<Name>  # diff entities against a database (foreign keys are not in the entities)
+pnpm migration:new <module> <PascalName>          # start a migration: src/<module>/database/migrations/<now>-<Name>.ts (`shared` when it spans modules: src/database/migrations/)
+pnpm --filter @oppenheimer/api migration:generate -- src/<module>/database/migrations/<Name>  # diff entities against a database (foreign keys are not in the entities)
 pnpm --filter @oppenheimer/api migration:run
 pnpm --filter @oppenheimer/api generate:openapi   # emit openapi.json
 ```

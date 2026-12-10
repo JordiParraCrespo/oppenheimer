@@ -59,11 +59,11 @@ export class Session {
   @Column({ type: 'varchar', nullable: true })
   delegatedCredentialId!: string | null;
 
-  // --- Better Auth admin plugin: set while an admin impersonates a user. ---
+  // Better Auth admin plugin: set while an admin impersonates a user.
   @Column({ type: 'uuid', nullable: true })
   impersonatedBy!: string | null;
 
-  // --- Better Auth organization plugin: the session's active org/workspace. ---
+  // Better Auth organization plugin: the session's active org/workspace.
   @Column({ type: 'uuid', nullable: true })
   activeOrganizationId!: string | null;
 

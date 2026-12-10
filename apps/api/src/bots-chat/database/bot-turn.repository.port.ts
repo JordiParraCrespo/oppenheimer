@@ -208,11 +208,14 @@ export interface BotTurnRepositoryPort {
   claim(turn: BotTurnEntity): Promise<'claimed' | 'busy' | 'lost'>;
 
   /**
-   * Stores how it ended, conditioned on the status it was loaded in, and
-   * stages the job of the bot's next queued turn, under the same lock on
+   * Stores how it ended, conditioned on the status it was loaded in (on an
+   * owner's channel turn, with whether its answer is held for the person's
+   * next message: `heldForTurnId`), and stages the job of the bot's next
+   * queued turn, under the same lock on
    * the bot `enqueue` takes, so a message sent meanwhile is never left
    * queued with no job; an ask also stages the job that queues its answer
-   * on the asker. Whether this write won.
+   * on the asker. The bots' ledger counts the turn in the same transaction,
+   * once: only the write that won counts it. Whether this write won.
    */
   finish(turn: BotTurnEntity, correlationId: string | null): Promise<boolean>;
 
@@ -232,6 +235,13 @@ export interface BotTurnRepositoryPort {
     takes: (waiting: BotTurnEntity) => boolean,
   ): Promise<BotSteerTaken[]>;
 
+  /**
+   * The turn whose answer was held for this one (`heldForTurnId`, decided by
+   * `finish`): the person's previous message, still unanswered when this one
+   * came in. Null when none was.
+   */
+  findHeldFor(turn: BotTurnEntity): Promise<BotTurnEntity | null>;
+
   /** Stop on a running turn: the worker sees it and aborts. Whether it was still running. */
   requestCancel(turn: BotTurnEntity, now: Date): Promise<boolean>;
   /** The turn running in a conversation, if one is: what a Telegram `/stop` stops. */
@@ -249,7 +259,9 @@ export interface BotTurnRepositoryPort {
   /**
    * Clear history: the bot's turns, and the rest of its conversation through
    * `BotConversationRepositoryPort` on the same transaction, under the lock a
-   * send takes. `busy`, and nothing deleted,
+   * send takes. The bots' ledger keeps what it deletes that had not ended:
+   * a card still waiting as `cleared`, and the goal that goes with the turn
+   * that set it as ended `cleared`. `busy`, and nothing deleted,
    * while one of its turns is queued or running; `missing` when the bot is gone.
    */
   clearConversation(organizationId: string, botId: string): Promise<'cleared' | 'busy' | 'missing'>;

@@ -201,13 +201,17 @@
     "noModel": "No model matches “{{query}}”.",
     "permission": {
       "label": "Approval level",
+      "ask": {
+        "label": "Ask for approval",
+        "description": "Asks you before anything that reaches outside Oppenheimer."
+      },
       "auto": {
-        "label": "Approve for me",
-        "description": "Edits files and runs commands without asking."
+        "label": "Auto",
+        "description": "A reviewer lets what you asked for run; anything risky still asks."
       },
       "full": {
         "label": "Full access",
-        "description": "Everything, unattended, on the bot’s home host."
+        "description": "Never asks. Everything runs, unattended."
       }
     },
     "saveFailed": "Could not change the bot.",
@@ -353,11 +357,12 @@
       "bot_provider_missing": "the bot’s model provider has no key or sign-in",
       "owner_lost_access": "its owner can no longer run it",
       "unattended": "you were away; it starts again now that you are back",
+      "slack_access_lost": "its Slack app can no longer read a channel it watches",
       "unknown": "something went wrong"
     },
     "openSession": "Open session",
-    "hideToolCalls": "Hide tool calls, routine runs and task updates",
-    "showToolCalls": "Show tool calls, routine runs and task updates",
+    "hideToolCalls": "Hide the bot’s work: tool calls, routine runs, model and time",
+    "showToolCalls": "Show the bot’s work: tool calls, routine runs, model and time",
     "goal": {
       "title": "Goal: {{objective}}",
       "progress": "{{step}} of {{limit}} continuations",
@@ -411,6 +416,11 @@
         "schedule": "Save a routine that runs on a schedule. /schedule alone opens the routines."
       }
     },
+    "mention": {
+      "label": "Bots",
+      "menu": "Bots you can mention",
+      "pick": "Mention {{name}}"
+    },
     "usage": {
       "title": "Usage",
       "copy": "Copy usage",
@@ -434,6 +444,8 @@
         "summary_other": "{{count}} summaries",
         "ruleReview_one": "{{count}} rule review",
         "ruleReview_other": "{{count}} rule reviews",
+        "autoReview_one": "{{count}} auto review",
+        "autoReview_other": "{{count}} auto reviews",
         "dream_one": "{{count}} memory tidy",
         "dream_other": "{{count}} memory tidies",
         "suggestion_one": "{{count}} suggested reply",
@@ -442,7 +454,55 @@
       "empty": "Nothing spent in this chat yet.",
       "loadFailed": "Could not load the usage. Try again."
     },
-    "botReacted": "The bot reacted {{emoji}}"
+    "botReacted": "The bot reacted {{emoji}}",
+    "panel": {
+      "show": "Show activity",
+      "hide": "Hide activity",
+      "label": "Activity",
+      "now": "Now",
+      "working": "Working on an update",
+      "waiting_one": "{{count}} update, after you're done",
+      "waiting_other": "{{count}} updates, after you're done",
+      "activity": "Activity · last day",
+      "nothingToday": "Nothing in the last day",
+      "merged_one": "{{count}} pull request merged",
+      "merged_other": "{{count}} pull requests merged",
+      "pullRequests_one": "{{count}} pull request update",
+      "pullRequests_other": "{{count}} pull request updates",
+      "sessionsDone_one": "{{count}} session done",
+      "sessionsDone_other": "{{count}} sessions done",
+      "sessionsNeedInput_one": "{{count}} session needs input",
+      "sessionsNeedInput_other": "{{count}} sessions need input",
+      "checkBacks_one": "{{count}} check-back",
+      "checkBacks_other": "{{count}} check-backs",
+      "routineRuns_one": "{{count}} routine run",
+      "routineRuns_other": "{{count}} routine runs",
+      "other_one": "{{count}} other update",
+      "other_other": "{{count}} other updates",
+      "watching": "Watching",
+      "routines": "Routines",
+      "paused": "Paused",
+      "feed": {
+        "title": "Activity",
+        "close": "Close activity",
+        "empty": "Nothing has reached the bot yet.",
+        "olderNote": "Older activity shows as you scroll the chat up.",
+        "outcome": {
+          "waiting": "After you're done",
+          "working": "Working on it",
+          "told": "Told you",
+          "quiet": "Nothing new",
+          "failed": "Failed",
+          "stopped": "Stopped",
+          "noted": "Done"
+        },
+        "routine": "Routine “{{name}}” ran",
+        "task": "Task “{{title}}” changed",
+        "loop": "Loop run {{run}}",
+        "goal": "Goal: continuation {{step}}"
+      },
+      "loadFailed": "Could not load what the bot watches and when its routines run."
+    }
   },
   "settings": {
     "back": "Back to the chat",
@@ -461,7 +521,6 @@
     },
     "profile": {
       "title": "Profile",
-      "subtitle": "Who the bot is and where it sits in the sidebar.",
       "name": "Name",
       "description": "Description",
       "descriptionPlaceholder": "What it does, in a line",
@@ -530,11 +589,19 @@
       "failed": "Could not save the bot.",
       "showsIn": "Shows in",
       "showsInHint": "Sidebars that list it, beside Employees",
-      "showsInFailed": "Could not save where the bot shows."
+      "showsInFailed": "Could not save where the bot shows.",
+      "keepsakes": {
+        "soul": "Soul",
+        "memory": "Memory",
+        "soulCaption": "Who it is",
+        "memoryCaption_one": "{{count}} fact",
+        "memoryCaption_other": "{{count}} facts",
+        "blank": "Nothing yet",
+        "loadFailed": "Could not load the soul and memory."
+      }
     },
     "instructions": {
       "title": "Instructions",
-      "subtitle": "The two files the bot reads before every message.",
       "file": "File",
       "soulHint": "Personality and tone",
       "instructionsHint": "Rules it follows on every task",
@@ -563,7 +630,6 @@
     },
     "memory": {
       "title": "Memory",
-      "subtitle": "What the bot remembers between chats.",
       "learn": "Learn automatically",
       "learnHint": "Save facts it picks up in chat without asking",
       "learnFailed": "Could not change how the bot learns.",
@@ -620,7 +686,6 @@
     },
     "skills": {
       "title": "Skills",
-      "subtitle": "Saved ways of doing a task. Run one by typing / and its name in the chat; the bot uses one on its own when a request fits.",
       "count_one": "Skills · {{count}}",
       "count_other": "Skills · {{count}}",
       "empty": "No skills yet. Add one, or ask the bot to save how it did something as a skill.",
@@ -665,13 +730,13 @@
     },
     "routines": {
       "title": "Routines",
-      "subtitle": "Work the bot does on a schedule or when something happens.",
       "empty": "Routines are tasks this bot runs on a schedule or when something happens. Ask it in chat to set one up.",
       "askInChat": "Ask in chat",
       "schedule": "Schedule · {{when}}",
       "github": "GitHub · {{when}}",
       "gmail": "Gmail · {{when}}",
       "webhook": "Webhook · {{when}}",
+      "slack": "Slack · {{when}}",
       "last": "Last",
       "next": "Next",
       "more": "Show more",
@@ -729,11 +794,41 @@
         "signHow": "Send x-oppenheimer-signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of “<t>.<body>” with this secret>. Requests more than five minutes old are refused.",
         "done": "Done",
         "failed": "Could not make the URL."
+      },
+      "recent": "Recent runs",
+      "outcome": {
+        "queued": "Queued",
+        "running": "Running",
+        "quiet": "Ran, nothing to tell you",
+        "replied": "Ran and wrote in the chat",
+        "notified": "Ran and sent you an Inbox notice",
+        "completed": "Ran",
+        "failed": "Failed",
+        "cancelled": "Stopped",
+        "expired": "Expired before it could run"
+      },
+      "notice": {
+        "sent": "Inbox notice sent",
+        "failed": "Inbox notice not delivered"
+      },
+      "health": {
+        "gmail": "Gmail",
+        "account": "Gmail · {{account}}",
+        "ok": "Checked {{when}}",
+        "unchecked": "Not checked yet",
+        "disconnected": "Disconnected: reconnect it in Settings → Mail. No mail is being checked.",
+        "failing": {
+          "disconnected": "Could not be read since {{when}}: reconnect it in Settings → Mail.",
+          "rate_limited": "Gmail's limit was reached at {{when}}; new mail waits for the next check.",
+          "unavailable": "Could not be read since {{when}}; it is tried again every minute."
+        },
+        "historyReset": "Checked {{when}}. Gmail dropped its history at {{reset}}, so mail from before then was not checked.",
+        "missing": "This Gmail account is no longer connected. Ask the bot in chat to watch another.",
+        "loadFailed": "Could not read how this routine's Gmail account is doing."
       }
     },
     "homeHost": {
       "title": "Home host",
-      "subtitle": "Your bot always runs in Oppenheimer. When it starts a coding session and you haven't named a machine, the session runs here.",
       "machines": "Machines",
       "none": "No home host",
       "noneHint": "The bot asks which machine to use each time it starts a session.",
@@ -751,7 +846,6 @@
     },
     "permissions": {
       "title": "Permissions",
-      "subtitle": "What the bot does on its own, and what it asks you first.",
       "loadFailed": "Could not load the bot’s permissions.",
       "saveFailed": "Could not change the permission.",
       "tools": "Tools",
@@ -781,8 +875,9 @@
         "changed_other": "{{count}} set by you"
       },
       "preset": {
-        "auto": "Tools you leave on their default follow Approve for me: anything that reaches outside Oppenheimer asks first.",
-        "full": "Tools you leave on their default follow Full access: they run without asking."
+        "ask": "Tools you leave on their default follow Ask for approval: anything that reaches outside Oppenheimer asks first.",
+        "auto": "Tools you leave on their default follow Auto: anything that reaches outside Oppenheimer goes to a reviewer first, which lets what you asked for run and leaves the rest to you. A tool you set to Ask always asks.",
+        "full": "Tools you leave on their default follow Full access: they run without asking, the ones that always ask included. Sending mail, and what you set to Ask or a rule asks for, still wait for your yes."
       },
       "decisions": {
         "allow": "Allow",
@@ -826,8 +921,16 @@
       }
     },
     "gateways": {
+      "urgent": {
+        "label": "Urgent notices",
+        "hint": "Where a notice it marks urgent also goes, beside your Inbox: your own chat with it there. Only a channel where it answers you sends anything.",
+        "inbox": "Inbox only",
+        "telegram": "Telegram",
+        "whatsapp": "WhatsApp",
+        "slack": "Slack",
+        "failed": "Could not save where urgent notices go."
+      },
       "title": "Gateways",
-      "subtitle": "Where people reach this bot: the WhatsApp chats it answers, the Telegram bots it answers on, and its own Slack app.",
       "whatsappFailed": "Couldn’t load your WhatsApp numbers.",
       "telegramFailed": "Couldn’t load your Telegram bots.",
       "chatsFailed": "Couldn’t load this number’s chats.",
@@ -935,6 +1038,7 @@
     "manage": "Bots in {{section}}",
     "checkedHint": "Checked bots show in {{section}}.",
     "manageAll": "Manage in {{employees}}",
+    "addBot": "Add {{name}} to {{section}}",
     "hide": "Hide from {{section}}",
     "faceWaiting": "{{name}}, needs you",
     "faceUnread": "{{name}}, unread",

@@ -235,6 +235,89 @@
         "fit": "Ajustar a la ventana",
         "zoomHint": "Desplaza para acercar, arrastra para moverte, doble clic para acercar o volver."
       }
+    },
+    "launch": {
+      "agent": {
+        "label": "Agente y modelo",
+        "search": "Buscar modelos…",
+        "empty": "Ningún modelo coincide con «{{query}}».",
+        "favourites": "Favoritos",
+        "favouritesEmpty": "Marca un modelo con la estrella para tenerlo aquí.",
+        "moreModels": "Más modelos",
+        "configure": "Elegir agentes",
+        "addFavourite": "Añadir {{model}} a favoritos",
+        "removeFavourite": "Quitar {{model}} de favoritos"
+      },
+      "effort": {
+        "label": "Esfuerzo",
+        "none": "Desactivado",
+        "minimal": "Mínimo",
+        "low": "Bajo",
+        "medium": "Medio",
+        "high": "Alto",
+        "xhigh": "Muy alto",
+        "max": "Máximo",
+        "ultra": "Ultra",
+        "faster": "Más rápido",
+        "smarter": "Más inteligente",
+        "hint": "Cuánto puede pensar el agente antes de responder. Más esfuerzo cuesta más y tarda más."
+      },
+      "branch": {
+        "label": "Rama",
+        "placeholder": "Rama",
+        "search": "Buscar ramas…",
+        "empty": "Ninguna rama coincide.",
+        "failed": "No se pudieron cargar las ramas.",
+        "loading": "Cargando ramas…",
+        "default": "Por defecto"
+      },
+      "permission": {
+        "label": "Nivel de permisos",
+        "ask": {
+          "label": "Pedir aprobación",
+          "description": "El agente pregunta antes de ejecutar nada."
+        },
+        "auto": {
+          "label": "Auto",
+          "description": "Las ediciones y los comandos seguros se ejecutan; el resto sigue preguntando."
+        },
+        "full": {
+          "label": "Acceso total",
+          "description": "No pregunta nada. Puede cambiar esta máquina sin supervisión."
+        }
+      },
+      "folder": {
+        "label": "Carpeta",
+        "placeholder": "Carpeta",
+        "input": "Ruta de la carpeta",
+        "inputPlaceholder": "~/ruta/a/la/carpeta",
+        "homeHint": "~ = {{home}}",
+        "loading": "Listando carpetas…",
+        "recent": "Recientes en {{host}}",
+        "up": "Carpeta superior",
+        "crumbs": "Ruta",
+        "emptyMissing": "No hay ninguna carpeta en {{dir}} en {{host}}.",
+        "emptyFiltered": "Ninguna carpeta de {{dir}} tiene “{{fragment}}” en el nombre.",
+        "emptyNone": "No hay subcarpetas. Usa esta o vuelve atrás.",
+        "searchHeading": "Encontradas en ~",
+        "searching": "Buscando en ~…",
+        "searchTruncated": "Solo se muestran las coincidencias más cercanas. Escribe más del nombre para acotar.",
+        "searchFailed": "No se han podido buscar las carpetas de este host.",
+        "footMissing": "Elige una carpeta que exista. No se crea nada.",
+        "footRepository": "Repositorio git en {{branch}}. Se abre tal como está, sin rama nueva.",
+        "footFolder": "Se abre tal como está. No se clona nada.",
+        "use": "Usar {{name}}",
+        "useNone": "Usar carpeta",
+        "noHost": "Elige primero un host y luego una de sus carpetas.",
+        "failed": "No se han podido listar las carpetas de este host.",
+        "hostFallback": "el host"
+      }
+    },
+    "selection": {
+      "selectAll": "Seleccionar todos",
+      "selectNone": "No seleccionar ninguno",
+      "delete": "Eliminar seleccionados",
+      "clear": "Quitar selección"
     }
   },
   "validation": {
@@ -252,6 +335,7 @@
     "min": "Debe ser como mínimo {{min}}",
     "max": "Debe ser como máximo {{max}}",
     "multipleOf": "Debe ser múltiplo de {{step}}",
+    "endBeforeStart": "El fin es anterior al inicio",
     "tooLong": "Es demasiado largo"
   },
   "errors": {
@@ -274,6 +358,7 @@
       "TOKEN_007": "Ese token no tiene alcance sobre esta organización.",
       "TOKEN_008": "Un token solo puede limitarse a organizaciones a las que perteneces.",
       "TOKEN_009": "Has alcanzado el número máximo de tokens de API activos.",
+      "TOKEN_010": "Verifica primero tu dirección de correo: abre el enlace que te enviamos y vuelve a intentarlo.",
       "ROLE_001": "No se ha encontrado ese rol.",
       "ROLE_002": "Ya existe un rol con ese nombre.",
       "ROLE_003": "Los roles del sistema no se pueden eliminar ni renombrar.",
@@ -331,7 +416,7 @@
       "GITHUB_001": "No hemos encontrado esa instalación de GitHub.",
       "GITHUB_002": "GitHub no está configurado en este servidor.",
       "GITHUB_003": "Otro espacio de trabajo ya ha conectado esa instalación de GitHub.",
-      "GITHUB_004": "GitHub no muestra esa instalación para tu cuenta.",
+      "GITHUB_004": "Solo la cuenta en la que está una instalación, o un propietario de su organización, puede conectarla aquí, y GitHub tiene que mostrártela. Si eres propietario, puede que a la GitHub App le falte el permiso Members: read.",
       "GITHUB_005": "Ese enlace de GitHub ha caducado. Vuelve a empezar la instalación.",
       "GITHUB_006": "Elige un espacio de trabajo antes de conectar GitHub.",
       "GITHUB_007": "No hemos podido verificar ese webhook de GitHub.",
@@ -394,6 +479,8 @@
       "PROFILE_CLIENT_011": "Esa imagen es demasiado grande. Elige una de menos de 2 MB.",
       "PROFILE_CLIENT_012": "No hemos podido enviar la confirmación a esa dirección.",
       "PROFILE_CLIENT_013": "No hemos podido eliminar tu cuenta. No se ha borrado nada.",
+      "PROFILE_CLIENT_014": "No hemos podido cambiar Mostrar las sesiones en la app de Claude. Sigue como estaba.",
+      "PROFILE_CLIENT_015": "No hemos podido cambiar el tiempo de inactividad. Sigue como estaba.",
       "FLAG_001": "Ese feature flag no existe.",
       "FLAG_002": "Esas reglas de segmentación no son válidas para este flag.",
       "FLAG_003": "Esta funcionalidad no está disponible en este momento.",
@@ -413,6 +500,10 @@
       "HOSTS_008": "El host no está conectado, así que su runner no se puede actualizar ahora. Busca actualizaciones por su cuenta al volver a conectarse.",
       "HOSTS_009": "Alguien cambió este host mientras lo guardabas. Vuelve a cargarlo e inténtalo de nuevo.",
       "HOSTS_010": "No se pudo abrir el escritorio ahora mismo. Vuelve a intentarlo en un momento.",
+      "ARTIFACTS_001": "Ese artefacto ya no está aquí. Recarga Artefactos.",
+      "ARTIFACTS_002": "Este espacio de trabajo guarda 200 artefactos. Borra uno para hacer sitio.",
+      "ARTIFACTS_003": "Este enlace no abre nada. Puede que se haya dejado de compartir o que la página se haya borrado.",
+      "ARTIFACTS_004": "Esta página ha cambiado. Vuelve a mirarla y compártela después.",
       "INBOX_002": "Ese elemento de la bandeja de entrada no se puede marcar. Recarga la bandeja e inténtalo de nuevo.",
       "INBOX_003": "Una posposición tiene que terminar en el futuro. Elige una hora posterior.",
       "INBOX_004": "Ese elemento ya no tiene marca. Recarga la bandeja de entrada.",
@@ -435,6 +526,7 @@
       "AUTOMATIONS_013": "La rutina está en pausa. Vuelve a activarla en la pestaña Rutinas.",
       "AUTOMATIONS_014": "Esta rutina no tiene un disparador de webhook. Pide antes al bot que lo añada.",
       "AUTOMATIONS_015": "La firma de webhooks no está configurada en este despliegue.",
+      "AUTOMATIONS_016": "La app de Slack del bot no puede leer ese canal. Comprueba que está conectada e invitada al canal.",
       "TASKS_001": "Esa tarea no existe o se ha eliminado.",
       "TASKS_002": "Ese hito no existe o se ha eliminado.",
       "TASKS_004": "Ese proyecto no admite tareas. Puede que se haya archivado.",
@@ -514,6 +606,9 @@
       "WHATSAPP_016": "Ese chat ya no está permitido en este número.",
       "WHATSAPP_017": "Tu propio chat con el número siempre es tuyo, y el número no puede hablar consigo mismo.",
       "WHATSAPP_018": "Este número ya permite todos los chats que puede. Quita uno primero.",
+      "WHATSAPP_019": "Ese chat no ha respondido a los últimos mensajes. Espera a que alguien escriba.",
+      "WHATSAPP_020": "Esa persona pidió que no le escribamos. Espera a que vuelva a escribir.",
+      "WHATSAPP_021": "Tu número pasó a un teléfono nuevo. Confirma antes en Ajustes → WhatsApp que sigues siendo tú.",
       "TELEGRAM_001": "Ese bot de Telegram ya no está conectado.",
       "TELEGRAM_002": "Telegram pertenece a un espacio de trabajo. Abre uno y vuelve a intentarlo.",
       "TELEGRAM_003": "Ya has conectado tres bots de Telegram, el máximo por persona. Desconecta uno para añadir otro.",
@@ -524,6 +619,7 @@
       "TELEGRAM_008": "Telegram no aceptó el mensaje. Vuelve a intentarlo en un momento.",
       "TELEGRAM_009": "Ese bot de Telegram ya ha enviado todos los mensajes de bots que puede por ahora. Inténtalo más tarde.",
       "TELEGRAM_010": "No hay ningún chat de Telegram así en ese bot.",
+      "TELEGRAM_011": "Ese chat no ha respondido a los últimos mensajes. Espera a que alguien escriba.",
       "SLACK_001": "Esa app de Slack ya no está conectada.",
       "SLACK_002": "Slack pertenece a un espacio de trabajo. Abre uno y vuelve a intentarlo.",
       "SLACK_003": "Este servidor no puede guardar tokens de Slack. Pide a quien lo administra que configure SLACK_TOKEN_KEY.",
@@ -616,11 +712,20 @@
       "SESSIONS_058": "Esa terminal ya no está abierta.",
       "SESSIONS_059": "El host rechazó cambiar las terminales de la sesión.",
       "SESSIONS_060": "El runner de este host no puede iniciar un segundo agente. Actualiza el runner del host.",
+      "SESSIONS_061": "El host está desconectado, así que no se pueden leer ni cambiar sus ajustes. Inicia el runner y vuelve a intentarlo.",
+      "SESSIONS_062": "El runner de este host es demasiado antiguo para recibir sus ajustes desde aquí. Actualiza el runner del host.",
+      "SESSIONS_063": "El host no respondió a tiempo. Vuelve a intentarlo.",
+      "SESSIONS_064": "El host rechazó los ajustes.",
       "BOTS_044": "Ese mensaje ya no está en este chat.",
       "BOTS_045": "Solo tus mensajes y las palabras del bot admiten una reacción.",
       "BOTS_046": "Ese formulario ya no está.",
       "BOTS_047": "Algunos valores no encajan con el formulario.",
-      "BOTS_048": "Ese formulario ya se envió, o el bot siguió adelante."
+      "BOTS_048": "Ese formulario ya se envió, o el bot siguió adelante.",
+      "BOTS_049": "Ese proveedor ya tiene diez claves. Quita una antes de añadir otra.",
+      "BOTS_050": "Esa clave ya no está. Actualiza para ver las claves del proveedor.",
+      "BOTS_051": "Ese seguimiento ya no está. Actualiza para ver los seguimientos del bot.",
+      "BOTS_052": "Google Places está ocupado. Vuelve a intentarlo en un momento.",
+      "BOTS_053": "El servicio del tiempo está ocupado. Inténtalo de nuevo en un momento."
     },
     "notFound": {
       "title": "Esta página no existe",
@@ -637,7 +742,9 @@
         "SESS_002": "Este host crea sesiones con un solo repositorio.",
         "SESS_010": "El entorno de Codex elegido no está en esta cuenta de ChatGPT.",
         "SESS_019": "Sin sesión en claude.ai. Ejecuta claude auth login en el host.",
-        "SESS_022": "Sin sesión en ChatGPT. Ejecuta codex login en el host."
+        "SESS_022": "Sin sesión en ChatGPT. Ejecuta codex login en el host.",
+        "SESS_024": "Antigravity no pudo iniciar la conversación en la nube de Google. Ejecuta agy en el host para ver por qué y vuelve a intentarlo.",
+        "SESS_025": "Antigravity no tiene sesión en Google. Ejecuta agy en el host e inicia sesión con una cuenta de Google AI Pro o Ultra."
       },
       "help": {
         "SESS_010": {
@@ -762,7 +869,13 @@
     },
     "showPassword": "Mostrar contraseña",
     "legal": "Al continuar aceptas los <terms>Términos</terms> y la <privacy>Privacidad</privacy>.",
-    "passwordsDoNotMatch": "Las contraseñas no coinciden"
+    "passwordsDoNotMatch": "Las contraseñas no coinciden",
+    "verifyEmail": {
+      "resend": "Reenviar el correo de verificación",
+      "sending": "Enviando…",
+      "sent": "Enviado a {{email}}. Abre el enlace que contiene y vuelve a intentarlo.",
+      "failed": "No se pudo enviar el correo. Inténtalo de nuevo en un momento."
+    }
   },
   "projects": {
     "dialog": {
@@ -868,7 +981,8 @@
       },
       "otherModels": "Otros modelos",
       "headlessOnly": "turnos sin terminal",
-      "measuredHeadless": "Medido en los turnos sin terminal"
+      "measuredHeadless": "Medido en los turnos sin terminal",
+      "openWork": "Abrir en Analíticas"
     },
     "unassigned": "Sin asignar",
     "selection": {
@@ -876,11 +990,7 @@
       "count_one": "{{count}} seleccionado",
       "count_other": "{{count}} seleccionados",
       "count_many": "{{count}} seleccionados",
-      "selectOne": "Seleccionar {{name}}",
-      "selectAll": "Seleccionar todos",
-      "selectNone": "No seleccionar ninguno",
-      "delete": "Eliminar seleccionados",
-      "clear": "Quitar selección"
+      "selectOne": "Seleccionar {{name}}"
     },
     "deleteProjects": {
       "title_one": "¿Eliminar {{count}} proyecto?",
@@ -934,6 +1044,7 @@
         "agent": {
           "label": "Iniciar {{agent}}",
           "doing": "Lanzando en tmux…",
+          "doingCloud": "Iniciando en la nube…",
           "done": "Listo",
           "shell": "Iniciar shell"
         }
@@ -974,7 +1085,7 @@
         },
         "cloud": {
           "label": "Nube",
-          "description": "Inicia la tarea en la nube de Claude Code o de Codex desde este host · el motor dice cuál"
+          "description": "Inicia la tarea en la nube de Claude Code, de Codex o de Antigravity desde este host · el motor dice cuál"
         },
         "claudeCloud": {
           "label": "Claude Code",
@@ -987,6 +1098,14 @@
         "codexCloud": {
           "label": "Codex",
           "place": "Nube de Codex",
+          "from": "Desde {{host}}",
+          "noHost": "Necesita un host",
+          "startFrom": "Empezar desde",
+          "cannot": "Este runner no puede iniciarla"
+        },
+        "antigravityCloud": {
+          "label": "Antigravity",
+          "place": "Nube de Antigravity",
           "from": "Desde {{host}}",
           "noHost": "Necesita un host",
           "startFrom": "Empezar desde",
@@ -1033,79 +1152,8 @@
         "use": "Usar {{id}}",
         "hint": "Pega un id de los ajustes de Codex Cloud"
       },
-      "branch": {
-        "label": "Rama",
-        "placeholder": "Rama",
-        "search": "Buscar ramas…",
-        "empty": "Ninguna rama coincide.",
-        "loading": "Cargando ramas…",
-        "default": "Por defecto"
-      },
-      "folder": {
-        "label": "Carpeta",
-        "placeholder": "Carpeta",
-        "input": "Ruta de la carpeta",
-        "inputPlaceholder": "~/ruta/a/la/carpeta",
-        "homeHint": "~ = {{home}}",
-        "loading": "Listando carpetas…",
-        "recent": "Recientes en {{host}}",
-        "up": "Carpeta superior",
-        "crumbs": "Ruta",
-        "emptyMissing": "No hay ninguna carpeta en {{dir}} en {{host}}.",
-        "emptyFiltered": "Ninguna carpeta de {{dir}} tiene “{{fragment}}” en el nombre.",
-        "emptyNone": "No hay subcarpetas. Usa esta o vuelve atrás.",
-        "searchHeading": "Encontradas en ~",
-        "searching": "Buscando en ~…",
-        "searchTruncated": "Solo se muestran las coincidencias más cercanas. Escribe más del nombre para acotar.",
-        "searchFailed": "No se han podido buscar las carpetas de este host.",
-        "footMissing": "Elige una carpeta que exista. No se crea nada.",
-        "footRepository": "Repositorio git en {{branch}}. Se abre tal como está, sin rama nueva.",
-        "footFolder": "Se abre tal como está. No se clona nada.",
-        "use": "Usar {{name}}",
-        "useNone": "Usar carpeta",
-        "noHost": "Elige primero un host y luego una de sus carpetas.",
-        "failed": "No se han podido listar las carpetas de este host."
-      },
       "agent": {
-        "label": "Agente y modelo",
-        "search": "Buscar modelos…",
-        "empty": "Ningún modelo coincide con «{{query}}».",
-        "favourites": "Favoritos",
-        "favouritesEmpty": "Marca un modelo con la estrella para tenerlo aquí.",
-        "moreModels": "Más modelos",
-        "configure": "Elegir agentes",
-        "addFavourite": "Añadir {{model}} a favoritos",
-        "removeFavourite": "Quitar {{model}} de favoritos",
         "auto": "Auto"
-      },
-      "permission": {
-        "label": "Nivel de permisos",
-        "ask": {
-          "label": "Pedir aprobación",
-          "description": "El agente pregunta antes de ejecutar nada."
-        },
-        "auto": {
-          "label": "Aprobar por mí",
-          "description": "Las ediciones y los comandos seguros se ejecutan; el resto sigue preguntando."
-        },
-        "full": {
-          "label": "Acceso total",
-          "description": "No pregunta nada. Puede cambiar esta máquina sin supervisión."
-        }
-      },
-      "effort": {
-        "label": "Esfuerzo",
-        "none": "Desactivado",
-        "minimal": "Mínimo",
-        "low": "Bajo",
-        "medium": "Medio",
-        "high": "Alto",
-        "xhigh": "Muy alto",
-        "max": "Máximo",
-        "ultra": "Ultra",
-        "faster": "Más rápido",
-        "smarter": "Más inteligente",
-        "hint": "Cuánto puede pensar el agente antes de responder. Más esfuerzo cuesta más y tarda más."
       },
       "composer": {
         "placeholder": "Describe una tarea o haz una pregunta",
@@ -1138,6 +1186,10 @@
         "remove": "Quitar imagen",
         "unreadable": "No se ha podido usar esa imagen. Prueba con un JPEG, PNG o WebP.",
         "unsaved": "Tu navegador no ha guardado este fondo, así que desaparecerá al recargar."
+      },
+      "name": {
+        "label": "Nombre de la sesión",
+        "placeholder": "Nombre (opcional)"
       }
     },
     "session": {
@@ -1228,7 +1280,6 @@
       "mute": "Silenciar notificaciones",
       "unmute": "Activar notificaciones",
       "mutedLabel": "Notificaciones silenciadas",
-      "notifyTitle": "Notificaciones y lectura",
       "hide": "Ocultar",
       "show": "Mostrar",
       "hidden": "Oculta",
@@ -1239,7 +1290,7 @@
       "move": "Mover a un proyecto…",
       "moveTitle": "Mover a un proyecto",
       "moveCurrent": "Actual",
-      "moveNone": "Ningún otro proyecto contiene el repositorio de esta sesión.",
+      "moveNone": "Ningún otro proyecto tiene este repositorio",
       "delete": "Eliminar",
       "writeFailed": "Ese cambio no se aplicó. Inténtalo de nuevo.",
       "loadFailed": "No se han podido cargar tus sesiones.",
@@ -1279,6 +1330,12 @@
       "delete": "Eliminar las seleccionadas",
       "clear": "Quitar la selección"
     },
+    "group": {
+      "actions": "Acciones de {{name}}",
+      "hideAll": "Ocultar todas las sesiones",
+      "showAll": "Mostrar todas las sesiones",
+      "deleteAll": "Eliminar todas las sesiones…"
+    },
     "deleteSessions": {
       "title_one": "¿Eliminar {{count}} sesión?",
       "title_many": "¿Eliminar {{count}} de sesiones?",
@@ -1313,6 +1370,8 @@
       "showAll": "Mostrar todos los proyectos",
       "pinnedOnly": "Solo fijadas",
       "showHidden": "Mostrar sesiones ocultas",
+      "unattended": "Aviso de inactividad",
+      "unattendedAfter": "{{count}} min",
       "newProject": "Nuevo proyecto…",
       "allStatuses": "Todos los estados",
       "statuses": {
@@ -1329,24 +1388,20 @@
     },
     "share": {
       "title": "Compartir sesión",
-      "managing": "Compartida",
       "on": "en {{host}}",
       "thisHost": "este host",
       "loadFailed": "No se pudo cargar cómo se comparte esta sesión.",
-      "who": "Con quién",
       "audiences": {
-        "people": "Personas concretas",
+        "people": "Solo personas invitadas",
         "link": "Cualquiera con el enlace"
       },
-      "peoplePlaceholder": "Nombre o correo",
+      "peoplePlaceholder": "Añade personas por email",
       "peopleLabel": "Personas con quien compartir",
       "invite": "Invitar a {{email}}",
       "inviteHint": "Fuera de este espacio · inician sesión para abrirla",
       "inviteEmpty": "Escribe un correo completo para invitar a alguien de fuera del espacio.",
       "outside": "fuera del espacio",
       "removePerson": "Quitar a {{name}}",
-      "peopleRequired": "Añade al menos una persona.",
-      "linkHint": "Quien abra el enlace e inicie sesión podrá mirar. El acceso por enlace es siempre de solo lectura.",
       "permission": "Permiso",
       "access": {
         "read": {
@@ -1358,37 +1413,28 @@
           "hint": "Envía prompts y comandos. Se ejecutan como tú."
         }
       },
-      "writeLocked": "El acceso de escritura necesita personas concretas. Cambia a «Personas concretas» para darlo.",
-      "writeWarningTitle": "{{who}} actuará como tú en {{host}}",
+      "writeLocked": "Un enlace solo permite ver. Invita a personas para que puedan escribir.",
+      "writeWarningTitle": "{{who}} actuará como tú en {{host}}.",
       "writeWarningCount_one": "{{count}} persona",
       "writeWarningCount_other": "{{count}} personas",
       "writeWarningCount_many": "{{count}} personas",
       "writeWarningBody": "Todo lo que envíen se ejecuta con tus credenciales y tu token de GitHub. Pueden hacer push, borrar archivos y gastar tu cuota.",
-      "writeAck": "Entiendo que actúan como yo en este host",
-      "ackRequired": "Confirma que lo entiendes antes de dar acceso de escritura.",
-      "duration": "Durante cuánto tiempo",
+      "writeAck": "Lo entiendo",
       "lifetimes": {
         "1h": "1 hora",
         "8h": "8 horas",
         "24h": "24 horas",
         "7d": "7 días",
-        "never": "No caduca"
+        "never": "Nunca"
       },
-      "endsRead": "Termina el {{date}}. Puedes dejar de compartir cuando quieras.",
-      "endsWrite": "Termina el {{date}}. El acceso de escritura dura 24 horas como máximo.",
-      "neverHint": "No caduca. El acceso sigue hasta que dejes de compartir.",
       "submit": {
-        "people": "Compartir",
         "link": "Crear enlace",
         "write": "Dar acceso de escritura"
       },
       "submitting": "Compartiendo…",
       "failed": "No se pudo compartir la sesión.",
-      "link": "Enlace",
       "copyLink": "Copiar enlace",
       "copied": "Copiado",
-      "linkHintLink": "Quien inicie sesión puede mirar. Nunca muestra controles de escritura.",
-      "linkHintPeople": "Solo las personas de abajo pueden abrirla. El resto ve «No tienes acceso».",
       "whoHasAccess": "Quién tiene acceso",
       "you": "{{email}} · tú",
       "roles": {
@@ -1399,15 +1445,9 @@
       "anyoneRow": "Cualquiera con el enlace",
       "anyoneRowHint": "Debe iniciar sesión para abrirla",
       "removeAccess": "Quitar acceso",
-      "expired": "terminado",
-      "never": "nunca",
+      "expired": "Terminado",
       "stop": "Dejar de compartir",
       "stopping": "Dejando de compartir…",
-      "addPeople": "Añadir personas",
-      "addTitle": "Añadir personas",
-      "addSubmit": "Añadir",
-      "addHint": "Tendrán el mismo acceso que quienes ya están: {{role}}, hasta que termine.",
-      "done": "Hecho",
       "updateFailed": "Ese cambio no se aplicó. Inténtalo de nuevo.",
       "status": {
         "share": "Compartir",
@@ -1415,15 +1455,38 @@
         "write": "Compartida · puede escribir",
         "link": "enlace"
       },
-      "statusTitle": "Compartir esta sesión"
+      "statusTitle": "Compartir esta sesión",
+      "inviteSubmit": "Invitar",
+      "inviting": "Invitando…",
+      "inviteNarrows": "Invitar a alguien limita el enlace a las personas que invites.",
+      "live": "Compartida",
+      "generalAccess": "Acceso general",
+      "audiencesShort": {
+        "people": "Solo invitados",
+        "link": "Con el enlace"
+      },
+      "audienceHints": {
+        "people": "Solo las personas que invites pueden abrirla",
+        "peopleFromLink": "Invita a alguien arriba para limitar el enlace a esas personas",
+        "link": "Cualquiera con el enlace puede verla"
+      },
+      "expires": "Caduca",
+      "expiresRead": "Puedes dejar de compartir cuando quieras",
+      "expiresWrite": "El acceso de escritura dura un día como máximo",
+      "writeWarningAnyone": "Quien invites actuará como tú en {{host}}.",
+      "notShared": "Solo tú puedes ver esta sesión.",
+      "accessHints": {
+        "read": "Ve en directo, no puede escribir",
+        "write": "Escribe en ella como tú"
+      }
     },
     "shared": {
+      "historyFailed": "No se pudo cargar el historial del terminal.",
       "viewOnly": "Solo ver",
       "canWrite": "Puede editar",
       "endsIn": "Termina en {{time}}",
       "leave": "Salir",
       "sharedBy": "Compartida por {{name}}",
-      "viewOnlyBy": "Solo ver · compartida por {{name}}",
       "state": {
         "live": "En marcha",
         "stopped": "Parada"
@@ -1458,7 +1521,8 @@
       "stopped": {
         "title": "Esta sesión está parada",
         "body": "Su terminal no está en marcha. Quien la compartió puede reiniciarla, y esta página la volverá a abrir."
-      }
+      },
+      "home": "Inicio de Oppenheimer"
     },
     "screen": {
       "loadFailed": "No se ha podido actualizar esta sesión."
@@ -1812,6 +1876,12 @@
         "statusSource": "Este estado llega del host que la inició, que pregunta a Codex por sus tareas cada minuto mientras está en línea.",
         "open": "Abrir en ChatGPT",
         "teleport": "Para traer sus cambios a una terminal, ejecuta esto en una copia del repositorio:"
+      },
+      "antigravity": {
+        "eyebrow": "Nube de Antigravity",
+        "statusSource": "Se ejecuta en los Remote Agents de Google. Este estado solo muestra si empezó.",
+        "open": "Abrir Antigravity",
+        "teleport": "Para seguirla en una terminal, ejecuta esto en el host que la inició:"
       }
     },
     "cloudChat": {
@@ -1871,7 +1941,27 @@
     "tabs": {
       "label": "Sesiones abiertas",
       "new": "Nueva sesión",
-      "close": "Cerrar {{name}}"
+      "close": "Cerrar {{name}}",
+      "menu": {
+        "close": "Cerrar pestaña",
+        "closeOthers": "Cerrar las demás pestañas",
+        "closeLeft": "Cerrar pestañas a la izquierda",
+        "closeRight": "Cerrar pestañas a la derecha",
+        "closeAll": "Cerrar todas las pestañas"
+      }
+    },
+    "agentMissing": {
+      "title": "{{agent}} no está instalado en {{host}}",
+      "description": "Tu sesión está lista y esperando. Instala {{agent}} en el host y se iniciará aquí solo, con tus ajustes y tu primera tarea.",
+      "descriptionManual": "Tu sesión está lista y esperando. Instala {{agent}} en el host como indica su propia documentación, y se iniciará aquí solo, con tus ajustes y tu primera tarea.",
+      "install": "Instalar {{agent}}",
+      "openTerminal": "Abrir terminal",
+      "lead": "O ejecuta esto en cualquier terminal del host:",
+      "copy": "Copiar comando",
+      "copied": "Copiado",
+      "waiting": "Esperando a {{agent}}. Se iniciará aquí en cuanto esté instalado.",
+      "installing": "Instalando en la terminal de al lado. {{agent}} se iniciará aquí cuando termine.",
+      "openFailed": "No se abrió la terminal para instalar"
     }
   },
   "bots": {
@@ -2089,13 +2179,17 @@
       "noModel": "Ningún modelo coincide con «{{query}}».",
       "permission": {
         "label": "Nivel de aprobación",
+        "ask": {
+          "label": "Pedir aprobación",
+          "description": "Te pregunta antes de todo lo que sale de Oppenheimer."
+        },
         "auto": {
-          "label": "Aprobar por mí",
-          "description": "Edita archivos y ejecuta comandos sin preguntar."
+          "label": "Auto",
+          "description": "Un revisor deja ejecutarse lo que pediste; lo arriesgado sigue preguntando."
         },
         "full": {
           "label": "Acceso total",
-          "description": "Todo, sin supervisión, en la máquina principal del bot."
+          "description": "Nunca pregunta. Todo se ejecuta, sin supervisión."
         }
       },
       "saveFailed": "No se ha podido cambiar el bot.",
@@ -2242,11 +2336,12 @@
         "bot_provider_missing": "el proveedor de modelos del bot no tiene clave ni sesión",
         "owner_lost_access": "su propietario ya no puede ejecutarla",
         "unattended": "no estabas; vuelve a funcionar ahora que has vuelto",
+        "slack_access_lost": "su app de Slack ya no puede leer un canal que vigila",
         "unknown": "algo salió mal"
       },
       "openSession": "Abrir sesión",
-      "hideToolCalls": "Ocultar llamadas a herramientas, rutinas y cambios de tareas",
-      "showToolCalls": "Mostrar llamadas a herramientas, rutinas y cambios de tareas",
+      "hideToolCalls": "Ocultar el trabajo del bot: herramientas, rutinas, modelo y tiempo",
+      "showToolCalls": "Mostrar el trabajo del bot: herramientas, rutinas, modelo y tiempo",
       "goal": {
         "title": "Objetivo: {{objective}}",
         "progress": "{{step}} de {{limit}} continuaciones",
@@ -2304,6 +2399,11 @@
           "schedule": "Guarda una rutina programada. /schedule solo abre las rutinas."
         }
       },
+      "mention": {
+        "label": "Bots",
+        "menu": "Bots que puedes mencionar",
+        "pick": "Mencionar a {{name}}"
+      },
       "usage": {
         "title": "Uso",
         "copy": "Copiar uso",
@@ -2331,6 +2431,9 @@
           "ruleReview_one": "{{count}} revisión de reglas",
           "ruleReview_other": "{{count}} revisiones de reglas",
           "ruleReview_many": "{{count}} revisiones de reglas",
+          "autoReview_one": "{{count}} revisión automática",
+          "autoReview_other": "{{count}} revisiones automáticas",
+          "autoReview_many": "{{count}} revisiones automáticas",
           "dream_one": "{{count}} orden de memoria",
           "dream_other": "{{count}} órdenes de memoria",
           "dream_many": "{{count}} órdenes de memoria",
@@ -2341,7 +2444,63 @@
         "empty": "Este chat aún no ha gastado nada.",
         "loadFailed": "No se pudo cargar el uso. Inténtalo de nuevo."
       },
-      "botReacted": "El bot reaccionó con {{emoji}}"
+      "botReacted": "El bot reaccionó con {{emoji}}",
+      "panel": {
+        "show": "Mostrar actividad",
+        "hide": "Ocultar actividad",
+        "label": "Actividad",
+        "now": "Ahora",
+        "working": "Revisando una novedad",
+        "waiting_one": "{{count}} novedad, cuando termines",
+        "waiting_other": "{{count}} novedades, cuando termines",
+        "waiting_many": "{{count}} novedades, cuando termines",
+        "activity": "Actividad · último día",
+        "nothingToday": "Nada en el último día",
+        "merged_one": "{{count}} pull request fusionada",
+        "merged_other": "{{count}} pull requests fusionadas",
+        "merged_many": "{{count}} pull requests fusionadas",
+        "pullRequests_one": "{{count}} novedad de pull request",
+        "pullRequests_other": "{{count}} novedades de pull requests",
+        "pullRequests_many": "{{count}} novedades de pull requests",
+        "sessionsDone_one": "{{count}} sesión terminada",
+        "sessionsDone_other": "{{count}} sesiones terminadas",
+        "sessionsDone_many": "{{count}} sesiones terminadas",
+        "sessionsNeedInput_one": "{{count}} sesión te necesita",
+        "sessionsNeedInput_other": "{{count}} sesiones te necesitan",
+        "sessionsNeedInput_many": "{{count}} sesiones te necesitan",
+        "checkBacks_one": "{{count}} revisión",
+        "checkBacks_other": "{{count}} revisiones",
+        "checkBacks_many": "{{count}} revisiones",
+        "routineRuns_one": "{{count}} ejecución de rutina",
+        "routineRuns_other": "{{count}} ejecuciones de rutinas",
+        "routineRuns_many": "{{count}} ejecuciones de rutinas",
+        "other_one": "{{count}} otra novedad",
+        "other_other": "{{count}} otras novedades",
+        "other_many": "{{count}} otras novedades",
+        "watching": "Siguiendo",
+        "routines": "Rutinas",
+        "paused": "En pausa",
+        "feed": {
+          "title": "Actividad",
+          "close": "Cerrar actividad",
+          "empty": "Todavía no le ha llegado nada al bot.",
+          "olderNote": "La actividad anterior aparece al subir por el chat.",
+          "outcome": {
+            "waiting": "Cuando termines",
+            "working": "Revisándolo",
+            "told": "Te lo dijo",
+            "quiet": "Nada nuevo",
+            "failed": "Falló",
+            "stopped": "Detenido",
+            "noted": "Hecho"
+          },
+          "routine": "La rutina «{{name}}» se ejecutó",
+          "task": "La tarea «{{title}}» cambió",
+          "loop": "Ejecución {{run}} del bucle",
+          "goal": "Objetivo: continuación {{step}}"
+        },
+        "loadFailed": "No se pudo cargar lo que sigue el bot ni cuándo se ejecutan sus rutinas."
+      }
     },
     "settings": {
       "back": "Volver al chat",
@@ -2360,7 +2519,6 @@
       },
       "profile": {
         "title": "Perfil",
-        "subtitle": "Quién es el bot y dónde aparece en la barra lateral.",
         "name": "Nombre",
         "description": "Descripción",
         "descriptionPlaceholder": "Qué hace, en una línea",
@@ -2430,11 +2588,20 @@
         "failed": "No se ha podido guardar el bot.",
         "showsIn": "Aparece en",
         "showsInHint": "Barras laterales que lo muestran, además de Empleados",
-        "showsInFailed": "No se pudo guardar dónde aparece el bot."
+        "showsInFailed": "No se pudo guardar dónde aparece el bot.",
+        "keepsakes": {
+          "soul": "Alma",
+          "memory": "Memoria",
+          "soulCaption": "Quién es",
+          "memoryCaption_one": "{{count}} dato",
+          "memoryCaption_other": "{{count}} datos",
+          "memoryCaption_many": "{{count}} datos",
+          "blank": "Nada aún",
+          "loadFailed": "No se pudieron cargar el alma y la memoria."
+        }
       },
       "instructions": {
         "title": "Instrucciones",
-        "subtitle": "Los dos archivos que el bot lee antes de cada mensaje.",
         "file": "Archivo",
         "soulHint": "Personalidad y tono",
         "instructionsHint": "Reglas que sigue en cada tarea",
@@ -2463,7 +2630,6 @@
       },
       "memory": {
         "title": "Memoria",
-        "subtitle": "Lo que el bot recuerda entre chats.",
         "learn": "Aprender automáticamente",
         "learnHint": "Guarda lo que aprende en el chat sin preguntar",
         "learnFailed": "No se ha podido cambiar cómo aprende el bot.",
@@ -2522,7 +2688,6 @@
       },
       "skills": {
         "title": "Habilidades",
-        "subtitle": "Formas guardadas de hacer una tarea. Ejecuta una escribiendo / y su nombre en el chat; el bot usa una por su cuenta cuando una petición encaja.",
         "count_one": "Habilidades · {{count}}",
         "count_other": "Habilidades · {{count}}",
         "count_many": "Habilidades · {{count}}",
@@ -2569,13 +2734,13 @@
       },
       "routines": {
         "title": "Rutinas",
-        "subtitle": "Trabajo que el bot hace según un horario o cuando pasa algo.",
         "empty": "Las rutinas son tareas que este bot ejecuta según un horario o cuando pasa algo. Pídele en el chat que configure una.",
         "askInChat": "Pedir en el chat",
         "schedule": "Horario · {{when}}",
         "github": "GitHub · {{when}}",
         "gmail": "Gmail · {{when}}",
         "webhook": "Webhook · {{when}}",
+        "slack": "Slack · {{when}}",
         "last": "Última",
         "next": "Próxima",
         "more": "Mostrar más",
@@ -2633,11 +2798,41 @@
           "signHow": "Envía x-oppenheimer-signature: t=<segundos unix>,v1=<HMAC-SHA256 en hex de «<t>.<cuerpo>» con este secreto>. Se rechazan las peticiones de hace más de cinco minutos.",
           "done": "Listo",
           "failed": "No se pudo crear la URL."
+        },
+        "recent": "Ejecuciones recientes",
+        "outcome": {
+          "queued": "En cola",
+          "running": "En curso",
+          "quiet": "Se ejecutó, nada que contarte",
+          "replied": "Se ejecutó y escribió en el chat",
+          "notified": "Se ejecutó y te envió un aviso a la bandeja",
+          "completed": "Se ejecutó",
+          "failed": "Falló",
+          "cancelled": "Detenida",
+          "expired": "Caducó antes de ejecutarse"
+        },
+        "notice": {
+          "sent": "Aviso enviado a la bandeja",
+          "failed": "El aviso no llegó a la bandeja"
+        },
+        "health": {
+          "gmail": "Gmail",
+          "account": "Gmail · {{account}}",
+          "ok": "Revisado {{when}}",
+          "unchecked": "Aún sin revisar",
+          "disconnected": "Desconectada: vuelve a conectarla en Ajustes → Correo. No se está revisando el correo.",
+          "failing": {
+            "disconnected": "No se puede leer desde {{when}}: vuelve a conectarla en Ajustes → Correo.",
+            "rate_limited": "Se alcanzó el límite de Gmail a las {{when}}; el correo nuevo espera a la próxima revisión.",
+            "unavailable": "No se puede leer desde {{when}}; se reintenta cada minuto."
+          },
+          "historyReset": "Revisado {{when}}. Gmail perdió su historial a las {{reset}}, así que el correo anterior no se revisó.",
+          "missing": "Esta cuenta de Gmail ya no está conectada. Pídele al bot en el chat que vigile otra.",
+          "loadFailed": "No se pudo leer cómo está la cuenta de Gmail de esta rutina."
         }
       },
       "homeHost": {
         "title": "Máquina principal",
-        "subtitle": "Tu bot siempre se ejecuta en Oppenheimer. Cuando inicia una sesión de código y no has indicado una máquina, la sesión se ejecuta aquí.",
         "machines": "Máquinas",
         "none": "Sin máquina principal",
         "noneHint": "El bot pregunta qué máquina usar cada vez que inicia una sesión.",
@@ -2655,7 +2850,6 @@
       },
       "permissions": {
         "title": "Permisos",
-        "subtitle": "Lo que el bot hace por su cuenta y lo que te pregunta antes.",
         "loadFailed": "No se pudieron cargar los permisos del bot.",
         "saveFailed": "No se pudo cambiar el permiso.",
         "tools": "Herramientas",
@@ -2689,8 +2883,9 @@
           "changed_many": "{{count}} cambiadas por ti"
         },
         "preset": {
-          "auto": "Las herramientas que dejas en su valor por defecto siguen Aprobar por mí: todo lo que sale de Oppenheimer pregunta antes.",
-          "full": "Las herramientas que dejas en su valor por defecto siguen Acceso total: se ejecutan sin preguntar."
+          "ask": "Las herramientas que dejas en su valor por defecto siguen Pedir aprobación: todo lo que sale de Oppenheimer pregunta antes.",
+          "auto": "Las herramientas que dejas en su valor por defecto siguen Auto: todo lo que sale de Oppenheimer pasa antes por un revisor, que deja ejecutarse lo que pediste y te deja el resto a ti. Una herramienta que pones en Preguntar siempre pregunta.",
+          "full": "Las herramientas que dejas en su valor por defecto siguen Acceso total: se ejecutan sin preguntar, también las que siempre preguntan. Enviar correo, y lo que pones en Preguntar o pide una regla, siguen esperando tu sí."
         },
         "decisions": {
           "allow": "Permitir",
@@ -2734,8 +2929,16 @@
         }
       },
       "gateways": {
+        "urgent": {
+          "label": "Avisos urgentes",
+          "hint": "Dónde llega también un aviso que marque como urgente, además de tu bandeja: tu propio chat con él allí. Solo envía algo un canal donde te responda.",
+          "inbox": "Solo la bandeja",
+          "telegram": "Telegram",
+          "whatsapp": "WhatsApp",
+          "slack": "Slack",
+          "failed": "No se pudo guardar dónde llegan los avisos urgentes."
+        },
         "title": "Canales",
-        "subtitle": "Dónde la gente habla con este bot: los chats de WhatsApp que responde, los bots de Telegram en los que responde y su propia app de Slack.",
         "whatsappFailed": "No se pudieron cargar tus números de WhatsApp.",
         "telegramFailed": "No se pudieron cargar tus bots de Telegram.",
         "chatsFailed": "No se pudieron cargar los chats de este número.",
@@ -2844,6 +3047,7 @@
       "manage": "Bots en {{section}}",
       "checkedHint": "Los bots marcados aparecen en {{section}}.",
       "manageAll": "Gestionar en {{employees}}",
+      "addBot": "Añadir {{name}} a {{section}}",
       "hide": "Ocultar de {{section}}",
       "faceWaiting": "{{name}}, te necesita",
       "faceUnread": "{{name}}, sin leer",
@@ -2923,7 +3127,8 @@
       "not_launchable": "Omitida: la sesión no pudo iniciarse",
       "agent_unavailable": "Omitida: el agente no está en el host",
       "unattended": "Omitida: el propietario de su bot no está",
-      "idle": "Omitida: nada nuevo desde el último latido"
+      "idle": "Omitida: nada nuevo desde el último latido",
+      "slack_access": "Omitida: la app de Slack de su bot ya no puede leer ese canal"
     },
     "pausedReason": {
       "user": "En pausa. Los disparadores se ignoran hasta que la reanudes; Ejecutar ahora sigue funcionando.",
@@ -2931,7 +3136,8 @@
       "host_unpaired": "En pausa porque se quitó su host. Elige otro host en Editar para reanudarla.",
       "owner_lost_access": "En pausa porque su propietario ya no puede ejecutarla.",
       "bot_provider_missing": "En pausa porque el proveedor de modelos de su bot no tiene clave ni sesión. Añade una y reanúdala.",
-      "cloud_key_missing": "En pausa porque su propietario no tiene clave para su proveedor en la nube, o el proveedor la rechazó. Conéctalo en Ajustes → Agentes en la nube y reanúdala."
+      "cloud_key_missing": "En pausa porque su propietario no tiene clave para su proveedor en la nube, o el proveedor la rechazó. Conéctalo en Ajustes → Agentes en la nube y reanúdala.",
+      "slack_access_lost": "En pausa porque la app de Slack de su bot ya no puede leer un canal que vigila: se desconectó, se desinstaló o se rechazó su token, la sacaron del canal o se archivó el canal. Arréglalo en la página Pasarelas del bot o vuelve a invitar a la app, y reanúdala."
     },
     "frequency": {
       "once": {
@@ -3028,6 +3234,9 @@
       "mail": "Correo nuevo que coincide con «{{query}}»",
       "anyMail": "Cualquier correo nuevo",
       "webhook": "Algo enviado a su URL",
+      "slack_one": "Nuevo mensaje de Slack en {{count}} canal",
+      "slack_other": "Nuevos mensajes de Slack en {{count}} canales",
+      "slack_many": "Nuevos mensajes de Slack en {{count}} canales",
       "more": "{{summary}} +{{count}}",
       "manual": "Solo manual",
       "monFri": "lun–vie",
@@ -3161,6 +3370,7 @@
       "targeting": "hacia",
       "labeled": "con la etiqueta",
       "matching": "que coincide con",
+      "from": "de",
       "anyBranch": "cualquier rama",
       "anyLabel": "cualquier etiqueta",
       "branchPlaceholder": "Nombre de la rama",
@@ -3525,19 +3735,9 @@
       "comments_many": "{{count}} comentarios"
     },
     "analytics": {
-      "title": "Tu {{range}} de revisiones",
-      "ranges": {
-        "week": "Semana",
-        "month": "Mes",
-        "quarter": "Trimestre"
-      },
-      "rangeWord": {
-        "week": "semana",
-        "month": "mes",
-        "quarter": "trimestre"
-      },
-      "compared": "comparado con los {{days}} días anteriores · repositorios seguidos",
-      "rangeLabel": "Periodo",
+      "compared_one": "comparado con el día anterior · repositorios seguidos",
+      "compared_other": "comparado con los {{count}} días anteriores · repositorios seguidos",
+      "compared_many": "comparado con los {{count}} días anteriores · repositorios seguidos",
       "created": "PR creadas",
       "merged": "PR fusionadas",
       "from": "desde {{value}}",
@@ -3549,7 +3749,12 @@
       "waitForReview": "Espera mediana a revisión",
       "timeToMerge": "Tiempo mediano hasta fusionar",
       "waitTitle": "Espera mediana a revisión",
-      "vsPrevious": "frente al {{range}} anterior",
+      "vsPrevious": {
+        "today": "frente al día anterior",
+        "week": "frente a los 7 días anteriores",
+        "month": "frente a los 30 días anteriores",
+        "quarter": "frente a los 90 días anteriores"
+      },
       "agents": "Sesiones de agente",
       "people": "Personas",
       "laneMix": "Mezcla de carriles",
@@ -3560,9 +3765,79 @@
       "nothingWaits": "Ahora mismo nada frena ninguna pull request abierta.",
       "loadFailed": "No se pudo cargar la analítica.",
       "none": "—",
-      "capped": "Calculado con las pull requests cerradas más recientes: en este {{range}} se cerraron más de las que cabe leer de una vez.",
+      "capped": {
+        "today": "Calculado con las pull requests cerradas más recientes: hoy se cerraron más de las que cabe leer de una vez.",
+        "week": "Calculado con las pull requests cerradas más recientes: en estos 7 días se cerraron más de las que cabe leer de una vez.",
+        "month": "Calculado con las pull requests cerradas más recientes: en estos 30 días se cerraron más de las que cabe leer de una vez.",
+        "quarter": "Calculado con las pull requests cerradas más recientes: en estos 90 días se cerraron más de las que cabe leer de una vez."
+      },
       "weekOf": "Semana del {{date}}",
-      "hoverWeek": "Pasa por una semana"
+      "hoverWeek": "Pasa por una semana",
+      "ci": {
+        "title": "Fallos de CI diagnosticados",
+        "meta": "Revisados por ti o por un bot, no cada ejecución en rojo",
+        "diagnosed": "Fallos diagnosticados",
+        "checks_one": "en {{count}} check",
+        "checks_other": "en {{count}} checks",
+        "checks_many": "en {{count}} checks",
+        "noneDiagnosed": "Ninguno en este periodo",
+        "flaky": "Diagnosticados como inestables",
+        "flakyOf": "{{flaky}} de {{diagnosed}} diagnosticados",
+        "flakyUnmeasured": "Nada diagnosticado que medir",
+        "byCheck": "Por check",
+        "checkFlaky_one": "{{count}} inestable",
+        "checkFlaky_other": "{{count}} inestables",
+        "checkFlaky_many": "{{count}} inestables",
+        "moreChecks_one": "Y {{count}} check más",
+        "moreChecks_other": "Y {{count}} checks más",
+        "moreChecks_many": "Y {{count}} checks más",
+        "relations": "Causa",
+        "relationsWord": "Diagnosticados",
+        "relation": {
+          "this_change": "El propio cambio",
+          "unrelated": "Ajena al cambio",
+          "unclear": "Sin aclarar"
+        },
+        "flake": {
+          "flake": "Inestable",
+          "real": "Fallo real",
+          "unsure": "Sin saber si es inestable"
+        },
+        "latest": "Últimos diagnósticos",
+        "empty": "No se diagnosticó ningún check fallido en este periodo. Un diagnóstico se guarda cuando tú o un bot investigáis por qué falló un check en una pull request."
+      },
+      "funnel": {
+        "title": "Pull requests que siguieron tus sesiones",
+        "meta": "Un agente pidió seguirlas",
+        "followed": "Seguidas por sesiones",
+        "followedOutcome": "{{merged}} fusionadas · {{closed}} cerradas sin fusionar",
+        "noneFollowed": "Ninguna sesión siguió una en este periodo",
+        "merged": "Fusionadas",
+        "mergedOf": "de {{count}} seguidas",
+        "mergedAtLeast": "como mínimo, de {{count}} seguidas",
+        "mergedUnmeasured": "Nada seguido que medir",
+        "notClosed_one": "{{count}} sigue abierta o no estaba entre las pull requests cerradas leídas.",
+        "notClosed_other": "{{count}} siguen abiertas o no estaban entre las pull requests cerradas leídas.",
+        "notClosed_many": "{{count}} siguen abiertas o no estaban entre las pull requests cerradas leídas."
+      },
+      "reviews": {
+        "title": "Sesiones de revisión",
+        "meta": "Desde el inicio hasta la primera parada de la sesión",
+        "started": "Revisadas en una sesión",
+        "stillOpen_one": "{{count}} sigue abierta",
+        "stillOpen_other": "{{count}} siguen abiertas",
+        "stillOpen_many": "{{count}} siguen abiertas",
+        "allStopped": "Todas paradas o cerradas",
+        "noneStarted": "Ninguna iniciada en este periodo",
+        "median": "Tiempo mediano de revisión",
+        "p75": "p75 {{hours}}",
+        "noneStopped": "Ninguna revisión se ha parado aún",
+        "noneToMeasure": "Nada revisado que medir",
+        "latest": "Últimas sesiones de revisión",
+        "open": "Sigue abierta",
+        "capped": "Calculado con las {{count}} sesiones de revisión más recientes.",
+        "empty": "No se revisó ninguna pull request en una sesión en este periodo. Inicia una desde la pestaña Chat de una pull request."
+      }
     },
     "reviewSession": {
       "start": "Iniciar sesión de revisión",
@@ -3610,14 +3885,14 @@
     }
   },
   "tasks": {
-    "backToTask": "Volver a la tarea",
     "nav": {
       "label": "Plan",
       "tasks": "Tareas",
       "calendar": "Calendario",
       "milestones": "Hitos",
       "projects": "Proyectos",
-      "todo": "TODO"
+      "todo": "TODO",
+      "artifacts": "Artefactos"
     },
     "sidebar": {
       "unassigned": "Sin asignar"
@@ -3679,7 +3954,7 @@
       "label": "Hitos",
       "title": "Hitos",
       "new": "Nuevo hito",
-      "empty": "Los hitos dividen un proyecto en etapas con una fecha objetivo. El progreso es la parte de sus tareas que está hecha.",
+      "empty": "Los hitos dividen un proyecto en etapas que van de una fecha de inicio a una de fin. El progreso es la parte de sus tareas que está hecha.",
       "noTarget": "Sin fecha",
       "progress": "{{done}} / {{total}} tareas",
       "edit": "Editar {{name}}",
@@ -3698,7 +3973,8 @@
       "editTitle": "Editar hito",
       "name": "Hito",
       "namePlaceholder": "¿Qué quieres conseguir?",
-      "target": "Fecha",
+      "start": "Inicio",
+      "target": "Fin",
       "add": "Añadir hito",
       "delete": "Eliminar hito",
       "deleteTitle": "¿Eliminar «{{name}}»?",
@@ -3721,6 +3997,11 @@
       "milestone": "Hito",
       "none": "Ninguno",
       "due": "Vence",
+      "workedBy": "Trabaja en ella",
+      "openChat": "Abrir chat",
+      "openChatWith": "Abrir el chat con {{name}}",
+      "workedByFailed": "No se ha podido cargar quién trabaja en esta tarea.",
+      "startedBy": "Iniciada por {{name}}",
       "sessions": "Sesiones",
       "startSession": "Iniciar sesión de trabajo",
       "linkExisting": "Vincular existente",
@@ -3753,8 +4034,8 @@
       "prompt": "Instrucciones",
       "repository": "Repositorio",
       "repositoryPlaceholder": "Elige un repositorio",
-      "noRepository": "Sin repositorio",
-      "noRepositoryDesc": "Se abre en la carpeta personal del host",
+      "noRepository": "Carpeta del host",
+      "noRepositoryDesc": "Abre un directorio existente tal como está · no se clona nada",
       "repositorySearch": "Buscar repositorios",
       "noRepositories": "No hay repositorios. Da acceso a uno a la app de GitHub.",
       "repositoriesLoading": "Cargando los repositorios del espacio de trabajo…",
@@ -3776,13 +4057,8 @@
       "cloudAccountUnknown": "{{host}} aún no ha dicho con qué cuenta de claude.ai ha iniciado sesión su Claude Code.",
       "accountUnknown": "Cuenta aún no informada",
       "cannotStartCloud": "Este runner no puede iniciarla",
-      "host": "Host",
       "hostPlaceholder": "Elige un host",
-      "hostSearch": "Buscar hosts",
       "noHosts": "Aún no hay hosts. Añade uno en Ajustes → Hosts.",
-      "agent": "Agente y modelo",
-      "agentSearch": "Buscar modelos",
-      "agentEmpty": "Ningún modelo coincide con «{{query}}».",
       "offlineShort": "Desconectado",
       "offline": "{{host}} está desconectado. La sesión espera en cola y empieza cuando su runner se vuelva a conectar.",
       "offlineSince": "{{host}} lleva desconectado desde {{when}}. La sesión espera en cola y empieza cuando su runner se vuelva a conectar.",
@@ -3839,7 +4115,6 @@
         "searchStatuses": "Buscar estados"
       },
       "reorder": "Reordenar {{title}}",
-      "withAgents": "Con agentes",
       "mark": {
         "waiting": "te espera",
         "failed": "falló",
@@ -3935,7 +4210,9 @@
       "eventsFailed": "No se han podido cargar tus eventos.",
       "googleFailed": "No se ha podido leer Google Calendar.",
       "moveFailed": "No se ha podido mover a otro día.",
-      "allDay": "Todo el día"
+      "allDay": "Todo el día",
+      "tasksFailed": "No se han podido cargar tus tareas.",
+      "runsFailed": "No se han podido cargar las ejecuciones de tus automatizaciones."
     },
     "event": {
       "newTitle": "Nuevo evento",
@@ -3992,6 +4269,15 @@
       "readOnly": "Aquí es de solo lectura: cámbialo en Google Calendar.",
       "join": "Unirse a la reunión",
       "open": "Abrir en Google Calendar"
+    },
+    "rail": {
+      "label": "Próximamente",
+      "upNext": "A continuación",
+      "nothing": "Nada en las próximas dos semanas.",
+      "today": "Hoy",
+      "tomorrow": "Mañana",
+      "previousMonth": "Mes anterior",
+      "nextMonth": "Mes siguiente"
     }
   },
   "hosts": {
@@ -4121,6 +4407,40 @@
       "pageTitle": "Escritorio",
       "pageLead": "La pantalla de {{name}}, en directo. Miras hasta que tomas el control; entonces tus clics y teclas le llegan, la misma pantalla en la que trabajan sus agentes.",
       "back": "Hosts"
+    },
+    "preferences": {
+      "menu": "Ajustes…",
+      "title": "Ajustes de {{name}}",
+      "description": "Los cambios se guardan en el host y se aplican cuando su runner se reinicia. Las sesiones siguen en marcha.",
+      "loadFailed": "No se pudieron leer los ajustes del host.",
+      "saveFailed": "No se pudieron cambiar los ajustes del host.",
+      "restarting": "El runner se está reiniciando para aplicarlo.",
+      "pinned": "Fijado en el host por {{variable}}",
+      "groups": {
+        "sessions": "Sesiones",
+        "runner": "Runner",
+        "bots": "Bots"
+      },
+      "values": {
+        "never": "Nunca",
+        "full": "Tamaño completo",
+        "stable": "Estable",
+        "beta": "Beta",
+        "minutes": "{{count}} min",
+        "hours_one": "{{count}} hora",
+        "hours_other": "{{count}} horas",
+        "hours_many": "{{count}} horas",
+        "pixels": "{{count}} px",
+        "withDefault": "{{value}} (predeterminado)"
+      },
+      "idleStop": "Detener sesiones inactivas tras",
+      "agentUpdates": "Mantener al día los agentes de código",
+      "releaseChannel": "Canal de versiones",
+      "deviceScreenWidth": "Ancho de la pantalla del dispositivo",
+      "whatsapp": "WhatsApp",
+      "telegram": "Telegram",
+      "search": "Buscar",
+      "noMatch": "Nada coincide con «{{query}}»."
     }
   },
   "inbox": {
@@ -4163,8 +4483,6 @@
       "any": "Cualquiera",
       "showDone": "Mostrar hechos",
       "showPulls": "Mostrar pull requests",
-      "alerts": "Avisarme en este navegador",
-      "alertsBlocked": "Este navegador bloquea las notificaciones",
       "clear": "Quitar filtros",
       "remove": "Quitar filtro",
       "typeChip": "Tipo: {{value}}",
@@ -4280,6 +4598,21 @@
       "cleared_other": "Has despejado {{count}} elementos en esta visita.",
       "cleared_many": "Has despejado {{count}} elementos en esta visita."
     },
+    "unattended": {
+      "short": "{{name}} espera para seguir adelante",
+      "title_one": "{{name}} lleva más de {{count}} minuto inactiva",
+      "title_other": "{{name}} lleva más de {{count}} minutos inactiva",
+      "title_many": "{{name}} lleva más de {{count}} minutos inactiva",
+      "body_one": "Su turno terminó hace más de {{count}} minuto y espera desde entonces. Responde aquí para ver lo que hizo y darle el siguiente paso, o abre la sesión.",
+      "body_other": "Su turno terminó hace más de {{count}} minutos y espera desde entonces. Responde aquí para ver lo que hizo y darle el siguiente paso, o abre la sesión.",
+      "body_many": "Su turno terminó hace más de {{count}} minutos y espera desde entonces. Responde aquí para ver lo que hizo y darle el siguiente paso, o abre la sesión.",
+      "reply": "Responder aquí",
+      "hideReply": "Ocultar respuesta",
+      "mute": "Silenciar sesión",
+      "muteFailed": "“{{name}}” no se ha silenciado. Vuelve a silenciarla desde su tarjeta o su menú en la barra lateral.",
+      "unmuteFailed": "“{{name}}” sigue silenciada. Quita el silencio desde su menú en la barra lateral.",
+      "chat": "{{name}}, en directo"
+    },
     "notice": {
       "title": "{{name}} tiene novedades para ti"
     },
@@ -4322,13 +4655,745 @@
       "label": "Moverse por la bandeja",
       "previous": "Anterior",
       "next": "Siguiente",
-      "done": "Hecho"
+      "done": "Hecho",
+      "stillWaiting": {
+        "session": "Hecho solo oculta esta tarjeta. El agente sigue esperando tu respuesta en su sesión.",
+        "approval": "Hecho solo oculta esta tarjeta. El bot sigue esperando tu decisión en su chat."
+      }
+    }
+  },
+  "artifacts": {
+    "title": "Artefactos",
+    "list": {
+      "emptyTitle": "Aún no hay artefactos",
+      "empty": "Pide a un bot un informe o una página para guardar y aparecerá aquí.",
+      "failed": "No se han podido cargar los artefactos.",
+      "byBot": "{{bot}}",
+      "deletedBot": "Un bot eliminado",
+      "html": "Página",
+      "markdown": "Documento",
+      "shared": "Compartida",
+      "deleteOne": "Eliminar «{{title}}»"
     },
-    "alert": {
-      "doneTitle": "{{name}} terminó su turno",
-      "doneBody": "Abre la sesión para ver qué hizo.",
-      "staleTitle": "{{name}} lleva 30 minutos esperando",
-      "staleBody": "Todavía te necesita. Abre la sesión para retomarla."
+    "page": {
+      "back": "Artefactos",
+      "failed": "No se ha podido cargar esta página.",
+      "notFoundTitle": "Esta página ya no está",
+      "notFound": "Se ha eliminado, o nunca estuvo en este espacio de trabajo.",
+      "updated": "Actualizada {{when}}",
+      "updatedNow": "Actualizada ahora mismo",
+      "delete": "Eliminar",
+      "deleteTitle": "¿Eliminar «{{title}}»?",
+      "deleteBody": "La página se quita de Artefactos. No se puede recuperar; el bot puede volver a publicarla.",
+      "deleteConfirm": "Eliminar página",
+      "deleting": "Eliminando…",
+      "sandboxNote": "La ha creado un bot. Se ejecuta aislada, sin acceso a tu cuenta ni a la red.",
+      "share": "Compartir",
+      "sharedSince": "Compartida {{when}}",
+      "download": "Descargar",
+      "more": "Más"
+    },
+    "shared": {
+      "home": "Oppenheimer",
+      "byline": "Compartida desde Oppenheimer · creada por un bot",
+      "notFoundTitle": "Este enlace no abre nada",
+      "notFound": "Puede que se haya dejado de compartir o que la página se haya borrado.",
+      "updated": "Actualizada {{when}}"
+    },
+    "share": {
+      "peopleWithAccess": "Personas con acceso",
+      "owner": "Propietario",
+      "generalAccess": "Acceso general",
+      "generalAccessIs": "Acceso general: {{value}}",
+      "access": {
+        "private": {
+          "label": "Solo tú",
+          "hint": "Solo tú puedes abrirla, con la sesión iniciada en este espacio de trabajo.",
+          "footer": "Solo tú puedes abrir este enlace"
+        },
+        "link": {
+          "label": "Cualquiera con el enlace",
+          "hint": "Cualquiera con el enlace puede verla, sin cuenta. Su HTML se ejecuta aislado, sin red.",
+          "footer": "Cualquiera con el enlace puede verla"
+        }
+      },
+      "sharingOff": "Los enlaces públicos están desactivados en este espacio de trabajo.",
+      "copyLink": "Copiar enlace",
+      "copyPrivateLink": "Copiar enlace privado",
+      "copied": "Copiado",
+      "failed": "No se ha podido crear el enlace. Inténtalo de nuevo.",
+      "stopFailed": "No se ha podido dejar de compartir. Inténtalo de nuevo.",
+      "youMark": "(tú)"
+    },
+    "filters": {
+      "search": "Buscar artefactos",
+      "bot": "Bot",
+      "allBots": "Todos los bots",
+      "kind": "Tipo",
+      "allKinds": "Todos los tipos",
+      "pages": "Páginas",
+      "documents": "Documentos",
+      "sharing": "Compartir",
+      "anySharing": "Compartidos o no",
+      "shared": "Compartidos",
+      "private": "Solo tú",
+      "clear": "Quitar filtros",
+      "noMatchTitle": "Ningún artefacto coincide",
+      "noMatch": "Nada encaja con estos filtros. Quítalos para ver todos los artefactos."
+    },
+    "selection": {
+      "label": "Artefactos seleccionados",
+      "count_one": "{{count}} seleccionado",
+      "count_other": "{{count}} seleccionados",
+      "count_many": "{{count}} seleccionados",
+      "selectOne": "Seleccionar «{{title}}»"
+    },
+    "deleteMany": {
+      "title_one": "¿Eliminar {{count}} artefacto?",
+      "title_other": "¿Eliminar {{count}} artefactos?",
+      "title_many": "¿Eliminar {{count}} artefactos?",
+      "description_one": "La página se quita de Artefactos. No se puede recuperar; su bot puede volver a publicarla.",
+      "description_other": "Las páginas se quitan de Artefactos. No se pueden recuperar; sus bots pueden volver a publicarlas.",
+      "description_many": "Las páginas se quitan de Artefactos. No se pueden recuperar; sus bots pueden volver a publicarlas.",
+      "confirm_one": "Eliminar artefacto",
+      "confirm_other": "Eliminar {{count}} artefactos",
+      "confirm_many": "Eliminar {{count}} artefactos",
+      "partial_one": "{{count}} artefacto no se ha eliminado",
+      "partial_other": "{{count}} artefactos no se han eliminado",
+      "partial_many": "{{count}} artefactos no se han eliminado"
+    }
+  },
+  "analytics": {
+    "title": "Analíticas",
+    "tabs": {
+      "label": "Secciones de Analytics",
+      "work": "Trabajo",
+      "sessions": "Sesiones",
+      "ai": "IA",
+      "github": "GitHub",
+      "bots": "Bots"
+    },
+    "rangeLabel": "Periodo",
+    "ranges": {
+      "today": "Hoy",
+      "d7": "7 días",
+      "d30": "30 días",
+      "d90": "90 días"
+    },
+    "period": "Del {{from}} al {{to}}, frente a los {{days}} días anteriores",
+    "periodOneDay": "{{from}}, frente al día anterior",
+    "loadFailed": "No se han podido cargar las analíticas.",
+    "empty": {
+      "title": "Nada medido en este periodo",
+      "description": "El tiempo cuenta mientras la página de una sesión está abierta delante de ti. Los tokens, modelos y herramientas aparecen cuando el runner de un host los envía. Elige un periodo más largo para ver trabajo anterior."
+    },
+    "cards": {
+      "attended": "Atendido",
+      "open": "Abierto",
+      "cost": "Coste a precios de la API",
+      "costNone": "Sin precio",
+      "fiveHour": "Ventana de 5 horas",
+      "sevenDay": "Límite semanal",
+      "planUnit": "puntos",
+      "planUnknown": "Sin datos",
+      "tools": "Llamadas a herramientas",
+      "tokens": "Tokens",
+      "messages": "Mensajes"
+    },
+    "time": {
+      "title": "Tiempo por día",
+      "attended": "Atendido",
+      "open": "Abierto"
+    },
+    "tokens": {
+      "title": "Tokens por día",
+      "meta": "Entrada y salida",
+      "otherModels": "Otros modelos"
+    },
+    "models": {
+      "messages_one": "{{count}} mensaje",
+      "messages_many": "{{count}} mensajes",
+      "messages_other": "{{count}} mensajes",
+      "sessions_one": "{{count}} sesión",
+      "sessions_many": "{{count}} sesiones",
+      "sessions_other": "{{count}} sesiones",
+      "noPrice": "sin precio",
+      "unpriced": "Sin precio para {{models}}. Sus tokens cuentan; su coste queda fuera.",
+      "none": "No se han enviado tokens en este periodo.",
+      "share": "Reparto de tokens",
+      "ringLabel_one": "modelo",
+      "ringLabel_many": "modelos",
+      "ringLabel_other": "modelos",
+      "rankDetail": "{{share}} % · {{tokens}}"
+    },
+    "tools": {
+      "title": "Herramientas",
+      "meta": "Llamadas, y el periodo anterior",
+      "server": "{{tool}} · {{server}} (MCP)",
+      "errors": "{{rate}} % fallidas",
+      "errorsUnknown": "Fallos no enviados",
+      "none": "No se han enviado llamadas a herramientas en este periodo."
+    },
+    "breakdown": {
+      "label": "Agrupar por",
+      "projects": "Proyectos",
+      "tasks": "Tareas",
+      "sessions": "Sesiones",
+      "unnamedProject": "Proyecto no encontrado",
+      "unnamedSession": "Sesión sin nombre",
+      "noTasks": "Ninguna sesión de este periodo pertenece a una tarea.",
+      "truncated": "Se muestran las {{count}} sesiones más atendidas. Los totales de arriba las cuentan todas."
+    },
+    "activity": {
+      "title": "Actividad",
+      "meta": "{{tokens}} tokens en los últimos 12 meses",
+      "longest": "Racha más larga",
+      "current": "Racha actual",
+      "activeDays": "Días con actividad",
+      "days_one": "{{count}} día",
+      "days_many": "{{count}} días",
+      "days_other": "{{count}} días",
+      "less": "Menos",
+      "more": "Más",
+      "gridLabel": "Tokens por día en los últimos 12 meses, de lunes a domingo por semana",
+      "dayLabel": "{{date}}: {{tokens}} tokens, {{time}} de atención",
+      "weeks_one": "{{count}} semana con actividad",
+      "weeks_many": "{{count}} semanas con actividad",
+      "weeks_other": "{{count}} semanas con actividad",
+      "weeksLabel": "Tokens por semana en los últimos 12 meses",
+      "weekLabel": "Semana del {{date}}: {{tokens}} tokens",
+      "loadFailed": "No se han podido cargar los últimos 12 meses."
+    },
+    "hours": {
+      "title": "Mensajes por hora",
+      "busiest": "hora con más actividad",
+      "none": "No hay mensajes en este periodo.",
+      "label": "Mensajes por hora del día; la de más actividad es {{hour}}"
+    },
+    "sessions": {
+      "loadFailed": "No se pudieron cargar las cifras de las sesiones.",
+      "periodNote": "El tiempo de los agentes sale de los estados que informan.",
+      "truncated": "Hubo más de {{count}} sesiones activas en este periodo. Estas cifras cuentan las {{count}} activas más recientes.",
+      "notMeasured": "Sin datos",
+      "empty": {
+        "title": "No hay sesiones en este periodo",
+        "description": "Aquí aparecen las sesiones que inicias tú y las que inician automatizaciones, revisiones y bots. Elige un periodo más largo para ver trabajo anterior."
+      },
+      "emptyProject": {
+        "title": "No hay sesiones de este proyecto en este periodo",
+        "description": "Quita el filtro de proyecto para ver todo el espacio de trabajo, o elige un periodo más largo."
+      },
+      "cards": {
+        "started": "Sesiones iniciadas",
+        "startedDetail_one": "{{count}} activa en el periodo",
+        "startedDetail_other": "{{count}} activas en el periodo",
+        "working": "Tiempo trabajando del agente",
+        "waited": "Esperando por ti",
+        "measuredDetail": "{{measured}} de {{count}} sesiones informaron su estado",
+        "notMeasuredDetail": "Ningún agente informó su estado",
+        "answer": "Mediana de respuesta",
+        "answerDetail_one": "p75 {{value}}, {{count}} respuesta",
+        "answerDetail_other": "p75 {{value}}, {{count}} respuestas",
+        "noAnswers": "Sin respuestas aún",
+        "noAnswersDetail": "Cuenta cuando un agente bloqueado vuelve a trabajar",
+        "failedStarts": "Inicios fallidos",
+        "restarts": "Reinicios",
+        "perTask": "Sesiones por tarea",
+        "perTaskDetail_one": "En {{count}} tarea",
+        "perTaskDetail_other": "En {{count}} tareas",
+        "perTaskNone": "Sin tarea",
+        "perTaskNoneDetail": "Ninguna sesión de aquí pertenece a una tarea",
+        "pulls": "Pull requests seguidas",
+        "pullsDetail": "Las ramas subidas aún no se informan",
+        "startedDetail_many": "{{count}} activas en el periodo",
+        "answerDetail_many": "p75 {{value}}, {{count}} respuestas",
+        "perTaskDetail_many": "En {{count}} tareas"
+      },
+      "time": {
+        "title": "Tiempo de los agentes",
+        "working": "Trabajando",
+        "blocked": "Esperando por ti",
+        "idle": "Inactivo"
+      },
+      "waiting": {
+        "title": "Esperando por ti",
+        "median": "Mediana",
+        "p75": "p75",
+        "slowest": "Más lento hacia las {{hour}}: mediana {{value}} en {{count}} respuestas",
+        "slowestNone": "Aún hay pocas respuestas para saber tu hora más lenta",
+        "note": "Desde que un agente se bloquea hasta que vuelve a trabajar. Tus propios prompts no se cuentan: el registro no los guarda.",
+        "none": "Sin respuesta"
+      },
+      "starts": {
+        "title": "Inicios",
+        "person": "Tú",
+        "automation": "Automatizaciones",
+        "review": "Revisiones",
+        "bot": "Bots",
+        "failed": "Fallidos",
+        "perDay": "Por día",
+        "perWeek": "Por semana",
+        "weekOf": "Semana del {{date}}",
+        "agentDetail": "{{started}} iniciadas, {{failed}} fallidas"
+      },
+      "places": {
+        "title": "Dónde se ejecutan",
+        "worktree": "Worktree",
+        "folder": "Carpeta",
+        "cloud": "Nube",
+        "hosts": "Hosts",
+        "unknownHost": "Host no encontrado",
+        "hostDetail_one": "{{count}} sesión, {{working}} trabajando",
+        "hostDetail_other": "{{count}} sesiones, {{working}} trabajando",
+        "note": "El tiempo en línea de los hosts aún no se mide.",
+        "hostDetail_many": "{{count}} sesiones, {{working}} trabajando"
+      },
+      "breakdown": {
+        "label": "Agrupar por",
+        "sessions": "Sesiones",
+        "tasks": "Tareas",
+        "projects": "Proyectos",
+        "noTasks": "Ninguna sesión de este periodo pertenece a una tarea.",
+        "unnamedSession": "Sesión sin nombre",
+        "unnamedProject": "Proyecto no encontrado"
+      }
+    },
+    "project": {
+      "label": "Proyecto",
+      "all": "Todos los proyectos",
+      "none": "Sin proyecto",
+      "loading": "Cargando proyectos…",
+      "picked": "Proyecto elegido",
+      "loadFailed": "No se pudieron cargar los proyectos",
+      "in": "En {{name}}",
+      "inNone": "Sin proyecto",
+      "emptyTitle": "Nada medido en este proyecto en este periodo",
+      "emptyDescription": "Aquí solo cuentan las sesiones de este proyecto. Elige Todos los proyectos o un periodo más largo para ver más.",
+      "noRepositoriesTitle": "Este proyecto no tiene repositorios",
+      "noRepositoriesDescription": "Las pull requests se cuentan por repositorio. Añade uno al proyecto para ver aquí sus pull requests.",
+      "openProject": "Abrir el proyecto",
+      "notWatchedTitle": "No sigues ninguno de los repositorios de este proyecto",
+      "notWatchedDescription_other": "Solo se leen los repositorios que sigues. Sigue uno de los {{count}} repositorios de este proyecto para ver aquí sus pull requests.",
+      "notWatchedDescription_many": "Solo se leen los repositorios que sigues. Sigue uno de los {{count}} repositorios de este proyecto para ver aquí sus pull requests.",
+      "notWatchedDescription_one": "Solo se leen los repositorios que sigues. Sigue el repositorio de este proyecto para ver aquí sus pull requests.",
+      "watchRepositories": "Elegir repositorios seguidos",
+      "notFoundTitle": "Proyecto no encontrado",
+      "notFoundDescription": "Puede que se haya archivado o eliminado, o que el enlace sea de otro espacio de trabajo.",
+      "showAll": "Ver todos los proyectos"
+    },
+    "work": {
+      "loadFailed": "No se pudieron cargar las estadísticas de trabajo. Recarga la página para intentarlo de nuevo.",
+      "period": "Del {{from}} al {{to}}",
+      "capped": "Más de {{count}} tareas se movieron en estos días. Las cifras cuentan las primeras {{count}}.",
+      "empty": {
+        "title": "Ninguna tarea se movió en estos días",
+        "description": "Aquí aparecen las tareas que creas, mueves, planificas y terminas en Plan. Elige un periodo más largo para ver trabajo anterior.",
+        "projectDescription": "Ninguna tarea de este proyecto se movió en estos días. Elige un periodo más largo o muestra todos los proyectos.",
+        "allProjects": "Mostrar todos los proyectos",
+        "openPlan": "Abrir Plan"
+      },
+      "tiles": {
+        "completed": "Completadas",
+        "created": "Creadas",
+        "cycleTime": "Tiempo de ciclo mediano",
+        "cycleP75": "p75 {{value}}, de la creación a hecha",
+        "cycleNone": "Ninguna tarea completada",
+        "reopened": "Reabiertas",
+        "blockedNow": "Bloqueadas ahora",
+        "onTime": "A tiempo",
+        "onTimeOf": "de {{count}} con fecha límite",
+        "onTimeNone": "Ninguna tarea completada tenía fecha límite",
+        "doneByAgents": "Hechas por agentes",
+        "doneByAgentsShare": "{{share}} % de las completadas",
+        "costPerCompleted": "Coste por tarea completada",
+        "costDetail": "A precios de API, sus sesiones en estos días",
+        "costReason": {
+          "none_completed": "Nada completado",
+          "not_measured": "Sin datos",
+          "no_price": "Sin precio"
+        },
+        "costReasonDetail": {
+          "none_completed": "No se completó ninguna tarea en estos días",
+          "not_measured": "Ninguna sesión de una tarea completada informó de tokens",
+          "no_price": "Ninguno de sus modelos tiene precio"
+        }
+      },
+      "throughput": {
+        "title": "Ritmo",
+        "perDay": "Por día",
+        "perWeek": "Por semana",
+        "created": "Creadas",
+        "byYou": "Completadas por ti",
+        "byAgents": "Completadas por agentes",
+        "weekOf": "Semana del {{date}}"
+      },
+      "stages": {
+        "title": "Dónde esperan las tareas",
+        "meta": "Tiempo mediano en cada columna, por la semana en que la tarea salió",
+        "todo": "Por hacer",
+        "doing": "En curso",
+        "review": "En revisión",
+        "none": "Ninguna tarea salió de una columna en estos días. Una tarea cuenta aquí cuando avanza."
+      },
+      "milestones": {
+        "title": "Hitos",
+        "meta": "Proyectado al ritmo de las últimas cuatro semanas",
+        "none": "Ningún hito abierto con tareas pendientes.",
+        "progress": "{{done}} de {{total}}",
+        "late": "Con retraso",
+        "projected": "Terminado el {{date}}",
+        "target": "objetivo {{date}}",
+        "noTarget": "sin objetivo",
+        "noPace": "Nada completado en las últimas cuatro semanas",
+        "truncated": "Se muestran los primeros {{count}}, primero los retrasados."
+      },
+      "todo": {
+        "title": "La lista de Por hacer",
+        "planned": "Planificadas para el día",
+        "done": "Hechas ese día",
+        "measuredFrom": "Medido desde el {{date}}",
+        "notMeasured": "Aún sin medir. Cuenta desde la primera vez que se pone una tarea en un día."
+      },
+      "table": {
+        "label": "Agrupar por",
+        "projects": "Proyectos",
+        "milestones": "Hitos",
+        "completed_one": "{{count}} completada",
+        "completed_other": "{{count}} completadas",
+        "detail": "Mediana {{cycle}} · {{reopened}} reabiertas · {{slipped}} retrasadas · {{attended}} de atención · {{cost}}",
+        "perCompleted": "{{cost}} por tarea",
+        "noCost": "sin coste registrado",
+        "noCycle": "ninguna completada",
+        "unnamedProject": "Proyecto no encontrado",
+        "deletedMilestone": "Hito eliminado",
+        "noProjects": "Ningún proyecto se movió en estos días.",
+        "noMilestones": "Ningún hito se movió en estos días.",
+        "completed_many": "{{count}} completadas"
+      }
+    },
+    "bots": {
+      "loadFailed": "No se pudieron cargar las cifras de los bots.",
+      "periodNote": "Contado desde el registro de los bots, que vaciar un chat no borra.",
+      "noBots": {
+        "title": "Aún no hay bots",
+        "description": "Un bot trabaja para ti por su cuenta: responde en Telegram, WhatsApp o Slack, ejecuta rutinas mientras no estás y mantiene sus objetivos en marcha. Lo que hace, lo que cuesta y cuántas veces te necesita aparece aquí.",
+        "create": "Nuevo bot",
+        "creating": "Creando…",
+        "createFailed": "No se pudo crear el bot. Inténtalo de nuevo."
+      },
+      "empty": {
+        "title": "Nada de tus bots en este periodo",
+        "description": "No terminó ningún turno, no se pidió ninguna tarjeta y no se ejecutó ninguna automatización. Elige un periodo más largo para ver trabajo anterior."
+      },
+      "cards": {
+        "turns": "Turnos",
+        "turnsDetail": "{{cancelled}} cancelados, {{failed}} fallidos",
+        "endedWell": "Terminaron bien",
+        "endedWellDetail_one": "Completados, de {{count}} turno terminado",
+        "endedWellDetail_other": "Completados, de {{count}} turnos terminados",
+        "endedWellDetail_many": "Completados, de {{count}} turnos terminados",
+        "endedWellNone": "Ningún turno terminó",
+        "cost": "Coste a precios de API",
+        "costDetail": "{{tokens}} tokens",
+        "costUnpricedDetail": "{{tokens}} tokens, {{unpriced}} sin precio",
+        "noPrice": "Sin precio",
+        "approvals": "Aprobaciones pedidas",
+        "approvalsDetail": "{{approved}} aprobadas, {{questions}} preguntas y formularios",
+        "decide": "Mediana para decidir",
+        "decideDetail_one": "p75 {{value}}, {{count}} tarjeta decidida",
+        "decideDetail_other": "p75 {{value}}, {{count}} tarjetas decididas",
+        "decideDetail_many": "p75 {{value}}, {{count}} tarjetas decididas",
+        "decideNone": "Nada decidido",
+        "decideNoneDetail": "Cuenta cuando respondes una tarjeta",
+        "goals": "Objetivos cumplidos",
+        "goalsDetail_one": "De {{count}} objetivo terminado",
+        "goalsDetail_other": "De {{count}} objetivos terminados",
+        "goalsDetail_many": "De {{count}} objetivos terminados",
+        "goalsNone": "Ningún objetivo terminó",
+        "runs": "Ejecuciones de automatizaciones",
+        "runsDetail": "{{skipped}} omitidas, {{failed}} fallidas",
+        "artifacts": "Artefactos creados",
+        "artifactsDetail": "Los que se conservan; los borrados no cuentan"
+      },
+      "woke": {
+        "title": "Por qué despertaron",
+        "note": "Todo salvo tus mensajes, decisiones y canales se ejecutó sin que lo pidieras en ese momento.",
+        "origins": {
+          "message": "Tu mensaje",
+          "approval": "Tu decisión",
+          "question": "Tu respuesta",
+          "routine": "Rutina",
+          "subscription": "Suscripción",
+          "goal": "Objetivo",
+          "loop": "Bucle",
+          "telegram": "Telegram",
+          "whatsapp": "WhatsApp",
+          "slack": "Slack",
+          "github": "GitHub",
+          "check_back": "Revisión pendiente"
+        },
+        "none": "Ningún turno de bot terminó en este periodo."
+      },
+      "endings": {
+        "title": "Cómo terminan los turnos",
+        "completed": "Completados",
+        "cancelled": "Cancelados",
+        "failedAs": "Fallidos: {{reason}}",
+        "turns_one": "{{count}} turno",
+        "turns_other": "{{count}} turnos",
+        "turns_many": "{{count}} turnos",
+        "reasons": {
+          "rate_limit": "límite de frecuencia",
+          "usage_limit": "límite de uso",
+          "credential": "credencial",
+          "refused": "rechazado",
+          "unavailable": "proveedor no disponible",
+          "context": "contexto lleno",
+          "time_limit": "límite de tiempo",
+          "step_limit": "límite de pasos",
+          "stalled": "detenido",
+          "loop": "bucle",
+          "interrupted": "interrumpido",
+          "storage": "no se pudo guardar",
+          "other": "otro"
+        },
+        "fixes": {
+          "rate_limit": "El proveedor pidió esperar. Se pasa; envíalo de nuevo más tarde.",
+          "usage_limit": "La cuenta se quedó sin cuota o crédito. Recárgala o espera a que el plan se renueve.",
+          "credential": "Se rechazó la clave o el inicio de sesión. Vuelve a conectar la cuenta en los ajustes del bot.",
+          "refused": "El proveedor rechazó la petición. Reformúlala o elige otro modelo.",
+          "unavailable": "El proveedor estaba caído o saturado. Se pasa; envíalo de nuevo.",
+          "context": "La conversación superó la ventana del modelo. Vacía el chat o envía menos de una vez.",
+          "time_limit": "El turno superó su tiempo. Los turnos antiguos tenían un límite; los nuevos no.",
+          "step_limit": "El turno superó sus idas y vueltas con el modelo. Los turnos antiguos tenían un límite; los nuevos no.",
+          "stalled": "El modelo dejó de responder sin ninguna herramienta en marcha. Suele pasarse; envíalo de nuevo.",
+          "loop": "El bot repetía llamadas que no cambiaban nada. Acota lo que pediste.",
+          "interrupted": "El proceso que lo ejecutaba se detuvo. Envíalo de nuevo.",
+          "storage": "No pudimos guardar lo que hizo el turno. Envíalo de nuevo.",
+          "other": "Sin causa conocida. La línea del turno en el chat da más detalle."
+        },
+        "none": "Ningún turno de bot terminó en este periodo."
+      },
+      "waiting": {
+        "title": "Esperando por ti",
+        "meta": "Mediana {{median}}, p75 {{p75}}",
+        "asked_one": "{{count}} pedida",
+        "asked_other": "{{count}} pedidas",
+        "asked_many": "{{count}} pedidas",
+        "detail": "{{approved}} aprobadas · mediana {{median}}, p75 {{p75}}",
+        "answeredDetail": "{{decided}} respondidas · mediana {{median}}, p75 {{p75}}",
+        "detailUndecided": "{{approved}} aprobadas · ninguna decidida por ti",
+        "answeredUndecided": "{{decided}} respondidas · ninguna decidida por ti",
+        "notDecided": "sin decidir",
+        "unnamedBot": "Bot no encontrado",
+        "candidate": "Aprobada siempre: candidata a automática.",
+        "permissions": "Abrir sus permisos",
+        "none": "Ningún bot te preguntó nada en este periodo."
+      },
+      "runs": {
+        "title": "Automatizaciones",
+        "dispatched": "Lanzadas",
+        "skipped": "Omitidas",
+        "failed": "Fallidas",
+        "note": "Las ejecuciones de todas las automatizaciones: las que despiertan a un bot y las que inician una sesión. Las de sesión también aparecen en Sesiones.",
+        "detail": "{{dispatched}} lanzadas, {{skipped}} omitidas, {{failed}} fallidas",
+        "botTarget": "Despierta a un bot",
+        "sessionTarget": "Inicia una sesión",
+        "deleted": "Borrada",
+        "none": "Ninguna automatización se ejecutó en este periodo.",
+        "skips": {
+          "paused": "en pausa",
+          "deleted": "borrada",
+          "own_event": "evento propio",
+          "own_session_event": "evento de su propia sesión",
+          "automation_rate_limited": "su límite por hora",
+          "workspace_rate_limited": "el límite por hora del espacio",
+          "overlapping": "otra ejecución en marcha",
+          "missed": "franja perdida",
+          "not_launchable": "no pudo iniciarse",
+          "agent_unavailable": "agente no instalado en el host",
+          "unattended": "dueño ausente",
+          "idle": "nada nuevo",
+          "slack_access": "sin acceso a Slack",
+          "expired": "demasiado tarde"
+        },
+        "skipCount": "{{reason}} {{count}}"
+      },
+      "breakdown": {
+        "title": "Por bot",
+        "turns_one": "{{count}} turno",
+        "turns_other": "{{count}} turnos",
+        "turns_many": "{{count}} turnos",
+        "detail": "{{endedWell}} terminaron bien · {{tokens}} tokens · {{cost}} · {{tools}} llamadas a herramientas · {{asked}} pedidas · mediana por turno {{median}}, p75 {{p75}}",
+        "noEnded": "ninguno terminó",
+        "noCost": "sin precio",
+        "noTime": "sin medir",
+        "unnamedBot": "Bot no encontrado",
+        "none": "Ningún bot gastó nada en este periodo."
+      },
+      "weekOf": "Semana del {{date}}"
+    },
+    "ai": {
+      "pages": {
+        "overview": "Resumen",
+        "models": "Modelos",
+        "tools": "Herramientas",
+        "limits": "Límites"
+      },
+      "source": {
+        "sessions": "Sesiones",
+        "bots": "Bots"
+      },
+      "split": "Sesiones {{sessions}} · Bots {{bots}}",
+      "botsLeftOut": "Los bots no tienen proyecto: quedan fuera.",
+      "leftOut": "Fuera",
+      "percent": "{{value}} %",
+      "botTool": "{{tool}} · bot",
+      "botMessages_one": "Bots: {{formatted}} mensaje en sus chats",
+      "botMessages_other": "Bots: {{formatted}} mensajes en sus chats",
+      "botMessages_many": "Bots: {{formatted}} mensajes en sus chats",
+      "bySource": {
+        "title": "Coste por origen"
+      },
+      "efficiency": {
+        "title": "Eficiencia",
+        "cacheHit": "Aciertos de caché",
+        "cacheHitDetail": "Lecturas de caché como parte de la entrada",
+        "perMessage": "Tokens por mensaje",
+        "perMessageDetail": "Entrada, caché y salida por respuesta del modelo en sesiones",
+        "botMessages": "Mensajes de bots",
+        "botMessagesDetail": "Mensajes en los chats de los bots. No son respuestas del modelo, así que se cuentan aparte.",
+        "notMeasured": "Sin medir"
+      },
+      "models": {
+        "loadFailed": "No se pudieron cargar las cifras de los modelos. Recarga la página para intentarlo de nuevo.",
+        "emptyTitle": "Ningún modelo informó de tokens en este periodo",
+        "emptyDescription": "Claude Code, Codex y los bots informan de sus tokens mientras trabajan. Elige un periodo más largo para ver más.",
+        "used": "Modelos usados",
+        "top": "Más tokens",
+        "topDetail": "{{share}} % de los tokens",
+        "tokensTitle": "Tokens por modelo y día",
+        "costTitle": "Coste por modelo y día",
+        "costMeta": "A precios de la API",
+        "cacheTitle": "Aciertos de caché por día",
+        "cacheMeta": "Los tres modelos con más uso",
+        "tableTitle": "Todos los modelos",
+        "tableMeta": "Primero los de más tokens",
+        "bots_one": "{{count}} bot",
+        "bots_other": "{{count}} bots",
+        "bots_many": "{{count}} bots",
+        "cacheHitRow": "{{value}} % de aciertos de caché"
+      },
+      "tools": {
+        "loadFailed": "No se pudieron cargar las cifras de las herramientas. Recarga la página para intentarlo de nuevo.",
+        "emptyTitle": "Ninguna llamada a herramientas en este periodo",
+        "emptyDescription": "Las llamadas cuentan a medida que los agentes y los bots las hacen. Elige un periodo más largo para ver más.",
+        "failed": "Fallidas",
+        "failedRate": "{{rate}} % de las llamadas",
+        "failedRateReported": "{{rate}} % de las {{calls}} llamadas con datos",
+        "used": "Herramientas usadas",
+        "newTools": "Nuevas en este periodo",
+        "against": "Frente a {{from}} a {{to}}",
+        "callsTitle": "Llamadas por día",
+        "callsTitleWeekly": "Llamadas por semana",
+        "serversTitle": "Servidores MCP",
+        "serversMeta": "Herramientas MCP de los agentes. Las de un bot son suyas.",
+        "serversNone": "No se llamó a ninguna herramienta MCP en este periodo.",
+        "serverTools_one": "{{count}} herramienta",
+        "serverTools_other": "{{count}} herramientas",
+        "serverTools_many": "{{count}} herramientas",
+        "serverCalls": "{{calls}} llamadas · {{share}} %",
+        "grewTitle": "Crecieron o aparecieron",
+        "grewMeta": "Frente al periodo anterior",
+        "grewNone": "Ninguna herramienta se llamó más que en el periodo anterior.",
+        "appeared": "Nueva: sin llamadas en el periodo anterior",
+        "grewFrom": "De {{from}} a {{to}} llamadas",
+        "failuresTitle": "Tasa de fallos por herramienta",
+        "failuresMeta_one": "Herramientas con {{count}} llamada o más y fallos informados",
+        "failuresMeta_other": "Herramientas con {{count}} llamadas o más y fallos informados",
+        "failuresMeta_many": "Herramientas con {{count}} llamadas o más y fallos informados",
+        "failuresNone": "Ninguna herramienta con suficientes llamadas informó de un fallo en este periodo.",
+        "failedOf": "Fallaron {{errors}} de {{calls}} llamadas",
+        "tableTitle": "Todas las herramientas",
+        "failedUnknown": "Sin datos",
+        "failedUnknownDetail": "Los agentes no dijeron qué llamadas fallaron",
+        "weekOf": "Semana del {{date}}"
+      },
+      "limits": {
+        "loadFailed": "No se pudieron cargar los límites del plan. Recarga la página para intentarlo de nuevo.",
+        "sessionsOnly": "Leído de los agentes de las sesiones. Las lecturas del plan de un bot no se guardan, así que los bots no están en estas cifras.",
+        "noProject": "Los límites de un plan son de una cuenta, no de un proyecto, así que esta página muestra todas las cuentas.",
+        "emptyTitle": "Ningún límite del plan informado en este periodo",
+        "emptyDescription": "Claude Code y Codex informan de las ventanas de su plan mientras una sesión está en marcha. Los agentes que no las informan dejan esta página vacía.",
+        "weekUsed": "Límite semanal usado",
+        "pace": "Ritmo de esta semana",
+        "runsOut": "Se agota",
+        "windowsFull": "Semanas al 100 %",
+        "asOf": "A fecha de {{date}}",
+        "perDay": "{{points}} / día",
+        "paceDetail": "{{points}} puntos al día, {{value}} % al reiniciarse el {{date}}",
+        "doesNotRunOut": "No se agota a este ritmo",
+        "notThisWeek": "No esta semana",
+        "runsOutDetail": "Al ritmo de esta semana",
+        "ranOut": "Llegó al 100 %",
+        "ranOutAt": "El {{date}}",
+        "fullOf": "{{full}} de {{windows}}",
+        "fiveHourFull": "Ventanas de 5 horas al 100 %: {{full}} de {{windows}}",
+        "gap": {
+          "noReading": "Ningún agente informó de la ventana semanal",
+          "noReset": "El agente no da la hora de reinicio",
+          "windowEnded": "La semana se reinició después de la última lectura",
+          "tooEarly": "La semana empezó menos de una hora antes de la última lectura",
+          "stale": "No hay lecturas desde que el ritmo de la semana pasó su fecha de agotamiento"
+        },
+        "weeklyTitle": "Ventana semanal",
+        "fiveHourTitle": "Ventana de 5 horas",
+        "curveMeta": "Porcentaje usado; cada caída a 0 es un reinicio",
+        "windowNone": "Ninguna cuenta informó de esta ventana en este periodo.",
+        "account": "{{agent}} en {{host}}",
+        "removedHost": "un host eliminado",
+        "resetsNone": "Sin reinicios en este periodo",
+        "resetsAt_one": "Se reinició el {{dates}}",
+        "resetsAt_other": "Se reinició {{count}} veces: {{dates}}",
+        "resetsAt_many": "Se reinició {{count}} veces: {{dates}}",
+        "resets_one": "Se reinició una vez",
+        "resets_other": "Se reinició {{count}} veces",
+        "resets_many": "Se reinició {{count}} veces",
+        "fullOfWindows_one": "{{full}} de {{count}} ventana llegó al 100 %",
+        "fullOfWindows_other": "{{full}} de {{count}} ventanas llegaron al 100 %",
+        "fullOfWindows_many": "{{full}} de {{count}} ventanas llegaron al 100 %",
+        "measuredFrom": "Medido desde el {{date}}"
+      }
+    },
+    "kpi": {
+      "total": "en total"
+    },
+    "pager": {
+      "range": "{{from}}–{{to}} de {{total}}",
+      "previous": "Página anterior",
+      "next": "Página siguiente"
+    },
+    "table": {
+      "session": "Sesión",
+      "task": "Tarea",
+      "project": "Proyecto",
+      "sessions": "Sesiones",
+      "waited": "Esperando",
+      "working": "Trabajando",
+      "open": "Abierta",
+      "yours": "Tuyo",
+      "cost": "Coste",
+      "restarts": "Reinicios",
+      "pulls": "PRs",
+      "attended": "Atendido",
+      "tokens": "Tokens",
+      "weekly": "Pts semana",
+      "toolCalls": "Llamadas",
+      "tool": "Herramienta",
+      "calls": "Llamadas",
+      "before": "Antes",
+      "failed": "Fallidas",
+      "none": "—"
     }
   },
   "settings": {
@@ -4415,6 +5480,19 @@
       "failed": "No se han podido cargar los dispositivos.",
       "revokeFailed": "No se ha podido cerrar la sesión en ese dispositivo."
     },
+    "timeTracking": {
+      "heading": "Registro de tiempo",
+      "idle": "Dejar de contar tras",
+      "idleHint": "Cuánto tiempo puedes pasar sin escribir, hacer clic ni desplazarte antes de que tu tiempo en una sesión deje de contar como atendido. El tiempo abierto cuenta siempre que la pestaña esté delante.",
+      "seconds_one": "{{count}} s",
+      "seconds_other": "{{count}} s",
+      "seconds_many": "{{count}} s",
+      "minutes_one": "{{count}} min",
+      "minutes_other": "{{count}} min",
+      "minutes_many": "{{count}} min",
+      "loadFailed": "No hemos podido cargar tu ajuste de registro de tiempo.",
+      "saveFailed": "No hemos podido guardar el tiempo de inactividad. Sigue como estaba."
+    },
     "account": {
       "heading": "Cuenta",
       "delete": "Eliminar cuenta",
@@ -4422,7 +5500,6 @@
     },
     "memory": {
       "title": "Memoria",
-      "description": "Lo que tus bots saben de ti. Todos los bots que crees lo leen, en cada chat.",
       "aboutTitle": "Sobre ti",
       "aboutHint": "Con tus palabras: quién eres, cómo trabajas, qué deben tener siempre presente tus bots. Tus bots lo leen y nunca lo cambian.",
       "aboutLabel": "Sobre ti",
@@ -4453,27 +5530,41 @@
     },
     "hosts": {
       "title": "Hosts",
-      "description": "Servidores donde se ejecutan tus sesiones. Nada del host queda expuesto a internet.",
       "add": "Añadir host",
       "empty": "Todavía no hay hosts",
       "emptyHint": "Los equipos que conectes aparecen aquí con sus sesiones en curso. Las sesiones no pueden empezar hasta que uno esté en línea.",
       "failed": "No se pudieron cargar los hosts."
     },
     "repositories": {
-      "title": "Repositorios observados",
-      "description": "Las pull requests abiertas de estos repositorios aparecen en la pestaña Observando de la cola de PR, aunque nadie haya pedido tu revisión."
+      "title": "Repositorios observados"
     },
     "modelProviders": {
       "title": "Proveedores de modelos",
-      "description": "Las claves con las que funcionan tus bots y la voz. Cada bot usa la clave de su proveedor; Groq y ElevenLabs sirven solo para la voz. Una clave se guarda cifrada y no se vuelve a mostrar. Los bots nuevos empiezan con el proveedor predeterminado.",
       "tabs": {
         "label": "Vistas de proveedores de modelos",
         "providers": "Proveedores",
-        "voice": "Voz"
+        "voice": "Voz",
+        "utility": "Títulos y resúmenes"
       },
       "unavailable": "Este servidor aún no está preparado para guardar claves de proveedores (BOTS_PROVIDER_KEY), así que los bots no pueden responder.",
       "loadFailed": "No se pudieron cargar los proveedores de modelos.",
       "keyEnding": "Clave que termina en {{hint}}",
+      "keyEndingSpent": "Clave que termina en {{hint}} · sin saldo",
+      "keys_one": "{{count}} clave",
+      "keys_other": "{{count}} claves",
+      "keys_many": "{{count}} claves",
+      "keysSpent_one": "{{count}} clave · {{spent}} sin saldo",
+      "keysSpent_other": "{{count}} claves · {{spent}} sin saldo",
+      "keysSpent_many": "{{count}} claves · {{spent}} sin saldo",
+      "keyNumber": "Clave {{number}}",
+      "keyFirst": "En uso.",
+      "keyNext": "Se usa cuando las claves de arriba se quedan sin saldo.",
+      "keySpentNote": "Sin saldo. Se vuelve a probar cuando todas lo estén.",
+      "showKeys": "Mostrar las claves de {{provider}}",
+      "hideKeys": "Ocultar las claves de {{provider}}",
+      "addKeyLabel": "Añadir otra clave de {{provider}}",
+      "removeKeyLabel": "Quitar la clave de {{provider}} que termina en {{hint}}",
+      "replaceKeyLabel": "Reemplazar la clave de {{provider}} que termina en {{hint}}",
       "noKey": "Sin clave",
       "add": "Añadir clave",
       "replace": "Reemplazar",
@@ -4494,16 +5585,23 @@
         "openai": "Modelos GPT, a través de la API de OpenAI.",
         "chatgpt": "Modelos GPT, con tu suscripción de ChatGPT en lugar de una clave de API.",
         "xai": "Modelos Grok, a través de la API de xAI.",
+        "gemini": "Modelos Gemini, a través de la API de Gemini, con una clave de Google AI Studio; los créditos de API mensuales de un plan Google AI Pro o Ultra la pagan.",
         "groq": "Transcripción con Whisper, rápida, a través de la API de Groq.",
-        "elevenlabs": "Transcripción y voces naturales, a través de la API de ElevenLabs."
+        "elevenlabs": "Transcripción y voces naturales, a través de la API de ElevenLabs.",
+        "google_places": "Comercios locales, sus sucursales y horarios, para los bots, a través de la API de Places de Google en tu propio proyecto de Google Cloud; Oppenheimer no hace más llamadas de las que Google da gratis cada mes."
       },
+      "placesUsageFailed": "No se pudo cargar el uso de Google Places de este mes.",
+      "placesUsage": "Este mes: {{searches}} de {{searchesFree}} búsquedas gratuitas, {{hours}} de {{hoursFree}} consultas de horarios gratuitas. Oppenheimer se detiene en las llamadas gratuitas de Google; cualquier otro uso de esta clave o de su cuenta de facturación también cuenta. Vuelven el {{resetsOn}}.",
       "dialog": {
         "title": "Clave de {{provider}}",
         "description": "Pega la clave de la API. Sustituye a la guardada y los bots de {{provider}} la usan desde su siguiente mensaje.",
         "label": "Clave de la API",
         "save": "Guardar clave",
         "saving": "Guardando…",
-        "failed": "No se pudo guardar la clave."
+        "failed": "No se pudo guardar la clave.",
+        "addTitle": "Otra clave de {{provider}}",
+        "addDescription": "Pega otra clave de API. Los bots de {{provider}} pasan a ella cuando las claves anteriores se quedan sin saldo.",
+        "replaceDescription": "Pega la clave de API que reemplaza la que termina en {{hint}}. Los bots de {{provider}} la usan desde su próximo mensaje."
       },
       "signedIn": "Sesión iniciada · {{hint}}",
       "notConnected": "Sin conectar",
@@ -4564,11 +5662,22 @@
           "save": "Usar esta voz",
           "saving": "Guardando…"
         }
+      },
+      "utility": {
+        "description": "El modelo que pone nombre a tus sesiones a partir de sus primeros mensajes y escribe el resumen de cada pull request en la revisión. Automático usa el modelo de este servidor. Uno de tus propios proveedores funciona con tu clave, así que tus mensajes y tu código solo van a ese proveedor. Desactivado no envía nada: las sesiones se nombran con las palabras de su mensaje y un pull request muestra su descripción.",
+        "title": "Títulos y resúmenes",
+        "meta": "Pone nombre a una sesión a partir de lo que escribiste y resume un pull request a partir de su título, su descripción y sus cambios.",
+        "providerLabel": "Proveedor de títulos y resúmenes",
+        "modelLabel": "Modelo de títulos y resúmenes",
+        "automatic": "Automático: el modelo de este servidor",
+        "automaticNone": "Automático: este servidor no tiene",
+        "off": "Desactivado: no enviar nada",
+        "saveFailed": "No se pudo guardar con qué se hacen los títulos y resúmenes.",
+        "loadFailed": "No se pudo cargar con qué se hacen los títulos y resúmenes."
       }
     },
     "cloudAgents": {
       "title": "Agentes en la nube",
-      "description": "Ejecuta una sesión en la nube de un proveedor, con tu propia clave: elígela en Nube, donde se ejecuta una sesión nueva. Se cobra en tu plan con el proveedor.",
       "unavailable": "Este servidor no puede guardar claves de agentes en la nube. Pide a quien lo administra que configure CLOUD_AGENTS_KEY.",
       "loadFailed": "No se pudieron cargar tus proveedores de agentes en la nube.",
       "providers": {
@@ -4593,7 +5702,6 @@
     },
     "mail": {
       "title": "Correo",
-      "description": "Conecta tus propias cuentas de Gmail para que tus bots puedan buscar y leer tu correo, escribir borradores, y enviar o programar correo cuando lo apruebes. Solo las usan tus bots, y solo para ti.",
       "unavailable": "Este servidor no puede conectar Gmail. Pide a quien lo administra que configure el cliente de Google y MAIL_TOKEN_KEY.",
       "loadFailed": "No se pudieron cargar tus cuentas de Gmail.",
       "emptyTitle": "Ninguna cuenta de Gmail conectada",
@@ -4635,7 +5743,6 @@
     },
     "whatsapp": {
       "title": "WhatsApp",
-      "description": "Vincula un número tuyo como dispositivo vinculado de WhatsApp en uno de tus hosts, como se vincula WhatsApp Web. Tus bots podrán leer sus chats y enviar mensajes en tu nombre, preguntándote antes. Las claves del dispositivo se quedan en tu host.",
       "risk": "Usa un número de repuesto. WhatsApp no permite clientes no oficiales y puede bloquear un número que los use.",
       "loadFailed": "No se pudieron cargar tus números de WhatsApp.",
       "emptyTitle": "Ningún número de WhatsApp vinculado",
@@ -4693,6 +5800,9 @@
         "failed": "No se ha guardado. Inténtalo de nuevo."
       },
       "owner": {
+        "moved": "WhatsApp dice que {{number}} pasó a un teléfono nuevo. Hasta que confirmes que sigues siendo tú, sus mensajes no se responden y no se le envía nada.",
+        "itsMe": "Soy yo",
+        "trustFailed": "No se pudo confirmar que eres tú. Inténtalo de nuevo.",
         "title": "Tu número",
         "none": "Solo se responde a tu propio número. Este número le envía un código, y tú lo introduces aquí.",
         "codeSent": "Hemos enviado un código a {{number}} desde este número. Introdúcelo aquí. Vale hasta las {{time}}.",
@@ -4719,7 +5829,6 @@
         "manage": "Gestionar chats",
         "manageLabel": "Gestionar los chats de {{label}}",
         "pageTitle": "Número de WhatsApp",
-        "pageDescription": "Quién responde en este número: su bot por defecto, y cada grupo y persona que conoce.",
         "goneTitle": "Este número ya no está vinculado.",
         "back": "Volver a WhatsApp",
         "ownerFirst": "Confirma primero tu propio número. Después podrás elegir quién responde a cada grupo y persona aquí.",
@@ -4745,6 +5854,10 @@
         "group": "Grupo",
         "person": "Persona",
         "you": "Tú",
+        "health": {
+          "unanswered": "Sin respuesta",
+          "stopped": "Pidió que paremos"
+        },
         "noMessages": "Aún sin mensajes",
         "justNow": "Ahora mismo",
         "answerLabel": "Quién responde a {{chat}}",
@@ -4771,7 +5884,6 @@
     },
     "telegram": {
       "title": "Telegram",
-      "description": "Conecta un bot de Telegram que hayas creado con @BotFather, gestionado por el runner de uno de tus hosts. Tus bots podrán leer los chats que la gente tenga con él y responderlos, preguntándote antes. El token del bot se queda en tu host.",
       "privacy": "En los grupos, Telegram solo muestra a un bot los comandos, las menciones y las respuestas a él. Para que tus bots lean grupos enteros, envía /setprivacy a @BotFather y desactiva el modo privacidad de ese bot.",
       "loadFailed": "No se han podido cargar tus bots de Telegram.",
       "emptyTitle": "Ningún bot de Telegram conectado",
@@ -4846,9 +5958,17 @@
     },
     "agents": {
       "title": "Agentes",
+      "tabs": {
+        "label": "Vistas de agentes",
+        "new-session": "Nueva sesión",
+        "claude-code": "Claude Code"
+      },
       "hint": "Qué agentes ofrece Nueva sesión en este dispositivo. Una sesión que ya usa uno que ocultes lo conserva.",
       "show": "Mostrar {{agent}} en Nueva sesión",
-      "lastShown": "Nueva sesión necesita al menos un agente que ofrecer."
+      "lastShown": "Nueva sesión necesita al menos un agente que ofrecer.",
+      "remoteControl": "Mostrar las sesiones en la app de Claude",
+      "remoteControlHint": "Tus hosts inician las sesiones de Claude Code con Remote Control, así que también se abren en la app de Claude y en claude.ai/code. Una sesión lo toma en su próximo inicio o reinicio. Necesita Claude Code con sesión iniciada en claude.ai en el host.",
+      "remoteControlFailed": "No se ha podido cambiar Mostrar las sesiones en la app de Claude."
     },
     "about": {
       "title": "Acerca de",
@@ -4889,7 +6009,10 @@
     "employees": "Empleados",
     "account": "Cuenta",
     "pullRequestsShort": "PRs",
-    "inbox": "Bandeja"
+    "inbox": "Bandeja",
+    "employeesShort": "Bots",
+    "automationsShort": "Autos",
+    "analytics": "Analíticas"
   },
   "language": {
     "label": "Idioma",
@@ -4951,7 +6074,7 @@
         "unstarted": "Este enlace de GitHub no se inició aquí. Vuelve a conectar GitHub.",
         "connectedAll": "Todos los repositorios de la cuenta",
         "connectedPending": "Conectado",
-        "requested": "Solicitud enviada. Un propietario de la organización tiene que aprobar la instalación en GitHub. Cuando lo haga, elige Conectar GitHub de nuevo y selecciona la organización para añadir sus repositorios aquí."
+        "requested": "Solicitud enviada. Un propietario de la organización tiene que aprobar la instalación en GitHub y después conectarla aquí: solo un propietario de la organización puede conectar su instalación."
       },
       "host": {
         "title": "Añade tu primer host",
@@ -5046,10 +6169,10 @@
       },
       "extension": {
         "title": "4. La extensión de Chrome",
-        "intro": "La extensión de Oppenheimer para Chrome lista tus sesiones de Claude Code en la nube y te dice cuáles te necesitan. Es su único propósito.",
-        "reads": "Lee tu lista de sesiones de claude.ai con la sesión que ya tienes iniciada en el navegador. Para encontrar esa lista, observa cómo la carga la propia página de claude.ai y anota la dirección a la que se pidió y las cabeceras anthropic-* y x-organization-* de la petición, que indican la organización y la versión de la aplicación. También lee una cookie, lastActiveOrg, que indica de quién son las sesiones que pide. Nunca lee, guarda ni envía tu inicio de sesión de claude.ai, ninguna otra cookie ni ningún token de claude.ai.",
-        "stores": "Guarda, en el almacenamiento de Chrome de tu ordenador: esa lista (el id, el título, el estado, el repositorio y la última actividad de cada sesión y, cuando claude.ai la da, su breve nota de estado, como por qué se detuvo); la dirección y las cabeceras que anotó; y el último error que encontró. Si la conectas a Oppenheimer, guarda también la dirección que escribiste y el token que creaste para ella.",
-        "sends": "Nada sale de tu ordenador salvo que la conectes a un espacio de trabajo de Oppenheimer. Desde entonces, tras cada comprobación envía a ese espacio el id y el estado de cada sesión que sigue; el espacio conserva las que inició y descarta el resto. Nada se vende, se usa para publicidad ni se comparte con nadie más.",
+        "intro": "La extensión de Oppenheimer para Chrome lista tus sesiones de Claude Code en la nube, te dice cuáles te necesitan y, cuando la conectas a Oppenheimer, lleva la conversación de cada sesión a tu consola de Oppenheimer y tus respuestas desde ella de vuelta a la sesión. Es su único propósito.",
+        "reads": "Lee tu lista de sesiones, y la conversación de cada sesión que está en marcha o tuvo actividad en el último día, de claude.ai con la sesión que ya tienes iniciada en el navegador. Para encontrarlas, observa cómo las carga la propia página de claude.ai y anota la dirección a la que se pidieron y las cabeceras anthropic-* y x-organization-* de la petición, que indican la organización y la versión de la aplicación. También lee una cookie, lastActiveOrg, que indica de quién son las sesiones que pide. Nunca lee, guarda ni envía tu inicio de sesión de claude.ai, ninguna otra cookie ni ningún token de claude.ai.",
+        "stores": "Guarda, en el almacenamiento de Chrome de tu ordenador: esa lista (el id, el título, el estado, el repositorio y la última actividad de cada sesión y, cuando claude.ai la da, su breve nota de estado, como por qué se detuvo); cuántos mensajes de cada sesión ha enviado ya; las direcciones y las cabeceras que anotó; y el último error que encontró. No guarda las conversaciones. Si la conectas a Oppenheimer, guarda también la dirección que escribiste y el token que creaste para ella.",
+        "sends": "Nada sale de tu ordenador salvo que la conectes a un espacio de trabajo de Oppenheimer. Desde entonces, envía a ese espacio el id y el estado de cada sesión que sigue y la conversación de cada sesión que lee (cada mensaje, tuyo y del agente, y lo que hicieron sus herramientas); el espacio las guarda como el chat de esa sesión y añade las que no inició. Cuando respondes a una sesión en Oppenheimer, publica tu respuesta en esa sesión de claude.ai como tu mensaje. Nada se vende, se usa para publicidad ni se comparte con nadie más.",
         "removal": "Desconéctala desde la ventana emergente para borrar la dirección y el token, o elimina la extensión para borrar todo lo que guardó."
       },
       "eyebrow": "Legal",
@@ -5058,7 +6181,7 @@
         "separateConsent": "El inicio de sesión con Google no da acceso a Gmail, Drive ni a ningún otro servicio de Google. Si tu organización activa más adelante una integración compatible con Google, pedimos los permisos correspondientes mediante una pantalla de consentimiento separada y usamos esos datos solo para ofrecer la integración que elegiste.",
         "title": "3. Acceso con Google y datos de usuario de Google"
       },
-      "lastUpdated": "Última actualización: 24 de noviembre de 2026.",
+      "lastUpdated": "Última actualización: 27 de noviembre de 2026.",
       "purposes": {
         "body": "Tratamos datos para prestar y administrar el servicio, autenticar usuarios, facilitar la colaboración, mantener la seguridad, responder solicitudes y cumplir la ley. Según el contexto, la base jurídica es la ejecución de un contrato, nuestro interés legítimo en operar y proteger el servicio, el consentimiento cuando sea necesario o el cumplimiento de una obligación legal.",
         "title": "5. Finalidades y bases jurídicas"
@@ -5159,7 +6282,11 @@
     "sessionMoved": "«{{name}}» se ha movido a {{project}}.",
     "sessionHidden": "«{{name}}» ocultada. Muestra las sesiones ocultas desde el menú de filtros.",
     "sessionShown": "«{{name}}» visible de nuevo.",
+    "sessionsHidden": "{{n}} sesiones ocultas. Muestra las sesiones ocultas desde el menú de filtros.",
+    "sessionsShown": "{{n}} sesiones mostradas.",
     "sessionsMoved": "{{n}} sesiones se han movido a {{project}}.",
+    "sessionMuted": "“{{name}}” silenciada. La bandeja de entrada ya no la muestra cuando está inactiva.",
+    "undoMute": "Deshacer",
     "projectCreated": "Se ha creado «{{name}}».",
     "projectSaved": "Se ha guardado «{{name}}».",
     "projectDeleted": "Se ha eliminado «{{name}}».",
@@ -5189,6 +6316,10 @@
     "reviewCommentPosted": "Comentario publicado.",
     "reviewApproved": "Aprobada.",
     "reviewApprovedAutoMerge": "Aprobada. Se hará merge cuando pasen los checks obligatorios.",
-    "botDeleted": "Se ha eliminado «{{name}}»."
+    "botDeleted": "Se ha eliminado «{{name}}».",
+    "inboxStillWaiting": "Marcado como hecho. El agente sigue esperando tu respuesta.",
+    "inboxStillWaitingSome": "Marcado como hecho. {{count}} agentes siguen esperando tu respuesta.",
+    "artifactDeleted": "Se ha eliminado «{{name}}».",
+    "artifactsDeleted": "{{n}} artefactos eliminados."
   }
 }

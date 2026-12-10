@@ -33,8 +33,21 @@ export function groupByProject(
   return groups;
 }
 
-/** A live search over the row's name: what a session list's search box narrows. */
-export function matchesQuery(session: SessionEntity, query: string): boolean {
+/**
+ * A live search: what a session list's search box narrows. A session matches
+ * on its name, its project's name as the list draws it (`projectName`), or
+ * any repository it has checked out, `owner/repo` whole, ignoring case.
+ */
+export function matchesQuery(
+  session: SessionEntity,
+  query: string,
+  projectName?: string | null,
+): boolean {
   const term = query.trim().toLowerCase();
-  return term ? session.name.toLowerCase().includes(term) : true;
+  if (!term) return true;
+  return [
+    session.name,
+    projectName ?? '',
+    ...session.checkouts.map((checkout) => checkout.repositoryFullName),
+  ].some((text) => text.toLowerCase().includes(term));
 }

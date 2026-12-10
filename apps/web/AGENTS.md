@@ -14,6 +14,26 @@
 - Config from the **root `.env`** via `import.meta.env` (`envDir` in
   `vite.config.ts` points at the repo root; a `.env` here is not read)
 
+## Before you change what a person sees
+
+Use the `interface-design` skill: list the screen's states and its words
+before the markup, and check the diff against its list before you commit.
+What it catches most:
+
+- every state drawn, not only the one asked about: first use, emptied,
+  filtered to nothing, loading, failed, not allowed. Changing one must not
+  worsen another: an explanation written for someone new is not shown to
+  someone who just finished their work there (they get a short line);
+- a disabled or refused control says why **and** gives the next step as an
+  instruction the person can follow ("Reconnect GitHub in Settings",
+  "Ask the owner for access"), in visible text; a reason alone is not enough;
+- an empty search shows the query and a way out; each result highlights the
+  characters that matched (wrap them in `<mark>`), so the person sees why;
+- buttons name their result; no "Please", "Oops", "Click", "Learn more";
+- no decoration nothing drives (eyebrows, emoji, badges, gradients, arrows).
+
+The standard is [`.agents/rules/interface-design.md`](../../.agents/rules/interface-design.md).
+
 ## Where code goes
 
 - A screen → `src/features/<module>/screens/`, mounted by a route under 120 lines.
@@ -75,14 +95,14 @@ pnpm --filter @oppenheimer/e2e e2e:web  # a screen wired to the API gets a spec 
 ## Serving
 
 Compression, cache headers and the Content-Security-Policy live in
-`nginx.conf`. A new third-party origin goes in `CSP_EXTRA_ORIGINS`; anything
+`nginx.conf`. A new third-party origin goes in `CSP_CONNECT_ORIGINS`, and in `CSP_SCRIPT_ORIGINS` only if it serves script the console runs; anything
 the browser must run before React is a file in `public/`, because the policy
 admits no inline script.
 
 ## Sign-up
 
 Sign-up creates the account and its personal workspace in one go
-(`product/versions/mvp/08-auth.md`). The `/onboarding` screen is only the
+(`product/design/foundations/auth.md`). The `/onboarding` screen is only the
 recovery path for an account that ended up with no workspace. Only
 `/register` passes the social `sign-up` intent.
 
@@ -99,9 +119,9 @@ recovery path for an account that ended up with no workspace. Only
   composer's host chip; the one pairing page, `AddHostScreen`, is Settings'
   own at `/settings/hosts/new`. New project, Project settings and the
   automation editor are dialogs too, not pages
-  (`product/versions/mvp/05-screens.md`, `13-automations.md`). Plan's task,
+  (`product/design/console/screens.md`, `product/design/automations/automations.md`). Plan's task,
   milestone and Start session dialogs open from the address (`?task=`, `?start=`)
-  so "Back to task" is a link (`product/versions/mvp/18-plan-product.md`).
+  so each is a link someone can send (`product/design/plan/plan-product.md`).
 - Putting `useWatch` or a query in the page and threading the value down.
   Subscribe at the leaf — `src/features/projects/components/project-save-button.tsx`
   for a form value, `src/features/sessions/screens/session.tsx` for a query:

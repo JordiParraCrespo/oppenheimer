@@ -5,6 +5,7 @@ import type { WorkspaceEvent } from '@oppenheimer/shared/workspace-events';
 import { type QueryClient, type QueryKey, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { CONSUMER_CONFIG } from '../config';
+import { artifactsKeys } from './artifacts.keys';
 import { automationsKeys } from './automations.keys';
 import { botsKeys } from './bots.keys';
 import { useConsumerApp } from './context';
@@ -120,11 +121,21 @@ const REFRESHES: RefreshTable = {
   'botTurn.changed': [
     { prefix: botsKeys.activity(), announcesEvery: false },
     { prefix: botsKeys.lists(), announcesEvery: false },
+    // A turn that ends has marked its key out of credit, or cleared the mark, before it says so.
+    { prefix: botsKeys.providerList(), announcesEvery: false },
   ],
   // Every put and delete of the caller's marks.
   'inboxMark.changed': [{ prefix: inboxKeys.marks(), announcesEvery: true }],
   // A report posted and a report answered each raise it: the Inbox's open reports.
   'inboxReport.changed': [{ prefix: inboxKeys.reports(), announcesEvery: true }],
+  'artifact.changed': [
+    { prefix: artifactsKeys.list(), announcesEvery: true },
+    {
+      prefix: artifactsKeys.details(),
+      key: (e) => artifactsKeys.detail(e.id),
+      announcesEvery: true,
+    },
+  ],
 };
 
 /** The reads one event refreshes, at the keys they already have. */

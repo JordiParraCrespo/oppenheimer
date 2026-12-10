@@ -2,7 +2,12 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { type ReactNode, useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConsoleDialogProvider } from '@/lib/console';
-import { newSessionTask, setNewSessionTask } from '../lib/new-session-task';
+import {
+  newSessionName,
+  newSessionTask,
+  setNewSessionName,
+  setNewSessionTask,
+} from '../lib/new-session-task';
 import { NewSessionForm } from '../sections/new-session-form';
 
 /**
@@ -18,7 +23,12 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn(), useSearch: () => ({}) }));
+/** The address New session opens on; a test that needs `?start=true` sets it before rendering. */
+const search = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
+vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => vi.fn(),
+  useSearch: () => search.value,
+}));
 
 const renders = vi.hoisted(() => new Map<string, number>());
 const prepared = vi.hoisted(() => vi.fn());
@@ -60,18 +70,22 @@ vi.mock('../components/repository-branch-select', () => ({
     stale: [{ id: 'installation-1:gone', branch: 'main' }],
   }),
 }));
-vi.mock('../components/branch-select', () => ({ BranchSelect: chip('branch', 'develop') }));
-vi.mock('../components/permission-select', () => ({
-  PermissionSelect: chip('permission', 'ask'),
-}));
-// The engine button holds the effort too: its `effort` button picks a level.
-vi.mock('../components/agent-select', () => {
+// The kit's launch pickers: the branch chip, the permission menu and the
+// engine button, which holds the effort too (its `effort` button picks a level).
+vi.mock('@oppenheimer/frontend-web', async (original) => {
   const Agent = chip(
     'agent',
     { agent: 'codex', model: null },
     { shell: { agent: 'shell', model: null } },
   );
   return {
+    ...(await original<typeof import('@oppenheimer/frontend-web')>()),
+    BranchSelect: chip('branch', 'develop'),
+    FolderSelect: ({ children }: { children: ReactNode }) => {
+      renders.set('folder', (renders.get('folder') ?? 0) + 1);
+      return <>{children}</>;
+    },
+    PermissionSelect: chip('permission', 'ask'),
     AgentSelect: (props: {
       onValueChange: (value: unknown) => void;
       effort: unknown;
@@ -88,14 +102,9 @@ vi.mock('../components/agent-select', () => {
     ),
   };
 });
-// The folder chip draws its popup's body as it is given; the body is the
-// section that reads the host, stubbed to a button that uses one folder.
-vi.mock('../components/folder-select', () => ({
-  FolderSelect: ({ children }: { children: ReactNode }) => {
-    renders.set('folder', (renders.get('folder') ?? 0) + 1);
-    return <>{children}</>;
-  },
-}));
+// The folder chip (in the kit mock above) draws its popup's body as it is
+// given; the body is the section that reads the host, stubbed to a button
+// that uses one folder.
 vi.mock('../sections/new-session-folder-browser', () => ({
   NewSessionFolderBrowser: ({ onUse }: { onUse: (path: string, home: string) => void }) => (
     <button type="button" onClick={() => onUse('/home/me/code/atlas', '/home/me')}>
@@ -245,20 +254,38 @@ function rendered(): string[] {
 }
 
 beforeEach(() => {
+  search.value = {};
   window.localStorage.clear();
   setNewSessionTask('');
+  setNewSessionName('');
   reads.set({ hosts: [], projects: PROJECTS });
-  // The console's dialog owner sits above the composer in the app; here it
-  // holds nothing, so the chips can ask for a dialog and none opens.
+  renderForm();
+  rendered();
+});
+
+/**
+ * The form as the app mounts it. The console's dialog owner sits above the
+ * composer in the app; here it holds nothing, so the chips can ask for a
+ * dialog and none opens.
+ */
+function renderForm() {
   render(
     <ConsoleDialogProvider>
       <NewSessionForm />
     </ConsoleDialogProvider>,
   );
-  rendered();
-});
+}
 
 afterEach(cleanup);
+
+/** The task's box: the one text area, beside the name field's input. */
+function taskField(): HTMLTextAreaElement {
+  const [field] = screen
+    .getAllByRole('textbox')
+    .filter((each): each is HTMLTextAreaElement => each instanceof HTMLTextAreaElement);
+  if (!field) throw new Error('no task field');
+  return field;
+}
 
 describe('NewSessionForm', () => {
   it('renders only the engine button when an effort is picked', () => {
@@ -303,9 +330,11 @@ describe('NewSessionForm', () => {
   });
 
   /** An agent switch decides which foot controls exist, so those two redraw. */
-  it('renders the engine and the agent-dependent controls when the agent changes', () => {
+  // The permission chip watches only whether it draws its menu, which both
+  // agents do: it redraws when that answer changes, not on every agent pick.
+  it('renders the engine alone when the agent changes and the permission menu stays', () => {
     fireEvent.click(screen.getByRole('button', { name: 'agent' }));
-    expect(rendered()).toEqual(['agent', 'permission']);
+    expect(rendered()).toEqual(['agent']);
   });
 
   /** The project chip reads the hosts for its prefill at pick time, not by subscribing. */
@@ -325,8 +354,64 @@ describe('NewSessionForm', () => {
     expect(rendered()).toEqual(['project']);
   });
 
+  it('renders no chip while a name is being typed', () => {
+    const name = screen.getByRole('textbox', { name: 'sessions.new.name.label' });
+    fireEvent.change(name, { target: { value: 'C' } });
+    fireEvent.change(name, { target: { value: 'Checkout' } });
+    expect(rendered()).toEqual([]);
+  });
+
+  it('draws no focus outline on pointer click or keyboard focus', () => {
+    const name = screen.getByRole('textbox', { name: 'sessions.new.name.label' });
+    const label = name.closest('label');
+    if (!label) throw new Error('Expected wrapping label');
+
+    fireEvent.pointerDown(name);
+    fireEvent.focus(name);
+    expect(label.className).not.toContain('outline-2');
+
+    fireEvent.blur(name);
+    fireEvent.keyDown(window, { key: 'Tab' });
+    fireEvent.focus(name);
+    expect(label.className).not.toContain('outline-2');
+  });
+
+  it('shows the translucent pill background only once a non-blank name is typed', () => {
+    const name = screen.getByRole('textbox', { name: 'sessions.new.name.label' });
+    const label = name.closest('label');
+    if (!label) throw new Error('Expected wrapping label');
+
+    expect(label.className).not.toContain('bg-hover-surface');
+
+    fireEvent.change(name, { target: { value: '   ' } });
+    expect(label.className).not.toContain('bg-hover-surface');
+
+    fireEvent.change(name, { target: { value: 'Fix login' } });
+    expect(label.className).toContain('bg-hover-surface');
+
+    fireEvent.change(name, { target: { value: '' } });
+    expect(label.className).not.toContain('bg-hover-surface');
+    expect(rendered()).toEqual([]);
+  });
+
+  /**
+   * The name is kept with the task while the screen is away: a remount finds
+   * it, as it finds the task.
+   */
+  it('keeps a typed name when New session is left and opened again', () => {
+    fireEvent.change(screen.getByRole('textbox', { name: 'sessions.new.name.label' }), {
+      target: { value: 'Release blockers' },
+    });
+    cleanup();
+    renderForm();
+    expect(screen.getByRole('textbox', { name: 'sessions.new.name.label' })).toHaveProperty(
+      'value',
+      'Release blockers',
+    );
+  });
+
   it('renders no chip while the task is being typed', () => {
-    const textarea = screen.getByRole('textbox');
+    const textarea = taskField();
     fireEvent.change(textarea, { target: { value: 'F' } });
     fireEvent.change(textarea, { target: { value: 'Fix' } });
     expect(rendered()).toEqual([]);
@@ -336,7 +421,7 @@ describe('NewSessionForm', () => {
   describe('the send gate', () => {
     function composer() {
       return {
-        field: screen.getByRole<HTMLTextAreaElement>('textbox'),
+        field: taskField(),
         send: screen.getByRole<HTMLButtonElement>('button', { name: 'sessions.new.composer.send' }),
       };
     }
@@ -415,7 +500,7 @@ describe('NewSessionForm', () => {
         screen.getByRole<HTMLButtonElement>('button', { name: 'sessions.new.composer.send' });
       fireEvent.click(screen.getByRole('button', { name: 'where' }));
       fireEvent.click(screen.getByRole('button', { name: 'host' }));
-      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Tidy the notes' } });
+      fireEvent.change(taskField(), { target: { value: 'Tidy the notes' } });
       expect(send().disabled).toBe(true);
 
       fireEvent.click(screen.getByRole('button', { name: 'folder:use' }));
@@ -466,12 +551,33 @@ describe('NewSessionForm', () => {
       });
     });
 
+    /**
+     * Open terminal on another screen starts a blank terminal through New
+     * session (`?start=true`). The name held for the session being written is
+     * not that terminal's: it is not sent, and it is still held afterwards.
+     */
+    it('names nothing it starts on its own, and keeps the name held for the draft', async () => {
+      cleanup();
+      setNewSessionName('Release blockers');
+      search.value = { start: true };
+      renderForm();
+      created.mockClear();
+      fireEvent.click(screen.getByRole('button', { name: 'where' }));
+      fireEvent.click(screen.getByRole('button', { name: 'host' }));
+      fireEvent.click(screen.getByRole('button', { name: 'folder:use' }));
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'agent:shell' })));
+
+      expect(created).toHaveBeenCalledTimes(1);
+      expect(created.mock.calls[0]?.[0].input).not.toHaveProperty('name');
+      expect(newSessionName()).toBe('Release blockers');
+    });
+
     it('keeps a task rewritten while the start was in flight, which was not sent', async () => {
       created.mockClear();
       fireEvent.click(screen.getByRole('button', { name: 'where' }));
       fireEvent.click(screen.getByRole('button', { name: 'host' }));
       fireEvent.click(screen.getByRole('button', { name: 'folder:use' }));
-      const textarea = screen.getByRole('textbox');
+      const textarea = taskField();
       fireEvent.change(textarea, { target: { value: 'Fix the wallet' } });
       await act(async () =>
         fireEvent.click(screen.getByRole('button', { name: 'sessions.new.composer.send' })),
@@ -505,7 +611,7 @@ describe('NewSessionForm', () => {
       fireEvent.click(screen.getByRole('button', { name: 'where' }));
       fireEvent.click(screen.getByRole('button', { name: 'host' }));
       fireEvent.click(screen.getByRole('button', { name: 'folder:use' }));
-      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Fix the wallet' } });
+      fireEvent.change(taskField(), { target: { value: 'Fix the wallet' } });
       await act(async () =>
         fireEvent.click(screen.getByRole('button', { name: 'sessions.new.composer.send' })),
       );

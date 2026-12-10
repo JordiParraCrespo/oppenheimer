@@ -54,6 +54,8 @@ describe('ProfileMapper', () => {
           density: 'compact',
           weeklyDigest: false,
           productUpdates: true,
+          claudeRemoteControl: true,
+          attentionIdleSeconds: 120,
         },
       });
 
@@ -73,6 +75,7 @@ describe('ProfileMapper', () => {
       record.density = 'comfortable';
       record.weeklyDigest = true;
       record.productUpdates = false;
+      record.attentionIdleSeconds = 90;
       record.createdAt = new Date('2026-01-01');
       record.updatedAt = new Date('2026-01-02');
 
@@ -83,6 +86,7 @@ describe('ProfileMapper', () => {
         density: 'comfortable',
         weeklyDigest: true,
         productUpdates: false,
+        attentionIdleSeconds: 90,
         createdAt: new Date('2026-01-01'),
         updatedAt: new Date('2026-01-02'),
       });

@@ -1,6 +1,12 @@
 import type { AppError } from '@oppenheimer/frontend-core';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
-import type { AutomationRunStatus } from '@oppenheimer/shared/automations';
+import type {
+  AutomationPausedReason,
+  AutomationRunStatus,
+  AutomationSkipReason,
+  RoutineNoticeOutcome,
+  RoutineRunReport,
+} from '@oppenheimer/shared/automations';
 import type {
   BotAuthor,
   BotAvatarColor,
@@ -11,6 +17,7 @@ import type {
   BotPermission,
   BotProvider,
   BotSection,
+  BotUrgentChannel,
 } from '@oppenheimer/shared/schemas/bot';
 import type { ModelProvider } from '@oppenheimer/shared/schemas/model-provider';
 import type { AutomationStatus, AutomationTrigger } from '../automations/automation.entity';
@@ -61,6 +68,8 @@ export class BotEntity {
     public readonly avatarFace: BotFace | null = null,
     /** Whether its chat has a message newer than the person last read it, on any device. */
     public readonly unread: boolean = false,
+    /** Where its urgent notices also go, in its owner's own chat there; `null` for the Inbox alone. */
+    public readonly urgentNoticesTo: BotUrgentChannel | null = null,
   ) {}
 
   /**
@@ -255,6 +264,8 @@ export interface UpdateBotInput {
   effort?: SessionEffort | null;
   permission?: BotPermission;
   learnAutomatically?: boolean;
+  /** `null` keeps urgent notices in the Inbox alone. */
+  urgentNoticesTo?: BotUrgentChannel | null;
   /** The whole set; `[]` shows it in Employees only. */
   sections?: BotSection[];
 }
@@ -281,6 +292,16 @@ export function documentConflictRevision(error: unknown): number | null {
   return typeof revision === 'number' ? revision : null;
 }
 
+/** One of a provider's stored keys: its last characters, and since when it is out of credit, if it is. */
+export class ModelProviderKeyEntity {
+  constructor(
+    public readonly id: string,
+    public readonly keyHint: string,
+    /** When a call on it was refused for credit or quota; calls move on to the next key meanwhile. */
+    public readonly spentAt: Date | null,
+  ) {}
+}
+
 /**
  * One model provider as the workspace has it: whether a key is stored and its
  * last four characters, and whether a new bot starts on it. The key itself
@@ -294,6 +315,8 @@ export class ModelProviderEntity {
     public readonly updatedAt: Date | null,
     /** Exactly one provider is: the one marked, else the key stored first, else Anthropic. */
     public readonly isDefault: boolean,
+    /** Every key stored, in the order a call tries them while none is spent. A sign-in is one. */
+    public readonly keys: readonly ModelProviderKeyEntity[] = [],
   ) {}
 }
 
@@ -326,6 +349,20 @@ export function isChatgptLoginExpired(error: unknown): boolean {
 /** How a routine's latest run went, as its card's "Last" reads it. */
 export interface BotRoutineLastRun {
   status: AutomationRunStatus;
+  createdAt: Date;
+}
+
+/**
+ * One recent run of a routine as its card's history reads it: whether it ran
+ * (`status`, and why not), how its turn ended for the reader (`report`), and
+ * what became of the Inbox notices it sent (`notice`), each on its own.
+ */
+export interface BotRoutineRun {
+  id: string;
+  status: AutomationRunStatus;
+  skipReason: AutomationSkipReason | null;
+  report: RoutineRunReport | null;
+  notice: RoutineNoticeOutcome | null;
   createdAt: Date;
 }
 
@@ -368,15 +405,49 @@ export class BotRoutineEntity {
     public readonly updatedAt: Date,
     /** Its URL once issued; null before, or after it was revoked. */
     public readonly webhook: BotRoutineWebhook | null = null,
+    /** Its latest runs, newest first, skipped ones included. */
+    public readonly recentRuns: readonly BotRoutineRun[] = [],
+    /** Why it is paused; null when it is not. */
+    public readonly pausedReason: AutomationPausedReason | null = null,
   ) {}
+
+  /** Paused for a reason someone has to fix first, not by a person's switch. */
+  get pausedForAReason(): boolean {
+    return this.pausedReason !== null && this.pausedReason !== 'user';
+  }
 
   /** A run is queued or its turn is running. */
   get isRunning(): boolean {
     return this.status === 'running';
   }
 
+  /** The Gmail accounts its triggers wait on, each once: whose health its card shows. */
+  get watchedGmailConnectionIds(): string[] {
+    return [
+      ...new Set(
+        this.triggers.flatMap((trigger) =>
+          trigger.source === 'gmail' ? [trigger.connectionId] : [],
+        ),
+      ),
+    ];
+  }
+
   /** It runs on something posted to its URL, so the tab offers one. */
   get hasWebhookTrigger(): boolean {
     return this.triggers.some((trigger) => trigger.source === 'webhook');
   }
+}
+
+/**
+ * Something the bot promised to check back on (`check_back`), as the chat's
+ * activity panel lists it: what it looks at, whether its checks go on, and
+ * when the next one is due.
+ */
+export interface BotFollowUp {
+  id: string;
+  /** What the bot looks at, in its words. */
+  target: string;
+  status: 'active' | 'completed' | 'cancelled' | 'expired';
+  /** When the next check, or the expiry, is due; null once it ended. */
+  nextCheckAt: Date | null;
 }

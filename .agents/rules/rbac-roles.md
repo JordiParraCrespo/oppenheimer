@@ -235,13 +235,18 @@ organization's role needs its `roleVersion`.
 
 Multi-tenancy and super-admin are provided by Better Auth's **`admin`** and
 **`organization`** plugins, configured in `apps/api/src/auth/infrastructure/better-auth.config.ts`. Their
-endpoints live under `/api/auth/*` (not NestJS controllers), so the frontend
-calls them through the `adminClient()` / `organizationClient()` client plugins,
-**not** the generated api-client.
+endpoints live under `/api/auth/*` (not NestJS controllers). The organization
+plugin's writes (roster, invitations, teams, organization create/update/delete)
+are closed to HTTP clients (`disabledPaths`, listed in
+`auth/infrastructure/closed-auth-paths.util.ts`): they change the roster
+without the application role, so clients go through the façade below, whose
+gateways call `auth.api.*`, which `disabledPaths` does not touch. A new write
+route Better Auth ships is added to that list.
 
 - **Super-admin** — the `admin` plugin (`adminRoles: ['superadmin','admin']`)
   gates `/api/auth/admin/*` (list/ban/impersonate/set-role) by the user's `role`
-  column. A `superadmin` system role is seeded; `BETTER_AUTH_ADMIN_USER_IDS`
+  column. `set-role` (and a `role` on create or update) is the `superadmin`'s
+  alone: an `admin` holding it could make itself one. A `superadmin` system role is seeded; `BETTER_AUTH_ADMIN_USER_IDS`
   bootstraps break-glass super admins by id. This is **separate** from CASL: CASL
   still governs the app's own REST routes.
 - **Two role stores, kept in sync** — the admin plugin's `set-role` writes the
@@ -255,7 +260,7 @@ calls them through the `adminClient()` / `organizationClient()` client plugins,
   `organization`, `member`, `invitation` tables. **Sign-up provisions the
   personal workspace**: one organization with the account as its single
   `owner` member, so the session's `activeOrganizationId` is set from the
-  first sign-in (`product/versions/mvp/08-auth.md`). It is the app's own rule
+  first sign-in (`product/design/foundations/auth.md`). It is the app's own rule
   rather than Better Auth's, so it is a real vertical slice —
   `organizations/commands/provision-personal-workspace/`, dispatched from the
   Better Auth sign-up hook through `auth/infrastructure/auth-command-bus.util.ts`. It is
@@ -264,7 +269,7 @@ calls them through the `adminClient()` / `organizationClient()` client plugins,
   which makes the caller the owner of their own workspace and nothing else
   (no roster, no invitation, no second workspace); the seed re-runs the same
   handler. The check is on membership, not ownership — see
-  `product/versions/mvp/08-auth.md`, which records what that will mean once
+  `product/design/foundations/auth.md`, which records what that will mean once
   invitations exist. The default `user` role can *read* the organizations it belongs
   to and *create* one. Every path that creates a membership writes the
   org-scoped application role — the tenant `owner` system role for a Better
@@ -304,7 +309,7 @@ calls them through the `adminClient()` / `organizationClient()` client plugins,
   Impersonation forwards Better Auth's `Set-Cookie` to the client.
 - **Workspaces = teams** — modelled on the org plugin's teams feature
   (`team` / `teamMember`).
-- **Org-scoped CASL** — one request tenant, read `product/versions/mvp/08-auth.md`.
+- **Org-scoped CASL** — one request tenant, read `product/design/foundations/auth.md`.
   Read it with `tenantOrganizationIdOf(request)`. Scope tenant rows with the
   `${activeOrganizationId}` placeholder, which resolves to the tenant:
   `{ action: 'read', subject: 'Article', conditions: { organizationId: '${activeOrganizationId}' } }`,

@@ -34,11 +34,19 @@ No. Sessions live in tmux, apart from the runner. The runner waits for a quiet m
 
 ## Which agents can a session run?
 
-Claude Code, Codex, OpenCode, Grok, Pi, Oh My Pi, Antigravity, ZCode, fx, Hermes, Muse (Meta's Muse Code) and Qwen Code, or a blank terminal. Each uses the host's own installation and sign-in; you sign in once per host in the terminal. Claude Code, Codex and Cursor can also run in their vendors' clouds.
+Claude Code, Codex, OpenCode, Grok, Pi, Oh My Pi, Antigravity, ZCode, fx, Hermes, Muse (Meta's Muse Code) and Qwen Code, or a blank terminal. Each uses the host's own installation and sign-in; you sign in once per host in the terminal. Claude Code, Codex, Cursor and Antigravity can also run in their vendors' clouds.
+
+## Can Antigravity run in Google's cloud?
+
+Yes: in New session, pick **Cloud** on the place chip and then **Antigravity**. A host whose `agy` is signed in with a personal Google account on a Google AI Pro or Ultra plan starts the task in Google's Remote Agents, in the remote project named after the session's project, and the agent works on the repositories that remote project holds, not on the host's checkout. Follow it at antigravity.google.com, or in a terminal on that host with the command the session shows.
+
+## What if the host does not have the agent I picked?
+
+The session still opens. In place of the agent, the session shows that it is not installed on that host, with **Install** (for the agents the runner installs) and **Open terminal**. Install runs `oppenheimer-runner agents install <name>` in a new terminal in the session's side pane, where you see it run and answer anything it asks; you can also copy the command and run it in any terminal on the host. Once the agent is installed it starts on its own, with the session's settings and first task. Until then, prompts sent to the session are refused rather than lost.
 
 ## Which models can bots use?
 
-Claude through Anthropic, GPT through OpenAI or a ChatGPT subscription, Grok through xAI, and GLM through z.ai. Add keys in Settings → Model providers.
+Claude through Anthropic, GPT through OpenAI or a ChatGPT subscription, Grok through xAI, Gemini through the Gemini API, and GLM through z.ai. Add keys in Settings → Model providers.
 
 ## Does Oppenheimer store my GitHub token or my agents' logins?
 
@@ -63,6 +71,10 @@ Use `opp` or the MCP server with a scoped API token. See [CLI and MCP](./cli-and
 ## Where do I find things that need me?
 
 The **Inbox**, the rail's first item, where the console opens by default. See [Inbox](./inbox.md).
+
+## Can a bot tell me when a shop or a pickup point is open?
+
+Yes, with a **Google Places** key in **Settings → Model providers**. The bot finds the right branch by its address (it asks you when two share a name) and reads its opening hours on the day you ask, special days included. A named service inside a shop, like a carrier's counter, it checks on the operator's own page, and says when it could not confirm it. The calls run on your own Google Cloud project, and Oppenheimer makes no more of them than Google gives free each month (5,000 searches and 1,000 lookups with hours). Other use of the same key or billing account counts against those free calls too, so keep the key for Oppenheimer alone if it must never be billed. Past them, the bot uses web search until the month starts again, and the key's row shows this month's count. Without a key, the bot looks businesses up with web search.
 
 ## What is not available yet?
 

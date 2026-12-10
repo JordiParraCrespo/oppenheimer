@@ -43,6 +43,10 @@ func (s *sentEvents) Send(message any) error {
 	return nil
 }
 
+// SendFrame takes a terminal frame and keeps nothing of it: no cloud session
+// has a terminal.
+func (s *sentEvents) SendFrame(context.Context, uint32, []byte) error { return nil }
+
 // ackAll is the control plane taking every batch sent so far.
 func (s *sentEvents) ackAll(r *link.Reporter) {
 	s.mu.Lock()
@@ -347,17 +351,3 @@ func TestACodexCloudCreateStartsInThePickedEnvironment(t *testing.T) {
 		t.Fatalf("starts = %q", codex.starts)
 	}
 }
-
-type sentMessages struct {
-	mu   sync.Mutex
-	sent []any
-}
-
-func (s *sentMessages) Send(message any) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.sent = append(s.sent, message)
-	return nil
-}
-
-func (s *sentMessages) SendFrame(context.Context, uint32, []byte) error { return nil }

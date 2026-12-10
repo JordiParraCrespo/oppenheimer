@@ -12,7 +12,11 @@
   "sessionMoved": "“{{name}}” moved to {{project}}.",
   "sessionHidden": "“{{name}}” hidden. Show hidden sessions from the filter menu.",
   "sessionShown": "“{{name}}” shown.",
+  "sessionsHidden": "{{n}} sessions hidden. Show hidden sessions from the filter menu.",
+  "sessionsShown": "{{n}} sessions shown.",
   "sessionsMoved": "{{n}} sessions moved to {{project}}.",
+  "sessionMuted": "“{{name}}” muted. The Inbox no longer lists it when it sits idle.",
+  "undoMute": "Undo",
   "projectCreated": "“{{name}}” created.",
   "projectSaved": "“{{name}}” saved.",
   "projectDeleted": "“{{name}}” deleted.",
@@ -42,5 +46,9 @@
   "reviewCommentPosted": "Comment posted.",
   "reviewApproved": "Approved.",
   "reviewApprovedAutoMerge": "Approved. It merges once the required checks pass.",
-  "botDeleted": "“{{name}}” deleted."
+  "botDeleted": "“{{name}}” deleted.",
+  "inboxStillWaiting": "Marked done. The agent is still waiting on your answer.",
+  "inboxStillWaitingSome": "Marked done. {{count}} agents are still waiting on your answer.",
+  "artifactDeleted": "“{{name}}” deleted.",
+  "artifactsDeleted": "{{n}} artifacts deleted."
 }

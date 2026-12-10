@@ -359,8 +359,38 @@ func (c *Client) makeStore(ctx context.Context, repo domain.Repository, remote, 
 	if ref != "" {
 		args = append(args, "+refs/heads/"+ref+":refs/remotes/origin/"+ref)
 	}
-	_, err := c.run(ctx, command{timeout: fetchTimeout, dir: dir, repo: repo.FullName}, args...)
-	return err
+	if _, err := c.run(ctx, command{timeout: fetchTimeout, dir: dir, repo: repo.FullName}, args...); err != nil {
+		return err
+	}
+	return c.markPromisor(ctx, dir)
+}
+
+// promisorKeys is what a blobless clone records about origin: the blobs of
+// older commits stay on the remote until something reads them.
+var promisorKeys = [][2]string{
+	{"remote.origin.promisor", "true"},
+	{"remote.origin.partialclonefilter", "blob:none"},
+}
+
+// markPromisor records origin as a blobless clone's promisor in store, the
+// keys deepen needs before it fetches. makeStore writes them before the
+// store is renamed into place, while nothing else can open it: a store in
+// use shares its config file with every session's worktree, and a write
+// beside a `git config` typed in one of them fails one of the two on the
+// config's lock. A key already set is not written again, so a store marked
+// once is never written to here.
+func (c *Client) markPromisor(ctx context.Context, store string) error {
+	quick := command{timeout: quickTimeout, dir: store}
+	for _, kv := range promisorKeys {
+		out, err := c.run(ctx, quick, "config", "--get", kv[0])
+		if err == nil && strings.TrimSpace(out) == kv[1] {
+			continue
+		}
+		if _, err := c.run(ctx, quick, "config", kv[0], kv[1]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // deepen fetches, in the background, the history a shallow store was made
@@ -398,13 +428,9 @@ func (c *Client) deepen(ctx context.Context, repo, store string) {
 		}
 		defer release()
 		ctx := context.WithoutCancel(ctx)
-		quick := command{timeout: quickTimeout, dir: store}
-		// Promised objects are what a blobless clone records: the blobs of
-		// older commits stay on the remote until something reads them.
-		if _, err := c.run(ctx, quick, "config", "remote.origin.promisor", "true"); err != nil {
-			return
-		}
-		if _, err := c.run(ctx, quick, "config", "remote.origin.partialclonefilter", "blob:none"); err != nil {
+		// makeStore marked the store already; one an older runner made
+		// shallow is marked here, once.
+		if err := c.markPromisor(ctx, store); err != nil {
 			return
 		}
 		args := append(append([]string{}, noMaintenance...), "fetch", "--unshallow", "--filter=blob:none", "origin")
@@ -769,6 +795,14 @@ type command struct {
 	dir string
 	// repo names the repository in a credential failure's detail.
 	repo string
+	// stdout keeps stdout alone: what is parsed (a diff, a list) must not
+	// carry git's warnings on stderr.
+	stdout bool
+	// limit, when positive, bounds what is kept of the output, and cut, when
+	// set, learns whether it was cut: a diff nobody bounded could hold the
+	// runner's memory.
+	limit int
+	cut   *bool
 }
 
 // run executes git. Every invocation is non-interactive: a git that stops to
@@ -794,6 +828,10 @@ func (c *Client) run(ctx context.Context, how command, args ...string) (string, 
 	}
 	full = append(full, args...)
 
+	output := execx.Combined
+	if how.stdout {
+		output = execx.Stdout
+	}
 	res, err := execx.Run(ctx, execx.Spec{
 		Name: c.binary,
 		Args: full,
@@ -812,9 +850,13 @@ func (c *Client) run(ctx context.Context, how command, args ...string) (string, 
 		// still holding that output is not waited for past waitDelay.
 		KillGroup: true,
 		WaitDelay: waitDelay,
-		Output:    execx.Combined,
+		Output:    output,
+		Limit:     how.limit,
 	})
 	text := res.Out
+	if how.cut != nil {
+		*how.cut = res.OutTruncated
+	}
 	if err != nil {
 		verb := strings.Join(args, " ")
 		// TimedOut and Canceled read the context git ran under, so a deadline

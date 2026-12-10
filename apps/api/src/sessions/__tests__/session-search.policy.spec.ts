@@ -1,5 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { migrationFiles } from '../../config/migration-paths';
 import {
   groupSessionHits,
   SESSION_SEARCH_KINDS,
@@ -105,11 +106,8 @@ describe('session search policy', () => {
   });
 
   it('lists exactly the kinds the latest migration’s function reads and its index holds', () => {
-    const dir = join(__dirname, '../../migrations');
-    const defining = readdirSync(dir)
-      .filter((file) => file.endsWith('.ts'))
-      .sort()
-      .map((file) => readFileSync(join(dir, file), 'utf8'))
+    const defining = migrationFiles(join(__dirname, '../..'))
+      .map((file) => readFileSync(file, 'utf8'))
       .filter((source) => source.includes('IDX_work_session_event_search'));
     const source = defining.at(-1);
     expect(source).toBeDefined();

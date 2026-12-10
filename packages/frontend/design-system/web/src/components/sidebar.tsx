@@ -20,7 +20,7 @@ const SIDEBAR_COOKIE_NAME = 'sidebar_state';
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
 const SIDEBAR_WIDTH = '16.5rem'; // 264px — the system's rail width
 
-const SIDEBAR_WIDTH_MOBILE = '18rem';
+const SIDEBAR_WIDTH_MOBILE = 'min(20rem, 82vw)';
 const SIDEBAR_WIDTH_ICON = '3.75rem'; // 60px collapsed
 const SIDEBAR_KEYBOARD_SHORTCUT = 'b';
 
@@ -115,11 +115,17 @@ function SidebarProvider({
           {
             '--sidebar-width': SIDEBAR_WIDTH,
             '--sidebar-width-icon': SIDEBAR_WIDTH_ICON,
+            '--sidebar-width-mobile': SIDEBAR_WIDTH_MOBILE,
             ...style,
           } as React.CSSProperties
         }
+        // On a phone the open sidebar is a drawer that pushes the page aside:
+        // the page slides right by the drawer's width with a rounded edge and
+        // a shadow, its sliver still in view, and a tap on it closes the drawer.
+        data-drawer={isMobile && openMobile ? 'open' : undefined}
         className={cn(
           'group/sidebar-wrapper flex min-h-svh w-full has-data-[variant=inset]:bg-sidebar',
+          'max-md:transition-[translate,border-radius,box-shadow] max-md:duration-slow max-md:ease-out max-md:data-[drawer=open]:translate-x-(--sidebar-width-mobile) max-md:data-[drawer=open]:overflow-hidden max-md:data-[drawer=open]:rounded-l-[2rem] max-md:data-[drawer=open]:shadow-popover',
           className,
         )}
         {...props}
@@ -174,10 +180,13 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+          // A drawer beside the page `SidebarProvider` pushes aside, not a sheet over a dimmed one.
+          variant="drawer"
+          className="bg-sidebar p-0 text-sidebar-foreground"
           style={
             {
               '--sidebar-width': SIDEBAR_WIDTH_MOBILE,
+              '--sheet-width': SIDEBAR_WIDTH_MOBILE,
             } as React.CSSProperties
           }
           side={side}
@@ -547,6 +556,8 @@ function SortableSidebarProjectGroup({
  * ink, as a label over its bots rather than a project to open. `marker` is
  * a glyph that stays at the row's end (a lock on the Built-in group, whose
  * bots cannot be moved or renamed), in place of actions it does not have.
+ * `menuOpen` keeps the actions shown while a menu among them is open, the
+ * pointer gone to it.
  */
 function SidebarProjectHeader({
   name,
@@ -557,6 +568,7 @@ function SidebarProjectHeader({
   onOpenChange,
   current,
   actions,
+  menuOpen,
   className,
   ...props
 }: Omit<React.ComponentProps<'div'>, 'children'> & {
@@ -570,6 +582,7 @@ function SidebarProjectHeader({
   marker?: React.ReactNode;
   /** Icon buttons, 22px, shown on hover. */
   actions?: React.ReactNode;
+  menuOpen?: boolean;
 }) {
   // Inside a `SortableSidebarProjectGroup` the header is the group's handle.
   const sortable = React.useContext(ProjectHandle);
@@ -579,6 +592,7 @@ function SidebarProjectHeader({
       data-open={open}
       data-current={current || undefined}
       data-tone={tone}
+      data-menu-open={menuOpen || undefined}
       className={cn(
         'group/project relative mb-1.5 flex h-7 items-center gap-0.5 rounded-nav pr-1 pl-2.5 transition-colors duration-fast hover:bg-hover-surface',
         sortable && 'touch-none',
@@ -617,7 +631,7 @@ function SidebarProjectHeader({
       {actions ? (
         <span
           {...(sortable ? dragIgnore : {})}
-          className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-fast group-hover/project:opacity-100 group-focus-within/project:opacity-100 [&_button]:size-[22px] [&_button]:rounded-nav [&_button]:text-sidebar-muted [&_button:hover]:text-fg [&_svg:not([class*=size-])]:size-3.5">
+          className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-fast group-hover/project:opacity-100 group-focus-within/project:opacity-100 group-data-menu-open/project:opacity-100 [&_button]:size-[22px] [&_button]:rounded-nav [&_button]:text-sidebar-muted [&_button:hover]:text-fg [&_svg:not([class*=size-])]:size-3.5">
           {actions}
         </span>
       ) : null}
@@ -641,7 +655,7 @@ function SidebarEmptyRow({ className, ...props }: React.ComponentProps<'p'>) {
 
 /**
  * SidebarEmptyCard — a list with nothing of the reader's own yet (Employees
- * before the first bot): on the hover wash at the 14px radius, the title at
+ * before the first bot): on the hover wash at the 10px radius, the title at
  * 13.5px medium, a line on what will appear and how, and the one action that
  * starts it. Built-in rows can still list under it. It sits on the list's
  * 12px column, the inset `SidebarProjectGroup` gives the groups under it.

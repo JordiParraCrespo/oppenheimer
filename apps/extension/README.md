@@ -8,10 +8,9 @@ Oppenheimer, it does the same for the sessions on your own hosts.
 | Surface | What it does |
 | --- | --- |
 | **Badge** | How many sessions need you: waiting on a permission or an answer, or failed; with Oppenheimer connected, the ones on your hosts too |
-| **Notification** | When a session comes to need you, fails or finishes; a click opens it. With Oppenheimer connected, also when a session on your hosts comes to wait on you or its agent sends a notice; a click opens it in the console |
 | **Popup** | Needs you, Running, and Done behind a switch. A row opens the session; its terminal button copies `claude --teleport <id>`. Its Oppenheimer section connects the console |
 
-The popup is the console's Inbox (`product/versions/mvp/design/version1/Brain.dc.html`)
+The popup is the console's Inbox (the design export's `Brain.dc.html`)
 cut down to this one job, built from `@oppenheimer/design-system-web`. It
 speaks English or Spanish, as Chrome does; the copy is
 `@oppenheimer/translations` (`extension.json`).
@@ -38,27 +37,67 @@ Sessions the console starts in Claude Code cloud (New session → Where →
 is what this extension sees. To send it:
 
 1. In the console, create a personal API token with **`sessions:write`**,
+   and **`cloud-chat:write`** too for the chat (below),
    limited to your workspace (a token not pinned to a workspace has none to
    act in, and the API answers `AUTH_002`).
 2. In the popup's **Oppenheimer** section, enter the API's URL and the
-   token, then **Connect**. Chrome asks for access to that one host. The
-   console's URL is optional: it is where a notification about a session on
-   your hosts opens, and left empty it is worked out from the API's
-   (`localhost:3001` → `localhost:3000`, `api.<domain>` → `app.<domain>`).
+   token, then **Connect**. Chrome asks for access to that one host.
 
 From then on, after every check, the worker posts every session it tracks
 to `POST /api/v1/sessions/cloud-status` with the token. The API records the
-ones your workspace launched and ignores the rest; nothing of claude.ai's
+ones your workspace launched and ignores the rest. No claude.ai credential
 (no cookie, no token) is ever sent.
 
+### The chat, both ways
+
+Connected, the worker also carries each cloud session's conversation to the
+console and your replies back (`src/sessions/chat.ts`), so a session started
+on claude.ai, the phone or `claude --cloud` reads in the console the way it
+reads in the Claude apps, your messages included:
+
+- **Ids.** claude.ai's list answers `cse_…` ids; the extension keeps each
+  session under its `session_…` id (the same suffix), which claude.ai's pages,
+  the console and the API use.
+- **Out.** It reads the session's event log from claude.ai, the log the apps
+  draw, with the claude.ai sign-in in Chrome: the route claude.ai's own page
+  read it from when the tap has seen one, else
+  `/v1/code/sessions/{id}/teleport-events` and `/v1/sessions/{id}/events`,
+  the routes the Claude Code CLI reads it from. Each event is the transcript
+  entry claude.ai keeps; the worker sends the ones the console does not have
+  to `POST /api/v1/sessions/cloud-events`, which adopts a session the
+  workspace did not start (in its unassigned project) and replaces the
+  transcript the session's hook sent. Read on each pass: the sessions running
+  or waiting on you, one you just replied to, and once each, the ones active
+  in the last day. Older ones are left alone until they move.
+- **In.** A loop claims your replies from
+  `POST /api/v1/sessions/cloud-replies/claim`, waiting up to ten seconds for
+  one, and posts each to the session on claude.ai as your message: a `user`
+  event on `POST /v1/code/sessions/cse_…/events`, the call claude.ai's own
+  page makes. claude.ai takes a write signed with its cookies only from its
+  own pages (the worker's request, from `chrome-extension://…`, is refused
+  with 401), so the post is made from a claude.ai tab by its content script
+  (`content/bridge.ts`, `background/claude-tab.ts`): a tab already open, or
+  one opened in the background on claude.ai/code and closed a minute after
+  its last post. The session runs it at once, mid-turn too. One
+  claude.ai refuses is handed back (`…/cloud-replies/{id}/release`) for the
+  session's Stop hook, and one it took is confirmed (`…/{id}/delivered`).
+  An unconfirmed claim lapses after a minute, so a reply whose post never
+  happened (a lost answer, a worker Chrome stopped) waits again instead of
+  being lost.
+- **The token.** The chat's routes ask for `cloud-chat:write` beside
+  `sessions:write`: a token that only manages sessions (an `opp` or MCP one)
+  can neither read nor take the replies you type. Without it the extension
+  still reports states; the chat says why it stopped in its stored
+  `chatProblem`. The loop runs while the worker does: each open request
+  keeps it alive, and the minute's alarm or **Check now** starts it again.
+
 After the report it reads `GET /api/v1/sessions?resolved=false` with the same
-token (`sessions:write` includes `sessions:read`) and tells you, once each,
-what the console's Inbox would list from it: a session waiting on you (its
-agent asks a question or a permission, or it failed) and a notice its agent
-sent, keyed as the Inbox keys them (`src/sessions/runner.ts`). The first read
-after connecting only remembers what is already waiting. A cloud run that
-Oppenheimer launched is left to the claude.ai tracking above, so it is told
-once. Nothing new leaves the machine: this is a read of your own API.
+token (`sessions:write` includes `sessions:read`) and counts on the badge
+each session waiting on you (its agent asks a question or a permission, or
+it failed; `src/sessions/runner.ts`). A cloud run that Oppenheimer launched
+is left to the claude.ai tracking above, so it is counted once. Nothing new
+leaves the machine: this is a read of your own API. The extension raises no
+notifications: the badge and the popup are how it tells you.
 
 ## How it reads your sessions
 
@@ -152,7 +191,7 @@ scripts/package.mjs    dist/ zipped for the Web Store
 scripts/publish.mjs    upload and submit a zip to the store item
 src/
 ├── sessions/          what a session is and its state, the tracker, storage, links
-├── background/        the service worker: poll, badge, notifications
+├── background/        the service worker: poll, badge
 ├── content/           tap.ts (in claude.ai's page) and bridge.ts (beside it)
 └── popup/             the popup, from the design system
 playwright/            the built extension against a fake claude.ai

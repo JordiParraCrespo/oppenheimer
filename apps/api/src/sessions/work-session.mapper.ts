@@ -34,14 +34,13 @@ import { SessionCloudRunMapper } from './session-cloud-run.mapper';
  * log entries (`SessionTurnMapper`, `WorkSessionEventMapper`), which the
  * repository reads apart from the session.
  *
- * `state` on the wire is the **derived group**, not the stored lifecycle: the
- * committed client contract (the sidebar shows what needs you). It is computed from
- * the row alone, every input being a column the fold projects, so a listing needs no
- * log walk and a mapper cannot be handed an observation the log never recorded.
+ * `state` on the wire is the **derived group** the sidebar shows, not the stored
+ * lifecycle, computed from columns the fold projects: a listing walks no log.
  */
 @Injectable()
 export class WorkSessionMapper
-  implements Mapper<WorkSessionEntity, WorkSessionOrmEntity, SessionResponseDto>
+  // Not the interface's `toResponse`: `SessionResponseFactory` adds the unattended threshold.
+  implements Omit<Mapper<WorkSessionEntity, WorkSessionOrmEntity>, 'toResponse'>
 {
   toPersistence(entity: WorkSessionEntity): WorkSessionOrmEntity {
     const record = new WorkSessionOrmEntity();
@@ -69,12 +68,16 @@ export class WorkSessionMapper
     record.lastObservedState = fold.lastObservedState;
     record.observedSince = fold.observedSince;
     record.reportHash = fold.reportHash;
+    record.reportAt = fold.reportAt;
     record.ackedReportHash = fold.ackedReportHash;
+    record.lastActivityAt = fold.lastActivityAt;
+    record.lastActivitySeq = fold.lastActivitySeq;
     record.launchModel = fold.launch.model;
     record.launchPermission = fold.launch.permission;
     record.launchEffort = fold.launch.effort;
     record.launchEnvironment = fold.launch.environment;
     record.launchTeleport = fold.launch.teleport;
+    record.launchRemoteProject = fold.launch.remoteProject;
     record.closeRequestedAt = fold.closeRequest?.requestedAt ?? null;
     record.closeAcceptsUnpushedWork = fold.closeRequest?.acceptUnpushedWork ?? false;
     record.closeRefusalCode = fold.closeRefusal?.code ?? null;
@@ -136,10 +139,9 @@ export class WorkSessionMapper
   }
 
   /**
-   * The folder picker's answer: the runner's listing with each entry's path
-   * joined on the host's own separator, and the caller's recent folders. Absent
-   * branches and an absent `truncated` are spelled out, so a client never has to
-   * tell "no" from "not said".
+   * The folder picker's answer: the runner's listing, each path joined on the
+   * host's separator, and the caller's recent folders. Absent branches and
+   * `truncated` are spelled out, so a client never tells "no" from "not said".
    */
   toFoldersResponse(listing: HostFolderListing, recent: RecentFolder[]): HostFoldersResponseDto {
     const dto = new HostFoldersResponseDto();
@@ -158,9 +160,9 @@ export class WorkSessionMapper
   }
 
   /**
-   * The projection as a value. It is read back whole rather than column by column
-   * because the repository re-seats an aggregate on it inside the row lock, and a
-   * field missing there would be a column the fold silently stops maintaining.
+   * The projection as a value, read back whole: the repository re-seats an
+   * aggregate on it under the row lock, and a field missing there is a column
+   * the fold silently stops maintaining.
    */
   foldOf(record: WorkSessionOrmEntity): SessionFold {
     return {
@@ -175,13 +177,21 @@ export class WorkSessionMapper
       lastObservedState: record.lastObservedState,
       observedSince: record.observedSince,
       reportHash: record.reportHash,
+      reportAt: record.reportAt,
       ackedReportHash: record.ackedReportHash,
+      lastActivityAt: record.lastActivityAt,
+      lastActivitySeq: record.lastActivitySeq,
       launch: {
         model: record.launchModel,
-        permission: launchPermissionFor(record.agent, record.launchPermission),
+        permission: launchPermissionFor(
+          record.agent,
+          record.launchPermission,
+          record.launchRemoteProject,
+        ),
         effort: record.launchEffort,
         environment: record.launchEnvironment,
         teleport: record.launchTeleport,
+        remoteProject: record.launchRemoteProject,
       },
       projectId: record.projectId,
       closeRequest: record.closeRequestedAt
@@ -214,11 +224,13 @@ export class WorkSessionMapper
 
   /**
    * `hints` rides the session rather than a second envelope because the console
-   * renders the row it just changed.
+   * renders the row it just changed. `unattendedAfterMinutes` is the
+   * deployment's setting, and `muted` the reader's own mute, both handed in by
+   * `SessionResponseFactory`: a muted session is never unattended for them.
    */
   toResponse(
     entity: WorkSessionEntity,
-    options: { now?: Date; hints?: string[] } = {},
+    options: { unattendedAfterMinutes: number; muted: boolean; now?: Date; hints?: string[] },
   ): SessionResponseDto {
     const now = options.now ?? new Date();
     const dto = new SessionResponseDto();
@@ -236,6 +248,7 @@ export class WorkSessionMapper
       model: entity.launch.model,
       permission: entity.launch.permission,
       effort: entity.launch.effort,
+      remoteProject: entity.launch.remoteProject,
     };
     dto.state = entity.group(now);
     dto.lifecycle = entity.state;
@@ -261,33 +274,26 @@ export class WorkSessionMapper
     );
     dto.cloud = entity.cloudRun ? SessionCloudRunMapper.toResponse(entity.cloudRun) : null;
     dto.hidden = entity.hidden;
+    dto.botId = entity.botId;
+    dto.unreadReport = entity.unreadReportHash;
+    dto.lastReport = entity.lastReport;
+    dto.lastActivityAt = entity.lastActivityAt;
+    dto.muted = options.muted;
+    dto.unattended = options.muted ? null : entity.unattended(options.unattendedAfterMinutes, now);
     return dto;
   }
 
-  /** The pending decision as the response states it, every nullable spelled out. */
   decisionToResponse(decision: SessionDecision | null): SessionDecisionResponseDto | null {
     if (!decision) return null;
-    if (decision.kind === 'question') {
-      return {
-        kind: 'question',
-        id: decision.id,
-        questions: decision.questions.map((question) => ({
-          header: question.header,
-          question: question.question,
-          multiSelect: question.multiSelect,
-          options: question.options.map((option) => ({
-            label: option.label,
-            description: option.description,
-          })),
-        })),
-      };
+    if (decision.kind === 'permission') {
+      return { ...decision, options: decision.options.map(({ label }) => ({ label })) };
     }
     return {
-      kind: 'permission',
-      id: decision.id,
-      title: decision.title,
-      detail: decision.detail,
-      options: decision.options.map((option) => ({ label: option.label })),
+      ...decision,
+      questions: decision.questions.map((q) => ({
+        ...q,
+        options: q.options.map(({ label, description }) => ({ label, description })),
+      })),
     };
   }
 }

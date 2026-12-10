@@ -30,6 +30,7 @@ export const botsKeys = {
   goal: (id: string) => [...botsKeys.detail(id), 'goal'] as const,
   usage: (id: string) => [...botsKeys.detail(id), 'usage'] as const,
   loop: (id: string) => [...botsKeys.detail(id), 'loop'] as const,
+  followUps: (id: string) => [...botsKeys.detail(id), 'follow-ups'] as const,
   suggestion: (id: string) => [...botsKeys.detail(id), 'suggestion'] as const,
   routines: (id: string) => [...botsKeys.detail(id), 'routines'] as const,
   routineList: (id: string) => [...botsKeys.routines(id), 'list'] as const,
@@ -63,6 +64,9 @@ export const botsKeys = {
   groupList: () => [...botsKeys.groupLists()] as const,
   providers: () => [...botsKeys.all, 'provider'] as const,
   providerList: () => [...botsKeys.providers(), 'list'] as const,
+  placesUsage: () => [...botsKeys.providers(), 'places-usage'] as const,
+  // Under `providers()`: a key or sign-in changed changes what it can run on.
+  utilityModel: () => [...botsKeys.providers(), 'utility'] as const,
   // Apart from `providers()`: a sign-in that lands refreshes the list, and must
   // not mint itself a new code doing so.
   chatgptLogins: () => [...botsKeys.all, 'chatgpt-login'] as const,
