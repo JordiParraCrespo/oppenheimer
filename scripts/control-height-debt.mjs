@@ -184,8 +184,8 @@ export const NOT_A_CONTROL = new Map([
   [
     'packages/frontend/web/src/chat/components/emoji-picker.tsx',
     {
-      count: 2,
-      why: 'a grid of emoji cells and the full-width strip of category tabs above it, each its own surface, never beside a control',
+      count: 1,
+      why: 'the full-width strip of category tabs above the emoji grid, its own surface, never beside a control',
     },
   ],
 ]);
