@@ -1,5 +1,7 @@
 {
-  "bot": { "name": "Facturas" },
+  "bot": {
+    "name": "Facturas"
+  },
   "cases": [
     {
       "id": "okeys",
@@ -25,6 +27,42 @@
       "id": "ok-spanish",
       "history": "He enviado la factura 2026-114 a Zengue Jewels.",
       "message": "vale, perfecto"
+    },
+    {
+      "id": "jedi-thanks",
+      "reactionStyle": "jedi",
+      "history": "Done: the three March invoices are filed in Drive under Facturas/2026-03.",
+      "message": "thanks!! you're a legend"
+    },
+    {
+      "id": "iron-man-task",
+      "reactionStyle": "iron_man",
+      "history": "Today's inbox is clear.",
+      "message": "can you file the Acme invoice that just came in?"
+    },
+    {
+      "id": "dragon-news",
+      "reactionStyle": "dragon",
+      "history": "I'll keep an eye on the payment from Acme.",
+      "message": "Acme just paid the invoice 🎉"
+    },
+    {
+      "id": "chef-joke",
+      "reactionStyle": "chef",
+      "history": "Your inbox has 412 unread invoices.",
+      "message": "lol my accountant is going to love me"
+    },
+    {
+      "id": "wizard-ok",
+      "reactionStyle": "wizard",
+      "history": "He enviado la factura 2026-114 a Zengue Jewels.",
+      "message": "vale, perfecto, gracias!"
+    },
+    {
+      "id": "ninja-thanks",
+      "reactionStyle": "ninja",
+      "history": "Filed: the Zengue invoice is in Drive under Facturas/2026-12.",
+      "message": "perfect, thanks!"
     }
   ]
 }

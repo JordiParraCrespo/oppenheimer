@@ -9,6 +9,12 @@ it all"; it now says a reaction always comes with a short reply
 (`core/system-how-a-turn-goes`, the `react` tool's description in
 `core/tools-self`).
 
+Since 2026-12-10 a bot can have a reaction style (Jedi, Iron Man, ninja,
+dragon, chef, wizard), picked in Profile. The cases with a `reactionStyle`
+build the prompt with that style, and a reaction there must be one of the
+style's emoji (`BOT_REACTION_STYLE_EMOJI`): a styled bot that reacts 👍 or
+❤️ is a miss, as a lone emoji is.
+
 ## How it works
 
 Each case in `cases.json` is the bot's last message and the person's short
@@ -53,3 +59,11 @@ Sonnet and GLM 5.2 never left a lone emoji, even before the change; the
 older GLM 4.6 and GLM 5 Turbo did, once in fifteen runs each, and the new
 prompt stopped both. The report came from a bot on GPT-6.2 Sol, which this
 eval cannot run without an OpenAI transport.
+
+The reaction styles (2026-12-10), glm-5.2, 3 runs a case:
+
+| Prompt | Runs right |
+| --- | --- |
+| no style line (the styled cases built without it) | `jedi-thanks` 1/2, `dragon-news` 1/2: ❤️ and 🎉, the everyday ones |
+| first style line ("fall back to 👍, ❤️ or 🎉 only when none fits") | 30/33: `ninja-thanks` thanked with ❤️ twice, `chef-joke` once with 😂 |
+| style emoji replace the everyday ones outright | 33/33 |

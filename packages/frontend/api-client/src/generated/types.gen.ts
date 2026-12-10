@@ -2629,6 +2629,10 @@ export type BotResponseDto = {
      */
     avatarFace: BotFaceDto | null;
     /**
+     * The flavour of its reactions; null for the everyday ones.
+     */
+    reactionStyle: 'jedi' | 'iron_man' | 'ninja' | 'dragon' | 'chef' | 'wizard';
+    /**
      * Its sidebar group; null is ungrouped.
      */
     groupId: string | null;
@@ -2707,6 +2711,7 @@ export type UpdateBotRequest = {
         eyes: 'dots' | 'happy' | 'wink' | 'big';
         mouth: 'smile' | 'grin' | 'o';
     } | null;
+    reactionStyle?: 'jedi' | 'iron_man' | 'ninja' | 'dragon' | 'chef' | 'wizard' | null;
     groupId?: string | null;
     position?: number;
     homeHostId?: string | null;

@@ -366,6 +366,15 @@
     --avatar-moss: oklch(0.7 0.12 135);
     --avatar-ink: oklch(0.21 0 0);
 
+    /* A Jedi bot's ⚔️ reaction, drawn as an energy sword: a white core in a
+       blue blade over a halo of the same blue, on a steel hilt. An
+       illustration in place of an emoji, like the avatar's colours, never a
+       state; the same in both themes, as an emoji is. */
+    --energy-blade: oklch(0.72 0.15 235);
+    --energy-core: oklch(0.98 0.02 235);
+    --energy-hilt: oklch(0.62 0.01 260);
+    --energy-guard: oklch(0.45 0.01 260);
+
     /* The product's mark: a white fedora on an ink tile, the same in both
        themes like an app icon (`BrandMark`, the favicons, the extension). */
     --brand-tile: oklch(0.18 0.01 280);

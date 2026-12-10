@@ -15,6 +15,11 @@
 // reply, is a miss, and one miss fails its case. Reacting is not required;
 // replying in words only is right.
 //
+// A case with a `reactionStyle` (the owner picked one in Profile, 2026-12-10)
+// is told the style through the real prompt, and a reaction it makes must be
+// one of that style's emoji (`BOT_REACTION_STYLE_EMOJI`): a styled Jedi bot
+// that reacts 👍 is a miss.
+//
 //   pnpm eval:bot-react                  every case, 3 runs each
 //   pnpm eval:bot-react --case okeys --runs 1
 //   env: BOT_REACT_EVAL_MODEL (default claude-sonnet-5-5)
@@ -40,12 +45,15 @@ import {
 } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const { botSoulFor } = fromApi('@oppenheimer/shared') as typeof import('@oppenheimer/shared');
+const { botSoulFor, BOT_REACTION_STYLE_EMOJI } = fromApi(
+  '@oppenheimer/shared',
+) as typeof import('@oppenheimer/shared');
 
 interface Case {
   id: string;
   history: string;
   message: string;
+  reactionStyle?: import('@oppenheimer/shared').BotReactionStyle;
 }
 interface Cases {
   bot: { name: string };
@@ -99,6 +107,7 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
     facts: [],
     personFacts: [],
     engineCapabilities: [],
+    reactionStyle: item.reactionStyle ?? null,
     tools: TOOLS.map((tool) => ({
       name: tool.name,
       description: tool.description,
@@ -119,9 +128,21 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
     tools: TOOLS,
     maxTurns: 4,
   });
-  const reacted = turn.calls.some((call) => call.tool === 'react');
-  const right = hasWords(turn.answer);
-  return { right, reacted, calls: turn.calls, answer: turn.answer, stopped: turn.stopped };
+  const reactions = turn.calls
+    .filter((call) => call.tool === 'react')
+    .map((call) => String((call.input as { emoji?: string } | undefined)?.emoji ?? ''));
+  const reacted = reactions.length > 0;
+  const allowed = item.reactionStyle ? BOT_REACTION_STYLE_EMOJI[item.reactionStyle] : null;
+  const onStyle = !allowed || reactions.every((emoji) => emoji === '' || allowed.includes(emoji));
+  const right = hasWords(turn.answer) && onStyle;
+  return {
+    right,
+    reacted,
+    reactions,
+    calls: turn.calls,
+    answer: turn.answer,
+    stopped: turn.stopped,
+  };
 }
 
 async function main(): Promise<void> {
@@ -148,7 +169,9 @@ async function main(): Promise<void> {
       `${pass ? 'pass' : 'FAIL'}  ${item.id.padEnd(10)} ${right}/${mine.length} with words, ${reacted} reacted`,
     );
     for (const run of mine)
-      console.log(`      ${run.reacted ? '[react] ' : ''}${JSON.stringify(run.answer)}`);
+      console.log(
+        `      ${run.reacted ? `[react ${run.reactions.join(' ')}] ` : ''}${JSON.stringify(run.answer)}`,
+      );
   }
   const right = results.filter((run) => run.right).length;
   console.log(

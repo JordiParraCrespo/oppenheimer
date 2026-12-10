@@ -38261,6 +38261,19 @@
               }
             ]
           },
+          "reactionStyle": {
+            "type": "string",
+            "enum": [
+              "jedi",
+              "iron_man",
+              "ninja",
+              "dragon",
+              "chef",
+              "wizard"
+            ],
+            "nullable": true,
+            "description": "The flavour of its reactions; null for the everyday ones."
+          },
           "groupId": {
             "type": "string",
             "format": "uuid",
@@ -38381,6 +38394,7 @@
           "description",
           "avatarColor",
           "avatarFace",
+          "reactionStyle",
           "groupId",
           "position",
           "homeHostId",
@@ -38521,6 +38535,19 @@
               "hat",
               "eyes",
               "mouth"
+            ],
+            "nullable": true
+          },
+          "reactionStyle": {
+            "type": "string",
+            "enum": [
+              "jedi",
+              "iron_man",
+              "ninja",
+              "dragon",
+              "chef",
+              "wizard",
+              null
             ],
             "nullable": true
           },

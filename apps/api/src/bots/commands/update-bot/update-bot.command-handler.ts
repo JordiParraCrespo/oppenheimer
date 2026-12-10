@@ -44,6 +44,7 @@ export class UpdateBotCommandHandler implements ICommandHandler<UpdateBotCommand
         description: input.description,
         avatarColor: input.avatarColor,
         avatarFace: input.avatarFace,
+        reactionStyle: input.reactionStyle,
         homeHostId: input.homeHostId,
         provider: input.provider,
         model: input.model,

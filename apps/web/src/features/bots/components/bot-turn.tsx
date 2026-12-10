@@ -14,6 +14,7 @@ import {
 } from '@oppenheimer/frontend-web';
 import {
   type BotAttachment,
+  type BotReactionStyle,
   type BotSubagentProgress,
   botModelOf,
 } from '@oppenheimer/shared/schemas/bot';
@@ -26,7 +27,9 @@ import { BotReply } from '@/features/bots/components/bot-reply';
 import { BotSteerMessage } from '@/features/bots/components/bot-steer-message';
 import { BotTurnFailure } from '@/features/bots/components/bot-turn-failure';
 import { BotTurnLiveLine } from '@/features/bots/components/bot-turn-live-line';
+import { EnergySword } from '@/features/bots/components/energy-sword';
 import { useToolCallsShownInChat } from '@/features/bots/hooks/use-tool-calls-shown';
+import { drawsEnergySword } from '@/features/bots/lib/bot-reaction-style';
 import {
   type ChatTurnBlock,
   compactTokens,
@@ -82,6 +85,7 @@ export function BotTurn({
   onOpenProviders,
   onReact,
   describeCommand,
+  reactionStyle,
 }: {
   block: ChatTurnBlock;
   live: string | undefined;
@@ -111,6 +115,8 @@ export function BotTurn({
   onReact?: (messageId: string, emoji: string | null) => void;
   /** What a `/command` your message starts with does, shown on its mark. */
   describeCommand?: (command: string) => string | undefined;
+  /** The flavour of the bot's reactions: a Jedi's ⚔️ is drawn as its energy sword. */
+  reactionStyle?: BotReactionStyle | null;
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -182,6 +188,11 @@ export function BotTurn({
                   {message.botReaction ? (
                     <ChatReaction
                       emoji={message.botReaction}
+                      glyph={
+                        drawsEnergySword(reactionStyle, message.botReaction) ? (
+                          <EnergySword />
+                        ) : undefined
+                      }
                       aria-label={t('bots.chat.botReacted', { emoji: message.botReaction })}
                       title={t('bots.chat.botReacted', { emoji: message.botReaction })}
                     />

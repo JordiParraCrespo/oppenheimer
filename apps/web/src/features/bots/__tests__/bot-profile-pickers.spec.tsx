@@ -34,6 +34,7 @@ function Pickers({ pending }: { pending: boolean }) {
       description: '',
       avatarColor: 'mint',
       avatarFace: null,
+      reactionStyle: null,
       groupId: null,
     },
   });

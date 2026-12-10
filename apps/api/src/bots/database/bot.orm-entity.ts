@@ -43,6 +43,10 @@ import {
   `"urgentNoticesTo" IS NULL OR "urgentNoticesTo" IN ('telegram', 'whatsapp', 'slack')`,
 )
 @Check(
+  'CHK_bot_reaction_style',
+  `"reactionStyle" IS NULL OR "reactionStyle" IN ('jedi', 'iron_man', 'ninja', 'dragon', 'chef', 'wizard')`,
+)
+@Check(
   'CHK_bot_provider',
   `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini')`,
 )
@@ -108,6 +112,10 @@ export class BotOrmEntity {
   /** Where its urgent notices also go (`1795950000001-AddBotUrgentNotices`); null for the Inbox alone. */
   @Column({ type: 'varchar', length: 8, nullable: true })
   urgentNoticesTo!: string | null;
+
+  /** The flavour of its reactions (`1796700000000-AddBotReactionStyle`); null for the everyday ones. */
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  reactionStyle!: string | null;
 
   /** The console sections whose sidebar lists it (`1791003500000-AddBotSections`). */
   @Column({ type: 'varchar', length: 16, array: true, default: () => "'{}'" })

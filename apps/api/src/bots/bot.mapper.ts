@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import {
+  BOT_REACTION_STYLES,
   BOT_URGENT_CHANNELS,
   type BotAvatarColor,
   type BotFace,
   type BotPermission,
   type BotProvider,
+  type BotReactionStyle,
   type BotSection,
   type BotUrgentChannel,
 } from '@oppenheimer/shared';
@@ -28,6 +30,7 @@ export class BotMapper implements Mapper<BotEntity, BotOrmEntity, BotResponseDto
     record.description = entity.description;
     record.avatarColor = entity.avatarColor;
     record.avatarFace = entity.avatarFace;
+    record.reactionStyle = entity.reactionStyle;
     record.groupId = entity.groupId;
     record.position = entity.position;
     record.homeHostId = entity.homeHostId;
@@ -55,6 +58,7 @@ export class BotMapper implements Mapper<BotEntity, BotOrmEntity, BotResponseDto
         description: record.description,
         avatarColor: record.avatarColor as BotAvatarColor,
         avatarFace: (record.avatarFace ?? null) as BotFace | null,
+        reactionStyle: reactionStyleOf(record.reactionStyle),
         groupId: record.groupId ?? null,
         position: record.position,
         homeHostId: record.homeHostId ?? null,
@@ -80,6 +84,7 @@ export class BotMapper implements Mapper<BotEntity, BotOrmEntity, BotResponseDto
     dto.description = entity.description;
     dto.avatarColor = entity.avatarColor;
     dto.avatarFace = entity.avatarFace ? { ...entity.avatarFace } : null;
+    dto.reactionStyle = entity.reactionStyle;
     dto.groupId = entity.groupId;
     dto.position = entity.position;
     dto.homeHostId = entity.homeHostId;
@@ -101,6 +106,10 @@ export class BotMapper implements Mapper<BotEntity, BotOrmEntity, BotResponseDto
 }
 
 /** A stored channel the catalog still has; one it dropped reads as the Inbox alone. */
+function reactionStyleOf(stored: string | null): BotReactionStyle | null {
+  return BOT_REACTION_STYLES.find((style) => style === stored) ?? null;
+}
+
 function urgentChannelOf(stored: string | null): BotUrgentChannel | null {
   return BOT_URGENT_CHANNELS.find((channel) => channel === stored) ?? null;
 }

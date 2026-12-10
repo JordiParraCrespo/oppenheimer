@@ -1,4 +1,10 @@
-import type { BotApprovalEventStage, BotMessageEvent, BotToolGroup } from '@oppenheimer/shared';
+import {
+  BOT_REACTION_STYLE_EMOJI,
+  type BotApprovalEventStage,
+  type BotMessageEvent,
+  type BotReactionStyle,
+  type BotToolGroup,
+} from '@oppenheimer/shared';
 import { approvalAsk } from './bot-approval.policy';
 import {
   type AreaIntro,
@@ -61,6 +67,8 @@ export interface BotPromptInput {
    * `canFollowSkill`).
    */
   skills?: readonly BotSkillView[];
+  /** The flavour its reactions take; none for the everyday ones. */
+  reactionStyle?: BotReactionStyle | null;
 }
 
 /** What the sections are decided from: the bot, and what the turn's tools allow. */
@@ -86,7 +94,11 @@ const SECTIONS: readonly PromptSection[] = [
     written(input.description, (description) =>
       promptText('core/system-identity.description', { description }),
     ),
-  ({ offered }) => howATurnGoes(offered.includes('remember')),
+  ({ input, offered }) =>
+    howATurnGoes(
+      offered.includes('remember'),
+      offered.includes('react') ? input.reactionStyle : null,
+    ),
   () => promptText('core/system-check-before-report'),
   () => promptText('core/system-turn-context', { tag: TURN_CONTEXT_TAG }),
   ({ input, sessions, commands, terminals }) =>
@@ -285,10 +297,32 @@ function connectOffer(tools: readonly BotPromptTool[]): string {
  * Grok Bot saves without asking, and a bot told only in the tool's own
  * description saved almost nothing past its first chat.
  */
-function howATurnGoes(remembers: boolean): string {
-  const body = promptText('core/system-how-a-turn-goes.body', { recovery: recoveryBullets() });
-  return remembers ? `${body}\n${promptText('core/system-how-a-turn-goes.save-as-you-go')}` : body;
+function howATurnGoes(
+  remembers: boolean,
+  reactionStyle: BotReactionStyle | null | undefined,
+): string {
+  const parts = [promptText('core/system-how-a-turn-goes.body', { recovery: recoveryBullets() })];
+  if (reactionStyle) {
+    parts.push(
+      promptText('core/system-how-a-turn-goes.reaction-style', {
+        style: REACTION_STYLE_NAMES[reactionStyle],
+        emoji: BOT_REACTION_STYLE_EMOJI[reactionStyle].join(' '),
+      }),
+    );
+  }
+  if (remembers) parts.push(promptText('core/system-how-a-turn-goes.save-as-you-go'));
+  return parts.join('\n');
 }
+
+/** How the prompt names each reaction style. */
+const REACTION_STYLE_NAMES: Record<BotReactionStyle, string> = {
+  jedi: 'a Jedi',
+  iron_man: 'Iron Man',
+  ninja: 'a ninja',
+  dragon: 'a dragon',
+  chef: 'a chef',
+  wizard: 'a wizard',
+};
 
 /** How the prompt names each area of tools: the bot's own, then each capability's, in the list's order. */
 const TOOL_GROUP_LABELS: ReadonlyMap<BotToolGroup, string> = new Map([

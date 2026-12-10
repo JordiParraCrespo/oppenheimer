@@ -595,6 +595,16 @@
           "o": "Sorpresa"
         }
       },
+      "reactions": "Reacciones",
+      "reactionStyles": {
+        "everyday": "Cotidianas",
+        "jedi": "Jedi",
+        "iron_man": "Iron Man",
+        "ninja": "Ninja",
+        "dragon": "Dragón",
+        "chef": "Chef",
+        "wizard": "Mago"
+      },
       "group": "Grupo de la barra lateral",
       "groupHint": "Dónde aparece en la barra lateral de Empleados",
       "newGroup": "Nuevo grupo en la barra lateral",
