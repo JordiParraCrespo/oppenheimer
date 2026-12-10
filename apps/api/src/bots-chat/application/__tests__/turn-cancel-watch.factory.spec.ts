@@ -1,6 +1,6 @@
 import { LOOP_GUARD_DATA_KEY } from '@oppenheimer/backend-agents';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { BOT_TURN_LOOP_REFUSALS } from '../../domain/bot-turn.entity';
+import { BOT_TURN_LOOP_REFUSALS, BOT_TURN_NO_PROGRESS_CALLS } from '../../domain/bot-turn.entity';
 import { CANCEL_POLL_MS, TurnCancelWatchFactory } from '../turn-cancel-watch.factory';
 
 /**
@@ -8,7 +8,8 @@ import { CANCEL_POLL_MS, TurnCancelWatchFactory } from '../turn-cancel-watch.fac
  * read at a time however slow the database is, a failed read logged and the
  * watch still looking, Stop aborting the signal, a stopped watch reading
  * nothing more; no clock on the turn itself, only on the model's silence
- * while none of its tools runs; and the loop guard's refusals counted. The
+ * while none of its tools runs; the loop guard's refusals counted; and the
+ * tool calls a turn makes without a word to the person counted. The
  * turn's runner using it is the handler spec's.
  */
 function setup(isCancelRequested: () => Promise<boolean>, idleLimitMs?: number) {
@@ -90,6 +91,60 @@ describe('TurnCancelWatchFactory', () => {
     expect(watch.interruption).toBe('loop');
   });
 
+  // What breaks these: a weak model making varied calls while saying nothing
+  // keeps a tool running (no stall) and changes each call (no loop), so it
+  // ran until the person pressed Stop.
+  it(`stops a turn that makes ${BOT_TURN_NO_PROGRESS_CALLS} tool calls without a word to the person`, () => {
+    const { watch } = setup(async () => false);
+    for (let i = 1; i < BOT_TURN_NO_PROGRESS_CALLS; i++) call(watch, i);
+    expect(watch.signal.aborted).toBe(false);
+    call(watch, BOT_TURN_NO_PROGRESS_CALLS);
+    expect(watch.signal.aborted).toBe(true);
+    expect(watch.interruption).toBe('adrift');
+  });
+
+  it.each([
+    ['a streamed word', { type: 'text.delta', text: 'Reading the logs next.' }],
+    ['a finished line', { type: 'text.done', text: 'Found it.' }],
+    [
+      'a steer from the person',
+      { type: 'steered', callId: 'c', steers: [{ id: 'm1', text: 'focus on auth' }] },
+    ],
+  ] as const)('counts again from %s', (_, progress) => {
+    const { watch } = setup(async () => false);
+    for (let i = 1; i < BOT_TURN_NO_PROGRESS_CALLS; i++) call(watch, i);
+    watch.saw(progress);
+    for (let i = 1; i < BOT_TURN_NO_PROGRESS_CALLS; i++) call(watch, i);
+    expect(watch.signal.aborted).toBe(false);
+  });
+
+  it('does not count whitespace as a word to the person', () => {
+    const { watch } = setup(async () => false);
+    for (let i = 1; i < BOT_TURN_NO_PROGRESS_CALLS; i++) call(watch, i);
+    watch.saw({ type: 'text.delta', text: ' \n ' });
+    call(watch, BOT_TURN_NO_PROGRESS_CALLS);
+    expect(watch.interruption).toBe('adrift');
+  });
+
+  it('reports a loop as a loop when the loop guard trips first', () => {
+    const { watch } = setup(async () => false);
+    for (let i = 1; i < BOT_TURN_NO_PROGRESS_CALLS - BOT_TURN_LOOP_REFUSALS; i++) call(watch, i);
+    const refused = { data: { [LOOP_GUARD_DATA_KEY]: 'refused' } };
+    for (let i = 0; i < BOT_TURN_LOOP_REFUSALS; i++) call(watch, 0, refused);
+    expect(watch.interruption).toBe('loop');
+    for (let i = 0; i < 10; i++) call(watch, i);
+    expect(watch.interruption).toBe('loop');
+  });
+
+  it('reports Stop as Stop when Stop comes before the turn drifts', async () => {
+    let asked = false;
+    const { watch } = setup(async () => asked);
+    asked = true;
+    await vi.advanceTimersByTimeAsync(CANCEL_POLL_MS);
+    for (let i = 0; i < BOT_TURN_NO_PROGRESS_CALLS; i++) call(watch, i);
+    expect(watch.interruption).toBe('stop');
+  });
+
   it('reports Stop as Stop, not as a stall, when Stop comes first', async () => {
     let asked = false;
     const { watch } = setup(async () => asked, CANCEL_POLL_MS * 4);
@@ -149,3 +204,20 @@ describe('TurnCancelWatchFactory', () => {
     expect(watch.signal.aborted).toBe(false);
   });
 });
+
+/** One finished tool call, each different from the last, as a drifting model makes them. */
+function call(
+  watch: ReturnType<typeof setup>['watch'],
+  n: number,
+  extra: { data?: Record<string, unknown> } = {},
+): void {
+  watch.saw({ type: 'tool.started', callId: `c${n}`, name: 'read_session', input: { n } });
+  watch.saw({
+    type: 'tool.finished',
+    callId: `c${n}`,
+    name: 'read_session',
+    output: `page ${n}`,
+    isError: false,
+    ...extra,
+  });
+}

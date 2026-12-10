@@ -103,6 +103,7 @@
       "step_limit": "This turn used all its steps and stopped before it finished. Sending it again won't help: ask for a smaller step, or say go on to continue.",
       "stalled": "{{provider}} sent nothing for 5 minutes, so this turn stopped. This is usually temporary: try again in a moment.",
       "loop": "This turn kept repeating calls that changed nothing, so it stopped. Sending it again won't help: say what to do differently.",
+      "adrift": "This turn made 50 tool calls without saying anything, so it stopped. Sending it again won't help: narrow the task or say what to do next.",
       "interrupted": "This turn was interrupted before it finished. Sending it again runs it.",
       "storage": "We could not save this turn, so it stopped: the fault is ours, not {{provider}}'s. Try again in a moment."
     },
