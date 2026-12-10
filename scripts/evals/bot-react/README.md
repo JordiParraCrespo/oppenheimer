@@ -9,11 +9,10 @@ it all"; it now says a reaction always comes with a short reply
 (`core/system-how-a-turn-goes`, the `react` tool's description in
 `core/tools-self`).
 
-Since 2026-12-10 a bot can have a reaction style (Jedi, Iron Man, ninja,
-dragon, chef, wizard), picked in Profile. The cases with a `reactionStyle`
-build the prompt with that style, and a reaction there must be one of the
-style's emoji (`BOT_REACTION_STYLE_EMOJI`): a styled bot that reacts 👍 or
-❤️ is a miss, as a lone emoji is.
+Since 2026-12-10 the tool also offers themed reactions (Jedi, Iron Man,
+Ninja, Dragon, Chef, Wizard; `BOT_THEMED_REACTIONS`). A case with a `theme`
+is a message that plays on one: a reaction there must be from that theme,
+and at least one run must react with one.
 
 ## How it works
 
@@ -60,10 +59,12 @@ older GLM 4.6 and GLM 5 Turbo did, once in fifteen runs each, and the new
 prompt stopped both. The report came from a bot on GPT-6.2 Sol, which this
 eval cannot run without an OpenAI transport.
 
-The reaction styles (2026-12-10), glm-5.2, 3 runs a case:
+The themed reactions (2026-12-10), glm-5.2:
 
-| Prompt | Runs right |
+| Tool description | Runs right |
 | --- | --- |
-| no style line (the styled cases built without it) | `jedi-thanks` 1/2, `dragon-news` 1/2: ❤️ and 🎉, the everyday ones |
-| first style line ("fall back to 👍, ❤️ or 🎉 only when none fits") | 30/33: `ninja-thanks` thanked with ❤️ twice, `chef-joke` once with 😂 |
-| style emoji replace the everyday ones outright | 33/33 |
+| before (everyday reactions only) | `force` 0/3 (😂), `chefs-kiss` 0/3 (❤️), `suit-up` 0/3 (😂) |
+| with the themed sets | 32/32 over every case, 4 runs each: 🌌 ⚔️ for the Force, 🤌 for a chef's kiss, 🦾 to suit up |
+
+`ok-spanish` leaves a lone 👍 once in eight runs on glm-5.2, before the
+change as after it (7/8 both ways), so the themed sets did not cause it.

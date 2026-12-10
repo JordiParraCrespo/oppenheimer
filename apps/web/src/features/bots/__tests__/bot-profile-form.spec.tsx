@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { useController } from 'react-hook-form';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type BotProfileControl, BotProfileForm } from '../forms/bot-profile-form';
-import { BotReactions } from '../sections/bot-reactions';
 
 /**
  * The Profile card as one draft: the save row appears only once something
@@ -55,7 +54,6 @@ function renderForm(onSubmit = vi.fn(), saved = false) {
         description: '',
         avatarColor: 'mint',
         avatarFace: null,
-        reactionStyle: null,
         groupId: null,
       }}
       pending={false}
@@ -164,54 +162,5 @@ describe('BotProfileForm', () => {
 
     expect(name.value).toBe('New Bot');
     expect(save()).toBeNull();
-  });
-});
-
-/**
- * The reactions row is the real section in the real form: a style picked is
- * sent alone on Save, and Everyday sends `null`, which the API reads as "back
- * to the everyday reactions". What breaks this: Everyday sent as its radio
- * value ("everyday"), which the API refuses, or a style left out of the
- * changes so the pick never reaches the bot.
- */
-describe('BotProfileForm reactions', () => {
-  function renderReactions(reactionStyle: 'jedi' | null, onSubmit = vi.fn()) {
-    render(
-      <BotProfileForm
-        values={{
-          name: 'New Bot',
-          description: '',
-          avatarColor: 'mint',
-          avatarFace: null,
-          reactionStyle,
-          groupId: null,
-        }}
-        pending={false}
-        saved={false}
-        onSubmit={onSubmit}
-        onDiscard={vi.fn()}
-      >
-        {(control) => <BotReactions control={control} pending={false} />}
-      </BotProfileForm>,
-    );
-    return onSubmit;
-  }
-
-  it('sends a picked style alone', async () => {
-    const onSubmit = renderReactions(null);
-    fireEvent.click(
-      screen.getByRole('radio', { name: /bots\.settings\.profile\.reactionStyles\.iron_man/ }),
-    );
-    fireEvent.click(save() as HTMLElement);
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ reactionStyle: 'iron_man' }));
-  });
-
-  it('sends null for Everyday', async () => {
-    const onSubmit = renderReactions('jedi');
-    fireEvent.click(
-      screen.getByRole('radio', { name: /bots\.settings\.profile\.reactionStyles\.everyday/ }),
-    );
-    fireEvent.click(save() as HTMLElement);
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ reactionStyle: null }));
   });
 });

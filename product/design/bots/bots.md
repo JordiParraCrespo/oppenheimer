@@ -2200,22 +2200,6 @@ people. The owner can pick another face in Profile, under the colour: a
 hat, eyes and a mouth, each a row of faces (`bot."avatarFace"`, null until
 picked, and "Use its own face" goes back to the id's).
 
-Added 2026-12-10, at the owner's ask: **a bot's reactions can have a
-style**, picked in Profile under the face (`bot."reactionStyle"`, null for
-the everyday 👍 ❤️ 🎉 😂): Jedi ⚔️ 🌌 ✨ 🪐 🌠, Iron Man 🦾 🚀 ⚡ 🔋 🛠️,
-ninja 🥷 🗡️ 💨 🌑 🎯, dragon 🐉 🔥 💎 🌋 🐲, chef 🧑‍🍳 🍳 🔥 🤌 😋 and wizard
-🧙 🪄 ✨ 🔮 📜 (`BOT_REACTION_STYLE_EMOJI`). A samurai was offered and
-dropped as too close to the ninja. The style changes which emoji the bot
-reacts with, never how often or the short reply that goes with it: a turn
-that offers `react` is told the style and its emoji, which replace the
-everyday ones (`core/system-how-a-turn-goes.reaction-style`, the
-`bot-react` eval). Every one is a standard emoji, so a styled reaction
-reaches Slack and WhatsApp like any other. In the console alone a Jedi's ⚔️
-is drawn as an energy sword of our own drawing (a white core in a blue
-blade on a steel hilt, the `--energy-*` tokens), in the chat and on the
-picker; no film's prop or character is drawn. A copy of a bot keeps its
-style, as it keeps its face.
-
 ## 8. Where things live
 
 - **API:** the `bots` module. `bot`, `bot_group`, `bot_document`,

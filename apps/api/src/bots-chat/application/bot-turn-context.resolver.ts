@@ -229,7 +229,6 @@ export class BotTurnContextResolver {
       systemPrompt: composeBotSystemPrompt({
         name: bot.name,
         description: bot.description,
-        reactionStyle: bot.reactionStyle,
         soul: documentText('soul'),
         instructions: documentText('instructions'),
         facts: reach.ownerMemory ? inMind.own : [],

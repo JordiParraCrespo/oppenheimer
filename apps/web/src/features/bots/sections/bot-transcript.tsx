@@ -6,7 +6,6 @@ import {
 } from '@oppenheimer/design-system-web';
 import { Cpu, LoaderCircle } from '@oppenheimer/design-system-web/icons';
 import {
-  useBot,
   useBotLive,
   useReactToBotMessage,
   useSendBotMessage,
@@ -83,7 +82,6 @@ export function BotTranscript({
   );
   const retry = useSendBotMessage();
   const react = useReactToBotMessage();
-  const reactionStyle = useBot(botId).data?.reactionStyle;
   const navigate = useNavigate();
   const toolCallsShown = useToolCallsShownInChat();
   useChatEffects(botId, conversation.messages, { at: dataUpdatedAt, fetching: isFetching });
@@ -188,7 +186,6 @@ export function BotTranscript({
                       onReact={(messageId, emoji) => react.mutate({ id: botId, messageId, emoji })}
                       onOpenProviders={() => navigate({ to: '/settings/model-providers' })}
                       describeCommand={describeCommand}
-                      reactionStyle={reactionStyle}
                     />
                   )}
                 </Fragment>

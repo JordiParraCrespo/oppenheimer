@@ -1,4 +1,4 @@
-import { BOT_REACTION_STYLE_EMOJI } from '@oppenheimer/shared';
+import { BOT_THEMED_REACTIONS } from '@oppenheimer/shared';
 import { NotifySlackOwnerCommand } from '../commands/notify-slack-owner/notify-slack-owner.command';
 import { NotifySlackOwnerCommandHandler } from '../commands/notify-slack-owner/notify-slack-owner.command-handler';
 import { SLACK_LATE_LINE } from '../domain/slack-inbound.policy';
@@ -762,11 +762,10 @@ describe('a bot’s reaction on Slack', () => {
     expect(slackReactionName('😂🏽')).toBeNull();
   });
 
-  // What breaks this: a style's emoji with no Slack name, so a styled bot's
-  // reaction is refused on Slack and it is told to fall back to 👍 (a ninja
-  // bot could not react there at all before the names were added).
-  it('names every emoji of every reaction style', () => {
-    const unnamed = Object.values(BOT_REACTION_STYLE_EMOJI)
+  // What breaks this: a themed reaction with no Slack name, so a bot that
+  // reacts ⚔️ or 🥷 on Slack is refused and told to fall back to 👍.
+  it('names every themed reaction', () => {
+    const unnamed = Object.values(BOT_THEMED_REACTIONS)
       .flat()
       .filter((emoji) => slackReactionName(emoji) === null);
     expect(unnamed).toEqual([]);

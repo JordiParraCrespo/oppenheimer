@@ -18,13 +18,12 @@ import { type Control, Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
-/** The Profile card's six fields as the card edits them: the shared schema's own constraints. */
+/** The Profile card's five fields as the card edits them: the shared schema's own constraints. */
 const botProfileSchema = z.object({
   name: updateBotSchema.shape.name.unwrap(),
   description: updateBotSchema.shape.description.unwrap(),
   avatarColor: updateBotSchema.shape.avatarColor.unwrap(),
   avatarFace: updateBotSchema.shape.avatarFace.unwrap(),
-  reactionStyle: updateBotSchema.shape.reactionStyle.unwrap(),
   groupId: updateBotSchema.shape.groupId.unwrap(),
 });
 
@@ -41,7 +40,6 @@ function changesFrom(saved: BotProfileValues, edited: z.output<typeof botProfile
   if (JSON.stringify(edited.avatarFace) !== JSON.stringify(saved.avatarFace)) {
     changes.avatarFace = edited.avatarFace;
   }
-  if (edited.reactionStyle !== saved.reactionStyle) changes.reactionStyle = edited.reactionStyle;
   if (edited.groupId !== saved.groupId) changes.groupId = edited.groupId;
   return changes;
 }

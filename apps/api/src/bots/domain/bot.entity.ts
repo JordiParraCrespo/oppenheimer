@@ -14,13 +14,11 @@ import {
   BOT_NAME_MAX,
   BOT_PERMISSIONS,
   BOT_PROVIDERS,
-  BOT_REACTION_STYLES,
   BOT_SECTIONS,
   type BotAvatarColor,
   type BotFace,
   type BotPermission,
   type BotProvider,
-  type BotReactionStyle,
   type BotSection,
   type BotUrgentChannel,
   botModelOf,
@@ -43,8 +41,6 @@ export interface BotProps {
   avatarColor: BotAvatarColor;
   /** The face its owner picked; null (or absent) wears the one its id picks. */
   avatarFace?: BotFace | null;
-  /** The flavour of its reactions; null (or absent) for the everyday ones. */
-  reactionStyle?: BotReactionStyle | null;
   /** The sidebar group it sits in; null is ungrouped. */
   groupId: string | null;
   /** Its order inside its group, from 0. */
@@ -99,7 +95,6 @@ export interface BotEdit {
   description?: string;
   avatarColor?: BotAvatarColor;
   avatarFace?: BotFace | null;
-  reactionStyle?: BotReactionStyle | null;
   homeHostId?: string | null;
   provider?: BotProvider;
   model?: string | null;
@@ -116,7 +111,6 @@ export type BotEditedField =
   | 'description'
   | 'avatarColor'
   | 'avatarFace'
-  | 'reactionStyle'
   | 'groupId'
   | 'homeHostId'
   | 'provider'
@@ -207,7 +201,6 @@ export class BotEntity extends AggregateRoot<BotProps> {
         description: source.description,
         avatarColor: copy.avatarColor,
         avatarFace: source.avatarFace,
-        reactionStyle: source.reactionStyle,
         groupId: source.groupId,
         position: 0,
         homeHostId: copy.homeHostId,
@@ -248,9 +241,6 @@ export class BotEntity extends AggregateRoot<BotProps> {
   }
   get avatarFace(): BotFace | null {
     return this.props.avatarFace ?? null;
-  }
-  get reactionStyle(): BotReactionStyle | null {
-    return this.props.reactionStyle ?? null;
   }
   get groupId(): string | null {
     return this.props.groupId;
@@ -322,10 +312,6 @@ export class BotEntity extends AggregateRoot<BotProps> {
     if (changes.avatarFace !== undefined) {
       props.avatarFace = changes.avatarFace;
       edited.add('avatarFace');
-    }
-    if (changes.reactionStyle !== undefined) {
-      props.reactionStyle = changes.reactionStyle;
-      edited.add('reactionStyle');
     }
     if (changes.homeHostId !== undefined) {
       props.homeHostId = changes.homeHostId;
@@ -410,10 +396,6 @@ export class BotEntity extends AggregateRoot<BotProps> {
       )
     ) {
       throw new ArgumentInvalidException(`${JSON.stringify(face)} is not a bot's face`);
-    }
-    const style = props.reactionStyle;
-    if (style && !BOT_REACTION_STYLES.includes(style)) {
-      throw new ArgumentInvalidException(`${style} is not a reaction style`);
     }
     if (!BOT_PERMISSIONS.includes(props.permission)) {
       throw new ArgumentInvalidException(`${props.permission} is not a bot's approval level`);

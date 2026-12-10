@@ -15,10 +15,11 @@
 // reply, is a miss, and one miss fails its case. Reacting is not required;
 // replying in words only is right.
 //
-// A case with a `reactionStyle` (the owner picked one in Profile, 2026-12-10)
-// is told the style through the real prompt, and a reaction it makes must be
-// one of that style's emoji (`BOT_REACTION_STYLE_EMOJI`): a styled Jedi bot
-// that reacts 👍 is a miss.
+// A case with a `theme` (2026-12-10: the owner asked for Jedi, Iron Man and
+// other reactions) is a message that plays on one of the themed reactions
+// the tool offers (`BOT_THEMED_REACTIONS`): there a reaction must be one of
+// that theme's emoji, and the case passes only when at least one run reacted
+// with one (reacting stays optional run by run).
 //
 //   pnpm eval:bot-react                  every case, 3 runs each
 //   pnpm eval:bot-react --case okeys --runs 1
@@ -30,6 +31,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
 import { promptText } from '../../../apps/api/src/bots-chat/domain/bot-prompt-text.policy';
+import { reactToolDescription as reactDescription } from '../../../apps/api/src/bots-chat/domain/bot-reaction.policy';
 import {
   composeTurnContext,
   withTurnContext,
@@ -45,7 +47,7 @@ import {
 } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const { botSoulFor, BOT_REACTION_STYLE_EMOJI } = fromApi(
+const { botSoulFor, BOT_THEMED_REACTIONS } = fromApi(
   '@oppenheimer/shared',
 ) as typeof import('@oppenheimer/shared');
 
@@ -53,7 +55,7 @@ interface Case {
   id: string;
   history: string;
   message: string;
-  reactionStyle?: import('@oppenheimer/shared').BotReactionStyle;
+  theme?: keyof typeof BOT_THEMED_REACTIONS;
 }
 interface Cases {
   bot: { name: string };
@@ -64,7 +66,7 @@ const MESSAGE_ID = '0b9a3c52-6f0e-4c1a-9d5e-2f7f1c8a4e10';
 
 const REACT: EvalTool = {
   name: 'react',
-  description: promptText('core/tools-self.react'),
+  description: reactDescription(),
   inputSchema: {
     type: 'object',
     additionalProperties: false,
@@ -107,7 +109,6 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
     facts: [],
     personFacts: [],
     engineCapabilities: [],
-    reactionStyle: item.reactionStyle ?? null,
     tools: TOOLS.map((tool) => ({
       name: tool.name,
       description: tool.description,
@@ -132,9 +133,9 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
     .filter((call) => call.tool === 'react')
     .map((call) => String((call.input as { emoji?: string } | undefined)?.emoji ?? ''));
   const reacted = reactions.length > 0;
-  const allowed = item.reactionStyle ? BOT_REACTION_STYLE_EMOJI[item.reactionStyle] : null;
-  const onStyle = !allowed || reactions.every((emoji) => emoji === '' || allowed.includes(emoji));
-  const right = hasWords(turn.answer) && onStyle;
+  const themed: readonly string[] | null = item.theme ? BOT_THEMED_REACTIONS[item.theme] : null;
+  const onTheme = !themed || reactions.every((emoji) => emoji === '' || themed.includes(emoji));
+  const right = hasWords(turn.answer) && onTheme;
   return {
     right,
     reacted,
@@ -163,7 +164,9 @@ async function main(): Promise<void> {
     const right = mine.filter((run) => run.right).length;
     const reacted = mine.filter((run) => run.reacted).length;
     // Every run: one lone emoji is the reply the owner reported, so a single one fails the case.
-    const pass = right === mine.length;
+    const themedOnce =
+      !item.theme || mine.some((run) => run.reactions.some((emoji) => emoji !== ''));
+    const pass = right === mine.length && themedOnce;
     if (!pass) failed += 1;
     console.log(
       `${pass ? 'pass' : 'FAIL'}  ${item.id.padEnd(10)} ${right}/${mine.length} with words, ${reacted} reacted`,

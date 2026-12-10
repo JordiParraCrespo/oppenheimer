@@ -242,6 +242,17 @@ apart, as OpenClaw and Hermes do.
   (`whatsapp.react` on the link, for runners that name it). Kept in the
   console only once WhatsApp took it. Nothing reacts on its own, and
   Telegram takes none yet: the bot is told to answer in words there.
+  Added 2026-12-10, at the owner's ask ("a jedi, iron man and other kind
+  of reactions for the bots"): beside the everyday 👍 ❤️ 🎉 😂 the tool
+  offers themed reactions, five emoji a theme, for a message that plays
+  on one or a moment that calls for some fun: Jedi ⚔️ 🌌 ✨ 🪐 🌠, Iron Man
+  🦾 🚀 ⚡ 🔋 🛠️, Ninja 🥷 🗡️ 💨 🌑 🎯, Dragon 🐉 🔥 💎 🌋 🐲, Chef 🧑‍🍳 🍳 🔥
+  🤌 😋 and Wizard 🧙 🪄 ✨ 🔮 📜 (`BOT_THEMED_REACTIONS`). Every bot has
+  them; there is no setting (a per-bot style picked in Profile was built
+  and dropped the same day: the owner wanted more reactions, not a
+  setting). All are standard emoji with a Slack name, so they reach Slack
+  and WhatsApp as 👍 does; in the console a ⚔️ is drawn as an energy
+  sword of our own drawing.
 - **Replies** are split at Telegram's 4,096 characters and at our own
   8,000 on WhatsApp (whatsapp.md §4). On Telegram the bot's markdown is
   turned into Telegram's HTML by us, and everything else in it escaped, so

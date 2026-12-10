@@ -2,8 +2,8 @@
  * Slack's names for the emoji a bot reacts with. `reactions.add` takes a
  * name, never the character, and the API carries no emoji catalog, so this
  * is the set a bot can react with on Slack: the console's quick reactions,
- * the ones the tool suggests, the usual workplace replies and every
- * reaction style's emoji. A character
+ * the ones the tool suggests (its themed ones included) and the usual
+ * workplace replies. A character
  * outside it has no name here, and the bot is told to pick another.
  */
 const SLACK_REACTION_NAMES: Readonly<Record<string, string>> = {
@@ -113,7 +113,7 @@ const SLACK_REACTION_NAMES: Readonly<Record<string, string>> = {
   '🟢': 'large_green_circle',
   '🟡': 'large_yellow_circle',
   '🔴': 'red_circle',
-  // The reaction styles' emoji (`BOT_REACTION_STYLE_EMOJI`), so a styled bot reacts on Slack too.
+  // The themed reactions the `react` tool offers (`BOT_THEMED_REACTIONS`).
   '⚔': 'crossed_swords',
   '🌌': 'milky_way',
   '🪐': 'ringed_planet',

@@ -7,14 +7,12 @@ import {
   BOT_FACE_MOUTHS,
   BOT_PERMISSIONS,
   BOT_PROVIDERS,
-  BOT_REACTION_STYLES,
   BOT_SECTIONS,
   BOT_URGENT_CHANNELS,
   type BotAvatarColor,
   type BotFace,
   type BotPermission,
   type BotProvider,
-  type BotReactionStyle,
   type BotSection,
   type BotUrgentChannel,
 } from '@oppenheimer/shared';
@@ -54,13 +52,6 @@ export class BotResponseDto {
     description: 'The face its owner picked; null wears the one its id picks.',
   })
   avatarFace!: BotFaceDto | null;
-
-  @ApiProperty({
-    enum: BOT_REACTION_STYLES,
-    nullable: true,
-    description: 'The flavour of its reactions; null for the everyday ones.',
-  })
-  reactionStyle!: BotReactionStyle | null;
 
   @ApiProperty({
     format: 'uuid',

@@ -16,7 +16,6 @@ import type {
   BotMemoryTier,
   BotPermission,
   BotProvider,
-  BotReactionStyle,
   BotSection,
   BotUrgentChannel,
 } from '@oppenheimer/shared/schemas/bot';
@@ -62,8 +61,6 @@ export class BotEntity {
     public readonly unread: boolean = false,
     /** Where its urgent notices also go, in its owner's own chat there; `null` for the Inbox alone. */
     public readonly urgentNoticesTo: BotUrgentChannel | null = null,
-    /** The flavour of its reactions; `null` for the everyday ones. */
-    public readonly reactionStyle: BotReactionStyle | null = null,
   ) {}
 
   /** What its avatar draws: its colour, its id (which picks a face) and the face it was given. */
@@ -240,8 +237,6 @@ export interface UpdateBotInput {
   avatarColor?: BotAvatarColor;
   /** `null` goes back to the face its id picks. */
   avatarFace?: BotFace | null;
-  /** `null` goes back to the everyday reactions. */
-  reactionStyle?: BotReactionStyle | null;
   groupId?: string | null;
   position?: number;
   homeHostId?: string | null;

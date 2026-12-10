@@ -298,19 +298,6 @@ describe('bots (integration)', () => {
     expect((await bots.findOneById(scope(), ana.id)).unwrap().avatarFace).toBeNull();
   });
 
-  it('keeps a picked reaction style, and drops it again for the everyday reactions', async () => {
-    const ana = await create('Ana');
-    const picked = (await bots.findOneById(scope(), ana.id)).unwrap();
-    picked.edit({ reactionStyle: 'jedi' });
-    expect(await bots.save(picked)).toBe('saved');
-    expect((await bots.findOneById(scope(), ana.id)).unwrap().reactionStyle).toBe('jedi');
-
-    const dropped = (await bots.findOneById(scope(), ana.id)).unwrap();
-    dropped.edit({ reactionStyle: null });
-    expect(await bots.save(dropped)).toBe('saved');
-    expect((await bots.findOneById(scope(), ana.id)).unwrap().reactionStyle).toBeNull();
-  });
-
   it('answers group-missing for a move into a group deleted under it, and writes nothing', async () => {
     const group = await addGroup('Gone');
     const ana = await create('Ana');
@@ -841,7 +828,7 @@ describe('bots (integration)', () => {
     expect((await bots.findOneById(scope(), bot.id)).unwrap().homeHostId).toBeNull();
   });
 
-  it('refuses rows the checks forbid: a colour off the palette, a hat off the list, a reaction style off the list, a bot revision with a person', async () => {
+  it('refuses rows the checks forbid: a colour off the palette, a hat off the list, a bot revision with a person', async () => {
     const bot = await create('Ana');
     await expect(
       dataSource.query(`UPDATE bot SET "avatarColor" = 'teal' WHERE id = $1`, [bot.id]),
@@ -855,9 +842,6 @@ describe('bots (integration)', () => {
     await expect(
       dataSource.query(`UPDATE bot SET "avatarFace" = '{}' WHERE id = $1`, [bot.id]),
     ).rejects.toMatchObject({ constraint: 'CHK_bot_avatar_face' });
-    await expect(
-      dataSource.query(`UPDATE bot SET "reactionStyle" = 'samurai' WHERE id = $1`, [bot.id]),
-    ).rejects.toMatchObject({ constraint: 'CHK_bot_reaction_style' });
     await expect(
       dataSource.query(
         `UPDATE bot_document SET "updatedBy" = 'bot' WHERE "botId" = $1 AND name = 'soul'`,

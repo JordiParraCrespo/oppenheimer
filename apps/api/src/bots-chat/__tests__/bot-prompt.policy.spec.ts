@@ -41,18 +41,6 @@ describe('composeBotSystemPrompt', () => {
     expect(composeBotSystemPrompt(base)).not.toMatch(/about the person/);
   });
 
-  // What breaks this: the owner picks Jedi in Profile and the bot still
-  // reacts 👍 because the prompt never names the style or its emoji, or a
-  // bot that cannot react is told about a style it has no tool for.
-  it("tells a bot that can react its reaction style's emoji, and no one else", () => {
-    const react = { name: 'react', description: 'Reacts.', group: 'self' as const };
-    const styled = composeBotSystemPrompt({ ...base, tools: [react], reactionStyle: 'jedi' });
-    expect(styled).toContain('a Jedi');
-    expect(styled).toContain('⚔️ 🌌 ✨ 🪐 🌠');
-    expect(composeBotSystemPrompt({ ...base, tools: [react] })).not.toContain('⚔️');
-    expect(composeBotSystemPrompt({ ...base, reactionStyle: 'jedi' })).not.toContain('⚔️');
-  });
-
   // What breaks this: a bot that reads mail and can save routines but is
   // never told it may watch the inbox (2026-11-23), or one told so on every
   // turn: it is a skill, listed by its one line only to a turn that can follow it.

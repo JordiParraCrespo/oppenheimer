@@ -2493,16 +2493,6 @@
             "o": "Surprised"
           }
         },
-        "reactions": "Reactions",
-        "reactionStyles": {
-          "everyday": "Everyday",
-          "jedi": "Jedi",
-          "iron_man": "Iron Man",
-          "ninja": "Ninja",
-          "dragon": "Dragon",
-          "chef": "Chef",
-          "wizard": "Wizard"
-        },
         "group": "Sidebar group",
         "groupHint": "Where it appears in the Employees sidebar",
         "newGroup": "New group in the sidebar",

@@ -55,30 +55,20 @@ export interface BotFace {
 }
 
 /**
- * The flavour a bot's reactions take, picked in Profile: the emoji it leans
- * to when it reacts, in the order the prompt offers them. Every entry is one
- * standard emoji, so a styled reaction reaches WhatsApp and Slack like any
- * other; the console only draws `jedi`'s ⚔️ as a glowing blade. A bot with
- * no style keeps the everyday 👍 ❤️ 🎉 😂.
+ * The themed reactions a bot may use beside the everyday ones, when the
+ * moment fits: five emoji a theme, offered by the `react` tool's
+ * description. Every one is a standard emoji with a Slack name, so it
+ * reaches Slack and WhatsApp like 👍 does; in the console ⚔️ is drawn as an
+ * energy sword.
  */
-export const BOT_REACTION_STYLES = [
-  'jedi',
-  'iron_man',
-  'ninja',
-  'dragon',
-  'chef',
-  'wizard',
-] as const;
-export type BotReactionStyle = (typeof BOT_REACTION_STYLES)[number];
-export const BOT_REACTION_STYLE_EMOJI: Record<BotReactionStyle, readonly string[]> = {
-  jedi: ['⚔️', '🌌', '✨', '🪐', '🌠'],
-  iron_man: ['🦾', '🚀', '⚡', '🔋', '🛠️'],
-  ninja: ['🥷', '🗡️', '💨', '🌑', '🎯'],
-  dragon: ['🐉', '🔥', '💎', '🌋', '🐲'],
-  chef: ['🧑‍🍳', '🍳', '🔥', '🤌', '😋'],
-  wizard: ['🧙', '🪄', '✨', '🔮', '📜'],
-};
-export const botReactionStyleSchema = z.enum(BOT_REACTION_STYLES);
+export const BOT_THEMED_REACTIONS = {
+  Jedi: ['⚔️', '🌌', '✨', '🪐', '🌠'],
+  'Iron Man': ['🦾', '🚀', '⚡', '🔋', '🛠️'],
+  Ninja: ['🥷', '🗡️', '💨', '🌑', '🎯'],
+  Dragon: ['🐉', '🔥', '💎', '🌋', '🐲'],
+  Chef: ['🧑‍🍳', '🍳', '🔥', '🤌', '😋'],
+  Wizard: ['🧙', '🪄', '✨', '🔮', '📜'],
+} as const satisfies Record<string, readonly string[]>;
 
 /** What a bot is (`SOUL.md`) and what its job is (`INSTRUCTIONS.md`). */
 export const BOT_DOCUMENT_NAMES = ['soul', 'instructions'] as const;
@@ -565,8 +555,6 @@ export const updateBotSchema = z.object({
   avatarColor: botAvatarColorSchema.optional(),
   /** The face it wears; `null` goes back to the one its id draws. */
   avatarFace: botFaceSchema.nullable().optional(),
-  /** The flavour of its reactions; `null` for the everyday ones. */
-  reactionStyle: botReactionStyleSchema.nullable().optional(),
   groupId: z.string().uuid().nullable().optional(),
   position: positionSchema.optional(),
   homeHostId: z.string().uuid().nullable().optional(),
