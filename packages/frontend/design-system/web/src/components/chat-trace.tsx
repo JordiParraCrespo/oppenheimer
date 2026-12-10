@@ -66,7 +66,10 @@ function TraceGlyph({ children }: { children: React.ReactNode }) {
 
 /**
  * A line's words and its mono meta ("1 failed", "14 results", the clock),
- * on one baseline: mono a pixel under the words reads as tall as them.
+ * on one baseline: mono a pixel under the words reads as tall as them. The
+ * meta takes at most half the line, so one that is a sentence (why a call
+ * ran without asking) is cut, its whole text the tooltip, and never pushes
+ * the line past its column or the words out of it.
  */
 function TraceWords({
   meta,
@@ -81,7 +84,10 @@ function TraceWords({
     <span className="flex min-w-0 items-baseline gap-2">
       <span className="min-w-0 truncate">{children}</span>
       {meta ? (
-        <span className={cn('figures shrink-0 font-mono text-xs', metaClassName)}>
+        <span
+          title={typeof meta === 'string' ? meta : undefined}
+          className={cn('figures min-w-0 max-w-1/2 truncate font-mono text-xs', metaClassName)}
+        >
           {meta}
         </span>
       ) : null}
@@ -162,7 +168,7 @@ function TraceStep({
       <TraceGlyph>{icon}</TraceGlyph>
       <TraceWords
         meta={meta}
-        metaClassName={cn('flex gap-1.5', tone === 'danger' ? 'text-danger' : 'text-fg-subtle')}
+        metaClassName={tone === 'danger' ? 'text-danger' : 'text-fg-subtle'}
       >
         {title}
         {target ? <span className={tone === 'danger' ? undefined : 'text-fg-muted'}> {target}</span> : null}
