@@ -14601,6 +14601,44 @@ export type CreateBotResponses = {
 
 export type CreateBotResponse = CreateBotResponses[keyof CreateBotResponses];
 
+export type DuplicateBotData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/duplicate';
+};
+
+export type DuplicateBotErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_003 — Bot group not found
+     *
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type DuplicateBotError = DuplicateBotErrors[keyof DuplicateBotErrors];
+
+export type DuplicateBotResponses = {
+    201: BotResponseDto;
+};
+
+export type DuplicateBotResponse = DuplicateBotResponses[keyof DuplicateBotResponses];
+
 export type DeleteBotData = {
     body?: never;
     path: {

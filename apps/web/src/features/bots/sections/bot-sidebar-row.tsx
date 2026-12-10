@@ -10,6 +10,7 @@ import { DeleteBotDialog } from '@/features/bots/dialogs/delete-bot';
 import { useBotPin } from '@/features/bots/hooks/use-bot-pins';
 import { useBotRowItem } from '@/features/bots/hooks/use-bot-row-item';
 import { useBotUnread } from '@/features/bots/hooks/use-bot-unread';
+import { useDuplicateBotAction } from '@/features/bots/hooks/use-duplicate-bot';
 
 /**
  * One bot in the Employees sidebar, on one line: its face on its colour
@@ -44,6 +45,7 @@ export function BotSidebarRow({
   const menu = useRowMenu();
   const [deleting, setDeleting] = useState(false);
   const move = useUpdateBot();
+  const copy = useDuplicateBotAction();
   const pin = useBotPin(bot.id);
   const mark = useBotUnread(bot.id);
   const item = useBotRowItem(bot);
@@ -71,6 +73,7 @@ export function BotSidebarRow({
               navigate({ to: '/bots/$botId/settings/profile', params: { botId: bot.id } })
             }
             onMove={(groupId) => move.mutate({ id: bot.id, input: { groupId } })}
+            onDuplicate={() => copy.duplicate(bot.id)}
             onHide={() => onHide(bot.id)}
             onDelete={() => setDeleting(true)}
           />
@@ -80,6 +83,12 @@ export function BotSidebarRow({
         error={move.error}
         fallback={t('bots.sidebar.moveFailed')}
         onDismiss={() => move.reset()}
+        className="my-1"
+      />
+      <ErrorAlert
+        error={copy.error}
+        fallback={t('bots.sidebar.duplicateFailed')}
+        onDismiss={copy.reset}
         className="my-1"
       />
       {deleting ? <DeleteBotDialog bot={bot} onClose={() => setDeleting(false)} /> : null}

@@ -16,7 +16,7 @@ import { useTranslation } from 'react-i18next';
 /**
  * A bot row's ellipsis in the Employees sidebar: Settings, Pin or Unpin,
  * Mark as unread or read (on this device, as a session's),
- * Move to group, Hide from sidebar and Delete bot. Move slides the menu to a pane of the groups it can go to,
+ * Move to group, Duplicate, Hide from sidebar and Delete bot. Move slides the menu to a pane of the groups it can go to,
  * Ungrouped among them, the way a session's Move to project does. Props in,
  * choice out: the row owns the move and the delete.
  */
@@ -31,6 +31,7 @@ export function BotRowMenu({
   onUnreadChange,
   onSettings,
   onMove,
+  onDuplicate,
   onHide,
   onDelete,
 }: {
@@ -45,6 +46,8 @@ export function BotRowMenu({
   onUnreadChange: (unread: boolean) => void;
   onSettings: () => void;
   onMove: (groupId: string | null) => void;
+  /** A copy set up as this bot is, its chat and memory left behind. */
+  onDuplicate: () => void;
   /** Takes the bot out of the sidebar on this device; the filter menu shows it again. */
   onHide: () => void;
   onDelete: () => void;
@@ -85,6 +88,7 @@ export function BotRowMenu({
             <DropdownMenuPaneItem onClick={() => setPane('move')}>
               {t('bots.sidebar.move')}
             </DropdownMenuPaneItem>
+            <DropdownMenuItem onClick={onDuplicate}>{t('bots.sidebar.duplicate')}</DropdownMenuItem>
             <DropdownMenuItem onClick={onHide}>{t('bots.sidebar.hide')}</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={onDelete}>

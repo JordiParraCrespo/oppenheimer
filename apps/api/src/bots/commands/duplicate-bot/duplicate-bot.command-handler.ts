@@ -1,0 +1,100 @@
+import { Inject } from '@nestjs/common';
+import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { type AccessScope, requireTenant } from '@oppenheimer/backend-authz';
+import { AppError, requireFound } from '@oppenheimer/backend-core';
+import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { HostAccessPort } from '../../../hosts/application/host-access.port';
+import { HostErrors } from '../../../hosts/domain/hosts.errors';
+import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
+import {
+  BOT_DOCUMENT_REPOSITORY,
+  BOT_REPOSITORY,
+  BOT_SKILL_REPOSITORY,
+} from '../../bots.di-tokens';
+import type { BotRepositoryPort } from '../../database/bot.repository.port';
+import type { BotDocumentRepositoryPort } from '../../database/bot-document.repository.port';
+import type { BotSkillRepositoryPort } from '../../database/bot-skill.repository.port';
+import { BotEntity } from '../../domain/bot.entity';
+import { userActor } from '../../domain/bot.types';
+import { BotDocumentEntity } from '../../domain/bot-document.entity';
+import { avatarColorFor, soulForDuplicate, uniqueBotName } from '../../domain/bot-naming.policy';
+import { BotErrors } from '../../domain/bots.errors';
+import { DuplicateBotCommand } from './duplicate-bot.command';
+
+/**
+ * A copy of a bot, right after it in its group: its name numbered ("Feynman 2"),
+ * on the next avatar colour, with its description, face, home host (while the
+ * caller may still use it), engine, level, learning and sections, its `SOUL.md` and `INSTRUCTIONS.md` as they are
+ * now (each at revision 1, written by the caller), its skills, and its own tool
+ * decisions and approval rules, so the copy asks wherever the source asks. Its chat,
+ * memory, routines, grants for one subject and the channels it answers on stay the
+ * source's. All of it is one write.
+ */
+@CommandHandler(DuplicateBotCommand)
+export class DuplicateBotCommandHandler
+  implements ICommandHandler<DuplicateBotCommand, AggregateID>
+{
+  constructor(
+    @Inject(BOT_REPOSITORY)
+    private readonly bots: BotRepositoryPort,
+    @Inject(BOT_DOCUMENT_REPOSITORY)
+    private readonly documents: BotDocumentRepositoryPort,
+    @Inject(BOT_SKILL_REPOSITORY)
+    private readonly skills: BotSkillRepositoryPort,
+    @Inject(HOST_ACCESS)
+    private readonly hosts: HostAccessPort,
+  ) {}
+
+  async execute(command: DuplicateBotCommand): Promise<AggregateID> {
+    const { scope } = command;
+    requireTenant(scope);
+    const source = requireFound(
+      await this.bots.findOneById(scope, command.botId),
+      BotErrors.NOT_FOUND,
+    );
+    const [documents, skills, taken] = await Promise.all([
+      this.documents.findAll(scope, source.id),
+      this.skills.findAll(scope, source.id),
+      this.bots.namesIn(scope),
+    ]);
+    const copy = BotEntity.duplicateOf(source, {
+      createdByUserId: scope.userId,
+      homeHostId: await this.usableHost(scope, source.homeHostId),
+      name: uniqueBotName(source.name, taken),
+      avatarColor: avatarColorFor(taken.length),
+    });
+    const contentOf = (name: string) =>
+      documents.find((document) => document.name === name)?.content;
+    const soul = contentOf('soul');
+    const firstDocuments = BotDocumentEntity.firstOf(copy, userActor(scope.userId), {
+      soul:
+        soul === undefined ? undefined : soulForDuplicate({ name: source.name, soul }, copy.name),
+      instructions: contentOf('instructions'),
+    });
+    const outcome = await this.bots.insert(copy, firstDocuments, {
+      skills: skills.map((skill) => skill.copyFor(copy.id)),
+      copyOf: source.id,
+    });
+    if (outcome === 'group-missing') throw new AppError(BotErrors.GROUP_NOT_FOUND);
+    if (outcome !== 'saved') {
+      throw new Error(`Bot ${copy.id} was neither inserted nor already present`);
+    }
+    return copy.id;
+  }
+
+  /**
+   * The source's home host while the caller may still put work on it; none once it
+   * was unpaired or its grant revoked, which the source keeps until its owner picks
+   * another, so the copy starts without one instead of being refused.
+   */
+  private async usableHost(scope: AccessScope, hostId: string | null): Promise<string | null> {
+    if (!hostId) return null;
+    try {
+      await this.hosts.assertUsable(scope, hostId);
+      return hostId;
+    } catch (error) {
+      if (error instanceof AppError && error.code === HostErrors.NOT_FOUND.code) return null;
+      throw error;
+    }
+  }
+}

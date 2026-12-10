@@ -261,6 +261,7 @@ import { BotMessageRepository } from './database/bot-message.repository';
 import { BotModelCallOrmEntity } from './database/bot-model-call.orm-entity';
 import { BotNoticeOrmEntity } from './database/bot-notice.orm-entity';
 import { BotNoticeRepository } from './database/bot-notice.repository';
+import { BotPermissionCopyRepository } from './database/bot-permission-copy.repository';
 import { BotPermissionRuleOrmEntity } from './database/bot-permission-rule.orm-entity';
 import { BotPermissionRuleRepository } from './database/bot-permission-rule.repository';
 import { BotQuestionOrmEntity } from './database/bot-question.orm-entity';
@@ -518,6 +519,8 @@ const queryHandlers: Provider[] = [
   providers: [
     ...commandHandlers,
     ...queryHandlers,
+    // The duplicate of a bot asks where its source asks.
+    ...BotsModule.contributeCopy([BotPermissionCopyRepository]),
     BotTurnMapper,
     BotMessageMapper,
     BotApprovalMapper,
