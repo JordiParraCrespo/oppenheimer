@@ -42,16 +42,13 @@ export class WritingClock<T extends { output?: { tokens: number; ms: number } }>
     if (at) this.handed = at;
     if (!answer) return;
     const written = this.messages.get(answer.message);
+    const tokens = answer.tokens ?? 0;
     if (written) {
       if (at) written.to = at;
-      written.tokens = Math.max(written.tokens, answer.tokens ?? 0);
-    } else if (since && at && answer.tokens) {
-      this.messages.set(answer.message, {
-        turn: answer.turn,
-        from: since,
-        to: at,
-        tokens: answer.tokens,
-      });
+      written.tokens = Math.max(written.tokens, tokens);
+    } else if (since && at) {
+      // Kept from its first line, counted or not: a later line's count is the whole message's.
+      this.messages.set(answer.message, { turn: answer.turn, from: since, to: at, tokens });
     }
   }
 
@@ -59,7 +56,7 @@ export class WritingClock<T extends { output?: { tokens: number; ms: number } }>
   settle(): void {
     for (const { turn, from, to, tokens } of this.messages.values()) {
       const ms = to.getTime() - from.getTime();
-      if (ms <= 0) continue;
+      if (ms <= 0 || tokens <= 0) continue;
       turn.output = {
         tokens: (turn.output?.tokens ?? 0) + tokens,
         ms: (turn.output?.ms ?? 0) + ms,

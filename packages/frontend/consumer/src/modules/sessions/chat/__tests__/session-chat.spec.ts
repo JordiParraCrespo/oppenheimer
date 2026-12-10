@@ -1288,6 +1288,15 @@ describe('how fast the model wrote', () => {
     expect(turn?.output).toEqual({ tokens: 400, ms: 15_000 });
   });
 
+  it('times a message from before its first line, though that line has no count yet', () => {
+    const [turn] = toTurns([
+      user('u1', 'Run the tests'),
+      line('a1', '05', 'm1', { type: 'thinking', thinking: 'Plan.' }),
+      line('a2', '10', 'm1', { type: 'text', text: 'Done.' }, 300),
+    ]);
+    expect(turn?.output).toEqual({ tokens: 300, ms: 10_000 });
+  });
+
   it('has none from a host that sends no output counts', () => {
     const [turn] = toTurns([
       user('u1', 'Run the tests'),
