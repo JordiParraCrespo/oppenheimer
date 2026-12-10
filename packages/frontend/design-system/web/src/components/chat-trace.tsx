@@ -66,10 +66,12 @@ function TraceGlyph({ children }: { children: React.ReactNode }) {
 
 /**
  * A line's words and its mono meta ("1 failed", "14 results", the clock),
- * on one baseline: mono a pixel under the words reads as tall as them. The
- * meta takes at most half the line, so one that is a sentence (why a call
- * ran without asking) is cut, its whole text the tooltip, and never pushes
- * the line past its column or the words out of it.
+ * on one baseline: mono a pixel under the words reads as tall as them. A
+ * meta that is a sentence (why a call ran without asking) stops at 320px,
+ * its whole text the tooltip, and shrinks with the words in a narrower
+ * column, so it never pushes the line past its column or the words out of
+ * it. The cap is a length, not a share of the line: the line is as wide as
+ * its content, so a share would cut a meta that fits.
  */
 function TraceWords({
   meta,
@@ -86,7 +88,7 @@ function TraceWords({
       {meta ? (
         <span
           title={typeof meta === 'string' ? meta : undefined}
-          className={cn('figures min-w-0 max-w-1/2 truncate font-mono text-xs', metaClassName)}
+          className={cn('figures min-w-0 max-w-80 truncate font-mono text-xs', metaClassName)}
         >
           {meta}
         </span>
