@@ -1278,8 +1278,8 @@ describe('how fast the model wrote', () => {
   it("adds each answer's output over its writing time, once per message and without the tool's run", () => {
     const [turn] = toTurns([
       user('u1', 'Run the tests'),
-      // One message, written as two lines, each repeating its usage: 300 tokens in 10s.
-      line('a1', '05', 'm1', { type: 'thinking', thinking: 'Plan.' }, 300),
+      // One message, written as two lines, its usage growing to 300 tokens over 10s.
+      line('a1', '05', 'm1', { type: 'thinking', thinking: 'Plan.' }, 3),
       line('a2', '10', 'm1', call, 300),
       // The tests ran from 10s to 40s: that is not the model writing.
       result,

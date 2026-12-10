@@ -42,7 +42,16 @@ const ENTER = 'motion-safe:animate-appear';
  * drawn; its prompt and replies are marked `data-chat-find`, the words the
  * find looks in.
  */
-export function ChatTurn({ turn, found = false }: { turn: Turn; found?: boolean }) {
+export function ChatTurn({
+  turn,
+  found = false,
+  timed = false,
+}: {
+  turn: Turn;
+  found?: boolean;
+  /** Show how fast the model wrote: only where the agent's line times hold. */
+  timed?: boolean;
+}) {
   const { t } = useTranslation();
   const locale = useLocale();
   const [open, setOpen] = useState(false);
@@ -50,7 +59,7 @@ export function ChatTurn({ turn, found = false }: { turn: Turn; found?: boolean 
   const blocks = blocksOf(turn);
   const live = turn.working;
   const since = workingSince(turn);
-  const speed = speedOf(turn);
+  const speed = timed ? speedOf(turn) : null;
   const clock =
     live && since ? (
       <ElapsedClock since={since} ticking format={formatChatElapsed} />

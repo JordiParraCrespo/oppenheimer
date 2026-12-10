@@ -1196,7 +1196,7 @@ type Reading =
       contextTokens?: number | null;
       /** The API message the line is part of: Claude Code writes one line per block. */
       messageId?: string | null;
-      /** The message's output tokens, which every line of it repeats. */
+      /** The message's output tokens as they stood at this line: a later line of it has more. */
       outputTokens?: number | null;
     }
   | { kind: 'results'; results: ChatResult[]; at: Date | null }
@@ -1466,8 +1466,10 @@ function buildTurns(
         }
         const message = reading.messageId ?? reading.id;
         const written = writing.get(message);
-        if (written && reading.at) written.to = reading.at;
-        else if (!written && since && reading.at && reading.outputTokens) {
+        if (written) {
+          if (reading.at) written.to = reading.at;
+          written.tokens = Math.max(written.tokens, reading.outputTokens ?? 0);
+        } else if (!written && since && reading.at && reading.outputTokens) {
           writing.set(message, { turn, from: since, to: reading.at, tokens: reading.outputTokens });
         }
         model = reading.model ?? model;

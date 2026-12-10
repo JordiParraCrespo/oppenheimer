@@ -204,7 +204,15 @@ export function SessionChat({
                     </div>
                   ) : null}
                   {shown.map((id) => (
-                    <SessionChatTurn key={id} chat={chat} id={id} found={found === id} />
+                    <SessionChatTurn
+                      key={id}
+                      chat={chat}
+                      id={id}
+                      found={found === id}
+                      // OpenCode stamps a line when its part started, so only
+                      // Claude Code's lines time how long the model wrote.
+                      timed={agent === 'claude-code'}
+                    />
                   ))}
                   <SessionChatSending chat={chat} />
                   <SessionChatActivity chat={chat} />
