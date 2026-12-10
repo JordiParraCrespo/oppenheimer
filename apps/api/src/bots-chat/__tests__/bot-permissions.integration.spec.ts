@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { BotMapper } from '../../bots/bot.mapper';
 import { BotDocumentMapper } from '../../bots/bot-document.mapper';
+import { BotSkillMapper } from '../../bots/bot-skill.mapper';
 import { BotOrmEntity } from '../../bots/database/bot.orm-entity';
 import { BotRepository } from '../../bots/database/bot.repository';
 import { BotDocumentOrmEntity } from '../../bots/database/bot-document.orm-entity';
@@ -64,6 +65,7 @@ describe('bot permissions (integration)', () => {
       dataSource.getRepository(BotOrmEntity),
       new BotMapper(),
       new BotDocumentMapper(),
+      new BotSkillMapper(),
       new OutboxService(dataSource),
     );
     settings = new BotToolPermissionRepository(

@@ -255,7 +255,9 @@ describe('CreateBotCommandHandler', () => {
           }),
         ),
       ).rejects.toMatchObject({ code: 'GENERIC.ARGUMENT_INVALID' });
-      expect(bots.insert.mock.calls[0][2]).toEqual({ botId: creator.id, permission: 'full' });
+      expect(bots.insert.mock.calls[0][2]).toEqual({
+        creator: { botId: creator.id, permission: 'full' },
+      });
     });
 
     it('lets the console create with none of it: no creator check, no key lookup', async () => {
@@ -263,7 +265,7 @@ describe('CreateBotCommandHandler', () => {
       await handler.execute(new CreateBotCommand({ scope: scope(), input: { name: 'Ana' } }));
       expect(bots.findOneByIdempotencyKey).not.toHaveBeenCalled();
       expect(bots.findOneById).not.toHaveBeenCalled();
-      expect(bots.insert.mock.calls[0][2]).toBeUndefined();
+      expect(bots.insert.mock.calls[0][2]).toEqual({ creator: undefined });
     });
 
     it('refuses a level looser than the creator’s and writes nothing', async () => {

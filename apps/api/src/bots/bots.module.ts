@@ -61,6 +61,8 @@ import { DeleteModelProviderCredentialCommandHandler } from './commands/delete-m
 import { DeleteModelProviderCredentialHttpController } from './commands/delete-model-provider-credential/delete-model-provider-credential.http.controller';
 import { DeleteModelProviderKeyCommandHandler } from './commands/delete-model-provider-key/delete-model-provider-key.command-handler';
 import { DeleteModelProviderKeyHttpController } from './commands/delete-model-provider-key/delete-model-provider-key.http.controller';
+import { DuplicateBotCommandHandler } from './commands/duplicate-bot/duplicate-bot.command-handler';
+import { DuplicateBotHttpController } from './commands/duplicate-bot/duplicate-bot.http.controller';
 import { PollChatgptLoginCommandHandler } from './commands/poll-chatgpt-login/poll-chatgpt-login.command-handler';
 import { PollChatgptLoginHttpController } from './commands/poll-chatgpt-login/poll-chatgpt-login.http.controller';
 import { PutModelProviderCredentialCommandHandler } from './commands/put-model-provider-credential/put-model-provider-credential.command-handler';
@@ -135,6 +137,7 @@ import { FindUtilityModelQueryHandler } from './queries/find-utility-model/find-
 const httpControllers = [
   FindBotsHttpController,
   CreateBotHttpController,
+  DuplicateBotHttpController,
   FindBotHttpController,
   UpdateBotHttpController,
   AcknowledgeBotHttpController,
@@ -173,6 +176,7 @@ const httpControllers = [
 
 const commandHandlers: Provider[] = [
   CreateBotCommandHandler,
+  DuplicateBotCommandHandler,
   UpdateBotCommandHandler,
   AcknowledgeBotCommandHandler,
   DeleteBotCommandHandler,

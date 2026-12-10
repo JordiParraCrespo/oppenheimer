@@ -52,6 +52,19 @@ a time and offers a first task. The steps are `gettingStarted` in
 `bot-prompt.policy.ts` plus the `setupStep` of each tool the turn offers;
 they are the specification, not this paragraph.
 
+**A copy of a bot** (2026-12-10). Duplicate, in a bot's menu (its sidebar
+row, its chat and its settings), makes a new bot right after it in its
+group, its name numbered ("Feynman 2", `uniqueBotName`), on the next
+colour, set up as the source is now: description, a picked face (an unpicked one is drawn from the copy's own id), home host,
+provider, model, effort, approval level, learning, sections, `SOUL.md` and
+`INSTRUCTIONS.md` (each at revision 1, the person as their author; an
+untouched template soul says the copy's name instead) and its skills.
+What it has lived stays the source's: the chat, memory, routines, tool
+rules, the channels it answers on and where its urgent notices go. The bot,
+its documents and its skills are one write
+(`POST /v1/bots/:id/duplicate`); the console then opens the copy's
+Profile to rename it.
+
 Postgres is the source of truth for all of it. A bot changes what it is
 and what it knows only through Oppenheimer's tools (§4), and every change
 shows in the chat. Its two documents, `SOUL.md` and `INSTRUCTIONS.md`,

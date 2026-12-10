@@ -72,6 +72,11 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
     return skill;
   }
 
+  /** The same skill, with the same source, kept by `botId` (a duplicate of its bot). */
+  copyFor(botId: string): BotSkillEntity {
+    return new BotSkillEntity({ id: randomUUID(), props: { ...this.props, botId } });
+  }
+
   get organizationId(): string {
     return this.props.organizationId;
   }

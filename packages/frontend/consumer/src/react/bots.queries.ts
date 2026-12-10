@@ -307,6 +307,12 @@ export const useCreateBot = mutation<BotEntity, BotSection[] | undefined>({
   update: (queryClient, added) => settleBot(queryClient, added, true),
 });
 
+/** A copy of the bot, which lands right after it, so the list is read again. */
+export const useDuplicateBot = mutation<BotEntity, string>({
+  run: (app, id) => app.bots.duplicate(id),
+  update: (queryClient, added) => settleBot(queryClient, added, true),
+});
+
 export interface UpdateBotVariables {
   id: string;
   input: UpdateBotInput;

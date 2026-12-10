@@ -175,6 +175,44 @@ export class BotEntity extends AggregateRoot<BotProps> {
     return bot;
   }
 
+  /**
+   * A copy of `source` set up as it is (description, face, host, engine, level,
+   * learning, sections), under `name` and on `avatarColor`, placed right after it
+   * in its group. Its chat, its memory and where its notices go are its own, so
+   * none of them is copied.
+   */
+  static duplicateOf(
+    source: BotEntity,
+    copy: { createdByUserId: string; name: string; avatarColor: BotAvatarColor },
+  ): BotEntity {
+    const bot = new BotEntity({
+      id: randomUUID(),
+      props: {
+        organizationId: source.organizationId,
+        createdByUserId: copy.createdByUserId,
+        createdByBotId: null,
+        idempotencyKey: null,
+        name: copy.name.trim(),
+        description: source.description,
+        avatarColor: copy.avatarColor,
+        avatarFace: source.avatarFace,
+        groupId: source.groupId,
+        position: 0,
+        homeHostId: source.homeHostId,
+        provider: source.provider,
+        model: source.model,
+        effort: source.effort,
+        permission: source.permission,
+        learnAutomatically: source.learnAutomatically,
+        urgentNoticesTo: null,
+        sections: source.sections,
+      },
+    });
+    bot.pendingPlacement = source.position + 1;
+    bot.validate();
+    return bot;
+  }
+
   get organizationId(): string {
     return this.props.organizationId;
   }

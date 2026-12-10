@@ -213,6 +213,7 @@ describe('bots chat (integration)', () => {
       dataSource.getRepository(BotOrmEntity),
       new BotMapper(),
       documentMapper,
+      new BotSkillMapper(),
       new OutboxService(dataSource),
     );
     documents = new BotDocumentRepository(

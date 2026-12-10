@@ -93,6 +93,7 @@ describe('bots (integration)', () => {
       dataSource.getRepository(BotOrmEntity),
       new BotMapper(),
       documentMapper,
+      new BotSkillMapper(),
       new OutboxService(dataSource),
     );
     groups = new BotGroupRepository(
@@ -708,6 +709,53 @@ describe('bots (integration)', () => {
       await expect(
         dataSource.query(`UPDATE bot_skill SET name = 'Has Spaces' WHERE id = $1`, [added.id]),
       ).rejects.toMatchObject({ constraint: 'CHK_bot_skill_name' });
+    });
+
+    it('writes a duplicate with its documents and skills, right after its source', async () => {
+      const group = await addGroup('Engineering');
+      const ana = await create('Ana', { groupId: group.id });
+      await create('Ben', { groupId: group.id });
+      const kept = skill(ana.id, 'triage');
+      await skills.insert(kept, 10);
+      const copy = BotEntity.duplicateOf((await bots.findOneById(scope(), ana.id)).unwrap(), {
+        createdByUserId: userId,
+        name: 'Ana 2',
+        avatarColor: 'sky',
+      });
+      const docs = BotDocumentEntity.firstOf(copy, userActor(userId), {
+        soul: 'You are Ana.',
+        instructions: 'Be brief.',
+      });
+
+      expect(await bots.insert(copy, docs, { skills: [kept.copyFor(copy.id)] })).toBe('saved');
+
+      expect(await order(group.id)).toEqual([
+        ['Ana', 0],
+        ['Ana 2', 1],
+        ['Ben', 2],
+      ]);
+      expect((await documents.findAll(scope(), copy.id)).map((d) => d.content)).toEqual([
+        'You are Ana.',
+        'Be brief.',
+      ]);
+      expect((await skills.findAll(scope(), copy.id)).map((s) => s.name)).toEqual(['triage']);
+      expect(await skills.findAll(scope(), ana.id)).toHaveLength(1);
+    });
+
+    it('writes nothing of a duplicate whose skill cannot be stored', async () => {
+      const ana = await create('Ana');
+      const copy = BotEntity.duplicateOf(ana, {
+        createdByUserId: userId,
+        name: 'Ana 2',
+        avatarColor: 'sky',
+      });
+      const twice = skill(copy.id, 'triage');
+      await expect(
+        bots.insert(copy, BotDocumentEntity.firstOf(copy, userActor(userId), {}), {
+          skills: [twice, twice.copyFor(copy.id)],
+        }),
+      ).rejects.toThrow();
+      expect((await bots.findOneById(scope(), copy.id)).isNone()).toBe(true);
     });
 
     it('goes with its bot', async () => {

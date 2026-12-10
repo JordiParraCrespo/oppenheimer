@@ -6,11 +6,13 @@ import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager, Repository } from 'typeorm';
 import { BotMapper } from '../bot.mapper';
 import { BotDocumentMapper } from '../bot-document.mapper';
+import { BotSkillMapper } from '../bot-skill.mapper';
 import { BotResource } from '../bots.resource';
 import type { BotEntity } from '../domain/bot.entity';
 import type { Placement } from '../domain/bot.types';
 import type { BotDocumentEntity } from '../domain/bot-document.entity';
 import { placeInOrder } from '../domain/bot-order.policy';
+import type { BotSkillEntity } from '../domain/bot-skill.entity';
 import { BotOrmEntity } from './bot.orm-entity';
 import type {
   BotCreatorCheck,
@@ -21,6 +23,7 @@ import type {
 import { BotDocumentOrmEntity } from './bot-document.orm-entity';
 import { BotDocumentRevisionOrmEntity } from './bot-document-revision.orm-entity';
 import { BotGroupOrmEntity } from './bot-group.orm-entity';
+import { BotSkillOrmEntity } from './bot-skill.orm-entity';
 
 const FOREIGN_KEY_VIOLATION = '23503';
 const UNIQUE_VIOLATION = '23505';
@@ -35,6 +38,7 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
     protected readonly repository: Repository<BotOrmEntity>,
     private readonly mapper: BotMapper,
     private readonly documents: BotDocumentMapper,
+    private readonly skills: BotSkillMapper,
     private readonly outbox: OutboxService,
   ) {
     super();
@@ -112,8 +116,9 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
   async insert(
     bot: BotEntity,
     documents: readonly BotDocumentEntity[],
-    creator?: BotCreatorCheck,
+    options: { creator?: BotCreatorCheck; skills?: readonly BotSkillEntity[] } = {},
   ): Promise<BotWriteOutcome> {
+    const { creator, skills = [] } = options;
     const outcome = await this.writing(async (manager) => {
       await manager.getRepository(BotOrmEntity).insert(this.mapper.toPersistence(bot));
       for (const document of documents) {
@@ -126,6 +131,9 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
             .getRepository(BotDocumentRevisionOrmEntity)
             .insert(this.documents.revisionToRecord(revision));
         }
+      }
+      for (const skill of skills) {
+        await manager.getRepository(BotSkillOrmEntity).insert(this.skills.toPersistence(skill));
       }
       if (bot.placement !== null) {
         bot.placed(await placeBot(manager, bot.organizationId, bot.groupId, bot.id, bot.placement));

@@ -3,6 +3,7 @@
   "automationSaved": "“{{name}}” saved.",
   "automationDeleted": "“{{name}}” deleted.",
   "automationDuplicated": "Duplicated as “{{name}}”.",
+  "botDuplicated": "Duplicated as “{{name}}”.",
   "automationPaused": "“{{name}}” paused.",
   "automationResumed": "“{{name}}” resumed.",
   "runStarted": "Run of “{{name}}” started.",

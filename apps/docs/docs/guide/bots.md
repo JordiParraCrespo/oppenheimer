@@ -12,6 +12,8 @@ In **Employees**, press **New bot**. A new bot gets a physicist's name picked at
 
 The Employees sidebar holds your bots in groups (New group, Move to group) in an order you drag. A bot can also be shown in the Sessions, Automations, Plan and Pull requests sidebars: use the plus on a section's Bots heading, or **Shows in** on the bot's Profile. Its chat opens in place there; it is the same bot and the same conversation everywhere.
 
+To start from a bot you already have, choose **Duplicate** in its menu (its row in the sidebar, or the ellipsis over its chat or settings). The copy lands right after it, named like it with a number ("Feynman 2"), and opens on its Profile so you can rename it. It keeps the original's description, face (when you picked one; otherwise it draws its own, on a different colour, so the two tell apart), home host, model, approval level, Shows in, `SOUL.md`, `INSTRUCTIONS.md` and skills. It starts with an empty chat and no memory, and none of the original's routines, permission rules or channels come with it.
+
 ## The chat
 
 - Each message starts a **turn**; one runs at a time per bot, and closing the tab does not stop it. **Stop** cancels it. While it runs, **Enter steers** it and **Alt+Enter queues** your message for after.
