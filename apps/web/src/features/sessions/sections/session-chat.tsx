@@ -6,7 +6,11 @@ import {
   useStickToBottom,
 } from '@oppenheimer/design-system-web';
 import { LoaderIcon } from '@oppenheimer/design-system-web/icons';
-import type { SessionChat as Chat, SessionAgent } from '@oppenheimer/frontend-consumer';
+import {
+  type SessionChat as Chat,
+  type SessionAgent,
+  writingIsTimed,
+} from '@oppenheimer/frontend-consumer';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -209,9 +213,7 @@ export function SessionChat({
                       chat={chat}
                       id={id}
                       found={found === id}
-                      // OpenCode stamps a line when its part started, so only
-                      // Claude Code's lines time how long the model wrote.
-                      timed={agent === 'claude-code'}
+                      timed={writingIsTimed(agent)}
                     />
                   ))}
                   <SessionChatSending chat={chat} />

@@ -42,6 +42,7 @@ import {
 import { FirstLoad, linesToCome, Quiet } from './session-chat-history';
 import { isHostWake, typedPrompt, withoutReminders } from './session-chat-prompt';
 import { type ChatSending, SentMessages } from './session-chat-sending';
+import { WritingClock } from './session-chat-speed';
 import { Subagents } from './session-chat-subagents';
 import {
   type ChatTaskChange,
@@ -1429,10 +1430,7 @@ function buildTurns(
   const answered = new Set<ChatTurn>();
   /** How many steps a turn held when the host last woke its agent. */
   const woken = new Map<ChatTurn, number>();
-  /** Each answer's writing, by message, for its turn's speed. */
-  const writing = new Map<string, { turn: ChatTurn; from: Date; to: Date; tokens: number }>();
-  /** When the agent was last handed something to answer, or last wrote. */
-  let handed: Date | null = null;
+  const writing = new WritingClock<ChatTurn>();
   const current = (id: string, at: Date | null, index: number): ChatTurn => {
     const last = turns.at(-1);
     if (last) return last;
@@ -1443,9 +1441,9 @@ function buildTurns(
   for (let index = from; index < count; index += 1) {
     const reading = classify(entryAt(index), index, sidechain);
     if (!reading) continue;
-    const at = reading.kind === 'prompt' ? reading.prompt.at : reading.at;
-    const since = handed;
-    if (at) handed = at;
+    if (reading.kind !== 'steps') {
+      writing.line(reading.kind === 'prompt' ? reading.prompt.at : reading.at);
+    }
     switch (reading.kind) {
       case 'prompt':
         starts.push(index);
@@ -1464,14 +1462,11 @@ function buildTurns(
             model: reading.model,
           });
         }
-        const message = reading.messageId ?? reading.id;
-        const written = writing.get(message);
-        if (written) {
-          if (reading.at) written.to = reading.at;
-          written.tokens = Math.max(written.tokens, reading.outputTokens ?? 0);
-        } else if (!written && since && reading.at && reading.outputTokens) {
-          writing.set(message, { turn, from: since, to: reading.at, tokens: reading.outputTokens });
-        }
+        writing.line(reading.at, {
+          turn,
+          message: reading.messageId ?? reading.id,
+          tokens: reading.outputTokens ?? null,
+        });
         model = reading.model ?? model;
         turn.model = reading.model ?? turn.model;
         turn.contextTokens = reading.contextTokens ?? turn.contextTokens;
@@ -1528,11 +1523,7 @@ function buildTurns(
     const fresh = woken.get(last) === last.steps.length;
     last.working = !answered.has(last) && (fresh || isWorking(last));
   }
-  for (const { turn, from, to, tokens } of writing.values()) {
-    const ms = to.getTime() - from.getTime();
-    if (ms <= 0) continue;
-    turn.output = { tokens: (turn.output?.tokens ?? 0) + tokens, ms: (turn.output?.ms ?? 0) + ms };
-  }
+  writing.settle();
   foldTasks(turns, tasks);
   return { turns, starts };
 }
