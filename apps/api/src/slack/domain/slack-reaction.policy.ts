@@ -2,7 +2,8 @@
  * Slack's names for the emoji a bot reacts with. `reactions.add` takes a
  * name, never the character, and the API carries no emoji catalog, so this
  * is the set a bot can react with on Slack: the console's quick reactions,
- * the ones the tool suggests, and the usual workplace replies. A character
+ * the ones the tool suggests, the usual workplace replies and every
+ * reaction style's emoji. A character
  * outside it has no name here, and the bot is told to pick another.
  */
 const SLACK_REACTION_NAMES: Readonly<Record<string, string>> = {
@@ -112,6 +113,32 @@ const SLACK_REACTION_NAMES: Readonly<Record<string, string>> = {
   '🟢': 'large_green_circle',
   '🟡': 'large_yellow_circle',
   '🔴': 'red_circle',
+  // The reaction styles' emoji (`BOT_REACTION_STYLE_EMOJI`), so a styled bot reacts on Slack too.
+  '⚔': 'crossed_swords',
+  '🌌': 'milky_way',
+  '🪐': 'ringed_planet',
+  '🌠': 'stars',
+  '🦾': 'mechanical_arm',
+  '⚡': 'zap',
+  '🔋': 'battery',
+  '🛠': 'hammer_and_wrench',
+  '🥷': 'ninja',
+  '🗡': 'dagger_knife',
+  '💨': 'dash',
+  '🌑': 'new_moon',
+  '🎯': 'dart',
+  '🐉': 'dragon',
+  '💎': 'gem',
+  '🌋': 'volcano',
+  '🐲': 'dragon_face',
+  '🧑‍🍳': 'cook',
+  '🍳': 'fried_egg',
+  '🤌': 'pinched_fingers',
+  '😋': 'yum',
+  '🧙': 'mage',
+  '🪄': 'magic_wand',
+  '🔮': 'crystal_ball',
+  '📜': 'scroll',
 };
 
 /** The names above Slack draws in skin tones: hands and people, never faces or objects. */
