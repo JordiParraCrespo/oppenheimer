@@ -4,6 +4,8 @@ import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { MODEL_PROVIDER_KEYS_MAX } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { BotPermissionCopyRepository } from '../../bots-chat/database/bot-permission-copy.repository';
+import { BotCopyRegistry } from '../application/bot-copy.registry';
 import { BotLookupResolver } from '../application/bot-lookup.resolver';
 import { NewBotProviderResolver } from '../application/new-bot-provider.resolver';
 import { BotMapper } from '../bot.mapper';
@@ -89,11 +91,16 @@ describe('bots (integration)', () => {
     });
     await dataSource.initialize();
     const documentMapper = new BotDocumentMapper();
+    // The chat's contribution, as BotsChatModule registers it: a duplicate's
+    // tool decisions and rules are written on its insert.
+    const copies = new BotCopyRegistry();
+    copies.registerAll([new BotPermissionCopyRepository()]);
     bots = new BotRepository(
       dataSource.getRepository(BotOrmEntity),
       new BotMapper(),
       documentMapper,
       new BotSkillMapper(),
+      copies,
       new OutboxService(dataSource),
     );
     groups = new BotGroupRepository(
@@ -766,7 +773,7 @@ describe('bots (integration)', () => {
 
       expect(
         await bots.insert(copy, BotDocumentEntity.firstOf(copy, userActor(userId), {}), {
-          permissionsFrom: ana.id,
+          copyOf: ana.id,
         }),
       ).toBe('saved');
 

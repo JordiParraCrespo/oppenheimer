@@ -132,7 +132,7 @@ describe('DuplicateBotCommandHandler', () => {
 
     await handler.execute(new DuplicateBotCommand({ scope, botId: source.id }));
 
-    expect(written().options?.permissionsFrom).toBe(source.id);
+    expect(written().options?.copyOf).toBe(source.id);
   });
 
   it('leaves where its urgent notices go with the source', async () => {

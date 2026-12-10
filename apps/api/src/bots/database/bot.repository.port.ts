@@ -27,10 +27,11 @@ export interface BotInsertOptions {
   /** A duplicate's copies of its source's skills, already made for it. */
   skills?: readonly BotSkillEntity[];
   /**
-   * A duplicate's source, in the same workspace: its per-tool decisions (`off`,
-   * `ask`, `allow`, never a grant for one subject) and its approval rules are copied.
+   * A duplicate's source, in the same workspace: what other modules keep for it
+   * (the chat's tool decisions and approval rules) is copied through
+   * `BotsModule.contributeCopy`.
    */
-  permissionsFrom?: string;
+  copyOf?: string;
 }
 
 /**
@@ -60,8 +61,8 @@ export interface BotRepositoryPort {
    * revisions; `taken`, writing nothing, when its idempotency key already made one.
    * With `creator`, the creating bot's row is locked for the write and must
    * still hold the level checked; `creator-changed`, writing nothing, when not.
-   * A duplicate's `skills`, and with `permissionsFrom` the source's own tool
-   * decisions and approval rules, are written with it in the same transaction,
+   * A duplicate's `skills`, and with `copyOf` what other modules copy from the
+   * source (its own tool decisions and approval rules), are written with it in the same transaction,
    * so the copy never exists asking less than its source does.
    */
   insert(

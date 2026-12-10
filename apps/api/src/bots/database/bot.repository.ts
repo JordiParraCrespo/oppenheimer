@@ -4,6 +4,7 @@ import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-aut
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager, Repository } from 'typeorm';
+import { BotCopyRegistry } from '../application/bot-copy.registry';
 import { BotMapper } from '../bot.mapper';
 import { BotDocumentMapper } from '../bot-document.mapper';
 import { BotSkillMapper } from '../bot-skill.mapper';
@@ -38,6 +39,7 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
     private readonly mapper: BotMapper,
     private readonly documents: BotDocumentMapper,
     private readonly skills: BotSkillMapper,
+    private readonly copies: BotCopyRegistry,
     private readonly outbox: OutboxService,
   ) {
     super();
@@ -117,7 +119,7 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
     documents: readonly BotDocumentEntity[],
     options: BotInsertOptions = {},
   ): Promise<BotWriteOutcome> {
-    const { creator, skills = [], permissionsFrom } = options;
+    const { creator, skills = [], copyOf } = options;
     const outcome = await this.writing(async (manager) => {
       await manager.getRepository(BotOrmEntity).insert(this.mapper.toPersistence(bot));
       for (const document of documents) {
@@ -134,7 +136,13 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
       for (const skill of skills) {
         await manager.getRepository(BotSkillOrmEntity).insert(this.skills.toPersistence(skill));
       }
-      if (permissionsFrom) await copyPermissions(manager, bot, permissionsFrom);
+      if (copyOf) {
+        await this.copies.copyWithin(manager, {
+          organizationId: bot.organizationId,
+          sourceId: copyOf,
+          botId: bot.id,
+        });
+      }
       if (bot.placement !== null) {
         bot.placed(await placeBot(manager, bot.organizationId, bot.groupId, bot.id, bot.placement));
       }
@@ -257,32 +265,6 @@ export async function placeBot(
   );
   await renumber(manager, 'bot', order);
   return order.indexOf(botId);
-}
-
-/**
- * A duplicate's tool decisions and approval rules, as its source holds them now.
- * The tables are the bots-chat module's (`bot_tool_permission`, `bot_permission_rule`);
- * the copy is written here so it commits with the bot it restricts. A grant for one
- * subject ("always allow for this repository") is what the source was told once and
- * stays with it.
- */
-async function copyPermissions(
-  manager: EntityManager,
-  bot: BotEntity,
-  sourceId: string,
-): Promise<void> {
-  await manager.query(
-    `INSERT INTO bot_tool_permission ("organizationId", "botId", tool, decision, "createdByUserId")
-     SELECT "organizationId", $3, tool, decision, "createdByUserId" FROM bot_tool_permission
-      WHERE "organizationId" = $1 AND "botId" = $2 AND "subjectKind" IS NULL`,
-    [bot.organizationId, sourceId, bot.id],
-  );
-  await manager.query(
-    `INSERT INTO bot_permission_rule ("organizationId", "botId", effect, text, "createdByUserId", "createdAt")
-     SELECT "organizationId", $3, effect, text, "createdByUserId", "createdAt" FROM bot_permission_rule
-      WHERE "organizationId" = $1 AND "botId" = $2`,
-    [bot.organizationId, sourceId, bot.id],
-  );
 }
 
 /** Write positions 0…n-1 in `order`, touching only the rows whose position changes. */

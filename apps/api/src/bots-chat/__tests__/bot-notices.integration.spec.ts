@@ -2,6 +2,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
 import { BotMapper } from '../../bots/bot.mapper';
 import { BotDocumentMapper } from '../../bots/bot-document.mapper';
 import { BotSkillMapper } from '../../bots/bot-skill.mapper';
@@ -58,6 +59,7 @@ describe('bot notices (integration)', () => {
       new BotMapper(),
       new BotDocumentMapper(),
       new BotSkillMapper(),
+      new BotCopyRegistry(),
       new OutboxService(dataSource),
     );
     notices = new BotNoticeRepository(

@@ -3,6 +3,7 @@ import type { CommandBus } from '@nestjs/cqrs';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
 import type { TurnCredentialsPort } from '../../bots/application/turn-credentials.port';
 import { BotMapper } from '../../bots/bot.mapper';
 import { BotDocumentMapper } from '../../bots/bot-document.mapper';
@@ -89,6 +90,7 @@ describe('waking a bot on WhatsApp (integration)', () => {
       new BotMapper(),
       new BotDocumentMapper(),
       new BotSkillMapper(),
+      new BotCopyRegistry(),
       new OutboxService(dataSource),
     );
     turns = new BotTurnRepository(

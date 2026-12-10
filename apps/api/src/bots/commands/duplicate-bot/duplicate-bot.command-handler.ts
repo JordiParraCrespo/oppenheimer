@@ -73,7 +73,7 @@ export class DuplicateBotCommandHandler
     });
     const outcome = await this.bots.insert(copy, firstDocuments, {
       skills: skills.map((skill) => skill.copyFor(copy.id)),
-      permissionsFrom: source.id,
+      copyOf: source.id,
     });
     if (outcome === 'group-missing') throw new AppError(BotErrors.GROUP_NOT_FOUND);
     if (outcome !== 'saved') {

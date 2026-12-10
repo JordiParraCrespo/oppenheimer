@@ -1,4 +1,4 @@
-import { Module, type Provider } from '@nestjs/common';
+import { Module, type Provider, type Type } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { createBotEngine } from '@oppenheimer/backend-agents';
@@ -6,6 +6,7 @@ import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { configKeySealer } from '@oppenheimer/backend-core';
 import { botsProviderKeyOf } from '../config/bots.config';
 import { HostsModule } from '../hosts/hosts.module';
+import { BotCopyRegistry } from './application/bot-copy.registry';
 import { BotLookupResolver } from './application/bot-lookup.resolver';
 import { ChatgptCredentialResolver } from './application/chatgpt-credential.resolver';
 import { ModelProviderResolver } from './application/model-provider.resolver';
@@ -91,6 +92,7 @@ import { UpdateUtilityModelCommandHandler } from './commands/update-utility-mode
 import { UpdateUtilityModelHttpController } from './commands/update-utility-model/update-utility-model.http.controller';
 import { BotOrmEntity } from './database/bot.orm-entity';
 import { BotRepository } from './database/bot.repository';
+import type { BotCopyRepositoryPort } from './database/bot-copy.repository.port';
 import { BotDocumentOrmEntity } from './database/bot-document.orm-entity';
 import { BotDocumentRepository } from './database/bot-document.repository';
 import { BotDocumentRevisionOrmEntity } from './database/bot-document-revision.orm-entity';
@@ -283,6 +285,7 @@ const queryHandlers: Provider[] = [
     { provide: PERSON_MEMORY_REPOSITORY, useClass: PersonMemoryRepository },
     { provide: BOT_SKILL_REPOSITORY, useClass: BotSkillRepository },
     { provide: BOT_LOOKUP, useExisting: BotLookupResolver },
+    BotCopyRegistry,
   ],
   // What the chat (`BotsChatModule`) reads a bot, its parts and its key through.
   exports: [
@@ -297,6 +300,31 @@ const queryHandlers: Provider[] = [
     TURN_CREDENTIALS,
     // What a session's title and a pull request's brief run on.
     UTILITY_LLM,
+    BotCopyRegistry,
   ],
 })
-export class BotsModule {}
+export class BotsModule {
+  /**
+   * The providers a module adds to copy what it keeps for a bot to the bot's
+   * duplicate, inside the duplicate's insert:
+   *
+   * ```ts
+   * providers: [...BotsModule.contributeCopy([BotPermissionCopyRepository])]
+   * ```
+   *
+   * Built in the injector of the module that owns the rows.
+   */
+  static contributeCopy(contributions: Type<BotCopyRepositoryPort>[]): Provider[] {
+    return [
+      ...contributions,
+      {
+        provide: Symbol('BOT_COPY_CONTRIBUTION'),
+        inject: [BotCopyRegistry, ...contributions],
+        useFactory: (registry: BotCopyRegistry, ...contributed: BotCopyRepositoryPort[]) => {
+          registry.registerAll(contributed);
+          return contributed;
+        },
+      },
+    ];
+  }
+}
