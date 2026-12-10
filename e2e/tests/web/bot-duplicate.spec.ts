@@ -4,7 +4,7 @@ import { provisionedUser, signInAs } from '../../support/web';
 /**
  * Duplicate from a bot's sidebar row, against the real control plane: the copy
  * lands right after it with a numbered name, opens on its Profile, and carries
- * the original's instructions and skills but none of its chat. What each field
+ * the original's instructions, skills, tool settings and rules. What each field
  * of the copy holds is the API's handler and integration specs.
  */
 test('duplicates a bot from its sidebar row', async ({ page }) => {
@@ -18,6 +18,16 @@ test('duplicates a bot from its sidebar row', async ({ page }) => {
   });
   await owner.api.post(`/api/v1/bots/${bot.id}/skills`, {
     data: { name: 'triage', description: 'Sort the inbox', body: 'Read, label, archive.' },
+  });
+  const permissions = (await (
+    await owner.api.get(`/api/v1/bots/${bot.id}/permissions`)
+  ).json()) as { tools: { name: string }[] };
+  const tool = permissions.tools[0].name;
+  await owner.api.put(`/api/v1/bots/${bot.id}/permissions/tools/${tool}`, {
+    data: { decision: 'off' },
+  });
+  await owner.api.post(`/api/v1/bots/${bot.id}/permissions/rules`, {
+    data: { effect: 'ask', text: 'Ask me before merging anything.' },
   });
   await owner.api.post('/api/v1/bots', { data: { name: 'Zeta', provider: 'glm' } });
   await signInAs(page, owner.user);
@@ -56,6 +66,13 @@ test('duplicates a bot from its sidebar row', async ({ page }) => {
     name: string;
   }[];
   expect(skills.map((skill) => skill.name)).toEqual(['triage']);
-  const conversation = await owner.api.get(`/api/v1/bots/${copyId}/conversation`);
-  expect(conversation.ok()).toBe(true);
+  // It asks where the original asks: the tool turned off and the rule come with it.
+  const copied = (await (await owner.api.get(`/api/v1/bots/${copyId}/permissions`)).json()) as {
+    tools: { name: string; decision: string }[];
+    rules: { effect: string; text: string }[];
+  };
+  expect(copied.tools.find((row) => row.name === tool)?.decision).toBe('off');
+  expect(copied.rules).toEqual([
+    expect.objectContaining({ effect: 'ask', text: 'Ask me before merging anything.' }),
+  ]);
 });
