@@ -12,6 +12,15 @@ import {
 } from '../lib/analytics-search';
 
 /**
+ * The reader's today, checked each minute so a read moves on at midnight.
+ * Only the reads call it: a header or a table that reads the range alone
+ * stays off the minute clock.
+ */
+export function useAnalyticsToday() {
+  return todayIn(useNow(60_000));
+}
+
+/**
  * Analytics' range, in the address and shared by every tab: changing it keeps
  * the tab and the tab's own search, and takes a long list back to its first page. The default leaves the address plain.
  */
@@ -19,7 +28,6 @@ export function useAnalyticsRange() {
   const search = useSearch({ from: '/_authenticated/analytics' });
   const navigate = useNavigate();
   return {
-    today: todayIn(useNow(60_000)),
     range: search.range ?? DEFAULT_RANGE,
     setRange: (next: AnalyticsRange) =>
       navigate({
@@ -32,11 +40,10 @@ export function useAnalyticsRange() {
 
 /** The AI tab's range and the grouping of its table, in the address. */
 export function useAnalyticsView() {
-  const { today, range } = useAnalyticsRange();
+  const { range } = useAnalyticsRange();
   const search = useSearch({ from: '/_authenticated/analytics/ai/' });
   const navigate = useNavigate({ from: '/analytics/ai/' });
   return {
-    today,
     range,
     group: search.group ?? DEFAULT_GROUP,
     setGroup: (next: AnalyticsGroup) =>
