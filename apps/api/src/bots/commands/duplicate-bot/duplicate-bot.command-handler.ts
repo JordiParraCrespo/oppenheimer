@@ -1,9 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireTenant } from '@oppenheimer/backend-authz';
+import { type AccessScope, requireTenant } from '@oppenheimer/backend-authz';
 import { AppError, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { HostAccessPort } from '../../../hosts/application/host-access.port';
+import { HostErrors } from '../../../hosts/domain/hosts.errors';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
 import {
   BOT_DOCUMENT_REPOSITORY,
@@ -22,11 +23,12 @@ import { DuplicateBotCommand } from './duplicate-bot.command';
 
 /**
  * A copy of a bot, right after it in its group: its name numbered ("Feynman 2"),
- * on the next avatar colour, with its description, face, home host, engine,
- * level, learning and sections, its `SOUL.md` and `INSTRUCTIONS.md` as they are
- * now (each at revision 1, written by the caller) and its skills. Its chat, its
- * memory, its routines, its tool rules and the channels it answers on stay the
- * source's. The bot, its documents and its skills are one write.
+ * on the next avatar colour, with its description, face, home host (while the
+ * caller may still use it), engine, level, learning and sections, its `SOUL.md` and `INSTRUCTIONS.md` as they are
+ * now (each at revision 1, written by the caller), its skills, and its own tool
+ * decisions and approval rules, so the copy asks wherever the source asks. Its chat,
+ * memory, routines, grants for one subject and the channels it answers on stay the
+ * source's. All of it is one write.
  */
 @CommandHandler(DuplicateBotCommand)
 export class DuplicateBotCommandHandler
@@ -50,7 +52,6 @@ export class DuplicateBotCommandHandler
       await this.bots.findOneById(scope, command.botId),
       BotErrors.NOT_FOUND,
     );
-    if (source.homeHostId) await this.hosts.assertUsable(scope, source.homeHostId);
     const [documents, skills, taken] = await Promise.all([
       this.documents.findAll(scope, source.id),
       this.skills.findAll(scope, source.id),
@@ -58,6 +59,7 @@ export class DuplicateBotCommandHandler
     ]);
     const copy = BotEntity.duplicateOf(source, {
       createdByUserId: scope.userId,
+      homeHostId: await this.usableHost(scope, source.homeHostId),
       name: uniqueBotName(source.name, taken),
       avatarColor: avatarColorFor(taken.length),
     });
@@ -71,11 +73,28 @@ export class DuplicateBotCommandHandler
     });
     const outcome = await this.bots.insert(copy, firstDocuments, {
       skills: skills.map((skill) => skill.copyFor(copy.id)),
+      permissionsFrom: source.id,
     });
     if (outcome === 'group-missing') throw new AppError(BotErrors.GROUP_NOT_FOUND);
     if (outcome !== 'saved') {
       throw new Error(`Bot ${copy.id} was neither inserted nor already present`);
     }
     return copy.id;
+  }
+
+  /**
+   * The source's home host while the caller may still put work on it; none once it
+   * was unpaired or its grant revoked, which the source keeps until its owner picks
+   * another, so the copy starts without one instead of being refused.
+   */
+  private async usableHost(scope: AccessScope, hostId: string | null): Promise<string | null> {
+    if (!hostId) return null;
+    try {
+      await this.hosts.assertUsable(scope, hostId);
+      return hostId;
+    } catch (error) {
+      if (error instanceof AppError && error.code === HostErrors.NOT_FOUND.code) return null;
+      throw error;
+    }
   }
 }

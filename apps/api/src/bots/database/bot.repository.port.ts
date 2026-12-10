@@ -21,6 +21,18 @@ export interface BotCreatorCheck {
   permission: BotPermission;
 }
 
+/** What a creation writes besides the bot and its documents. */
+export interface BotInsertOptions {
+  creator?: BotCreatorCheck;
+  /** A duplicate's copies of its source's skills, already made for it. */
+  skills?: readonly BotSkillEntity[];
+  /**
+   * A duplicate's source, in the same workspace: its per-tool decisions (`off`,
+   * `ask`, `allow`, never a grant for one subject) and its approval rules are copied.
+   */
+  permissionsFrom?: string;
+}
+
 /**
  * Reads take an {@link AccessScope}; writes take a bot the caller already read
  * through one. A write that moves a bot renumbers its group in the same
@@ -48,12 +60,14 @@ export interface BotRepositoryPort {
    * revisions; `taken`, writing nothing, when its idempotency key already made one.
    * With `creator`, the creating bot's row is locked for the write and must
    * still hold the level checked; `creator-changed`, writing nothing, when not.
-   * With `skills` (a duplicate's), they are written with it, in the same transaction.
+   * A duplicate's `skills`, and with `permissionsFrom` the source's own tool
+   * decisions and approval rules, are written with it in the same transaction,
+   * so the copy never exists asking less than its source does.
    */
   insert(
     bot: BotEntity,
     documents: readonly BotDocumentEntity[],
-    options?: { creator?: BotCreatorCheck; skills?: readonly BotSkillEntity[] },
+    options?: BotInsertOptions,
   ): Promise<BotWriteOutcome>;
   save(bot: BotEntity): Promise<BotWriteOutcome>;
   /** Its chat read as of now (`acknowledgedAt`); false for a missing or out-of-scope bot. */

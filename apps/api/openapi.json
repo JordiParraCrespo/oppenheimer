@@ -14370,7 +14370,7 @@
     },
     "/api/v1/bots/{id}/duplicate": {
       "post": {
-        "description": "A new bot set up as this one is, right after it in its group, its name numbered (\"Feynman 2\"): the description, face, home host, model, approval level, sections, soul, instructions and skills. Its chat, memory, routines, tool rules and channels are not copied.",
+        "description": "A new bot set up as this one is, right after it in its group, its name numbered (\"Feynman 2\"): the description, face, home host (while you may still use it), model, approval level, sections, soul, instructions, skills, and its tool settings and approval rules. Its chat, memory, routines, \"always allow\" grants for one subject and channels are not copied.",
         "operationId": "duplicateBot",
         "parameters": [
           {
@@ -14424,7 +14424,7 @@
             }
           },
           "404": {
-            "description": "HOSTS_001 — Host not found\n\nBOTS_003 — Bot group not found\n\nBOTS_001 — Bot not found",
+            "description": "BOTS_003 — Bot group not found\n\nBOTS_001 — Bot not found",
             "content": {
               "application/problem+json": {
                 "schema": {

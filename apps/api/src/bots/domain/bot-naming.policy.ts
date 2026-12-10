@@ -72,9 +72,23 @@ export function uniqueBotName(base: string, taken: readonly string[]): string {
   if (!used.has(trimmed.toLowerCase())) return trimmed;
   for (let n = 2; ; n++) {
     const suffix = ` ${n}`;
-    const candidate = `${trimmed.slice(0, BOT_NAME_MAX - suffix.length).trimEnd()}${suffix}`;
+    const candidate = `${fitting(trimmed, BOT_NAME_MAX - suffix.length).trimEnd()}${suffix}`;
     if (!used.has(candidate.toLowerCase())) return candidate;
   }
+}
+
+/**
+ * The longest start of `text` within `max` UTF-16 units (what the name's limit
+ * counts), cut between code points so an emoji at the cut is dropped whole rather
+ * than split into a lone surrogate.
+ */
+function fitting(text: string, max: number): string {
+  let kept = '';
+  for (const point of text) {
+    if (kept.length + point.length > max) break;
+    kept += point;
+  }
+  return kept;
 }
 
 /** The colour a new bot is drawn on: the next of the eight, so neighbours differ. */

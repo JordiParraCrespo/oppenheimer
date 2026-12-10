@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { AppError } from '@oppenheimer/backend-core';
 import { botSoulFor } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
+import { HostErrors } from '../../../../hosts/domain/hosts.errors';
 import type { BotRepositoryPort } from '../../../database/bot.repository.port';
 import type { BotDocumentRepositoryPort } from '../../../database/bot-document.repository.port';
 import type { BotSkillRepositoryPort } from '../../../database/bot-skill.repository.port';
@@ -47,7 +49,7 @@ function sourceBot(): BotEntity {
   return bot;
 }
 
-function setup(source: BotEntity | undefined, soul: string) {
+function setup(source: BotEntity | undefined, soul: string, hostUsable = true) {
   const documents = source
     ? BotDocumentEntity.firstOf(source, userActor(userId), { soul, instructions: 'Be brief.' })
     : [];
@@ -70,7 +72,10 @@ function setup(source: BotEntity | undefined, soul: string) {
   const docs = { findAll: vi.fn(async () => documents) };
   const skills = { findAll: vi.fn(async () => (skill ? [skill] : [])) };
   const hosts = {
-    assertUsable: vi.fn<HostAccessPort['assertUsable']>(async () => ({ probedTools: null })),
+    assertUsable: vi.fn<HostAccessPort['assertUsable']>(async () => {
+      if (!hostUsable) throw new AppError(HostErrors.NOT_FOUND);
+      return { probedTools: null };
+    }),
   } satisfies HostAccessPort;
   const handler = new DuplicateBotCommandHandler(
     bots as unknown as BotRepositoryPort,
@@ -80,7 +85,7 @@ function setup(source: BotEntity | undefined, soul: string) {
   );
   const written = () => {
     const [bot, documents, options] = bots.insert.mock.calls[0];
-    return { bot, documents, skills: options?.skills ?? [] };
+    return { bot, documents, skills: options?.skills ?? [], options };
   };
   return { handler, bots, hosts, written, skill };
 }
@@ -110,6 +115,24 @@ describe('DuplicateBotCommandHandler', () => {
     });
     expect(bot.placement).toBe(4);
     expect(hosts.assertUsable).toHaveBeenCalledWith(scope, source.homeHostId);
+  });
+
+  it('starts with no home host once the source’s is no longer the caller’s to use', async () => {
+    const source = sourceBot();
+    const { handler, written } = setup(source, 'You review code.', false);
+
+    await handler.execute(new DuplicateBotCommand({ scope, botId: source.id }));
+
+    expect(written().bot.homeHostId).toBeNull();
+  });
+
+  it('asks wherever the source asks: its tool decisions and rules are copied in the write', async () => {
+    const source = sourceBot();
+    const { handler, written } = setup(source, 'You review code.');
+
+    await handler.execute(new DuplicateBotCommand({ scope, botId: source.id }));
+
+    expect(written().options?.permissionsFrom).toBe(source.id);
   });
 
   it('leaves where its urgent notices go with the source', async () => {

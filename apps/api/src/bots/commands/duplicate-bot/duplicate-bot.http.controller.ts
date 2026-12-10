@@ -43,13 +43,12 @@ export class DuplicateBotHttpController {
   @ApiOperation({
     summary: 'Duplicate a bot',
     description:
-      'A new bot set up as this one is, right after it in its group, its name numbered ("Feynman 2"): the description, face, home host, model, approval level, sections, soul, instructions and skills. Its chat, memory, routines, tool rules and channels are not copied.',
+      'A new bot set up as this one is, right after it in its group, its name numbered ("Feynman 2"): the description, face, home host (while you may still use it), model, approval level, sections, soul, instructions, skills, and its tool settings and approval rules. Its chat, memory, routines, "always allow" grants for one subject and channels are not copied.',
   })
   @ApiResponse({ status: 201, type: BotResponseDto })
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   @ApiProblemResponse({ status: 404, description: 'Bot group not found', code: 'BOTS_003' })
-  @ApiProblemResponse({ status: 404, description: 'Host not found', code: 'HOSTS_001' })
   async duplicate(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) sourceId: string,

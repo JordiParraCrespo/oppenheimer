@@ -14624,8 +14624,6 @@ export type DuplicateBotErrors = {
      */
     403: ProblemDetailsDto;
     /**
-     * HOSTS_001 — Host not found
-     *
      * BOTS_003 — Bot group not found
      *
      * BOTS_001 — Bot not found

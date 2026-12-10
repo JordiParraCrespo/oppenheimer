@@ -176,14 +176,19 @@ export class BotEntity extends AggregateRoot<BotProps> {
   }
 
   /**
-   * A copy of `source` set up as it is (description, face, host, engine, level,
-   * learning, sections), under `name` and on `avatarColor`, placed right after it
+   * A copy of `source` set up as it is (description, face, engine, level, learning,
+   * sections), under `name`, on `avatarColor` and on `homeHostId`, placed right after it
    * in its group. Its chat, its memory and where its notices go are its own, so
    * none of them is copied.
    */
   static duplicateOf(
     source: BotEntity,
-    copy: { createdByUserId: string; name: string; avatarColor: BotAvatarColor },
+    copy: {
+      createdByUserId: string;
+      name: string;
+      avatarColor: BotAvatarColor;
+      homeHostId: string | null;
+    },
   ): BotEntity {
     const bot = new BotEntity({
       id: randomUUID(),
@@ -198,7 +203,7 @@ export class BotEntity extends AggregateRoot<BotProps> {
         avatarFace: source.avatarFace,
         groupId: source.groupId,
         position: 0,
-        homeHostId: source.homeHostId,
+        homeHostId: copy.homeHostId,
         provider: source.provider,
         model: source.model,
         effort: source.effort,
