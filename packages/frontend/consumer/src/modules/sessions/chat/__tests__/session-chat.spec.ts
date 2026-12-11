@@ -1256,6 +1256,56 @@ describe('what the context holds', () => {
   });
 });
 
+describe('how fast the model wrote', () => {
+  const line = (uuid: string, at: string, message: string, block: unknown, output?: number) => ({
+    type: 'assistant',
+    uuid,
+    timestamp: `2026-10-21T09:00:${at}.000Z`,
+    message: {
+      id: message,
+      role: 'assistant',
+      model: 'claude-opus-5-5',
+      content: [block],
+      ...(output === undefined ? {} : { usage: { input_tokens: 5, output_tokens: output } }),
+    },
+  });
+  const call = { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'pnpm test' } };
+  const result = {
+    ...user('r1', [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }]),
+    timestamp: '2026-10-21T09:00:40.000Z',
+  };
+
+  it("adds each answer's output over its writing time, once per message and without the tool's run", () => {
+    const [turn] = toTurns([
+      user('u1', 'Run the tests'),
+      // One message, written as two lines, its usage growing to 300 tokens over 10s.
+      line('a1', '05', 'm1', { type: 'thinking', thinking: 'Plan.' }, 3),
+      line('a2', '10', 'm1', call, 300),
+      // The tests ran from 10s to 40s: that is not the model writing.
+      result,
+      line('a3', '45', 'm2', { type: 'text', text: 'Green.' }, 100),
+    ]);
+    expect(turn?.output).toEqual({ tokens: 400, ms: 15_000 });
+  });
+
+  it('times a message from before its first line, though that line has no count yet', () => {
+    const [turn] = toTurns([
+      user('u1', 'Run the tests'),
+      line('a1', '05', 'm1', { type: 'thinking', thinking: 'Plan.' }),
+      line('a2', '10', 'm1', { type: 'text', text: 'Done.' }, 300),
+    ]);
+    expect(turn?.output).toEqual({ tokens: 300, ms: 10_000 });
+  });
+
+  it('has none from a host that sends no output counts', () => {
+    const [turn] = toTurns([
+      user('u1', 'Run the tests'),
+      line('a1', '10', 'm1', { type: 'text', text: 'Done.' }),
+    ]);
+    expect(turn?.output).toBeUndefined();
+  });
+});
+
 describe('a message on its way', () => {
   const settled = JSON.stringify(
     assistant('a1', [{ type: 'text', text: 'Fixed.' }], '2026-10-21T09:00:30.000Z'),

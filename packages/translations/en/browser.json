@@ -1556,7 +1556,9 @@
         "working": "Working for",
         "worked": "Worked for",
         "stopped": "Stopped",
-        "interrupted": "Interrupted"
+        "interrupted": "Interrupted",
+        "speed": "{{rate}} tok/s",
+        "speedHint": "Output tokens a second while the model wrote, not counting the time its tools ran"
       },
       "copyMessage": "Copy message",
       "sending": "Sending…",

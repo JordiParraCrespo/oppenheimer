@@ -565,7 +565,9 @@
       "working": "Trabajando desde hace",
       "worked": "Trabajó",
       "stopped": "Detenido",
-      "interrupted": "Interrumpido"
+      "interrupted": "Interrumpido",
+      "speed": "{{rate}} tok/s",
+      "speedHint": "Tokens de salida por segundo mientras el modelo escribía, sin contar el tiempo de sus herramientas"
     },
     "copyMessage": "Copiar mensaje",
     "sending": "Enviando…",

@@ -106,7 +106,7 @@ describe('a session replayed from its transcript', () => {
 
     expect(outline(chat.container)).toEqual([
       'you: The sign-in test is flaky — find out why',
-      '… sessions.chat.turn.working 50s',
+      '… sessions.chat.turn.working 50s · sessions.chat.turn.speed{"rate":40}',
       '  thinking: sessions.chat.thoughtFor{"seconds":4}',
       '  call: sessions.chat.verb.read sign-in.spec.ts tests',
       '  call: Run it twenty times pnpm test sign-in --repeat 20 sessions.chat.failedCall',
@@ -125,7 +125,7 @@ describe('a session replayed from its transcript', () => {
     // Settled, it folds to what it asked, its answer and its card.
     expect(outline(chat.container)).toEqual([
       'you: The sign-in test is flaky — find out why',
-      '▸ sessions.chat.turn.worked 1m 20s',
+      '▸ sessions.chat.turn.worked 1m 20s · sessions.chat.turn.speed{"rate":36}',
       '  answered: Which fix? Wait for the toast',
       '  reply: Fixed: the test now waits for the toast before it reads the URL.',
       '  changes: sign-in.spec.ts tests +2 −1',
@@ -135,7 +135,7 @@ describe('a session replayed from its transcript', () => {
     fireEvent.click(screen.getByRole('button', { name: /sessions\.chat\.turn\.worked/ }));
     expect(outline(chat.container)).toEqual([
       'you: The sign-in test is flaky — find out why',
-      '▾ sessions.chat.turn.worked 1m 20s',
+      '▾ sessions.chat.turn.worked 1m 20s · sessions.chat.turn.speed{"rate":36}',
       '  thinking: sessions.chat.thoughtFor{"seconds":4}',
       '  call: sessions.chat.verb.read sign-in.spec.ts tests',
       '  call: Run it twenty times pnpm test sign-in --repeat 20 sessions.chat.failedCall',
@@ -175,13 +175,13 @@ describe('a session replayed from its transcript', () => {
 
     expect(outline(chat.container)).toEqual([
       'you: The sign-in test is flaky — find out why',
-      '▸ sessions.chat.turn.worked 1m 20s',
+      '▸ sessions.chat.turn.worked 1m 20s · sessions.chat.turn.speed{"rate":36}',
       '  answered: Which fix? Wait for the toast',
       '  reply: Fixed: the test now waits for the toast before it reads the URL.',
       '  changes: sign-in.spec.ts tests +2 −1',
       `  trail: ${clock('2026-10-30T10:01:20.000Z')}`,
       'you: Now run the whole suite',
-      '… sessions.chat.turn.working 15s',
+      '… sessions.chat.turn.working 15s · sessions.chat.turn.speed{"rate":60}',
       '  reply: Running the suite.',
       '  running: Run the suite pnpm test 12s',
     ]);
@@ -196,14 +196,14 @@ describe('a session replayed from its transcript', () => {
     // What it said on the way and the command it ran fold away; its answer stays.
     expect(outline(chat.container).slice(6)).toEqual([
       'you: Now run the whole suite',
-      '▸ sessions.chat.turn.worked 1m 32s',
+      '▸ sessions.chat.turn.worked 1m 32s · sessions.chat.turn.speed{"rate":54}',
       '  reply: All 212 tests pass.',
       `  trail: ${clock('2026-10-30T10:06:32.000Z')}`,
     ]);
     fireEvent.click(screen.getByRole('button', { name: /sessions\.chat\.turn\.worked 1m 32s/ }));
     expect(outline(chat.container).slice(6)).toEqual([
       'you: Now run the whole suite',
-      '▾ sessions.chat.turn.worked 1m 32s',
+      '▾ sessions.chat.turn.worked 1m 32s · sessions.chat.turn.speed{"rate":54}',
       '  reply: Running the suite.',
       '  call: Run the suite pnpm test',
       '  reply: All 212 tests pass.',
@@ -214,7 +214,7 @@ describe('a session replayed from its transcript', () => {
     fireEvent.click(screen.getByRole('button', { name: /sessions\.chat\.turn\.worked 1m 20s/ }));
     expect(outline(chat.container).slice(0, 9)).toEqual([
       'you: The sign-in test is flaky — find out why',
-      '▾ sessions.chat.turn.worked 1m 20s',
+      '▾ sessions.chat.turn.worked 1m 20s · sessions.chat.turn.speed{"rate":36}',
       '  thinking: sessions.chat.thoughtFor{"seconds":4}',
       '  call: sessions.chat.verb.read sign-in.spec.ts tests',
       '  call: Run it twenty times pnpm test sign-in --repeat 20 sessions.chat.failedCall',
