@@ -388,6 +388,7 @@
         "step_limit": "límite de pasos",
         "stalled": "detenido",
         "loop": "bucle",
+        "adrift": "a la deriva",
         "interrupted": "interrumpido",
         "storage": "no se pudo guardar",
         "other": "otro"
@@ -403,6 +404,7 @@
         "step_limit": "El turno superó sus idas y vueltas con el modelo. Los turnos antiguos tenían un límite; los nuevos no.",
         "stalled": "El modelo dejó de responder sin ninguna herramienta en marcha. Suele pasarse; envíalo de nuevo.",
         "loop": "El bot repetía llamadas que no cambiaban nada. Acota lo que pediste.",
+        "adrift": "El bot seguía llamando a herramientas sin decir nada. Acota la tarea o di qué hacer ahora.",
         "interrupted": "El proceso que lo ejecutaba se detuvo. Envíalo de nuevo.",
         "storage": "No pudimos guardar lo que hizo el turno. Envíalo de nuevo.",
         "other": "Sin causa conocida. La línea del turno en el chat da más detalle."

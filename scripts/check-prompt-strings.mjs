@@ -157,6 +157,11 @@ export const LEDGER = [
   },
   {
     file: 'bots-chat/application/turn-transcript.policy.ts',
+    starts: 'Stopped: the turn made',
+    why: "a turn's stored error, shown to the person",
+  },
+  {
+    file: 'bots-chat/application/turn-transcript.policy.ts',
     starts: 'Stopped at the step limit',
     why: "a turn's stored error, shown to the person",
   },

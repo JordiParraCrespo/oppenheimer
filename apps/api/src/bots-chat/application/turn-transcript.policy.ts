@@ -29,6 +29,7 @@ import { SUBAGENT_DATA_KEY } from '../domain/bot-subagent.policy';
 import { startOf } from '../domain/bot-tool-text.policy';
 import {
   BOT_TURN_LOOP_REFUSALS,
+  BOT_TURN_NO_PROGRESS_CALLS,
   type BotTurnContext,
   type BotTurnEntity,
   type BotTurnPlanLimits,
@@ -354,10 +355,14 @@ export const STALLED_ERROR = `Stopped: the model sent nothing for ${BOT_TURN_IDL
 /** Why a turn the loop guard stopped failed, in words a person can act on. */
 export const LOOP_ERROR = `Stopped: the turn kept repeating calls that changed nothing, and ${BOT_TURN_LOOP_REFUSALS} of them were refused. Say what to do differently.`;
 
+/** Why a turn that churned through tool calls without a word to the person failed, in words a person can act on. */
+export const ADRIFT_ERROR = `Stopped: the turn made ${BOT_TURN_NO_PROGRESS_CALLS} tool calls without reaching an answer. Narrow the task or say what to do next.`;
+
 /** The words of each way a turn is stopped from outside the engine, other than Stop. */
 const INTERRUPTION_ERRORS: Readonly<Record<Exclude<TurnInterruption, 'stop'>, string>> = {
   stalled: STALLED_ERROR,
   loop: LOOP_ERROR,
+  adrift: ADRIFT_ERROR,
 };
 
 /** How a turn ends: its status, and for a failure its words and kind. */

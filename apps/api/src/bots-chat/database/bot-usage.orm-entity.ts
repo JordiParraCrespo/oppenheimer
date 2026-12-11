@@ -25,7 +25,7 @@ const PK = 'PK_bot_usage';
 @Check('CHK_bot_usage_status', `"status" IN ('completed', 'cancelled', 'failed')`)
 @Check(
   'CHK_bot_usage_failure',
-  `("status" = 'failed') = ("failure" <> '') AND ("failure" = '' OR "failure" IN ('rate_limit', 'usage_limit', 'credential', 'refused', 'unavailable', 'context', 'time_limit', 'step_limit', 'stalled', 'loop', 'interrupted', 'storage', 'other'))`,
+  `("status" = 'failed') = ("failure" <> '') AND ("failure" = '' OR "failure" IN ('rate_limit', 'usage_limit', 'credential', 'refused', 'unavailable', 'context', 'time_limit', 'step_limit', 'stalled', 'loop', 'adrift', 'interrupted', 'storage', 'other'))`,
 )
 @Check(
   'CHK_bot_usage_provider',
