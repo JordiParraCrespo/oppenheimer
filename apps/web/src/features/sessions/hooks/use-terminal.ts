@@ -71,6 +71,8 @@ export function useTerminal(
     chat?: SessionChat;
     /** How the agent's prompt is emptied before the chat types into it (`clearOf`). */
     chatClear?: CodingAgentClear;
+    /** Whether the chat types every message to the agent as a paste (`bracketedOf`). */
+    chatBracketed?: boolean;
     /** How the agent's permission dialog reads, for the chat to answer it (`permissionPromptOf`). */
     chatPermission?: PermissionPromptSpec;
     /** The session and window whose asked-for input (`requestTerminal`) this terminal runs once live. */
@@ -117,6 +119,7 @@ export function useTerminal(
   const snapshotKey = options.snapshotKey;
   const chat = options.chat;
   const chatClear = options.chatClear;
+  const chatBracketed = options.chatBracketed ?? false;
   const chatPermission = options.chatPermission;
   const requestSession = options.requests?.sessionId;
   const requestWindow = options.requests?.window;
@@ -197,7 +200,7 @@ export function useTerminal(
     const releaseChat = chat?.connect(
       (data) => stream.send(data),
       stream.askOlderChat ? (before) => stream.askOlderChat?.(before) : undefined,
-      { clear: chatClear },
+      { clear: chatClear, bracketed: chatBracketed },
     );
     const offEnd = stream.onEnd((reason) => {
       setEnded(reason);
@@ -229,6 +232,7 @@ export function useTerminal(
     generation,
     chat,
     chatClear,
+    chatBracketed,
     chatPermission,
   ]);
 

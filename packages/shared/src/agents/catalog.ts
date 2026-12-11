@@ -401,6 +401,16 @@ export interface CodingAgentInput {
    */
   readonly clear?: CodingAgentClear;
   /**
+   * Every message the chat types goes as a bracketed paste, a single line
+   * too, for a CLI that takes an Enter right after unbracketed text for a
+   * newline in a paste: agy reads one within 10 ms of the last typed key as
+   * pasted, and the browser's own gap does not survive the relay and the
+   * network, which can hand both over at once. The brackets end the paste
+   * where the message does. Absent: one line is typed as keys. Every sender
+   * reads it through `bracketedOf`; the runner pastes bracketed already.
+   */
+  readonly bracketed?: boolean;
+  /**
    * What is typed, each line then `submit`, before the runner ends the
    * agent's terminal (a stop, a close): for an agent whose work outlives its
    * terminal, the lines that end that work. Absent: ending the terminal ends
@@ -916,6 +926,11 @@ export function isCodingAgentId(value: unknown): value is CodingAgentId {
  */
 export function clearOf(agent: string): CodingAgentClear | undefined {
   return isCodingAgentId(agent) ? CODING_AGENTS[agent].input?.clear : undefined;
+}
+
+/** Whether every message to `agent` goes as a bracketed paste (`CodingAgentInput.bracketed`). */
+export function bracketedOf(agent: string): boolean {
+  return isCodingAgentId(agent) ? CODING_AGENTS[agent].input?.bracketed === true : false;
 }
 
 /**
