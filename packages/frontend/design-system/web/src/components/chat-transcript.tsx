@@ -459,17 +459,14 @@ function MessageTrail({
 /**
  * Your reaction to a turn: one emoji on a pill with a hairline, lifted off
  * the ground it overlaps. With `onClick` it is a button (taking it back,
- * opening the picker); its `aria-label` says what it does. `glyph` draws
- * the emoji another way (a bot's styled reaction), the same size as the
- * character it stands for.
+ * opening the picker); its `aria-label` says what it does.
  */
 function ChatReaction({
   emoji,
-  glyph,
   className,
   onClick,
   ...props
-}: Omit<React.ComponentProps<'button'>, 'children'> & { emoji: string; glyph?: React.ReactNode }) {
+}: Omit<React.ComponentProps<'button'>, 'children'> & { emoji: string }) {
   const classes = cn(
     'inline-flex h-(--control-h-sm) min-w-7 items-center justify-center rounded-full border border-border-subtle bg-card px-1.5 text-[15px] leading-none shadow-sm motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:fade-in-0 motion-safe:duration-200',
     onClick ? 'cursor-pointer transition-transform duration-fast ease-standard hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring' : null,
@@ -478,13 +475,13 @@ function ChatReaction({
   if (!onClick) {
     return (
       <span data-slot="chat-reaction" className={classes} aria-label={props['aria-label']} title={props.title}>
-        {glyph ?? emoji}
+        {emoji}
       </span>
     );
   }
   return (
     <button data-slot="chat-reaction" type="button" className={classes} onClick={onClick} {...props}>
-      {glyph ?? emoji}
+      {emoji}
     </button>
   );
 }

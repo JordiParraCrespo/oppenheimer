@@ -61,6 +61,14 @@ the same day at their pick from a list of ideas. Proposed the same day.
 - **Only where something draws it.** Not offered on Telegram, WhatsApp,
   Slack or a GitHub comment, where the reply goes out as text. The call's
   step shows in the activity line like any tool's, under the wrench.
+- **A reaction plays its own small effect** (2026-12-11, the owner: "I want
+  only the effects", after the themed reaction sets of 2026-12-10 were
+  dropped unmerged). A bot's reaction (its `react` tool) that lands while
+  its chat is open plays once on the reaction itself, not over the screen:
+  👍 lifts with a ring, ❤️ beats and lets two hearts float off, 🎉 bursts
+  confetti, 😂 shakes with laughter, any other emoji pops. A reaction
+  already there when the chat opened stays still, nothing plays under
+  reduced motion, and other channels get the plain reaction.
 
 ## Not yet
 

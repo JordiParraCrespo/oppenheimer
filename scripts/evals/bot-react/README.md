@@ -9,11 +9,6 @@ it all"; it now says a reaction always comes with a short reply
 (`core/system-how-a-turn-goes`, the `react` tool's description in
 `core/tools-self`).
 
-Since 2026-12-10 the tool also offers themed reactions (Jedi, Iron Man,
-Ninja, Dragon, Chef, Wizard; `BOT_THEMED_REACTIONS`). A case with a `theme`
-is a message that plays on one: a reaction there must be from that theme,
-and at least one run must react with one.
-
 ## How it works
 
 Each case in `cases.json` is the bot's last message and the person's short
@@ -58,13 +53,3 @@ Sonnet and GLM 5.2 never left a lone emoji, even before the change; the
 older GLM 4.6 and GLM 5 Turbo did, once in fifteen runs each, and the new
 prompt stopped both. The report came from a bot on GPT-6.2 Sol, which this
 eval cannot run without an OpenAI transport.
-
-The themed reactions (2026-12-10), glm-5.2:
-
-| Tool description | Runs right |
-| --- | --- |
-| before (everyday reactions only) | `force` 0/3 (😂), `chefs-kiss` 0/3 (❤️), `suit-up` 0/3 (😂) |
-| with the themed sets | 32/32 over every case, 4 runs each: 🌌 ⚔️ for the Force, 🤌 for a chef's kiss, 🦾 to suit up |
-
-`ok-spanish` leaves a lone 👍 once in eight runs on glm-5.2, before the
-change as after it (7/8 both ways), so the themed sets did not cause it.

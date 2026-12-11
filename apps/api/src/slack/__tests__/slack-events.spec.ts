@@ -1,4 +1,3 @@
-import { BOT_THEMED_REACTIONS } from '@oppenheimer/shared';
 import { NotifySlackOwnerCommand } from '../commands/notify-slack-owner/notify-slack-owner.command';
 import { NotifySlackOwnerCommandHandler } from '../commands/notify-slack-owner/notify-slack-owner.command-handler';
 import { SLACK_LATE_LINE } from '../domain/slack-inbound.policy';
@@ -760,15 +759,6 @@ describe('a bot’s reaction on Slack', () => {
     expect(slackReactionName('🤦🏽')).toBe('face_palm::skin-tone-4');
     // Slack draws no face in tones: `joy::skin-tone-4` would be refused.
     expect(slackReactionName('😂🏽')).toBeNull();
-  });
-
-  // What breaks this: a themed reaction with no Slack name, so a bot that
-  // reacts ⚔️ or 🥷 on Slack is refused and told to fall back to 👍.
-  it('names every themed reaction', () => {
-    const unnamed = Object.values(BOT_THEMED_REACTIONS)
-      .flat()
-      .filter((emoji) => slackReactionName(emoji) === null);
-    expect(unnamed).toEqual([]);
   });
 });
 

@@ -17,7 +17,7 @@ import {
   type BotSubagentProgress,
   botModelOf,
 } from '@oppenheimer/shared/schemas/bot';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BotActivity } from '@/features/bots/components/bot-activity';
 import { BotEventLine } from '@/features/bots/components/bot-event-line';
@@ -26,9 +26,7 @@ import { BotReply } from '@/features/bots/components/bot-reply';
 import { BotSteerMessage } from '@/features/bots/components/bot-steer-message';
 import { BotTurnFailure } from '@/features/bots/components/bot-turn-failure';
 import { BotTurnLiveLine } from '@/features/bots/components/bot-turn-live-line';
-import { EnergySword } from '@/features/bots/components/energy-sword';
 import { useToolCallsShownInChat } from '@/features/bots/hooks/use-tool-calls-shown';
-import { drawsEnergySword } from '@/features/bots/lib/bot-reactions';
 import {
   type ChatTurnBlock,
   compactTokens,
@@ -37,6 +35,7 @@ import {
   turnPhase,
   turnTrail,
 } from '@/features/bots/lib/chat-turns';
+import { reactionEffect } from '@/features/bots/lib/reaction-effects';
 
 /**
  * One turn of the chat: your message as a bubble on the right, its time and
@@ -69,7 +68,8 @@ import {
  * reactions, "+" for every emoji. A reaction sits on your bubble's lower
  * edge, and under the bot's words it answers; tapping it takes it back.
  * The bot's own reaction to your message (its `react` tool) sits beside
- * yours on the bubble, and is the bot's to take back.
+ * yours on the bubble, and is the bot's to take back; one that lands while
+ * the turn is on screen plays its emoji's effect once (`reactionEffect`).
  */
 export function BotTurn({
   block,
@@ -127,6 +127,11 @@ export function BotTurn({
   const tokens = turn ? turn.inputTokens + turn.outputTokens : 0;
   const silent = phase === 'completed' && block.answer.length === 0 && tokens === 0;
   const toolCallsShown = useToolCallsShownInChat();
+  // The bot's reactions already there when the turn appeared stay still; one that lands while it is on screen plays its effect.
+  const [reactedOnArrival] = useState(
+    () =>
+      new Set(block.asked.filter((message) => message.botReaction).map((message) => message.id)),
+  );
   const trail = turnTrail(block, phase, toolCallsShown, Boolean(onRetry));
   const ran = turn ? turnDurationMs(turn) : null;
   // The trail's reaction is to the bot's last words in the turn.
@@ -184,7 +189,11 @@ export function BotTurn({
                   {message.botReaction ? (
                     <ChatReaction
                       emoji={message.botReaction}
-                      glyph={drawsEnergySword(message.botReaction) ? <EnergySword /> : undefined}
+                      className={
+                        reactedOnArrival.has(message.id)
+                          ? undefined
+                          : `reaction-fx reaction-fx-${reactionEffect(message.botReaction)}`
+                      }
                       aria-label={t('bots.chat.botReacted', { emoji: message.botReaction })}
                       title={t('bots.chat.botReacted', { emoji: message.botReaction })}
                     />

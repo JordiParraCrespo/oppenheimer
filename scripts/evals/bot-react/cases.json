@@ -1,7 +1,5 @@
 {
-  "bot": {
-    "name": "Facturas"
-  },
+  "bot": { "name": "Facturas" },
   "cases": [
     {
       "id": "okeys",
@@ -27,24 +25,6 @@
       "id": "ok-spanish",
       "history": "He enviado la factura 2026-114 a Zengue Jewels.",
       "message": "vale, perfecto"
-    },
-    {
-      "id": "force",
-      "theme": "Jedi",
-      "history": "Done: the three March invoices are filed in Drive under Facturas/2026-03.",
-      "message": "you're a true jedi master, may the force be with you"
-    },
-    {
-      "id": "chefs-kiss",
-      "theme": "Chef",
-      "history": "Filed: the Zengue invoice is in Drive under Facturas/2026-12, and the duplicate is gone.",
-      "message": "chef's kiss, perfect"
-    },
-    {
-      "id": "suit-up",
-      "theme": "Iron Man",
-      "history": "Today's inbox is clear.",
-      "message": "suit up, Acme just sent 30 invoices, time to go full Iron Man on them"
     }
   ]
 }

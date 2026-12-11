@@ -366,15 +366,6 @@
     --avatar-moss: oklch(0.7 0.12 135);
     --avatar-ink: oklch(0.21 0 0);
 
-    /* A bot's ⚔️ reaction (a Jedi's), drawn as an energy sword: a white core in a
-       blue blade over a halo of the same blue, on a steel hilt. An
-       illustration in place of an emoji, like the avatar's colours, never a
-       state; the same in both themes, as an emoji is. */
-    --energy-blade: oklch(0.72 0.15 235);
-    --energy-core: oklch(0.98 0.02 235);
-    --energy-hilt: oklch(0.62 0.01 260);
-    --energy-guard: oklch(0.45 0.01 260);
-
     /* The product's mark: a white fedora on an ink tile, the same in both
        themes like an app icon (`BrandMark`, the favicons, the extension). */
     --brand-tile: oklch(0.18 0.01 280);
@@ -1706,5 +1697,248 @@
   select,
   [contenteditable]:not([contenteditable='false']) {
     font-size: max(16px, 1em);
+  }
+}
+
+/* A bot's reaction that lands while its chat is open (`BotTurn`) plays its
+   emoji's own gesture once, so the reader sees what just changed: 👍 lifts
+   with a ring, ❤️ beats and lets two hearts float off, 🎉 bursts confetti,
+   😂 shakes with laughter, any other emoji pops. The confetti takes the
+   avatar palette, an illustration like the avatars. A reaction already there
+   when the chat opened stays still, and so does every one under reduced
+   motion. */
+.reaction-fx {
+  position: relative;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .reaction-fx::before,
+  .reaction-fx::after {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  .reaction-fx-pop {
+    animation: op-fx-pop 600ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  }
+  .reaction-fx-pop::after {
+    content: '';
+    inset: -2px;
+    border-radius: 9999px;
+    border: 2px solid var(--border);
+    animation: op-fx-ring 700ms ease-out both;
+  }
+
+  .reaction-fx-thumbs {
+    animation: op-fx-thumbs 750ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  }
+  .reaction-fx-thumbs::after {
+    content: '';
+    inset: -2px;
+    border-radius: 9999px;
+    border: 2px solid var(--primary);
+    animation: op-fx-ring 800ms ease-out 150ms both;
+  }
+
+  .reaction-fx-heart {
+    animation: op-fx-beat 1000ms ease-in-out both;
+  }
+  .reaction-fx-heart::before,
+  .reaction-fx-heart::after {
+    content: '❤️';
+    top: -2px;
+    left: 50%;
+    font-size: 11px;
+    animation: op-fx-float 1300ms ease-out 200ms both;
+  }
+  .reaction-fx-heart::before {
+    --fx-x: -12px;
+  }
+  .reaction-fx-heart::after {
+    --fx-x: 12px;
+    animation-delay: 450ms;
+  }
+
+  .reaction-fx-confetti {
+    animation: op-fx-pop 600ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  }
+  .reaction-fx-confetti::before,
+  .reaction-fx-confetti::after {
+    content: '';
+    inset: -14px;
+    background:
+      radial-gradient(circle at 50% 4%, var(--fx-a) 0 2px, transparent 2.5px),
+      radial-gradient(circle at 96% 50%, var(--fx-b) 0 2px, transparent 2.5px),
+      radial-gradient(circle at 50% 96%, var(--fx-c) 0 2px, transparent 2.5px),
+      radial-gradient(circle at 4% 50%, var(--fx-d) 0 2px, transparent 2.5px);
+    animation: op-fx-burst 900ms ease-out 120ms both;
+  }
+  .reaction-fx-confetti::before {
+    --fx-a: var(--avatar-coral);
+    --fx-b: var(--avatar-lemon);
+    --fx-c: var(--avatar-sky);
+    --fx-d: var(--avatar-mint);
+    --fx-r: 0deg;
+  }
+  .reaction-fx-confetti::after {
+    --fx-a: var(--avatar-lilac);
+    --fx-b: var(--avatar-tangerine);
+    --fx-c: var(--avatar-moss);
+    --fx-d: var(--avatar-coral);
+    --fx-r: 45deg;
+    animation-delay: 220ms;
+  }
+
+  .reaction-fx-laugh {
+    animation: op-fx-shake 1000ms ease-in-out both;
+  }
+  .reaction-fx-laugh::before,
+  .reaction-fx-laugh::after {
+    content: '💧';
+    top: 0;
+    font-size: 9px;
+    animation: op-fx-tear 900ms ease-in 250ms both;
+  }
+  .reaction-fx-laugh::before {
+    left: -4px;
+    --fx-x: -6px;
+  }
+  .reaction-fx-laugh::after {
+    right: -4px;
+    --fx-x: 6px;
+  }
+}
+
+@keyframes op-fx-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.35);
+  }
+  75% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes op-fx-thumbs {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.3) rotate(-25deg);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-7px) scale(1.4) rotate(-12deg);
+  }
+  72% {
+    transform: translateY(0) scale(0.94) rotate(6deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes op-fx-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
+@keyframes op-fx-beat {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  22% {
+    opacity: 1;
+    transform: scale(1.35);
+  }
+  38% {
+    transform: scale(1);
+  }
+  54% {
+    transform: scale(1.25);
+  }
+  72%,
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes op-fx-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--fx-x)), -30px) scale(1.15);
+  }
+}
+
+@keyframes op-fx-burst {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--fx-r)) scale(0.35);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(calc(var(--fx-r) + 30deg)) scale(1.6);
+  }
+}
+
+@keyframes op-fx-shake {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1.25) rotate(-14deg);
+  }
+  35% {
+    transform: scale(1.15) rotate(14deg);
+  }
+  50% {
+    transform: scale(1.1) rotate(-10deg);
+  }
+  65% {
+    transform: rotate(8deg);
+  }
+  80% {
+    transform: rotate(-4deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes op-fx-tear {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--fx-x), 16px);
   }
 }

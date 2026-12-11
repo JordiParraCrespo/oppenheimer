@@ -1676,7 +1676,6 @@ export interface PromptSlots {
   "core/tools-self.describe-self-home-host-list": { homeHostId: string };
   "core/tools-self.document-header": { file: string; revision: string; contentCount: string; updatedBy: string };
   "core/tools-self.describe-document-more-characters-cut": { contentCount: string; name: string };
-  "core/tools-self.react": { themed: string };
   "core/tools-self.react-done": { emoji: string; messageId: string };
   "core/tools-self.react-removed": { messageId: string };
   "core/tools-self.react-not-emoji": { emoji: string };
@@ -2541,7 +2540,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "core/tools-self.describe-self-home-host-list": "- home host: {{homeHostId}} (list_hosts names it)",
   "core/tools-self.document-header": "{{file}} (revision {{revision}}, {{contentCount}} characters, last saved by {{updatedBy}}):",
   "core/tools-self.describe-document-more-characters-cut": "({{contentCount}} more characters cut; get_self with document \"{{name}}\" shows it in full.)",
-  "core/tools-self.react": "Reacts to a message of the person's in this chat with one emoji, the way a person reacts to a message: 👍 for \"got it\" or \"done\", ❤️ for thanks, 😂 for a joke. Beyond the everyday ones you have themed reactions, for when the person's message plays on one or the moment calls for some fun (a Jedi line, a job handled like a pro, a chef's kiss): {{themed}}. Pick the one from the theme that fits what the message says. With no message_id it reacts to the message that started this turn. On Slack and WhatsApp the reaction shows on that message there; on WhatsApp it comes from the linked number, as your replies there do. One reaction at a time: a new one replaces yours, and an empty emoji takes it back. Always reply in words too, a short line at least: a reaction never stands in for your reply.",
+  "core/tools-self.react": "Reacts to a message of the person's in this chat with one emoji, the way a person reacts to a message: 👍 for \"got it\" or \"done\", ❤️ for thanks, 😂 for a joke. With no message_id it reacts to the message that started this turn. On Slack and WhatsApp the reaction shows on that message there; on WhatsApp it comes from the linked number, as your replies there do. One reaction at a time: a new one replaces yours, and an empty emoji takes it back. Always reply in words too, a short line at least: a reaction never stands in for your reply.",
   "core/tools-self.react-emoji": "Exactly one emoji (👍, ❤️, 🎉, 🙏, 👀…), or an empty string to take your reaction back.",
   "core/tools-self.react-message-id": "The id of the person's message to react to, from search_chat. Leave it out for the message that started this turn.",
   "core/tools-self.react-done": "You reacted {{emoji}} to the person's message (id {{messageId}}).",

@@ -54,22 +54,6 @@ export interface BotFace {
   mouth: (typeof BOT_FACE_MOUTHS)[number];
 }
 
-/**
- * The themed reactions a bot may use beside the everyday ones, when the
- * moment fits: five emoji a theme, offered by the `react` tool's
- * description. Every one is a standard emoji with a Slack name, so it
- * reaches Slack and WhatsApp like 👍 does; in the console ⚔️ is drawn as an
- * energy sword.
- */
-export const BOT_THEMED_REACTIONS = {
-  Jedi: ['⚔️', '🌌', '✨', '🪐', '🌠'],
-  'Iron Man': ['🦾', '🚀', '⚡', '🔋', '🛠️'],
-  Ninja: ['🥷', '🗡️', '💨', '🌑', '🎯'],
-  Dragon: ['🐉', '🔥', '💎', '🌋', '🐲'],
-  Chef: ['🧑‍🍳', '🍳', '🔥', '🤌', '😋'],
-  Wizard: ['🧙', '🪄', '✨', '🔮', '📜'],
-} as const satisfies Record<string, readonly string[]>;
-
 /** What a bot is (`SOUL.md`) and what its job is (`INSTRUCTIONS.md`). */
 export const BOT_DOCUMENT_NAMES = ['soul', 'instructions'] as const;
 export type BotDocumentName = (typeof BOT_DOCUMENT_NAMES)[number];

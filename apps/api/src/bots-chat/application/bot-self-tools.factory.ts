@@ -45,7 +45,6 @@ import {
 } from '../domain/bot-memory.policy';
 import type { BotMessageEntity } from '../domain/bot-message.entity';
 import { promptText } from '../domain/bot-prompt-text.policy';
-import { reactToolDescription } from '../domain/bot-reaction.policy';
 import { fenceUntrusted, formatToolList, formatToolTime } from '../domain/bot-tool-text.policy';
 import { SearchBotConversationQuery } from '../queries/search-bot-conversation/search-bot-conversation.query';
 import {
@@ -436,7 +435,7 @@ export class BotSelfToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'react',
       scope: 'bots:write',
-      description: reactToolDescription(),
+      description: promptText('core/tools-self.react'),
       input: z.strictObject({
         emoji: z.string().trim().max(32).describe(promptText('core/tools-self.react-emoji')),
         message_id: z.uuid().optional().describe(promptText('core/tools-self.react-message-id')),
