@@ -14,11 +14,12 @@ import {
   Users,
 } from '@oppenheimer/design-system-web/icons';
 import { cn } from '@oppenheimer/design-system-web/utils';
-import { type KeyboardEvent, useRef, useState } from 'react';
+import { type KeyboardEvent, type RefObject, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useStoredList, withListedFirst } from '../../platform';
 import { useEmojiCatalog } from '../hooks/use-emoji-catalog';
+import { usePointedEmoji } from '../hooks/use-pointed-emoji';
 import {
   EMOJI_GROUPS,
   type EmojiGroupId,
@@ -48,7 +49,9 @@ const CURRENT_SLACK = 12;
  * Every emoji, to pick one: a row of tabs, one per group, that jumps to it
  * and follows the grid as it scrolls; a search over shortcodes and tags,
  * focused when it opens, Enter picking the first it finds; then the grid,
- * the reader's recently used first (kept on this device). `selected` is
+ * the reader's recently used first (kept on this device), and under it the
+ * `:shortcode:` of the one pointed at, inside the picker where a native
+ * tooltip would spill over the page. `selected` is
  * marked, so a reaction picker shows the one you gave. A pick is
  * remembered as recent, then handed to `onPick`.
  */
@@ -68,10 +71,18 @@ export function EmojiPicker({
   const [current, setCurrent] = useState<EmojiGroupId>(recent.length > 0 ? 'recent' : 'smileys');
   const grid = useRef<HTMLDivElement>(null);
   const found = groups && query.trim() ? searchEmoji(groups, query) : null;
+  const nameOf = new Map(
+    groups?.flatMap((group) => group.emoji.map((entry) => [entry.emoji, entry.name])),
+  );
   const sections = groups
     ? [
         ...(recent.length > 0
-          ? [{ id: 'recent' as const, emoji: recent.map((emoji) => ({ emoji, name: emoji })) }]
+          ? [
+              {
+                id: 'recent' as const,
+                emoji: recent.map((emoji) => ({ emoji, name: nameOf.get(emoji) ?? emoji })),
+              },
+            ]
           : []),
         ...groups,
       ]
@@ -117,12 +128,13 @@ export function EmojiPicker({
     <button
       key={emoji}
       type="button"
-      title={`:${name}:`}
+      data-emoji={emoji}
+      data-emoji-name={name === emoji ? undefined : name}
       aria-label={name === emoji ? emoji : `${emoji} ${name.replaceAll('_', ' ')}`}
       aria-pressed={emoji === selected}
       onClick={() => pick(emoji)}
       className={cn(
-        'flex size-9.5 items-center justify-center rounded-md text-[24px] leading-none transition-transform duration-fast ease-standard hover:scale-110 hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring',
+        'flex aspect-square w-full items-center justify-center rounded-md text-[24px] leading-none transition-transform duration-fast ease-standard hover:scale-110 hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring',
         emoji === selected && 'bg-selected-surface',
       )}
     >
@@ -176,7 +188,11 @@ export function EmojiPicker({
           leading={<Search aria-hidden className="text-fg-subtle" />}
         />
       </div>
-      <div ref={grid} onScroll={onScroll} className="relative h-80 overflow-y-auto px-2 pb-2">
+      <div
+        ref={grid}
+        onScroll={onScroll}
+        className="relative h-80 overflow-x-hidden overflow-y-auto px-2 pb-2"
+      >
         {!groups ? (
           <div className="grid grid-cols-9 gap-0.5 pt-2" aria-hidden>
             {Array.from({ length: 45 }, (_, index) => (
@@ -184,7 +200,7 @@ export function EmojiPicker({
                 // A placeholder grid: the cells have no identity but their place.
                 // biome-ignore lint/suspicious/noArrayIndexKey: placeholders
                 key={index}
-                className="m-1.5 size-6.5 animate-pulse rounded-full bg-hover-surface"
+                className="m-1.5 aspect-square animate-pulse rounded-full bg-hover-surface"
               />
             ))}
           </div>
@@ -219,6 +235,26 @@ export function EmojiPicker({
           ))
         )}
       </div>
+      <PointedEmojiName root={grid} />
+    </div>
+  );
+}
+
+/** The foot of the picker: the emoji pointed at in the grid, large, and its `:shortcode:`. */
+function PointedEmojiName({ root }: { root: RefObject<HTMLElement | null> }) {
+  const pointed = usePointedEmoji(root);
+  return (
+    <div
+      // The cells' own labels already name each emoji to a screen reader.
+      aria-hidden
+      className="flex h-10 items-center gap-2 border-t border-border-subtle px-3.5"
+    >
+      {pointed ? (
+        <>
+          <span className="text-xl leading-none">{pointed.emoji}</span>
+          <span className="min-w-0 truncate text-sm text-fg-muted">:{pointed.name}:</span>
+        </>
+      ) : null}
     </div>
   );
 }
