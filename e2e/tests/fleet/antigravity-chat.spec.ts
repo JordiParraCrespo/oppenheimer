@@ -148,6 +148,12 @@ print(json.dumps({"ranIn": ran_in, "trusted": trusted}))'`),
   await composer.fill('Run the tests');
   await page.keyboard.press('Enter');
   await prompt.waitFor('AGY-GOT <paste>Run the tests</paste>', 30_000);
+  // And so does a follow-up the API types (`opp`, MCP, a bot).
+  const followUp = await api.post(`/api/v1/sessions/${sessionId}/prompt`, {
+    data: { text: 'Now the docs' },
+  });
+  expect(followUp.status(), await followUp.text()).toBeLessThan(300);
+  await prompt.waitFor('AGY-GOT <paste>Now the docs</paste>', 30_000);
   await prompt.close();
 
   expect((await api.post(`/api/v1/sessions/${sessionId}/stop`)).status()).toBeLessThan(300);
