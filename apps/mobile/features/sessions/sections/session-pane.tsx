@@ -28,7 +28,7 @@ const AGE_TICK_MS = 60_000;
 export function SessionPane({ session }: { session: SessionEntity }) {
   const { t } = useTranslation();
   const { colorScheme } = useColorScheme();
-  const link = useSessionLink(session.id);
+  const link = useSessionLink(session.id, session.agent);
   const [picked, setPicked] = useState<PaneView>('terminal');
   const chatOffered = useChatOffered(link.chat);
   // Chat goes with the switch: a host that stops sending it leaves the terminal.

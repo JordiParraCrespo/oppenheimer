@@ -1,4 +1,4 @@
-import { clearOf } from '@oppenheimer/shared/agents';
+import { bracketedOf, clearOf } from '@oppenheimer/shared/agents';
 import type { SessionFold } from './session-state.policy';
 import type { SessionTurnFold } from './session-turn.policy';
 
@@ -114,13 +114,19 @@ export const CLOUD_UNCONFIRMED_HOLD_SECONDS = 15 * 60;
 
 /**
  * How a message is typed into `agent`: the words, then Enter, each one write,
- * the keys the chat view types, with the gap between writes. An agent whose
+ * the keys the chat view types, with the gap between writes. Several lines go
+ * as one paste, and so does one line to an agent that takes an Enter right
+ * after typed keys for a pasted newline (agy's, `bracketedOf`); a paste's end
+ * in the words is dropped, so the paste ends where they do. An agent whose
  * prompt can hold text nobody left there (ZCode's, which recalls its last
  * prompt on an Up arrow) is sent its clear keys first, and the writes are
  * spaced by the time it takes to act on them (`clearOf`).
  */
 export function promptTyping(text: string, agent: string): { keys: string[]; gapMs: number } {
-  const words = text.includes('\n') ? `${PASTE_START}${text}${PASTE_END}` : text;
+  const words =
+    bracketedOf(agent) || text.includes('\n')
+      ? `${PASTE_START}${text.replaceAll(PASTE_END, '')}${PASTE_END}`
+      : text;
   const clear = clearOf(agent);
   if (!clear) return { keys: [words, ENTER], gapMs: PROMPT_SUBMIT_GAP_MS };
   return {

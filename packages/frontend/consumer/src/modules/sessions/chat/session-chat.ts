@@ -1016,10 +1016,11 @@ export class SessionChat {
     if (!type || (empty && !withFiles)) return;
     const sent = this.startSending(empty ? '' : message, files);
     const typeMessage = () => {
+      // A paste's end in the words would end the paste early: it is dropped.
       if (!empty)
         type(
           this.bracketed || message.includes('\n')
-            ? `${PASTE_START}${message}${PASTE_END}`
+            ? `${PASTE_START}${message.replaceAll(PASTE_END, '')}${PASTE_END}`
             : message,
         );
       setTimeout(() => type('\r', sent), SUBMIT_AFTER_TEXT_MS);

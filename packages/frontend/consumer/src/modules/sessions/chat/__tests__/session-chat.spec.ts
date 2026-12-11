@@ -1240,6 +1240,9 @@ describe('typing into the session', () => {
     agy.send('Run the tests');
     vi.runAllTimers();
     expect(typed).toEqual(['\u001b[200~Run the tests\u001b[201~', '\r']);
+    agy.send('a\u001b[201~b');
+    vi.runAllTimers();
+    expect(typed.splice(2)).toEqual(['\u001b[200~ab\u001b[201~', '\r']);
     const claude = new SessionChat();
     claude.connect((data) => typed.push(data), undefined, {
       bracketed: bracketedOf('claude-code'),
