@@ -1,7 +1,7 @@
 import MenuView from '@expo/ui/community/menu';
 import { Icon } from '@oppenheimer/design-system-mobile/icon';
 import { Ellipsis } from '@oppenheimer/design-system-mobile/icons';
-import type { SessionEntity } from '@oppenheimer/frontend-consumer';
+import { type SessionEntity, sessionAgentLabel } from '@oppenheimer/frontend-consumer';
 import { useCloseSession } from '@oppenheimer/frontend-consumer/react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -27,7 +27,10 @@ export function SessionActions({ session, webUrl }: { session: SessionEntity; we
       session.isFolder
         ? t('sessions.deleteSession.descriptionFolder')
         : session.isCloud
-          ? t('sessions.deleteSession.descriptionCloud')
+          ? // An alert draws plain text: the console's link markup goes.
+            t('sessions.deleteSession.descriptionCloud', {
+              agent: sessionAgentLabel(session.agent),
+            }).replace(/<\/?archive>/g, '')
           : t('sessions.deleteSession.description'),
       [
         { text: t('common.cancel'), style: 'cancel' },

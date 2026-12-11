@@ -373,6 +373,7 @@
         "step_limit": "step limit",
         "stalled": "stalled",
         "loop": "loop",
+        "adrift": "adrift",
         "interrupted": "interrupted",
         "storage": "could not save",
         "other": "other"
@@ -388,6 +389,7 @@
         "step_limit": "The turn ran past its model round trips. Older turns had a bound; new ones do not.",
         "stalled": "The model went quiet while no tool ran. It usually passes; send it again.",
         "loop": "The bot kept making calls that changed nothing. Narrow what you asked.",
+        "adrift": "The bot kept calling tools without saying anything. Narrow the task or say what to do next.",
         "interrupted": "The worker running it stopped. Send it again.",
         "storage": "We could not save what the turn did. Send it again.",
         "other": "No known cause. The turn's own line in the chat says more."

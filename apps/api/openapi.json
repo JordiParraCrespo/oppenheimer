@@ -44905,6 +44905,7 @@
               "step_limit",
               "stalled",
               "loop",
+              "adrift",
               "interrupted",
               "storage",
               "other"
@@ -46399,6 +46400,7 @@
               "step_limit",
               "stalled",
               "loop",
+              "adrift",
               "interrupted",
               "storage",
               "other",

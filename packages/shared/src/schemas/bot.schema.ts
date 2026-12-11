@@ -646,6 +646,9 @@ export const BOT_TURN_IDLE_LIMIT_MS = 5 * 60_000;
  *   tool ran; it usually passes.
  * - `loop`: the turn kept making calls that changed nothing, past what its
  *   loop guard lets through; the same request goes round the same way.
+ * - `adrift`: the turn made `BOT_TURN_NO_PROGRESS_CALLS` tool calls in a row
+ *   without a word to the person or a steer from them; the same request
+ *   churns the same way, so the person narrows it or says what to do next.
  * - `interrupted`: the worker running it stopped; sending it again runs it.
  * - `storage`: we could not save what the turn did (a write Postgres
  *   refused); ours, not the provider's, and sending it again may pass.
@@ -662,6 +665,7 @@ export const BOT_TURN_FAILURES = [
   'step_limit',
   'stalled',
   'loop',
+  'adrift',
   'interrupted',
   'storage',
   'other',
@@ -680,6 +684,7 @@ export const BOT_TURN_FAILURE_RETRIES: Readonly<Record<BotTurnFailure, boolean>>
   step_limit: false,
   stalled: true,
   loop: false,
+  adrift: false,
   interrupted: true,
   storage: true,
   other: true,
