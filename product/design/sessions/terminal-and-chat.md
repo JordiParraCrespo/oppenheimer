@@ -183,6 +183,17 @@ nothing reads or relays the person's Claude credentials.
   windows only come for a Pro or Max sign-in, after the first answer, so an
   API-key account sees the context and nothing else. Until the runner is
   updated, the context is counted off the transcript's `usage` instead.
+- **How fast the model writes** (2026-12-10). A turn's header carries its
+  speed after its clock, `Working for 3m 39s · 52 tok/s`, and keeps it
+  once settled. It is the output tokens of each of the turn's answers over
+  the time from what the agent was handed (the prompt, a tool's result) to
+  the answer's last line, so time spent running tools is not in it but the
+  wait for the first token is. Each answer counts once, at its largest
+  count, though Claude Code writes it as a line per block, its usage
+  growing. Only a Claude Code session shows it: OpenCode stamps a line when
+  its part started, which would leave the writing out. A turn with under a
+  second of writing, or from a host that sends no output counts, shows no
+  speed. Subagents' answers are their own and not in it.
 - **Data reads as data** (2026-10-27). A fenced block that holds JSON
   (`json`, `jsonc`, `json5`, or no language and an object or array) reads
   as a tree behind Raw / Tree on its band, Copy keeping the text as written

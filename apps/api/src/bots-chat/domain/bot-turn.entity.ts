@@ -154,13 +154,29 @@ export const BOT_COMPLETION_TIME_LIMIT_MS = 4 * 60_000;
 export const BOT_TURN_LOOP_REFUSALS = 5;
 
 /**
+ * How many tool calls a turn may make without a word to the person before it
+ * stops as `adrift`. The count goes back to 0 when the turn writes text or the
+ * person steers it. Generous, because a focused task narrates as it goes: only
+ * sustained silent churn, varied calls the loop guard lets through while the
+ * idle watch is disarmed by running tools, reaches it.
+ */
+export const BOT_TURN_NO_PROGRESS_CALLS = 50;
+
+/**
  * The failures that end a turn without being a fault of the work: it was
  * stopped by a bound (`time_limit`, `step_limit`, on turns before
- * 2026-11-09), its model went silent (`stalled`), or its worker stopped
+ * 2026-11-09), its model went silent (`stalled`), it churned through tool
+ * calls without a word to the person (`adrift`), or its worker stopped
  * (`interrupted`). What runs longer than a turn (a goal, a loop) goes on
  * past them, with the turn's work kept.
  */
-export const TURN_LIMIT_FAILURES = ['time_limit', 'step_limit', 'stalled', 'interrupted'] as const;
+export const TURN_LIMIT_FAILURES = [
+  'time_limit',
+  'step_limit',
+  'stalled',
+  'adrift',
+  'interrupted',
+] as const;
 export type TurnLimitFailure = (typeof TURN_LIMIT_FAILURES)[number];
 
 /** Whether a failure is a bound of one turn (`TURN_LIMIT_FAILURES`). */

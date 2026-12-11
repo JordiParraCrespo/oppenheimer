@@ -49,6 +49,7 @@ export {
   SessionChat,
 } from './chat/session-chat';
 export type { ChatSharedFile } from './chat/session-chat-files';
+export { writingIsTimed } from './chat/session-chat-speed';
 export { latestTodos } from './chat/session-chat-tasks';
 export {
   type AttachTicket,

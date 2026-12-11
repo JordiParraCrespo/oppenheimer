@@ -345,8 +345,16 @@ worker runs it and streams what happens back to the chat.
     row is not run again; the same call answering the same thing gets a
     note at 5 among the last 30 calls and is refused from 10, so polling
     something that moves is never refused; 5 refusals in one turn stop it
-    as `loop`.
-  Either ends it failed, saying so, with what it wrote kept. A run with a
+    as `loop`;
+  - **a turn adrift** (2026-12-10): 50 tool calls without a word to the
+    person stop it as `adrift`. The count starts again whenever the turn
+    writes text or the person steers it, so only sustained silent churn
+    reaches it: varied calls keep a tool running (the silence guard never
+    arms) and differ each time (the loop guard never refuses), which is how
+    a weak model ran a turn for minutes until the person pressed Stop.
+    Sending it again churns the same way, so it offers no retry; a goal or
+    a loop goes on past it, as past `stalled`, with the turn's work kept.
+  Each ends it failed, saying so, with what it wrote kept. A run with a
   narrow job still passes a step limit (a subagent 8, a completion 1). The
   turns before this one stopped at 20 round trips or 4 minutes
   (`step_limit`, `time_limit`), which their rows keep.
@@ -824,8 +832,8 @@ branch"), up to 2,000 characters.
     every such goal waited for Resume). Without a time, it pauses;
   - the person pressed Stop on a turn of it (`stopped`), or a turn of it
     failed otherwise (`failed`; the loop guard's `loop` is `blocked`).
-  A turn of it that stopped without fault (its model went `stalled`, its
-  worker restarted: `interrupted`) does not pause it: the next continuation
+  A turn of it that stopped without fault (its model went `stalled`, it
+  churned `adrift`, its worker restarted: `interrupted`) does not pause it: the next continuation
   is told its last turn stopped early and to check what it left in progress
   before repeating it, as Codex and OpenClaw say after a restart.
 - **Who it runs as.** A continuation runs as the owner, with the reach of

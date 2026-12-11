@@ -10,18 +10,19 @@ export const CANCEL_POLL_MS = 750;
 
 /**
  * What ended a turn from outside the engine: Stop, its model sending nothing
- * for `BOT_TURN_IDLE_LIMIT_MS` while none of its tools ran, or the engine's
- * loop guard refusing `BOT_TURN_LOOP_REFUSALS` of its calls.
+ * for `BOT_TURN_IDLE_LIMIT_MS` while none of its tools ran, the engine's
+ * loop guard refusing `BOT_TURN_LOOP_REFUSALS` of its calls, or the turn
+ * making `BOT_TURN_NO_PROGRESS_CALLS` tool calls without a word to the person.
  */
-export type TurnInterruption = 'stop' | 'stalled' | 'loop';
+export type TurnInterruption = 'stop' | 'stalled' | 'loop' | 'adrift';
 
-/** A running turn's look-out for Stop, for a model gone silent and for a turn going round in circles. */
+/** A running turn's look-out for Stop, for a model gone silent, for a turn going round in circles and for one adrift. */
 export interface TurnCancelWatch {
-  /** Aborts once Stop is pressed on the turn, or once it stalls or loops. */
+  /** Aborts once Stop is pressed on the turn, or once it stalls, loops or drifts. */
   readonly signal: AbortSignal;
   /** What aborted the signal, once one of them has; null while none has. */
   readonly interruption: TurnInterruption | null;
-  /** Takes in one of the engine's events: it shows the turn is alive, and may show it looping. */
+  /** Takes in one of the engine's events: it shows the turn is alive, and may show it looping or adrift. */
   saw(event: BotEngineEvent): void;
   /** Stops looking. Safe to call more than once. */
   stop(): void;
@@ -35,7 +36,9 @@ export interface TurnCancelWatch {
  * turn has no time limit; the same signal aborts when the engine has said
  * nothing for `idleLimitMs` while none of the turn's tools runs (a call of ours
  * may take as long as it takes; a provider retry stretches the wait by its
- * delay), and when the loop guard has refused `BOT_TURN_LOOP_REFUSALS` calls.
+ * delay), when the loop guard has refused `BOT_TURN_LOOP_REFUSALS` calls, and
+ * when the turn has made `BOT_TURN_NO_PROGRESS_CALLS` tool calls since it last
+ * wrote to the person or was steered.
  */
 @Injectable()
 export class TurnCancelWatchFactory {
@@ -64,6 +67,7 @@ export class TurnCancelWatchFactory {
     const saw = (event: BotEngineEvent): void => {
       const reading = activity.saw(event);
       if (reading.looping) interrupt('loop');
+      if (reading.adrift) interrupt('adrift');
       awake(reading.graceMs);
     };
     awake(0);
