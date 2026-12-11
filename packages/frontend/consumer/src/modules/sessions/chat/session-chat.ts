@@ -647,6 +647,8 @@ export class SessionChat {
   private type: ((data: string, sending?: string) => void) | null = null;
   /** How the agent's prompt is emptied before a message; null for an agent that needs nothing. */
   private clear: CodingAgentClear | null = null;
+  /** Every message goes as a bracketed paste, one line too (`connect`). */
+  private bracketed = false;
   /** Asks the host for the turns before an offset, lent with the input (`connect`). */
   private askOlder: ((before: number) => void) | null = null;
   /** Where in the transcript the lines held start: 0 for its first line. */
@@ -969,15 +971,20 @@ export class SessionChat {
    * that learns the message did not arrive (`unsend`). `interruptible:
    * false` says the source cannot stop a turn (`ChatState.interruptible`).
    * `clear` empties the agent's prompt before a message (`clearOf`, ZCode's
-   * Ctrl+U).
+   * Ctrl+U); `bracketed` sends one line as a paste too (`bracketedOf`, agy's).
    */
   connect(
     type: (data: string, sending?: string) => void,
     askOlder?: (before: number) => void,
-    { interruptible = true, clear }: { interruptible?: boolean; clear?: CodingAgentClear } = {},
+    {
+      interruptible = true,
+      clear,
+      bracketed = false,
+    }: { interruptible?: boolean; clear?: CodingAgentClear; bracketed?: boolean } = {},
   ): () => void {
     this.type = type;
     this.clear = clear ?? null;
+    this.bracketed = bracketed;
     this.askOlder = askOlder ?? null;
     if (this.state.interruptible !== interruptible) this.publish({ ...this.state, interruptible });
     return () => {
@@ -993,7 +1000,10 @@ export class SessionChat {
   /**
    * A message for the agent, typed the way a person would type it into the
    * terminal: a line as it is, several lines as one paste, then Enter. The
-   * chat never reaches the agent any way the terminal could not.
+   * chat never reaches the agent any way the terminal could not. An agent
+   * that reads an Enter right after typed keys as part of a paste (agy) takes
+   * every message as a paste, so its end is the brackets', not a timing the
+   * network may not keep.
    *
    * `files` says how many of the message's files are already in the prompt
    * (their paths, pasted by the host), so the words may be empty: Enter alone sends
@@ -1006,7 +1016,13 @@ export class SessionChat {
     if (!type || (empty && !withFiles)) return;
     const sent = this.startSending(empty ? '' : message, files);
     const typeMessage = () => {
-      if (!empty) type(message.includes('\n') ? `${PASTE_START}${message}${PASTE_END}` : message);
+      // A paste's end in the words would end the paste early: it is dropped.
+      if (!empty)
+        type(
+          this.bracketed || message.includes('\n')
+            ? `${PASTE_START}${message.replaceAll(PASTE_END, '')}${PASTE_END}`
+            : message,
+        );
       setTimeout(() => type('\r', sent), SUBMIT_AFTER_TEXT_MS);
     };
     // A prompt can hold text nobody left there (ZCode recalls its last one on

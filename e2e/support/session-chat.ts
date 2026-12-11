@@ -122,9 +122,9 @@ export async function expectChatFollows(
   await composer.fill('');
 }
 
-/** The composer takes a click and typing, which a layer over it would swallow. */
-export async function expectComposerClickable(page: Page): Promise<Locator> {
-  const composer = page.getByPlaceholder('Message Claude');
+/** The composer takes a click and typing, which a layer over it would swallow; `agent` is who it names. */
+export async function expectComposerClickable(page: Page, agent = 'Claude'): Promise<Locator> {
+  const composer = page.getByPlaceholder(`Message ${agent}`);
   await composer.click();
   await expect(composer).toBeFocused();
   return composer;

@@ -2,9 +2,10 @@
 # Stands in for Antigravity (`agy`): prints the argv the runner built, writes
 # the conversation's first record where agy 1.5.20 keeps it
 # (`~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript_full.jsonl`
-# and `~/.gemini/antigravity-cli/cache/last_conversations.json`), then hands
-# the pane to an interactive shell, as the `claude` and `qwen` shims beside it
-# do. A restart (`--continue`, `--conversation`) writes nothing.
+# and `~/.gemini/antigravity-cli/cache/last_conversations.json`), then reads
+# its prompt as agy does, with bracketed paste on, printing each line it is
+# sent as `AGY-GOT <line>`, the paste's brackets as `<paste>` and `</paste>`.
+# A restart (`--continue`, `--conversation`) writes nothing.
 printf 'AGY-SHIM argv=%s\n' "$*"
 python3 - "$PWD" "$@" <<'PY'
 import json, os, sys, time, uuid
@@ -41,4 +42,10 @@ if "--continue" not in args and "--conversation" not in args and "--prompt-inter
         with open(last_path, "w") as out:
             json.dump(mapping, out)
 PY
-exec sh -i
+printf '\033[?2004h'
+exec python3 -c '
+import sys
+for line in sys.stdin:
+    line = line.rstrip("\n").replace("\x1b[200~", "<paste>").replace("\x1b[201~", "</paste>")
+    print("AGY-GOT " + line, flush=True)
+'

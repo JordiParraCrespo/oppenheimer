@@ -1,3 +1,4 @@
+import { bracketedOf } from '@oppenheimer/shared/agents';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChatFeedbackAction, ChatFeedbackDraft } from '../feedback-draft';
 import { type ChatStep, classify, SessionChat, toTurns } from '../session-chat';
@@ -1225,6 +1226,30 @@ describe('typing into the session', () => {
     chat.send('What is in these?', { files: 1 });
     vi.runAllTimers();
     expect(typed).toEqual(['\u0015', 'Now ship it', '\r', 'What is in these?', '\r']);
+    vi.useRealTimers();
+  });
+
+  // What breaks this: a one-line message to Antigravity left unsent. agy takes
+  // an Enter within 10 ms of typed keys for a newline in a paste, and the
+  // relay can hand the words and the Enter over together.
+  it('types every message to an agent that needs it as a paste, one line too', () => {
+    vi.useFakeTimers();
+    const typed: string[] = [];
+    const agy = new SessionChat();
+    agy.connect((data) => typed.push(data), undefined, { bracketed: bracketedOf('antigravity') });
+    agy.send('Run the tests');
+    vi.runAllTimers();
+    expect(typed).toEqual(['\u001b[200~Run the tests\u001b[201~', '\r']);
+    agy.send('a\u001b[201~b');
+    vi.runAllTimers();
+    expect(typed.splice(2)).toEqual(['\u001b[200~ab\u001b[201~', '\r']);
+    const claude = new SessionChat();
+    claude.connect((data) => typed.push(data), undefined, {
+      bracketed: bracketedOf('claude-code'),
+    });
+    claude.send('/usage');
+    vi.runAllTimers();
+    expect(typed.slice(2)).toEqual(['/usage', '\r']);
     vi.useRealTimers();
   });
 });

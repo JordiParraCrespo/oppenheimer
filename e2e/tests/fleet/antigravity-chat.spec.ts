@@ -3,6 +3,7 @@ import { WEB_URL } from '../../playwright.config';
 import { signedUpContext } from '../../support/auth';
 import { turnOnForEveryone } from '../../support/flags';
 import { attach, pairedHosts } from '../../support/fleet';
+import { expectComposerClickable } from '../../support/session-chat';
 import { connectInstallation, createSession } from '../../support/sessions';
 import { signInAs } from '../../support/web';
 
@@ -11,8 +12,8 @@ import { signInAs } from '../../support/web';
  * tab and back from a restart. The runner finds the conversation agy keeps
  * under `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript_full.jsonl`
  * via `~/.gemini/antigravity-cli/cache/last_conversations.json`, the console
- * draws its steps as the chat, then each step appended after it opened, and a
- * restart resumes it with `--continue`. Needs the console on `WEB_URL`.
+ * draws its steps as the chat, then each step appended after it opened, the
+ * composer sends to it as a paste, and a restart resumes it with `--continue`. Needs the console on `WEB_URL`.
  */
 test.describe.configure({ timeout: 180_000 });
 test.use({
@@ -46,7 +47,7 @@ with open(path, "a") as out:
   host.exec(`python3 -c "$(echo ${encoded} | base64 -d)" "$(echo ${payload} | base64 -d)"`);
 }
 
-test('an Antigravity session starts agy with its task, reads as the chat, live, and restarts with --continue', async ({
+test('an Antigravity session starts agy with its task, reads as the chat, live, takes the composer’s message, and restarts with --continue', async ({
   page,
   request,
 }) => {
@@ -138,6 +139,22 @@ print(json.dumps({"ranIn": ran_in, "trusted": trusted}))'`),
     },
   ]);
   await expect(page.getByText('Fixed and verified.')).toBeVisible({ timeout: 15_000 });
+
+  // A message from the composer reaches agy as a paste, one line too: agy
+  // takes an Enter within 10 ms of typed keys for a newline in a paste, and
+  // the relay can hand the words and the Enter over together.
+  const prompt = await attach(api, sessionId);
+  const composer = await expectComposerClickable(page, 'Antigravity');
+  await composer.fill('Run the tests');
+  await page.keyboard.press('Enter');
+  await prompt.waitFor('AGY-GOT <paste>Run the tests</paste>', 30_000);
+  // And so does a follow-up the API types (`opp`, MCP, a bot).
+  const followUp = await api.post(`/api/v1/sessions/${sessionId}/prompt`, {
+    data: { text: 'Now the docs' },
+  });
+  expect(followUp.status(), await followUp.text()).toBeLessThan(300);
+  await prompt.waitFor('AGY-GOT <paste>Now the docs</paste>', 30_000);
+  await prompt.close();
 
   expect((await api.post(`/api/v1/sessions/${sessionId}/stop`)).status()).toBeLessThan(300);
   const stoppedAt = async () =>

@@ -15,7 +15,10 @@ export const ANTIGRAVITY_AGENT: CodingAgentDefinition = Object.freeze({
   id: 'antigravity',
   label: 'Antigravity',
   command: 'agy',
-  input: TYPED_INPUT,
+  // agy's prompt takes an Enter within 10 ms of unbracketed typing for a
+  // pasted newline (agy 1.5.29's `absorbUnbracketedPasteNewline`), so the
+  // chat brackets every message, one line too.
+  input: Object.freeze({ ...TYPED_INPUT, bracketed: true }),
   // No `loginTargets` yet. A personal account signs in with Google OAuth,
   // through an `accounts.google.com/o/oauth2/…` URL agy opens or, on a host
   // with no browser, prints; but a new host widens the link's `loginUrl`

@@ -93,4 +93,14 @@ describe('promptTyping', () => {
       '\r',
     ]);
   });
+
+  // What breaks this: a one-line follow-up or wake left unsent in agy, which
+  // takes an Enter within 10 ms of typed keys for a newline in a paste.
+  it('types one line to Antigravity as a paste, ended where the words end', () => {
+    expect(promptTyping('run the tests', 'antigravity').keys).toEqual([
+      '\u001b[200~run the tests\u001b[201~',
+      '\r',
+    ]);
+    expect(promptTyping('a\u001b[201~b', 'antigravity').keys[0]).toBe('\u001b[200~ab\u001b[201~');
+  });
 });
