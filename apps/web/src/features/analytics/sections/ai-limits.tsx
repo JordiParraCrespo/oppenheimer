@@ -7,7 +7,7 @@ import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnalyticsTile } from '../components/analytics-tile';
 import { useAnalyticsProject } from '../hooks/use-analytics-project';
-import { useAnalyticsRange } from '../hooks/use-analytics-view';
+import { useAnalyticsToday } from '../hooks/use-analytics-view';
 import { useLimitAnalyticsQuery } from '../hooks/use-tool-analytics-query';
 import { tightestPace } from '../lib/ai-figures';
 import { formatInstant } from '../lib/ai-limits';
@@ -38,7 +38,7 @@ export function AiLimits() {
       agent: agentLabelOf(row.agent),
       host: hosts.get(row.hostId) ?? t('analytics.ai.limits.removedHost'),
     });
-  const thisYear = Number(useAnalyticsRange().today.slice(0, 4));
+  const thisYear = Number(useAnalyticsToday().slice(0, 4));
   const at = (ms: number) => formatInstant(ms, locale, thisYear);
   const pace = tightestPace(data.pace);
   const weekly = data.series.filter((row) => row.window === 'seven_day');
