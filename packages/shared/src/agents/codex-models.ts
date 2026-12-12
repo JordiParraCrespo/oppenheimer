@@ -14,6 +14,11 @@ const CODEX_ULTRA_LEVELS = [...CODEX_LEVELS, 'ultra'] as const;
  */
 export const CODEX_MODELS: readonly CodingAgentModel[] = Object.freeze([
   Object.freeze({
+    id: 'gpt-6.3-astra',
+    label: 'GPT-6.3 Astra',
+    effort: levels(CODEX_ULTRA_LEVELS, 'low'),
+  }),
+  Object.freeze({
     id: 'gpt-6.2-sol',
     label: 'GPT-6.2 Sol',
     default: true as const,
