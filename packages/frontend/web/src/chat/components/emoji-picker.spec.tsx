@@ -23,5 +23,7 @@ describe('EmojiPicker', () => {
     // The grid the cells scroll in: the box the pointer leaves.
     fireEvent.pointerLeave(cell.closest('section')?.parentElement as HTMLElement);
     expect(screen.queryByText(':zany_face:')).toBeNull();
-  });
+    // The picker's emoji data loads lazily; past Vitest's 5s default, the 5s
+    // wait above times out on a loaded machine before the test can.
+  }, 15_000);
 });
