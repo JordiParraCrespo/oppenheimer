@@ -33,6 +33,9 @@ type Options struct {
 	// refuses Exec.
 	ExecPolicies ExecPolicies
 	Executor     Executor
+	// BotHomes lays out a bot's own folder before its first command there.
+	// Nil makes the folder bare, as before bot homes had a layout.
+	BotHomes BotHomes
 	// ComputerPolicies and Desktop let bots use this host's screen
 	// (`computer.act`). Either nil refuses Computer.
 	ComputerPolicies ComputerPolicies
@@ -60,6 +63,7 @@ type Service struct {
 	account   func() string
 	policies  ExecPolicies
 	executor  Executor
+	botHomes  BotHomes
 	// execSlots bounds the bots' commands running at once; one past it is
 	// refused, not queued, so the control plane's wait is the run's.
 	execSlots chan struct{}
@@ -79,7 +83,7 @@ func New(opts Options) *Service {
 	return &Service{
 		prober: opts.Prober, updater: opts.Updater, installer: opts.Installer, dirs: opts.Directories,
 		workspace: opts.WorkspaceRoot, version: opts.Version, account: opts.ClaudeAccount,
-		policies: opts.ExecPolicies, executor: opts.Executor,
+		policies: opts.ExecPolicies, executor: opts.Executor, botHomes: opts.BotHomes,
 		execSlots: make(chan struct{}, domain.MaxConcurrentExecs),
 		computers: opts.ComputerPolicies, desktop: opts.Desktop,
 		desktopTurn:   make(chan struct{}, 1),
