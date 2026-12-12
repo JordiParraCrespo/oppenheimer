@@ -2,12 +2,21 @@
 
 A bot can play an effect over its chat: confetti, fireworks, bombs,
 balloons, hearts, snow, stars, rain (with lightning), a rocket, money, a
-trophy, matrix code rain or a love attack (hearts bursting round one big
-beating heart), drawn by the console over the whole screen
+trophy, matrix code rain, a love attack (hearts bursting round one big
+beating heart), a lightsaber duel, Iron Man, a ninja, a dragon, a wizard or
+a chef, drawn by the console over the whole screen
 for a few seconds. Asked for by the owner on 2026-12-07 ("the bots can
 launch confetti, or show fireworks, launch bombs and more in the chat
 view"); rain, rocket, money, trophy, matrix and the love attack added
 the same day at their pick from a list of ideas. Proposed the same day.
+Six more added on 2026-12-11, the owner's own picks ("I want my ironman
+and my jedi"): `jedi`, two lightsabers, blue and red, spinning in to clash
+in the middle; `ironman`, an arc reactor lighting up and a mechanical arm
+flying across on gold thrust; `ninja`, a ninja dashing across in smoke
+with throwing stars after it; `dragon`, a dragon a third of the screen
+tall roaring through the middle, breathing a jet of fire, embers raining
+down after it; `wizard`, a wand drawing an arc of sparkles until its spell goes off;
+`chef`, the chef with dishes thrown up around them and a chef's kiss.
 
 ## Decided
 
@@ -38,10 +47,11 @@ the same day at their pick from a list of ideas. Proposed the same day.
   for several effects or all of them ("play all the animations"), one
   `play_effects { effects }` call plays them one after another in a single
   turn, without the person saying "next". Each effect at most once, so a
-  sequence is bounded by the list (`CHAT_EFFECT_SEQUENCE_MAX`, 13); one
+  sequence is bounded by the list (`CHAT_EFFECT_SEQUENCE_MAX`, 19); one
   sequence a turn, and no `play_effect` after it. All of them play in the
   list's order: confetti, fireworks, balloons, stars, trophy, rocket, money,
-  hearts, love, snow, rain, matrix, bombs. The two-a-turn cap still holds
+  hearts, love, snow, rain, matrix, jedi, ironman, ninja, dragon, wizard,
+  chef, bombs. The two-a-turn cap still holds
   for `play_effect`, the effects a bot plays unasked.
 - **One at a time.** The console plays every effect through one queue: the
   next starts a moment after the last has gone, never over it, and at most

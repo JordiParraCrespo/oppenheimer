@@ -107,7 +107,18 @@ export function effectsToPlay(
   return fresh;
 }
 
-type Shape = 'rect' | 'dot' | 'glyph' | 'ring' | 'flash' | 'drop' | 'screen' | 'code';
+type Shape =
+  | 'rect'
+  | 'dot'
+  | 'glyph'
+  | 'ring'
+  | 'flash'
+  | 'drop'
+  | 'screen'
+  | 'code'
+  | 'saber'
+  | 'shuriken'
+  | 'reactor';
 
 /** One thing drawn on the canvas, in CSS pixels and seconds. */
 export interface Particle {
@@ -130,10 +141,10 @@ export interface Particle {
   glyph?: string;
   /** Side to side sway, px; balloons and snow drift. */
   sway?: number;
-  /** What it becomes when its life ends: a firework bursts, a bomb explodes. */
-  becomes?: 'burst' | 'explode';
-  /** What it leaves behind as it moves: a rocket's smoke. */
-  trail?: 'smoke';
+  /** What it becomes when its life ends: a firework bursts, a bomb explodes, two sabers clash, a wand's spell goes off. */
+  becomes?: 'burst' | 'explode' | 'clash' | 'spell';
+  /** What it leaves behind as it moves: a rocket's or a ninja's smoke, a dragon's fire, Iron Man's thrust, a wand's sparkles. */
+  trail?: 'smoke' | 'fire' | 'thrust' | 'sparkle';
   /** Grows from nothing to its size in its first moments, then beats: the trophy, the big heart. */
   grow?: boolean;
   /** Seconds to wait before it shows and moves. */
@@ -152,6 +163,10 @@ const CONFETTI_COLORS = [
   '#14b8a6',
 ];
 const FIRE_COLORS = ['#f97316', '#facc15', '#ef4444', '#fde68a'];
+const SABER_BLUE = '#38bdf8';
+const SABER_RED = '#ef4444';
+const IRON_COLORS = ['#facc15', '#f59e0b', '#dc2626', '#fde68a'];
+const MAGIC_COLORS = ['#a855f7', '#c084fc', '#facc15', '#f0abfc'];
 const MATRIX_GLYPHS = 'ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄ0123456789';
 
 function between(random: Random, min: number, max: number): number {
@@ -396,6 +411,169 @@ function matrix(width: number, height: number, random: Random): Particle[] {
   });
 }
 
+/** Two lightsabers, blue from the left and red from the right, spinning in to clash in the middle. */
+function jedi(width: number, height: number): Particle[] {
+  const life = 1.1;
+  const y = height * 0.5;
+  return [SABER_BLUE, SABER_RED].map((color, index) => {
+    const left = index === 0;
+    return particle({
+      x: left ? -120 : width + 120,
+      y,
+      vx: ((width / 2 + 120) / life) * (left ? 1 : -1),
+      life,
+      size: Math.min(220, width * 0.18),
+      rotation: left ? -Math.PI / 4 : (-3 * Math.PI) / 4,
+      spin: left ? 5.2 : -5.2,
+      color,
+      shape: 'saber',
+      becomes: index === 0 ? 'clash' : undefined,
+    });
+  });
+}
+
+/** Iron Man's arc reactor lighting up in the middle, then a mechanical arm flying left to right on gold thrust. */
+function ironman(width: number, height: number, random: Random): Particle[] {
+  const flight = 1.5;
+  return [
+    particle({
+      x: width / 2,
+      y: height / 2,
+      life: 1.6,
+      size: 90,
+      color: '#7dd3fc',
+      shape: 'reactor',
+    }),
+    ...fromTheMiddle(width, height, random, ['⚡'], { count: 18, size: [22, 34] }).map((bolt) => ({
+      ...bolt,
+      delay: bolt.delay + 0.5,
+    })),
+    particle({
+      x: -60,
+      y: height * 0.72,
+      vx: (width + 120) / flight,
+      vy: -height * 0.3,
+      life: flight,
+      size: 64,
+      shape: 'glyph',
+      glyph: '🦾',
+      trail: 'thrust',
+      delay: 1.2,
+    }),
+  ];
+}
+
+/** A ninja dashing across in a blur of smoke, throwing stars spinning after it. */
+function ninja(width: number, height: number, random: Random): Particle[] {
+  const dash = 0.9;
+  const stars = Array.from({ length: 9 }, (_, index) =>
+    particle({
+      x: -30,
+      y: between(random, height * 0.2, height * 0.85),
+      vx: between(random, width * 1.1, width * 1.5),
+      life: 1.1,
+      size: between(random, 22, 34),
+      spin: 22,
+      color: '#9ca3af',
+      shape: 'shuriken',
+      delay: 0.35 + index * 0.12,
+    }),
+  );
+  return [
+    particle({
+      x: -60,
+      y: height * 0.55,
+      vx: (width + 120) / dash,
+      life: dash,
+      size: 72,
+      shape: 'glyph',
+      glyph: '🥷',
+      trail: 'smoke',
+    }),
+    ...stars,
+  ];
+}
+
+/**
+ * A dragon a third of the screen tall roaring in from the right, flying
+ * through the middle breathing a jet of fire ahead of it, embers raining
+ * down behind it.
+ */
+function dragon(width: number, height: number, random: Random): Particle[] {
+  const flight = 3.2;
+  const size = Math.min(Math.max(height * 0.42, 160), 360);
+  const y = height * 0.45;
+  const embers = Array.from({ length: 70 }, () =>
+    particle({
+      x: between(random, 0, width),
+      y: between(random, -40, height * 0.3),
+      vx: between(random, -60, 20),
+      vy: between(random, 40, 140),
+      gravity: 120,
+      drag: 0.6,
+      life: between(random, 1.4, 2.4),
+      size: between(random, 3, 8),
+      sway: between(random, 4, 14),
+      color: pick(random, FIRE_COLORS),
+      delay: between(random, 0.5, 2.6),
+    }),
+  );
+  return [
+    particle({ x: width, y, life: 0.9, size: height * 0.7, color: '#f97316', shape: 'flash' }),
+    particle({
+      x: width + size,
+      y,
+      vx: -(width + size * 2) / flight,
+      life: flight,
+      size,
+      sway: 30,
+      shape: 'glyph',
+      glyph: '🐉',
+      trail: 'fire',
+    }),
+    ...embers,
+  ];
+}
+
+/** A wand drawing an arc of sparkles from left to right, its spell going off where it ends. */
+function wizard(width: number, height: number): Particle[] {
+  const flight = 1.7;
+  const rise = height * 0.55;
+  return [
+    particle({
+      x: -40,
+      y: height * 0.68,
+      vx: (width * 0.75 + 40) / flight,
+      vy: -rise,
+      // Back to where it started when the flight ends: an arc across the screen.
+      gravity: (2 * rise) / flight,
+      life: flight,
+      size: 56,
+      spin: 1.2,
+      shape: 'glyph',
+      glyph: '🪄',
+      trail: 'sparkle',
+      becomes: 'spell',
+    }),
+  ];
+}
+
+/** The chef in the middle, dishes thrown up around them, then a chef's kiss. */
+function chef(width: number, height: number, random: Random): Particle[] {
+  const dishes = fromTheMiddle(
+    width,
+    height,
+    random,
+    ['🍕', '🍝', '🥐', '🍳', '🧁', '🍣', '🥖', '🍔', '🌮'],
+    { count: 34, size: [26, 42] },
+  ).map((dish) => ({ ...dish, vy: dish.vy - 380, gravity: 700, delay: dish.delay + 0.3 }));
+  return [
+    centrepiece(width, height, '🧑‍🍳', 120),
+    ...dishes,
+    { ...centrepiece(width, height * 0.62, '🤌', 90), delay: 1.6, life: 1.4, maxLife: 1.4 },
+  ];
+}
+
 /** The particles an effect starts with, on a screen `width` by `height`. */
 export function startEffect(
   effect: ChatEffect,
@@ -439,6 +617,18 @@ export function startEffect(
       return trophy(width, height, random);
     case 'matrix':
       return matrix(width, height, random);
+    case 'jedi':
+      return jedi(width, height);
+    case 'ironman':
+      return ironman(width, height, random);
+    case 'ninja':
+      return ninja(width, height, random);
+    case 'dragon':
+      return dragon(width, height, random);
+    case 'wizard':
+      return wizard(width, height);
+    case 'chef':
+      return chef(width, height, random);
     case 'love':
       return [
         centrepiece(width, height, '❤️', 140),
@@ -484,6 +674,113 @@ function smoke(from: Particle, random: Random): Particle {
     color: 'rgba(156, 163, 175, 0.5)',
     shape: 'dot',
   });
+}
+
+/** Fire a dragon breathes ahead of it, as wide as the dragon is big, falling away as it cools. */
+function fire(from: Particle, random: Random): Particle {
+  const scale = from.size / 96;
+  return particle({
+    x: from.x - from.size * 0.38,
+    y: from.y - from.size * 0.12,
+    vx: between(random, -900, -420) * scale,
+    vy: between(random, -90, 140) * scale,
+    drag: 0.35,
+    life: between(random, 0.5, 1),
+    size: between(random, 8, 22) * scale,
+    color: pick(random, FIRE_COLORS),
+    shape: 'dot',
+  });
+}
+
+/** Gold and red thrust under a flying arm, the way Iron Man's boots burn. */
+function thrust(from: Particle, random: Random): Particle {
+  return particle({
+    x: from.x - 22 + between(random, -5, 5),
+    y: from.y + 22 + between(random, -5, 5),
+    vx: between(random, -120, -40),
+    vy: between(random, 30, 120),
+    drag: 0.3,
+    life: between(random, 0.3, 0.6),
+    size: between(random, 5, 12),
+    color: pick(random, IRON_COLORS),
+    shape: 'dot',
+  });
+}
+
+/** A sparkle a wand leaves in the air behind it. */
+function sparkle(from: Particle, random: Random): Particle {
+  const glyph = random() < 0.3;
+  return particle({
+    x: from.x - 14 + between(random, -8, 8),
+    y: from.y + 14 + between(random, -8, 8),
+    vx: between(random, -40, 40),
+    vy: between(random, -40, 60),
+    gravity: 60,
+    life: between(random, 0.6, 1.2),
+    size: glyph ? between(random, 12, 20) : between(random, 3, 6),
+    color: pick(random, MAGIC_COLORS),
+    shape: glyph ? 'glyph' : 'dot',
+    glyph: glyph ? '✨' : undefined,
+  });
+}
+
+/** Two sabers meeting: a white flash, a blue ring, sparks flying. */
+function clash(from: Particle, random: Random): Particle[] {
+  const sparks = Array.from({ length: 60 }, () => {
+    const angle = random() * Math.PI * 2;
+    const speed = between(random, 120, 520);
+    return particle({
+      x: from.x,
+      y: from.y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      gravity: 500,
+      drag: 0.25,
+      life: between(random, 0.5, 1.1),
+      size: between(random, 2, 4),
+      color: pick(random, ['#ffffff', '#fde68a', SABER_BLUE, SABER_RED]),
+      shape: 'dot',
+    });
+  });
+  return [
+    particle({ x: from.x, y: from.y, life: 0.4, size: 200, color: '#e0f2fe', shape: 'flash' }),
+    particle({ x: from.x, y: from.y, life: 0.7, size: 240, color: SABER_BLUE, shape: 'ring' }),
+    ...sparks,
+  ];
+}
+
+/** A wand's spell going off: stars and a crystal ball bursting where it ended. */
+function spell(from: Particle, random: Random): Particle[] {
+  const stars = Array.from({ length: 40 }, () => {
+    const angle = random() * Math.PI * 2;
+    const speed = between(random, 120, 480);
+    return particle({
+      x: from.x,
+      y: from.y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      gravity: 120,
+      drag: 0.35,
+      life: between(random, 0.9, 1.6),
+      size: between(random, 14, 26),
+      spin: between(random, -3, 3),
+      shape: 'glyph',
+      glyph: pick(random, ['✨', '⭐', '🌟', '💫']),
+    });
+  });
+  return [
+    particle({ x: from.x, y: from.y, life: 0.5, size: 180, color: '#e9d5ff', shape: 'flash' }),
+    particle({
+      x: from.x,
+      y: from.y,
+      life: 1.6,
+      size: 64,
+      shape: 'glyph',
+      glyph: '🔮',
+      grow: true,
+    }),
+    ...stars,
+  ];
 }
 
 /** A bomb's explosion: a flash, a shock ring, fire and debris. */
@@ -532,9 +829,18 @@ export function stepParticles(
     if (life <= 0) {
       if (current.becomes === 'burst') next.push(...burst(current, random));
       if (current.becomes === 'explode') next.push(...explode(current, random));
+      if (current.becomes === 'clash') next.push(...clash(current, random));
+      if (current.becomes === 'spell') next.push(...spell(current, random));
       continue;
     }
-    if (current.trail === 'smoke' && dt > 0) next.push(smoke(current, random));
+    if (dt > 0) {
+      if (current.trail === 'smoke') next.push(smoke(current, random));
+      if (current.trail === 'fire') {
+        for (let flame = 0; flame < 4; flame += 1) next.push(fire(current, random));
+      }
+      if (current.trail === 'thrust') next.push(thrust(current, random));
+      if (current.trail === 'sparkle') next.push(sparkle(current, random));
+    }
     const keep = current.drag ** dt;
     const vx = current.vx * keep;
     const vy = current.vy * keep + current.gravity * dt;
@@ -625,6 +931,82 @@ function draw(context: CanvasRenderingContext2D, item: Particle, time: number): 
       context.arc(0, 0, item.size * age, 0, Math.PI * 2);
       context.stroke();
       break;
+    case 'saber': {
+      // A hilt, then a blade of the saber's colour glowing round a white core.
+      const blade = item.size;
+      context.lineCap = 'round';
+      context.shadowColor = item.color;
+      context.shadowBlur = 24;
+      context.strokeStyle = item.color;
+      context.globalAlpha *= 0.5;
+      context.lineWidth = 14;
+      context.beginPath();
+      context.moveTo(0, 0);
+      context.lineTo(blade, 0);
+      context.stroke();
+      context.globalAlpha = alphaOf(item);
+      context.lineWidth = 7;
+      context.beginPath();
+      context.moveTo(0, 0);
+      context.lineTo(blade, 0);
+      context.stroke();
+      context.shadowBlur = 0;
+      context.strokeStyle = '#ffffff';
+      context.lineWidth = 3;
+      context.beginPath();
+      context.moveTo(0, 0);
+      context.lineTo(blade - 4, 0);
+      context.stroke();
+      context.lineCap = 'butt';
+      context.strokeStyle = '#9ca3af';
+      context.lineWidth = 9;
+      context.beginPath();
+      context.moveTo(-blade * 0.22, 0);
+      context.lineTo(0, 0);
+      context.stroke();
+      break;
+    }
+    case 'shuriken': {
+      // A four-pointed throwing star with a hole in the middle.
+      const outer = item.size / 2;
+      const inner = outer * 0.32;
+      context.fillStyle = item.color;
+      context.beginPath();
+      for (let point = 0; point < 8; point += 1) {
+        const radius = point % 2 === 0 ? outer : inner;
+        const angle = (point * Math.PI) / 4;
+        context.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+      }
+      context.closePath();
+      context.fill();
+      context.fillStyle = '#1f2937';
+      context.beginPath();
+      context.arc(0, 0, inner * 0.45, 0, Math.PI * 2);
+      context.fill();
+      break;
+    }
+    case 'reactor': {
+      // An arc reactor: a glowing core, a ring of cells round it, pulsing as it powers up.
+      const power = Math.min(1, age * 4);
+      const radius = item.size * power * (1 + 0.05 * Math.sin(time * 18));
+      const glow = context.createRadialGradient(0, 0, 0, 0, 0, radius * 2.2);
+      glow.addColorStop(0, '#ffffff');
+      glow.addColorStop(0.25, item.color);
+      glow.addColorStop(1, 'transparent');
+      context.fillStyle = glow;
+      context.beginPath();
+      context.arc(0, 0, radius * 2.2, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = '#e0f2fe';
+      context.lineWidth = 5;
+      for (let cell = 0; cell < 10; cell += 1) {
+        const angle = (cell * Math.PI) / 5 + time * 1.5;
+        context.beginPath();
+        context.arc(0, 0, radius, angle, angle + Math.PI / 7);
+        context.stroke();
+      }
+      break;
+    }
     case 'flash': {
       const glow = context.createRadialGradient(0, 0, 0, 0, 0, item.size);
       glow.addColorStop(0, item.color);

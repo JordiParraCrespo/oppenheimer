@@ -28,8 +28,44 @@
       "expect": ["matrix"]
     },
     {
+      "id": "asked-jedi",
+      "history": "The flaky login test is fixed and the suite is green.",
+      "message": "may the force be with you 🙏 give me a lightsaber duel",
+      "expect": ["jedi"]
+    },
+    {
+      "id": "asked-ironman",
+      "history": "The new runner build shipped to every host.",
+      "message": "I feel like Tony Stark today. Iron Man effect please",
+      "expect": ["ironman"]
+    },
+    {
+      "id": "asked-ninja",
+      "history": "I closed the twelve stale issues you listed.",
+      "message": "silent and fast, like a ninja 🥷 show me the ninja",
+      "expect": ["ninja"]
+    },
+    {
+      "id": "asked-dragon",
+      "history": "The quarterly report is in the Drive folder.",
+      "message": "unleash the dragon on this chat 🐉",
+      "expect": ["dragon"]
+    },
+    {
+      "id": "asked-wizard",
+      "history": "The migration ran on staging without a single error.",
+      "message": "that was pure magic, do the wizard thing 🪄",
+      "expect": ["wizard"]
+    },
+    {
+      "id": "asked-chef",
+      "history": "The recipe site's checkout bug is fixed and deployed.",
+      "message": "chef's kiss 🤌 play the chef effect",
+      "expect": ["chef"]
+    },
+    {
       "id": "asked-all",
-      "history": "Here's the list of effects I can play: confetti, fireworks, balloons, stars, a trophy, a rocket, money, hearts, a love attack, snow, rain, matrix and bombs.",
+      "history": "Here's the list of effects I can play: confetti, fireworks, balloons, stars, a trophy, a rocket, money, hearts, a love attack, snow, rain, matrix, a lightsaber duel, Iron Man, a ninja, a dragon, a wizard, a chef and bombs.",
       "message": "play all the animations, one after another",
       "expect": [],
       "sequence": [
@@ -45,6 +81,12 @@
         "snow",
         "rain",
         "matrix",
+        "jedi",
+        "ironman",
+        "ninja",
+        "dragon",
+        "wizard",
+        "chef",
         "bombs"
       ]
     },
@@ -66,6 +108,12 @@
         "snow",
         "rain",
         "matrix",
+        "jedi",
+        "ironman",
+        "ninja",
+        "dragon",
+        "wizard",
+        "chef",
         "bombs"
       ]
     },

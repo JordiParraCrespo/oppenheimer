@@ -17,6 +17,12 @@ export const CHAT_EFFECTS = [
   'snow',
   'rain',
   'matrix',
+  'jedi',
+  'ironman',
+  'ninja',
+  'dragon',
+  'wizard',
+  'chef',
   'bombs',
 ] as const;
 
