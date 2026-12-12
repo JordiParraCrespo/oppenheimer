@@ -83,14 +83,6 @@ type Executor interface {
 	Run(ctx context.Context, req domain.ExecRequest) (domain.ExecResult, error)
 }
 
-// BotHomes lays out a bot's own folder (domain.BotHomeFolders, its marker and
-// its two guides) the first time a command starts there, and brings an older
-// folder up to that layout. It refuses a folder whose marker names something
-// else: that folder is not this bot's.
-type BotHomes interface {
-	Prepare(dir, bot string) error
-}
-
 // ComputerPolicies is where the host keeps whether bots may use its screen:
 // a file only the person on the host writes (`runner computer`). Load
 // answers the default, off, when nothing was ever saved.

@@ -53,8 +53,7 @@ func (s *Service) SetExecPolicy(policy domain.ExecPolicy) error {
 // from disk on every call, so a `runner exec` change applies to the next
 // command without a restart, and it is checked before anything is created or
 // run. The run starts in req.Dir, which must be a directory already there, or
-// in the bot's own folder under the workspaces, made on first use, laid out
-// as its home (BotHomes) and kept.
+// in the bot's own folder under the workspaces, made on first use and kept.
 func (s *Service) Exec(ctx context.Context, req domain.ExecRequest) (domain.ExecResult, error) {
 	if s.executor == nil {
 		return domain.ExecResult{}, domain.ErrExecDisabled.WithDetail("this runner runs no commands")
@@ -110,8 +109,8 @@ func (s *Service) Exec(ctx context.Context, req domain.ExecRequest) (domain.Exec
 	}
 
 	if own {
-		if err := s.makeBotHome(dir, req.Home); err != nil {
-			return domain.ExecResult{}, err
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return domain.ExecResult{}, domain.ErrExecFolder.WithDetail("make %s: %v", dir, err).WithCause(err)
 		}
 	}
 	switch info, err := os.Stat(dir); {
@@ -138,20 +137,6 @@ func (s *Service) Exec(ctx context.Context, req domain.ExecRequest) (domain.Exec
 	}
 	result.Dir = dir
 	return result, nil
-}
-
-// makeBotHome makes the bot's own folder and lays it out as its home.
-func (s *Service) makeBotHome(dir, bot string) error {
-	if s.botHomes == nil {
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return domain.ErrExecFolder.WithDetail("make %s: %v", dir, err).WithCause(err)
-		}
-		return nil
-	}
-	if err := s.botHomes.Prepare(dir, bot); err != nil {
-		return domain.ErrExecFolder.WithDetail("%v", err).WithCause(err)
-	}
-	return nil
 }
 
 // canonicalForAllowlist is the one place an allowlist call is put into the

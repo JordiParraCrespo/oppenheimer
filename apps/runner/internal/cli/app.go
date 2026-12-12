@@ -16,7 +16,6 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop"
 	desktopapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/app"
 	devapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/app"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/bothome"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/chrome"
 	hostdesktop "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/desktop"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/execpolicy"
@@ -178,7 +177,6 @@ func New(version string) (*App, error) {
 		ClaudeAccount:         func() string { return system.ClaudeAccount(claudeConfigPath(paths)) },
 		ExecPolicies:          execpolicy.File{Path: paths.ExecPolicy()},
 		Executor:              system.Executor{},
-		BotHomes:              bothome.Disk{},
 		ComputerPolicies:      policyfile.Computer{Path: paths.ComputerPolicy()},
 		BrowserPolicies:       policyfile.Browser{Path: paths.BrowserPolicy()},
 		RemoteControlPolicies: policyfile.RemoteControl{Path: paths.RemoteControlPolicy()},
