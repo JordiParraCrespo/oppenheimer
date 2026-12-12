@@ -40,7 +40,7 @@ import { MUSE_AGENT } from './muse.js';
 import { OPENCODE_MODELS } from './opencode-models.js';
 import { OMP_AGENT, PI_AGENT } from './pi-family.js';
 import { QWEN_AGENT } from './qwen.js';
-import { TYPED_INPUT } from './typed-input.js';
+import { BRACKETED_INPUT, TYPED_INPUT } from './typed-input.js';
 import { ZCODE_AGENT } from './zcode.js';
 
 /**
@@ -648,7 +648,7 @@ export const CODING_AGENTS: Readonly<Record<CodingAgentId, CodingAgentDefinition
     // `paste_burst.rs`), longer than the chat waits before its Enter, so the
     // chat brackets every message, one line too. An explicit paste clears that
     // window, so the Enter after it sends.
-    input: Object.freeze({ ...TYPED_INPUT, bracketed: true }),
+    input: BRACKETED_INPUT,
     loginTargets: Object.freeze([
       Object.freeze({ host: 'auth.openai.com' }),
       Object.freeze({ host: 'platform.openai.com' }),
