@@ -103,4 +103,13 @@ describe('promptTyping', () => {
     ]);
     expect(promptTyping('a\u001b[201~b', 'antigravity').keys[0]).toBe('\u001b[200~ab\u001b[201~');
   });
+
+  // What breaks this: a one-line message left unsent in Codex, which takes an
+  // Enter within 120 ms of a burst of typed keys for a newline in a paste.
+  it('types one line to Codex as a paste', () => {
+    expect(promptTyping('run the tests', 'codex').keys).toEqual([
+      '\u001b[200~run the tests\u001b[201~',
+      '\r',
+    ]);
+  });
 });
