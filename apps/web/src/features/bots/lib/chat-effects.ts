@@ -494,21 +494,44 @@ function ninja(width: number, height: number, random: Random): Particle[] {
   ];
 }
 
-/** A dragon flying from right to left across the top, breathing fire as it goes. */
-function dragon(width: number, height: number): Particle[] {
-  const flight = 2.8;
-  return [
+/**
+ * A dragon a third of the screen tall roaring in from the right, flying
+ * through the middle breathing a jet of fire ahead of it, embers raining
+ * down behind it.
+ */
+function dragon(width: number, height: number, random: Random): Particle[] {
+  const flight = 3.2;
+  const size = Math.min(Math.max(height * 0.42, 160), 360);
+  const y = height * 0.45;
+  const embers = Array.from({ length: 70 }, () =>
     particle({
-      x: width + 80,
-      y: height * 0.3,
-      vx: -(width + 160) / flight,
+      x: between(random, 0, width),
+      y: between(random, -40, height * 0.3),
+      vx: between(random, -60, 20),
+      vy: between(random, 40, 140),
+      gravity: 120,
+      drag: 0.6,
+      life: between(random, 1.4, 2.4),
+      size: between(random, 3, 8),
+      sway: between(random, 4, 14),
+      color: pick(random, FIRE_COLORS),
+      delay: between(random, 0.5, 2.6),
+    }),
+  );
+  return [
+    particle({ x: width, y, life: 0.9, size: height * 0.7, color: '#f97316', shape: 'flash' }),
+    particle({
+      x: width + size,
+      y,
+      vx: -(width + size * 2) / flight,
       life: flight,
-      size: 96,
-      sway: 18,
+      size,
+      sway: 30,
       shape: 'glyph',
       glyph: '🐉',
       trail: 'fire',
     }),
+    ...embers,
   ];
 }
 
@@ -601,7 +624,7 @@ export function startEffect(
     case 'ninja':
       return ninja(width, height, random);
     case 'dragon':
-      return dragon(width, height);
+      return dragon(width, height, random);
     case 'wizard':
       return wizard(width, height);
     case 'chef':
@@ -653,16 +676,17 @@ function smoke(from: Particle, random: Random): Particle {
   });
 }
 
-/** Fire a dragon breathes ahead of it, falling away as it cools. */
+/** Fire a dragon breathes ahead of it, as wide as the dragon is big, falling away as it cools. */
 function fire(from: Particle, random: Random): Particle {
+  const scale = from.size / 96;
   return particle({
-    x: from.x - from.size * 0.45,
-    y: from.y + from.size * 0.12,
-    vx: between(random, -520, -260),
-    vy: between(random, 20, 160),
-    drag: 0.4,
-    life: between(random, 0.4, 0.8),
-    size: between(random, 8, 20),
+    x: from.x - from.size * 0.38,
+    y: from.y - from.size * 0.12,
+    vx: between(random, -900, -420) * scale,
+    vy: between(random, -90, 140) * scale,
+    drag: 0.35,
+    life: between(random, 0.5, 1),
+    size: between(random, 8, 22) * scale,
     color: pick(random, FIRE_COLORS),
     shape: 'dot',
   });
@@ -811,7 +835,9 @@ export function stepParticles(
     }
     if (dt > 0) {
       if (current.trail === 'smoke') next.push(smoke(current, random));
-      if (current.trail === 'fire') next.push(fire(current, random), fire(current, random));
+      if (current.trail === 'fire') {
+        for (let flame = 0; flame < 4; flame += 1) next.push(fire(current, random));
+      }
       if (current.trail === 'thrust') next.push(thrust(current, random));
       if (current.trail === 'sparkle') next.push(sparkle(current, random));
     }

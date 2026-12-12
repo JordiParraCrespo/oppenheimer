@@ -13,8 +13,9 @@ Six more added on 2026-12-11, the owner's own picks ("I want my ironman
 and my jedi"): `jedi`, two lightsabers, blue and red, spinning in to clash
 in the middle; `ironman`, an arc reactor lighting up and a mechanical arm
 flying across on gold thrust; `ninja`, a ninja dashing across in smoke
-with throwing stars after it; `dragon`, a dragon flying across breathing
-fire; `wizard`, a wand drawing an arc of sparkles until its spell goes off;
+with throwing stars after it; `dragon`, a dragon a third of the screen
+tall roaring through the middle, breathing a jet of fire, embers raining
+down after it; `wizard`, a wand drawing an arc of sparkles until its spell goes off;
 `chef`, the chef with dishes thrown up around them and a chef's kiss.
 
 ## Decided
