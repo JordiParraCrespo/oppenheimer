@@ -643,7 +643,12 @@ export const CODING_AGENTS: Readonly<Record<CodingAgentId, CodingAgentDefinition
     id: 'codex',
     label: 'Codex',
     command: 'codex',
-    input: TYPED_INPUT,
+    // Codex's prompt takes an Enter within 120 ms of a burst of typed keys for
+    // a newline in a paste (`PASTE_ENTER_SUPPRESS_WINDOW`, codex-rs/tui's
+    // `paste_burst.rs`), longer than the chat waits before its Enter, so the
+    // chat brackets every message, one line too. An explicit paste clears that
+    // window, so the Enter after it sends.
+    input: Object.freeze({ ...TYPED_INPUT, bracketed: true }),
     loginTargets: Object.freeze([
       Object.freeze({ host: 'auth.openai.com' }),
       Object.freeze({ host: 'platform.openai.com' }),
