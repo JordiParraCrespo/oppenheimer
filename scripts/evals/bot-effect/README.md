@@ -10,7 +10,8 @@ in `core/tools-effects`) names one effect; the console plays it.
 ## How it works
 
 Each case in `cases.json` is the bot's last message and the person's answer:
-an effect asked for by name (confetti, fireworks, bombs, matrix), a
+an effect asked for by name (confetti, fireworks, bombs, matrix, and each
+of jedi, ironman, ninja, dragon, wizard and chef), a
 milestone and a payment worth celebrating unasked, praise after finished
 work, love, routine work that gets none, and bad news. The runner builds the real system prompt
 with `play_effect` (its production description and effect list, as a stub)
@@ -43,3 +44,4 @@ BOT_EFFECT_EVAL_MODEL=glm-5.2 pnpm eval:bot-effect
 | 2026-12-07 | glm-5.2 | 14/15, every case passes (one confetti ask also played fireworks) |
 | 2026-12-07 | glm-5.2 | 23/24 with the six new effects and three new cases, every case passes (one confetti ask also played a rocket) |
 | 2026-12-09 | glm-5.2 | 39/39 with three new cases: praise after finished work plays one, two routine turns play none |
+| 2026-12-11 | glm-5.2 | 56/57 with six new effects (jedi, ironman, ninja, dragon, wizard, chef) and a case asking for each, every case passes (one praise-after-work run answered in words only; the case alone was 5/6 on the new description, 6/6 on the old) |

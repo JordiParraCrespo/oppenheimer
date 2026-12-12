@@ -68,7 +68,7 @@ describe('BotEffectToolsFactory', () => {
 
     expect(result.isError).toBe(false);
     expect(result.content).toContain(
-      'confetti, fireworks, balloons, stars, trophy, rocket, money, hearts, love, snow, rain, matrix, bombs',
+      'confetti, fireworks, balloons, stars, trophy, rocket, money, hearts, love, snow, rain, matrix, jedi, ironman, ninja, dragon, wizard, chef, bombs',
     );
   });
 
