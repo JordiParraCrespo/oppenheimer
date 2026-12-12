@@ -35,7 +35,11 @@ const OTHER_READERS: { pattern: RegExp; reader: string; directory: string }[] = 
   { pattern: /_IMAGE$/, reader: 'the compose files', directory: 'docker' },
   { pattern: /^VITE_/, reader: 'the web console', directory: 'apps/web/src' },
   // oppenheimer:begin mobile
-  { pattern: /^EXPO_PUBLIC_/, reader: 'the mobile app', directory: 'apps/mobile' },
+  {
+    pattern: /^(EXPO_PUBLIC_|EXPO_OWNER$|EAS_PROJECT_ID$|MOBILE_(IOS_BUNDLE_ID|ANDROID_PACKAGE)$)/,
+    reader: 'the mobile app',
+    directory: 'apps/mobile',
+  },
   // oppenheimer:end mobile
   {
     pattern: /^SENTRY_(AUTH_TOKEN|ORG|WEB_PROJECT)$/,
@@ -125,15 +129,21 @@ describe('environment coverage', () => {
 
   it('holds every claim another reader makes against that reader’s source', () => {
     const claimed = [...declared].filter((name) => !apiReads.has(name));
+    const directoryContents = new Map<string, string[]>();
+    const contentsOf = (directory: string) => {
+      let contents = directoryContents.get(directory);
+      if (!contents) {
+        contents = sourceFiles(join(REPO, directory), /\.(tsx?|go|ya?ml)$|^Dockerfile/, true).map(
+          (file) => readFileSync(file, 'utf8'),
+        );
+        directoryContents.set(directory, contents);
+      }
+      return contents;
+    };
     const unfounded = claimed.flatMap((name) => {
       const owner = OTHER_READERS.find(({ pattern }) => pattern.test(name));
       if (!owner) return [];
-      const files = sourceFiles(
-        join(REPO, owner.directory),
-        /\.(tsx?|go|ya?ml)$|^Dockerfile/,
-        true,
-      );
-      const read = files.some((file) => readFileSync(file, 'utf8').includes(name));
+      const read = contentsOf(owner.directory).some((source) => source.includes(name));
       return read ? [] : [`${name}: not found in ${owner.reader} (${owner.directory})`];
     });
     expect(unfounded).toEqual([]);

@@ -1,0 +1,26 @@
+name: Install the GitHub CLI
+description: >-
+  Puts a pinned GitHub CLI release on PATH, checked against its digest. The
+  release workflows use it to tag and attach releases; bump the pin here.
+inputs:
+  version:
+    description: GitHub CLI release to install
+    default: 2.62.0
+  sha256:
+    description: SHA-256 of gh_<version>_linux_amd64.tar.gz
+    default: 41c8b0698ad3003cb5c44bde672a1ffd5f818595abd80162fbf8cc999418446a
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_VERSION: ${{ inputs.version }}
+        GH_SHA256: ${{ inputs.sha256 }}
+      run: |
+        dir="$RUNNER_TEMP/gh"
+        mkdir -p "$dir"
+        tgz="gh_${GH_VERSION}_linux_amd64.tar.gz"
+        curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/$tgz" -o "$dir/$tgz"
+        echo "$GH_SHA256  $dir/$tgz" | sha256sum -c -
+        tar -xzf "$dir/$tgz" -C "$dir" --strip-components=1
+        echo "$dir/bin" >> "$GITHUB_PATH"
