@@ -10,7 +10,7 @@ Three fresh reviews of the first draft (security, layout, fit with the
 code) shaped this version.
 
 This note decides the folder first (§2, §3): what is in it, who writes each
-file and what Oppenheimer keeps a copy of. §4 covers how a turn runs there,
+file and what Oppenheimer keeps a snapshot of. §4 covers how a turn runs there,
 §5 the trust it gets, and §7 the order of work, which starts with a spike
 that measures before anything moves. Until a slice here is built,
 [`bots.md`](bots.md) describes the bot that runs.
@@ -28,12 +28,13 @@ up on purpose.
 
 | Part | Where | What it holds |
 |------|-------|---------------|
-| **Its record** | Oppenheimer (Postgres) | Who it is (name, face, group), owner and permissions, the chat, routines and wakes, approval cards, the ledger, and a copy of its home's documents and memory (§3.3) |
+| **Its record** | Oppenheimer (Postgres) | Who it is (name, face, group), owner and permissions, the chat, routines and wakes, approval cards, the ledger, and a read-only snapshot of its home (§3.3) |
 | **Its home** | A folder on its home host (§2) | Persona, job, memory, skills, commands and files, as plain files under git |
 | **Its turns** | The agent CLI the runner starts in the home, one run per turn (§4) | Claude Code or Codex with a shell, reading the home's `AGENTS.md` |
 
-The home is the bot's computer. The record is what keeps it reachable,
-movable and on the same chat in every console.
+The home is the bot's computer and the only source of what it is and
+knows. The record is what keeps it reachable and on the same chat in every
+console.
 
 ## 2. Where the homes are
 
@@ -102,36 +103,36 @@ movable and on the same chat in every console.
 .claude/skills/, .agents/skills/  runner    links to skills/* and .oppenheimer/skills/*
 ```
 
-### 3.1 Four owners
+### 3.1 One table of who writes what
 
-Each entry has one owner. The owner decides whether a file is overwritten,
-copied to Oppenheimer and shown in Settings.
+This table is the only place ownership is decided. The runner's code,
+the snapshot and Settings all read it (it becomes one descriptor in the
+runner, `bothome.Entries`), so a new entry is one row here and one there.
 
-| Owner | Entries | Changed by | Copied to Oppenheimer | In git |
-|-------|---------|------------|-----------------------|--------|
-| **Runner** | `README.md`, `.oppenheimer/meta.json`, `inbox/`, the skill links | The runner only | `inbox/` is already Oppenheimer's | No |
-| **Oppenheimer** | `AGENTS.md`, `CLAUDE.md`, `USER.md`, `.oppenheimer/skills/` | Oppenheimer, before each turn | Generated from Oppenheimer | No: generated, the turn's record keeps what the bot was told |
-| **Person and bot** | `SOUL.md`, `INSTRUCTIONS.md` | Either: the person in Settings, the bot with its editor | Yes, a revision per change | Yes |
-| **Bot** | `MEMORY.md`, `memory/`, `journal/`, `skills/`, `bin/`, `state/`, `files/`, `scratch.noindex/` | The bot; the person through Settings or on the host | `MEMORY.md`, `memory/`, `skills/` whole; `bin/` and `files/` as a listing; `journal/`, `state/` and scratch no | All but `scratch.noindex/` and files over 5 MB |
+| Entry | Written by | Rewritten | In git | In the snapshot |
+|-------|-----------|-----------|--------|-----------------|
+| `README.md`, `.oppenheimer/meta.json` | runner | each prepare | no | no |
+| `AGENTS.md`, `CLAUDE.md` | runner, with bytes the API renders (§3.2) | before each turn | no | no |
+| `USER.md` | runner, from the API's shared memory | before each turn | no | no |
+| `.oppenheimer/skills/` | runner, from the API's built-in skills | each prepare | no | no |
+| skill links | runner, from the agent catalog | each prepare | no | no |
+| `inbox/` | runner, from what was sent to the bot | as it arrives | no | no |
+| `SOUL.md`, `INSTRUCTIONS.md` | bot; person through Settings | never | yes | whole |
+| `MEMORY.md`, `memory/` | bot; person through Settings | never | yes | whole |
+| `skills/` | bot; person through Settings | never | yes | whole |
+| `journal/`, `bin/`, `files/` | bot; person on the host | never | yes | listing |
+| `state/` | bot | never | yes | no |
+| `scratch.noindex/` | bot | cleared when disk is short | no | no |
 
-The split comes from four questions:
+Two kinds of entry, and one rule for each:
 
-- **Is it ours to regenerate?** Then the bot reads it and never keeps an
-  edit. Each generated file opens with a header line saying it is
-  rewritten. After a turn, the runner compares it, puts it back and tells
-  the bot on its next turn that the edit was undone: a model follows a
-  header on the file it opens better than a rule in another file.
-  `USER.md` is the memory every bot of the person shares; a bot changes it
-  with `opp memory` (§4.2), never in its copy.
-- **Is it who the bot is?** Then both may change it, and each change is a
-  revision the person can revert (the 2026-10-15 rule that a bot changes
-  itself without asking stays).
-- **Is it what the bot knows or can do?** Then the bot owns it.
-  Oppenheimer keeps a copy so Settings and the chat show it while the host
-  is off, and so the home can be rebuilt elsewhere.
-- **Is it thrown away?** Then it goes in `scratch.noindex/`: never copied,
-  never committed, cleared when the host's disk runs short, never during a
-  turn.
+- **Rewritten entries are the runner's.** The bot reads them and never
+  keeps an edit. Each opens with a header line saying it is rewritten. A
+  bot's edit is put back after the turn, and the next turn is told it was
+  undone. `USER.md` changes through `opp memory`, never in the file.
+- **Every other entry is the home's own.** Whoever writes it (the bot in a
+  turn, the person in Settings or on the host) writes the same file, one
+  at a time (§3.3). Nothing else holds a second version.
 
 ### 3.2 Each entry
 
@@ -145,10 +146,13 @@ The split comes from four questions:
   6. pointers to `SOUL.md`, `INSTRUCTIONS.md`, `USER.md`, `MEMORY.md`, and
      today's and yesterday's journal.
 
-  It carries what `bot-prompt.policy.ts` builds today, minus the "closed
-  list" and "no shell" sections. The moment (the time, the hosts) stays in
-  the turn's message. Since each turn is a fresh run (§4), each turn reads
-  the manual as rewritten for it.
+  The API renders it, from the same prompt policy that builds today's
+  system prompt (`bot-prompt.policy.ts`, a pure function of the bot and
+  its runtime), and sends the bytes with the turn. The runner writes them
+  and decides nothing about their content. For a `host` bot the policy
+  leaves out the "closed list" and "no shell" sections. The moment (the
+  time, the hosts) stays in the turn's message. Since each turn is a fresh
+  run (§4), each turn reads the manual as rendered for it.
 - **`SOUL.md`, `INSTRUCTIONS.md`** keep their names and meaning
   (`bots.md` §1), so an existing bot's documents move in unchanged. The
   name and the face stay the record's, since the console draws them while
@@ -160,25 +164,27 @@ The split comes from four questions:
   and the file says how many were left out.
 - **`MEMORY.md`** holds one fact per line, `- 2026-12-12 · person · fact`.
   The source (`person`, `bot`, `session`, `mail`, `channel`) is what lets
-  the nightly tidy keep the person's own words verbatim, and Settings say
-  who saved each fact. The manual says to keep it under 200 lines (Orca's
+  the nightly tidy keep the person's own words verbatim, and the snapshot
+  say who saved each fact. The manual says to keep it under 200 lines (Orca's
   figure) and to move a topic that grows into `memory/<topic>.md`, with a
   line in `MEMORY.md` pointing there. The tidy (dreaming, `bots.md` §4.1)
   is a turn told to rewrite these files. Its guards stay and are checked
   before the result is kept: the answer must parse, and it keeps at least
   a fifth of the facts. The result is a commit the person can revert.
-  Oppenheimer parses the copy back into facts with stable ids, so Settings
-  → Memory can still edit or forget one fact at a time.
+  Settings → Memory shows the file and edits it as a file, through the
+  bot's queue (§3.3).
 - **`journal/<year>/<date>.md`** is the day's log, in the person's time
   zone. The bot appends to it. It replaces the log entries that
   `<turn_context>` carries today. The year folder keeps `ls` short after a
   year.
 - **`skills/<name>/`** follows the Agent Skills layout (`SKILL.md` with
   `name` and `description` front matter, then `scripts/` and
-  `references/`). A script used by one skill lives in that skill. Claude
-  Code finds skills in `.claude/skills/` and Codex in `.agents/skills/`, so
-  the runner keeps links there to every skill in `skills/` and
-  `.oppenheimer/skills/`. Built-in skills sit in `.oppenheimer/skills/`,
+  `references/`). A script used by one skill lives in that skill. Each
+  agent looks for skills in its own folder (Claude Code `.claude/skills/`,
+  Codex `.agents/skills/`). That folder is a field of the agent's catalog
+  entry (`skillsDir`, beside its launch flags), and the runner links every
+  skill in `skills/` and `.oppenheimer/skills/` into the folder the bot's
+  agent names. No other place hard-codes it. Built-in skills sit in `.oppenheimer/skills/`,
   so where a skill lives says whose it is. A bot's own skill cannot take an
   `oppenheimer-` name. The cap of 50 own skills stays.
 - **`bin/`** holds standalone commands the bot wrote to repeat a job. It is
@@ -196,26 +202,32 @@ The split comes from four questions:
 - **`scratch.noindex/`** is throwaway. Clones the bot only reads go here;
   a change to a repository is still a worker session on a worktree (§4).
 
-### 3.3 History and the copy
+### 3.3 One queue, history and the snapshot
 
+- **Every write to a home goes through the bot's one queue.** A turn, a
+  Settings edit and a nightly tidy are each a step in the queue that
+  already runs one turn at a time per bot (§4). So a Settings edit never
+  lands in the middle of a turn: it waits for the turn to end, then the
+  runner writes the file. A Settings edit while the host is offline is
+  refused, saying the host is away. The person may also edit on the host;
+  that edit is in the files the next step finds.
 - **The home is a git repository whose git directory is the runner's**
   (`~/.oppenheimer/bots/<id>/git/`, used with `--git-dir` and
-  `--work-tree`, with `core.hooksPath` off). The bot never sees a `.git/`.
-  Version control of its own work happens in worktree sessions.
-- **Before a turn**, the runner commits anything changed by hand on the
-  host as "edited on the host", then applies the person's Settings edits
-  that waited, as a commit of their own. Edits from Settings are never
-  applied while a turn runs: they wait for it to end, so the bot never
-  works on a file that changes under it.
-- **After a turn**, the runner commits what changed as `turn <id>` and
-  sends Oppenheimer the changed copied files. **Undo this turn** reverts
-  that commit, if no later commit touched the same files; otherwise it says
-  which later turn did. Undo never reaches what left the host (a mail
-  sent, a pull request opened).
-- **A quiet turn that changed nothing makes no commit.**
-- **Oppenheimer's copy is checked as it is read back:** sizes, UTF-8, the
-  skill cap and the reserved prefix. A file that breaks a limit is kept on
-  the host, not copied, and the bot is told why on its next turn.
+  `--work-tree`, `core.hooksPath` off). The bot never sees a `.git/`.
+  After each step the runner commits everything that changed since the
+  last commit, as `turn <id>`, `settings <id>` or `tidy <id>`. A step that
+  changed nothing makes no commit.
+- **Undo is `git revert` of one step's commit.** If a later step touched
+  the same lines the revert stops and says which step did. Undo never
+  reaches what left the host (a mail sent, a pull request opened).
+- **The snapshot.** After each commit the runner sends Oppenheimer the
+  entries the table marks for it, whole or as a listing. Oppenheimer
+  stores them as received, read-only, to show the bot while its host is
+  off and to rebuild the home elsewhere (§6). It never edits, merges or
+  parses them back: the home is the source.
+- **Limits are checked when the runner commits:** sizes, UTF-8, the skill
+  cap and the reserved prefix. A file that breaks one is left out of the
+  snapshot, and the next turn is told why.
 
 ## 4. Where a turn runs
 
@@ -239,21 +251,25 @@ The split comes from four questions:
   `ANTHROPIC_BASE_URL`); OpenAI and ChatGPT bots run on Codex. Each uses
   the host agent's sign-in when it has one, else the workspace's key,
   passed in the run's environment and never written to disk. Grok and
-  Gemini bots stay on the `oppenheimer` runtime until an agent CLI serves
-  them.
+  Gemini bots are the one named exception: they stay on today's engine
+  until an agent CLI serves them (§6.1).
 - **Code work still goes to sessions.** A change to a repository is a
   worker session on a worktree (`runner sessions run`,
   `../sessions/agent-tools.md`), as Orca hands code to workers.
 
 ### 4.1 Who gets the shell
 
-- **The person's own turns run in the home:** their messages, and the
-  routines, wakes, goals and loops they set.
-- **Turns for anyone else stay on the `oppenheimer` runtime**, with the
-  fixed tools they get today: contacts, groups and customers on Telegram
-  and WhatsApp, and other people's mail (`../channels/answering-on-telegram-and-whatsapp.md`).
-  This is not isolation: a stranger's message should not reach a shell on
-  the person's machine. It is one `if` in the worker.
+- **The person's own turns run in the home with a shell:** their
+  messages, and the routines, wakes, goals and loops they set.
+- **Turns for anyone else run on the host too, without a shell and outside
+  the home:** contacts, groups and customers on Telegram and WhatsApp, and
+  other people's mail (`../channels/answering-on-telegram-and-whatsapp.md`).
+  The runner starts the agent in an empty folder of the runner's
+  (`~/.oppenheimer/bots/<id>/guest/`), with only the channel's own
+  commands allowed (`--allowedTools` of those, every file and shell tool
+  denied) and the guest manual the API renders for that caller. A
+  stranger's message never reaches a shell or the person's memory. It is
+  the same runtime with a different launch, not a second engine.
 
 ### 4.2 Oppenheimer's commands
 
@@ -265,12 +281,14 @@ the shell (`opp chat send-file`, `opp memory forget`). Approval cards stay
 where they are today: the API raises them for the actions that always ask
 (sending mail, merging), and the console shows them unchanged.
 
-Today's tools are reached through this one at a time: sessions,
+Today's tools are reached through this one, area by area: sessions,
 plan and tasks, memory, skills, notify, questions, artifacts, chat effects,
 goals and loops, routines and watches, GitHub, mail, calendar, Telegram,
-WhatsApp, other bots. A tool not yet there leaves the bot on the
-`oppenheimer` runtime for that work. The shell covers what needs no
-Oppenheimer data: the web, files, scripts, a program on the host.
+WhatsApp, other bots. **There is no fallback per tool.** A bot moves to
+`host` only once the areas its evals use are there (§7). A tool still
+missing is simply not offered, and the manual says so; no call is ever
+sent back to the old engine. The shell covers what needs no Oppenheimer
+data: the web, files, scripts, a program on the host.
 
 ## 5. Trust
 
@@ -300,17 +318,25 @@ What that means, said plainly:
   window is recorded as missed, not run late (Orca's rule). A turn queued
   for a day fails as `host_offline` and says so.
 - **Moving a home.** A new home host rebuilds the home from Oppenheimer's
-  copy, then copies `bin/` and `files/` from the old host if it is online.
+  snapshot, then copies `bin/` and `files/` from the old host if it is online.
   The old host's home is renamed `.moved-<date>` the next time its runner
   connects, and its turns are refused from then on.
 - **An always-on home** is a VM host (`../../roadmap.md`).
 
-### 6.1 Rolling back
+### 6.1 Two runtimes, for a while
 
-Each bot gets a runtime, `oppenheimer` (today's) or `host`, and new bots
-stay on `oppenheimer` until the evals say otherwise (§7). Switching a bot
-back leaves its home and its copy in place, so switching again loses
-nothing.
+The `oppenheimer | host` switch per bot exists for the spike and the early
+slices only, not as the product's long-term shape.
+
+- **Per provider, then gone.** When the evals pass on `host` for a
+  provider's bots, `host` becomes the only runtime for that provider, its
+  bots are moved, and the old path for it is deleted. Grok and Gemini,
+  which no agent CLI serves yet, are the one named exception, and the old
+  engine shrinks to them.
+- **Rollback is the home and the snapshot staying in place**, not a live
+  second code path kept in step. Until a provider is moved, switching a
+  bot back loses nothing, because its home and snapshot stay.
+- New features after the switch are written once, for `host`.
 
 ## 7. Order of work
 
@@ -319,19 +345,18 @@ nothing.
 | 0 | **Spike.** One bot on `host` by hand: a folder with a generated `AGENTS.md`, its documents and memory written in, one headless run per turn through the runner, the stream mapped to the chat. The eight bot evals (`scripts/evals/bot-*`) on both runtimes, side by side | Is a bot with a shell better at its job? If not, stop here |
 | 1 | **The turn transport**: the link messages for a bot turn and its stream, Stop, the guards, owner turns only (§4.1) | A `host` bot chats in the console |
 | 2 | **The home on disk**: the layout of §2 and §3, the runner's side, git, the commands folder moved in | Its scripts and skills last between turns |
-| 3 | **The copy**: documents, memory (parsed into facts), skills, Settings edits applied between turns | Settings shows and edits what is on the host |
-| 4 | **Oppenheimer's commands** in `runner mcp`, area by area (§4.2) | Its tools come back, through one door |
-| 5 | **Evals, hard**, and the default runtime for new bots | — |
-| 6 | Moving a home, routines while away, retiring tools the shell made redundant | — |
+| 3 | **The snapshot and Settings through the queue** (§3.3) | Settings shows and edits what is on the host |
+| 4 | **Oppenheimer's commands** in `runner mcp`, area by area (§4.2), and guest turns (§4.1) | Its tools come back, through one door |
+| 5 | **Evals, hard**, per provider; a provider that passes moves its bots and deletes its old path (§6.1) | — |
+| 6 | Moving a home, routines while away | — |
 
 ## Open questions (defaults applied)
 
 1. **Is the home a git repository?** Default: yes, with the runner's git
    directory outside it (§3.3).
-2. **Files or rows for documents and memory?** Default: files on the host
-   are what the bot works from; Oppenheimer's copy, parsed into facts, is
-   what Settings edits and what rebuilds a home (§3.3).
+2. **Files or rows for documents and memory?** Default: files on the host,
+   the only source; Oppenheimer keeps a read-only snapshot (§3.3).
 3. **Which agent?** Default: Claude Code for Anthropic and GLM bots, Codex
    for OpenAI and ChatGPT bots (§4).
-4. **Other people's turns on the shell?** Default: no, they stay on the
-   `oppenheimer` runtime (§4.1).
+4. **Other people's turns on the shell?** Default: no; they run on the
+   host with no shell, outside the home (§4.1).
