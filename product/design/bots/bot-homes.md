@@ -333,7 +333,7 @@ where they are today: the API raises them for the actions that always ask
 Today's tools are reached through this one, area by area: sessions,
 plan and tasks, memory, skills, notify, questions, artifacts, chat effects,
 goals and loops, routines and watches, GitHub, mail, calendar, Telegram,
-WhatsApp, other bots. **There is no fallback per tool.** A bot moves to
+WhatsApp, other bots (§4.4). **There is no fallback per tool.** A bot moves to
 `host` only once the areas its evals use are there (§7). A tool still
 missing is simply not offered, and the manual says so; no call is ever
 sent back to the old engine. The shell covers what needs no Oppenheimer
@@ -365,6 +365,47 @@ shell command still ends with its turn; work meant to outlive it is a
   which can start it again.
 - **What the person sees** is the job's line in the chat, its status and
   its log. The Computer tab (§7) lists every job with its log.
+
+### 4.4 Beyond its home host: other hosts, other bots
+
+A bot's home sits on one host, but what it does reaches the whole
+workspace. Every command in §4.2 is a call to the API over the runner's
+link, and the API sends it on to whichever runner it concerns, so the home
+host is where the bot thinks, not the limit of what it touches.
+
+- **A session on any host.** `opp session start --host <host> --project
+  <project> "<task>"` (today's `start_session` with its `host_id`) starts
+  a worker on any host of the workspace that is online, the home host or
+  another. The bot follows it with `opp session status|tail|send` wherever
+  it runs; the session is the other host's, and so is its worktree.
+- **Other bots, on any host.** `opp bot list`, `opp bot ask <bot>
+  "<question>"` (an answer back as a wake), `opp bot message <bot>` (no
+  answer awaited) and `opp bot create --home-host <host>` (today's
+  `list_bots`, `ask_bot`, `message_bot`, `create_bot`). A message to
+  another bot is a turn in that bot's queue (§3.3) and runs on that bot's
+  own home host, with its own memory and skills; the two homes never share
+  a folder. Today's chain guard stays: a turn carries the chain it came
+  from, and a chain that loops or runs too long is refused at the API, the
+  same rule as now.
+- **Bots on different hosts.** The home host is a setting of each bot,
+  chosen when it is created (the workspace's default host unless named) and
+  changed by moving the home (§6). One workspace can have a bot on the
+  Mac, one on a Debian server and one on a VM, each with its home where it
+  works best. A bot from another bot of the same workspace counts as the
+  owner's (§4.1): its turn gets the shell.
+- **The same abilities everywhere.** A bot's abilities are its manual and
+  its `runner mcp` toolset, which the API renders the same for every host,
+  so a bot on any host has the same commands, reactions, chat effects,
+  cards and artifacts: those are API calls, drawn by the console, and none
+  depends on the host. What differs by host is only what the host itself
+  has (its programs, its browser, its sign-ins), and the manual names the
+  host and what it found there.
+
+The evals for this are the existing `bot-session-launch` run with the
+session on a second runner, a new `bot-peers` suite (written failing
+first) with the other bot homed on that runner, and
+`bot-react` and `bot-effect` run on a bot whose home is on that second
+runner (§7.2).
 
 ## 5. Trust
 
@@ -475,6 +516,7 @@ named by suite (`scripts/evals/`):
 | Web and lookups | `bot-web-research`, `bot-product-lookup`, `bot-places`, `bot-weather` |
 | Chat output | `bot-artifacts`, `bot-effect`, `bot-earlier-image` |
 | Permissions | `bot-scope` |
+| Across hosts (§4.4) | `bot-session-launch` with a second runner, a new `bot-peers` suite (`ask_bot` and `message_bot` between bots on two hosts), `bot-react` and `bot-effect` on a bot homed on the second runner |
 
 ## Open questions (defaults applied)
 
