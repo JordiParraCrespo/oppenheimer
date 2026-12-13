@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * The spike's `opp job`: what the runner will do for a bot's jobs
- * (bot-homes.md §4.3), small enough to read. A job runs detached in the
+ * The spike's `opp job`: what the runner will do for a bot's jobs, small
+ * enough to read. A job runs detached in the
  * home, its log and status kept on the runner's side ($OPP_RUNNER_DIR), so
  * it outlives the turn that started it.
  */

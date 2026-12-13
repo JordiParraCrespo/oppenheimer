@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * Slice 0 of bot-homes.md: can a bot build a program once and run it again
- * tomorrow? A bot's home is laid out as §3 says, each turn is one headless
- * Claude Code run in it (§4), and the five computer tasks of §7.1 are
- * graded from the files the bot leaves, never from what it says.
+ * The bot home spike: can a bot build a program once and run it again
+ * tomorrow? The bot gets a home folder with its manual, documents and an
+ * inbox; each turn is one headless Claude Code run in that folder; five
+ * tasks (build, correct output, reuse, recovery, a job) are graded from the
+ * files the bot leaves, never from what it says.
  *
  *   node scripts/evals/bot-home/run.mjs [--tasks 1,2,3,4,5] [--job-seconds 300] [--model <id>]
  *
