@@ -556,7 +556,7 @@ async function main() {
     })),
     total_cost: turns.reduce((sum, entry) => sum + entry.cost, 0),
   };
-  writeFileSync(join(out, 'results.json'), JSON.stringify(summary, null, 2));
+  writeFileSync(join(out, 'results.json'), `${JSON.stringify(summary, null, 2)}\n`);
   const lines = [
     `# Bot home spike, ${stamp}`,
     '',

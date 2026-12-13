@@ -478,6 +478,16 @@ slices only, not as the product's long-term shape.
 
 ### 7.1 The spike's computer tasks
 
+**Ran 2026-12-13, passed** (`scripts/evals/bot-home/`, two runs on Claude
+Code). The bot built a tested Python project with a lockfile, a `bin/`
+entry point, a checkpoint and a checked skill. A fresh conversation reran it
+in 15 seconds for about a third of the build's tokens, with no edit and no
+install. The renamed column made the old program fail loudly, and the bot
+repaired it. A five-minute export ran as a job, and the woken bot reported
+its rows. Run 1 failed task 3 only on an ambiguous prompt, fixed for run 2.
+The stand-in `opp job`, the single model and what the spike does not show
+are listed in that folder's README.
+
 A missing tool would look like a model failure, so slice 0 measures only
 what needs no Oppenheimer tool. Each task runs in a fresh conversation
 unless it says otherwise, on fixture data the eval writes into the home.
