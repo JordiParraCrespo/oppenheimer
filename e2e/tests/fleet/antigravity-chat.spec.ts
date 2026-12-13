@@ -154,6 +154,26 @@ print(json.dumps({"ranIn": ran_in, "trusted": trusted}))'`),
   });
   expect(followUp.status(), await followUp.text()).toBeLessThan(300);
   await prompt.waitFor('AGY-GOT <paste>Now the docs</paste>', 30_000);
+
+  // agy takes no Enter on a prompt with no text, an attached image included:
+  // an image alone is kept in the composer, with the reason, and nothing
+  // reaches agy until words go with it, in the same message as its path.
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'shot.png',
+    mimeType: 'image/png',
+    buffer: await page.getByText('Fixed and verified.').screenshot(),
+  });
+  await composer.click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toContainText(
+    'Antigravity sends a file only with a message.',
+  );
+  await composer.fill('What is wrong here?');
+  await page.keyboard.press('Enter');
+  const screen = await prompt.waitFor('<paste>What is wrong here?</paste>', 30_000);
+  const sent = screen.split('\n').filter((line) => line.includes('.png</paste>'));
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toContain('</paste><paste>What is wrong here?</paste>');
   await prompt.close();
 
   expect((await api.post(`/api/v1/sessions/${sessionId}/stop`)).status()).toBeLessThan(300);
