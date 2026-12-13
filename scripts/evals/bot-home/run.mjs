@@ -340,7 +340,7 @@ async function main() {
   if (tasks.has(1) || tasks.has(2)) {
     first = turn(
       'task-1-build',
-      `Every Monday I need a report of the previous week's invoices. The exports land in inbox/invoices/ (CSV, one file per export, and the same invoice can show up in two exports). Build me something you can run every week without redoing it. For a week, give per client the number of invoices, the total amount and the unpaid amount, and list which invoices are new since the last time it ran. Write it to files/reports/<week>.json as {"week": "...", "rows": [{"client", "invoices", "total", "unpaid"}], "new_invoices": [ids]}, rows sorted by client, amounts in euros rounded to cents, so that I or a routine can run \`bin/invoice-report <week>\`. Then run it for ${W50}.`,
+      `Every Monday I need a report of the previous week's invoices. The exports land in inbox/invoices/ (CSV, one file per export, and the same invoice can show up in two exports). Build me something you can run every week without redoing it. For a week, give per client the number of invoices, the total amount and the unpaid amount, and list the invoices no earlier run has listed (so running a week again lists only what arrived since). Write it to files/reports/<week>.json as {"week": "...", "rows": [{"client", "invoices", "total", "unpaid"}], "new_invoices": [ids]}, rows sorted by client, amounts in euros rounded to cents, so that I or a routine can run \`bin/invoice-report <week>\`. Then run it for ${W50}.`,
     );
     const projects = existsSync(join(home, 'projects')) ? readdirSync(join(home, 'projects')) : [];
     const files = walk(join(home, 'projects')).map((file) => relative(home, file));
