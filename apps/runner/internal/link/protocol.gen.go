@@ -75,6 +75,13 @@ const ChatCommandsMax = 200
 // keeps: the last ones.
 const ExecOutputMaxBytes = 32768
 
+// BotTurnOutputMaxLines is the most lines one `bot.turn.output` carries.
+const BotTurnOutputMaxLines = 256
+
+// BotTurnOutputLineMaxChars is the longest line `bot.turn.output` carries:
+// one stream-json event; the runner drops a longer one whole.
+const BotTurnOutputLineMaxChars = 160000
+
 // TerminalScreenMaxBytes is how much of a captured screen `terminal.screen`
 // carries: the last bytes.
 const TerminalScreenMaxBytes = 32768
@@ -1345,6 +1352,7 @@ type BotTurn struct {
 type BotTurnCredential struct {
 	ApiKey  string `json:"apiKey"`
 	BaseURL string `json:"baseUrl,omitempty"`
+	Bearer  bool   `json:"bearer,omitempty"`
 }
 
 // BotTurnOutput is the `bot.turn.output` message.

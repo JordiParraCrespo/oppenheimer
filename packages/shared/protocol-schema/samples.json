@@ -402,7 +402,8 @@
     "effort": "high",
     "credential": {
       "apiKey": "sk-ant-sample",
-      "baseUrl": "https://api.z.ai/api/anthropic"
+      "baseUrl": "https://api.z.ai/api/anthropic",
+      "bearer": true
     },
     "maxSeconds": 3600
   },

@@ -209,7 +209,7 @@ export const SAMPLES: Record<ProtocolMessageType, ProtocolMessage> = {
     systemPrompt: 'You are Ledger.',
     model: 'claude-opus-5-5',
     effort: 'high',
-    credential: { apiKey: 'sk-ant-sample', baseUrl: 'https://api.z.ai/api/anthropic' },
+    credential: { apiKey: 'sk-ant-sample', baseUrl: 'https://api.z.ai/api/anthropic', bearer: true },
     maxSeconds: 3600,
   },
   'bot.turn.output': {

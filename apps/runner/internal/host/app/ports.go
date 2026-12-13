@@ -83,6 +83,15 @@ type Executor interface {
 	Run(ctx context.Context, req domain.ExecRequest) (domain.ExecResult, error)
 }
 
+// BotTurnRunner runs a bot's turn: proc's program with its args, env and
+// stdin, in its folder, each line it prints on stdout handed to line as it
+// comes, in order. Its whole process group is killed when ctx ends (a Stop,
+// the runner shutting down) or at proc.Timeout. A run that could not be
+// started is an error; one that ran, however it ended, is its end.
+type BotTurnRunner interface {
+	Run(ctx context.Context, proc domain.BotTurnProcess, line func(string)) (domain.BotTurnEnd, error)
+}
+
 // ComputerPolicies is where the host keeps whether bots may use its screen:
 // a file only the person on the host writes (`runner computer`). Load
 // answers the default, off, when nothing was ever saved.

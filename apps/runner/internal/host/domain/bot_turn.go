@@ -1,0 +1,153 @@
+package domain
+
+import (
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
+)
+
+// A bot's turn run on this host (`bot.turn`). The codes are the protocol's,
+// named in packages/shared's bot-turn.ts.
+var (
+	ErrBotTurnNeedsFull = problem.New("BOTTURN_001", http.StatusForbidden, "This host does not run bots' turns")
+	ErrBotTurnNoAgent   = problem.New("BOTTURN_002", http.StatusFailedDependency, "Claude Code is not installed on this host")
+	ErrBotTurnFolder    = problem.New("BOTTURN_003", http.StatusBadRequest, "The bot's folder is not usable")
+	ErrBotTurnStart     = problem.New("BOTTURN_004", http.StatusFailedDependency, "The bot's turn could not be started")
+	ErrBotTurnBusy      = problem.New("BOTTURN_005", http.StatusConflict, "The bot already has a turn running on this host")
+)
+
+// BotTurnRequest is one turn of a bot: a headless Claude Code run in the
+// bot's own folder, continuing its conversation there when it names one.
+type BotTurnRequest struct {
+	// Home names the bot's own folder under the workspaces' `bots/`.
+	Home string
+	// Conversation is Claude Code's conversation id to resume; empty opens one.
+	Conversation string
+	// Message is the turn's message, given on stdin.
+	Message string
+	// SystemPrompt is appended to Claude Code's own; empty appends nothing.
+	SystemPrompt string
+	Model        string
+	Effort       string
+	// APIKey, when set, is the run's credential, in its environment only;
+	// empty uses the host's own Claude Code sign-in.
+	APIKey string
+	// BaseURL is an Anthropic-compatible endpoint; empty is Anthropic's.
+	BaseURL string
+	// Bearer sends APIKey as a bearer token, as GLM's endpoint takes it.
+	Bearer  bool
+	Timeout time.Duration
+}
+
+// BotTurnEnd is how a turn's run ended.
+type BotTurnEnd struct {
+	// ExitCode is nil when it did not exit on its own.
+	ExitCode *int
+	Stopped  bool
+	TimedOut bool
+	// Stderr is the last of what it printed there.
+	Stderr   string
+	Duration time.Duration
+}
+
+// BotTurnProcess is the program a turn runs, as it is started.
+type BotTurnProcess struct {
+	Program string
+	Args    []string
+	Env     []string
+	Dir     string
+	Stdin   string
+	Timeout time.Duration
+}
+
+// BotTurnStderrMax is how much of a turn's stderr is kept: its last bytes.
+const BotTurnStderrMax = 8_192
+
+// BotTurnPermissionMode is the permission mode a bot's turn runs in: the
+// mode the person's own sessions take by default, so a bot on its host does
+// what such a session would, without a person there to ask.
+const BotTurnPermissionMode = "auto"
+
+// Args are Claude Code's arguments for the turn, after the program: printed
+// as stream-json with partial messages, so the chat streams; the message
+// comes on stdin, and the system prompt from the file at promptFile, so
+// neither meets the kernel's limit on one argument.
+func (r BotTurnRequest) Args(promptFile string) []string {
+	args := []string{
+		"-p",
+		"--output-format", "stream-json",
+		"--verbose",
+		"--include-partial-messages",
+		"--permission-mode", BotTurnPermissionMode,
+		"--model", r.Model,
+	}
+	if r.Effort != "" {
+		args = append(args, "--effort", r.Effort)
+	}
+	if r.Conversation != "" {
+		args = append(args, "--resume", r.Conversation)
+	}
+	if promptFile != "" {
+		args = append(args, "--append-system-prompt-file", promptFile)
+	}
+	return args
+}
+
+// modelVariables are the variables Claude Code picks a model through besides
+// `--model`: its background calls and subagents. A turn pins them all to
+// the turn's model, so a GLM bot never asks GLM for an Anthropic model.
+var modelVariables = []string{
+	"ANTHROPIC_MODEL",
+	"ANTHROPIC_DEFAULT_OPUS_MODEL",
+	"ANTHROPIC_DEFAULT_SONNET_MODEL",
+	"ANTHROPIC_DEFAULT_HAIKU_MODEL",
+	"ANTHROPIC_SMALL_FAST_MODEL",
+	"CLAUDE_CODE_SUBAGENT_MODEL",
+}
+
+// credentialVariables are what a turn with its own credential replaces in
+// the runner's environment, so a key or endpoint the runner was started
+// with never mixes with the turn's.
+var credentialVariables = []string{
+	"ANTHROPIC_API_KEY",
+	"ANTHROPIC_AUTH_TOKEN",
+	"ANTHROPIC_BASE_URL",
+	"CLAUDE_CODE_OAUTH_TOKEN",
+}
+
+// Env is the run's environment: the runner's own, the turn's credential in
+// place of any it had, and its model pinned.
+func (r BotTurnRequest) Env(base []string) []string {
+	drop := map[string]bool{}
+	for _, name := range modelVariables {
+		drop[name] = true
+	}
+	if r.APIKey != "" {
+		for _, name := range credentialVariables {
+			drop[name] = true
+		}
+	}
+	env := make([]string, 0, len(base)+len(modelVariables)+3)
+	for _, entry := range base {
+		name, _, _ := strings.Cut(entry, "=")
+		if !drop[name] {
+			env = append(env, entry)
+		}
+	}
+	for _, name := range modelVariables {
+		env = append(env, name+"="+r.Model)
+	}
+	if r.APIKey != "" {
+		if r.Bearer {
+			env = append(env, "ANTHROPIC_AUTH_TOKEN="+r.APIKey)
+		} else {
+			env = append(env, "ANTHROPIC_API_KEY="+r.APIKey)
+		}
+		if r.BaseURL != "" {
+			env = append(env, "ANTHROPIC_BASE_URL="+r.BaseURL)
+		}
+	}
+	return append(env, "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1")
+}

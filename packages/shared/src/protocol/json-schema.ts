@@ -13,6 +13,10 @@ import {
   RUNNER_LINK_REFUSALS,
 } from './link.js';
 import {
+  BOT_TURN_OUTPUT_LINE_MAX_CHARS,
+  BOT_TURN_OUTPUT_MAX_LINES,
+} from './bot-turn.js';
+import {
   COMPUTER_SCREEN_MAX_EDGE,
   COMPUTER_SCREENSHOT_MAX_BYTES,
   HELLO_CAPABILITIES_MAX,
@@ -80,6 +84,8 @@ export function toProtocolJsonSchema(): Record<string, unknown> {
       chatBatchMaxEntries: CHAT_BATCH_MAX_ENTRIES,
       chatCommandsMax: CHAT_COMMANDS_MAX,
       execOutputMaxBytes: HOST_EXEC_OUTPUT_MAX_BYTES,
+      botTurnOutputMaxLines: BOT_TURN_OUTPUT_MAX_LINES,
+      botTurnOutputLineMaxChars: BOT_TURN_OUTPUT_LINE_MAX_CHARS,
       terminalScreenMaxBytes: TERMINAL_SCREEN_MAX_BYTES,
       attachmentHistoryMaxBytes: ATTACHMENT_HISTORY_MAX_BYTES,
       computerScreenMaxEdge: COMPUTER_SCREEN_MAX_EDGE,

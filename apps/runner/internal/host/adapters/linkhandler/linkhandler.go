@@ -67,6 +67,8 @@ type Handler struct {
 	execs link.Replays[link.HostExecResult]
 	shots link.Replays[link.ComputerScreen]
 	pages link.Replays[link.BrowserPage]
+	// turns are the bots' turns running here.
+	turns botTurns
 }
 
 var _ link.Route = (*Handler)(nil)
@@ -78,7 +80,7 @@ func New(host *app.Service, port link.Port, prefs Preferences) *Handler {
 func (h *Handler) Types() []string {
 	return []string{
 		link.TypeHostExec, link.TypeComputerAct, link.TypeBrowserAct, link.TypeHostSettingsSet,
-		link.TypeFsList, link.TypeFsFind,
+		link.TypeFsList, link.TypeFsFind, link.TypeBotTurn, link.TypeBotTurnStop,
 	}
 }
 
@@ -116,6 +118,16 @@ func (h *Handler) Handle(msg link.Message) {
 		var m link.FsList
 		if msg.Decode(&m) == nil {
 			h.port.Run(laneFsList, func() { h.listFolders(m) })
+		}
+	case link.TypeBotTurn:
+		var m link.BotTurn
+		if msg.Decode(&m) == nil {
+			h.port.Run(laneBotTurn+m.CommandID, func() { h.botTurn(m) })
+		}
+	case link.TypeBotTurnStop:
+		var m link.BotTurnStop
+		if msg.Decode(&m) == nil {
+			h.turns.stop(m.CommandID)
 		}
 	case link.TypeFsFind:
 		var m link.FsFind

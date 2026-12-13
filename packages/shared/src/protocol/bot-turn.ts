@@ -26,8 +26,8 @@ export const BOT_TURN_SYSTEM_PROMPT_MAX_CHARS = 200_000;
 /** The most output lines one `bot.turn.output` carries. */
 export const BOT_TURN_OUTPUT_MAX_LINES = 256;
 
-/** The longest one output line may be: one stream-json event. */
-export const BOT_TURN_OUTPUT_LINE_MAX_CHARS = 262_144;
+/** The longest one output line may be: one stream-json event, small enough that a batch of one still fits a link frame once escaped. */
+export const BOT_TURN_OUTPUT_LINE_MAX_CHARS = 160_000;
 
 /** How long a turn may run on the host before the runner ends it, in seconds. */
 export const BOT_TURN_MAX_SECONDS = 4 * 60 * 60;
@@ -60,6 +60,8 @@ export const botTurnSchema = z.object({
       apiKey: z.string().min(1).max(512),
       /** An Anthropic-compatible endpoint, for GLM. */
       baseUrl: z.url().max(512).optional(),
+      /** Sent as a bearer token (`ANTHROPIC_AUTH_TOKEN`), as GLM's endpoint takes it. */
+      bearer: z.boolean().optional(),
     })
     .optional(),
   maxSeconds: z.number().int().min(1).max(BOT_TURN_MAX_SECONDS),

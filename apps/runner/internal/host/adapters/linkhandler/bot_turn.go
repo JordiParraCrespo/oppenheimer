@@ -1,0 +1,173 @@
+package linkhandler
+
+// `bot.turn`: one turn of a bot run here as headless Claude Code, through
+// the host service, which reads this host's own policy first. Its lines go
+// back as `bot.turn.output` while it runs, batched, then one
+// `bot.turn.ended`; it fails with `command.failed` and a BOTTURN_* code when
+// it cannot start. `bot.turn.stop` ends it.
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+)
+
+// laneBotTurn is one lane per turn, as each command of `host.exec` has: a
+// turn runs the moment it arrives and lasts as long as it lasts.
+const laneBotTurn = "botturn:"
+
+// botTurnFlushEvery is how long a line waits before it is sent: long enough
+// to batch a burst of text deltas, short enough that the chat streams.
+const botTurnFlushEvery = 80 * time.Millisecond
+
+// botTurnBatchBytes is how many bytes of lines one `bot.turn.output` takes
+// before it is sent, so a batch, once escaped, stays well inside a frame.
+const botTurnBatchBytes = 160_000
+
+// botTurns are the turns running here, by command id, so a stop finds its
+// turn and a retried `bot.turn` does not start it twice.
+type botTurns struct {
+	mu      sync.Mutex
+	running map[string]*runningTurn
+}
+
+type runningTurn struct {
+	cancel  context.CancelFunc
+	stopped bool
+}
+
+func (t *botTurns) start(id string, cancel context.CancelFunc) (*runningTurn, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.running == nil {
+		t.running = map[string]*runningTurn{}
+	}
+	if _, ok := t.running[id]; ok {
+		return nil, false
+	}
+	turn := &runningTurn{cancel: cancel}
+	t.running[id] = turn
+	return turn, true
+}
+
+func (t *botTurns) stop(id string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if turn, ok := t.running[id]; ok {
+		turn.stopped = true
+		turn.cancel()
+	}
+}
+
+func (t *botTurns) wasStopped(turn *runningTurn) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return turn.stopped
+}
+
+func (t *botTurns) end(id string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.running, id)
+}
+
+func (h *Handler) botTurn(m link.BotTurn) {
+	ctx, cancel := context.WithCancel(h.port.Life())
+	defer cancel()
+	turn, fresh := h.turns.start(m.CommandID, cancel)
+	if !fresh {
+		return
+	}
+	defer h.turns.end(m.CommandID)
+
+	req := domain.BotTurnRequest{
+		Home: m.Home, Conversation: m.Conversation, Message: m.Message,
+		SystemPrompt: m.SystemPrompt, Model: m.Model, Effort: m.Effort,
+		Timeout: time.Duration(m.MaxSeconds) * time.Second,
+	}
+	if m.Credential != nil {
+		req.APIKey, req.BaseURL, req.Bearer = m.Credential.ApiKey, m.Credential.BaseURL, m.Credential.Bearer
+	}
+
+	out := newTurnOutput(h.port, m.CommandID)
+	end, err := h.host.BotTurn(ctx, req, out.add)
+	out.flush()
+	if err != nil {
+		h.port.Fail(m.CommandID, err)
+		return
+	}
+	var exitCode *int
+	if end.ExitCode != nil {
+		code := *end.ExitCode
+		exitCode = &code
+	}
+	_ = h.port.Send(link.BotTurnEnded{
+		Type: link.TypeBotTurnEnded, CommandID: m.CommandID,
+		ExitCode: exitCode, Stopped: end.Stopped || h.turns.wasStopped(turn), TimedOut: end.TimedOut,
+		Outputs: out.sentCount(), Stderr: end.Stderr, DurationMs: end.Duration.Milliseconds(),
+	})
+}
+
+// turnOutput batches a turn's lines into `bot.turn.output` messages: sent
+// when botTurnFlushEvery has passed since the first line waiting, when the
+// batch is full, and at the end. A batch is taken and sent under one lock,
+// so batches leave in order and a slow link slows the reading of the
+// turn's output rather than piling it up.
+type turnOutput struct {
+	port      link.Port
+	commandID string
+	mu        sync.Mutex
+	lines     []string
+	bytes     int
+	timer     *time.Timer
+	sent      int
+}
+
+func newTurnOutput(port link.Port, commandID string) *turnOutput {
+	return &turnOutput{port: port, commandID: commandID}
+}
+
+func (o *turnOutput) add(line string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if len(o.lines) > 0 && (len(o.lines)+1 > link.BotTurnOutputMaxLines || o.bytes+len(line) > botTurnBatchBytes) {
+		o.sendLocked()
+	}
+	o.lines = append(o.lines, line)
+	o.bytes += len(line)
+	if o.timer == nil {
+		o.timer = time.AfterFunc(botTurnFlushEvery, o.flush)
+	}
+}
+
+// flush sends what is waiting: on the timer, and once the turn has ended.
+func (o *turnOutput) flush() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.sendLocked()
+}
+
+func (o *turnOutput) sendLocked() {
+	if o.timer != nil {
+		o.timer.Stop()
+		o.timer = nil
+	}
+	if len(o.lines) == 0 {
+		return
+	}
+	_ = o.port.Send(link.BotTurnOutput{
+		Type: link.TypeBotTurnOutput, CommandID: o.commandID, Seq: o.sent, Lines: o.lines,
+	})
+	o.sent++
+	o.lines, o.bytes = nil, 0
+}
+
+// sentCount is how many batches went out.
+func (o *turnOutput) sentCount() int {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.sent
+}
