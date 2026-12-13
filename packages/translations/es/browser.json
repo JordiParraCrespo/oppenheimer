@@ -1218,7 +1218,8 @@
       "file": {
         "sending": "Enviando archivo",
         "notSupported": "Ninguno de los archivos soltados es uno que el agente pueda recibir. Suelta una imagen, un PDF o un archivo de texto.",
-        "failedTitle": "El archivo no llegó a la sesión"
+        "failedTitle": "El archivo no llegó a la sesión",
+        "needsText": "{{agent}} solo envía un archivo junto con un mensaje. Escribe qué debe hacer con él y envía."
       },
       "retryNow": "Reintentar ahora",
       "retry": "Intentar de nuevo",

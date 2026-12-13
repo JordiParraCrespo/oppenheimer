@@ -411,6 +411,14 @@ export interface CodingAgentInput {
    */
   readonly bracketed?: boolean;
   /**
+   * A file goes only with words: the CLI attaches a pasted file's path but
+   * takes no Enter on a prompt that holds no text, so a file sent alone stays
+   * in the prompt, unsent (agy 1.5.30 trims the prompt's text and sends
+   * nothing when it is empty, whatever is attached). Absent: a file can go
+   * alone. Every sender reads it through `filesNeedTextOf`.
+   */
+  readonly filesNeedText?: boolean;
+  /**
    * What is typed, each line then `submit`, before the runner ends the
    * agent's terminal (a stop, a close): for an agent whose work outlives its
    * terminal, the lines that end that work. Absent: ending the terminal ends
@@ -936,6 +944,11 @@ export function clearOf(agent: string): CodingAgentClear | undefined {
 /** Whether every message to `agent` goes as a bracketed paste (`CodingAgentInput.bracketed`). */
 export function bracketedOf(agent: string): boolean {
   return isCodingAgentId(agent) ? CODING_AGENTS[agent].input?.bracketed === true : false;
+}
+
+/** Whether `agent` sends a file only with words (`CodingAgentInput.filesNeedText`). */
+export function filesNeedTextOf(agent: string): boolean {
+  return isCodingAgentId(agent) ? CODING_AGENTS[agent].input?.filesNeedText === true : false;
 }
 
 /**
