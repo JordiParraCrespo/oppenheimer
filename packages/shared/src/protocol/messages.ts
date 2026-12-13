@@ -5,6 +5,7 @@ import {
   SESSION_EFFORTS,
   SESSION_PERMISSIONS,
 } from '../agents/catalog.js';
+import { botTurnEndedSchema, botTurnOutputSchema, botTurnSchema, botTurnStopSchema } from './bot-turn.js';
 import { cloudRepliedSchema, cloudReplySchema } from './cloud-reply.js';
 import {
   desktopCloseSchema,
@@ -287,6 +288,13 @@ export const RUNNER_CAPABILITIES = [
    * for a bot, when this host's own exec policy lets it.
    */
   'host.exec',
+  /**
+   * Answers `bot.turn` with `bot.turn.output` and `bot.turn.ended`, and takes
+   * `bot.turn.stop`: a bot's turn run as headless Claude Code in its own
+   * folder on this host, when this host's exec policy is `full`
+   * (`bot-turn.ts`).
+   */
+  'bot.turn',
   /**
    * Answers `terminal.drive` with `terminal.screen`: a bot types into a
    * blank-terminal session's window and reads its screen back, when this
@@ -2043,6 +2051,10 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   desktopCloseSchema,
   cloudReplySchema,
   cloudRepliedSchema,
+  botTurnSchema,
+  botTurnOutputSchema,
+  botTurnEndedSchema,
+  botTurnStopSchema,
   whatsappLinkSchema,
   whatsappUnlinkSchema,
   whatsappStateSchema,

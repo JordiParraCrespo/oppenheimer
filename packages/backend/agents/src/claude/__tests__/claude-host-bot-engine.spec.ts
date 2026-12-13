@@ -1,0 +1,189 @@
+/**
+ * A turn on the bot's home host: what the host is asked to run, and how the
+ * lines it streams back become the engine's events. The stream is a real
+ * `claude -p --output-format stream-json --include-partial-messages` run,
+ * trimmed (`fixtures/claude-stream.jsonl`); the transport is scripted.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import type { BotEngineEvent, BotHostTurn, BotTurnRequest } from '../../bot-engine';
+import {
+  ClaudeHostBotEngine,
+  type HostTurnChunk,
+  type HostTurnStart,
+  HostTurnTransport,
+} from '../claude-host-bot-engine';
+
+const LINES = readFileSync(join(__dirname, 'fixtures', 'claude-stream.jsonl'), 'utf8')
+  .split('\n')
+  .filter(Boolean);
+const CONVERSATION = 'de2566cf-00e6-436f-8217-2950a7f8d37a';
+const KEY = 'sk-test-secret-key-0123456789';
+
+class ScriptedTransport extends HostTurnTransport {
+  started: HostTurnStart[] = [];
+  stopped = false;
+  constructor(private readonly script: (signal: AbortSignal) => AsyncIterable<HostTurnChunk>) {
+    super();
+  }
+  start(start: HostTurnStart, signal: AbortSignal): AsyncIterable<HostTurnChunk> {
+    this.started.push(start);
+    signal.addEventListener('abort', () => {
+      this.stopped = true;
+    });
+    return this.script(signal);
+  }
+}
+
+const ended = (over: Partial<Extract<HostTurnChunk, { type: 'ended' }>> = {}): HostTurnChunk => ({
+  type: 'ended',
+  exitCode: 0,
+  stopped: false,
+  timedOut: false,
+  stderr: '',
+  ...over,
+});
+
+async function* replay(lines: string[], end: HostTurnChunk = ended()) {
+  for (const line of lines) yield { type: 'line' as const, line };
+  yield end;
+}
+
+function hostTurn(over: Partial<BotHostTurn> = {}): BotHostTurn & { kept: string[] } {
+  const kept: string[] = [];
+  return {
+    hostId: 'host-1',
+    home: 'bot-1',
+    remember: async (conversation) => {
+      kept.push(conversation);
+    },
+    kept,
+    ...over,
+  };
+}
+
+function request(host: BotHostTurn, over: Partial<BotTurnRequest> = {}): BotTurnRequest {
+  return {
+    provider: 'anthropic',
+    apiKey: KEY,
+    model: 'model-placeholder',
+    systemPrompt: 'You are Ledger.',
+    history: [
+      { role: 'user', text: 'Earlier question' },
+      { role: 'assistant', text: 'Earlier answer' },
+    ],
+    message: 'Run the report',
+    tools: [],
+    signal: new AbortController().signal,
+    host,
+    ...over,
+  };
+}
+
+async function collect(events: AsyncIterable<BotEngineEvent>): Promise<BotEngineEvent[]> {
+  const out: BotEngineEvent[] = [];
+  for await (const event of events) out.push(event);
+  return out;
+}
+
+describe('ClaudeHostBotEngine', () => {
+  it('turns a real stream into text, usage and one completed done, and keeps the conversation it names', async () => {
+    const host = hostTurn();
+    const transport = new ScriptedTransport(() => replay(LINES));
+    const events = await collect(new ClaudeHostBotEngine(transport).run(request(host)));
+
+    const text = events
+      .flatMap((event) => (event.type === 'text.delta' ? [event.text] : []))
+      .join('');
+    expect(text).toBe('pong');
+    expect(events.some((event) => event.type === 'usage')).toBe(true);
+    expect(events.at(-1)).toMatchObject({ type: 'done', reason: 'completed' });
+    expect(events.filter((event) => event.type === 'done')).toHaveLength(1);
+    expect(host.kept).toEqual([CONVERSATION]);
+  });
+
+  it('opens a chat on the host with its transcript, and continues one with the message alone', async () => {
+    const transport = new ScriptedTransport(() => replay(LINES));
+    const engine = new ClaudeHostBotEngine(transport);
+
+    await collect(engine.run(request(hostTurn())));
+    await collect(engine.run(request(hostTurn({ conversation: CONVERSATION }))));
+
+    const [first, next] = transport.started;
+    expect(first.conversation).toBeUndefined();
+    expect(first.message).toContain('<transcript>');
+    expect(first.message).toContain('Earlier answer');
+    expect(first.message.endsWith('Run the report')).toBe(true);
+    expect(next.conversation).toBe(CONVERSATION);
+    expect(next.message).toBe('Run the report');
+  });
+
+  it('sends a GLM key as a bearer token to the GLM endpoint, and an Anthropic key as a key', async () => {
+    const transport = new ScriptedTransport(() => replay(LINES));
+    const engine = new ClaudeHostBotEngine(transport);
+    await collect(engine.run(request(hostTurn(), { provider: 'glm' })));
+    await collect(engine.run(request(hostTurn())));
+
+    expect(transport.started[0].credential).toMatchObject({ apiKey: KEY, bearer: true });
+    expect(transport.started[0].credential.baseUrl).toMatch(/^https:\/\//);
+    expect(transport.started[1].credential).toEqual({ apiKey: KEY, bearer: false });
+  });
+
+  it('refuses a provider Claude Code does not serve, without asking the host', async () => {
+    const transport = new ScriptedTransport(() => replay(LINES));
+    const events = await collect(
+      new ClaudeHostBotEngine(transport).run(request(hostTurn(), { provider: 'openai' })),
+    );
+    expect(transport.started).toHaveLength(0);
+    expect(events).toEqual([expect.objectContaining({ type: 'done', reason: 'failed' })]);
+  });
+
+  it('fails with the host’s own words when the run cannot start, without the key in them', async () => {
+    const transport = new ScriptedTransport(() => {
+      throw new Error(`This host's exec mode is off (key ${KEY})`);
+    });
+    const events = await collect(new ClaudeHostBotEngine(transport).run(request(hostTurn())));
+    const done = events.at(-1);
+    expect(done).toMatchObject({ type: 'done', reason: 'failed' });
+    expect(JSON.stringify(done)).toContain('exec mode is off');
+    expect(JSON.stringify(done)).not.toContain(KEY);
+  });
+
+  it('fails a run that ended before Claude Code said how it went, with what it printed on stderr', async () => {
+    const transport = new ScriptedTransport(() =>
+      replay(LINES.slice(0, 3), ended({ exitCode: 1, stderr: 'Invalid API key' })),
+    );
+    const events = await collect(new ClaudeHostBotEngine(transport).run(request(hostTurn())));
+    expect(events.at(-1)).toMatchObject({ type: 'done', reason: 'failed' });
+    expect(JSON.stringify(events.at(-1))).toContain('Invalid API key');
+  });
+
+  it('fails a run the host stopped for running past its time', async () => {
+    const transport = new ScriptedTransport(() =>
+      replay(LINES.slice(0, 3), ended({ exitCode: null, timedOut: true })),
+    );
+    const events = await collect(new ClaudeHostBotEngine(transport).run(request(hostTurn())));
+    expect(events.at(-1)).toMatchObject({ type: 'done', reason: 'failed' });
+  });
+
+  it('ends as cancelled at once on Stop, and stops the run on the host', async () => {
+    const controller = new AbortController();
+    const transport = new ScriptedTransport(async function* (signal) {
+      yield { type: 'line', line: LINES[0] };
+      controller.abort();
+      await new Promise((resolve) => signal.addEventListener('abort', resolve));
+    });
+    const events = await collect(
+      new ClaudeHostBotEngine(transport).run(request(hostTurn(), { signal: controller.signal })),
+    );
+    expect(events.at(-1)).toMatchObject({ type: 'done', reason: 'cancelled' });
+    expect(transport.stopped).toBe(true);
+  });
+
+  it('skips a line that is not an event instead of failing the turn', async () => {
+    const transport = new ScriptedTransport(() => replay(['not json', ...LINES]));
+    const events = await collect(new ClaudeHostBotEngine(transport).run(request(hostTurn())));
+    expect(events.at(-1)).toMatchObject({ type: 'done', reason: 'completed' });
+  });
+});
