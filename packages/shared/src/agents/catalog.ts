@@ -40,7 +40,7 @@ import { MUSE_AGENT } from './muse.js';
 import { OPENCODE_MODELS } from './opencode-models.js';
 import { OMP_AGENT, PI_AGENT } from './pi-family.js';
 import { QWEN_AGENT } from './qwen.js';
-import { TYPED_INPUT } from './typed-input.js';
+import { BRACKETED_INPUT, TYPED_INPUT } from './typed-input.js';
 import { ZCODE_AGENT } from './zcode.js';
 
 /**
@@ -643,7 +643,12 @@ export const CODING_AGENTS: Readonly<Record<CodingAgentId, CodingAgentDefinition
     id: 'codex',
     label: 'Codex',
     command: 'codex',
-    input: TYPED_INPUT,
+    // Codex's prompt takes an Enter within 120 ms of a burst of typed keys for
+    // a newline in a paste (`PASTE_ENTER_SUPPRESS_WINDOW`, codex-rs/tui's
+    // `paste_burst.rs`), longer than the chat waits before its Enter, so the
+    // chat brackets every message, one line too. An explicit paste clears that
+    // window, so the Enter after it sends.
+    input: BRACKETED_INPUT,
     loginTargets: Object.freeze([
       Object.freeze({ host: 'auth.openai.com' }),
       Object.freeze({ host: 'platform.openai.com' }),
