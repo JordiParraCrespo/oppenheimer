@@ -38285,7 +38285,8 @@
               "openai",
               "chatgpt",
               "xai",
-              "gemini"
+              "gemini",
+              "deepseek"
             ],
             "description": "Who answers it, and so which engine runs."
           },
@@ -38451,7 +38452,8 @@
               "openai",
               "chatgpt",
               "xai",
-              "gemini"
+              "gemini",
+              "deepseek"
             ]
           },
           "sections": {
@@ -38558,7 +38560,8 @@
               "openai",
               "chatgpt",
               "xai",
-              "gemini"
+              "gemini",
+              "deepseek"
             ]
           },
           "model": {
@@ -39140,6 +39143,7 @@
               "chatgpt",
               "xai",
               "gemini",
+              "deepseek",
               "groq",
               "elevenlabs",
               "google_places"
@@ -39192,6 +39196,7 @@
               "chatgpt",
               "xai",
               "gemini",
+              "deepseek",
               "off"
             ],
             "nullable": true
@@ -39211,7 +39216,8 @@
                 "openai",
                 "chatgpt",
                 "xai",
-                "gemini"
+                "gemini",
+                "deepseek"
               ]
             }
           },
@@ -39239,6 +39245,7 @@
               "chatgpt",
               "xai",
               "gemini",
+              "deepseek",
               "off",
               null
             ],
@@ -46387,7 +46394,8 @@
               "openai",
               "chatgpt",
               "xai",
-              "gemini"
+              "gemini",
+              "deepseek"
             ]
           },
           "steer": {
@@ -46923,7 +46931,8 @@
               "openai",
               "chatgpt",
               "xai",
-              "gemini"
+              "gemini",
+              "deepseek"
             ]
           },
           "model": {
@@ -51328,7 +51337,8 @@
                 "openai",
                 "chatgpt",
                 "xai",
-                "gemini"
+                "gemini",
+                "deepseek"
               ]
             }
           }
@@ -51383,6 +51393,7 @@
               "chatgpt",
               "xai",
               "gemini",
+              "deepseek",
               "off"
             ],
             "nullable": true
@@ -51459,6 +51470,7 @@
               "chatgpt",
               "xai",
               "gemini",
+              "deepseek",
               "off",
               null
             ],

@@ -65,7 +65,9 @@ export type ChatSendResult = { sent: true } | { sent: false; landed: readonly st
  * **Files**, when the pane hands them in (`files`): the paperclip, a paste on
  * the chat and a drop on the pane all go through `useHeldFiles`, New
  * session's rule, and wait as chips over the field until the message goes.
- * A refused one is said under the field. A message may be files alone. While
+ * A refused one is said under the field. A message may be files alone,
+ * except to an agent that sends a file only with words (`filesNeedTextOf`,
+ * which `SessionChatSend` refuses with the reason). While
  * they upload, send is held and says so; what did not reach the host stays,
  * with the words, to be sent again.
  *

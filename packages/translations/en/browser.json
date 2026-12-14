@@ -1207,7 +1207,8 @@
       "file": {
         "sending": "Sending file",
         "notSupported": "None of the dropped files is one the agent can take. Drop an image, a PDF or a text file.",
-        "failedTitle": "The file did not reach the session"
+        "failedTitle": "The file did not reach the session",
+        "needsText": "{{agent}} sends a file only with a message. Write what it should do with it, then send."
       },
       "retryNow": "Retry now",
       "retry": "Try again",
@@ -5459,6 +5460,7 @@
         "chatgpt": "GPT models, on your ChatGPT subscription instead of an API key.",
         "xai": "Grok models, through xAI’s API.",
         "gemini": "Gemini models, through the Gemini API, on a key from Google AI Studio; a Google AI Pro or Ultra plan’s monthly API credits pay for it.",
+        "deepseek": "DeepSeek models, through DeepSeek’s API.",
         "groq": "Whisper transcription, fast, through Groq’s API.",
         "elevenlabs": "Transcription and lifelike voices, through ElevenLabs’ API.",
         "google_places": "Local businesses, their branches and opening hours, for bots, through Google’s Places API on your own Google Cloud project; Oppenheimer makes no more calls than Google gives free each month."

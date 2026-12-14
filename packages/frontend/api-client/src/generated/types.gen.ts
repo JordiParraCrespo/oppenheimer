@@ -2643,7 +2643,7 @@ export type BotResponseDto = {
     /**
      * Who answers it, and so which engine runs.
      */
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek';
     /**
      * A model id the provider offers; null runs the provider's default.
      */
@@ -2698,7 +2698,7 @@ export type CreateBotRequest = {
     avatarColor?: 'mint' | 'tangerine' | 'snow' | 'sky' | 'lilac' | 'lemon' | 'coral' | 'moss';
     groupId?: string | null;
     homeHostId?: string | null;
-    provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini';
+    provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek';
     sections?: Array<'sessions' | 'automations' | 'plan' | 'pulls'>;
 };
 
@@ -2714,7 +2714,7 @@ export type UpdateBotRequest = {
     groupId?: string | null;
     position?: number;
     homeHostId?: string | null;
-    provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini';
+    provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek';
     model?: string | null;
     effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | null;
     permission?: 'ask' | 'auto' | 'full';
@@ -2907,7 +2907,7 @@ export type ModelProviderKeyResponseDto = {
 };
 
 export type ModelProviderCredentialResponseDto = {
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'groq' | 'elevenlabs' | 'google_places';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'groq' | 'elevenlabs' | 'google_places';
     /**
      * Whether the workspace has a key for this provider.
      */
@@ -2928,12 +2928,12 @@ export type ModelProviderCredentialResponseDto = {
 };
 
 export type UtilityModelResponseDto = {
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'off';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off';
     model: string | null;
     /**
      * The bot providers the workspace holds a credential for.
      */
-    available: Array<'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini'>;
+    available: Array<'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek'>;
     /**
      * Whether the server has a model of its own: what automatic runs on.
      */
@@ -2941,7 +2941,7 @@ export type UtilityModelResponseDto = {
 };
 
 export type UpdateUtilityModelRequest = {
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'off' | null;
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off' | null;
     model: string | null;
 };
 
@@ -5631,7 +5631,7 @@ export type BotTurnPlanLimitsDto = {
 export type BotTurnResponseDto = {
     id: string;
     status: 'queued' | 'running' | 'completed' | 'cancelled' | 'failed';
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek';
     /**
      * Sent as a steer: while it waits, the running turn takes its message at its next tool call. One the running turn never reached runs as its own turn.
      */
@@ -5858,7 +5858,7 @@ export type BotUsageModelResponseDto = {
      * How much of the input was written to the prompt cache.
      */
     cacheWriteTokens: number;
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek';
     model: string;
     /**
      * The turns that ran on this model.
@@ -7651,7 +7651,7 @@ export type VoiceStatusResponseDto = {
 export type VoiceSettingsAvailableDto = {
     transcription: Array<'chatgpt' | 'openai' | 'groq' | 'elevenlabs' | 'speech_key'>;
     synthesis: Array<'openai' | 'elevenlabs' | 'speech_key'>;
-    polish: Array<'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini'>;
+    polish: Array<'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek'>;
 };
 
 export type VoiceSettingsResponseDto = {
@@ -7660,7 +7660,7 @@ export type VoiceSettingsResponseDto = {
     synthesisProvider: 'openai' | 'elevenlabs' | 'speech_key';
     synthesisModel: string | null;
     synthesisVoice: string | null;
-    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'off';
+    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off';
     polishModel: string | null;
     available: VoiceSettingsAvailableDto;
 };
@@ -7671,7 +7671,7 @@ export type UpdateVoiceSettingsRequest = {
     synthesisProvider: 'openai' | 'elevenlabs' | 'speech_key' | null;
     synthesisModel: string | null;
     synthesisVoice: string | null;
-    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'off' | null;
+    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off' | null;
     polishModel: string | null;
 };
 

@@ -21,7 +21,7 @@ export type BotPeerImagesResult = { images: BotAttachment[] } | { refusal: strin
  * `view_image` does (`BotChatImageResolver`), so a contact's turn reaches
  * only its own chat's images; copied as the receiving bot's own, stored by
  * no person, which the message claims as it is queued. A bot whose provider
- * reads no images (GLM) is sent none: the message is refused, as your upload
+ * reads no images (GLM, DeepSeek) is sent none: the message is refused, as your upload
  * to it is. A copy whose message is never queued (the chain refused it) is
  * no message's, and the daily sweep deletes it with its file.
  */

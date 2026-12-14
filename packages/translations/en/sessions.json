@@ -211,7 +211,8 @@
     "file": {
       "sending": "Sending file",
       "notSupported": "None of the dropped files is one the agent can take. Drop an image, a PDF or a text file.",
-      "failedTitle": "The file did not reach the session"
+      "failedTitle": "The file did not reach the session",
+      "needsText": "{{agent}} sends a file only with a message. Write what it should do with it, then send."
     },
     "retryNow": "Retry now",
     "retry": "Try again",

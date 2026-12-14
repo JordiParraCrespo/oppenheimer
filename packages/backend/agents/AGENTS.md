@@ -1,7 +1,7 @@
 # @oppenheimer/backend-agents — Agent Instructions
 
 The engines a bot's turn runs on: one `BotEngine` port over the Claude Agent
-SDK (`anthropic`, `glm`) and the OpenAI Agents SDK (`openai`, and `chatgpt`,
+SDK (`anthropic`, `glm`, `deepseek`) and the OpenAI Agents SDK (`openai`, and `chatgpt`,
 the same engine pointed at ChatGPT's Codex backend on a subscription sign-in,
 `xai` at xAI's Responses API, and `gemini` at the Gemini API's
 OpenAI-compatible Chat Completions). Designed in

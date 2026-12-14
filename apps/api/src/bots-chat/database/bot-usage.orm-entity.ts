@@ -29,7 +29,7 @@ const PK = 'PK_bot_usage';
 )
 @Check(
   'CHK_bot_usage_provider',
-  `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini')`,
+  `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini', 'deepseek')`,
 )
 @Check('CHK_bot_usage_model', `char_length("model") > 0`)
 @Check(

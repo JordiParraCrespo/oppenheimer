@@ -47,8 +47,8 @@ class RuntimeBotEngine extends BotEngine {
 }
 
 /**
- * The engine for every provider: `anthropic` and `glm` on Claude, `openai`,
- * `chatgpt`, `xai` and `gemini` on OpenAI. With a way to the bots' hosts, a
+ * The engine for every provider: `anthropic`, `glm` and `deepseek` on Claude,
+ * `openai`, `chatgpt`, `xai` and `gemini` on OpenAI. With a way to the bots' hosts, a
  * turn that names its host runs there as Claude Code; without one, such a
  * turn fails saying so.
  */
@@ -73,6 +73,7 @@ function providerEngine(): BotEngine {
     chatgpt: new ChatgptBotEngine(),
     xai: new XaiBotEngine(),
     gemini: new GeminiBotEngine(),
+    deepseek: claude,
   });
 }
 
@@ -87,12 +88,13 @@ const OPENAI_ENGINE_PROVIDERS: ReadonlySet<BotProvider> = new Set([
 /**
  * What a provider's engine lets a bot do on its own, beside the tools the
  * request brings, in words for the prompt. The Claude engine keeps web
- * search (run on the provider's side) and a to-do list (`BUILT_IN_TOOLS`);
- * the OpenAI engine (`openai`, and `chatgpt`, `xai` and `gemini` on it) runs the
- * request's tools and nothing else.
+ * search (run on the provider's side) and a to-do list (`BUILT_IN_TOOLS`),
+ * except on DeepSeek, whose endpoint runs no search, where only the list is
+ * left (`claudeBuiltInTools`); the OpenAI engine (`openai`, and `chatgpt`,
+ * `xai` and `gemini` on it) runs the request's tools and nothing else.
  */
 export function engineCapabilities(provider: BotProvider): readonly string[] {
-  return OPENAI_ENGINE_PROVIDERS.has(provider)
-    ? []
-    : ['Search the web (web search).', 'Keep a short to-do list of your own steps for this turn.'];
+  if (OPENAI_ENGINE_PROVIDERS.has(provider)) return [];
+  const todo = 'Keep a short to-do list of your own steps for this turn.';
+  return provider === 'deepseek' ? [todo] : ['Search the web (web search).', todo];
 }

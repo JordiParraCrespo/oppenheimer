@@ -88,7 +88,8 @@ sentence still holds:
   Grok's slashed circle, Antigravity's arch, Cursor's cube, Pi's three
   blocks, Oh My Pi's gradient π, fx's tile and Qwen's mark (the icon Qwen
   Code's npm package ships) from their published brand assets,
-  and for a bot's providers Z.ai's mark for GLM and OpenAI's for ChatGPT (it
+  and for a bot's providers Z.ai's mark for GLM, DeepSeek's whale for
+  DeepSeek and OpenAI's for ChatGPT (it
   publishes none of its own), in the vendor's colour where it has one
   and the current ink otherwise. An agent with no published mark takes the
   neutral glyph; never a redrawn imitation.

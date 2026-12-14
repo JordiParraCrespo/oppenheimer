@@ -35,8 +35,8 @@ const OPENCODE_OPENAI_MODELS: readonly CodingAgentModel[] = CODEX_MODELS.map(
  * order: Anthropic (the family Claude Code offers), OpenAI (what Codex's
  * picker lists, in its order), xAI (what Grok's lists), Google (its
  * newest reasoning and flash models), then the open-weight coding models:
- * Z.AI (GLM 5.4, then 5.3 and its fast variants), DeepSeek (V4 Pro and the V4.1
- * Flash), Moonshot (Kimi K3.1 Pro and the K2.7 Code model), Alibaba
+ * Z.AI (GLM 5.4, then 5.3 and its fast variants), DeepSeek (V4.1 Flash 1214,
+ * its newest, then V4 Pro), Moonshot (Kimi K3.1 Pro and the K2.7 Code model), Alibaba
  * (Qwen 3.8 Max and Flash) and MiniMax (M3.1 Flash), each under the
  * provider that is the vendor's own international API. A row the host's
  * OpenCode has no provider for fails in the session's own terminal, as
@@ -120,14 +120,17 @@ export const OPENCODE_MODELS: readonly CodingAgentModel[] = Object.freeze([
     label: 'GLM-5.3 Flash',
     effort: levels(OPENCODE_LOW_HIGH_MAX_LEVELS, 'high'),
   }),
+  // `deepseek-flash` is DeepSeek's alias for its newest Flash, V4.1 Flash
+  // 1214: DeepSeek keeps no pin to the 1017 build it served before, so the
+  // label names the build the alias reaches.
   Object.freeze({
-    id: 'deepseek/deepseek-v4-pro',
-    label: 'DeepSeek V4 Pro',
+    id: 'deepseek/deepseek-flash',
+    label: 'DeepSeek V4.1 Flash 1214',
     effort: levels(OPENCODE_LOW_HIGH_MAX_LEVELS, 'high'),
   }),
   Object.freeze({
-    id: 'deepseek/deepseek-flash',
-    label: 'DeepSeek V4.1 Flash',
+    id: 'deepseek/deepseek-v4-pro',
+    label: 'DeepSeek V4 Pro',
     effort: levels(OPENCODE_LOW_HIGH_MAX_LEVELS, 'high'),
   }),
   Object.freeze({
