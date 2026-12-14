@@ -120,8 +120,9 @@ export const OPENCODE_MODELS: readonly CodingAgentModel[] = Object.freeze([
     label: 'GLM-5.3 Flash',
     effort: levels(OPENCODE_LOW_HIGH_MAX_LEVELS, 'high'),
   }),
-  // `deepseek-flash` is DeepSeek's alias for its newest Flash: V4.1 Flash
-  // 1214 since 2026-12-14, with no pin left to the 1017 build it served before.
+  // `deepseek-flash` is DeepSeek's alias for its newest Flash, V4.1 Flash
+  // 1214: DeepSeek keeps no pin to the 1017 build it served before, so the
+  // label names the build the alias reaches.
   Object.freeze({
     id: 'deepseek/deepseek-flash',
     label: 'DeepSeek V4.1 Flash 1214',
