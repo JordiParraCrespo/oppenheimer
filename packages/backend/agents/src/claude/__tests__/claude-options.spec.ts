@@ -14,6 +14,7 @@ import {
   claudeEnv,
   claudeOptions,
   claudeSystemPrompt,
+  DEEPSEEK_BASE_URL,
   DEFER_TOOLS_ABOVE_CHARS,
   DISALLOWED_TOOLS,
   MODEL_VARIABLES,
@@ -84,6 +85,29 @@ describe('claudeEnv', () => {
     );
     expect(env.CLAUDE_CODE_MAX_CONTEXT_TOKENS).toBe('1000000');
   });
+
+  // What breaks this: a DeepSeek turn sent to Anthropic's API with the
+  // DeepSeek key as an Anthropic key (refused), or folding within the small
+  // window Claude Code assumes for a model it does not know.
+  it("sends a DeepSeek turn to DeepSeek's Anthropic-compatible endpoint, on its key, with its window", () => {
+    const env = claudeEnv(
+      {
+        provider: 'deepseek',
+        apiKey: 'sk-placeholder',
+        model: 'deepseek-flash',
+        contextWindow: 1_048_576,
+      },
+      scratchDirs('/scratch'),
+      {},
+    );
+    expect(DEEPSEEK_BASE_URL).toBe('https://api.deepseek.com/anthropic');
+    expect(env).toMatchObject({
+      ANTHROPIC_BASE_URL: DEEPSEEK_BASE_URL,
+      ANTHROPIC_AUTH_TOKEN: 'sk-placeholder',
+      CLAUDE_CODE_MAX_CONTEXT_TOKENS: '1048576',
+    });
+    expect(env.ANTHROPIC_API_KEY).toBeUndefined();
+  });
 });
 
 describe('claudeOptions', () => {
@@ -110,6 +134,15 @@ describe('claudeOptions', () => {
 
   it('offers the engine its web search and to-do list on a turn', () => {
     expect(options(base)).toMatchObject({ tools: BUILT_IN_TOOLS, allowedTools: BUILT_IN_TOOLS });
+  });
+
+  // What breaks this: a DeepSeek bot calling a web search its endpoint does
+  // not serve, and the turn failing on it instead of answering.
+  it('offers a DeepSeek turn its to-do list and no web search', () => {
+    expect(options({ ...base, provider: 'deepseek' })).toMatchObject({
+      tools: ['TodoWrite'],
+      allowedTools: ['TodoWrite'],
+    });
   });
 
   // What breaks this: a bot with every area on sending ~39,000 tokens of

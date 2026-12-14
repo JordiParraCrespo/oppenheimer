@@ -44,7 +44,7 @@ import {
 )
 @Check(
   'CHK_bot_provider',
-  `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini')`,
+  `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini', 'deepseek')`,
 )
 @Check(
   'CHK_bot_sections',

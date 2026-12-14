@@ -42,7 +42,7 @@ function claudePrompt(request: BotTurnRequest): string | AsyncIterable<SDKUserMe
 }
 
 /**
- * Providers `anthropic` and `glm`, on the Claude Agent SDK: Claude Code as
+ * Providers `anthropic`, `glm` and `deepseek`, on the Claude Agent SDK: Claude Code as
  * a library, run as a subprocess per turn with its shell and file tools off
  * and our tools served to it in process.
  *

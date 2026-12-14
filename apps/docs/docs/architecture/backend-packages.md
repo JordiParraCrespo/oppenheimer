@@ -125,7 +125,7 @@ short, best-effort calls such as naming a session. See the package README
 ## `@oppenheimer/backend-agents`
 
 The engines a bot's turn runs on: one `BotEngine` port, with the Claude Agent
-SDK behind providers `anthropic` and `glm` and the OpenAI Agents SDK behind
+SDK behind providers `anthropic`, `glm` and `deepseek` and the OpenAI Agents SDK behind
 `openai`. `createBotEngine().run(request)` streams the turn as plain events
 (text, tool steps, usage, one `done`); the key is passed per call and never
 read from the environment. `FakeBotEngine` replays scripted turns for tests.

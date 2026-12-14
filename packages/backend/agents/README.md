@@ -11,6 +11,7 @@ behind one port.
 | ----------- | ------------------------------------------ | ------------------------------------------------------------------------ |
 | `anthropic` | Claude Agent SDK (Claude Code as a library) | Anthropic's API (`ANTHROPIC_API_KEY`), or `baseUrl` when given            |
 | `glm`       | Claude Agent SDK                           | z.ai's Anthropic-compatible endpoint, `https://api.z.ai/api/anthropic` (`ANTHROPIC_AUTH_TOKEN`), or `baseUrl` |
+| `deepseek`  | Claude Agent SDK, without web search       | DeepSeek's Anthropic-compatible endpoint, `https://api.deepseek.com/anthropic` (`ANTHROPIC_AUTH_TOKEN`), or `baseUrl` |
 | `openai`    | OpenAI Agents SDK, Responses API           | OpenAI's API, or `baseUrl` when given                                    |
 | `chatgpt`   | OpenAI Agents SDK, Responses API           | ChatGPT's Codex backend, `https://chatgpt.com/backend-api/codex`, on a ChatGPT sign-in (`apiKey` is its access token, `accountId` its account), or `baseUrl` |
 
@@ -112,7 +113,7 @@ before the model reads it.
 - **Every turn compacts mid-turn** past `compactionThreshold(contextWindow)`,
   70% of `contextWindow` (200,000 when unknown, `BOT_FALLBACK_WINDOW`), never
   past `BOT_COMPACTION_MAX_TOKENS` (400,000): Claude Code by itself, told that
-  cap and share and, for GLM, the window (`CLAUDE_CODE_MAX_CONTEXT_TOKENS`); the OpenAI engines through `TurnCompactor`
+  cap and share and, for GLM and DeepSeek, the window (`CLAUDE_CODE_MAX_CONTEXT_TOKENS`); the OpenAI engines through `TurnCompactor`
   (`openai/openai-compaction.ts`) on the Agents SDK's `callModelInputFilter`,
   which folds the turn's earlier items into a summary its own model writes,
   keeps the newest `BOT_COMPACTION_KEEP_TOKENS` and the turn's message, and

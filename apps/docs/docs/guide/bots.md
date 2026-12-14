@@ -19,7 +19,7 @@ The Employees sidebar holds your bots in groups (New group, Move to group) in an
 - Each message starts a **turn**; one runs at a time per bot, and closing the tab does not stop it. **Stop** cancels it. While it runs, **Enter steers** it and **Alt+Enter queues** your message for after.
 - After an answer, the empty box suggests your next message; **Tab** writes it in.
 - The chat shows the bot's text, an activity line per run of tool calls, cards for what needs you, and a line for every change it makes to itself.
-- You can send images (PNG, JPEG, GIF, WebP; up to 5 MB, four a message), not to GLM; a bot can look at one again later. No other file types.
+- You can send images (PNG, JPEG, GIF, WebP; up to 5 MB, four a message), not to GLM or DeepSeek; a bot can look at one again later. No other file types.
 - The composer picks the provider, model and effort, and its meter shows context use and, on a ChatGPT sign-in, the plan's limits.
 
 ## Settings
@@ -48,8 +48,9 @@ Keys live in **Settings → Model providers**, encrypted, never shown again; up 
 | xAI | Grok | API key |
 | Gemini | Gemini | API key (Google AI Studio) |
 | GLM | GLM (z.ai) | API key |
+| DeepSeek | DeepSeek V4.1 Flash 1214, V4 Pro | API key |
 
-**Make default** picks the provider new bots start on; without one, the first provider with a key, in the order Anthropic, ChatGPT, OpenAI, Grok, Gemini, GLM. A bot whose provider has no key cannot answer.
+**Make default** picks the provider new bots start on; without one, the first provider with a key, in the order Anthropic, ChatGPT, OpenAI, Grok, Gemini, GLM, DeepSeek. A bot whose provider has no key cannot answer.
 
 Groq and ElevenLabs keys serve voice only ([Voice](./voice.md)).
 

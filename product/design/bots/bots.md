@@ -91,12 +91,14 @@ worker runs it and streams what happens back to the chat.
   | ChatGPT | OpenAI Agents SDK | ChatGPT's Codex backend, on a ChatGPT subscription |
   | Grok (`xai`) | OpenAI Agents SDK | xAI's Responses API (`api.x.ai/v1`), on an xAI API key |
   | Gemini | OpenAI Agents SDK, in Chat Completions mode | the Gemini API's OpenAI-compatible endpoint (`generativelanguage.googleapis.com/v1beta/openai/`), on a Gemini API key |
+  | DeepSeek | Claude Agent SDK, without web search | DeepSeek's Anthropic-compatible endpoint (`api.deepseek.com/anthropic`), on a DeepSeek API key |
 
   A bot made with no provider named, or left on one with no key, goes to
   the first provider the workspace has a key or sign-in for, in the order
-  Anthropic, ChatGPT, OpenAI, Grok, Gemini, GLM (`BOT_PROVIDER_PREFERENCE`,
-  2026-10-18; it was the catalog order before, which put GLM ahead of
-  ChatGPT; Grok joined it on 2026-10-26, Gemini on 2026-12-03).
+  Anthropic, ChatGPT, OpenAI, Grok, Gemini, GLM, DeepSeek
+  (`BOT_PROVIDER_PREFERENCE`, 2026-10-18; it was the catalog order before,
+  which put GLM ahead of ChatGPT; Grok joined it on 2026-10-26, Gemini on
+  2026-12-03, DeepSeek on 2026-12-14).
 
   Both engines get the same system prompt, the same history and the
   same tools, and both are translated into the
@@ -127,8 +129,8 @@ worker runs it and streams what happens back to the chat.
   (`bot_turn."contextTokens"`, `"contextWindow"`, `"planLimits"`) and the
   meter reads the newest. The Claude engine reports the model's window;
   the OpenAI engine reports none, so an OpenAI, ChatGPT, Grok or Gemini bot shows
-  its context in tokens alone, never against a guessed window (GLM runs on
-  the Claude engine and has its window). The plan
+  its context in tokens alone, never against a guessed window (GLM and
+  DeepSeek run on the Claude engine and have their windows). The plan
   windows are what the ChatGPT backend answers each call with (the
   `x-codex-primary-*` and `x-codex-secondary-*` headers the Codex CLI
   reads); a bot on an API key has none to show. There is no Compact button.
@@ -144,7 +146,8 @@ worker runs it and streams what happens back to the chat.
   catalog's for models whose engine cannot say it (`botModelContextWindow`,
   by provider and model: GPT-6.2 Sol 922,000 on OpenAI's API and 500,000 on
   a ChatGPT sign-in, Grok 4.7, GLM-5.4 and 5.3, Gemini 4 Neon and 3.8
-  Flash, from each provider's published figure),
+  Flash, DeepSeek V4.1 Flash and V4 Pro, from each provider's published
+  figure),
   else the one the last turn reported; with neither, the smallest a
   provider here offers, 200,000. Claude Code does it itself, told that cap
   and share (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`,
@@ -531,8 +534,9 @@ over the text as soon as it is picked, and a message may be images alone.
   (`attachmentIds` on `POST /bots/:id/messages`); one image is sent by one
   message, claimed in the send's transaction, and only by the person who
   uploaded it: that claim is the one place the rule lives.
-- **Which models.** Anthropic, OpenAI, ChatGPT, Grok and Gemini read images; GLM does
-  not (`BOT_PROVIDER_CATALOG[provider].images`). On a GLM bot the
+- **Which models.** Anthropic, OpenAI, ChatGPT, Grok and Gemini read images; GLM and
+  DeepSeek do not (`BOT_PROVIDER_CATALOG[provider].images`). On a GLM or
+  DeepSeek bot the
   composer refuses a picked image and says to switch the model; with
   images already held, send stays off and says why. Nothing written is
   lost: the words stay in the field and the API refuses the whole message
@@ -2954,3 +2958,18 @@ The decisions it produced:
   sign-in, Grok 4.7 500,000, GLM-5.4 and 5.3 1M, Gemini 4 Neon and 3.8
   Flash 1,048,576). Replaces
   2026-11-09's 128,000 cap.
+- 2026-12-14: **DeepSeek is a seventh provider** (`deepseek`), on a
+  workspace's DeepSeek API key, stored like GLM's (§2). DeepSeek released
+  V4.1 Flash 1214 that day and the owner asked for it on the bots. The
+  engine is the Claude one, through DeepSeek's Anthropic-compatible
+  endpoint (`api.deepseek.com/anthropic`), as GLM's is through z.ai's:
+  that endpoint is the one DeepSeek documents for Claude Code and carries
+  thinking and tool calls as Anthropic blocks, where its Chat Completions
+  would need each tool call's `reasoning_content` sent back. It runs
+  without web search, which the endpoint does not serve as a server tool.
+  It offers `deepseek-flash` (V4.1 Flash 1214, the default; DeepSeek's
+  alias for its newest Flash, with no pin to the 1017 build it served
+  before) and `deepseek-v4-pro`, both 1,048,576 tokens, at low, high or
+  max effort, high by default, as models.dev lists. No images: V4 Pro
+  reads none and the flag is per provider. It comes last in the fallback
+  order, after GLM.

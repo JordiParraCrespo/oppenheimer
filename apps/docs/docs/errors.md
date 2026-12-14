@@ -956,7 +956,7 @@ is an image the message cannot claim: another message already carries it,
 it is someone else's upload, or it was uploaded more than 23 hours ago and
 the daily sweep may be deleting it. Pick the image again to send it. `BOTS_028` is an
 upload or a message with images to a bot on a provider whose models read no
-images (GLM); the message's words are not sent either, so nothing is lost:
+images (GLM, DeepSeek); the message's words are not sent either, so nothing is lost:
 remove the images, or switch the bot's model, and send again. An upload that
 is never sent is deleted after a day.
 
