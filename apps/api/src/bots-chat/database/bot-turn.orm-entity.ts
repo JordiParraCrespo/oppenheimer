@@ -46,7 +46,7 @@ export interface BotTurnPlanLimitsRecord {
 )
 @Check(
   'CHK_bot_turn_provider',
-  `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini')`,
+  `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini', 'deepseek')`,
 )
 @Check(
   'CHK_bot_turn_origin',

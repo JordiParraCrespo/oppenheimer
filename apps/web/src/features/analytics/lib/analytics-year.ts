@@ -94,5 +94,6 @@ export function modelMarkOf(model: string): AgentId | null {
   if (id.startsWith('grok')) return 'grok';
   if (id.startsWith('qwen')) return 'qwen';
   if (id.startsWith('glm')) return 'glm';
+  if (id.startsWith('deepseek')) return 'deepseek';
   return null;
 }

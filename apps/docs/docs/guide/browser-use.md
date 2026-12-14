@@ -36,7 +36,7 @@ The bot has one tool, `use_browser`. Each call does one thing and comes back wit
 Ask in the chat: "Open the pricing page of example.com and tell me what the team plan costs", or "Open localhost:5173 on build-02 and check the sign-up form works".
 
 - **Permission.** These are for browsing; submitting is its own card (below). Under **Ask for approval** the first step raises a **Needs input** card; under **Auto** the reviewer may let a step you asked for run, and raises the card otherwise. On the card, **Always allow for** its browser on that host lets the rest of the task run without a card per click. In **Settings → Permissions**, `use_browser` can be set to Allow, Ask or Off like any tool.
-- **Models.** Every model can browse: the page comes back as text. A model that reads images (Claude, GPT, Grok) also gets a picture of the page with each step; GLM browses by text alone.
+- **Models.** Every model can browse: the page comes back as text. A model that reads images (Claude, GPT, Grok) also gets a picture of the page with each step; GLM and DeepSeek browse by text alone.
 - **What you see.** The chat shows a line per step. Pictures of the page go to the model only; they are not stored and not shown in the chat.
 
 ## Signing in

@@ -198,18 +198,26 @@ export function botSoulFor(name: string): string {
 }
 
 /**
- * Who answers a bot: the provider picks the engine, Anthropic and GLM the
- * Claude Agent SDK, OpenAI, ChatGPT, xAI and Gemini the OpenAI Agents SDK.
+ * Who answers a bot: the provider picks the engine, Anthropic, GLM and
+ * DeepSeek the Claude Agent SDK, OpenAI, ChatGPT, xAI and Gemini the OpenAI Agents SDK.
  * Each runs on the workspace's own key for it; ChatGPT's is a sign-in to a
  * ChatGPT subscription rather than an API key.
  */
-export const BOT_PROVIDERS = ['anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini'] as const;
+export const BOT_PROVIDERS = [
+  'anthropic',
+  'glm',
+  'openai',
+  'chatgpt',
+  'xai',
+  'gemini',
+  'deepseek',
+] as const;
 export type BotProvider = (typeof BOT_PROVIDERS)[number];
 
 /**
  * The order a bot falls back through when its provider has no key, or a new
  * bot names none: Anthropic, then ChatGPT and OpenAI, then xAI and Gemini,
- * GLM last. It is not the catalog order, which is how the model button lists
+ * then GLM, DeepSeek last. It is not the catalog order, which is how the model button lists
  * them.
  */
 export const BOT_PROVIDER_PREFERENCE: readonly BotProvider[] = Object.freeze([
@@ -219,6 +227,7 @@ export const BOT_PROVIDER_PREFERENCE: readonly BotProvider[] = Object.freeze([
   'xai',
   'gemini',
   'glm',
+  'deepseek',
 ]);
 
 /** The first provider in `BOT_PROVIDER_PREFERENCE` that has a key; undefined when none does. */
@@ -260,6 +269,13 @@ const GLM_LEVELS = Object.freeze({
 });
 
 /**
+ * DeepSeek's effort values, the ones models.dev lists for V4 Pro and V4.1
+ * Flash alike and OpenCode offers as its variants, defaulting to `high`, what
+ * DeepSeek's API runs with none.
+ */
+const DEEPSEEK_EFFORT = levels(['low', 'high', 'max'] as SessionEffort[], 'high');
+
+/**
  * What xAI's Responses API takes as `reasoning.effort`: Grok's own menus, the
  * ones its CLI offers a session, defaulting to `high` as xAI does (an `xhigh`
  * sent to 4.5 is read as `high`). Grok Build 0.1 refuses the parameter, so its
@@ -280,7 +296,10 @@ const GEMINI_XHIGH_EFFORT = levels(GEMINI_API_XHIGH_LEVELS, 'medium');
  * the coding agents already list (Claude Code's, Codex's), so a model offered to
  * a session and to a bot is one row; GLM's are z.ai's, reached through its
  * Anthropic-compatible endpoint; xAI's are Grok's, through its Responses API;
- * Gemini's are the text models a paid Gemini API key reaches, Neon first.
+ * Gemini's are the text models a paid Gemini API key reaches, Neon first;
+ * DeepSeek's are the two its own API serves, through its Anthropic-compatible
+ * endpoint: `deepseek-flash`, the alias that serves V4.1 Flash 1214 since
+ * 2026-12-14 (DeepSeek keeps no pin to an earlier build), and V4 Pro.
  * Gemini 4 Argon is left out: Google retires it on 2026-12-15 and sends its
  * requests to Carbon at Carbon's price.
  */
@@ -360,6 +379,21 @@ export const BOT_PROVIDER_CATALOG: Readonly<Record<BotProvider, BotProviderDefin
         Object.freeze({ id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', effort: GEMINI_EFFORT }),
       ]),
     }),
+    deepseek: Object.freeze({
+      id: 'deepseek',
+      images: false,
+      auth: 'api_key',
+      label: 'DeepSeek',
+      models: Object.freeze([
+        Object.freeze({
+          id: 'deepseek-flash',
+          label: 'DeepSeek V4.1 Flash 1214',
+          default: true as const,
+          effort: DEEPSEEK_EFFORT,
+        }),
+        Object.freeze({ id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro', effort: DEEPSEEK_EFFORT }),
+      ]),
+    }),
   });
 
 /** Whether a bot on `provider` can be sent images. */
@@ -382,13 +416,14 @@ export function botModelOf(provider: BotProvider, model: string | null): BotMode
 /**
  * The context window, in tokens a request may send, of the bot models whose
  * engine cannot say it: the OpenAI engine (OpenAI, ChatGPT, Grok, Gemini)
- * reports none, and Claude Code does not know GLM's. Keyed by provider, since
+ * reports none, and Claude Code does not know GLM's or DeepSeek's. Keyed by provider, since
  * one model id can have two windows: GPT-6.2 Sol takes 922,000 on OpenAI's
  * API and 500,000 on a ChatGPT sign-in, Codex's default there. A model not
  * listed compacts against the smallest window a provider offers. Each is the
  * provider's published figure as of 2026-12-03 (Sol's on Google Cloud's model
  * card and ChatGPT's models page, Grok 4.7's on Oracle's, GLM's in z.ai's
- * guides, Gemini's on its model pages); Anthropic's are Claude Code's to know.
+ * guides, Gemini's on its model pages; DeepSeek's on models.dev as of
+ * 2026-12-14); Anthropic's are Claude Code's to know.
  */
 const BOT_MODEL_CONTEXT_WINDOWS: Readonly<
   Partial<Record<BotProvider, Readonly<Record<string, number>>>>
@@ -398,6 +433,7 @@ const BOT_MODEL_CONTEXT_WINDOWS: Readonly<
   xai: Object.freeze({ 'grok-4.7': 500_000 }),
   glm: Object.freeze({ 'glm-5.4': 1_000_000, 'glm-5.3': 1_000_000 }),
   gemini: Object.freeze({ 'gemini-4-neon': 1_048_576, 'gemini-3.8-flash': 1_048_576 }),
+  deepseek: Object.freeze({ 'deepseek-flash': 1_048_576, 'deepseek-v4-pro': 1_048_576 }),
 });
 
 /** The context window of `model` on `provider` when the catalog knows it; `null` is the provider's default. */

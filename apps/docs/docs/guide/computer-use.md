@@ -32,7 +32,7 @@ The bot has one tool, `use_computer`. Each call does one thing (look, move the p
 Ask in the chat: "Open the simulator on my Mac and check the sign-up screen", naming the host if it is not the bot's home host.
 
 - **Permission.** Under **Ask for approval** the first step raises a **Needs input** card; under **Auto** the reviewer may let a step you asked for run, and raises the card otherwise. On the card, **Always allow for** the screen of that host lets the rest of the task run without a card per click; **Approve once** covers one step, after which the bot has to look at the screen again, which asks again. In **Settings → Permissions**, `use_computer` can be set to Allow, Ask or Off like any tool.
-- **Models.** The bot's model must read images: Claude, GPT and Grok do, GLM does not, and a bot on GLM says so instead of trying.
+- **Models.** The bot's model must read images: Claude, GPT and Grok do, GLM and DeepSeek do not, and a bot on either says so instead of trying.
 - **What you see.** The chat shows a line per step. The screenshots go to the model only; they are not stored and not shown in the chat.
 
 ## What a bot will not do

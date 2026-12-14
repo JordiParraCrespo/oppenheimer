@@ -9,6 +9,15 @@ import { qualifiedToolName, TOOL_NAMES_NOTE, TOOL_SERVER_NAME } from './claude-t
 /** z.ai's Anthropic-compatible endpoint, the default for provider `glm`. */
 export const GLM_BASE_URL = 'https://api.z.ai/api/anthropic';
 
+/** DeepSeek's Anthropic-compatible endpoint, the default for provider `deepseek`. */
+export const DEEPSEEK_BASE_URL = 'https://api.deepseek.com/anthropic';
+
+/** The providers Claude Code reaches through another company's Anthropic-compatible endpoint, and where. */
+const COMPATIBLE_BASE_URLS: Readonly<Partial<Record<BotTurnRequest['provider'], string>>> = {
+  glm: GLM_BASE_URL,
+  deepseek: DEEPSEEK_BASE_URL,
+};
+
 /**
  * The Claude Code tools a bot keeps: web search, which the provider runs on
  * its side, and a to-do list. Nothing that runs on the control plane and
@@ -17,6 +26,17 @@ export const GLM_BASE_URL = 'https://api.z.ai/api/anthropic';
  * how a bot went looking through the server's disk.
  */
 export const BUILT_IN_TOOLS = ['WebSearch', 'TodoWrite'];
+
+/**
+ * The built-ins a turn on `provider` keeps: `BUILT_IN_TOOLS`, less web search
+ * on DeepSeek, whose Anthropic-compatible endpoint serves no server tools, so
+ * a search there would fail rather than answer.
+ */
+export function claudeBuiltInTools(provider: BotTurnRequest['provider']): string[] {
+  return provider === 'deepseek'
+    ? BUILT_IN_TOOLS.filter((tool) => tool !== 'WebSearch')
+    : [...BUILT_IN_TOOLS];
+}
 
 /** Claude Code's search over the tools it deferred; it reads only their definitions. */
 export const TOOL_SEARCH_TOOL = 'ToolSearch';
@@ -205,11 +225,12 @@ export function claudeEnv(
     CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: String(BOT_COMPACTION_PERCENT),
   });
   pinAllModels(env, request.model);
-  if (request.provider === 'glm') {
-    env.ANTHROPIC_BASE_URL = request.baseUrl ?? GLM_BASE_URL;
+  const compatible = COMPATIBLE_BASE_URLS[request.provider];
+  if (compatible) {
+    env.ANTHROPIC_BASE_URL = request.baseUrl ?? compatible;
     env.ANTHROPIC_AUTH_TOKEN = request.apiKey;
-    // Claude Code does not know GLM, so it assumes a small window and
-    // compacts within it; the catalog's is the real one.
+    // Claude Code does not know GLM or DeepSeek, so it assumes a small
+    // window and compacts within it; the catalog's is the real one.
     if (request.contextWindow) env.CLAUDE_CODE_MAX_CONTEXT_TOKENS = String(request.contextWindow);
   } else {
     env.ANTHROPIC_API_KEY = request.apiKey;
@@ -310,7 +331,9 @@ export function claudeOptions(
   const ourTools = request.tools.map((tool) => qualifiedToolName(tool.name));
   const search = claudeToolSearch(request);
   const builtIns =
-    request.engineTools === false ? [] : [...BUILT_IN_TOOLS, ...(search ? [TOOL_SEARCH_TOOL] : [])];
+    request.engineTools === false
+      ? []
+      : [...claudeBuiltInTools(request.provider), ...(search ? [TOOL_SEARCH_TOOL] : [])];
   return {
     model: request.model,
     systemPrompt: claudeSystemPrompt(request),

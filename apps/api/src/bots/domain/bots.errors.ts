@@ -154,7 +154,7 @@ export const BotErrors = {
     message: 'The image can no longer be sent',
     httpStatus: 409,
   },
-  /** An image for a bot whose provider's models read none (GLM). */
+  /** An image for a bot whose provider's models read none (GLM, DeepSeek). */
   MODEL_TAKES_NO_IMAGES: {
     code: 'BOTS_028',
     message: "The bot's model does not read images",
