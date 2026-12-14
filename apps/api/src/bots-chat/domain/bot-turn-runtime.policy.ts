@@ -12,7 +12,7 @@ export function turnRunsOnHost(runtime: BotRuntime, reach: Pick<TurnReach, 'cont
 }
 
 /**
- * The bot's folder's name under the host's `bots/` (`bot-homes.md` §3): its
+ * The bot's folder's name under the host's `bots/`: its
  * id, which never changes when the bot is renamed and never names another.
  */
 export function botHomeFolder(botId: string): string {
