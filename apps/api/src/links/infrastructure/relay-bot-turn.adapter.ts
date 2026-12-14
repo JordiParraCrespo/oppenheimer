@@ -61,16 +61,21 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
     // Open before sending, so a frame faster than this line cannot be missed.
     const stream = this.streams.open(start.hostId, message.commandId);
     const stop = () => link.send({ type: 'bot.turn.stop', commandId: message.commandId });
+    let sent = false;
+    let settled = false;
     try {
       if (!link.send(message)) throw new Error('The bot’s home host went offline.');
+      sent = true;
       signal.addEventListener('abort', stop, { once: true });
       const deadline = Date.now() + BOT_HOST_TURN_SECONDS * 1000 + BOT_HOST_TURN_GRACE_MS;
       for (;;) {
         const frame = await this.nextFrame(stream, link, deadline);
         if (frame.type === 'command.failed') {
+          settled = true;
           throw new Error(frame.detail ?? `The host refused the turn (${frame.code}).`);
         }
         if (frame.type === 'bot.turn.ended') {
+          settled = true;
           yield {
             type: 'ended',
             exitCode: frame.exitCode,
@@ -85,6 +90,10 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
     } finally {
       signal.removeEventListener('abort', stop);
       stream.close();
+      // Given up before its end (a fault here, a deadline, the reader gone):
+      // the run would hold the host's shell, and refuse the bot's next turns,
+      // until its own limit.
+      if (sent && !settled && this.links.find(link.hostId) === link) stop();
     }
   }
 

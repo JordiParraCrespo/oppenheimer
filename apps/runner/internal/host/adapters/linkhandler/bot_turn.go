@@ -41,6 +41,9 @@ type botTurns struct {
 	mu      sync.Mutex
 	running map[string]*runningTurn
 	stopped []string
+	// link counts the links come up, so a turn received on one that has
+	// gone, and not started before the next came up, does not run.
+	link uint64
 }
 
 type runningTurn struct {
@@ -50,7 +53,7 @@ type runningTurn struct {
 
 // start registers a turn. It is false when the turn is already running; a
 // turn stopped before it started is registered stopped, its context done.
-func (t *botTurns) start(id string, cancel context.CancelFunc) (*runningTurn, bool) {
+func (t *botTurns) start(id string, link uint64, cancel context.CancelFunc) (*runningTurn, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.running == nil {
@@ -60,6 +63,10 @@ func (t *botTurns) start(id string, cancel context.CancelFunc) (*runningTurn, bo
 		return nil, false
 	}
 	turn := &runningTurn{cancel: cancel}
+	if link != t.link {
+		turn.stopped = true
+		cancel()
+	}
 	for _, stopped := range t.stopped {
 		if stopped == id {
 			turn.stopped = true
@@ -68,6 +75,13 @@ func (t *botTurns) start(id string, cancel context.CancelFunc) (*runningTurn, bo
 	}
 	t.running[id] = turn
 	return turn, true
+}
+
+// linkNow is the link a message being read now arrived on.
+func (t *botTurns) linkNow() uint64 {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.link
 }
 
 // stop ends a running turn, or one that has not started yet.
@@ -90,6 +104,7 @@ func (t *botTurns) stop(id string) {
 func (t *botTurns) stopAll() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.link++
 	for _, turn := range t.running {
 		turn.stopped = true
 		turn.cancel()
@@ -108,10 +123,10 @@ func (t *botTurns) end(id string) {
 	delete(t.running, id)
 }
 
-func (h *Handler) botTurn(m link.BotTurn) {
+func (h *Handler) botTurn(m link.BotTurn, onLink uint64) {
 	ctx, cancel := context.WithCancel(h.port.Life())
 	defer cancel()
-	turn, fresh := h.turns.start(m.CommandID, cancel)
+	turn, fresh := h.turns.start(m.CommandID, onLink, cancel)
 	if !fresh {
 		return
 	}

@@ -191,4 +191,36 @@ describe('RelayBotTurnAdapter', () => {
     ).rejects.toThrow('too long');
     expect(link.send).not.toHaveBeenCalled();
   });
+
+  // What breaks this: a fault after the turn started (saving its
+  // conversation, a deadline) failed the chat while Claude Code ran on, held
+  // the host's shell, and refused the bot's next turns until its own limit.
+  it('stops the run on the host when it gives up on a turn before its end, and only then', async () => {
+    const { adapter, link, streams } = harness();
+    const turns = adapter.start(START, new AbortController().signal);
+    const first = turns.next();
+    await vi.waitFor(() => expect(link.send).toHaveBeenCalled());
+    const { commandId } = sentTurn(link);
+    streams.deliver(HOST, { type: 'bot.turn.output', commandId, seq: 0, lines: ['a'] });
+    await first;
+    await turns.throw(new Error('the conversation could not be saved')).catch(() => {});
+    expect(link.send).toHaveBeenLastCalledWith({ type: 'bot.turn.stop', commandId });
+
+    const ended = harness();
+    const run = collect(ended.adapter.start(START, new AbortController().signal));
+    await vi.waitFor(() => expect(ended.link.send).toHaveBeenCalled());
+    const sent = sentTurn(ended.link);
+    ended.streams.deliver(HOST, {
+      type: 'bot.turn.ended',
+      commandId: sent.commandId,
+      exitCode: 0,
+      stopped: false,
+      timedOut: false,
+      outputs: 0,
+      stderr: '',
+      durationMs: 1,
+    });
+    await run;
+    expect(ended.link.send).toHaveBeenCalledTimes(1);
+  });
 });

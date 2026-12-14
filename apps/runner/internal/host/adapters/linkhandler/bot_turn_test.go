@@ -26,6 +26,8 @@ type recordingPort struct {
 	jobs   sync.WaitGroup
 	// down refuses every batch of output, as a link that has gone.
 	down bool
+	// queued, when set, holds each job until it is closed: a lane still busy.
+	queued chan struct{}
 }
 
 func (p *recordingPort) Send(message any) error {
@@ -48,6 +50,9 @@ func (p *recordingPort) Run(_ string, job func()) {
 	p.jobs.Add(1)
 	go func() {
 		defer p.jobs.Done()
+		if p.queued != nil {
+			<-p.queued
+		}
 		job()
 	}()
 }
@@ -275,4 +280,21 @@ func TestAnOutputTheLinkRefusesEndsTheTurn(t *testing.T) {
 	handler.Handle(turnMessage(t, "turn-7"))
 	<-started
 	waitJobs(t, port)
+}
+
+// A turn that arrived on a link that has since gone, and had not started
+// when the next came up, ends unrun: the control plane failed it with the
+// link, so it would hold the host's shell with nobody reading.
+func TestATurnFromTheLinkBeforeDoesNotStartOnTheNext(t *testing.T) {
+	var ran atomic.Int32
+	handler, port := turnHandler(t, fullExec{}, scriptedTurns{count: 1, ran: &ran})
+	port.queued = make(chan struct{})
+	handler.Handle(turnMessage(t, "turn-8"))
+	handler.LinkUp()
+	close(port.queued)
+	waitJobs(t, port)
+	sent := port.messages()
+	if end, ok := sent[len(sent)-1].(link.BotTurnEnded); ran.Load() != 0 || !ok || !end.Stopped {
+		t.Fatalf("ran %d, sent %#v", ran.Load(), sent)
+	}
 }
