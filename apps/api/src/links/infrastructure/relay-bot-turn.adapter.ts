@@ -10,6 +10,7 @@ import {
   BOT_TURN_MESSAGE_MAX_CHARS,
   BOT_TURN_SYSTEM_PROMPT_MAX_CHARS,
   type BotTurnMessage,
+  LINK_MAX_FRAME_BYTES,
 } from '@oppenheimer/shared/protocol';
 import type { LinkRegistryPort, RunnerLink } from '../application/link-registry.port';
 import type {
@@ -56,6 +57,7 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
       throw new Error('The bot’s instructions are too long to send to its host.');
     }
     const message = botTurnMessage(start);
+    if (!message) throw new Error('The bot’s instructions are too long to send to its host.');
     // Open before sending, so a frame faster than this line cannot be missed.
     const stream = this.streams.open(start.hostId, message.commandId);
     const stop = () => link.send({ type: 'bot.turn.stop', commandId: message.commandId });
@@ -116,15 +118,36 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
 }
 
 /**
- * The link message for a run. A message past the protocol's ceiling keeps its
- * end, where the person's words are, and drops the oldest of the transcript
- * before them.
+ * The link message for a run, inside the link's frame, which the runner
+ * closes the whole link past. A message past the protocol's ceiling, or one
+ * that with the rest would not fit the frame, keeps its end, where the
+ * person's words are, and drops the oldest of the transcript before them.
+ * Null when the rest alone does not fit.
  */
-export function botTurnMessage(start: HostTurnStart): BotTurnMessage {
-  const message = tailWithin(start.message, BOT_TURN_MESSAGE_MAX_CHARS);
+export function botTurnMessage(start: HostTurnStart): BotTurnMessage | null {
+  const commandId = randomUUID();
+  const text = tailWithin(start.message, BOT_TURN_MESSAGE_MAX_CHARS);
+  const fits = (units: number) => {
+    const message = turnMessage(start, commandId, tailWithin(text, units));
+    return Buffer.byteLength(JSON.stringify(message)) <= LINK_MAX_FRAME_BYTES ? message : null;
+  };
+  const whole = fits(text.length);
+  if (whole) return whole;
+  // The longest tail that fits: a unit can take one byte or six once escaped.
+  let [low, high] = [0, text.length];
+  if (!fits(low)) return null;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (fits(mid)) low = mid;
+    else high = mid - 1;
+  }
+  return fits(low);
+}
+
+function turnMessage(start: HostTurnStart, commandId: string, message: string): BotTurnMessage {
   return {
     type: 'bot.turn',
-    commandId: randomUUID(),
+    commandId,
     home: start.home,
     ...(start.conversation ? { conversation: start.conversation } : {}),
     message,
@@ -146,6 +169,7 @@ export function botTurnMessage(start: HostTurnStart): BotTurnMessage {
  */
 function tailWithin(text: string, max: number): string {
   if (text.length <= max) return text;
+  if (max === 0) return '';
   let start = text.length - max;
   const unit = text.charCodeAt(start);
   // A low surrogate whose high half was cut off starts one later.

@@ -102,6 +102,8 @@ function setup(
     homeHostId?: string | null;
     /** The Claude Code conversation its chat continues on the host; none by default. */
     hostConversation?: string;
+    /** Whether the bot's owner can still act; they can by default. */
+    ownerLeft?: boolean;
   } = {},
 ) {
   const opening = conversation.opening ?? 'Hi';
@@ -154,7 +156,9 @@ function setup(
     {
       findForBot: async () => (conversation.summary ? Some(conversation.summary) : None),
     } as unknown as BotConversationSummaryRepositoryPort,
-    { resolve: async () => owner } as unknown as BotOwnerScopeResolver,
+    {
+      resolve: async () => (conversation.ownerLeft ? null : owner),
+    } as unknown as BotOwnerScopeResolver,
     { hostsOf: vi.fn(hostsOf) },
     turns,
     new BotTurnChannelPolicy({
@@ -315,6 +319,14 @@ describe('BotTurnContextResolver', () => {
   it('sends a host bot with no home host to the host engine, which says so, never to the engine here', async () => {
     const request = await setup(async () => [], { runtime: 'host', homeHostId: null }).resolve();
     expect(request.host).toMatchObject({ hostId: null, home: 'bot-1' });
+  });
+
+  // What breaks this: a bot whose owner left still given a shell on the
+  // owner's host, acting as someone who can no longer act.
+  it('gives a host bot whose owner can no longer act no run on the host', async () => {
+    expect(
+      (await setup(async () => [], { runtime: 'host', ownerLeft: true }).resolve()).host,
+    ).toBeUndefined();
   });
 
   it('runs a bot in the API unless it was set to run on its host', async () => {

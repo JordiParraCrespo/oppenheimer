@@ -8,6 +8,7 @@ package linkhandler
 
 import (
 	"context"
+	"encoding/json"
 	"sync"
 	"time"
 
@@ -23,15 +24,23 @@ const laneBotTurn = "botturn:"
 // to batch a burst of text deltas, short enough that the chat streams.
 const botTurnFlushEvery = 80 * time.Millisecond
 
-// botTurnBatchBytes is how many bytes of lines one `bot.turn.output` takes
-// before it is sent, so a batch, once escaped, stays well inside a frame.
-const botTurnBatchBytes = 160_000
+// botTurnBatchBytes is how many bytes of lines, counted as they are escaped
+// in the message, one `bot.turn.output` takes before it is sent: inside a
+// frame with room for the envelope. A line that alone is past it is dropped,
+// as the control plane closes the whole link on a frame past
+// link.MaxFrameBytes.
+const botTurnBatchBytes = link.MaxFrameBytes - 16_384
+
+// botTurnStoppedKept is how many stopped command ids are kept, so a stop that
+// arrives before its turn has started still ends it.
+const botTurnStoppedKept = 64
 
 // botTurns are the turns running here, by command id, so a stop finds its
 // turn and a retried `bot.turn` does not start it twice.
 type botTurns struct {
 	mu      sync.Mutex
 	running map[string]*runningTurn
+	stopped []string
 }
 
 type runningTurn struct {
@@ -39,6 +48,8 @@ type runningTurn struct {
 	stopped bool
 }
 
+// start registers a turn. It is false when the turn is already running; a
+// turn stopped before it started is registered stopped, its context done.
 func (t *botTurns) start(id string, cancel context.CancelFunc) (*runningTurn, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -49,14 +60,37 @@ func (t *botTurns) start(id string, cancel context.CancelFunc) (*runningTurn, bo
 		return nil, false
 	}
 	turn := &runningTurn{cancel: cancel}
+	for _, stopped := range t.stopped {
+		if stopped == id {
+			turn.stopped = true
+			cancel()
+		}
+	}
 	t.running[id] = turn
 	return turn, true
 }
 
+// stop ends a running turn, or one that has not started yet.
 func (t *botTurns) stop(id string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if turn, ok := t.running[id]; ok {
+		turn.stopped = true
+		turn.cancel()
+		return
+	}
+	t.stopped = append(t.stopped, id)
+	if len(t.stopped) > botTurnStoppedKept {
+		t.stopped = t.stopped[len(t.stopped)-botTurnStoppedKept:]
+	}
+}
+
+// stopAll ends every running turn: on a new link, as the control plane gave
+// up on the turns of the one before, and nothing could stop them.
+func (t *botTurns) stopAll() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, turn := range t.running {
 		turn.stopped = true
 		turn.cancel()
 	}
@@ -82,6 +116,10 @@ func (h *Handler) botTurn(m link.BotTurn) {
 		return
 	}
 	defer h.turns.end(m.CommandID)
+	if h.turns.wasStopped(turn) {
+		_ = h.port.Send(link.BotTurnEnded{Type: link.TypeBotTurnEnded, CommandID: m.CommandID, Stopped: true})
+		return
+	}
 
 	req := domain.BotTurnRequest{
 		Home: m.Home, Conversation: m.Conversation, Message: m.Message,
@@ -92,7 +130,7 @@ func (h *Handler) botTurn(m link.BotTurn) {
 		req.APIKey, req.BaseURL, req.Bearer = m.Credential.ApiKey, m.Credential.BaseURL, m.Credential.Bearer
 	}
 
-	out := newTurnOutput(h.port, m.CommandID)
+	out := newTurnOutput(h.port, m.CommandID, cancel)
 	end, err := h.host.BotTurn(ctx, req, out.add)
 	out.flush()
 	if err != nil {
@@ -115,10 +153,12 @@ func (h *Handler) botTurn(m link.BotTurn) {
 // when botTurnFlushEvery has passed since the first line waiting, when the
 // batch is full, and at the end. A batch is taken and sent under one lock,
 // so batches leave in order and a slow link slows the reading of the
-// turn's output rather than piling it up.
+// turn's output rather than piling it up. A batch the link does not take
+// ends the turn: nobody is reading it.
 type turnOutput struct {
 	port      link.Port
 	commandID string
+	cancel    context.CancelFunc
 	mu        sync.Mutex
 	lines     []string
 	bytes     int
@@ -126,18 +166,22 @@ type turnOutput struct {
 	sent      int
 }
 
-func newTurnOutput(port link.Port, commandID string) *turnOutput {
-	return &turnOutput{port: port, commandID: commandID}
+func newTurnOutput(port link.Port, commandID string, cancel context.CancelFunc) *turnOutput {
+	return &turnOutput{port: port, commandID: commandID, cancel: cancel}
 }
 
 func (o *turnOutput) add(line string) {
+	size := escapedSize(line)
+	if size > botTurnBatchBytes {
+		return
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if len(o.lines) > 0 && (len(o.lines)+1 > link.BotTurnOutputMaxLines || o.bytes+len(line) > botTurnBatchBytes) {
+	if len(o.lines) > 0 && (len(o.lines)+1 > link.BotTurnOutputMaxLines || o.bytes+size > botTurnBatchBytes) {
 		o.sendLocked()
 	}
 	o.lines = append(o.lines, line)
-	o.bytes += len(line)
+	o.bytes += size
 	if o.timer == nil {
 		o.timer = time.AfterFunc(botTurnFlushEvery, o.flush)
 	}
@@ -158,11 +202,25 @@ func (o *turnOutput) sendLocked() {
 	if len(o.lines) == 0 {
 		return
 	}
-	_ = o.port.Send(link.BotTurnOutput{
+	err := o.port.Send(link.BotTurnOutput{
 		Type: link.TypeBotTurnOutput, CommandID: o.commandID, Seq: o.sent, Lines: o.lines,
 	})
-	o.sent++
 	o.lines, o.bytes = nil, 0
+	if err != nil {
+		o.cancel()
+		return
+	}
+	o.sent++
+}
+
+// escapedSize is a line's size as a string in the message, with the comma
+// that separates it from the next.
+func escapedSize(line string) int {
+	quoted, err := json.Marshal(line)
+	if err != nil {
+		return len(line) * 6
+	}
+	return len(quoted) + 1
 }
 
 // sentCount is how many batches went out.

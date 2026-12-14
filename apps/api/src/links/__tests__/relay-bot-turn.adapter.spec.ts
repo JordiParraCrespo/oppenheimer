@@ -2,8 +2,10 @@ import 'reflect-metadata';
 import type { HostTurnChunk, HostTurnStart } from '@oppenheimer/backend-agents';
 import {
   BOT_TURN_MESSAGE_MAX_CHARS,
+  BOT_TURN_SYSTEM_PROMPT_MAX_CHARS,
   botTurnSchema,
   botTurnStopSchema,
+  LINK_MAX_FRAME_BYTES,
   type RunnerCapability,
 } from '@oppenheimer/shared/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -163,10 +165,30 @@ describe('RelayBotTurnAdapter', () => {
     const tail = 'what I asked';
     const message = `${'🙂'.repeat(BOT_TURN_MESSAGE_MAX_CHARS)}${tail}`;
     const sent = botTurnMessage({ ...START, message });
+    if (!sent) throw new Error('no message');
     expect(sent.message.length).toBeLessThanOrEqual(BOT_TURN_MESSAGE_MAX_CHARS);
     expect(sent.message.endsWith(tail)).toBe(true);
     // No lone low surrogate at the start.
     expect(sent.message.codePointAt(0)).toBe('🙂'.codePointAt(0));
     expect(() => botTurnSchema.strict().parse(sent)).not.toThrow();
+  });
+
+  it('fits the frame the runner reads, which closes the whole link past it, by dropping the oldest transcript', () => {
+    const tail = 'what I asked';
+    // Quotes escape to two bytes each: inside the protocol's ceiling, past the frame.
+    const message = `${'"'.repeat(BOT_TURN_MESSAGE_MAX_CHARS - tail.length)}${tail}`;
+    const sent = botTurnMessage({ ...START, systemPrompt: 'é'.repeat(100_000), message });
+    if (!sent) throw new Error('no message');
+    expect(Buffer.byteLength(JSON.stringify(sent))).toBeLessThanOrEqual(LINK_MAX_FRAME_BYTES);
+    expect(sent.message.endsWith(tail)).toBe(true);
+  });
+
+  it('refuses a turn whose instructions alone do not fit the frame, sending nothing', async () => {
+    const { adapter, link } = harness();
+    const systemPrompt = '\u0001'.repeat(BOT_TURN_SYSTEM_PROMPT_MAX_CHARS);
+    await expect(
+      collect(adapter.start({ ...START, systemPrompt }, new AbortController().signal)),
+    ).rejects.toThrow('too long');
+    expect(link.send).not.toHaveBeenCalled();
   });
 });

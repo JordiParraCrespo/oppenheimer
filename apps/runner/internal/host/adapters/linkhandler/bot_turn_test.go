@@ -3,8 +3,11 @@ package linkhandler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -21,11 +24,16 @@ type recordingPort struct {
 	sent   []any
 	failed []string
 	jobs   sync.WaitGroup
+	// down refuses every batch of output, as a link that has gone.
+	down bool
 }
 
 func (p *recordingPort) Send(message any) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if _, output := message.(link.BotTurnOutput); output && p.down {
+		return errors.New("link down")
+	}
 	p.sent = append(p.sent, message)
 	return nil
 }
@@ -64,9 +72,19 @@ type scriptedTurns struct {
 	count   int
 	hold    bool
 	started chan struct{}
+	// lines, when set, are printed in place of count numbered ones.
+	lines []string
+	// ran counts the turns that reached the process.
+	ran *atomic.Int32
 }
 
 func (s scriptedTurns) Run(ctx context.Context, _ domain.BotTurnProcess, line func(string)) (domain.BotTurnEnd, error) {
+	if s.ran != nil {
+		s.ran.Add(1)
+	}
+	for _, l := range s.lines {
+		line(l)
+	}
 	for i := range s.count {
 		line(`{"n":` + strconv.Itoa(i) + `}`)
 	}
@@ -173,3 +191,88 @@ type modeOff struct{}
 
 func (modeOff) Load() (domain.ExecPolicy, error) { return domain.ExecPolicy{Mode: domain.ExecOff}, nil }
 func (modeOff) Save(domain.ExecPolicy) error     { return nil }
+
+func stopMessage(id string) link.Message {
+	body, _ := json.Marshal(link.BotTurnStop{Type: link.TypeBotTurnStop, CommandID: id})
+	return link.Message{Type: link.TypeBotTurnStop, Raw: body}
+}
+
+func waitJobs(t *testing.T, port *recordingPort) {
+	t.Helper()
+	waited := make(chan struct{})
+	go func() { port.jobs.Wait(); close(waited) }()
+	select {
+	case <-waited:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the turn did not end")
+	}
+}
+
+// A stop that arrives before its turn has started ends the turn without
+// running it; dropping it ran a turn the person had already stopped.
+func TestAStopBeforeTheTurnStartsEndsItUnrun(t *testing.T) {
+	var ran atomic.Int32
+	handler, port := turnHandler(t, fullExec{}, scriptedTurns{count: 1, ran: &ran})
+	handler.Handle(stopMessage("turn-4"))
+	handler.Handle(turnMessage(t, "turn-4"))
+	waitJobs(t, port)
+	sent := port.messages()
+	end, ok := sent[len(sent)-1].(link.BotTurnEnded)
+	if ran.Load() != 0 || len(sent) != 1 || !ok || !end.Stopped {
+		t.Fatalf("ran %d, sent %#v", ran.Load(), sent)
+	}
+}
+
+// A new link ends the turns of the one before: the control plane failed
+// them when it went and could not stop them, so they held the host's shell
+// until their timeout.
+func TestANewLinkEndsTheTurnsOfTheLinkBefore(t *testing.T) {
+	started := make(chan struct{}, 1)
+	handler, port := turnHandler(t, fullExec{}, scriptedTurns{hold: true, started: started})
+	handler.Handle(turnMessage(t, "turn-5"))
+	<-started
+	handler.LinkUp()
+	waitJobs(t, port)
+	sent := port.messages()
+	if end, ok := sent[len(sent)-1].(link.BotTurnEnded); !ok || !end.Stopped {
+		t.Fatalf("end = %#v, want stopped", sent[len(sent)-1])
+	}
+}
+
+// Batches are counted as their lines are escaped in the frame, so a batch
+// of quote-heavy lines stays inside link.MaxFrameBytes, and a line that
+// alone would not fit is dropped: the control plane closes the whole link
+// on a frame past it.
+func TestOutputFramesStayInsideTheLinkFrame(t *testing.T) {
+	quotes := strings.Repeat(`"`, 100_000)
+	tooBig := strings.Repeat("\x01", 100_000)
+	handler, port := turnHandler(t, fullExec{}, scriptedTurns{lines: []string{quotes, quotes, quotes, tooBig, quotes}})
+	handler.Handle(turnMessage(t, "turn-6"))
+	waitJobs(t, port)
+	lines := 0
+	for _, message := range port.messages() {
+		out, ok := message.(link.BotTurnOutput)
+		if !ok {
+			continue
+		}
+		frame, err := json.Marshal(out)
+		if err != nil || len(frame) > link.MaxFrameBytes {
+			t.Fatalf("frame of %d bytes", len(frame))
+		}
+		lines += len(out.Lines)
+	}
+	if lines != 4 {
+		t.Fatalf("%d lines arrived, want the 4 that fit", lines)
+	}
+}
+
+// A batch the link does not take ends the turn: nobody is reading it, and
+// it would otherwise run on to its timeout.
+func TestAnOutputTheLinkRefusesEndsTheTurn(t *testing.T) {
+	started := make(chan struct{}, 1)
+	handler, port := turnHandler(t, fullExec{}, scriptedTurns{count: 1, hold: true, started: started})
+	port.down = true
+	handler.Handle(turnMessage(t, "turn-7"))
+	<-started
+	waitJobs(t, port)
+}

@@ -88,7 +88,9 @@ func (h *Handler) Types() []string {
 // list, which every runner sends.
 func (h *Handler) Capabilities() []string { return nil }
 
-func (h *Handler) LinkUp() {}
+// LinkUp ends the bots' turns of the link before: the control plane failed
+// them when it went, and could not stop them on this one.
+func (h *Handler) LinkUp() { h.turns.stopAll() }
 
 // Handle runs each command on the daemon's context, not the link's: a run
 // outlives the link it was asked on and answers on the next.
