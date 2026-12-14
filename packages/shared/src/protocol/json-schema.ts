@@ -1,4 +1,5 @@
 import { z } from 'zod/v4';
+import { BOT_TURN_OUTPUT_LINE_MAX_CHARS, BOT_TURN_OUTPUT_MAX_LINES } from './bot-turn.js';
 import {
   ATTACHMENT_CREDIT_WINDOW_BYTES,
   ATTACHMENT_HISTORY_MAX_BYTES,
@@ -12,10 +13,6 @@ import {
   RUNNER_LINK_REFUSAL_HEADER,
   RUNNER_LINK_REFUSALS,
 } from './link.js';
-import {
-  BOT_TURN_OUTPUT_LINE_MAX_CHARS,
-  BOT_TURN_OUTPUT_MAX_LINES,
-} from './bot-turn.js';
 import {
   COMPUTER_SCREEN_MAX_EDGE,
   COMPUTER_SCREENSHOT_MAX_BYTES,
