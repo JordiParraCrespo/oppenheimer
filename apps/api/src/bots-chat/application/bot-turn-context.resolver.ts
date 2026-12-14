@@ -26,11 +26,13 @@ import type { BotSkillRepositoryPort } from '../../bots/database/bot-skill.repos
 import type { PersonMemoryRepositoryPort } from '../../bots/database/person-memory.repository.port';
 import {
   BOT_CONVERSATION_SUMMARY_REPOSITORY,
+  BOT_HOST_CONVERSATION_REPOSITORY,
   BOT_MESSAGE_REPOSITORY,
   BOT_TURN_REPOSITORY,
   OWNER_HOSTS,
 } from '../bots-chat.di-tokens';
 import type { BotConversationSummaryRepositoryPort } from '../database/bot-conversation-summary.repository.port';
+import type { BotHostConversationRepositoryPort } from '../database/bot-host-conversation.repository.port';
 import type { BotMessageRepositoryPort } from '../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../database/bot-turn.repository.port';
 import { ownerInstructionsFor, ownerMessagesFor } from '../domain/bot-auto-review.policy';
@@ -44,6 +46,7 @@ import type { BotTurnEntity } from '../domain/bot-turn.entity';
 import { BotTurnBudget } from '../domain/bot-turn-budget.policy';
 import { composeTurnContext, withTurnContext } from '../domain/bot-turn-context.policy';
 import { turnReach } from '../domain/bot-turn-reach.policy';
+import { botHomeFolder, turnRunsOnHost } from '../domain/bot-turn-runtime.policy';
 import type { OwnerHost, OwnerHostsPort } from '../infrastructure/owner-hosts.port';
 import { BotApprovalRequestFactory } from './bot-approval-request.factory';
 import { BotApprovalStartedPolicy, type BotTurnShape } from './bot-approval-started.policy';
@@ -113,6 +116,8 @@ export class BotTurnContextResolver {
     private readonly hold: BotTurnHoldPolicy,
     private readonly voiceReplies: BotVoiceReplyResolver,
     private readonly held: BotHeldReplyResolver,
+    @Inject(BOT_HOST_CONVERSATION_REPOSITORY)
+    private readonly hostConversations: BotHostConversationRepositoryPort,
   ) {}
 
   private readonly logger = new Logger(BotTurnContextResolver.name);
@@ -125,6 +130,8 @@ export class BotTurnContextResolver {
     const credential = await this.access.credential(turn.organizationId, turn.provider, now);
     const owner = await this.owners.resolve(turn.organizationId, bot.createdByUserId);
     const reach = turnReach(turn);
+    // On its host the bot works with Claude Code's own tools, not the API's.
+    const onHost = turnRunsOnHost(bot.runtime, reach);
     // The summary covers the console chat; a channel's conversation is read without one.
     const summarized = turn.inConsole
       ? await this.summaries.findForBot(turn.organizationId, bot.id)
@@ -161,7 +168,7 @@ export class BotTurnContextResolver {
     };
     // An owner who can no longer act leaves the bot nothing to act through.
     let tools: BotTurnContext['tools'] = [];
-    if (owner && reach.tools) {
+    if (owner && reach.tools && !onHost) {
       const held = () => this.permissions.heldScopes(owner);
       const context: BotToolContext = {
         owner,
@@ -236,7 +243,7 @@ export class BotTurnContextResolver {
         personAbout: reach.ownerMemory ? about : undefined,
         engineCapabilities: reach.tools ? engineCapabilities(turn.provider) : [],
         tools:
-          owner && reach.tools
+          owner && reach.tools && !onHost
             ? this.toolbox.catalog(turn.credentialScopes, {
                 preset: bot.permission,
                 permissions,
@@ -245,6 +252,7 @@ export class BotTurnContextResolver {
               })
             : [],
         skills: reach.skills ? skills : [],
+        onHost,
       }),
       history: botHistory(
         earlier.map((past) => withEarlierImages(past, viewsImages)),
@@ -278,9 +286,39 @@ export class BotTurnContextResolver {
       // turn reported.
       contextWindow:
         botModelContextWindow(turn.provider, turn.model) ?? lastContext?.window ?? null,
+      ...(onHost && { host: await this.hostTurn(turn, bot.id, bot.homeHostId) }),
     };
     const shape = await this.approvalStarted.shape(message, request);
     return shape && { ...shape, credential };
+  }
+
+  /**
+   * Where a turn on the bot's home host runs: its folder there, and the
+   * Claude Code conversation this chat continues on that host, kept as the
+   * run reports it. None is chosen when the bot has no home host; the engine
+   * fails the turn saying so.
+   */
+  private async hostTurn(
+    turn: BotTurnEntity,
+    botId: string,
+    hostId: string | null,
+  ): Promise<NonNullable<BotTurnContext['host']>> {
+    const home = botHomeFolder(botId);
+    if (!hostId) return { hostId: null, home, remember: async () => {} };
+    const chat = {
+      organizationId: turn.organizationId,
+      botId,
+      conversationId: turn.conversationId,
+      hostId,
+    };
+    const conversation = await this.hostConversations.find(chat);
+    return {
+      hostId,
+      home,
+      ...(conversation ? { conversation } : {}),
+      remember: (claudeConversationId) =>
+        this.hostConversations.remember(chat, claudeConversationId),
+    };
   }
 
   /**

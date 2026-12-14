@@ -2665,6 +2665,10 @@ export type BotResponseDto = {
      */
     learnAutomatically: boolean;
     /**
+     * Where its owner turns run: `oppenheimer`, in the API, or `host`, as Claude Code in its own folder on its home host.
+     */
+    runtime: 'oppenheimer' | 'host';
+    /**
      * Where its urgent notices also go, in the owner’s own chat there (only where this bot answers them); null for the Inbox alone.
      */
     urgentNoticesTo: 'telegram' | 'whatsapp' | 'slack';
@@ -2716,6 +2720,7 @@ export type UpdateBotRequest = {
     permission?: 'ask' | 'auto' | 'full';
     learnAutomatically?: boolean;
     urgentNoticesTo?: 'telegram' | 'whatsapp' | 'slack' | null;
+    runtime?: 'oppenheimer' | 'host';
     sections?: Array<'sessions' | 'automations' | 'plan' | 'pulls'>;
 };
 

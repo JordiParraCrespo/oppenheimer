@@ -528,6 +528,15 @@ export const BOT_URGENT_CHANNELS = ['telegram', 'whatsapp', 'slack'] as const;
 export type BotUrgentChannel = (typeof BOT_URGENT_CHANNELS)[number];
 
 /**
+ * Where a bot's owner turns run (`product/design/bots/bot-homes.md`):
+ * `oppenheimer`, the engine in the API, or `host`, one headless Claude Code
+ * run in the bot's home folder on its home host. A contact's turn runs in
+ * the API whichever it is.
+ */
+export const BOT_RUNTIMES = ['oppenheimer', 'host'] as const;
+export type BotRuntime = (typeof BOT_RUNTIMES)[number];
+
+/**
  * `PATCH /bots/:id`. A field left out is unchanged; `null` clears what can be
  * cleared. A `position` places the bot at that index inside its group (the new
  * one when `groupId` moves it), and the others close up around it; a move with
@@ -552,6 +561,8 @@ export const updateBotSchema = z.object({
   learnAutomatically: z.boolean().optional(),
   /** Where its urgent notices also go, beside the Inbox; `null` for the Inbox alone. */
   urgentNoticesTo: z.enum(BOT_URGENT_CHANNELS).nullable().optional(),
+  /** Where its owner turns run; `host` needs a home host on the Anthropic or GLM provider. */
+  runtime: z.enum(BOT_RUNTIMES).optional(),
   /** The whole set of sections it shows in; `[]` shows it in Employees only. */
   sections: botSectionsSchema.optional(),
 });

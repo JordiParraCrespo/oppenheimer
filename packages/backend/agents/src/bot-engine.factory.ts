@@ -5,6 +5,7 @@ import {
   type BotTurnRequest,
 } from './bot-engine';
 import { ClaudeBotEngine } from './claude/claude-bot-engine';
+import { ClaudeHostBotEngine, type HostTurnTransport } from './claude/claude-host-bot-engine';
 import { ChatgptBotEngine } from './openai/chatgpt-bot-engine';
 import { GeminiBotEngine } from './openai/gemini-bot-engine';
 import { OpenAiBotEngine } from './openai/openai-bot-engine';
@@ -28,8 +29,42 @@ class ProviderBotEngine extends BotEngine {
   }
 }
 
-/** The engine for every provider: `anthropic` and `glm` on Claude, `openai`, `chatgpt`, `xai` and `gemini` on OpenAI. */
-export function createBotEngine(): BotEngine {
+/**
+ * Sends a turn that names a host (`BotTurnRequest.host`) to the engine that
+ * runs it there, and every other turn to the providers' engines.
+ */
+class RuntimeBotEngine extends BotEngine {
+  constructor(
+    private readonly inApi: BotEngine,
+    private readonly onHost: BotEngine,
+  ) {
+    super();
+  }
+
+  run(request: BotTurnRequest): AsyncIterable<BotEngineEvent> {
+    return request.host ? this.onHost.run(request) : this.inApi.run(request);
+  }
+}
+
+/**
+ * The engine for every provider: `anthropic` and `glm` on Claude, `openai`,
+ * `chatgpt`, `xai` and `gemini` on OpenAI. With a way to the bots' hosts, a
+ * turn that names its host runs there as Claude Code; without one, such a
+ * turn fails saying so.
+ */
+export function createBotEngine(hosts?: HostTurnTransport): BotEngine {
+  const providers = providerEngine();
+  return new RuntimeBotEngine(providers, hosts ? new ClaudeHostBotEngine(hosts) : noHosts);
+}
+
+/** Refuses every turn: this deployment has no way to its hosts. */
+const noHosts = new (class extends BotEngine {
+  run(request: BotTurnRequest): AsyncIterable<BotEngineEvent> {
+    return guardTurn(request, () => [failed('This server cannot run a bot’s turn on its host.')]);
+  }
+})();
+
+function providerEngine(): BotEngine {
   const claude = new ClaudeBotEngine();
   return new ProviderBotEngine({
     anthropic: claude,

@@ -139,6 +139,21 @@ describe('ClaudeHostBotEngine', () => {
     expect(events).toEqual([expect.objectContaining({ type: 'done', reason: 'failed' })]);
   });
 
+  it('fails a host bot that has no home host, saying so, without asking any host', async () => {
+    const transport = new ScriptedTransport(() => replay(LINES));
+    const events = await collect(
+      new ClaudeHostBotEngine(transport).run(request(hostTurn({ hostId: null }))),
+    );
+    expect(transport.started).toHaveLength(0);
+    expect(events).toEqual([
+      expect.objectContaining({
+        type: 'done',
+        reason: 'failed',
+        error: expect.stringContaining('has none') as string,
+      }),
+    ]);
+  });
+
   it('fails with the host’s own words when the run cannot start, without the key in them', async () => {
     const transport = new ScriptedTransport(() => {
       throw new Error(`This host's exec mode is off (key ${KEY})`);

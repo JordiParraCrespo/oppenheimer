@@ -61,6 +61,11 @@ export interface BotPromptInput {
    * `canFollowSkill`).
    */
   skills?: readonly BotSkillView[];
+  /**
+   * Whether the turn runs as Claude Code in the bot's folder on its home host
+   * (`turnRunsOnHost`), with that host's shell and files and none of our tools.
+   */
+  onHost?: boolean;
 }
 
 /** What the sections are decided from: the bot, and what the turn's tools allow. */
@@ -90,7 +95,9 @@ const SECTIONS: readonly PromptSection[] = [
   () => promptText('core/system-check-before-report'),
   () => promptText('core/system-turn-context', { tag: TURN_CONTEXT_TAG }),
   ({ input, sessions, commands, terminals }) =>
-    whatYouCanDo(input.engineCapabilities, input.tools, sessions, commands, terminals.size > 0),
+    input.onHost
+      ? promptText('core/system-what-you-can-do.on-host')
+      : whatYouCanDo(input.engineCapabilities, input.tools, sessions, commands, terminals.size > 0),
   () => promptText('core/system-rules'),
   // What holds on every turn for each capability the turn can use, in the list's order.
   ...BOT_CAPABILITIES.flatMap((capability) => capability.sections),

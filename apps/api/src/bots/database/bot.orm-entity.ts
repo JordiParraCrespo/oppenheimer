@@ -38,6 +38,7 @@ import {
 )
 @Check('CHK_bot_position', `"position" >= 0`)
 @Check('CHK_bot_permission', `"permission" IN ('ask', 'auto', 'full')`)
+@Check('CHK_bot_runtime', `"runtime" IN ('oppenheimer', 'host')`)
 @Check(
   'CHK_bot_urgent_notices_to',
   `"urgentNoticesTo" IS NULL OR "urgentNoticesTo" IN ('telegram', 'whatsapp', 'slack')`,
@@ -104,6 +105,10 @@ export class BotOrmEntity {
 
   @Column({ type: 'boolean', default: true })
   learnAutomatically!: boolean;
+
+  /** Where its owner turns run (`AddBotRuntime`): `oppenheimer` or `host`. */
+  @Column({ type: 'varchar', length: 16, default: 'oppenheimer' })
+  runtime!: string;
 
   /** Where its urgent notices also go (`1795950000001-AddBotUrgentNotices`); null for the Inbox alone. */
   @Column({ type: 'varchar', length: 8, nullable: true })

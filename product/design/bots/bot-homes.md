@@ -476,6 +476,28 @@ slices only, not as the product's long-term shape.
 | 6 | Moving a home (§6), routines while away | — |
 | 7 | **The Computer tab**: a bot's projects, `bin/`, jobs with their status and logs, `state/` and deliverables, read from its host (or its backup while the host is off) | The person inspects the scripts, jobs, logs and outputs behind a report |
 
+### Slice 1, built 2026-12-14
+
+Built on this branch and run on the local stack with a real runner. The
+link carries `bot.turn` (folder, conversation, message, system prompt,
+model, credential, time limit), the run's stream-json lines in numbered
+batches (`bot.turn.output`), its end (`bot.turn.ended`), and
+`bot.turn.stop`. The runner sends them only after its hello names
+`bot.turn`, and runs a turn only when its exec policy is `full`, one at a
+time per bot, in `<workspace>/bots/<bot-id>/`. A bot has a `runtime`,
+`oppenheimer` or `host`, set through `PATCH /v1/bots/:id`. The console
+switch comes with slice 2. The owner's turns of a `host` bot run on its
+home host; a contact's turns stay in the API. A bot with no home host
+fails its turn saying so. Each chat keeps its Claude Code conversation per
+host (`bot_host_conversation`), resumed by id and erased by Clear history.
+The first turn on a host carries the chat so far as a transcript. On the
+host the prompt says it has the host's shell and its folder, and that
+Oppenheimer's tools are not there yet. Images are not passed yet; the
+turn says how many were left out. Tool steps are not shown in the chat
+yet. In the live run, a GLM bot wrote a file in its folder, a second turn
+resumed the same conversation and read it back, and Stop ended a turn as
+cancelled in about a second.
+
 ### 7.1 The spike's computer tasks
 
 **Ran 2026-12-13, passed** (`scripts/evals/bot-home/`, two runs on Claude

@@ -13,6 +13,7 @@ import { BotSkillEntity } from '../../../bots/domain/bot-skill.entity';
 import type { BotApprovalRepositoryPort } from '../../database/bot-approval.repository.port';
 import type { BotConversationRepositoryPort } from '../../database/bot-conversation.repository.port';
 import type { BotConversationSummaryRepositoryPort } from '../../database/bot-conversation-summary.repository.port';
+import type { BotHostConversationRepositoryPort } from '../../database/bot-host-conversation.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import type { BotApprovalEntity } from '../../domain/bot-approval.entity';
@@ -95,6 +96,12 @@ function setup(
     permissions?: BotPermissions;
     /** The GLM model the turn runs on; one the catalog does not list by default. */
     model?: string;
+    /** Where the bot's owner turns run; in the API by default. */
+    runtime?: 'oppenheimer' | 'host';
+    /** Its home host; `HOME` by default. */
+    homeHostId?: string | null;
+    /** The Claude Code conversation its chat continues on the host; none by default. */
+    hostConversation?: string;
   } = {},
 ) {
   const opening = conversation.opening ?? 'Hi';
@@ -106,9 +113,14 @@ function setup(
     name: 'Ops',
     description: '',
     createdByUserId: 'owner-1',
-    homeHostId: HOME,
+    homeHostId: conversation.homeHostId === undefined ? HOME : conversation.homeHostId,
     permission: 'auto',
+    runtime: conversation.runtime ?? 'oppenheimer',
   };
+  const hostConversations = {
+    find: vi.fn(async () => conversation.hostConversation ?? null),
+    remember: vi.fn(async () => {}),
+  } satisfies BotHostConversationRepositoryPort;
   const access = new BotModelAccessResolver(
     { findForTurn: async () => Some(bot) } as unknown as BotRepositoryPort,
     {
@@ -198,6 +210,7 @@ function setup(
     ),
     // No answer is held back here (`deliver-channel-reply.command-handler.spec.ts`).
     { before: async () => null } as unknown as BotHeldReplyResolver,
+    hostConversations,
   );
   const turnFrom = (timeZone: string | null) =>
     BotTurnEntity.queue({
@@ -214,6 +227,7 @@ function setup(
   return {
     shape,
     resolver,
+    hostConversations,
     /** What the engine is sent, for a turn that runs. */
     resolve: async (at?: Date, timeZone: string | null = null) => {
       const shaped = await shape(at, timeZone);
@@ -274,6 +288,39 @@ describe('BotTurnContextResolver', () => {
   // What breaks this: someone in a group the owner allowed driving the
   // owner's mail or sessions, reading what the owner wrote about themselves,
   // or running one of the bot's skills with a /command.
+  // What breaks this: a host bot's turn sent to the engine in the API, which
+  // answers as a bot with no shell or files; or a run on the host that
+  // starts a new Claude Code conversation every turn, forgetting the chat.
+  it('runs a host bot’s own turn in its folder on its home host, continuing its conversation there, with no API tools', async () => {
+    const { resolve, hostConversations } = setup(async () => [], {
+      runtime: 'host',
+      offered: ['archive_mail'],
+      hostConversation: '5f0c6f3e-1111-4c5d-8e6f-70819203b4c5',
+    });
+    const request = await resolve();
+    expect(request.host).toMatchObject({
+      hostId: HOME,
+      home: 'bot-1',
+      conversation: '5f0c6f3e-1111-4c5d-8e6f-70819203b4c5',
+    });
+    expect(request.tools).toEqual([]);
+    expect(request.systemPrompt).not.toContain('archive_mail');
+    await request.host?.remember('5f0c6f3e-2222-4c5d-8e6f-70819203b4c5');
+    expect(hostConversations.remember).toHaveBeenCalledWith(
+      expect.objectContaining({ botId: 'bot-1', hostId: HOME }),
+      '5f0c6f3e-2222-4c5d-8e6f-70819203b4c5',
+    );
+  });
+
+  it('sends a host bot with no home host to the host engine, which says so, never to the engine here', async () => {
+    const request = await setup(async () => [], { runtime: 'host', homeHostId: null }).resolve();
+    expect(request.host).toMatchObject({ hostId: null, home: 'bot-1' });
+  });
+
+  it('runs a bot in the API unless it was set to run on its host', async () => {
+    expect((await setup(async () => []).resolve()).host).toBeUndefined();
+  });
+
   it('runs a contact’s turn with no tools, no skills and nothing the owner wrote about themselves', async () => {
     const findHistory = vi.fn(async () => []);
     const { resolver } = setup(async () => [], {
@@ -315,6 +362,39 @@ describe('BotTurnContextResolver', () => {
     expect(shaped.request.systemPrompt).not.toContain('Does triage.');
     expect(shaped.request.message).toContain('a WhatsApp group your owner allowed');
     expect(shaped.request.message).not.toContain('Steps for triage.');
+  });
+
+  // What breaks this: a contact reaching the host's shell and files through a
+  // bot that runs there.
+  it('runs a contact’s turn of a host bot in the API, never on the host', async () => {
+    const { resolver, hostConversations } = setup(async () => [], {
+      runtime: 'host',
+      channelChat: { chatId: '120363000000000001@g.us' },
+    });
+    const { turn } = whatsappContactTurn(
+      {
+        organizationId: 'org-1',
+        botId: 'bot-1',
+        requestedByUserId: 'owner-1',
+        provider: 'glm',
+        model: 'model-1',
+        effort: null,
+      },
+      {
+        conversationId: '0b3e2a1c-5555-4c5d-8e6f-70819203b4c5',
+        whatsappAccountId: '0b3e2a1c-6666-4c5d-8e6f-70819203b4c5',
+        messageRowId: '0b3e2a1c-7777-4c5d-8e6f-70819203b4c5',
+        chatKind: 'group',
+        chatName: 'Family',
+        senderName: 'Marta',
+        sender: '+34600111333',
+        text: 'hi',
+      },
+    );
+    const shaped = await resolver.resolve(turn, new Date('2026-10-15T09:00:00Z'));
+    if (!shaped) throw new Error('the contact’s turn did not run');
+    expect(shaped.request.host).toBeUndefined();
+    expect(hostConversations.find).not.toHaveBeenCalled();
   });
 
   // What breaks this: a group whose bot is meant to answer by voice never

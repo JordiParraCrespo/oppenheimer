@@ -30,6 +30,7 @@ import type { HostPresencePort } from '../../hosts/application/host-presence.por
 import type { HostRemoteControlPort } from '../../hosts/application/host-remote-control.port';
 import { HostErrors } from '../../hosts/domain/hosts.errors';
 import { InProcessLinkReplies } from '../../links/infrastructure/in-process-link-replies.adapter';
+import { InProcessLinkStreams } from '../../links/infrastructure/in-process-link-streams.adapter';
 import { InProcessLinkRegistry } from '../../links/infrastructure/link-registry.adapter';
 import type { WorkspaceLookupPort } from '../../organizations/application/workspace-lookup.port';
 import type {
@@ -54,6 +55,8 @@ import {
   LINK_PING_INTERVAL_MS,
   RunnerLinkGateway,
 } from '../infrastructure/runner-link.gateway';
+import type { TelegramLinkProcessor } from '../infrastructure/telegram-link.processor';
+import type { WhatsappLinkProcessor } from '../infrastructure/whatsapp-link.processor';
 import { type Held, held, readByServer, settled } from './relay-sockets.spec-support';
 
 /** The owner's remote control switch, sent at each hello; nothing here reads what it sends. */
@@ -232,6 +235,9 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
     credentials,
     config,
     replies,
+    {} as WhatsappLinkProcessor,
+    {} as TelegramLinkProcessor,
+    new InProcessLinkStreams(),
   );
   const browsers = new BrowserAttachGateway(
     cache,
@@ -663,6 +669,9 @@ describe('runner link', () => {
         {} as CredentialsProcessor,
         { get: () => FINGERPRINT } as unknown as ConfigService,
         new InProcessLinkReplies(),
+        {} as WhatsappLinkProcessor,
+        {} as TelegramLinkProcessor,
+        new InProcessLinkStreams(),
       );
       const socket = new FakeSocket();
       await (

@@ -1,0 +1,172 @@
+import 'reflect-metadata';
+import type { HostTurnChunk, HostTurnStart } from '@oppenheimer/backend-agents';
+import {
+  BOT_TURN_MESSAGE_MAX_CHARS,
+  botTurnSchema,
+  botTurnStopSchema,
+  type RunnerCapability,
+} from '@oppenheimer/shared/protocol';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { LinkRegistryPort, RunnerLink } from '../application/link-registry.port';
+import { InProcessLinkStreams } from '../infrastructure/in-process-link-streams.adapter';
+import {
+  BOT_HOST_TURN_LINK_CHECK_MS,
+  botTurnMessage,
+  RelayBotTurnAdapter,
+} from '../infrastructure/relay-bot-turn.adapter';
+
+/**
+ * A bot's turn over the link: a `bot.turn` the protocol accepts, then the
+ * lines of the output frames that name it, in order, and its end; a refusal
+ * as an error; Stop as `bot.turn.stop`; a link that drops as an error rather
+ * than a turn that waits for ever. The runner's side is
+ * `internal/host/adapters/linkhandler/bot_turn_test.go`.
+ */
+
+const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
+const START: HostTurnStart = {
+  hostId: HOST,
+  home: 'bot-1',
+  message: 'hello',
+  systemPrompt: 'You are Ops.',
+  model: 'model-under-test',
+  credential: { apiKey: 'sk-test', bearer: false },
+};
+
+function harness(capabilities: RunnerCapability[] = ['bot.turn'], present = true) {
+  const link = {
+    hostId: HOST,
+    capabilities,
+    send: vi.fn().mockReturnValue(true),
+  } as unknown as RunnerLink;
+  let current: RunnerLink | undefined = present ? link : undefined;
+  const links: LinkRegistryPort = {
+    register: vi.fn(),
+    unregister: vi.fn(),
+    nextEpoch: vi.fn(),
+    find: vi.fn(() => current),
+  };
+  const streams = new InProcessLinkStreams();
+  return {
+    link,
+    streams,
+    adapter: new RelayBotTurnAdapter(links, streams),
+    dropLink: () => {
+      current = undefined;
+    },
+  };
+}
+
+function sentTurn(link: RunnerLink) {
+  return botTurnSchema.strict().parse(vi.mocked(link.send).mock.calls[0]?.[0]);
+}
+
+async function collect(chunks: AsyncIterable<HostTurnChunk>): Promise<HostTurnChunk[]> {
+  const all: HostTurnChunk[] = [];
+  for await (const chunk of chunks) all.push(chunk);
+  return all;
+}
+
+describe('RelayBotTurnAdapter', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('sends a bot.turn and yields the lines of its output, in order, then its end', async () => {
+    const { adapter, link, streams } = harness();
+    const run = collect(adapter.start(START, new AbortController().signal));
+    await vi.waitFor(() => expect(link.send).toHaveBeenCalled());
+    const { commandId } = sentTurn(link);
+    streams.deliver(HOST, { type: 'bot.turn.output', commandId, seq: 0, lines: ['a', 'b'] });
+    streams.deliver(HOST, { type: 'bot.turn.output', commandId, seq: 1, lines: ['c'] });
+    streams.deliver(HOST, {
+      type: 'bot.turn.ended',
+      commandId,
+      exitCode: 0,
+      stopped: false,
+      timedOut: false,
+      outputs: 2,
+      stderr: '',
+      durationMs: 40,
+    });
+    await expect(run).resolves.toEqual([
+      { type: 'line', line: 'a' },
+      { type: 'line', line: 'b' },
+      { type: 'line', line: 'c' },
+      { type: 'ended', exitCode: 0, stopped: false, timedOut: false, stderr: '' },
+    ]);
+  });
+
+  it('throws the host’s refusal in its own words', async () => {
+    const { adapter, link, streams } = harness();
+    const run = collect(adapter.start(START, new AbortController().signal));
+    await vi.waitFor(() => expect(link.send).toHaveBeenCalled());
+    streams.deliver(HOST, {
+      type: 'command.failed',
+      commandId: sentTurn(link).commandId,
+      code: 'BOTTURN_001',
+      detail: 'This host runs commands only in full mode.',
+    });
+    await expect(run).rejects.toThrow('This host runs commands only in full mode.');
+  });
+
+  it('refuses an offline host and a runner without bot.turn, sending nothing', async () => {
+    const offline = harness(['bot.turn'], false);
+    await expect(
+      collect(offline.adapter.start(START, new AbortController().signal)),
+    ).rejects.toThrow('offline');
+    const old = harness(['host.exec']);
+    await expect(collect(old.adapter.start(START, new AbortController().signal))).rejects.toThrow(
+      'update it',
+    );
+    expect(old.link.send).not.toHaveBeenCalled();
+  });
+
+  it('sends bot.turn.stop for the turn on Stop, and still yields the end the host sends', async () => {
+    const { adapter, link, streams } = harness();
+    const stop = new AbortController();
+    const run = collect(adapter.start(START, stop.signal));
+    await vi.waitFor(() => expect(link.send).toHaveBeenCalled());
+    const { commandId } = sentTurn(link);
+    stop.abort();
+    expect(botTurnStopSchema.strict().parse(vi.mocked(link.send).mock.calls[1]?.[0])).toEqual({
+      type: 'bot.turn.stop',
+      commandId,
+    });
+    streams.deliver(HOST, {
+      type: 'bot.turn.ended',
+      commandId,
+      exitCode: null,
+      stopped: true,
+      timedOut: false,
+      outputs: 0,
+      stderr: '',
+      durationMs: 5,
+    });
+    await expect(run).resolves.toEqual([
+      { type: 'ended', exitCode: null, stopped: true, timedOut: false, stderr: '' },
+    ]);
+  });
+
+  it('gives up on a turn whose link dropped instead of waiting for ever', async () => {
+    vi.useFakeTimers();
+    const { adapter, link, dropLink } = harness();
+    const run = collect(adapter.start(START, new AbortController().signal));
+    const failed = expect(run).rejects.toThrow('dropped');
+    await vi.waitFor(() => expect(link.send).toHaveBeenCalled());
+    dropLink();
+    await vi.advanceTimersByTimeAsync(BOT_HOST_TURN_LINK_CHECK_MS + 1);
+    await failed;
+  });
+
+  it('keeps the end of a message past the protocol’s ceiling, where the person’s words are, unsplit', () => {
+    const tail = 'what I asked';
+    const message = `${'🙂'.repeat(BOT_TURN_MESSAGE_MAX_CHARS)}${tail}`;
+    const sent = botTurnMessage({ ...START, message });
+    expect(sent.message.length).toBeLessThanOrEqual(BOT_TURN_MESSAGE_MAX_CHARS);
+    expect(sent.message.endsWith(tail)).toBe(true);
+    // No lone low surrogate at the start.
+    expect(sent.message.codePointAt(0)).toBe('🙂'.codePointAt(0));
+    expect(() => botTurnSchema.strict().parse(sent)).not.toThrow();
+  });
+});

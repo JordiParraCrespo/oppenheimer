@@ -25,6 +25,7 @@ import type { HostRepositoryPort } from '../../hosts/database/host.repository.po
 import { HostEntity } from '../../hosts/domain/host.entity';
 import { keyFingerprint } from '../../hosts/infrastructure/host-assertion.util';
 import { InProcessLinkReplies } from '../../links/infrastructure/in-process-link-replies.adapter';
+import { InProcessLinkStreams } from '../../links/infrastructure/in-process-link-streams.adapter';
 import { InProcessLinkRegistry } from '../../links/infrastructure/link-registry.adapter';
 import { RelayHostBrowserAdapter } from '../../links/infrastructure/relay-host-browser.adapter';
 import { RelayHostComputerAdapter } from '../../links/infrastructure/relay-host-computer.adapter';
@@ -45,6 +46,8 @@ import { DesktopAttachGateway } from '../infrastructure/desktop-attach.gateway';
 import { RelayEventsProcessor } from '../infrastructure/relay-events.processor';
 import { RelayUpgradeGateway } from '../infrastructure/relay-upgrade.gateway';
 import { RunnerLinkGateway } from '../infrastructure/runner-link.gateway';
+import type { TelegramLinkProcessor } from '../infrastructure/telegram-link.processor';
+import type { WhatsappLinkProcessor } from '../infrastructure/whatsapp-link.processor';
 
 /** The owner's remote control switch, sent at each hello; nothing here reads what it sends. */
 const remoteControl: HostRemoteControlPort = {
@@ -226,6 +229,9 @@ async function boot(): Promise<World> {
     ),
     config,
     replies,
+    {} as WhatsappLinkProcessor,
+    {} as TelegramLinkProcessor,
+    new InProcessLinkStreams(),
   );
   const browsers = new BrowserAttachGateway(
     cache,

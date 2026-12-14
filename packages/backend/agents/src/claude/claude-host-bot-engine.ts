@@ -64,6 +64,10 @@ export class ClaudeHostBotEngine extends BotEngine {
       yield failed('This turn names no host to run on.');
       return;
     }
+    if (!host.hostId) {
+      yield failed('This bot runs on its home host and has none: choose one in its settings.');
+      return;
+    }
     if (request.provider !== 'anthropic' && request.provider !== 'glm') {
       yield failed(
         `A ${request.provider} bot cannot run on its host yet: only Anthropic and GLM bots can.`,
@@ -74,7 +78,7 @@ export class ClaudeHostBotEngine extends BotEngine {
     let remembered = host.conversation;
     try {
       for await (const chunk of this.transport.start(
-        hostTurnStart(request, host),
+        hostTurnStart(request, { ...host, hostId: host.hostId }),
         request.signal,
       )) {
         if (chunk.type === 'ended') {
@@ -104,7 +108,10 @@ export class ClaudeHostBotEngine extends BotEngine {
 }
 
 /** The run a host is asked for, from the turn. */
-export function hostTurnStart(request: BotTurnRequest, host: BotHostTurn): HostTurnStart {
+export function hostTurnStart(
+  request: BotTurnRequest,
+  host: BotHostTurn & { hostId: string },
+): HostTurnStart {
   const parts = claudeMessageParts(
     host.conversation ? { ...request, history: [] } : request,
   ).filter((part) => part.type === 'text');

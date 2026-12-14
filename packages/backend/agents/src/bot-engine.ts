@@ -167,7 +167,8 @@ export interface BotTurnRequest {
 
 /** Where and in which conversation a turn on the bot's home host runs. */
 export interface BotHostTurn {
-  hostId: string;
+  /** Null when the bot runs on its host but has none: the turn fails saying so. */
+  hostId: string | null;
   /** The bot's own folder's name on the host. */
   home: string;
   /** The Claude Code conversation the chat continues; absent on its first turn there. */
