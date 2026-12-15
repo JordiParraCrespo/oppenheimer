@@ -47,7 +47,7 @@ const conversationIdSchema = z.uuid();
  * given, is put in the run's environment and never written to disk; without
  * one the run uses the host's own Claude Code sign-in.
  *
- * A turn that names `bot` runs in the bot's home (bot-homes.md §2, §3): the
+ * A turn that names `bot` runs in the bot's home: the
  * runner lays the home out, writes `manual` as `AGENTS.md` (with `CLAUDE.md`
  * linked to it) and `userFile` as `USER.md` before the run, puts them back
  * after it, writes each `seed` document only where the home has none yet, and

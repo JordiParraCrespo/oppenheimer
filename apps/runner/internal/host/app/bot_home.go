@@ -12,7 +12,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 )
 
-// prepareHome lays out a bot's home before its turn (bot-homes.md §2, §3):
+// prepareHome lays out a bot’s home before its turn:
 // its folders, the files the runner writes, the documents a new home starts
 // with, the skill links, and its git. It is safe to run on every turn: the
 // home's own entries are never touched once they exist.

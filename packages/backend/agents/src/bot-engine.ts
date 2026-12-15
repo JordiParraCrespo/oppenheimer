@@ -187,7 +187,7 @@ export interface BotHostTurn {
   files?: BotHomeTurnFiles;
 }
 
-/** What a turn brings for the bot's home on its host (bot-homes.md §3). */
+/** What a turn brings for the bot's home on its host: the files the runner writes there. */
 export interface BotHomeTurnFiles {
   bot: { id: string; name: string; workspaceId: string };
   /** `AGENTS.md`, rendered for this turn. */

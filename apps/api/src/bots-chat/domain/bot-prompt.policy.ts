@@ -456,7 +456,7 @@ export function botTurnPrompt(opening: HistoryMessage | null): string {
   return event ? eventPrompt(event, opening.content) : approvalPrompt(opening.content);
 }
 
-/** The most a home's `USER.md` holds (bot-homes.md §3.2, OpenClaw's figure). */
+/** The most a home's `USER.md` holds (OpenClaw’s figure). */
 export const BOT_USER_FILE_MAX_CHARS = 4_000;
 
 /**

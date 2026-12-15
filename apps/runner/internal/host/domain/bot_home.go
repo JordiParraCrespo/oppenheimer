@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// A bot's home (bot-homes.md §2, §3): the folder its turns run in, laid out
+// A bot’s home: the folder its turns run in, laid out
 // the same for every bot, under git whose directory is the runner's.
 
 // BotHomeWriter is who writes an entry of a home.
@@ -22,7 +22,7 @@ const (
 	HomeOwns
 )
 
-// BotHomeEntry is one row of the table of who writes what (§3.1).
+// BotHomeEntry is one row of the table of who writes what (BotHomeEntries).
 type BotHomeEntry struct {
 	// Path is relative to the home; a trailing slash names a folder.
 	Path   string
