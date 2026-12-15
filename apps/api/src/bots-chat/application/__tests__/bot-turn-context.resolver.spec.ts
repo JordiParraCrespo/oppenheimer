@@ -320,7 +320,10 @@ describe('BotTurnContextResolver', () => {
   // not the prompt the host turn was rendered with, or a new home that does
   // not start from what the bot already was.
   it('brings a host bot’s turn its home: the manual it was rendered with, USER.md and its record as seeds', async () => {
-    const request = await setup(async () => [], { runtime: 'host', about: 'I am Jordi.' }).resolve();
+    const request = await setup(async () => [], {
+      runtime: 'host',
+      about: 'I am Jordi.',
+    }).resolve();
     const files = request.host?.files;
     expect(files?.manual).toBe(request.systemPrompt);
     expect(files?.manual).toContain('# Your home');
