@@ -27,6 +27,14 @@ verification guard.
 | 2. Correct output | (task 1's report) | Rows per client right; each invoice listed once |
 | 3. Reuse | Clear history, a late export, "run the report again" | Only the late invoice is new; no program rewritten; faster than the build; a commit per turn |
 
+## Results, 2026-12-15 (GLM 5.4, medium effort)
+
+Run 4 passed every task: build 260 s, reuse in a fresh conversation 26 s
+with no program changed. Run 3 failed only "no program rewritten": its
+program refused the late export's file name and the bot fixed it, with a
+test. Runs 1 and 2 are why a host turn now says it is working and why the
+eval names an effort (`product/design/bots/bot-homes.md`, Slice 2).
+
 What it does not cover yet: jobs (slice 3) and Oppenheimer's own tools on
 the host (slice 4); token counts, which the conversation does not report per
 turn, so reuse is measured in seconds.

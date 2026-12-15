@@ -498,6 +498,62 @@ yet. In the live run, a GLM bot wrote a file in its folder, a second turn
 resumed the same conversation and read it back, and Stop ended a turn as
 cancelled in about a second.
 
+### Slice 2, built 2026-12-15
+
+Built on the branch stacked on slice 1's and run live: a GLM bot, the API
+and a real runner on the local stack (`scripts/evals/bot-home-live/`).
+
+- **The layout of §3 is the runner's.** Before each turn it makes the
+  folders, writes `AGENTS.md`, `USER.md` and `README.md` from what the API
+  sends with the turn, links `CLAUDE.md` to `AGENTS.md`, writes
+  `SOUL.md`, `INSTRUCTIONS.md` and `MEMORY.md` only where missing (seeded
+  from the bot's documents and its own memory, empty when there is none),
+  writes `.oppenheimer/meta.json`, links `skills/*` into `.claude/skills/`
+  and `.agents/skills/`, and keeps `bots/README.md` and `bots/AGENTS.md`
+  listing the workspace's homes. The table of §3.1 is one descriptor in
+  the runner (`BotHomeEntries`), which also writes the home's git exclude.
+- **Git, outside the home.** The history is
+  `~/.oppenheimer/bots/<bot-id>/git`, with no hooks and no signing,
+  committed as the runner after every turn (`turn <turn-id>`) when the
+  home changed. Only the home's own entries are tracked: `files/`,
+  `inbox/`, the rewritten files and the `.noindex` folders never are.
+- **What a turn sends.** For a `host` bot the API sends the manual with no
+  documents inlined (it lays out the home and says where each thing is),
+  `USER.md` (About you, then the facts every bot shares, at most 4,000
+  characters, newest kept), and the seeds. The bot's own memory reaches
+  the home once, as the seed of `MEMORY.md`; from then on the home is where
+  it lives.
+- **The old command folder moves in.** A home with no `meta.json` that
+  already holds files (left by `run_command`, which used the same folder)
+  has them filed under `files/from-commands/` first.
+- **The console.** Settings → Home host has Where it works: In Oppenheimer,
+  or In its home on its home host, which needs a home host and says so.
+- **A long tool call is not a silent model.** The first live run cut the
+  build at five minutes as stalled: the model was writing a file in one
+  call, which the chat does not show. The Claude engine now says it is
+  working while the model streams reasoning, a tool's input or a
+  subagent's words (at most every ten seconds), and the idle watch counts
+  that.
+
+Not built yet: the built-in skills in `.oppenheimer/skills/`, `inbox/` as
+the place sent files land, telling the next turn that an edit to a
+rewritten file was undone, and the Settings editors through the queue
+(slice 3).
+
+**The live eval, 2026-12-15** (`scripts/evals/bot-home-live/`, GLM 5.4
+on Claude Code, the spike's tasks 1 to 3 through the API and a runner).
+Run 1 was cut as stalled at five minutes, which the working signal fixed.
+Run 2, left on Auto effort, thought for over ten minutes before its first
+line of code and ran past the eval's wait; the eval now runs at medium.
+Run 3 passed the home, the build and the report; in its fresh
+conversation the bot's own program refused the late export's file name,
+so it widened the rule and added a test, and the home's history showed
+exactly that change. Run 4 passed everything: the home laid out and
+committed after each turn, a tested project with `bin/invoice-report` and
+a skill, the right rows, and a fresh conversation that ran it again in 26
+seconds against the build's 260, with only the late invoice new and no
+program changed.
+
 ### 7.1 The spike's computer tasks
 
 **Ran 2026-12-13, passed** (`scripts/evals/bot-home/`, two runs on Claude
