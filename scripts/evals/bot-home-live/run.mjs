@@ -6,7 +6,7 @@
  * commits after each turn, and runs Claude Code there. Graded from the
  * files the bot leaves and the home's git, never from what it says.
  *
- *   node scripts/evals/bot-home-live/run.mjs --runner <binary> [--as <user>] [--provider glm]
+ *   node scripts/evals/bot-home-live/run.mjs --runner <binary> [--as <user>] [--provider glm] [--effort medium]
  *
  * Needs the local stack up (`node scripts/stack/stack.mjs up`), a runner
  * built from this branch, `claude` on the host user's PATH, Python and `uv`,
@@ -46,6 +46,7 @@ const runnerBinary = option('runner', undefined);
 const as = option('as', undefined);
 const provider = option('provider', 'glm');
 const apiKey = option('key', 'proxy-injects-the-key');
+const effort = option('effort', 'medium');
 if (!runnerBinary) {
   console.error('usage: run.mjs --runner <binary> [--as <user>] [--provider glm]');
   process.exit(2);
@@ -164,13 +165,13 @@ async function run(name) {
       'Marta runs a small agency and sends invoices in euros. She reads the report on Monday mornings.',
   });
   const bot = await call('POST', '/api/v1/bots', { name: 'Ledger', provider, homeHostId: host.id });
-  await call('PATCH', `/api/v1/bots/${bot.id}`, { runtime: 'host' });
+  await call('PATCH', `/api/v1/bots/${bot.id}`, { runtime: 'host', effort });
 
   const turnLog = [];
   async function turn(label, content) {
     const started = Date.now();
     await call('POST', `/api/v1/bots/${bot.id}/messages`, { content, timeZone: 'UTC' });
-    for (let i = 0; i < 600; i++) {
+    for (let i = 0; i < 1200; i++) {
       await sleep(2000);
       const conv = await call('GET', `/api/v1/bots/${bot.id}/conversation`);
       const last = conv.turns?.at(-1);
