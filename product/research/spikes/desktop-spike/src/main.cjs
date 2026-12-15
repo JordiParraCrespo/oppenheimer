@@ -54,9 +54,8 @@ function watch(contents) {
       a.ws.terminate();
     }
   }
-  contents.on('did-start-navigation', (details) => {
-    if (details.isMainFrame && !details.isSameDocument) disconnect();
-  });
+  // A canceled navigation leaves the current document and its terminals alive.
+  contents.on('did-navigate', disconnect);
   contents.on('render-process-gone', disconnect);
   contents.once('destroyed', disconnect);
 }

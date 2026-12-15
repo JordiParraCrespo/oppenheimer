@@ -13,7 +13,9 @@ import { WebSocketServer } from 'ws';
 async function desktop(t) {
   const home = await mkdtemp(join(tmpdir(), 'opp-'));
   await mkdir(join(home, 'run'));
-  const consoleServer = createServer((_, res) => res.end('<title>Console</title>'));
+  const consoleServer = createServer((req, res) => {
+    if (req.url !== '/slow') res.end('<title>Console</title>');
+  });
   const runner = createServer();
   let app;
   t.after(async () => {
@@ -41,7 +43,7 @@ async function desktop(t) {
   });
   const page = await app.firstWindow();
   await page.waitForLoadState();
-  return { app, page, runner };
+  return { app, page, runner, consoleServer };
 }
 
 test('reloading cancels an unfinished terminal connection', { timeout: 10000 }, async (t) => {
@@ -124,4 +126,28 @@ test('losing the renderer releases the terminal without waiting for a reload', a
     BrowserWindow.getAllWindows()[0].webContents.forcefullyCrashRenderer();
   });
   await closed;
+});
+
+test('canceling a navigation keeps the current terminal usable', async (t) => {
+  const { app, page, runner, consoleServer } = await desktop(t);
+  const sockets = new WebSocketServer({ server: runner });
+  t.after(() => sockets.close());
+  const connection = once(sockets, 'connection');
+  const handle = await page.evaluate(() => window.oppenheimerDesktop.attach('local', 0, 80, 24));
+  const [socket] = await connection;
+  const slow = new Promise((resolve) => {
+    consoleServer.on('request', (req) => {
+      if (req.url === '/slow') resolve();
+    });
+  });
+  const navigation = assert.rejects(page.goto(new URL('/slow', page.url()).href), /ERR_ABORTED/);
+  await slow;
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.stop();
+  });
+  await navigation;
+  const message = once(socket, 'message', { signal: AbortSignal.timeout(2500) });
+  await page.evaluate((id) => window.oppenheimerDesktop.write(id, 'still here'), handle);
+  const [data] = await message;
+  assert.equal(data.toString(), 'still here');
 });
