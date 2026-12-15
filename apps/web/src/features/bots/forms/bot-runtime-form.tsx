@@ -1,0 +1,104 @@
+import { RadioGroup, RadioGroupItem, SettingsForm } from '@oppenheimer/design-system-web';
+import {
+  ErrorAlert,
+  type ResolvedErrorMessage,
+  SettingsFormSaveRow,
+  useZodResolver,
+} from '@oppenheimer/frontend-web';
+import { BOT_RUNTIMES, type BotRuntime } from '@oppenheimer/shared/schemas/bot';
+import { Controller, useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+import { z } from 'zod';
+
+const botRuntimeSchema = z.object({ runtime: z.enum(BOT_RUNTIMES) });
+
+export type BotRuntimeValues = z.input<typeof botRuntimeSchema>;
+
+/**
+ * Where the owner's turns run: in Oppenheimer, or as Claude Code in the
+ * bot's home on its home host. The second needs a home host; without one it
+ * stays visible but cannot be picked, and says why. A saved `host` with the
+ * home host since cleared is shown as saved: its turns run in Oppenheimer
+ * until a host is picked again, which is what the API does.
+ */
+export function BotRuntimeForm({
+  values,
+  hasHomeHost,
+  pending,
+  saved,
+  error,
+  onSubmit,
+  onDiscard,
+}: {
+  values: BotRuntimeValues;
+  hasHomeHost: boolean;
+  pending: boolean;
+  saved: boolean;
+  error?: ResolvedErrorMessage;
+  onSubmit: (values: { runtime: BotRuntime }) => void;
+  onDiscard: () => void;
+}) {
+  const { t } = useTranslation();
+  const { control, handleSubmit, reset } = useForm<BotRuntimeValues>({
+    resolver: useZodResolver(botRuntimeSchema),
+    values,
+  });
+
+  return (
+    <SettingsForm
+      noValidate
+      onSubmit={handleSubmit((form) => onSubmit(botRuntimeSchema.parse(form)))}
+    >
+      <div className="p-1.5">
+        <Controller
+          control={control}
+          name="runtime"
+          render={({ field }) => (
+            <RadioGroup
+              value={field.value}
+              onValueChange={(value) => field.onChange(value)}
+              disabled={pending}
+              aria-label={t('bots.settings.runtime.title')}
+            >
+              <RadioGroupItem
+                value="oppenheimer"
+                label={t('bots.settings.runtime.oppenheimer')}
+                description={t('bots.settings.runtime.oppenheimerHint')}
+              />
+              <RadioGroupItem
+                value="host"
+                disabled={!hasHomeHost}
+                label={t('bots.settings.runtime.host')}
+                description={
+                  hasHomeHost
+                    ? t('bots.settings.runtime.hostHint')
+                    : t('bots.settings.runtime.needsHost')
+                }
+              />
+            </RadioGroup>
+          )}
+        />
+      </div>
+      {error ? (
+        <div className="border-t border-border-subtle px-5 py-3">
+          <ErrorAlert message={error.message} correlationId={error.correlationId} />
+        </div>
+      ) : null}
+      <SettingsFormSaveRow
+        control={control}
+        pending={pending}
+        saved={saved}
+        labels={{
+          discard: t('bots.settings.runtime.discard'),
+          save: t('bots.settings.runtime.save'),
+          saving: t('bots.settings.runtime.saving'),
+          saved: t('bots.settings.runtime.saved'),
+        }}
+        onDiscard={() => {
+          reset(values);
+          onDiscard();
+        }}
+      />
+    </SettingsForm>
+  );
+}

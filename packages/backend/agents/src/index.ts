@@ -11,6 +11,7 @@ export {
   type BotEngineTool,
   type BotEngineToolCall,
   type BotEngineToolResult,
+  type BotHomeTurnFiles,
   type BotHostTurn,
   type BotPlanLimits,
   type BotPlanWindow,

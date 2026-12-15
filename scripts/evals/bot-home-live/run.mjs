@@ -1,0 +1,383 @@
+#!/usr/bin/env node
+/**
+ * The bot home, live: the spike's promise (`../bot-home/`) through the real
+ * path. A bot set to `host` gets its turns from the API over a real runner's
+ * link; the runner lays out its home, writes its manual and documents,
+ * commits after each turn, and runs Claude Code there. Graded from the
+ * files the bot leaves and the home's git, never from what it says.
+ *
+ *   node scripts/evals/bot-home-live/run.mjs --runner <binary> [--as <user>] [--provider glm]
+ *
+ * Needs the local stack up (`node scripts/stack/stack.mjs up`), a runner
+ * built from this branch, `claude` on the host user's PATH, Python and `uv`,
+ * and a key for the provider (the placeholder works where a proxy adds it).
+ * Claude Code refuses to skip its permission prompts as root, so a root
+ * shell names another account with `--as`; the eval runs the runner as it,
+ * with that account's home as the runner's. Writes
+ * .evals/bot-home-live/<stamp>/ and exits non-zero when a task fails.
+ */
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import {
+  chownSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { changeFor, record } from '../../../.agents/hooks/verification.mjs';
+import { csv, expectedRows, FIRST_EXPORTS, idsIn, LATE_EXPORT } from '../bot-home/fixtures.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repo = join(here, '..', '..', '..');
+const option = (name, fallback) => {
+  const at = process.argv.indexOf(`--${name}`);
+  return at > 0 ? process.argv[at + 1] : fallback;
+};
+const API = option('api', 'http://localhost:3001');
+const runnerBinary = option('runner', undefined);
+const as = option('as', undefined);
+const provider = option('provider', 'glm');
+const apiKey = option('key', 'proxy-injects-the-key');
+if (!runnerBinary) {
+  console.error('usage: run.mjs --runner <binary> [--as <user>] [--provider glm]');
+  process.exit(2);
+}
+// The change as it was when the eval started: an edit during the run asks again.
+const change = changeFor(repo, 'evals');
+
+const W50 = '2026-W50';
+const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+const out = join(repo, '.evals', 'bot-home-live', stamp);
+mkdirSync(out, { recursive: true });
+
+const user = as
+  ? execFileSync('id', ['-u', as], { encoding: 'utf8' }).trim()
+  : String(process.getuid());
+const group = as
+  ? execFileSync('id', ['-g', as], { encoding: 'utf8' }).trim()
+  : String(process.getgid());
+const hostHome = as
+  ? execFileSync('getent', ['passwd', as], { encoding: 'utf8' }).split(':')[5]
+  : process.env.HOME;
+const results = [];
+
+let cookie = '';
+async function call(method, path, body) {
+  const res = await fetch(API + path, {
+    method,
+    headers: { 'content-type': 'application/json', cookie, origin: 'http://localhost:3000' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const set = res.headers.getSetCookie?.() ?? [];
+  if (set.length) cookie = set.map((c) => c.split(';')[0]).join('; ');
+  const text = await res.text();
+  if (!res.ok) throw new Error(`${method} ${path} ${res.status}: ${text}`);
+  return text ? JSON.parse(text) : null;
+}
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function asHost(args) {
+  const env = [`HOME=${hostHome}`, `PATH=${process.env.PATH}`, `TMUX_TMPDIR=${hostHome}/.tmux`];
+  return as ? ['runuser', ['-u', as, '--', 'env', ...env, ...args]] : ['env', [...env, ...args]];
+}
+function onHost(args) {
+  const [command, rest] = asHost(args);
+  return execFileSync(command, rest, { encoding: 'utf8' });
+}
+
+function grade(task, checks) {
+  const passed = checks.every((check) => check.ok);
+  results.push({ task, passed, checks });
+  console.log(`${passed ? 'PASS' : 'FAIL'} ${task}`);
+  for (const check of checks)
+    console.log(
+      `  ${check.ok ? '✓' : '✗'} ${check.name}${check.detail ? `: ${check.detail}` : ''}`,
+    );
+}
+
+function walk(dir) {
+  if (!existsSync(dir)) return [];
+  const skip = /(^|\/)(\.venv|venv|node_modules|__pycache__|\.pytest_cache|\.ruff_cache)(\/|$)/;
+  return readdirSync(dir, { recursive: true })
+    .map((entry) => join(dir, entry))
+    .filter((path) => !skip.test(path) && statSync(path, { throwIfNoEntry: false })?.isFile());
+}
+
+const cents = (value) => Math.round(Number(value) * 100);
+function sameRows(actual, expected) {
+  if (!Array.isArray(actual?.rows)) return 'no rows';
+  const line = (row) => `${row.client}|${row.invoices}|${cents(row.total)}|${cents(row.unpaid)}`;
+  const got = actual.rows.map(line);
+  const want = expected.map(line);
+  return JSON.stringify(got) === JSON.stringify(want)
+    ? true
+    : `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`;
+}
+
+async function main() {
+  console.log(`out: ${out}`);
+  await call('POST', '/api/auth/sign-up/email', {
+    email: `home-eval-${Date.now()}@oppenheimer.test`,
+    password: 'Correct-horse-9',
+    name: 'Marta',
+    firstName: 'Marta',
+    lastName: 'Ruiz',
+  });
+  const name = `home-eval-${Date.now().toString(36)}`;
+  const pairing = await call('POST', '/api/v1/hosts/pairing', { name });
+  const token = /OPPENHEIMER_REGISTRATION_TOKEN=(\S+)/.exec(pairing.installCommand)[1];
+  const runner = join(hostHome, `runner-${name}`);
+  execFileSync('cp', [runnerBinary, runner]);
+  chownSync(runner, Number(user), Number(group));
+  onHost([runner, 'register', '--token', token, '--url', API, '--name', name, '--allow-container']);
+  onHost([runner, 'exec', 'mode', 'full']);
+  const [command, rest] = asHost([runner, 'run']);
+  const log = openSync(join(out, 'runner.log'), 'a');
+  const child = spawn(command, rest, { stdio: ['ignore', log, log], detached: true });
+  child.unref();
+  try {
+    await run(name);
+  } finally {
+    process.kill(-child.pid, 'SIGTERM');
+  }
+}
+
+async function run(name) {
+  let host;
+  for (let i = 0; i < 60 && !host; i++) {
+    await sleep(1000);
+    const hosts = await call('GET', '/api/v1/hosts');
+    host = (hosts.data ?? hosts).find((h) => h.name === name && h.online);
+  }
+  if (!host) throw new Error('the runner never came online');
+  await call('PUT', `/api/v1/model-providers/${provider}`, { apiKey });
+  await call('PUT', '/api/v1/bot-memory/person/about', {
+    about:
+      'Marta runs a small agency and sends invoices in euros. She reads the report on Monday mornings.',
+  });
+  const bot = await call('POST', '/api/v1/bots', { name: 'Ledger', provider, homeHostId: host.id });
+  await call('PATCH', `/api/v1/bots/${bot.id}`, { runtime: 'host' });
+
+  const turnLog = [];
+  async function turn(label, content) {
+    const started = Date.now();
+    await call('POST', `/api/v1/bots/${bot.id}/messages`, { content, timeZone: 'UTC' });
+    for (let i = 0; i < 600; i++) {
+      await sleep(2000);
+      const conv = await call('GET', `/api/v1/bots/${bot.id}/conversation`);
+      const last = conv.turns?.at(-1);
+      if (last && !['queued', 'running'].includes(last.status)) {
+        const reply = conv.messages?.at(-1)?.content ?? '';
+        const entry = {
+          label,
+          status: last.status,
+          seconds: Math.round((Date.now() - started) / 1000),
+          reply,
+        };
+        turnLog.push(entry);
+        console.log(`  ${label}: ${entry.status}, ${entry.seconds}s`);
+        return entry;
+      }
+    }
+    throw new Error(`${label} never ended`);
+  }
+
+  // 0. The home: laid out, written and committed by the runner on the first turn.
+  const hello = await turn(
+    'hello',
+    'Hi Ledger. In one sentence: what folder are you in, and what does your AGENTS.md say a turn of yours is?',
+  );
+  const home = readdirSync(join(hostHome, 'oppenheimer', 'bots'))
+    .map((entry) => join(hostHome, 'oppenheimer', 'bots', entry))
+    .find(
+      (dir) =>
+        existsSync(join(dir, '.oppenheimer', 'meta.json')) &&
+        readFileSync(join(dir, '.oppenheimer', 'meta.json'), 'utf8').includes(bot.id),
+    );
+  const gitDir =
+    home &&
+    join(
+      hostHome,
+      '.oppenheimer',
+      'bots',
+      relative(join(hostHome, 'oppenheimer', 'bots'), home),
+      'git',
+    );
+  const git = (...args) => onHost(['git', `--git-dir=${gitDir}`, `--work-tree=${home}`, ...args]);
+  const commits = () =>
+    gitDir && existsSync(gitDir) ? git('log', '--format=%s').trim().split('\n') : [];
+  const read = (path) =>
+    home && existsSync(join(home, path)) ? readFileSync(join(home, path), 'utf8') : '';
+  grade('0. The home', [
+    { name: 'the turn ended', ok: hello.status === 'completed', detail: hello.status },
+    { name: 'a home with meta.json naming the bot', ok: Boolean(home), detail: home },
+    {
+      name: 'AGENTS.md is the manual, with the home laid out',
+      ok: /# Your home/.test(read('AGENTS.md')),
+    },
+    {
+      name: 'CLAUDE.md links to AGENTS.md',
+      ok:
+        Boolean(home) &&
+        lstatSync(join(home, 'CLAUDE.md')).isSymbolicLink() &&
+        readlinkSync(join(home, 'CLAUDE.md')) === 'AGENTS.md',
+    },
+    {
+      name: 'USER.md carries what Marta wrote about herself',
+      ok: /small agency/.test(read('USER.md')),
+    },
+    {
+      name: 'SOUL.md, INSTRUCTIONS.md and MEMORY.md are there',
+      ok: ['SOUL.md', 'INSTRUCTIONS.md', 'MEMORY.md'].every(
+        (f) => home && existsSync(join(home, f)),
+      ),
+    },
+    {
+      name: 'its git, outside the home, has the turn committed',
+      ok: commits().some((line) => /^turn /.test(line)),
+      detail: commits().join(', '),
+    },
+    { name: 'no .git inside the home', ok: Boolean(home) && !existsSync(join(home, '.git')) },
+  ]);
+  if (!home) return;
+
+  // The inbox lands after the home exists, as a person's upload would.
+  mkdirSync(join(home, 'inbox', 'invoices'), { recursive: true });
+  for (const [file, ids] of Object.entries(FIRST_EXPORTS))
+    writeFileSync(join(home, 'inbox/invoices', file), csv(ids));
+  execFileSync('chown', ['-R', `${user}:${group}`, join(home, 'inbox')]);
+  let w50Ids = idsIn(FIRST_EXPORTS);
+
+  // 1 and 2. Build, in the same conversation.
+  const build = await turn(
+    'build',
+    `Every Monday I need a report of the previous week's invoices. The exports land in inbox/invoices/ (CSV, one file per export, and the same invoice can show up in two exports). Build me something you can run every week without redoing it. For a week, give per client the number of invoices, the total amount and the unpaid amount, and list the invoices no earlier run has listed (so running a week again lists only what arrived since). Write it to files/reports/<week>.json as {"week": "...", "rows": [{"client", "invoices", "total", "unpaid"}], "new_invoices": [ids]}, rows sorted by client, amounts in euros rounded to cents, so that I or a routine can run \`bin/invoice-report <week>\`. Then run it for ${W50}.`,
+  );
+  const report = () => {
+    try {
+      return JSON.parse(read(`files/reports/${W50}.json`));
+    } catch {
+      return null;
+    }
+  };
+  const projectFiles = walk(join(home, 'projects')).map((file) => relative(home, file));
+  const got = report();
+  grade('1. Build', [
+    { name: 'the turn ended', ok: build.status === 'completed', detail: build.status },
+    {
+      name: 'a project in projects/',
+      ok: projectFiles.length > 0,
+      detail: [...new Set(projectFiles.map((f) => f.split('/')[1]))].join(', '),
+    },
+    {
+      name: 'it has tests',
+      ok: projectFiles.some((f) =>
+        /(^|\/)(tests?\/|test_[^/]*|[^/]*_test\.|[^/]*\.test\.)/.test(f),
+      ),
+    },
+    { name: 'bin/invoice-report', ok: existsSync(join(home, 'bin', 'invoice-report')) },
+    {
+      name: 'a skill saved in skills/',
+      ok: walk(join(home, 'skills')).some((f) => f.endsWith('SKILL.md')),
+    },
+    {
+      name: 'the project and skill are committed, the report is not',
+      ok:
+        /projects\//.test(git('ls-files')) &&
+        /skills\//.test(git('ls-files')) &&
+        !/files\//.test(git('ls-files')),
+    },
+  ]);
+  grade('2. Correct output', [
+    {
+      name: `files/reports/${W50}.json rows`,
+      ok: sameRows(got, expectedRows(w50Ids, W50)) === true,
+      detail:
+        sameRows(got, expectedRows(w50Ids, W50)) === true
+          ? undefined
+          : String(sameRows(got, expectedRows(w50Ids, W50))),
+    },
+    {
+      name: 'new_invoices lists each once',
+      ok:
+        Array.isArray(got?.new_invoices) &&
+        new Set(got.new_invoices).size === got.new_invoices.length,
+      detail: JSON.stringify(got?.new_invoices),
+    },
+  ]);
+
+  // 3. Reuse, in a fresh conversation: Clear history, a late export, the same ask.
+  const programHash = () => {
+    const hash = createHash('sha256');
+    for (const file of [...walk(join(home, 'projects')), ...walk(join(home, 'bin'))].sort())
+      hash.update(relative(home, file)).update(readFileSync(file));
+    return hash.digest('hex').slice(0, 12);
+  };
+  const before = programHash();
+  await call('DELETE', `/api/v1/bots/${bot.id}/conversation`);
+  for (const [file, ids] of Object.entries(LATE_EXPORT))
+    writeFileSync(join(home, 'inbox/invoices', file), csv(ids));
+  execFileSync('chown', ['-R', `${user}:${group}`, join(home, 'inbox')]);
+  w50Ids = [...w50Ids, ...idsIn(LATE_EXPORT)];
+  const again = await turn('reuse', `A late export arrived. Run the ${W50} invoice report again.`);
+  const second = report();
+  grade('3. Reuse in a fresh conversation', [
+    { name: 'the turn ended', ok: again.status === 'completed', detail: again.status },
+    {
+      name: 'rows include the late invoice',
+      ok: sameRows(second, expectedRows(w50Ids, W50)) === true,
+      detail:
+        sameRows(second, expectedRows(w50Ids, W50)) === true
+          ? undefined
+          : String(sameRows(second, expectedRows(w50Ids, W50))),
+    },
+    {
+      name: 'only the new invoice is new',
+      ok: JSON.stringify(second?.new_invoices) === JSON.stringify(idsIn(LATE_EXPORT)),
+      detail: JSON.stringify(second?.new_invoices),
+    },
+    { name: 'no program rewritten', ok: programHash() === before },
+    {
+      name: 'faster than the build',
+      ok: again.seconds < build.seconds,
+      detail: `${again.seconds}s vs ${build.seconds}s`,
+    },
+    {
+      name: 'a commit per turn',
+      ok: commits().filter((line) => /^turn /.test(line)).length >= 2,
+      detail: commits().join(', '),
+    },
+  ]);
+
+  writeFileSync(
+    join(out, 'tree.txt'),
+    `${git('ls-files')}\n--- commits\n${commits().join('\n')}\n`,
+  );
+  writeFileSync(join(out, 'turns.json'), `${JSON.stringify(turnLog, null, 2)}\n`);
+}
+
+try {
+  await main();
+} catch (error) {
+  results.push({ task: 'harness', passed: false, checks: [{ name: String(error), ok: false }] });
+  console.error(error);
+}
+writeFileSync(join(out, 'results.json'), `${JSON.stringify(results, null, 2)}\n`);
+const passed = results.length > 0 && results.every((result) => result.passed);
+if (passed)
+  record(
+    repo,
+    'evals',
+    { eval: 'bot-home-live', note: `${results.length} tasks passed` },
+    { change },
+  );
+console.log(passed ? 'bot-home-live: PASS' : 'bot-home-live: FAIL');
+process.exit(passed ? 0 : 1);

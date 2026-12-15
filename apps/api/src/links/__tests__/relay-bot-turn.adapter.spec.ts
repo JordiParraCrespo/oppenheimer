@@ -223,4 +223,23 @@ describe('RelayBotTurnAdapter', () => {
     await run;
     expect(ended.link.send).toHaveBeenCalledTimes(1);
   });
+
+  it('carries a home’s files on the turn, in the shape the protocol takes', () => {
+    const files = {
+      bot: { id: 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c6', name: 'Ledger', workspaceId: 'org-1' },
+      manual: '# Manual',
+      userFile: 'About you',
+      seed: { soul: 'Soul', memory: '# Memory' },
+      turnId: 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c7',
+    };
+    const sent = botTurnMessage({ ...START, systemPrompt: '', files });
+    expect(botTurnSchema.strict().parse(sent)).toMatchObject({
+      manual: '# Manual',
+      userFile: 'About you',
+      seed: files.seed,
+      bot: files.bot,
+      turnId: files.turnId,
+    });
+    expect(sent).not.toHaveProperty('systemPrompt');
+  });
 });

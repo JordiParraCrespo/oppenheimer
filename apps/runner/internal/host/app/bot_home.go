@@ -1,0 +1,245 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+)
+
+// prepareHome lays out a bot's home before its turn (bot-homes.md §2, §3):
+// its folders, the files the runner writes, the documents a new home starts
+// with, the skill links, and its git. It is safe to run on every turn: the
+// home's own entries are never touched once they exist.
+func (s *Service) prepareHome(ctx context.Context, dir string, files domain.BotHomeFiles) error {
+	if _, err := os.Stat(filepath.Join(dir, ".oppenheimer", "meta.json")); errors.Is(err, fs.ErrNotExist) {
+		if err := fileCommandsLeftovers(dir); err != nil {
+			return err
+		}
+	}
+	for _, folder := range domain.BotHomeFolders() {
+		if err := os.MkdirAll(filepath.Join(dir, folder), 0o700); err != nil {
+			return err
+		}
+	}
+	if err := writeRewritten(dir, files); err != nil {
+		return err
+	}
+	if err := linkManual(dir); err != nil {
+		return err
+	}
+	for name, content := range files.Seeds {
+		if err := writeIfMissing(filepath.Join(dir, name), content); err != nil {
+			return err
+		}
+	}
+	// A document with nothing to seed is still there, empty: the manual
+	// reads an empty INSTRUCTIONS.md as "ask what the job is".
+	for _, name := range domain.BotHomeDocuments {
+		if err := writeIfMissing(filepath.Join(dir, name), ""); err != nil {
+			return err
+		}
+	}
+	if err := writeMeta(dir, files.Bot); err != nil {
+		return err
+	}
+	if err := linkSkills(dir); err != nil {
+		return err
+	}
+	if err := s.writeBotsIndex(dir, files.Bot); err != nil {
+		return err
+	}
+	if s.homeRepo == nil {
+		return nil
+	}
+	return s.homeRepo.Init(ctx, s.homeGitDir(filepath.Base(dir)), dir, domain.BotHomeGitExclude())
+}
+
+// finishHome puts back what the runner owns and commits what the turn
+// changed. A failure here is the runner's, not the turn's: the turn already
+// ran, so it is returned for the log and the turn still ends.
+func (s *Service) finishHome(ctx context.Context, dir string, files domain.BotHomeFiles) error {
+	errs := []error{writeRewritten(dir, files), linkManual(dir), linkSkills(dir)}
+	if s.homeRepo != nil {
+		_, err := s.homeRepo.Commit(ctx, s.homeGitDir(filepath.Base(dir)), dir, domain.BotHomeCommitMessage(files.TurnID))
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
+// fileCommandsLeftovers moves what the bot's commands left in the folder
+// before it was a home into `files/from-commands/`, so a new home starts with
+// only the table's entries at its top.
+func fileCommandsLeftovers(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	named := map[string]bool{}
+	for _, entry := range domain.BotHomeEntries {
+		named[strings.TrimSuffix(entry.Path, "/")] = true
+	}
+	dest := filepath.Join(dir, "files", "from-commands")
+	for _, entry := range entries {
+		if named[entry.Name()] {
+			continue
+		}
+		if err := os.MkdirAll(dest, 0o700); err != nil {
+			return err
+		}
+		if err := os.Rename(filepath.Join(dir, entry.Name()), filepath.Join(dest, entry.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) homeGitDir(home string) string {
+	return filepath.Join(s.botState, home, "git")
+}
+
+func writeRewritten(dir string, files domain.BotHomeFiles) error {
+	for name, content := range files.BotHomeRewritten() {
+		if err := writeFile(filepath.Join(dir, name), content); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// linkManual makes `CLAUDE.md` a link to `AGENTS.md`, so Claude Code reads
+// the same manual, whatever a turn left there.
+func linkManual(dir string) error {
+	path := filepath.Join(dir, "CLAUDE.md")
+	if target, err := os.Readlink(path); err == nil && target == "AGENTS.md" {
+		return nil
+	}
+	if err := os.RemoveAll(path); err != nil {
+		return err
+	}
+	return os.Symlink("AGENTS.md", path)
+}
+
+// linkSkills links each skill in `skills/` into the folder Claude Code reads
+// skills from, and removes links whose skill is gone.
+func linkSkills(dir string) error {
+	links := filepath.Join(dir, ".claude", "skills")
+	if err := os.MkdirAll(links, 0o700); err != nil {
+		return err
+	}
+	existing, err := os.ReadDir(links)
+	if err != nil {
+		return err
+	}
+	for _, entry := range existing {
+		path := filepath.Join(links, entry.Name())
+		if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) || entry.Type()&fs.ModeSymlink == 0 {
+			if err := os.RemoveAll(path); err != nil {
+				return err
+			}
+		}
+	}
+	skills, err := os.ReadDir(filepath.Join(dir, "skills"))
+	if err != nil {
+		return err
+	}
+	for _, skill := range skills {
+		if !skill.IsDir() {
+			continue
+		}
+		path := filepath.Join(links, skill.Name())
+		if _, err := os.Lstat(path); err == nil {
+			continue
+		}
+		if err := os.Symlink(filepath.Join("..", "..", "skills", skill.Name()), path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func writeMeta(dir string, bot domain.BotHomeIdentity) error {
+	path := filepath.Join(dir, ".oppenheimer", "meta.json")
+	if _, err := os.Stat(path); err == nil {
+		return nil
+	}
+	meta, err := domain.BotHomeMeta(bot, time.Now())
+	if err != nil {
+		return err
+	}
+	return writeFile(path, string(meta))
+}
+
+// writeBotsIndex keeps `bots/README.md`, the homes on this host by name, and
+// `bots/AGENTS.md`.
+func (s *Service) writeBotsIndex(dir string, bot domain.BotHomeIdentity) error {
+	bots := filepath.Dir(dir)
+	s.turningMu.Lock()
+	defer s.turningMu.Unlock()
+	if s.homeNames == nil {
+		s.homeNames = map[string]string{}
+	}
+	s.homeNames[filepath.Base(dir)] = bot.Name
+	names := map[string]string{}
+	entries, err := os.ReadDir(bots)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			names[entry.Name()] = entry.Name()
+			if name, ok := s.homeNames[entry.Name()]; ok && name != "" {
+				names[entry.Name()] = name
+			}
+		}
+	}
+	if err := writeFile(filepath.Join(bots, "README.md"), domain.BotsReadme(names)); err != nil {
+		return err
+	}
+	return writeFile(filepath.Join(bots, "AGENTS.md"), domain.BotsAgents)
+}
+
+func writeIfMissing(path, content string) error {
+	if _, err := os.Lstat(path); err == nil {
+		return nil
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return writeFile(path, content)
+}
+
+// writeFile writes atomically, so a turn starting never reads half a file.
+func writeFile(path, content string) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".write-*")
+	if err != nil {
+		return err
+	}
+	if _, err := tmp.WriteString(content); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmp.Name())
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmp.Name())
+		return err
+	}
+	if err := os.Chmod(tmp.Name(), 0o600); err != nil {
+		_ = os.Remove(tmp.Name())
+		return err
+	}
+	if info, err := os.Lstat(path); err == nil && info.IsDir() {
+		if err := os.RemoveAll(path); err != nil {
+			_ = os.Remove(tmp.Name())
+			return err
+		}
+	}
+	return os.Rename(tmp.Name(), path)
+}

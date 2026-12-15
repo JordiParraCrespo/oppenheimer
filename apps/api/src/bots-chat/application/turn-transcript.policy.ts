@@ -159,6 +159,8 @@ export class TurnTranscript {
         return [{ kind: 'retrying', reason: event.reason }];
       case 'compacted':
         return [{ kind: 'insert', message: this.compaction(event) }];
+      case 'working':
+        return [];
       case 'steered':
         this.quiet.steered();
         this.activity = null;

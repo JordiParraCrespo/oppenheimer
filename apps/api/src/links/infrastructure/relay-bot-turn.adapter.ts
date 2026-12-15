@@ -169,6 +169,15 @@ function turnMessage(start: HostTurnStart, commandId: string, message: string): 
       bearer: start.credential.bearer,
     },
     maxSeconds: BOT_HOST_TURN_SECONDS,
+    ...(start.files
+      ? {
+          turnId: start.files.turnId,
+          bot: start.files.bot,
+          manual: start.files.manual,
+          userFile: start.files.userFile,
+          seed: start.files.seed,
+        }
+      : {}),
   };
 }
 

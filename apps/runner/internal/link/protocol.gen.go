@@ -1346,6 +1346,11 @@ type BotTurn struct {
 	Effort       string             `json:"effort,omitempty"`
 	Credential   *BotTurnCredential `json:"credential,omitempty"`
 	MaxSeconds   int                `json:"maxSeconds"`
+	TurnID       string             `json:"turnId,omitempty"`
+	Bot          *BotTurnBot        `json:"bot,omitempty"`
+	Manual       string             `json:"manual,omitempty"`
+	UserFile     string             `json:"userFile,omitempty"`
+	Seed         *BotTurnSeed       `json:"seed,omitempty"`
 }
 
 // BotTurnCredential is BotTurn.Credential.
@@ -1353,6 +1358,20 @@ type BotTurnCredential struct {
 	ApiKey  string `json:"apiKey"`
 	BaseURL string `json:"baseUrl,omitempty"`
 	Bearer  bool   `json:"bearer,omitempty"`
+}
+
+// BotTurnBot is BotTurn.Bot.
+type BotTurnBot struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	WorkspaceID string `json:"workspaceId"`
+}
+
+// BotTurnSeed is BotTurn.Seed.
+type BotTurnSeed struct {
+	Soul         string `json:"soul,omitempty"`
+	Instructions string `json:"instructions,omitempty"`
+	Memory       string `json:"memory,omitempty"`
 }
 
 // BotTurnOutput is the `bot.turn.output` message.

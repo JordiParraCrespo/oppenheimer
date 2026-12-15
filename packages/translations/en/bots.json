@@ -831,6 +831,19 @@
         "loadFailed": "Could not read how this routine's Gmail account is doing."
       }
     },
+    "runtime": {
+      "title": "Where it works",
+      "oppenheimer": "In Oppenheimer",
+      "oppenheimerHint": "Its turns run in Oppenheimer, with Oppenheimer’s tools.",
+      "host": "In its home on its home host",
+      "hostHint": "Its turns run as Claude Code in its own folder there, with that host’s shell and files. Oppenheimer’s tools are not there yet.",
+      "needsHost": "Pick a home host first.",
+      "discard": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "failed": "Could not change where the bot works."
+    },
     "homeHost": {
       "title": "Home host",
       "machines": "Machines",

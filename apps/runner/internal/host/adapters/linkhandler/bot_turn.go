@@ -141,6 +141,22 @@ func (h *Handler) botTurn(m link.BotTurn, onLink uint64) {
 		SystemPrompt: m.SystemPrompt, Model: m.Model, Effort: m.Effort,
 		Timeout: time.Duration(m.MaxSeconds) * time.Second,
 	}
+	if m.Bot != nil {
+		files := domain.BotHomeFiles{
+			Bot:    domain.BotHomeIdentity{ID: m.Bot.ID, Name: m.Bot.Name, WorkspaceID: m.Bot.WorkspaceID},
+			Manual: m.Manual, UserFile: m.UserFile, TurnID: m.TurnID, Seeds: map[string]string{},
+		}
+		if m.Seed != nil {
+			for name, content := range map[string]string{
+				"SOUL.md": m.Seed.Soul, "INSTRUCTIONS.md": m.Seed.Instructions, "MEMORY.md": m.Seed.Memory,
+			} {
+				if content != "" {
+					files.Seeds[name] = content
+				}
+			}
+		}
+		req.HomeFiles = &files
+	}
 	if m.Credential != nil {
 		req.APIKey, req.BaseURL, req.Bearer = m.Credential.ApiKey, m.Credential.BaseURL, m.Credential.Bearer
 	}

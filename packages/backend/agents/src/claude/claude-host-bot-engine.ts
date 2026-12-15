@@ -2,6 +2,7 @@ import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import {
   BotEngine,
   type BotEngineEvent,
+  type BotHomeTurnFiles,
   type BotHostTurn,
   type BotTurnRequest,
 } from '../bot-engine';
@@ -24,6 +25,8 @@ export interface HostTurnStart {
     /** Sent as a bearer token (`ANTHROPIC_AUTH_TOKEN`), as GLM's endpoint takes it. */
     bearer: boolean;
   };
+  /** The bot's home, when the turn runs in one. */
+  files?: BotHomeTurnFiles;
 }
 
 /** What comes back while it runs: Claude Code's stream-json lines, then its end. */
@@ -126,7 +129,8 @@ export function hostTurnStart(
       images > 0
         ? `${text}\n\n(${images} attached image${images === 1 ? '' : 's'} could not be passed to this turn.)`
         : text,
-    systemPrompt: request.systemPrompt,
+    // In its home the manual is `AGENTS.md`, which Claude Code reads itself.
+    systemPrompt: host.files ? '' : request.systemPrompt,
     model: request.model,
     ...(request.effort ? { effort: request.effort } : {}),
     credential: {
@@ -138,6 +142,7 @@ export function hostTurnStart(
           : {}),
       bearer: glm,
     },
+    ...(host.files ? { files: host.files } : {}),
   };
 }
 

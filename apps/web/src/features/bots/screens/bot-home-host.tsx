@@ -6,7 +6,7 @@ import { BotHomeHost } from '@/features/bots/sections/bot-home-host';
 
 /**
  * `/bots/$botId/settings/home-host`: where the bot's coding sessions start
- * when no machine is named. The bot itself always runs in Oppenheimer.
+ * when no machine is named, and whether its turns run there, in its home.
  */
 export function BotHomeHostScreen({ botId }: { botId: string }) {
   const { t } = useTranslation();

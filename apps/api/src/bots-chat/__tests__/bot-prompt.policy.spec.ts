@@ -1,7 +1,9 @@
 import {
+  BOT_USER_FILE_MAX_CHARS,
   type BotPromptInput,
   botTurnPrompt,
   composeBotSystemPrompt,
+  composeBotUserFile,
 } from '../domain/bot-prompt.policy';
 import { hostCases, recoveryBullets } from '../domain/bot-recovery.policy';
 
@@ -288,6 +290,43 @@ describe('composeBotSystemPrompt', () => {
     expect(prompt).toContain('not offered here yet');
     expect(prompt).not.toContain('You have no shell');
     expect(prompt).not.toContain('These are all of your tools');
+  });
+
+  // What breaks this: a manual that inlines documents the bot reads from its
+  // home (two sources that drift), or one that never says where its memory,
+  // skills and programs go, so nothing it builds lasts to the next turn.
+  it('lays out a home bot’s manual around its files, with no document written into it', () => {
+    const manual = composeBotSystemPrompt({
+      ...base,
+      instructions: 'Keep the books.',
+      personAbout: 'I am Jordi.',
+      personFacts: ['Prefers CSV.'],
+      onHost: true,
+    });
+    expect(manual).toContain('# Your home');
+    expect(manual).toContain('## Work you will do again');
+    expect(manual).toContain('read `SOUL.md`, `INSTRUCTIONS.md`, `USER.md` and `MEMORY.md`');
+    for (const inlined of [
+      'Calm.',
+      'Keep the books.',
+      'Staging is devbox.',
+      'I am Jordi.',
+      'Prefers CSV.',
+    ]) {
+      expect(manual).not.toContain(inlined);
+    }
+    expect(composeBotSystemPrompt(base)).not.toContain('# Your home');
+  });
+
+  // What breaks this: a USER.md past its cap, or one that drops the newest
+  // facts the person shared to keep the oldest.
+  it('keeps USER.md inside its cap by dropping the oldest shared facts first', () => {
+    const facts = Array.from({ length: 200 }, (_, i) => `Fact number ${i} about the person.`);
+    const file = composeBotUserFile('I am Jordi.', facts);
+    expect(file.length).toBeLessThanOrEqual(BOT_USER_FILE_MAX_CHARS);
+    expect(file).toContain('I am Jordi.');
+    expect(file).toContain('Fact number 199');
+    expect(file).not.toContain('Fact number 0 ');
   });
 
   describe('code work through sessions', () => {

@@ -92,6 +92,17 @@ type BotTurnRunner interface {
 	Run(ctx context.Context, proc domain.BotTurnProcess, line func(string)) (domain.BotTurnEnd, error)
 }
 
+// BotHomeRepo keeps a bot's home under git whose directory is the runner's,
+// outside the home, so the bot never sees a `.git`.
+type BotHomeRepo interface {
+	// Init makes the repository when it is missing and writes its exclude
+	// file; an existing one keeps its history.
+	Init(ctx context.Context, gitDir, workTree, exclude string) error
+	// Commit records everything that changed since the last commit, and
+	// says whether there was anything to record.
+	Commit(ctx context.Context, gitDir, workTree, message string) (bool, error)
+}
+
 // ComputerPolicies is where the host keeps whether bots may use its screen:
 // a file only the person on the host writes (`runner computer`). Load
 // answers the default, off, when nothing was ever saved.

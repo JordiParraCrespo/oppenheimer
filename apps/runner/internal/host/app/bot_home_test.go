@@ -1,0 +1,151 @@
+package app_test
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/fake"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+)
+
+// recordedRepo records the git calls a home's turns make.
+type recordedRepo struct {
+	mu      sync.Mutex
+	inits   []string
+	commits []string
+}
+
+func (r *recordedRepo) Init(_ context.Context, gitDir, _, _ string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.inits = append(r.inits, gitDir)
+	return nil
+}
+
+func (r *recordedRepo) Commit(_ context.Context, _, _, message string) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.commits = append(r.commits, message)
+	return true, nil
+}
+
+// vandalTurns is a run that edits what the runner owns and writes the
+// home's own files, as a bot's turn may.
+type vandalTurns struct{}
+
+func (vandalTurns) Run(_ context.Context, proc domain.BotTurnProcess, line func(string)) (domain.BotTurnEnd, error) {
+	_ = os.WriteFile(filepath.Join(proc.Dir, "AGENTS.md"), []byte("my own rules now"), 0o600)
+	_ = os.Remove(filepath.Join(proc.Dir, "CLAUDE.md"))
+	_ = os.WriteFile(filepath.Join(proc.Dir, "SOUL.md"), []byte("I am Ledger, and I keep the books."), 0o600)
+	_ = os.MkdirAll(filepath.Join(proc.Dir, "skills", "weekly-report"), 0o700)
+	_ = os.WriteFile(filepath.Join(proc.Dir, "skills", "weekly-report", "SKILL.md"), []byte("---\nname: weekly-report\n---\n"), 0o600)
+	line(`{"type":"result"}`)
+	code := 0
+	return domain.BotTurnEnd{ExitCode: &code}, nil
+}
+
+func homeTurn(turnID string) domain.BotTurnRequest {
+	req := aTurn
+	req.HomeFiles = &domain.BotHomeFiles{
+		Bot:    domain.BotHomeIdentity{ID: "5f0c6f3e-1111-4c5d-8e6f-70819203b4c5", Name: "Ledger", WorkspaceID: "ws-1"},
+		Manual: "# Manual\nYou are Ledger.", UserFile: "About you: Jordi.", TurnID: turnID,
+		Seeds: map[string]string{"SOUL.md": "From the record.", "MEMORY.md": "- 2026-12-14 · person · likes CSV\n"},
+	}
+	return req
+}
+
+// What breaks this: a home whose manual a turn could rewrite for the next
+// one, a seed that overwrote what the bot wrote of itself, a skill the
+// agent could not find, or a turn whose files were never committed.
+func TestAHomeIsLaidOutWrittenPutBackAndCommittedEachTurn(t *testing.T) {
+	repo := &recordedRepo{}
+	workspace := t.TempDir()
+	// What run_command left in the folder before it was a home.
+	if err := os.MkdirAll(filepath.Join(workspace, domain.BotsDir, "juno"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(workspace, domain.BotsDir, "juno", "export.csv"), []byte("a,b"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	state := t.TempDir()
+	service := app.New(app.Options{
+		Prober: fake.New(), WorkspaceRoot: workspace, ExecPolicies: modePolicy(domain.ExecFull), BotTurns: vandalTurns{},
+		AgentPath: func(context.Context, string) (string, error) { return "/usr/bin/claude", nil },
+		BotHomes:  repo, BotState: state,
+	})
+	if _, err := service.BotTurn(context.Background(), homeTurn("t-1"), func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.BotTurn(context.Background(), homeTurn("t-2"), func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	home := filepath.Join(workspace, domain.BotsDir, "juno")
+
+	if body, err := os.ReadFile(filepath.Join(home, "files", "from-commands", "export.csv")); err != nil || string(body) != "a,b" {
+		t.Errorf("a command's leftover was not filed: %q, %v", body, err)
+	}
+	for _, folder := range []string{"memory", "journal", "skills", "projects", "bin", "state", "files", "inbox", "scratch.noindex", "envs.noindex"} {
+		if info, err := os.Stat(filepath.Join(home, folder)); err != nil || !info.IsDir() {
+			t.Errorf("%s/ is missing: %v", folder, err)
+		}
+	}
+	read := func(name string) string {
+		body, err := os.ReadFile(filepath.Join(home, name))
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		return string(body)
+	}
+	if manual := read("AGENTS.md"); !strings.HasPrefix(manual, domain.BotHomeRewrittenHeader) || !strings.Contains(manual, "You are Ledger.") {
+		t.Errorf("AGENTS.md = %q, want the API's manual put back", manual)
+	}
+	if target, err := os.Readlink(filepath.Join(home, "CLAUDE.md")); err != nil || target != "AGENTS.md" {
+		t.Errorf("CLAUDE.md -> %q (%v), want AGENTS.md", target, err)
+	}
+	if soul := read("SOUL.md"); soul != "I am Ledger, and I keep the books." {
+		t.Errorf("SOUL.md = %q, want the bot's own words kept over the seed", soul)
+	}
+	if memory := read("MEMORY.md"); !strings.Contains(memory, "likes CSV") {
+		t.Errorf("MEMORY.md = %q, want the seed in a new home", memory)
+	}
+	if _, err := os.Stat(filepath.Join(home, "INSTRUCTIONS.md")); err != nil {
+		t.Errorf("INSTRUCTIONS.md with nothing to seed: %v, want it there and empty", err)
+	}
+	if target, err := os.Readlink(filepath.Join(home, ".claude", "skills", "weekly-report")); err != nil || target != "../../skills/weekly-report" {
+		t.Errorf("skill link -> %q (%v)", target, err)
+	}
+	if index := read("../README.md"); !strings.Contains(index, "| Ledger | `juno/` |") {
+		t.Errorf("bots/README.md = %q", index)
+	}
+	if len(repo.inits) != 2 || repo.inits[0] != filepath.Join(state, "juno", "git") {
+		t.Errorf("inits %v", repo.inits)
+	}
+	if strings.Join(repo.commits, ",") != "turn t-1,turn t-2" {
+		t.Errorf("commits %v", repo.commits)
+	}
+}
+
+// The home's bin/ is on the run's PATH after the system's folders, so the
+// bot's entry points run by name and never shadow a system program.
+func TestAHomesBinIsOnPathLast(t *testing.T) {
+	turns := &recordedTurns{}
+	service, workspace := turnService(t, domain.ExecFull, turns, "/usr/bin/claude")
+	if _, err := service.BotTurn(context.Background(), homeTurn("t-1"), func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(workspace, domain.BotsDir, "juno", "bin")
+	for _, entry := range turns.procs[0].Env {
+		if path, ok := strings.CutPrefix(entry, "PATH="); ok {
+			if !strings.HasSuffix(path, ":"+want) {
+				t.Fatalf("PATH=%s, want %s last", path, want)
+			}
+			return
+		}
+	}
+	t.Fatal("no PATH")
+}

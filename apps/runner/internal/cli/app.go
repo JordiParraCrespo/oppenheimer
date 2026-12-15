@@ -182,6 +182,8 @@ func New(version string) (*App, error) {
 		RemoteControlPolicies: policyfile.RemoteControl{Path: paths.RemoteControlPolicy()},
 		ClaudeHelp:            system.ClaudeHelp,
 		BotTurns:              system.BotTurns{},
+		BotHomes:              system.BotHomeGit{},
+		BotState:              filepath.Join(paths.Home, "bots"),
 		AgentPath: func(ctx context.Context, command string) (string, error) {
 			return agentPath(ctx, command), nil
 		},

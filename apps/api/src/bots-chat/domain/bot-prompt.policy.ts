@@ -76,32 +76,8 @@ interface PromptFacts extends CapabilityFacts {
 /** One section of the prompt: its words, or null when this turn has none for it. */
 type PromptSection = (facts: PromptFacts) => string | null;
 
-/**
- * The prompt's sections in the order they are sent: who the bot is, how a
- * turn goes, how it checks what it did, what it can and cannot do (a closed
- * list, so a missing tool is a plain "I can't" rather than a search of the
- * machine it runs on), the rules no instruction overrides, what holds for
- * each capability the turn can use (`BOT_CAPABILITIES`), its own documents,
- * its skills and memory. A new section is a row; where the row is, is where it
- * is sent. An empty document is left out rather than shown blank.
- */
-const SECTIONS: readonly PromptSection[] = [
-  ({ input }) => promptText('core/system-identity.opening', { name: input.name }),
-  ({ input }) =>
-    written(input.description, (description) =>
-      promptText('core/system-identity.description', { description }),
-    ),
-  ({ offered }) => howATurnGoes(offered.includes('remember')),
-  () => promptText('core/system-check-before-report'),
-  () => promptText('core/system-turn-context', { tag: TURN_CONTEXT_TAG }),
-  ({ input, sessions, commands, terminals }) =>
-    input.onHost
-      ? promptText('core/system-what-you-can-do.on-host')
-      : whatYouCanDo(input.engineCapabilities, input.tools, sessions, commands, terminals.size > 0),
-  () => promptText('core/system-rules'),
-  // What holds on every turn for each capability the turn can use, in the list's order.
-  ...BOT_CAPABILITIES.flatMap((capability) => capability.sections),
-  ({ offered }) => (offered.includes('use_skill') ? null : inlineCapabilitySkills(offered)),
+/** The documents and memory, written into the prompt for a bot with no home to read them from. */
+const DOCUMENT_SECTIONS: readonly PromptSection[] = [
   ({ input }) =>
     written(input.soul, (content) => promptText('core/system-documents.soul', { content })),
   // Its instructions, or, while it has none, how a new bot sets itself up.
@@ -124,6 +100,42 @@ const SECTIONS: readonly PromptSection[] = [
     ),
   ({ input }) =>
     listed(input.facts, (facts) => promptText('core/system-documents.own-memory', { facts })),
+];
+
+/**
+ * The prompt's sections in the order they are sent: who the bot is, how a
+ * turn goes, how it checks what it did, what it can and cannot do (a closed
+ * list, so a missing tool is a plain "I can't" rather than a search of the
+ * machine it runs on), the rules no instruction overrides, what holds for
+ * each capability the turn can use (`BOT_CAPABILITIES`), its own documents,
+ * its skills and memory. A new section is a row; where the row is, is where it
+ * is sent. An empty document is left out rather than shown blank.
+ */
+const SECTIONS: readonly PromptSection[] = [
+  ({ input }) => promptText('core/system-identity.opening', { name: input.name }),
+  ({ input }) =>
+    written(input.description, (description) =>
+      promptText('core/system-identity.description', { description }),
+    ),
+  // In its home the documents are files it reads, and the home is laid out here first.
+  ({ input }) => (input.onHost ? promptText('core/system-home.home') : null),
+  ({ offered }) => howATurnGoes(offered.includes('remember')),
+  () => promptText('core/system-check-before-report'),
+  () => promptText('core/system-turn-context', { tag: TURN_CONTEXT_TAG }),
+  ({ input, sessions, commands, terminals }) =>
+    input.onHost
+      ? promptText('core/system-what-you-can-do.on-host')
+      : whatYouCanDo(input.engineCapabilities, input.tools, sessions, commands, terminals.size > 0),
+  () => promptText('core/system-rules'),
+  // What holds on every turn for each capability the turn can use, in the list's order.
+  ...BOT_CAPABILITIES.flatMap((capability) => capability.sections),
+  ({ offered }) => (offered.includes('use_skill') ? null : inlineCapabilitySkills(offered)),
+  ({ input }) => (input.onHost ? promptText('core/system-home.documents') : null),
+  ...DOCUMENT_SECTIONS.map(
+    (section): PromptSection =>
+      (facts) =>
+        facts.input.onHost ? null : section(facts),
+  ),
 ];
 
 /**
@@ -442,4 +454,33 @@ export function botTurnPrompt(opening: HistoryMessage | null): string {
   if (opening.role !== 'event') return opening.content;
   const event = opening.event;
   return event ? eventPrompt(event, opening.content) : approvalPrompt(opening.content);
+}
+
+/** The most a home's `USER.md` holds (bot-homes.md §3.2, OpenClaw's figure). */
+export const BOT_USER_FILE_MAX_CHARS = 4_000;
+
+/**
+ * A home's `USER.md`: what the person wrote about themselves, then the facts
+ * shared with every bot, the newest kept when they do not all fit.
+ */
+export function composeBotUserFile(about: string, facts: readonly string[]): string {
+  const render = (kept: readonly string[]) =>
+    promptText('core/system-home.user-file', {
+      about: about.trim() || '-',
+      facts: kept.length ? kept.map((fact) => `- ${fact}`).join('\n') : '-',
+    });
+  let kept = [...facts];
+  let file = render(kept);
+  while (file.length > BOT_USER_FILE_MAX_CHARS && kept.length > 0) {
+    kept = kept.slice(1);
+    file = render(kept);
+  }
+  return Array.from(file).slice(0, BOT_USER_FILE_MAX_CHARS).join('');
+}
+
+/** A new home's `MEMORY.md`, from the facts the bot kept before it had one. */
+export function composeBotMemorySeed(facts: readonly string[]): string {
+  return promptText('core/system-home.memory-seed', {
+    facts: facts.map((fact) => `- ${fact}`).join('\n'),
+  });
 }
