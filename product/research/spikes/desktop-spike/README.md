@@ -1,12 +1,8 @@
-# Desktop spike
+# Electron research scripts
 
-The Electron shell from [`../../desktop-app-spike.md`](../../desktop-app-spike.md).
-Not a workspace package; it installs on its own.
-
-```bash
-npm init -y && npm install electron@37 ws playwright-core
-npx electron src/main.cjs   # OPPENHEIMER_CONSOLE_URL (default http://localhost:3000), RUNNER_HOME
-```
+These scripts use the [desktop workspace app](../../../../apps/desktop/README.md).
+Install dependencies at the repository root with `pnpm install --frozen-lockfile`.
+Run the scripts here against a running console and runner.
 
 `terminal.mjs <session-id> <label>` signs in with `../account.json`, opens the
 session, types, and prints the echo readout (`local`, `relay` or `direct`).
@@ -24,8 +20,3 @@ fresh profile, under `netsim exec … abroad --` to put it far away).
 loaded, and prints what it reports. The script and its harness are
 [`../desktop-tauri/bench/`](../desktop-tauri/README.md), which compares this
 shell with its Tauri twin.
-
-After installing the dependencies above, run `node --test --test-timeout=15000 lifecycle.test.mjs`
-from this directory with a display (or under `xvfb-run -a` on Linux).
-It launches Electron with a temporary profile, a loopback page and a test
-runner socket. No account, running console or tmux session is needed.

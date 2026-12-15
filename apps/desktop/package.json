@@ -1,0 +1,21 @@
+{
+  "name": "@oppenheimer/desktop",
+  "productName": "Oppenheimer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Oppenheimer console with a local terminal connection to the runner",
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "lint": "biome check .",
+    "test": "node --test navigation.test.cjs",
+    "test:electron": "node --test --test-timeout=20000 lifecycle.test.mjs"
+  },
+  "dependencies": {
+    "ws": "8.22.0"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "playwright-core": "1.62.1"
+  }
+}

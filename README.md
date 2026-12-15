@@ -148,7 +148,7 @@ opp sessions wait <id>    # until it is through, or needs you
 ## Repository
 
 A Turborepo + pnpm monorepo. `pnpm dev:mvp` starts the API, the console and
-the runner; `pnpm dev` starts every app.
+the runner. Launch the desktop window separately after the console starts.
 
 | Path | What it is |
 | --- | --- |
@@ -158,6 +158,7 @@ the runner; `pnpm dev` starts every app.
 | [`apps/docs`](apps/docs) | Docusaurus docs and the error catalog |
 | [`apps/mobile`](apps/mobile) | The Expo phone app |
 | [`apps/cli`](apps/cli) · [`apps/mcp`](apps/mcp) | `opp` and the MCP server |
+| [`apps/desktop`](apps/desktop) | Electron console with local runner access. Start with `pnpm --filter @oppenheimer/desktop start` |
 | [`apps/extension`](apps/extension) | A Chrome extension that tells you which of your Claude Code cloud sessions need you |
 | [`apps/web-showcase`](apps/web-showcase) | The gallery of the web design system |
 | [`packages/`](packages) | Shared schemas and the link protocol, the backend and frontend kits, the design systems, the Go modules |

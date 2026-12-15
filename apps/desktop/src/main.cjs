@@ -1,4 +1,4 @@
-// Oppenheimer desktop, spike: the hosted console in a window, plus one bridge
+// Oppenheimer desktop: the hosted console in a window, plus one bridge
 // to the runner on this machine (its 0600 Unix socket), so a session whose host
 // is this machine is attached with no network in between.
 const { app, BrowserWindow, ipcMain, shell } = require('electron');
@@ -6,8 +6,13 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const WebSocket = require('ws');
+const { destination } = require('./navigation.cjs');
 
 const CONSOLE_URL = process.env.OPPENHEIMER_CONSOLE_URL ?? 'http://localhost:3000';
+const origin = new URL(CONSOLE_URL).origin;
+if (destination(CONSOLE_URL, origin) !== 'console') {
+  throw new Error('OPPENHEIMER_CONSOLE_URL must be an HTTP or HTTPS address');
+}
 const RUNNER_HOME = process.env.RUNNER_HOME || path.join(os.homedir(), '.oppenheimer');
 const SOCKET = path.join(RUNNER_HOME, 'run', 'runner.sock');
 
@@ -60,12 +65,20 @@ function watch(contents) {
   contents.once('destroyed', disconnect);
 }
 
-function owned(event, handle) {
-  const a = attachments.get(handle);
-  return a && a.owner === event.sender.id && a.ws.readyState === WebSocket.OPEN ? a : undefined;
+function isConsole(event) {
+  const frame = event.senderFrame;
+  return frame && frame === event.sender.mainFrame && destination(frame.url, origin) === 'console';
 }
 
-ipcMain.handle('local:has-session', async (_e, id) => {
+function owned(event, handle) {
+  const a = attachments.get(handle);
+  return a && a.owner === event.sender.id && isConsole(event) && a.ws.readyState === WebSocket.OPEN
+    ? a
+    : undefined;
+}
+
+ipcMain.handle('local:has-session', async (event, id) => {
+  if (!isConsole(event)) return false;
   try {
     const s = JSON.parse(await runnerGet(`/v1/sessions/${encodeURIComponent(id)}`));
     return Boolean(s && s.id === id);
@@ -75,6 +88,7 @@ ipcMain.handle('local:has-session', async (_e, id) => {
 });
 
 ipcMain.handle('local:attach', (event, id, window, cols, rows) => {
+  if (!isConsole(event)) throw new Error('Expected the console window');
   const handle = nextHandle++;
   const sender = event.sender;
   const url = `ws+unix://${SOCKET}:/v1/sessions/${encodeURIComponent(id)}/attach?window=${window}&cols=${cols}&rows=${rows}`;
@@ -132,9 +146,7 @@ ipcMain.on('local:close', (event, handle) => {
   if (a.paused) a.ws.resume();
 });
 
-// The Tauri comparison's bench (`../desktop-tauri/bench/run.mjs`), wired only
-// when it runs: print when the console has loaded, run the bench script in
-// it, and print what it reports. The harness ends the process.
+// Only the benchmark harness injects a script and collects console output.
 function wireBench(win, script) {
   const fs = require('node:fs');
   win.webContents.on('did-finish-load', () => {
@@ -161,18 +173,19 @@ function createWindow() {
     },
   });
   watch(win.webContents);
-  const origin = new URL(CONSOLE_URL).origin;
-  // The window is the console and nothing else; every other link opens in the
-  // system browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    if (destination(url, origin) !== 'block') void shell.openExternal(url);
     return { action: 'deny' };
   });
-  win.webContents.on('will-navigate', (e, url) => {
-    if (new URL(url).origin !== origin) {
-      e.preventDefault();
-      shell.openExternal(url);
-    }
+  function navigate(event) {
+    const target = destination(event.url, origin);
+    if (target === 'console') return;
+    event.preventDefault();
+    if (target === 'browser') void shell.openExternal(event.url);
+  }
+  win.webContents.on('will-navigate', navigate);
+  win.webContents.on('will-redirect', (event) => {
+    if (event.isMainFrame) navigate(event);
   });
   if (process.env.OPPENHEIMER_BENCH) wireBench(win, process.env.OPPENHEIMER_BENCH);
   win.loadURL(CONSOLE_URL);

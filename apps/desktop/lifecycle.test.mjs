@@ -28,11 +28,7 @@ async function desktop(t) {
   await once(runner.listen(join(home, 'run', 'runner.sock')), 'listening');
   app = await electron.launch({
     executablePath,
-    args: [
-      fileURLToPath(new URL('src/main.cjs', import.meta.url)),
-      '--no-sandbox',
-      `--user-data-dir=${home}`,
-    ],
+    args: [fileURLToPath(new URL('.', import.meta.url)), '--no-sandbox', `--user-data-dir=${home}`],
     env: {
       ...process.env,
       OPPENHEIMER_BENCH: '',

@@ -1,10 +1,10 @@
 // Flood a local session with output; watch the main process's memory and the end of the run.
-import { _electron as electron } from 'playwright-core';
+import { appDir, electron, executablePath } from './desktop.mjs';
 
 const here = new URL('.', import.meta.url).pathname;
 const app = await electron.launch({
-  executablePath: `${here}node_modules/electron/dist/electron`,
-  args: [`${here}src/main.cjs`, '--no-sandbox'],
+  executablePath,
+  args: [appDir, '--no-sandbox'],
   env: { ...process.env },
 });
 const page = await app.firstWindow();
