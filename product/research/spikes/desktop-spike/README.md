@@ -24,3 +24,8 @@ fresh profile, under `netsim exec … abroad --` to put it far away).
 loaded, and prints what it reports. The script and its harness are
 [`../desktop-tauri/bench/`](../desktop-tauri/README.md), which compares this
 shell with its Tauri twin.
+
+After installing the dependencies above, run `node --test --test-timeout=15000 lifecycle.test.mjs`
+from this directory with a display (or under `xvfb-run -a` on Linux).
+It launches Electron with a temporary profile, a loopback page and a test
+runner socket. No account, running console or tmux session is needed.

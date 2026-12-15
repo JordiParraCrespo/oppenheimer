@@ -14,11 +14,18 @@ const SOCKET = path.join(RUNNER_HOME, 'run', 'runner.sock');
 function runnerGet(route) {
   return new Promise((resolve, reject) => {
     const req = http.get({ socketPath: SOCKET, path: route, timeout: 2000 }, (res) => {
+      res.on('error', reject);
+      if (res.statusCode !== 200) {
+        res.resume();
+        reject(new Error(String(res.statusCode)));
+        return;
+      }
       let body = '';
-      res.on('data', (c) => (body += c));
-      res.on('end', () =>
-        res.statusCode === 200 ? resolve(JSON.parse(body)) : reject(new Error(`${res.statusCode}`)),
-      );
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => {
+        body += chunk;
+      });
+      res.on('end', () => resolve(body));
     });
     req.on('error', reject);
     req.on('timeout', () => req.destroy(new Error('timeout')));
@@ -36,34 +43,32 @@ let nextHandle = 1;
 const HIGH = 1024 * 1024;
 const LOW = 256 * 1024;
 
-function closeOwnedBy(ownerId) {
-  for (const a of attachments.values()) if (a.owner === ownerId) a.ws.close();
-}
-
-// A page that reloads, navigates or is destroyed never runs its cleanup, and
-// on macOS the app outlives its windows: its attachments go with it.
-const watched = new Set();
 function watch(contents) {
-  if (watched.has(contents.id)) return;
-  watched.add(contents.id);
-  const id = contents.id;
+  const owner = contents.id;
+  // A reload can leave a handshake in progress or a socket paused for credit.
+  // Neither can rely on the departing page to finish closing it.
+  function disconnect() {
+    for (const [handle, a] of attachments) {
+      if (a.owner !== owner) continue;
+      attachments.delete(handle);
+      a.ws.terminate();
+    }
+  }
   contents.on('did-start-navigation', (details) => {
-    if (details.isMainFrame && !details.isSameDocument) closeOwnedBy(id);
+    if (details.isMainFrame && !details.isSameDocument) disconnect();
   });
-  contents.once('destroyed', () => {
-    watched.delete(id);
-    closeOwnedBy(id);
-  });
+  contents.on('render-process-gone', disconnect);
+  contents.once('destroyed', disconnect);
 }
 
 function owned(event, handle) {
   const a = attachments.get(handle);
-  return a && a.owner === event.sender.id ? a : undefined;
+  return a && a.owner === event.sender.id && a.ws.readyState === WebSocket.OPEN ? a : undefined;
 }
 
 ipcMain.handle('local:has-session', async (_e, id) => {
   try {
-    const s = await runnerGet(`/v1/sessions/${encodeURIComponent(id)}`);
+    const s = JSON.parse(await runnerGet(`/v1/sessions/${encodeURIComponent(id)}`));
     return Boolean(s && s.id === id);
   } catch {
     return false;
@@ -73,22 +78,20 @@ ipcMain.handle('local:has-session', async (_e, id) => {
 ipcMain.handle('local:attach', (event, id, window, cols, rows) => {
   const handle = nextHandle++;
   const sender = event.sender;
-  watch(sender);
   const url = `ws+unix://${SOCKET}:/v1/sessions/${encodeURIComponent(id)}/attach?window=${window}&cols=${cols}&rows=${rows}`;
   return new Promise((resolve, reject) => {
     // A dial that never opens or fails would leave the page waiting forever.
     const ws = new WebSocket(url, { perMessageDeflate: false, handshakeTimeout: 5000 });
     ws.binaryType = 'nodebuffer';
     const a = { ws, owner: sender.id, inflight: 0, paused: false };
+    attachments.set(handle, a);
     let open = false;
     ws.on('open', () => {
       open = true;
-      ws._socket.setNoDelay?.(true);
-      attachments.set(handle, a);
       resolve(handle);
     });
     ws.on('message', (data, isBinary) => {
-      if (!isBinary || sender.isDestroyed()) return;
+      if (!isBinary || !attachments.has(handle) || sender.isDestroyed()) return;
       a.inflight += data.length;
       if (!a.paused && a.inflight > HIGH) {
         a.paused = true;
@@ -97,8 +100,9 @@ ipcMain.handle('local:attach', (event, id, window, cols, rows) => {
       sender.send('local:data', handle, data);
     });
     ws.on('close', () => {
-      attachments.delete(handle);
-      if (open && !sender.isDestroyed()) sender.send('local:close', handle);
+      const active = attachments.delete(handle);
+      if (!open) reject(new Error('Runner disconnected during attach'));
+      else if (active && !sender.isDestroyed()) sender.send('local:close', handle);
     });
     ws.on('error', (err) => {
       if (!open) reject(err);
@@ -151,6 +155,7 @@ function createWindow() {
       nodeIntegration: false,
     },
   });
+  watch(win.webContents);
   const origin = new URL(CONSOLE_URL).origin;
   // The window is the console and nothing else; every other link opens in the
   // system browser.
