@@ -91,7 +91,7 @@ ipcMain.handle('local:attach', (event, id, window, cols, rows) => {
       resolve(handle);
     });
     ws.on('message', (data, isBinary) => {
-      if (!isBinary || !attachments.has(handle) || sender.isDestroyed()) return;
+      if (!isBinary || ws.readyState !== WebSocket.OPEN || sender.isDestroyed()) return;
       a.inflight += data.length;
       if (!a.paused && a.inflight > HIGH) {
         a.paused = true;
@@ -125,7 +125,13 @@ ipcMain.on('local:write', (event, handle, data) =>
 ipcMain.on('local:resize', (event, handle, cols, rows) =>
   owned(event, handle)?.ws.send(JSON.stringify({ type: 'resize', cols, rows })),
 );
-ipcMain.on('local:close', (event, handle) => owned(event, handle)?.ws.close());
+ipcMain.on('local:close', (event, handle) => {
+  const a = owned(event, handle);
+  if (!a) return;
+  a.ws.close();
+  // A disposed terminal sends no more credit, but we still need the close reply.
+  if (a.paused) a.ws.resume();
+});
 
 // The Tauri comparison's bench (`../desktop-tauri/bench/run.mjs`), wired only
 // when it runs: print when the console has loaded, run the bench script in

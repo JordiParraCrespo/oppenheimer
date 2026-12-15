@@ -71,7 +71,7 @@ test('a broken runner reply falls back and the next lookup still works', async (
   assert.equal(await lookup(), true);
 });
 
-test('a live terminal survives in-page navigation and disconnects on reload even when paused', async (t) => {
+async function pausedTerminal(t) {
   const { page, runner } = await desktop(t);
   const sockets = new WebSocketServer({ server: runner });
   t.after(() => sockets.close());
@@ -86,7 +86,7 @@ test('a live terminal survives in-page navigation and disconnects on reload even
   const [data] = await message;
   assert.equal(data.toString(), 'hello');
 
-  // Withhold credit so the runner is paused when the document goes away.
+  // Withhold credit until the socket pauses.
   await page.evaluate((id) => {
     window.oppenheimerDesktop.onData(id, (chunk) => {
       document.title = String(chunk.byteLength);
@@ -96,8 +96,20 @@ test('a live terminal survives in-page navigation and disconnects on reload even
   socket.send(Buffer.alloc(size));
   await page.waitForFunction((bytes) => document.title === String(bytes), size);
   const closed = once(socket, 'close', { signal: AbortSignal.timeout(2500) });
+  return { page, handle, closed };
+}
+
+test('a live terminal survives in-page navigation and disconnects on reload even when paused', async (t) => {
+  const { page, closed } = await pausedTerminal(t);
   await page.reload();
   await closed;
+});
+
+test('closing a paused terminal completes the handshake without more credit', async (t) => {
+  const { page, handle, closed } = await pausedTerminal(t);
+  await page.evaluate((id) => window.oppenheimerDesktop.close(id), handle);
+  const [code] = await closed;
+  assert.equal(code, 1005);
 });
 
 test('losing the renderer releases the terminal without waiting for a reload', async (t) => {
