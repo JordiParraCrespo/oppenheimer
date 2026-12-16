@@ -42,6 +42,7 @@ import type {
   SessionLookupPort,
 } from '../../sessions/application/session-lookup.port';
 import type { SessionReconciliationPort } from '../../sessions/application/session-reconciliation.port';
+import type { BotHomeLinkProcessor } from '../infrastructure/bot-home-link.processor';
 import {
   BrowserAttachGateway,
   REAUTHORIZE_INTERVAL_MS,
@@ -238,6 +239,7 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
     {} as WhatsappLinkProcessor,
     {} as TelegramLinkProcessor,
     new InProcessLinkStreams(),
+    {} as BotHomeLinkProcessor,
   );
   const browsers = new BrowserAttachGateway(
     cache,
@@ -672,6 +674,7 @@ describe('runner link', () => {
         {} as WhatsappLinkProcessor,
         {} as TelegramLinkProcessor,
         new InProcessLinkStreams(),
+        {} as BotHomeLinkProcessor,
       );
       const socket = new FakeSocket();
       await (

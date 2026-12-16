@@ -890,6 +890,7 @@ See `product/design/bots/bots.md`.
 | `BOTS_051` <a id="bots_051" />       | Follow-up not found | 404  |
 | `BOTS_052` <a id="bots_052" />       | Google Places is busy; try again shortly | 429  |
 | `BOTS_053` <a id="bots_053" />       | The weather service is busy; try again shortly | 429  |
+| `BOTS_054` <a id="bots_054" />       | The bot’s host could not take the change   | 409  |
 
 `BOTS_001`, `BOTS_003` and `BOTS_008` are also returned for a bot, group or fact in
 another workspace.

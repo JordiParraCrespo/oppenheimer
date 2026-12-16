@@ -99,6 +99,12 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
+  async findForHomeHost(hostId: string, botId: string): Promise<Option<BotEntity>> {
+    // The primary key; the host is a condition on that one row.
+    const record = await this.repository.findOne({ where: { id: botId, homeHostId: hostId } });
+    return record ? Some(this.mapper.toDomain(record)) : None;
+  }
+
   async findOneByIdempotencyKey(scope: AccessScope, key: string): Promise<Option<BotEntity>> {
     // UQ_bot_organization_idempotency.
     const record = await this.scopedQuery(scope)

@@ -317,4 +317,10 @@ export const BotErrors = {
     message: 'The weather service is busy; try again shortly',
     httpStatus: 429,
   },
+  /** A document edit for a bot that works on its host, which the host did not take (offline, busy, refused). */
+  HOME_UNREACHABLE: {
+    code: 'BOTS_054',
+    message: 'The bot’s host could not take the change',
+    httpStatus: 409,
+  },
 } as const satisfies Record<string, ErrorDefinition>;

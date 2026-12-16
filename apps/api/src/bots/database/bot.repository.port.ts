@@ -52,6 +52,12 @@ export interface BotRepositoryPort {
    * turn's, and no person is asking. `None` for a bot of another workspace.
    */
   findForTurn(organizationId: string, botId: string): Promise<Option<BotEntity>>;
+  /**
+   * The bot whose home host is `hostId`, for what that host reports of its
+   * home; `None` for a bot whose home is elsewhere, so a host speaks for no
+   * other host's bots.
+   */
+  findForHomeHost(hostId: string, botId: string): Promise<Option<BotEntity>>;
   /** The bot a creation with this idempotency key made; `None` when none did. */
   findOneByIdempotencyKey(scope: AccessScope, key: string): Promise<Option<BotEntity>>;
   /** Every bot name in the workspace, to number a new one. */

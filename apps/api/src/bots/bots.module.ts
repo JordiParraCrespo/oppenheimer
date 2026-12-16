@@ -6,6 +6,7 @@ import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { configKeySealer } from '@oppenheimer/backend-core';
 import { botsProviderKeyOf } from '../config/bots.config';
 import { HostsModule } from '../hosts/hosts.module';
+import { LinksModule } from '../links/links.module';
 import { BotCopyRegistry } from './application/bot-copy.registry';
 import { BotLookupResolver } from './application/bot-lookup.resolver';
 import { ChatgptCredentialResolver } from './application/chatgpt-credential.resolver';
@@ -68,6 +69,7 @@ import { PollChatgptLoginCommandHandler } from './commands/poll-chatgpt-login/po
 import { PollChatgptLoginHttpController } from './commands/poll-chatgpt-login/poll-chatgpt-login.http.controller';
 import { PutModelProviderCredentialCommandHandler } from './commands/put-model-provider-credential/put-model-provider-credential.command-handler';
 import { PutModelProviderCredentialHttpController } from './commands/put-model-provider-credential/put-model-provider-credential.http.controller';
+import { RecordBotHomeBackupCommandHandler } from './commands/record-bot-home-backup/record-bot-home-backup.command-handler';
 import { ReplaceModelProviderKeyCommandHandler } from './commands/replace-model-provider-key/replace-model-provider-key.command-handler';
 import { ReplaceModelProviderKeyHttpController } from './commands/replace-model-provider-key/replace-model-provider-key.http.controller';
 import { RevertBotDocumentCommandHandler } from './commands/revert-bot-document/revert-bot-document.command-handler';
@@ -186,6 +188,7 @@ const commandHandlers: Provider[] = [
   UpdateBotGroupCommandHandler,
   DeleteBotGroupCommandHandler,
   UpdateBotDocumentCommandHandler,
+  RecordBotHomeBackupCommandHandler,
   RevertBotDocumentCommandHandler,
   CreateBotMemoryFactCommandHandler,
   UpdateBotMemoryFactCommandHandler,
@@ -245,6 +248,8 @@ const queryHandlers: Provider[] = [
     AuthzKernelModule.forFeature([BotResource]),
     // A home host is one the caller may use, asked through the hosts module's port.
     HostsModule,
+    // A document edit for a bot that works on its host is written there first.
+    LinksModule,
   ],
   controllers: [...httpControllers],
   providers: [

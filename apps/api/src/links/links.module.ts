@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { BOT_HOME_FILES } from '../bots/bots.di-tokens';
 import { BOT_HOST_TURNS } from '../bots-chat/bots-chat.di-tokens';
 import {
   CLOUD_SESSION_REPLY,
@@ -21,6 +22,7 @@ import { CacheParkedFileAdapter } from './infrastructure/cache-parked-file.adapt
 import { InProcessLinkReplies } from './infrastructure/in-process-link-replies.adapter';
 import { InProcessLinkStreams } from './infrastructure/in-process-link-streams.adapter';
 import { InProcessLinkRegistry } from './infrastructure/link-registry.adapter';
+import { RelayBotHomeFilesAdapter } from './infrastructure/relay-bot-home-files.adapter';
 import { RelayBotTurnAdapter } from './infrastructure/relay-bot-turn.adapter';
 import { RelayCloudSessionReplyAdapter } from './infrastructure/relay-cloud-session-reply.adapter';
 import { RelayDispatchAdapter } from './infrastructure/relay-dispatch.adapter';
@@ -70,6 +72,7 @@ import {
     { provide: HOST_COMPUTER, useClass: RelayHostComputerAdapter },
     { provide: HOST_BROWSER, useClass: RelayHostBrowserAdapter },
     { provide: HOST_SETTINGS, useClass: RelayHostSettingsAdapter },
+    { provide: BOT_HOME_FILES, useClass: RelayBotHomeFilesAdapter },
     { provide: SESSION_PORTS, useClass: RelaySessionPortsAdapter },
     { provide: SESSION_WINDOWS, useClass: RelaySessionWindowsAdapter },
     { provide: SESSION_CHANGES, useClass: RelaySessionChangesAdapter },
@@ -93,6 +96,7 @@ import {
     HOST_COMPUTER,
     HOST_BROWSER,
     HOST_SETTINGS,
+    BOT_HOME_FILES,
     SESSION_PORTS,
     SESSION_WINDOWS,
     SESSION_CHANGES,
