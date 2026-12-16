@@ -1,10 +1,5 @@
-import {
-  Activity,
-  CircleAlert,
-  CircleCheck,
-  CirclePause,
-  MessageSquareMore,
-} from '@oppenheimer/design-system-web/icons';
+import { InboxItem } from '@oppenheimer/design-system-web';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { reasonText } from '@/i18n/translator';
 import { sessionUrl } from '@/sessions/links';
@@ -12,92 +7,84 @@ import type { TrackedSession } from '@/sessions/session';
 import { age } from './age';
 import { TeleportButton } from './teleport-button';
 
-const statuses = {
-  'needs-input': { Icon: MessageSquareMore, tone: 'bg-warning-surface text-warning' },
-  failed: { Icon: CircleAlert, tone: 'bg-danger-surface text-danger' },
-  running: { Icon: Activity, tone: 'bg-success-surface text-success' },
-  done: { Icon: CircleCheck, tone: 'bg-control text-fg-muted' },
-  stopped: { Icon: CirclePause, tone: 'bg-control text-fg-muted' },
-};
-
-function matched(text: string, term: string) {
+/**
+ * `text` with every case-insensitive occurrence of `term` (already
+ * lowercased) in a `<mark>`. Lowercasing can lengthen a character (`İ` is two
+ * code units lowercased), so each match is mapped back to whole characters
+ * of the original before it is cut.
+ */
+export function highlight(text: string, term: string): ReactNode {
   if (!term) return text;
-  const folded = text.toLowerCase();
-  const index = folded.indexOf(term);
-  if (index < 0) return text;
-  let start = index;
-  let end = index + term.length;
-  // Lowercasing can expand a character such as İ. Map the match to whole original characters.
-  if (folded.length !== text.length) {
-    let offset = 0;
-    let original = 0;
-    for (const char of text) {
-      const next = offset + char.toLowerCase().length;
-      if (offset <= index && index < next) start = original;
-      original += char.length;
-      if (next >= index + term.length) {
-        end = original;
-        break;
-      }
-      offset = next;
+  let folded = '';
+  // For each unit of `folded`: where the original character it came from starts and ends.
+  const starts: number[] = [];
+  const ends: number[] = [];
+  let at = 0;
+  for (const char of text) {
+    const lower = char.toLowerCase();
+    for (let i = 0; i < lower.length; i++) {
+      starts.push(at);
+      ends.push(at + char.length);
     }
+    folded += lower;
+    at += char.length;
   }
-  return (
-    <>
-      {text.slice(0, start)}
-      <mark className="bg-warning-surface text-fg">{text.slice(start, end)}</mark>
-      {text.slice(end)}
-    </>
-  );
+
+  const parts: ReactNode[] = [];
+  let cut = 0;
+  let from = folded.indexOf(term);
+  while (from >= 0) {
+    const start = starts[from] ?? text.length;
+    const end = ends[from + term.length - 1] ?? text.length;
+    if (start >= cut) {
+      parts.push(text.slice(cut, start));
+      parts.push(
+        <mark key={start} className="bg-warning-surface text-fg">
+          {text.slice(start, end)}
+        </mark>,
+      );
+      cut = end;
+    }
+    from = folded.indexOf(term, from + term.length);
+  }
+  if (parts.length === 0) return text;
+  parts.push(text.slice(cut));
+  return parts;
 }
 
+/**
+ * One session, as the Inbox draws an item: its title, what it is doing or
+ * asks of you under it, and its repository. One waiting on an answer is
+ * unread (the dot, and the title in semibold); a failed one says so before
+ * its reason. The row opens the session on claude.ai/code; its terminal
+ * button, on hover or focus, copies `claude --teleport <id>`.
+ */
 export function SessionRow({
   session,
   now,
   term,
 }: {
-  term: string;
   session: TrackedSession;
   now: number;
+  /** The search, lowercased: its matches in the title and repository are marked. */
+  term: string;
 }) {
   const { t } = useTranslation();
-  const { Icon, tone } = statuses[session.state];
   const elapsed = age(session.updatedAt, now);
   const reason = reasonText(t, session.reason);
   const state = t(`state.${session.state}`);
   const summary = session.state === 'failed' && reason ? `${state} · ${reason}` : (reason ?? state);
+
   return (
-    <li className="flex items-center gap-1 pr-2 hover:bg-hover-surface">
-      <a
-        target="_blank"
-        rel="noreferrer"
-        className="group flex min-w-0 flex-1 items-center gap-3 rounded-sm p-3 focus-visible:outline-2 focus-visible:outline-primary"
-        title={[session.title, summary, session.repo].filter(Boolean).join('\n')}
-        href={sessionUrl(session.id)}
-      >
-        <span className={`flex size-8 shrink-0 items-center justify-center rounded-sm ${tone}`}>
-          <Icon className="size-4" />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span
-            className={`wrap-anywhere font-semibold text-fg text-operate group-focus-visible:whitespace-normal group-hover:whitespace-normal ${term ? '' : 'truncate'}`}
-          >
-            {matched(session.title, term)}
-          </span>
-          <span className="truncate font-normal text-xs text-fg-muted group-focus-visible:whitespace-normal group-hover:whitespace-normal wrap-anywhere">
-            {summary}
-          </span>
-          {session.repo && (
-            <span className="wrap-anywhere text-xs text-fg-muted">
-              {matched(session.repo, term)}
-            </span>
-          )}
-        </span>
-        <span className="figures shrink-0 font-normal text-xs text-fg-subtle">
-          {elapsed === 'now' ? t('row.now') : elapsed}
-        </span>
-      </a>
-      <TeleportButton sessionId={session.id} />
-    </li>
+    <InboxItem
+      sender={highlight(session.title, term)}
+      title={summary}
+      preview={session.repo ? highlight(session.repo, term) : undefined}
+      meta={elapsed === 'now' ? t('row.now') : elapsed}
+      unread={session.state === 'needs-input'}
+      render={<a href={sessionUrl(session.id)} target="_blank" rel="noreferrer" />}
+      nativeButton={false}
+      action={<TeleportButton sessionId={session.id} />}
+    />
   );
 }

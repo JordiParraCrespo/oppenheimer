@@ -59,7 +59,7 @@ export function OppenheimerSection({
   return (
     <section
       aria-label={t('oppenheimer.label')}
-      className="flex max-h-96 shrink-0 flex-col gap-2 overflow-y-auto border-border-subtle border-t bg-card px-4 py-3 wrap-anywhere"
+      className="flex max-h-96 min-h-0 shrink flex-col gap-2 overflow-y-auto border-border-subtle border-t bg-card px-4 py-3 wrap-anywhere"
     >
       {line ? (
         <>

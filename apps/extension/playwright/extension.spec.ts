@@ -99,7 +99,7 @@ test('search filters both views by repository and title while a check updates th
   claude.sessions = [
     { ...blocked('s1', 'Fix login'), config },
     running('s2', 'İ😀 Migrate data'),
-    { ...completed('s3', 'Write docs'), config },
+    { ...completed('s3', 'Web docs for the web app'), config },
   ];
   const page = await context.newPage();
   await page.goto('https://claude.ai/code');
@@ -117,15 +117,18 @@ test('search filters both views by repository and title while a check updates th
   );
   await expect(popup.getByText('İ😀 Migrate data')).toBeHidden();
   await popup.getByRole('button', { name: /Done/ }).click();
-  await expect(popup.getByText('Write docs')).toBeVisible();
+  await expect(popup.getByText('Web docs for the web app')).toBeVisible();
+  // Every occurrence is marked, in the title twice and in the repository.
+  await search.fill('web');
+  await expect(popup.locator('mark')).toHaveText(['Web', 'web', 'web']);
   await search.fill('login');
   await expect(popup.getByText('No matching sessions')).toBeVisible();
-  claude.sessions = [completed('s1', 'Fix login'), completed('s3', 'Write docs')];
+  claude.sessions = [completed('s1', 'Fix login'), completed('s3', 'Web docs for the web app')];
   await popup.getByRole('button', { name: 'Check now' }).click();
   await expect(popup.getByText('Fix login')).toBeVisible();
   await expect(search).toHaveValue('login');
   await popup.getByRole('button', { name: 'Clear search' }).click();
-  await expect(popup.getByText('Write docs')).toBeVisible();
+  await expect(popup.getByText('Web docs for the web app')).toBeVisible();
 });
 
 test('a row copies the command that brings the session into a terminal', async ({

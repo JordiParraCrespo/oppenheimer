@@ -4,6 +4,7 @@ import {
   Callout,
   EmptyState,
   IconButton,
+  InboxList,
   Input,
   PillTab,
   PillTabs,
@@ -33,6 +34,12 @@ import { useStoredState } from './hooks/use-stored-state';
 import { OppenheimerSection } from './oppenheimer-section';
 import { SessionRow } from './session-row';
 
+/**
+ * The popup: the Inbox cut down to Claude Code cloud sessions. Active holds
+ * what needs you above what is running; Done holds what finished or paused.
+ * A search over titles and repositories narrows both, and stays while the
+ * worker updates the list. Oppenheimer's connection is the foot.
+ */
 export function App() {
   const { t } = useTranslation();
   const state = useStoredState();
@@ -140,7 +147,7 @@ export function App() {
             </>
           )}
         </div>
-        <main key={view} className="min-h-0 flex-1 overflow-y-auto px-4 pb-3">
+        <main key={view} className="min-h-32 flex-1 overflow-y-auto px-4 pb-3">
           {empty && (term || state.status?.ok) ? (
             <EmptyState compact>
               <EmptyState.Header>
@@ -189,6 +196,7 @@ export function App() {
   );
 }
 
+/** One group of rows under its name and count; nothing when the group is empty. */
 function Section({
   term,
   title,
@@ -207,11 +215,11 @@ function Section({
         {title}
         <span className="figures text-xs text-fg-subtle">{sessions.length}</span>
       </h2>
-      <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-card">
+      <InboxList className="overflow-hidden rounded-lg border border-border-subtle bg-card [&>:last-child_[data-slot=inbox-item]]:border-b-0">
         {sessions.map((session) => (
           <SessionRow term={term} key={session.id} session={session} now={now} />
         ))}
-      </ul>
+      </InboxList>
     </section>
   );
 }
