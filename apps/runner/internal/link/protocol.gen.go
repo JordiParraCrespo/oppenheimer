@@ -143,6 +143,7 @@ const (
 	CapabilityTranscriptRead           = "transcript.read"
 	CapabilityHostExec                 = "host.exec"
 	CapabilityBotTurn                  = "bot.turn"
+	CapabilityBotHome                  = "bot.home"
 	CapabilityTerminalDrive            = "terminal.drive"
 	CapabilityComputerUse              = "computer.use"
 	CapabilityBrowserUse               = "browser.use"

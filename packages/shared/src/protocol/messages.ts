@@ -301,6 +301,13 @@ export const RUNNER_CAPABILITIES = [
    */
   'bot.turn',
   /**
+   * Keeps a bot's home for its `bot.turn`: takes the turn's `bot`, `manual`,
+   * `userFile` and `seed`, prepares the folder and writes the manual into it.
+   * A runner naming `bot.turn` without this ignores them, so the relay sends a
+   * home turn only to a runner naming both.
+   */
+  'bot.home',
+  /**
    * Answers `terminal.drive` with `terminal.screen`: a bot types into a
    * blank-terminal session's window and reads its screen back, when this
    * host's exec policy is `full`.

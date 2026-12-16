@@ -53,6 +53,9 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
     if (!link.capabilities.includes('bot.turn')) {
       throw new Error('The bot’s home host runs a runner too old to run its turns: update it.');
     }
+    if (start.files && !link.capabilities.includes('bot.home')) {
+      throw new Error('The bot’s home host runs a runner too old to keep its home: update it.');
+    }
     if (start.systemPrompt.length > BOT_TURN_SYSTEM_PROMPT_MAX_CHARS) {
       throw new Error('The bot’s instructions are too long to send to its host.');
     }

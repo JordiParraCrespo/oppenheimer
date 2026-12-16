@@ -4533,6 +4533,7 @@
       "transcript.read",
       "host.exec",
       "bot.turn",
+      "bot.home",
       "terminal.drive",
       "computer.use",
       "browser.use",
