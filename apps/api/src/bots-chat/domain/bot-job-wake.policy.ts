@@ -46,6 +46,7 @@ export function jobWakeTurn(
     organizationId: props.organizationId,
     botId: props.botId,
     turnId: turn.id,
+    conversationId: turn.conversationId,
     role: 'event',
     content: jobWakeText(job),
     event,

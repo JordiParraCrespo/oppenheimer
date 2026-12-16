@@ -8,6 +8,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 // jobSweepEvery is how often the runner looks at its bots' running jobs.
@@ -58,7 +59,7 @@ func (h *Handler) reportJob(end domain.BotJobEnd) error {
 		Type: link.TypeBotJobEnded, Bot: job.Bot, Turn: turn,
 		Job: link.BotJobEndedJob{
 			ID: job.ID, Name: job.Name, Command: commandLine(job.Command), State: string(job.State),
-			ExitCode: job.ExitCode, DurationMs: end.Duration().Milliseconds(), Reason: cut(job.Reason, 500),
+			ExitCode: job.ExitCode, DurationMs: end.Duration().Milliseconds(), Reason: wiretext.Cut(job.Reason, 500, "…"),
 			Published: published, LogTail: end.LogTail,
 		},
 	})
@@ -71,33 +72,5 @@ func (h *Handler) reportJob(end domain.BotJobEnd) error {
 
 // commandLine is the job's command as one line for the person, cut to fit.
 func commandLine(argv []string) string {
-	return cut(strings.Join(argv, " "), 1_000)
-}
-
-// cut shortens text to max UTF-16 units, as the control plane's schema
-// counts them, so an emoji-heavy command still fits its frame.
-func cut(text string, max int) string {
-	text = strings.ToValidUTF8(text, "\uFFFD")
-	if utf16Len(text) <= max {
-		return text
-	}
-	units := 0
-	for i, r := range text {
-		units += utf16Len(string(r))
-		if units > max-1 {
-			return text[:i] + "…"
-		}
-	}
-	return text
-}
-
-func utf16Len(text string) int {
-	n := 0
-	for _, r := range text {
-		n++
-		if r > 0xFFFF {
-			n++
-		}
-	}
-	return n
+	return wiretext.Cut(strings.Join(argv, " "), 1_000, "…")
 }

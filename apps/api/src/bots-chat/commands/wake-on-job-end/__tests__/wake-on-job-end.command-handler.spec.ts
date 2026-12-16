@@ -110,6 +110,7 @@ describe('WakeOnJobEndCommandHandler', () => {
       credentialScopes: ['bots:write', 'sessions:read'],
       timeZone: 'Europe/Madrid',
     });
+    expect(opening.conversationId).toBe('conv-7');
     expect(opening.event).toMatchObject({
       kind: 'job',
       jobId: 'j0123456789ab',

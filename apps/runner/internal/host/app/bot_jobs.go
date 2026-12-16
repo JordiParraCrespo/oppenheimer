@@ -208,6 +208,7 @@ func (s *Service) SweepJobs(ctx context.Context, report func(domain.BotJobEnd) e
 // settleJob answers a job's end once it has ended, ending it first when it
 // was cancelled or ran out of time; false while it still runs, or while its
 // home is busy (the next sweep tries again, and other homes are not held up).
+// It only looks and ends processes: which end the job gets is decideEnd's.
 func (s *Service) settleJob(ctx context.Context, job domain.BotJob) (domain.BotJobEnd, bool) {
 	if job.Ended() {
 		return s.endOf(job, nil), true
@@ -223,18 +224,14 @@ func (s *Service) settleJob(ctx context.Context, job domain.BotJob) (domain.BotJ
 		if alive && job.Cancel {
 			s.endProcess(job)
 		}
-		state := domain.BotJobFailed
-		if code == 0 {
-			state = domain.BotJobSucceeded
-		}
-		return s.finishJob(ctx, job, state, &code)
+		return s.finishJob(ctx, job, &code)
 	case !alive:
 		// Gone without a code: ended by the watcher, or a reboot or a kill
 		// from outside, when nothing it wrote is trusted.
-		return s.finishJob(ctx, job, domain.BotJobLost, nil)
+		return s.finishJob(ctx, job, nil)
 	case job.Cancel:
 		s.endProcess(job)
-		return s.finishJob(ctx, job, domain.BotJobCancelled, nil)
+		return s.finishJob(ctx, job, nil)
 	case s.now().Sub(job.StartedAt) > domain.BotJobMaxDuration:
 		// Marked before it is ended, so a sweep that finds it gone says why.
 		s.jobsMu.Lock()
@@ -248,9 +245,28 @@ func (s *Service) settleJob(ctx context.Context, job domain.BotJob) (domain.BotJ
 			return domain.BotJobEnd{}, false
 		}
 		s.endProcess(job)
-		return s.finishJob(ctx, job, domain.BotJobTimedOut, nil)
+		return s.finishJob(ctx, job, nil)
 	default:
 		return domain.BotJobEnd{}, false
+	}
+}
+
+// decideEnd is the one place a job's end is chosen, from the job as last
+// saved and its exit code (nil when it left none): running past its time
+// wins, then a cancel (nothing it made is published), then its own exit, and
+// a job gone without a code is lost.
+func decideEnd(job domain.BotJob, code *int) (domain.BotJobState, string) {
+	switch {
+	case job.Overdue:
+		return domain.BotJobTimedOut, fmt.Sprintf("it ran past %s", domain.BotJobMaxDuration)
+	case job.Cancel:
+		return domain.BotJobCancelled, "cancelled"
+	case code == nil:
+		return domain.BotJobLost, "its process ended without an exit code (a restart of the host?)"
+	case *code == 0:
+		return domain.BotJobSucceeded, ""
+	default:
+		return domain.BotJobFailed, ""
 	}
 }
 
@@ -272,48 +288,43 @@ func (s *Service) endProcess(job domain.BotJob) {
 
 // finishJob is a job's end as a step in the bot's queue: with the home to
 // itself (a busy home is tried on the next sweep), it reads the job again,
-// since a cancel may have come while it was looked at, moves what a
-// successful job named into place, commits `job <id>` and records the end.
-func (s *Service) finishJob(ctx context.Context, seen domain.BotJob, state domain.BotJobState, code *int) (domain.BotJobEnd, bool) {
+// decides its end, moves what a successful job named into place and records
+// the end, all under jobsMu, so a cancel lands either before (and wins) or
+// after (and finds the job over); then it commits `job <id>`.
+func (s *Service) finishJob(ctx context.Context, seen domain.BotJob, code *int) (domain.BotJobEnd, bool) {
 	if !s.claimTurn(seen.Home) {
 		return domain.BotJobEnd{}, false
 	}
 	defer s.releaseTurn(seen.Home)
 	s.jobsMu.Lock()
 	job, err := s.Job(seen.Home, seen.ID)
-	s.jobsMu.Unlock()
 	if err != nil {
+		s.jobsMu.Unlock()
 		return domain.BotJobEnd{}, false
 	}
 	if job.Ended() {
+		s.jobsMu.Unlock()
 		return s.endOf(job, nil), true
 	}
-	reason := ""
-	switch {
-	case job.Overdue:
-		state, reason = domain.BotJobTimedOut, fmt.Sprintf("it ran past %s", domain.BotJobMaxDuration)
-	case job.Cancel:
-		// A cancel wins over however it ended: nothing it made is published.
-		state, reason = domain.BotJobCancelled, "cancelled"
-	case state == domain.BotJobLost:
-		reason = "its process ended without an exit code (a restart of the host?)"
-	}
-
+	state, reason := decideEnd(job, code)
 	ended := s.now().UTC()
 	job.State, job.ExitCode, job.EndedAt, job.Reason = state, code, &ended, reason
 	dir := s.homeDir(job.Home)
 	var published []string
+	var replaced func()
 	if state == domain.BotJobSucceeded {
-		published, err = publishJob(dir, job)
+		published, replaced, err = publishJob(dir, job)
 		if err != nil {
 			// What it made cannot be put in place: the job did not do what it
-			// promised, so it is a failure and the rest is not published.
+			// promised, so it is a failure and nothing of it is published.
 			job.State, job.Reason = domain.BotJobFailed, "publish: "+err.Error()
 		}
 	}
-	s.jobsMu.Lock()
 	err = s.saveJob(job)
 	s.jobsMu.Unlock()
+	if replaced != nil {
+		replaced()
+	}
 	if err != nil {
 		return domain.BotJobEnd{}, false
 	}
@@ -368,49 +379,80 @@ func (s *Service) endOf(job domain.BotJob, backup *domain.BotHomeBackup, publish
 }
 
 // publishJob moves each path the job named from its output folder into the
-// home. Every source and every destination's folders are checked to be real
-// folders inside the home first, so a link the job or a turn planted never
-// carries a file out of it.
-func publishJob(dir string, job domain.BotJob) ([]string, error) {
+// home, all or none: what each move replaces is set aside under the output
+// first, and a move that fails puts every earlier one back. Every source and
+// every destination's folders are checked to be real folders inside the home
+// first, so a link the job or a turn planted never carries a file out of it.
+// On success it also answers a func that deletes what was replaced.
+func publishJob(dir string, job domain.BotJob) ([]string, func(), error) {
 	out := filepath.Join(dir, domain.BotJobsDir, job.ID)
 	if !isRealDir(out) {
-		return nil, fmt.Errorf("its output folder is not a folder")
+		return nil, nil, fmt.Errorf("its output folder is not a folder")
 	}
-	type move struct{ from, to, path string }
+	if err := domain.CheckBotJobPublishSet(job.Publish); err != nil {
+		return nil, nil, err
+	}
+	type move struct{ from, to, aside, path string }
 	moves := make([]move, 0, len(job.Publish))
-	for _, path := range job.Publish {
-		if err := domain.CheckBotJobPublish(path); err != nil {
-			return nil, err
-		}
+	for i, path := range job.Publish {
 		from := filepath.Join(out, filepath.FromSlash(path))
 		if err := underRealDirs(out, filepath.Dir(from)); err != nil {
-			return nil, fmt.Errorf("%s: %w", path, err)
+			return nil, nil, fmt.Errorf("%s: %w", path, err)
 		}
 		info, err := os.Lstat(from)
 		if err != nil {
-			return nil, fmt.Errorf("%s was not made: write it under $OPPENHEIMER_JOB_OUT/%s", path, path)
+			return nil, nil, fmt.Errorf("%s was not made: write it under $OPPENHEIMER_JOB_OUT/%s", path, path)
 		}
 		if info.Mode()&fs.ModeSymlink != 0 {
-			return nil, fmt.Errorf("%s is a link", path)
+			return nil, nil, fmt.Errorf("%s is a link", path)
 		}
-		moves = append(moves, move{from: from, to: filepath.Join(dir, filepath.FromSlash(path)), path: path})
+		moves = append(moves, move{
+			from: from, to: filepath.Join(dir, filepath.FromSlash(path)), path: path,
+			aside: filepath.Join(out, ".replaced", strconv.Itoa(i)),
+		})
 	}
-	published := make([]string, 0, len(moves))
-	for _, m := range moves {
-		if err := makeRealDirs(dir, filepath.Dir(m.to)); err != nil {
-			return published, fmt.Errorf("%s: %w", m.path, err)
+	if len(moves) > 0 {
+		if err := makeRealDirs(out, filepath.Join(out, ".replaced")); err != nil {
+			return nil, nil, err
 		}
-		if info, err := os.Lstat(m.to); err == nil && info.IsDir() && info.Mode()&fs.ModeSymlink == 0 {
-			if err := os.RemoveAll(m.to); err != nil {
-				return published, err
+	}
+	done := make([]move, 0, len(moves))
+	asideOf := map[string]bool{}
+	undo := func() {
+		for i := len(done) - 1; i >= 0; i-- {
+			m := done[i]
+			_ = os.Rename(m.to, m.from)
+			if asideOf[m.aside] {
+				_ = os.Rename(m.aside, m.to)
 			}
 		}
-		if err := os.Rename(m.from, m.to); err != nil {
-			return published, fmt.Errorf("%s: %w", m.path, err)
+	}
+	for _, m := range moves {
+		if err := makeRealDirs(dir, filepath.Dir(m.to)); err != nil {
+			undo()
+			return nil, nil, fmt.Errorf("%s: %w", m.path, err)
 		}
+		if _, err := os.Lstat(m.to); err == nil {
+			if err := os.Rename(m.to, m.aside); err != nil {
+				undo()
+				return nil, nil, fmt.Errorf("%s: %w", m.path, err)
+			}
+			asideOf[m.aside] = true
+		}
+		if err := os.Rename(m.from, m.to); err != nil {
+			if asideOf[m.aside] {
+				_ = os.Rename(m.aside, m.to)
+			}
+			undo()
+			return nil, nil, fmt.Errorf("%s: %w", m.path, err)
+		}
+		done = append(done, m)
+	}
+	published := make([]string, 0, len(done))
+	for _, m := range done {
 		published = append(published, m.path)
 	}
-	return published, nil
+	return published, func() { _ = os.RemoveAll(filepath.Join(out, ".replaced")) }, nil
 }
 
 // underRealDirs checks that every folder from root down to path exists and is
@@ -596,65 +638,4 @@ func jobIDValid(id string) bool {
 	}
 	_, err := hex.DecodeString(id[1:])
 	return err == nil
-}
-
-// homeEnv is the environment a bot's turn and its jobs run with: who the bot
-// is, the runner's socket, and `opp` before the home's own `bin/` on PATH.
-func (s *Service) homeEnv(base []string, dir, home, bot, turn string) []string {
-	env := domain.WithHomeBin(slices.Clone(base), dir)
-	if opp := s.oppDir(home); opp != "" {
-		env = withPathBefore(env, opp, dir+"/bin")
-	}
-	return append(env,
-		"OPPENHEIMER_BOT="+home, "OPPENHEIMER_BOT_ID="+bot, "OPPENHEIMER_BOT_TURN="+turn,
-		"OPPENHEIMER_SOCKET="+s.socket)
-}
-
-// oppDir writes the `opp` command for a bot, a line that calls this runner's
-// `bot` subcommand, on the runner's side of the home, and answers its folder;
-// "" when this runner cannot.
-func (s *Service) oppDir(home string) string {
-	if s.runner == "" || s.botState == "" {
-		return ""
-	}
-	dir := filepath.Join(s.botState, home, "bin")
-	if err := privateDir(dir); err != nil {
-		return ""
-	}
-	script := "#!/bin/sh\n# opp: this bot's commands on its host (`opp job --help`).\nexec " + shellQuote(s.runner) + " bot \"$@\"\n"
-	path := filepath.Join(dir, "opp")
-	if current, err := os.ReadFile(path); err == nil && string(current) == script { //nolint:gosec // the shim, under the runner's own state
-		return dir
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(script), 0o700); err != nil { //nolint:gosec // an executable only the runner's account reads
-		return ""
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		return ""
-	}
-	return dir
-}
-
-// withPathBefore puts folder on PATH just before before, or at its end.
-func withPathBefore(env []string, folder, before string) []string {
-	for i, entry := range env {
-		value, ok := strings.CutPrefix(entry, "PATH=")
-		if !ok {
-			continue
-		}
-		parts := strings.Split(value, ":")
-		if at := slices.Index(parts, before); at >= 0 {
-			parts = slices.Insert(parts, at, folder)
-		} else {
-			parts = append(parts, folder)
-		}
-		env[i] = "PATH=" + strings.Join(parts, ":")
-		return env
-	}
-	return env
-}
-
-func shellQuote(s string) string {
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }

@@ -333,3 +333,53 @@ func TestAPublishedPathsFolderIsReadyUnderTheOutput(t *testing.T) {
 		t.Errorf("published file: %q, %v", body, err)
 	}
 }
+
+// What breaks this: a job that names a folder and a file inside it, so the
+// folder's move takes the file and the second move fails halfway, leaving
+// the first published by a job reported failed.
+func TestOverlappingPublishPathsAreRefusedBeforeTheJobStarts(t *testing.T) {
+	f := newFixture(t)
+	for _, publish := range [][]string{
+		{"state/checkpoint.json", "files/report", "files/report/detail.txt"},
+		{"files/out.txt", "files/out.txt"},
+	} {
+		_, err := f.service.StartJob(context.Background(), domain.BotJobStart{
+			Home: "juno", Bot: bot, Name: "export", Command: []string{"true"}, Publish: publish,
+		})
+		if codeOf(err) != domain.ErrBotJobInvalid.Code {
+			t.Errorf("publish %v: %v, want ErrBotJobInvalid", publish, err)
+		}
+	}
+	if jobs, _ := f.service.Jobs("juno"); len(jobs) != 0 {
+		t.Errorf("a refused job was started: %+v", jobs)
+	}
+}
+
+// What breaks this: a second run of a job that publishes a folder merging
+// into, or failing over, what the first run published, instead of
+// replacing it whole.
+func TestAPublishedFolderReplacesTheOneBeforeIt(t *testing.T) {
+	f := newFixture(t)
+	old := filepath.Join(f.home, "files", "report")
+	if err := os.MkdirAll(old, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(old, "stale.txt"), []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	job := f.start(t, "report", []string{"files/report", "state/cursor.json"}, "sh", "-c",
+		`mkdir -p "$OPPENHEIMER_JOB_OUT/files/report" && echo new > "$OPPENHEIMER_JOB_OUT/files/report/fresh.txt" && echo 9 > "$OPPENHEIMER_JOB_OUT/state/cursor.json"`)
+	end := f.settle(t, job.ID)
+	if end.Job.State != domain.BotJobSucceeded {
+		t.Fatalf("job = %+v", end.Job)
+	}
+	if _, err := os.Stat(filepath.Join(old, "stale.txt")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the old folder's file survived: %v", err)
+	}
+	if body, err := os.ReadFile(filepath.Join(old, "fresh.txt")); err != nil || string(body) != "new\n" {
+		t.Errorf("published folder: %q, %v", body, err)
+	}
+	if _, err := os.Stat(filepath.Join(f.home, domain.BotJobsDir, job.ID, ".replaced")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("what was replaced was left behind: %v", err)
+	}
+}

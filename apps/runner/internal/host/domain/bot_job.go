@@ -114,12 +114,28 @@ func (s BotJobStart) Check() error {
 			return ErrBotJobInvalid.WithDetail("the command has a NUL byte")
 		}
 	}
-	if len(s.Publish) > BotJobPublishMax {
+	return CheckBotJobPublishSet(s.Publish)
+}
+
+// BotJobPublishPathMax is the longest path a job publishes, as the link carries it.
+const BotJobPublishPathMax = 512
+
+// CheckBotJobPublishSet checks every path a job publishes, and that none is
+// named twice or lies inside another: publishing `files/report` moves the
+// folder with `files/report/a.txt` in it, so the second move would find
+// nothing and fail halfway.
+func CheckBotJobPublishSet(paths []string) error {
+	if len(paths) > BotJobPublishMax {
 		return ErrBotJobInvalid.WithDetail("at most %d paths to publish", BotJobPublishMax)
 	}
-	for _, p := range s.Publish {
+	for i, p := range paths {
 		if err := CheckBotJobPublish(p); err != nil {
 			return err
+		}
+		for _, other := range paths[:i] {
+			if p == other || strings.HasPrefix(p, other+"/") || strings.HasPrefix(other, p+"/") {
+				return ErrBotJobInvalid.WithDetail("%q and %q overlap: publish the folder or what is in it, not both", other, p)
+			}
 		}
 	}
 	return nil
@@ -127,8 +143,6 @@ func (s BotJobStart) Check() error {
 
 // CheckBotJobPublish accepts a path under `files/` or `state/`, relative and
 // clean, the only places a job's output is moved into.
-// BotJobPublishPathMax is the longest path a job publishes, as the link carries it.
-const BotJobPublishPathMax = 512
 
 func CheckBotJobPublish(p string) error {
 	if len(p) > BotJobPublishPathMax {
