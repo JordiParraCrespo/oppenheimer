@@ -7,6 +7,7 @@
 package jobproc
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -34,13 +35,14 @@ func (p Processes) Start(argv []string, dir string, env []string, logPath, exitP
 	if shell == "" {
 		shell = "/bin/sh"
 	}
-	log, err := os.OpenFile(logPath, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
+	log, err := os.OpenFile(logPath, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600) //nolint:gosec // the job's log, under the runner's own state
 	if err != nil {
 		return 0, err
 	}
 	defer func() { _ = log.Close() }()
 	args := append([]string{"-c", wrapper, "opp-job", exitPath}, argv...)
-	cmd := exec.Command(shell, args...) //nolint:gosec // the bot's own command, run in its own home as a turn would
+	// A job outlives the call that starts it, and the runner itself: no context ends it.
+	cmd := exec.CommandContext(context.Background(), shell, args...) //nolint:gosec // the bot's own command, run in its own home as a turn would
 	cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr = dir, env, log, log
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := cmd.Start(); err != nil {

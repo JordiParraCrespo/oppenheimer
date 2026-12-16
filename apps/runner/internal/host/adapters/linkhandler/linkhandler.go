@@ -6,9 +6,10 @@
 package linkhandler
 
 import (
+	"sync"
+
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
-	"sync"
 )
 
 // Lanes. A command runs off the read loop on the lane its kind needs.

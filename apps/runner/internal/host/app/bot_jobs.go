@@ -535,12 +535,12 @@ func privateDir(path string) error {
 	if err := os.MkdirAll(path, 0o700); err != nil {
 		return err
 	}
-	return os.Chmod(path, 0o700)
+	return os.Chmod(path, 0o700) //nolint:gosec // a folder: 0700 is the private mode
 }
 
 // tailFile is the last max bytes of a file, from the start of a line.
 func tailFile(path string, max int64) (string, error) {
-	file, err := os.Open(path)
+	file, err := os.Open(path) //nolint:gosec // a job's log, under the runner's own state
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
 	}
@@ -613,7 +613,7 @@ func (s *Service) oppDir(home string) string {
 	}
 	script := "#!/bin/sh\n# opp: this bot's commands on its host (`opp job --help`).\nexec " + shellQuote(s.runner) + " bot \"$@\"\n"
 	path := filepath.Join(dir, "opp")
-	if current, err := os.ReadFile(path); err == nil && string(current) == script {
+	if current, err := os.ReadFile(path); err == nil && string(current) == script { //nolint:gosec // the shim, under the runner's own state
 		return dir
 	}
 	tmp := path + ".tmp"
