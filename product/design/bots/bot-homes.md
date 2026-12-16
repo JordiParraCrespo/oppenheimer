@@ -583,6 +583,12 @@ agree. Jobs (§4.3) are the second part.
   listing are sent but not stored yet: they are for the Computer tab
   (slice 7) and for moving a home (slice 6).
 
+The live eval (`scripts/evals/bot-home/run.mjs`, a real Claude Code turn on a
+real runner) gains task 4, "Settings and the host agree". On 2026-12-16 it
+passed with the four earlier tasks: a bot's edit of `INSTRUCTIONS.md` showed up
+in Settings as written by the bot, a save from Settings reached the host, and
+that save is its own `settings` commit in the home's history.
+
 Not built yet: jobs, the memory facts and skills screens reading from the
 host, and a stored, restorable backup.
 
